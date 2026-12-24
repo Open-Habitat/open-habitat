@@ -876,6 +876,14 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 			s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": data})
 		}
 	}
+	if prompt == "Fixture: open two backup questions" {
+		for _, data := range []map[string]any{
+			{"schema_version": 1, "action": "open", "text": "May I delete the old backups?", "details": "Both archives can still be restored.", "options": []string{"Keep the backups", "Delete the backups"}, "recommended": 0},
+			{"schema_version": 1, "action": "open", "text": "Should I check the new backup?", "details": "A check can run without changing the archive.", "options": []string{"Check the backup", "Skip the check"}},
+		} {
+			s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": data})
+		}
+	}
 	if refs, ok := strings.CutPrefix(prompt, "Fixture: ask about backups "); ok {
 		s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": map[string]any{
 			"schema_version": 1, "action": "open", "text": "May I delete the old backups from example.com/backups?",

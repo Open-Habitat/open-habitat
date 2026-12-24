@@ -86,6 +86,23 @@
   border-top: 1px solid var(--ah-line);
   padding-top: 12px;
 }
+.ah-question-pending {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--ah-turn-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-turn-soft);
+  padding: 8px 10px;
+}
+.ah-question-pending p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.ah-question-pending p:first-child {
+  font-size: var(--ah-size-meta);
+}
 .ah-question-choices {
   width: 100%;
 }

@@ -786,6 +786,11 @@
               },
               "effects": {"type": "array", "maxItems": 6, "items": {"type": "string", "maxLength": 60}},
               "recommended": {"type": "integer", "minimum": 0, "maximum": 5},
+              "pending_answer": {
+                "description": "Owner answer on its way to Pi, projected from native delivery. Present only with question pages enabled. The short preview may be empty when the snapshot text budget is exhausted.",
+                "type": "string",
+                "maxLength": 2048
+              },
               "ready": {
                 "type": "array", "maxItems": 3,
                 "items": {

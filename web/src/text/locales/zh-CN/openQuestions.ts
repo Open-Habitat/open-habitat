@@ -13,7 +13,7 @@ export default locale("zh-CN", openQuestionsText, {
   checkQuestion: "你是想向智能体提问吗？作为回答发送会关闭这个待答问题。",
   sendAnyway: "作为回答发送",
   offline: "当前离线，暂时无法发送回答。",
-  waitForTurn: "等智能体完成当前回合后，你就可以发送回答。",
+  answerPending: "已回答。如果改变主意，请发条消息。",
   offerTab: (title) => `在新标签页中打开：${title}`,
   offerStatus: {
     loading: "正在检查产出…",

@@ -49,6 +49,7 @@ it carries. To upgrade, deliver the successor release and change only
 - The Microsoft 365 setup guide illustrates where to allow all Entra tenants or add specific tenants, both when registering and when converting an app.
 - A site API key can no longer be saved for a host that model, search or Slack keys already use.
 - On a host that a site API key names, a request that carries a site API placeholder anywhere but alone in that key's own header is refused with HTTP 403 instead of being forwarded unchanged.
+- With Open question pages enabled, you can answer while the agent is working. The question shows the answer you sent; if you change your mind, send a message.
 - Draft attachment chips stay beside the message field.
 - Worker questions for the parent agent stay out of the conversation; questions that need your answer still appear there.
 - Expired integration sign-in links lead to the relevant Settings card so you can reconnect.

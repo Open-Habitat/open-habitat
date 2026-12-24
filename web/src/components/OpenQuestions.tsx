@@ -16,10 +16,10 @@ export type PanelQuestion = {
   options?: readonly string[];
   act?: () => void;
   linkText?: boolean;
+  pendingAnswer?: string;
   page?: {
     offers?: ReactNode;
     offline?: boolean;
-    working?: boolean;
     draft: string;
     changeDraft: (text: string) => void;
     details?: string;
@@ -133,6 +133,7 @@ export function OpenQuestionsList({
               ))}
             </ul>
           ) : null}
+          <PendingAnswer answer={question.pendingAnswer} />
           {!question.page && question.act ? (
             <ControlButton
               variant="quiet"
@@ -230,6 +231,21 @@ function QuestionChoices({ question }: { question: PanelQuestion }) {
   );
 }
 
+function PendingAnswer({ answer }: { answer?: string }) {
+  const t = useText(openQuestionsText);
+  if (answer === undefined) return null;
+  return (
+    <div
+      className="ah-question-pending"
+      role="status"
+      data-testid="open-question-pending-answer"
+    >
+      <p>{t.answerPending}</p>
+      {answer && <p>{answer}</p>}
+    </div>
+  );
+}
+
 function QuestionPage({
   question,
   onBack,
@@ -281,52 +297,54 @@ function QuestionPage({
       )}
       <section className="ah-question-answers">
         <h3>{t.yourAnswer}</h3>
-        {page.offline ? (
+        <PendingAnswer answer={question.pendingAnswer} />
+        {question.pendingAnswer === undefined && page.offline && (
           <p role="status">{t.offline}</p>
-        ) : (
-          page.working && <p role="status">{t.waitForTurn}</p>
         )}
         <QuestionChoices question={question} />
-        {!answering && !!question.options?.length && (
-          <ControlButton
-            size="row"
-            variant="quiet"
-            className="ah-question-own"
-            data-testid="open-question-own"
-            onPress={() => setAnswering(true)}
-          >
-            <Icon name="pencil" /> {t.ownAnswer}
-          </ControlButton>
-        )}
-        {(answering || !question.options?.length) && (
-          <div className="ah-question-field">
-            <TextArea
-              data-testid="open-question-answer-input"
-              rows={3}
-              label={t.answerMeaning}
-              value={page.draft}
-              onChange={(text) => {
-                page.changeDraft(text);
-                setCheckQuestion(false);
-              }}
-            />
-            {checkQuestion && <p role="status">{t.checkQuestion}</p>}
+        {question.pendingAnswer === undefined &&
+          !answering &&
+          !!question.options?.length && (
             <ControlButton
-              variant="primary"
               size="row"
-              data-testid="open-question-send-answer"
-              isDisabled={!page.draft.trim() || !page.send}
-              onPress={() => {
-                const answer = page.draft.trim();
-                if (/[?？]$/.test(answer) && !checkQuestion)
-                  setCheckQuestion(true);
-                else page.send?.(answer);
-              }}
+              variant="quiet"
+              className="ah-question-own"
+              data-testid="open-question-own"
+              onPress={() => setAnswering(true)}
             >
-              {checkQuestion ? t.sendAnyway : t.sendAnswer}
+              <Icon name="pencil" /> {t.ownAnswer}
             </ControlButton>
-          </div>
-        )}
+          )}
+        {question.pendingAnswer === undefined &&
+          (answering || !question.options?.length) && (
+            <div className="ah-question-field">
+              <TextArea
+                data-testid="open-question-answer-input"
+                rows={3}
+                label={t.answerMeaning}
+                value={page.draft}
+                onChange={(text) => {
+                  page.changeDraft(text);
+                  setCheckQuestion(false);
+                }}
+              />
+              {checkQuestion && <p role="status">{t.checkQuestion}</p>}
+              <ControlButton
+                variant="primary"
+                size="row"
+                data-testid="open-question-send-answer"
+                isDisabled={!page.draft.trim() || !page.send}
+                onPress={() => {
+                  const answer = page.draft.trim();
+                  if (/[?？]$/.test(answer) && !checkQuestion)
+                    setCheckQuestion(true);
+                  else page.send?.(answer);
+                }}
+              >
+                {checkQuestion ? t.sendAnyway : t.sendAnswer}
+              </ControlButton>
+            </div>
+          )}
       </section>
     </section>
   );

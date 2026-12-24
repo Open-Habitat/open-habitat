@@ -2192,8 +2192,8 @@ const fi = {
     },
     P27: {
       name: "Vastausvaihtoehto",
-      lead: "Painallus lähettää tämän vastauksen keskusteluun ja sulkee kysymyksen.",
-      know: "Napissa lukee, mitä valinnasta seuraa. Suositus on merkitty tekstiin.",
+      lead: "Lähettää tämän vastauksen. Kysymys sulkeutuu, kun agentti saa vastauksen.",
+      know: "Napissa lukee, mitä valinnasta seuraa. Jos muutat mielesi, lähetä viesti.",
     },
     P28: {
       name: "Oma vastaus",
@@ -2201,7 +2201,7 @@ const fi = {
     },
     P29: {
       name: "Lähetä vastaus",
-      lead: "Lähettää kirjoittamasi vastauksen keskusteluun ja sulkee kysymyksen.",
+      lead: "Lähettää kirjoittamasi vastauksen. Kysymys sulkeutuu, kun agentti saa vastauksen.",
       know: "Enter tekee uuden rivin eikä lähetä vastausta.",
     },
     P30: {
@@ -5520,8 +5520,8 @@ export const explainModeText = catalog(
       },
       P27: {
         name: "Answer option",
-        lead: "Pressing sends this answer to the conversation and closes the question.",
-        know: "The button says what the choice would do and whether the agent recommends it.",
+        lead: "Sends this answer. The question closes when the agent gets it.",
+        know: "The button says what the choice would do. If you change your mind, send a message.",
       },
       P28: {
         name: "Answer in your own words",
@@ -5529,7 +5529,7 @@ export const explainModeText = catalog(
       },
       P29: {
         name: "Send answer",
-        lead: "Sends your written answer to the conversation and closes the question.",
+        lead: "Sends your written answer. The question closes when the agent gets it.",
         know: "Enter starts a new line. It does not send an answer.",
       },
       P30: {

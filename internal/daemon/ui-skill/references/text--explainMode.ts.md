@@ -2152,6 +2152,41 @@ const fi = {
       lead: "Vie kysymykseen, jonka kohdalla voit jatkaa vastaamista.",
       try: "Siirry kysymykseen",
     },
+    P25: {
+      name: "Lisätietoa",
+      lead: "Avaa agentin selityksen ja vastaukset omalle sivulleen.",
+    },
+    P26: {
+      name: "Lista",
+      lead: "Palaa avoimien kysymysten listaan.",
+      try: "Palaa listaan",
+    },
+    P27: {
+      name: "Vastausvaihtoehto",
+      lead: "Lähettää tämän vastauksen. Kysymys sulkeutuu, kun agentti saa vastauksen.",
+      know: "Napissa lukee, mitä valinnasta seuraa. Jos muutat mielesi, lähetä viesti.",
+    },
+    P28: {
+      name: "Oma vastaus",
+      lead: "Avaa kentän, jossa voit kirjoittaa oman vastauksesi.",
+    },
+    P29: {
+      name: "Lähetä vastaus",
+      lead: "Lähettää kirjoittamasi vastauksen. Kysymys sulkeutuu, kun agentti saa vastauksen.",
+      know: "Enter tekee uuden rivin eikä lähetä vastausta.",
+    },
+    P30: {
+      name: "Valmis vastaus",
+      lead: "Avaa vastauksen, jonka agentti kirjoitti etukäteen.",
+    },
+    P31: {
+      name: "Kysymyksen tuotos",
+      lead: "Avaa kysymykseen liittyvän tuotoksen keskustelun viereen.",
+    },
+    P32: {
+      name: "Avaa välilehdessä",
+      lead: "Avaa linkin tai tuotoksen uudessa välilehdessä. Kysymys jää auki.",
+    },
     R01: {
       name: "Pääte",
       lead: "Tavallinen komentorivi työtilan kansiossa omana käyttäjänäsi.",
@@ -5346,6 +5381,41 @@ export const explainModeText = catalog(
         name: "Go to question",
         lead: "Takes you to the question so you can answer it there.",
         try: "Go to question",
+      },
+      P25: {
+        name: "More details",
+        lead: "Opens a page with the agent’s explanation and the ways you can answer.",
+      },
+      P26: {
+        name: "List",
+        lead: "Returns to the list of open questions.",
+        try: "Return to the list",
+      },
+      P27: {
+        name: "Answer option",
+        lead: "Sends this answer. The question closes when the agent gets it.",
+        know: "The button says what the choice would do. If you change your mind, send a message.",
+      },
+      P28: {
+        name: "Answer in your own words",
+        lead: "Opens a field where you can write your own answer.",
+      },
+      P29: {
+        name: "Send answer",
+        lead: "Sends your written answer. The question closes when the agent gets it.",
+        know: "Enter starts a new line. It does not send an answer.",
+      },
+      P30: {
+        name: "Prepared answer",
+        lead: "Opens an answer the agent wrote in advance.",
+      },
+      P31: {
+        name: "Output for this question",
+        lead: "Opens the output this question refers to beside the conversation.",
+      },
+      P32: {
+        name: "Open in a new tab",
+        lead: "Opens this link or output in a new tab. The question stays open.",
       },
       R01: {
         name: "Terminal",

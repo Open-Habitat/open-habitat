@@ -207,25 +207,6 @@ for (const width of [1440, 390]) {
     await page.screenshot({
       path: info.outputPath(`question-page-${width}.png`),
     });
-    if (width === 1440) {
-      await page.request.get("/fixture/scenario?value=pi-visual-hold");
-      await page
-        .getByTestId("message-input")
-        .fill("Compare the archive sizes.");
-      await page.getByTestId("send").click();
-      await expect(
-        questionPage
-          .getByRole("status")
-          .filter({ hasText: /finishes its current turn/ }),
-      ).toBeVisible();
-      await expect(
-        questionPage.getByTestId("open-question-choice").first(),
-      ).toBeDisabled();
-      await page.request.get("/fixture/scenario?value=ready");
-      await expect(
-        questionPage.getByTestId("open-question-choice").first(),
-      ).toBeEnabled();
-    }
     if (width === 390) await page.getByTestId("slot-conversation").click();
     await pressHeaderRow(page, "explain");
     if (width === 390) {
@@ -297,6 +278,139 @@ for (const width of [1440, 390]) {
     if (width === 390) await page.getByTestId("slot-conversation").click();
     await expect(notice(page)).toHaveCount(0);
     await expect(page.getByText(answer, { exact: true })).toBeVisible();
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`busy answers are final on the page and follow the native queue (${width}px)`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, width === 390 ? "fi" : "en-US");
+    const url = page.url();
+    const session = await (await page.request.get("/auth/session")).json();
+    const headers = {
+      Origin: new URL(url).origin,
+      "X-Agent-Host-CSRF": session.csrf,
+    };
+    expect(
+      (
+        await page.request.put("/api/v1/account/preferences", {
+          headers,
+          data: { experimental: { "open-question-pages": true } },
+        })
+      ).ok(),
+    ).toBe(true);
+    await page.reload();
+    await send(page, "Fixture: open two backup questions");
+    await page.request.get("/fixture/scenario?value=pi-visual-hold");
+    await page.getByTestId("message-input").fill("Hold before replying");
+    await page.getByTestId("send").click();
+    await expect(page.getByTestId("composer-stop")).toBeVisible();
+    await notice(page).click();
+    const details = (view: Page) =>
+      panel(view).getByTestId("open-question-details");
+    const questionPage = panel(page).getByTestId("open-question-page");
+    const pending = (view: Page) =>
+      panel(view).getByTestId("open-question-pending-answer");
+    const choice = questionPage.getByTestId("open-question-choice").first();
+    await details(page).first().click();
+    await choice.click();
+    await expect(pending(page)).toContainText("Keep the backups");
+    await expect(pending(page)).toContainText(
+      width === 390 ? "Jos muutat mielesi" : "If you change your mind",
+    );
+    await expect(choice).toBeDisabled();
+    await expect(questionPage.getByTestId("open-question-own")).toHaveCount(0);
+    await expect(
+      questionPage.getByTestId("open-question-answer-input"),
+    ).toHaveCount(0);
+    await page.screenshot({
+      path: info.outputPath(`pending-answer-${width}.png`),
+    });
+    await questionPage.getByTestId("open-question-list-back").click();
+    await details(page).last().click();
+    await choice.click();
+    await expect(pending(page)).toContainText("Check the backup");
+
+    const other = await page.context().newPage();
+    await other.setViewportSize({ width, height: 900 });
+    await other.goto(url);
+    await notice(other).click();
+    await expect(pending(other)).toHaveCount(2);
+    await expect(pending(other).first()).toContainText("Keep the backups");
+    await expect(pending(other).last()).toContainText("Check the backup");
+    // A stale tab can still post even though updated tabs disable the controls.
+    const agentId = new URL(url).searchParams.get("conversation") ?? "";
+    const snapshot = await (await other.request.get("/api/v1/snapshot")).json();
+    const question = snapshot.agents.find(
+      (agent: { agent_id: string }) => agent.agent_id === agentId,
+    ).open_questions[0];
+    const contradictory = await other.request.post(
+      `/api/v1/conversations/${agentId.slice(3)}/follow_up`,
+      {
+        headers,
+        data: {
+          command_id: crypto.randomUUID(),
+          message: "Delete the backups",
+          reply_to: { entry_key: question.entry_key },
+        },
+      },
+    );
+    expect(contradictory.status()).toBe(409);
+    expect(await contradictory.json()).toMatchObject({
+      error: { code: "reply_target_gone" },
+    });
+    await other.reload();
+    await expect(panel(other)).toBeVisible();
+    await expect(pending(other)).toHaveCount(2);
+    await other.close();
+
+    // Clearing the ordinary queue returns plain text to the composer, not
+    // editable answers to question pages. The clear reply alone reopens nothing.
+    if (width === 390) await page.getByTestId("slot-conversation").click();
+    await page.getByTestId("composer-restore-queue").click();
+    const composer = page.getByTestId("message-input");
+    await expect(composer).toHaveValue("Keep the backups\n\nCheck the backup");
+    if (width === 390) await notice(page).click();
+    // The phone may have returned to the list when changing slots.
+    if (await questionPage.isVisible())
+      await questionPage.getByTestId("open-question-list-back").click();
+    await expect(pending(page)).toHaveCount(2);
+    expect((await page.request.get("/fixture/scenario?value=ready")).ok()).toBe(
+      true,
+    );
+    await expect(pending(page)).toHaveCount(0);
+    await expect(details(page)).toHaveCount(2);
+
+    if (width === 390) await page.getByTestId("slot-conversation").click();
+    await page.request.get("/fixture/scenario?value=pi-visual-hold");
+    await composer.fill("Hold again before replying");
+    await page.getByTestId("send").click();
+    await expect(page.getByTestId("composer-stop")).toBeVisible();
+    if (width === 390) await notice(page).click();
+    await details(page).last().click();
+    await questionPage.getByTestId("open-question-own").click();
+    const edited = "Verify the new backup this evening.";
+    await questionPage.getByTestId("open-question-answer-input").fill(edited);
+    await questionPage.getByTestId("open-question-send-answer").click();
+    await expect(pending(page)).toContainText(edited);
+    await questionPage.getByTestId("open-question-list-back").click();
+    await details(page).first().click();
+    await choice.click();
+    await expect(pending(page)).toContainText("Keep the backups");
+    expect((await page.request.get("/fixture/scenario?value=ready")).ok()).toBe(
+      true,
+    );
+    await expect(questionPage).toHaveCount(0);
+    if (width === 390) await page.getByTestId("slot-conversation").click();
+    await expect(notice(page)).toHaveCount(0);
+    await expect(
+      page.getByText("Verify the new backup this evening.", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Keep the backups", { exact: true }),
+    ).toBeVisible();
   });
 }
 

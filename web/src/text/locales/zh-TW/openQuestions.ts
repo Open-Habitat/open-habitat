@@ -13,7 +13,7 @@ export default locale("zh-TW", openQuestionsText, {
   checkQuestion: "你是想向代理提問嗎？當作回答送出會關閉這個待答問題。",
   sendAnyway: "當作回答送出",
   offline: "目前離線，暫時無法送出回答。",
-  waitForTurn: "等代理完成這一回合後，你就可以送出回答。",
+  answerPending: "已回答。如果改變主意，請傳一則訊息。",
   offerTab: (title) => `在新分頁中開啟：${title}`,
   offerStatus: {
     loading: "正在檢查產出…",

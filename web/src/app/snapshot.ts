@@ -177,6 +177,7 @@ export interface Agent {
     offers?: string[];
     recommended?: number;
     ready?: { question: string; answer: string }[];
+    pending_answer?: string;
   }[];
   run_active?: boolean;
   /** This conversation's own Taskfleet spinoffs working now, wait or no wait. */

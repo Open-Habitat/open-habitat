@@ -1949,12 +1949,14 @@ function BrowserConversationContent({
     });
   }
   for (const q of archive?.open_questions ?? []) {
+    const pendingAnswer = questionPages ? q.pending_answer : undefined;
     panelQuestions.push({
       id: `agent:${q.entry_key}`,
       text: q.text,
       options: q.options,
       source: "agent",
       linkText: questionPages,
+      pendingAnswer,
       page:
         questionPages &&
         (q.details ||
@@ -1968,13 +1970,11 @@ function BrowserConversationContent({
               recommended: q.recommended,
               ready: q.ready,
               offline,
-              working: tellWorking,
               draft:
                 questionDrafts?.scope === questionDraftScope
                   ? (questionDrafts.drafts.get(q.entry_key) ?? "")
                   : "",
               changeDraft: (text) => {
-                if (!id) return;
                 setQuestionDrafts((old) => {
                   const drafts = new Map(
                     old?.scope === questionDraftScope ? old.drafts : undefined,
@@ -2000,8 +2000,6 @@ function BrowserConversationContent({
                     conversation={id}
                   />
                 )),
-              // A queued reply does not close the native question until Pi
-              // takes it. Don't leave a decisive button pressable in that gap.
               send:
                 id &&
                 csrf &&
@@ -2009,7 +2007,7 @@ function BrowserConversationContent({
                 !offline &&
                 !permission.open &&
                 !tellBlocked &&
-                !tellWorking &&
+                pendingAnswer === undefined &&
                 !held.waiting.length &&
                 !refusedHere &&
                 !keeps &&
@@ -2019,7 +2017,11 @@ function BrowserConversationContent({
             }
           : undefined,
       act:
-        id && controlled && !offline && !permission.open
+        id &&
+        controlled &&
+        !offline &&
+        !permission.open &&
+        pendingAnswer === undefined
           ? () => {
               setReplyTarget({
                 agent: id,
