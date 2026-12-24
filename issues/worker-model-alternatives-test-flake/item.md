@@ -2,13 +2,15 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Observed while running focused daemon race checks
 source_ref: taskfleet:01mak16whrydqxab5e4vzywp9w/observed:worker-model-alternatives-test-flake
 originating_run: 01mak16whrydqxab5e4vzywp9w
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Worker model resolver test flakes when optional alternatives are unavailable

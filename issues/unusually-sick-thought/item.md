@@ -2,12 +2,14 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 source_ref: taskfleet:01makfrkf0s5yej0wj2h5ne5et/share-search-unspaced-names
 originating_run: 01makfrkf0s5yej0wj2h5ne5et
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Sharing search does not find a given name written without a space

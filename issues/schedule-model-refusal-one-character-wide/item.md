@@ -2,13 +2,15 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: visual review of the Chinese interface
 source_ref: taskfleet:01majzxr2qtcy3jehh8xcybf4v/observation:schedule-model-refusal-width
 originating_run: 01majzxr2qtcy3jehh8xcybf4v
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # A schedule's model refusal is one character wide

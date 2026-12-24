@@ -2,12 +2,14 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: untriaged
+status: open
 priority: low
 provenance: other
 source_ref: taskfleet:01mamrqj9wq2rf3an0zkz5xzvz/archive-again-press-ignored
 originating_run: 01mamrqj9wq2rf3an0zkz5xzvz
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Archiving again right after a restore is ignored while the first archive is unanswered

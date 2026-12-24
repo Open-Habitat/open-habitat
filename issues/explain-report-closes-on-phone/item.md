@@ -2,13 +2,15 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: browser checks of the Chinese visual review
 source_ref: taskfleet:01majzxr2qtcy3jehh8xcybf4v/observation:explain-report-closes-phone
 originating_run: 01majzxr2qtcy3jehh8xcybf4v
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # The explain card's report closes by itself on a phone
