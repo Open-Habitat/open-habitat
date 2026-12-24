@@ -3,7 +3,7 @@ created: 2026-12-24
 updated: 2026-12-24
 type: bug
 reporter: jari
-status: untriaged
+status: testing
 priority: high
 provenance: chat
 source_ref: taskfleet:01mak017e1457y2rbve8hy5c3t/read-shares-without-ai-account
@@ -39,4 +39,4 @@ Signing in from the address of a shared output also loses which output it was: o
 
 ## Acceptance
 
-- [ ] Browser specs with two people, in Finnish and English, at desktop width and 390 px.
+- [x] Browser specs with two people, in Finnish and English, at desktop width and 390 px.
