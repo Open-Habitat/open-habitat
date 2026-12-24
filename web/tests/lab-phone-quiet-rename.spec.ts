@@ -38,20 +38,33 @@ test("renaming the selected quiet conversation does not oscillate auto-folding",
   });
   await page.reload();
   await page.evaluate(() => document.fonts.ready);
-  await page.getByTestId("navigation-open").click();
+  const menu = page.getByTestId("navigation-open");
+  await menu.click();
   const quiet = page.getByTestId("rail-quiet");
   const rows = quiet.locator('li[data-testid^="agent-item-"]');
   await expect(rows).toHaveCount(6);
   // Folding keeps the selected row. Renaming a row other than the first
   // makes it shorter than the expanded list's first (measured) row.
-  await rows.nth(1).getByRole("link").click();
-  await page.getByTestId("navigation-open").click();
-  await rows.nth(1).getByTestId("rail-rename-conversation").click();
+  const link = rows.nth(1).getByRole("link");
+  const id = await rows.nth(1).getAttribute("data-testid");
+  const href = await link.getAttribute("href");
+  if (!id || !href) throw new Error("Missing quiet conversation");
+  await link.click();
+  // Choosing a conversation closes the drawer: reopen it only after that,
+  // and find the conversation by its own id, not by its place in the list.
+  await expect(page).toHaveURL(new URL(href, page.url()).href);
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await menu.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await quiet.getByTestId(id).getByTestId("rail-rename-conversation").click();
   const name = quiet.getByTestId("conversation-name-field");
   await name.fill("A draft kept through folding");
   // Cross the threshold in both directions. The original implementation
-  // alternated its 40px row sample with the 34px editor and threw #185.
-  for (const height of [960, 924, 844, 1100, 924]) {
+  // alternated its 40px row sample with the 34px editor and threw #185, or
+  // froze the page, in a band about a dozen pixels high. Steps smaller than
+  // the band find it wherever the rail's layout has moved it.
+  const down = Array.from({ length: 33 }, (_, i) => 1100 - i * 8);
+  for (const height of [...down, 1100, 924]) {
     await page.setViewportSize({ width: 390, height });
     await page.evaluate(
       () =>
@@ -61,6 +74,9 @@ test("renaming the selected quiet conversation does not oscillate auto-folding",
     );
     expect(errors).toEqual([]);
     await expect(name).toHaveValue("A draft kept through folding");
+    // A resize, or the page arriving late, leaves the drawer open.
+    await expect(menu).toHaveAttribute("aria-expanded", "true");
+    await expect(name).toBeVisible();
   }
   await expect(quiet).toHaveAttribute("data-folded", "true");
   await expect(rows).toHaveCount(1);
