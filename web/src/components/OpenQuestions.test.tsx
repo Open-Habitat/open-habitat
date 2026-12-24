@@ -69,6 +69,27 @@ it("renders question text and options as plain text and routes only the selected
   expect(jump).toHaveBeenCalledOnce();
 });
 
+it("tells participants that only the owner answers a shared question", () => {
+  const question: PanelQuestion = {
+    id: "shared",
+    source: "agent",
+    text: "Which day?",
+    options: ["Monday", "Tuesday"],
+    page: { draft: "", changeDraft: vi.fn(), readOnly: true },
+  };
+  const view = render(<OpenQuestionsList questions={[question]} />);
+  fireEvent.click(view.getByTestId("open-question-details"));
+  expect(
+    view.getByRole("heading", {
+      name: "Vain keskustelun omistaja voi vastata",
+    }),
+  ).toBeTruthy();
+  expect(view.queryByRole("heading", { name: "Vastauksesi" })).toBeNull();
+  expect(view.getByText("Monday")).toBeTruthy();
+  expect(view.queryByTestId("open-question-choice")).toBeNull();
+  expect(view.queryByTestId("open-question-answer-input")).toBeNull();
+});
+
 it("uses Enter only for clarification and lets an input method keep it", () => {
   const ask = vi.fn();
   const send = vi.fn();

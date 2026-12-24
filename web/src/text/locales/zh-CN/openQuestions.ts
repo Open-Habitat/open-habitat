@@ -20,6 +20,7 @@ export default locale("zh-CN", openQuestionsText, {
   recommendationWas: (prior) => `推荐选项已更改。之前推荐：${prior}。`,
   withdrawn: "智能体已撤回问题。",
   yourAnswer: "你的回答",
+  ownerAnswers: "只有对话所有者可以回答",
   ownAnswer: "用自己的话回答",
   answerMeaning: "你正在作答。发送后将关闭这个待答问题。",
   sendAnswer: "发送回答",

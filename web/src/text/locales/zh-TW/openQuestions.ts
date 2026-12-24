@@ -20,6 +20,7 @@ export default locale("zh-TW", openQuestionsText, {
   recommendationWas: (prior) => `推薦選項已變更。先前推薦：${prior}。`,
   withdrawn: "代理已撤回問題。",
   yourAnswer: "你的回答",
+  ownerAnswers: "只有對話擁有者可以回答",
   ownAnswer: "用自己的話回答",
   answerMeaning: "你正在作答。送出後會關閉這個待答問題。",
   sendAnswer: "送出回答",

@@ -436,7 +436,7 @@ function QuestionPage({
         </div>
       ) : (
         <section className="ah-question-answers" ref={choices}>
-          <h3>{t.yourAnswer}</h3>
+          <h3>{page.readOnly ? t.ownerAnswers : t.yourAnswer}</h3>
           <PendingAnswer answer={question.pendingAnswer} />
           {question.pendingAnswer === undefined && page.offline && (
             <p role="status">{t.offline}</p>
