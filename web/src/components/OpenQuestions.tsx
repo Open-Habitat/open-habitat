@@ -19,6 +19,9 @@ export type PanelQuestion = {
   page?: {
     offers?: ReactNode;
     offline?: boolean;
+    working?: boolean;
+    draft: string;
+    changeDraft: (text: string) => void;
     details?: string;
     effects?: readonly string[];
     recommended?: number;
@@ -233,8 +236,7 @@ function QuestionPage({
   onBack: () => void;
 }) {
   const t = useText(openQuestionsText);
-  const [answering, setAnswering] = useState(false);
-  const [draft, setDraft] = useState("");
+  const [answering, setAnswering] = useState(() => !!question.page?.draft);
   const [checkQuestion, setCheckQuestion] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
@@ -277,7 +279,11 @@ function QuestionPage({
       )}
       <section className="ah-question-answers">
         <h3>{t.yourAnswer}</h3>
-        {page.offline && <p role="status">{t.offline}</p>}
+        {page.offline ? (
+          <p role="status">{t.offline}</p>
+        ) : (
+          page.working && <p role="status">{t.waitForTurn}</p>
+        )}
         <QuestionChoices question={question} />
         {!answering && !!question.options?.length && (
           <ControlButton
@@ -294,9 +300,9 @@ function QuestionPage({
               data-testid="open-question-answer-input"
               rows={3}
               label={t.answerMeaning}
-              value={draft}
+              value={page.draft}
               onChange={(text) => {
-                setDraft(text);
+                page.changeDraft(text);
                 setCheckQuestion(false);
               }}
             />
@@ -305,11 +311,12 @@ function QuestionPage({
               variant="primary"
               size="row"
               data-testid="open-question-send-answer"
-              isDisabled={!draft.trim() || !page.send}
+              isDisabled={!page.draft.trim() || !page.send}
               onPress={() => {
-                if (/[?？]$/.test(draft.trim()) && !checkQuestion)
+                const answer = page.draft.trim();
+                if (/[?？]$/.test(answer) && !checkQuestion)
                   setCheckQuestion(true);
-                else page.send?.(draft.trim());
+                else page.send?.(answer);
               }}
             >
               {checkQuestion ? t.sendAnyway : t.sendAnswer}

@@ -202,6 +202,25 @@ for (const width of [1440, 390]) {
       body: await page.screenshot(),
       contentType: "image/png",
     });
+    if (width === 1440) {
+      await page.request.get("/fixture/scenario?value=pi-visual-hold");
+      await page
+        .getByTestId("message-input")
+        .fill("Compare the archive sizes.");
+      await page.getByTestId("send").click();
+      await expect(
+        questionPage
+          .getByRole("status")
+          .filter({ hasText: /finishes its current turn/ }),
+      ).toBeVisible();
+      await expect(
+        questionPage.getByTestId("open-question-choice").first(),
+      ).toBeDisabled();
+      await page.request.get("/fixture/scenario?value=ready");
+      await expect(
+        questionPage.getByTestId("open-question-choice").first(),
+      ).toBeEnabled();
+    }
     if (width === 390) await page.getByTestId("slot-conversation").click();
     await pressHeaderRow(page, "explain");
     if (width === 390) {
@@ -230,12 +249,20 @@ for (const width of [1440, 390]) {
     ]);
     await expect(fileTab).toHaveURL(new RegExp(`/offer\\?id=${file}`));
     await fileTab.close();
+    await questionPage.getByTestId("open-question-own").click();
+    await questionPage
+      .getByTestId("open-question-answer-input")
+      .fill("Keep this draft for later.");
     await outputs.first().click();
     await expect(
       page.frameLocator('[data-testid="view-frame"]').locator("body"),
     ).toHaveAttribute("data-script", "yes");
     await page.getByTestId("slot-back").click();
     await expect(outputs).toHaveCount(2);
+    await detail.click();
+    await expect(
+      questionPage.getByTestId("open-question-answer-input"),
+    ).toHaveValue("Keep this draft for later.");
     expect(
       (await page.request.get(`/fixture/files-remove?id=${file}`)).status(),
     ).toBe(204);

@@ -1917,6 +1917,11 @@ function BrowserConversationContent({
   const spinoffs = useContext(SpinoffContext);
   const questionPages = useExperimentalFeature("open-question-pages");
   const questionsSlot = useQuestionsSlot();
+  const questionDraftScope = `${identity}:${id ?? ""}`;
+  const [questionDrafts, setQuestionDrafts] = useState<{
+    scope: string;
+    drafts: ReadonlyMap<string, string>;
+  }>();
   const questionText = useText(openQuestionsText);
   const panelQuestions: PanelQuestion[] = [];
   const liveQuestion =
@@ -1958,6 +1963,29 @@ function BrowserConversationContent({
               recommended: q.recommended,
               ready: q.ready,
               offline,
+              working: tellWorking,
+              draft:
+                questionDrafts?.scope === questionDraftScope
+                  ? (questionDrafts.drafts.get(q.entry_key) ?? "")
+                  : "",
+              changeDraft: (text) => {
+                if (!id) return;
+                setQuestionDrafts((old) => {
+                  const drafts = new Map(
+                    old?.scope === questionDraftScope ? old.drafts : undefined,
+                  );
+                  drafts.delete(q.entry_key);
+                  if (text) drafts.set(q.entry_key, text);
+                  // Keep drafts across changes of panel, but do not accumulate
+                  // text for every question this conversation ever had.
+                  while (drafts.size > 12) {
+                    const oldest = drafts.keys().next().value;
+                    if (oldest === undefined) break;
+                    drafts.delete(oldest);
+                  }
+                  return { scope: questionDraftScope, drafts };
+                });
+              },
               offers:
                 id &&
                 q.offers?.map((offer) => (
@@ -1967,21 +1995,21 @@ function BrowserConversationContent({
                     conversation={id}
                   />
                 )),
+              // A queued reply does not close the native question until Pi
+              // takes it. Don't leave a decisive button pressable in that gap.
               send:
                 id &&
+                csrf &&
                 controlled &&
                 !offline &&
                 !permission.open &&
                 !tellBlocked &&
+                !tellWorking &&
+                !held.waiting.length &&
                 !refusedHere &&
-                !keeps
-                  ? (answer) =>
-                      tell(
-                        answer,
-                        { entry_key: q.entry_key },
-                        undefined,
-                        "follow_up",
-                      )
+                !keeps &&
+                !outbox.length
+                  ? (answer) => tell(answer, { entry_key: q.entry_key })
                   : undefined,
             }
           : undefined,
