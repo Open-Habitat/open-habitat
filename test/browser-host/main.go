@@ -1872,7 +1872,7 @@ esac
 						http.Error(w, "fixture failed", 500)
 						return
 					}
-					if err := os.Remove(filepath.Join(tmp, "fakepi-visual-phase")); err != nil && !os.IsNotExist(err) {
+					if err := os.Remove(filepath.Join(tmp, visualPhaseFile)); err != nil && !os.IsNotExist(err) {
 						http.Error(w, "fixture failed", 500)
 						return
 					}
@@ -1945,12 +1945,23 @@ esac
 					current.Load().(*daemon.ConversationController).FixtureIdleStop(r.Context())
 				}
 				w.WriteHeader(204)
+			case "/fixture/pi-visual-fail":
+				if scenario.Load() != "pi-visual-hold" {
+					w.WriteHeader(http.StatusConflict)
+					return
+				}
+				if err := os.WriteFile(filepath.Join(tmp, visualPhaseFile), []byte(visualErrorPhase), 0600); err != nil {
+					http.Error(w, "fixture failed", 500)
+					return
+				}
+				w.WriteHeader(http.StatusNoContent)
+				return
 			case "/fixture/pi-visual-ready":
 				if !lab {
 					http.NotFound(w, r)
 					return
 				}
-				if _, err := os.Stat(filepath.Join(tmp, "fakepi-visual-phase")); err != nil {
+				if _, err := os.Stat(filepath.Join(tmp, visualPhaseFile)); err != nil {
 					w.WriteHeader(http.StatusConflict)
 					return
 				}

@@ -200,8 +200,11 @@ const sizes = [
   { width: 390, height: 844 },
 ];
 
-function tracePosition(page: Page, marker: { text: string; bubble?: boolean }) {
-  return page.evaluateHandle(({ text, bubble }) => {
+function tracePosition(
+  page: Page,
+  marker: { text: string; bubble?: boolean; replyText?: string },
+) {
+  return page.evaluateHandle(({ text, bubble, replyText }) => {
     const frames: {
       top: number;
       offer: boolean;
@@ -231,11 +234,10 @@ function tracePosition(page: Page, marker: { text: string; bubble?: boolean }) {
         const work = feed
           .querySelector(".ah-turn-working")
           ?.getBoundingClientRect();
-        const reply = [
+        const replyNode = [
           ...feed.querySelectorAll('[data-testid="stage-reply"] p'),
-        ]
-          .at(-1)
-          ?.getBoundingClientRect();
+        ].at(-1);
+        const reply = replyNode?.getBoundingClientRect();
         const viewport = feed.getBoundingClientRect();
         frames.push({
           top: target.getBoundingClientRect().top,
@@ -244,7 +246,14 @@ function tracePosition(page: Page, marker: { text: string; bubble?: boolean }) {
           viewportTop: viewport.top,
           scroll: feed.scrollTop,
           work: work?.height ?? 0,
-          workAfterReply: !!(work && reply && work.top >= reply.bottom),
+          workAfterReply: !!(
+            work &&
+            work.height > 0 &&
+            reply &&
+            reply.height > 0 &&
+            work.top >= reply.bottom &&
+            (replyText === undefined || replyNode?.textContent === replyText)
+          ),
           reply: reply?.top,
           transcript:
             feed.querySelector(".ah-feed")?.getBoundingClientRect().height ?? 0,
@@ -274,10 +283,12 @@ function tracePosition(page: Page, marker: { text: string; bubble?: boolean }) {
     };
     sample();
     raf = requestAnimationFrame(step);
-    return () => {
-      cancelAnimationFrame(raf);
-      clearTimeout(afterPaint);
-      sample();
+    return (stop = true) => {
+      if (stop) {
+        cancelAnimationFrame(raf);
+        clearTimeout(afterPaint);
+        sample();
+      }
       return frames;
     };
   }, marker);
@@ -607,10 +618,27 @@ for (const { viewport, profile } of sizes.flatMap((viewport) =>
       const trace = await tracePosition(page, {
         text: profile === "wake" ? "Earlier message" : prompt,
         bubble: true,
+        replyText: profile === "error" ? positionReply(profile) : undefined,
       });
       if (profile === "stopped") {
         await page.getByTestId("composer-stop").click();
         await expect(page.getByTestId("turn-stopped")).toBeVisible();
+      }
+      if (profile === "error") {
+        // Release the provider failure, but not the run's settlement, until
+        // the frame probe has measured the extra strip below the reply.
+        expect((await page.request.get("/fixture/pi-visual-fail")).ok()).toBe(
+          true,
+        );
+        await expect
+          .poll(
+            () =>
+              trace.evaluate((collect) =>
+                collect(false).some((f) => f.workAfterReply),
+              ),
+            { message: "the frame probe sees the work strip below the reply" },
+          )
+          .toBe(true);
       }
       await finish(page);
       if (profile === "tool rows")
@@ -646,13 +674,12 @@ for (const { viewport, profile } of sizes.flatMap((viewport) =>
           Math.max(...frames.map((f) => Math.abs(f.top - frames[0].top))),
         ).toBeLessThan(2);
       }
+      if (profile === "error") expect(frames[0].workAfterReply).toBe(false);
       if (profile === "wake" || profile === "queued") {
         const field = profile === "wake" ? "wakeChip" : "queued";
         expect(frames.some((f) => f[field])).toBe(true);
         expect(frames.at(-1)?.[field]).toBe(false);
       }
-      if (profile === "error")
-        expect(frames.some((f) => f.workAfterReply)).toBe(true);
       if (profile !== "stopped" && profile !== "tool rows") {
         expect(largestFall(frames)).toBeLessThan(2);
       }

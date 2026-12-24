@@ -938,7 +938,7 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		emit(map[string]any{"type": "agent_settled", "aborted": false})
 		return
 	}
-	holdVisual := func() bool { return s.holdVisual(run, visualHold) }
+	holdVisual := func() bool { return s.holdVisual(run, visualHold, "") }
 	if profile, ok := strings.CutPrefix(prompt, "Synthetic position check: "); ok {
 		s.positionReply(profile, run, visualHold, emit)
 		return
@@ -1146,7 +1146,7 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 	aborted := false
 	if visualHold {
 		// Hold before the tool result so the lab can capture the live row.
-		_ = os.WriteFile(filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-visual-phase"), []byte("tool-start"), 0600)
+		_ = os.WriteFile(filepath.Join(filepath.Dir(os.Getenv("HOME")), visualPhaseFile), []byte("tool-start"), 0600)
 		deadline := time.Now().Add(90 * time.Second)
 		advanced := false
 		for time.Now().Before(deadline) && !aborted {
@@ -1390,16 +1390,24 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 	}
 }
 
-// longRun is one native agent run of many model turns, each calling a tool,
-// as a long task with git and issue calls is: Pi starts the agent once, saves
-// each message as it ends, and settles only after the last answer. Its 130
-// turns, eight live frames each, outgrow the daemon's 1000-frame live tail once.
-func (s *fakeSession) holdVisual(run chan struct{}, enabled bool) bool {
+const (
+	visualPhaseFile  = "fakepi-visual-phase"
+	visualErrorPhase = "fail-reply"
+)
+
+func (s *fakeSession) holdVisual(run chan struct{}, enabled bool, releasePhase string) bool {
+	root := filepath.Dir(os.Getenv("HOME"))
 	deadline := time.Now().Add(30 * time.Second)
 	for enabled && time.Now().Before(deadline) {
-		current, _ := os.ReadFile(filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-scenario"))
+		current, _ := os.ReadFile(filepath.Join(root, "fakepi-scenario"))
 		if strings.TrimSpace(string(current)) != "pi-visual-hold" {
 			break
+		}
+		if releasePhase != "" {
+			phase, _ := os.ReadFile(filepath.Join(root, visualPhaseFile))
+			if string(phase) == releasePhase {
+				break
+			}
 		}
 		if s.pause(run, 30*time.Millisecond) {
 			return true
@@ -1435,7 +1443,11 @@ func (s *fakeSession) positionReply(profile string, run chan struct{}, hold bool
 		content = append(content, map[string]any{"type": "thinking", "thinking": thought})
 	}
 	emit(map[string]any{"type": "message_update", "assistantMessageEvent": map[string]any{"type": "text_delta", "contentIndex": len(content), "delta": text}})
-	aborted := s.holdVisual(run, hold)
+	releasePhase := ""
+	if profile == "error" {
+		releasePhase = visualErrorPhase
+	}
+	aborted := s.holdVisual(run, hold, releasePhase)
 	meta := map[string]any{"provider": "synthetic", "model": "fake-pi", "stopReason": "stop"}
 	if aborted {
 		meta["stopReason"], meta["errorMessage"] = "aborted", "Request was aborted"
@@ -1446,11 +1458,20 @@ func (s *fakeSession) positionReply(profile string, run chan struct{}, hold bool
 	entry := message("assistant", content, meta)
 	s.append(entry)
 	emit(map[string]any{"type": "message_end", "message": entry["message"]})
+	if profile == "error" && !aborted {
+		// Let the browser measure the failed message while the run is still
+		// active. Only the fixture controls the gap before native settlement.
+		s.holdVisual(run, hold, "")
+	}
 	emit(map[string]any{"type": "turn_end", "message": entry["message"]})
 	emit(map[string]any{"type": "agent_end", "willRetry": false})
 	// The RPC loop sends agent_settled after delivering any follow-up.
 }
 
+// longRun is one native agent run of many model turns, each calling a tool,
+// as a long task with git and issue calls is: Pi starts the agent once, saves
+// each message as it ends, and settles only after the last answer. Its 130
+// turns, eight live frames each, outgrow the daemon's 1000-frame live tail once.
 func (s *fakeSession) longRun(run chan struct{}, emit func(any), interval time.Duration) {
 	for n := 0; n < 130; n++ {
 		if s.pause(run, interval) {
