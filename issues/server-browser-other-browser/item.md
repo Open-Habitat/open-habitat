@@ -3,7 +3,7 @@ created: 2026-12-24
 updated: 2026-12-24
 type: task
 reporter: jari
-status: open
+status: testing
 priority: normal
 preparation: ready
 provenance: maintainer
