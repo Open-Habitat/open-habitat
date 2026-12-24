@@ -259,7 +259,7 @@ describe("agent resources", () => {
     expect(r.connections).toBe(3);
 
     const paused = buildResources(
-      list({}),
+      list({ accounts: [] }),
       [],
       {
         ...machines,
