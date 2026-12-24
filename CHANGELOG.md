@@ -33,6 +33,9 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- Simplified and Traditional Chinese are set for Chinese reading: a line no longer ends in a single character, punctuation leaves no gap inside a sentence, the narrow sidebar labels break between words, and names such as GitHub keep their own letters in section titles. Several wordings that did not fit their place are corrected.
+- On a phone, the two buttons of the "What is on the screen?" card stay together instead of leaving the close button alone on its own row.
+- After changing the interface language, an open worker's conversation and the captions inside replies follow at once.
 - A person without an AI account can open what others on the server have shared with them. Onboarding shows what was shared one press away and says that setup is needed for talking with an agent; the address of a shared output opens it directly, also after signing in. Shared conversations can be read, joined and written in the same way. A site text that new people must acknowledge comes first.
 - Conversation text stays in place when a status row above the message field closes on its own, including after an answer, a queued follow-up, or a scheduled wake.
 - A new first sync of Google Drive, Dropbox, OneDrive or SharePoint no longer overwrites earlier backups of local files; Settings → Integrations tells you where to find them.
@@ -61,7 +64,7 @@ it carries. To upgrade, deliver the successor release and change only
 - When handing off a conversation with Jatkumo, you can choose a different model for the continuation. The original model is still the default.
 
 - **Experiment: Protected Microsoft connection.** Sign in to Microsoft 365 without the agent seeing the sign-in, and choose what the agent may do. In this release it can find SharePoint files and download them, read and search mail, and write drafts; it cannot send. Each of these is its own choice, everything starts blocked, a change takes effect immediately, and a blocked call in a conversation links to the setting. An administrator must first approve the organization as the operator guide describes. Existing Microsoft connections do not change.
-- Choose 简体中文 (Simplified Chinese) or 繁體中文 (Traditional Chinese, Taiwanese vocabulary) in Settings › Appearance, or use a browser in that language with System selected. Browsers set to Hong Kong or Macao Chinese get 繁體中文. Both translations are marked Beta pending native-speaker review. Text is set for Chinese reading: lines do not end in a single character, full-width punctuation carries no extra space, and names such as GitHub keep their own letters in section titles.
+- Choose 简体中文 (Simplified Chinese) or 繁體中文 (Traditional Chinese, Taiwanese vocabulary) in Settings › Appearance, or use a browser in that language with System selected. Browsers set to Hong Kong or Macao Chinese get 繁體中文. Both translations are marked Beta pending native-speaker review.
 - **Experiment: Site API keys.** A key can have a daily request limit: a default per key and a person's own where it differs. A call over the limit is refused on the server with HTTP 429 before it reaches the service, and a limit of 0 takes the service away from the person. Settings › Server shows a Limits table of people and keys with today's use, where an administrator changes the limits. Counts are kept for 30 days.
 - **Experiment: Site API keys.** Settings › Server gains a Report of the last 7 or 30 days: requests and refusals at the limit by key and by person, the days a service refused a key, and the keys that have stopped working, with a way from each refusal to that person's limit. Everyone with the experiment on sees their own use and daily limit in Settings › Usage › Server services, and a notice above the composer while a daily limit is reached. An administrator's bell says when a key has stopped working: after the service has kept refusing agents' calls with it and the server's own test of the stored key is refused as well. Reaching a daily limit never rings the bell.
 - **Experiment: Rules settings page.** Administrators can see the source of each enforced site rule, preview a change, and save or reset an unlocked rule. The page is off by default.
@@ -96,10 +99,6 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
-- Finishing a direct reply no longer drops the sent message when the work strip disappears.
-- Closing the offer to open another waiting conversation no longer pushes the conversation text down.
-- On a phone, the two buttons of the "What is on the screen?" card stay together instead of leaving the close button alone on its own row.
-- After changing the interface language, an open worker's conversation and the captions inside replies follow at once.
 - A message sent right after opening a resting conversation is no longer refused with a notice that Habitat could not make sure the conversation is not being written elsewhere.
 - Opening Settings › Storage, or measuring again there, no longer kills an agent that is working. The same fault could end a terminal, the editor, the server browser or a sign-in in progress.
 - On a phone, a menu opened right after choosing a conversation stays open when the conversation appears, and a name being edited there is no longer hidden. Going back before the chosen page has appeared closes the menu.
