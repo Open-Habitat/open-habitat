@@ -54,9 +54,10 @@ A dormant person's supervisor can still write. Resolve old pending gates with
 their original owner **before** switching, even for an urgent fix. Show each
 blocker and the exact retry command. The agent uses the recorded owner with
 approval covering that person's work; native gates run as the bound UID.
-A populated schema-3 home needs the pinned 0.29.1 writer to
-admit format 4 before the target admits 5. Preserve original writers, links and
-paths through pruning; never copy runs. Defer only a new admission with proven
+For the direct switch, have the target Taskfleet survey and apply the same
+`run upgrade-home` plan. A qualified schema-3 home goes directly to 5; a home
+that already has format 4 keeps its writer. Preserve original writers, links
+and paths through pruning; never copy runs. Defer only a new admission with proven
 continuity, a durable block on new launches and a retry receipt. Tell both the
 person and agent; retry under the selected owner without another outage.
 Waiting for login instead could strand workers or admit incompatible writes.

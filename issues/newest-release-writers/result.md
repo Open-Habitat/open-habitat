@@ -1,0 +1,24 @@
+# Native home admission in the direct-switch trial
+
+**Trial only.** No release pins, installed binaries, services or homes changed. The shipped upgrade path is unchanged. The earlier callback prototype and its published-binary trials are preserved in git; its compatibility archive and callback proof are not inputs to this switch.
+
+## What changed
+
+- The switch approval binds the installed account/home identities, original writer inventory and target digest. Habitat gives the bound account one immutable v1 plan. It uses `run upgrade-home --dry-run --json` while serving, then `run upgrade-home --json` during maintenance. The same bytes and native operation ID survive both a lost reply and an installer restart. There is no Habitat-selected intermediate writer, activation callback or replay of run records.
+- Only `done` permits a managed launch. The installer records that result per home; a refusal includes the original immutable owner's `host upgrade` retry. A lost reply can leave that home pending while other homes open, but only after native readback proves continuity and the installer proves the per-home guard is in force. Unknown or missing continuity keeps the site fenced. The selected owner can retry without another outage, and pending admission still blocks a new switch if a later operation replaced the active journal pointer.
+- Pruning conservatively keeps all authenticated inventory paths, including both names of a retained link and its target, even when output was lost. Keep the recorded generations as well. A home reply cannot authorize pruning or add untrusted paths to the installer inventory.
+
+## Evidence and limits
+
+- The prior experiment proved original work could continue across the published gates and identified the callback's unrecoverable gap before its proof write. Taskfleet ADR 0008 and its published 0.28.1, 0.29.1, 0.33.0 and 0.34.0 matrix supersede that gate sequence. Its repeat uses a durable native operation, not a Habitat guess about the inhibit owner.
+- A release-mode Taskfleet build from `90a568d1` in scratch exercised the native crash matrix on amd64: 21 cases passed in the full invocation, including SIGKILL around publication. Its live-worker/resident case initially exceeded the Unix socket path limit; it passed alone with shorter scratch. This is native test evidence, not an installed Habitat rehearsal or a new arm64 hardware result.
+- The tagged Habitat fixture runs the scratch target and released predecessors with isolated synthetic homes and a test user-manager stub. It compares plan bytes and original event bytes, checks direct 3 → 5 without an intermediate 4 store, verifies an already-selected 5 and an empty 4, and discards a real success reply before the same-plan retry. The site driver exercises refusal before an outage, a late census change under the fence, missing continuity or guard evidence, per-home denial, retry and pruning. Actual broker bindings, all installed launcher routes, person-facing delivery and reboot remain installed trial obligations in @newest-release-cutover. The displayed owner command is for that installed tagged driver, not the current named-source binary.
+
+- Independent review found two retry deadlocks (before acceptance and after a later journal operation), a grant durability gap, a pruning gap in a build without the trial, and re-fencing after durable acceptance. The trial distinguishes accepted recovery from a still-closed switch, syncs its grant directory, retries historical selected-owner receipts, and refuses untagged collection over trial receipts. Already-published older binaries lack that refusal and must not prune a trial installation.
+
+## Decisions for later review
+
+- Ask Taskfleet to classify and verify actual home routes rather than infer them from the highest schema, event presence, or a stale successful survey. A qualified root-owned artifact inventory and an installer mount/account check are prerequisites, not evidence that a home is already admitted.
+- Keep an installer admission result because the native selection can finish without Habitat receiving `done`. Re-survey current continuity before reopening with a pending home; do not make a native refusal disappear by treating the old path as current or by removing a marker.
+- Keep the entire trusted inventory through the trial instead of reclaiming stale entries from cached replies. The alternative saves disk but cannot account for dependencies when a reply is lost. No release-time helper pin is needed for a direct, authenticated schema-3 home.
+- If a broker binding appears between preview and closure, do not add it to the old approval or freeze broker membership. The trial detects the drift before publishing selectors. The installed driver must reopen the verified unchanged source and ask for a fresh preview; the current fixture stops under the fence because it cannot re-establish real source service.

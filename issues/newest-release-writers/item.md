@@ -22,10 +22,10 @@ lane_seq: 4
 
 ADR 0053 · 2½–4 days engineering time. See @newest-release-and-doctor.
 
-The current router cannot admit a populated unpartitioned schema-3 home directly. A supervisor may write before the next login. Qualify native admission inside the default-off path, not a Habitat record converter.
+A supervisor may write before the next login. Use Taskfleet's `run upgrade-home` in the default-off direct switch. Habitat supplies the authenticated installation inventory; Taskfleet owns format selection and recovery.
 
 ## Acceptance Criteria
 
-- [ ] Package pinned 0.29.1 for both platforms. Keep verified original writer and launcher paths through pruning, including provisioned empty 4. Install missing helper outside rotating payloads, never redirect retained links or execute a home-selected binary as root.
-- [ ] Under native locks as each broker-bound UID, distinguish empty, populated 3, 4 and 5. Exercise 3 via 4 to 5, policy readback, nullable replies, interrupted callbacks and repeated admission. Never copy runs or clear an unknown inhibit. Test late binding and two mixed homes.
-- [ ] Identify each old blocker and exact retry command. Finish older pending receipts under their owner with approval covering the affected work before the site edit. Demonstrate real continuation and new-run placement on both architectures. Defer only with durable per-home launch block, working old writers and matching retry proof. Show both audiences the restriction, retry without outage and prevent the next switch until resolved. Lost continuity blocks opening. The doctor trial proves selected routing bytes but does not migrate or qualify mutable home state after a direct switch; connect target-native routing and per-home continuity evidence to the direct acceptance gate here.
+- [ ] Survey every bound home while serving. Use the same UID, canonical home, authenticated paths and plan bytes for preview and the owner’s apply or retry. Report refusals before outage; finish older pending receipts with their original owner before switching. Never copy runs, change retained links or clear an unknown inhibit.
+- [ ] Require native `done` for launches, and keep every required original launcher, link and target through pruning. Defer a pending home only with verified continuity and a durable per-home denial. Show the exact owner retry to both audiences, finish without another outage, and refuse a second switch over pending work. Lost continuity keeps entry closed.
+- [ ] Exercise the released writer shapes and an unreleased scratch target in isolation. Leave real distinct-UID, reboot and installed routing proof to @newest-release-cutover.
