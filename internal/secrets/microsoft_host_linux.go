@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 // MicrosoftHost holds the person's protected Microsoft connections (ADR
@@ -28,7 +30,8 @@ type MicrosoftHost struct {
 	msal  microsoftMSAL
 	graph microsoftGraph
 	// paused reads the site's rule at each use; nil where there is none.
-	paused func() bool
+	paused  func() bool
+	ceiling func() siterules.MicrosoftLevel
 
 	// change serializes sign-in installs, policy changes and disconnects.
 	change sync.Mutex
@@ -83,6 +86,7 @@ type microsoftConnection struct {
 type microsoftLease struct {
 	c      *microsoftConnection
 	op     *microsoftOperation
+	rule   func(string) error
 	cancel context.CancelFunc
 }
 
@@ -92,6 +96,9 @@ func (l *microsoftLease) refusal() error {
 	if l.op.writes() {
 		return errMicrosoftOutcome
 	}
+	if err := l.rule(l.op.need); err != nil {
+		return err
+	}
 	return errMicrosoftNotAllowed
 }
 
@@ -100,7 +107,7 @@ func (l *microsoftLease) refusal() error {
 func (l *microsoftLease) valid() bool {
 	l.c.mu.Lock()
 	defer l.c.mu.Unlock()
-	return !l.c.blocked && !l.c.closed
+	return !l.c.blocked && !l.c.closed && l.rule(l.op.need) == nil
 }
 
 func (l *microsoftLease) release() {
@@ -144,6 +151,7 @@ var (
 
 // Why a sign-in failed, for Settings. Microsoft's own text never crosses.
 const (
+	MicrosoftSignInSiteLimit   = "site_limit"
 	MicrosoftSignInExpired     = "expired"
 	MicrosoftSignInApplication = "application"
 	MicrosoftSignInMismatch    = "account_mismatch"
@@ -223,6 +231,9 @@ func (h *MicrosoftHost) begin(session, tenant, client, redirect string) (flow, c
 	if !validSession(session) || !microsoftGUID.MatchString(tenant) || !microsoftGUID.MatchString(client) || !microsoftRedirect.MatchString(redirect) {
 		return "", "", "", ErrRefused
 	}
+	if err := h.ruleFor(""); err != nil {
+		return "", "", "", err
+	}
 	secret := func() string {
 		b := make([]byte, 32)
 		_, _ = rand.Read(b)
@@ -263,6 +274,9 @@ func (h *MicrosoftHost) complete(ctx context.Context, session, flow, code string
 	if !ok || f.session != session || !f.expires.After(time.Now()) {
 		return microsoftSignInError(MicrosoftSignInExpired)
 	}
+	if err := h.ruleFor(""); err != nil {
+		return microsoftSignInError(MicrosoftSignInSiteLimit)
+	}
 	if !h.starting() {
 		return microsoftSignInError(MicrosoftSignInUnavailable)
 	}
@@ -287,8 +301,10 @@ func (h *MicrosoftHost) complete(ctx context.Context, session, flow, code string
 	if !ok {
 		return microsoftSignInError(MicrosoftSignInFailed)
 	}
-	address, err := h.graph.me(ctx, microsoftAuthority{pin: token.identity, effectiveTenant: f.tenant, client: f.client}, token)
+	address, err := h.graph.me(ctx, microsoftAuthority{pin: token.identity, effectiveTenant: f.tenant, client: f.client, rule: h.ruleFor}, token)
 	switch {
+	case errors.Is(err, errMicrosoftSiteLimit), errors.Is(err, errMicrosoftPaused):
+		return microsoftSignInError(MicrosoftSignInSiteLimit)
 	case errors.Is(err, errMicrosoftReadRefused):
 		return microsoftSignInError(MicrosoftSignInMismatch)
 	case err != nil:
@@ -303,6 +319,9 @@ func (h *MicrosoftHost) complete(ctx context.Context, session, flow, code string
 	// leave a login behind.
 	if ctx.Err() != nil {
 		return microsoftSignInError(MicrosoftSignInExpired)
+	}
+	if h.ruleFor("") != nil {
+		return microsoftSignInError(MicrosoftSignInSiteLimit)
 	}
 	h.mu.Lock()
 	disconnected, full := h.gone[rec.ID] > f.step, len(h.conns) >= maxMicrosoftConns
@@ -452,6 +471,9 @@ type microsoftAdmission struct {
 
 // admit runs before a token, the gateway or a reference is touched.
 func (h *MicrosoftHost) admit(id string, op *microsoftOperation) (microsoftAdmission, error) {
+	if err := h.ruleFor(op.need); err != nil {
+		return microsoftAdmission{}, err
+	}
 	c := h.connection(id)
 	if c == nil {
 		return microsoftAdmission{}, errMicrosoftUnknown
@@ -505,6 +527,9 @@ func (c *microsoftConnection) permittedLocked(op *microsoftOperation) error {
 // success the caller holds the lease and releases it once it has answered.
 func (h *MicrosoftHost) dispatch(ctx context.Context, a microsoftAdmission, op *microsoftOperation, call func(context.Context, microsoftAuthority, microsoftToken) error) (*microsoftLease, error) {
 	c := a.c
+	if err := h.ruleFor(op.need); err != nil {
+		return nil, err
+	}
 	token, err := h.token(ctx, c)
 	if err != nil {
 		return nil, err
@@ -514,7 +539,7 @@ func (h *MicrosoftHost) dispatch(ctx context.Context, a microsoftAdmission, op *
 		return nil, errMicrosoftUnavailable
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	lease := &microsoftLease{c: c, op: op, cancel: cancel}
+	lease := &microsoftLease{c: c, op: op, rule: h.ruleFor, cancel: cancel}
 	c.mu.Lock()
 	err = c.permittedLocked(op)
 	if err == nil && c.rec.Generation != a.generation {
@@ -525,7 +550,7 @@ func (h *MicrosoftHost) dispatch(ctx context.Context, a microsoftAdmission, op *
 		cancel()
 		return nil, err
 	}
-	authority := microsoftAuthority{pin: c.rec.identity(), effectiveTenant: token.identity.Tenant, client: client, allowed: slices.Clone(c.rec.Allowed)}
+	authority := microsoftAuthority{pin: c.rec.identity(), effectiveTenant: token.identity.Tenant, client: client, allowed: slices.Clone(c.rec.Allowed), rule: h.ruleFor}
 	c.inflight[lease] = struct{}{}
 	c.mu.Unlock()
 
@@ -537,6 +562,8 @@ func (h *MicrosoftHost) dispatch(ctx context.Context, a microsoftAdmission, op *
 		err = lease.refusal()
 	case errors.Is(err, errMicrosoftOutcome):
 		// Said even after the switch went off: the draft may exist.
+	case errors.Is(err, errMicrosoftSiteLimit), errors.Is(err, errMicrosoftPaused):
+		// No dispatch took place for the refused request.
 	case !lease.valid(), errors.Is(err, errMicrosoftReadRefused):
 		err = errMicrosoftNotAllowed
 	case microsoftUseStatus(err) == 0:

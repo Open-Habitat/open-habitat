@@ -47,7 +47,8 @@
             "else": {"required": ["tenant_id", "address", "generation"]}
           }
         },
-        "sign_in": {"enum": ["connected", "declined", "expired", "application", "account_mismatch", "unavailable", "failed"]}
+        "microsoft_max_level": {"description": "The site ceiling on mediated operations, omitted at Full. The connection's own choices are kept. Off also stops sign-in.", "enum": ["nosend", "drafts", "read", "off"]},
+        "sign_in": {"enum": ["site_limit", "connected", "declined", "expired", "application", "account_mismatch", "unavailable", "failed"]}
       }
     },
     "location": {

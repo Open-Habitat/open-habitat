@@ -56,5 +56,6 @@ func microsoftPinFixtureConfig(c integrations.Config, repoRoot string) integrati
 	c.Tools["microsoft-native"] = adapter
 	c.Tools["ms-365-mcp-server"] = adapter
 	c.Microsoft = &integrations.MicrosoftApp{ClientID: pinFixtureClient, TenantID: pinFixtureTenant}
+	c.MicrosoftRead = &integrations.MicrosoftApp{ClientID: "00000000-0000-4000-8000-0000000000bb", TenantID: pinFixtureTenant}
 	return c
 }

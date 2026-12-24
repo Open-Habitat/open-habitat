@@ -12,16 +12,26 @@ import (
 	"testing"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"golang.org/x/sys/unix"
 )
 
 func TestMicrosoftPinCatalogRestartAndRemoval(t *testing.T) {
-	for _, name := range []string{"restart", "changed-copy-restart", "remove-account", "stop-keep", "stop-remove", "stop-keep-restart", "stop-remove-restart", "stop-disconnect", "stop-readback", "poll-readback", "site-rule"} {
+	for _, name := range []string{"restart", "changed-copy-restart", "remove-account", "stop-keep", "stop-remove", "stop-keep-restart", "stop-remove-restart", "stop-disconnect", "stop-readback", "poll-readback", "site-rule", "site-ceiling"} {
 		remove := name == "remove-account"
 		t.Run(name, func(t *testing.T) {
 			env := microsoftEnv(t)
 			var paused atomic.Bool
-			env.PinsPaused = paused.Load
+			if name == "site-ceiling" {
+				env.MicrosoftCeiling = func() siterules.MicrosoftLevel {
+					if paused.Load() {
+						return siterules.MicrosoftRead
+					}
+					return siterules.MicrosoftFull
+				}
+			} else {
+				env.PinsPaused = paused.Load
+			}
 			const address = "person@example.test"
 			m := syntheticMicrosoft(t, address, "")
 			login := msLogin(t, m, env, "")
@@ -130,8 +140,8 @@ esac
 			if err := c.startMicrosoftPin(t.Context(), q); !errors.Is(err, unix.EWOULDBLOCK) {
 				t.Fatal("a second job obtained the state lease", err)
 			}
-			if name == "site-rule" {
-				microsoftPinUnderRule(t, c, env, key, q, &paused)
+			if name == "site-rule" || name == "site-ceiling" {
+				microsoftPinUnderRule(t, c, env, key, q, &paused, name == "site-ceiling")
 				return
 			}
 			var stateName = microsoftPinConfirmed

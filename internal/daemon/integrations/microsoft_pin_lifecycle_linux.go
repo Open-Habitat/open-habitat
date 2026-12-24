@@ -218,7 +218,7 @@ func (c *Catalog) startMicrosoftPinLocked(ctx context.Context, q microsoftPinQuo
 	if !ok || c.stopping || c.pinContext == nil || c.pinContext.Err() != nil || !validMicrosoftName(q.key) || !c.pinPolicy.configured() {
 		return errMicrosoftPinBinding
 	}
-	if c.env.pinsPaused() {
+	if c.env.pinsPaused() || microsoftRulePauses(c.env, q.key) {
 		return errMicrosoftPinPaused
 	}
 	if err := ctx.Err(); err != nil {
@@ -326,7 +326,7 @@ func (c *Catalog) launchMicrosoftPin(m *microsoft, account string, confirmed mic
 
 func (c *Catalog) launchMicrosoftPinJob(m *microsoft, account string, confirmed microsoftPinConfirmation, home, state int, readBack bool) {
 	ctx, cancel := context.WithCancel(c.pinContext)
-	job := &microsoftPinJob{cancel: cancel, done: make(chan struct{}), copied: make(chan struct{}), paused: c.env.pinsPaused}
+	job := &microsoftPinJob{cancel: cancel, done: make(chan struct{}), copied: make(chan struct{}), paused: func() bool { return c.env.pinsPaused() || microsoftRulePauses(c.env, account) }}
 	if c.pinJobs == nil {
 		c.pinJobs = make(map[string]*microsoftPinJob)
 	}
@@ -385,7 +385,7 @@ func (c *Catalog) launchMicrosoftPinJob(m *microsoft, account string, confirmed 
 			}
 			if job.err == nil || ctx.Err() != nil || errors.Is(job.err, errMicrosoftPinCreateUncertain) ||
 				(!errors.Is(job.err, errMicrosoftPinIncomplete) && !errors.Is(job.err, context.DeadlineExceeded)) {
-				if mode == "" && job.err != nil && ctx.Err() == nil {
+				if mode == "" && job.err != nil && ctx.Err() == nil && !errors.Is(job.err, errMicrosoftPinPaused) {
 					job.err = errors.Join(job.err, microsoftPinSaveCopyIssue(state, microsoftPinStatusIssue(job.err)))
 				}
 				return
@@ -441,6 +441,10 @@ func (c *Catalog) resumeMicrosoftPin(m *microsoft, account string) {
 		c.pinsHeld = true
 		return
 	}
+	if c.pinPolicy.configured() && microsoftRulePauses(c.env, account) {
+		c.holdMicrosoftPin(account)
+		return
+	}
 	if !c.pinPolicy.configured() || !validMicrosoftName(account) || c.stopping || c.pinContext == nil || c.pinContext.Err() != nil || c.pinJobs[account] != nil {
 		return
 	}
@@ -477,6 +481,7 @@ func (c *Catalog) fenceMicrosoftPin(account string, retire bool) (func(), error)
 	if !c.pinPolicy.configured() || !validMicrosoftName(account) {
 		return noop, nil
 	}
+	delete(c.pinRuleHeld, account)
 	delete(c.pinNavigation, account)
 	delete(c.pinChoices, account)
 	c.fenceMicrosoftFetch(account)

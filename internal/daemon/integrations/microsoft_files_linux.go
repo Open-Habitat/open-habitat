@@ -559,7 +559,7 @@ func microsoftParseRoots(data []byte, key string) ([]microsoftRemote, []string, 
 }
 func microsoftCommand(env Env, address string, args ...string) (Command, bool) {
 	tool, ok := env.Tool("rclone")
-	if !ok || !validMicrosoftAccount(address) {
+	if !ok || !validMicrosoftAccount(address) || microsoftRulePauses(env, address) {
 		return Command{}, false
 	}
 	remotes, err := microsoftRemotes(env, address)
@@ -671,6 +671,9 @@ func (m *microsoft) restartPasses(ctx context.Context, env Env, address string, 
 // microsoftInitialPass is one library's explicitly chosen first pass: a
 // cloud-preferred union whose differing local files go to the backup directory.
 func microsoftInitialPass(ctx context.Context, env Env, address string, r microsoftRemote) error {
+	if microsoftRulePauses(env, address) {
+		return microsoftRuleFailure
+	}
 	backup := ".local/share/rclone/microsoft-backups/" + address + "/" + r.Name
 	if !r.Writable {
 		fd, err := openHomeDir(env.Home, true, splitPath(r.Directory)...)
@@ -782,7 +785,11 @@ func (m *microsoft) SyncCommand(env Env, address string) (Command, bool) {
 	if len(passes) == 0 {
 		return Command{}, false
 	}
-	return syncLoop(passes), true
+	cmd := syncLoop(passes)
+	if env.MicrosoftCeiling != nil {
+		cmd.microsoftPasses = passes
+	}
+	return cmd, true
 }
 
 // microsoftKept reports whether a root keeps its place in the account's

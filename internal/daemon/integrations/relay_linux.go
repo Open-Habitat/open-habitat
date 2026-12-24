@@ -736,7 +736,7 @@ func (c *Catalog) driveLogin(ctx context.Context, e LoginEntry, a *attempt) {
 		}
 		c.write.Unlock()
 		if err != nil {
-			if !errors.Is(err, FinalSyncFailed) {
+			if !errors.Is(err, FinalSyncFailed) && !errors.Is(err, microsoftRuleFailure) {
 				err = ToolFailed
 			}
 			c.failAttempt(a, loginPhaseError{phase: "native_commit", err: err})

@@ -86,11 +86,12 @@ type microsoftConnection struct {
 }
 
 type microsoftView struct {
-	SchemaVersion int                     `json:"schema_version"`
-	Available     bool                    `json:"available"`
-	Organisations []microsoftOrganisation `json:"organisations"`
-	Connections   []microsoftConnection   `json:"connections"`
-	SignIn        string                  `json:"sign_in,omitempty"`
+	SchemaVersion int                      `json:"schema_version"`
+	Available     bool                     `json:"available"`
+	Organisations []microsoftOrganisation  `json:"organisations"`
+	Connections   []microsoftConnection    `json:"connections"`
+	SignIn        string                   `json:"sign_in,omitempty"`
+	MaxLevel      siterules.MicrosoftLevel `json:"microsoft_max_level,omitempty"`
 }
 
 type microsoftSettingsRequest struct {
@@ -98,6 +99,13 @@ type microsoftSettingsRequest struct {
 	Connection *string   `json:"connection"`
 	Generation *string   `json:"generation"`
 	Allowed    *[]string `json:"allowed"`
+}
+
+func (a *Auth) microsoftCeiling() siterules.MicrosoftLevel {
+	if p, ok := a.broker.(siteRuleSnapshots); ok {
+		return siterules.MicrosoftCeiling(p.ReadSiteRulesSnapshot())
+	}
+	return siterules.MicrosoftFull
 }
 
 func (a *Auth) microsoftRoutes(mux *http.ServeMux) {
@@ -171,7 +179,7 @@ func (a *Auth) microsoftSettings() http.HandlerFunc {
 		c := secrets.MicrosoftCall{Operation: op}
 		switch op {
 		case "connect":
-			if !a.experiments().Allows(microsoftProtectedExperiment) {
+			if !a.experiments().Allows(microsoftProtectedExperiment) || !a.microsoftCeiling().Allows(siterules.MicrosoftRead) {
 				safe(w, http.StatusConflict, siterules.CapabilityOff)
 				return
 			}
@@ -214,7 +222,14 @@ func (a *Auth) microsoftSettings() http.HandlerFunc {
 			writeJSON(w, map[string]any{"schema_version": 1, "location": microsoftAuthorizeURL(c, state, reply)})
 			return
 		}
-		writeJSON(w, a.microsoft.view(apps, reply, s.id, a.now()))
+		view := a.microsoft.view(apps, reply, s.id, a.now())
+		if limit := a.microsoftCeiling(); limit != siterules.MicrosoftFull {
+			view.MaxLevel = limit
+			if !limit.Allows(siterules.MicrosoftRead) {
+				view.Available, view.Organisations = false, []microsoftOrganisation{}
+			}
+		}
+		writeJSON(w, view)
 	}
 }
 
@@ -358,6 +373,10 @@ func (a *Auth) microsoftCallback() http.HandlerFunc {
 		}
 		if !a.experiments().Allows(microsoftProtectedExperiment) {
 			finish(secrets.MicrosoftSignInUnavailable)
+			return
+		}
+		if !a.microsoftCeiling().Allows(siterules.MicrosoftRead) {
+			finish(secrets.MicrosoftSignInSiteLimit)
 			return
 		}
 		reply, err := a.microsoft.call(ctx, s.identity.Username, s.identity.UID, secrets.MicrosoftCall{Operation: "complete", Session: messagingSession(s), Flow: p.flow, Code: q.Get("code")})

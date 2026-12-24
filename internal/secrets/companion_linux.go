@@ -29,6 +29,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"golang.org/x/sys/unix"
 )
 
@@ -356,7 +357,7 @@ func pinnedPersonUID(person, pin string) (int, error) {
 }
 
 // Run serves the gateway control protocol on the single inherited listener.
-func Run(ctx context.Context, person string, microsoftPaused func() bool) error {
+func Run(ctx context.Context, person string, microsoftPaused func() bool, microsoftCeiling func() siterules.MicrosoftLevel) error {
 	// Native programs write the caches; nothing the companion or they
 	// create is for anyone else, whatever umask the unit gave.
 	unix.Umask(0o077)
@@ -409,6 +410,7 @@ func Run(ctx context.Context, person string, microsoftPaused func() bool) error 
 		return Serve(ctx, ln, c, Handler(c, messaging, nil))
 	}
 	microsoft.paused = microsoftPaused
+	microsoft.ceiling = microsoftCeiling
 	// A stopping companion still stores a rotation Microsoft has answered.
 	defer func() {
 		cancel()

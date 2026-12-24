@@ -11,6 +11,7 @@ package integrations
 
 import (
 	"github.com/open-habitat/open-habitat/internal/msmcp"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 
 	"context"
 	"encoding/json"
@@ -168,6 +169,8 @@ type Env struct {
 	// MailAccounts reads the site's mail_accounts rule at each use; nil is a
 	// site without rules.
 	MailAccounts func() bool
+	// MicrosoftCeiling reads the applied site limit; nil uses the default.
+	MicrosoftCeiling func() siterules.MicrosoftLevel
 	// PinsPaused reports a site rule that leaves the folder experiment out.
 	PinsPaused func() bool
 	// FixtureTools admits tools that root does not own. Only same-UID tests
@@ -318,7 +321,8 @@ type Command struct {
 	Env  []string
 	// Passes names the working directories of a syncLoop's passes in the
 	// order of its stderr markers; empty for any other command.
-	Passes []string
+	Passes          []string
+	microsoftPasses []syncPass // run individually so the site rule is read before each pass
 }
 
 // SyncEntry keeps an account's files in a directory under ~/cloud with a
@@ -640,9 +644,10 @@ type Catalog struct {
 
 	// write serializes everything that changes the tools' files, the skill
 	// and the supervised set, so a removal cannot race a login completing.
-	write      sync.Mutex
-	mailPaused bool // guarded by write; the rule the skill was last written under
-	stopping   bool // guarded by write; shutdown must not restart retained clients
+	write          sync.Mutex
+	mailPaused     bool                     // guarded by write; the rule the skill was last written under
+	microsoftLimit siterules.MicrosoftLevel // last reconciled ceiling, guarded by write
+	stopping       bool                     // guarded by write; shutdown must not restart retained clients
 	// background counts Start's work and the login drivers, which Stop
 	// waits for; cancelStart ends Start's context.
 	background  sync.WaitGroup
@@ -678,7 +683,8 @@ type Catalog struct {
 	pinPolicy     microsoftPinQuotaPolicy
 	pinContext    context.Context
 	pinJobs       map[string]*microsoftPinJob
-	pinsHeld      bool // a site rule paused them
+	pinsHeld      bool            // the experiment rule paused them
+	pinRuleHeld   map[string]bool // accounts waiting for the Microsoft ceiling
 	pinFetches    map[string]*microsoftFetchJob
 	pinChoices    map[string]*microsoftPinChoices
 	pinNavigation map[string]*microsoftPinNavigation
@@ -841,7 +847,7 @@ func (c *Catalog) Start(ctx context.Context) {
 			c.resumeMicrosoftPins(ctx, serving)
 		}()
 	}
-	if c.env.MailAccounts != nil || c.env.PinsPaused != nil {
+	if c.env.MailAccounts != nil || c.env.PinsPaused != nil || c.env.MicrosoftCeiling != nil {
 		c.background.Add(1)
 		go func() {
 			defer c.background.Done()
@@ -1111,9 +1117,14 @@ func (c *Catalog) check(ctx context.Context, e Entry, address string) Account {
 	// asked as usual, and only the file service carries the failure below.
 	// While it runs, the services it does not copy say they are checked
 	// after it; the files it copies become syncing below.
-	if c.env.paused(e.Provider()) {
+	microsoftPaused := e.Provider() == Microsoft && microsoftRulePauses(c.env, address)
+	if c.env.paused(e.Provider()) || microsoftPaused {
 		for _, id := range e.Services() {
-			services = append(services, Service{ID: id, State: StatePaused})
+			s := Service{ID: id, State: StatePaused}
+			if microsoftPaused {
+				s.Failure = string(microsoftRuleFailure)
+			}
+			services = append(services, s)
 		}
 	} else if (initial && !failed) || nativeBusy {
 		for _, id := range e.Services() {
@@ -1175,6 +1186,8 @@ func (c *Catalog) check(ctx context.Context, e Entry, address string) Account {
 				services[i].LastSyncedAt = oldest.UTC().Format(time.RFC3339)
 			}
 			switch {
+			case services[i].State == StatePaused:
+				// Keep the site reason while still displaying local paths.
 			case initial:
 				services[i].State = StateSyncing
 				if progress != nil && progress.Service == services[i].ID {
@@ -1208,7 +1221,7 @@ func (c *Catalog) check(ctx context.Context, e Entry, address string) Account {
 	// A just-selected Microsoft library may not have native listing pairs yet,
 	// so Directories deliberately omits it. Attribute native counters to the
 	// command's actual service, never the already-ready sibling directory.
-	if initial && progress != nil {
+	if !microsoftPaused && initial && progress != nil {
 		for i := range services {
 			if services[i].ID == progress.Service {
 				services[i].State, services[i].Progress = StateSyncing, progress
@@ -1276,6 +1289,12 @@ func (c *Catalog) reconcile() SkillState {
 	}
 	c.relay.mu.Unlock()
 	desired := c.sync.running(unread)
+	for k := range desired {
+		if k.provider == Microsoft && microsoftRulePauses(c.env, k.address) {
+			delete(desired, k)
+		}
+	}
+	pausedSync := false
 	for k := range blocked {
 		delete(desired, k)
 	}
@@ -1287,6 +1306,13 @@ func (c *Catalog) reconcile() SkillState {
 			// An organisation the operator no longer serves syncs nothing.
 			continue
 		}
+		if a.entry.Provider() == Microsoft && microsoftRulePauses(c.env, a.address) {
+			// Keep boot coverage for a ready or interrupted legacy sync.
+			if s, ok := a.entry.(SyncEntry); ok && len(s.Directories(c.env, a.address)) != 0 {
+				pausedSync = true
+			}
+			continue
+		}
 		if s, ok := a.entry.(SyncEntry); ok && s.Available(c.env) {
 			if cmd, ok := s.SyncCommand(c.env, a.address); ok {
 				desired[key{a.entry.Provider(), a.address}] = cmd
@@ -1294,7 +1320,7 @@ func (c *Catalog) reconcile() SkillState {
 		}
 	}
 	c.sync.reconcile(desired)
-	if err := setBootSignal(c.env.Home, len(desired) > 0 || c.microsoftPinsNeedBoot(accounts, unread)); err != nil {
+	if err := setBootSignal(c.env.Home, len(desired) > 0 || pausedSync || c.microsoftPinsNeedBoot(accounts, unread)); err != nil {
 		c.log.Warn("integration_boot_signal", "outcome", "failed", "reason", "home_unwritable")
 	}
 	if len(unread) > 0 {
@@ -1304,9 +1330,11 @@ func (c *Catalog) reconcile() SkillState {
 		return SkillFailed
 	}
 	paused := c.env.paused(IMAP)
+	limit := c.env.microsoftCeiling()
 	state := writeSkill(c.env.Home, c.skillAccounts(accounts))
 	if state == SkillCurrent || state == SkillNone {
 		c.mailPaused = paused
+		c.microsoftLimit = limit
 	}
 	if state != SkillCurrent && state != SkillNone {
 		c.log.Warn("integration_skill", "outcome", string(state), "reason", "skill_not_written")

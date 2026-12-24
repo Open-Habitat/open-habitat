@@ -281,7 +281,7 @@ func (c *Catalog) interruptedQueue() []*pendingResume {
 // queueInterrupted also admits a Dropbox account identified after startup.
 // The caller holds c.write.
 func (c *Catalog) queueInterrupted(queue []*pendingResume, e resumableEntry, address string) []*pendingResume {
-	if !e.Available(c.env) {
+	if !e.Available(c.env) && !(e.Provider() == Microsoft && microsoftRulePauses(c.env, address)) {
 		return queue
 	}
 	services := map[string]bool{}
@@ -394,6 +394,10 @@ func (c *Catalog) tryResume(ctx context.Context, e resumableEntry, address strin
 		c.write.Unlock()
 		return resumeDone
 	}
+	if k.provider == Microsoft && microsoftRulePauses(c.env, address) {
+		c.write.Unlock()
+		return resumeWait
+	}
 	exists, err := c.has(e, address)
 	if err != nil {
 		c.write.Unlock()
@@ -486,6 +490,10 @@ func (c *Catalog) tryResume(ctx context.Context, e resumableEntry, address strin
 		c.markResume(k, 0)
 		log("completed", "interrupted_initial_sync")
 		return resumeDone
+	}
+	if errors.Is(err, microsoftRuleFailure) || k.provider == Microsoft && microsoftRulePauses(c.env, address) {
+		c.markResume(k, resumeQueued)
+		return resumeWait
 	}
 	// A provider that was unreachable (a boot before the network) is retried;
 	// any other failure is the resume's own and is shown to the person. Like

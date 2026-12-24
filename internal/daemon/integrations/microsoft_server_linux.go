@@ -556,8 +556,13 @@ func microsoftBinding(env Env, account string) (msmcp.Binding, error) {
 	if tenant := microsoftTenantOf(account); tenant != "" && !strings.EqualFold(tenant, app.TenantID) {
 		return msmcp.Binding{}, AccountMismatch
 	}
-	if _, _, reason, ok := microsoftAccountApp(env, account, microsoftNative{mcpClient: app.ClientID, mcpTenant: app.TenantID}); !ok || reason != "" {
+	if microsoftRulePauses(env, account) {
+		return msmcp.Binding{}, errMicrosoftRule
+	}
+	if _, level, reason, ok := microsoftAccountApp(env, account, microsoftNative{mcpClient: app.ClientID, mcpTenant: app.TenantID}); !ok || reason != "" {
 		return msmcp.Binding{}, AccountMismatch
+	} else if microsoftGrantPaused(env.microsoftCeiling(), level, microsoftNative{mcpAllowed: allowed}) {
+		return msmcp.Binding{}, errMicrosoftRule
 	}
 	if s.areas["mail"] == "" {
 		allowed = microsoftWithoutSharedMail(allowed)

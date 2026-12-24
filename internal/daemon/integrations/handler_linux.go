@@ -146,7 +146,8 @@ type providerView struct {
 	Levels []LevelOption `json:"levels,omitempty"`
 	// Organisations are those a new connection can be made in, for an
 	// OrganisationEntry only.
-	Organisations []MicrosoftOrganisation `json:"organisations,omitempty"`
+	Organisations     []MicrosoftOrganisation  `json:"organisations,omitempty"`
+	MicrosoftMaxLevel siterules.MicrosoftLevel `json:"microsoft_max_level,omitempty"`
 }
 
 type listView struct {
@@ -169,12 +170,21 @@ func (c *Catalog) list(w http.ResponseWriter, r *http.Request) {
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30 * time.Second))
 	c.retryDropboxMigration(r.Context())
 	c.followMailRule()
+	c.followMicrosoftRule()
 	view := listView{SchemaVersion: 1, Providers: []providerView{}, Accounts: []Account{}}
 	accounts, unread := c.accounts()
 	for _, p := range providerOrder {
 		if e := c.entry(p); e != nil {
 			reason := UnavailableReason(e, c.env)
-			if c.env.paused(p) {
+			var limit siterules.MicrosoftLevel
+			if p == Microsoft {
+				limit = c.env.microsoftCeiling()
+				if limit == siterules.MicrosoftFull {
+					limit = ""
+				}
+			}
+			if c.env.paused(p) || p == Microsoft && (limit == siterules.MicrosoftOff ||
+				limit != "" && reason == "app_credentials_required" && len(c.env.microsoftTable().cells) != 0) {
 				reason = siteRule
 			}
 			var missing []string
@@ -189,7 +199,7 @@ func (c *Catalog) list(w http.ResponseWriter, r *http.Request) {
 			if oe, ok := e.(OrganisationEntry); ok && reason == "" {
 				orgs = oe.Organisations(c.env)
 			}
-			view.Providers = append(view.Providers, providerView{ID: p, Available: reason == "", UnavailableReason: reason, MissingTools: missing, AccountsUnreadable: unread[p], Login: e.Login(), Services: e.Services(), Levels: levels, Organisations: orgs})
+			view.Providers = append(view.Providers, providerView{ID: p, Available: reason == "", UnavailableReason: reason, MissingTools: missing, AccountsUnreadable: unread[p], Login: e.Login(), Services: e.Services(), Levels: levels, Organisations: orgs, MicrosoftMaxLevel: limit})
 		}
 		// The Apple tile follows Microsoft's, before the generic forms.
 		if p == Microsoft {
@@ -575,6 +585,11 @@ func (c *Catalog) loginRequestOwned(w http.ResponseWriter, r *http.Request, owne
 		le, levels := e.(LevelEntry)
 		if in.Level != "" && !levels {
 			fail(w, 400, "invalid_request")
+			return
+		}
+		if in.Provider == Microsoft && (microsoftStartPaused(c.env, in.Level) ||
+			c.env.microsoftCeiling() != siterules.MicrosoftFull && len(c.env.microsoftTable().cells) != 0 && len(c.env.microsoftOffers().cells) == 0) {
+			failWith(w, 409, siterules.CapabilityOff, "The site's Microsoft 365 access limit does not allow this sign-in.")
 			return
 		}
 		if !e.Available(c.env) {

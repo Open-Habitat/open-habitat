@@ -77,7 +77,7 @@ var fileOfferChoices = []int64{DefaultFileOfferBytes, 1 << 30, 2 << 30, MaxFileO
 // A release that adds rules raises generation, and every rule keeps the
 // generation it arrived in: a snapshot published by an earlier release lists
 // exactly the rules up to its own generation (parseSnapshot).
-const generation = 6
+const generation = 7
 
 var catalog = []spec{
 	{AIOwnKeys, 3, `true`, parseValue(func(bool) bool { return true })},
@@ -88,6 +88,7 @@ var catalog = []spec{
 		return slices.Contains(fileOfferChoices, v)
 	})},
 	{MailAccounts, 4, `true`, parseValue(func(bool) bool { return true })},
+	{MicrosoftMaxLevel, 7, `"full"`, parseValue(validMicrosoftLevel)},
 	{PublicLinks, 1, `0`, parseValue(func(v int) bool { return v >= 0 && v <= MaxPublicLinkDays })},
 	{ScheduledRuns, 1, `20`, parseValue(func(v int) bool { return v >= 0 && v <= MaxScheduleLimit })},
 	{SharedConversations, 5, `"full"`, parseValue(func(v SharedMode) bool { return slices.Contains(sharedModes, v) })},

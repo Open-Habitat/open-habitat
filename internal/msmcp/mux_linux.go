@@ -314,6 +314,17 @@ var (
 	errUnknownTool = &rpcError{-32602, "That tool is not in this area. describeNamespace on the area lists its tools; another area of the same account may have it."}
 )
 
+// ErrCapabilityOff is returned by a live binding resolver when a site rule
+// pauses the connection. Preserve the reason for an already-running relay.
+var ErrCapabilityOff = errors.New("capability_off")
+
+func bindingError(err error, fallback *rpcError) *rpcError {
+	if errors.Is(err, ErrCapabilityOff) {
+		return &rpcError{-32000, "capability_off: The site's Microsoft 365 access limit has paused this connection. The person can review allowed levels in Settings → Integrations."}
+	}
+	return fallback
+}
+
 func startError(b Binding) *rpcError {
 	if b.SettingsPath == "" {
 		return errStart
@@ -519,7 +530,7 @@ func (s *Server) run() {
 			stale := s.takeKeyLocked(head.binding.Key)
 			s.mu.Unlock()
 			for _, c := range stale {
-				c.fail(errChanged)
+				c.fail(bindingError(err, errChanged))
 			}
 			continue
 		}

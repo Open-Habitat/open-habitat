@@ -93,7 +93,7 @@ func microsoftUseStatus(err error) int {
 		http.StatusRequestEntityTooLarge: {errMicrosoftTooLarge, errMicrosoftNotAFile},
 		http.StatusBadGateway:            {errMicrosoftOutcome},
 		http.StatusServiceUnavailable:    {errMicrosoftUnavailable},
-		http.StatusLocked:                {errMicrosoftPaused},
+		http.StatusLocked:                {errMicrosoftPaused, errMicrosoftSiteLimit},
 	} {
 		if slices.ContainsFunc(errs, func(e error) bool { return errors.Is(err, e) }) {
 			return status
@@ -126,8 +126,8 @@ func (h *MicrosoftHost) useHandler() http.Handler {
 		}
 		// A site rule that leaves the experiment out pauses every connection
 		// from the next call on. The connections and the choices are kept.
-		if h.paused != nil && h.paused() {
-			answerMicrosoft(w, microsoftUseReply{}, errMicrosoftPaused)
+		if err := h.ruleFor(""); err != nil {
+			answerMicrosoft(w, microsoftUseReply{}, err)
 			return
 		}
 		if req.Operation == "fetch_file" || req.Operation == "fetch_attachment" {
@@ -218,6 +218,9 @@ func (h *MicrosoftHost) serveContent(w http.ResponseWriter, r *http.Request, req
 		if ctx.Err() != nil {
 			return errMicrosoftUnavailable
 		}
+		if err := h.ruleFor(op.need); err != nil {
+			return err
+		}
 		length := uint32(len(b))
 		if receipt {
 			length = 0
@@ -307,11 +310,16 @@ func (h *MicrosoftHost) use(ctx context.Context, r microsoftUseRequest) (microso
 		if r.Connection != "" || r.Reference != "" || r.Search != "" {
 			return none, nil, ErrRefused
 		}
+		limit := h.microsoftLimit()
 		out := []MicrosoftUseConnection{}
 		for _, c := range h.views() {
 			if c.Tenant != "" {
-				out = append(out, MicrosoftUseConnection{ID: c.ID, Address: c.Address, Tenant: c.Tenant, State: c.State, Allowed: c.Allowed})
+				allowed := slices.DeleteFunc(slices.Clone(c.Allowed), func(need string) bool { return !microsoftSwitchAllowed(limit, need) })
+				out = append(out, MicrosoftUseConnection{ID: c.ID, Address: c.Address, Tenant: c.Tenant, State: c.State, Allowed: allowed})
 			}
+		}
+		if err := h.ruleFor(""); err != nil {
+			return none, nil, err
 		}
 		return microsoftUseReply{Connections: &out}, nil, nil
 	}

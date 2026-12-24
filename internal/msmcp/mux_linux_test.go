@@ -211,6 +211,9 @@ func startHarness(t *testing.T, opt Options) *harness {
 		if !ok {
 			return Binding{}, errors.New("unknown account")
 		}
+		if extra == "paused" {
+			return Binding{}, ErrCapabilityOff
+		}
 		return Binding{Account: account, Key: account + "\x00" + extra, Path: exe, Env: []string{"FAKE_MCP_DIR=" + dir, "FAKE_ACCOUNT=" + account + extra, "PATH=/usr/bin:/bin"}, Dir: dir, SharedMail: extra == "-shared", SettingsPath: uiroutes.AgentDataConnection("microsoft", account, "")}, nil
 	}
 	if opt.Stop == 0 {
@@ -737,6 +740,30 @@ func TestAccountSwitchDrainsAndReaps(t *testing.T) {
 	h.mu.Unlock()
 	if got := text(t, a.call(4, "search-query", map[string]any{"tag": "level"})); got != "a@example.test+level:search-query:level" {
 		t.Fatalf("after level change: %q", got)
+	}
+}
+
+func TestRunningMicrosoftRelayChecksTheSiteRuleAtEachCall(t *testing.T) {
+	h := newHarness(t, Options{})
+	const account = "a@example.test"
+	c := h.dial(account, "files")
+	call := func(id int) map[string]json.RawMessage {
+		return c.call(id, "search-query", map[string]any{"tag": "allowed"})
+	}
+	if got := text(t, call(1)); got != account+":search-query:allowed" {
+		t.Fatal(got)
+	}
+	h.mu.Lock()
+	h.accounts[account] = "paused"
+	h.mu.Unlock()
+	if got := errMessage(call(2)); !strings.Contains(got, "capability_off") {
+		t.Fatalf("existing relay didn't report the live rule: %q", got)
+	}
+	h.mu.Lock()
+	h.accounts[account] = ""
+	h.mu.Unlock()
+	if got := text(t, call(3)); got != account+":search-query:allowed" {
+		t.Fatal(got)
 	}
 }
 

@@ -59,6 +59,7 @@ func (c *Catalog) watchMailRule(ctx context.Context) {
 			return
 		case <-tick.C:
 			c.followMailRule()
+			c.followMicrosoftRule()
 			c.followPinRule(ctx)
 		}
 	}
@@ -71,12 +72,11 @@ func WithMailAccounts(allowed func() bool) Option {
 
 // active leaves out the accounts a rule pauses.
 func (c *Catalog) active(accounts []listed) []listed {
-	if !c.env.paused(IMAP) {
-		return accounts
-	}
+	mailPaused := c.env.paused(IMAP)
 	out := []listed{}
 	for _, a := range accounts {
-		if !mailProvider(a.entry.Provider()) {
+		p := a.entry.Provider()
+		if !(mailPaused && mailProvider(p)) && !(p == Microsoft && microsoftRulePauses(c.env, a.address)) {
 			out = append(out, a)
 		}
 	}

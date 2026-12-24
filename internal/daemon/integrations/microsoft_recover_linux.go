@@ -57,6 +57,9 @@ func microsoftRecoveryNeeded(env Env, address string) bool {
 // token (migrate). It preserves existing sections (including the token, grant
 // and paths); rediscovery can only append newly offered roots.
 func (m *microsoft) recoverLibraries(ctx context.Context, env Env, address string) error {
+	if microsoftRulePauses(env, address) {
+		return microsoftRuleFailure
+	}
 	m.native.Lock()
 	defer m.native.Unlock()
 	if err := m.migrate(env, address); err != nil {
@@ -227,7 +230,7 @@ func (c *Catalog) tryRecoverMicrosoft(ctx context.Context, m *microsoft, address
 		c.write.Unlock()
 		return true
 	}
-	if c.quota().Full {
+	if microsoftRulePauses(c.env, address) || c.quota().Full {
 		c.write.Unlock()
 		return false
 	}
@@ -286,6 +289,9 @@ func (c *Catalog) tryRecoverMicrosoft(ctx context.Context, m *microsoft, address
 	c.write.Unlock()
 	if removed || ctx.Err() != nil {
 		return true
+	}
+	if errors.Is(err, microsoftRuleFailure) || microsoftRulePauses(c.env, address) {
+		return false
 	}
 	outcome := "completed"
 	if err != nil {

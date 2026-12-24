@@ -61,6 +61,7 @@ var _ AlignEntry = (*microsoft)(nil)
 // microsoftNative is what a connection's native configs say about the app.
 type microsoftNative struct {
 	clients, tenants []string // the rclone remotes'
+	scopes           []string // recorded grants of the rclone remotes
 	token            string   // the remotes' most recently refreshed token
 	mcpClient        string   // the Pi registration's, empty when unknown
 	mcpTenant        string
@@ -96,6 +97,13 @@ func (n microsoftNative) client() string {
 // mcpOutdated is a single entry an earlier release wrote without the
 // current tool list (the Outlook presets before agents searched files):
 // what it allows has to be asked of the tenant again.
+func (n microsoftNative) mcpScopes() []string {
+	if n.mcpClient != "" && n.mcpAllowed == "" {
+		return strings.Fields(microsoftMCPScopes)
+	}
+	return strings.Fields(n.mcpAllowed)
+}
+
 func (n microsoftNative) mcpOutdated() bool {
 	return n.mcpClient != "" && n.mcpArgs != nil && !slices.Equal(n.mcpArgs, microsoftMCPArgs(n.mcpAllowed))
 }
@@ -225,6 +233,12 @@ func microsoftReadNative(env Env, key string) (microsoftNative, error) {
 			return n, err
 		}
 		n.clients, n.tenants, n.token = microsoftConfigApps(data)
+		for _, line := range strings.Split(string(data), "\n") {
+			k, v, ok := strings.Cut(line, "=")
+			if ok && strings.TrimSpace(k) == grantKey {
+				n.scopes = append(n.scopes, strings.Fields(v)...)
+			}
+		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return n, err
 	}
@@ -303,6 +317,9 @@ func microsoftConfigApps(data []byte) (clients, tenants []string, token string) 
 }
 
 func (m *microsoft) Misaligned(env Env, key string) bool {
+	if microsoftRulePauses(env, key) {
+		return false
+	}
 	if microsoftNamePending(env, microsoftAddressOf(key)) {
 		return true
 	}
@@ -321,6 +338,9 @@ func (m *microsoft) Misaligned(env Env, key string) bool {
 }
 
 func (m *microsoft) Align(ctx context.Context, env Env, key string, stop func()) error {
+	if microsoftRulePauses(env, key) {
+		return errMicrosoftRule
+	}
 	// A native first pass can hold the account's tools for hours; the next
 	// check tries again rather than waiting behind it.
 	if !m.native.TryLock() {
@@ -363,6 +383,9 @@ func (m *microsoft) Align(ctx context.Context, env Env, key string, stop func())
 	// area, from the grant a check read. The application and tenant are the
 	// connection's own (n's), never moved here.
 	if w := m.widened(key, n.mcpAllowed); ok && reason == "" && n.mcpClient != "" && n.mcpArgs == nil && env.Relay != "" && w != "" {
+		if !microsoftPermitsGrant(env.microsoftCeiling(), microsoftGranted(strings.Fields(w))) {
+			return errMicrosoftRule
+		}
 		if err := microsoftRegister(ctx, env, MicrosoftApp{ClientID: n.mcpClient, TenantID: n.mcpTenant}, key, w, n.pin(key), n.mcpFilesOnly, n.mcpGuestTeams); err != nil {
 			return err
 		}
@@ -395,6 +418,9 @@ func (m *microsoft) Align(ctx context.Context, env Env, key string, stop func())
 	case "refused", "outside_tenant":
 	default:
 		return ServerUnreachable
+	}
+	if !microsoftPermitsGrant(env.microsoftCeiling(), microsoftGranted(strings.Fields(allowed))) {
+		return errMicrosoftRule
 	}
 	return microsoftRegister(ctx, env, app, key, allowed, n.pin(key), n.mcpFilesOnly, n.mcpGuestTeams)
 }

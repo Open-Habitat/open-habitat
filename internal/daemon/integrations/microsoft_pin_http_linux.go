@@ -2,6 +2,7 @@ package integrations
 
 import (
 	jsonv2 "encoding/json/v2"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -52,7 +53,7 @@ func (c *Catalog) MicrosoftPinHandler(authorized func(*http.Request) bool, enabl
 				fail(w, http.StatusBadRequest, "invalid_request")
 				return
 			}
-			if paused {
+			if paused || validMicrosoftName(in.Account) && microsoftRulePauses(c.env, in.Account) {
 				// A stop uploads what is not in the cloud yet. Removing the
 				// account ends the sync without that and keeps the copy.
 				fail(w, http.StatusConflict, siterules.CapabilityOff)
@@ -152,6 +153,10 @@ func (c *Catalog) microsoftPinReply(w http.ResponseWriter, r *http.Request, in m
 		out, err = c.listMicrosoftPinArchives(key)
 	case "status":
 		out, err = c.microsoftPinLifecycle(key)
+	}
+	if errors.Is(err, errMicrosoftPinPaused) {
+		fail(w, http.StatusConflict, siterules.CapabilityOff)
+		return
 	}
 	if err != nil {
 		fail(w, http.StatusConflict, "pin_"+microsoftPinStatusIssue(err))

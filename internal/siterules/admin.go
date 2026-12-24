@@ -89,6 +89,12 @@ func Allowed(id ID) Bounds {
 		return Bounds{Routes: aiRouteChoices()}
 	case AIOwnKeys, MailAccounts:
 		return Bounds{Choices: []json.RawMessage{json.RawMessage(`true`), json.RawMessage(`false`)}}
+	case MicrosoftMaxLevel:
+		b := Bounds{}
+		for _, v := range microsoftLevels {
+			b.Choices = append(b.Choices, json.RawMessage(fmt.Sprintf("%q", v)))
+		}
+		return b
 	case ExperimentSet:
 		return Bounds{Members: experimentIDs()}
 	case SharedConversations:
@@ -154,6 +160,8 @@ func (s AdminState) Preview(e Edit) (json.RawMessage, bool, error) {
 		return v, narrowerAIProviders(f.Value, v), nil
 	case AIOwnKeys, MailAccounts:
 		return v, string(f.Value) == "true" && string(v) == "false", nil
+	case MicrosoftMaxLevel:
+		return v, narrowerMicrosoft(f.Value, v), nil
 	case ExperimentSet:
 		return v, narrowerExperiments(f.Value, v), nil
 	case SharedConversations:

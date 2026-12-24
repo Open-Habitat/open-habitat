@@ -190,6 +190,9 @@ func microsoftPinPrepare(ctx context.Context, env Env, key, drive, folder string
 		return microsoftPinBinding{}, Command{}, errMicrosoftPinBinding
 	}
 	app, level, reason, ok := microsoftAccountApp(env, key, n)
+	if microsoftStartPaused(env, "") || ok && reason == "" && microsoftGrantPaused(env.microsoftCeiling(), level, n) {
+		return microsoftPinBinding{}, Command{}, errMicrosoftPinPaused
+	}
 	pin := n.pin(key)
 	if !ok || reason != "" || pin.home == "" || n.mcpClient == "" || !strings.EqualFold(n.mcpTenant, app.TenantID) ||
 		(level != LevelFull && level != LevelNoSend) || !microsoftWritable("onedrive", microsoftGranted(strings.Fields(n.mcpAllowed))) {

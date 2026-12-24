@@ -119,6 +119,11 @@ func (g microsoftGraph) openFile(ctx context.Context, a microsoftAuthority, toke
 	if err != nil {
 		return nil, errMicrosoftGraph
 	}
+	if a.rule != nil {
+		if err := a.rule(MicrosoftFilesContent); err != nil {
+			return nil, err
+		}
+	}
 	return g.stream(g.storage, next)
 }
 

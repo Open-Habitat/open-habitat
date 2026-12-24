@@ -103,6 +103,9 @@ func (c *Catalog) stopMicrosoftPin(ctx context.Context, account string, mode mic
 	if !ok || !mode.valid() || !validMicrosoftName(account) || !c.pinPolicy.configured() || c.stopping || c.pinContext == nil || c.pinContext.Err() != nil {
 		return errMicrosoftPinBinding
 	}
+	if c.env.pinsPaused() || microsoftRulePauses(c.env, account) {
+		return errMicrosoftPinPaused
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}

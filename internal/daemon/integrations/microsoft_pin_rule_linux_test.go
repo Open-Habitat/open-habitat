@@ -16,7 +16,7 @@ import (
 // downloading: the copy stops with its record, nothing starts it, and lifting
 // the rule goes on from what was verified. A pass of a folder that already
 // syncs is not begun either, and nothing is uploaded on the way out.
-func microsoftPinUnderRule(t *testing.T, c *Catalog, env Env, key string, q microsoftPinQuote, paused *atomic.Bool) {
+func microsoftPinUnderRule(t *testing.T, c *Catalog, env Env, key string, q microsoftPinQuote, paused *atomic.Bool, ceiling bool) {
 	t.Helper()
 	job := func() *microsoftPinJob {
 		c.write.Lock()
@@ -53,6 +53,15 @@ func microsoftPinUnderRule(t *testing.T, c *Catalog, env Env, key string, q micr
 	if w.Code != http.StatusOK {
 		t.Fatalf("status under the rule: %d %s", w.Code, w.Body.String())
 	}
+	if ceiling {
+		stop := httptest.NewRequest("POST", MicrosoftPinPath, strings.NewReader(`{"account":"`+key+`","action":"stop","transaction":"`+microsoftPinConfirm(q).Transaction+`","mode":"keep"}`))
+		stop.Header.Set("Content-Type", "application/json")
+		w = httptest.NewRecorder()
+		h.ServeHTTP(w, stop)
+		if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "capability_off") {
+			t.Fatalf("stop could upload under the ceiling: %d %s", w.Code, w.Body.String())
+		}
+	}
 
 	if err := os.Remove(filepath.Join(env.Home, "offline")); err != nil {
 		t.Fatal(err)
@@ -82,6 +91,20 @@ func microsoftPinUnderRule(t *testing.T, c *Catalog, env Env, key string, q micr
 		t.Fatalf("a pass began under the rule: %v", err)
 	}
 	c.followPinRule(t.Context())
+	if ceiling {
+		if job() != nil || !second.ended() {
+			t.Fatal("the site ceiling didn't stop the existing job")
+		}
+		if ops, _ := os.ReadFile(filepath.Join(env.Home, "pin-ops")); strings.Contains(string(ops), "pin-create") {
+			t.Fatal("the site ceiling started a final upload")
+		}
+		paused.Store(false)
+		c.followPinRule(t.Context())
+		if job() == nil || job() == second {
+			t.Fatal("lifting the ceiling didn't resume the existing pin")
+		}
+		return
+	}
 	if job() != second || second.ended() {
 		t.Fatal("the rule cut a syncing folder's pass")
 	}

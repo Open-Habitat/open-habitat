@@ -42,7 +42,7 @@ func (job *microsoftPinJob) polling() bool {
 // again when it is lifted. A job that ended because it needs the person's
 // attention is not started by this.
 func (c *Catalog) followPinRule(ctx context.Context) {
-	if c.env.PinsPaused == nil || !c.write.TryLock() {
+	if (c.env.PinsPaused == nil && c.env.MicrosoftCeiling == nil) || !c.write.TryLock() {
 		return
 	}
 	defer c.write.Unlock()
@@ -54,6 +54,20 @@ func (c *Catalog) followPinRule(ctx context.Context) {
 			}
 		}
 		return
+	}
+	for account, job := range c.pinJobs {
+		if microsoftRulePauses(c.env, account) && (!job.ended() || errors.Is(job.err, errMicrosoftPinPaused)) {
+			c.cancelMicrosoftPin(account)
+			c.holdMicrosoftPin(account)
+		}
+	}
+	for account := range c.pinRuleHeld {
+		if !microsoftRulePauses(c.env, account) {
+			delete(c.pinRuleHeld, account)
+			if m, ok := c.entry(Microsoft).(*microsoft); ok {
+				c.resumeMicrosoftPin(m, account)
+			}
+		}
 	}
 	// A job can notice a pause that came and went between two looks here.
 	held := c.pinsHeld
@@ -68,4 +82,11 @@ func (c *Catalog) followPinRule(ctx context.Context) {
 		return
 	}
 	c.resumeMicrosoftPinsLocked(ctx)
+}
+
+func (c *Catalog) holdMicrosoftPin(account string) {
+	if c.pinRuleHeld == nil {
+		c.pinRuleHeld = make(map[string]bool)
+	}
+	c.pinRuleHeld[account] = true
 }

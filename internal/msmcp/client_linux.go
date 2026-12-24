@@ -253,7 +253,7 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 	}
 	b, err := c.s.resolve(c.hello.Account)
 	if err != nil {
-		c.errorReply(id, errAccount)
+		c.errorReply(id, bindingError(err, errAccount))
 		return
 	}
 	m, e, outcome := c.s.metaFor(c.ctx, c, b)
@@ -264,7 +264,7 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 	// Starting the child may have taken a while: the call runs only under
 	// the binding the account has now.
 	if fresh, err := c.s.resolve(c.hello.Account); err != nil || fresh.Key != b.Key {
-		c.errorReply(id, errChanged)
+		c.errorReply(id, bindingError(err, errChanged))
 		return
 	}
 	switch method {
@@ -324,7 +324,7 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 				return
 			}
 			if fresh, err := c.s.resolve(c.hello.Account); err != nil || fresh.Key != b.Key {
-				c.errorReply(id, errChanged)
+				c.errorReply(id, bindingError(err, errChanged))
 				return
 			}
 		}

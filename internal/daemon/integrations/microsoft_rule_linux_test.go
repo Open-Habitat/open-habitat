@@ -1,0 +1,194 @@
+package integrations
+
+import (
+	"bytes"
+	"errors"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/open-habitat/open-habitat/internal/siterules"
+)
+
+func TestMicrosoftSiteRuleIntersectsApplicationsByTenant(t *testing.T) {
+	env := sharedEnv(t)
+	env.Config.MicrosoftRead = &MicrosoftApp{ClientID: "00000000-0000-0000-0000-000000000002", TenantID: testTenant}
+	env.Config.MicrosoftShared = &MicrosoftApp{ClientID: "00000000-0000-0000-0000-000000000004", TenantID: testTenant}
+	env.Config.MicrosoftSharedRead = &MicrosoftApp{ClientID: sharedClient, TenantID: testTenant}
+	limit := siterules.MicrosoftRead
+	env.MicrosoftCeiling = func() siterules.MicrosoftLevel { return limit }
+	var asked []string
+	m := anyTenant(t, &asked)
+	microsoftGrantToken(t, m, microsoftReadGrant, true)
+	if got := m.Levels(env); !slices.Equal(got, []LevelOption{{LevelFull, false, LevelApplicationMissing}, {LevelNoSend, false, LevelApplicationMissing}, {LevelDrafts, false, LevelApplicationMissing}, {LevelRead, true, ""}}) {
+		t.Fatal(got)
+	}
+	for _, tenant := range []string{testTenant, clientOne} {
+		if _, err := signInAt(t, m, env, tenant, ""); err != nil {
+			t.Fatal(tenant, err)
+		}
+	}
+	if !slices.Equal(asked, []string{testTenant + " " + env.Config.MicrosoftRead.ClientID, clientOne + " " + env.Config.MicrosoftSharedRead.ClientID}) {
+		t.Fatal(asked)
+	}
+	if _, err := m.StartOrganisationLogin(t.Context(), env, "", "00000000-0000-4000-8000-0000000000dd", LevelRead); err == nil {
+		t.Fatal("offered the shared app to an unlisted tenant")
+	}
+	if _, err := m.StartOrganisationLogin(t.Context(), env, "", testTenant, LevelFull); !errors.Is(err, microsoftRuleFailure) {
+		t.Fatalf("offered full: %v", err)
+	}
+	env.Config.Microsoft, env.Config.MicrosoftShared = nil, nil
+	if !m.Available(env) {
+		t.Fatal("read-only registration requires Full")
+	}
+	env.Config.MicrosoftRead, env.Config.MicrosoftSharedRead = nil, nil
+	if m.Available(env) || len(m.Organisations(env)) != 0 || len(asked) != 2 {
+		t.Fatal("no eligible app", m.Organisations(env), asked)
+	}
+}
+
+func TestMicrosoftSiteRuleAtTokenExchangeAndCommit(t *testing.T) {
+	for _, when := range []string{"pending device code", "actual grant above ceiling", "pending commit"} {
+		t.Run(when, func(t *testing.T) {
+			env := microsoftLevelEnv(t)
+			limit := siterules.MicrosoftRead
+			env.MicrosoftCeiling = func() siterules.MicrosoftLevel { return limit }
+			m := syntheticMicrosoft(t, "person@example.test", "")
+			if when != "actual grant above ceiling" {
+				microsoftGrantToken(t, m, microsoftReadGrant, true)
+			}
+			base := m.client.Transport
+			tokens, graph := 0, 0
+			m.client.Transport = dropboxTransport(func(r *http.Request) (*http.Response, error) {
+				if strings.HasSuffix(r.URL.Path, "/token") {
+					tokens++
+				}
+				if r.URL.Host == "graph.microsoft.com" {
+					graph++
+				}
+				return base.RoundTrip(r)
+			})
+			login, err := m.StartLevelLogin(t.Context(), env, "", LevelRead)
+			if err != nil {
+				t.Fatal(err)
+			}
+			l := login.(*microsoftLogin)
+			l.interval = 1
+			defer l.Cancel()
+			if when == "pending device code" {
+				limit = siterules.MicrosoftOff
+			}
+			key, err := l.WaitWithPrompt(t.Context(), func(Prompt) error { return nil })
+			if when == "pending commit" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				limit = siterules.MicrosoftOff
+				err = l.Commit(t.Context(), key)
+			} else if graph != 0 || when == "pending device code" && tokens != 0 {
+				t.Fatal("refused login dispatched further requests", tokens, graph)
+			}
+			if !errors.Is(err, microsoftRuleFailure) {
+				t.Fatalf("wanted rule refusal, got %v", err)
+			}
+			if keys, err := m.Accounts(env); err != nil || len(keys) != 0 {
+				t.Fatal(keys, err)
+			}
+		})
+	}
+}
+
+func TestMicrosoftSiteRulePausesAndRestoresWithoutFinalUpload(t *testing.T) {
+	env := microsoftLevelEnv(t)
+	limit := siterules.MicrosoftFull
+	env.MicrosoftCeiling = func() siterules.MicrosoftLevel { return limit }
+	m := syntheticMicrosoft(t, "person@example.test", "")
+	key, err := signInAt(t, m, env, testTenant, LevelFull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	earlierRoots(t, m, env, key, LevelFull, earlierFullGrant)
+	if err = m.testChoose(t.Context(), env, key, []string{"onedrive"}); err != nil {
+		t.Fatal(err)
+	}
+	c := New(env, []Entry{m}, nil)
+	read := func(rel string) []byte {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join(env.Home, rel))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	files := []string{microsoftMCPDir + "/" + key + "/.token-cache.json", microsoftDir + "/" + key + ".conf", ".pi/agent/mcp.json"}
+	before := make([][]byte, len(files))
+	for i, f := range files {
+		before[i] = read(f)
+	}
+	if _, err := microsoftBinding(env, key); err != nil {
+		t.Fatal(err)
+	}
+	for _, cap := range []siterules.MicrosoftLevel{siterules.MicrosoftRead, siterules.MicrosoftOff} {
+		limit = cap
+		if _, err := microsoftBinding(env, key); !errors.Is(err, errMicrosoftRule) {
+			t.Fatal("a running relay would still resolve", err)
+		}
+		if _, ok := m.SyncCommand(env, key); ok {
+			t.Fatal("sync still available")
+		}
+		account := c.check(t.Context(), m, key)
+		if account.Services[0].State != StatePaused || account.Services[0].Failure != string(microsoftRuleFailure) || account.Services[0].Directory == "" {
+			t.Fatal(account.Services[0])
+		}
+		if len(c.skillAccounts([]listed{{entry: m, address: key}})) != 0 {
+			t.Fatal("paused account still advertised")
+		}
+		for i, f := range files {
+			if !bytes.Equal(before[i], read(f)) {
+				t.Fatal("pause changed", f)
+			}
+		}
+	}
+	limit = siterules.MicrosoftFull
+	if _, err := microsoftBinding(env, key); err != nil {
+		t.Fatal("old grant didn't resume", err)
+	}
+	if _, ok := m.SyncCommand(env, key); !ok {
+		t.Fatal("old sync didn't resume")
+	}
+	limit = siterules.MicrosoftRead
+	// Removing the Full registration must not make its still-valid native
+	// rclone grant usable under the remaining Read registration.
+	env.Config.Microsoft = nil
+	if _, ok := m.SyncCommand(env, key); ok {
+		t.Fatal("sync resumed when the application changed")
+	}
+	microsoftGrantToken(t, m, microsoftReadGrant, true)
+	login, err := m.StartLevelLogin(t.Context(), env, key, LevelRead)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := login.(*microsoftLogin)
+	l.interval = 1
+	defer l.Cancel()
+	name, err := l.WaitWithPrompt(t.Context(), func(Prompt) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Commit(t.Context(), name); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(env.Home, "passes")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("a final old-grant pass was attempted", err)
+	}
+	if b, err := microsoftBinding(env, key); err != nil || !strings.Contains(b.Key, env.Config.MicrosoftRead.ClientID) {
+		t.Fatal("explicit reauthorization didn't bind the new registration", err)
+	}
+	limit = siterules.MicrosoftOff
+	if err := m.Remove(t.Context(), env, key); err != nil {
+		t.Fatal("cannot remove a paused connection", err)
+	}
+}

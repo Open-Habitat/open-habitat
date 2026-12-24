@@ -85,25 +85,24 @@ func (s *Supervisor) run(ctx context.Context, k key, c *child) {
 	delay := s.first
 	for ctx.Err() == nil {
 		started := time.Now()
-		cmd := s.env.command(ctx, c.cmd)
-		cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
-		var out *passOutput
-		if c.passes != nil {
-			if f := c.passes.forced(); f != "" {
-				cmd.Env = append(cmd.Env, forceEnv+"="+f)
-				s.log.Warn("integration_sync", "provider", string(k.provider), "outcome", "resuming", "reason", AllChanged)
+		if len(c.cmd.microsoftPasses) == 0 {
+			s.runSyncCommand(ctx, k, c, c.cmd)
+		} else {
+			failed := false
+			for i, pass := range c.cmd.microsoftPasses {
+				if ctx.Err() != nil || microsoftRulePauses(s.env, k.address) {
+					break
+				}
+				failed = s.runSyncCommand(ctx, k, c, syncScript([]syncPass{pass}, i, false)) != nil || failed
 			}
-			out = c.passes.output()
-			cmd.Stderr = out
-		}
-		err := startTool(cmd)
-		if err == nil {
-			s.setFailing(c, false)
-			err = cmd.Wait()
-			killGroup(cmd)
-		}
-		if out != nil {
-			out.exited(ctx.Err() != nil)
+			if !failed {
+				delay = s.first
+				select {
+				case <-ctx.Done():
+				case <-time.After(syncInterval):
+				}
+				continue
+			}
 		}
 		if ctx.Err() != nil {
 			return
@@ -122,6 +121,30 @@ func (s *Supervisor) run(ctx context.Context, k key, c *child) {
 		}
 		delay = min(2*delay, s.max)
 	}
+}
+
+func (s *Supervisor) runSyncCommand(ctx context.Context, k key, c *child, command Command) error {
+	cmd := s.env.command(ctx, command)
+	cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
+	var out *passOutput
+	if c.passes != nil {
+		if f := c.passes.forced(); f != "" {
+			cmd.Env = append(cmd.Env, forceEnv+"="+f)
+			s.log.Warn("integration_sync", "provider", string(k.provider), "outcome", "resuming", "reason", AllChanged)
+		}
+		out = c.passes.output()
+		cmd.Stderr = out
+	}
+	err := startTool(cmd)
+	if err == nil {
+		s.setFailing(c, false)
+		err = cmd.Wait()
+		killGroup(cmd)
+	}
+	if out != nil {
+		out.exited(ctx.Err() != nil)
+	}
+	return err
 }
 
 func (s *Supervisor) setFailing(c *child, failing bool) {

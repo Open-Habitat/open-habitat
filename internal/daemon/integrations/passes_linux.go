@@ -85,12 +85,17 @@ var syncInterval = 60 * time.Second
 // between the two listings, and a real mass deletion still stops the pass.
 // An edit is never lost to a forced pass either: a file changed on both
 // sides is a conflict (bisyncCommand) and a changed file is never deleted.
-func syncLoop(passes []syncPass) Command {
+func syncLoop(passes []syncPass) Command { return syncScript(passes, 0, true) }
+
+// Microsoft uses the same native pass and safety checks, but the daemon
+// authorizes each pass before starting it instead of looping in a shell.
+func syncScript(passes []syncPass, offset int, repeat bool) Command {
 	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
 	var script strings.Builder
 	script.WriteString("while true; do failed=0; ")
 	work := make([]string, 0, len(passes))
 	for i, p := range passes {
+		i += offset
 		var cmd strings.Builder
 		cmd.WriteString(quote(p.Cmd.Path))
 		for _, a := range p.Cmd.Args {
@@ -113,7 +118,11 @@ func syncLoop(passes []syncPass) Command {
 		fmt.Fprintf(&script, `printf '{"open_habitat_pass":%d,"exit":%%d}\n' "$rc" >&2; [ "$rc" -eq 0 ] || failed=1; `, i)
 		work = append(work, p.Work)
 	}
-	fmt.Fprintf(&script, `%s=; [ "$failed" -eq 0 ] || exit 1; sleep %g; done`, forceEnv, syncInterval.Seconds())
+	if repeat {
+		fmt.Fprintf(&script, `%s=; [ "$failed" -eq 0 ] || exit 1; sleep %g; done`, forceEnv, syncInterval.Seconds())
+	} else {
+		script.WriteString(`exit "$failed"; done`)
+	}
 	return Command{Path: "/bin/sh", Args: []string{"-c", script.String()}, Passes: work}
 }
 

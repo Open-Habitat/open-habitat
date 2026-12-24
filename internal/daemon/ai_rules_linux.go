@@ -62,6 +62,17 @@ func (read siteRulesReader) mailAccounts() bool {
 	return siterules.MailAccountsAllowed(facts, err)
 }
 
+func (read siteRulesReader) microsoftCeiling() siterules.MicrosoftLevel {
+	if read == nil {
+		read = installedSiteRules
+	}
+	facts, err := read()
+	if errors.Is(err, core.ErrOperatorFileMissing) {
+		return siterules.MicrosoftFull
+	}
+	return siterules.MicrosoftCeiling(facts, err)
+}
+
 func (p *PiDevice) aiLimits() siterules.AI {
 	if p.SiteRules == nil && p.FixtureHome {
 		return siterules.Unlimited()

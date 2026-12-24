@@ -26,6 +26,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/integrationapps"
 	"github.com/open-habitat/open-habitat/internal/msmcp"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 // MicrosoftApp is a public Entra client as one organisation signs in with
@@ -319,13 +320,13 @@ func (*microsoft) mirrorsRead()             {}
 // Levels: each is one Entra application of the operator's, available where
 // any organisation has it (Organisations says which).
 func (*microsoft) Levels(env Env) []LevelOption {
-	return env.microsoftTable().levels()
+	return env.microsoftOffers().levels()
 }
 
 // Organisations are the organisations a connection can be made in, the
 // operator's own first.
 func (*microsoft) Organisations(env Env) []MicrosoftOrganisation {
-	return env.microsoftTable().orgs
+	return env.microsoftOffers().orgs
 }
 
 func (*microsoft) Level(env Env, key string, services []Service) Level {
@@ -366,7 +367,7 @@ func (*microsoft) Tools() []string {
 	return []string{"rclone", "ms-365-mcp-server", "pi", "microsoft-native"}
 }
 func (m *microsoft) ToolsInstalled(env Env) bool { return MissingTools(m, env) == nil }
-func (*microsoft) AppConfigured(env Env) bool    { return len(env.microsoftTable().cells) > 0 }
+func (*microsoft) AppConfigured(env Env) bool    { return len(env.microsoftOffers().cells) > 0 }
 
 // Accounts lists the connections by name. A bare address is a store from
 // before names whose migration has not run or could not read its tenant;
@@ -781,7 +782,7 @@ func (m *microsoft) StartLevelLogin(ctx context.Context, env Env, key string, le
 // OrganisationAvailable says whether a new connection can be made in the
 // organisation at the level (the broadest it has when level is empty).
 func (*microsoft) OrganisationAvailable(env Env, tenant string, level Level) bool {
-	t := env.microsoftTable()
+	t := env.microsoftOffers()
 	if level == "" {
 		level = firstLevel(microsoftOrgLevels(t, tenant))
 	}
@@ -807,10 +808,13 @@ func microsoftOrgLevels(t microsoftTable, tenant string) []LevelOption {
 // organisation has. A bare address from before names whose tenant could not
 // be read signs in like a new connection and is replaced by it.
 func (m *microsoft) StartOrganisationLogin(ctx context.Context, env Env, key, tenant string, level Level) (Login, error) {
+	if microsoftStartPaused(env, level) {
+		return nil, microsoftRuleFailure
+	}
 	if !m.Available(env) {
 		return nil, ToolFailed
 	}
-	table := env.microsoftTable()
+	table := env.microsoftOffers()
 	var app MicrosoftApp
 	var pin microsoftPin
 	ok := false
@@ -824,6 +828,9 @@ func (m *microsoft) StartOrganisationLogin(ctx context.Context, env Env, key, te
 		}
 		_, own, _, found := microsoftAccountApp(env, key, n)
 		if level == "" && found {
+			if microsoftRulePauses(env, key) {
+				return nil, microsoftRuleFailure
+			}
 			level = own
 		}
 		pin = n.pin(key)
@@ -849,6 +856,9 @@ func (m *microsoft) StartOrganisationLogin(ctx context.Context, env Env, key, te
 	}
 	if !ok {
 		return nil, ToolFailed
+	}
+	if microsoftStartPaused(env, level) {
+		return nil, microsoftRuleFailure
 	}
 	var d struct {
 		DeviceCode string `json:"device_code"`
@@ -930,6 +940,9 @@ func (l *microsoftLogin) WaitWithPrompt(ctx context.Context, show func(Prompt) e
 			return "", ctx.Err()
 		case <-timer.C:
 		}
+		if err := l.checkRule(nil); err != nil {
+			return "", err
+		}
 		if err := l.entry.request(ctx, microsoftAuthority(l.app)+"token", url.Values{"client_id": {l.app.ClientID}, "grant_type": {"urn:ietf:params:oauth:grant-type:device_code"}, "device_code": {l.device}}, "", &token); err != nil {
 			return "", err
 		}
@@ -958,6 +971,9 @@ func (l *microsoftLogin) WaitWithPrompt(ctx context.Context, show func(Prompt) e
 	// The tenant may have consented to less than the full level. The account
 	// connects with what it granted; only the identity read is required.
 	scopes := microsoftGranted(strings.Fields(token.Scope))
+	if err := l.checkRule(scopes); err != nil {
+		return "", err
+	}
 	if !scopes["User.Read"] {
 		return "", MicrosoftIdentityPermissionMissing
 	}
@@ -1015,6 +1031,9 @@ func (l *microsoftLogin) WaitWithPrompt(ctx context.Context, show func(Prompt) e
 	// Without files the connection has nothing to keep, so it is asked only
 	// when the grant reaches both.
 	if microsoftRules.access("mail", scopes) != AccessNone && microsoftRules.access("onedrive", scopes) != AccessNone {
+		if err := l.checkRule(scopes); err != nil {
+			return "", err
+		}
 		phase = "mailbox_probe"
 		var status int
 		var code string
@@ -1031,6 +1050,9 @@ func (l *microsoftLogin) WaitWithPrompt(ctx context.Context, show func(Prompt) e
 	// lets the account read its chats there; a guest's reach varies.
 	l.chats = mailboxUndecided
 	if l.mailbox == mailboxAbsent && microsoftTeamsReach(scopes) {
+		if err := l.checkRule(scopes); err != nil {
+			return "", err
+		}
 		phase = "chats_probe"
 		var status int
 		l.chats, status, _ = l.entry.probeChats(ctx, token.Access)
@@ -1085,6 +1107,9 @@ func (l *microsoftLogin) WaitWithPrompt(ctx context.Context, show func(Prompt) e
 	// Only stdin carries the refresh token. Existing published stores are untouched
 	// until Commit's replacement/rollback protocol succeeds.
 	phase = "outlook_cache_prepare"
+	if err := l.checkRule(scopes); err != nil {
+		return "", err
+	}
 	l.staging = microsoftMCPDir + "/.pending/" + name
 	fd, err := openHomeDir(l.env.Home, true, splitPath(l.staging)...)
 	if err != nil {
@@ -1233,12 +1258,29 @@ func microsoftRemoveFiles(env Env, rel string) error {
 	}
 	return nil
 }
+func (l *microsoftLogin) checkRule(granted map[string]bool) error {
+	limit := l.env.microsoftCeiling()
+	if l.level != "" && (!limit.Allows(siterules.MicrosoftLevel(l.level)) || !microsoftPermitsGrant(limit, granted)) {
+		return microsoftRuleFailure
+	}
+	if l.level != "" && limit != siterules.MicrosoftFull {
+		// Check current eligibility as well, not the table the device code used.
+		if app, ok := l.env.microsoftTable().cell(l.app.TenantID, l.level); !ok || app != l.app {
+			return ToolFailed
+		}
+	}
+	return nil
+}
+
 func (l *microsoftLogin) Commit(ctx context.Context, address string) (result error) {
 	l.entry.native.Lock()
 	defer l.entry.native.Unlock()
 	defer l.Cancel()
 	if address != l.name || !validMicrosoftName(address) || l.home == "" || len(l.config) == 0 || l.staging == "" || ctx.Err() != nil {
 		return ToolFailed
+	}
+	if err := l.checkRule(microsoftGranted(l.granted)); err != nil {
+		return err
 	}
 	fd, err := openHomeDir(l.env.Home, true, splitPath(microsoftDir)...)
 	if err != nil {
@@ -1277,6 +1319,10 @@ func (l *microsoftLogin) Commit(ctx context.Context, address string) (result err
 			continue
 		}
 		turned = append(turned, r.Name)
+		if microsoftRulePauses(l.env, address) {
+			// A paused grant is never used for one last two-way pass.
+			continue
+		}
 		if r.Writable && listingsFailed(l.env.Home, microsoftWork(address, r.Name)) {
 			// A critical abort set the pair aside: no pass runs without an
 			// explicit resync, and changing now would skip the last one.
@@ -1432,6 +1478,9 @@ func (l *microsoftLogin) Commit(ctx context.Context, address string) (result err
 			_ = microsoftRemoveLeftover(context.WithoutCancel(ctx), l.env, address)
 		}
 	}()
+	if err := l.checkRule(granted); err != nil {
+		return err
+	}
 	if err := unix.Renameat(pending, stageName, parent, address); err != nil {
 		return err
 	}
@@ -1702,6 +1751,9 @@ func microsoftMCPState(ctx context.Context, env Env, address string) (ServiceSta
 // "" when the app or tools are not configured, or the operator has no
 // application at the connection's tenant now.
 func microsoftVerify(ctx context.Context, env Env, address string, checkTools bool) (string, []string) {
+	if microsoftRulePauses(env, address) {
+		return "", nil
+	}
 	n, err := microsoftReadNative(env, address)
 	if err != nil {
 		return "unreachable", nil
@@ -1835,6 +1887,7 @@ func (m *microsoft) Skill(env Env, key string) SkillAccount {
 		services = append(services, Service{ID: "teams", Access: access})
 	}
 	body := areas + files + search + list +
+		"\n\nIf a tool reports that the site's Microsoft 365 limit has paused it, tell the person and point them to Settings → Integrations. Do not retry through a shell, another connection or another client to get around that limit." +
 		accessSummary(services, map[string]string{"mail": "Outlook mail", "calendar": "Outlook calendar", "contacts": "Outlook contacts", "teams": "Teams chats and channels"})
 	// The same address may be connected in several organisations; the
 	// allowed list's name tells the agent which one this is.

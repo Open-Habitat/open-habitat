@@ -149,6 +149,9 @@ func (m *microsoft) microsoftPinTransfer(ctx context.Context, env Env, key strin
 	cacheCancel()
 	release()
 	release = func() {}
+	if microsoftRulePauses(env, key) {
+		return errMicrosoftPinPaused
+	}
 	if _, err := io.WriteString(in, "GO\n"); err != nil {
 		return fail()
 	}

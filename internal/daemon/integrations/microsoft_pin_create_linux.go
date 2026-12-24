@@ -335,6 +335,9 @@ func (m *microsoft) microsoftPinSendCreate(ctx context.Context, env Env, key str
 		if err := microsoftPinExpect(out, "COMMIT\n"); err != nil {
 			return err
 		}
+		if microsoftRulePauses(env, key) {
+			return errMicrosoftPinPaused
+		}
 		if err := beforeSend(); err != nil {
 			return err
 		}

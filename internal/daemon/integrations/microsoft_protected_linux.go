@@ -21,7 +21,7 @@ func microsoftProtectedEntry(relay string) map[string]any {
 	return map[string]any{
 		"command":     relay,
 		"args":        []string{"mcp-relay", "microsoft-protected"},
-		"description": "SharePoint libraries of the person's protected Microsoft connections, limited to what the person allows agents in Settings. Start from list_connections.",
+		"description": "SharePoint and Outlook through the person's protected Microsoft connections. Start from list_connections; personal permissions and the site's Microsoft 365 ceiling both apply. If the site refuses an action, tell the person and do not try a different route.",
 	}
 }
 

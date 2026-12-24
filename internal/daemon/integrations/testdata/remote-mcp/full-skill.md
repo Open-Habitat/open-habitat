@@ -202,6 +202,8 @@ Synced directories:
 - `~/cloud/onedrive/person@example.test/`
 - `~/cloud/sharepoint/contoso-sharepoint-com-7a1c9c0666ec--person@example.test/contoso-sharepoint-com-2c712604-1370-44e-037a5f7777a9/library-drive-documents-34e8a9984b92/`
 
+If a tool reports that the site's Microsoft 365 limit has paused it, tell the person and point them to Settings → Integrations. Do not retry through a shell, another connection or another client to get around that limit.
+
 Settings card: `/settings/agent-data#connection/microsoft/person%40example.test`
 
 ### open_habitat_atlassian — Atlassian

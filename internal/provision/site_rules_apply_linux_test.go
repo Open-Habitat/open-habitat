@@ -33,7 +33,9 @@ func TestSiteRulesSayWhenHostApplyIsNeeded(t *testing.T) {
 	if err := json.Unmarshal(readRuleSnapshot(t, s, 1), &earlier); err != nil {
 		t.Fatal(err)
 	}
-	earlier.Entries = slices.DeleteFunc(earlier.Entries, func(f siterules.Fact) bool { return f.ID == siterules.ExperimentSet })
+	earlier.Entries = slices.DeleteFunc(earlier.Entries, func(f siterules.Fact) bool {
+		return f.ID == siterules.ExperimentSet || f.ID == siterules.MicrosoftMaxLevel
+	})
 	write := func(b []byte) {
 		t.Helper()
 		if err := os.WriteFile(s.publicPath, b, 0o644); err != nil {

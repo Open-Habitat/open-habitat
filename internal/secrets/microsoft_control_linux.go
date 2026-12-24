@@ -202,7 +202,7 @@ func decodeMicrosoftReply(r io.Reader, operation string) (MicrosoftReply, error)
 	}
 	switch reply.Reason {
 	case "":
-	case MicrosoftSignInExpired, MicrosoftSignInApplication, MicrosoftSignInMismatch, MicrosoftSignInUnavailable, MicrosoftSignInFailed:
+	case MicrosoftSignInExpired, MicrosoftSignInApplication, MicrosoftSignInMismatch, MicrosoftSignInUnavailable, MicrosoftSignInFailed, MicrosoftSignInSiteLimit:
 		if operation != "complete" {
 			return MicrosoftReply{}, ErrRefused
 		}

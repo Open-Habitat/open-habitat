@@ -198,6 +198,7 @@ type microsoftAuthority struct {
 	pin                     microsoftIdentity
 	effectiveTenant, client string
 	allowed                 []string
+	rule                    func(string) error
 }
 
 func (a microsoftAuthority) permits(op *microsoftOperation) bool {
@@ -256,6 +257,11 @@ func newMicrosoftGraph() microsoftGraph {
 // request checks everything about one dispatch and constructs it. Nothing
 // reaches the network from here.
 func (g microsoftGraph) request(ctx context.Context, a microsoftAuthority, token microsoftToken, op *microsoftOperation, target microsoftTarget, search string, body any) (*http.Request, error) {
+	if a.rule != nil {
+		if err := a.rule(op.need); err != nil {
+			return nil, err
+		}
+	}
 	if ctx.Err() != nil || !a.permits(op) || token.identity != a.pin || token.audience != "https://"+microsoftGraphHost ||
 		target.kind != op.target || !target.valid() || op.search != (search != "") || op.quoted && strings.ContainsAny(search, `"\`) || op.body != (body != nil) ||
 		!token.expires.After(time.Now()) || len(token.bearer) > 32<<10 || !microsoftBearer.MatchString(token.bearer) {

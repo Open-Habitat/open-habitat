@@ -3,6 +3,9 @@
 package integrations
 
 import (
+	"slices"
+
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"strings"
 
 	"github.com/open-habitat/open-habitat/internal/integrationapps"
@@ -139,6 +142,31 @@ func (env Env) microsoftTable() microsoftTable {
 			org.Levels = append(org.Levels, appLevel(l, has))
 		}
 		t.orgs = append(t.orgs, org)
+	}
+	return t
+}
+
+// microsoftOffers filters a fresh copy; the unfiltered table still resolves
+// an existing grant to its original application, even while paused.
+func (env Env) microsoftOffers() microsoftTable {
+	t := env.microsoftTable()
+	limit := env.microsoftCeiling()
+	for tenant, levels := range t.cells {
+		for level := range levels {
+			if !limit.Allows(siterules.MicrosoftLevel(level)) {
+				delete(levels, level)
+			}
+		}
+		if len(levels) == 0 {
+			delete(t.cells, tenant)
+		}
+	}
+	t.orgs = slices.DeleteFunc(t.orgs, func(org MicrosoftOrganisation) bool { return t.cells[org.TenantID] == nil })
+	for i := range t.orgs {
+		for j, level := range microsoftLevels {
+			_, has := t.cell(t.orgs[i].TenantID, level)
+			t.orgs[i].Levels[j] = appLevel(level, has)
+		}
 	}
 	return t
 }

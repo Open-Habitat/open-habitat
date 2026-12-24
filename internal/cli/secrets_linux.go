@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"github.com/open-habitat/open-habitat/internal/secrets"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 // secretsCommand runs a person's secrets companion (ADR 0040). The person
@@ -29,7 +30,10 @@ func secretsCommand(args []string) (any, error) {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	if secrets.Run(ctx, args[2], experimentLeftOut("microsoft-protected")) != nil {
+	ceiling := func() siterules.MicrosoftLevel {
+		return siterules.MicrosoftCeiling(gatewayBroker{}.ReadSiteRulesSnapshot())
+	}
+	if secrets.Run(ctx, args[2], experimentLeftOut("microsoft-protected"), ceiling) != nil {
 		return nil, system("companion_unavailable", "secrets companion refused: wrong account, socket, state directory or activation")
 	}
 	return nil, nil
