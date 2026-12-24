@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/open-habitat/open-habitat/internal/jsoncheck"
 	"github.com/open-habitat/open-habitat/internal/wsframe"
 )
 
@@ -626,14 +627,22 @@ func (m *cdpMux) refusesDownloadPath(fields map[string]json.RawMessage) bool {
 	if method != "Browser.setDownloadBehavior" && method != "Page.setDownloadBehavior" {
 		return false
 	}
-	var params struct{ Behavior, DownloadPath string }
-	if json.Unmarshal(fields["params"], &params) != nil {
+	var params map[string]json.RawMessage
+	raw := fields["params"]
+	if !jsoncheck.NoDuplicates(raw) || json.Unmarshal(raw, &params) != nil {
 		return true
 	}
-	if params.Behavior == "allow" || params.Behavior == "allowAndName" {
-		return params.DownloadPath != m.disposableDownloads
+	var behavior, downloadPath string
+	if json.Unmarshal(params["behavior"], &behavior) != nil {
+		return true
 	}
-	return params.DownloadPath != ""
+	if p, ok := params["downloadPath"]; ok && json.Unmarshal(p, &downloadPath) != nil {
+		return true
+	}
+	if behavior == "allow" || behavior == "allowAndName" {
+		return downloadPath != m.disposableDownloads
+	}
+	return downloadPath != ""
 }
 
 func (m *cdpMux) forwardLocked(a *agentConn, fields map[string]json.RawMessage) []byte {

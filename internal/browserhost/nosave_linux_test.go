@@ -3,6 +3,7 @@
 package browserhost
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -40,12 +41,36 @@ func TestNoSaveNeverUsesNormalBrowserDirectories(t *testing.T) {
 	if first.Profile == second.Profile || !strings.HasPrefix(second.Profile, runtime+"/session-") || !strings.HasPrefix(second.Cache, runtime+"/session-") {
 		t.Fatalf("profile/cache not isolated: %+v", second)
 	}
-	for _, key := range []string{"HOME", "TMPDIR", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR"} {
+	for _, key := range []string{"TMPDIR", "XDG_RUNTIME_DIR"} {
+		if !slices.Contains(second.Env, key+"="+runtime) {
+			t.Errorf("%s not isolated", key)
+		}
+	}
+	for _, key := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"} {
 		if !slices.Contains(second.Env, key+"="+filepath.Dir(second.Profile)) {
 			t.Errorf("%s not isolated", key)
 		}
 	}
 	if b, err := os.ReadFile(cookie); err != nil || string(b) != "synthetic sign-in" {
 		t.Fatalf("normal sign-in changed: %q, %v", b, err)
+	}
+}
+
+func TestNoSaveAcceptsOnlyTheDisposableDownloadPath(t *testing.T) {
+	m := cdpMux{disposableDownloads: "/synthetic/profile/Downloads"}
+	for _, v := range []struct {
+		params  string
+		refused bool
+	}{
+		{`{"behavior":"default","eventsEnabled":true}`, false},
+		{`{"behavior":"allow","downloadPath":"/synthetic/profile/Downloads"}`, false},
+		{`{"behavior":"allow","downloadPath":"/synthetic/export"}`, true},
+		{`{"behavior":"allow","DownloadPath":"/synthetic/profile/Downloads"}`, true},
+		{`{"behavior":"allow","downloadPath":"/synthetic/profile/Downloads","downloadPath":"/synthetic/export"}`, true},
+	} {
+		fields := map[string]json.RawMessage{"method": json.RawMessage(`"Browser.setDownloadBehavior"`), "params": json.RawMessage(v.params)}
+		if got := m.refusesDownloadPath(fields); got != v.refused {
+			t.Errorf("%s: refused %v", v.params, got)
+		}
 	}
 }

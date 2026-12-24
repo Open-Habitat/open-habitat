@@ -249,12 +249,17 @@ func prepareNoSave(cfg *Config) error {
 	cfg.Profile, cfg.Cache = filepath.Join(root, "profile"), filepath.Join(root, "cache")
 	var env []string
 	for _, kv := range cfg.Env {
-		if key, _, _ := strings.Cut(kv, "="); key != "HOME" && key != "XDG_RUNTIME_DIR" {
+		key, _, _ := strings.Cut(kv, "=")
+		switch key {
+		case "HOME", "TMPDIR", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR":
+		default:
 			env = append(env, kv)
 		}
 	}
-	cfg.Env = append(env, "HOME="+root, "TMPDIR="+root, "XDG_CONFIG_HOME="+root, "XDG_CACHE_HOME="+root,
-		"XDG_DATA_HOME="+root, "XDG_STATE_HOME="+root, "XDG_RUNTIME_DIR="+root)
+	// Chrome creates Unix sockets in its temporary path, which must stay
+	// short even after it appends its own directory and socket names.
+	cfg.Env = append(env, "HOME="+root, "TMPDIR="+cfg.NoSaveDir, "XDG_CONFIG_HOME="+root, "XDG_CACHE_HOME="+root,
+		"XDG_DATA_HOME="+root, "XDG_STATE_HOME="+root, "XDG_RUNTIME_DIR="+cfg.NoSaveDir)
 	return nil
 }
 
@@ -410,11 +415,16 @@ func (h *host) relaunchIfDue(cur *chromeProcess, display, cookie string, opening
 }
 
 func chromeArgs(cfg Config) []string {
+	cacheBytes := "268435456"
+	if cfg.NoSaveDir != "" {
+		// The runtime directory shares a tmpfs with the person's sockets.
+		cacheBytes = "16777216"
+	}
 	args := []string{
 		"--remote-debugging-pipe",
 		"--user-data-dir=" + cfg.Profile,
 		"--disk-cache-dir=" + cfg.Cache,
-		"--disk-cache-size=268435456",
+		"--disk-cache-size=" + cacheBytes,
 		// Without a desktop keyring Chrome would wait for one; the profile
 		// is protected by the home's permissions, like gh's and Pi's tokens.
 		"--password-store=basic",

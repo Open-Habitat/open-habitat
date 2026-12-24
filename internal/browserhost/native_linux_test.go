@@ -146,9 +146,12 @@ func nativeHostConfig(t *testing.T, chrome string, configure func(*Config), args
 func TestNativeNoSaveUsesOnlyItsDisposableProfile(t *testing.T) {
 	var allowed atomic.Bool
 	allowed.Store(true)
-	runtime := t.TempDir()
-	var normal string
+	var normal, runtime string
 	dir, stop := nativeHostConfig(t, "", func(cfg *Config) {
+		runtime = filepath.Join(filepath.Dir(cfg.Dir), "browser-nosave")
+		if err := os.Mkdir(runtime, 0700); err != nil {
+			t.Fatal(err)
+		}
 		cfg.NoSaveDir, cfg.Allowed = runtime, allowed.Load
 		normal = cfg.Profile
 	}, "--disable-background-networking")

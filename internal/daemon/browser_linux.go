@@ -372,7 +372,9 @@ func (h *browserHost) ensure(ctx context.Context) error {
 		}
 		args := []string{"--user", "--quiet", "--collect", "--unit=" + unit, "--description=Open Habitat server browser", "-p", "WorkingDirectory=" + h.cfg.Home, "-p", "OOMPolicy=continue"}
 		if nosave {
-			args = append(args, "-p", "RuntimeDirectory="+browserhost.NoSaveRuntime, "-p", "RuntimeDirectoryMode=0700", "-p", "RuntimeDirectoryPreserve=no", "-p", "LimitCORE=0")
+			// Linux ignores a zero core limit for pipe handlers (such as
+			// Apport). Its coredump code skips both paths with a limit of 1.
+			args = append(args, "-p", "RuntimeDirectory="+browserhost.NoSaveRuntime, "-p", "RuntimeDirectoryMode=0700", "-p", "RuntimeDirectoryPreserve=no", "-p", "LimitCORE=1")
 		}
 		for _, kv := range h.env() {
 			args = append(args, "--setenv="+kv)
@@ -469,7 +471,9 @@ func (h *browserHost) stop(ctx context.Context) error {
 
 // stopAt runs with the launch lock held, so it cannot stop a replacement.
 func (h *browserHost) stopAt(ctx context.Context, dir string) error {
-	ctx, cancel := context.WithTimeout(ctx, browserStopTime)
+	// Once stopping, give Chrome its flush window even if the request
+	// disappears. Cancellation is not reason to kill a saving browser.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), browserStopTime)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "http://browser"+browserhost.StopPath, nil)
 	if res, err := browserControl(dir).Do(req); err == nil {
