@@ -9,6 +9,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "build:blog-check": "astro build --mode blog-check --outDir dist-blog-check",
+    "build:translations": "node scripts/translation-pages.mjs dist",
     "preview": "astro preview"
   },
   "dependencies": {

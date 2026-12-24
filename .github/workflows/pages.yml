@@ -60,6 +60,11 @@ jobs:
         working-directory: website
       - run: npm run build
         working-directory: website
+      # The catalogs of the newest release, not of main (website/AGENTS.md).
+      - name: build the translation review pages
+        run: |
+          npm ci --prefix web --ignore-scripts --no-audit --no-fund
+          npm run build:translations --prefix website
       - name: verify the blog before publishing
         working-directory: website
         run: |

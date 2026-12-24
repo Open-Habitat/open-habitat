@@ -4,7 +4,8 @@ The public website at `open-habitat.ai`: a front page that shows a visitor
 what Open Habitat is for, and the documentation. It is an Astro and Starlight
 project built by `.github/workflows/pages.yml` to GitHub Pages. `npm ci && npm
 run build` here writes `dist/`; `npm run dev` previews it. The site is English
-only, at the root (`/`); there is no Finnish version.
+only, at the root (`/`); there is no Finnish version. The one exception is the
+[translation review pages](#translation-review-pages).
 
 This is the one part of the repository that strangers read before they know
 anything else about the project, so what it says and what it loads are held
@@ -183,6 +184,27 @@ first post. Each built post is checked for off-origin requests and working
 playback; the fixture also checks that the chapter bar can start the scene
 by keyboard and follows playback. `npx playwright install chromium` supplies
 the browser locally.
+
+## Translation review pages
+
+`/translate/<tag>.html` (today `zh-CN` and `zh-TW`) is where a native reader
+checks a drafted interface language, on a phone if they like, without an
+account on a Habitat. The README, CONTRIBUTING.md and posts elsewhere link to
+these addresses, so they do not change.
+
+`npm run build:translations` writes them into `dist/` after `npm run build`:
+`scripts/translation-pages.mjs` takes the catalogs of the newest release tag
+that the published commit contains and renders them with this commit's
+`web/scripts/native-review.mjs` (it needs `npm ci --prefix web`). A reader so
+corrects the words people have on their servers, and the page names that
+release. The files are output and are not committed. A language that no
+release has yet gets no page, and the script says so. Publishing the website
+after a release is what refreshes them (`OSS-RELEASE.md`).
+
+They keep the site's promises: one file each, nothing loaded or sent, no
+cookies. Corrections stay in the reader's own browser storage until they copy
+them. They carry `noindex`, because thousands of loose interface sentences
+are no use in a search result.
 
 ## Share image
 

@@ -46,6 +46,11 @@ How Open Habitat is released, for the tools and people that release it.
   and the runtime builders, after the local gate (`scripts/ci-local.sh`)
   passes. There is no hosted CI, so no release workflow, build provenance,
   dependency bot or CI badge.
+- **The website is published after each release** that has changed an
+  interface translation, from a commit on `main` that contains the release's
+  tag. That rebuilds the pages where native readers review the translations
+  (`website/AGENTS.md`); until then they show the previous release's words.
+  The local gate proves beforehand that every language's page can be made.
 - **Versioning: SemVer**, with one product version.
 - **Changelog: curated** in `CHANGELOG.md`, written by the maintainer.
   Commits name their issue with `Refs-Issue` and `Fixes-Issue` trailers.
