@@ -79,18 +79,17 @@ func Repair(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 		}
 		return trialPriorHomes(ctx, trialWriterPin{r.Platform(), version, member, sha}, runtime, 0, users, userCommandOutput)
 	}
-	n.trialReady = func(ctx context.Context, users []upgradeUser) error {
+	n.trialReady = func(ctx context.Context) error {
 		if c := doctorUnitCheck(ctx, s, req.SitePath); c.Outcome != "" {
 			return ErrUnitPolicy
 		}
 		if err := doctorRulesReady(); err != nil {
 			return err
 		}
-		r, err := checkRelease(ctx)
-		if err != nil {
-			return err
-		}
-		return checkHomes(ctx, r, users)
+		// Prove the installed guard and writer bytes, not a mutable home
+		// after stopping the server. Repair changes no runtime or home.
+		_, err := checkRelease(ctx)
+		return err
 	}
 	plan := func(ctx context.Context, path string) (UpgradePlan, error) {
 		p := UpgradePlan{Protocol: "doctor.repair.v1", Predecessor: s.Release, Target: s.Release, OwnerBinary: owner, Approvable: true, Checks: []Check{}, Actions: []Action{}}
@@ -126,11 +125,6 @@ func Repair(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 				FixSuggestion: doctorBinary + " host check --site " + shellWord(path) + " --json", Verification: doctorCommandFor(path)})
 			p.Approvable = false
 		}
-		mount, reason, storage := observeStorage(s, productionSources())
-		for _, c := range []Check{{"storage.home", mount, reason}, storage.format, storage.enforcement} {
-			p.Checks = append(p.Checks, c)
-			p.Approvable = p.Approvable && c.Status == "pass"
-		}
 		p.Work, err = observeUpgradeWork(ctx, s, owner)
 		if err != nil {
 			return p, err
@@ -153,7 +147,12 @@ func Repair(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 				FixSuggestion: "/usr/bin/df -h -- " + operationDir + " " + unitDir, Verification: shellWord(owner) + " doctor --host --repair --site " + shellWord(path) + " --dry-run --json"})
 			p.Approvable = false
 		}
-		if len(p.Actions) == 0 && report.Serving != "gateway_active_unfenced" {
+		if report.Serving == "fenced" || report.Serving == "unknown" {
+			// Fresh repair never adopts a fence it did not publish. Resume
+			// after quiescing bypasses this preview and uses the journal.
+			p.Checks = append(p.Checks, Check{"doctor.service", "unavailable", "entry_ownership_unverified"})
+			p.Approvable = false
+		} else if len(p.Actions) == 0 && report.Serving != "gateway_active_unfenced" {
 			p.Checks = append(p.Checks, Check{"doctor.service", "unavailable", "no_automatic_start_without_recognised_repair"})
 			p.Approvable = false
 		}
@@ -165,7 +164,7 @@ func Repair(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 		if err != nil {
 			return p, err
 		}
-		b, _ := json.Marshal([]any{p, id, machine, state.Token, storage.token})
+		b, _ := json.Marshal([]any{p, id, machine, state.Token, report.storageIdentity})
 		p.PlanID = trialDigest(b)
 		return p, nil
 	}
@@ -199,7 +198,7 @@ func Repair(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 			if err := doctorWriteSpace(); err != nil {
 				return err
 			}
-			if status, _, _ := observeStorage(s, productionSources()); status != "pass" {
+			if status, _, storage := observeStorage(s, productionSources()); status != "pass" || storage.format.Status != "pass" || storage.enforcement.Status != "pass" {
 				return ErrNativeApply
 			}
 			r, err := checkRelease(ctx)
@@ -208,9 +207,6 @@ func Repair(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 			}
 			if doctorRepairPreconditions(ctx, s, r, state) != "" {
 				return ErrNativeApply
-			}
-			if err := checkHomes(ctx, r, n.proof.Users); err != nil {
-				return err
 			}
 			if err := runDoctorRepair(ctx, func(ctx context.Context) Finding { return doctorUnitCheck(ctx, s, req.SitePath) }, func(ctx context.Context) error { return repairGatewayUnit(ctx, s) }, doctorRulesReady); err != nil {
 				return err

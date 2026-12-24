@@ -97,7 +97,7 @@ type nativeUpgrade struct {
 	// The trial supplies its authenticated predecessor and additional routing
 	// acceptance, without teaching the named-source path a second release rule.
 	trialSource string
-	trialReady  func(context.Context, []upgradeUser) error
+	trialReady  func(context.Context) error
 }
 
 // upgradeProofVersion 2 replaced the raw broker token, which the successor
@@ -340,6 +340,15 @@ func (n *nativeUpgrade) activate(ctx context.Context, l *Lock, o Operation) erro
 	}
 	return nil
 }
+func (n *nativeUpgrade) acceptanceAdministration() administrationCheck {
+	if n.n.verifySelectedRelease {
+		// A unit-only repair never applies pending administration. The
+		// stopped proof verifies that the current role records survive.
+		return administrationCurrent
+	}
+	return administrationDeclared
+}
+
 func (n *nativeUpgrade) verify(ctx context.Context, l *Lock, o Operation) error {
 	if e := n.preserved(ctx); e != nil {
 		return e
@@ -347,9 +356,9 @@ func (n *nativeUpgrade) verify(ctx context.Context, l *Lock, o Operation) error 
 	if e := waitControl(ctx); e != nil {
 		return e
 	}
-	// The upgrade converges no administration: site.json's roles must hold,
-	// and the gateway's current default stays whatever an administrator set.
-	if e := n.n.verifyStructure(ctx, administrationDeclared); e != nil {
+	// Neither maintenance route converges administration. A release switch
+	// requires the site declaration to have already been applied.
+	if e := n.n.verifyStructure(ctx, n.acceptanceAdministration()); e != nil {
 		return e
 	}
 	if e := n.verifyListeners(ctx, n.proof.Users); e != nil {
@@ -359,7 +368,7 @@ func (n *nativeUpgrade) verify(ctx context.Context, l *Lock, o Operation) error 
 		return e
 	}
 	if n.trialReady != nil {
-		if e := n.trialReady(ctx, n.proof.Users); e != nil {
+		if e := n.trialReady(ctx); e != nil {
 			return e
 		}
 	}
@@ -427,7 +436,7 @@ func (n *nativeUpgrade) open(ctx context.Context, l *Lock, o Operation) error {
 	if e := replacePrivateAt(l.fd, o.ID+"-upgrade-accepted.json", b); e != nil {
 		return recoveryAs(e, "publication_split")
 	}
-	if e := n.n.openEntriesMode(ctx, administrationDeclared); e != nil {
+	if e := n.n.openEntriesMode(ctx, n.acceptanceAdministration()); e != nil {
 		return e
 	}
 	return removeUpgradeFence()
@@ -462,7 +471,7 @@ func (n *nativeUpgrade) finishAccepted(ctx context.Context, l *Lock, o Operation
 		if e = n.verifyListeners(ctx, users); e != nil {
 			return false, e
 		}
-		if e = n.trialReady(ctx, admittedUpgradeUsers(users)); e != nil {
+		if e = n.trialReady(ctx); e != nil {
 			return false, e
 		}
 	}

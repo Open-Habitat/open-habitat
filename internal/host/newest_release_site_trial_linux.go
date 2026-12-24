@@ -334,7 +334,7 @@ func verifyTrialGeneration(path, runtime, binary string, release Release, writer
 }
 
 func doctorDigest(r DoctorReport) string {
-	b, _ := json.Marshal(r)
+	b, _ := json.Marshal([]any{r, r.storageIdentity})
 	return trialDigest(b)
 }
 

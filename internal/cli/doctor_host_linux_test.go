@@ -20,7 +20,7 @@ func TestDoctorHostArgumentAndHelpContract(t *testing.T) {
 		}
 	}
 	var out, stderr bytes.Buffer
-	if code := Run([]string{"doctor", "--host", "--help", "--json"}, &out, &stderr); code != 0 {
+	if code := Run([]string{"doctor", "--help", "--json"}, &out, &stderr); code != 0 {
 		t.Fatalf("help failed: %s", &stderr)
 	}
 	text := out.String()

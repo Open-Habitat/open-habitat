@@ -13,6 +13,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/entryfence"
 	"github.com/open-habitat/open-habitat/internal/provision"
 	"github.com/open-habitat/open-habitat/internal/siterules"
+	"golang.org/x/sys/unix"
 )
 
 // Finding describes observed state, not permission to repair it. Evidence is
@@ -32,6 +33,8 @@ type DoctorReport struct {
 	Serving  string    `json:"serving"`
 	Ready    bool      `json:"ready"`
 	Findings []Finding `json:"findings"`
+
+	storageIdentity string
 }
 
 const doctorBinary = "/opt/open-habitat/current/open-habitat"
@@ -104,9 +107,18 @@ func inspectDoctor(ctx context.Context, s Site, path, serving string) DoctorRepo
 	if status, reason := observeJournal(operationDir, 0); status != "pass" {
 		r.add(Finding{Outcome: "blocked", Condition: reason, Scope: doctorJournalScope,
 			Effect:        "A new repair or upgrade cannot safely take ownership. An interrupted operation may still hold entry closed.",
-			FixSuggestion: "/usr/bin/stat -- " + operationDir + "/active.json " + operationDir + "/active.json.next", Verification: verify})
+			FixSuggestion: doctorOperationCommand(), Verification: verify})
 	}
 	checkHost := doctorBinary + " host check --site " + shellWord(path) + " --json"
+	mount, reason, storage := observeStorage(s, productionSources())
+	r.storageIdentity = storage.token
+	for _, c := range []Check{{"storage.home", mount, reason}, storage.format, storage.enforcement} {
+		if c.Status != "pass" {
+			r.add(Finding{Outcome: "blocked", Condition: c.Code, Reason: c.Reason, Scope: "all homes",
+				Effect:        "The declared home mount or quota could not be verified. Maintenance must not proceed on this evidence.",
+				FixSuggestion: checkHost, Verification: verify})
+		}
+	}
 	if bootguard.Storage() != "verified" {
 		r.add(Finding{Outcome: "blocked", Condition: "storage_boot_not_verified", Scope: "all homes",
 			Effect:        "The expected home mount and quota policy are not proven for this boot; do not open entry based on this observation.",
@@ -130,6 +142,19 @@ func inspectDoctor(ctx context.Context, s Site, path, serving string) DoctorRepo
 		r.add(Finding(*serverBrowserProblem("google_chrome_minimum_satisfied", c.Reason)))
 	}
 	return r
+}
+
+func doctorOperationCommand() string {
+	fd, err := openDir(operationDir, 0, true)
+	if err == nil {
+		defer unix.Close(fd)
+		var op Operation
+		raw, err := readPrivateAt(fd, "active.json", 0)
+		if err == nil && decodeOperation(raw, &op) == nil {
+			return doctorBinary + " host operation show " + op.ID + " --json"
+		}
+	}
+	return "/usr/bin/stat -- " + operationDir + "/active.json " + operationDir + "/active.json.next"
 }
 
 func inspectDoctorIron(gateway, iron string) Finding {
