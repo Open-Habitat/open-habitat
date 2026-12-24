@@ -333,6 +333,12 @@ test("@own-machines the page and the dialog fit a phone", async ({
   });
   await fixture(page, "do=approve");
   await chooseAndAccept(page, "alice-macbook", "100.88.14.53");
+  expect(
+    await wizard(page).evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+  await page.screenshot({
+    path: testInfo.outputPath("evidence/omat-koneet-vahvistus-puhelin.png"),
+  });
   await button(page, "own-machines-save").click();
   await expect(machine(page, "alice-macbook")).toBeVisible();
   await page.screenshot({

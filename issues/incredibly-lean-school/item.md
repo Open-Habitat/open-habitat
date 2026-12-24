@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 source_ref: taskfleet:01makfrkf0s5yej0wj2h5ne5et/own-machine-confirm-wide
@@ -10,6 +10,7 @@ originating_run: 01makfrkf0s5yej0wj2h5ne5et
 originating_run_kind: spinoff
 lane: unlaned
 preparation: ready
+closed: 2026-12-24
 ---
 
 # Own machines: the confirm step is wider than its dialog on a phone
@@ -29,4 +30,4 @@ The fingerprint (`.om-fp`) is one unbreakable word in monospace and widens the w
 
 ## Acceptance Criteria
 
-- [ ] The step fits a 390 px wide dialog, with the fingerprint readable in full.
+- [x] The step fits a 390 px wide dialog, with the fingerprint readable in full.

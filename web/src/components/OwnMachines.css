@@ -51,6 +51,9 @@
   font-family: var(--ah-mono);
   font-size: var(--ah-size-code);
 }
+.om-fp {
+  overflow-wrap: anywhere;
+}
 .om-strong {
   font-weight: 600;
 }
