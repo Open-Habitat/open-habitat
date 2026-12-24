@@ -398,7 +398,13 @@ and pending question. Sessions started in a terminal can be read through
   `turn interrupt`, `conversation stop` (ends Pi and its managed background tools),
   `continuation show` and `conversation resume`.
 - Archive and restore: read `archive show`, then `conversation update
-  --archived true|false` with its token and the previous value.
+  --archived true|false` with its token and the previous value. Archiving
+  stops the conversation's process-tool processes: a refusal with
+  `process_stop_required` names the running instances; read them with
+  `process list --conversation pi:UUID` and repeat the archive with one
+  `--stop-process ID:process_token` for every exact instance the person
+  agrees to stop. A `taskfleet run wait` stops without agreement. Restoring
+  never restarts a stopped process or Pi.
   `conversation delete --empty-only` closes only a fresh empty conversation,
   including one whose Pi never started (`state: start_failed`, no native
   history, which has nothing to archive: `no_native_history`); nonempty

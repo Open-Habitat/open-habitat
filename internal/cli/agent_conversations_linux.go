@@ -131,7 +131,7 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		allowed = "--conversation --empty-only --dry-run"
 	case "conversation update":
 		action = "archive"
-		allowed = "--conversation --workspace --title --archived --observation-token --previous-archive --dry-run"
+		allowed = "--conversation --workspace --title --archived --observation-token --previous-archive --stop-process --dry-run"
 	case "archive show":
 		req.method = "GET"
 		action = "archive"
@@ -171,13 +171,16 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		return req, usage(fmt.Sprintf("unknown agent command %q; inspect agent --help", key))
 	}
 	values := map[string]string{}
+	var stopProcesses []string
 	for i := 2; i < len(args); i++ {
 		flag := args[i]
 		if !strings.Contains(" "+allowed+" ", " "+flag+" ") {
 			return req, usage(fmt.Sprintf("unknown flag %q for %s", flag, key))
 		}
-		if _, ok := values[flag]; ok {
-			return req, usage("duplicate " + flag)
+		if flag != "--stop-process" {
+			if _, ok := values[flag]; ok {
+				return req, usage("duplicate " + flag)
+			}
 		}
 		switch flag {
 		case "--dry-run", "--empty-only", "--held", "--current":
@@ -185,11 +188,15 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 			continue
 		}
 		i++
-		if i == len(args) || (flag == "--archived" || flag == "--title" || flag == "--provider" || flag == "--model" || flag == "--thinking") && strings.HasPrefix(args[i], "--") {
+		if i == len(args) || (flag == "--archived" || flag == "--title" || flag == "--provider" || flag == "--model" || flag == "--thinking" || flag == "--stop-process") && strings.HasPrefix(args[i], "--") {
 			return req, usage("missing value for " + flag)
 		}
 		if args[i] == "" || strings.TrimSpace(args[i]) != args[i] {
 			return req, usage("empty or surrounding whitespace in " + flag)
+		}
+		if flag == "--stop-process" {
+			stopProcesses = append(stopProcesses, args[i])
+			continue
 		}
 		values[flag] = args[i]
 	}
@@ -395,6 +402,22 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		body["archived"] = archived == "true"
 		body["previous_archive"] = previous
 		body["observation_token"] = token
+		if len(stopProcesses) > 0 {
+			if archived != "true" {
+				return req, usage("--stop-process is only for archiving")
+			}
+			stops := make([]map[string]string, 0, len(stopProcesses))
+			seen := map[string]bool{}
+			for _, raw := range stopProcesses {
+				id, tok, ok := strings.Cut(raw, ":")
+				if !ok || !resourceProcess.MatchString(id) || tok == "" || len(tok) > 200 || seen[id] {
+					return req, usage("--stop-process requires ordered proc_HEX:process_token from process list, once per instance")
+				}
+				seen[id] = true
+				stops = append(stops, map[string]string{"id": id, "token": tok})
+			}
+			body["stop_processes"] = stops
+		}
 	}
 	if values["--dry-run"] != "" {
 		return req, &cliError{code: "dry_run_unsupported", message: "conversation control is race-sensitive; inspect current state and safety observations, then apply explicitly", exit: 1}
@@ -433,6 +456,16 @@ func conversationRefusal(code string) error {
 		message = "the conversation's Pi is working or starting; nothing was changed. Read conversation show and try again once it is idle or stopped"
 	case "no_native_history":
 		message = "the conversation has no native history (its Pi never started or failed to start), so there is nothing to archive or continue; read conversation show (state, start_problem, held_others), then remove it with conversation delete --empty-only"
+	case "process_stop_required":
+		message = "the conversation has running process-tool instances that need agreement; nothing was archived or stopped. Read them with agent process list --conversation pi:UUID (each row's id and process_token), then repeat with --stop-process ID:TOKEN for every exact instance the person agrees to stop"
+	case "process_state_unknown":
+		message = "the conversation's process state could not be read, so nothing was archived; try again shortly, or inspect agent process list --conversation pi:UUID"
+	case "archive_process_stop_failed":
+		message = "not every agreed process stopped; the conversation stays active and what stopped stays stopped. Inspect agent process list --conversation pi:UUID before trying again"
+	case "archive_pi_stop_failed":
+		message = "the agreed processes stopped, but Pi's end could not be confirmed; the conversation stays active. Inspect conversation show before trying again"
+	case "archive_commit_failed":
+		message = "the agreed processes and Pi stopped, but the archive could not be saved; the conversation stays active. Inspect conversation show before trying again"
 	case "workspace_unavailable", "workspace_moved":
 		message = "the conversation's workspace is gone, moved or busy being deleted, so Pi was not started; read workspace list, or remove a conversation without history with conversation delete --empty-only"
 	default:
