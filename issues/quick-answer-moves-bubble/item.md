@@ -33,3 +33,7 @@ The bubble moves up by about 59 px when the work row appears, and 45 to 61 px do
 ### 2026-12-24T02:59:40Z · @jari
 
 (via conductor) Jari 24.12.2026: yes, make a prototype where the message stays in place.
+
+### 2026-12-24T04:22:56Z · @jari
+
+(via conductor) Jari 24.12.2026 on round 1: not direction 3 Kasvaa alas. The huge empty space that stays for a long time looks very odd. Direction 2 Varattu is offered next, with a gap of a few lines at most.
