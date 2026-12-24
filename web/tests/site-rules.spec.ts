@@ -540,7 +540,10 @@ test.describe("rules conflicts and access", () => {
     await expect(dialog).toContainText(
       "will not upload local changes before switching",
     );
-    await expect(dialog).toContainText("in its own folder");
+    await expect(dialog).toContainText("synchronizes into its own folder");
+    await expect(dialog).toContainText(
+      "stays in place, but it no longer synchronizes",
+    );
     await expect(dialog.getByTestId("integration-continue")).toBeEnabled();
   });
 
