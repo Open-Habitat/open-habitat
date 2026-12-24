@@ -2456,7 +2456,8 @@ test("@browser-conversation a turn stopped in a restored conversation ends calml
         const response = await page.request.get(`/api/v1/agents/${id}/history`);
         if (!response.ok()) return false;
         const last = (await response.json()).entries?.at(-1) as
-          { kind: string; blocks?: { type: string }[] } | undefined;
+          | { kind: string; blocks?: { type: string }[] }
+          | undefined;
         return (
           last?.kind === "assistant" &&
           !!last.blocks?.some((block) => block.type === "toolCall")
