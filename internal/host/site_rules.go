@@ -38,7 +38,7 @@ func (s Site) ruleDeclarations() (siterules.Declarations, error) {
 	if r := s.ScheduledRuns; r != nil {
 		// The legacy enabled field is required, so even true with an omitted
 		// maximum is a declaration (of the catalog default, 20).
-		limit := 20
+		limit := siterules.DefaultScheduleLimit
 		if !r.Enabled {
 			limit = 0
 		} else if r.MaxActive != nil {

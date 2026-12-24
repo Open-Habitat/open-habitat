@@ -24,12 +24,9 @@ var siteOriginPath = SiteOriginPath
 // siteFacts is the published file. Views says whether the site declares a
 // view origin; without one the browser shows no view cards.
 type siteFacts struct {
-	Origin string
-	Views  bool
-	// ScheduledRuns is the administrator's switch and per-person maximum for
-	// scheduled agent runs; absent from the file means on with the default.
-	ScheduledRunsOff bool
-	MaxSchedules     int
+	Origin          string
+	Views           bool
+	legacySchedules bool // A predecessor declaration needs a rules apply.
 }
 
 // loadSite returns the published facts, or an error when the file is missing,
@@ -44,26 +41,18 @@ func loadSite(path string) (siteFacts, error) {
 
 func parseSite(data []byte) (siteFacts, error) {
 	var cfg struct {
-		Origin        string `json:"origin"`
-		Views         *bool  `json:"views"`
-		ScheduledRuns *struct {
-			Enabled   bool `json:"enabled"`
-			MaxActive int  `json:"max_active"`
-		} `json:"scheduled_runs"`
+		Origin string `json:"origin"`
+		Views  *bool  `json:"views"`
+		// An upgrade may still have the predecessor's projection until host apply.
+		// Scheduling reads only site-rules.json.
+		LegacyScheduledRuns json.RawMessage `json:"scheduled_runs"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if dec.Decode(&cfg) != nil || dec.Decode(new(any)) != io.EOF || !bareHTTPSOrigin(cfg.Origin) || cfg.Views == nil {
 		return siteFacts{}, errors.New("invalid site facts")
 	}
-	facts := siteFacts{Origin: cfg.Origin, Views: *cfg.Views}
-	if r := cfg.ScheduledRuns; r != nil {
-		if r.MaxActive < 0 || r.MaxActive > maxSchedulesCeiling {
-			return siteFacts{}, errors.New("invalid site facts")
-		}
-		facts.ScheduledRunsOff, facts.MaxSchedules = !r.Enabled, r.MaxActive
-	}
-	return facts, nil
+	return siteFacts{Origin: cfg.Origin, Views: *cfg.Views, legacySchedules: cfg.LegacyScheduledRuns != nil}, nil
 }
 
 func bareHTTPSOrigin(s string) bool {

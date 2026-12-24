@@ -22,7 +22,6 @@ import (
 	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/internal/scheduleblock"
 	"github.com/open-habitat/open-habitat/internal/siterules"
-	"github.com/open-habitat/open-habitat/internal/siterules/installed"
 )
 
 // Scheduled agent runs: recurring work an agent does for the person without
@@ -51,10 +50,6 @@ import (
 // wake due`) fires both. A run's outcome is read from its conversation;
 // Habitat stores no summary of its own.
 const (
-	// The default per-person maximum of active schedules, and the most an
-	// administrator may allow (site facts).
-	defaultMaxSchedules = 20
-	maxSchedulesCeiling = 100
 	// Paused schedules count too, so the file stays bounded.
 	maxStoredSchedules = 120
 	maxScheduleRuns    = 60
@@ -521,36 +516,36 @@ func (s schedule) failuresInARow() int {
 // now and their maximum: the site's switch and limit (site facts). reason
 // is site_disabled when not.
 func (c *ConversationController) scheduleGate() (bool, string, int) {
-	limit := defaultMaxSchedules
-	read := c.site
+	read := c.siteRules
 	if read == nil {
-		facts, err := installed.Read()
-		if !errors.Is(err, core.ErrOperatorFileMissing) {
-			return scheduleRuleGate(facts, err)
+		if c.fixture {
+			return true, "", siterules.DefaultScheduleLimit
 		}
-		// An older installation can upgrade before its first rules apply.
-		read = func() (siteFacts, error) { return loadSite(siteOriginPath) }
+		read = installedSiteRules
 	}
-	if site, err := read(); err == nil {
-		if site.ScheduledRunsOff {
-			return false, "site_disabled", limit
-		}
-		if site.MaxSchedules > 0 {
-			limit = site.MaxSchedules
+	facts, err := read()
+	if errors.Is(err, core.ErrOperatorFileMissing) {
+		// An upgrade may not have applied the declaration yet. Never widen
+		// a predecessor's declared limit just because the old projection is
+		// no longer authoritative.
+		if legacy, _ := loadSite(siteOriginPath); !legacy.legacySchedules {
+			return true, "", siterules.DefaultScheduleLimit
 		}
 	}
-	return true, "", limit
+	if c.fixture && err == nil && len(facts.Entries) == 0 {
+		return true, "", siterules.DefaultScheduleLimit
+	}
+	return scheduleRuleGate(facts, err)
 }
 
 func scheduleRuleGate(facts siterules.Snapshot, err error) (bool, string, int) {
-	if err != nil {
-		return false, "site_disabled", defaultMaxSchedules
+	if err == nil {
+		limit, _, err := siterules.Value[int](facts, siterules.ScheduledRuns)
+		if err == nil && limit > 0 {
+			return true, "", limit
+		}
 	}
-	limit, _, err := siterules.Value[int](facts, siterules.ScheduledRuns)
-	if limit == 0 || err != nil {
-		return false, "site_disabled", defaultMaxSchedules
-	}
-	return true, "", limit
+	return false, "site_disabled", siterules.DefaultScheduleLimit
 }
 
 // ---- Views ----

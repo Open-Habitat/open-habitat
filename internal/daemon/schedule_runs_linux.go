@@ -455,7 +455,7 @@ func (c *ConversationController) nextScheduleTimes(now time.Time) (due, settle t
 		// in-process timer looks again each minute so that runs resume,
 		// with their catch-up, soon after the switch comes back on.
 		for _, s := range value.Schedules {
-			if s.State == "active" {
+			if s.State == "active" || s.runningRun() != nil {
 				settle = now.Add(scheduleOutcomeEvery)
 			}
 		}
@@ -516,10 +516,10 @@ func (c *ConversationController) processDueSchedules(ctx context.Context) int {
 	}
 	c.scheduleFire.Lock()
 	defer c.scheduleFire.Unlock()
+	c.settleRuns()
 	if ok, _, _ := c.scheduleGate(); !ok {
 		return 0
 	}
-	c.settleRuns()
 	now := c.wakeNow()
 	var plans []plannedRun
 	err := changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
@@ -589,6 +589,7 @@ func (c *ConversationController) processDueSchedules(ctx context.Context) int {
 		diagnostic.New(os.Stderr, "daemon").Warn("schedule_run", "outcome", "not_reserved", "reason", "schedules_unwritable")
 		return 0
 	}
+	fired := len(plans)
 	for _, p := range plans {
 		if ctx.Err() != nil {
 			c.recordRunStart(p, "", "start_unavailable")
@@ -596,13 +597,16 @@ func (c *ConversationController) processDueSchedules(ctx context.Context) int {
 			continue
 		}
 		agentID, problem := c.startRun(ctx, p.schedule, &p.run, p.previous)
+		if problem == "site_disabled" {
+			fired--
+		}
 		c.recordRunStart(p, agentID, problem)
 		c.starting(false, runKey(p.schedule.ID, p.run.N))
 	}
 	if len(plans) > 0 {
 		c.scheduleChanged()
 	}
-	return len(plans)
+	return fired
 }
 
 // runNow starts a run outside the schedule's time: the person's Aja nyt or
@@ -660,6 +664,8 @@ func (c *ConversationController) runNow(id, trigger string) (map[string]any, int
 		return nil, 503, "native_source_unavailable"
 	}
 	switch problem {
+	case "site_disabled":
+		return nil, 409, problem
 	case ScheduleModelInteractiveOnly, siterules.CapabilityOff, "schedule_model_required", "model_unavailable":
 		return map[string]any{"refusal": plan.run.Refusal}, scheduleModelStatus(problem), problem
 	}
@@ -691,10 +697,9 @@ func (c *ConversationController) recordRunStart(plan plannedRun, agentID, proble
 				}
 				r.Model, r.Refusal = run.Model, run.Refusal
 				saved = true
-				if problem == siterules.CapabilityOff {
-					// The schedule stays active, so the first run after the
-					// rule is lifted goes as before. The run is a skipped one:
-					// it did not fail and does not count toward a pause.
+				if problem == siterules.CapabilityOff || problem == "site_disabled" {
+					// A rule stopped this reservation, not the schedule. It
+					// doesn't count as a run failure or pause the schedule.
 					*r = scheduleRun{DueAt: r.DueAt, State: "skipped", Reason: problem}
 					return true, nil
 				}
@@ -727,7 +732,7 @@ func (c *ConversationController) recordRunStart(plan plannedRun, agentID, proble
 	log := diagnostic.New(os.Stderr, "daemon")
 	if err != nil {
 		log.Warn("schedule_run", "outcome", "not_recorded", "reason", "schedules_unwritable", "schedule_id", id, "run", run.N)
-	} else if problem == siterules.CapabilityOff {
+	} else if problem == siterules.CapabilityOff || problem == "site_disabled" {
 		log.Info("schedule_run", "outcome", "skipped", "reason", problem, "schedule_id", id)
 	} else if problem != "" {
 		log.Warn("schedule_run", "outcome", "failed", "reason", problem, "schedule_id", id, "run", run.N)
@@ -748,6 +753,9 @@ func (c *ConversationController) pauseAfterFailures(s *schedule, now time.Time) 
 // message is the prompt behind Habitat's block. It returns the
 // conversation, or why it did not start.
 func (c *ConversationController) startRun(ctx context.Context, s schedule, run *scheduleRun, previous *scheduleRun) (string, string) {
+	if ok, reason, _ := c.scheduleGate(); !ok {
+		return "", reason
+	}
 	if !c.workspaceUsable(s.WorkspaceID) {
 		return "", "workspace_missing"
 	}
@@ -756,6 +764,11 @@ func (c *ConversationController) startRun(ctx context.Context, s schedule, run *
 		run.Model = new(choice.pair())
 	}
 	run.Refusal = refusal
+	// An earlier launch or the model check can outlast the policy observed
+	// when this run was reserved. Never admit new work on that observation.
+	if ok, reason, _ := c.scheduleGate(); !ok {
+		return "", reason
+	}
 	if problem != "" {
 		if problem == "native_source_unavailable" {
 			problem = "start_unavailable"

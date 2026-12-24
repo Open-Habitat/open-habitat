@@ -13,7 +13,7 @@ func TestSiteParse(t *testing.T) {
 	for text, want := range map[string]siteFacts{
 		`{"origin":"https://habitat.example.org:8443","views":true}`:                                               {Origin: "https://habitat.example.org:8443", Views: true},
 		`{"origin":"https://habitat.example.org","views":false}`:                                                   {Origin: "https://habitat.example.org"},
-		`{"origin":"https://habitat.example.org","views":false,"scheduled_runs":{"enabled":false,"max_active":5}}`: {Origin: "https://habitat.example.org", ScheduledRunsOff: true, MaxSchedules: 5},
+		`{"origin":"https://habitat.example.org","views":false,"scheduled_runs":{"enabled":false,"max_active":5}}`: {Origin: "https://habitat.example.org", legacySchedules: true},
 	} {
 		if got, err := parseSite([]byte(text)); err != nil || got != want {
 			t.Fatalf("%s = %+v %v", text, got, err)

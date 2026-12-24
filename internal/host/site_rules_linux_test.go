@@ -53,7 +53,7 @@ func TestSiteRulesLegacyNormalizationAndBridge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := siteFactsFile(site); !strings.Contains(got, `"scheduled_runs":{"enabled":false,"max_active":0}`) {
+	if got := siteFactsFile(site); strings.Contains(got, `"scheduled_runs"`) {
 		t.Fatal(got)
 	}
 	if got := string(gatewayConfiguration(site, "")); !strings.Contains(got, `"view_link_max_days":120`) {

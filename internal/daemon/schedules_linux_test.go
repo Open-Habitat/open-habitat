@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/scheduleblock"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 func mustLoc(t *testing.T, name string) *time.Location {
@@ -122,7 +123,7 @@ func TestScheduleAgentCommandsGateAndLimits(t *testing.T) {
 	h := newHeldHarness(t)
 	c, stop := h.daemon()
 	defer stop()
-	c.site = func() (siteFacts, error) { return siteFacts{MaxSchedules: 2}, nil }
+	c.siteRules = func() (siterules.Snapshot, error) { return testScheduleRule(2), nil }
 	id := h.create(c)
 	h.converse(c, id, "Tarkista README joka maanantai", heldA)
 	cur := h.current(c, id)
@@ -212,7 +213,7 @@ func TestScheduleAgentCommandsGateAndLimits(t *testing.T) {
 	// above still move the timers on their own goroutines, which read the
 	// site's facts: let them end before the fixture changes.
 	c.wakeWork.Wait()
-	c.site = func() (siteFacts, error) { return siteFacts{ScheduledRunsOff: true}, nil }
+	c.siteRules = func() (siterules.Snapshot, error) { return testScheduleRule(0), nil }
 	if code, out := h.agentSchedule(c, "POST", "", cur, scheduleBodyJSON("Neljäs", nil)); code != 409 || errCode(out) != "site_disabled" {
 		t.Fatalf("site off: %d %v", code, out)
 	}
@@ -524,7 +525,12 @@ func TestScheduleReservationsAndTheSwitch(t *testing.T) {
 	c, stop := h.daemon()
 	defer stop()
 	var siteOff atomic.Bool
-	c.site = func() (siteFacts, error) { return siteFacts{ScheduledRunsOff: siteOff.Load()}, nil }
+	c.siteRules = func() (siterules.Snapshot, error) {
+		if siteOff.Load() {
+			return testScheduleRule(0), nil
+		}
+		return testScheduleRule(20), nil
+	}
 	id := h.create(c)
 	h.converse(c, id, "Joka päivä", heldA)
 	hel := mustLoc(t, "Europe/Helsinki")

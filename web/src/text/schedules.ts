@@ -116,6 +116,7 @@ const fi = {
     model_interactive_only: "Ajastuksen malli käy vain keskusteluihin",
     capacity: "Liian monta keskustelua oli jo käynnissä",
     capability_off: "Sivuston sääntö on asettanut mallin tauolle",
+    site_disabled: "Ylläpitäjä keskeytti ajastetut ajot ennen tämän ajon alkua",
     start_unavailable: "Keskustelua ei voitu aloittaa",
   } satisfies Record<Reason, string>,
   noConversation: "ei keskustelua",
@@ -381,6 +382,8 @@ export const schedulesText = catalog(
         "The schedule's model is for interactive chat only",
       capacity: "Too many conversations were already working",
       capability_off: "A site rule has paused the model",
+      site_disabled:
+        "The administrator paused scheduled runs before this run started",
       start_unavailable: "The conversation could not be started",
     },
     noConversation: "no conversation",

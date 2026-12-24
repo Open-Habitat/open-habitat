@@ -74,7 +74,10 @@ type Bounds struct {
 	Members []string `json:"members,omitempty"`
 }
 
-const MaxScheduleLimit = 100
+const (
+	DefaultScheduleLimit = 20
+	MaxScheduleLimit     = 100
+)
 const MaxPublicLinkDays = 365
 
 func Allowed(id ID) Bounds {

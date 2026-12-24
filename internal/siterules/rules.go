@@ -98,7 +98,7 @@ var catalog = []spec{
 	{ReadPage, 9, `true`, parseValue(func(bool) bool { return true })},
 	{ServerBrowser, 9, `"full"`, parseValue(func(v BrowserMode) bool { return slices.Contains(browserModes, v) })},
 	{PublicLinks, 1, `0`, parseValue(func(v int) bool { return v >= 0 && v <= MaxPublicLinkDays })},
-	{ScheduledRuns, 1, `20`, parseValue(func(v int) bool { return v >= 0 && v <= MaxScheduleLimit })},
+	{ScheduledRuns, 1, fmt.Sprint(DefaultScheduleLimit), parseValue(func(v int) bool { return v >= 0 && v <= MaxScheduleLimit })},
 	{SharedConversations, 5, `"full"`, parseValue(func(v SharedMode) bool { return slices.Contains(sharedModes, v) })},
 }
 

@@ -35,6 +35,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- Turning off scheduled runs stops new runs, including those waiting to start in the current batch. Running jobs can finish and one-off wakes still go ahead.
 - Simplified and Traditional Chinese are set for Chinese reading: paragraphs avoid ending in a single character, punctuation leaves no gap inside a sentence, the narrow sidebar labels break between words, and names such as GitHub keep their own letters in section titles. Several wordings that did not fit their place are corrected.
 - On a phone, the two buttons of the "What is on the screen?" card stay together instead of leaving the close button alone on its own row.
 - After changing the interface language, an open worker's conversation and the captions inside replies follow at once.

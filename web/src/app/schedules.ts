@@ -43,7 +43,8 @@ export type ScheduleRun = {
     | "model_interactive_only"
     | "capacity"
     | "start_unavailable"
-    | "capability_off";
+    | "capability_off"
+    | "site_disabled";
   refusal?: ScheduleModelRefusal;
   failure_evidence?: {
     cause:
