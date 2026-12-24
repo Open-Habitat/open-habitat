@@ -207,6 +207,16 @@ func TestAgentArchiveStopProcessRequest(t *testing.T) {
 	}
 }
 
+func TestAgentArchiveRefusalCarriesDetails(t *testing.T) {
+	const id = "00000000-0000-4000-8000-000000000001"
+	body := []byte(`{"schema_version":1,"error":{"code":"archive_process_stop_failed","message":"synthetic","details":{"stopped_processes":[{"id":"proc_a11a","name":"preview","command_preview":"npm run dev","process_token":"pt_1","status":"running"}],"remaining_processes":[]}}}`)
+	_, err := agentJSONReply("POST", daemon.AgentConversationsPath+"/"+id+"/archive", 409, "", body)
+	var cli *cliError
+	if !errors.As(err, &cli) || cli.code != "archive_process_stop_failed" || !strings.Contains(string(cli.details), `"preview"`) {
+		t.Fatalf("archive refusal details: %#v", err)
+	}
+}
+
 func TestAgentHandoffShowCurrent(t *testing.T) {
 	t.Setenv("TASKFLEET_RUN_ID", "")
 	t.Setenv("OPEN_HABITAT_CONVERSATION_ID", "pi:00000000-0000-4000-8000-000000000001")

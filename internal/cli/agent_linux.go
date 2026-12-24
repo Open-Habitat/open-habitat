@@ -265,7 +265,14 @@ func agentJSONReply(method, path string, status int, retryAfter string, body []b
 				return nil, &cliError{code: wire.Error.Code, message: message + "; inspect with agent handoff show --current --json", details: wire.Error.Details, exit: 1}
 			}
 		}
-		return nil, agentResponseError(method, path, status, wire.Error.Code)
+		err := agentResponseError(method, path, status, wire.Error.Code)
+		if e, ok := err.(*cliError); ok {
+			switch wire.Error.Code {
+			case "process_stop_required", "process_state_unknown", "archive_process_stop_failed", "archive_pi_stop_failed", "archive_commit_failed":
+				e.details = wire.Error.Details
+			}
+		}
+		return nil, err
 	}
 	return json.RawMessage(body), nil
 }
