@@ -280,16 +280,15 @@ func TestCloudPausedInitialMirrorResumesTheApprovedChoice(t *testing.T) {
 
 func TestCloudDecliningFoldersRetiresAnEarlierPausedMirror(t *testing.T) {
 	ctx := t.Context()
-	env := dropboxEnv(t)
+	env := googleEnv(t)
 	rules := cloudFixtureRules(&env)
-	email, scope := "reader@example.test", dropboxReadScopes
-	var exchanges atomic.Int32
-	d := syntheticDropbox(t, &email, &exchanges)
-	levelDropbox(t, d, &scope)
-	if _, err := dropboxSignIn(t, d, env, "", LevelRead); err != nil {
+	email, scope := "reader@example.test", googleReadScopes
+	g := syntheticGoogle(t, &email, scope)
+	levelGoogle(t, g, &scope, &googleRevokes{})
+	if _, err := googleSignIn(t, g, env, "", LevelRead); err != nil {
 		t.Fatal(err)
 	}
-	work := dropboxWork(testDropboxID)
+	work := googleWork(email)
 	// The previous test exercises producing this state during an actual pass.
 	if err := os.MkdirAll(filepath.Join(env.Home, work), 0700); err != nil {
 		t.Fatal(err)
@@ -297,21 +296,28 @@ func TestCloudDecliningFoldersRetiresAnEarlierPausedMirror(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(env.Home, work, mirrorPending), nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	env.Config.Dropbox = &DropboxApp{ClientID: "replacement-key", ClientSecret: "replacement-secret"}
-	rules.Store(siterules.CloudCeilings{Google: siterules.CloudFull, Dropbox: siterules.CloudRead})
-	c := New(env, []Entry{d}, nil, WithResumeTiming(25*time.Millisecond, time.Second, time.Minute))
+	env.Config.Google = &GoogleApp{ClientID: "replacement.apps.googleusercontent.com", ClientSecret: "replacement-secret"}
+	rules.Store(siterules.CloudCeilings{Google: siterules.CloudRead, Dropbox: siterules.CloudFull})
+	c := New(env, []Entry{g}, nil, WithResumeTiming(25*time.Millisecond, time.Second, time.Minute))
 	c.Start(ctx)
 	defer c.Stop()
 	h := c.Handler(allow)
-	call(t, h, "POST", LoginPath, ownerA, map[string]any{"action": "start", "provider": "dropbox", "address": testDropboxID, "level": "read"})
+	call(t, h, "POST", LoginPath, ownerA, map[string]any{"action": "start", "provider": "google", "address": email, "level": "read"})
 	view := waitState(t, h, ownerA, "open_url")
 	id := view["attempt_id"].(string)
-	call(t, h, "PUT", LoginPath, ownerA, map[string]any{"action": "redirect", "attempt_id": id, "redirect_url": dropboxPaste(t, view)})
+	auth, err := url.Parse(view["authorization_url"].(string))
+	if err != nil {
+		t.Fatal(err)
+	}
+	paste := googleRedirect + "?" + url.Values{"state": {auth.Query().Get("state")}, "code": {"synthetic-code"}}.Encode()
+	call(t, h, "PUT", LoginPath, ownerA, map[string]any{"action": "redirect", "attempt_id": id, "redirect_url": paste})
 	waitState(t, h, ownerA, "choose_folders")
-	call(t, h, "PUT", LoginPath, ownerA, map[string]any{"action": "skip_folders", "attempt_id": id})
+	if status, body, _ := call(t, h, "PUT", LoginPath, ownerA, map[string]any{"action": "skip_folders", "attempt_id": id}); status != 200 {
+		t.Fatal(status, body)
+	}
 	waitState(t, h, ownerA, "completed")
 	waitLoginWorker(t, c)
-	if mirrorInterrupted(env, work) || c.tryResume(ctx, d, testDropboxID) != resumeDone || exists(filepath.Join(env.Home, "mirror-args")) {
+	if mirrorInterrupted(env, work) || c.tryResume(ctx, g, email) != resumeDone || exists(filepath.Join(env.Home, "mirror-args")) {
 		t.Fatal("an explicitly declined folder choice was still resumable")
 	}
 }

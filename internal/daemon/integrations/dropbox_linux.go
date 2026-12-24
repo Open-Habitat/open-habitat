@@ -308,7 +308,7 @@ func (d *dropbox) Skill(env Env, address string) SkillAccount {
 	if n.appFolder() {
 		scope = " The account reaches only this application's own folder in Dropbox (`Apps/<application>`), not the rest of the person's Dropbox."
 	}
-	backups := fmt.Sprintf(" The initial sync's backup directory is `~/%s/`.", n.backups())
+	backups := fmt.Sprintf(" Local files that the first sync replaced or removed are kept under `~/%s/`.", n.backups())
 	if n.appFolder() {
 		backups += fmt.Sprintf(" Older App folder backups can also remain under `~/.local/share/rclone/dropbox-backups/%s/`.", n.slot)
 	}
