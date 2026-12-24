@@ -555,7 +555,12 @@ for (const profile of [
       ).toBeInViewport();
       await expect(page.getByTestId("turn-progress")).toBeVisible();
       if (profile === "queued") {
-        await send(page, "Check the bridge next");
+        // Observe the server's queue from the original reader, without this
+        // tab's local grace period masking the delivery order.
+        await writer.goto(page.url());
+        await expect(writer.getByTestId("composer-stop")).toBeVisible();
+        await send(writer, "Check the bridge next");
+        await page.bringToFront();
         await expect(page.getByTestId("composer-queue")).toContainText(
           "Check the bridge next",
         );

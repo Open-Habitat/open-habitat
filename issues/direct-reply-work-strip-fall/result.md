@@ -16,6 +16,7 @@ The 1280 × 900 audit sampled every animation frame, including after the ordinar
 
 - **Tool call:** the summary replaced the work strip without a downward frame. **Stop:** the stop row lifted the text 22 px; it did not fall.
 - **Provider error:** a separate strip appeared below the saved error before the live run ended. Its disappearance dropped the bubble 49 px. Do not retain a blank strip below the error; fix that transition separately in @error-settlement-extra-work-strip-fall.
+- **Queued follow-up:** the same-tab probe with a delayed native delivery showed no fall. When the follow-up was queued from another tab, the composer card disappeared before the next message arrived, and the original prompt and reply fell 71 px. The work strip and transcript height did not change on that frame. Both focused queue checks passed; the footer jump is filed separately in @queued-followup-footer-fall.
 - **Agent-started wake:** the transcript kept its height when the work strip settled, but the wake chip disappeared earlier and the entire reading area and text dropped 35 px. Filed separately in @wake-footer-falls-after-settlement.
 
 These are synthetic Chromium runs. No live installation, real phone or other browser engine was used.
