@@ -1380,15 +1380,17 @@ export function IntegrationsOverview({
           </span>
         ) : null}
       </div>
-      <ControlButton
-        data-testid="integration-connect-open"
-        size="row"
-        variant="secondary"
-        isDisabled={!p.available}
-        onPress={() => onConnect(p)}
-      >
-        {txt.connect}
-      </ControlButton>
+      {p.unavailable_reason !== "site_rule" && (
+        <ControlButton
+          data-testid="integration-connect-open"
+          size="row"
+          variant="secondary"
+          isDisabled={!p.available}
+          onPress={() => onConnect(p)}
+        >
+          {txt.connect}
+        </ControlButton>
+      )}
       {!p.available ? (
         <ServiceFailureRow
           className="ig-tile-failure"

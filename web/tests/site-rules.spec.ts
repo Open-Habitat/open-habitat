@@ -442,7 +442,7 @@ for (const width of [1440, 390]) {
           page
             .getByTestId("integration-tile-apple")
             .getByTestId("integration-connect-open"),
-        ).toBeDisabled();
+        ).toHaveCount(0);
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth,
