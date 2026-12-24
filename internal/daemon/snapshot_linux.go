@@ -662,7 +662,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		// person's sign-in now.
 		scans := []branchScan{}
 		questionDetailBudget := 512 << 10
-		questionPages := experimentOn(cfg.Home, questionPagesFeature)
+		questionPages := experimentOn(nativeHome, questionPagesFeature)
 		for _, raw := range agents {
 			agent := raw.(map[string]any)
 			session, ok := readable[agent["agent_id"].(string)]
