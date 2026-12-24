@@ -52,6 +52,7 @@ it carries. To upgrade, deliver the successor release and change only
 - A page loads in the language you chose instead of showing Finnish or English first, and a language changed on another device is in use from the first view.
 - A GPT model has the same name everywhere, for example “GPT-5.4 mini”.
 - The first setup no longer suggests “root” as your name when the sign-in link was made by root.
+- Simplified and Traditional Chinese help now make clear that opening a question’s output in a new tab leaves the question unanswered, and that the model choice is sent as a reply.
 - **Experiment: Protected Microsoft connection.** Check says when it checked and that nothing has changed.
 - **Experiment: Rules settings page.** Previewing a change no longer asks you to sign in again; saving still does.
 - When an agent edits this and future occurrences of a repeating Google Calendar event, gog 0.51.0 no longer drops the later occurrences.

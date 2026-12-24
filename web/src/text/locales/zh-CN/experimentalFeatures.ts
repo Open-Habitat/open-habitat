@@ -77,7 +77,7 @@ export default locale("zh-CN", experimentalFeaturesText, {
       desc: "了解智能体为什么提问，以及各个选项意味着什么。",
       where: "消息输入框上方：待答问题。",
       shows: "智能体的说明和回答按钮。你也可以用自己的话回答。",
-      needs: "下次启动 Pi 时，智能体才会获得新的字段。",
+      needs: "智能体会在自己的Pi下次启动时获得新字段。",
       caption: "更多详情",
     },
     "reply-display-hint": {

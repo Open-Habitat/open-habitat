@@ -1815,7 +1815,7 @@ export default locale("zh-TW", explainModeText, {
       know: "請透過主代理傳訊息給協助代理。開啟報告會標示為已讀，但不會合併工作。",
     },
     V59: {
-      name: "回覆所選模型",
+      name: "將模型選擇當作回覆傳送",
       lead: "把所選模型傳給代理，只用於這項任務，不會變更預設設定。",
       know: "新的工作代理不會接續原協助代理的對話，也不會變更它的報告。",
     },
@@ -2164,7 +2164,7 @@ export default locale("zh-TW", explainModeText, {
       try: "前往問題",
     },
     P25: { name: "更多詳情", lead: "開啟問題頁面，檢視代理的說明和回答方式。" },
-    P26: { name: "清單", lead: "回到待回答的問題清單。", try: "回到清單" },
+    P26: { name: "清單", lead: "返回待答問題清單。", try: "返回清單" },
     P27: {
       name: "回答選項",
       lead: "送出這個回答。代理收到後，問題就會關閉。",
@@ -2180,7 +2180,7 @@ export default locale("zh-TW", explainModeText, {
     P31: { name: "問題相關的產出", lead: "在對話旁開啟這個問題所涉及的產出。" },
     P32: {
       name: "在新分頁中開啟",
-      lead: "在新分頁中開啟連結或產出，問題仍保持開啟。",
+      lead: "在新分頁中開啟連結或產出，原問題仍待回答。",
     },
     P33: {
       name: "追問詳情",

@@ -78,7 +78,7 @@ export default locale("zh-TW", experimentalFeaturesText, {
       desc: "瞭解代理為何提問，以及各個選項意味著什麼。",
       where: "訊息輸入框上方：待答問題。",
       shows: "代理的說明和回答按鈕。你也可以用自己的話回答。",
-      needs: "下次啟動 Pi 時，代理才會取得新欄位。",
+      needs: "代理會在自己的Pi下次啟動時取得新欄位。",
       caption: "更多詳情",
     },
     "reply-display-hint": {
