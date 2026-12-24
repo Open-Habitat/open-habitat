@@ -22,6 +22,8 @@ import { usePeopleNames } from "./peopleNames";
 import { shownSettingsSections } from "./settingsIndex";
 import { settingsHref } from "./settingsRoute";
 import {
+  type MicrosoftLevel,
+  microsoftLevels,
   previewRule,
   type RuleChange,
   type RuleId,
@@ -45,6 +47,7 @@ const ruleRows = {
   "ai.providers": "rule-ai-routes",
   "ai.own_keys": "rule-own-keys",
   mail_accounts: "rule-mail",
+  "microsoft.max_level": "rule-microsoft",
   shared_conversations: "rule-shared",
   experiments: "rule-experiments",
 } as const;
@@ -61,6 +64,7 @@ const groups: readonly {
       "ai.providers",
       "ai.own_keys",
       "mail_accounts",
+      "microsoft.max_level",
       "editor.extensions",
     ],
   },
@@ -190,7 +194,13 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
         ? t.chosenRoutes(formatNumber(value.length))
         : t.noRoutes;
     if (typeof value === "boolean") return value ? t.ownKeysOn : t.off;
-    if (typeof value !== "number") return t[value];
+    if (typeof value === "string") {
+      if (id === "microsoft.max_level")
+        return t.microsoft[value as MicrosoftLevel];
+      if (value === "nosend" || value === "drafts" || value === "read")
+        return t.microsoft[value];
+      return t[value];
+    }
     if (value === 0) return t.off;
     if (id === "scheduled_runs") return t.maxSchedules(formatNumber(value));
     if (id === "public_links") return t.maxDays(formatNumber(value));
@@ -210,6 +220,8 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
         return t.consequences.ownKeys;
       case "mail_accounts":
         return t.consequences.mail;
+      case "microsoft.max_level":
+        return t.microsoft.consequences;
       case "editor.extensions":
         return t.consequences.editor;
       case "scheduled_runs":
@@ -334,6 +346,9 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
         <div className="s-lbl">
           <strong>{label}</strong>
           <span className="s-desc">{name.desc}</span>
+          {row.id === "microsoft.max_level" && (
+            <span className="s-desc">{t.microsoft.boundary}</span>
+          )}
           <span className="s-desc">
             {[
               t.everyone,
@@ -357,7 +372,20 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
           )}
         </div>
         <div className="s-val">
-          {row.locked || !row.available ? (
+          {row.id === "microsoft.max_level" ? (
+            <Segmented
+              data-testid="rule-value-choices"
+              label={label}
+              className="sr-segments"
+              value={String(target)}
+              isDisabled={disabled || row.locked || !row.available}
+              options={microsoftLevels.map((id) => ({
+                id,
+                label: t.microsoft[id],
+              }))}
+              onChange={(v) => propose(row, v as MicrosoftLevel)}
+            />
+          ) : row.locked || !row.available ? (
             <>
               <strong>{displayValue(row.id, row.value)}</strong>
               {Array.isArray(row.value) && row.value.length > 0 && (

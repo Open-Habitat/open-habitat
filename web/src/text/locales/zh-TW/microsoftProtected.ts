@@ -28,6 +28,7 @@ export default locale("zh-TW", microsoftProtectedText, {
   signIn: {
     declined: "登入已在Microsoft頁面上取消。",
     expired: "登入沒有完成，或已逾時。",
+    site_limit: "本站的 Microsoft 365 存取上限阻止了登入。",
     application: "Microsoft不接受此伺服器的應用程式。請管理員檢查該應用程式。",
     account_mismatch: "Microsoft傳回了另一個帳號的資訊，因此沒有建立連線。",
     unavailable: "連線中斷，未能完成登入。",

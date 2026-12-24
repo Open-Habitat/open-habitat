@@ -548,6 +548,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Personal API keys",
         desc: "Whether people can use their own keys, billed by use.",
       },
+      "rule-microsoft": {
+        label: "Microsoft 365 access limit",
+        desc: "The highest Microsoft 365 level Habitat allows.",
+      },
       "rule-mail": {
         label: "Mail, calendar and contacts",
         desc: "Whether IMAP, CalDAV and CardDAV accounts, including iCloud, can be used in Habitat.",

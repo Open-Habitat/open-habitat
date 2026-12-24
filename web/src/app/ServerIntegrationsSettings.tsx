@@ -179,6 +179,9 @@ export function ServerIntegrationsSettings({ csrf }: { csrf?: string }) {
       names={names}
       canWrite={!!csrf}
       rulesHref={rulesShown ? settingsHref("saannot", "rule-mail") : undefined}
+      microsoftRuleHref={
+        rulesShown ? settingsHref("saannot", "rule-microsoft") : undefined
+      }
       onboardingHref={settingsHref("kayttoonotto")}
       onOpenOnboarding={() => navigate(settingsHref("kayttoonotto"))}
       onSave={(provider, fields) => change(provider, fields)}

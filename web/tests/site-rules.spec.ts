@@ -323,6 +323,50 @@ for (const width of [1440, 390]) {
         await expect(account.locator('[data-state="ok"]')).toBeVisible();
       });
 
+      test("Microsoft shows the full ladder, previews a pause and restores Full", async ({
+        page,
+      }) => {
+        await login(page);
+        await selectExperiment(page);
+        await page.goto("/settings/rules");
+        const row = page.getByTestId("rule-microsoft");
+        for (const level of ["full", "nosend", "drafts", "read", "off"]) {
+          await expect(row.getByTestId(`segment-${level}`)).toBeVisible();
+        }
+        await expect(row.getByTestId("segment-full")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await row.getByTestId("segment-read").click();
+        const preview = row.getByTestId("rule-preview");
+        await expect(preview).toContainText(
+          locale === "fi-FI"
+            ? "ilman viimeistä lähetystä"
+            : "without a final upload",
+        );
+        await expect(preview).toContainText(
+          locale === "fi-FI" ? "Ei tiedetä" : "We don't know how many",
+        );
+        await preview.getByTestId("rule-save").click();
+        await expect(row.getByTestId("segment-read")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await row.getByTestId("segment-off").click();
+        await preview.getByTestId("rule-save").click();
+        await expect(row.getByTestId("segment-off")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await row.getByTestId("rule-reset").click();
+        await preview.getByTestId("rule-save").click();
+        await expect(row.getByTestId("rule-reset")).toHaveCount(0);
+        await expect(row.getByTestId("segment-full")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+      });
+
       test("Explain describes the rules route and holds back Save", async ({
         page,
       }, info) => {

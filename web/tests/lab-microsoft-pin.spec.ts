@@ -13,6 +13,51 @@ test.use({
 const target =
   "/api/v1/integrations/microsoft-pin?account=person%40work.example.test~00000000-0000-4000-8000-0000000000aa";
 
+test("Microsoft Settings keeps a paused account and offers an explicit Read sign-in", async ({
+  page,
+}) => {
+  await page.goto("/settings/agent-data");
+  await page.getByTestId("github-sign-in").click();
+  await page.locator('a[href*="code=42"]').click();
+  const card = page.getByTestId("integration-account-microsoft");
+  await expect(card).toBeVisible();
+  const path = "/api/v1/server/site-rules";
+  const session = await (await page.request.get("/auth/session")).json();
+  const set = async (value?: "read" | "off") => {
+    const state = await (await page.request.get(path)).json();
+    const data = {
+      for: "everyone",
+      id: "microsoft.max_level",
+      revision: state.revision,
+    };
+    const headers = { Origin: labOrigin, "X-Agent-Host-CSRF": session.csrf };
+    const response = value
+      ? await page.request.put(path, { headers, data: { ...data, value } })
+      : await page.request.delete(path, { headers, data });
+    expect(response.ok()).toBe(true);
+    await page.reload();
+  };
+  await set("read");
+  await expect(card.getByTestId("integration-microsoft-paused")).toBeVisible();
+  await expect(card.getByTestId("integration-remove-open")).toBeEnabled();
+  await card.getByTestId("integration-change-level").click();
+  await expect(page.getByTestId("integration-level-full")).toHaveAttribute(
+    "data-disabled",
+    "true",
+  );
+  await expect(page.getByTestId("integration-level-read")).not.toHaveAttribute(
+    "data-disabled",
+    "true",
+  );
+  await page.keyboard.press("Escape");
+  await set("off");
+  await expect(card.getByTestId("integration-microsoft-paused")).toBeVisible();
+  await expect(card.getByTestId("integration-change-level")).toHaveCount(0);
+  await set();
+  await expect(card).toBeVisible();
+  await expect(card.getByTestId("integration-microsoft-paused")).toHaveCount(0);
+});
+
 for (const width of [1440, 390]) {
   test(`@a11y Microsoft folder pin is opt-in and recovers at ${width}px`, async ({
     page,

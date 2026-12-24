@@ -37,6 +37,22 @@ const fi = {
     "Muutosta ei tehty: se sulkisi pois palvelun, jonka AI-avain on tallennettu tälle sivustolle. Poista tai vaihda avain ensin.",
   strandsOffer:
     "Muutosta ei tehty: se sulkisi pois palvelun, jota käyttöönotto ehdottaa. Vaihda ehdotus ensin.",
+  microsoft: {
+    full: "Täysi",
+    nosend: "Ei viestien lähetystä",
+    drafts: "Luonnokset",
+    read: "Luku",
+    off: "Ei käytössä",
+    paused: (level: string) =>
+      `Tämän sivuston Microsoft 365 -raja on ${level}. Yhteys ja sen kansioiden synkronointi ovat tauolla. Kirjautuminen ja tiedostot säilyvät.`,
+    protected: (level: string) =>
+      `Tämän sivuston Microsoft 365 -raja on ${level}. Raja koskee myös suojatun yhteyden toimintoja. Omat valintasi säilyvät.`,
+    consequences:
+      "Rajan ylittävät yhteydet menevät tauolle ilman viimeistä lähetystä. Suojatussa yhteydessä raja estää sen ylittävät toiminnot. Kirjautumiset, valinnat ja tiedostot säilyvät.",
+    boundary:
+      "Raja koskee Habitatia. Jos haluat rajata myös Microsoftin myöntämiä oikeuksia, rekisteröi vain sallitut tasot ja poista käytöstä aiemmat laajemmat sovellukset.",
+    above: "Sivuston Microsoft 365 -raja ei salli tätä tasoa.",
+  },
   full: "Täydet oikeudet sallittu",
   talk: "Vain keskustelu",
   gallery: "Laajennusvalikoima",
@@ -140,6 +156,22 @@ export const siteRulesText = catalog(
       "Nothing changed: this would exclude the service of the AI key stored for this site. Remove or replace the key first.",
     strandsOffer:
       "Nothing changed: this would exclude the service that onboarding suggests. Change the suggestion first.",
+    microsoft: {
+      full: "Full",
+      nosend: "No message sending",
+      drafts: "Drafts",
+      read: "Read",
+      off: "Off",
+      paused: (level) =>
+        `This site's Microsoft 365 limit is ${level}. This connection and its folder sync are paused. Your sign-in and files are kept.`,
+      protected: (level) =>
+        `This site's Microsoft 365 limit is ${level}. It also limits what agents can do through protected connections. Your choices are kept.`,
+      consequences:
+        "Connections above the limit pause without a final upload. Protected connections stop offering actions above the limit. Sign-ins, choices and local files are kept.",
+      boundary:
+        "This limits Habitat. To limit what Microsoft grants, register only the levels you intend to allow and retire any broader apps already in use.",
+      above: "This level is above the site's Microsoft 365 limit.",
+    },
     full: "Full rights allowed",
     talk: "Talking only",
     gallery: "Extension gallery",

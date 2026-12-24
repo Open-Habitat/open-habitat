@@ -1056,6 +1056,7 @@ export function ServerIntegrations({
   names = {},
   canWrite = true,
   rulesHref,
+  microsoftRuleHref,
   onboardingHref,
   onOpenOnboarding,
   onSave,
@@ -1080,6 +1081,7 @@ export function ServerIntegrations({
   /** The rule that pauses mail accounts; absent while the Rules page is not
    * shown to this administrator. */
   rulesHref?: string;
+  microsoftRuleHref?: string;
   onboardingHref: string;
   onOpenOnboarding?: () => void;
   onSave: (provider: AnySection, fields: AppFields) => Promise<AppChange>;
@@ -1146,6 +1148,9 @@ export function ServerIntegrations({
                 msApps.some((x) => x.level === m.id && x.app.usable),
               )
               .map((m) => ({ level: m.id }));
+            const msOffered =
+              catalog?.levels?.filter((level) => level.available).length ??
+              msSet.length;
             const msPending = ms
               ? (["uncertain", "set", "clear"] as const).find((k) =>
                   msLevels.some(
@@ -1231,6 +1236,15 @@ export function ServerIntegrations({
                   detail={
                     ms ? (
                       <>
+                        {catalog?.microsoft_max_level && microsoftRuleHref && (
+                          <LinkRow
+                            href={microsoftRuleHref}
+                            kind="inline"
+                            data-testid="si-rule-microsoft"
+                          >
+                            {txt.openRule}
+                          </LinkRow>
+                        )}
                         {msSet.length ? null : (
                           <span
                             className="ml-provnote"
@@ -1294,20 +1308,23 @@ export function ServerIntegrations({
                   cells={[
                     ms &&
                     s.kind === "ready" &&
-                    msSet.length > 0 &&
-                    msSet.length < msLevels.length ? (
+                    msOffered > 0 &&
+                    msOffered < msLevels.length ? (
                       <StatusMark
                         key="state"
                         data-testid="si-status-microsoft"
                         tone="warning"
-                        label={levelsTxt.partlyOffered(msSet.length)}
+                        label={levelsTxt.partlyOffered(msOffered)}
                       />
                     ) : (
                       <Mark key="state" p={p} s={s} />
                     ),
                   ]}
                   end={
-                    ms && (s.kind === "ready" || s.kind === "needs_app") ? (
+                    ms &&
+                    (s.kind === "ready" ||
+                      s.kind === "needs_app" ||
+                      s.kind === "site_rule") ? (
                       msSet.length ? (
                         <MicrosoftRowButtons
                           apps={apps}

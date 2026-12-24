@@ -1,4 +1,5 @@
 import schema from "../../../contracts/v1/microsoft-protected.schema.json";
+import type { MicrosoftLimit } from "./integrations";
 import { LazyAjv } from "./lazyAjv";
 import { jsonWrite } from "./mutations";
 import { boundedJSON } from "./speech";
@@ -31,6 +32,7 @@ export type MicrosoftSignIn =
   | "connected"
   | "declined"
   | "expired"
+  | "site_limit"
   | "application"
   | "account_mismatch"
   | "unavailable"
@@ -38,6 +40,7 @@ export type MicrosoftSignIn =
 
 export type MicrosoftView = {
   available: boolean;
+  microsoft_max_level?: MicrosoftLimit;
   organisations: { tenant_id: string; label: string }[];
   connections: MicrosoftConnection[];
   sign_in?: MicrosoftSignIn;

@@ -28,6 +28,7 @@ const fi = {
   signIn: {
     declined: "Kirjautuminen peruttiin Microsoftin sivulla.",
     expired: "Kirjautuminen jäi kesken tai vanheni.",
+    site_limit: "Sivuston Microsoft 365 -raja esti kirjautumisen.",
     application:
       "Microsoft ei hyväksynyt tämän palvelimen sovellusta. Pyydä ylläpitäjää tarkistamaan se.",
     account_mismatch:
@@ -150,6 +151,7 @@ export const microsoftProtectedText = catalog(
     signIn: {
       declined: "The sign-in was canceled on Microsoft's page.",
       expired: "The sign-in was left unfinished or timed out.",
+      site_limit: "The site's Microsoft 365 limit stopped the sign-in.",
       application:
         "Microsoft did not accept this server's application. Ask your administrator to check it.",
       account_mismatch:

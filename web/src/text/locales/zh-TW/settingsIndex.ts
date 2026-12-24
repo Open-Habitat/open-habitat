@@ -556,6 +556,10 @@ export default settingsIndexLocale("zh-TW", {
         label: "個人API金鑰",
         desc: "使用者是否可以使用自己依用量計費的金鑰。",
       },
+      "rule-microsoft": {
+        label: "Microsoft 365 存取上限",
+        desc: "Habitat 允許的最高 Microsoft 365 存取等級。",
+      },
       "rule-mail": {
         label: "郵件、行事曆和聯絡人",
         desc: "Habitat中是否可以使用IMAP、CalDAV和CardDAV帳號（包括iCloud）。",

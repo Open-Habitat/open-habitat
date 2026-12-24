@@ -33,6 +33,7 @@ import {
   type Level,
   type LoginView,
   listedProvider,
+  type MicrosoftLimit,
   minutesLeft,
   needsSignIn,
   type Organisation,
@@ -50,11 +51,13 @@ import {
   selectedBytes,
   syncedTime,
 } from "../app/integrations";
+import { microsoftLevels } from "../app/siteRules";
 import { formatDate, liveText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { atlassianText } from "../text/atlassian";
 import { integrationsText } from "../text/integrations";
 import { iprallyText } from "../text/iprally";
+import { siteRulesText } from "../text/siteRules";
 import { trelloText } from "../text/trello";
 import { ControlButton, controlClassName, Segmented } from "./ControlElements";
 import { GiteaCard } from "./GiteaConnection";
@@ -70,6 +73,11 @@ import { MicrosoftPin } from "./MicrosoftPin";
 import { Checkbox, TextField } from "./Primitives";
 
 const txt = liveText(integrationsText);
+const rules = liveText(siteRulesText);
+const microsoftSitePaused = (a: Account) =>
+  a.services.some(
+    (s) => s.state === "paused" && s.failure === "microsoft_site_rule",
+  );
 
 /** Microsoft serves several organisations here, so the person chooses one
  * and every connection names its own. With one, nothing changes. */
@@ -765,8 +773,10 @@ export function AccountCard({
   organisation,
   pinCSRF,
   pinPaused,
+  microsoftLimit,
 }: {
   account: Account;
+  microsoftLimit?: MicrosoftLimit;
   pinCSRF?: string;
   /** A site rule has paused folder sync. */
   pinPaused?: boolean;
@@ -872,7 +882,15 @@ export function AccountCard({
           {txt.remove}
         </ControlButton>
       </div>
-      {unavailable ? (
+      {microsoftLimit && microsoftSitePaused(account) ? (
+        <ServiceFailureRow
+          className="ig-service-notice"
+          announce="status"
+          data-testid="integration-microsoft-paused"
+          status="info"
+          message={rules.microsoft.paused(rules.microsoft[microsoftLimit])}
+        />
+      ) : unavailable ? (
         <ServiceFailureRow
           className="ig-service-notice"
           announce="status"
@@ -1006,10 +1024,11 @@ export function AccountCard({
               key={pinCSRF}
               account={`${account.address}~${account.tenant_id}`}
               csrf={pinCSRF}
-              paused={pinPaused}
+              paused={pinPaused || microsoftSitePaused(account)}
               onSignInAgain={onSignInAgain}
               canAdd={
                 !unavailable &&
+                !microsoftSitePaused(account) &&
                 !needsSignIn(account) &&
                 account.services.some(
                   (service) =>
@@ -1352,7 +1371,9 @@ export function IntegrationsOverview({
             p.unavailable_reason === "app_credentials_required"
               ? txt.waitingAdmin
               : p.unavailable_reason === "site_rule"
-                ? txt.ruleOffersNone
+                ? p.microsoft_max_level
+                  ? rules.microsoft.above
+                  : txt.ruleOffersNone
                 : txt.unavailableHere
           }
         />
@@ -1515,6 +1536,7 @@ export function IntegrationsOverview({
                     account={a}
                     pinCSRF={pinCSRF}
                     pinPaused={pinPaused}
+                    microsoftLimit={p.microsoft_max_level}
                     organisation={
                       several && a.tenant_id
                         ? organisationLabel(a.tenant_id, p, a.organisation)
@@ -1528,10 +1550,19 @@ export function IntegrationsOverview({
                     checking={isChecking(a)}
                     onCheck={() => onCheck(a)}
                     onSignInAgain={
-                      p.available ? () => onSignInAgain(a) : undefined
+                      p.available && !microsoftSitePaused(a)
+                        ? () => onSignInAgain(a)
+                        : undefined
                     }
                     onChangeLevel={
-                      p.available && p.levels && onChangeLevel
+                      p.available &&
+                      p.levels &&
+                      onChangeLevel &&
+                      (!microsoftSitePaused(a) ||
+                        !a.tenant_id ||
+                        p.organisations?.some(
+                          (o) => o.tenant_id === a.tenant_id,
+                        ))
                         ? () => onChangeLevel(a)
                         : undefined
                     }
@@ -2644,6 +2675,14 @@ function FailedStep({
           {restart}
         </>
       );
+    case "microsoft_site_rule":
+      return (
+        <ServiceFailureRow
+          announce="alert"
+          status="info"
+          message={rules.microsoft.above}
+        />
+      );
     case "final_sync_failed":
       return (
         <ServiceFailureRow
@@ -3105,9 +3144,13 @@ function LevelChoice({
               <span className="ig-meta">
                 {l.available
                   ? text?.sum
-                  : l.reason === "not_offered"
-                    ? notOffered(provider.id, l.id)
-                    : txt.levelNeedsApp(copy.name)}
+                  : provider.microsoft_max_level &&
+                      microsoftLevels.findIndex((v) => v === l.id) <
+                        microsoftLevels.indexOf(provider.microsoft_max_level)
+                    ? rules.microsoft.above
+                    : l.reason === "not_offered"
+                      ? notOffered(provider.id, l.id)
+                      : txt.levelNeedsApp(copy.name)}
               </span>
               {l.available && level === l.id ? (
                 <ul className="ig-level-svc">

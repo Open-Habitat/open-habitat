@@ -70,6 +70,8 @@ export type LoginKind =
   | "personal_token";
 export type SkillState = "current" | "none" | "blocked" | "failed";
 
+export type MicrosoftLimit = "nosend" | "drafts" | "read" | "off";
+
 export type Provider = {
   id: ProviderId;
   available: boolean;
@@ -96,6 +98,7 @@ export type Provider = {
   /** Microsoft, while available: the organisations a new connection can be
    * made in, the operator's own first. With one there is nothing to choose. */
   organisations?: Organisation[];
+  microsoft_max_level?: MicrosoftLimit;
 };
 /** An organisation a Microsoft connection can be made in. */
 export type Organisation = {
@@ -159,7 +162,8 @@ export type SyncFailure =
   // server's current applications.
   | "app_changed"
   | "tenant_removed"
-  | "outside_tenant";
+  | "outside_tenant"
+  | "microsoft_site_rule";
 export type Account = {
   provider: ProviderId;
   address: string;
@@ -220,6 +224,7 @@ export type Folder = {
   suggested: boolean;
 };
 export type LoginFailure =
+  | "microsoft_site_rule"
   | "expired"
   | "permission_refused"
   | "redirect_rejected"

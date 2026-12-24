@@ -556,6 +556,10 @@ export default settingsIndexLocale("zh-CN", {
         label: "个人API密钥",
         desc: "用户是否可以使用自己的按用量计费的密钥。",
       },
+      "rule-microsoft": {
+        label: "Microsoft 365 访问上限",
+        desc: "Habitat 允许的最高 Microsoft 365 访问级别。",
+      },
       "rule-mail": {
         label: "邮件、日历和通讯录",
         desc: "Habitat中是否可以使用IMAP、CalDAV和CardDAV账号（包括iCloud）。",

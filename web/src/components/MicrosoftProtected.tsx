@@ -24,6 +24,7 @@ import {
 } from "../app/microsoftProtected";
 import { useText } from "../i18n";
 import { microsoftProtectedText } from "../text/microsoftProtected";
+import { siteRulesText } from "../text/siteRules";
 import { Callout } from "./Callout";
 import { ControlButton } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
@@ -112,6 +113,7 @@ export function MicrosoftProtected({
   leave?: (location: string) => void;
 }) {
   const t = useText(microsoftProtectedText);
+  const rules = useText(siteRulesText).microsoft;
   const [view, setView] = useState<MicrosoftView>();
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -274,6 +276,11 @@ export function MicrosoftProtected({
           <p>{t.pausedByRule}</p>
         </Callout>
       ) : null}
+      {view?.microsoft_max_level && (
+        <Callout tone="info" data-testid="microsoft-protected-limit">
+          <p>{rules.protected(rules[view.microsoft_max_level])}</p>
+        </Callout>
+      )}
       {!view && !failed ? (
         <p className="ig-meta" role="status">
           {t.loading}
@@ -327,7 +334,10 @@ export function MicrosoftProtected({
           onRefresh={() => void check(c.id)}
         />
       ))}
-      {view && !view.available && !view.connections.length ? (
+      {view &&
+      !view.available &&
+      !view.connections.length &&
+      view.microsoft_max_level !== "off" ? (
         <ServiceFailureRow
           status="info"
           data-testid="microsoft-protected-no-application"
@@ -353,7 +363,7 @@ export function MicrosoftProtected({
           )}
         </div>
       ) : null}
-      {open?.dialog === "connect" && view ? (
+      {open?.dialog === "connect" && view?.available ? (
         <ConnectDialog
           organisations={failure ? view.organisations : missing}
           busy={busy}
@@ -362,7 +372,9 @@ export function MicrosoftProtected({
           onClose={() => show(undefined)}
         />
       ) : null}
-      {open?.dialog === "agent" && shown ? (
+      {open?.dialog === "agent" &&
+      shown &&
+      view?.microsoft_max_level !== "off" ? (
         <AgentWindow
           connection={shown}
           busy={busy}
@@ -432,24 +444,29 @@ function ConnectionCard({
 }) {
   const t = useText(microsoftProtectedText);
   const [detail, setDetail] = useState<Service>();
-  const problem = microsoftProblem(view, c);
+  const siteOff = view.microsoft_max_level === "off";
+  const problem = siteOff ? undefined : microsoftProblem(view, c);
   const organisation = view.organisations.find(
     (o) => o.tenant_id === c.tenant_id,
   )?.label;
   const granted = choices(c);
-  const on = granted.filter((s) => c.allowed.includes(s.id)).length;
+  const effective = (id: MicrosoftSwitch) =>
+    !siteOff &&
+    !(id === "mail_drafts" && view.microsoft_max_level === "read") &&
+    c.allowed.includes(id);
+  const on = granted.filter((s) => effective(s.id)).length;
   const markOf = (service: Service): Mark => {
     if (problem) return "problem";
     const own = switches.filter((s) => s.service === service);
     if (!own.some((s) => c.granted.includes(s.id))) return "notGranted";
-    return own.some((s) => c.allowed.includes(s.id)) ? "allowed" : "blocked";
+    return own.some((s) => effective(s.id)) ? "allowed" : "blocked";
   };
   const markOfSwitch = (id: MicrosoftSwitch): Mark =>
     problem
       ? "problem"
       : !c.granted.includes(id)
         ? "notGranted"
-        : c.allowed.includes(id)
+        : effective(id)
           ? "allowed"
           : "blocked";
   const actions: Record<MicrosoftProblem, ReactNode> = {
@@ -478,7 +495,7 @@ function ConnectionCard({
       pad="none"
       className="ig-card mp-card"
       data-testid="microsoft-protected-card"
-      data-state={problem ?? "ready"}
+      data-state={siteOff ? "paused" : (problem ?? "ready")}
       aria-label={c.address ?? t.unknownAccount}
     >
       <div className="ig-acc">
@@ -505,7 +522,7 @@ function ConnectionCard({
           <Disconnect label={t.disconnect} onPress={onDisconnect} />
         ) : null}
       </div>
-      {problem || note || unchanged || (justConnected && !on) ? (
+      {problem || note || unchanged || (!siteOff && justConnected && !on) ? (
         <div className="mp-note">
           {problem ? (
             <ServiceFailureRow
@@ -514,7 +531,7 @@ function ConnectionCard({
               message={t.problem[problem]}
               action={actions[problem]}
             />
-          ) : justConnected && !on && granted.length ? (
+          ) : !siteOff && justConnected && !on && granted.length ? (
             <ServiceFailureRow
               status="waiting"
               announce="status"
@@ -572,6 +589,7 @@ function ConnectionCard({
               presentation="pill"
               className="mp-chip"
               data-testid="microsoft-protected-agent"
+              isDisabled={siteOff}
               aria-label={t.agentCount(on, granted.length)}
               onPress={onAgent}
             >

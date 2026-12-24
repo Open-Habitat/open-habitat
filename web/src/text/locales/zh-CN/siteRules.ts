@@ -37,6 +37,22 @@ export default locale("zh-CN", siteRulesText, {
     "未做任何更改：此更改会排除本站已保存AI密钥所属的服务。请先移除或更换该密钥。",
   strandsOffer:
     "未做任何更改：此更改会排除入门设置所推荐的服务。请先更改推荐的服务。",
+  microsoft: {
+    full: "完全访问",
+    nosend: "不发送消息",
+    drafts: "草稿",
+    read: "只读",
+    off: "关闭",
+    paused: (level) =>
+      `本站的 Microsoft 365 访问上限为「${level}」。此连接及其文件夹同步已暂停。登录状态和文件仍会保留。`,
+    protected: (level) =>
+      `本站的 Microsoft 365 访问上限为「${level}」。此限制也适用于代理通过受保护连接执行的操作。你的选择会保留。`,
+    consequences:
+      "超过上限的连接将暂停，暂停前不会再上传。受保护的连接将停止提供超过上限的操作。登录状态、个人选择和本地文件都会保留。",
+    boundary:
+      "此规则只限制 Habitat。要限制 Microsoft 授予的权限，请只注册要允许的级别，并停用已有的较高级别应用。",
+    above: "此级别超过了本站的 Microsoft 365 访问上限。",
+  },
   full: "允许完全访问权限",
   talk: "仅限交谈",
   gallery: "扩展库",

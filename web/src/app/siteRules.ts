@@ -13,6 +13,7 @@ export type RuleId =
   | "ai.providers"
   | "ai.own_keys"
   | "mail_accounts"
+  | "microsoft.max_level"
   | "shared_conversations"
   | "experiments";
 /** A list is in the host's own order; an empty one allows none. */
@@ -22,10 +23,17 @@ export type RuleValue =
   | "gallery"
   | "builtin"
   | "all"
-  | "full"
+  | MicrosoftLevel
   | "talk"
-  | "off"
   | string[];
+export const microsoftLevels = [
+  "full",
+  "nosend",
+  "drafts",
+  "read",
+  "off",
+] as const;
+export type MicrosoftLevel = (typeof microsoftLevels)[number];
 export type RuleRoute = {
   id: string;
   payment: "subscription" | "subscription_key" | "api_key";

@@ -1067,6 +1067,12 @@ export const settingsSections = [
         desc: "Saavatko ihmiset käyttää omia, käytön mukaan laskutettavia avaimiaan.",
       },
       {
+        id: "rule-microsoft",
+        label: "Microsoft 365:n käyttöraja",
+        kw: ["microsoft", "entra", "sharepoint", "m365"],
+        desc: "Korkein Microsoft 365 -taso, jonka Habitat sallii.",
+      },
+      {
         id: "rule-mail",
         label: "Sähköposti, kalenteri ja yhteystiedot",
         kw: ["imap", "caldav", "carddav", "icloud", "mail accounts"],

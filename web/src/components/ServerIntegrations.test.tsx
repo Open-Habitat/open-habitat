@@ -177,6 +177,42 @@ it("names the rule that pauses mail accounts, not a missing tool", () => {
   expect(screen.queryByTestId("si-rule-imap")).toBeNull();
 });
 
+it("counts offered Microsoft levels separately from saved registrations", () => {
+  const configured: IntegrationApps = {
+    ...apps,
+    apps: ["microsoft", "microsoft_read"].map((p, i) => ({
+      provider: p as "microsoft" | "microsoft_read",
+      client_id: `00000000-0000-4000-8000-00000000000${i}`,
+      tenant_id: "00000000-0000-4000-8000-0000000000aa",
+      source: "site_admin",
+      actor: "42",
+      at: "2026-10-24T12:00:00Z",
+      usable: true,
+    })),
+  };
+  setup({
+    apps: configured,
+    microsoftRuleHref: "/settings/rules#rule-microsoft",
+    providers: providers.map((p) =>
+      p.id === "microsoft"
+        ? provider("microsoft", true, {
+            microsoft_max_level: "read",
+            levels: [
+              { id: "full", available: false },
+              { id: "read", available: true },
+            ],
+          })
+        : p,
+    ),
+  });
+  expect(screen.getByTestId("si-status-microsoft").textContent).toContain(
+    "1/4",
+  );
+  expect(screen.getByTestId("si-rule-microsoft").getAttribute("href")).toBe(
+    "/settings/rules#rule-microsoft",
+  );
+});
+
 /** Walks the guide to its last step, checking every step opens its console
  * page directly, and returns the step ids. */
 function walk(): string[] {

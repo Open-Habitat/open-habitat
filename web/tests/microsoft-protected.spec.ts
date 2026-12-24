@@ -76,6 +76,37 @@ test("off by default: no section and nothing asked of the companion", async ({
   expect(asked).toEqual([]);
 });
 
+test("site ceiling pauses a protected login without removing it", async ({
+  page,
+}) => {
+  await open(page);
+  await connect(page);
+  const path = "/api/v1/server/site-rules";
+  const session = await (await page.request.get("/auth/session")).json();
+  const set = async (value: "off" | "read") => {
+    const state = await (await page.request.get(path)).json();
+    const change = await page.request.put(path, {
+      headers: { Origin: hostOrigin, "X-Agent-Host-CSRF": session.csrf },
+      data: {
+        revision: state.revision,
+        for: "everyone",
+        id: "microsoft.max_level",
+        value,
+      },
+    });
+    expect(change.ok()).toBe(true);
+    await id(page, "-refresh").click();
+  };
+  await set("off");
+  await expect(id(page, "-limit")).toBeVisible();
+  await expect(id(page, "-card")).toHaveAttribute("data-state", "paused");
+  await expect(id(page, "-agent")).toBeDisabled();
+  await expect(id(page, "-disconnect")).toBeEnabled();
+  await set("read");
+  await expect(id(page, "-card")).toHaveAttribute("data-state", "ready");
+  await expect(id(page, "-agent")).toBeEnabled();
+});
+
 for (const locale of ["fi-FI", "en-US"] as const)
   for (const width of [1280, 390])
     test.describe(`${locale} at ${width}px`, () => {
