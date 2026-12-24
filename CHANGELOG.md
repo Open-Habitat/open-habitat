@@ -17,6 +17,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Added
 
+- `open-habitat doctor --host --json` lets a server administrator diagnose managed units, entry state and other host problems without changing the server. `doctor` still checks your own setup.
 - When a chat-only plan blocks a worker, the owning conversation shows why once and lets you reply with an eligible model for that task. A blocked helper keeps its report and links to the reason; any model reply asks for a new worker, not a change to the helper or your defaults.
 - **Experiment: Open question pages.** Read why the agent needs a decision, see what each choice would do, and answer with a button or in your own words. Open related views and files straight from the question. Off by default.
 - **Experiment: Protected Microsoft connection.** Sign in to Microsoft 365 without the agent seeing the sign-in, and choose what the agent may do. In this release it can find SharePoint files and download them, read and search mail, and write drafts; it cannot send. Each of these is its own choice, everything starts blocked, a change takes effect immediately, and a blocked call in a conversation links to the setting. An administrator must first approve the organization as the operator guide describes. Existing Microsoft connections do not change.
