@@ -193,14 +193,7 @@ func policyStaged(root string, owner uint32) bool {
 
 // ServerBrowserOutcome separates the observed condition from the repair
 // step that stopped. No native diagnostics or repository configuration escape.
-type ServerBrowserOutcome struct {
-	Outcome       string `json:"outcome"`
-	Condition     string `json:"condition,omitempty"`
-	Reason        string `json:"reason,omitempty"`
-	Effect        string `json:"effect,omitempty"`
-	FixSuggestion string `json:"fix_suggestion,omitempty"`
-	Verification  string `json:"verification,omitempty"`
-}
+type ServerBrowserOutcome Finding
 
 func serverBrowserProblem(condition, reason string) *ServerBrowserOutcome {
 	outcome, effect := "verification_failed", serverBrowserEffect
@@ -211,7 +204,8 @@ func serverBrowserProblem(condition, reason string) *ServerBrowserOutcome {
 		outcome, condition = "configuration_failed", reason
 		effect = "Chrome is verified, but its managed configuration could not be applied."
 	}
-	return &ServerBrowserOutcome{outcome, condition, reason, effect, ServerBrowserInstallCommand, ServerBrowserVerifyCommand}
+	return &ServerBrowserOutcome{Outcome: outcome, Condition: condition, Reason: reason, Effect: effect,
+		Scope: "agents using the server browser", FixSuggestion: ServerBrowserInstallCommand, Verification: ServerBrowserVerifyCommand}
 }
 
 // Warning is advisory for the host, never a successful browser check.

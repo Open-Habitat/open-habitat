@@ -91,6 +91,11 @@ func hostServing(ctx context.Context) string {
 func inspectDoctor(ctx context.Context, s Site, path, serving string) DoctorReport {
 	r := DoctorReport{Serving: serving, Ready: true, Findings: []Finding{}}
 	verify := doctorCommandFor(path)
+	if serving != "gateway_active_unfenced" {
+		r.add(Finding{Outcome: "advisory", Condition: serving, Scope: "site entry",
+			Effect:        "The gateway is not confirmed active and unfenced. Do not treat this report as proof that people can sign in.",
+			FixSuggestion: "/usr/bin/systemctl show --property=ActiveState,SubState open-habitat-gateway.service", Verification: verify})
+	}
 	check := doctorUnitCheck(ctx, s, path)
 	if check.Outcome != "" {
 		check.Verification = verify
@@ -118,6 +123,11 @@ func inspectDoctor(ctx context.Context, s Site, path, serving string) DoctorRepo
 	}
 	if _, err := provision.InspectSiteRules(); err != nil {
 		r.add(doctorRulesFinding(path, err))
+	}
+	if c := ServerBrowserCheck(ctx); c.Status != "pass" {
+		r.add(Finding(*serverBrowserProblem(c.Reason, "")))
+	} else if c := ServerBrowserPolicyCheck(); c.Status != "pass" {
+		r.add(Finding(*serverBrowserProblem("google_chrome_minimum_satisfied", c.Reason)))
 	}
 	return r
 }
