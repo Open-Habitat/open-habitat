@@ -1,13 +1,15 @@
 ---
 created: 2026-10-31
-updated: 2026-10-31
+updated: 2026-12-24
 type: task
 reporter: jari
-status: open
+status: done
 priority: normal
 lane: readme-first-draft
 lane_seq: 1
 preparation: pending
+closed: 2026-12-24
+closed_by: audit
 ---
 
 # First README draft and OSS release contract
@@ -35,3 +37,9 @@ Copyright holder: left out for now (Jari 31.10.); the LICENSE file and any copyr
 ### 2026-10-31 · Jari (decisions round)
 
 Licence MIT. Finnish site version kept.
+
+## Resolution
+
+### 2026-12-24T03:20:12Z · @audit
+
+6e61ace6a and 09fc53eb2 supplied README.draft.md, NOTES.md and the contract. The root README, MIT LICENSE and approved OSS-RELEASE.md supersede the draft.

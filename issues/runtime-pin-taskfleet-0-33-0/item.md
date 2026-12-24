@@ -1,9 +1,9 @@
 ---
 created: 2026-12-22
-updated: 2026-12-22
+updated: 2026-12-24
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: obsolete
 priority: normal
 labels:
 - runtime-pin
@@ -14,6 +14,8 @@ source_ref: runtime-pin:taskfleet@0.33.0
 lane: runtime-pins
 lane_seq: 110
 preparation: pending
+closed: 2026-12-24
+closed_by: audit
 ---
 
 # Runtime pin: taskfleet 0.33.0 is available (pinned 0.32.0)
@@ -38,3 +40,9 @@ else stays here for the conductor.
 ### 2026-12-22T00:30:22Z · @runtime-pin-watch
 
 Research verdict: needs-work; this release stays for the conductor.
+
+## Resolution
+
+### 2026-12-24T03:20:11Z · @audit
+
+7706281e4 pinned Taskfleet 0.33.0 and b2748bba7 advanced both Linux targets in runtime/core/artifact-lock.json to 0.34.0.
