@@ -52,6 +52,8 @@ const fi = {
     boundary:
       "Raja koskee Habitatia. Jos haluat rajata myös Microsoftin myöntämiä oikeuksia, rekisteröi vain sallitut tasot ja poista käytöstä aiemmat laajemmat sovellukset.",
     above: "Sivuston Microsoft 365 -raja ei salli tätä tasoa.",
+    mirror:
+      "Viimeistä lähetystä ei tehdä. Kun vain luku -synkronointi alkaa, paikalliset erot varmuuskopioidaan kansioon ~/.local/share/rclone/microsoft-backups/.",
   },
   full: "Täydet oikeudet sallittu",
   talk: "Vain keskustelu",
@@ -171,6 +173,8 @@ export const siteRulesText = catalog(
       boundary:
         "This limits Habitat. To limit what Microsoft grants, register only the levels you intend to allow and retire any broader apps already in use.",
       above: "This level is above the site's Microsoft 365 limit.",
+      mirror:
+        "There is no final upload. When read-only sync starts, local differences are backed up in ~/.local/share/rclone/microsoft-backups/.",
     },
     full: "Full rights allowed",
     talk: "Talking only",

@@ -29,6 +29,12 @@ Server. Neither has a switch in Experimental features. A conversation's
 agent can title it, and the person can rename it; there is no separate
 Generate title action.
 
+When explaining a paused Microsoft 365 connection, distinguish the site's
+Microsoft 365 access limit in **Rules** from the person's connection and from
+Microsoft's grant. A paused sign-in and local files are kept. Point the person
+to the connection's own card to see allowed sign-ins or remove it. Do not
+suggest another client or connection to bypass a site rule.
+
 For keyboard questions, use the handler as well as its catalog hint: focus,
 composition, platform, keyboard layout and modifier checks matter. Text editing
 controls also have their browser/editor library's usual keys; don't present a

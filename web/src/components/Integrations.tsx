@@ -3224,7 +3224,11 @@ function LevelChange({
     if (after === "read" && before !== "read")
       items.push([
         "folder",
-        microsoft ? txt.becomesMirrorKept(name) : txt.becomesMirror(name),
+        microsoft && microsoftSitePaused(account)
+          ? rules.microsoft.mirror
+          : microsoft
+            ? txt.becomesMirrorKept(name)
+            : txt.becomesMirror(name),
       ]);
     if (after === "full" && before === "read" && !rootChanges)
       items.push([

@@ -1260,14 +1260,12 @@ func microsoftRemoveFiles(env Env, rel string) error {
 }
 func (l *microsoftLogin) checkRule(granted map[string]bool) error {
 	limit := l.env.microsoftCeiling()
-	if l.level != "" && (!limit.Allows(siterules.MicrosoftLevel(l.level)) || !microsoftPermitsGrant(limit, granted)) {
+	if !limit.Allows(siterules.MicrosoftLevel(l.level)) || !microsoftPermitsGrant(limit, granted) {
 		return microsoftRuleFailure
 	}
-	if l.level != "" && limit != siterules.MicrosoftFull {
-		// Check current eligibility as well, not the table the device code used.
-		if app, ok := l.env.microsoftTable().cell(l.app.TenantID, l.level); !ok || app != l.app {
-			return ToolFailed
-		}
+	// Check current eligibility as well, not the table the device code used.
+	if app, ok := l.env.microsoftTable().cell(l.app.TenantID, l.level); !ok || app != l.app {
+		return ToolFailed
 	}
 	return nil
 }

@@ -128,6 +128,45 @@ func TestSiteRulesApplyPreservesBrowserBytesAndUnlocks(t *testing.T) {
 	}
 }
 
+func TestMicrosoftSiteRuleDeclarationShadowsAndRestoresBrowserChoice(t *testing.T) {
+	s, lock := ruleStoreFixture(t)
+	defer unix.Close(lockRules(t, lock, s.owner))
+	ctx := t.Context()
+	empty := siterules.EmptyDeclarations()
+	if err := s.publish(ctx, empty); err != nil {
+		t.Fatal(err)
+	}
+	key := siterules.Key{For: siterules.Everyone, ID: siterules.MicrosoftMaxLevel}
+	read := siterules.Edit{Revision: 1, Key: key, Value: json.RawMessage(`"read"`)}
+	if _, err := s.editRule(ctx, read, "42", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	decl := siterules.Declarations{Version: 1, Entries: []siterules.Entry{{Key: key, Value: json.RawMessage(`"off"`)}}}
+	if err := s.publish(ctx, decl); err != nil {
+		t.Fatal(err)
+	}
+	assert := func(revision uint64, want siterules.MicrosoftLevel, source siterules.Source) {
+		t.Helper()
+		snap, err := siterules.ParseSnapshot(readRuleSnapshot(t, s, revision))
+		got, from, readErr := siterules.Value[siterules.MicrosoftLevel](snap, key.ID)
+		if err != nil || readErr != nil || got != want || from != source {
+			t.Fatalf("revision %d: %s (%s): %v %v", revision, got, from, err, readErr)
+		}
+	}
+	assert(3, siterules.MicrosoftOff, siterules.Declared)
+	if _, err := s.editRule(ctx, siterules.Edit{Revision: 3, Key: key}, "42", time.Now()); !errors.Is(err, siterules.ErrDeclared) {
+		t.Fatalf("reset a declaration: %v", err)
+	}
+	if err := s.publish(ctx, empty); err != nil {
+		t.Fatal(err)
+	}
+	assert(4, siterules.MicrosoftRead, siterules.FromBrowser)
+	if _, err := s.editRule(ctx, siterules.Edit{Revision: 4, Key: key}, "42", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	assert(5, siterules.MicrosoftFull, siterules.Default)
+}
+
 func TestSiteRulesRecoveryAtPublicationBoundaries(t *testing.T) {
 	for _, step := range []string{"first-pending", "private-partial", "private-staged", "public-partial", "public-renamed", "private-finalized"} {
 		t.Run(step, func(t *testing.T) {

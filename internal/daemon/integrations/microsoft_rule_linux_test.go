@@ -3,6 +3,7 @@ package integrations
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -184,11 +185,63 @@ func TestMicrosoftSiteRulePausesAndRestoresWithoutFinalUpload(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(env.Home, "passes")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("a final old-grant pass was attempted", err)
 	}
+	// The new read-only mirror must request a backup for unsent differences.
+	// The synthetic rclone records arguments; it does not simulate cloud data.
+	rclone := env.Config.Tools["rclone"]
+	wrapper := filepath.Join(env.Home, "rclone-args")
+	if err := os.WriteFile(wrapper, []byte(fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' \"$@\" > \"$HOME/mirror-args\"\nexec %q \"$@\"\n", rclone)), 0700); err != nil {
+		t.Fatal(err)
+	}
+	env.Config.Tools["rclone"] = wrapper
+	if len(l.restart) == 0 {
+		t.Fatal("an eligible mirror was not scheduled")
+	}
+	if err := m.restartPasses(t.Context(), env, name, l.restart); err != nil {
+		t.Fatal(err)
+	}
+	backup := filepath.Join(env.Home, ".local/share/rclone/microsoft-backups", name, "onedrive")
+	if !strings.Contains(string(read("mirror-args")), "\nsync\n") || !strings.Contains(string(read("mirror-args")), "\n--backup-dir\n"+backup+"\n") {
+		t.Fatal("the first mirror didn't back up differing local files")
+	}
 	if b, err := microsoftBinding(env, key); err != nil || !strings.Contains(b.Key, env.Config.MicrosoftRead.ClientID) {
 		t.Fatal("explicit reauthorization didn't bind the new registration", err)
 	}
 	limit = siterules.MicrosoftOff
 	if err := m.Remove(t.Context(), env, key); err != nil {
 		t.Fatal("cannot remove a paused connection", err)
+	}
+}
+
+func TestMicrosoftCeilingDoesNotTrustAnOldRootsUnrecordedGrant(t *testing.T) {
+	env := microsoftEnv(t)
+	limit := siterules.MicrosoftFull
+	env.MicrosoftCeiling = func() siterules.MicrosoftLevel { return limit }
+	m := syntheticMicrosoft(t, "person@example.test", "")
+	microsoftGrantToken(t, m, microsoftReadGrant, true)
+	key, err := signInAt(t, m, env, testTenant, LevelFull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	earlierRoots(t, m, env, key, LevelFull, earlierFullGrant)
+	file := filepath.Join(env.Home, microsoftDir, key+".conf")
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(string(data), "\n")
+	lines = slices.DeleteFunc(lines, func(s string) bool { return strings.HasPrefix(s, grantKey+" = ") })
+	if err := os.WriteFile(file, []byte(strings.Join(lines, "\n")), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// The same app now occupies the Read slot; the old native config still
+	// describes a writable root with no scope record, not a read-only mirror.
+	env.Config.MicrosoftRead, env.Config.Microsoft = env.Config.Microsoft, nil
+	limit = siterules.MicrosoftRead
+	roots, err := microsoftRemotes(env, key)
+	if err != nil || len(roots) == 0 || !roots[0].Writable {
+		t.Fatal("fixture did not describe an old writable root", roots, err)
+	}
+	if !microsoftRulePauses(env, key) {
+		t.Fatal("accepted old writable root as read-only")
 	}
 }

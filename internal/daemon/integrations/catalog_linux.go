@@ -647,6 +647,7 @@ type Catalog struct {
 	write          sync.Mutex
 	mailPaused     bool                     // guarded by write; the rule the skill was last written under
 	microsoftLimit siterules.MicrosoftLevel // last reconciled ceiling, guarded by write
+	microsoftHeld  map[string]bool          // accounts the last reconcile paused
 	stopping       bool                     // guarded by write; shutdown must not restart retained clients
 	// background counts Start's work and the login drivers, which Stop
 	// waits for; cancelStart ends Start's context.
@@ -1278,6 +1279,8 @@ func (c *Catalog) reconcile() SkillState {
 		return SkillFailed
 	}
 	accounts, unread := c.accounts()
+	limit := c.env.microsoftCeiling()
+	held := c.microsoftPausedAccounts(accounts)
 	// A provider whose files cannot be read keeps the clients it has. An
 	// account in its first pass gets no client beside the pass.
 	c.relay.mu.Lock()
@@ -1306,7 +1309,7 @@ func (c *Catalog) reconcile() SkillState {
 			// An organisation the operator no longer serves syncs nothing.
 			continue
 		}
-		if a.entry.Provider() == Microsoft && microsoftRulePauses(c.env, a.address) {
+		if a.entry.Provider() == Microsoft && held[a.address] {
 			// Keep boot coverage for a ready or interrupted legacy sync.
 			if s, ok := a.entry.(SyncEntry); ok && len(s.Directories(c.env, a.address)) != 0 {
 				pausedSync = true
@@ -1330,11 +1333,10 @@ func (c *Catalog) reconcile() SkillState {
 		return SkillFailed
 	}
 	paused := c.env.paused(IMAP)
-	limit := c.env.microsoftCeiling()
 	state := writeSkill(c.env.Home, c.skillAccounts(accounts))
 	if state == SkillCurrent || state == SkillNone {
 		c.mailPaused = paused
-		c.microsoftLimit = limit
+		c.microsoftLimit, c.microsoftHeld = limit, held
 	}
 	if state != SkillCurrent && state != SkillNone {
 		c.log.Warn("integration_skill", "outcome", string(state), "reason", "skill_not_written")

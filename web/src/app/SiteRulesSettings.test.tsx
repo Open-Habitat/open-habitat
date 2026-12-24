@@ -49,6 +49,9 @@ const allRules = (first: object) => [
   }),
   fixed("ai.own_keys", true, { choices: [true, false] }),
   fixed("mail_accounts", true, { choices: [true, false] }),
+  fixed("microsoft.max_level", "full", {
+    choices: ["full", "nosend", "drafts", "read", "off"],
+  }),
   fixed("shared_conversations", "full", { choices: ["full", "talk", "off"] }),
   fixed("experiments", "all", { members: [] }),
 ];

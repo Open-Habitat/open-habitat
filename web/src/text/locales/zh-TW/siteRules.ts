@@ -52,6 +52,8 @@ export default locale("zh-TW", siteRulesText, {
     boundary:
       "這項規則只限制 Habitat。若要限制 Microsoft 授予的權限，請只註冊要允許的等級，並停用既有且權限較高的應用程式。",
     above: "這個等級超過了本站的 Microsoft 365 存取上限。",
+    mirror:
+      "不會再上傳。開始唯讀同步時，本機差異會備份到 ~/.local/share/rclone/microsoft-backups/。",
   },
   full: "允許完整存取權",
   talk: "僅限交談",
