@@ -129,9 +129,15 @@ for (const width of [1366, 390]) {
         .click();
       await expect(page).toHaveURL(new RegExp(id));
     };
-    // The address can change before B renders. Don't open its route-bound
-    // phone drawer while the previous conversation is still on screen.
+    // The file card proves B rendered, not that the rail has replaced B's
+    // provisional creation row. That refresh can move A under the pointer.
+    // Wait for B's real row (it can be attached in the closed phone drawer).
     await expect(csvCard).toBeVisible();
+    await expect(
+      page
+        .getByTestId(`agent-item-${b}`)
+        .getByTestId("rail-not-now-conversation"),
+    ).toBeAttached();
     await go(a);
     await page
       .locator(`[data-testid="view-offer"][data-view-id="${viewId}"]`)
