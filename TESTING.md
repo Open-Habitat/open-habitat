@@ -10,6 +10,29 @@ All repository tests use synthetic homes, histories, identities and credentials.
 Real homes, Pi history, SSH agents, browser profiles and the live host stay out
 of these runs.
 
+Site-rule tests supply their own facts. Daemon package tests default to an
+empty snapshot; set `SiteRules` on a `PiDevice` or `siteRules` on a controller
+to exercise a particular rule or read error. The schedule fixture supplies
+its own `site` facts. Browser fixtures feed the synthetic broker snapshot to
+the daemon and gateway. Other nil readers may consult `/opt/open-habitat`.
+Check changed fixtures as the ordinary user in a private mount namespace with
+an empty tmpfs over `/opt`, so an installed site's settings cannot mask a
+missing fixture.
+
+Even a passing Go test can accidentally read the installed snapshot. To check
+one test, create a root-owned 0755 `/opt/open-habitat` **inside that disposable
+mount** (otherwise the reader stops at the missing directory). Then run as the
+ordinary user with `strace` available:
+
+```sh
+GOFLAGS="-run=^TestAgentModelsNativeDefaults$ -exec=$PWD/scripts/forbid-installed-site-rules.sh" \
+  ./scripts/test-focused.sh --area go --go-package ./internal/daemon
+```
+
+This opt-in wrapper fails on an access to the snapshot path even if the test
+itself passes. It traces the test executable, not the build. Keep the empty
+`/opt` run as well: the two checks exercise different failure modes.
+
 ## Test value, not test count
 
 A new test must make a plausible incorrect implementation fail while allowing a
