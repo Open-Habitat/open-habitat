@@ -23,7 +23,11 @@ func TestSlackSearchUsesOnlyGrantedTypes(t *testing.T) {
 		if r.ParseForm() != nil || r.Form.Get("channel_types") != "private_channel" || r.Form.Get("content_types") != "messages,channels,users" || r.Form.Get("query") != query.Query || r.Form.Get("cursor") != query.Cursor {
 			t.Fatal("incorrect scoped search request")
 		}
-		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"ok":true,"messages":["test message","xoxp\u002dSYNTHETIC"]}`))}, nil
+		return &http.Response{
+			StatusCode: 200,
+			Header:     http.Header{"X-Oauth-Scopes": {"identify,search:read.private,search:read.users"}},
+			Body:       io.NopCloser(strings.NewReader(`{"ok":true,"messages":["test message","xoxp\u002dSYNTHETIC"]}`)),
+		}, nil
 	}), binding, query)
 	if err != nil || !strings.Contains(string(content), "test message") || strings.Contains(string(content), "SYNTHETIC") {
 		t.Fatal("search or response redaction failed", err)

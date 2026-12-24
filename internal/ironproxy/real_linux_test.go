@@ -252,6 +252,7 @@ func TestRealIronSlackReadAndCutoff(t *testing.T) {
 			return
 		}
 		// Simulate credentials accidentally included in successful content.
+		w.Header().Set("X-OAuth-Scopes", "identify,channels:read,search:read.public")
 		w.Write([]byte(`{"ok":true,"messages":["test message","` + key + `"]}`))
 	})
 	dir, store, run, logs := startIronLogs(t, n)
