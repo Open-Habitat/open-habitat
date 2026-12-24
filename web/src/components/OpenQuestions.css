@@ -98,6 +98,14 @@
   height: auto;
   padding: 8px 10px;
 }
+.ah-question-effect {
+  font-size: var(--ah-size-meta);
+  font-weight: normal;
+  color: var(--ah-muted);
+}
+.ah-question-own {
+  justify-self: start;
+}
 .ah-question-choice[data-recommended] {
   border-color: var(--ah-accent);
 }

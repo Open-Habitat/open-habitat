@@ -220,7 +220,9 @@ function QuestionChoices({ question }: { question: PanelQuestion }) {
             )}
           </span>
           {question.page?.effects?.[index] && (
-            <span>{question.page.effects[index]}</span>
+            <span className="ah-question-effect">
+              {question.page.effects[index]}
+            </span>
           )}
         </ControlButton>
       ))}
@@ -288,10 +290,12 @@ function QuestionPage({
         {!answering && !!question.options?.length && (
           <ControlButton
             size="row"
+            variant="quiet"
+            className="ah-question-own"
             data-testid="open-question-own"
             onPress={() => setAnswering(true)}
           >
-            {t.ownAnswer}
+            <Icon name="pencil" /> {t.ownAnswer}
           </ControlButton>
         )}
         {(answering || !question.options?.length) && (
