@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: in-progress
+status: testing
 priority: high
 provenance: ai-review
 source_ref: taskfleet:01mak83bfyj172p1enq6wsrxbg/review-finding:sha1:9ea6631ede49d56ec723fefb8890bd5214669fb9

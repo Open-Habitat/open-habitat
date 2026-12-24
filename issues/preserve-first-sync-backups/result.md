@@ -12,4 +12,8 @@ Settings → Integrations and the generated `personal-data` skill point to new a
 
 ## Verification
 
-Focused integration checks passed with pinned rclone v1.76.0 against synthetic folders, including mirror and bisync first choices in the same second, empty backups, spaces and ä in paths, and an interrupted mirror retried with another local edit. Additional native resume and conflict checks, final rebase checks, and independent review are pending. No live provider account or installation was used.
+Focused integration checks use pinned rclone v1.76.0 against synthetic folders. They verify mirror and bisync first choices in the same second, empty backups, spaces and ä in paths, interrupted mirror and bisync retries after another edit, and two native bisync conflicts retaining both numbered copies. The rule-pause fixture checks retries with and without a daemon restart; the Microsoft fixtures check skipped-library retry and preservation of legacy recovery paths during name migration.
+
+An independent GPT-6 Astra review found no concrete way for a first sync to overwrite the only saved copy. The reviewer inspected the rebased tree; a local Git comparison confirmed that production integration code and the pin were unchanged from the requested review snapshot. Local inspection also found and fixed a Microsoft skipped-library retry that would have used a new dated folder before rclone had written resume listings. Review receipt: `2026-12-24-llm-review-preserve-first-sync-backups`.
+
+Web type checking, 44 Integrations and Storage component tests, and both Chinese catalog checks passed. No browser spec or live provider account was used, and no installation was changed. Steady read-only mirrors still overwrite local changes by design; the backup guarantee covers the first sync and its retries. The issue stays in testing for a live connection trial.
