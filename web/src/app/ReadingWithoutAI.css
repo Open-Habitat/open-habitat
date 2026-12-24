@@ -3,3 +3,7 @@
   width: min(100%, 860px);
   margin: 0 auto var(--ah-s5);
 }
+/* In line with the place's own heading and rows. */
+.ah-onboarding-offer {
+  margin: 0 var(--ah-s3) var(--ah-s3);
+}

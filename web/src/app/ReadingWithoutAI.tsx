@@ -66,6 +66,7 @@ export function OnboardingOffer() {
   return (
     <Callout
       tone="neutral"
+      className="ah-onboarding-offer"
       data-testid="onboarding-offer"
       action={
         <ControlButton
