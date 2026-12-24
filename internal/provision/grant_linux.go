@@ -164,7 +164,8 @@ var ErrGrantOwnerDrift = errors.New("the owner's binding is outside the identity
 // the installation has no owner the grant is a setup grant; afterwards it
 // recovers the owner's committed, admitted binding and nothing else.
 // suggested is the account name a setup link proposes, dropped when it is
-// not an account name.
+// not an account name. Root's own is dropped too: the page offers the
+// suggestion as the person's display name, which other people see.
 func MintSignInGrant(ctx context.Context, suggested string) (SignInGrant, error) {
 	if os.Geteuid() != 0 {
 		return SignInGrant{}, ErrInvalid
@@ -245,7 +246,7 @@ func plannedGrant(ctx context.Context, fd int, owner uint32, suggested string, n
 			return grantFile{}, false, ErrGrantOwnerDrift
 		}
 		g.Kind, g.ID, g.Username = GrantRecovery, b.ID, b.Username
-	} else if username(suggested) {
+	} else if username(suggested) && suggested != "root" {
 		g.Suggested = suggested
 	}
 	previous, _ := readGrant(fd, owner)

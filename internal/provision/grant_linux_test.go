@@ -701,6 +701,13 @@ func TestGrantPreview(t *testing.T) {
 	if err != nil || p.Kind != GrantSetup || p.Suggested != "admin" || p.Secret != "" || p.Replaced || !fileAbsent(filepath.Join(w.Dir, grantState)) {
 		t.Fatalf("%+v %v", p, err)
 	}
+	// Root is never a person's own name, so it is no suggestion.
+	if p, err = previewSignInGrant(context.Background(), w.Dir, w.owner, "root", grantClock); err != nil || p.Suggested != "" {
+		t.Fatalf("%+v %v", p, err)
+	}
+	if g := mint(t, w, "root"); g.Suggested != "" {
+		t.Fatalf("%+v", g)
+	}
 	g := mint(t, w, "admin")
 	before := storedGrant(t, w)
 	if p, err = previewSignInGrant(context.Background(), w.Dir, w.owner, "admin", grantClock); err != nil || !p.Replaced || p.Secret != "" || storedGrant(t, w) != before {

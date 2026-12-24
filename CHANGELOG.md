@@ -91,6 +91,7 @@ it carries. To upgrade, deliver the successor release and change only
 - On a phone, scrolled text no longer shows above the top bar in Settings and on other pages.
 - A page loads in the language you chose instead of showing Finnish or English first, and a language changed on another device is in use from the first view.
 - A GPT model has the same name everywhere, for example “GPT-5.4 mini”.
+- The first setup no longer suggests “root” as your name when the sign-in link was made by root.
 
 <!-- oss-changelog:unreleased-end -->
 
