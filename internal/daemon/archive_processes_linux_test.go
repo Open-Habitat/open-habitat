@@ -50,6 +50,20 @@ func sortedStringContains(ids []string, want string) bool {
 	return false
 }
 
+func TestArchiveRequestDecodesContractProcessToken(t *testing.T) {
+	body, err := os.ReadFile("../../contracts/v1/examples/conversation-archive-request.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in archiveRequest
+	if err := json.Unmarshal(body, &in); err != nil {
+		t.Fatalf("contract request did not decode: %v", err)
+	}
+	if len(in.StopProcesses) != 1 || in.StopProcesses[0].ID != "proc_a11a" || in.StopProcesses[0].Token != "pt_1780000000000" {
+		t.Fatalf("decoded stop processes: %+v", in.StopProcesses)
+	}
+}
+
 func TestArchiveStopsRealChildProcessOnlyAfterAgreement(t *testing.T) {
 	h := newHeldHarness(t)
 	h.setFile("background", "1")

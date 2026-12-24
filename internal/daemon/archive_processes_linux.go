@@ -15,7 +15,7 @@ import (
 // stop, named by the record id and its start token.
 type archiveProcessStop struct {
 	ID    string `json:"id"`
-	Token string `json:"token"`
+	Token string `json:"process_token"`
 }
 
 // archiveProcessWire is the browser-facing process identity in archive
@@ -135,6 +135,7 @@ func (p *piRPC) archiveProcesses(ctx context.Context) ([]processRecord, bool) {
 		default:
 			return nil, false
 		}
+		waitByRuns := r.RunIDsKnown != nil && *r.RunIDsKnown && len(r.RunIDs) > 0
 		records = append(records, processRecord{
 			ID:            r.ID,
 			Name:          prefixBytes(r.Name, 200),
@@ -143,8 +144,8 @@ func (p *piRPC) archiveProcesses(ctx context.Context) ([]processRecord, bool) {
 			Status:        r.Status,
 			Start:         r.Start,
 			Wakes:         r.Wakes,
-			RunIDs:        []string{},
-			taskfleetWait: len(taskfleetWait(r.Command)) > 0,
+			RunIDs:        r.RunIDs,
+			taskfleetWait: len(taskfleetWait(r.Command)) > 0 || waitByRuns,
 		})
 	}
 	return records, true
@@ -152,10 +153,19 @@ func (p *piRPC) archiveProcesses(ctx context.Context) ([]processRecord, bool) {
 
 func (p *piRPC) archiveStop(ctx context.Context, agreed []archiveProcessStop) (archiveStopReply, error) {
 	var reply archiveStopReply
-	if agreed == nil {
-		agreed = []archiveProcessStop{}
+	// The companion's own archive_stop items carry the start token as
+	// `token`; the browser contract calls it `process_token`.
+	processes := make([]struct {
+		ID    string `json:"id"`
+		Token string `json:"token"`
+	}, 0, len(agreed))
+	for _, a := range agreed {
+		processes = append(processes, struct {
+			ID    string `json:"id"`
+			Token string `json:"token"`
+		}{ID: a.ID, Token: a.Token})
 	}
-	if err := p.processRequest(ctx, map[string]any{"op": "archive_stop", "processes": agreed}, &reply); err != nil {
+	if err := p.processRequest(ctx, map[string]any{"op": "archive_stop", "processes": processes}, &reply); err != nil {
 		return reply, err
 	}
 	if reply.Result != "stopped" && reply.Result != "refused" && reply.Result != "failed" {
