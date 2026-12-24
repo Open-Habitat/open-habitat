@@ -101,3 +101,34 @@ it("uses Enter only for clarification and lets an input method keep it", () => {
   fireEvent.keyDown(answer, { key: "Enter" });
   expect(send).not.toHaveBeenCalled();
 });
+
+it("keeps a withdrawal reason on the already open page, not in the list", () => {
+  const page = {
+    draft: "",
+    changeDraft: vi.fn(),
+    send: vi.fn(),
+    changeAskDraft: vi.fn(),
+  };
+  const question: PanelQuestion = {
+    id: "withdrawal",
+    source: "agent",
+    text: "Clear the sample backups?",
+    options: ["Keep"],
+    page,
+  };
+  const view = render(<OpenQuestionsList questions={[question]} />);
+  fireEvent.click(view.getByTestId("open-question-details"));
+  const reason = "A scheduled cleanup has already finished.";
+  view.rerender(
+    <OpenQuestionsList
+      questions={[{ ...question, page: { ...page, withdrawn: reason } }]}
+    />,
+  );
+  expect(view.getByTestId("open-question-withdrawn").textContent).toContain(
+    reason,
+  );
+  expect(view.queryByTestId("open-question-choice")).toBeNull();
+  expect(view.queryByTestId("open-question-ask")).toBeNull();
+  fireEvent.click(view.getByTestId("open-question-list-back"));
+  expect(view.queryByText(question.text)).toBeNull();
+});

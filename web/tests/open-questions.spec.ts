@@ -349,6 +349,7 @@ for (const width of [1440, 390]) {
     // Leave the second window at the composer while the reply comes in.
     if (width === 390) await other.getByTestId("slot-conversation").click();
     else await notice(other).click();
+    await expect(other.getByTestId("composer-restore-queue")).toHaveCount(0);
     await page.request.get("/fixture/scenario?value=ready");
     const reply =
       "They contain two versions of the sample catalog. One has the only copy of the index.";

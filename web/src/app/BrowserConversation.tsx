@@ -2211,7 +2211,6 @@ function BrowserConversationContent({
     q.thread?.some((exchange) => exchange.state === "queued"),
   );
   const queueRestoreAvailability =
-    !hasQueuedClarification &&
     !busy &&
     !ambiguous &&
     !statusStale &&
@@ -3560,7 +3559,9 @@ function BrowserConversationContent({
           : undefined,
         queueKnown: !!current?.queue,
         stuckSteeringCount,
-        onRestoreQueue: () => void clearNativeQueue(),
+        onRestoreQueue: hasQueuedClarification
+          ? undefined
+          : () => void clearNativeQueue(),
         restoreAvailability: queueRestoreAvailability,
         shell: composerShell,
         stopState:
