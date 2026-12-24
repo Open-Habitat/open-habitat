@@ -1400,7 +1400,7 @@ const maxOpenQuestions = 12;
 const questionKey = /^[A-Za-z0-9_-]{1,128}$/;
 const questionText = (value, limit) => typeof value === 'string' && value.trim() !== '' && Buffer.byteLength(value) <= limit;
 const questionOptions = options => Array.isArray(options) && options.length <= 6 && options.every(option => questionText(option, 160));
-const questionEffect = value => questionText(value, 240) && !/[\r\n]/.test(value);
+const questionEffect = value => questionText(value, 240) && [...value].length <= 60 && !/[\r\n]/.test(value);
 const questionReady = ready => Array.isArray(ready) && ready.length <= 3 && ready.every(item =>
   item && Object.keys(item).length === 2 && questionText(item.question, 480) && questionText(item.answer, 1600));
 const questionOffers = offers => Array.isArray(offers) && offers.length <= 3 &&

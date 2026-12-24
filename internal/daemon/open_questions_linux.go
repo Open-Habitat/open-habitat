@@ -5,6 +5,7 @@ package daemon
 import (
 	"encoding/json"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/open-habitat/open-habitat/internal/replyblock"
 )
@@ -71,7 +72,7 @@ func (q openQuestion) validDetails() bool {
 		return false
 	}
 	for _, effect := range q.Effects {
-		if len(effect) > 240 || strings.ContainsAny(effect, "\r\n") {
+		if utf8.RuneCountInString(effect) > 60 || strings.ContainsAny(effect, "\r\n") {
 			return false
 		}
 	}
