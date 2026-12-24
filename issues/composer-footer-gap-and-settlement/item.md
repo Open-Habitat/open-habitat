@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: untriaged
+status: testing
 priority: normal
 provenance: test
 source_ref: taskfleet:01maks22gg26psttkqm5bk3rsw/gate:composer-footer-gap-and-settlement
