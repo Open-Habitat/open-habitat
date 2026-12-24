@@ -455,6 +455,8 @@ func messageRefusal(code string) error {
 		message = "the conversation is archived, so it takes no messages; nothing was sent and the key is unspent. Restore it first if the person wants it used again (archive show, then conversation update --archived false), then run the command again with the same key and text"
 	case "read_only_history":
 		message = "the conversation has no Pi that Habitat may start (it was not started in Habitat, or its workspace is gone or moved), so nothing can be delivered to it; nothing was sent and the key is unspent. Read conversation list and workspace list; a retry will not help until that changes"
+	case "quote_not_found":
+		message = "the quoted message ID was not found among the messages this conversation sent or received, so nothing was sent and the key is unspent; a filtered or truncated result is the usual cause (print the result whole). Run the command again without --quote with the same key and text"
 	default:
 		return nil
 	}

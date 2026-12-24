@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
@@ -23,17 +24,57 @@ const (
 	aamGeneration = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
 	aamReceived   = "11111111-1111-4111-8111-111111111111"
 	aamSent       = "22222222-2222-4222-8222-222222222222"
+	aamSecond     = "22222222-2222-4222-8222-222222222223"
+	aamFiltered   = "22222222-2222-4222-8222-222222222224"
+	aamAbandoned  = "22222222-2222-4222-8222-222222222225"
+	aamCut        = "22222222-2222-4222-8222-222222222226"
 )
 
 // sentResult is the bash tool result of `agent message create`: the CLI's
 // warning on stderr, then its JSON envelope.
 func sentResult(messageID, text string) string {
+	return sentResultDetail(messageID, text, "send", "pending")
+}
+
+func sentResultDetail(messageID, text, delivery, state string) string {
 	result, _ := json.Marshal(map[string]any{"schema_version": 1, "data": map[string]any{"cli_version": "test", "result": map[string]any{
-		"schema_version": 1, "command_id": messageID, "state": "pending", "kind": "agent_message_sent", "message_id": messageID,
-		"to": "pi:" + aamTarget, "title": "Kaaviot", "workspace_id": aamWorkspace, "delivery": "send", "text": text,
+		"schema_version": 1, "command_id": messageID, "state": state, "kind": "agent_message_sent", "message_id": messageID,
+		"to": "pi:" + aamTarget, "title": "Kaaviot", "workspace_id": aamWorkspace, "delivery": delivery, "text": text,
 		"conversation_url": "/workspaces/" + aamWorkspace + "?conversation=pi:" + aamTarget,
 	}}, "warnings": []string{"x"}})
 	return "warning: Do not automatically replay writes.\n" + string(result)
+}
+
+// sentInnerResult is what a command such as `jq .data.result` prints: the
+// typed result without the CLI envelope.
+func sentInnerResult(t *testing.T, messageID, text string) string {
+	t.Helper()
+	raw := sentResult(messageID, text)
+	envelope := raw[strings.IndexByte(raw, '{'):]
+	var out struct {
+		Data struct {
+			Result json.RawMessage `json:"result"`
+		} `json:"data"`
+	}
+	if json.Unmarshal([]byte(envelope), &out) != nil || len(out.Data.Result) == 0 {
+		t.Fatal("invalid sent result fixture")
+	}
+	return string(out.Data.Result)
+}
+
+// writeAamSender replaces the sender's native session with the given records
+// after the session header.
+func writeAamSender(t *testing.T, path, home string, lines []string) {
+	t.Helper()
+	header := fmt.Sprintf(`{"type":"session","version":3,"id":%q,"cwd":%q}`, aamSender, home)
+	if err := os.WriteFile(path, []byte(strings.Join(append([]string{header}, lines...), "\n")+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func aamToolResultLine(id, parent, callID, output string) string {
+	content, _ := json.Marshal([]map[string]string{{"type": "text", "text": output}})
+	return fmt.Sprintf(`{"type":"message","id":%q,"parentId":%q,"timestamp":"2026-11-26T07:51:00Z","message":{"role":"toolResult","toolCallId":%q,"toolName":"bash","content":%s}}`, id, parent, callID, content)
 }
 
 // aamSessions writes the target's and the sender's native sessions. The
@@ -339,6 +380,178 @@ func TestSentResultIsRecognisedOnlyFromTheTypedOutput(t *testing.T) {
 		if _, ok := sentAgentMessageResult(raw); ok {
 			t.Fatalf("%s recognised", name)
 		}
+	}
+}
+
+// A bash result can hold other text or JSON objects before and after the
+// typed result, or several sent messages; every complete typed result is
+// read and no fragment is guessed at.
+func TestSentResultsAreFoundAmongOtherOutput(t *testing.T) {
+	message := func(tool, text string, isError bool) json.RawMessage {
+		content, _ := json.Marshal([]map[string]string{{"type": "text", "text": text}})
+		raw, _ := json.Marshal(map[string]any{"role": "toolResult", "toolName": tool, "isError": isError, "content": json.RawMessage(content)})
+		return raw
+	}
+	good := sentResult(aamSent, "eka")
+	second := sentResultDetail(aamSecond, "toka", "follow-up", "held")
+	other := `{"schema_version":1,"data":{"cli_version":"test","result":{"kind":"other"}}}`
+	pretty := func(raw string) string {
+		envelope := raw[strings.IndexByte(raw, '{'):]
+		var buf bytes.Buffer
+		if json.Indent(&buf, []byte(envelope), "", "  ") != nil {
+			t.Fatal("pretty fixture")
+		}
+		return "warning: x\n" + buf.String()
+	}
+	for _, tc := range []struct {
+		name, text string
+		want       []string
+	}{
+		{"text before and after", "before\n" + good + "\nafter\n", []string{aamSent}},
+		{"other object before", other + "\n" + good, []string{aamSent}},
+		{"other object after", good + "\n" + other, []string{aamSent}},
+		{"several sends", other + "\n" + good + "\n" + second + "\nafter", []string{aamSent, aamSecond}},
+		{"pretty printed", pretty(good), []string{aamSent}},
+	} {
+		results := sentAgentMessageResults(message("bash", tc.text, false))
+		if len(results) != len(tc.want) {
+			t.Fatalf("%s: got %d results, want %v", tc.name, len(results), tc.want)
+		}
+		for i, id := range tc.want {
+			if results[i].MessageID != id {
+				t.Fatalf("%s: result %d = %q, want %q", tc.name, i, results[i].MessageID, id)
+			}
+		}
+	}
+	nested, _ := json.Marshal(map[string]string{"output": good})
+	for name, text := range map[string]string{
+		"filtered":                  sentInnerResult(t, aamFiltered, "kolmas"),
+		"cut short":                 good[:len(good)-8],
+		"inside another json value": string(nested),
+	} {
+		if results := sentAgentMessageResults(message("bash", text, false)); len(results) != 0 {
+			t.Fatalf("%s recognised: %+v", name, results)
+		}
+	}
+}
+
+func TestHistoryShowsFirstSentMessageAmongMixedOutput(t *testing.T) {
+	home := t.TempDir()
+	path := aamSessions(t, home)
+	other := `{"schema_version":1,"data":{"cli_version":"test","result":{"kind":"other"}}}`
+	writeAamSender(t, path, home, []string{
+		`{"type":"message","id":"u1","parentId":null,"timestamp":"2026-11-26T07:38:00Z","message":{"role":"user","content":"Tee raportti."}}`,
+		`{"type":"session_info","id":"i1","parentId":"u1","name":"Kvartaaliraportti"}`,
+		`{"type":"message","id":"a1","parentId":"i1","message":{"role":"assistant","content":[{"type":"toolCall","id":"c1","name":"bash","arguments":{"command":"..."}}]}}`,
+		aamToolResultLine("t1", "a1", "c1", other+"\n"+sentResult(aamSent, "Eka viesti.")+"\n"+sentResultDetail(aamSecond, "Toka viesti.", "follow-up", "held")),
+	})
+	loaded := readNative(path, os.Geteuid())
+	var out *historyEntry
+	for i := range loaded.entries {
+		if loaded.entries[i].Key == "t1" {
+			out = &loaded.entries[i]
+		}
+	}
+	if out == nil {
+		t.Fatalf("entries: %+v", loaded.entries)
+	}
+	inline(&loaded, out)
+	if out.SentAgentMessage == nil || out.SentAgentMessage.MessageID != aamSent || out.SentAgentMessage.Text != "Eka viesti." {
+		t.Fatalf("sent_agent_message: %+v", out.SentAgentMessage)
+	}
+}
+
+// A sent message is quotable when its typed result shares the command's
+// output with other JSON, and when one command sent several messages; a
+// filtered, cut or left-branch result is refused with its own error text.
+func TestAgentMessageQuoteFindsCompleteSentResultsInCommandOutput(t *testing.T) {
+	home := t.TempDir()
+	sentPath := aamSessions(t, home)
+	receivedBlock := agentblock.Build(agentblock.Sender{Agent: "pi:" + aamTarget, Title: "Kaaviot", Workspace: aamWorkspace}, aamReceived, nil, "Huomasin, että syyskuu puuttuu.")
+	receivedJSON, _ := json.Marshal(receivedBlock)
+	other := `{"schema_version":1,"data":{"cli_version":"test","result":{"kind":"other"}}}`
+	writeAamSender(t, sentPath, home, []string{
+		`{"type":"message","id":"u1","parentId":null,"timestamp":"2026-11-26T07:38:00Z","message":{"role":"user","content":"Tee raportti."}}`,
+		`{"type":"session_info","id":"i1","parentId":"u1","name":"Kvartaaliraportti"}`,
+		`{"type":"message","id":"u2","parentId":"i1","timestamp":"2026-11-26T07:46:00Z","message":{"role":"user","content":` + string(receivedJSON) + `}}`,
+		`{"type":"message","id":"a1","parentId":"u2","message":{"role":"assistant","content":[{"type":"toolCall","id":"c1","name":"bash","arguments":{"command":"..."}}]}}`,
+		aamToolResultLine("t1", "a1", "c1", "prose before\n"+other+"\n"+sentResult(aamSent, "Eka viesti.")+"\n"+sentResultDetail(aamSecond, "Toka viesti.", "follow-up", "held")+"\nprose after"),
+		`{"type":"message","id":"a2","parentId":"t1","message":{"role":"assistant","content":[{"type":"toolCall","id":"c2","name":"bash","arguments":{"command":"..."}}]}}`,
+		aamToolResultLine("t2", "a2", "c2", sentInnerResult(t, aamFiltered, "Kolmas viesti.")+"\n"+func() string { s := sentResult(aamCut, "Neljäs viesti."); return s[:len(s)-8] }()),
+		`{"type":"message","id":"a3","parentId":"t2","message":{"role":"assistant","content":[{"type":"toolCall","id":"c3","name":"bash","arguments":{"command":"..."}}]}}`,
+		aamToolResultLine("t3", "a3", "c3", sentResult(aamAbandoned, "Viides viesti.")),
+		`{"type":"message","id":"b1","parentId":"t2","timestamp":"2026-11-26T07:52:00Z","message":{"role":"assistant","stopReason":"stop","content":[{"type":"text","text":"Palaa."}]}}`,
+	})
+	received := filepath.Join(home, "received")
+	target := recordingPi(t, home, received)
+	senderPi := recordingPi(t, home, filepath.Join(home, "sender-received"))
+	senderPi.processGeneration = aamGeneration
+	c := &ConversationController{home: home, cfg: transport.Config{Home: home, UID: os.Geteuid()}, sessions: map[string]*conversation{}}
+	c.sessions[aamTarget] = &conversation{id: aamTarget, cwd: home, workspace: aamWorkspace, rpc: target, state: "idle", commands: map[string]bool{}}
+	c.sessions[aamSender] = &conversation{id: aamSender, cwd: home, workspace: aamWorkspace, rpc: senderPi, state: "accepted", commands: map[string]bool{}}
+	command := 0
+	post := func(fields string) (int, string) {
+		t.Helper()
+		command++
+		body := fmt.Sprintf(`{"message":"Päivitä kuvaaja 2.","command_id":"bbbbbbbb-bbbb-4bbb-8bbb-%012d"%s}`, command, fields)
+		req := httptest.NewRequest("POST", "http://unix/agent/v1/conversations/"+aamTarget+"/send", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		c.sendAgentMessage(w, req, aamTarget, "send")
+		return w.Code, w.Body.String()
+	}
+	from := fmt.Sprintf(`,"from":{"agent_id":"pi:%s","workspace_id":%q,"generation":%q}`, aamSender, aamWorkspace, aamGeneration)
+	quote := func(id string) (int, string) { return post(from + `,"quote":"` + id + `"`) }
+
+	refused := func(id, cause string) {
+		t.Helper()
+		code, out := quote(id)
+		if code != 400 || !strings.Contains(out, `"code":"quote_not_found"`) {
+			t.Fatalf("%s: %d %s", cause, code, out)
+		}
+		var problem struct {
+			Error struct {
+				Code    string `json:"code"`
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		if json.Unmarshal([]byte(out), &problem) != nil || problem.Error.Code != "quote_not_found" {
+			t.Fatalf("%s: %s", cause, out)
+		}
+		for _, want := range []string{"nothing was sent", "sent or received", "filtered", "without --quote", "same key"} {
+			if !strings.Contains(problem.Error.Message, want) {
+				t.Fatalf("%s: message %q lacks %q", cause, problem.Error.Message, want)
+			}
+		}
+	}
+	refused("33333333-3333-4333-8333-333333333333", "unknown id")
+	refused(aamFiltered, "filtered result")
+	refused(aamCut, "cut result")
+	refused(aamAbandoned, "left branch")
+
+	for i, tc := range []struct {
+		id, text string
+	}{
+		{aamSent, "Eka viesti."},
+		{aamSecond, "Toka viesti."},
+	} {
+		code, out := quote(tc.id)
+		if code != 200 {
+			t.Fatalf("quote %s: %d %s", tc.id, code, out)
+		}
+		validateAgainstSchema(t, "agent-message-sent.schema.json", "", []byte(out))
+		block, _, ok := agentblock.Parse(lastReceived(t, received, i+1))
+		if !ok || block.Quote == nil || block.Quote.Message != tc.id || block.Quote.Excerpt != agentblock.Excerpt(tc.text) {
+			t.Fatalf("quote %s delivered: %+v", tc.id, block)
+		}
+		c.mu.Lock()
+		c.sessions[aamTarget].state = "idle"
+		c.mu.Unlock()
+	}
+	// No refused quote reached the target.
+	got, _ := os.ReadFile(received)
+	if lines := strings.Count(strings.TrimSpace(string(got)), "\n") + 1; lines != 2 {
+		t.Fatalf("target received %d messages: %s", lines, got)
 	}
 }
 

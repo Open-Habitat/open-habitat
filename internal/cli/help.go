@@ -351,7 +351,10 @@ func commandHelp(args []string) (any, error) {
 			if f == "--idempotency-key" && key == "agent message create" {
 				// The key must outlive the shell that made it: a retry with a
 				// fresh key is a second message, not a recovery.
-				flag["description"] = "UUID naming this one message; make it before the command and print it (KEY=$(cat /proc/sys/kernel/random/uuid); echo \"key $KEY\"), because the shell forgets it; after an uncertain result (timeout, no reply) or a refusal that says nothing was sent (message_not_admitted, undelivered_messages, conversation_archived) run the command again with that printed key and the same text and delivery: a message already taken answers with its outcome and is not sent twice; other text under the key is refused (idempotency_conflict)"
+				flag["description"] = "UUID naming this one message; make it before the command and print it (KEY=$(cat /proc/sys/kernel/random/uuid); echo \"key $KEY\"), because the shell forgets it; after an uncertain result (timeout, no reply) or a refusal that says nothing was sent (message_not_admitted, undelivered_messages, conversation_archived, quote_not_found) run the command again with that printed key and the same text and delivery: a message already taken answers with its outcome and is not sent twice; other text under the key is refused (idempotency_conflict)"
+			}
+			if f == "--quote" && key == "agent message create" {
+				flag["description"] = "Message id (UUID) of a message this conversation sent or received on its current branch, including one still pending, queued or held for Pi; print the result of message create whole so a later --quote can find its message_id"
 			}
 			if f == "--idempotency-key" {
 				if list, ok := map[string]string{"agent notice create": "agent notice list --current", "agent view offer": "agent view list", "agent file offer": "agent file list"}[key]; ok {

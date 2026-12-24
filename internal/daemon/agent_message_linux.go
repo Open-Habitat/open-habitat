@@ -354,9 +354,11 @@ func (c *ConversationController) agentQuote(sender, id string) (*agentblock.Quot
 			found = &agentblock.Quote{Message: id, From: block.From.Agent, Excerpt: agentblock.Excerpt(rest)}
 			return false
 		}
-		if sent, ok := sentAgentMessageResult(e.Message); ok && sent.MessageID == id {
-			found = &agentblock.Quote{Message: id, From: sender, Excerpt: agentblock.Excerpt(sent.Text)}
-			return false
+		for _, sent := range sentAgentMessageResults(e.Message) {
+			if sent.MessageID == id {
+				found = &agentblock.Quote{Message: id, From: sender, Excerpt: agentblock.Excerpt(sent.Text)}
+				return false
+			}
 		}
 		return true
 	})
@@ -431,12 +433,14 @@ func receivedAgentMessage(message json.RawMessage) (agentblock.Block, string, bo
 	return agentblock.Parse(text)
 }
 
-// sentAgentMessageResult recognises a bash tool result that printed the
-// typed result of `agent message create`. History reads the result, never
-// the command line: the text arrived on stdin, and a command can be written
-// in many ways. The CLI prints its warnings on stderr before the JSON, so the
-// result starts at the first line that opens an object.
-func sentAgentMessageResult(message json.RawMessage) (*sentAgentMessage, bool) {
+// sentAgentMessageResults recognises every complete typed result of
+// `agent message create` in a bash tool result. History reads the result,
+// never the command line: the text arrived on stdin, and a command can be
+// written in many ways. Other text and JSON objects may surround a result, and
+// one command may print several. Only a complete CLI envelope whose typed
+// result validates counts; a filtered, cut or embedded fragment is not guessed
+// at.
+func sentAgentMessageResults(message json.RawMessage) []*sentAgentMessage {
 	var m struct {
 		Role     string          `json:"role"`
 		ToolName string          `json:"toolName"`
@@ -444,7 +448,7 @@ func sentAgentMessageResult(message json.RawMessage) (*sentAgentMessage, bool) {
 		Content  json.RawMessage `json:"content"`
 	}
 	if json.Unmarshal(message, &m) != nil || m.Role != "toolResult" || m.ToolName != "bash" || m.IsError {
-		return nil, false
+		return nil
 	}
 	var text string
 	if json.Unmarshal(m.Content, &text) != nil {
@@ -453,7 +457,7 @@ func sentAgentMessageResult(message json.RawMessage) (*sentAgentMessage, bool) {
 			Text string `json:"text"`
 		}
 		if json.Unmarshal(m.Content, &blocks) != nil {
-			return nil, false
+			return nil
 		}
 		for _, b := range blocks {
 			if b.Type == "text" {
@@ -462,47 +466,75 @@ func sentAgentMessageResult(message json.RawMessage) (*sentAgentMessage, bool) {
 		}
 	}
 	if !strings.Contains(text, `"agent_message_sent"`) {
-		return nil, false
+		return nil
 	}
-	start := strings.Index(text, "\n{")
-	if strings.HasPrefix(text, "{") {
-		start = 0
-	} else if start >= 0 {
-		start++
-	} else {
-		return nil, false
+	var results []*sentAgentMessage
+	for pos := 0; pos < len(text); {
+		next := strings.IndexByte(text[pos:], '{')
+		if next < 0 {
+			break
+		}
+		start := pos + next
+		dec := json.NewDecoder(strings.NewReader(text[start:]))
+		var out struct {
+			SchemaVersion int `json:"schema_version"`
+			Data          struct {
+				Result sentAgentMessage `json:"result"`
+			} `json:"data"`
+		}
+		if dec.Decode(&out) != nil {
+			pos = start + 1
+			continue
+		}
+		offset := int(dec.InputOffset())
+		if offset < 1 {
+			offset = 1
+		}
+		pos = start + offset
+		if out.SchemaVersion != 1 {
+			continue
+		}
+		sent := out.Data.Result
+		if !validSentAgentMessage(&sent) {
+			continue
+		}
+		results = append(results, &sent)
 	}
-	var out struct {
-		SchemaVersion int `json:"schema_version"`
-		Data          struct {
-			Result sentAgentMessage `json:"result"`
-		} `json:"data"`
-	}
-	if json.NewDecoder(strings.NewReader(text[start:])).Decode(&out) != nil || out.SchemaVersion != 1 {
-		return nil, false
-	}
-	sent := out.Data.Result
+	return results
+}
+
+func validSentAgentMessage(sent *sentAgentMessage) bool {
 	if sent.Kind != "agent_message_sent" || !agentblock.ValidMessage(sent.MessageID) || !strings.HasPrefix(sent.To, "pi:") || !sessionIDPattern.MatchString(strings.TrimPrefix(sent.To, "pi:")) || !idPattern.MatchString(sent.WorkspaceID) || sent.Text == "" {
-		return nil, false
+		return false
 	}
 	switch sent.Delivery {
 	case "send", "steer", "follow-up":
 	default:
-		return nil, false
+		return false
 	}
 	switch sent.State {
 	case "pending", "held":
 	default:
-		return nil, false
+		return false
 	}
 	sent.Title = agentblock.CleanTitle(sent.Title)
 	if sent.Title == "" {
-		return nil, false
+		return false
 	}
 	if q := sent.Quote; q != nil && (!agentblock.ValidMessage(q.MessageID) || q.Excerpt == "" || utf8.RuneCountInString(q.Excerpt) > 2048 || (q.FromAgentID != nil && (!strings.HasPrefix(*q.FromAgentID, "pi:") || !sessionIDPattern.MatchString(strings.TrimPrefix(*q.FromAgentID, "pi:"))))) {
+		return false
+	}
+	return true
+}
+
+// sentAgentMessageResult is the first complete typed result in a bash tool
+// result, which is the one history projects for the entry.
+func sentAgentMessageResult(message json.RawMessage) (*sentAgentMessage, bool) {
+	results := sentAgentMessageResults(message)
+	if len(results) == 0 {
 		return nil, false
 	}
-	return &sent, true
+	return results[0], true
 }
 
 // sentAgentMessageFact is the history fact for a sender's tool result: the

@@ -370,12 +370,16 @@ and pending question. Sessions started in a terminal can be read through
   (its launch context; `current_context_stale` after that launch ended),
   otherwise "an agent outside the person's conversations", never the
   person. `--quote MESSAGE_ID` quotes a message this conversation sent or
-  received (`quote_not_found` otherwise), and the receiver reads its first
-  sentence. The result is typed (`kind: agent_message_sent`, with
-  `message_id`, `to`, `title`, `conversation_url`, `message_url`,
-  `delivery`, `state`, `text` and `quote`); the browser draws the message
-  from it, so print it unfiltered, and the block makes your own "I sent …"
-  sentence unnecessary. `state: held` means the receiver's Pi was not
+  received on its current branch (`quote_not_found` otherwise, with nothing
+  sent and the key unspent; a filtered or truncated result is the usual
+  cause), and the receiver reads its first sentence. A waiting message
+  (still pending, queued or held for Pi) can be quoted too. The result is
+  typed (`kind: agent_message_sent`, with `message_id`, `to`, `title`,
+  `conversation_url`, `message_url`, `delivery`, `state`, `text` and
+  `quote`); the browser draws the message from it and a later `--quote`
+  finds its `message_id` there, so print the result whole and unfiltered
+  (no `jq`, `head` or `grep`), which makes your own "I sent …" sentence
+  unnecessary. `state: held` means the receiver's Pi was not
   running (stopped, or never started): the daemon keeps the message and
   starts Pi for it. If that start fails the message stays held, never
   dropped: the reply, and the same command with the same key later, carry

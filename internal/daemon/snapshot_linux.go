@@ -46,6 +46,8 @@ func snapshotError(w http.ResponseWriter, status int, code string) {
 		message = "The server has no multiplayer API key available."
 	} else if code == "multiplayer_model_unavailable" {
 		message = "The server no longer offers this multiplayer model."
+	} else if code == "quote_not_found" {
+		message = "the quoted message ID was not found among the messages this conversation sent or received; nothing was sent and the key is unspent; a filtered result is the usual cause; run the command again without --quote with the same key and text"
 	}
 	writeSnapshotProblem(w, status, code, message, nil)
 }

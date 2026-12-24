@@ -18,6 +18,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Fixed
 
 - The sharing search finds a given name in a Japanese, Chinese or other unspaced-script name wherever it appears, while Latin names still match from the beginning of a word.
+- An agent can quote a message it sent in a command that also printed other output or sent several messages, and the browser shows the sent-message card when other JSON came before the send. A quote that cannot be found now says nothing was sent and that the same message can be sent again without `--quote` with the same key.
 
 <!-- oss-changelog:unreleased-end -->
 

@@ -221,6 +221,21 @@ func TestHostContextKeepsIdempotencyKeys(t *testing.T) {
 	}
 }
 
+// The guide says a waiting message can be quoted and that the result must be
+// printed whole for the browser and a later quote to read it.
+func TestHostContextAgentMessageQuoteGuidance(t *testing.T) {
+	guide := strings.Join(strings.Fields(hostContext), " ")
+	for _, want := range []string{
+		"A waiting message (still pending, queued or held for Pi) can be quoted too",
+		"Print the command's result whole, without filtering it (no `jq`, `head` or `grep`)",
+		"both the view and a later `--quote` read the message from that printed result",
+	} {
+		if !strings.Contains(guide, want) {
+			t.Errorf("missing agent message quote guidance: %s", want)
+		}
+	}
+}
+
 // Every conversation launch gets the helper recipe; auxiliary launches do not.
 func TestLaunchContextHelperRecipe(t *testing.T) {
 	home := t.TempDir()

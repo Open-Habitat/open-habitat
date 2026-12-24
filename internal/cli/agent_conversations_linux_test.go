@@ -431,6 +431,11 @@ func TestAgentMessageRefusalAndReplayGuidance(t *testing.T) {
 	if err := agentResponseError("POST", daemon.AgentConversationsPath+"/00000000-0000-4000-8000-000000000001/close", 409, "undelivered_messages"); !errors.As(err, &cli) || !strings.Contains(cli.message, "nothing was deleted") {
 		t.Fatalf("undelivered_messages on delete = %#v", err)
 	}
+	// A quote that cannot be found says nothing was sent and how to send it.
+	err = agentResponseError("POST", daemon.AgentConversationsPath+"/00000000-0000-4000-8000-000000000001/send", 400, "quote_not_found")
+	if !errors.As(err, &cli) || cli.code != "quote_not_found" || !strings.Contains(cli.message, "nothing was sent") || !strings.Contains(cli.message, "sent or received") || !strings.Contains(cli.message, "filtered") || !strings.Contains(cli.message, "without --quote") || !strings.Contains(cli.message, "same key") || strings.Contains(cli.message, "do not replay") {
+		t.Fatalf("quote refusal = %#v", err)
+	}
 	reply := json.RawMessage(`{"schema_version":1,"kind":"agent_message_sent","command_id":"00000000-0000-4000-8000-000000000002","outcome":"accepted"}`)
 	out, err := runConversationRequest(conversationRequest{method: "POST", path: daemon.AgentConversationsPath + "/00000000-0000-4000-8000-000000000001/follow_up"}, func(string, string, []byte) (json.RawMessage, error) { return reply, nil })
 	if err != nil {

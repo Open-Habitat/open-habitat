@@ -77,7 +77,8 @@ func TestAgentHelpDescribesProcessLifetimeAndCommandSpecificIO(t *testing.T) {
 		{"agent notice create", "--idempotency-key", []string{"before the command and print it", "passes that printed key", "agent notice list --current before retrying"}, nil},
 		{"agent view offer", "--idempotency-key", []string{"before the command and print it", "passes that printed key", "agent view list before retrying"}, nil},
 		{"agent file offer", "--idempotency-key", []string{"before the command and print it", "passes that printed key", "agent file list before retrying"}, nil},
-		{"agent message create", "--idempotency-key", []string{"before the command and print it", "that printed key and the same text", "is not sent twice", "idempotency_conflict"}, nil},
+		{"agent message create", "--idempotency-key", []string{"before the command and print it", "that printed key and the same text", "is not sent twice", "idempotency_conflict", "quote_not_found"}, nil},
+		{"agent message create", "--quote", []string{"sent or received", "pending, queued or held", "whole"}, nil},
 	} {
 		t.Run(tc.path+"/"+tc.flag, func(t *testing.T) {
 			args := append(strings.Fields(tc.path), "--help", "--json")
@@ -190,5 +191,20 @@ func TestAgentSkillKeepsIdempotencyKeys(t *testing.T) {
 	}
 	if strings.Contains(skill, "--idempotency-key UUID") {
 		t.Error("agent skill example names the key inline")
+	}
+}
+
+// The agent skill says a waiting message can be quoted and that the result
+// must be printed whole for the browser and a later quote to find it.
+func TestAgentSkillAgentMessageQuoteGuidance(t *testing.T) {
+	var raw, stderr bytes.Buffer
+	if code := Run([]string{"skill", "print", "agent"}, &raw, &stderr); code != 0 {
+		t.Fatal(code, stderr.String())
+	}
+	skill := strings.Join(strings.Fields(raw.String()), " ")
+	for _, want := range []string{"A waiting message (still pending, queued or held for Pi) can be quoted too.", "print the result whole and unfiltered (no `jq`, `head` or `grep`)", "a later `--quote` finds its `message_id` there"} {
+		if !strings.Contains(skill, want) {
+			t.Errorf("agent skill lacks %q", want)
+		}
 	}
 }
