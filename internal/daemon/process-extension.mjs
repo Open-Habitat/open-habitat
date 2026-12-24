@@ -2124,8 +2124,11 @@ export default function (pi) {
       }
       archiving = true;
       const targets = liveRecords;
+      // As the person's own stop button does, ask each process to end first
+      // (SIGTERM) and verify it on the next list. A process that ignores the
+      // request stays in the archive refusal rather than being killed outright.
       await Promise.all(targets.map(async p => {
-        try { await ask('command:kill', { id: p.id, signal: 'SIGKILL', timeoutMs: 3000 }); } catch { /* verified by the next list */ }
+        try { await ask('command:kill', { id: p.id, signal: 'SIGTERM', timeoutMs: 3000 }); } catch { /* verified by the next list */ }
       }));
       let after;
       try { after = await ask('request:list'); } catch { archiving = false; throw new Error('inventory_unavailable'); }

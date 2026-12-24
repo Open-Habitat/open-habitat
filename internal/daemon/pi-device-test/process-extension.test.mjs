@@ -259,6 +259,121 @@ test('foreground bash pipeline exposes expanded waits without inventing a backgr
   }
 });
 
+test('archive_stop asks with SIGTERM and verifies a real child ended before returning stopped', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'oh-archive-stop-'));
+  const path = join(directory, 'p.sock');
+  const previous = process.env.OH_PROCESS_SOCKET;
+  process.env.OH_PROCESS_SOCKET = path;
+  const hooks = new Map(), bus = new Map();
+  const api = { on: (k, f) => hooks.set(k, f), appendEntry() {}, events: {
+    on(k, f) { bus.set(k, [...(bus.get(k) ?? []), f]); },
+    emit(k, q) { for (const f of bus.get(k) ?? []) f(q); },
+  } };
+  companion(api);
+  const now = Date.now();
+  const records = [{ id: 'proc_a11a', name: 'preview', command: 'npm run dev', startTime: now, status: 'running' }];
+  const kills = [];
+  const child = spawn('/bin/sleep', ['60'], { stdio: 'ignore' });
+  api.events.on('processes:request:list', q => q.reply(records));
+  api.events.on('processes:command:kill', q => {
+    kills.push(q);
+    if (q.signal !== 'SIGTERM') { q.reply({ ok: false, reason: 'error' }); return; }
+    try { process.kill(child.pid, q.signal); } catch { q.reply({ ok: false, reason: 'not_found' }); return; }
+    const exited = once(child, 'exit');
+    Promise.race([exited, new Promise(resolve => setTimeout(resolve, 1000))]).then(() => {
+      if (child.exitCode !== null || child.signalCode !== null) {
+        records[0] = { ...records[0], status: 'exited' };
+        q.reply({ ok: true });
+      } else q.reply({ ok: false, reason: 'timeout' });
+    });
+  });
+  try {
+    await hooks.get('session_start')({}, { sessionManager: { _persist() {}, getBranch: () => [] } });
+    const refused = await request(path, { op: 'archive_stop', processes: [] });
+    assert.equal(refused.data.result, 'refused');
+    assert.equal(refused.data.processes[0].id, 'proc_a11a');
+    assert.equal(kills.length, 0);
+    const stopped = await request(path, { op: 'archive_stop', processes: [{ id: 'proc_a11a', token: `pt_${now}` }] });
+    assert.equal(stopped.data.result, 'stopped');
+    assert.equal(stopped.data.stopped[0].id, 'proc_a11a');
+    assert.equal(kills[0].signal, 'SIGTERM');
+    assert.throws(() => process.kill(child.pid, 0), /ESRCH/);
+    const blocked = await hooks.get('tool_call')({ toolName: 'process', input: { action: 'start' } }, { cwd: directory });
+    assert.equal(blocked.block, true);
+    assert.equal((await request(path, { op: 'archive_release' })).data.result, 'released');
+    assert.equal(await hooks.get('tool_call')({ toolName: 'process', input: { action: 'start' } }, { cwd: directory }), undefined);
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) { child.kill('SIGKILL'); await once(child, 'exit'); }
+    hooks.get('session_shutdown')();
+    if (previous === undefined) delete process.env.OH_PROCESS_SOCKET; else process.env.OH_PROCESS_SOCKET = previous;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('archive_stop leaves a process that ignores SIGTERM in remaining instead of killing it', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'oh-archive-ignore-'));
+  const path = join(directory, 'p.sock');
+  const previous = process.env.OH_PROCESS_SOCKET;
+  process.env.OH_PROCESS_SOCKET = path;
+  const hooks = new Map(), bus = new Map();
+  const api = { on: (k, f) => hooks.set(k, f), appendEntry() {}, events: {
+    on(k, f) { bus.set(k, [...(bus.get(k) ?? []), f]); },
+    emit(k, q) { for (const f of bus.get(k) ?? []) f(q); },
+  } };
+  companion(api);
+  const now = Date.now();
+  const records = [{ id: 'proc_a11a', name: 'stubborn', command: 'npm run dev', startTime: now, status: 'running' }];
+  const kills = [];
+  const child = spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); console.log('ready'); setInterval(() => {}, 1000);"], { stdio: ['ignore', 'pipe', 'ignore'] });
+  await once(child.stdout, 'data');
+  api.events.on('processes:request:list', q => q.reply(records));
+  api.events.on('processes:command:kill', q => {
+    kills.push(q);
+    try { process.kill(child.pid, q.signal); } catch { /* already gone */ }
+    setTimeout(() => q.reply({ ok: false, reason: 'timeout' }), 100);
+  });
+  try {
+    await hooks.get('session_start')({}, { sessionManager: { _persist() {}, getBranch: () => [] } });
+    const failed = await request(path, { op: 'archive_stop', processes: [{ id: 'proc_a11a', token: `pt_${now}` }] });
+    assert.equal(failed.data.result, 'failed');
+    assert.equal(failed.data.remaining[0].id, 'proc_a11a');
+    assert.deepEqual(kills.map(k => k.signal), ['SIGTERM']);
+    assert.doesNotThrow(() => process.kill(child.pid, 0));
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) { child.kill('SIGKILL'); await once(child, 'exit'); }
+    hooks.get('session_shutdown')();
+    if (previous === undefined) delete process.env.OH_PROCESS_SOCKET; else process.env.OH_PROCESS_SOCKET = previous;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('shutdown reports remaining processes instead of stopped when a kill fails', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'oh-shutdown-failed-'));
+  const path = join(directory, 'p.sock');
+  const previous = process.env.OH_PROCESS_SOCKET;
+  process.env.OH_PROCESS_SOCKET = path;
+  const hooks = new Map(), bus = new Map();
+  const api = { on: (k, f) => hooks.set(k, f), appendEntry() {}, events: {
+    on(k, f) { bus.set(k, [...(bus.get(k) ?? []), f]); },
+    emit(k, q) { for (const f of bus.get(k) ?? []) f(q); },
+  } };
+  companion(api);
+  const now = Date.now();
+  const records = [{ id: 'proc_a11a', name: 'fixture', command: 'npm run dev', startTime: now, status: 'running' }];
+  api.events.on('processes:request:list', q => q.reply(records));
+  api.events.on('processes:command:kill', q => q.reply({ ok: false, reason: 'error' }));
+  try {
+    await hooks.get('session_start')({}, { sessionManager: { _persist() {}, getBranch: () => [] } });
+    const reply = await request(path, { op: 'shutdown', person: false });
+    assert.equal(reply.data.result, 'failed');
+    assert.equal(reply.data.remaining[0].id, 'proc_a11a');
+  } finally {
+    hooks.get('session_shutdown')();
+    if (previous === undefined) delete process.env.OH_PROCESS_SOCKET; else process.env.OH_PROCESS_SOCKET = previous;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('missing owner is unavailable, not an empty inventory', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'oh-companion-test-'));
   const path = join(directory, 'p.sock');
