@@ -21,8 +21,8 @@ The Rules page is the administrator's place to preview, change or reset the rule
 
 ## Evidence and limits
 
-- Chromium: 23 selected cases passed across `paused-capabilities.spec.ts`, `site-rules.spec.ts` and `site-rules-sharing.spec.ts`, including separate administrator and ordinary-person sessions at 1440 and 390 px, Finnish and US/UK English, keyboard saving, policy changes, a stale browser start and restored choices. The cloud cards in the combined walk use synthetic catalog facts rather than real OAuth.
-- Focused Vitest: 320 tests passed, including model, onboarding, integration, editor and catalog checks; TypeScript passed. Contract checks passed with regenerated bindings. Focused Go checks passed for the daemon, gateway, integrations, CLI and both Microsoft tool relays. The page-reader loader test proves a pause is checked before fetching, including an already registered tool and a rule change between checks.
+- Chromium: 23 selected cases passed across `paused-capabilities.spec.ts`, `site-rules.spec.ts` and `site-rules-sharing.spec.ts`, including separate administrator and ordinary-person sessions at 1440 and 390 px, Finnish and US/UK English, keyboard saving, a stale browser start and restored choices. After rebasing onto the Japanese catalog, the combined walk and the four Explain-mode cases passed again. The cloud cards in the walk use synthetic catalog facts rather than real OAuth.
+- Web static checks, TypeScript and 2,842 unit/component tests passed after rebasing. New notices are in Finnish, US/UK English, Simplified and Traditional Chinese, and Japanese; the contract check found no untranslated messages. The regenerated contracts, focused Go checks for the daemon, gateway, integrations, CLI and both Microsoft tool relays, and the page-reader loader test all passed. The loader test covers an already registered tool and a rule change between checks.
 - The live trial is separate; keep this issue in **testing** until it has checked the installed prerequisites, real providers and cleanup/restoration paths. No installation was changed by this work.
 
 ## Decisions for later review
