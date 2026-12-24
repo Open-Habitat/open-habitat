@@ -1893,7 +1893,15 @@ esac
 						http.Error(w, "fixture failed", 500)
 						return
 					}
-					if e := os.WriteFile(fakePiScenario, []byte(name), 0600); e != nil {
+					// Replaced whole: a held fake Pi reads this file in a loop, and
+					// an empty one, as a write in place leaves for a moment, would
+					// end the hold and finish the running tool.
+					next := fakePiScenario + ".next"
+					if e := os.WriteFile(next, []byte(name), 0600); e != nil {
+						http.Error(w, "fixture failed", 500)
+						return
+					}
+					if e := os.Rename(next, fakePiScenario); e != nil {
 						http.Error(w, "fixture failed", 500)
 						return
 					}
