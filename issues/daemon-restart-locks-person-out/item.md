@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: in-progress
+status: testing
 priority: high
 provenance: other
 source_ref: taskfleet:01mam71ay8ytz0t76zhe659sha/daemon-restart-lockout

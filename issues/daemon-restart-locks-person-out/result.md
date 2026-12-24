@@ -15,7 +15,9 @@ front of that probe no longer decides whether the daemon starts:
   fits, within the same one-second limit.
 
 The checks of descriptor count, names, type, path, owner and mode, and the proof that the
-path reaches the supplied descriptor, are as strict as before. No unit,
+path reaches the supplied descriptor, still refuse. The
+probe's secret is now its address instead of the bytes it writes, as on the
+other two listeners. No unit,
 start limit or contract changed, so an upgrade needs only the new binary.
 
 ## Proof
@@ -36,6 +38,11 @@ start limit or contract changed, so an upgrade needs only the new binary.
 - An instrumented build of the old code logged `LISTEN_FDS=3` with the three
   right names on every refused start, first at the 64 limit and then at the
   stale challenge.
+
+- One independent review by a Claude model found no defect in the product code
+  and two gaps in the container proof (a stale log line could end the second
+  round early; nothing checked that the burst met a stopped daemon). Both are
+  closed and the proof was run again on both builds.
 
 ## Limits
 
