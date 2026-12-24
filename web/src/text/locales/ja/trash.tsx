@@ -89,7 +89,8 @@ export default locale("ja", trashText, {
     trash_entry_missing: "この項目は、もうゴミ箱にありません。",
     trash_changed:
       "その間にゴミ箱の内容が変わりました。何も削除していません。一覧を見て、もう一度確認してください。",
-    identity_lost: "セッションが終了しました。もう一度サインインしてください。",
+    identity_lost:
+      "サインインの有効期限が切れました。もう一度サインインしてください。",
     invalid_reply: "サーバーの応答を確認できませんでした。",
     unavailable:
       "サーバーが応答しませんでした。しばらくしてからもう一度お試しください。",

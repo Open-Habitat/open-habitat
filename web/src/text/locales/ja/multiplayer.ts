@@ -11,12 +11,12 @@ export default locale("ja", multiplayerText, {
   row: {
     shared: "共有の会話",
     writing: (names) => `${names}が入力中`,
-    here: (names) => `${names}が表示中`,
+    here: (names) => `${names}が閲覧中`,
     invited: (names) => `${names}を招待済み、未参加`,
-    nobodyHere: "表示中の人はいません",
+    nobodyHere: "閲覧中の人はいません",
   },
   people: "会話の参加者",
-  present: (n) => `${formatNumber(n)}人が表示中`,
+  present: (n) => `${formatNumber(n)}人が閲覧中`,
   nobody: "自分のみ",
   invite: "招待",
   panelLead:
@@ -24,7 +24,7 @@ export default locale("ja", multiplayerText, {
   states: {
     invited: "招待済み、未参加",
     joined: "参加中",
-    here: "表示中",
+    here: "閲覧中",
     typing: "入力中",
   },
   giveFull: "フルアクセスを与える",
@@ -40,7 +40,7 @@ export default locale("ja", multiplayerText, {
     "この会話には、ほかに誰もいません。このサーバーのユーザーを招待してください。",
   confirmTitle: (name) => `${name}さんにフルアクセスを与えますか？`,
   confirmLead:
-    "エージェントは、この人のメッセージに、自分のメッセージと同じツールを使って対応するようになります。エージェントは自分のユーザーとして動作するため、この人は次のものを、確認なしでエージェントに使わせることができます。",
+    "エージェントは、この人のメッセージに、自分のメッセージと同じツールを使って対応するようになります。エージェントは自分のユーザーとして動作するため、この人は次のものを、確認なしでエージェントに使わせることができます：",
   lent: [
     "このサーバーにある自分のファイル",
     "自分のGitHubアカウント",
@@ -78,7 +78,7 @@ export default locale("ja", multiplayerText, {
   processes: "この人の依頼で起動したプロセス",
   processesNote:
     "この人のメッセージをもとに、エージェントが起動しました。停止するまで、自分のユーザーとして動き続けます。",
-  noProcesses: "この人の依頼で起動したプロセスは、実行中のものはありません。",
+  noProcesses: "この人の依頼で起動したプロセスで、実行中のものはありません。",
   processesUnread: "現在、プロセスを確認できません。再試行しています。",
   ended: "この人の依頼で起動したプロセスは、すべて終了しました。",
   unknownTitle: "実行中、起動元は不明",

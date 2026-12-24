@@ -39,7 +39,7 @@ export default locale("ja", siteKeyText, {
   check: {
     absent: {
       label: (name) => `${name}の認証情報なし`,
-      effect: "キーを受け取る",
+      effect: "キーを渡します",
     },
     earlier: {
       label: () => "サイトの以前のキー",
@@ -47,7 +47,7 @@ export default locale("ja", siteKeyText, {
     },
     current: { label: () => "すでにこのキー", effect: "変更なし" },
     own: {
-      label: (name) => `自分の${name}の認証情報`,
+      label: (name) => `本人の${name}の認証情報`,
       effect: "置き換えの対象外",
     },
     unknown: { label: () => "応答なし", effect: "未確認" },

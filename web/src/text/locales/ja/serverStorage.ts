@@ -40,7 +40,7 @@ export default locale("ja", serverStorageText, {
   toDefault: (limit) => `既定に戻す（${limit}）`,
   toDefaultFor: (name, limit) => `既定に戻す（${limit}）：${name}`,
   saving: "保存しています…",
-  removalOn: (day) => `${day}に削除`,
+  removalOn: (day) => `${day}に削除予定`,
   countedByUse: "上限分は確保せず、使用量で計算",
   loading: "ディスク容量を読み込んでいます…",
 });

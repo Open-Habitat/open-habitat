@@ -96,8 +96,8 @@ export default locale("ja", serverBrowserText, {
     closePopup: "ポップアップを閉じる",
     ownKeys: (mac) =>
       mac
-        ? "⌘T、⌘W、⌘Nは手元のブラウザで働くため、画面内の+と×のボタンを使ってください。Chromeの履歴：⌃H、ブックマーク：⇧⌘O、ブックマークバー：⇧⌘B。"
-        : "Ctrl+T、Ctrl+W、Ctrl+Nは手元のブラウザで働くため、画面内の+と×のボタンを使ってください。Chromeの履歴：Ctrl+H、ブックマーク：Ctrl+Shift+O、ブックマークバー：Ctrl+Shift+B。",
+        ? "⌘T、⌘W、⌘Nは手元のブラウザで処理されるため、画面内の+と×のボタンを使ってください。Chromeの履歴：⌃H、ブックマーク：⇧⌘O、ブックマークバー：⇧⌘B。"
+        : "Ctrl+T、Ctrl+W、Ctrl+Nは手元のブラウザで処理されるため、画面内の+と×のボタンを使ってください。Chromeの履歴：Ctrl+H、ブックマーク：Ctrl+Shift+O、ブックマークバー：Ctrl+Shift+B。",
   },
   frame: {
     you: "自分で操作中",

@@ -27,7 +27,8 @@ export default locale("ja", experimentalFeaturesText, {
       name: "非公開のPiの試用",
       desc: "自分だけが開ける別の会話でPiを試します。",
       where: "自分のワークスペースのページ。試用できる場合に表示します。",
-      shows: "メッセージと、1回限りの許可の求め。ほかの人は招待できません。",
+      shows:
+        "メッセージと、1回限りの許可リクエスト。ほかの人は招待できません。",
       needs:
         "サーバーがこの試用に対応している必要があります。通常のPiの会話は変わりません。",
       caption: "非公開のPiの試用",
@@ -66,7 +67,7 @@ export default locale("ja", experimentalFeaturesText, {
       name: "Antigravityの会話",
       desc: "自分のワークスペースの会話で、GoogleのエージェントAntigravityを試します。既定のエージェントはPiのままです。",
       where: "新しい会話のモデルを選ぶところ。",
-      shows: "返信、ツール、許可の求め。会話にほかの人は招待できません。",
+      shows: "返信、ツール、許可リクエスト。会話にほかの人は招待できません。",
       needs:
         "自分のインストール環境で、自分のアカウントでのみ使ってください。AntigravityのCLIをインストールし、HabitatではなくCLIでサインインします。この実験的機能をオフにすると、Antigravityの会話は停止します。",
       caption: "Antigravity",
@@ -126,7 +127,7 @@ export default locale("ja", experimentalFeaturesText, {
       desc: "エージェントに見られずにMicrosoftにサインインし、エージェントができることを決めます。",
       where: "「設定 › エージェント用データ › 保護されたMicrosoft接続」。",
       shows:
-        "このバージョンでエージェントができるのは、SharePointのファイルの検索とダウンロード、メールの閲覧、下書きの作成です。メッセージは送信できません。それぞれを個別に許可します。最初はすべて許可されていません。",
+        "このバージョンでエージェントができるのは、SharePointのファイルの検索とダウンロード、メールの閲覧、下書きの作成です。メッセージは送信できません。それぞれを個別に許可します。最初はどれも許可されていません。",
       needs:
         "管理者が所属組織を承認している必要があります。現在のMicrosoft接続は変わりません。この実験的機能をオフにすると接続は表示されなくなりますが、解除はされません。",
       caption: "エージェントができること",
@@ -197,7 +198,7 @@ export default locale("ja", experimentalFeaturesText, {
     "選択を保存できませんでした。もう一度試す前に、保存した選択を読み込んでください。",
   where: "場所",
   shows: "表示内容",
-  needs: "必要なもの",
+  needs: "条件",
   coming:
     "準備中です。このバージョンではまだ表示されません。選択は、機能の準備ができたときに有効になります。",
   pausedByRule:
