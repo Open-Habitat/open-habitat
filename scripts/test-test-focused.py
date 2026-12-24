@@ -7,6 +7,7 @@ from pathlib import Path
 import signal
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -329,6 +330,79 @@ sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
                          ['./internal/gateway', './internal/transport'])
         release.touch()
         self.assertEqual(first.wait(timeout=10), 0)
+
+    def start_suite_lock(self, name, release=None):
+        output = self.root / (name + '.stderr')
+        env = {**self.env, 'OH_TEST_LOCK_TIMEOUT': '20'}
+        mark = ('import sys, time; from pathlib import Path\n'
+                'with open(sys.argv[1], "a") as out: print(sys.argv[2], file=out)\n'
+                'while len(sys.argv) > 3 and not Path(sys.argv[3]).exists(): time.sleep(0.02)\n')
+        command = [sys.executable, '-c', mark, str(self.log), name]
+        if release is not None:
+            command.append(str(release))
+        with output.open('w') as stream:
+            proc = subprocess.Popen([sys.executable, str(REPO / 'scripts/browser-suite-lock.py'),
+                                     '--label', name, '--', *command], env=env, stderr=stream)
+
+        def stop():
+            if proc.poll() is None:
+                proc.send_signal(signal.SIGCONT)
+                proc.terminate()
+            proc.wait(timeout=10)
+        self.addCleanup(stop)
+        return proc, output
+
+    @unittest.skipUnless(sys.platform == 'linux' and sys.maxsize > 2**32, 'Linux ticket locks')
+    def test_suite_lock_serves_three_waiters_before_the_previous_runner(self):
+        release = self.root / 'release'
+        holder, _ = self.start_suite_lock('capture', release)
+        self.wait_for(self.log.exists)
+        # An older copy still uses only the original flock.
+        with open(self.env['OH_BROWSER_SUITE_LOCK'], 'rb') as legacy, self.assertRaises(BlockingIOError):
+            fcntl.flock(legacy, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        waiters = []
+        for name in ('first', 'second', 'third'):
+            proc, output = self.start_suite_lock(name)
+            self.wait_for(lambda: 'waiting for capture ' in output.read_text())
+            proc.send_signal(signal.SIGSTOP)
+            os.waitpid(proc.pid, os.WUNTRACED)
+            waiters.append(proc)
+        release.touch()
+        self.assertEqual(holder.wait(timeout=10), 0)
+
+        # All older waiters are parked and the original flock is free. The
+        # previous runner's next batch cannot take it just because it polls now.
+        repeat, output = self.start_suite_lock('capture-again')
+        self.wait_for(lambda: 'waiting for ' in output.read_text() or repeat.poll() is not None)
+        self.assertIsNone(repeat.poll(), 'the next batch passed the queued waiters')
+        self.assertEqual(self.log.read_text().splitlines(), ['capture'])
+        for proc in reversed(waiters):
+            proc.send_signal(signal.SIGCONT)
+        for proc in [*waiters, repeat]:
+            self.assertEqual(proc.wait(timeout=15), 0)
+        self.assertEqual(self.log.read_text().splitlines(),
+                         ['capture', 'first', 'second', 'third', 'capture-again'])
+
+    @unittest.skipUnless(sys.platform == 'linux' and sys.maxsize > 2**32, 'Linux ticket locks')
+    def test_dead_waiter_does_not_block_waiter_behind_it(self):
+        path = Path(self.env['OH_BROWSER_SUITE_LOCK'])
+        queue = path.with_suffix(path.suffix + '.queue')
+        queue.touch(mode=0o444)
+        with path.open('w+') as legacy:
+            legacy.write('legacy capture (flock only)')
+            legacy.flush()
+            path.chmod(0o444)  # as with a host lock owned by another user
+            fcntl.flock(legacy, fcntl.LOCK_EX)
+            first, output = self.start_suite_lock('killed')
+            self.wait_for(lambda: 'waiting for legacy capture' in output.read_text())
+            second, output = self.start_suite_lock('survivor')
+            self.wait_for(lambda: 'waiting for legacy capture' in output.read_text())
+            first.kill()
+            self.assertEqual(first.wait(timeout=10), -signal.SIGKILL)
+            self.assertFalse(self.log.exists())
+        self.assertEqual(second.wait(timeout=10), 0)
+        self.assertEqual(self.log.read_text().splitlines(), ['survivor'])
+        self.assertEqual(queue.read_bytes(), b'')
 
     def test_browser_consumers_bound_host_lock_wait_and_do_not_launch(self):
         cases = [('browser', {}, ()),

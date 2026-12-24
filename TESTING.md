@@ -138,9 +138,11 @@ about every 30 seconds. This is a deadline, not an estimated time to start.
 Each acquisition phase waits at most 1200 seconds (the checkout and any
 native Go browser lock share one budget); `OH_TEST_LOCK_TIMEOUT` sets a finite
 positive seconds budget. Expiry exits 124 without launching that phase. Give
-an outer `timeout` room for both queueing and execution. Locks are kernel
-`flock`, not pid files: persistent lock files need no cleanup. Go receives its
-private short TMPDIR after acquiring its locks. `OH_FOCUSED_LOCK` overrides
+an outer `timeout` room for both queueing and execution. On Linux, pending
+new runners take admission in queue order; older scripts still exclude each
+other through the same `flock` but do not participate in the queue. The kernel
+releases both kinds of lock; the empty `.queue` companion contains no state
+to repair. Go receives its private short TMPDIR after acquiring its locks. `OH_FOCUSED_LOCK` overrides
 the checkout lock path for isolated tooling tests, not for bypassing a busy
 checkout.
 
@@ -148,8 +150,8 @@ Repeat `--spec` to select several files; every name is validated before any run.
 Ordinary and lab specs use separate configurations when combined; a failure in
 one group does not skip the other. `--tag` filters all selected files.
 `python3 scripts/test-test-focused.py` checks selection, validation, exit
-status, concurrent queueing and bounded lock waits through the shell entrypoint
-with fake `npx`/`go` commands, without launching browsers.
+status, concurrent queueing and bounded lock waits with stand-in Playwright
+and Go commands, without launching browsers.
 
 `python3 scripts/test-release-download.py` runs the operator guide's named-release
 Bash block against synthetic releases over loopback HTTPS. It checks the
