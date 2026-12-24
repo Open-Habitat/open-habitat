@@ -135,7 +135,6 @@ func (p *piRPC) archiveProcesses(ctx context.Context) ([]processRecord, bool) {
 		default:
 			return nil, false
 		}
-		waitByRuns := r.RunIDsKnown != nil && *r.RunIDsKnown && len(r.RunIDs) > 0
 		records = append(records, processRecord{
 			ID:            r.ID,
 			Name:          prefixBytes(r.Name, 200),
@@ -145,7 +144,7 @@ func (p *piRPC) archiveProcesses(ctx context.Context) ([]processRecord, bool) {
 			Start:         r.Start,
 			Wakes:         r.Wakes,
 			RunIDs:        r.RunIDs,
-			taskfleetWait: len(taskfleetWait(r.Command)) > 0 || waitByRuns,
+			taskfleetWait: len(taskfleetWaitOperands(r.Command)) > 0,
 		})
 	}
 	return records, true

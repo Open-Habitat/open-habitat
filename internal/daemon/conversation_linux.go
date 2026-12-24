@@ -1371,7 +1371,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		c.mu.Unlock()
 	}
 	s := c.sessions[id]
-	if c.archivingLocked(id) {
+	if s == nil && c.archivingLocked(id) {
 		c.mu.Unlock()
 		snapshotError(w, 409, "archive_in_progress")
 		return
@@ -1454,6 +1454,11 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		c.mu.Unlock()
 		diagnostic.New(os.Stderr, "daemon").Info("conversation_message_repeated", "agent_id", "pi:"+id, "kind", kind, "command_id", body.CommandID, "receipt", receipt, "request_id", diagnostic.RequestID(r.Context()))
 		historyJSON(w, map[string]any{"schema_version": 1, "command_id": body.CommandID, "state": state})
+		return
+	}
+	if c.archivingLocked(id) {
+		c.mu.Unlock()
+		snapshotError(w, 409, "archive_in_progress")
 		return
 	}
 	if paused != nil {

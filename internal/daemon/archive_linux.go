@@ -198,8 +198,24 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	}
 	var session *conversation
 	var archiveFenced bool
-	var stoppedProcesses []archiveProcessWire
+	stoppedProcesses := []archiveProcessWire{}
 	stoppedAnything := false
+	// Ordinary refusals are checked before closing the conversation and
+	// stopping anything: a stale or unreadable annotation must not kill work.
+	earlyVisibility, earlyErr := loadVisibility(c.home)
+	if earlyErr != nil {
+		snapshotError(w, 503, "native_source_unavailable")
+		return
+	}
+	earlyActual := archiveFact(earlyVisibility, nil, "pi:"+id)
+	if earlyActual == "unknown" {
+		snapshotError(w, 503, "native_source_unavailable")
+		return
+	}
+	if earlyActual != in.PreviousArchive || (!in.Archived && earlyActual != "archived") {
+		snapshotError(w, 409, "archive_stale")
+		return
+	}
 	if in.Archived {
 		// Archive must be ordered against browser admission and native writers.
 		// Restore only changes presentation. A terminal Pi must not block it
@@ -274,6 +290,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			// Close the conversation to new work for the stop and the commit. The
 			// fence also keeps a process exit from starting a turn while it stops.
 			priorState := ""
+			priorStopCause := ""
 			restoreOnRelease := true
 			defer func() {
 				if archiveFenced {
@@ -283,7 +300,32 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			c.mu.Lock()
 			session = c.sessions[id]
 			if session != nil {
+				if session.workspace != in.WorkspaceID || session.cwd != cwd {
+					c.mu.Unlock()
+					snapshotError(w, 409, "control_uncertain")
+					return
+				}
+				if in.handoff == nil && session.handoff != nil && session.handoff.starting {
+					c.mu.Unlock()
+					snapshotError(w, 409, "handoff_in_progress")
+					return
+				}
+				conflict := session.waking || session.state == "starting" || len(session.held) > 0 || len(session.guestHeld) > 0 || len(session.queueSteering)+len(session.queueFollowUp) > 0
+				if !conflict && liveChild(session) {
+					for _, kind := range heldWork(session) {
+						if kind != "habitat" {
+							conflict = true
+							break
+						}
+					}
+				}
+				if conflict {
+					c.mu.Unlock()
+					snapshotError(w, 409, "writer_conflict")
+					return
+				}
 				priorState = session.state
+				priorStopCause = session.stopCause
 				if liveChild(session) {
 					session.state = "stopping"
 				}
@@ -402,6 +444,14 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 						restoreOnRelease = err != nil && strings.Contains(err.Error(), "processes did not stop")
 						if restoreOnRelease {
 							rpc.releaseArchive()
+							c.mu.Lock()
+							if s := c.sessions[id]; s == session && liveChild(s) {
+								s.stopCause = priorStopCause
+								if priorStopCause != "person" {
+									rpc.personStop.Store(false)
+								}
+							}
+							c.mu.Unlock()
 							writeArchiveRefusal(w, 409, "archive_process_stop_failed", archiveFailureMessage("archive_process_stop_failed"), map[string]any{"stopped_processes": stoppedProcesses})
 						} else {
 							writeArchiveRefusal(w, 409, "archive_pi_stop_failed", archiveFailureMessage("archive_pi_stop_failed"), map[string]any{"stopped_processes": stoppedProcesses})

@@ -180,6 +180,30 @@ func TestArchiveCompanionRefusesAProcessThatArrivedBeforeStop(t *testing.T) {
 	}
 }
 
+func TestArchiveRefusesLiveWorkBeforeStoppingAnything(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.converse(c, id, "Käynnistä komento", activityCommand(1))
+	h.quiescent(c, id)
+	c.mu.Lock()
+	c.sessions[id].compacting = true
+	c.mu.Unlock()
+	w := h.archiveAttempt(c, id, nil)
+	code, _ := archiveRefusal(t, w.Body.String())
+	if w.Code != 409 || code != "writer_conflict" || !h.live(c, id) {
+		t.Fatalf("archive during compaction: %d %s", w.Code, w.Body.String())
+	}
+	c.mu.Lock()
+	c.sessions[id].compacting = false
+	c.mu.Unlock()
+	h.archive(c, id)
+	if h.live(c, id) {
+		t.Fatal("idle archive after compaction kept Pi")
+	}
+}
+
 func TestArchiveProcessStopFailureLeavesConversationActive(t *testing.T) {
 	h := newHeldHarness(t)
 	h.setFile("background", "1")
@@ -193,6 +217,9 @@ func TestArchiveProcessStopFailureLeavesConversationActive(t *testing.T) {
 	code, details := archiveRefusal(t, w.Body.String())
 	if w.Code != 409 || code != "archive_process_stop_failed" || !sortedStringContains(archiveProcessIDs(details, "remaining_processes"), "proc_1a2b") {
 		t.Fatalf("stop failure: %d %s", w.Code, w.Body.String())
+	}
+	if strings.Contains(w.Body.String(), `"stopped_processes":null`) || !strings.Contains(w.Body.String(), `"stopped_processes":[]`) {
+		t.Fatalf("empty stopped_processes must be an array: %s", w.Body.String())
 	}
 	if !h.live(c, id) {
 		t.Fatal("failed process stop still stopped Pi")

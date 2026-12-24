@@ -260,7 +260,7 @@ func workspaceHandlerAt(cfg transport.Config, trusted func(*http.Request) bool, 
 			controller.archiveInput(r.Context(), w, strings.TrimPrefix(in.AgentID, "pi:"), archiveRequest{WorkspaceID: in.WorkspaceID, Archived: *in.Archived, ObservationToken: in.ObservationToken, PreviousArchive: in.PreviousArchive, ClientCommandID: in.ClientCommandID, RestoreWakes: in.RestoreWakes, StopProcesses: in.StopProcesses})
 			return
 		}
-		if in.AgentID != "" || in.Archived != nil || in.PreviousArchive != "" || in.RestoreWakes {
+		if in.AgentID != "" || in.Archived != nil || in.PreviousArchive != "" || in.RestoreWakes || len(in.StopProcesses) > 0 {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}

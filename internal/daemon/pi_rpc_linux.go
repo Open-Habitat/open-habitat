@@ -1079,7 +1079,11 @@ func (p *piRPC) closeMode(requireProcessesStopped bool) error {
 			Result    string            `json:"result"`
 			Remaining []json.RawMessage `json:"remaining"`
 		}
-		err := p.processRequest(ctx, map[string]any{"op": "shutdown", "person": p.personStop.Load(), "restart": p.restartStop.Load()}, &reply)
+		shutdown := map[string]any{"op": "shutdown", "person": p.personStop.Load(), "restart": p.restartStop.Load()}
+		if requireProcessesStopped {
+			shutdown["archive"] = true
+		}
+		err := p.processRequest(ctx, shutdown, &reply)
 		cancel()
 		noCompanion := err != nil && (errors.Is(err, syscall.ENOENT) || errors.Is(err, syscall.ECONNREFUSED) || err.Error() == "extension_missing")
 		if err != nil && !noCompanion || reply.Result != "" && reply.Result != "stopped" {
