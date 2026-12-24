@@ -486,6 +486,16 @@ type nativeApply struct {
 	roles []AdministratorOutcome
 	// payloads reports how this process made the runtime payloads available.
 	payloads []PayloadTiming
+	// Same-release repair verifies the installed release, not staging left by
+	// a different invocation.
+	verifySelectedRelease bool
+}
+
+func (n *nativeApply) structureRelease() (AuthenticatedRelease, error) {
+	if n.verifySelectedRelease {
+		return authenticateReleaseFile(generationPath(n.site), n.site.Release)
+	}
+	return loadRelease(n.site)
 }
 
 func (n *nativeApply) closeEntries(ctx context.Context) error {
@@ -766,7 +776,7 @@ func (n *nativeApply) verifyStructure(ctx context.Context, settings administrati
 		}
 	}
 
-	r, e := loadRelease(s)
+	r, e := n.structureRelease()
 	if e != nil {
 		return e
 	}

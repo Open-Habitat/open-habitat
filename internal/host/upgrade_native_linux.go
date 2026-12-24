@@ -97,7 +97,7 @@ type nativeUpgrade struct {
 	// The trial supplies its authenticated predecessor and additional routing
 	// acceptance, without teaching the named-source path a second release rule.
 	trialSource string
-	trialReady  func(context.Context) error
+	trialReady  func(context.Context, []upgradeUser) error
 }
 
 // upgradeProofVersion 2 replaced the raw broker token, which the successor
@@ -183,20 +183,22 @@ func (n *nativeUpgrade) prepare(ctx context.Context, l *Lock, o Operation) error
 	if e != nil {
 		return e
 	}
-	r, e := loadRelease(n.site)
-	if e != nil {
-		return e
-	}
 	if n.trialSource != "" {
 		if old.Release.ManifestSHA256 != n.trialSource {
 			return ErrUpgradeTarget
 		}
-	} else if r.manifest.Upgrade == nil || old.Release != r.manifest.Upgrade.Predecessor {
+		return generationMatches(ctx, old, predecessor)
+	}
+	r, e := loadRelease(n.site)
+	if e != nil {
+		return e
+	}
+	if r.manifest.Upgrade == nil || old.Release != r.manifest.Upgrade.Predecessor {
 		return ErrUpgradeTarget
 	}
 	// A started operation can be resumed without a fresh approval. Recheck
 	// the staged edge before it can quiesce for the first time.
-	if o.Phase == "started" && n.trialSource == "" {
+	if o.Phase == "started" {
 		u := selectorUpgrade{installPrefix, n.site.Profiles, predecessor, r, 0, n.site.Immutable()}
 		if _, check := u.changes(ctx, false); check.Status == "fail" {
 			return selectorRefusal(check)
@@ -350,24 +352,24 @@ func (n *nativeUpgrade) verify(ctx context.Context, l *Lock, o Operation) error 
 	if e := n.n.verifyStructure(ctx, administrationDeclared); e != nil {
 		return e
 	}
-	if e := n.verifyListeners(ctx); e != nil {
+	if e := n.verifyListeners(ctx, n.proof.Users); e != nil {
 		return e
 	}
 	if e := n.currentAdoption(ctx); e != nil {
 		return e
 	}
 	if n.trialReady != nil {
-		if e := n.trialReady(ctx); e != nil {
+		if e := n.trialReady(ctx, n.proof.Users); e != nil {
 			return e
 		}
 	}
 	return n.preserved(ctx)
 }
 
-func (n *nativeUpgrade) verifyListeners(ctx context.Context) error {
+func (n *nativeUpgrade) verifyListeners(ctx context.Context, users []upgradeUser) error {
 	// Cold-start both listeners with real peer credentials. Production daemon
 	// startup itself validates pinned Node/Pi before exposing either handler.
-	for _, u := range n.proof.Users {
+	for _, u := range users {
 		if !u.Admitted {
 			continue
 		}
@@ -441,7 +443,11 @@ func (n *nativeUpgrade) finishAccepted(ctx context.Context, l *Lock, o Operation
 	if e = n.acceptedRecoveryPrerequisites(ctx); e != nil {
 		return false, e
 	}
-	if e = n.startAcceptedConsumers(ctx); e != nil {
+	users, e := boundUpgradeUsers(ctx)
+	if e != nil {
+		return false, e
+	}
+	if e = n.startAcceptedConsumers(ctx, users); e != nil {
 		return false, e
 	}
 	if e = waitControl(ctx); e != nil {
@@ -451,10 +457,12 @@ func (n *nativeUpgrade) finishAccepted(ctx context.Context, l *Lock, o Operation
 		return false, e
 	}
 	if n.trialReady != nil {
-		if e = n.verifyListeners(ctx); e != nil {
+		// After acceptance a person may have been withdrawn or removed.
+		// Validate the currently admitted population, not the pre-stop proof.
+		if e = n.verifyListeners(ctx, users); e != nil {
 			return false, e
 		}
-		if e = n.trialReady(ctx); e != nil {
+		if e = n.trialReady(ctx, admittedUpgradeUsers(users)); e != nil {
 			return false, e
 		}
 	}
@@ -500,14 +508,18 @@ func (n *nativeUpgrade) acceptedRecoveryPrerequisites(ctx context.Context) error
 	if e := upgradePublicationsClear(); e != nil {
 		return e
 	}
-	if e := n.n.revalidate(ctx, n.request.SitePath); e != nil {
-		return e
+	if n.trialReady == nil {
+		if e := n.n.revalidate(ctx, n.request.SitePath); e != nil {
+			return e
+		}
+	} else if s, e := LoadSite(n.request.SitePath); e != nil || !upgradeDeclarationSame(s, n.site) || s.Release != n.site.Release {
+		return ErrStalePlan
 	}
 	im, exists, e := installedImmutable()
 	if e != nil || !exists || im != n.site.Immutable() {
 		return ErrImmutable
 	}
-	r, e := loadRelease(n.site)
+	r, e := n.n.structureRelease()
 	if e != nil {
 		return e
 	}
@@ -530,28 +542,22 @@ func (n *nativeUpgrade) acceptedRecoveryPrerequisites(ctx context.Context) error
 	}
 	return nil
 }
-func (n *nativeUpgrade) startAcceptedConsumers(ctx context.Context) error {
-	state, e := provision.InspectInstallation(ctx)
-	if e != nil {
-		return e
-	}
-	ids, e := provision.MaintenanceIdentities(ctx)
-	if e != nil {
-		return e
-	}
+func admittedUpgradeUsers(users []upgradeUser) []upgradeUser {
+	return slices.DeleteFunc(slices.Clone(users), func(u upgradeUser) bool { return !u.Admitted })
+}
+
+func (n *nativeUpgrade) startAcceptedConsumers(ctx context.Context, users []upgradeUser) error {
 	units := []string{"open-habitat-broker.service", "open-habitat-gateway.service"}
-	for _, i := range ids {
-		if state.Admits(i.ID()) {
-			units = append(units, listenerSockets(i.Username())...)
-			units = append(units, "open-habitat-daemon@"+i.Username()+".service")
-		}
+	for _, u := range admittedUpgradeUsers(users) {
+		units = append(units, listenerSockets(u.Name)...)
+		units = append(units, "open-habitat-daemon@"+u.Name+".service")
 	}
 	for _, unit := range units {
 		budget := 5 * time.Minute
 		if unit == "open-habitat-broker.service" {
 			budget = brokerStartBudget
 		}
-		if _, e = nativeCommandTimeout(ctx, budget, "/usr/bin/systemctl", "start", unit); e != nil {
+		if _, e := nativeCommandTimeout(ctx, budget, "/usr/bin/systemctl", "start", unit); e != nil {
 			return e
 		}
 	}
@@ -829,7 +835,7 @@ func (n *nativeUpgrade) failureFence(ctx context.Context) error {
 	return errors.Join(e, stop)
 }
 
-func observeUpgradeWork(ctx context.Context, s Site, binary string) ([]upgradeUser, error) {
+func boundUpgradeUsers(ctx context.Context) ([]upgradeUser, error) {
 	state, e := provision.InspectInstallation(ctx)
 	if e != nil {
 		return nil, e
@@ -838,9 +844,20 @@ func observeUpgradeWork(ctx context.Context, s Site, binary string) ([]upgradeUs
 	if e != nil {
 		return nil, e
 	}
-	out := []upgradeUser{}
+	out := make([]upgradeUser, 0, len(ids))
 	for _, i := range ids {
-		u := upgradeUser{Name: i.Username(), UID: i.UID(), GID: i.UID(), Admitted: state.Admits(i.ID())}
+		out = append(out, upgradeUser{Name: i.Username(), UID: i.UID(), GID: i.UID(), Admitted: state.Admits(i.ID())})
+	}
+	return out, nil
+}
+
+func observeUpgradeWork(ctx context.Context, _ Site, binary string) ([]upgradeUser, error) {
+	out, e := boundUpgradeUsers(ctx)
+	if e != nil {
+		return nil, e
+	}
+	for i := range out {
+		u := &out[i]
 		b, e := nativeCommand(ctx, "/usr/bin/systemctl", "show", "--value", "--property=ActiveState", "open-habitat-daemon@"+u.Name+".service")
 		if e != nil {
 			return nil, e
@@ -852,13 +869,12 @@ func observeUpgradeWork(ctx context.Context, s Site, binary string) ([]upgradeUs
 		default:
 			return nil, ErrWorkBusy
 		}
-		u.UserUnits, u.UserUnitsObservable = userUnits(ctx, u)
+		u.UserUnits, u.UserUnitsObservable = userUnits(ctx, *u)
 		if u.Daemon {
 			// Inventory is observational, not an in-flight mutation barrier. A live
 			// daemon always needs interruption consent even if this says idle.
-			observeDaemonWork(ctx, &u, binary)
+			observeDaemonWork(ctx, u, binary)
 		}
-		out = append(out, u)
 	}
 	return out, nil
 }

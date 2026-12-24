@@ -17,6 +17,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/provision"
 	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/upgradenotice"
+	"golang.org/x/sys/unix"
 )
 
 // Repair uses the upgrade journal and acceptance fence but never moves a
@@ -34,9 +35,21 @@ func Repair(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 	if err != nil {
 		return UpgradeResult{}, err
 	}
-	n := &nativeUpgrade{site: s, request: req, n: &nativeApply{site: s}, trialSource: s.Release.ManifestSHA256,
+	n := &nativeUpgrade{site: s, request: req, n: &nativeApply{site: s, verifySelectedRelease: true}, trialSource: s.Release.ManifestSHA256,
 		captureBroker: provision.CaptureBrokerBaseline, verifyBroker: provision.VerifyBrokerPreserved, gatewayDigest: gatewayStateDigest}
 	owner := generationPath(s) + "/open-habitat"
+	isOwner := func() bool {
+		exe, err := os.Executable()
+		if err != nil || exe != owner {
+			return false
+		}
+		want, err := trustedFileDigest(owner)
+		if err != nil {
+			return false
+		}
+		running, err := fileDigest("/proc/self/exe")
+		return err == nil && running == want
+	}
 	binding := func(ctx context.Context, path string) (string, error) {
 		id, err := inputBinding(ctx, path)
 		return trialDigest([]byte("doctor.repair.v1\x00" + path + "\x00" + id)), err
@@ -66,7 +79,7 @@ func Repair(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 		}
 		return trialPriorHomes(ctx, trialWriterPin{r.Platform(), version, member, sha}, runtime, 0, users, userCommandOutput)
 	}
-	n.trialReady = func(ctx context.Context) error {
+	n.trialReady = func(ctx context.Context, users []upgradeUser) error {
 		if c := doctorUnitCheck(ctx, s, req.SitePath); c.Outcome != "" {
 			return ErrUnitPolicy
 		}
@@ -77,7 +90,7 @@ func Repair(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 		if err != nil {
 			return err
 		}
-		return checkHomes(ctx, r, n.proof.Users)
+		return checkHomes(ctx, r, users)
 	}
 	plan := func(ctx context.Context, path string) (UpgradePlan, error) {
 		p := UpgradePlan{Protocol: "doctor.repair.v1", Predecessor: s.Release, Target: s.Release, OwnerBinary: owner, Approvable: true, Checks: []Check{}, Actions: []Action{}}
@@ -107,8 +120,10 @@ func Repair(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 			p.Checks = append(p.Checks, c)
 			p.Approvable = false
 		}
-		if !admissionPublished(state, s) || state.Epoch != state.ObservedEpoch || !gatewayConfigurationMatches(s) || sessionPolicyReady(ctx) != nil {
-			p.Checks = append(p.Checks, Check{"doctor.preconditions", "fail", "site_configuration_not_applied"})
+		if reason := doctorRepairPreconditions(ctx, s, r, state); reason != "" {
+			p.Findings = append(p.Findings, Finding{Outcome: "blocked", Condition: reason, Scope: "site",
+				Serving: report.Serving, Effect: "The selected release cannot pass structural acceptance after a unit-only repair. Maintenance would leave entry closed.",
+				FixSuggestion: doctorBinary + " host check --site " + shellWord(path) + " --json", Verification: doctorCommandFor(path)})
 			p.Approvable = false
 		}
 		mount, reason, storage := observeStorage(s, productionSources())
@@ -129,6 +144,15 @@ func Repair(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 			p.Work[i].Notice = nil
 		}
 		p.InterruptionRequired = len(p.Actions) != 0 && interruptionRequired(p.Work)
+		if p.InterruptionRequired {
+			p.Actions = append(p.Actions, Action{"doctor.stop_native_work", "planned", "stops_daemons_and_background_processes_restart_records_not_proven"})
+		}
+		if err := doctorWriteSpace(); err != nil && len(p.Actions) != 0 {
+			p.Findings = append(p.Findings, Finding{Outcome: "blocked", Condition: "maintenance_space_unverified", Scope: "host journal and managed unit",
+				Serving: report.Serving, Effect: "The filesystems may not have room for atomic repair records. Entry will stay as it is.",
+				FixSuggestion: "/usr/bin/df -h -- " + operationDir + " " + unitDir, Verification: shellWord(owner) + " doctor --host --repair --site " + shellWord(path) + " --dry-run --json"})
+			p.Approvable = false
+		}
 		if len(p.Actions) == 0 && report.Serving != "gateway_active_unfenced" {
 			p.Checks = append(p.Checks, Check{"doctor.service", "unavailable", "no_automatic_start_without_recognised_repair"})
 			p.Approvable = false
@@ -157,7 +181,7 @@ func Repair(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 		return completed, errors.Join(ErrStalePlan, err)
 	}
 	d := upgradeDriver{journal: operationDir, now: time.Now, plan: plan, binding: binding, stage: func(context.Context) error { return nil },
-		isOwner: func() bool { exe, err := os.Executable(); return err == nil && exe == owner }, prepare: n.prepare,
+		isOwner: isOwner, prepare: n.prepare,
 		preQuiesce: preQuiesce, fence: n.failureFence, verifyComplete: n.complete, finishAccepted: n.finishAccepted,
 		noChange: func(p UpgradePlan) bool { return len(p.Actions) == 0 }, notice: upgradenotice.Path,
 		reach: func() []upgradeUser { return n.proof.Users }, daemonsActive: daemonsActive, removing: removalUnderWay,
@@ -168,12 +192,22 @@ func Repair(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 			if err := n.preserved(ctx); err != nil {
 				return err
 			}
-			if busy, err := removalUnderWay(ctx); err != nil || busy {
+			state, err := provision.InspectInstallation(ctx)
+			if err != nil || removalCheck(state).Status != "pass" {
 				return errors.Join(ErrRemovalUnderWay, err)
+			}
+			if err := doctorWriteSpace(); err != nil {
+				return err
+			}
+			if status, _, _ := observeStorage(s, productionSources()); status != "pass" {
+				return ErrNativeApply
 			}
 			r, err := checkRelease(ctx)
 			if err != nil {
 				return err
+			}
+			if doctorRepairPreconditions(ctx, s, r, state) != "" {
+				return ErrNativeApply
 			}
 			if err := checkHomes(ctx, r, n.proof.Users); err != nil {
 				return err
@@ -181,7 +215,7 @@ func Repair(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 			if err := runDoctorRepair(ctx, func(ctx context.Context) Finding { return doctorUnitCheck(ctx, s, req.SitePath) }, func(ctx context.Context) error { return repairGatewayUnit(ctx, s) }, doctorRulesReady); err != nil {
 				return err
 			}
-			return n.startAcceptedConsumers(ctx)
+			return n.startAcceptedConsumers(ctx, n.proof.Users)
 		}}, {"verifying", n.verify}, {"verified", n.open}}}
 	if !req.DryRun && !upgradeCandidate(d.journal, d.owner, req.ApprovedPlan) && !d.isOwner() {
 		return UpgradeResult{Plan: UpgradePlan{OwnerBinary: owner}}, ErrUpgradeOwner
@@ -191,6 +225,44 @@ func Repair(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 		out.Outcome = "repaired"
 	}
 	return out, err
+}
+
+// Same-release repair stages no archives, but the journal and unit each
+// need room for bounded updates and their pending copies. Keep headroom on
+// both mounts before an outage and again before publication.
+func doctorWriteSpace() error {
+	for _, dir := range []string{filepath.Dir(operationDir), unitDir} {
+		var st unix.Statfs_t
+		if unix.Statfs(dir, &st) != nil || st.Bsize <= 0 || st.Bavail < uint64(8*MaxSiteBytes)/uint64(st.Bsize)+1 || st.Files != 0 && st.Ffree < 16 {
+			return ErrUpgradeBlocked
+		}
+	}
+	return nil
+}
+
+// Match the static acceptance checks that the unit repair cannot change.
+func doctorRepairPreconditions(ctx context.Context, s Site, r AuthenticatedRelease, state provision.InstallationState) string {
+	switch {
+	case !needrestartOverrideMatches():
+		return "needrestart_policy_mismatch"
+	case !integrationsConfigMatches():
+		return "integrations_configuration_mismatch"
+	case !admissionPublished(state, s) || state.Epoch != state.ObservedEpoch:
+		return "admission_not_observed"
+	case !gatewayConfigurationMatches(s):
+		return "gateway_configuration_mismatch"
+	case !provision.IntegrationSetupPublished(ctx, s.BrowserSetup()):
+		return "integration_setup_not_published"
+	case sessionPolicyReady(ctx) != nil:
+		return "session_policy_not_ready"
+	}
+	if shell, subjects := s.LoginShellPolicy(); !provision.LoginShellsPublished(ctx, shell, subjects) {
+		return "login_shell_policy_not_published"
+	}
+	if c, err := r.ObserveRuntimePackages(ctx, s.Profiles); err != nil || c.Status != "pass" {
+		return "runtime_packages_unverified"
+	}
+	return ""
 }
 
 // runDoctorRepair is called only after proof of the closed maintenance

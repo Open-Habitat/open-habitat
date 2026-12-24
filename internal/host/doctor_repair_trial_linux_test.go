@@ -5,6 +5,7 @@ package host
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -17,6 +18,14 @@ func TestDoctorClosureUsesSocketAndProcessEvidence(t *testing.T) {
 	}
 	if !cgroupHasUnit("0::/user.slice/user-1234.slice/open-habitat-daemon@example.service/children\n", "open-habitat-daemon@example.service") || cgroupHasUnit("0::/other.slice/other-open-habitat-daemon@example.service\n", "open-habitat-daemon@example.service") {
 		t.Fatal("writer closure did not use the exact cgroup unit")
+	}
+}
+
+func TestDoctorAcceptedRecoveryUsesOnlyCurrentAdmissions(t *testing.T) {
+	current := []upgradeUser{{Name: "withdrawn", UID: 12345}, {Name: "current", UID: 12346, Admitted: true}}
+	got := admittedUpgradeUsers(current)
+	if len(got) != 1 || got[0].Name != "current" || !slices.EqualFunc(current, []string{"withdrawn", "current"}, func(u upgradeUser, name string) bool { return u.Name == name }) {
+		t.Fatalf("recovery altered the census or included a withdrawn account: %+v %+v", current, got)
 	}
 }
 
