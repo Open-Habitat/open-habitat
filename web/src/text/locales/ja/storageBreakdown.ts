@@ -47,7 +47,7 @@ export default locale("ja", storageBreakdownText, {
   groups: {
     dropbox: "Dropbox",
     onedrive: "OneDrive",
-    drive: "Google Drive",
+    drive: "Googleドライブ",
     sharepoint: "SharePoint",
     offered: "提供ファイル",
     history: "エージェントの履歴",
@@ -74,7 +74,7 @@ export default locale("ja", storageBreakdownText, {
   items: {
     dropbox: "Dropbox",
     onedrive: "OneDrive",
-    drive: "Google Drive",
+    drive: "Googleドライブ",
     sharepoint: "SharePoint",
     offered: "提供ファイル",
     history: "エージェントの履歴",

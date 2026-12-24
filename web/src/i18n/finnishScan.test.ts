@@ -15,7 +15,7 @@ const allowed: Record<string, { texts: readonly string[] | "*"; why: string }> =
       why: "the Finnish half of the settings index (English in text/settingsIndex.ts) and its bilingual search words",
     },
     "app/answerLanguage.ts": {
-      texts: ["Asia/Shanghai", "Asia/Taipei", "Asia/Hong_Kong"],
+      texts: ["Asia/Shanghai", "Asia/Taipei", "Asia/Hong_Kong", "Asia/Tokyo"],
       why: "IANA time-zone identifiers used to infer the answer language; not displayed",
     },
     "i18n/pseudo.ts": {

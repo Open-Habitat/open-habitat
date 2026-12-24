@@ -23,10 +23,10 @@ export default locale("ja", workspaceActionsText, {
     `ワークスペース「${name}」に新しいワークツリーのエージェントを作成`,
   newWorktreeHint:
     "新しいワークツリーのエージェント：現在のブランチから、専用のワークツリーとブランチを作ります",
-  startConversation: "エージェントとの新しい会話を始める",
+  startConversation: "エージェントとの新しい会話を開始",
   newConversationIn: (name) => `ワークスペース「${name}」で新しい会話`,
   newConversation: "新しい会話",
   startConversationWith: (model) =>
-    `エージェントとの新しい会話を始める：${model}`,
+    `エージェントとの新しい会話を開始：${model}`,
   newConversationWith: (model) => `新しい会話：${model}`,
 });

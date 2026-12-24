@@ -36,7 +36,7 @@ export default locale("ja", microsoftOrganisationsText, {
   addTitle: "組織を追加",
   labelField: "名前",
   labelHint: "このサーバーのユーザーに表示されます。",
-  tenantField: "Tenant ID",
+  tenantField: "テナントID",
   errLabel: "名前を入力してください。",
   errTenant: "Tenant ID（GUID）を入力してください。",
   errDuplicate: (label) => `すでにリストにあります：${label}。`,

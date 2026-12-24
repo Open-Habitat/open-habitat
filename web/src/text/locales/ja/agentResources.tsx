@@ -51,7 +51,7 @@ export default locale("ja", agentResourcesText, {
     full: "フルアクセス",
     read: "読み取り専用",
     none: "対象外",
-    allRepos: "全リポジトリ",
+    allRepos: "すべてのリポジトリ",
     push: "読み取りとプッシュ",
     ends: (date) => `${date}まで`,
     ended: (date) => `${date}に終了`,

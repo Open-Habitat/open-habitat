@@ -198,7 +198,7 @@ export function ViewSharingMenu({
             : active - 1;
       setActive(next);
       requestAnimationFrame(() =>
-        activeRow.current?.scrollIntoView({ block: "nearest" }),
+        activeRow.current?.scrollIntoView?.({ block: "nearest" }),
       );
     } else if (event.key === "Enter" && rows[active]) {
       event.preventDefault();
@@ -263,6 +263,7 @@ export function ViewSharingMenu({
                   </ControlButton>
                   <ControlButton
                     ref={namedLevel}
+                    data-testid="view-sharing-named"
                     size="row"
                     variant="quiet"
                     onPress={() => setStep("people")}

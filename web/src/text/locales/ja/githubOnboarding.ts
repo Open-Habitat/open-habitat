@@ -3,7 +3,7 @@ import { githubOnboardingText } from "../../githubOnboarding";
 
 export default locale("ja", githubOnboardingText, {
   errors: {
-    login: "セッションが終了しました。もう一度サインインしてください。",
+    login: "サインインの有効期限が切れました。もう一度サインインしてください。",
     auth: "GitHubの認可を確認できませんでした。",
     denied: "取得がブロックされました。セッションと権限を確認してください。",
     conflict:

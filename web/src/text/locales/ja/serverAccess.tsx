@@ -231,8 +231,8 @@ export default locale("ja", serverAccessText, {
   runningMark: "削除しています…",
   scheduledNote:
     "アクセスは停止し、サービスの接続は解除しました。ホームディレクトリはまだ残っています。",
-  cancelRemoval: "削除を取り消す",
-  cancelRemovalNamed: (who) => `${who}の削除を取り消す`,
+  cancelRemoval: "削除を元に戻す",
+  cancelRemovalNamed: (who) => `${who}の削除を元に戻す`,
   retryHourly: "サーバーが1時間ごとに再試行します。",
   removalReasons: {
     close_failed:

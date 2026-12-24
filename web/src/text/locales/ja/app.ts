@@ -110,6 +110,6 @@ export default locale("ja", appText, {
   restoreNeedsConnection: "復元する前に接続を更新してください",
   loadingCatalog: "一覧を読み込んでいます",
   railCreateUncertain: "会話を開始できたか確認できません",
-  disconnected: "切断されています。",
+  disconnected: "接続が切れています。",
   readOnly: "読み取り専用です。",
 });

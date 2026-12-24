@@ -187,7 +187,7 @@ export default locale("ja", experimentalFeaturesText, {
     browser: "ブラウザ",
     browserWaits: "Netvisorが対応を待っています",
   },
-  reload: "保存した選択を読み込む",
+  reload: "保存済みの選択を読み込む",
   intro:
     "未完成ですが、すでに試せる機能です。今後、変更や廃止の可能性があります。選択はアカウントに保存され、自分のすべてのデバイスに適用されます。",
   readError:

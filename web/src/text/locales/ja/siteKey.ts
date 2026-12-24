@@ -16,7 +16,8 @@ export default locale("ja", siteKeyText, {
   },
   and: "、",
   github: (id) => `GitHub ${id}`,
-  apiKey: (name, replacing) => `${replacing ? "新しい" : ""}${name} APIキー`,
+  apiKey: (name, replacing) =>
+    replacing ? `${name}の新しいAPIキー` : `${name}のAPIキー`,
   replace: "キーを変更…",
   remove: "キーを削除…",
   provider: "キーのサービス",

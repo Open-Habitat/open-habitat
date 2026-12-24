@@ -8,7 +8,7 @@ export default locale("ja", openQuestionsText, {
   show: "表示",
   close: "閉じる",
   answer: "回答",
-  jump: "質問へ移動",
+  jump: "質問に移動",
   waiting: "Piが回答を待っています",
   empty: "未回答の質問はありません。",
   asked: "エージェントからの質問",

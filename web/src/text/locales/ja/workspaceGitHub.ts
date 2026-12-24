@@ -49,8 +49,8 @@ export default locale("ja", workspaceGitHubText, {
     "各ステップ（create、origin、push）の前に、毎回確認が必要です。完了したか分からないステップを自動で繰り返すことはありません。",
   owner: "所有者",
   visibility: "公開範囲",
-  private: "プライベート",
-  public: "パブリック",
+  private: "非公開",
+  public: "公開",
   inspect: "GitHubとGitを確認",
   next: (stage, name, visibility) =>
     `次のステップ：${stage}。公開先：${name}（${visibility}）。確認のため、名前を正確に入力してください。`,

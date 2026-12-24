@@ -10,7 +10,7 @@ export default locale("ja", recapCardText, {
     capability_off:
       "要約は作成していません。サイトのルールにより、このモデルは一時停止中です。",
     model_error: "モデルが要約の依頼に応答しませんでした。",
-    model_timeout: "モデルが時間内に応答しませんでした。",
+    model_timeout: "モデルから時間内に応答がありませんでした。",
     model_incomplete: "モデルの応答が途中で切れました。",
     invalid_response: "モデルの応答から要約を作成できませんでした。",
     superseded: "要約ができる前に会話が先へ進みました。",

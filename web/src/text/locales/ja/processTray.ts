@@ -22,7 +22,7 @@ export default locale("ja", processTrayText, {
   stop: "停止",
   clearTitle:
     "pi-processesは、終了したプロセスをまとめて削除します。会話の履歴は残ります。",
-  clear: "終了したものを削除",
+  clear: "終了分を削除",
   forceTitle: "プロセスをすぐに終了させます（SIGKILL）。",
   outputGone:
     "出力はもう取得できません。プロセスが削除されたか、エージェントが再起動された可能性があります。",

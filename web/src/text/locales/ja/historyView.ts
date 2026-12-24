@@ -75,7 +75,7 @@ export default locale("ja", historyViewText, {
   previewEndsShort: "プレビューはここまでです",
   collapseOutput: "出力を折りたたむ",
   showOutput: "読み込み済みの出力をすべて表示",
-  writerRunning: "書き込み中のプロセスがあります。",
+  writerRunning: "この会話に書き込むプロセスが実行中です。",
   processUnconfirmed: "プロセスの状態を確認できませんでした。",
   notRunning: "停止中",
   running: "実行中",
@@ -94,7 +94,7 @@ export default locale("ja", historyViewText, {
   cutOffDetail:
     "完全に保存されたメッセージを表示しています。元のファイルは変更していません。新しい会話で続けられます。",
   empty: "ネイティブの履歴にはまだメッセージがありません。",
-  unavailable: "履歴を取得できません",
+  unavailable: "履歴を読み込めません",
   unavailableDetail:
     "元のデータが見つからないか、破損しているか、読み取り中に変更されました。表示を更新してください。",
   recapNeedsContinue: "要約を作成するには、会話を続行する必要があります。",

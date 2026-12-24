@@ -1,10 +1,4 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import type { ItemSharing } from "../app/internalShares";
@@ -33,8 +27,7 @@ it("does not choose a recipient or leave the search while an input method compos
   );
   const user = userEvent.setup();
   await user.click(screen.getByRole("button"));
-  const menu = await screen.findByTestId("view-sharing-menu");
-  await user.click(within(menu).getAllByRole("button")[1]);
+  await user.click(await screen.findByTestId("view-sharing-named"));
   const person = await screen.findByRole<HTMLInputElement>("checkbox");
   const search = screen.getByRole("textbox") as HTMLInputElement;
   fireEvent.change(search, { target: { value: "山" } });

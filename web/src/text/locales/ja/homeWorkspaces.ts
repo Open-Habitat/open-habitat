@@ -18,7 +18,7 @@ export default locale("ja", homeWorkspacesText, {
   recapUnreadable: "要約を読み込めませんでした",
   recapSoon: "完了したばかり · まもなく要約が届きます",
   archiveFailed: "アーカイブしていません。会話を一覧に戻しました。",
-  gitUnknown: "Gitの状態不明",
+  gitUnknown: "Gitの状態は不明",
   merged: (base) => `${base}にマージ済み`,
   ahead: (n) => `${n}コミット先行`,
   behind: (n) => `${n}コミット遅れ`,

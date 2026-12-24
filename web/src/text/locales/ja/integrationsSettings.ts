@@ -59,7 +59,7 @@ export default locale("ja", integrationsSettingsText, {
       "teaの設定に、同じ名前または重複したログインがすでにあります。teaで解消してください。",
     connection_changed: "接続が変更されています。ページを更新します。",
     native_busy:
-      "別の変更が進行中です。しばらくしてからもう一度お試しください。",
+      "別の変更を処理中です。少し待ってから、もう一度お試しください。",
     write_failed: "設定を保存できませんでした。何も変更していません。",
     provider_unavailable: "このサーバーではGiteaを使えません。",
   },
@@ -70,7 +70,7 @@ export default locale("ja", integrationsSettingsText, {
       "Gitの設定に、このサーバー用の別の認証情報ヘルパーがすでにあります。Habitatはそれを上書きしません。",
     connection_changed: "接続が変更されています。ページを更新します。",
     native_busy:
-      "別の変更が進行中です。しばらくしてからもう一度お試しください。",
+      "別の変更を処理中です。少し待ってから、もう一度お試しください。",
     unsupported_entry: "このteaのログインは、ここからは変更できません。",
   },
   apple: {
@@ -91,7 +91,7 @@ export default locale("ja", integrationsSettingsText, {
   refused: "リクエストは受け付けられませんでした。何も変更していません。",
   appleRemoved: "Appleアカウントを外しました。",
   removeUncertain:
-    "外せたかどうか確認できませんでした。ページを更新します。もう一度試す前に、状態を確認してください。",
+    "外せたかどうか確認できませんでした。ページを更新します。もう一度試す前に状態を確認してください。",
   cancelUncertain:
     "サインインをキャンセルできたか確認できませんでした。このあとサインインが完了する可能性もあります。このページで状況を確認してください。",
   stopElsewhere:
@@ -99,7 +99,7 @@ export default locale("ja", integrationsSettingsText, {
   stopping:
     "同期を停止しています。コピー済みのファイルとサインインは残ります。",
   stopUncertain:
-    "停止できたか確認できませんでした。もう一度試す前に、状態を確認してください。",
+    "停止できたか確認できませんでした。もう一度試す前に状態を確認してください。",
   removedKept: (dirs) =>
     `外しました。${dirs.join("、")}はホームディレクトリに残っています。`,
   removedTrashed: (dirs) =>
@@ -107,11 +107,11 @@ export default locale("ja", integrationsSettingsText, {
   removed: "外しました。",
   giteaCheckUnread: "Giteaとの接続の確認結果を取得できませんでした。",
   noReply:
-    "応答がありませんでした。ページを更新します。もう一度試す前に、状態を確認してください。",
+    "応答がありませんでした。ページを更新します。もう一度試す前に状態を確認してください。",
   giteaDisconnected:
     "Giteaアカウントの接続を解除しました。クローンしたワークスペースは残っています。必要に応じて、Giteaでもトークンを削除してください。",
   disconnectUncertain:
-    "接続を解除できたか確認できませんでした。ページを更新します。もう一度試す前に、状態を確認してください。",
+    "接続を解除できたか確認できませんでした。ページを更新します。もう一度試す前に状態を確認してください。",
   listFailed:
     "外部サービス連携を取得できませんでした。しばらくしてからもう一度お試しください。",
   reading: "ツールから外部サービス連携を読み込んでいます…",

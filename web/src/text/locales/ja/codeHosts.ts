@@ -47,7 +47,7 @@ export default locale("ja", codeHostsText, {
   connect: "GitHubに接続",
   reconnect: "GitHubにもう一度サインイン",
   disconnectedNotice:
-    "このサーバーとの接続を解除しました。GitHubアカウントで与えた許可は残っています。",
+    "このサーバーでの接続を解除しました。GitHubアカウント側の許可は残っています。",
   imported: "取り込んだワークスペース",
   importedNote:
     "ワークスペースを開いたり削除したりする操作はサイドバーで行います。ここでは、各ワークスペースの同期に使うサービスの認証情報を確認できます。",

@@ -20,10 +20,10 @@ export default locale("ja", githubText, {
   },
   unreachable: {
     title: "GitHubが応答しません",
-    text: "認可は保存されたままです。Habitatが接続をもう一度確認します。ローカルでの作業は続けられます。",
-    short: "Habitatが接続をもう一度確認します。",
+    text: "認可は保存されたままです。Habitatがもう一度接続を確認します。ローカルでの作業は続けられます。",
+    short: "Habitatがもう一度接続を確認します。",
     place:
-      "Habitatが接続をもう一度確認します。リポジトリの一覧を取得できませんでした。",
+      "Habitatがもう一度接続を確認します。リポジトリの一覧を取得できませんでした。",
   },
   oauthTitle: (owner) =>
     `組織${owner}は、このサーバーのGitHubアプリを承認していません`,

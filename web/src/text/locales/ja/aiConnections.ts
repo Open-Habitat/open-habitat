@@ -30,14 +30,14 @@ export default locale("ja", aiConnectionsText, {
   bills: (name) => `料金は${name}からあなたに請求されます。`,
   serviceSite: "プロバイダーのサイト",
   serviceLink: (name) => `プロバイダーのサイトを開く：${name}`,
-  region: "アカウントのリージョン",
+  region: "アカウントの地域",
   providerId: "PiのプロバイダーID",
   connectedRegion: (region) => `${region}（接続済み）`,
   qwenConflict:
-    "接続できるQwen Token Planは、リージョンごとに1つだけです。別のプランを接続する前に、現在のプランを外してください。",
+    "接続できるQwen Token Planは、地域ごとに1つだけです。別のプランを接続する前に、現在のプランを外してください。",
   conflict:
     "このプロバイダーには、別の種類の認証情報がすでに保存されています。キーは変更していません。",
-  qwenLimit: "接続できるQwen Token Planは、リージョンごとに1つだけです。",
+  qwenLimit: "接続できるQwen Token Planは、地域ごとに1つだけです。",
   notOffered: "この接続は、この設定画面からは追加し直せません。",
   retry: "再確認",
   catalogFailed: "利用できるプロバイダーを確認できませんでした。",

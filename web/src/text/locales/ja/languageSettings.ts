@@ -18,7 +18,7 @@ export default locale("ja", languageSettingsText, {
   beta: (note) => `${note}Beta：AIによる下訳で、母語話者による確認中です。`,
   error:
     "言語の設定を確認できませんでした。やり直す前に、保存済みの設定を読み込み直してください。",
-  reload: "保存済みの設定を読み込む",
+  reload: "保存済みの選択を読み込む",
   serverLabel: "既定の言語",
   serverDesc:
     "自分で言語を選んでいないユーザーと、サインインページに使う言語。「システムに合わせる」では、それぞれのブラウザの言語に従います。",

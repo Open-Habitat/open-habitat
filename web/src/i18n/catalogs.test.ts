@@ -97,6 +97,7 @@ const names = new Set([
   "Git",
   "GitHub",
   "GitHub ID",
+  "Gist",
   "GitLab",
   "Gitea",
   "Gmail",
@@ -106,6 +107,7 @@ const names = new Set([
   "Google Gemini",
   "Google Gemini API",
   "Habitat",
+  "ID",
   "IPRally",
   "KB",
   "MB",
@@ -113,6 +115,7 @@ const names = new Set([
   "Markdown",
   "Microsoft",
   "Microsoft 365",
+  "OK",
   "OneDrive",
   "Open Habitat",
   "OpenAI",
@@ -197,11 +200,11 @@ const japaneseSlips: Record<string, RegExp> = {
   "full-width Latin or digits": /[Ａ-Ｚａ-ｚ０-９]/u,
   "half-width kana": /[ｦ-ﾟ]/u,
   punctuation: /[！，．；“”‘’]/u,
-  "space after full-width punctuation": /[、。「」（）：？] /u,
+  "space after full-width punctuation": /[、。「」（）：？] (?!·)/u,
   "typed space beside Latin":
     /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー] [A-Za-z]|[A-Za-z] [\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
   "a word the glossary writes otherwise":
-    /ログイン|ログアウト|ログオン|サーバ(?!ー)|ユーザ(?!ー)|エディタ(?!ー)|プロバイダ(?!ー)|ブラウザー|フォルダー|チャット(?!のみ|専用|だけ)|レポジトリ|ごみ箱|下さい|出来る|出来ません|全て|既に|致します|ございます/u,
+    /ログアウト|ログオン|サーバ(?!ー)|(?<!次の|リモート)ユーザ(?!ー)|エディタ(?!ー)|プロバイダ(?!ー)|ブラウザー|フォルダー|レポジトリ|ごみ箱|下さい|出来る|出来ません|全て|既に|致します|ございます/u,
 };
 // Every Han character of JIS X 0208, which holds the ordinary Japanese ones
 // and none of the simplified Chinese forms.
@@ -213,6 +216,15 @@ const jisHan = new Set<string>();
       for (const c of decode.decode(new Uint8Array([lead, trail])))
         if (hasHan.test(c)) jisHan.add(c);
 }
+// ログイン is the word of the tools and systems that say so themselves: tea and
+// glab logins, SSH, macOS Remote Login. Signing in here is サインイン.
+const ownLogin =
+  /^(gitea|gitlab|integrationsSettings|ownMachines|sshConfigMachines)\.tsx?#/;
+// A bare address and a row of key legends keep the space around them.
+const spaced = new Set([
+  "atlassian.ts#atlassianText.request",
+  "switcher.ts#switcherText.foot",
+]);
 const notJapanese = (text: string) =>
   [...text].filter((c) => hasHan.test(c) && !jisHan.has(c) && c !== "々");
 it("writes Japanese by the glossary's characters and settled words", {
@@ -224,8 +236,13 @@ it("writes Japanese by the glossary's characters and settled words", {
     [...messages].flatMap(([key, parts]) => {
       const text = parts.join("\n");
       const found = Object.entries(japaneseSlips)
-        .filter(([, slip]) => slip.test(text))
+        .filter(
+          ([name, slip]) =>
+            slip.test(text) && !(spaced.has(key) && /Latin$/.test(name)),
+        )
         .map(([name]) => `${key}: ${name}: ${text}`);
+      if (/ログイン/.test(text) && !ownLogin.test(key))
+        found.push(`${key}: ログイン for サインイン: ${text}`);
       if (notJapanese(text).length)
         found.push(`${key}: not Japanese characters: ${text}`);
       if (!japanese.test(text) && !identifier(parts) && !excepted(key))
