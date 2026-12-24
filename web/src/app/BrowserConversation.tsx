@@ -851,6 +851,7 @@ function BrowserConversationContent({
       scope: `${identity}/${id ?? ""}/${contextOpen}`,
       following: wasAtBottom,
       opening: positioningHistory,
+      readingAnchor,
       contentKey: entries.findLast((entry) => entry.kind === "user")?.entry_key,
     });
   useReadingPositionLayout({

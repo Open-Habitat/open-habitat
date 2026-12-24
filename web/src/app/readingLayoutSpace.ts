@@ -56,12 +56,14 @@ export function useReadingLayoutSpace({
   following,
   opening,
   contentKey,
+  readingAnchor,
 }: {
   feed: RefObject<HTMLElement | null>;
   scope: string;
   following: RefObject<boolean>;
   opening?: RefObject<boolean>;
   contentKey?: string;
+  readingAnchor?: RefObject<{ scrollTop?: number } | undefined>;
 }) {
   const state = useRef<{
     viewport?: HTMLElement;
@@ -173,12 +175,28 @@ export function useReadingLayoutSpace({
       previous.reply?.text === reply?.text
     )
       return;
-    if (
-      !following.current ||
-      (next.topAligned && !previous.maxScroll) ||
-      s.input === "action"
-    ) {
+    if ((next.topAligned && !previous.maxScroll) || s.input === "action") {
       setSpace(0);
+    } else if (!following.current) {
+      // An scrolled-up reader usually needs no spacer. At the end of the
+      // scroll range the browser can still clamp an anchor from under them.
+      const savedTop = readingAnchor?.current?.scrollTop;
+      if (
+        s.input !== "draft" &&
+        savedTop !== undefined &&
+        (s.held > 0 ||
+          (savedTop - viewport.scrollTop >= 1 &&
+            next.maxScroll - viewport.scrollTop < 1))
+      ) {
+        const budget = Math.max(0, s.held + growth + lost);
+        setSpace(budget);
+        const newEnd = viewport.scrollHeight - viewport.clientHeight;
+        setSpace(Math.max(0, budget - Math.max(0, newEnd - savedTop)));
+        if (viewport.scrollTop < savedTop && newEnd >= savedTop)
+          viewport.scrollTop = savedTop;
+      } else {
+        setSpace(0);
+      }
     } else {
       const sameReply = reply && previous.reply?.text === reply.text;
       const beforeReply =
@@ -198,7 +216,7 @@ export function useReadingLayoutSpace({
       setSpace(held, local, local ? reply?.node : undefined);
     }
     next.maxScroll = viewport.scrollHeight - viewport.clientHeight;
-  }, [clear, following, opening, setSpace]);
+  }, [clear, following, opening, readingAnchor, setSpace]);
 
   // Create the observer for the actual mounted element, not the turn. Retain
   // the last measurement over React commits, and also cover CSS / DOM changes

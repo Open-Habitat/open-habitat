@@ -18,6 +18,10 @@ function layout() {
       disconnect() {}
     },
   );
+  const following = { current: true };
+  const readingAnchor: { current: { scrollTop: number } | undefined } = {
+    current: undefined,
+  };
   function Reader({
     first,
     contentKey,
@@ -26,8 +30,13 @@ function layout() {
     contentKey: string;
   }) {
     const feed = useRef<HTMLDivElement>(null);
-    const following = useRef(true);
-    useReadingLayoutSpace({ feed, scope: "test", contentKey, following });
+    useReadingLayoutSpace({
+      feed,
+      scope: "test",
+      contentKey,
+      following,
+      readingAnchor,
+    });
     return (
       <section data-created-here={first || undefined}>
         <div ref={feed} data-testid="reader">
@@ -75,6 +84,19 @@ function layout() {
     },
     view,
     Reader,
+    reader,
+    clampWhileReading: () => {
+      following.current = false;
+      readingAnchor.current = { scrollTop: 55 };
+      Object.defineProperties(reader, {
+        clientHeight: { get: () => height },
+        scrollHeight: { get: () => Math.max(height, 500 + tail()) },
+      });
+      act(resize);
+      height = 465;
+      reader.scrollTop = 35; // Model the browser clamping to the new end.
+      act(resize);
+    },
     appendReply: () => {
       reply.querySelector(".ah-prose")?.append(" continues");
       act(resize);
@@ -98,6 +120,13 @@ it("retains only the space that vanished, in the place it was lost", () => {
   expect(space()).toEqual([0, 18]);
   visualChange(0, -18);
   expect(space()).toEqual([0, 0]);
+});
+
+it("keeps only enough space to prevent the browser from clamping a scrolled-up reader", () => {
+  const { clampWhileReading, reader, space } = layout();
+  clampWhileReading();
+  expect(reader.scrollTop).toBe(55);
+  expect(space()).toEqual([20, 0]);
 });
 
 it("does not hold a shrinking draft and releases on new reply text even on the same line", () => {
