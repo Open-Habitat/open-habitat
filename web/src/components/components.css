@@ -1368,11 +1368,14 @@ details[open] > summary:not([class])::before {
   padding: var(--ah-column-pad-block) var(--ah-column-pad-inline)
     var(--ah-column-pad-block-end);
 }
-/* Space a following view keeps while its tail is rebuilt (useFollowLatest). */
+/* Only the rebuilt tail's height can animate away. The departing offer's
+   padding transfers immediately, even during that animation. */
 .ah-conversation-stream::after {
   content: "";
   flex: none;
+  box-sizing: content-box;
   height: var(--ah-stream-hold, 0px);
+  padding-bottom: var(--ah-waiting-hold, 0px);
 }
 .ah-conversation-stream[data-hold-release]::after {
   transition: height 240ms ease-out;

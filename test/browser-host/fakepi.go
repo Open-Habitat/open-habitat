@@ -902,6 +902,36 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		}
 		return false
 	}
+	if profile, ok := strings.CutPrefix(prompt, "Synthetic position check: "); ok {
+		emit(map[string]any{"type": "turn_start"})
+		text := "Route report: " + profile + "."
+		if strings.HasPrefix(profile, "long") {
+			text = strings.Repeat("Follow the marked path along the river.\n\n", 42) + text
+		}
+		var content []map[string]any
+		if profile == "one line alone" {
+			delta(text)
+		} else {
+			// With work to summarize, the live work strip and saved summary
+			// occupy the same space. Isolate the composer offer's departure.
+			const thought = "Checking the route."
+			emit(map[string]any{"type": "message_update", "assistantMessageEvent": map[string]any{"type": "thinking_delta", "contentIndex": 0, "delta": thought}})
+			emit(map[string]any{"type": "message_update", "assistantMessageEvent": map[string]any{"type": "text_delta", "contentIndex": 1, "delta": text}})
+			content = append(content, map[string]any{"type": "thinking", "thinking": thought})
+		}
+		if holdVisual() {
+			emit(map[string]any{"type": "agent_end"})
+			return
+		}
+		content = append(content, map[string]any{"type": "text", "text": text})
+		entry := message("assistant", content, map[string]any{"provider": "synthetic", "model": "fake-pi", "stopReason": "stop"})
+		s.append(entry)
+		emit(map[string]any{"type": "message_end", "message": entry["message"]})
+		emit(map[string]any{"type": "turn_end", "message": entry["message"]})
+		emit(map[string]any{"type": "agent_end", "willRetry": false})
+		emit(map[string]any{"type": "agent_settled", "aborted": false})
+		return
+	}
 	if prompt == "synthetic direct replies" || prompt == "synthetic reply after work" {
 		emit(map[string]any{"type": "turn_start"})
 		direct := prompt == "synthetic direct replies"

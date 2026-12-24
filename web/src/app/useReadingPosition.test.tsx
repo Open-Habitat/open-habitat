@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from "@testing-library/react";
+import { fireEvent, render, renderHook, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { showMissedEvents } from "./BrowserConversation";
@@ -13,6 +13,7 @@ import {
   useReadingPosition,
   useReadingPositionLayout,
   useReturnToPlace,
+  useWaitingRowHold,
 } from "./useReadingPosition";
 
 // Reading places persist in session storage; each case starts without them.
@@ -22,6 +23,74 @@ const entry = (key: string): HistoryEntry => ({
   entry_key: key,
   kind: "assistant",
   content: { media_type: "text/plain", text: key, complete: true },
+});
+
+it("does not hold a waiting offer below a first answer that still fits", () => {
+  const created = document.createElement("section");
+  created.setAttribute("data-created-here", "");
+  const viewport = created.appendChild(document.createElement("div"));
+  let content = 200;
+  Object.defineProperties(viewport, {
+    scrollHeight: { get: () => content },
+    clientHeight: { value: 200 },
+  });
+  const feed = { current: viewport };
+  const { result } = renderHook(() =>
+    useWaitingRowHold({ feed, scope: "new", entries: [], working: false }),
+  );
+  expect(result.current.prepare(45)).toBeUndefined();
+  content = 300;
+  const transfer = result.current.prepare(45);
+  expect(transfer).toBeTypeOf("function");
+  expect(viewport.style.getPropertyValue("--ah-waiting-hold")).toBe("");
+  transfer?.();
+  expect(viewport.style.getPropertyValue("--ah-waiting-hold")).toBe("45px");
+});
+
+it("keeps the offer's space through native settlement but not later content", () => {
+  const viewport = document.createElement("div");
+  const feed = { current: viewport };
+  const { result, rerender } = renderHook(
+    ({
+      entries,
+      settledKey,
+    }: {
+      entries: HistoryEntry[];
+      settledKey: string;
+    }) =>
+      useWaitingRowHold({
+        feed,
+        scope: "thread",
+        entries,
+        working: false,
+        settledKey,
+      }),
+    { initialProps: { entries: [entry("older")], settledKey: "older" } },
+  );
+  result.current.prepare(49)?.("older");
+  const held = () => viewport.style.getPropertyValue("--ah-waiting-hold");
+  // The final answer may render after the row is gone, or the native tail
+  // may include more than just the assistant entry named by settlement.
+  rerender({
+    entries: [entry("older"), entry("answer"), entry("turn-tail")],
+    settledKey: "older",
+  });
+  expect(held()).toBe("49px");
+  rerender({
+    entries: [entry("older"), entry("answer"), entry("turn-tail")],
+    settledKey: "answer",
+  });
+  expect(held()).toBe("49px");
+  rerender({
+    entries: [
+      entry("older"),
+      entry("answer"),
+      entry("turn-tail"),
+      entry("later"),
+    ],
+    settledKey: "answer",
+  });
+  expect(held()).toBe("");
 });
 
 function Reader({

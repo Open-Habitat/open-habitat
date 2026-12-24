@@ -643,6 +643,77 @@ export function useReadingPositionLayout({
   ]);
 }
 
+/** Transfer a departing offer's height to the scrolling tail before the
+ * layout/follow code positions it. This changes geometry, not scroll intent. */
+export function useWaitingRowHold({
+  feed,
+  scope,
+  entries,
+  working,
+  settledKey,
+}: {
+  feed: RefObject<HTMLElement | null>;
+  scope: string;
+  entries: HistoryEntry[];
+  working: boolean;
+  settledKey?: string;
+}) {
+  const held = useRef<
+    | {
+        viewport: HTMLElement;
+        scope: string;
+        previousSettlement?: string;
+        nativeTail?: string;
+      }
+    | undefined
+  >(undefined);
+  const clear = useCallback(() => {
+    held.current?.viewport.style.removeProperty("--ah-waiting-hold");
+    held.current = undefined;
+  }, []);
+  const prepare = useCallback(
+    (height: number) => {
+      const viewport = feed.current;
+      if (!viewport || isReadingIntro(viewport)) return;
+      // A new conversation grows down from the top until it needs to
+      // scroll. If it still fits, removing the offer won't move its text.
+      if (
+        viewport.closest("[data-created-here]") &&
+        viewport.scrollHeight <= viewport.clientHeight
+      )
+        return;
+      return (previousSettlement?: string) => {
+        if (viewport !== feed.current) return;
+        held.current = { viewport, scope, previousSettlement };
+        viewport.style.setProperty("--ah-waiting-hold", `${height}px`);
+      };
+    },
+    [feed, scope],
+  );
+  useLayoutEffect(() => {
+    const state = held.current;
+    if (!state) return;
+    if (state.viewport !== feed.current || state.scope !== scope || working) {
+      clear();
+      return;
+    }
+    // Status can retire the offer before the just-finished answer arrives
+    // in native history. That answer is not the next content.
+    if (!settledKey || settledKey === state.previousSettlement) return;
+    if (!entries.some((entry) => entry.entry_key === settledKey)) return;
+    const visible = visibleEntryKeys(entries);
+    const tail = visible.at(-1);
+    if (
+      state.nativeTail &&
+      tail !== state.nativeTail &&
+      visible.includes(state.nativeTail)
+    )
+      clear();
+    else state.nativeTail = tail;
+  });
+  return { prepare, clear };
+}
+
 /** How long a reader gesture owns the view before following may move it. */
 const intentWindow = 600;
 /** How long a following view keeps its height when its tail shrinks. A row
@@ -662,6 +733,7 @@ export function useFollowLatest({
   wasAtBottom,
   readingAnchor,
   setAwayFromLatest,
+  clearWaitingHold,
 }: {
   feed: RefObject<HTMLElement | null>;
   id: string | undefined;
@@ -671,6 +743,7 @@ export function useFollowLatest({
   wasAtBottom: RefObject<boolean>;
   readingAnchor: RefObject<Anchor | undefined>;
   setAwayFromLatest: Dispatch<SetStateAction<boolean>>;
+  clearWaitingHold?: () => void;
 }) {
   const userScrollIntent = useRef(0);
   // Growth that arrived during a reader gesture and still has to be followed.
@@ -716,6 +789,7 @@ export function useFollowLatest({
       viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 1;
     const wheel = (event: WheelEvent) => {
       if (event.deltaY < 0 || !atEnd()) intent();
+      if (event.deltaY) clearWaitingHold?.();
     };
     let touchY = 0;
     const touchstart = (event: TouchEvent) => {
@@ -724,14 +798,14 @@ export function useFollowLatest({
     const touchmove = (event: TouchEvent) => {
       const y = event.touches[0]?.clientY ?? 0;
       if (y > touchY || !atEnd()) intent();
+      if (y !== touchY) clearWaitingHold?.();
       touchY = y;
     };
     const keys = (event: KeyboardEvent) => {
-      if (
-        ["ArrowUp", "PageUp", "Home"].includes(event.key) ||
-        (["ArrowDown", "PageDown", "End", " "].includes(event.key) && !atEnd())
-      )
-        intent();
+      const up = ["ArrowUp", "PageUp", "Home"].includes(event.key);
+      const down = ["ArrowDown", "PageDown", "End", " "].includes(event.key);
+      if (up || (down && !atEnd())) intent();
+      if (up || down) clearWaitingHold?.();
     };
     const toggle = () => {
       userScrollIntent.current = 0;
@@ -742,7 +816,9 @@ export function useFollowLatest({
       );
     };
     const scrollbar = (event: PointerEvent) => {
-      if (event.target === viewport) intent();
+      if (event.target !== viewport) return;
+      intent();
+      clearWaitingHold?.();
     };
     viewport.addEventListener("wheel", wheel, { passive: true });
     viewport.addEventListener("touchstart", touchstart, { passive: true });
@@ -759,7 +835,15 @@ export function useFollowLatest({
       viewport.removeEventListener("keydown", keys);
       viewport.removeEventListener("ah:work-toggle", toggle);
     };
-  }, [feed, id, opened, opening, wasAtBottom, setAwayFromLatest]);
+  }, [
+    feed,
+    id,
+    opened,
+    opening,
+    wasAtBottom,
+    setAwayFromLatest,
+    clearWaitingHold,
+  ]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Rebind when native rows mount the stream; the ref itself is stable.
   useEffect(() => {
     const viewport = feed.current;

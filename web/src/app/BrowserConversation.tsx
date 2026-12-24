@@ -231,7 +231,7 @@ import { useMessageIdentity } from "./messageIdentity";
 import { refusalReason, startProblemReason } from "./mutations";
 import { type NextWaiting, NextWaitingDock } from "./NextWaitingDock";
 import { nameRefused } from "./namingRefusal";
-import { useNextWaitingWindow } from "./nextWaiting";
+import { type SendWindowEvent, useNextWaitingWindow } from "./nextWaiting";
 import { type OfferReplyControl, useProvideOfferReply } from "./offerReply";
 import {
   enqueue,
@@ -304,6 +304,7 @@ import {
   useOpeningPosition,
   useReadingPositionLayout,
   useReturnToPlace,
+  useWaitingRowHold,
 } from "./useReadingPosition";
 import { useSettledWarning } from "./useSettledWarning";
 import { useTranscriptOpening } from "./useTranscriptOpening";
@@ -838,6 +839,14 @@ function BrowserConversationContent({
     changeDraft,
     restorationKey: id ? `${draftSource.key}:restored-send` : undefined,
   });
+  const { prepare: prepareWaitingHold, clear: clearWaitingHold } =
+    useWaitingRowHold({
+      feed,
+      scope: `${identity}/${id ?? ""}/${contextOpen}`,
+      entries,
+      working: !!current?.run_active,
+      settledKey: current?.turn_settled?.native_key,
+    });
   useReadingPositionLayout({
     entries,
     live,
@@ -869,6 +878,7 @@ function BrowserConversationContent({
   );
   const holdForJump = useCallback(
     (anchor: { key: string; offset: number }) => {
+      clearWaitingHold();
       wasAtBottom.current = false;
       readingAnchor.current = anchor;
       if (id) store.savePosition(id, anchor);
@@ -879,6 +889,7 @@ function BrowserConversationContent({
       id,
       store,
       entries,
+      clearWaitingHold,
       wasAtBottom,
       readingAnchor,
       restoreAnchor,
@@ -909,6 +920,7 @@ function BrowserConversationContent({
     wasAtBottom,
     readingAnchor,
     setAwayFromLatest,
+    clearWaitingHold,
   });
   useEffect(() => {
     if (!finishedInBackground) return;
@@ -1210,6 +1222,13 @@ function BrowserConversationContent({
     statusStale,
     archive?.archive === "archived",
   );
+  const waitingOutcome = useCallback(
+    (event: SendWindowEvent, command?: string) => {
+      if (event === "pending" || event === "direct-send") clearWaitingHold();
+      waitingWindow.outcome(event, command);
+    },
+    [waitingWindow.outcome, clearWaitingHold],
+  );
   const {
     start,
     submit: submitDirect,
@@ -1253,7 +1272,7 @@ function BrowserConversationContent({
     onSent,
     onQueued,
     queued,
-    onSendOutcome: waitingWindow.outcome,
+    onSendOutcome: waitingOutcome,
     refresh,
     onLogin,
     onSessionCreated,
@@ -1270,7 +1289,7 @@ function BrowserConversationContent({
     changeDraft,
     refresh: () => refresh(false, true),
     onLogin,
-    onSendOutcome: waitingWindow.outcome,
+    onSendOutcome: waitingOutcome,
   });
   // A message that carries the text of one whose outcome is unknown is that
   // message sent again by the person (Jari 9.11.2026): its record ends, so
@@ -4519,6 +4538,7 @@ function BrowserConversationContent({
                       latestDuration={duration}
                       showJumpToLatest={awayFromLatest}
                       onJumpToLatest={() => {
+                        clearWaitingHold();
                         wasAtBottom.current = true;
                         readingAnchor.current = undefined;
                         if (id) store.savePosition(id);
@@ -5022,6 +5042,8 @@ function BrowserConversationContent({
                               agentId={id}
                               open={waitingWindow.open}
                               reserve={waitingWindow.reserved}
+                              finished={waitingWindow.finished}
+                              prepareTail={prepareWaitingHold}
                             />
                           ) : null}
                           {permission.open ? null : questionsNotice}

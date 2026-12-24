@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { useText } from "../i18n";
 import { nextWaitingRowText } from "../text/nextWaitingRow";
 import { altKey } from "./altKey";
@@ -8,16 +9,19 @@ export function NextWaitingRow({
   waiting,
   reserved = false,
   onStart,
+  rowRef,
 }: {
   /** The others waiting for the person, in the rail's order. */
   waiting: readonly AgentNavModel[];
   reserved?: boolean;
   onStart: () => void;
+  rowRef?: Ref<HTMLDivElement>;
 }) {
   const txt = useText(nextWaitingRowText);
   if (!waiting.length) return null;
   return (
     <div
+      ref={rowRef}
       className="ah-next-waiting"
       data-testid={reserved ? undefined : "next-waiting"}
       data-reserved={reserved || undefined}

@@ -1,5 +1,6 @@
+import { writeFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
-import type { Browser } from "@playwright/test";
+import type { Browser, TestInfo } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { pressHeaderRow } from "./conversation-view";
@@ -193,6 +194,292 @@ test("@open-send-layout the sent bubble stays put through native history and doc
     await writer.context().close();
   }
 });
+
+const sizes = [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+];
+
+function tracePosition(page: Page, marker: { text: string; bubble?: boolean }) {
+  return page.evaluateHandle(({ text, bubble }) => {
+    const frames: {
+      top: number;
+      offer: boolean;
+      bottom: number;
+      scroll: number;
+    }[] = [];
+    let raf = 0;
+    const sample = () => {
+      const selector = bubble
+        ? '[data-testid="user-content"]'
+        : '[data-testid="stage-reply"] p';
+      const match = [...document.querySelectorAll(selector)].findLast(
+        (el) => el.textContent === text,
+      );
+      const target = bubble ? match?.closest('[data-testid="message"]') : match;
+      const feed = target?.closest(".ah-conversation-stream");
+      if (target && feed)
+        frames.push({
+          top: target.getBoundingClientRect().top,
+          offer: !!document.querySelector('[data-testid="next-waiting"]'),
+          bottom: feed.getBoundingClientRect().bottom,
+          scroll: feed.scrollTop,
+        });
+    };
+    const step = () => {
+      sample();
+      raf = requestAnimationFrame(step);
+    };
+    step();
+    return () => {
+      cancelAnimationFrame(raf);
+      sample();
+      return frames;
+    };
+  }, marker);
+}
+
+async function recordFrames(info: TestInfo, label: string, frames: unknown) {
+  const path = info.outputPath(`${label.replaceAll(" ", "-")}.json`);
+  await writeFile(path, JSON.stringify(frames));
+  await info.attach(label, { path, contentType: "application/json" });
+}
+
+const positionPrompt = (profile: string) =>
+  `Synthetic position check: ${profile}`;
+const positionReply = (profile: string) => `Route report: ${profile}.`;
+
+async function finish(page: Page) {
+  await page.request.get("/fixture/scenario?value=ready");
+  await expect(line(page)).toHaveCount(0);
+  await expect(page.getByTestId("composer-stop")).toHaveCount(0);
+  // Cover the native hand-off and the expiry of the independent tail
+  // rebuild hold, not just the first frame without the offer.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 750)));
+}
+
+for (const viewport of sizes) {
+  test(`@waiting-finish the sent bubble does not fall when the offer closes (${viewport.width})`, async ({
+    page,
+    browser,
+  }, info) => {
+    test.setTimeout(90000);
+    const writer = await elsewhere(browser);
+    try {
+      await setup(page, writer, 1);
+      await sendSettled(page, "Earlier message");
+      await page.setViewportSize(viewport);
+      await page.reload();
+      await expect(page.getByTestId("stage-reply").last()).toBeVisible();
+      await hold(page);
+      const prompt = positionPrompt("one line");
+      await send(page, prompt);
+      await expect(line(page)).toBeVisible();
+      await expect(
+        page.getByText(positionReply("one line"), { exact: true }),
+      ).toBeVisible();
+
+      const trace = await tracePosition(page, { text: prompt, bubble: true });
+      await finish(page);
+      const frames = await trace.evaluate((stop) => stop());
+      await recordFrames(info, "finish-frames", frames);
+      expect(frames.some((frame) => frame.offer)).toBe(true);
+      expect(frames.at(-1)?.offer).toBe(false);
+      const baseline = frames[0];
+      expect(frames.at(-1)?.bottom).toBeGreaterThan(baseline.bottom + 35);
+      expect(
+        Math.max(...frames.map((frame) => frame.top - baseline.top)),
+      ).toBeLessThan(2);
+    } finally {
+      await writer.context().close();
+    }
+  });
+}
+
+for (const viewport of sizes) {
+  test(`@waiting-tail-checks the reading place, queue, and composer after an offer (${viewport.width})`, async ({
+    page,
+    browser,
+  }, info) => {
+    test.setTimeout(120000);
+    const writer = await elsewhere(browser);
+    const feed = page.locator(".ah-conversation-stream");
+    const reply = (text: string) =>
+      page.getByText(text, { exact: true }).last();
+    const input = page.getByTestId("message-input");
+    const gap = (text: string) =>
+      reply(text).evaluate((el) => {
+        const feed = el.closest(".ah-conversation-stream");
+        if (!feed) throw new Error("Reply is outside the scrolling transcript");
+        return (
+          feed.getBoundingClientRect().bottom -
+          el.getBoundingClientRect().bottom
+        );
+      });
+    const attach = async (
+      label: string,
+      marker: Parameters<typeof tracePosition>[1],
+      end = () => finish(page),
+    ) => {
+      const trace = await tracePosition(page, marker);
+      await end();
+      const frames = await trace.evaluate((stop) => stop());
+      await recordFrames(info, label, frames);
+      expect(frames.length).toBeGreaterThan(1);
+      return frames;
+    };
+    try {
+      const { hrefs } = await setup(page, writer, 1);
+      await sendSettled(page, "Earlier message");
+      await page.setViewportSize(viewport);
+      await page.reload();
+      await expect(page.getByTestId("stage-reply").last()).toBeVisible();
+
+      await hold(page);
+      await send(page, positionPrompt("long answer"));
+      const ending = positionReply("long answer");
+      await expect(reply(ending)).toBeInViewport();
+      await expect(line(page)).toBeVisible();
+      const long = await attach("long-answer", { text: ending });
+      expect(long[0].scroll).toBeGreaterThan(100);
+      expect(long.at(-1)?.bottom).toBeGreaterThan(long[0].bottom + 35);
+      expect(Math.max(...long.map((f) => f.top - long[0].top))).toBeLessThan(2);
+      const heldGap = await gap(ending);
+
+      // The next visit does not restore the transient space.
+      await page.reload();
+      await expect(reply(ending)).toBeInViewport();
+      await expect.poll(() => gap(ending)).toBeLessThan(heldGap - 35);
+      const normalGap = await gap(ending);
+
+      // A following reader can resize the composer and the phone viewport
+      // normally. The existing offer is hidden while there is a draft.
+      await hold(page);
+      const started = Date.now();
+      await send(page, positionPrompt("six seconds"));
+      const short = positionReply("six seconds");
+      await expect(reply(short)).toBeInViewport();
+      await expect(line(page)).toBeVisible();
+      const inputHeight = (await input.boundingBox())?.height ?? 0;
+      const resizing = await tracePosition(page, { text: short });
+      await input.fill("Walk past the bridge.\n".repeat(7));
+      await expect(line(page)).toHaveCount(0);
+      await expect
+        .poll(async () => (await input.boundingBox())?.height)
+        .toBeGreaterThan(inputHeight + 20);
+      if (viewport.width === 390) {
+        // Headless Chromium has no OS keyboard. Shrink the content viewport
+        // with the field focused, as interactive-widget=resizes-content does.
+        await expect(input).toBeFocused();
+        await page.setViewportSize({ ...viewport, height: 540 });
+        await expect(reply(short)).toBeInViewport();
+        await page.setViewportSize(viewport);
+      }
+      await input.fill("");
+      await expect(line(page)).toBeVisible();
+      await expect
+        .poll(async () => (await input.boundingBox())?.height)
+        .toBe(inputHeight);
+      const resized = await resizing.evaluate((stop) => stop());
+      await recordFrames(info, "composer-and-viewport", resized);
+      expect(resized.at(-1)?.top).toBeCloseTo(resized[0].top, 0);
+      const timed = await attach(
+        "six-second-answer",
+        { text: short },
+        async () => {
+          await new Promise((resolve) =>
+            setTimeout(resolve, Math.max(0, 6000 - (Date.now() - started))),
+          );
+          await finish(page);
+        },
+      );
+      expect(Math.max(...timed.map((f) => f.top - timed[0].top))).toBeLessThan(
+        2,
+      );
+      const shortGap = await gap(short);
+      const box = await feed.boundingBox();
+      if (!box) throw new Error("Conversation feed is missing");
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.wheel(0, 130);
+      await expect.poll(() => gap(short)).toBeLessThan(shortGap - 35);
+      expect(Math.abs((await gap(short)) - normalGap)).toBeLessThan(2);
+
+      await hold(page);
+      await send(page, positionPrompt("long before queued message"));
+      await expect(line(page)).toBeVisible();
+      await send(page, "Check the bridge next");
+      await expect(page.getByTestId("composer-queue")).toContainText(
+        "Check the bridge next",
+      );
+      await feed.hover();
+      await page.mouse.wheel(0, -8000);
+      const older = page
+        .getByTestId("message")
+        .filter({ hasText: "Earlier message" })
+        .first();
+      await expect(older).toBeInViewport();
+      const up = await attach(
+        "scrolled-up-with-queue",
+        { text: "Earlier message", bubble: true },
+        async () => {
+          await finish(page);
+          await expect(page.getByTestId("composer-queue")).toHaveCount(0);
+          await expect(
+            page.getByText('Selvä. Kysyit: "Check the bridge next".', {
+              exact: true,
+            }),
+          ).toBeVisible();
+        },
+      );
+      expect(
+        Math.max(...up.map((f) => Math.abs(f.top - up[0].top))),
+      ).toBeLessThan(2);
+
+      // In an otherwise identical idle turn, no other conversation is on
+      // offer. Its completion must not manufacture a blank row.
+      await page.setViewportSize(sizes[0]);
+      await archiveOther(page, hrefs[0]);
+      await page.setViewportSize(viewport);
+      await page.getByTestId("jump-latest").click();
+      for (const profile of [
+        "one line alone",
+        "six seconds alone",
+        "long alone",
+      ]) {
+        await hold(page);
+        const start = Date.now();
+        const prompt = positionPrompt(profile);
+        await send(page, prompt);
+        const text = positionReply(profile);
+        await expect(reply(text)).toBeInViewport();
+        const directBubble =
+          profile === "one line alone"
+            ? await tracePosition(page, { text: prompt, bubble: true })
+            : undefined;
+        const alone = await attach(profile, { text }, async () => {
+          if (profile === "six seconds alone")
+            await new Promise((resolve) =>
+              setTimeout(resolve, Math.max(0, 6000 - (Date.now() - start))),
+            );
+          await finish(page);
+        });
+        expect(alone.every((f) => !f.offer)).toBe(true);
+        expect(
+          Math.max(...alone.map((f) => f.top - alone[0].top)),
+        ).toBeLessThan(2);
+        expect(Math.abs((await gap(text)) - normalGap)).toBeLessThan(2);
+        if (directBubble)
+          await recordFrames(
+            info,
+            "direct-bubble-without-offer",
+            await directBubble.evaluate((stop) => stop()),
+          );
+      }
+    } finally {
+      await writer.context().close();
+    }
+  });
+}
 
 test("@next-waiting-row acceptance opens, live list empties and reopens, finish closes permanently", async ({
   page,
