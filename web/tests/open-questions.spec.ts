@@ -46,6 +46,14 @@ async function send(page: Page, text: string) {
   });
 }
 
+// The synthetic Pi opens its questions before its opening turn finishes.
+// A visible question is not proof that the next message will start a turn.
+async function openQuestionsAndSettle(page: Page, prompt: string) {
+  await send(page, prompt);
+  await expect(page.locator(".ah-turn-reply").last()).toContainText(prompt);
+  await expect(page.getByTestId("composer-stop")).toHaveCount(0);
+}
+
 test.use({
   baseURL: `https://app.oh.localhost:${port}`,
   launchOptions: {
@@ -302,7 +310,7 @@ for (const width of [1440, 390]) {
       ).ok(),
     ).toBe(true);
     await page.reload();
-    await send(page, "Fixture: open backup clarification");
+    await openQuestionsAndSettle(page, "Fixture: open backup clarification");
     await expect(notice(page)).toBeVisible();
     await page.request.get("/fixture/scenario?value=pi-visual-hold");
     await page.getByTestId("message-input").fill("Hold before replying");
@@ -490,7 +498,7 @@ for (const width of [1440, 390]) {
       ).ok(),
     ).toBe(true);
     await page.reload();
-    await send(page, "Fixture: open two backup questions");
+    await openQuestionsAndSettle(page, "Fixture: open two backup questions");
     await page.request.get("/fixture/scenario?value=pi-visual-hold");
     await page.getByTestId("message-input").fill("Hold before replying");
     await page.getByTestId("send").click();
