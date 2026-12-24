@@ -1121,7 +1121,33 @@ and removes them from the guidance agents read, within half a minute. The
 accounts and passwords stay in the tools' own files and people can still remove
 them. `himalaya` and `curl` run as the person, so an agent that already knows a
 command, or reads those files, is not blocked. Microsoft 365, Google and
-Dropbox are not affected.
+Dropbox are not affected by `mail_accounts`.
+
+`microsoft.max_level` sets the highest Microsoft 365 level Habitat offers:
+`"full"` (default), `"nosend"`, `"drafts"`, `"read"`, or `"off"`. For example:
+
+```json
+{"rules":{"version":1,"entries":[
+  {"for":"everyone","id":"microsoft.max_level","value":"read"}
+]}}
+```
+
+Habitat offers only eligible registered levels at or below the ceiling. It
+checks a pending sign-in again and refuses an actual grant that exceeds the
+ceiling. Existing per-level connections above the ceiling are paused, not
+converted. Managed calls stop at their next dispatch; folder sync pauses
+without an extra upload. Settings keeps the account visible, with removal
+and explicit sign-in at the eligible levels. Raising the ceiling resumes a
+still-valid connection without another sign-in. In the protected Microsoft
+experiment, the companion instead enforces the ceiling on each operation:
+Read pauses drafts but permits already-allowed reads; Off also stops new
+sign-ins. No rule grants consent, changes tenant eligibility or opts anyone
+into the experiment.
+
+The ceiling is **not a limit on the upstream grant or a shell sandbox**.
+Register only the acceptable levels for a firm legacy grant limit, and
+retire and revoke broader applications already in use at Microsoft. Habitat
+does not revoke tokens or remove local files because of a site rule.
 
 `public_links` also covers links people have already sent. At zero, public
 links are paused and whoever opens a still-current link reads why. Under a
@@ -3198,10 +3224,15 @@ A level section has the same two fields as `microsoft`
 (`admin integrations set --provider microsoft_nosend|microsoft_drafts|microsoft_read`,
 or Microsoft 365's guided setup in Palvelinintegraatiot, which walks the
 levels still missing one application at a time and saves each at its end);
-the tenant is the same for all four. A level without its application is shown greyed out and
-refers people to the administrator; only the full level is needed for the
-integration to be offered. The consent link a person may be shown names the
-level's application and permissions.
+the tenant is normally the same for all four. You do not need a Full
+application: for a read-only deployment, register just `microsoft_read` or
+`microsoft_shared_read` with its allowed organisations. Check the saved
+sections with `admin integrations list --json`, compare the effective ceiling
+with `admin rules list --json`, and check the offered levels under Settings ›
+Server integrations. The per-organisation choices distinguish missing apps
+from levels blocked by the site. Neither registration nor the site limit
+proves Entra consent; the consent link names the exact application and
+permissions, and sign-in checks the actual grant.
 
 The level an account shows is read from its grant (the tenant's answer to
 each status check), never from what was chosen: an organisation that
@@ -3215,8 +3246,10 @@ and nothing is redeemed at the new tenant; people connect again there, and
 setting the old tenant back resumes the old connections without a sign-in. Read-only files (drafts and
 read) are a one-way mirror (`rclone sync`) of the chosen roots: local changes
 never reach Microsoft and the next pass overwrites them. A level change that
-stops a two-way sync first runs one more two-way pass with the old login; if
-it fails, nothing changes. Microsoft cannot revoke a single refresh token, so
+stops a two-way sync ordinarily runs one more two-way pass with the old
+login; if it fails, nothing changes. If a site rule pauses the old grant,
+there is no final two-way pass. The new read-only mirror uses its normal
+first-pass backup for local differences. Microsoft cannot revoke a single refresh token, so
 the replaced login is deleted from the home but stays valid at Microsoft until
 it expires or the person signs out of all sessions in their Microsoft account.
 The level for files in selected folders only (`Files.SelectedOperations.Selected`)
