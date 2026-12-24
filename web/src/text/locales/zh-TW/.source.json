@@ -552,6 +552,7 @@
   "antigravityConversation.ts#antigravityText.errors.acp_missing": "436df9d6fcd229bd",
   "antigravityConversation.ts#antigravityText.errors.acp_signed_out": "c0f38c333eaa3266",
   "antigravityConversation.ts#antigravityText.errors.acp_session_missing": "1f63701e5cc98088",
+  "antigravityConversation.ts#antigravityText.errors.capability_off": "440160f8855f34c6",
   "antigravityConversation.ts#antigravityText.errors.acp_unavailable": "5ba3426e217d3dc1",
   "antigravityConversation.ts#antigravityText.errors.acp_incompatible": "63bee6fe4763ac01",
   "antigravityConversation.ts#antigravityText.errors.acp_workspace": "4319c72b8012e1bd",
