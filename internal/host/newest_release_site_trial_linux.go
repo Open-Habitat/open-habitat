@@ -21,7 +21,7 @@ type trialSwitch struct {
 	Operation, Plan, Site, Before, After string
 	SourceGeneration, TargetGeneration   string
 	SourceRuntime, TargetRuntime         string
-	Machine, WorkDigest                  string
+	Machine, WorkDigest, DoctorDigest    string
 	Pins                                 trialPins
 	Selectors                            []trialSelector
 }
@@ -204,7 +204,7 @@ func validateTrialStart(s trialSwitch, owner uint32) error {
 // again under exclusion. A resume with a matching owner needs no fresh draft.
 // A different running operation or ambiguous evidence takes precedence over
 // any new release selection.
-func bindTrialSwitch(ctx context.Context, journal, approval, sitePath, machine string, work []upgradeUser, draft *trialSwitch, owner uint32, run trialUserCommand) (string, error) {
+func bindTrialSwitch(ctx context.Context, journal, approval, sitePath, machine string, work []upgradeUser, doctor DoctorReport, draft *trialSwitch, owner uint32, run trialUserCommand) (string, error) {
 	checkHomes := func(s trialSwitch) error {
 		if s.WorkDigest != trialWorkDigest(work) {
 			return ErrStalePlan
@@ -254,7 +254,7 @@ func bindTrialSwitch(ctx context.Context, journal, approval, sitePath, machine s
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", err
 	}
-	if draft == nil || draft.Plan != approval || draft.approvalID() != approval || draft.Site != sitePath || draft.Machine != machine {
+	if draft == nil || draft.Plan != approval || draft.approvalID() != approval || draft.Site != sitePath || draft.Machine != machine || !doctor.Ready || draft.DoctorDigest != doctorDigest(doctor) {
 		return "", ErrStalePlan
 	}
 	if err := checkHomes(*draft); err != nil {
@@ -270,7 +270,7 @@ func bindTrialSwitch(ctx context.Context, journal, approval, sitePath, machine s
 // quiescing. If only pre-outage observations have drifted, close the unchanged
 // intent durably so the operator can replan. Unknown endpoints or different
 // owner bytes are recovery cases, not permission to close or take over.
-func checkTrialBeforeQuiescing(ctx context.Context, l *Lock, o Operation, work []upgradeUser, run trialUserCommand) (Operation, error) {
+func checkTrialBeforeQuiescing(ctx context.Context, l *Lock, o Operation, work []upgradeUser, doctor DoctorReport, run trialUserCommand) (Operation, error) {
 	if o.Phase != "started" || o.Status != "running" || l.matchReceipt(o) != nil {
 		return o, ErrRecovery
 	}
@@ -284,7 +284,7 @@ func checkTrialBeforeQuiescing(ctx context.Context, l *Lock, o Operation, work [
 	if err := verifyTrialGeneration(s.TargetGeneration, s.TargetRuntime, s.Pins.TargetBinary, s.Pins.Target, s.Pins.Writer, l.owner); err != nil {
 		return o, err
 	}
-	if s.WorkDigest != trialWorkDigest(work) {
+	if s.WorkDigest != trialWorkDigest(work) || !doctor.Ready || s.DoctorDigest != doctorDigest(doctor) {
 		err = ErrStalePlan
 	} else {
 		err = trialPriorHomes(ctx, s.Pins.SourceWriter, s.SourceRuntime, l.owner, work, run)
@@ -333,8 +333,16 @@ func verifyTrialGeneration(path, runtime, binary string, release Release, writer
 	return trialInstalledBinary(filepath.Join(path, "open-habitat"), binary, owner)
 }
 
-func publishTrialSwitch(l *Lock, o Operation, stop func(string) error) error {
-	if o.Phase != "activating" || o.Status != "running" || l.matchReceipt(o) != nil {
+func doctorDigest(r DoctorReport) string {
+	b, _ := json.Marshal(r)
+	return trialDigest(b)
+}
+
+// The approved trial uses the same repair interpreter as explicit repair.
+// Publication cannot proceed without both independent closure and doctor
+// succeeding in this attempt, even if a previous attempt switched selectors.
+func publishTrialSwitch(l *Lock, o Operation, closed, doctor func() error, stop func(string) error) error {
+	if o.Phase != "activating" || o.Status != "running" || l.matchReceipt(o) != nil || closed == nil || doctor == nil {
 		return ErrRecovery
 	}
 	s, err := readTrialSwitch(l, o)
@@ -346,6 +354,12 @@ func publishTrialSwitch(l *Lock, o Operation, stop func(string) error) error {
 	}
 	next, err := trialSwitchEndpoints(s, l.owner)
 	if err != nil {
+		return err
+	}
+	if err := closed(); err != nil {
+		return err
+	}
+	if err := doctor(); err != nil {
 		return err
 	}
 	if next == 0 {

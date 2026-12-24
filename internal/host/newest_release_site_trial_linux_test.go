@@ -30,6 +30,7 @@ func TestNewestReleaseTrialPlanBinding(t *testing.T) {
 		func(s *trialSwitch) { s.Selectors = []trialSelector{{"current", "different", "staged target"}} },
 		func(s *trialSwitch) { s.Selectors = []trialSelector{{"current", "observed source", "different"}} },
 		func(s *trialSwitch) { s.Machine = "other machine" },
+		func(s *trialSwitch) { s.DoctorDigest = trialDigest([]byte("different doctor finding")) },
 		func(s *trialSwitch) {
 			s.WorkDigest = trialWorkDigest([]upgradeUser{{Name: "fixture", UID: 12345, ActiveTurns: 1}})
 		},
@@ -48,7 +49,7 @@ func TestNewestReleaseTrialPlanBinding(t *testing.T) {
 }
 
 func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
-	for _, scenario := range []string{"before site rename", "after site rename", "before selector switch", "after selector switch", "unknown site", "unknown selector", "changed original binary", "other owner", "unfinished prior operation", "completed operation with pending home", "known target before fresh start", "changed source before fresh start", "changed target before journal", "changed writer before probe", "invalid site endpoint", "missing current switch", "stop before journal", "changed work before quiescing"} {
+	for _, scenario := range []string{"before site rename", "after site rename", "before selector switch", "after selector switch", "unknown site", "unknown selector", "changed original binary", "other owner", "unfinished prior operation", "completed operation with pending home", "known target before fresh start", "changed source before fresh start", "changed target before journal", "changed writer before probe", "invalid site endpoint", "missing current switch", "stop before journal", "changed work before quiescing", "changed doctor before quiescing", "socket still open", "doctor failed", "wrong running bytes", "missing listeners", "worker guard missing"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx := t.Context()
 			d, req, events, owner := upgradeTestDriver(t)
@@ -156,6 +157,9 @@ func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
 			sourceWriter := filepath.Join(sourceGen, "core", member)
 			homes := []upgradeUser{{Name: "fixture", UID: 12345}}
 			s.WorkDigest = trialWorkDigest(homes)
+			doctor := DoctorReport{Serving: "gateway_active_unfenced", Ready: true, Findings: []Finding{}}
+			doctor.add(Finding{Outcome: "repairable", Condition: "managed_policy_legacy"})
+			s.DoctorDigest = doctorDigest(doctor)
 			if scenario == "invalid site endpoint" {
 				s.After = trialDigest(append(bytes.Clone(original), ' '))
 			}
@@ -176,7 +180,7 @@ func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
 				return []byte("empty\n"), nil, nil
 			}
 			d.binding = func(ctx context.Context, path string) (string, error) {
-				return bindTrialSwitch(ctx, d.journal, req.ApprovedPlan, path, "synthetic machine", homes, draft, d.owner, run)
+				return bindTrialSwitch(ctx, d.journal, req.ApprovedPlan, path, "synthetic machine", homes, doctor, draft, d.owner, run)
 			}
 			d.plan = func(ctx context.Context, path string) (UpgradePlan, error) {
 				binding, err := d.binding(ctx, path)
@@ -205,7 +209,7 @@ func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
 				return err
 			}
 			d.preQuiesce = func(ctx context.Context, l *Lock, o Operation) (Operation, error) {
-				return checkTrialBeforeQuiescing(ctx, l, o, homes, run)
+				return checkTrialBeforeQuiescing(ctx, l, o, homes, doctor, run)
 			}
 			if scenario == "unfinished prior operation" || scenario == "completed operation with pending home" {
 				lock, err := openOperationLock(ctx, d.journal, d.owner, d.now)
@@ -250,7 +254,7 @@ func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
 					t.Fatal("executed a replacement writer")
 				}
 				return
-			case "changed work before quiescing":
+			case "changed work before quiescing", "changed doctor before quiescing":
 				d.prepare = func(context.Context, *Lock, Operation) error { return interrupted }
 				r, err := executeUpgrade(ctx, req, d)
 				if !errors.Is(err, interrupted) || r.Operation == nil || r.Operation.Phase != "started" || strings.Join(*events, ",") != "stage" {
@@ -258,7 +262,11 @@ func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
 				}
 				priorID := r.Operation.ID
 				draft = nil
-				homes[0].ActiveTurns++
+				if scenario == "changed work before quiescing" {
+					homes[0].ActiveTurns++
+				} else {
+					doctor.add(Finding{Outcome: "advisory", Condition: "changed plan"})
+				}
 				*events = nil
 				d.prepare = func(_ context.Context, l *Lock, o Operation) error {
 					_, err := readTrialSwitch(l, o)
@@ -269,6 +277,7 @@ func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
 					t.Fatalf("started operation did not close unchanged on work drift: %+v %v %v", r, err, *events)
 				}
 				s.WorkDigest = trialWorkDigest(homes)
+				s.DoctorDigest = doctorDigest(doctor)
 				s.Plan = s.approvalID()
 				req.ApprovedPlan, draft = s.Plan, &s
 				d.prepare = func(context.Context, *Lock, Operation) error { return interrupted }
@@ -282,9 +291,31 @@ func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
 			if scenario == "unknown site" || scenario == "unknown selector" || scenario == "changed original binary" || scenario == "other owner" {
 				boundary = "after site rename"
 			}
-			stopped := false
-			d.steps[1].run = func(_ context.Context, l *Lock, o Operation) error {
-				return publishTrialSwitch(l, o, func(point string) error {
+			stopped, repaired := false, false
+			failOnce := func(point string) error {
+				if scenario == point && !stopped {
+					stopped = true
+					return interrupted
+				}
+				return nil
+			}
+			d.steps[1].run = func(ctx context.Context, l *Lock, o Operation) error {
+				closed := func() error { return failOnce("socket still open") }
+				repair := func() error {
+					return runDoctorRepair(ctx, func(context.Context) Finding {
+						if repaired {
+							return Finding{}
+						}
+						return doctor.Findings[0]
+					}, func(context.Context) error {
+						if err := failOnce("doctor failed"); err != nil {
+							return err
+						}
+						repaired = true
+						return nil
+					}, func() error { return nil })
+				}
+				return publishTrialSwitch(l, o, closed, repair, func(point string) error {
 					if point == boundary && !stopped {
 						stopped = true
 						return interrupted
@@ -292,6 +323,16 @@ func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
 					return nil
 				})
 			}
+			opened := false
+			d.steps[2].run = func(context.Context, *Lock, Operation) error {
+				for _, condition := range []string{"wrong running bytes", "missing listeners", "worker guard missing"} {
+					if err := failOnce(condition); err != nil {
+						return err
+					}
+				}
+				return nil
+			}
+			d.steps[3].run = func(context.Context, *Lock, Operation) error { opened = true; return nil }
 			d.verifyComplete = func(_ context.Context, l *Lock, o Operation) (bool, error) {
 				stored, err := readTrialSwitch(l, o)
 				if err != nil {
@@ -301,7 +342,7 @@ func TestNewestReleaseTrialJournalEndpoints(t *testing.T) {
 				return n == len(links)+1, err
 			}
 			r, err := executeUpgrade(ctx, req, d)
-			if !errors.Is(err, interrupted) || r.Operation.Phase != "activating" || r.EntryClosure != "verified_closed" {
+			if !errors.Is(err, interrupted) || r.Operation == nil || (r.Operation.Phase != "activating" && r.Operation.Phase != "verifying") || r.EntryClosure != "verified_closed" || opened {
 				t.Fatalf("did not record and fence interruption: %+v %v", r, err)
 			}
 			// On resume the fresh release selection refuses (the previously

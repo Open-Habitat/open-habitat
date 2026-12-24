@@ -54,6 +54,7 @@ type UpgradePlan struct {
 	InterruptionRequired bool          `json:"interruption_required"`
 	Work                 []upgradeUser `json:"work"`
 	Actions              []Action      `json:"actions"`
+	Findings             []Finding     `json:"findings,omitempty"`
 	binding              string
 
 	PublicLinksPastSiteLimit *int `json:"public_links_past_site_limit,omitempty"`
@@ -266,6 +267,8 @@ type upgradeDriver struct {
 	// drift. The named-source driver supplies neither hook.
 	recordInputs func(*Lock, Operation) error
 	preQuiesce   func(context.Context, *Lock, Operation) (Operation, error)
+	// Only explicit same-release repair can become a no-op before staging.
+	noChange func(UpgradePlan) bool
 }
 type upgradeStep struct {
 	phase string
@@ -434,6 +437,10 @@ func executeUpgrade(ctx context.Context, req UpgradeRequest, d upgradeDriver) (r
 			return r, ErrUpgradeOwner
 		}
 		if o.Status == "completed" {
+			if o.Reason == "precondition_changed" {
+				r.Outcome = "replan_required"
+				return r, ErrStalePlan
+			}
 			ok, e := d.verifyComplete(ctx, l, o)
 			if e != nil {
 				return r, e
@@ -465,6 +472,11 @@ func executeUpgrade(ctx context.Context, req UpgradeRequest, d upgradeDriver) (r
 		}
 		if p.InterruptionRequired && !req.ApproveInterruption {
 			return r, ErrWorkBusy
+		}
+		if d.noChange != nil && d.noChange(p) {
+			r.Outcome = "no_change"
+			r.Would = []Action{}
+			return r, nil
 		}
 		if e = d.stage(ctx); e != nil {
 			return r, e

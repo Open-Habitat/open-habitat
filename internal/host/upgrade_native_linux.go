@@ -94,6 +94,10 @@ type nativeUpgrade struct {
 	captureBroker func(context.Context) (provision.BrokerBaseline, error)
 	verifyBroker  func(context.Context, provision.BrokerBaseline) ([]provision.BrokerMigration, error)
 	gatewayDigest func(name string, uid uint32) (string, error)
+	// The trial supplies its authenticated predecessor and additional routing
+	// acceptance, without teaching the named-source path a second release rule.
+	trialSource string
+	trialReady  func(context.Context) error
 }
 
 // upgradeProofVersion 2 replaced the raw broker token, which the successor
@@ -183,12 +187,16 @@ func (n *nativeUpgrade) prepare(ctx context.Context, l *Lock, o Operation) error
 	if e != nil {
 		return e
 	}
-	if old.Release != r.manifest.Upgrade.Predecessor {
+	if n.trialSource != "" {
+		if old.Release.ManifestSHA256 != n.trialSource {
+			return ErrUpgradeTarget
+		}
+	} else if r.manifest.Upgrade == nil || old.Release != r.manifest.Upgrade.Predecessor {
 		return ErrUpgradeTarget
 	}
 	// A started operation can be resumed without a fresh approval. Recheck
 	// the staged edge before it can quiesce for the first time.
-	if o.Phase == "started" {
+	if o.Phase == "started" && n.trialSource == "" {
 		u := selectorUpgrade{installPrefix, n.site.Profiles, predecessor, r, 0, n.site.Immutable()}
 		if _, check := u.changes(ctx, false); check.Status == "fail" {
 			return selectorRefusal(check)
@@ -256,6 +264,9 @@ func (n *nativeUpgrade) recordProof(ctx context.Context, l *Lock, o Operation, u
 	return nil
 }
 func (n *nativeUpgrade) predecessorDigest() string {
+	if n.trialSource != "" {
+		return n.trialSource
+	}
 	r, e := loadRelease(n.site)
 	if e != nil || r.manifest.Upgrade == nil {
 		return ""
@@ -339,6 +350,21 @@ func (n *nativeUpgrade) verify(ctx context.Context, l *Lock, o Operation) error 
 	if e := n.n.verifyStructure(ctx, administrationDeclared); e != nil {
 		return e
 	}
+	if e := n.verifyListeners(ctx); e != nil {
+		return e
+	}
+	if e := n.currentAdoption(ctx); e != nil {
+		return e
+	}
+	if n.trialReady != nil {
+		if e := n.trialReady(ctx); e != nil {
+			return e
+		}
+	}
+	return n.preserved(ctx)
+}
+
+func (n *nativeUpgrade) verifyListeners(ctx context.Context) error {
 	// Cold-start both listeners with real peer credentials. Production daemon
 	// startup itself validates pinned Node/Pi before exposing either handler.
 	for _, u := range n.proof.Users {
@@ -363,10 +389,7 @@ func (n *nativeUpgrade) verify(ctx context.Context, l *Lock, o Operation) error 
 			}
 		}
 	}
-	if e := n.currentAdoption(ctx); e != nil {
-		return e
-	}
-	return n.preserved(ctx)
+	return nil
 }
 
 type upgradeAcceptance struct {
@@ -426,6 +449,14 @@ func (n *nativeUpgrade) finishAccepted(ctx context.Context, l *Lock, o Operation
 	}
 	if e = n.currentAdoption(ctx); e != nil {
 		return false, e
+	}
+	if n.trialReady != nil {
+		if e = n.verifyListeners(ctx); e != nil {
+			return false, e
+		}
+		if e = n.trialReady(ctx); e != nil {
+			return false, e
+		}
 	}
 	if e = n.n.openEntriesMode(ctx, administrationCurrent); e != nil {
 		return false, e
