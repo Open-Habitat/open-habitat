@@ -11,6 +11,12 @@ conditional on qualification. If the trials miss that cut, keep the old
 contract until the first candidate that passes. Do not promise support for
 unknown state merely because it has an older version number.
 
+The fixture command reports selector, iron ownership, Taskfleet, and
+named-source evidence separately. The independent-pin trial changes nothing
+an operator or person can encounter in v0.1.26: it is excluded from ordinary
+builds, with no release or operator entrypoint, and an exact named predecessor
+is still required. Its synthetic proof does not qualify any installed upgrade.
+
 A site on v0.1.24 or v0.1.25 can stay there until that release. Its agent
 finishes any recorded operation or pending admission with the original owner,
 verifies the installed and newest bytes, previews and obtains outage and work

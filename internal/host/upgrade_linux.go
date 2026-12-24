@@ -242,6 +242,10 @@ type upgradeDriver struct {
 	payloads       func() []PayloadTiming
 	isOwner        func() bool
 	prepare        func(context.Context, *Lock, Operation) error
+	// recordInputs attaches any additional approval-bound input before the
+	// active journal can require resumption. The named-source driver needs
+	// only the ordinary upgrade intent.
+	recordInputs   func(*Lock, Operation) error
 	steps          []upgradeStep
 	fence          func(context.Context) error
 	verifyComplete func(context.Context, *Lock, Operation) (bool, error)
@@ -516,6 +520,11 @@ func executeUpgrade(ctx context.Context, req UpgradeRequest, d upgradeDriver) (r
 			return r, e
 		}
 		o, e = l.begin("upgrade", p.PlanID, p.Target, func(o Operation) error {
+			if d.recordInputs != nil {
+				if err := d.recordInputs(l, o); err != nil {
+					return err
+				}
+			}
 			b, _ := json.Marshal(applyIntent{binding, o.ID, p.PlanID})
 			return replacePrivateAt(l.fd, o.ID+"-upgrade.json", b)
 		})
