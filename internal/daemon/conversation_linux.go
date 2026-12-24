@@ -277,7 +277,8 @@ type conversation struct {
 	// they are on disk (unsent_linux.go), and that one of them may be there now.
 	unsent     *unsentRecord
 	unsentSeen bool
-	runAborted bool // the last run ended by a Stop, as Pi said when it settled
+	running    map[string]bool // tool calls under way, by Pi's events
+	runAborted bool            // the last run ended by a Stop, as Pi said when it settled
 	// restored: a planned stop left messages waiting here, which go on by
 	// themselves. wakeFirst: this Pi was started to finish a turn the stop
 	// cut, which comes before them.
@@ -1378,7 +1379,9 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		}
 		return
 	}
-	if s.commands[body.CommandID] && agent != nil {
+	// A key a restart restored as delivered has no digest here; its history
+	// answers below.
+	if s.commands[body.CommandID] && agent != nil && (s.agentSent[body.CommandID] != nil || !agent.inHistory) {
 		// An agent's key is the message: the same key with the same text
 		// answers with the message it was and how it went, so an agent that
 		// lost the reply can learn it. Another text under that key is
@@ -2113,7 +2116,7 @@ func (c *ConversationController) answerQuestion(w http.ResponseWriter, r *http.R
 		// an approval, are not kept: they are asked again.
 		prompt, _ := s.question["prompt"].(string)
 		if answerID, ok := uuid(); ok {
-			_ = c.keepUnsentLocked(s, unsentMessage{ID: answerID, Kind: "answer", Text: text, Question: prompt}, &text)
+			_ = c.keepUnsentLocked(s, unsentMessage{ID: answerID, Kind: "answer", Text: text, Question: prompt, Calls: s.runningCalls()}, &text)
 		}
 	}
 	s.spentQuestions[body.RequestID] = true
@@ -2172,6 +2175,20 @@ func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Reque
 	// Asked back: whatever happens to this request, they do not go by
 	// themselves after a restart.
 	taken := []string{}
+	// Those from before a restart that are not in Pi's queue again yet are
+	// part of the queue the person sees and takes back.
+	var fed, rest []heldMessage
+	for _, h := range s.held {
+		if h.kind != "" {
+			fed, taken = append(fed, h), append(taken, h.id)
+			if m := s.unsent.find(h.id); m != nil {
+				m.Taken = true
+			}
+		} else {
+			rest = append(rest, h)
+		}
+	}
+	s.held = rest
 	if !s.unsent.empty() {
 		for i := range s.unsent.Messages {
 			if m := &s.unsent.Messages[i]; m.Sent != nil && (m.Kind == "steer" || m.Kind == "follow_up") && m.Problem == "" && s.commands[m.ID] {
@@ -2206,6 +2223,21 @@ func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Reque
 		c.journal.appendInvalidation("pi:" + id)
 	}
 	accepted := err == nil && reply.Accepted
+	if len(fed) > 0 && !c.closed {
+		if accepted {
+			for _, h := range fed {
+				c.receipt(s, h.id, "cancelled")
+				if h.kind == "steer" {
+					reply.Steering = append(reply.Steering, h.text)
+				} else {
+					reply.FollowUp = append(reply.FollowUp, h.text)
+				}
+			}
+		} else {
+			s.held = append(fed, s.held...)
+			go c.feedQueue(s)
+		}
+	}
 	if !c.closed && accepted {
 		c.dropUnsentLocked(s, taken...)
 	} else if !c.closed && err == nil {

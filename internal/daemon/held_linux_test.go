@@ -186,6 +186,8 @@ for line in sys.stdin:
     elif r["type"]=="abort_bash":
         open(os.path.join(home,"bash-abort"),"w").write("1")
         out(dict(type="response",id=r["id"],command="abort_bash",success=True))
+    elif r["type"]=="clear_queue":
+        out(dict(type="response",id=r["id"],command="clear_queue",success=True,data=dict(steering=[],followUp=[])))
     else:
         out(dict(type="response",id=r["id"],command=r["type"],success=True))
 `
@@ -588,7 +590,8 @@ func TestHeldRefusesTerminalHistory(t *testing.T) {
 }
 
 // A joined prompt carries several command IDs. If Pi dies before answering it,
-// every one of them becomes uncertain; none stays pending forever.
+// history, which has neither, says that both are the conversation's own again;
+// none stays pending forever.
 func TestHeldJoinedReceiptsAllResolveWhenPiDies(t *testing.T) {
 	h := newHeldHarness(t)
 	h.setFile("start-delay", "1")
@@ -602,8 +605,11 @@ func TestHeldJoinedReceiptsAllResolveWhenPiDies(t *testing.T) {
 		}
 	}
 	h.eventually("both receipts resolved", func() bool {
-		return h.receipt(c, id, heldA) == "uncertain" && h.receipt(c, id, heldB) == "uncertain"
+		return h.receipt(c, id, heldA) == "kept" && h.receipt(c, id, heldB) == "kept"
 	})
+	if left := h.undelivered(c, id); len(left) != 2 || left[0].Text != "yksi" || left[1].Text != "kaksi" {
+		t.Fatalf("undelivered: %+v", left)
+	}
 }
 
 // A direct send to a ready Pi never overtakes messages that are still held:

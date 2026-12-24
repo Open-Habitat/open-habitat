@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/guestmessage"
 	"github.com/open-habitat/open-habitat/internal/testpython"
 )
 
@@ -311,6 +312,97 @@ func TestAPiThatEndsLeavesItsMessageInTheConversation(t *testing.T) {
 		t.Fatalf("press: %d %s", w.Code, w.Body.String())
 	}
 	h.eventually("delivered", func() bool { return h.receipt(c, id, heldA) == "accepted" })
+}
+
+// Stop takes back what waits, also what a restart brought back and Pi does
+// not have again yet; none of it starts another turn.
+func TestStopTakesBackRestoredMessagesNotYetQueued(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.eventually("idle", func() bool { _, v := h.status(c, id); return v.State == "idle" })
+	h.setFile("prompt-hold", "1")
+	defer h.setFile("prompt-hold", "")
+	h.send(c, id, "Pitkä", heldA)
+	h.eventually("running", func() bool { _, v := h.status(c, id); return v.State == "accepted" })
+	c.mu.Lock()
+	s := c.sessions[id]
+	_ = c.keepUnsentLocked(s, unsentMessage{ID: heldB, Kind: "follow_up", Text: "Palautettu"}, nil)
+	s.held, s.commands[heldB] = []heldMessage{{id: heldB, text: "Palautettu", kind: "follow_up", alone: true}}, true
+	c.mu.Unlock()
+	// The synthetic Pi answers nothing while its turn is held.
+	time.AfterFunc(500*time.Millisecond, func() { _ = os.Remove(filepath.Join(h.root, "prompt-hold")) })
+	w := h.post(func(w http.ResponseWriter, r *http.Request) { c.clearQueue(w, r, id) }, `{"command_id":"`+heldC+`","unanswered":true}`)
+	if w.Code != 200 || strings.Count(w.Body.String(), "Palautettu") != 1 {
+		t.Fatalf("clear: %d %s", w.Code, w.Body.String())
+	}
+	c.mu.Lock()
+	left, held := s.unsent.find(heldB), len(s.held)
+	c.mu.Unlock()
+	if left != nil || held != 0 || h.receipt(c, id, heldB) != "cancelled" || strings.Contains(strings.Join(h.prompts(), "|"), "Palautettu") {
+		t.Fatalf("still waits: %v, %d held, receipt %q, prompts %q", left, held, h.receipt(c, id, heldB), h.prompts())
+	}
+}
+
+// The sender of a message that arrived just before the restart learns so
+// from its key, while another still waits.
+func TestADeliveredAgentMessagesKeyAnswersAfterARestart(t *testing.T) {
+	h := newHeldHarness(t)
+	first, stop := h.daemon()
+	id := h.create(first)
+	h.eventually("idle", func() bool { _, v := h.status(first, id); return v.State == "idle" })
+	if code, reply := h.agentFollowUp(first, id, "Tee yhteenveto."); code != 200 {
+		t.Fatalf("agent message: %d %v", code, reply)
+	}
+	h.eventually("settled", func() bool { _, v := h.status(first, id); return v.State == "idle" && len(h.prompts()) == 1 })
+	stop()
+	b, _ := json.Marshal(unsentRecord{SchemaVersion: 1, Stopped: stamp(time.Now()),
+		Messages: []unsentMessage{{ID: heldB, Kind: "follow_up", Text: "Odottaa", At: stamp(time.Now())}},
+		Settled:  []unsentMessage{{ID: neverStartedKey, Kind: "send", At: stamp(time.Now())}}})
+	if err := os.WriteFile(filepath.Join(h.root, "pi-owners", id+unsentSuffix), b, 0600); err != nil {
+		t.Fatal(err)
+	}
+	c, stopSecond := h.daemon()
+	defer stopSecond()
+	if code, reply := h.agentFollowUp(c, id, "Tee yhteenveto."); code != 200 || reply["outcome"] != "accepted" {
+		t.Fatalf("repeat of a delivered key: %d %v", code, reply)
+	}
+}
+
+// A participant's words are kept with who said them. After a crash they wait
+// for the owner's next start and give no tools.
+func TestAParticipantsMessageSurvivesARestart(t *testing.T) {
+	for _, crash := range []bool{false, true} {
+		f := newGuestTurnFixture(t)
+		f.c.mu.Lock()
+		f.s.runActive = true
+		f.c.mu.Unlock()
+		if _, status, code := f.c.holdParticipantMessage(memberConv, ville, guestmessage.Send{Text: "Muistakaa liite"}); status != 0 {
+			t.Fatal(status, code)
+		}
+		f.c.mu.Lock()
+		f.c.closed = true
+		f.c.mu.Unlock()
+		if !crash {
+			f.c.stopUnsent(f.s, false)
+		}
+		// The fixture's Pi was not started through the browser's own launch.
+		origin, _ := json.Marshal(browserOrigin{Workspace: "ws_12345678", Cwd: f.s.cwd})
+		if err := os.WriteFile(filepath.Join(f.c.home, "pi-owners", memberConv+".lock"), origin, 0600); err != nil {
+			t.Fatal(err)
+		}
+		next := &ConversationController{home: f.c.home, cfg: f.c.cfg, runtime: f.c.runtime, sessions: map[string]*conversation{}}
+		next.restoreUnsent()
+		s := next.sessions[memberConv]
+		if s == nil || len(s.guestHeld) != 1 {
+			t.Fatalf("crash=%v: restored %+v", crash, s)
+		}
+		h := s.guestHeld[0]
+		if h.text != "Muistakaa liite" || h.subject != ville.Subject || h.waited != crash || s.restored == crash {
+			t.Fatalf("crash=%v: %+v, goes on by itself %v", crash, h, s.restored)
+		}
+	}
 }
 
 func TestUndeliveredStatusMatchesItsContract(t *testing.T) {

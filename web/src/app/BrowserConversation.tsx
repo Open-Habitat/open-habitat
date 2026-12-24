@@ -1322,6 +1322,14 @@ function BrowserConversationContent({
     if (!id || !csrf || resolving) return;
     setResolving(m.message_id);
     held.setNotice("");
+    // The field has the text before the daemon lets go of it: a lost reply
+    // must not leave it in neither.
+    const before = draftNow();
+    const merged = restoreToDraft([m.text], before);
+    if (how === "edit") changeDraft(merged);
+    const takeOut = () => {
+      if (how === "edit" && draftNow() === merged) changeDraft(before);
+    };
     try {
       const taken = await resolveUndelivered(
         id,
@@ -1329,10 +1337,10 @@ function BrowserConversationContent({
         how === "send" ? "send" : "discard",
         csrf,
       );
-      // Only the press that took it out has its text to give to the field.
-      if (taken && how === "edit")
-        changeDraft(restoreToDraft([m.text], draftNow()));
+      // Another press took it: that one has the text.
+      if (!taken) takeOut();
     } catch (error) {
+      if (error instanceof NotAdmitted) takeOut();
       if ((error as Error).message === "identity_lost") onLogin();
       else
         held.setNotice(

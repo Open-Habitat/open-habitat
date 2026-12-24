@@ -78,6 +78,7 @@ type unsentMessage struct {
 	Seq           uint64           `json:"seq,omitempty"`
 	QuestionReply bool             `json:"question_reply,omitempty"`
 	Question      string           `json:"question,omitempty"` // what an answer answers
+	Calls         []string         `json:"calls,omitempty"`    // the tool calls that may have asked it
 	Delivery      string           `json:"delivery,omitempty"` // an agent message's own choice
 	Choice        *piStartupChoice `json:"choice,omitempty"`
 	Guest         *unsentGuest     `json:"guest,omitempty"`
@@ -457,7 +458,8 @@ func (c *ConversationController) noteUnsentQueued(s *conversation, steering, fol
 
 // consumedLocked names the writes a settled Pi has finished with whatever
 // history shows: seen among its events and no longer in its queue. An abort leaves
-// Pi's queue as it is, and those still wait.
+// Pi's queue as it is, and those still wait. A dialog's answer went to the
+// tool that asked, which has ended.
 func (c *ConversationController) consumedLocked(s *conversation) map[string]bool {
 	out := map[string]bool{}
 	if s.unsent == nil {
@@ -554,6 +556,7 @@ func readUnsentDeliveries(path string, uid int, rec unsentRecord) (unsentDeliver
 				Role    string          `json:"role"`
 				Content json.RawMessage `json:"content"`
 				IsError bool            `json:"isError"`
+				CallID  string          `json:"toolCallId"`
 				Command string          `json:"command"`
 			} `json:"message"`
 		}
@@ -578,7 +581,7 @@ func readUnsentDeliveries(path string, uid int, rec unsentRecord) (unsentDeliver
 			case "bash":
 				shown = e.Message.Role == "bashExecution" && strings.TrimLeft(m.Text, "!") == e.Message.Command && m.Sent.after(start, at)
 			case "answer":
-				shown = e.Message.Role == "toolResult" && !e.Message.IsError && m.Sent.after(start, at)
+				shown = e.Message.Role == "toolResult" && !e.Message.IsError && containsString(m.Calls, e.Message.CallID)
 			default:
 				shown = isText && m.Sent.matches(text) && m.Sent.after(start, at)
 			}
@@ -963,6 +966,14 @@ func (s *conversation) undeliveredView(home string) []map[string]any {
 			view["source"], view["text"] = "schedule", rest
 		}
 		out = append(out, view)
+	}
+	return out
+}
+
+func (s *conversation) runningCalls() []string {
+	var out []string
+	for id := range s.running {
+		out = append(out, id)
 	}
 	return out
 }

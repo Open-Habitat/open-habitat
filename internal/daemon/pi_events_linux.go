@@ -203,6 +203,7 @@ func (c *ConversationController) drain(s *conversation) {
 		var frame struct {
 			Type    string `json:"type"`
 			Aborted bool   `json:"aborted"`
+			CallID  string `json:"toolCallId"`
 			Entry   struct {
 				Type string `json:"type"`
 			} `json:"entry"`
@@ -515,8 +516,16 @@ func (c *ConversationController) drain(s *conversation) {
 			}
 		}
 
+		if frame.Type == "tool_execution_start" && validLiveID(frame.CallID) {
+			if s.running == nil {
+				s.running = map[string]bool{}
+			}
+			s.running[frame.CallID] = true
+		} else if frame.Type == "tool_execution_end" {
+			delete(s.running, frame.CallID)
+		}
 		if frame.Type == "agent_start" || frame.Type == "agent_settled" {
-			s.runAborted = frame.Aborted
+			s.runAborted, s.running = frame.Aborted, nil
 		}
 		if frame.Type == "agent_start" {
 			// A new turn's reply is judged afresh: the agent's section choice
