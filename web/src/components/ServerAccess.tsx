@@ -648,6 +648,7 @@ type Check =
 /** What the host settled for one sent addition, in the administrator's words
  * when it was refused. */
 export type AddOutcome =
+  | { kind: "declined" }
   | { kind: "changed" }
   | { kind: "refused"; text: string }
   | { kind: "uncertain" };
@@ -839,6 +840,10 @@ function AddLogin({
       next[i] = { ...item, kind: "sending" };
       setCheck({ kind: "batch", items: [...next], sending: true });
       const outcome = await onAdd(item.user, restore);
+      if (outcome.kind === "declined") {
+        next[i] = item;
+        break;
+      }
       next[i] =
         outcome.kind === "changed"
           ? { ...item, kind: restore ? "restored" : "added" }
@@ -861,7 +866,7 @@ function AddLogin({
       setCheck({ kind: "teamSending", name: check.name });
       const outcome = await onAddTeam(check.name);
       if (n !== asked.current) return;
-      if (outcome.kind === "changed") {
+      if (outcome.kind === "changed" || outcome.kind === "declined") {
         setRaw("");
         setCheck({ kind: "idle" });
       } else

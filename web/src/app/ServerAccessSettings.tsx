@@ -141,6 +141,7 @@ export function ServerAccessSettings({
       void reload();
       return { kind: "changed" };
     }
+    if (result.kind === "declined") return result;
     if (result.kind === "refused")
       return { kind: "refused", text: accessRefusal(result.code) };
     if (result.kind === "login") return { kind: "refused", text: ended };
@@ -172,6 +173,10 @@ export function ServerAccessSettings({
     if (result.kind === "changed") {
       settle(id, result.entry);
       return { kind: "changed" };
+    }
+    if (result.kind === "declined") {
+      settle(id);
+      return result;
     }
     if (result.kind === "refused" || result.kind === "login") {
       // A 401 is refused before anything is written.

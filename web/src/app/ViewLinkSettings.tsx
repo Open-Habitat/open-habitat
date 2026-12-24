@@ -70,7 +70,7 @@ export function ViewLinkAdministration({ csrf }: { csrf?: string }) {
                     setBusy(l.address_id);
                     setError("");
                     void adminDeleteViewAddress(csrf, l.address_id)
-                      .then(() => load())
+                      .then((changed) => (changed ? load() : undefined))
                       .catch((e: Error) => setError(e.message))
                       .finally(() => setBusy(undefined));
                   }}

@@ -6,6 +6,7 @@ import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { Surface } from "../components/Surface";
 import { formatDate, liveText } from "../i18n";
 import { speechSettingsText } from "../text/speechSettings";
+import { SignInDeclined } from "./adminConfirmation";
 import {
   deleteSiteSpeechKey,
   readSiteSpeechKey,
@@ -352,6 +353,10 @@ export function SpeechKeyAdministration({ csrf }: { csrf?: string }) {
       setEditing(false);
       if (save) setSaved(savedIn(next.site_key?.region));
     } catch (error) {
+      if (error instanceof SignInDeclined) {
+        setEditing(false);
+        return;
+      }
       const why = refusal(error);
       if (why) setProblem(why);
       else {

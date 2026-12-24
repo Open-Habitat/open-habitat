@@ -13,7 +13,11 @@ import { liveText } from "../i18n";
 import { onboardingSettingsText } from "../text/onboardingSettings";
 import type { IntegrationList, ProviderId } from "./integrations";
 import { LazyAjv } from "./lazyAjv";
-import { mutationFetch, writeOutcome } from "./mutations";
+import {
+  adminWriteOutcome,
+  type DeclinedWrite,
+  mutationFetch,
+} from "./mutations";
 import { type NoteSiteInstructions, noteQuestionIds } from "./noteInstruction";
 import { readJSON as bounded } from "./readJSON";
 import type { ServerAIView } from "./serverAI";
@@ -182,6 +186,7 @@ export const readSiteOnboarding = (signal?: AbortSignal) =>
 /** Why a save did not happen, or that it may have: a refusal wrote nothing,
  * an uncertain save must be read back before another attempt. */
 export type SaveResult =
+  | DeclinedWrite
   | { kind: "saved"; config: OnboardingConfig }
   | { kind: "refused"; code: string }
   | { kind: "uncertain" }
@@ -214,17 +219,7 @@ export async function saveServerOnboarding(
   } catch {
     return { kind: "uncertain" };
   }
-  const outcome = await writeOutcome(response);
-  if (outcome.kind === "refused")
-    return { kind: "refused", code: outcome.code };
-  if (outcome.kind !== "ok") return outcome;
-  try {
-    const value = await bounded(outcome.response, replyLimit);
-    if (validServer(value))
-      return { kind: "saved", config: value as OnboardingConfig };
-  } catch {}
-  // Saved by the host's word, but its reply cannot be read: read it again.
-  return { kind: "uncertain" };
+  return savedConfiguration(response);
 }
 
 const validSiteKeySet = serverOnboardingDefinition("site_key_set");
@@ -255,7 +250,11 @@ async function siteKeyWrite(
   } catch {
     return { kind: "uncertain" };
   }
-  const outcome = await writeOutcome(response);
+  return savedConfiguration(response);
+}
+
+async function savedConfiguration(response: Response): Promise<SaveResult> {
+  const outcome = await adminWriteOutcome(response);
   if (outcome.kind === "refused")
     return { kind: "refused", code: outcome.code };
   if (outcome.kind !== "ok") return outcome;
@@ -264,6 +263,7 @@ async function siteKeyWrite(
     if (validServer(value))
       return { kind: "saved", config: value as OnboardingConfig };
   } catch {}
+  // Saved by the host's word, but its reply cannot be read: read it again.
   return { kind: "uncertain" };
 }
 

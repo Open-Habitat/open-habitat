@@ -4,6 +4,7 @@ import {
   hostConfirmations,
   rememberForReturn,
   settleWaiting,
+  signInDeclined,
   takeConfirmationReturn,
   waitingWrite,
 } from "./adminConfirmation";
@@ -49,14 +50,36 @@ describe("an administrator write the gateway holds for a sign-in", () => {
       init,
     );
     await vi.waitFor(() => expect(waitingWrite()).toBeDefined());
-    settleWaiting(true);
+    settleWaiting("confirmed");
     expect((await sent).status).toBe(204);
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch.mock.calls[1]).toEqual(fetch.mock.calls[0]);
     release();
   });
 
-  it("reaches its caller as refused when the person goes back", async () => {
+  it("does not mistake a second refusal after confirmation for Back", async () => {
+    const release = hostConfirmations();
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(refusal())
+      .mockResolvedValueOnce(refusal());
+    vi.stubGlobal("fetch", fetch);
+    try {
+      const sent = mutationFetch(
+        "server.access",
+        "/api/v1/server/access/remove-person",
+        init,
+      );
+      await vi.waitFor(() => expect(waitingWrite()).toBeDefined());
+      settleWaiting("confirmed");
+      expect(signInDeclined(await sent)).toBe(false);
+      expect(fetch).toHaveBeenCalledTimes(2);
+    } finally {
+      release();
+    }
+  });
+
+  it("marks the original refusal as declined when the person goes back", async () => {
     const release = hostConfirmations();
     const fetch = vi.fn().mockResolvedValueOnce(refusal());
     vi.stubGlobal("fetch", fetch);
@@ -66,8 +89,10 @@ describe("an administrator write the gateway holds for a sign-in", () => {
       init,
     );
     await vi.waitFor(() => expect(waitingWrite()).toBeDefined());
-    settleWaiting(false);
-    expect((await sent).status).toBe(403);
+    settleWaiting("declined");
+    const response = await sent;
+    expect(response.status).toBe(403);
+    expect(signInDeclined(response)).toBe(true);
     expect(fetch).toHaveBeenCalledTimes(1);
     release();
   });
@@ -75,10 +100,13 @@ describe("an administrator write the gateway holds for a sign-in", () => {
   it("is not held when nothing can show the sheet, or for another refusal", async () => {
     const fetch = vi.fn().mockResolvedValue(refusal());
     vi.stubGlobal("fetch", fetch);
-    expect(
-      (await mutationFetch("server.access", "/api/v1/server/access/role", init))
-        .status,
-    ).toBe(403);
+    const noSheet = await mutationFetch(
+      "server.access",
+      "/api/v1/server/access/role",
+      init,
+    );
+    expect(noSheet.status).toBe(403);
+    expect(signInDeclined(noSheet)).toBe(false);
     const release = hostConfirmations();
     fetch.mockResolvedValueOnce(
       new Response(
@@ -114,7 +142,7 @@ describe("an administrator write the gateway holds for a sign-in", () => {
       expect((await result).status).toBe(403);
       expect(fetch).toHaveBeenCalledTimes(1);
     } finally {
-      settleWaiting(false);
+      settleWaiting("declined");
       release();
     }
   });
@@ -129,9 +157,9 @@ describe("an administrator write the gateway holds for a sign-in", () => {
       init,
     };
     const first = awaitConfirmation(write);
-    expect(await awaitConfirmation(write)).toBe(false);
-    settleWaiting(true);
-    expect(await first).toBe(true);
+    expect(await awaitConfirmation(write)).toBe("unavailable");
+    settleWaiting("confirmed");
+    expect(await first).toBe("confirmed");
     release();
   });
 });

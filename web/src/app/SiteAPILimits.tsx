@@ -421,7 +421,7 @@ function LimitEditor({
         csrf,
         { signal: controller.signal },
       );
-      if (controller.signal.aborted || (await signInDeclined(response))) return;
+      if (controller.signal.aborted || signInDeclined(response)) return;
       if (!response.ok || !changed(await readJSON(response, 4 * 1024)))
         throw new Error("request not confirmed");
       saved();

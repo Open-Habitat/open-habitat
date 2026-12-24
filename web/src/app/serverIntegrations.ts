@@ -4,7 +4,11 @@ import { liveText } from "../i18n";
 import { serverIntegrationsText } from "../text/serverIntegrations";
 import type { Level, ProviderId } from "./integrations";
 import { LazyAjv } from "./lazyAjv";
-import { mutationFetch, writeOutcome } from "./mutations";
+import {
+  adminWriteOutcome,
+  type DeclinedWrite,
+  mutationFetch,
+} from "./mutations";
 import { readJSON as bounded } from "./readJSON";
 
 const txt = liveText(serverIntegrationsText);
@@ -90,6 +94,7 @@ export type IntegrationApps = {
 export type AppFields = Record<string, string>;
 
 export type AppChange =
+  | DeclinedWrite
   | { kind: "changed"; view: IntegrationApps }
   | { kind: "refused"; code: string }
   | { kind: "uncertain" }
@@ -176,7 +181,7 @@ export async function changeIntegrationTenant(
 }
 
 async function changed(response: Response): Promise<AppChange> {
-  const outcome = await writeOutcome(response);
+  const outcome = await adminWriteOutcome(response);
   if (outcome.kind === "refused")
     return { kind: "refused", code: outcome.code };
   if (outcome.kind !== "ok") return outcome;

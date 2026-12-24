@@ -4,7 +4,7 @@ import { Button, TextField } from "../components/Primitives";
 import { InlineNotice } from "../components/Status";
 import { formatDate, useText } from "../i18n";
 import { inviteText } from "../text/serverInvites";
-import { signInDeclined } from "./adminConfirmation";
+import { SignInDeclined, signInDeclined } from "./adminConfirmation";
 import { LazyAjv } from "./lazyAjv";
 import { mutationFetch } from "./mutations";
 import { readJSON } from "./readJSON";
@@ -44,7 +44,7 @@ async function request<T>(
           },
           body: JSON.stringify(body),
         });
-  if (await signInDeclined(response)) throw new Error("declined");
+  if (signInDeclined(response)) throw new SignInDeclined();
   const data = await readJSON(response, 32768);
   if (!response.ok) {
     const problem = data as { error?: { code?: string } };
@@ -84,10 +84,7 @@ export function ServerInvites({ csrf }: { csrf?: string }) {
     try {
       await work();
     } catch (e) {
-      if (
-        !controller.current?.signal.aborted &&
-        !(e instanceof Error && e.message === "declined")
-      )
+      if (!controller.current?.signal.aborted && !(e instanceof SignInDeclined))
         setProblem(
           e instanceof Error && e.message === "invite_full"
             ? "invite_full"

@@ -3,7 +3,12 @@ import accessSchema from "../../../contracts/v1/server-access.schema.json";
 import { liveText } from "../i18n";
 import { serverAccessText } from "../text/serverAccess";
 import { LazyAjv } from "./lazyAjv";
-import { mutationFetch, writeOutcome } from "./mutations";
+import {
+  adminWriteOutcome,
+  type DeclinedWrite,
+  mutationFetch,
+  writeOutcome,
+} from "./mutations";
 import { readJSON as bounded } from "./readJSON";
 
 const txt = liveText(serverAccessText);
@@ -148,11 +153,13 @@ export type LookupResult =
   | { kind: "refused"; code: string }
   | { kind: "unavailable" };
 export type ChangeResult =
+  | DeclinedWrite
   | { kind: "changed"; entry: AccessEntry }
   | { kind: "refused"; code: string }
   | { kind: "uncertain" }
   | { kind: "login" };
 export type TeamsResult =
+  | DeclinedWrite
   | { kind: "changed"; teams: AccessTeam[] }
   | { kind: "refused"; code: string }
   | { kind: "uncertain" }
@@ -267,7 +274,7 @@ export async function changeAccess(
   } catch {
     return { kind: "uncertain" };
   }
-  const outcome = await writeOutcome(response);
+  const outcome = await adminWriteOutcome(response);
   if (outcome.kind === "refused")
     return { kind: "refused", code: outcome.code };
   if (outcome.kind !== "ok") return outcome;
@@ -297,7 +304,7 @@ export async function changeTeams(
   } catch {
     return { kind: "uncertain" };
   }
-  const outcome = await writeOutcome(response);
+  const outcome = await adminWriteOutcome(response);
   if (outcome.kind === "refused")
     return { kind: "refused", code: outcome.code };
   if (outcome.kind !== "ok") return outcome;

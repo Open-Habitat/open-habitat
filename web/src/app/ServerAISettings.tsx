@@ -47,7 +47,10 @@ export function ServerAISettingsCard({ csrf }: { csrf?: string }) {
     setStatus("saving");
     try {
       const answer = await saveServerAI(csrf, draft);
-      if (answer.kind === "refused") {
+      if (answer.kind === "declined") {
+        setDraft(saved);
+        setStatus("editing");
+      } else if (answer.kind === "refused") {
         setStatus(
           answer.code === "onboarding_world_conflict" ? "conflict" : "refused",
         );

@@ -3,6 +3,7 @@ import {
   type LanguageChoice,
   setServerLanguage,
 } from "../i18n";
+import { signInDeclined } from "./adminConfirmation";
 import { mutationFetch } from "./mutations";
 export type ServerInfo = {
   version?: string;
@@ -99,7 +100,7 @@ export async function changeAdministration(
     | { name: string }
     | { default_limit_bytes: number }
     | { default_language: LanguageChoice },
-): Promise<void> {
+): Promise<boolean> {
   const r = await mutationFetch(
     "server.administration",
     "/api/v1/server/administration",
@@ -114,9 +115,11 @@ export async function changeAdministration(
       body: JSON.stringify(change),
     },
   );
+  if (signInDeclined(r)) return false;
   if (!r.ok) throw new Error("Change could not be saved");
   // This browser follows a new server default at once; others on their
   // next load.
   if ("default_language" in change) setServerLanguage(change.default_language);
   serverInformationChanges.dispatchEvent(new Event("change"));
+  return true;
 }

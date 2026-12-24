@@ -348,11 +348,18 @@ export function OnboardingAdministration({
         } else flush();
         return;
       }
-      if (result.kind === "refused" && result.code !== "version_conflict") {
+      if (
+        result.kind === "declined" ||
+        (result.kind === "refused" && result.code !== "version_conflict")
+      ) {
         // Nothing was written: the page shows the host's version again.
         latest.current = documentOf(from);
         setDoc(latest.current);
-        setSave({ kind: "refused", text: refusalText(result.code) });
+        setSave(
+          result.kind === "declined"
+            ? { kind: "idle" }
+            : { kind: "refused", text: refusalText(result.code) },
+        );
         return;
       }
       stopped.current = true;
@@ -388,6 +395,10 @@ export function OnboardingAdministration({
       writing.current = false;
       keyWriting.current = false;
       setKeyBusy(false);
+      if (result.kind === "declined") {
+        setSave({ kind: "idle" });
+        return false;
+      }
       if (result.kind === "saved") {
         adopt(result.config);
         setSave({ kind: "saved" });

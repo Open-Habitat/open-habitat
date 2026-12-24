@@ -87,15 +87,17 @@ function GeneralSettings({
   // so trying again needs no reload first.
   const saveName = async (name: string) => {
     if (!csrf) throw new Error("unavailable");
-    await changeAdministration(csrf, { name });
+    if (!(await changeAdministration(csrf, { name }))) return false;
     await reload().catch(() => {});
+    return true;
   };
   const saveLanguage = async (language: LanguageChoice) => {
     if (!csrf || languageSaving) return;
     setLanguageSaving(true);
     setLanguageError(false);
     try {
-      await changeAdministration(csrf, { default_language: language });
+      if (!(await changeAdministration(csrf, { default_language: language })))
+        return;
       await reload().catch(() => {});
     } catch {
       setLanguageError(true);

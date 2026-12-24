@@ -1,3 +1,4 @@
+import { signInDeclined } from "./adminConfirmation";
 import { mutationFetch } from "./mutations";
 
 // Limits on conversations working at once (live-conversation-limit-admin).
@@ -121,7 +122,7 @@ export async function changeLiveLimit(
   csrf: string,
   person: string | undefined,
   value: number | null,
-): Promise<LimitChange> {
+): Promise<LimitChange | undefined> {
   let r: Response;
   try {
     r = await mutationFetch(
@@ -143,6 +144,7 @@ export async function changeLiveLimit(
   } catch {
     return { ok: false, uncertain: true };
   }
+  if (signInDeclined(r)) return;
   if (!r.ok) return { ok: false, uncertain: r.status >= 500 };
   const v: unknown = await r.json().catch(() => undefined);
   return validLiveLimits(v)

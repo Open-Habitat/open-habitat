@@ -1,4 +1,5 @@
 import { formatNumber } from "../i18n";
+import { signInDeclined } from "./adminConfirmation";
 import { mutationFetch } from "./mutations";
 export type Quota = { usage_bytes: number; limit_bytes: number };
 export type Disk = { capacity_bytes: number; free_bytes: number };
@@ -139,7 +140,7 @@ export async function changeStorage(
   csrf: string,
   subject: string,
   limit: number,
-): Promise<void> {
+): Promise<boolean> {
   const r = await mutationFetch("server.storage", "/api/v1/server/storage", {
     method: "PUT",
     credentials: "same-origin",
@@ -147,8 +148,10 @@ export async function changeStorage(
     headers: { "Content-Type": "application/json", "X-Agent-Host-CSRF": csrf },
     body: JSON.stringify({ subject, limit_bytes: limit }),
   });
+  if (signInDeclined(r)) return false;
   if (!r.ok) throw new Error("Storage change unavailable");
   storageAdministrationChanges.dispatchEvent(new Event("change"));
+  return true;
 }
 /** Fires after a confirmed limit change, so the bell rereads overcommit. */
 export const storageAdministrationChanges = new EventTarget();

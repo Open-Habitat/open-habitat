@@ -171,7 +171,7 @@ export function GiveDialog({
   targets: JoinedPerson[];
   siteKey: SiteKey;
   check: (p: JoinedPerson) => Promise<CopyCheck>;
-  give: (p: JoinedPerson) => Promise<GiveOutcome>;
+  give: (p: JoinedPerson) => Promise<GiveOutcome | undefined>;
   onClose: (changed: boolean) => void;
 }) {
   const first = targets.length === 1 ? targets[0] : undefined;
@@ -210,8 +210,13 @@ export function GiveDialog({
   // One write at a time, in order; nothing is retried.
   const confirm = async () => {
     setPhase("writing");
-    for (const p of picked) {
+    for (const [i, p] of picked.entries()) {
       const o = await give(p);
+      if (o === undefined) {
+        if (i === 0) onClose(false);
+        else setPhase("done");
+        return;
+      }
       setOutcomes((x) => ({ ...x, [p.id]: o }));
     }
     setPhase("done");

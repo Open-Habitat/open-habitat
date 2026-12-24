@@ -1,6 +1,7 @@
 import schema from "../../../contracts/v1/site-text.schema.json";
+import { signInDeclined } from "./adminConfirmation";
 import { LazyAjv } from "./lazyAjv";
-import { jsonWrite } from "./mutations";
+import { type DeclinedWrite, jsonWrite } from "./mutations";
 import { readJSON } from "./readJSON";
 
 export type SiteTextView = {
@@ -50,6 +51,7 @@ export async function readSiteText(
 }
 
 export type SiteTextResult =
+  | DeclinedWrite
   | { kind: "saved"; view: SiteTextView }
   | { kind: "conflict" | "unavailable" };
 
@@ -67,6 +69,7 @@ export async function writeSiteText(
       csrf,
       { method: ack ? "POST" : "PUT" },
     );
+    if (signInDeclined(response)) return { kind: "declined" };
     if (response.status === 409) return { kind: "conflict" };
     const next = await viewOf(response, view.web_identity_id);
     if (ack && !next.acknowledged_at) return { kind: "unavailable" };

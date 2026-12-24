@@ -111,6 +111,7 @@ export function SiteKeyAdministration({ csrf }: { csrf?: string }) {
     const result = await write(csrf);
     writing.current = false;
     setBusy(false);
+    if (result.kind === "declined") return false;
     if (result.kind === "saved") {
       setLoaded({
         siteKey: result.config.site_key,
@@ -274,9 +275,9 @@ export function SiteKeyAdministration({ csrf }: { csrf?: string }) {
             const c = await checkCopy(csrf, p.id);
             return typeof c === "string" ? c : "unknown";
           }}
-          give={async (p): Promise<GiveOutcome> => {
+          give={async (p): Promise<GiveOutcome | undefined> => {
             const o = await giveCopy(csrf, p.id, siteKey);
-            return typeof o === "string" ? o : "not_reached";
+            return o === undefined || typeof o === "string" ? o : "not_reached";
           }}
           onClose={(changed) => {
             setGiving(undefined);

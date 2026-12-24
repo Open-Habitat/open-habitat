@@ -64,7 +64,10 @@ export function ServerStorage({ csrf }: { csrf?: string }) {
       const text = textNow(serverStorageText);
       if (!key) {
         try {
-          await changeAdministration(csrf, { default_limit_bytes: limit });
+          if (
+            !(await changeAdministration(csrf, { default_limit_bytes: limit }))
+          )
+            return;
         } catch {
           setProblem(text.defaultUncertain);
         }
@@ -72,7 +75,7 @@ export function ServerStorage({ csrf }: { csrf?: string }) {
         return;
       }
       try {
-        await changeStorage(csrf, key, limit);
+        if (!(await changeStorage(csrf, key, limit))) return;
         await reloadStorage();
       } catch {
         // The outcome is unknown: no figure is shown until the next read.

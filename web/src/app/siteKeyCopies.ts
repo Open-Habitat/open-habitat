@@ -1,4 +1,8 @@
-import { mutationFetch, writeOutcome } from "./mutations";
+import {
+  adminWriteOutcome,
+  type DeclinedWrite,
+  mutationFetch,
+} from "./mutations";
 import {
   type KeyProvider,
   type SiteKey,
@@ -71,6 +75,7 @@ async function post(
   verb: "check" | "seed",
   body: object,
 ): Promise<
+  | DeclinedWrite
   | { kind: "ok"; value: unknown }
   | { kind: "refused"; code: string }
   | { kind: "uncertain" }
@@ -94,9 +99,10 @@ async function post(
   } catch {
     return { kind: "uncertain" };
   }
-  const outcome = await writeOutcome(response);
+  const outcome = await adminWriteOutcome(response);
   if (outcome.kind === "refused")
     return { kind: "refused", code: outcome.code };
+  if (outcome.kind === "declined") return outcome;
   if (outcome.kind !== "ok") return { kind: "uncertain" };
   try {
     return { kind: "ok", value: await bounded(outcome.response, 4096) };
@@ -124,7 +130,7 @@ export async function giveCopy(
   csrf: string,
   subject: string,
   key: SiteKey,
-): Promise<GiveOutcome | { refused: string }> {
+): Promise<GiveOutcome | { refused: string } | undefined> {
   const r = await post(csrf, "seed", {
     subject,
     provider: key.provider,
@@ -132,6 +138,7 @@ export async function giveCopy(
     set_at: key.set_at,
   });
   if (r.kind === "refused") return { refused: r.code };
+  if (r.kind === "declined") return;
   if (r.kind === "ok" && validSeed(r.value))
     return (r.value as { outcome: GiveOutcome }).outcome;
   return "unknown";

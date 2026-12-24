@@ -1,14 +1,15 @@
 ---
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-24
 type: bug
-status: untriaged
+status: in-progress
 priority: normal
 provenance: other
 provenance_detail: Found while fixing passkey-cancel-not-failure
 source_ref: taskfleet:01majcavqqhhncdx5g4qazbkr9/follow-up:declined-sign-in
 originating_run: 01majcavqqhhncdx5g4qazbkr9
 originating_run_kind: spinoff
+preparation: ready
 ---
 
 # Other administrator pages still report a declined sign-in as a failed or uncertain change

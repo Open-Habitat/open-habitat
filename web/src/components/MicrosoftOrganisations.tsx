@@ -619,6 +619,7 @@ export function MicrosoftOrganisationsDialog({
                 setOutcome(undefined);
                 void onSet(tenant, label).then((r) => {
                   setBusy(false);
+                  if (r.kind === "declined") return toList();
                   const problem = settle(r);
                   if (problem) setOutcome(problem);
                   else {
@@ -649,6 +650,7 @@ export function MicrosoftOrganisationsDialog({
                 const name = organisationName(current);
                 void onRemove(current.tenant_id).then((r) => {
                   setBusy(false);
+                  if (r.kind === "declined") return toList();
                   const problem = settle(r);
                   if (problem) setOutcome(problem);
                   else toList({ kind: "done", text: txt.removed(name) });

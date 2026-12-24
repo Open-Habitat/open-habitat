@@ -1,5 +1,6 @@
 import serverSchema from "../../../contracts/v1/server-search-key.schema.json";
 import schema from "../../../contracts/v1/web-search-key.schema.json";
+import { SignInDeclined, signInDeclined } from "./adminConfirmation";
 import { LazyAjv } from "./lazyAjv";
 import { hostRequest, jsonWrite, mutationFetch } from "./mutations";
 import { boundedJSON, errorCode } from "./speech";
@@ -120,6 +121,7 @@ export async function removeWebSearchKey(csrf: string) {
 }
 
 async function siteReply(response: Response): Promise<SiteSearchKey> {
+  if (signInDeclined(response)) throw new SignInDeclined();
   if (!response.ok) throw Error((await errorCode(response)) || "unavailable");
   const data = await boundedJSON(response);
   if (!validSiteKey(data)) throw Error("contract");

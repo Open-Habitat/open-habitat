@@ -122,7 +122,7 @@ export function ServerIntegrationsSettings({ csrf }: { csrf?: string }) {
       setApps(result.view);
       // In use is the daemon's word, read after the broker's.
       await readCatalog();
-    } else if (!fields)
+    } else if (!fields && result.kind !== "declined")
       setProblem({
         provider,
         text:

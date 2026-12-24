@@ -2,7 +2,12 @@ import { useSyncExternalStore } from "react";
 import { liveText } from "../i18n";
 import { largeContentText } from "../text/largeContent";
 import { refusalsText } from "../text/refusals";
-import { awaitConfirmation, confirmRefusal } from "./adminConfirmation";
+import {
+  awaitConfirmation,
+  confirmRefusal,
+  markSignInDeclined,
+  signInDeclined,
+} from "./adminConfirmation";
 
 const txt = liveText(refusalsText);
 const largeText = liveText(largeContentText);
@@ -163,8 +168,15 @@ export async function mutationFetch(
   if (command === "antigravity.login") return response;
   const refusal = await confirmRefusal(response);
   if (!refusal) return response;
-  const confirmed = await awaitConfirmation({ ...refusal, command, url, init });
-  return confirmed ? fetch(url, init) : response;
+  const confirmation = await awaitConfirmation({
+    ...refusal,
+    command,
+    url,
+    init,
+  });
+  if (confirmation === "confirmed") return fetch(url, init);
+  if (confirmation === "declined") markSignInDeclined(response);
+  return response;
 }
 
 /** File bodies need XHR for upload progress; keep writes in this layer. */
@@ -374,6 +386,17 @@ export async function writeOutcome(
         };
   }
   return { kind: "uncertain" };
+}
+
+export type DeclinedWrite = { kind: "declined" };
+
+/** An administrator page also needs to distinguish Back from failure. */
+export function adminWriteOutcome(
+  response: Response | undefined,
+): Promise<WriteOutcome | DeclinedWrite> {
+  return response && signInDeclined(response)
+    ? Promise.resolve({ kind: "declined" })
+    : writeOutcome(response);
 }
 
 /** The per-person limit counts only conversations that are doing something;

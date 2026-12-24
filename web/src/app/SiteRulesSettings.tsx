@@ -169,6 +169,7 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
     const result = await saveRule(change, csrf);
     setSaving(false);
     setChange(undefined);
+    if (result.kind === "declined") return;
     if (result.kind === "ok") {
       setList(result.data);
       setNotice("saved");

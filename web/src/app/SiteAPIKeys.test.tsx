@@ -1,5 +1,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import {
+  hostConfirmations,
+  settleWaiting,
+  waitingWrite,
+} from "./adminConfirmation";
 import { SiteAPIKeys } from "./SiteAPIKeys";
 
 afterEach(() => vi.restoreAllMocks());
@@ -59,13 +64,20 @@ it.each([
 });
 
 it("reports nothing when the person goes back from the sign-in", async () => {
-  await sendTest(() =>
-    refusal("reauthentication_required", 403, {
-      sign_in: "passkey",
-      purpose: "/api/v1/server/site-api-keys/test",
-    }),
-  );
-  const again = screen.getByTestId("site-api-key-test");
-  await waitFor(() => expect(again).toHaveProperty("disabled", false));
-  expect(screen.queryByTestId("site-api-key-error")).toBeNull();
+  const release = hostConfirmations();
+  try {
+    await sendTest(() =>
+      refusal("reauthentication_required", 403, {
+        sign_in: "passkey",
+        purpose: "/api/v1/server/site-api-keys/test",
+      }),
+    );
+    await waitFor(() => expect(waitingWrite()).toBeDefined());
+    settleWaiting("declined");
+    const again = screen.getByTestId("site-api-key-test");
+    await waitFor(() => expect(again).toHaveProperty("disabled", false));
+    expect(screen.queryByTestId("site-api-key-error")).toBeNull();
+  } finally {
+    release();
+  }
 });

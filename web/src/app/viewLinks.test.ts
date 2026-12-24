@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  hostConfirmations,
+  settleWaiting,
+  waitingWrite,
+} from "./adminConfirmation";
+import {
   addressItem,
   adminDeleteViewAddress,
   ensureViewAddress,
@@ -300,9 +305,15 @@ describe("an administrator's removal of an address", () => {
       sign_in: "passkey",
       purpose: "/api/v1/server/view-publications/delete",
     });
-    await expect(
-      adminDeleteViewAddress("csrf", `a${"b".repeat(26)}`),
-    ).resolves.toBeUndefined();
+    const release = hostConfirmations();
+    try {
+      const deletion = adminDeleteViewAddress("csrf", `a${"b".repeat(26)}`);
+      await vi.waitFor(() => expect(waitingWrite()).toBeDefined());
+      settleWaiting("declined");
+      await expect(deletion).resolves.toBe(false);
+    } finally {
+      release();
+    }
   });
   it("still reports a refusal", async () => {
     answer("admin_required", 403);

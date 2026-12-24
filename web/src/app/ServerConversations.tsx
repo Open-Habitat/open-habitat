@@ -42,6 +42,7 @@ export function ServerConversations({ csrf }: { csrf?: string }) {
       if (!csrf) return;
       setProblem("");
       const outcome = await changeLiveLimit(csrf, key || undefined, value);
+      if (!outcome) return;
       if (outcome.ok) {
         setView(outcome.view);
         return;

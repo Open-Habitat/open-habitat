@@ -1,5 +1,6 @@
 import serverSchema from "../../../contracts/v1/server-speech-key.schema.json";
 import schema from "../../../contracts/v1/speech.schema.json";
+import { SignInDeclined, signInDeclined } from "./adminConfirmation";
 import { LazyAjv } from "./lazyAjv";
 import { hostRequest, jsonWrite, mutationFetch } from "./mutations";
 
@@ -191,6 +192,7 @@ export async function removeSpeechKey(csrf: string) {
 }
 
 async function siteReply(response: Response): Promise<SiteSpeechKey> {
+  if (signInDeclined(response)) throw new SignInDeclined();
   if (!response.ok) throw Error((await errorCode(response)) || "unavailable");
   const data = await boundedJSON(response);
   if (!validSiteKey(data)) throw Error("contract");

@@ -73,6 +73,33 @@ local(
   },
 );
 
+local(
+  "Back drops a server name edit without a failure or a save",
+  async ({ page }) => {
+    await owner(page);
+    await page.goto("/settings/server");
+    const name = page.getByTestId("server-name-input");
+    await expect(name).toBeVisible();
+    const original = await name.inputValue();
+    await stale(page, host);
+    await name.fill("Synthetic demonstration server");
+    await name.press("Enter");
+    const sheet = page.getByTestId("confirm-sheet");
+    await expect(sheet).toBeVisible();
+    await sheet.getByTestId("confirm-back").click();
+    await expect(sheet).toHaveCount(0);
+    await expect(name).toHaveValue(original);
+    await expect(page.getByTestId("inline-setting-status")).toHaveAttribute(
+      "data-state",
+      "idle",
+    );
+    const data = await (
+      await page.request.get("/api/v1/server/administration")
+    ).json();
+    expect(data.name).toBe(original);
+  },
+);
+
 for (const width of [1440, 390]) {
   local(
     `an invitation waits for the passkey and is made after it at ${width}px`,

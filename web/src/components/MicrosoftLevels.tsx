@@ -1627,6 +1627,7 @@ function Walk({
       }
       if (needsList) {
         const listedNow = await onTenant(owner.toLowerCase(), org.trim());
+        if (listedNow.kind === "declined") return;
         if (listedNow.kind === "uncertain") {
           setState((x) => ({
             ...x,
@@ -2219,7 +2220,7 @@ export function MicrosoftLevelsDialog({
       return "saved" as const;
     }
     if (result.kind === "refused") return appRefusal(result.code);
-    // Uncertain: the page's row says so and offers a refresh.
+    // For an uncertain write the row says so; Back closes without a notice.
     close();
     return false as const;
   };

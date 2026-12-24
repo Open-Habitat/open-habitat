@@ -10,6 +10,7 @@ import { StatusMark } from "../components/Status";
 import { Surface } from "../components/Surface";
 import { formatDate, liveText } from "../i18n";
 import { webSearchText } from "../text/webSearch";
+import { SignInDeclined } from "./adminConfirmation";
 import { usePiModels } from "./PiModels";
 import {
   backendName,
@@ -297,6 +298,7 @@ export function SiteSearchRows({ csrf }: { csrf?: string }) {
       if (next.site_key && !next.given) setProblem("notGiven");
       return undefined;
     } catch (error) {
+      if (error instanceof SignInDeclined) return undefined;
       const why = refusal(error);
       if (why) return why;
       setProblem("uncertain");
@@ -311,7 +313,8 @@ export function SiteSearchRows({ csrf }: { csrf?: string }) {
     try {
       setState(await deleteSiteSearchKey(csrf));
       setNote(txt.siteRemoved);
-    } catch {
+    } catch (error) {
+      if (error instanceof SignInDeclined) return;
       setProblem("uncertain");
       load();
     }

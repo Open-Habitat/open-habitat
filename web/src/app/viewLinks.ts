@@ -13,7 +13,7 @@ import addressSchema from "../../../contracts/v1/view-address.schema.json";
 import { formatDate, liveText } from "../i18n";
 import { viewLinksText } from "../text/viewLinks";
 import { LazyAjv } from "./lazyAjv";
-import { jsonWrite, writeOutcome } from "./mutations";
+import { adminWriteOutcome, jsonWrite, writeOutcome } from "./mutations";
 import { readJSON } from "./readJSON";
 
 const txt = liveText(viewLinksText);
@@ -640,23 +640,19 @@ export async function adminViewPublications(
 export async function adminDeleteViewAddress(
   csrf: string,
   addressId: string,
-): Promise<void> {
+): Promise<boolean> {
   const response = await jsonWrite(
     "server.view_address",
     "/api/v1/server/view-publications/delete",
     { address_id: addressId },
     csrf,
   ).catch(() => undefined);
-  const outcome = await writeOutcome(response);
-  if (outcome.kind === "ok") return;
-  // Gone already, or the person went back from the sign-in it asked for.
-  if (
-    outcome.kind === "refused" &&
-    ["view_address_not_found", "reauthentication_required"].includes(
-      outcome.code,
-    )
-  )
-    return;
+  const outcome = await adminWriteOutcome(response);
+  if (outcome.kind === "declined") return false;
+  if (outcome.kind === "ok") return true;
+  // Gone already.
+  if (outcome.kind === "refused" && outcome.code === "view_address_not_found")
+    return true;
   throw new Error(txt.removeFailed);
 }
 

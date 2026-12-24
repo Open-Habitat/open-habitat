@@ -82,7 +82,10 @@ export function useSiteTextEditor(
     const result = await writeSiteText(base, csrf, draft.trim());
     if (signal.aborted) return;
     locked.current = false;
-    if (result.kind === "saved") {
+    if (result.kind === "declined") {
+      setDraft(base.text);
+      setStatus("ready");
+    } else if (result.kind === "saved") {
       setLoaded({ csrf, view: result.view });
       setDraft(result.view.text);
       setStatus("saved");

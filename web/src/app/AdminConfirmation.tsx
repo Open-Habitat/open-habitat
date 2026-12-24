@@ -17,6 +17,7 @@ import {
   type ReturnedWrite,
   rememberForReturn,
   settleWaiting,
+  signInDeclined,
   takeConfirmationReturn,
   useWaitingWrite,
 } from "./adminConfirmation";
@@ -62,8 +63,8 @@ export function AdminConfirmation({
         purpose={waiting.purpose}
         profile={profile}
         csrf={csrf}
-        onConfirmed={() => settleWaiting(true)}
-        onCancel={() => settleWaiting(false)}
+        onConfirmed={() => settleWaiting("confirmed")}
+        onCancel={() => settleWaiting("declined")}
         onProvider={() => leaveForProvider(waiting)}
       />
     );
@@ -345,6 +346,7 @@ function ReturnedChange({
       body: write.body,
     })
       .then((response) => {
+        if (signInDeclined(response)) return onClose();
         if (response.ok) {
           // The page shows the change as it reads it again.
           window.location.reload();

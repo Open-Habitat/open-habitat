@@ -20,7 +20,8 @@ export type PendingWrite = ConfirmRefusal & {
   init: RequestInit;
 };
 
-type Waiting = PendingWrite & { settle: (confirmed: boolean) => void };
+type Confirmation = "confirmed" | "declined" | "unavailable";
+type Waiting = PendingWrite & { settle: (outcome: Confirmation) => void };
 
 let waiting: Waiting | undefined;
 let hosts = 0;
@@ -34,7 +35,7 @@ export function hostConfirmations(): () => void {
   hosts++;
   return () => {
     hosts--;
-    if (hosts === 0 && waiting) settleWaiting(false);
+    if (hosts === 0 && waiting) settleWaiting("unavailable");
   };
 }
 
@@ -50,11 +51,11 @@ export function useWaitingWrite(): PendingWrite | undefined {
   }, waitingWrite);
 }
 
-export function settleWaiting(confirmed: boolean) {
+export function settleWaiting(outcome: Confirmation) {
   const w = waiting;
   waiting = undefined;
   emit();
-  w?.settle(confirmed);
+  w?.settle(outcome);
 }
 
 /** The refusal in a 403, or nothing when it is another refusal. */
@@ -85,17 +86,24 @@ export async function confirmRefusal(
   }
 }
 
-/** Whether this answer is the write the person chose not to confirm: they
- * closed the sheet, nothing was written and nothing failed, so the page has
- * nothing to report. */
-export const signInDeclined = async (response: Response) =>
-  (await confirmRefusal(response)) !== undefined;
+const declinedReplies = new WeakSet<Response>();
 
-/** Waits for the person to sign in; true when the write may go again. One
- * write waits at a time: a second one while the sheet is up is refused as
- * the gateway refused it. */
-export function awaitConfirmation(write: PendingWrite): Promise<boolean> {
-  if (hosts === 0 || waiting) return Promise.resolve(false);
+export function markSignInDeclined(response: Response) {
+  declinedReplies.add(response);
+}
+
+/** A refusal marked by the local sheet, not a refusal from an unavailable
+ * sheet or a second refusal after the write was sent again. */
+export const signInDeclined = (response: Response) =>
+  declinedReplies.has(response);
+
+/** For write helpers that return a decoded value or throw. */
+export class SignInDeclined extends Error {}
+
+/** One write waits at a time. If the sheet cannot take this write, the
+ * gateway's refusal stands; that is not the person's choice to go Back. */
+export function awaitConfirmation(write: PendingWrite): Promise<Confirmation> {
+  if (hosts === 0 || waiting) return Promise.resolve("unavailable");
   return new Promise((settle) => {
     waiting = { ...write, settle };
     emit();

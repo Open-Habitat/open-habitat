@@ -2,7 +2,7 @@ import modelsSchema from "../../../contracts/v1/pi-models.schema.json";
 import schema from "../../../contracts/v1/server-ai-settings.schema.json";
 import type { RegisteredModelRoute } from "../components/modelRoutes";
 import { LazyAjv } from "./lazyAjv";
-import { mutationFetch, writeOutcome } from "./mutations";
+import { adminWriteOutcome, mutationFetch } from "./mutations";
 import { readJSON } from "./readJSON";
 
 export type ServerAISettings = {
@@ -41,7 +41,7 @@ export async function saveServerAI(
   csrf: string,
   { region, world }: ServerAISettings,
 ) {
-  const outcome = await writeOutcome(
+  const outcome = await adminWriteOutcome(
     await mutationFetch("server.ai-settings", path, {
       method: "PUT",
       credentials: "same-origin",
@@ -53,7 +53,7 @@ export async function saveServerAI(
       body: JSON.stringify({ region, world }),
     }),
   );
-  if (outcome.kind === "refused") return outcome;
+  if (outcome.kind === "refused" || outcome.kind === "declined") return outcome;
   if (outcome.kind !== "ok") throw Error("Unknown settings outcome");
   return { kind: "saved" as const, data: await view(outcome.response) };
 }

@@ -1,6 +1,7 @@
 import schema from "../../../contracts/v1/site-rules.schema.json";
+import { signInDeclined } from "./adminConfirmation";
 import { LazyAjv } from "./lazyAjv";
-import { jsonWrite, writeOutcome } from "./mutations";
+import { type DeclinedWrite, jsonWrite, writeOutcome } from "./mutations";
 import { readJSON } from "./readJSON";
 import { errorCode } from "./speech";
 
@@ -156,11 +157,12 @@ export async function previewRule(
 export async function saveRule(
   change: RuleChange,
   csrf: string,
-): Promise<RuleResult<RuleList>> {
+): Promise<RuleResult<RuleList> | DeclinedWrite> {
   try {
     const response = await jsonWrite("server.site_rule", path, change, csrf, {
       method: change.value === undefined ? "DELETE" : "PUT",
     });
+    if (signInDeclined(response)) return { kind: "declined" };
     if (response.status === 409) return await refusedRule(response);
     return { kind: "ok", data: await list(response) };
   } catch {

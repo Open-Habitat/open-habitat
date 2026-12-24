@@ -215,7 +215,7 @@ export function SiteAPIKeys({
         setProblem("needTest");
         return;
       }
-      if (await signInDeclined(response)) return;
+      if (signInDeclined(response)) return;
       if (!response.ok) {
         const outcome = await writeOutcome(response);
         if (controller.signal.aborted) return;
