@@ -3,7 +3,7 @@ created: 2026-12-13
 updated: 2026-12-24
 type: feature
 reporter: conductor
-status: in-progress
+status: testing
 priority: normal
 provenance: other
 provenance_detail: interactive-only-model-routes implementation part
