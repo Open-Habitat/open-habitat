@@ -26,6 +26,7 @@ export function EditorSettingsControl({
   onReload?: () => void;
 }) {
   const available = server === "running" || server === "stopped";
+  const paused = server === "site_off" && choice === "vscode";
   const reason =
     server === "site_off" || server === "rules_unavailable"
       ? editor[server]
@@ -42,7 +43,12 @@ export function EditorSettingsControl({
       <div className="s-row" data-settings-row="editor" tabIndex={-1}>
         <div className="s-lbl">
           <strong>{txt.label}</strong>
-          <span className="s-desc">{reason ?? txt.phone}</span>
+          <span
+            className="s-desc"
+            data-testid={paused ? "editor-vscode-paused" : undefined}
+          >
+            {reason ?? txt.phone}
+          </span>
           {available && builtinExtensions && (
             <span className="s-desc" data-testid="editor-builtin-extensions">
               {txt.builtinExtensions}
@@ -56,8 +62,14 @@ export function EditorSettingsControl({
             label={txt.desktop}
             options={[
               { id: "codemirror6", label: "CodeMirror 6" },
-              ...(available
-                ? [{ id: "vscode" as const, label: "VS Code" }]
+              ...(available || paused
+                ? [
+                    {
+                      id: "vscode" as const,
+                      label: "VS Code",
+                      isDisabled: paused,
+                    },
+                  ]
                 : []),
             ]}
             value={choice}

@@ -119,6 +119,12 @@ test("@site-tool-rules the editor closes for the site rule and keeps the disconn
   await page.bringToFront();
   await expect(workbench).toBeHidden();
   expect(await original?.evaluate((el) => el.isConnected)).toBe(true);
+  await openHeaderPanel(page, "toggle-editor");
+  await expect(page.getByTestId("editor-rule-fallback")).toBeVisible();
+  await expect(workbench).toBeHidden();
+  expect(await original?.evaluate((el) => el.isConnected)).toBe(true);
+  await expect(page.getByTestId("editor-file-picker")).toBeVisible();
+  await page.keyboard.press("Escape");
   await editor.getByTestId("rule-reset").click();
   await editor.getByTestId("rule-save").click();
   await expect(editor.getByTestId("segment-true")).toHaveAttribute(
@@ -126,6 +132,10 @@ test("@site-tool-rules the editor closes for the site rule and keeps the disconn
     "true",
   );
   await page.bringToFront();
+  await expect(page.getByTestId("editor-rule-fallback")).toHaveCount(0, {
+    timeout: 15_000,
+  });
+  await page.getByTestId("close-editor").click();
   await openHeaderPanel(page, "toggle-editor");
   await expect(page.getByTestId("editor-restart-disconnected")).toBeVisible();
   expect(
@@ -140,6 +150,68 @@ test("@site-tool-rules the editor closes for the site rule and keeps the disconn
     .toBe(false);
   await settings.close();
 });
+
+for (const width of [1440, 390]) {
+  test(`@editor-paused the text editor remains available with a saved VS Code choice (${width}px)`, async ({
+    page,
+  }) => {
+    await conversationWithFileLink(page);
+    await page.setViewportSize({ width, height: 900 });
+    const settings = await page.context().newPage();
+    await settings.goto(new URL("/settings/experimental", page.url()).href);
+    await settings
+      .getByTestId("experimental-site-rules-choice")
+      .getByTestId("segment-on")
+      .click();
+    await settings.goto(new URL("/settings/rules", page.url()).href);
+    await settings
+      .getByTestId("rule-vscode")
+      .getByTestId("segment-false")
+      .click();
+    await settings.getByTestId("rule-vscode").getByTestId("rule-save").click();
+    await expect(
+      settings.getByTestId("rule-vscode").getByTestId("segment-false"),
+    ).toHaveAttribute("aria-pressed", "true");
+    const rulesURL = settings.url();
+    await settings.goto(new URL("/settings/editor", page.url()).href);
+    const paused = settings.getByTestId("editor-vscode-paused");
+    await expect(paused).toBeVisible();
+    await expect(paused).toContainText("VS Code");
+    const choice = settings.getByTestId("segment-vscode");
+    await expect(choice).toHaveAttribute("aria-pressed", "true");
+    await expect(choice).toBeDisabled();
+    await page.bringToFront();
+    await page.reload();
+    await openHeaderPanel(page, "toggle-editor");
+    const reason = page.getByTestId("editor-rule-fallback");
+    await expect(reason).toBeVisible();
+    await expect(page.getByTestId("workspace-editor")).toBeHidden();
+    await editorEntry(page, "cmd").click();
+    await editorEntry(page, "cmd/main.go").click();
+    await expect(page.getByTestId("codemirror-editor")).toBeVisible();
+
+    await settings.goto(rulesURL);
+    await settings.getByTestId("rule-vscode").getByTestId("rule-reset").click();
+    await settings.getByTestId("rule-vscode").getByTestId("rule-save").click();
+    await expect(
+      settings.getByTestId("rule-vscode").getByTestId("segment-true"),
+    ).toHaveAttribute("aria-pressed", "true");
+    await settings.goto(new URL("/settings/editor", page.url()).href);
+    await expect(settings.getByTestId("segment-vscode")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await page.bringToFront();
+    await expect(reason).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.getByTestId("codemirror-editor")).toBeVisible();
+    if (width > 800) {
+      await page.getByTestId("close-editor").click();
+      await openHeaderPanel(page, "toggle-editor");
+      await expect(page.getByTestId("workspace-editor")).toBeVisible();
+    }
+    await settings.close();
+  });
+}
 
 for (const phone of [false, true]) {
   test(`@file-view a read-only link uses the editor pane on ${phone ? "phone" : "desktop with VS Code"}`, async ({

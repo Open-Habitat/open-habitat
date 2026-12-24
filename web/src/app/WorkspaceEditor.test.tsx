@@ -113,14 +113,20 @@ it("keeps the disconnected workbench readable after the rule is restored, until 
     const frame = await screen.findByTestId("workspace-editor");
     status.mockResolvedValue("site_off");
     await waitFor(
-      () => expect(screen.queryByTestId("toggle-editor")).toBeNull(),
+      () =>
+        expect(
+          screen.getByTestId("toggle-editor").getAttribute("aria-pressed"),
+        ).toBe("false"),
       { timeout: 3500 },
     );
     expect(frame.isConnected).toBe(true);
+    const readsWhilePaused = status.mock.calls.length;
     status.mockResolvedValue("stopped");
-    fireEvent.click(
-      await screen.findByTestId("toggle-editor", undefined, { timeout: 10000 }),
+    await waitFor(
+      () => expect(status.mock.calls.length).toBeGreaterThan(readsWhilePaused),
+      { timeout: 3500 },
     );
+    fireEvent.click(screen.getByTestId("toggle-editor"));
     const restart = await screen.findByTestId("editor-restart-disconnected");
     expect(screen.getByTestId("workspace-editor")).toBe(frame);
     fireEvent.click(restart);

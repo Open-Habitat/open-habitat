@@ -30,7 +30,7 @@ export default locale("ja", workspaceEditorText, {
     `リンクから、ワークスペース「${name}」のファイルを表示しています。`,
   closeEditor: "エディターを閉じる",
   site_off:
-    "管理者がワークスペースのVS Codeをオフにしています。保存したファイルと拡張機能はそのまま残り、「設定 › エディター」でCodeMirror 6を選べます。",
+    "管理者がVS Codeを無効にしています。テキストエディターは引き続き使えます。",
   rules_unavailable:
     "VS Codeの利用制限を確認できませんでした。「設定 › エディター」でCodeMirror 6を選べます。",
   disconnectedTitle: "VS Codeとの接続が切れました",

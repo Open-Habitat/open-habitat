@@ -21,17 +21,25 @@ export function EditorSettings({
     setServer(undefined);
     if (!identity || !csrf) return;
     const controller = new AbortController();
+    let reading = false;
     const read = () => {
+      if (reading || document.hidden) return;
+      reading = true;
       void readEditorStatus(controller.signal)
         .then((status) => {
           if (!controller.signal.aborted) setServer(status);
         })
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .finally(() => {
+          reading = false;
+        });
     };
     read();
+    const timer = window.setInterval(read, 8000);
     window.addEventListener("focus", read);
     return () => {
       controller.abort();
+      window.clearInterval(timer);
       window.removeEventListener("focus", read);
     };
   }, [identity, csrf]);

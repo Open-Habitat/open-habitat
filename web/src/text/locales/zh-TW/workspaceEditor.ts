@@ -25,8 +25,7 @@ export default locale("zh-TW", workspaceEditorText, {
   vscodeFrame: "VS Code：工作區編輯器",
   linkedWorkspace: (name) => `透過連結顯示${name}的檔案。`,
   closeEditor: "關閉編輯器",
-  site_off:
-    "管理員已停用工作區的VS Code；已儲存的檔案和擴充功能會保留，你可以在編輯器設定中選擇CodeMirror 6。",
+  site_off: "管理員已停用VS Code。你仍可使用文字編輯器。",
   rules_unavailable:
     "無法檢查VS Code的使用限制。你可以在編輯器設定中選擇CodeMirror 6。",
   disconnectedTitle: "VS Code已中斷連線",

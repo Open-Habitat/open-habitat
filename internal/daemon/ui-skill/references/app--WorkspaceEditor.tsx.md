@@ -124,6 +124,9 @@ function WorkspaceEditorInner({
     window.innerWidth <= 800 ? "codemirror6" : preference,
   );
   const browser = engine !== "vscode";
+  const [state, setState] = useState<EditorState>();
+  const fallback = preference === "vscode" && state === "site_off";
+  const offeredEngine = fallback ? "codemirror6" : preference;
   const browserDocument = useRef<BrowserDocumentHandle>(null);
   useLayoutEffect(
     () =>
@@ -147,7 +150,6 @@ function WorkspaceEditorInner({
   useEffect(() => {
     if (linked && linked.from !== workspaceId) setLinked(undefined);
   }, [linked, workspaceId]);
-  const [state, setState] = useState<EditorState>();
   const [ruleNotice, setRuleNotice] = useState<
     "site_off" | "rules_unavailable"
   >();
@@ -248,7 +250,7 @@ function WorkspaceEditorInner({
     (!preferenceBusy || open) &&
     !!(browser ? browserWorkspace : workspaceId) &&
     !!csrf &&
-    (browser || state === "stopped" || state === "running");
+    (browser || fallback || state === "stopped" || state === "running");
   const present = !!viewing || (available && open);
 
   useLayoutEffect(() => {
@@ -258,7 +260,7 @@ function WorkspaceEditorInner({
 
   // Whether the editor is offered at all; a read starts nothing.
   useEffect(() => {
-    if (!workspaceId || !csrf || browser) return;
+    if (!workspaceId || !csrf || (browser && preference !== "vscode")) return;
     const abort = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     const read = async () => {
@@ -277,7 +279,7 @@ function WorkspaceEditorInner({
       abort.abort();
       clearTimeout(timer);
     };
-  }, [workspaceId, csrf, browser, open, frame]);
+  }, [workspaceId, csrf, browser, preference, open, frame]);
 
   // Below 800 px an open VS Code asks, on Habitat's own row, to be saved
   // there first: Habitat cannot see or save VS Code's buffers, so VS Code
@@ -406,7 +408,7 @@ function WorkspaceEditorInner({
   // the frame page asks for it when it has no editor session.
   const start = useCallback(
     async (restart = false) => {
-      if (!csrf || !workspaceId || browser || !available) return;
+      if (!csrf || !workspaceId || browser || fallback || !available) return;
       if (!restart && frame?.workspace === workspaceId) return;
       const previousPhase = phaseRef.current;
       const attempt = ++startAttempt.current;
@@ -432,7 +434,7 @@ function WorkspaceEditorInner({
           setPhase(previousPhase === "disconnected" ? previousPhase : "failed");
       }
     },
-    [csrf, workspaceId, frame, browser, available],
+    [csrf, workspaceId, frame, browser, fallback, available],
   );
 
   const close = useCallback(() => {
@@ -477,7 +479,8 @@ function WorkspaceEditorInner({
   const mountEditor = useCallback(
     (browseBlank = false) => {
       if (!open) {
-        const selected = window.innerWidth <= 800 ? "codemirror6" : preference;
+        const selected =
+          window.innerWidth <= 800 ? "codemirror6" : offeredEngine;
         if (
           browseBlank &&
           selected === "codemirror6" &&
@@ -487,14 +490,21 @@ function WorkspaceEditorInner({
           pendingOpen.current = { ref: { path: "" }, workspace: workspaceId };
         }
         if (selected !== engine) {
-          setFrame(undefined);
-          setPhase("idle");
+          // Pausing VS Code must not discard its disconnected workbench.
+          if (
+            preference !== "vscode" ||
+            frame?.workspace !== workspaceId ||
+            phaseRef.current !== "disconnected"
+          ) {
+            setFrame(undefined);
+            setPhase("idle");
+          }
           setEngine(selected);
         }
       }
       setOpen(true);
     },
-    [open, preference, engine, workspaceId],
+    [open, preference, offeredEngine, engine, frame, workspaceId],
   );
   const requested = slot?.requested;
   useLayoutEffect(() => {
@@ -617,7 +627,7 @@ function WorkspaceEditorInner({
           ? engine
           : window.innerWidth <= 800
             ? "codemirror6"
-            : preference;
+            : offeredEngine;
         if (selected === "vscode" && ref.path.endsWith("/")) {
           pendingOpen.current = undefined;
           setNote(undefined);
@@ -707,7 +717,7 @@ function WorkspaceEditorInner({
       deliver,
       start,
       browser,
-      preference,
+      offeredEngine,
       engine,
       available,
     ],
@@ -888,7 +898,7 @@ function WorkspaceEditorInner({
   const vsWorkspace =
     currentVsFolder?.workspace ?? currentVsPath?.workspace ?? workspaceId;
   const editor =
-    (available || (!browser && !!frame)) && (open || frame) ? (
+    (available || frame) && (open || frame) ? (
       <>
         {!browser && (
           <EditorHeader title="VS Code" {...headerActions}>
@@ -926,7 +936,7 @@ function WorkspaceEditorInner({
             )}
           </EditorHeader>
         )}
-        {phase === "disconnected" && (
+        {!browser && phase === "disconnected" && (
           <WarningBanner
             tone="neutral"
             title={txt.disconnectedTitle}
@@ -952,6 +962,15 @@ function WorkspaceEditorInner({
               </>
             }
           >
+            {fallback && (
+              <p
+                className="ah-editor-workspace-warning"
+                role="status"
+                data-testid="editor-rule-fallback"
+              >
+                {txt.site_off}
+              </p>
+            )}
             {browserWorkspace === wanted && wanted !== workspaceId && (
               <p
                 className="ah-editor-workspace-linked"
@@ -987,8 +1006,9 @@ function WorkspaceEditorInner({
               }
             />
           </Suspense>
-        ) : (
-          <div className="ah-editor-frame">
+        ) : null}
+        {(!browser || frame) && (
+          <div className="ah-editor-frame" hidden={browser}>
             {frame ? (
               <iframe
                 data-testid="workspace-editor"

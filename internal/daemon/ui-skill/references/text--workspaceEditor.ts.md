@@ -35,7 +35,7 @@ const fi = {
     `Näytetään työtilan ${name} tiedostoja linkin kautta.`,
   closeEditor: "Sulje editori",
   site_off:
-    "Ylläpitäjä on poistanut työtilan VS Coden käytöstä; tallennetut tiedostot ja laajennukset säilyvät, ja voit valita CodeMirror 6:n editorin asetuksista.",
+    "Ylläpitäjä on poistanut VS Coden käytöstä. Tekstieditori toimii edelleen.",
   rules_unavailable:
     "VS Coden käyttörajaa ei voitu tarkistaa. Voit valita CodeMirror 6:n editorin asetuksista.",
   disconnectedTitle: "VS Coden yhteys katkesi",
@@ -72,7 +72,7 @@ export const workspaceEditorText = catalog(fi, {
   linkedWorkspace: (name) => `Showing files of ${name}, from a link.`,
   closeEditor: "Close editor",
   site_off:
-    "The administrator has turned off workspace VS Code; saved files and extensions are kept, and you can choose CodeMirror 6 in editor settings.",
+    "The administrator has turned off workspace VS Code. The text editor still works.",
   rules_unavailable:
     "The VS Code limit could not be checked. You can choose CodeMirror 6 in editor settings.",
   disconnectedTitle: "VS Code disconnected",
