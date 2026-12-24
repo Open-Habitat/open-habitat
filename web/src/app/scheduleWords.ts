@@ -1,6 +1,6 @@
 import { wakeFull } from "../components/wakeTime";
 import { formatDate, liveText } from "../i18n";
-import { listComma } from "../i18n/facts";
+import { listComma, sentences } from "../i18n/facts";
 import { schedulesText } from "../text/schedules";
 import {
   type Cadence,
@@ -138,12 +138,15 @@ export function runsSummary(s: Schedule): string {
     return txt.runsRunning(
       head,
       previous
-        ? `${shortDay(previous.due_at)} ${runStateLabel(previous).toLowerCase()}`
+        ? sentences(
+            shortDay(previous.due_at),
+            runStateLabel(previous).toLowerCase(),
+          )
         : undefined,
     );
   }
   return txt.runsLatest(
     head,
-    `${shortDay(latest.due_at)} ${runStateLabel(latest).toLowerCase()}`,
+    sentences(shortDay(latest.due_at), runStateLabel(latest).toLowerCase()),
   );
 }
