@@ -151,6 +151,21 @@ describe("one-list model picker", () => {
     ]);
   });
 
+  it.each([
+    ["paused", /Ylläpitäjä on keskeyttänyt/],
+    ["unknown", /käyttörajoja ei voitu tarkistaa/],
+    ["not_set_up", /ei ole määritetty/],
+  ] as const)(
+    "shows %s without offering setup links",
+    (emptyReason, message) => {
+      picker({ models: [], routes: [], emptyReason });
+      expect(screen.getByTestId("model-list-empty").textContent).toMatch(
+        message,
+      );
+      expect(screen.queryByRole("link")).toBeNull();
+    },
+  );
+
   it("does not offer an existing-only route as a new connection", () => {
     picker({
       models: [],

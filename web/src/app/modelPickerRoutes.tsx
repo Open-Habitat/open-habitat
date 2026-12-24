@@ -40,6 +40,22 @@ export function pickerRoutes(
     });
 }
 
+export function modelPickerEmptyReason(
+  server: ServerAIView,
+  background = false,
+) {
+  const offered = server.routes.filter(
+    (route) =>
+      !route.existing_only &&
+      (!background || !route.interactive_only) &&
+      placement(server, route) !== "unavailable",
+  );
+  if (offered.some((route) => !route.rule_off)) return undefined;
+  if (offered.some((route) => route.rule_off === "unavailable"))
+    return "unknown";
+  return offered.length ? "paused" : "not_set_up";
+}
+
 export function useModelPickerServer() {
   const [server, setServer] = useState<ServerAIView | null>();
   const [attempt, setAttempt] = useState(0);

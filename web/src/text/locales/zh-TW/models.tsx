@@ -33,6 +33,7 @@ export default locale("zh-TW", modelsText, {
   provider: "模型供應商",
   claudeUnavailable: "無法使用Claude訂閱：尚未確認登入。",
   aiSettings: "AI設定",
+  savedDefault: (route) => `已儲存的預設模型：${route}。`,
   currentDefault: (route) => `代理目前的預設：${route}。系統不會自動變更。`,
   notForBackground: "不能用於背景工作",
   now: (name) => `目前是${name}`,

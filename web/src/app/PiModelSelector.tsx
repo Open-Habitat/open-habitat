@@ -20,6 +20,7 @@ import { DefaultModelImpact } from "./DefaultModelImpact";
 import {
   ModelCatalogFailure,
   ModelPickerSettingsError,
+  modelPickerEmptyReason,
   pickerRoutes,
   useModelPickerServer,
 } from "./modelPickerRoutes";
@@ -216,6 +217,9 @@ export function PiModelSelector({
       {data && server ? (
         <>
           {unavailable && <ModelCatalogFailure familiarModels />}
+          {data.paused_default && (
+            <p className="md-note">{txt.savedDefault(data.paused_default)}</p>
+          )}
           {data.default_model &&
             !findListModel(data.models, {
               provider: routeOf(data.default_provider ?? undefined),
@@ -245,6 +249,7 @@ export function PiModelSelector({
             <ModelListPicker
               models={data.models}
               routes={routes}
+              emptyReason={modelPickerEmptyReason(server, background)}
               ready={ready}
               selected={selected}
               thinking={selected?.thinking}

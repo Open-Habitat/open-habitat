@@ -170,7 +170,9 @@ export function GitHubOnboarding({
     (site !== undefined &&
       (prefsSession === null || (!!prefsSession && prefs.loaded)));
   const siteText =
-    site?.site_text && site.site_text.web_identity_id === prefsSession?.identity
+    !skipChooser &&
+    site?.site_text &&
+    site.site_text.web_identity_id === prefsSession?.identity
       ? site.site_text
       : undefined;
   useEffect(() => {
@@ -365,7 +367,9 @@ export function GitHubOnboarding({
         bound.current = csrf;
         key.current = digest;
         setPassed(passedIn(digest));
-        if (!skipChooser) void loadSite(n);
+        // The abbreviated sign-in route needs the same effective AI choices
+        // as first-run onboarding. It does not show the other site steps.
+        void loadSite(n);
         if (!skipChooser)
           void readIntegrations()
             .then((list) => {
@@ -779,12 +783,12 @@ export function GitHubOnboarding({
           />
         }
         forceSignIn={forceSignIn}
-        aiSettings={skipChooser ? undefined : site?.ai_settings}
-        // Without the server's onboarding settings there is no safe default
-        // for its offer. A sign-in opened from Settings is not onboarding.
-        offer={skipChooser ? "all" : (site?.ai_account.offer ?? null)}
+        aiSettings={site?.ai_settings}
+        // A sign-in opened from Settings uses effective routes, not the
+        // administrator's first-run suggestion.
+        offer={site ? (skipChooser ? "all" : site.ai_account.offer) : null}
         onRetryOffer={
-          !skipChooser && site === null
+          site !== undefined
             ? () => {
                 void loadSite(generation.current);
               }

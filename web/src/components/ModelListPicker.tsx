@@ -209,8 +209,18 @@ function RouteSection({
 
 /** Nothing is connected: each route the product offers as a quick link to
  * where it is connected in Settings › Tekoäly, in the same two groups. */
-function EmptyList({ routes }: { routes: readonly ModelRoute[] }) {
-  const offers = routes.filter((r) => !r.existingOnly && !r.unavailable);
+type EmptyReason = keyof typeof txt.emptyReason;
+
+function EmptyList({
+  routes,
+  reason,
+}: {
+  routes: readonly ModelRoute[];
+  reason?: EmptyReason;
+}) {
+  const offers = routes.filter(
+    (r) => !r.existingOnly && !r.unavailable && !r.registered?.rule_off,
+  );
   const unique = offers.filter(
     (r, i) =>
       !r.registered ||
@@ -227,7 +237,9 @@ function EmptyList({ routes }: { routes: readonly ModelRoute[] }) {
       <p>
         <strong>{txt.emptyTitle}</strong>
       </p>
-      <p className="md-note">{txt.emptyText}</p>
+      <p className="md-note">
+        {reason ? txt.emptyReason[reason] : txt.emptyText}
+      </p>
       {routeGroups
         .filter((g) => unique.some((r) => r.group === g))
         .map((g) => (
@@ -257,13 +269,15 @@ function EmptyList({ routes }: { routes: readonly ModelRoute[] }) {
             </div>
           </div>
         ))}
-      <a
-        className="md-note"
-        data-testid="model-add-route"
-        href={settingsHref("tekoaly")}
-      >
-        {txt.allOptions}
-      </a>
+      {!reason && (
+        <a
+          className="md-note"
+          data-testid="model-add-route"
+          href={settingsHref("tekoaly")}
+        >
+          {txt.allOptions}
+        </a>
+      )}
     </div>
   );
 }
@@ -287,6 +301,7 @@ export function ModelListPicker({
   showLinks = true,
   auto,
   nested = false,
+  emptyReason,
   unavailable,
   beforeActions,
   commitLabel = words.choose,
@@ -313,6 +328,7 @@ export function ModelListPicker({
   };
   /** Opened under a section's h3 instead of a page's h1. */
   nested?: boolean;
+  emptyReason?: EmptyReason;
   unavailable?: (model: ModelChoice) => string | undefined;
   beforeActions?: React.ReactNode;
   commitLabel?: string;
@@ -336,7 +352,8 @@ export function ModelListPicker({
       ?.closest("section")
       ?.scrollIntoView?.({ block: "nearest" });
   }, []);
-  if (!sections.length && !auto) return <EmptyList routes={routes} />;
+  if (!sections.length && !auto)
+    return <EmptyList routes={routes} reason={emptyReason} />;
   return (
     <div className="md-pick ml-pick" ref={box}>
       {refused(chosen) ? <p role="alert">{words.currentBroken}</p> : null}

@@ -18,6 +18,7 @@ import { modelsText } from "../text/models";
 import {
   ModelCatalogFailure,
   ModelPickerSettingsError,
+  modelPickerEmptyReason,
   pickerRoutes,
   useModelPickerServer,
 } from "./modelPickerRoutes";
@@ -134,6 +135,9 @@ export function PiModelList({
         </p>
       )}
       {unavailable && <ModelCatalogFailure familiarModels />}
+      {data.paused_default && (
+        <p className="md-note">{txt.savedDefault(data.paused_default)}</p>
+      )}
       {data.default_model &&
       !data.models.some(
         (m) =>
@@ -147,6 +151,7 @@ export function PiModelList({
       <ModelListPicker
         models={data.models}
         routes={routes}
+        emptyReason={modelPickerEmptyReason(server)}
         ready={ready}
         selected={selected}
         thinking={thinking}

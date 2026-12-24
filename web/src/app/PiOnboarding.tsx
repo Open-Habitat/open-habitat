@@ -93,8 +93,30 @@ export function PiOnboarding({
   const [exitOpen, setExitOpen] = useState(false);
   const aiText = useText(serverAIText);
   const connections = useText(aiConnectionsText);
-  const options = registeredOptions(aiSettings, offer ?? undefined);
+  const choices = (settings?: ServerAIView) =>
+    registeredOptions(settings, offer ?? undefined).filter(
+      (option) => !forceSignIn || !option.key,
+    );
+  const options = choices(aiSettings);
   const suggested = offer ? suggestionOf(offer, options) : undefined;
+  const noChoices = offer !== null && options.length === 0;
+  const blockedBy = (
+    ...reasons: NonNullable<ServerAIView["routes"][number]["rule_off"]>[]
+  ) =>
+    aiSettings &&
+    choices({
+      ...aiSettings,
+      routes: aiSettings.routes
+        .filter((route) => route.rule_off && reasons.includes(route.rule_off))
+        .map((route) => ({ ...route, rule_off: undefined })),
+    }).length > 0;
+  const emptyReason = !noChoices
+    ? undefined
+    : blockedBy("unavailable")
+      ? t.rulesUnavailable
+      : blockedBy("provider", "own_key")
+        ? t.paused
+        : t.noChoices;
   // The open row starts at the site's suggestion. A suggestion read after the
   // step appeared still opens, unless the person already chose a row.
   const [chosen, setChosen] = useState<AIOption>();
@@ -383,7 +405,7 @@ export function PiOnboarding({
             >
               {t.title}
             </h1>
-            <p>{aiStepLead(suggested)}</p>
+            {!noChoices && offer !== null && <p>{aiStepLead(suggested)}</p>}
           </header>
           {offer === null ? (
             onRetryOffer ? (
@@ -400,13 +422,25 @@ export function PiOnboarding({
             ) : (
               <p role="status">{t.fetching}</p>
             )
+          ) : noChoices ? (
+            <div role="status" data-testid="onboarding-no-ai-choices">
+              <p>{emptyReason}</p>
+              {onRetryOffer && (
+                <Button
+                  data-testid="onboarding-retry-ai-offer"
+                  size="row"
+                  label={aiText.retry}
+                  variant="quiet"
+                  onPress={onRetryOffer}
+                />
+              )}
+            </div>
           ) : (
             <AIOfferList
               offer={offer}
               available={options}
               choice={choice}
               onChoose={setChosen}
-              subscriptionsOnly={forceSignIn}
               // The subscription sign-ins stay mounted while closed so an
               // attempt in progress keeps its code and completion; a key
               // field is only mounted while open, so a half-typed key goes

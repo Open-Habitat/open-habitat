@@ -48,6 +48,7 @@ const fi = {
   claudeUnavailable:
     "Claude-tilaus ei ole käytettävissä: kirjautumista ei ole vahvistettu.",
   aiSettings: "Tekoäly-asetukset",
+  savedDefault: (route: string) => `Tallennettu oletusmalli: ${route}.`,
   currentDefault: (route: string) =>
     `Nykyinen agentin oletus: ${route}. Sitä ei muuteta automaattisesti.`,
   notForBackground: "Ei taustatöihin",
@@ -142,6 +143,7 @@ export const modelsText = catalog(fi, {
   claudeUnavailable:
     "The Claude subscription is not available: the sign-in has not been confirmed.",
   aiSettings: "AI settings",
+  savedDefault: (route) => `Saved default model: ${route}.`,
   currentDefault: (route) =>
     `The agent's current default: ${route}. It is not changed automatically.`,
   notForBackground: "Not for background work",
