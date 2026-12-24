@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="390" viewBox="0 0 900 390">
+  <title>Entra tenant choices with a fictional tenant list</title>
+  <!-- Synthetic teaching crop: the separate tenant pane is inset so both choices fit on a phone. -->
+  <path fill="#fff" d="M0 0h900v390H0z"/>
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="29" fill="#242424">
+    <text x="40" y="48" font-weight="600">Supported account types</text>
+    <rect x="40" y="61" width="610" height="48" rx="2" fill="#fff" stroke="#707070" stroke-width="2"/>
+    <text x="54" y="94">Multiple Entra ID tenants</text>
+    <path d="m606 81 10 9 10-9" fill="none" stroke="#424242" stroke-width="2"/>
+    <circle cx="59" cy="148" r="11" fill="none" stroke="#424242" stroke-width="2"/>
+    <text x="82" y="158">Allow all tenants</text>
+    <circle cx="59" cy="188" r="11" fill="none" stroke="#005ea6" stroke-width="2"/>
+    <circle cx="59" cy="188" r="6" fill="#005ea6"/>
+    <text x="82" y="198">Allow only certain tenants (Preview)</text>
+    <text x="82" y="238" fill="#005ea6" text-decoration="underline">Manage allowed tenants</text>
+    <rect x="82" y="251" width="640" height="110" fill="#f5f5f5" stroke="#8a8886" stroke-width="2"/>
+    <path d="M82 287h640m-640 37h640" stroke="#8a8886"/>
+    <text x="98" y="278" font-size="25" font-weight="600">Manage allowed tenants (Preview)</text>
+    <text x="98" y="315" font-size="26">Moonbase Example</text>
+    <text x="98" y="352" font-size="26">Mars Lab Example</text>
+  </g>
+</svg>

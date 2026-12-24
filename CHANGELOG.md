@@ -39,6 +39,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Changed
 
+- The Microsoft 365 setup guide illustrates where to allow all Entra tenants or add specific tenants, both when registering and when converting an app.
 - A site API key can no longer be saved for a host that model, search or Slack keys already use.
 - On a host that a site API key names, a request that carries a site API placeholder anywhere but alone in that key's own header is refused with HTTP 403 instead of being forwarded unchanged.
 - Draft attachment chips stay beside the message field.

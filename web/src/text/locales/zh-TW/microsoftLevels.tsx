@@ -143,6 +143,7 @@ export default locale("zh-TW", microsoftLevelsText, {
     </>
   ),
   alt: {
+    allowedTenants: "Entra：允許所有租用戶，或列出要允許的租用戶。",
     register: "Entra：Register an application",
     list: "Entra：App registrations，All applications",
     overview: "Entra：應用程式的Overview",
@@ -268,6 +269,7 @@ export default locale("zh-TW", microsoftLevelsText, {
       在應用程式的左側選單選擇{auth}，再選擇{tab}分頁。選擇{multi}。
     </>
   ),
+  tenantsIllustration: "示意圖中的租用戶皆為虛構。",
   allowedTenantsItem: "允許的租用戶",
   restrictTenants: (only, manage) => (
     <>
@@ -283,7 +285,9 @@ export default locale("zh-TW", microsoftLevelsText, {
   ),
   noTenantChoice:
     "如果舊版Entra畫面沒有這個選項，而政策也不要求限制，請繼續。Habitat的「組織」清單是另外一份：新增組織時，請視需要同時更新這份清單，以及Entra中該組織要使用的每個應用程式所允許的租用戶。",
-  saveAudience: (save) => <>然後選擇{save}。</>,
+  saveAudience: (save) => (
+    <>如果限制存取，清單為空時無法儲存。然後選擇{save}。</>
+  ),
   cannotSee:
     "這個頁面看不到Entra，也不知道變更是否已完成。其他組織第一次登入時才會知道。",
   uriConflict:

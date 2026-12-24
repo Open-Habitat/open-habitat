@@ -12,7 +12,10 @@ import { expect, type Page, test } from "./worker-host";
 // synthetic host's real gateway, broker relay and daemon catalog: it proves
 // what the browser asks the broker to write, not what Entra does.
 
+const tenantCaptures = process.env.OH_ENTRA_TENANT_CAPTURES;
+
 test.use({
+  ...(tenantCaptures ? { deviceScaleFactor: 2 } : {}),
   baseURL: hostOrigin,
   ignoreHTTPSErrors: true,
   viewport: { width: 1280, height: 900 },
@@ -66,6 +69,48 @@ async function axe(page: Page, selector: string) {
   const audit = await new AxeBuilder({ page }).include(selector).analyze();
   expect(audit.violations).toEqual([]);
 }
+async function tenantIllustration(
+  page: Page,
+  dialog: Locator,
+  path: "register" | "convert",
+) {
+  const band = dialog.getByTestId("ml-band");
+  await expect(band).toHaveAttribute("data-crop", "allowedTenants");
+  await expect(band.locator("[data-target]")).toHaveAttribute(
+    "data-target",
+    "allowedTenants.choices",
+  );
+  const image = band.getByRole("img");
+  await expect(image).toBeVisible();
+  await image.evaluate((img: HTMLImageElement) => img.decode());
+  await expect(band.locator("figcaption")).toBeVisible();
+  if (!tenantCaptures) return;
+
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error("Tenant illustration needs a fixed viewport");
+  const root = page.locator("html");
+  const originalTheme = await root.getAttribute("data-theme");
+  expect(await page.evaluate(() => devicePixelRatio)).toBe(2);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ["light", "dark", "contrast"]) {
+      await root.evaluate(
+        (el, theme) => el.setAttribute("data-theme", theme),
+        theme,
+      );
+      await band.screenshot({
+        path: `${tenantCaptures}/${path}-${width}-${theme}.png`,
+        animations: "disabled",
+      });
+    }
+  }
+  await root.evaluate((el, theme) => {
+    if (theme === null) el.removeAttribute("data-theme");
+    else el.setAttribute("data-theme", theme);
+  }, originalTheme);
+  await page.setViewportSize(viewport);
+}
+
 /** Walks forward until the application's save, returning the steps passed. */
 async function walkToSave(dialog: Locator) {
   const stepname = dialog.getByTestId("ml-stepname");
@@ -132,11 +177,7 @@ test("@m365-shared @a11y an administrator creates the shared applications in the
   await expect(panel).toHaveAttribute("data-part", "register.full.accounts");
   await next.click();
   await expect(panel).toHaveAttribute("data-part", "register.full.tenants");
-  await expect(dialog.getByTestId("ml-band")).toBeVisible();
-  // The picture carries no note about a picture that is still to be made.
-  await expect(dialog.getByTestId("ml-band").locator("figcaption")).toHaveCount(
-    0,
-  );
+  await tenantIllustration(page, dialog, "register");
   await page.setViewportSize({ width: 390, height: 844 });
   await axe(page, "[data-testid=ml-dialog]");
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -278,11 +319,7 @@ test("@m365-shared @a11y converting the own organisation's applications saves th
   await expect(
     dialog.getByTestId("ml-directories").getByTestId("ml-copy").first(),
   ).toBeVisible();
-  await expect(dialog.getByTestId("ml-band")).toBeVisible();
-  // The picture carries no note about a picture that is still to be made.
-  await expect(dialog.getByTestId("ml-band").locator("figcaption")).toHaveCount(
-    0,
-  );
+  await tenantIllustration(page, dialog, "convert");
   await next.click();
   await expect(panel).toHaveAttribute("data-part", "convert.full.publisher");
   await dialog.getByTestId("ml-field-org").fill(label);

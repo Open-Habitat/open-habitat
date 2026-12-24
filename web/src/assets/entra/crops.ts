@@ -1,8 +1,11 @@
-// The masked Entra screenshots (proto-m365-setup-flow round 3, crops.py
-// there): each crop's box in the original capture's pixels and the
-// rectangles the guide lights. Tenant ids, client ids and the
-// organisation's domain are masked in the images themselves.
+// The Entra bands: each image's box and the rectangles the guide lights.
+// IDs and domains are masked in the captures from proto-m365-setup-flow
+// round 3; the allowed-tenants illustration uses fictional names.
 export const entraCrops = {
+  allowedTenants: {
+    box: [0, 0, 900, 390],
+    targets: { choices: [28, 122, 762, 374] },
+  },
   register: {
     box: [0, 0, 1796, 1420],
     targets: {

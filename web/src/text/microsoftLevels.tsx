@@ -170,6 +170,8 @@ const fi = {
   ),
   alt: {
     register: "Entra: Register an application",
+    allowedTenants:
+      "Entra: kaikki hakemistot voi sallia tai lisätä halutut hakemistot sallittujen listaan.",
     list: "Entra: App registrations, All applications",
     overview: "Entra: sovelluksen Overview",
     auth: "Entra: sovelluksen Authentication (Preview)",
@@ -321,6 +323,7 @@ const fi = {
     </>
   ),
   allowedTenantsItem: "Sallitut hakemistot",
+  tenantsIllustration: "Havainnekuva, jossa on kuvitteellisia hakemistoja.",
   restrictTenants: (only: ReactNode, manage: ReactNode) => (
     <>
       Jos {only} on valittu tai organisaatiosi käytäntö vaatii rajausta, valitse
@@ -337,7 +340,12 @@ const fi = {
   ),
   noTenantChoice:
     "Jos vanhemmassa Entra-näkymässä ei ole tätä valintaa eikä käytäntö vaadi rajausta, jatka. Habitatin Organisaatiot-lista on erillinen: lisää uudet organisaatiot tarvittaessa sekä sinne että jokaisen käyttämänsä sovelluksen sallittuihin hakemistoihin Entrassa.",
-  saveAudience: (save: ReactNode) => <>Valitse sitten {save}.</>,
+  saveAudience: (save: ReactNode) => (
+    <>
+      Jos käytät rajausta, tyhjä lista estää tallentamisen. Valitse sitten{" "}
+      {save}.
+    </>
+  ),
   cannotSee:
     "Tämä sivu ei näe Entraa eikä tiedä, onko muutos tehty. Sen kertoo ensimmäinen kirjautuminen toisesta organisaatiosta.",
   uriConflict:
@@ -514,6 +522,8 @@ export const microsoftLevelsText = catalog(
     ),
     alt: {
       register: "Entra: Register an application",
+      allowedTenants:
+        "Entra: allow all tenants or list the tenants you want to allow.",
       list: "Entra: App registrations, All applications",
       overview: "Entra: the app's Overview",
       auth: "Entra: the app's Authentication (Preview)",
@@ -652,6 +662,7 @@ export const microsoftLevelsText = catalog(
       </>
     ),
     allowedTenantsItem: "Allowed tenants",
+    tenantsIllustration: "Illustration with fictional tenants.",
     restrictTenants: (only, manage) => (
       <>
         If {only} is selected or your organization's policy requires a
@@ -669,7 +680,12 @@ export const microsoftLevelsText = catalog(
     ),
     noTenantChoice:
       "If an older Entra screen doesn't show this choice and policy doesn't require a restriction, continue. Habitat's Organizations list is separate: when adding an organization, update both that list and the allowed tenants in Entra for each app it will use, as needed.",
-    saveAudience: (save) => <>Then choose {save}.</>,
+    saveAudience: (save) => (
+      <>
+        If you restrict access, an empty list prevents saving. Then choose{" "}
+        {save}.
+      </>
+    ),
     cannotSee:
       "This page cannot see Entra and does not know whether the change was made. The first sign-in from another organization shows it.",
     uriConflict:

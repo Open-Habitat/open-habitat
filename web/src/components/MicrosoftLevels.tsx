@@ -20,6 +20,7 @@ import {
   type IntegrationTenant,
   type MicrosoftSharedSection,
 } from "../app/serverIntegrations";
+import allowedTenantsImg from "../assets/entra/allowed-tenants.svg";
 import authImg from "../assets/entra/auth.avif";
 import { entraCrops } from "../assets/entra/crops";
 import listImg from "../assets/entra/list.avif";
@@ -569,13 +570,14 @@ const authMenu = "Authentication (Preview)";
 const consentURL = (tenant: string, client: string) =>
   `https://login.microsoftonline.com/${tenant}/adminconsent?client_id=${client}`;
 
-/* ---------- the band: the masked Entra screenshots ---------- */
+/* ---------- the band: Entra screenshots and illustration ---------- */
 
 // A sub-item whose own screen has not been captured shows the page it opens
 // from; the image's text says which page that is.
 
 type CropName = keyof typeof entraCrops;
 const src: Record<CropName, string> = {
+  allowedTenants: allowedTenantsImg,
   register: registerImg,
   list: listImg,
   overview: overviewImg,
@@ -600,9 +602,15 @@ function Band({
       alt={txt.alt[crop]}
       crop={entraCrops[crop]}
       t={t}
-      aspect={narrow ? 2.3 : 3.7}
+      aspect={narrow ? 2.3 : crop === "allowedTenants" ? 2.45 : 3.7}
       narrow={narrow}
-    />
+    >
+      {crop === "allowedTenants" && (
+        <figcaption className="shot-caption">
+          {txt.tenantsIllustration}
+        </figcaption>
+      )}
+    </ShotBand>
   );
 }
 
@@ -831,12 +839,12 @@ function allowedTenants(
   converting: boolean,
   tenants: IntegrationTenant[],
 ): Part {
-  const only = "Allow only certain tenants";
+  const only = "Allow only certain tenants (Preview)";
   const result = txt.result;
   return {
     id: "tenants",
     name: txt.allowedTenantsItem,
-    at: converting ? ["auth", "tabs"] : ["register", "accounts"],
+    at: ["allowedTenants", "choices"],
     body: (
       <>
         <Act>{txt.restrictTenants(em(only), em("Manage allowed tenants"))}</Act>

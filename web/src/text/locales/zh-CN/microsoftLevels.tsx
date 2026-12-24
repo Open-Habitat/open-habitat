@@ -143,6 +143,7 @@ export default locale("zh-CN", microsoftLevelsText, {
     </>
   ),
   alt: {
+    allowedTenants: "Entra：允许所有租户，或列出要允许的租户。",
     register: "Entra：Register an application",
     list: "Entra：App registrations，All applications",
     overview: "Entra：应用的Overview",
@@ -268,6 +269,7 @@ export default locale("zh-CN", microsoftLevelsText, {
       在应用的左侧菜单中选择{auth}，再选择{tab}标签页。选择{multi}。
     </>
   ),
+  tenantsIllustration: "示意图中的租户均为虚构。",
   allowedTenantsItem: "允许的租户",
   restrictTenants: (only, manage) => (
     <>
@@ -284,7 +286,9 @@ export default locale("zh-CN", microsoftLevelsText, {
   ),
   noTenantChoice:
     "如果旧版Entra界面没有显示此选项，且政策不要求限制，请继续。Habitat的“组织”列表是独立的：添加组织时，请根据需要同时更新该列表，以及Entra中该组织将使用的每个应用的允许租户。",
-  saveAudience: (save) => <>然后选择{save}。</>,
+  saveAudience: (save) => (
+    <>如果限制访问，列表为空时无法保存。然后选择{save}。</>
+  ),
   cannotSee:
     "此页面无法查看Entra，也不知道更改是否已完成。来自其他组织的首次登录会表明结果。",
   uriConflict:
