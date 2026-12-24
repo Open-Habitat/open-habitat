@@ -212,7 +212,7 @@ test("@github-connection an expired login is said above the composer and app-wid
   await evidence(page, "reconnected", ".ah-notice-stack");
 });
 
-test("@github-connection Uusi työtila says why the list is missing, without a second strip", async ({
+test("@github-connection @workspace-source Uusi työtila says why the list is missing, without a second strip", async ({
   page,
 }) => {
   await nativeGitHub(page, "disconnected");
@@ -236,6 +236,8 @@ test("@github-connection Uusi työtila says why the list is missing, without a s
   await expect(bellGitHub(page)).toHaveAttribute("data-state", "disconnected");
   await page.keyboard.press("Escape");
   await page.goto("/workspaces/new");
+  await expect(page.getByTestId("directory-name")).toBeVisible();
+  await page.getByText("Kloonaa GitHubista", { exact: true }).click();
   // …and on the page that needs GitHub the finder says it instead.
   const place = page.getByTestId("github-place-warning");
   await expect(place).toHaveAttribute("data-state", "disconnected");
@@ -250,7 +252,7 @@ test("@github-connection Uusi työtila says why the list is missing, without a s
   const returnTo = new URL((await started).url()).searchParams.get("return_to");
   expect(returnTo).toBe("/workspaces");
   await page.goto(returnTo as string);
-  await expect(page).toHaveURL(/\/workspaces\/new$/);
+  await expect(page).toHaveURL(/\/workspaces\/new\?source=github$/);
 });
 
 test("@github-connection a default repository typed by name is added unchecked while GitHub cannot be asked", async ({

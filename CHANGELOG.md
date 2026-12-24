@@ -57,6 +57,7 @@ it carries. To upgrade, deliver the successor release and change only
 - A new first sync of Google Drive, Dropbox, OneDrive or SharePoint no longer overwrites earlier backups of local files; Settings → Integrations tells you where to find them.
 - Choosing Back when Server administration asks you to sign in again drops the pending change without reporting a failure.
 - Organization sign-in from the new-workspace page now returns to the workspace list.
+- New workspace starts with a folder when GitHub is not connected. You can still choose to clone and go straight to the GitHub connection.
 - Settings search can find and open the server's Site API keys row whenever it is visible to the administrator, including when a site rule pauses the experiment.
 - On a phone, scrolled text no longer shows above the top bar in Settings and on other pages.
 - A page loads in the language you chose instead of showing Finnish or English first, and a language changed on another device is in use from the first view.

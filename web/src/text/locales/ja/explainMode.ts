@@ -3271,6 +3271,10 @@ export default locale("ja", explainModeText, {
       lead: "会話をAntigravityから読み込み直します。",
       know: "メッセージの送信も、中断したターンの再開もしません。",
     },
+    N20: {
+      name: "GitHubを接続",
+      lead: "設定を開きます。GitHubを接続したら、ここに戻ってリポジトリをクローンできます。",
+    },
     N13: {
       name: "ワークスペースを作成",
       lead: "空のフォルダを作成し、Gitリポジトリとして初期化して、ワークスペースに追加します。",

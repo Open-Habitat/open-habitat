@@ -666,33 +666,67 @@ for (const locale of ["fi-FI", "en-US"])
       }
   });
 
-test("@first-login local workspace creation has no GitHub reconnect", async ({
-  page,
-}) => {
-  await authenticator(page);
-  await setup(page);
-  await page.route("**/api/v1/snapshot", async (route) => {
-    const response = await route.fetch();
-    const body = await response.json();
-    body.auth.native_github = { state: "disconnected" };
-    await route.fulfill({ response, json: body });
-  });
-  const githubRequests: string[] = [];
-  page.on("request", (r) => {
-    if (r.url().includes("/auth/github/")) githubRequests.push(r.url());
-  });
-  for (const region of ["main", "navigation"] as const) {
-    await page.goto("/workspaces");
-    await page.getByRole(region).getByTestId("workspace-create").click();
-    await expect(page).toHaveURL(/\/workspaces\/new$/);
-    await expect(page.getByTestId("github-place-warning")).toBeVisible();
-    await expect(page.getByTestId("github-place-fix")).toHaveCount(0);
+for (const width of [1440, 390]) {
+  for (const [locale, cloneLabel, connectLabel, help] of [
+    ["fi-FI", "Kloonaa GitHubista", "Yhdistä GitHub", /Avaa asetukset/],
+    ["en-US", "Clone from GitHub", "Connect GitHub", /Opens Settings/],
+  ] as const) {
+    test.describe(`${locale}, ${width}px`, () => {
+      test.use({ locale, viewport: { width, height: 900 } });
+      test("@workspace-source local workspace starts on a folder and can lead to GitHub", async ({
+        page,
+      }) => {
+        await authenticator(page);
+        await setup(page);
+        const session = await (await page.request.get("/auth/session")).json();
+        expect(
+          (
+            await page.request.put("/api/v1/account/preferences", {
+              headers: { Origin: host, "X-Agent-Host-CSRF": session.csrf },
+              data: { experimental: { "explain-mode": true } },
+            })
+          ).ok(),
+        ).toBe(true);
+        await page.route("**/api/v1/snapshot", async (route) => {
+          const response = await route.fetch();
+          const body = await response.json();
+          body.auth.native_github = { state: "disconnected" };
+          await route.fulfill({ response, json: body });
+        });
+        const githubRequests: string[] = [];
+        page.on("request", (r) => {
+          if (r.url().includes("/auth/github/")) githubRequests.push(r.url());
+        });
+        await page.goto("/workspaces");
+        await page.getByRole("main").getByTestId("workspace-create").click();
+        await expect(page.getByTestId("directory-name")).toBeVisible();
+        await expect(page.getByTestId("create-directory")).toBeVisible();
+        await page.getByText(cloneLabel, { exact: true }).click();
+        await page.reload();
+        await expect(page.getByTestId("directory-name")).toHaveCount(0);
+        const connect = page.getByRole("link", {
+          name: connectLabel,
+          exact: true,
+        });
+        await expect(connect).toBeVisible();
+        if (width === 390) await page.getByTestId("navigation-open").click();
+        await page.getByTestId("account-menu-trigger").click();
+        await page.getByTestId("menu-explain").click();
+        const drawerClose = page.locator(".ah-mobile-close");
+        if (width === 390 && (await drawerClose.isVisible()))
+          await drawerClose.click();
+        await connect.hover();
+        const card = page.getByTestId("explain-card");
+        await expect(card).toHaveAttribute("data-card", "N20");
+        await expect(card).toContainText(help);
+        await expect(card).toBeInViewport();
+        await connect.click();
+        await expect(page.getByTestId("local-github-action")).toBeVisible();
+        expect(githubRequests).toEqual([]);
+      });
+    });
   }
-  await page.goto("/workspaces/new?source=directory");
-  await expect(page.getByTestId("directory-name")).toBeVisible();
-  await expect(page.getByTestId("create-directory")).toBeVisible();
-  expect(githubRequests).toEqual([]);
-});
+}
 
 for (const journey of [
   { entry: "/", refuse: false },

@@ -9,6 +9,7 @@ import {
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { CloneJobs } from "./cloneJobs";
+import { type GitHubWarning, githubFault } from "./githubConnection";
 import { NewWorkspacePage } from "./NewWorkspacePage";
 import type { Workspace } from "./snapshot";
 
@@ -114,6 +115,7 @@ function renderCatalog(
   route: string,
   workspaces: Workspace[],
   onOpen = vi.fn(),
+  github?: GitHubWarning,
 ) {
   const writes: string[] = [];
   vi.stubGlobal(
@@ -167,6 +169,7 @@ function renderCatalog(
     <MemoryRouter initialEntries={[route]}>
       <NewWorkspacePage
         workspaces={workspaces}
+        github={github}
         onCreated={() => {}}
         onOpen={onOpen}
         refresh={() => {}}
@@ -175,6 +178,18 @@ function renderCatalog(
   );
   return { writes, onOpen };
 }
+
+it("links back from a configured repository to the clone list without GitHub", async () => {
+  renderCatalog(
+    `/workspaces/new?gitea=${bobA}/101`,
+    [],
+    undefined,
+    githubFault("disconnected"),
+  );
+  expect((await screen.findByTestId("all-repos")).getAttribute("href")).toBe(
+    "/workspaces/new?source=github",
+  );
+});
 
 // ~/src/notes is A's ada/notes, cloned as ada. Both of A's accounts see it
 // as that workspace; B's ada/notes is another repository whose directory is

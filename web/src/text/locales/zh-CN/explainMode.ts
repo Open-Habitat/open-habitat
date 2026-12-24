@@ -3283,6 +3283,10 @@ export default locale("zh-CN", explainModeText, {
       lead: "从Antigravity重新读取对话。",
       know: "不会发送任何消息，也不会重新开始中断的轮次。",
     },
+    N20: {
+      name: "连接 GitHub",
+      lead: "打开设置。连接 GitHub 后，可返回此处克隆仓库。",
+    },
     N13: {
       name: "创建工作区",
       lead: "创建一个空文件夹，将其设置为Git代码仓库，并添加到你的工作区。",

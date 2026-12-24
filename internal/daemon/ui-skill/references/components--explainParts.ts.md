@@ -1275,6 +1275,11 @@ export const parts: Record<CardId, Part> = {
   N17: { kind: "once", sel: '[data-explain="acp-start"]' },
   N18: { kind: "input", sel: '[data-testid^="acp-choice-"]' },
   N19: { kind: "panel", sel: '[data-testid="acp-reload"]' },
+  N20: {
+    kind: "nav",
+    sel: '[data-testid="github-place-connect"]',
+    opens: true,
+  },
   UA01: { kind: "panel", sel: ".sa-row-head", opens: true },
   UA02: { kind: "once", sel: ".sa-remove", opens: true },
   PK01: {

@@ -3329,6 +3329,10 @@ const fi = {
       lead: "Lukee keskustelun uudelleen Antigravitystä.",
       know: "Ei lähetä viestejä eikä käynnistä keskeytynyttä vuoroa uudelleen.",
     },
+    N20: {
+      name: "Yhdistä GitHub",
+      lead: "Avaa asetukset, joissa voit yhdistää GitHubin ja palata sitten kloonaamaan repon.",
+    },
     N13: {
       name: "Luo työtila",
       lead: "Luo tyhjän kansion, alustaa sen Git-repoksi ja lisää sen työtiloihin.",
@@ -6685,6 +6689,10 @@ export const explainModeText = catalog(
         name: "Reload history",
         lead: "Reads the conversation again from Antigravity.",
         know: "Doesn't send any messages or restart an interrupted turn.",
+      },
+      N20: {
+        name: "Connect GitHub",
+        lead: "Opens Settings so you can connect GitHub, then return to clone a repository.",
       },
       N13: {
         name: "Create workspace",

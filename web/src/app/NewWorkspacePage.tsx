@@ -140,7 +140,8 @@ export function NewWorkspacePage({
   // A Gitea or GitLab repository is in the route by its connection and id.
   const selectedGitea =
     params.get("gitea") ?? params.get("gitlab") ?? undefined;
-  const tab = params.get("source") === "directory" ? "directory" : "github";
+  const requestedSource = params.get("source");
+  const githubDisconnected = github?.fault === "disconnected";
   const clones = useCloneView(store);
   const [now] = useState(() => Date.now());
   const [repos, setRepos] = useState<{
@@ -165,6 +166,17 @@ export function NewWorkspacePage({
   const [gitlabPush, setGitLabPush] = useState<
     Record<string, GitLabTokenState>
   >({});
+  // A folder works without a connection. Don't change the default when
+  // the other repository catalogs arrive; they are one choice away.
+  // An explicit choice (including a repository link) survives a reload.
+  const tab =
+    requestedSource === "directory" ||
+    (githubDisconnected &&
+      requestedSource !== "github" &&
+      !selectedName &&
+      !selectedGitea)
+      ? "directory"
+      : "github";
   const [query, setQuery] = useState("");
   const [since, setSince] = useState<Since>("0");
   const [looked, setLooked] = useState<Record<string, LookupView>>({});
@@ -395,6 +407,9 @@ export function NewWorkspacePage({
     const next = new URLSearchParams();
     if (name) next.set("repo", name);
     if (g) next.set(g.provider, giteaKey(g));
+    // Back from a repository returns to the list, not the default folder form.
+    if (requestedSource === "github" || (!name && !g && githubDisconnected))
+      next.set("source", "github");
     const q = next.toString();
     return `/workspaces/new${q ? `?${q}` : ""}`;
   };
@@ -895,7 +910,7 @@ export function NewWorkspacePage({
             navigate(
               next === "directory"
                 ? "/workspaces/new?source=directory"
-                : route(),
+                : "/workspaces/new?source=github",
               {
                 replace: true,
               },
@@ -926,9 +941,19 @@ export function NewWorkspacePage({
               now={now}
               lookup={typedLookup}
               incomplete={!repos.complete}
-              state={repos.state}
+              state={githubDisconnected ? "failed" : repos.state}
               failure={
-                localSignIn && repos.state === "failed" && !repos.auth ? (
+                githubDisconnected ? (
+                  <GitHubPlaceNotice
+                    warning={github}
+                    onReconnect={onReconnect}
+                    settingsLink={
+                      localSignIn
+                        ? settingsHref("koodipalvelut", "github")
+                        : undefined
+                    }
+                  />
+                ) : localSignIn && repos.state === "failed" && !repos.auth ? (
                   <ServiceFailureRow
                     status="info"
                     announce="status"

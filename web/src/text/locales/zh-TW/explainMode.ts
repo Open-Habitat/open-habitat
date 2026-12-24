@@ -3280,6 +3280,10 @@ export default locale("zh-TW", explainModeText, {
       lead: "從Antigravity重新讀取對話。",
       know: "不會傳送任何訊息，也不會重新開始中斷的回合。",
     },
+    N20: {
+      name: "連接 GitHub",
+      lead: "開啟設定。連接 GitHub 後，即可回到這裡複製儲存庫。",
+    },
     N13: {
       name: "建立工作區",
       lead: "建立空白資料夾，將它設定為Git儲存庫，並加入你的工作區。",

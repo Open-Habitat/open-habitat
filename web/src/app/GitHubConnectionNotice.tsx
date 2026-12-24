@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { ControlButton, controlClassName } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
 import { WarningBanner } from "../components/WarningBanner";
@@ -138,10 +139,13 @@ export function GitHubConnectionNotice({
 export function GitHubPlaceNotice({
   warning,
   onReconnect,
+  settingsLink,
   also,
 }: {
   warning?: GitHubWarning;
   onReconnect?: () => void;
+  /** Local sign-in uses the separate connection flow in Settings. */
+  settingsLink?: string;
   /** What still works here, after the cause. */
   also?: string;
 }) {
@@ -154,7 +158,20 @@ export function GitHubPlaceNotice({
       icon={warning ? "warning" : "info"}
       title={warning?.title ?? txt.placeTitle}
       actions={
-        warning && repairable(warning, onReconnect) ? (
+        settingsLink && warning?.fix ? (
+          <Link
+            to={settingsLink}
+            data-testid="github-place-connect"
+            className={controlClassName({
+              variant: "primary",
+              size: "row",
+              text: true,
+            })}
+          >
+            <Icon name="github" width={14} height={14} />
+            {warning.fix}
+          </Link>
+        ) : warning && repairable(warning, onReconnect) ? (
           <Repair
             warning={warning}
             onReconnect={onReconnect}
