@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -63,6 +64,7 @@ type revokeReply struct {
 var (
 	slackUserID    = regexp.MustCompile(`^[UW][A-Z0-9]{1,63}$`)
 	slackUserToken = regexp.MustCompile(`^xoxp-[A-Za-z0-9-]{1,1000}$`)
+	slackScopeName = regexp.MustCompile(`^[a-z][a-z0-9_.:-]{0,63}$`)
 )
 
 // Identity is the safe subset of auth.test used for workspace confirmation.
@@ -81,12 +83,25 @@ type PastedGrant struct {
 	Scopes []string
 }
 
+type PastedRefusal struct {
+	Code         string
+	ExcessScopes []string
+}
+
+// MaxReportedScopes bounds diagnostics, not the scope check itself.
+const MaxReportedScopes = 8
+
+// ReportableScope recognizes plain scope names and excludes pasted-token text.
+func ReportableScope(scope string) bool {
+	return slackScopeName.MatchString(scope) && !strings.Contains(scope, "xoxp-")
+}
+
 // VerifyPasted accepts a nonempty subset of the read scopes. Unlike an OAuth
 // flow, the app may have been intentionally installed with fewer permissions.
 // Transport is injected only by synthetic tests; production uses direct TLS.
-func VerifyPasted(ctx context.Context, token string, transport http.RoundTripper) (PastedGrant, string) {
+func VerifyPasted(ctx context.Context, token string, transport http.RoundTripper) (PastedGrant, *PastedRefusal) {
 	if !ValidUserToken(token) {
-		return PastedGrant{}, "slack_token_invalid"
+		return PastedGrant{}, &PastedRefusal{Code: "slack_token_invalid"}
 	}
 	if transport == nil {
 		// A proxy environment inherited by the service must not select who
@@ -100,28 +115,28 @@ func VerifyPasted(ctx context.Context, token string, transport http.RoundTripper
 	var p probeReply
 	h, ok := m.call(ctx, http.MethodPost, "/api/auth.test", nil, bearer(token), &p)
 	if !ok || !p.reply.coherent() {
-		return PastedGrant{}, "slack_unavailable"
+		return PastedGrant{}, &PastedRefusal{Code: "slack_unavailable"}
 	}
 	if !*p.OK {
 		switch p.Error {
 		case "invalid_auth", "not_authed", "token_revoked", "token_expired", "account_inactive":
-			return PastedGrant{}, "slack_token_invalid"
+			return PastedGrant{}, &PastedRefusal{Code: "slack_token_invalid"}
 		default:
-			return PastedGrant{}, "slack_unavailable"
+			return PastedGrant{}, &PastedRefusal{Code: "slack_unavailable"}
 		}
 	}
 	i := Identity{TeamID: p.Team, UserID: p.User}
 	if p.Enterprise || p.Bot != "" || !i.Valid() {
-		return PastedGrant{}, "slack_identity_invalid"
+		return PastedGrant{}, &PastedRefusal{Code: "slack_identity_invalid"}
 	}
-	out, scopes := observedScopes(h.Values("X-OAuth-Scopes"))
+	out, scopes, excess := observedScopes(h.Values("X-OAuth-Scopes"))
 	if out == Refused {
-		return PastedGrant{}, "slack_excess_scopes"
+		return PastedGrant{}, &PastedRefusal{Code: "slack_excess_scopes", ExcessScopes: excess}
 	}
 	if len(scopes) == 0 {
-		return PastedGrant{}, "slack_missing_scopes"
+		return PastedGrant{}, &PastedRefusal{Code: "slack_missing_scopes"}
 	}
-	return PastedGrant{Identity: i, Scopes: scopes}, ""
+	return PastedGrant{Identity: i, Scopes: scopes}, nil
 }
 
 func (m *Manager) exchange(ctx context.Context, app integrationapps.SlackApp, code string) (user, token string, out Outcome) {
@@ -186,25 +201,32 @@ func (m *Manager) probe(ctx context.Context, workspace, user, token string) Outc
 }
 
 func checkScopes(headers []string) Outcome {
-	out, _ := observedScopes(headers)
+	out, _, _ := observedScopes(headers)
 	return out
 }
 
-func observedScopes(headers []string) (Outcome, []string) {
+func observedScopes(headers []string) (Outcome, []string, []string) {
 	missing := make(map[string]bool)
 	for _, scope := range integrationapps.SlackReadScopes() {
 		missing[scope] = true
 	}
-	var have []string
+	var have, excess []string
+	refused := false
 	for _, values := range headers {
 		for scope := range strings.SplitSeq(values, ",") {
 			scope = strings.TrimSpace(scope)
-			if scope == "" {
+			// Slack can report this implicit identity marker even though the
+			// app did not request it. It contributes no read permission.
+			if scope == "" || scope == "identify" {
 				continue
 			}
 			absent, ok := missing[scope]
 			if !ok {
-				return Refused, nil
+				refused = true
+				if len(excess) < MaxReportedScopes && ReportableScope(scope) && !slices.Contains(excess, scope) {
+					excess = append(excess, scope)
+				}
+				continue
 			}
 			if absent {
 				have = append(have, scope)
@@ -212,10 +234,13 @@ func observedScopes(headers []string) (Outcome, []string) {
 			}
 		}
 	}
-	if len(have) != len(missing) {
-		return Incomplete, have
+	if refused {
+		return Refused, nil, excess
 	}
-	return Connected, have
+	if len(have) != len(missing) {
+		return Incomplete, have, nil
+	}
+	return Connected, have, nil
 }
 
 func (m *Manager) revoke(ctx context.Context, token string) bool {

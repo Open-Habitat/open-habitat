@@ -33,6 +33,7 @@ func TestUnverifiedGrantsAreNotRetained(t *testing.T) {
 		{"unproven identity", exchangeOK, `{"ok":true,"team_id":"TDEMO"}`, scopes, Incomplete},
 		{"bot probe", exchangeOK, `{"ok":true,"team_id":"TDEMO","user_id":"UDEMO","bot_id":"BDEMO"}`, scopes, Refused},
 		{"missing observed scopes", strings.ReplaceAll(exchangeOK, "channels:read", scopes), probeOK, "", Incomplete},
+		{"identity marker only", exchangeOK, probeOK, "identify", Incomplete},
 		{"partial observed scopes", exchangeOK, probeOK, "channels:read", Incomplete},
 		{"observed extra scope", exchangeOK, probeOK, scopes + ",chat:write", Refused},
 		{"duplicate header extra scope", exchangeOK, probeOK, scopes, Refused},

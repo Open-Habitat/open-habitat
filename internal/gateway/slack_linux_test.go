@@ -76,11 +76,11 @@ func TestSlackSettingsSyntheticJourney(t *testing.T) {
 			t.Fatal("incorrect verification request")
 		}
 		h := make(http.Header)
-		h.Add("X-OAuth-Scopes", "channels:read, search:read.public")
+		h.Add("X-OAuth-Scopes", "identify, channels:read, search:read.public")
 		switch r.Header.Get("Authorization") {
 		case "Bearer " + key:
 		case "Bearer " + excess:
-			h.Add("X-OAuth-Scopes", "chat:write")
+			h.Add("X-OAuth-Scopes", "chat:write, files:write, "+excess+", <hidden>")
 		default:
 			t.Fatal("unexpected verification credential")
 		}
@@ -110,7 +110,8 @@ func TestSlackSettingsSyntheticJourney(t *testing.T) {
 	if probes != 0 {
 		t.Fatal("untrusted verification reached Slack")
 	}
-	if reply := call(alice, aliceCSRF, "POST", `{"action":"verify","token":"`+excess+`"}`, 422); !strings.Contains(reply, "slack_excess_scopes") {
+	if reply := call(alice, aliceCSRF, "POST", `{"action":"verify","token":"`+excess+`"}`, 422); !strings.Contains(reply, "slack_excess_scopes") ||
+		!strings.Contains(reply, `"excess_scopes":["chat:write","files:write"]`) || strings.Contains(reply, "hidden") {
 		t.Fatal("wrong scope refusal")
 	}
 	if verify := call(alice, aliceCSRF, "POST", verify, 200); !strings.Contains(verify, `"verified":{"team_id":"TDEMO","user_id":"UDEMO"}`) {

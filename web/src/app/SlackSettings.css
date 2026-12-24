@@ -9,6 +9,9 @@
 .slack-card :is(h3, p) {
   margin: 0;
 }
+.slack-card [role="alert"] {
+  overflow-wrap: anywhere;
+}
 .slack-workspace {
   display: flex;
   flex-wrap: wrap;

@@ -49,6 +49,27 @@ function state(value: Record<string, unknown>): SlackState {
   return { available: value.available, workspaces: value.workspaces };
 }
 
+class SlackRequestError extends Error {
+  readonly excessScopes: string[];
+
+  constructor(code: string, scopes?: unknown) {
+    super(code);
+    this.excessScopes =
+      code === "slack_excess_scopes" && Array.isArray(scopes)
+        ? scopes
+            .slice(0, 8)
+            .filter(
+              (scope): scope is string =>
+                typeof scope === "string" &&
+                scope.length <= 64 &&
+                /^[a-z]/.test(scope) &&
+                !/[^a-z0-9_.:-]/.test(scope) &&
+                !scope.includes("xoxp-"),
+            )
+        : [];
+  }
+}
+
 async function request(
   csrf: string,
   method: "GET" | "POST" | "DELETE",
@@ -74,10 +95,11 @@ async function request(
       }));
   const value = await reply.json();
   if (!reply.ok)
-    throw new Error(
+    throw new SlackRequestError(
       typeof value?.error?.code === "string"
         ? value.error.code
         : "slack_unavailable",
+      value?.error?.details?.excess_scopes,
     );
   if (value?.schema_version !== 1) throw new Error("slack_unavailable");
   return value as Record<string, unknown>;
@@ -89,7 +111,7 @@ export function SlackSettings({ csrf }: { csrf: string }) {
   const [verified, setVerified] = useState<Identity>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<"saved" | "removed">();
-  const [failure, setFailure] = useState<string>();
+  const [failure, setFailure] = useState<SlackRequestError>();
   const secret = useRef<HTMLInputElement>(null);
   const active = useRef<AbortController>(null);
   useEffect(() => {
@@ -100,7 +122,8 @@ export function SlackSettings({ csrf }: { csrf: string }) {
         if (!controller.signal.aborted) setView(state(value));
       })
       .catch(() => {
-        if (!controller.signal.aborted) setFailure("slack_unavailable");
+        if (!controller.signal.aborted)
+          setFailure(new SlackRequestError("slack_unavailable"));
       });
     return () => controller.abort();
   }, [csrf]);
@@ -117,7 +140,7 @@ export function SlackSettings({ csrf }: { csrf: string }) {
     const input = secret.current;
     try {
       if (action !== "remove" && !input?.value)
-        throw new Error("slack_token_invalid");
+        throw new SlackRequestError("slack_token_invalid");
       const value = await request(
         csrf,
         action === "remove" ? "DELETE" : "POST",
@@ -142,15 +165,18 @@ export function SlackSettings({ csrf }: { csrf: string }) {
       }
     } catch (e) {
       if (signal.aborted) return;
-      const reason = e instanceof Error ? e.message : "slack_unavailable";
-      setFailure(reason);
+      const error =
+        e instanceof SlackRequestError
+          ? e
+          : new SlackRequestError("slack_unavailable");
+      setFailure(error);
       if (action !== "remove") {
         setVerified(undefined);
         if (input) input.value = "";
       }
       if (
-        reason === "slack_cutoff_unconfirmed" ||
-        reason === "slack_save_unconfirmed"
+        error.message === "slack_cutoff_unconfirmed" ||
+        error.message === "slack_save_unconfirmed"
       ) {
         // Observe what was recorded without replaying either write.
         try {
@@ -193,7 +219,12 @@ export function SlackSettings({ csrf }: { csrf: string }) {
       <h3 className="ig-h3">{txt.title}</h3>
       {failure ? (
         <p role="alert">
-          {Object.hasOwn(errors, failure) ? errors[failure] : txt.unavailable}
+          {Object.hasOwn(errors, failure.message)
+            ? errors[failure.message]
+            : txt.unavailable}
+          {failure.excessScopes.length > 0 && (
+            <> {txt.excessNames(failure.excessScopes.join(", "))}</>
+          )}
         </p>
       ) : null}
       {notice ? <p role="status">{txt[notice]}</p> : null}

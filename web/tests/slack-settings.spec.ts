@@ -36,7 +36,20 @@ for (const viewport of [
       if (body.token === excess)
         return route.fulfill({
           status: 422,
-          json: { schema_version: 1, error: { code: "slack_excess_scopes" } },
+          json: {
+            schema_version: 1,
+            error: {
+              code: "slack_excess_scopes",
+              details: {
+                excess_scopes: [
+                  "chat:write",
+                  "files:write",
+                  excess,
+                  "<hidden>",
+                ],
+              },
+            },
+          },
         });
       if (body.action === "verify") {
         expect(body).toEqual({ action: "verify", token: good });
@@ -75,6 +88,10 @@ for (const viewport of [
     await expect(card.getByRole("alert")).toContainText(
       /extra scopes|ylimääräiset oikeudet/,
     );
+    await expect(card.getByRole("alert")).toContainText(
+      "chat:write, files:write",
+    );
+    await expect(card.getByRole("alert")).not.toContainText(/xoxp-|hidden/);
     await expect(token).toHaveValue("");
     await expect(card.getByTestId("slack-save")).toHaveCount(0);
     await token.fill(good);

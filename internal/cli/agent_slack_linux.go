@@ -118,12 +118,27 @@ func agentSlackKey(args []string, stdin io.Reader, tr http.RoundTripper) (any, e
 	if res.StatusCode != 200 {
 		var fail struct {
 			Error struct {
-				Code string `json:"code"`
+				Code    string `json:"code"`
+				Details struct {
+					ExcessScopes []string `json:"excess_scopes"`
+				} `json:"details"`
 			} `json:"error"`
 		}
 		_ = json.Unmarshal(raw, &fail)
 		switch fail.Error.Code {
-		case "slack_token_invalid", "slack_excess_scopes", "slack_missing_scopes", "slack_identity_invalid", "slack_identity_changed", "slack_different_user", "slack_workspace_limit", "authentication_required", "origin_denied", "csrf_denied":
+		case "slack_excess_scopes":
+			message := "Remove permissions beyond the allowed read scopes in Slack and reinstall the app"
+			var names []string
+			for _, scope := range fail.Error.Details.ExcessScopes[:min(len(fail.Error.Details.ExcessScopes), slackgrant.MaxReportedScopes)] {
+				if slackgrant.ReportableScope(scope) {
+					names = append(names, scope)
+				}
+			}
+			if len(names) > 0 {
+				message += "; extra scopes: " + strings.Join(names, ", ")
+			}
+			return nil, &cliError{code: fail.Error.Code, message: message, exit: 1}
+		case "slack_token_invalid", "slack_missing_scopes", "slack_identity_invalid", "slack_identity_changed", "slack_different_user", "slack_workspace_limit", "authentication_required", "origin_denied", "csrf_denied":
 			return nil, &cliError{code: fail.Error.Code, message: "Habitat refused the Slack credential, workspace or session; check the read scopes and identity in Settings", exit: 1}
 		case "slack_cutoff_unconfirmed", "slack_save_unconfirmed":
 			return nil, system(fail.Error.Code, "inspect Settings; retry disconnect if cutoff is unconfirmed")

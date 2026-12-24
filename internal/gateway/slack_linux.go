@@ -72,13 +72,17 @@ func (a *Auth) slackRouteWith(w http.ResponseWriter, r *http.Request, slack http
 	}
 	var scopes []string
 	if r.Method == http.MethodPost {
-		observed, code := slackgrant.VerifyPasted(r.Context(), token, slack)
-		if code != "" {
+		observed, refusal := slackgrant.VerifyPasted(r.Context(), token, slack)
+		if refusal != nil {
 			status := http.StatusUnprocessableEntity
-			if code == "slack_unavailable" {
+			if refusal.Code == "slack_unavailable" {
 				status = http.StatusServiceUnavailable
 			}
-			safe(w, status, code)
+			var details map[string]any
+			if len(refusal.ExcessScopes) > 0 {
+				details = map[string]any{"excess_scopes": refusal.ExcessScopes}
+			}
+			safeWithDetails(w, status, refusal.Code, details)
 			return
 		}
 		if action == "verify" {

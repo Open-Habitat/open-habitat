@@ -2793,8 +2793,10 @@ set up a callback or share the Slack app's client secret with Habitat.
 For the intended Slack user, copy the **User OAuth Token** (`xoxp-…`) from the
 app's **OAuth & Permissions** page. Paste it in Habitat under Settings → Data
 for agents → Slack. Verify and confirm the workspace and Slack user shown.
-Habitat refuses scopes outside the template's read-only ceiling and requires a
-running iron-proxy. In a new conversation, the agent can read channels, DMs and
+Habitat ignores Slack's implicit `identify` scope: do not add it to the app.
+The token must still have read scopes from the template. Habitat refuses other
+extra scopes and names them in Settings when it can. A running iron-proxy is
+required. In a new conversation, the agent can read channels, DMs and
 threads and search within the connected user's scopes. Do not paste the token
 in agent chat, command arguments, the agent's terminal or a ticket.
 

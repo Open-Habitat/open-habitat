@@ -763,10 +763,18 @@ func (a *Auth) callbackExact(r *http.Request) bool {
 	return false
 }
 func safe(w http.ResponseWriter, status int, code string) {
+	safeWithDetails(w, status, code, nil)
+}
+
+func safeWithDetails(w http.ResponseWriter, status int, code string, details map[string]any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]any{"schema_version": 1, "error": map[string]any{"code": code, "message": "Request could not be completed", "retryable": false, "correlation_id": "req_00000000"}})
+	problem := map[string]any{"code": code, "message": "Request could not be completed", "retryable": false, "correlation_id": "req_00000000"}
+	if len(details) > 0 {
+		problem["details"] = details
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{"schema_version": 1, "error": problem})
 }
 
 // Settings return targets are exact paths, not an arbitrary prefix that could

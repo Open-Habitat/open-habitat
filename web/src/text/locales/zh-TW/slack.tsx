@@ -27,6 +27,7 @@ export default locale("zh-TW", slackText, {
   denied: "Slack不接受這個權杖。請確認你複製的是User OAuth Token。",
   excess:
     "權杖的權限超出允許的讀取範圍。請在Slack移除多餘的權限範圍，並重新安裝應用程式。",
+  excessNames: (scopes) => `多餘的權限範圍：${scopes}。`,
   missing: "權杖沒有Slack的讀取權限。請檢查應用程式的權限範圍。",
   changed: "工作區或使用者已變更。請重新驗證權杖。",
   different:

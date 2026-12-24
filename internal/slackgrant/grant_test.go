@@ -19,7 +19,7 @@ const (
 	secret     = "synthetic-app-secret"
 	token      = "xoxp-synthetic-first"
 	otherToken = "xoxp-synthetic-second"
-	exchangeOK = `{"ok":true,"team":{"id":"TDEMO"},"is_enterprise_install":false,"authed_user":{"id":"UDEMO","access_token":"xoxp-synthetic-first","token_type":"user","scope":"channels:read"}}`
+	exchangeOK = `{"ok":true,"team":{"id":"TDEMO"},"is_enterprise_install":false,"authed_user":{"id":"UDEMO","access_token":"xoxp-synthetic-first","token_type":"user","scope":"identify,channels:read"}}`
 	probeOK    = `{"ok":true,"team_id":"TDEMO","user_id":"UDEMO"}`
 	scopes     = "search:read.public,search:read.private,search:read.im,search:read.mpim,search:read.users,channels:history,groups:history,im:history,mpim:history,channels:read,groups:read,im:read,mpim:read,users:read"
 )
@@ -49,6 +49,9 @@ func manager(t *testing.T, f transport) *Manager {
 func response(status int, body, observed string) (*http.Response, error) {
 	h := make(http.Header)
 	if observed != "" {
+		if observed != "identify" {
+			observed = "identify," + observed
+		}
 		h.Set("X-OAuth-Scopes", observed)
 	}
 	return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body)), Header: h}, nil
