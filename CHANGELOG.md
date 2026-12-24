@@ -64,7 +64,9 @@ it carries. To upgrade, deliver the successor release and change only
 - Usage lists only the services you have connected, and says why when one gives no figures.
 - The Microsoft setup guide no longer shows notes about missing pictures.
 - The site API key form says what to correct when a field or the test request is refused.
-- Choosing Back in the repeated sign-in no longer reports a failure when you remove a public address or change invitations or site API keys and limits.
+- Choosing Back when Server administration asks you to sign in again drops the pending change without reporting a failure.
+- Organization sign-in from the new-workspace page now returns to the workspace list.
+- Settings search can find and open the server's Site API keys row whenever it is visible to the administrator, including when a site rule pauses the experiment.
 - Continuing with Jatkumo moves the workers to the new conversation and archives the old one when it has no remaining work or questions. If it stays open, it links to the new conversation.
 - Archiving after a handoff tells you whether the transfer is still in progress or the conversation has changed and needs another try.
 - A steering message left undelivered when the agent stops is marked as such, with instructions for recovering it safely.
