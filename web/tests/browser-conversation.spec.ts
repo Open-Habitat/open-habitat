@@ -3306,10 +3306,12 @@ test("@browser-conversation a receipt lost on daemon restart remains unknown", a
 
 // Jari 8.11.2026 (pilot.648): a message sent while the test server restarted
 // reached Pi, which answered it, yet the page drew it again as uncertain under
-// Pi's own message, with three notices saying so. A restarted daemon has no
-// record of the command; Pi's history does, and it decides.
+// Pi's own message, with three notices saying so. Pi's history has the
+// message, and it decides.
 // Jari 19:33: a reload did not clear it either; the tab keeps the send's
 // record, and that record is reconciled with history after a reload too.
+// The stopping daemon also leaves word that history had the command, so the
+// next one can answer a tab that asks before it has read any history.
 // settled: a status had already said Pi accepted it when the reply was lost.
 for (const mode of ["live", "reload", "settled"] as const)
   test(`@browser-conversation a send whose acknowledgement a daemon restart lost resolves from history (${mode})`, async ({
@@ -3356,10 +3358,8 @@ for (const mode of ["live", "reload", "settled"] as const)
     // already shows the message and settle without asking.
     const lookedUp = !reload
       ? undefined
-      : page.waitForResponse(
-          (response) =>
-            response.url().includes("/receipt?command_id=") &&
-            response.status() === 404,
+      : page.waitForResponse((response) =>
+          response.url().includes("/receipt?command_id="),
         );
     await page.route("**/api/v1/conversations/*/send", async (route) => {
       sends++;
@@ -3399,8 +3399,9 @@ for (const mode of ["live", "reload", "settled"] as const)
       .click();
     await restart;
     for (const url of silent) await page.unroute(url);
-    // The restarted daemon does not know the command.
-    await lookedUp;
+    // The restarted daemon knows that Pi had the message.
+    if (lookedUp)
+      expect((await (await lookedUp).json()).state).toBe("accepted");
     if (reload) {
       await page.unroute(history);
       await page.reload();
@@ -3409,7 +3410,7 @@ for (const mode of ["live", "reload", "settled"] as const)
     await expect(
       timeline.getByTestId("user-content").filter({ hasText: "Päällä ovat." }),
     ).toHaveCount(1, { timeout: 20000 });
-    // The page settles the send from Pi's history, not from a receipt.
+    // The page settles the send and shows it once, as Pi's own message.
     await sendSettled().toBe(false);
     await expect(page.getByTestId("send-uncertain")).toHaveCount(0);
     await expect(page.getByTestId("conversation-recheck")).toHaveCount(0);
