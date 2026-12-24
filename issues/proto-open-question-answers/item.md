@@ -82,6 +82,10 @@ Agent side: today a message quoting an open question closes it, so a clarificati
 
 `check-round.mjs` passed (208 captures, light/dark, 1440/390). Escape and focus return, double-click, typed clarification, a reply arriving with the panel closed, and the phone frames inside a sandboxed frame were checked separately.
 
+### 2026-12-24T03:42:09Z · @agent
+
+Prototype round 3 is ready for Jari's choice; `result.md` has the directions, the recommendation (1 Ketju) and three questions.
+
 ## Decisions
 
 ### 2026-12-23T19:18:37Z · @conductor
