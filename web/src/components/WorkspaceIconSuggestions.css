@@ -30,7 +30,7 @@
   font-size: var(--ah-size-meta);
   font-weight: 600;
   letter-spacing: calc(0.05em * var(--ah-tracking-caps));
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
 }
 .ah-wsis-label svg {
   width: 13px;

@@ -29,7 +29,7 @@
   left: 10px;
   z-index: 1;
   font: 600 var(--ah-size-meta) var(--ah-font);
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
   letter-spacing: calc(0.05em * var(--ah-tracking-caps));
   color: var(--ah-muted);
 }
@@ -125,7 +125,7 @@
 }
 .ex-facts dt {
   font: 600 var(--ah-size-meta) var(--ah-font);
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
   letter-spacing: calc(0.05em * var(--ah-tracking-caps));
   color: var(--ah-muted);
 }

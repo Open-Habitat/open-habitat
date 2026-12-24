@@ -499,7 +499,7 @@
   padding: 8px 10px 3px;
   font: 600 var(--ah-size-meta) var(--ah-font);
   letter-spacing: calc(0.04em * var(--ah-tracking-caps));
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
   color: var(--ah-muted);
 }
 .ah-choice-empty {

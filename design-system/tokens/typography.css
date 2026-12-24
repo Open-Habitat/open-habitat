@@ -66,6 +66,9 @@
      letter-spacing: calc(0.06em * var(--ah-tracking-caps)). Scripts without
      letter case, written without spaces, are spread apart by it instead. */
   --ah-tracking-caps: 1;
+  /* The caps themselves. Where the words have no case, only a product name
+     or a path inside the title would change ("GITHUB", "~/.SSH/CONFIG"). */
+  --ah-caps: uppercase;
 }
 
 :root:lang(zh-CN) {
@@ -98,6 +101,21 @@
   line-break: strict;
   text-autospace: normal;
   text-spacing-trim: normal;
+  /* Han breaks between any two characters, so without this a paragraph often
+     ends in a line of one character. */
+  text-wrap-style: pretty;
+}
+
+/* A short text on two lines divides evenly instead of leaving one or two
+   characters on the second. */
+:root:lang(zh) :is(h1, h2, h3, h4, button, [role="button"], [role="tab"]) {
+  text-wrap-style: balance;
+}
+
+/* The browser's own "smaller" takes Han below a readable size; a component
+   that sets a size of its own still wins. */
+:where(:root:lang(zh) small) {
+  font-size: var(--ah-size-meta);
 }
 
 :root:lang(zh) :is(em, i, cite) {
@@ -109,4 +127,5 @@
 :root:lang(ja),
 :root:lang(ko) {
   --ah-tracking-caps: 0;
+  --ah-caps: none;
 }

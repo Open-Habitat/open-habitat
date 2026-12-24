@@ -3,7 +3,8 @@ import { agentResourcesText } from "../../agentResources";
 
 export default locale("zh-TW", agentResourcesText, {
   title: "代理可用資源",
-  railLabel: "代理可用資源",
+  // The zero-width space is where the rail's narrow tile may break the line.
+  railLabel: "代理\u200b可用資源",
   summary: (connections, sources, changing) =>
     `${connections}個連線，${sources}個來源。代理可以變更其中${changing}個來源，所有操作都使用你的憑證。`,
   connectMore: "連接服務",

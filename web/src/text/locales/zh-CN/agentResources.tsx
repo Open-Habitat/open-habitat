@@ -3,7 +3,8 @@ import { agentResourcesText } from "../../agentResources";
 
 export default locale("zh-CN", agentResourcesText, {
   title: "智能体可用资源",
-  railLabel: "智能体可用资源",
+  // The zero-width space is where the rail's narrow tile may break the line.
+  railLabel: "智能体\u200b可用资源",
   summary: (connections, sources, changing) =>
     `${connections}个连接，${sources}个来源。智能体可以更改其中${changing}个来源，所有操作都使用你的凭据进行。`,
   connectMore: "连接服务",

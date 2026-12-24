@@ -20,7 +20,7 @@
   margin: var(--ah-s4) 0 0;
   font: 600 var(--ah-size-meta) / 1.3 var(--ah-font);
   color: var(--ah-muted);
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
   letter-spacing: calc(0.04em * var(--ah-tracking-caps));
 }
 /* The generic app-password forms, under the named providers. */

@@ -673,7 +673,7 @@ select:focus-visible,
   font-size: var(--ah-size-meta);
   font-weight: 600;
   letter-spacing: calc(0.06em * var(--ah-tracking-caps));
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
 }
 .ah-continue-list {
   list-style: none;
@@ -1147,7 +1147,7 @@ select:focus-visible,
   color: var(--ah-muted);
   font-size: var(--ah-size-meta);
   font-weight: 600;
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
   letter-spacing: calc(0.08em * var(--ah-tracking-caps));
 }
 .ah-inline-error {
@@ -1770,7 +1770,7 @@ details[open] > summary:not([class])::before {
 .ah-message header strong {
   font-size: var(--ah-size-meta);
   letter-spacing: calc(0.07em * var(--ah-tracking-caps));
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
 }
 /* biome-ignore lint/style/noDescendingSpecificity: Existing view layout ordering; no primitive appearance is overridden here. */
 .ah-message header [data-ah-primitive="button"] {
@@ -1927,7 +1927,7 @@ details[open] > summary:not([class])::before {
   font-size: var(--ah-size-meta);
   font-weight: 600;
   letter-spacing: calc(0.07em * var(--ah-tracking-caps));
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
 }
 .ah-account-identity,
 .ah-account-panel {
@@ -2170,7 +2170,7 @@ details[open] > summary:not([class])::before {
   font-size: var(--ah-size-meta);
   font-weight: 600;
   letter-spacing: calc(0.07em * var(--ah-tracking-caps));
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
 }
 /* biome-ignore lint/style/noDescendingSpecificity: Existing view layout ordering; no primitive appearance is overridden here. */
 .ah-queue-heading [data-ah-primitive="button"] {
@@ -2693,7 +2693,7 @@ details[open] > summary:not([class])::before {
 /* biome-ignore lint/style/noDescendingSpecificity: Pi local command is isolated from shell and receipt selectors. */
 .ah-pi-local header strong {
   font-size: var(--ah-size-meta);
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
   letter-spacing: calc(0.06em * var(--ah-tracking-caps));
 }
 .ah-pi-local header span {
@@ -2775,7 +2775,7 @@ details[open] > summary:not([class])::before {
   margin: 0 0 var(--ah-s2);
   color: var(--ah-muted);
   font-size: var(--ah-size-meta);
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
   letter-spacing: calc(0.07em * var(--ah-tracking-caps));
 }
 .ah-logout-effect-text {
@@ -3712,7 +3712,7 @@ details[open] > summary:not([class])::before {
   font-weight: 400;
   letter-spacing: calc(0.05em * var(--ah-tracking-caps));
   text-align: left;
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
 }
 /* biome-ignore lint/style/noDescendingSpecificity: The heading's chevron is smaller than a workspace row's. */
 .ah-rail-group-toggle .ah-disclosure-chevron {
@@ -3980,7 +3980,7 @@ details[open] > summary:not([class])::before {
   margin-right: var(--ah-s2);
   color: var(--ah-muted);
   font-size: var(--ah-size-meta);
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
   letter-spacing: calc(0.04em * var(--ah-tracking-caps));
 }
 .ah-recap-skeleton {
@@ -4439,7 +4439,7 @@ details[open] > summary:not([class])::before {
   color: var(--ah-muted);
   font-size: var(--ah-size-meta);
   letter-spacing: calc(0.05em * var(--ah-tracking-caps));
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
 }
 .ah-workspace-more {
   opacity: 0;
@@ -5478,7 +5478,7 @@ h2.ah-rail-section-head {
   font-size: var(--ah-size-meta);
   font-weight: 600;
   letter-spacing: calc(0.04em * var(--ah-tracking-caps));
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
 }
 .ah-rest-text {
   margin: 0;

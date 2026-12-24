@@ -34,7 +34,7 @@
   color: var(--ah-muted);
   font: 600 var(--ah-size-meta) / 1.3 var(--ah-font);
   letter-spacing: calc(0.04em * var(--ah-tracking-caps));
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
 }
 .ah-clone-jobs,
 .ah-clone-card {

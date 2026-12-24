@@ -2,7 +2,8 @@ import { formatNumber, locale } from "../../../i18n";
 import { serverBrowserText } from "../../serverBrowser";
 
 export default locale("zh-CN", serverBrowserText, {
-  ownBrowser: "你的浏览器",
+  // The zero-width space is where the rail's narrow tile may break the line.
+  ownBrowser: "你的\u200b浏览器",
   runtimeMissing:
     "此服务器没有可用的浏览器。服务器管理员可以安装或修复浏览器。",
   windows: (n: number) => `${n}个窗口`,

@@ -127,7 +127,7 @@
 }
 .ah-home-next strong {
   font-size: var(--ah-size-meta);
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
   flex: none;
   color: var(--ah-muted);
 }

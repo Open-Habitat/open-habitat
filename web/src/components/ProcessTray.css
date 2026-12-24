@@ -24,7 +24,7 @@
   padding-inline: var(--ah-s3);
   font: 600 var(--ah-size-meta) var(--ah-font);
   letter-spacing: calc(0.06em * var(--ah-tracking-caps));
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
   color: var(--ah-muted);
 }
 .ah-process-mark {

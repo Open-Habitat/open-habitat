@@ -43,7 +43,7 @@
   font-size: var(--ah-size-meta);
   font-weight: 600;
   letter-spacing: calc(0.09em * var(--ah-tracking-caps));
-  text-transform: uppercase;
+  text-transform: var(--ah-caps);
   color: var(--ah-muted);
 }
 .route ol {
