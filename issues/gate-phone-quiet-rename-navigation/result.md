@@ -1,6 +1,6 @@
 # Result
 
-The late symptom was a product defect, and the check now waits for the states it depends on.
+The late symptom was a product defect, and the check now waits for the states it depends on. Both the product fix (`3eae999f8`) and the browser regression (`bacebc7e2`) are already on main.
 
 **Cause.** The router moves to the chosen conversation first and React draws the page afterwards, in a transition that takes seconds under CPU throttling. The shell closed the first drawer when the router moved, but a drawer opened again before the page was drawn was recorded under the *old* rendered location key. When the page finally appeared, the key changed and the drawer closed over the open rename field. In the retained 6x trace this happened about 2.4 s after the row was chosen; it coincided with the resize to 1100 px, which did not cause it. The same mismatch left a drawer open when the person went Back from a page that had not been drawn yet.
 

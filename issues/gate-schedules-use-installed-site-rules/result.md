@@ -1,6 +1,6 @@
 # Schedule fixtures supply their own site facts
 
-`ConversationHandlerWithFixtureRuntime`, which the daemon test harness and the browser host share, now sets the existing `site` seam to an empty synthetic site. Schedules get the product default whatever is installed on the machine. The production reader, its trust checks and its fail-closed result are unchanged, and no test, assertion or timeout was edited.
+`4d7559b28` is on main. `ConversationHandlerWithFixtureRuntime`, which the daemon test harness and the browser host share, now sets the existing `site` seam to an empty synthetic site. Schedules get the product default whatever is installed on the machine. The production reader, its trust checks and its fail-closed result are unchanged, and no test, assertion or timeout was edited.
 
 ## Proof
 
@@ -16,8 +16,8 @@ The clean host was reproduced with an empty tmpfs on `/opt` in a private mount n
 
 ## Limits
 
-- This was a namespace on a development host, not a fresh release-gate VM. The full gate was not run; acceptance is the conductor's.
-- The whole `internal/daemon` package is still red on an empty `/opt`: 21 tests of the newer AI rules read the installed rules in the same way. They fail identically without this change and pass where an installation exists. Filed separately; the next clean gate needs it.
+- This was a namespace on a development host, not a fresh release-gate VM. It demonstrates the named test failures are fixed; the full gate was not run.
+- Other daemon tests that depended on installed rules were found separately; main has since picked up their fixture change (`7015c2c28`).
 - The browser runner takes `--spec scheduled-runs.spec.ts`; it refuses the `tests/` prefix.
 
 ## Decisions for later review

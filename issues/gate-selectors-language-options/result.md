@@ -1,6 +1,6 @@
 # Language menu assertions follow the catalog
 
-Only `web/tests/settings-selectors.spec.ts` changed; the product was right.
+`1f68c8e18` is already on main. Only `web/tests/settings-selectors.spec.ts` changed; the product was right.
 
 - The language menu must offer the system choice and then every selectable
   language, in catalog order. At present that is six entries, both Chinese
@@ -24,7 +24,7 @@ name without the `tests/` prefix, and a fresh worktree first needs
 
 ## Limits
 
-The full gate was not run. The issue is left `untriaged` for acceptance.
+The full gate was not run. Closure relies on the existing focused browser evidence and the same fix being present on main.
 
 ## Decisions for later review
 
