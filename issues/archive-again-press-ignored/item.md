@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: open
+status: fixed
 priority: low
 provenance: other
 source_ref: taskfleet:01mamrqj9wq2rf3an0zkz5xzvz/archive-again-press-ignored
@@ -10,6 +10,10 @@ originating_run: 01mamrqj9wq2rf3an0zkz5xzvz
 originating_run_kind: spinoff
 lane: unlaned
 preparation: ready
+closed: 2026-12-24
+commits:
+- hash: "598745961"
+  summary: 'fix(web): last archive press wins and cancels the restore return'
 ---
 
 # Archiving again right after a restore is ignored while the first archive is unanswered
@@ -30,3 +34,9 @@ Only the first archive and the restore are sent, and the conversation stays in t
 **Cause.** `changeArchive` in `web/src/app/App.tsx` ignores a press while an earlier write in the same direction is unanswered (`archiveInFlight`). That is meant for repeated presses, but it also catches an archive that follows a restore.
 
 **Expected.** The last press decides: the conversation leaves the list and ends up archived.
+
+## Resolution
+
+### 2026-12-24T21:01:47Z · @issuectl
+
+Fixed in 598745961; browser regression and focused web/browser checks pass.
