@@ -213,7 +213,17 @@ export function useReadingLayoutSpace({
         held,
         sameReply ? Math.max(0, s.inline + beforeReply) : 0,
       );
+      const clampedAtEnd =
+        held > s.held &&
+        next.maxScroll - viewport.scrollTop < 1 &&
+        viewport.scrollTop >= 0;
       setSpace(held, local, local ? reply?.node : undefined);
+      if (clampedAtEnd) {
+        // Reading the smaller layout can already clamp scrollTop. Restore
+        // the end in this same pass, not on the next scroll/resize callback.
+        const end = viewport.scrollHeight - viewport.clientHeight;
+        if (end - viewport.scrollTop >= 1) viewport.scrollTop = end;
+      }
     }
     next.maxScroll = viewport.scrollHeight - viewport.clientHeight;
   }, [clear, following, opening, readingAnchor, setSpace]);

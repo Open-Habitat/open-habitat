@@ -684,7 +684,14 @@ for (const viewport of sizes) {
       expect(largestFall(topAligned)).toBeLessThan(2);
 
       await page.reload();
-      await expect(page.getByText(reply, { exact: true })).toBeVisible();
+      await expect(
+        page.getByTestId("stage-reply").filter({ hasText: reply }).locator("p"),
+      ).toBeVisible();
+      await expect(page.getByTestId("conversation-stream")).not.toHaveAttribute(
+        "data-positioning-history",
+        "",
+      );
+      await expect(page.getByTestId("message-input")).toBeEnabled();
       // Neither row is in React, has a known test ID, nor emits an app event.
       // Removing two together must use their net geometry only once.
       const mountRows = () =>
@@ -709,6 +716,7 @@ for (const viewport of sizes) {
           return remove;
         });
       const close = await mountRows();
+      await expect(page.getByText("Synthetic row")).toHaveCount(2);
       const marker = { text: reply };
       const trace = await tracePosition(page, marker);
       await close.evaluate((remove) => setTimeout(remove, 70));

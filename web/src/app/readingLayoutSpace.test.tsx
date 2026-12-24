@@ -85,8 +85,8 @@ function layout() {
     view,
     Reader,
     reader,
-    clampWhileReading: () => {
-      following.current = false;
+    clampWhileReading: (atEnd = false) => {
+      following.current = atEnd;
       readingAnchor.current = { scrollTop: 55 };
       Object.defineProperties(reader, {
         clientHeight: { get: () => height },
@@ -127,6 +127,13 @@ it("keeps only enough space to prevent the browser from clamping a scrolled-up r
   clampWhileReading();
   expect(reader.scrollTop).toBe(55);
   expect(space()).toEqual([20, 0]);
+});
+
+it("repairs a clamped following offset in the same layout pass as the spacer", () => {
+  const { clampWhileReading, reader, space } = layout();
+  clampWhileReading(true);
+  expect(reader.scrollTop).toBe(100);
+  expect(space()).toEqual([65, 0]);
 });
 
 it("does not hold a shrinking draft and releases on new reply text even on the same line", () => {
