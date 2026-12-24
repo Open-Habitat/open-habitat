@@ -5,7 +5,7 @@
   "dependencies": {
     "@earendil-works/pi-coding-agent": "1.11.0",
     "pi-claude-bridge": "0.13.3",
-    "@anthropic-ai/claude-agent-sdk": "0.3.354",
+    "@anthropic-ai/claude-agent-sdk": "0.3.358",
     "@aliou/pi-processes": "0.10.9",
     "@open-habitat/pi-web-search": "https://github.com/Open-Habitat/pi-web-search/releases/download/v0.2.0/open-habitat-pi-web-search-0.2.0.tgz",
     "@open-habitat/pi-page-reader": "https://github.com/Open-Habitat/pi-page-reader/releases/download/v0.2.0/open-habitat-pi-page-reader-0.2.0.tgz",

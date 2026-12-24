@@ -167,7 +167,7 @@ func validCoreRuntime(a ReleaseArtifact) bool {
 	// Login and the bridge must resolve the same SDK: a nested copy would
 	// shadow the upgraded Claude Code in subscription conversations.
 	const sdk = "node_modules/@anthropic-ai/claude-agent-sdk"
-	if c := components["npm:"+sdk]; c.Kind != "npm" || c.Version != "0.3.354" {
+	if c := components["npm:"+sdk]; c.Kind != "npm" || c.Version != "0.3.358" {
 		return false
 	}
 	for id := range components {

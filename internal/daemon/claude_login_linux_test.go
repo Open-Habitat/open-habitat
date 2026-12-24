@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,48 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
+
+// Use a freshly built core to catch changes in the real CLI's stdout. The
+// browser never opens and the test stops before submitting a sign-in code.
+func TestClaudePinnedLoginPrompt(t *testing.T) {
+	runtime := os.Getenv("OH_TEST_CLAUDE_RUNTIME")
+	if runtime == "" {
+		t.Skip("OH_TEST_CLAUDE_RUNTIME not set")
+	}
+	p, _ := piFixture(t)
+	p.FixtureHome = true
+	a := &claudeLogin{device: p, executable: filepath.Join(claudeCodeDir(runtime), "claude")}
+	if got := a.status(context.Background()); got != "missing" {
+		t.Fatalf("clean-home auth status = %s, want missing", got)
+	}
+	if err := a.start("fixture"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		a.mu.Lock()
+		a.stop()
+		a.mu.Unlock()
+		select {
+		case <-a.done:
+		case <-time.After(5 * time.Second):
+			t.Error("Claude sign-in process did not stop")
+		}
+	})
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) {
+		a.mu.Lock()
+		state := a.state
+		a.mu.Unlock()
+		if state == "code" {
+			return
+		}
+		if state != "pending" {
+			t.Fatalf("CLI exited before emitting an accepted authorization link (state %s)", state)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("CLI did not emit an accepted authorization link")
+}
 
 func TestClaudeNativeLoginLeaseAndStore(t *testing.T) {
 	if os.Geteuid() == 0 {
