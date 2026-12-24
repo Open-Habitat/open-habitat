@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-updated: 2026-12-10
+updated: 2026-12-24
 type: bug
 reporter: conductor
 status: open
@@ -31,6 +31,10 @@ Scaled lab reproduced delayed rail activity but not sustained unknown or an unna
 ### 2026-12-09T04:05:09Z · @agent
 
 Focused verification passed after narrowing the pre-history process observation to active turns; unsent drafts remain closable. The wider projection remains open for maintainer review; see result.md.
+
+### 2026-12-24T03:20:31Z · @audit
+
+d5974394c and b8e300f45 publish early activity and goal names while keeping unsent drafts closable. Watch only, per the December 10 decision. If the grey ring returns, capture the first divergent goal, history and rail facts before reconsidering the wider projection.
 
 ## Decisions
 

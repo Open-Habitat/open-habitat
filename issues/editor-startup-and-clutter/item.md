@@ -1,6 +1,6 @@
 ---
 created: 2026-10-20
-updated: 2026-10-21
+updated: 2026-12-24
 type: improvement
 reporter: jari
 status: open
@@ -63,3 +63,7 @@ Landed by conductor salvage (926b0ed5). Remains open for the live check on the t
 ### 2026-10-21T06:29:01Z · @jari
 
 Jari 2026-10-21 on the test server: first load still takes a while; the editor opened correctly.
+
+### 2026-12-24T03:20:31Z · @audit
+
+aa16387d0 supplies quiet editor_settings_linux.go defaults and focus return. The reported first load was still slow. Time native startup stages cold and warm, verify trust, Welcome, chat and keyboard focus with the real editor, and address any remaining startup delay. The stand-in cannot prove this.

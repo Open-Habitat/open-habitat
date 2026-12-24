@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-24
 type: bug
 reporter: conductor
 status: open
@@ -26,3 +26,7 @@ The [research report](research.md) distinguishes the verification prompt from a 
 ### 2026-12-09T20:15:57Z · @research-worker
 
 The [same-egress trial table](research.md) shows that Lumme issued the check even without a debugging pipe. That rules out Habitat’s launch as a prerequisite for issuance, not as a possible factor in the reported manual failure.
+
+### 2026-12-24T03:20:31Z · @audit
+
+ac5238cf7 and ed898d884 distinguish a challenge being issued from a failed human response. The failure itself was not reproduced. Compare manual outcomes in ordinary and managed browsers on the same egress and request the site operator's diagnosis before attributing the failure to launch settings.

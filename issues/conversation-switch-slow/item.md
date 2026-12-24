@@ -1,6 +1,6 @@
 ---
 created: 2026-11-28
-updated: 2026-12-10
+updated: 2026-12-24
 type: bug
 reporter: jari
 status: open
@@ -39,3 +39,9 @@ Fixes 1–2 landed (agent-scoped invalidations, held windows read when opened, c
 ### 2026-12-09T23:38:33Z · @agent
 
 Unit D measurements and a browser layout optimization are recorded in result.md. Cold opening can still take seconds under synthetic CPU throttling; keep the issue open for pilot verification.
+
+## Comments
+
+### 2026-12-24T03:20:31Z · @audit
+
+3b1e3f07c and 977183304 reduce history and rail layout work; 7a35f2321 measures long histories. Cold opens still took seconds under load. Separate cold and retained timings under representative load, verify the pilot path and compare cold-open feedback before changing it. Keep reading position and focus intact.
