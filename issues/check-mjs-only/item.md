@@ -1,11 +1,15 @@
 ---
 created: 2026-11-24
-updated: 2026-11-24
+updated: 2026-12-24
 type: bug
 reporter: conductor
-status: open
+status: fixed
 priority: normal
 lane: website
+closed: 2026-12-24
+commits:
+- hash: 7211f27f40200c2a7d45c461b677782f787c80f1
+  summary: check.mjs ignores other blocks' missing assets in --only checks
 ---
 
 # check.mjs --only reports missing assets of other blocks
