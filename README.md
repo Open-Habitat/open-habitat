@@ -322,13 +322,16 @@ If it’s useful to you, give it a star on GitHub. For new versions, choose **Wa
 - **Bugs:** [Issues](https://github.com/Open-Habitat/open-habitat/issues).
   Describe the steps that reproduce the problem; do not post logs,
   screenshots or names from a real installation.
-- **Do you read Chinese?** AI drafted our Chinese interface and it is still
-  Beta, so we would love native readers to check it: open
-  [简体中文](https://open-habitat.ai/translate/zh-CN.html) or
-  [繁體中文](https://open-habitat.ai/translate/zh-TW.html). The first parts
-  matter most, and ten minutes help.<br/>
+- **Do you read Chinese or Japanese?** AI drafted our Chinese and Japanese
+  interfaces, and they are still Beta, so we would love native readers to
+  check them: open
+  [简体中文](https://open-habitat.ai/translate/zh-CN.html),
+  [繁體中文](https://open-habitat.ai/translate/zh-TW.html) or
+  [日本語](https://open-habitat.ai/translate/ja.html). The first parts matter
+  most, and ten minutes help.<br/>
   <span lang="zh-CN">中文界面由AI起草，仍是Beta，欢迎母语读者[帮忙检查](https://open-habitat.ai/translate/zh-CN.html)：前面的部分最重要，花十分钟就很有帮助。</span><br/>
-  <span lang="zh-TW">中文介面由AI起草，仍是Beta，歡迎母語讀者[幫忙檢查](https://open-habitat.ai/translate/zh-TW.html)：前面的部分最重要，花十分鐘就很有幫助。</span>
+  <span lang="zh-TW">中文介面由AI起草，仍是Beta，歡迎母語讀者[幫忙檢查](https://open-habitat.ai/translate/zh-TW.html)：前面的部分最重要，花十分鐘就很有幫助。</span><br/>
+  <span lang="ja">日本語の翻訳はAIが下書きしたもので、現在はBetaと表示しています。日本語を母語とする方の[確認](https://open-habitat.ai/translate/ja.html)を歓迎します。最初のほうが最も重要で、10分だけでも助かります。</span>
 - **Vulnerabilities:** GitHub's
   [private vulnerability reporting](https://github.com/Open-Habitat/open-habitat/security/advisories/new),
   never a public issue. [SECURITY.md](SECURITY.md) says what counts.

@@ -29,13 +29,13 @@ closed with a note that the work continues in the tree.
 
 ## Reviewing a translation
 
-AI drafted the Chinese interface, and it is marked Beta until native readers
-have checked it. You can help without programming and without an account on a
-Habitat:
+AI drafted the Chinese and Japanese interfaces, and they are marked Beta until
+native readers have checked them. You can help without programming and
+without an account on a Habitat:
 
-1. Open the page for [简体中文](https://open-habitat.ai/translate/zh-CN.html)
-   or [繁體中文](https://open-habitat.ai/translate/zh-TW.html). It works on a
-   phone.
+1. Open the page for [简体中文](https://open-habitat.ai/translate/zh-CN.html),
+   [繁體中文](https://open-habitat.ai/translate/zh-TW.html) or
+   [日本語](https://open-habitat.ai/translate/ja.html). It works on a phone.
 2. Write how you would say it wherever the text is wrong, unclear or
    unnatural. The first parts matter most, and ten minutes help.
 3. Press the copy button and paste the text into
@@ -47,6 +47,8 @@ newest published release, so a correction already made may not be there yet.
 **简体中文：** 中文界面由AI起草，在母语读者检查之前标为Beta。你不需要会编程，也不需要Habitat账号：打开[审阅页面](https://open-habitat.ai/translate/zh-CN.html)，写下你会怎么说，复制后粘贴到[GitHub表单](https://github.com/Open-Habitat/open-habitat/issues/new?template=translation-review.yml)。前面的部分最重要，花十分钟就很有帮助。
 
 **繁體中文：** 中文介面由AI起草，在母語讀者檢查之前標示為Beta。你不需要會寫程式，也不需要Habitat帳號：開啟[審閱頁面](https://open-habitat.ai/translate/zh-TW.html)，寫下你會怎麼說，複製後貼到[GitHub表單](https://github.com/Open-Habitat/open-habitat/issues/new?template=translation-review.yml)。前面的部分最重要，花十分鐘就很有幫助。
+
+**日本語：** 日本語の翻訳はAIが下書きしたもので、日本語を母語とする方が確認するまでBetaと表示しています。プログラミングの知識もHabitatのアカウントも必要ありません：[確認ページ](https://open-habitat.ai/translate/ja.html)を開き、自分ならどう言うかを書き、コピーして[GitHubフォーム](https://github.com/Open-Habitat/open-habitat/issues/new?template=translation-review.yml)に貼り付けてください。最初のほうが最も重要で、10分だけでも助かります。
 
 ## What to discuss before writing code
 
