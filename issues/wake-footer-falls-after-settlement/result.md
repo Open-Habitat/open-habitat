@@ -4,7 +4,7 @@ The wake chip can disappear without changing the wake code or lowering the trans
 
 ## Proof and limits
 
-`web/tests/next-waiting-row.spec.ts` schedules a synthetic wake, witnesses the chip close and checks the earlier message frame by frame at 1440 and 390 CSS pixels. A synthetic composer row with no application event exercises the same rule, and closes manually in the comparison case. See `issues/error-settlement-extra-work-strip-fall/result.md` for the common review and limits.
+`web/tests/next-waiting-row.spec.ts` schedules a synthetic wake and witnesses the chip close without the earlier message falling on any Chromium frame at 1440 and 390 CSS pixels. The chip closure adds 35 px and 41 px of retained space respectively. An unregistered composer row tests the same rule without an application event; both the manual closure and an automatic closure with the spacer disabled move the reply by the full 66 px. See `issues/error-settlement-extra-work-strip-fall/result.md` for the common review and limits.
 
 ## Decisions for later review
 

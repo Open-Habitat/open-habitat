@@ -4,7 +4,7 @@ The reading-position code now uses the actual viewport gain when any row between
 
 ## Proof and limits
 
-`web/tests/next-waiting-row.spec.ts` queues the message in a second tab so the following reader sees the server's actual queue-to-history ordering. At 1440 and 390 CSS pixels the trace witnesses the queue card before and after the handoff and checks consecutive frame positions. A long transcript scrolled to an earlier message also checks that the reader is not brought back to the end. See `issues/error-settlement-extra-work-strip-fall/result.md` for the common review and limits.
+`web/tests/next-waiting-row.spec.ts` queues the message in a second tab so the following reader sees the server's actual queue-to-history ordering. The trace witnesses the queue card before and after the handoff, holds the measured 71 px at 1440 CSS pixels and 79 px at 390, and shows no downward frame at either width. A long transcript scrolled to an earlier message also checks that the reader is not brought back to the end. See `issues/error-settlement-extra-work-strip-fall/result.md` for the common review and limits.
 
 ## Decisions for later review
 
