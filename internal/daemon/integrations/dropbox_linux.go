@@ -74,8 +74,14 @@ func (n dropboxNative) access() Access {
 	return dropboxRules.access("dropbox", scopeSet(n.granted, func(s string) string { return s }))
 }
 
-func (n dropboxNative) work() string    { return dropboxWork(n.slot) }
-func (n dropboxNative) backups() string { return ".local/share/rclone/dropbox-backups/" + n.slot }
+func (n dropboxNative) work() string { return dropboxWork(n.slot) }
+func (n dropboxNative) backups() string {
+	if n.appFolder() {
+		// A first pass must not move files into another root's backups.
+		return ".local/share/rclone/dropbox-app-folder-backups/" + filepath.Base(n.directory)
+	}
+	return ".local/share/rclone/dropbox-backups/" + n.slot
+}
 func (n dropboxNative) appFolder() bool { return n.directory != dropboxFullDir(n.slot) }
 
 // A migrated config keeps its old slot: native bisync listings depend on the
@@ -302,7 +308,10 @@ func (d *dropbox) Skill(env Env, address string) SkillAccount {
 	if n.appFolder() {
 		scope = " The account reaches only this application's own folder in Dropbox (`Apps/<application>`), not the rest of the person's Dropbox."
 	}
-	backups := fmt.Sprintf(" Local files that the first sync replaced or removed are kept under `~/%s/`.", n.backups())
+	backups := fmt.Sprintf(" The initial sync's backup directory is `~/%s/`.", n.backups())
+	if n.appFolder() {
+		backups += fmt.Sprintf(" Older App folder backups can also remain under `~/.local/share/rclone/dropbox-backups/%s/`.", n.slot)
+	}
 	if n.access() != AccessFull {
 		return SkillAccount{Label: "Dropbox", Kinds: []string{"files"}, Mirrored: true, Body: fmt.Sprintf("Dropbox files are ordinary files under `~/%s/`, a one-way mirror of Dropbox because the account is read-only.%s%s", dir, scope, backups)}
 	}
@@ -830,15 +839,15 @@ func (l *dropboxLogin) Commit(ctx context.Context, address string) (result error
 		config += "description = " + directory + "\n"
 	}
 	config += grantLine(l.granted) + l.identity.config()
+	if !l.ruleAllows(l.granted) {
+		return cloudRuleFailure
+	}
 	if changed {
 		// The pair's listings, or the mirror's marker, describe the old
 		// direction and root; the person's next choice starts the new one.
 		if err := clearWork(l.env, old.work()); err != nil {
 			return err
 		}
-	}
-	if !l.ruleAllows(l.granted) {
-		return cloudRuleFailure
 	}
 	if err := writeFileAt(fd, slot+".conf", []byte(config), 0600); err != nil {
 		return err

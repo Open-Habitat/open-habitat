@@ -395,8 +395,8 @@ func TestDropboxCeilingStopsRunningPassAndKeepsRootsApart(t *testing.T) {
 	args, _ := os.ReadFile(filepath.Join(env.Home, "bisync-args"))
 	use(testDropboxID, LevelAppFolder)
 	new, err := dropboxReadNative(env, testDropboxID)
-	if err != nil || new.directory == old.directory || !new.appFolder() {
-		t.Fatal("app replacement did not pick a separate root", err)
+	if err != nil || new.directory == old.directory || new.backups() == old.backups() || !new.appFolder() {
+		t.Fatal("app replacement did not pick a separate root and backup location", err)
 	}
 	if _, ready := d.SyncCommand(env, testDropboxID); ready {
 		t.Fatal("new root inherited old sync state")
@@ -408,8 +408,8 @@ func TestDropboxCeilingStopsRunningPassAndKeepsRootsApart(t *testing.T) {
 	set(siterules.CloudRead)
 	use(testDropboxID, LevelRead)
 	whole, _ := dropboxReadNative(env, testDropboxID)
-	if whole.directory != dropboxFullDir(testDropboxID) || whole.access() != AccessRead {
-		t.Fatal("read is not the whole-account mirror")
+	if whole.directory != dropboxFullDir(testDropboxID) || whole.backups() == new.backups() || whole.access() != AccessRead {
+		t.Fatal("read is not a separate whole-account mirror")
 	}
 	set(siterules.CloudAppFolder)
 	apps.Store(first)

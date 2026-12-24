@@ -1170,10 +1170,12 @@ An incompatible Google or Dropbox connection pauses as a whole, including
 its sync. Habitat keeps the sign-in and local files and does not upload one
 last time. Restoring a compatible rule resumes an otherwise valid login.
 The person can remove a paused connection or explicitly sign in again at an
-allowed level. Dropbox uses a separate local folder when the remote root
-changes. A legacy Dropbox connection whose identity was never verified may
-need the previous rule restored before Habitat can identify it for renewal;
-it can still be removed without deleting its local files.
+allowed level. A legacy Google sign-in with no verifiable application binding
+pauses under Read until the person signs in again. Dropbox uses a separate
+local folder and backup location when the remote root changes. A legacy
+Dropbox connection whose identity was never verified may need the previous
+rule restored before Habitat can identify it for renewal; it can still be
+removed without deleting its local files.
 
 These rules stop activity Habitat manages, not a native client run from the
 shell. They do not narrow or revoke grants at Google or Dropbox: use the
