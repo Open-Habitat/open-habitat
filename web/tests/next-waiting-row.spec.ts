@@ -580,6 +580,10 @@ for (const { viewport, profile } of sizes.flatMap((viewport) =>
       await expect(page.getByTestId("stage-reply").last()).toBeVisible();
       await hold(page);
       const prompt = positionPrompt(profile);
+      // The chip names wakes still to come, so it goes when a fresh snapshot
+      // says this one was delivered, early in the turn it began. Keep that
+      // snapshot from the page until the probe has measured the chip.
+      let showDelivery = () => {};
       if (profile === "wake") {
         const due = Date.now() + 3000;
         const wake = new URLSearchParams({
@@ -590,6 +594,14 @@ for (const { viewport, profile } of sizes.flatMap((viewport) =>
         expect((await page.request.get(`/fixture/wake?${wake}`)).ok()).toBe(
           true,
         );
+        await expect(page.getByTestId("wake-chip")).toBeVisible();
+        const probed = new Promise<void>((resolve) => {
+          showDelivery = resolve;
+        });
+        await page.route("**/api/v1/snapshot", async (route) => {
+          await probed;
+          await route.continue();
+        });
         await expect
           .poll(
             async () =>
@@ -620,6 +632,25 @@ for (const { viewport, profile } of sizes.flatMap((viewport) =>
         bubble: true,
         replyText: profile === "error" ? positionReply(profile) : undefined,
       });
+      if (profile === "wake") {
+        // The turn is still held, so this is the chip's own departure; the
+        // same probe then goes on through the turn's settlement.
+        showDelivery();
+        await expect
+          .poll(
+            () =>
+              trace.evaluate((collect) => {
+                const frames = collect(false);
+                const shown = frames.findIndex((f) => f.wakeChip);
+                return (
+                  shown >= 0 &&
+                  frames.slice(shown).some((f) => !f.wakeChip && f.work > 0)
+                );
+              }),
+            { message: "the chip leaves while the woken turn works" },
+          )
+          .toBe(true);
+      }
       if (profile === "stopped") {
         await page.getByTestId("composer-stop").click();
         await expect(page.getByTestId("turn-stopped")).toBeVisible();
