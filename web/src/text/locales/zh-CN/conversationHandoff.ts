@@ -12,12 +12,12 @@ export default locale("zh-CN", conversationHandoffText, {
   openingAuthor: "上一个对话中的智能体撰写的开场消息",
   next: "打开后续对话",
   continued: (title) => `工作将在以下对话中继续：${title}`,
+  stopped: (names) => `已停止：${names}。`,
   opening: "正在确认开场消息已保存，然后再归档上一个对话。",
   sourceKept:
     "上一个对话仍处于打开状态。你可以在那里继续，或查看新对话是否已启动。开场消息不会重新发送。",
   sourceKeptHere: "此对话仍处于打开状态。开场消息不会重新发送。",
-  handoff_start_failed:
-    "后续对话未能启动。此对话和你的草稿保持不变。你可以重试。",
+  handoff_start_failed: "后续对话未能启动。你的草稿保持不变。你可以重试。",
   handoff_capacity: "目前没有名额再开启一个对话。请停止其他对话，或在此继续。",
   handoff_history_unavailable: "无法验证此对话的历史记录。未启动后续对话。",
   handoff_busy: "此对话仍在忙碌。请等待本轮结束后重试。",

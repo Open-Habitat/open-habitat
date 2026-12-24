@@ -1,10 +1,18 @@
 import "./ConversationHandoff.css";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { ArchiveProcessDialog } from "../components/ArchiveProcessDialog";
 import { ControlButton } from "../components/ControlElements";
 import { useText } from "../i18n";
 import { conversationHandoffText as copy } from "../text/conversationHandoff";
 import { useExperimentalFeature } from "./accountPreferences";
+import {
+  type ArchiveProcessInstance,
+  archiveProcessNames,
+  archiveProcessRefusal,
+  readArchiveRefusalDetails,
+  readStoppedProcesses,
+} from "./archiveProcesses";
 import {
   type AIRuleRefusal,
   aiRule,
@@ -44,9 +52,11 @@ type Read = {
   opening?: Opening;
   previous?: string;
   previousState?: Phase;
+  previousStopped?: ArchiveProcessInstance[];
   next?: string;
   nextState?: Phase;
   nextTitle?: string;
+  nextStopped?: ArchiveProcessInstance[];
   ancestors: string[];
 };
 const empty: Read = { ancestors: [] };
@@ -76,6 +86,8 @@ function decodeRead(value: unknown, id: string): Read {
   const { idempotency_key, title, preview, prompt, model_name } = parsed;
   const transition = record(body.transition);
   const to = `pi:${transition.to}`;
+  const nextStopped = readStoppedProcesses(transition.stopped_processes);
+  const previousStopped = readStoppedProcesses(body.previous_stopped_processes);
   return {
     offer:
       typeof idempotency_key === "string" &&
@@ -110,6 +122,8 @@ function decodeRead(value: unknown, id: string): Read {
       typeof transition.continued_title === "string"
         ? transition.continued_title
         : undefined,
+    nextStopped,
+    previousStopped,
   };
 }
 
@@ -219,6 +233,12 @@ export function HandoffLinks({
       : undefined;
   const checking =
     state === "opening" && (!openingShown || !!handoff.nextState);
+  const stopped =
+    state === "source_kept"
+      ? handoff.nextState
+        ? handoff.nextStopped
+        : handoff.previousStopped
+      : undefined;
   if (!previous && !handoff.next && !checking && state !== "source_kept")
     return null;
   return (
@@ -234,6 +254,11 @@ export function HandoffLinks({
             ? t.continued(handoff.nextTitle)
             : t.next}
         </Link>
+      ) : null}
+      {stopped?.length ? (
+        <span data-testid="handoff-stopped">
+          {t.stopped(archiveProcessNames(stopped))}
+        </span>
       ) : null}
       {checking || state === "source_kept" ? (
         <span role="status">
@@ -297,7 +322,11 @@ export function HandoffCard({
   const [height, setHeight] = useState<number>();
   const root = useRef<HTMLElement>(null);
   const [dismissed, setDismissed] = useState<string>();
-  const [problem, setProblem] = useState<Problem>();
+  const [problem, setProblem] = useState<string>();
+  const [problemStopped, setProblemStopped] = useState<
+    ArchiveProcessInstance[]
+  >([]);
+  const [question, setQuestion] = useState<ArchiveProcessInstance[]>();
   const [rule, setRule] = useState<AIRuleRefusal>();
   const last = useRef({ id, csrf, onStarted });
   last.current = { id, csrf, onStarted };
@@ -308,10 +337,22 @@ export function HandoffCard({
       mounted.current = false;
     };
   }, []);
-  async function act(action: "start" | "dismiss", key: string) {
+  function handoffProblem(code: unknown): string {
+    return typeof code === "string" &&
+      code.startsWith("handoff_") &&
+      Object.hasOwn(copy.en, code)
+      ? t[code as Problem]
+      : t.unknown;
+  }
+  async function act(
+    action: "start" | "dismiss",
+    key: string,
+    stops?: readonly ArchiveProcessInstance[],
+  ) {
     setPending(action);
     if (action === "start") setHeight(root.current?.offsetHeight);
     setProblem(undefined);
+    setProblemStopped([]);
     setRule(undefined);
     let started = false;
     try {
@@ -326,7 +367,20 @@ export function HandoffCard({
             "Content-Type": "application/json",
             "X-Agent-Host-CSRF": csrf,
           },
-          body: JSON.stringify({ action, offer_id: key }),
+          body: JSON.stringify({
+            action,
+            offer_id: key,
+            ...(action === "start" && stops?.length
+              ? {
+                  stop_processes: stops.map(
+                    ({ id: processId, process_token }) => ({
+                      id: processId,
+                      process_token,
+                    }),
+                  ),
+                }
+              : {}),
+          }),
         },
       );
       // The start reply carries the opening prompt (12000 characters, escaped).
@@ -344,15 +398,30 @@ export function HandoffCard({
           setRule(refused);
           return;
         }
-        setProblem(
-          typeof code === "string" &&
-            code.startsWith("handoff_") &&
-            Object.hasOwn(copy.en, code)
-            ? (code as Problem)
-            : "unknown",
+        if (action === "start" && code === "process_stop_required") {
+          const list = readArchiveRefusalDetails(details)?.processes;
+          if (list?.length) {
+            setQuestion(list);
+            return;
+          }
+        }
+        if (action === "start" && typeof code === "string") {
+          const processText = archiveProcessRefusal(code, details);
+          if (processText !== undefined) {
+            setProblem(processText);
+            setProblemStopped(
+              readArchiveRefusalDetails(details)?.stopped_processes ?? [],
+            );
+            return;
+          }
+        }
+        setProblemStopped(
+          readArchiveRefusalDetails(details)?.stopped_processes ?? [],
         );
+        setProblem(handoffProblem(code));
         return;
       }
+      setQuestion(undefined);
       if (body.state === "dismissed") {
         setDismissed(key);
         return;
@@ -449,7 +518,24 @@ export function HandoffCard({
         </>
       ) : null}
       {pending ? <p role="status">{t.starting}</p> : null}
-      {problem ? <p role="status">{t[problem]}</p> : null}
+      {problem ? <p role="status">{problem}</p> : null}
+      {problemStopped.length ? (
+        <p data-testid="handoff-stopped">
+          {t.stopped(archiveProcessNames(problemStopped))}
+        </p>
+      ) : null}
+      {question ? (
+        <ArchiveProcessDialog
+          mode="handoff"
+          processes={question}
+          onCancel={() => setQuestion(undefined)}
+          onConfirm={() => {
+            const selected = question;
+            setQuestion(undefined);
+            if (offer) void act("start", offer.idempotency_key, selected);
+          }}
+        />
+      ) : null}
       {rule ? (
         <p role="status" data-testid="handoff-rule">
           {t.ruled(refusalReason("capability_off", 409, rule))}

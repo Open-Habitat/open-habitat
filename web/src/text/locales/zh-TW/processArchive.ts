@@ -3,6 +3,10 @@ import { processArchiveText } from "../../processArchive";
 
 export default locale("zh-TW", processArchiveText, {
   dialogTitle: "要封存這個對話嗎？",
+  handoffTitle: "要在新對話中繼續嗎？",
+  handoffLead:
+    "新對話開始前會停止以下背景處理程序。新對話會得知已停止的處理程序，並可在需要時重新啟動它們：",
+  handoffConfirm: "繼續並停止",
   dialogLead: "此對話有正在執行的背景處理程序。封存前會停止以下處理程序：",
   commandNote: "處理程序尚未完成的工作和記錄檔可能會遺失。",
   cancel: "取消",

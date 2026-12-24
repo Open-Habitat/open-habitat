@@ -10,14 +10,17 @@ import "./ArchiveProcessDialog.css";
  * press outside or Peruuta leaves everything as it was. */
 export function ArchiveProcessDialog({
   processes,
+  mode = "archive",
   onCancel,
   onConfirm,
 }: {
   processes: readonly ArchiveProcessInstance[];
+  mode?: "archive" | "handoff";
   onCancel: () => void;
   onConfirm: () => void;
 }) {
   const t = useText(processArchiveText);
+  const handoff = mode === "handoff";
   return (
     <ModalOverlay
       isOpen
@@ -32,10 +35,12 @@ export function ArchiveProcessDialog({
           data-testid="archive-confirmation"
           className="ah-dialog ah-archive-process-dialog"
           role="alertdialog"
-          aria-label={t.dialogTitle}
+          aria-label={handoff ? t.handoffTitle : t.dialogTitle}
         >
-          <Heading slot="title">{t.dialogTitle}</Heading>
-          <p>{t.dialogLead}</p>
+          <Heading slot="title">
+            {handoff ? t.handoffTitle : t.dialogTitle}
+          </Heading>
+          <p>{handoff ? t.handoffLead : t.dialogLead}</p>
           <ul className="ah-archive-process-list">
             {processes.map((process) => (
               <li
@@ -67,7 +72,7 @@ export function ArchiveProcessDialog({
               variant="danger-subtle"
               onPress={onConfirm}
             >
-              {t.confirm}
+              {handoff ? t.handoffConfirm : t.confirm}
             </ControlButton>
           </div>
         </Dialog>

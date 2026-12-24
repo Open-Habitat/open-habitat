@@ -3,6 +3,10 @@ import { processArchiveText } from "../../processArchive";
 
 export default locale("zh-CN", processArchiveText, {
   dialogTitle: "要归档此对话吗？",
+  handoffTitle: "要在新对话中继续吗？",
+  handoffLead:
+    "新对话开始前将停止以下后台进程。新对话会得知已停止的进程，并可在需要时重新启动它们：",
+  handoffConfirm: "继续并停止",
   dialogLead: "此对话有正在运行的后台进程。归档前将停止以下进程：",
   commandNote: "进程未完成的工作和日志可能会丢失。",
   cancel: "取消",

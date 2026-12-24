@@ -12,6 +12,7 @@ export default locale("ja", conversationHandoffText, {
   openingAuthor: "前の会話のエージェントによる最初のメッセージ",
   next: "続きの会話を開く",
   continued: (title: string) => `作業の続き：${title}`,
+  stopped: (names: string) => `停止しました：${names}。`,
   opening:
     "前の会話をアーカイブする前に、最初のメッセージが保存されたか確認しています。",
   sourceKept:
@@ -19,7 +20,7 @@ export default locale("ja", conversationHandoffText, {
   sourceKeptHere:
     "この会話は開いたままです。最初のメッセージは再送信されません。",
   handoff_start_failed:
-    "続きの会話を開始できませんでした。この会話と下書きに変更はありません。もう一度試せます。",
+    "続きの会話を開始できませんでした。下書きはそのままです。もう一度試せます。",
   handoff_capacity:
     "現在、新しい会話のための空きがありません。別の会話を停止するか、ここで続けてください。",
   handoff_history_unavailable:

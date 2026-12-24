@@ -3,6 +3,10 @@ import { processArchiveText } from "../../processArchive";
 
 export default locale("ja", processArchiveText, {
   dialogTitle: "この会話をアーカイブしますか？",
+  handoffTitle: "新しい会話で続けますか？",
+  handoffLead:
+    "新しい会話が始まる前に、これらのバックグラウンドプロセスを停止します。新しい会話には停止したプロセスの情報が伝えられ、必要に応じて再起動できます：",
+  handoffConfirm: "続けて停止",
   dialogLead:
     "この会話には実行中のバックグラウンドプロセスがあります。アーカイブする前に次を停止します：",
   commandNote: "プロセスの進行中の作業とログは失われることがあります。",

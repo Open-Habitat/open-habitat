@@ -71,7 +71,8 @@
   padding-block: 6px;
   padding-inline: var(--ah-column-pad-inline, 12px);
 }
-.ah-handoff-links [role="status"] {
+.ah-handoff-links [role="status"],
+.ah-handoff-links [data-testid="handoff-stopped"] {
   flex-basis: 100%;
   overflow-wrap: anywhere;
 }

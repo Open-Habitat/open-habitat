@@ -4,6 +4,10 @@ import { catalog } from "../i18n";
 // confirmation that names them and the notice that says what stopped.
 const fi = {
   dialogTitle: "Arkistoidaanko keskustelu?",
+  handoffTitle: "Jatketaanko uudessa keskustelussa?",
+  handoffLead:
+    "Nämä taustaprosessit pysäytetään ennen kuin uusi keskustelu alkaa. Uusi keskustelu saa tiedon pysäytetyistä prosesseista ja voi käynnistää ne tarvittaessa uudelleen:",
+  handoffConfirm: "Jatka ja pysäytä",
   dialogLead:
     "Keskustelulla on käynnissä olevia taustaprosesseja. Ne pysäytetään ennen arkistointia:",
   commandNote: "Prosessien keskeneräinen työ ja lokit voivat kadota.",
@@ -32,6 +36,10 @@ const fi = {
 
 export const processArchiveText = catalog(fi, {
   dialogTitle: "Archive this conversation?",
+  handoffTitle: "Continue in a new conversation?",
+  handoffLead:
+    "These background processes will stop before the new conversation begins. The new conversation is told which processes were stopped and can start them again if needed:",
+  handoffConfirm: "Continue and stop",
   dialogLead:
     "This conversation has background processes running. They will stop before it is archived:",
   commandNote: "Unfinished work and logs from these processes can be lost.",

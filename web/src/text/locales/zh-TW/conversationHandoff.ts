@@ -12,12 +12,12 @@ export default locale("zh-TW", conversationHandoffText, {
   openingAuthor: "上一個對話的代理所寫的開場訊息",
   next: "開啟後續對話",
   continued: (title) => `工作在這個對話中繼續：${title}`,
+  stopped: (names) => `已停止：${names}。`,
   opening: "正在確認開場訊息已儲存，之後才會封存上一個對話。",
   sourceKept:
     "上一個對話仍然開啟。你可以在那裡繼續，或查看新對話是否已開始。開場訊息不會重新傳送。",
   sourceKeptHere: "這個對話仍然開啟。開場訊息不會重新傳送。",
-  handoff_start_failed:
-    "後續對話沒有開始。這個對話和你的草稿都沒有變更。你可以重試。",
+  handoff_start_failed: "後續對話沒有開始。你的草稿沒有變更。你可以重試。",
   handoff_capacity: "目前沒有名額給另一個對話。請停止其他對話，或在這裡繼續。",
   handoff_history_unavailable: "無法驗證這個對話的歷史記錄。沒有開始後續對話。",
   handoff_busy: "這個對話還在忙碌中。請等待本回合結束後再試。",

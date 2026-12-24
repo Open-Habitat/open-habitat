@@ -1,4 +1,5 @@
 import { mkdirSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
 import { workerHostPort } from "../test-ports.mjs";
 import { headerAction, prepareHeaderAction } from "./conversation-view";
 import { createHostTest, expect, type Page } from "./worker-host";
@@ -727,35 +728,188 @@ test("@handoff keeps a source with unanswered questions quiet and links to the s
   expect((await state(page, dest)).previous_state).toBe("archived");
 });
 
-test("@handoff leaves a bound background process under the original conversation", async ({
-  page,
-}) => {
-  test.setTimeout(90000);
-  await page.setViewportSize({ width: 1440, height: 900 });
+const handoffProcessCopy = {
+  fi: {
+    locale: "fi-FI",
+    heading: "Jatketaanko uudessa keskustelussa?",
+    confirm: "Jatka ja pysäytä",
+    startFailed: "Jatko ei käynnistynyt",
+  },
+  en: {
+    locale: "en-US",
+    heading: "Continue in a new conversation?",
+    confirm: "Continue and stop",
+    startFailed: "The continuation didn't start",
+  },
+} as const;
+
+async function openProcessesWithHandoffOffer(page: Page) {
   const source = await setup(page);
-  await input(page).fill("fixture rail wake wait");
+  await input(page).fill("fixture archive processes");
   await page
     .getByTestId("send")
     .and(page.locator('[data-mode="send"]'))
     .click();
-  await expect(page.getByText("Fixture progress reply")).toBeVisible();
+  await expect(
+    page.locator('[data-testid="stage-reply"][data-reply-role="final"]').last(),
+  ).toContainText("Käynnistin esikatselun ja testit.");
   await send(page, "fixture jatkumo prosessin aikana");
   await expect(start(page)).toBeEnabled();
-  await start(page).click();
-  await expect(card(page)).toContainText("Odota taustaprosessin valmistumista");
+  const offered = (await state(page, source)).offer;
+  expect(offered).toBeTruthy();
   const processes = await (
     await page.request.get(`/api/v1/conversations/${source.slice(3)}/processes`)
   ).json();
-  expect(processes.processes).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ id: "proc_a11a", status: "running" }),
-    ]),
-  );
-  expect((await state(page, source)).transition).toBeUndefined();
-  await page.getByTestId("handoff-dismiss").click();
-  await expect(start(page)).toHaveCount(0);
-  expect(idOf(page)).toBe(source);
-});
+  expect(
+    processes.processes
+      .filter((p: { status: string }) => p.status === "running")
+      .map((p: { id: string }) => p.id)
+      .sort(),
+  ).toEqual(["proc_a11a", "proc_b22b"]);
+  return { source, offered };
+}
+
+for (const width of [1440, 390]) {
+  for (const lang of ["fi", "en"] as const) {
+    const text = handoffProcessCopy[lang];
+    test.describe(`@handoff processes ${width} ${lang}`, () => {
+      test.use({ locale: text.locale });
+
+      test(`asks once, cancels without change, and names stopped processes to the successor (${width}, ${lang})`, async ({
+        page,
+      }) => {
+        test.setTimeout(120000);
+        await page.setViewportSize({
+          width,
+          height: width === 390 ? 844 : 900,
+        });
+        const { source, offered } = await openProcessesWithHandoffOffer(page);
+        const sourceURL = page.url();
+        await start(page).click();
+        const dialog = page.getByTestId("archive-confirmation");
+        await expect(dialog).toBeVisible();
+        await expect(dialog.getByRole("heading")).toHaveText(text.heading);
+        const rows = dialog.getByTestId("archive-process-row");
+        await expect(rows).toHaveCount(2);
+        await expect(rows.nth(0)).toContainText("preview");
+        await expect(rows.nth(0)).toContainText("npm run dev");
+        await expect(rows.nth(1)).toContainText("tests");
+        await expect(rows.nth(1)).toContainText("npm test -- --watch");
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(width);
+        const axe = await new AxeBuilder({ page })
+          .include('[data-testid="archive-confirmation"]')
+          .analyze();
+        expect(axe.violations).toEqual([]);
+        await shot(page, `handoff-question-${width}-${lang}`);
+
+        await dialog.getByTestId("archive-process-cancel").click();
+        await expect(dialog).toHaveCount(0);
+        await expect(page).toHaveURL(sourceURL);
+        await expect(start(page)).toBeEnabled();
+        expect((await state(page, source)).offer.idempotency_key).toBe(
+          offered.idempotency_key,
+        );
+        const still = await (
+          await page.request.get(
+            `/api/v1/conversations/${source.slice(3)}/processes`,
+          )
+        ).json();
+        expect(
+          still.processes.filter(
+            (p: { status: string }) => p.status === "running",
+          ),
+        ).toHaveLength(2);
+
+        await start(page).click();
+        await expect(dialog).toBeVisible();
+        await expect(dialog.getByTestId("archive-process-confirm")).toHaveText(
+          text.confirm,
+        );
+        const replied = page.waitForResponse(
+          (response) =>
+            response.url().endsWith(endpoint(source)) &&
+            response.request().method() === "POST",
+        );
+        await dialog.getByTestId("archive-process-confirm").click();
+        expect((await replied).status()).toBe(200);
+        await expect.poll(() => idOf(page)).not.toBe(source);
+        await expect(page.getByTestId("handoff-opening")).toBeVisible();
+        await expect(page.locator("main")).toContainText(
+          "Fixture stopped processes:",
+        );
+        await expect(page.locator("main")).toContainText(
+          "preview: npm run dev",
+        );
+        await expect(page.locator("main")).toContainText(/src\/ordinary-dir/);
+        await expect
+          .poll(async () => (await state(page, source)).transition_state)
+          .toBe("archived");
+        const stopped = await (
+          await page.request.get(
+            `/api/v1/conversations/${source.slice(3)}/processes`,
+          )
+        ).json();
+        expect(
+          stopped.processes.filter(
+            (p: { status: string }) => p.status === "running",
+          ),
+        ).toHaveLength(0);
+        const sourceHistory = await (
+          await page.request.get(`/api/v1/agents/${source}/history`)
+        ).text();
+        expect(sourceHistory).toContain("stopped for the handoff");
+        await shot(page, `handoff-after-${width}-${lang}`);
+      });
+
+      test(`a failed opening keeps the source and names what stopped (${width}, ${lang})`, async ({
+        page,
+      }) => {
+        test.setTimeout(120000);
+        await page.setViewportSize({
+          width,
+          height: width === 390 ? 844 : 900,
+        });
+        const { source } = await openProcessesWithHandoffOffer(page);
+        expect(
+          (await page.request.get("/fixture/handoff-refuse?on=1")).ok(),
+        ).toBe(true);
+        try {
+          await start(page).click();
+          const dialog = page.getByTestId("archive-confirmation");
+          await expect(dialog).toBeVisible();
+          await dialog.getByTestId("archive-process-confirm").click();
+          await expect(card(page)).toContainText(text.startFailed);
+          await expect(card(page).getByTestId("handoff-stopped")).toContainText(
+            "preview (npm run dev)",
+          );
+          expect(idOf(page)).toBe(source);
+          expect((await state(page, source)).transition).toBeUndefined();
+          expect((await state(page, source)).offer).toBeTruthy();
+          await expect(start(page)).toBeEnabled();
+          const stopped = await (
+            await page.request.get(
+              `/api/v1/conversations/${source.slice(3)}/processes`,
+            )
+          ).json();
+          expect(
+            stopped.processes.filter(
+              (p: { status: string }) => p.status === "running",
+            ),
+          ).toHaveLength(0);
+          const history = await (
+            await page.request.get(`/api/v1/agents/${source}/history`)
+          ).text();
+          expect(history).toContain("stopped for the handoff");
+          await shot(page, `handoff-failed-${width}-${lang}`);
+        } finally {
+          await page.request.get("/fixture/handoff-refuse?on=0");
+        }
+      });
+    });
+  }
+}
 
 // Records every visible state change from the press until well after the
 // opening, so a passing end state cannot hide a start page, a generic title,

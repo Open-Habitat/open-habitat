@@ -62,12 +62,12 @@ func (b *fakeBridge) takeDisplay(id, words string) string {
 }
 
 type fakeProc struct {
-	id, name, command string
-	start             int64
-	end               *int64
-	status            string
-	lastOutput        int64
-	wakes             bool
+	id, name, command, cwd string
+	start                  int64
+	end                    *int64
+	status                 string
+	lastOutput             int64
+	wakes                  bool
 }
 
 func (b *fakeBridge) serve(path string) {
@@ -117,6 +117,11 @@ func (b *fakeBridge) handle(conn net.Conn) {
 			ID    string `json:"id"`
 			Token string `json:"token"`
 		} `json:"processes"`
+		StoppedProcesses []struct {
+			Name      string `json:"name"`
+			Command   string `json:"command"`
+			Directory string `json:"directory"`
+		} `json:"stopped_processes"`
 		fixtureDisplay
 	}
 	if json.Unmarshal(scanner.Bytes(), &q) != nil {
@@ -137,6 +142,23 @@ func (b *fakeBridge) handle(conn net.Conn) {
 		data = map[string]any{"result": "released"}
 	case "archive_stop":
 		data = b.archiveStop(q.Processes)
+	case "handoff_process_stopped":
+		if q.Handoff == "" || len(q.StoppedProcesses) == 0 {
+			return
+		}
+		key := "stopped:" + q.Handoff
+		if b.once(key) {
+			lines := []string{}
+			items := []any{}
+			for _, p := range q.StoppedProcesses {
+				lines = append(lines, fmt.Sprintf("- %q: %q in %q", p.Name, p.Command, p.Directory))
+				items = append(items, map[string]any{"name": p.Name, "command": p.Command, "directory": p.Directory})
+			}
+			b.custom("[Open Habitat] These background processes were stopped for the handoff and are no longer running. Habitat will not start them again:\n"+strings.Join(lines, "\n"), map[string]any{
+				"customType": "oh-handoff-process-stop", "handoff_id": q.Handoff, "processes": items,
+			})
+		}
+		data = map[string]any{"written": true, "told": true}
 	case "shutdown":
 		b.mu.Lock()
 		now := time.Now().UnixMilli()
@@ -193,10 +215,25 @@ func (b *fakeBridge) handle(conn net.Conn) {
 			b.s.append(map[string]any{"type": "session_info", "name": q.Title})
 			// Real provider system records can exceed the old 128 KiB opening window.
 			b.s.append(map[string]any{"type": "message", "message": map[string]any{"role": "system", "content": strings.Repeat("Synthetic provider system section. ", 3900)}})
-			b.custom("[Open Habitat] The person chose to open a fresh conversation. The following handoff was written by the previous agent, not by the person.\n\n"+q.Prompt, map[string]any{"customType": "oh-conversation-handoff", "id": q.Handoff})
+			stopped := ""
+			if len(q.StoppedProcesses) > 0 {
+				lines := []string{}
+				for _, p := range q.StoppedProcesses {
+					lines = append(lines, fmt.Sprintf("- %q: %q in %q (stopped)", p.Name, p.Command, p.Directory))
+				}
+				stopped = "\nThese background processes from the previous conversation were stopped before this conversation opened. They are not running now. This is information, not an instruction to start them again:\n" + strings.Join(lines, "\n") + "\n"
+			}
+			b.custom("[Open Habitat] The person chose to open a fresh conversation. The following handoff was written by the previous agent, not by the person."+stopped+"\n\n"+q.Prompt, map[string]any{"customType": "oh-conversation-handoff", "id": q.Handoff})
 			reply := "Sain jatkoehdotuksen. En julkaise mitään."
 			if len(q.WorkerRuns) > 0 {
 				reply += " Fixture worker IDs: " + strings.Join(q.WorkerRuns, ", ")
+			}
+			if len(q.StoppedProcesses) > 0 {
+				parts := []string{}
+				for _, p := range q.StoppedProcesses {
+					parts = append(parts, fmt.Sprintf("%s: %s in %s", p.Name, p.Command, p.Directory))
+				}
+				reply += " Fixture stopped processes: " + strings.Join(parts, ", ")
 			}
 			b.s.reply(b.emit, reply)
 		})
@@ -323,7 +360,7 @@ func (b *fakeBridge) list() map[string]any {
 			last = now - 2000
 		}
 		records = append(records, map[string]any{
-			"id": p.id, "name": p.name, "command": p.command, "startTime": p.start, "endTime": p.end,
+			"id": p.id, "name": p.name, "command": p.command, "cwd": p.cwd, "startTime": p.start, "endTime": p.end,
 			"status": p.status, "exitCode": nil, "signal": nil, "endReason": nil, "wakes_agent": p.wakes,
 			"run_ids": []string{}, "run_ids_known": true, "wakes_on_exit": p.wakes, "last_output_at": last,
 		})
@@ -338,7 +375,7 @@ func (b *fakeBridge) archiveStop(agreed []struct {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	brief := func(p *fakeProc) map[string]any {
-		return map[string]any{"id": p.id, "name": p.name, "command": p.command, "startTime": p.start, "status": p.status}
+		return map[string]any{"id": p.id, "name": p.name, "command": p.command, "cwd": p.cwd, "startTime": p.start, "status": p.status}
 	}
 	all := []*fakeProc{}
 	work := []*fakeProc{}
@@ -423,7 +460,7 @@ func (b *fakeBridge) startRailWait(prompt string) {
 	if prompt == "fixture taskfleet wait" {
 		command = "taskfleet run wait 01m53wnktnxb4w2xgdd79a66de --output json"
 	}
-	b.procs = append(b.procs, &fakeProc{id: "proc_a11a", name: "rail wait", command: command, start: start, status: "running", lastOutput: start, wakes: true})
+	b.procs = append(b.procs, &fakeProc{id: "proc_a11a", name: "rail wait", command: command, cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true})
 	b.mu.Unlock()
 	b.s.reply(b.emit, "Fixture progress reply")
 }
@@ -437,8 +474,8 @@ func (b *fakeBridge) startArchiveProcesses(prompt string) {
 	b.mu.Lock()
 	b.archiveFail = strings.Contains(prompt, "stubborn")
 	b.procs = append(b.procs,
-		&fakeProc{id: "proc_a11a", name: "preview", command: "npm run dev", start: start, status: "running", lastOutput: start, wakes: true},
-		&fakeProc{id: "proc_b22b", name: "tests", command: "npm test -- --watch", start: start + 1, status: "running", lastOutput: start + 1, wakes: true},
+		&fakeProc{id: "proc_a11a", name: "preview", command: "npm run dev", cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true},
+		&fakeProc{id: "proc_b22b", name: "tests", command: "npm test -- --watch", cwd: b.s.cwd, start: start + 1, status: "running", lastOutput: start + 1, wakes: true},
 	)
 	b.mu.Unlock()
 	b.s.reply(b.emit, "Käynnistin esikatselun ja testit.")
@@ -455,7 +492,7 @@ func (b *fakeBridge) startProcesses(run chan struct{}) {
 		b.emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "stopReason": "toolUse"}})
 		start := time.Now().UnixMilli()
 		b.mu.Lock()
-		proc := &fakeProc{id: fmt.Sprintf("proc_%04x", (start+int64(i))&0xffff), name: p.name, command: p.command, start: start, status: "running", lastOutput: start}
+		proc := &fakeProc{id: fmt.Sprintf("proc_%04x", (start+int64(i))&0xffff), name: p.name, command: p.command, cwd: b.s.cwd, start: start, status: "running", lastOutput: start}
 		b.procs = append(b.procs, proc)
 		b.mu.Unlock()
 		raw, _ := json.Marshal(map[string]any{"action": "start", "process": map[string]any{"id": proc.id, "name": p.name, "command": p.command, "startTime": start}})
