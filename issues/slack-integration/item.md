@@ -1,6 +1,6 @@
 ---
 created: 2026-12-11
-updated: 2026-12-15
+updated: 2026-12-24
 type: feature
 reporter: jari
 status: open
@@ -136,3 +136,7 @@ Settings and Explain cards for their respective slices.
 The in-memory `internal/slackgrant` core now exercises the standard v2 user-grant flow with validated registrations and a synthetic transport. Focused Go and race checks pass for both grant and registration packages. The synthetic journeys cover exact callback and session/person/workspace binding, state replay and expiry, token type and scope refusals, same-user reconnect, and lost or ambiguous revocation responses. The OpenAI review caught an ambiguous `invalid_auth` status; both probe and revoke now keep it separate from confirmed invalidation.
 
 Once the authority is approved, supply this core with person-assigned registrations and a live authenticated browser-session lease. Keep the pasted HTTPS callback Slack-specific; the existing loopback relay is unchanged. The live OAuth round trip and production credential isolation were not tested. No loader, listener, storage, or UI was added.
+
+### 2026-12-24T03:20:31Z · @audit
+
+cf401ee3d and c84a58fd7 deliver pasted read-only Slack tokens through iron and Settings. Verify selected workspace reads and removal with consent. Guarded posting as the person remains outside the read-only slice; confirm its grant and confirmation flow before enabling writes.

@@ -1,8 +1,8 @@
 ---
 created: 2026-12-10
-updated: 2026-12-11
+updated: 2026-12-24
 type: feature
-status: open
+status: testing
 priority: normal
 provenance: chat
 source_ref: taskfleet:01m9gj3pkdc3bv0y04v4za4ccm/implementation-part:messaging-signal-linked-device
@@ -39,6 +39,10 @@ Run focused Go adapter/companion and gateway tests, contract drift and the named
 ### 2026-12-10T22:40:19Z · @conductor
 
 Conductor 11.12.2026: offline adapter landed (run 01m9gyye2hnrfws0yzphp6srz0). Live smoke with two disposable Signal accounts waits for the maintainer's approval and accounts; checklist in result.md. Issue stays open for that.
+
+### 2026-12-24T03:20:31Z · @audit
+
+7f8cd662e, 70c9621ef and 37c1584a9 deliver the Signal adapter, device-state handling and operator pin. Complete the authorised phone trial: link, selected read and send, delivery, restart, uncertain outcome without replay and unlink. Pi registration has its own issue.
 
 ## Decisions
 

@@ -1,5 +1,11 @@
 # Investigation: Slack read and post as the person
 
+**Decisions for later review — implementation since the investigation.**
+The selected first step uses a pasted read-only user token through iron
+(cf401ee3d, c84a58fd7), not a new OAuth callback and refresh service.
+This keeps the first connection read-only. Removing the local key is not
+revocation at Slack, and the implementation does not qualify posting.
+
 Scope fixed by the 11 Dec 2026 decision in `item.md`: the person's agent reads
 their Slack channels and DMs and posts in their name when asked in a
 conversation, like `m365-teams-messages`. Talking to the agent from inside

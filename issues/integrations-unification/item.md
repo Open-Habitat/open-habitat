@@ -1,6 +1,6 @@
 ---
 created: 2026-12-01
-updated: 2026-12-22
+updated: 2026-12-24
 type: task
 reporter: jari
 status: open
@@ -64,3 +64,7 @@ Jari 22.12.2026 on round 3: direction 1 Asetuksissa. The agent's reply links to 
 ### 2026-12-22T12:46:57Z · @worker
 
 Kierroksen 3 Asetuksissa-suunta on toteutettu: päättyneen kirjautumisen ohje linkittää juuri kyseisen yhteyden korttiin. Uusiminen tehdään asetuksissa eikä keskustelu jatku itsestään. Tilivalikossa on sama täytetty piste vanhentuneesta ja enintään 14 päivän sisällä vanhenevasta yhteydestä; itsestään uusiutuva Pi-tunniste ei yksin sytytä pistettä. Vaiheen 2 katalogityö ja muut vaiheet eivät kuulu tähän muutokseen.
+
+### 2026-12-24T03:20:31Z · @audit
+
+241c66d39 registers remote MCP providers as data; 47a386bc4 routes expired sign-ins to Settings. Neither replaces all provider-specific cards and contracts. Finish common agent references, connection identity and sign-in facts, card and dialog migration, local-only status reads, explicit checks and provider-specific revocation. Keep renewal in Settings.
