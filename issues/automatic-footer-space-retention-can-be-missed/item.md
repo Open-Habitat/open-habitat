@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: untriaged
+status: testing
 priority: normal
 provenance: test
 source_ref: taskfleet:01maks22gg26psttkqm5bk3rsw/gate-rerun:automatic-footer-space-retention-can-be-missed
@@ -10,7 +10,7 @@ originating_run: 01maks22gg26psttkqm5bk3rsw
 originating_run_kind: spinoff
 ---
 
-# Automatic footer closure can move a visible reply by 66 pixels
+# Automatic footer closure witness can sample before layout settles
 
 ## Description
 
