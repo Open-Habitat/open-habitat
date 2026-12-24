@@ -166,3 +166,16 @@ Two checks failed on the first clean gate with this change.
 `TestGuestDeliveryReservesOrdersAndDoesNotWaitForAnAlreadyDeliveredItem` also
 failed now and then, because a message's record was written while the test's
 home was being removed. The fixture now closes its controller first.
+
+An independent review of the fix (claude-fable-5-2) found no fault in it, and
+one beside it that local checks confirmed: the status named the latest
+command's outcome as `held`, which the page's parser refuses. A press on an
+undelivered message whose Pi had to start showed the conversation as
+disconnected until it went out. The status now says `pending`
+(`TestAPiThatEndsLeavesItsMessageInTheConversation`, failed before). Its
+second remark, that the order test could not see a delivery through Pi's
+queue, is answered by checking history too.
+
+One small gap stays: a send that lands between a turn's end and the daemon
+taking a stranded message back reaches Pi first, and the stranded message goes
+right after it. It is a hand-off between two goroutines, not a waiting state.
