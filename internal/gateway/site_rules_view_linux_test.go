@@ -188,7 +188,13 @@ func TestSiteLimitEndsPublicViewAndOfferAtTheDeadline(t *testing.T) {
 			older.PublishedAt = time.Time{}
 			current := d.a.viewAddresses[view.AddressID]
 			private := d.a.viewAddresses[d.ensure(viewTestB).AddressID]
-			data, err := json.Marshal(viewAddressState{Version: viewLinkStoreVersion, Addresses: []viewAddress{older, current, private}})
+			rows := []viewAddress{older, current, private}
+			for i := range rows {
+				// The HTTP fixture uses a temporary socket; the on-disk
+				// format requires the route the real broker issues.
+				rows[i].Owner = Identity{Provider: "github", Subject: "42", UID: 1001, Username: "alice", Socket: "/run/open-habitat/users/alice/daemon.sock"}
+			}
+			data, err := json.Marshal(viewAddressState{Version: viewLinkStoreVersion, Addresses: rows})
 			if err != nil {
 				t.Fatal(err)
 			}

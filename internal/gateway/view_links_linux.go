@@ -316,12 +316,12 @@ func (a *Auth) viewEntryLocked(entry string) (viewAddress, bool) {
 // pauses a still-current publication; an elapsed positive limit is expiry,
 // which looks just like a private or unknown address to an anonymous reader.
 func (a *Auth) publicLinkStatusLocked(v viewAddress) (public, paused bool) {
-	now := a.now()
-	if !v.public(now) || !a.viewAddressStoreUsable() || a.deniedLocked(v.Owner.Subject) {
+	if !v.public(a.now()) || !a.viewAddressStoreUsable() || a.deniedLocked(v.Owner.Subject) {
 		return false, false
 	}
 	days := a.viewMaxDays()
-	return v.withinLinkRule(now, days), days == 0
+	now := a.now()
+	return v.withinLinkRule(now, days), days == 0 && v.public(now)
 }
 
 // publicViewAccess serves only the anonymous reads exempt from oauth.access.
