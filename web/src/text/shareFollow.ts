@@ -13,6 +13,10 @@ const fi = {
   promise:
     "Jaat tuotoksen, et yhtä versiota. Kun agentti tekee uuden version, valitut henkilöt näkevät sen heti, ja voit palata aiempaan. Julkinen linkki ei päivity itsestään.",
   follows: "Muut näkevät tämän. Uudet versiot menevät jakoon itsestään.",
+  ruled:
+    "Muut näkevät tämän. Palvelimen sääntö on asettanut päivitykset tauolle.",
+  ruledWaiting: (from: string) =>
+    `Ei jaossa: palvelimen sääntö on asettanut päivitykset tauolle. Muut näkevät version ${from}.`,
   held: "Muut näkevät tämän. Uudet versiot odottavat.",
   went: (at: string) => `Meni jakoon ${at}`,
   wentBack: (at: string) =>
@@ -89,6 +93,9 @@ export const shareFollowText = catalog(fi, {
   promise:
     "You’re sharing the output, not one version. When the agent makes a new version, the people you selected see it right away, and you can go back. A public link doesn’t update by itself.",
   follows: "Others see this. New versions are shared automatically.",
+  ruled: "Others see this. A server rule has paused updates.",
+  ruledWaiting: (from: string) =>
+    `Not shared: a server rule has paused updates. Others see the version ${from}.`,
   held: "Others see this. New versions are on hold.",
   went: (at: string) => `Shared ${at}`,
   wentBack: (at: string) =>

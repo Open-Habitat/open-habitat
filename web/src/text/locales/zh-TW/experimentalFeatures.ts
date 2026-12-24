@@ -171,5 +171,7 @@ export default locale("zh-TW", experimentalFeaturesText, {
   where: "在哪裡",
   shows: "顯示什麼",
   needs: "使用條件",
+  pausedByRule:
+    "管理員已在此伺服器上排除這項實驗功能，因此它已暫停。你的選擇會保留，重新允許後就會再次生效。",
   coming: "即將推出。此版本還沒有這項功能；功能準備好之後，你的選擇就會生效。",
 });

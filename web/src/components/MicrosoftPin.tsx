@@ -145,10 +145,13 @@ export function MicrosoftPin({
   account,
   csrf,
   canAdd,
+  paused = false,
   onSignInAgain,
 }: {
   account: string;
   csrf: string;
+  /** A site rule has paused folder sync: only its state is shown. */
+  paused?: boolean;
   canAdd: boolean;
   onSignInAgain?: () => void;
 }) {
@@ -188,7 +191,9 @@ export function MicrosoftPin({
     };
   }, [account, readAgain]);
 
-  const issue = readError ?? (view?.uncertain ? "uncertain" : view?.issue);
+  const issue = paused
+    ? undefined
+    : (readError ?? (view?.uncertain ? "uncertain" : view?.issue));
   const retrying = !readError && issue === "retry" && !!view?.retrying;
   const last = view?.last_pass ? syncedTime(view.last_pass) : undefined;
   const observed =
@@ -206,6 +211,7 @@ export function MicrosoftPin({
         formatNumber(progress.total),
       )
     : undefined;
+  if (paused && (!view || view.phase === "none")) return null;
   return (
     <div
       className="ig-svc ig-pin"
@@ -223,12 +229,12 @@ export function MicrosoftPin({
           role="status"
           data-testid="microsoft-pin-status"
         >
-          {!readError && pinState(words, view)}
+          {paused ? words.pausedByRule : !readError && pinState(words, view)}
         </span>
         {view?.destination && (
           <code className="ig-meta ig-pin-path">{view.destination}</code>
         )}
-        {!readError && view?.phase === "copying" && (
+        {!readError && !paused && view?.phase === "copying" && (
           <>
             <ProgressBar
               className="ig-bar ig-pin-progress"
@@ -326,7 +332,7 @@ export function MicrosoftPin({
         )}
       </div>
       <div className="ig-pin-actions">
-        {!readError && (
+        {!readError && !paused && (
           <>
             {view?.phase === "none" && canAdd && (
               <ControlButton

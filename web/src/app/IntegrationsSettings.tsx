@@ -25,7 +25,10 @@ import {
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { liveText } from "../i18n";
 import { integrationsSettingsText } from "../text/integrationsSettings";
-import { useExperimentalFeature } from "./accountPreferences";
+import {
+  useExperimentalFeature,
+  useExperimentPaused,
+} from "./accountPreferences";
 import {
   connectGitea,
   type GiteaCheck,
@@ -159,7 +162,9 @@ export function IntegrationsSettings({
   /** Opens Uusi työtila, offered once a code host is connected. */
   onNewWorkspace?: () => void;
 }) {
-  const pinEnabled = useExperimentalFeature("microsoft-folder-pin");
+  const pinPaused = useExperimentPaused("microsoft-folder-pin");
+  const pinEnabled =
+    useExperimentalFeature("microsoft-folder-pin") || pinPaused;
   const [list, setList] = useState<IntegrationList | undefined>(initial);
   const search = useWebSearchPerson(csrf, webSearch);
   const [failed, setFailed] = useState(false);
@@ -967,6 +972,7 @@ export function IntegrationsSettings({
         compact={compact}
         webSearch={search}
         pinCSRF={webSearch && pinEnabled ? csrf : undefined}
+        pinPaused={pinPaused}
         list={
           only || except
             ? {

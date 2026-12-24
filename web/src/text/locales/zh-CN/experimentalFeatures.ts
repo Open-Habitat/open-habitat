@@ -170,5 +170,7 @@ export default locale("zh-CN", experimentalFeaturesText, {
   where: "位置",
   shows: "显示内容",
   needs: "使用条件",
+  pausedByRule:
+    "管理员已在此服务器上排除此实验功能，因此它已暂停。你的选择会保留，重新允许后即会再次生效。",
   coming: "即将推出。此版本尚未显示该功能；功能就绪后，你的选择即会生效。",
 });

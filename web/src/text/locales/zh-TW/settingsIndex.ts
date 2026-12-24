@@ -576,6 +576,10 @@ export default settingsIndexLocale("zh-TW", {
         label: "共用對話",
         desc: "是否可以邀請他人加入對話，以及是否可以授予對方完整存取權。",
       },
+      "rule-experiments": {
+        label: "實驗功能",
+        desc: "使用者可以為自己開啟哪些實驗功能。",
+      },
       "rule-files": {
         label: "代理提供的檔案",
         desc: "代理一次提供的檔案總大小上限。",

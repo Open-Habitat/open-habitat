@@ -764,9 +764,12 @@ export function AccountCard({
   unavailable,
   organisation,
   pinCSRF,
+  pinPaused,
 }: {
   account: Account;
   pinCSRF?: string;
+  /** A site rule has paused folder sync. */
+  pinPaused?: boolean;
   /** The connection's organisation, where the server serves several. */
   organisation?: string;
   /** Signs the account in again at another level. */
@@ -1003,6 +1006,7 @@ export function AccountCard({
               key={pinCSRF}
               account={`${account.address}~${account.tenant_id}`}
               csrf={pinCSRF}
+              paused={pinPaused}
               onSignInAgain={onSignInAgain}
               canAdd={
                 !unavailable &&
@@ -1249,9 +1253,12 @@ export function IntegrationsOverview({
   compact = false,
   webSearch,
   pinCSRF,
+  pinPaused,
 }: {
   list: IntegrationList;
   pinCSRF?: string;
+  /** A site rule has paused folder sync. */
+  pinPaused?: boolean;
   /** The web search key, drawn by the app: its card goes after the
    * connected accounts and its tiles among those to add, as a newly
    * connected service would; extra (its dialog or a problem) after them. */
@@ -1507,6 +1514,7 @@ export function IntegrationsOverview({
                     key={key(a)}
                     account={a}
                     pinCSRF={pinCSRF}
+                    pinPaused={pinPaused}
                     organisation={
                       several && a.tenant_id
                         ? organisationLabel(a.tenant_id, p, a.organisation)

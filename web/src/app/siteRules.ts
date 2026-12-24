@@ -11,8 +11,9 @@ export type RuleId =
   | "ai.providers"
   | "ai.own_keys"
   | "mail_accounts"
-  | "shared_conversations";
-/** A route list is in the registry's order; an empty one allows no route. */
+  | "shared_conversations"
+  | "experiments";
+/** A list is in the host's own order; an empty one allows none. */
 export type RuleValue =
   | number
   | boolean
@@ -39,7 +40,8 @@ export type RuleRow = {
   allowed:
     | { min: number; max: number }
     | { choices: RuleValue[] }
-    | { routes: RuleRoute[] };
+    | { routes: RuleRoute[] }
+    | { members: string[] };
   enforcement: "habitat_only";
   by?: string;
   at?: string;

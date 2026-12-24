@@ -2,6 +2,8 @@ import { catalog } from "../i18n";
 
 const fi = {
   title: "Suojattu Microsoft-yhteys",
+  pausedByRule:
+    "Ylläpitäjä on asettanut suojatut Microsoft-yhteydet tauolle tällä palvelimella. Agentit eivät voi käyttää niitä, eikä uusia voi yhdistää. Yhteydet ja valintasi ovat tallessa, ja voit katkaista yhteyden.",
   intro:
     "Agentti ei näe kirjautumistasi. Sinä päätät, mitä se saa tehdä Microsoft-tililläsi.",
   loading: "Luetaan yhteyksiä…",
@@ -121,6 +123,8 @@ export const microsoftProtectedText = catalog(
   fi,
   {
     title: "Protected Microsoft connection",
+    pausedByRule:
+      "Your administrator has paused protected Microsoft connections on this server. Agents can't use them and new ones can't be connected. Your connections and choices are kept, and you can disconnect.",
     intro:
       "The agent never sees your sign-in. You decide what it may do in your Microsoft account.",
     loading: "Reading connections…",

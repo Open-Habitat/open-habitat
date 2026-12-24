@@ -33,6 +33,7 @@ export function ExperimentalFeatures({
         (feature) => feature.id !== "site-rules" || administrator,
       )}
       enabled={(id) => !!state.experimental[id]}
+      paused={(id) => state.experimentalPaused[id]}
       disabled={!identity || !csrf || !state.loaded || !!state.busy}
       busy={state.busy}
       error={state.error}

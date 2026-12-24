@@ -86,6 +86,7 @@ type Reply = {
   sound: SoundPreferences;
   workspace_models?: Record<string, WorkspaceModel>;
   experimental: Record<string, true>;
+  experimental_paused?: Record<string, boolean>;
   risky: Partial<Record<RiskyFeatureId, RiskyAllowance>>;
 };
 const ajv = new LazyAjv({ strict: false, addFormats: true });
@@ -116,7 +117,10 @@ export type Preferences = {
   github_workflow: boolean;
   sound: SoundPreferences;
   workspaceModels: Readonly<Partial<Record<string, WorkspaceModel>>>;
+  /** The experiments in effect: turned on, and not left out by a site rule. */
   experimental: Readonly<Record<string, true>>;
+  /** Those a site rule leaves out, each with what the person had chosen. */
+  experimentalPaused: Readonly<Record<string, boolean>>;
   /** The risky features the person allowed; one that is off is absent. */
   risky: Readonly<Partial<Record<RiskyFeatureId, RiskyAllowance>>>;
   loaded: boolean;
@@ -134,6 +138,7 @@ const initial: Preferences = {
   sound: defaultSoundPreferences,
   workspaceModels: {},
   experimental: {},
+  experimentalPaused: {},
   risky: {},
   loaded: false,
 };
@@ -201,6 +206,7 @@ async function readReply(response: Response, identity: string) {
     sound: { ...defaultSoundPreferences, ...result.sound },
     workspaceModels: result.workspace_models ?? {},
     experimental: result.experimental,
+    experimentalPaused: result.experimental_paused ?? {},
     risky: result.risky,
   };
 }
@@ -553,6 +559,17 @@ export function useExperimentalFeature(
   return useSyncExternalStore(
     subscribe,
     () => !!(k && states.get(k)?.experimental[id]),
+  );
+}
+
+/** Whether a site rule pauses an experiment the person has on. What it left is
+ * then still shown, says why, and can be cleared up. */
+export function useExperimentPaused(id: ExperimentalFeatureId): boolean {
+  const { identity, csrf } = useContext(Session);
+  const k = identity && csrf ? key(identity, csrf) : undefined;
+  return useSyncExternalStore(
+    subscribe,
+    () => !!(k && states.get(k)?.experimentalPaused[id]),
   );
 }
 

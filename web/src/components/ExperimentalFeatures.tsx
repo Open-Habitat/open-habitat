@@ -80,6 +80,7 @@ function Picture({ id, on }: { id: string; on: boolean }) {
  * a choice shows only once the daemon has confirmed it. */
 export function ExperimentalFeaturesControl({
   enabled,
+  paused = () => undefined,
   disabled,
   busy,
   error,
@@ -89,6 +90,9 @@ export function ExperimentalFeaturesControl({
   features = experimentalFeatureCards(),
 }: {
   enabled: (id: string) => boolean;
+  /** For an experiment a site rule leaves out, what the person had chosen. One
+   * they had not chosen is not offered. */
+  paused?: (id: string) => boolean | undefined;
   /** No switch can be used: not yet read, or a write is in flight. */
   disabled: boolean;
   /** The feature whose write is in flight. */
@@ -126,6 +130,8 @@ export function ExperimentalFeaturesControl({
         </Surface>
       )}
       {features.map((f) => {
+        const kept = paused(f.id);
+        if (kept === false) return null;
         const on = enabled(f.id);
         return (
           <Surface
@@ -153,14 +159,25 @@ export function ExperimentalFeaturesControl({
                     { id: "off", label: txt.off },
                     { id: "on", label: txt.on },
                   ]}
-                  value={on ? "on" : "off"}
+                  value={on || kept ? "on" : "off"}
                   isDisabled={disabled}
                   onChange={(v) => {
-                    if ((v === "on") !== on) onChange(f.id, v === "on");
+                    if ((v === "on") !== (on || !!kept))
+                      onChange(f.id, v === "on");
                   }}
                 />
               </div>
             </div>
+            {kept ? (
+              <div className="s-row">
+                <p
+                  className="s-desc"
+                  data-testid={`experimental-${f.id}-paused`}
+                >
+                  {txt.pausedByRule}
+                </p>
+              </div>
+            ) : null}
             {error === f.id &&
               alert(`experimental-${f.id}-error`, txt.writeError)}
             <div className="ex-body">

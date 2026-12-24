@@ -23,6 +23,7 @@ import {
 } from "../app/microsoftProtected";
 import { useText } from "../i18n";
 import { microsoftProtectedText } from "../text/microsoftProtected";
+import { Callout } from "./Callout";
 import { ControlButton } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
 import { ProviderMark } from "./Integrations";
@@ -100,9 +101,12 @@ const marks: Record<Mark, IconName> = {
  * with the one thing to do about it. Only the host's confirmed state shows. */
 export function MicrosoftProtected({
   csrf,
+  paused = false,
   leave = (location) => window.location.assign(location),
 }: {
   csrf: string;
+  /** A site rule has paused these connections. */
+  paused?: boolean;
   /** Takes this browser to Microsoft's sign-in page. */
   leave?: (location: string) => void;
 }) {
@@ -234,6 +238,7 @@ export function MicrosoftProtected({
       size="row"
       variant="secondary"
       data-testid={testId}
+      isDisabled={paused}
       onPress={() => show({ dialog: "connect" })}
     >
       {label}
@@ -250,6 +255,11 @@ export function MicrosoftProtected({
     >
       <h2>{t.title}</h2>
       <p className="ig-intro">{t.intro}</p>
+      {paused ? (
+        <Callout tone="info" data-testid="microsoft-protected-paused">
+          <p>{t.pausedByRule}</p>
+        </Callout>
+      ) : null}
       {!view && !failed ? (
         <p className="ig-meta" role="status">
           {t.loading}

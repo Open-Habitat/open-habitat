@@ -25,7 +25,13 @@ export default locale("zh-TW", siteRulesText, {
   onlyChosen: "僅限所選",
   chosenRoutes: (n) => `已選擇${n}項服務`,
   noRoutes: "不允許任何服務",
-  routeGroups: { subscription: "訂閱", key: "API金鑰" },
+  routeGroups: {
+    subscription: "訂閱",
+    key: "API金鑰",
+    experiments: "實驗功能",
+  },
+  chosenExperiments: (n) => `已選擇${n}項實驗功能`,
+  noExperiments: "不允許任何實驗功能",
   ownKeysOn: "允許",
   strandsKey:
     "未變更任何內容：此變更會排除本站已儲存的AI金鑰所屬的服務。請先移除或更換該金鑰。",
@@ -65,6 +71,8 @@ export default locale("zh-TW", siteRulesText, {
       "使用者自己的API金鑰會暫停使用，也無法新增金鑰。訂閱和本站提供的金鑰仍可使用。不會移除任何金鑰。",
     mail: "IMAP、CalDAV和CardDAV帳號（包括iCloud）會暫停使用，也無法連接新帳號。Habitat不再向代理提供這些帳號的資訊。帳號和密碼都會保留，使用者可以移除自己的帳號。已經知道相關指令的代理仍可在Shell中執行該指令。",
     editor: "下次啟動編輯器時，不會載入自行安裝的擴充功能。不會移除任何內容。",
+    experiments:
+      "未選取的實驗功能會在下一個安全時機對所有人暫停：進行中的回合可以完成，資料夾同步不會開始新一輪，與指定使用者的分享和伺服器API金鑰會停止運作。不會刪除任何內容。每個人自己的選擇都會保留，重新允許後再次生效；沒有選擇過的人不會被自動開啟。之後新增的實驗功能會保持關閉，直到你選取它們。顯示這個規則頁面的實驗功能無法排除。",
     linksOff:
       "所有公開連結（包括已傳送的連結）會立即暫停。開啟連結的人會看到連結已暫停。擁有者可以撤回連結，其餘連結在規則允許後會恢復，直到原本的到期日。與伺服器上指定使用者的分享不受影響。",
     sharedOff:

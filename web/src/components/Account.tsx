@@ -18,6 +18,7 @@ import { AgentInstructionsSettings } from "../app/AgentInstructionsSettings";
 import { AIConnections } from "../app/AIConnections";
 import {
   useExperimentalFeature,
+  useExperimentPaused,
   useSessionPreferences,
 } from "../app/accountPreferences";
 import { EditorSettings } from "../app/EditorSettings";
@@ -600,6 +601,7 @@ export function AccountSettings({
   const microsoftProtectedEnabled = useExperimentalFeature(
     "microsoft-protected",
   );
+  const microsoftProtectedPaused = useExperimentPaused("microsoft-protected");
   const allSettingsSections = shownSettingsSections(language);
   const settingsSections = allSettingsSections.filter(
     ({ id }) =>
@@ -1241,9 +1243,14 @@ export function AccountSettings({
         {section === "tiedot" && (
           <>
             <IntegrationsSettings csrf={csrf} except={codeHosts} webSearch />
-            {csrf && microsoftProtectedEnabled && (
-              <MicrosoftProtected key={`microsoft-${csrf}`} csrf={csrf} />
-            )}
+            {csrf &&
+              (microsoftProtectedEnabled || microsoftProtectedPaused) && (
+                <MicrosoftProtected
+                  key={`microsoft-${csrf}`}
+                  csrf={csrf}
+                  paused={microsoftProtectedPaused}
+                />
+              )}
             {csrf && <SlackSettings key={`slack-${csrf}`} csrf={csrf} />}
             {csrf && <MessagingSettings key={csrf} csrf={csrf} />}
           </>

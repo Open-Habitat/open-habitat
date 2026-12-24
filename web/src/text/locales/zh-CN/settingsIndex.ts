@@ -576,6 +576,10 @@ export default settingsIndexLocale("zh-CN", {
         label: "共享对话",
         desc: "是否可以邀请他人加入对话，以及是否可以授予对方完全访问权限。",
       },
+      "rule-experiments": {
+        label: "实验功能",
+        desc: "用户可以为自己开启哪些实验功能。",
+      },
       "rule-files": {
         label: "智能体提供的文件",
         desc: "智能体一次提供的文件总大小上限。",

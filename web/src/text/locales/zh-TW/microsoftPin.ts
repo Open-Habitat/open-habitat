@@ -3,6 +3,8 @@ import { microsoftPinText } from "../../microsoftPin";
 
 export default locale("zh-TW", microsoftPinText, {
   row: "伺服器上的資料夾",
+  pausedByRule:
+    "同步已暫停：管理員已排除這項實驗功能。伺服器上的副本會保留，兩個方向都不會傳輸變更。移除Microsoft帳號會結束同步，但會保留副本。",
   none: "沒有保留在伺服器上的資料夾",
   add: "新增資料夾…",
   stop: "停止…",

@@ -3,6 +3,8 @@ import { microsoftProtectedText } from "../../microsoftProtected";
 
 export default locale("zh-CN", microsoftProtectedText, {
   title: "受保护的Microsoft连接",
+  pausedByRule:
+    "管理员已在此服务器上暂停受保护的Microsoft连接。智能体无法使用这些连接，也无法添加新连接。你的连接和选择都会保留，你可以断开连接。",
   intro:
     "智能体不会看到你的登录信息。你可以决定它能在你的Microsoft账号中做什么。",
   loading: "正在读取连接…",

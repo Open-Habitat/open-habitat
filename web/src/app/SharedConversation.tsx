@@ -11,7 +11,10 @@ import {
 import { PageNotice } from "../components/PageNotice";
 import { useText } from "../i18n";
 import { multiplayerText } from "../text/multiplayer";
-import { useExperimentalFeature } from "./accountPreferences";
+import {
+  useExperimentalFeature,
+  useExperimentPaused,
+} from "./accountPreferences";
 import {
   conversationEventKinds,
   parseConversationEvent,
@@ -61,7 +64,8 @@ export function SharedWithYouRail({
   identity?: string;
 }) {
   const t = useText(multiplayerText);
-  const on = useExperimentalFeature("multiplayer");
+  const chosen = useExperimentPaused("multiplayer");
+  const on = useExperimentalFeature("multiplayer") || chosen;
   const [shares, setShares] = useState<Share[]>([]);
   const [paused, setPaused] = useState(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a move to another page reads the list again.

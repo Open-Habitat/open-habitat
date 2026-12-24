@@ -14,6 +14,7 @@ import { NumberStepper } from "../components/NumberStepper";
 import { Surface } from "../components/Surface";
 import { formatDate, formatNumber, useLanguage, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
+import { experimentalFeaturesText } from "../text/experimentalFeatures";
 import { siteRulesText } from "../text/siteRules";
 import { useModelPickerServer } from "./modelPickerRoutes";
 import { shownSettingsSections } from "./settingsIndex";
@@ -24,7 +25,6 @@ import {
   type RuleId,
   type RuleList,
   type RulePreview,
-  type RuleRoute,
   type RuleRow,
   type RuleValue,
   readRules,
@@ -42,6 +42,7 @@ const ruleRows = {
   "ai.own_keys": "rule-own-keys",
   mail_accounts: "rule-mail",
   shared_conversations: "rule-shared",
+  experiments: "rule-experiments",
 } as const;
 
 type Summary = "aiavain" | "saneluavain" | "keskustelut" | "levy";
@@ -64,11 +65,16 @@ const groups: readonly {
     id: "sharing",
     rules: ["public_links", "shared_conversations", "file_offers.max_bytes"],
   },
-  { id: "server", rules: [], links: ["aiavain", "saneluavain", "levy"] },
+  {
+    id: "server",
+    rules: ["experiments"],
+    links: ["aiavain", "saneluavain", "levy"],
+  },
 ];
 
 export function SiteRulesSettings({ csrf }: { csrf?: string }) {
   const t = useText(siteRulesText);
+  const experiments = useText(experimentalFeaturesText);
   const language = useLanguage();
   const names = shownSettingsSections(language).find(
     ({ id }) => id === "saannot",
@@ -166,6 +172,10 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
   }
 
   function displayValue(id: RuleId, value: RuleValue) {
+    if (id === "experiments" && Array.isArray(value))
+      return value.length
+        ? t.chosenExperiments(formatNumber(value.length))
+        : t.noExperiments;
     if (Array.isArray(value))
       return value.length
         ? t.chosenRoutes(formatNumber(value.length))
@@ -199,6 +209,8 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
           : t.consequences.schedules;
       case "public_links":
         return value === 0 ? t.consequences.linksOff : t.consequences.links;
+      case "experiments":
+        return t.consequences.experiments;
       case "shared_conversations":
         return value === "off"
           ? t.consequences.sharedOff
@@ -215,10 +227,18 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
       : id;
   }
 
-  /** All routes, or a set of them: subscriptions apart from API keys. */
-  function renderRoutes(
+  function memberName(row: RuleRow, id: string) {
+    if (row.id !== "experiments") return routeName(id);
+    const features: Record<string, { name: string } | undefined> =
+      experiments.features;
+    return features[id]?.name ?? id;
+  }
+
+  /** Everything, or a set: subscriptions apart from API keys, and
+   * experiments as one group. */
+  function renderSet(
     row: RuleRow,
-    routes: RuleRoute[],
+    members: { id: string; group: "subscription" | "key" | "experiments" }[],
     value: RuleValue,
     disabled: boolean,
     label: string,
@@ -236,43 +256,45 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
             { id: "chosen", label: t.onlyChosen },
           ]}
           onChange={(mode) =>
-            propose(row, mode === "all" ? "all" : routes.map((r) => r.id))
+            propose(row, mode === "all" ? "all" : members.map((r) => r.id))
           }
         />
         {chosen &&
-          (["subscription", "key"] as const).map((group) => (
-            <fieldset key={group} className="sr-routes">
-              <legend className="s-desc">{t.routeGroups[group]}</legend>
-              {routes
-                .filter((r) => (r.payment === "api_key") === (group === "key"))
-                .map((r) => {
-                  const on = chosen.includes(r.id);
-                  return (
-                    <ControlButton
-                      key={r.id}
-                      size="row"
-                      variant={on ? "secondary" : "quiet"}
-                      data-testid={`rule-route-${r.id}`}
-                      aria-pressed={on}
-                      isDisabled={disabled}
-                      onPress={() =>
-                        propose(
-                          row,
-                          routes
-                            .map((x) => x.id)
-                            .filter((id) =>
-                              id === r.id ? !on : chosen.includes(id),
-                            ),
-                        )
-                      }
-                    >
-                      {on && <Icon name="check" />}
-                      {routeName(r.id)}
-                    </ControlButton>
-                  );
-                })}
-            </fieldset>
-          ))}
+          (["subscription", "key", "experiments"] as const)
+            .filter((group) => members.some((m) => m.group === group))
+            .map((group) => (
+              <fieldset key={group} className="sr-routes">
+                <legend className="s-desc">{t.routeGroups[group]}</legend>
+                {members
+                  .filter((r) => r.group === group)
+                  .map((r) => {
+                    const on = chosen.includes(r.id);
+                    return (
+                      <ControlButton
+                        key={r.id}
+                        size="row"
+                        variant={on ? "secondary" : "quiet"}
+                        data-testid={`rule-route-${r.id}`}
+                        aria-pressed={on}
+                        isDisabled={disabled}
+                        onPress={() =>
+                          propose(
+                            row,
+                            members
+                              .map((x) => x.id)
+                              .filter((id) =>
+                                id === r.id ? !on : chosen.includes(id),
+                              ),
+                          )
+                        }
+                      >
+                        {on && <Icon name="check" />}
+                        {memberName(row, r.id)}
+                      </ControlButton>
+                    );
+                  })}
+              </fieldset>
+            ))}
       </>
     );
   }
@@ -331,14 +353,25 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
               <strong>{displayValue(row.id, row.value)}</strong>
               {Array.isArray(row.value) && row.value.length > 0 && (
                 <span className="s-desc">
-                  {row.value.map(routeName).join(", ")}
+                  {row.value.map((v) => memberName(row, v)).join(", ")}
                 </span>
               )}
             </>
           ) : "routes" in allowed ? (
-            renderRoutes(
+            renderSet(
               row,
-              allowed.routes,
+              allowed.routes.map((r) => ({
+                id: r.id,
+                group: r.payment === "api_key" ? "key" : "subscription",
+              })),
+              target,
+              !csrf || saving || (!!change && !editing),
+              label,
+            )
+          ) : "members" in allowed ? (
+            renderSet(
+              row,
+              allowed.members.map((id) => ({ id, group: "experiments" })),
               target,
               !csrf || saving || (!!change && !editing),
               label,

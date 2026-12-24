@@ -3,6 +3,8 @@ import { microsoftProtectedText } from "../../microsoftProtected";
 
 export default locale("zh-TW", microsoftProtectedText, {
   title: "受保護的Microsoft連線",
+  pausedByRule:
+    "管理員已在此伺服器上暫停受保護的Microsoft連線。代理無法使用這些連線，也無法新增連線。你的連線和選擇都會保留，你可以中斷連線。",
   intro:
     "代理看不到你的登入資訊。你可以決定代理能在你的Microsoft帳號中做什麼。",
   loading: "正在讀取連線…",

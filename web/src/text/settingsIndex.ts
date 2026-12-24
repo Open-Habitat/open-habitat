@@ -568,6 +568,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Shared conversations",
         desc: "Whether people can invite others into a conversation, and whether they can give them full rights.",
       },
+      "rule-experiments": {
+        label: "Experimental features",
+        desc: "Which experiments people can turn on for themselves.",
+      },
       "rule-files": {
         label: "File offers",
         desc: "The largest total size of one file offer.",

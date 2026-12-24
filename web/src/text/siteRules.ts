@@ -25,7 +25,13 @@ const fi = {
   onlyChosen: "Vain valitut",
   chosenRoutes: (n: string) => `Valittuja palveluja: ${n}`,
   noRoutes: "Ei yhtään palvelua",
-  routeGroups: { subscription: "Tilaukset", key: "API-avaimet" },
+  routeGroups: {
+    subscription: "Tilaukset",
+    key: "API-avaimet",
+    experiments: "Kokeilut",
+  },
+  chosenExperiments: (n: string) => `Valittuja kokeiluja: ${n}`,
+  noExperiments: "Ei yhtään kokeilua",
   ownKeysOn: "Sallittu",
   strandsKey:
     "Muutosta ei tehty: se sulkisi pois palvelun, jonka AI-avain on tallennettu tälle sivustolle. Poista tai vaihda avain ensin.",
@@ -70,6 +76,8 @@ const fi = {
     mail: "IMAP-, CalDAV- ja CardDAV-tilit, myös iCloud, menevät tauolle, eikä uusia voi yhdistää. Habitat ei enää kerro niistä agenteille. Tilit ja salasanat säilyvät, ja jokainen voi poistaa omansa. Agentti, joka jo tuntee komennon, voi silti ajaa sen komentorivillä.",
     editor:
       "Itse asennetut laajennukset eivät lataudu editorin seuraavassa käynnistyksessä. Mitään ei poisteta.",
+    experiments:
+      "Pois jätetyt kokeilut menevät tauolle kaikilta seuraavassa turvallisessa kohdassa: käynnissä oleva vuoro saa valmistua, kansion synkronointi ei aloita uutta kierrosta, ja nimetyt jaot sekä palveluavaimet lakkaavat toimimasta. Mitään ei poisteta. Jokaisen oma valinta säilyy ja tulee taas voimaan, kun kokeilu sallitaan, eikä kokeilu kytkeydy päälle kenellekään, joka ei ole sitä valinnut. Myöhemmin tulevat kokeilut pysyvät pois, kunnes valitset ne. Tämän Säännöt-sivun kokeilua ei voi jättää pois.",
     linksOff:
       "Kaikki julkiset linkit menevät tauolle heti, myös jo lähetetyt. Linkin avaaja näkee, että linkit ovat tauolla. Omistaja voi perua linkin, ja muut toimivat taas, kun sääntö sallii, alkuperäiseen päivään asti. Palvelimen sisällä nimetyille jaettuihin tämä ei vaikuta.",
     sharedOff:
@@ -118,7 +126,13 @@ export const siteRulesText = catalog(
     onlyChosen: "Only chosen",
     chosenRoutes: (n) => `Chosen services: ${n}`,
     noRoutes: "No services",
-    routeGroups: { subscription: "Subscriptions", key: "API keys" },
+    routeGroups: {
+      subscription: "Subscriptions",
+      key: "API keys",
+      experiments: "Experiments",
+    },
+    chosenExperiments: (n) => `Chosen experiments: ${n}`,
+    noExperiments: "No experiments",
     ownKeysOn: "Allowed",
     strandsKey:
       "Nothing changed: this would exclude the service of the AI key stored for this site. Remove or replace the key first.",
@@ -162,6 +176,8 @@ export const siteRulesText = catalog(
       mail: "IMAP, CalDAV and CardDAV accounts, including iCloud, are paused and new ones can't be connected. Habitat stops telling agents about them. Accounts and passwords are kept, and people can remove their own. An agent that already knows a command can still run it from a shell.",
       editor:
         "Installed extensions won't load the next time the editor starts. Nothing is removed.",
+      experiments:
+        "Experiments you leave out are paused for everyone at the next safe point: a turn in progress can finish, folder sync starts no new pass, and shares with named people and site API keys stop working. Nothing is deleted. People's own choices are kept and apply again once the experiment is allowed, and nobody who hadn't chosen it is opted in. Experiments added later stay off until you choose them. The experiment that shows this Rules page can't be left out.",
       linksOff:
         "Every public link is paused at once, including links already sent. Anyone who opens one sees that links are paused. The owner can withdraw a link, and the others work again when the rule allows, until their original end date. Sharing with named people on the server is not affected.",
       sharedOff:

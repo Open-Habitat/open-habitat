@@ -25,7 +25,13 @@ export default locale("zh-CN", siteRulesText, {
   onlyChosen: "仅限所选",
   chosenRoutes: (n) => `已选择${n}项服务`,
   noRoutes: "不允许任何服务",
-  routeGroups: { subscription: "订阅", key: "API密钥" },
+  routeGroups: {
+    subscription: "订阅",
+    key: "API密钥",
+    experiments: "实验功能",
+  },
+  chosenExperiments: (n) => `已选择${n}项实验功能`,
+  noExperiments: "不允许任何实验功能",
   ownKeysOn: "允许",
   strandsKey:
     "未做任何更改：此更改会排除本站已保存AI密钥所属的服务。请先移除或更换该密钥。",
@@ -65,6 +71,8 @@ export default locale("zh-CN", siteRulesText, {
       "用户自己的API密钥将暂停使用，也无法添加新的密钥。订阅和本站提供的密钥仍可使用。不会删除任何密钥。",
     mail: "IMAP、CalDAV和CardDAV账号（包括iCloud）将暂停使用，也无法连接新账号。Habitat不再向智能体提供这些账号的信息。账号和密码都会保留，用户可以移除自己的账号。已经知道相关命令的智能体仍可在Shell中执行该命令。",
     editor: "下次启动编辑器时，不会加载自行安装的扩展。不会删除任何内容。",
+    experiments:
+      "未选中的实验功能会在下一个安全时机对所有人暂停：正在进行的轮次可以完成，文件夹同步不会开始新一轮，与指定用户的共享和服务器API密钥将停止工作。不会删除任何内容。每个人自己的选择都会保留，重新允许后再次生效；没有选择过的人不会被自动开启。以后新增的实验功能会保持关闭，直到你选中它们。显示此规则页面的实验功能无法排除。",
     linksOff:
       "所有公开链接（包括已发送的链接）将立即暂停。打开链接的人会看到链接已暂停。所有者可以撤回链接，其余链接在规则允许后会恢复可用，直至原定到期日。与服务器上指定用户的共享不受影响。",
     sharedOff:

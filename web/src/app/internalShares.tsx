@@ -57,7 +57,7 @@ export type ShareVersion = {
   state: "current" | "earlier" | "taken_back" | "unshared";
 };
 export type OwnerFollow = {
-  state: "following" | "paused" | "delayed";
+  state: "following" | "paused" | "delayed" | "rule_paused";
   changed_at: string;
   stepped_back: boolean;
   /** Newest first. */

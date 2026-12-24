@@ -115,6 +115,7 @@ import {
 } from "./AISignIn";
 import {
   useExperimentalFeature,
+  useExperimentPaused,
   useSessionPreferences,
 } from "./accountPreferences";
 import { useAgentMessageControls, useMessageLink } from "./agentMessages";
@@ -2937,7 +2938,9 @@ function BrowserConversationContent({
   const agentMessageControls = useAgentMessageControls(store, id);
   // Other people in this conversation (ADR 0038, experimental): the owner's
   // record and the daemon's facts, read again whenever history moves.
-  const multiplayerOn = useExperimentalFeature("multiplayer");
+  const multiplayerPaused = useExperimentPaused("multiplayer");
+  const multiplayerOn =
+    useExperimentalFeature("multiplayer") || multiplayerPaused;
   const sharedOwner = useSharedOwner(
     id,
     csrf,

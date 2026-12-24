@@ -169,7 +169,8 @@
     "where": "Missä",
     "shows": "Mitä näkyy",
     "needs": "Edellyttää",
-    "coming": "Tulossa. Tämä versio ei vielä näytä ominaisuutta; valintasi tulee voimaan, kun se on valmis."
+    "coming": "Tulossa. Tämä versio ei vielä näytä ominaisuutta; valintasi tulee voimaan, kun se on valmis.",
+    "pausedByRule": "Ylläpitäjä on jättänyt tämän kokeilun pois tältä palvelimelta, joten se on tauolla. Valintasi on tallessa ja tulee taas voimaan, kun kokeilu sallitaan."
   },
   "en": {
     "features": {
@@ -323,6 +324,7 @@
     "where": "Where",
     "shows": "What shows",
     "needs": "Needs",
-    "coming": "Coming. This version does not show the feature yet; your choice takes effect when it is ready."
+    "coming": "Coming. This version does not show the feature yet; your choice takes effect when it is ready.",
+    "pausedByRule": "Your administrator has left this experiment out on this server, so it is paused. Your choice is kept and applies again once the experiment is allowed."
   }
 }

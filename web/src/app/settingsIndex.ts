@@ -1094,6 +1094,12 @@ export const settingsSections = [
         desc: "Voiko keskusteluun kutsua muita, ja voiko heille antaa täydet oikeudet.",
       },
       {
+        id: "rule-experiments",
+        label: "Kokeelliset ominaisuudet",
+        kw: ["experiments", "kokeilut", "beta"],
+        desc: "Mitä kokeiluja ihmiset voivat ottaa käyttöön itselleen.",
+      },
+      {
         id: "rule-files",
         label: "Tiedostotarjoukset",
         kw: ["file offers"],
