@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
   ).toBe(204);
 });
 
-async function signIn(page: Page, code: "42" | "43") {
+async function signIn(page: Page, code: "42" | "43", multiplayer = true) {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page
@@ -36,20 +36,20 @@ async function signIn(page: Page, code: "42" | "43") {
       Origin: new URL(page.url()).origin,
       "X-Agent-Host-CSRF": session.csrf,
     },
-    data: { experimental: { multiplayer: true } },
+    data: { experimental: { multiplayer } },
   });
   expect(response.ok()).toBe(true);
 }
 
-async function bobPage(browser: Browser) {
+async function bobPage(browser: Browser, width = 1280, multiplayer = true) {
   const context = await browser.newContext({
     baseURL: hostOrigin,
     ignoreHTTPSErrors: true,
-    viewport: { width: 1280, height: 900 },
+    viewport: { width, height: 900 },
     locale,
   });
   const page = await context.newPage();
-  await signIn(page, "43");
+  await signIn(page, "43", multiplayer);
   return page;
 }
 
@@ -1031,37 +1031,46 @@ test("@multiplayer a rule that pauses the shared model is named to everyone, and
   }
 });
 
-test("@multiplayer a participant without an AI account joins, reads and writes", async ({
-  page: alice,
-  browser,
-}) => {
-  test.setTimeout(120000);
-  const bob = await bobPage(browser);
-  await aliceConversation(alice);
-  await alice.request.get("/fixture/ai-missing?user=bob");
-  await alice.getByTestId("people-invite").click();
-  const dialog = alice.getByTestId("invite-dialog");
-  await dialog
-    .getByTestId("invite-person")
-    .filter({ hasText: "Bob Example" })
-    .getByTestId("invite-person-add")
-    .click();
-  await expect(
-    alice.locator('.ah-mp-band [data-presence="invited"]'),
-  ).toHaveCount(1);
-  // From onboarding through the outputs place, whose rail has the invitation.
-  await bob.goto("/workspaces");
-  await bob.getByTestId("open-shared").click();
-  await bob.getByTestId("shared-with-you-item").click();
-  await bob.getByTestId("shared-join").click();
-  const feed = bob.getByTestId("shared-feed");
-  await expect(feed).toContainText("Mitä täällä on?");
-  await bob.reload();
-  await expect(feed).toContainText("Mitä täällä on?");
-  // The turn runs on Alice's side; Bob's own account is not asked for.
-  await bob.getByTestId("message-input").fill("Terveisiä Bobilta");
-  await bob.getByTestId("send").click();
-  await expect(feed).toContainText("Terveisiä Bobilta", { timeout: 20000 });
-  await expect(bob.getByTestId("onboarding-abort")).toHaveCount(0);
-  await bob.context().close();
-});
+for (const width of [1440, 390]) {
+  test(`@invitation-first a participant without an AI account joins from onboarding (${width}px)`, async ({
+    page: alice,
+    browser,
+  }) => {
+    test.setTimeout(120000);
+    const bob = await bobPage(browser, width, false);
+    await aliceConversation(alice);
+    await alice.request.get("/fixture/ai-missing?user=bob");
+    await alice.getByTestId("people-invite").click();
+    const dialog = alice.getByTestId("invite-dialog");
+    await dialog
+      .getByTestId("invite-person")
+      .filter({ hasText: "Bob Example" })
+      .getByTestId("invite-person-add")
+      .click();
+    await expect(
+      alice.locator('.ah-mp-band [data-presence="invited"]'),
+    ).toHaveCount(1);
+    await bob.goto("/workspaces");
+    await expect(bob.getByTestId("shared-before-onboarding")).toBeVisible();
+    const item = bob.getByTestId("shared-with-you-item");
+    await expect(item).toHaveAttribute("data-state", "invited");
+    await expect(item).toContainText("Alice Example");
+    await item.click();
+    await expect(bob.getByTestId("shared-feed")).toHaveCount(0);
+    await bob.getByTestId("shared-join").click();
+    const feed = bob.getByTestId("shared-feed");
+    await expect(feed).toContainText("Mitä täällä on?");
+    await bob.reload();
+    await expect(feed).toContainText("Mitä täällä on?");
+    // The turn runs on Alice's side; Bob's own account is not asked for.
+    await bob.getByTestId("message-input").fill("Terveisiä Bobilta");
+    await bob.getByTestId("send").click();
+    await expect(feed).toContainText("Terveisiä Bobilta", { timeout: 20000 });
+    await expect(bob.getByTestId("onboarding-abort")).toHaveCount(0);
+    const preferences = await (
+      await bob.request.get("/api/v1/account/preferences")
+    ).json();
+    expect(preferences.experimental?.multiplayer).not.toBe(true);
+    await bob.context().close();
+  });
+}

@@ -3567,6 +3567,12 @@ export function App() {
       </OnboardingRoute>
     ) : phase === "pi_required" ? (
       <>
+        <SharedWithYouRail
+          key={csrf}
+          pathname={location.pathname}
+          sessionBinding={csrf}
+          onboarding
+        />
         <SharedBeforeOnboarding />
         <GitHubOnboarding
           signIn={signInProvider ?? "local"}
@@ -4482,8 +4488,9 @@ export function App() {
                                 )}
                                 {railCompact && !mobileLayout ? null : (
                                   <SharedWithYouRail
+                                    key={identity}
                                     pathname={location.pathname}
-                                    identity={identity}
+                                    sessionBinding={identity}
                                   />
                                 )}
                               </>

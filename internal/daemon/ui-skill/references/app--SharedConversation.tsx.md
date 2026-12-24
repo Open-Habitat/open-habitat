@@ -22,10 +22,6 @@ import { PageNotice } from "../components/PageNotice";
 import { useText } from "../i18n";
 import { multiplayerText } from "../text/multiplayer";
 import {
-  useExperimentalFeature,
-  useExperimentPaused,
-} from "./accountPreferences";
-import {
   conversationEventKinds,
   parseConversationEvent,
 } from "./conversationEvents";
@@ -64,24 +60,24 @@ export const sharedPath = (share: string) => `/shared/${share}`;
 
 const sharesPoll = 20000;
 
-/** Jaettu kanssasi in the rail: the conversations other people invited this
- * person to. Nothing shows while there are none. */
+/** Incoming invitations are already addressed to this person. The experiment
+ * controls starting a shared conversation, not accepting someone else's. */
 export function SharedWithYouRail({
   pathname,
-  identity,
+  sessionBinding,
+  onboarding = false,
 }: {
   pathname: string;
-  identity?: string;
+  sessionBinding?: string;
+  onboarding?: boolean;
 }) {
   const t = useText(multiplayerText);
-  const chosen = useExperimentPaused("multiplayer");
-  const on = useExperimentalFeature("multiplayer") || chosen;
   const [shares, setShares] = useState<Share[]>([]);
   const [paused, setPaused] = useState(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a move to another page reads the list again.
   useEffect(() => {
     setShares([]);
-    if (!on || !identity) return;
+    if (!sessionBinding) return;
     let controller = new AbortController();
     const read = () => {
       controller.abort();
@@ -98,16 +94,18 @@ export function SharedWithYouRail({
         });
     };
     read();
-    const timer = globalThis.setInterval(read, sharesPoll);
+    const timer = globalThis.setInterval(() => {
+      if (document.visibilityState === "visible") read();
+    }, sharesPoll);
     return () => {
       globalThis.clearInterval(timer);
       controller.abort();
     };
-  }, [on, identity, pathname]);
-  if (!on || !shares.length) return null;
+  }, [sessionBinding, pathname]);
+  if (!shares.length) return null;
   return (
     <nav
-      className="ah-mp-rail"
+      className={`ah-mp-rail${onboarding ? " ah-mp-first" : ""}`}
       data-testid="shared-with-you"
       aria-label={t.sharedWithYou}
     >

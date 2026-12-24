@@ -371,6 +371,13 @@
   gap: 2px;
   margin: 4px 0;
 }
+.ah-mp-rail.ah-mp-first {
+  width: min(100%, 860px);
+  margin: 0 auto var(--ah-s5);
+}
+.ah-mp-first a {
+  min-height: var(--ah-touch);
+}
 .ah-mp-rail h2 {
   font-size: var(--ah-size-meta);
   font-weight: 600;
