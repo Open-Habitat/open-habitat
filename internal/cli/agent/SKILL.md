@@ -167,7 +167,8 @@ for that task alone. Check `taskfleet run show RUN --json`: the refusal must
 belong to this conversation and the original task must still be known and
 needed. A reply is not a launch receipt. For a fresh Pi worker on that exact
 route, use `run create --harness pi --model-fallback PROVIDER/MODEL` without
-a profile, retaining the requested kind, repository and trust constraints. Use a new
+a profile only if you can retain the requested kind, repository, tool and
+trust constraints. Use a new
 stable create key derived from the refused run (and round for a helper), not
 from the chosen model, so repeating the reply does not launch a second worker.
 If you cannot honor the exact route and constraints, stop and say so; do not

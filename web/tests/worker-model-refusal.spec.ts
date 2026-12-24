@@ -31,6 +31,7 @@ test.use({
 test("a chat-only worker refusal belongs to one conversation and offers only task-scoped replies", async ({
   page,
 }, testInfo) => {
+  test.setTimeout(60_000);
   let owner: string | undefined;
   let attempted = false;
   let otherRead = false;
@@ -97,7 +98,11 @@ test("a chat-only worker refusal belongs to one conversation and offers only tas
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page.getByTestId("workspace-ordinary-dir").click();
+  await page
+    .getByRole("navigation")
+    .getByRole("link")
+    .and(page.getByTestId("workspace-ordinary-dir"))
+    .click();
   await page.getByTestId("conversation-start").click();
   const draft = page.getByTestId("message-input");
   await draft.fill("Fix the search filter in a worker.");
@@ -119,8 +124,18 @@ test("a chat-only worker refusal belongs to one conversation and offers only tas
     "Found two stale entries.",
   );
   const seeWhy = page.getByTestId("helper-refusal-link");
+  await pressHeaderRow(page, "explain");
+  await seeWhy.hover();
+  await expect(page.getByTestId("explain-card")).toHaveAttribute(
+    "data-card",
+    "V60",
+  );
+  await page.screenshot({
+    path: testInfo.outputPath("blocked-helper-explain-fi.png"),
+  });
   await seeWhy.click();
   await expect(blocked.locator("..")).toBeFocused();
+  await page.keyboard.press("Escape");
 
   roundAt = "2026-12-24T10:03:00Z";
   await expect.poll(() => retryObserved).toBe(true);
@@ -168,6 +183,9 @@ test("a chat-only worker refusal belongs to one conversation and offers only tas
       replies.push(req.postDataJSON().message);
   });
   await alternative.click();
+  await expect(
+    page.getByText(/Selitystilassa tämä ei tee mitään/),
+  ).toBeVisible();
   expect(replies).toEqual([]);
   await page.screenshot({
     path: testInfo.outputPath("refusal-explain-fi.png"),
