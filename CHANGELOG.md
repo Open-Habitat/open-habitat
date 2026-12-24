@@ -84,6 +84,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Claude’s web searches in multiplayer include clickable sources in the answer and when you reopen the conversation.
 - A turn that an upgrade cuts off continues by itself after the upgrade. Before, the server could stop before recording the cut, and the conversation rested until you wrote to it. The fix takes effect from the upgrade after the one that installs it, because the release being replaced does the stopping.
 - After an upgrade that brings new site rules, the Rules page, `admin rules list`, `host check` and the result of `host upgrade` say that `host apply` is needed and name the command.
+- **Experiment: Shares that follow new versions.** When you go back to an earlier version while a public link shows the newer one, the card says that anyone with the link still sees it, and offers to turn the link off or move it to the version others see.
 
 <!-- oss-changelog:unreleased-end -->
 

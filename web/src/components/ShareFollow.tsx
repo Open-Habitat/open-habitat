@@ -176,7 +176,9 @@ export function ShareFollowLines({ follow }: { follow?: ItemFollow }) {
           }
         >
           {(share.state === "paused"
-            ? t.waiting
+            ? follow.link?.left
+              ? t.waitingLinked
+              : t.waiting
             : share.state === "rule_paused"
               ? t.ruledWaiting
               : share.state === "delayed"
@@ -209,15 +211,33 @@ export function ShareFollowLines({ follow }: { follow?: ItemFollow }) {
         <Line
           key="link"
           icon="globe"
+          tone={follow.link.left ? "wait" : undefined}
           action={
-            follow.link.move
-              ? act(t.moveLink, "share-move-link", follow.link.move)
-              : null
+            follow.link.left ? (
+              <>
+                {act(
+                  t.withdrawLink,
+                  "share-withdraw-link",
+                  follow.link.left.withdraw,
+                )}
+                {follow.link.left.move
+                  ? act(
+                      t.moveLinkTo(others),
+                      "share-withdrawn-move-link",
+                      follow.link.left.move,
+                    )
+                  : null}
+              </>
+            ) : follow.link.move ? (
+              act(t.moveLink, "share-move-link", follow.link.move)
+            ) : null
           }
         >
-          {follow.link.move
-            ? t.linkOld(moment(follow.link.created_at).from)
-            : t.linkHere}
+          {follow.link.left
+            ? t.linkLeft
+            : follow.link.move
+              ? t.linkOld(moment(follow.link.created_at).from)
+              : t.linkHere}
         </Line>,
       );
   }
@@ -230,6 +250,9 @@ export function ShareFollowLines({ follow }: { follow?: ItemFollow }) {
       }
       data-share-updates={
         follow.kind === "version" ? follow.share.state : undefined
+      }
+      data-share-link={
+        follow.kind === "version" && follow.link?.left ? "open" : undefined
       }
     >
       {lines}

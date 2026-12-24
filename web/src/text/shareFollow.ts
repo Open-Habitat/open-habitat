@@ -23,6 +23,8 @@ const fi = {
     `Palautit tämän jakoon ${at}. Uudet versiot odottavat.`,
   goBack: (from: string) => `Palauta ${from}`,
   waiting: (from: string) => `Ei jaossa. Muut näkevät version ${from}.`,
+  waitingLinked: (from: string) =>
+    `Et jaa tätä henkilöille. He näkevät version ${from}.`,
   going: (from: string) =>
     `Menossa jakoon. Muut näkevät vielä version ${from}.`,
   delayed: (from: string) =>
@@ -41,6 +43,9 @@ const fi = {
   linkHere: "Julkinen linkki näyttää tämän version",
   linkOld: (from: string) => `Julkinen linkki näyttää yhä version ${from}`,
   moveLink: "Vie linkkiin",
+  linkLeft: "Julkinen linkki näyttää yhä tämän version kaikille, joilla se on.",
+  withdrawLink: "Poista linkki käytöstä",
+  moveLinkTo: (from: string) => `Vie linkki versioon ${from}`,
   versionGone:
     "Tätä versiota ei enää ole, joten siihen ei voi palata. Jako pysyi ennallaan.",
   notFollowable:
@@ -102,6 +107,8 @@ export const shareFollowText = catalog(fi, {
     `You went back to this version ${at}. New versions are on hold.`,
   goBack: (from: string) => `Go back to the version ${from}`,
   waiting: (from: string) => `Not shared. Others see the version ${from}.`,
+  waitingLinked: (from: string) =>
+    `Not shared with people. They see the version ${from}.`,
   going: (from: string) =>
     `Being shared. For now, others see the version ${from}.`,
   delayed: (from: string) =>
@@ -123,6 +130,9 @@ export const shareFollowText = catalog(fi, {
   linkHere: "The public link shows this version",
   linkOld: (from: string) => `The public link still shows the version ${from}`,
   moveLink: "Update the link",
+  linkLeft: "The public link still shows this version to anyone who has it.",
+  withdrawLink: "Turn off the link",
+  moveLinkTo: (from: string) => `Move the link to the version ${from}`,
   versionGone:
     "This version no longer exists, so you can’t go back to it. Sharing hasn’t changed.",
   notFollowable:

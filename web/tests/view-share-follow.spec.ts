@@ -287,6 +287,23 @@ test("a frozen share is switched by its owner, and a public link moves on a pres
     await moved.click();
     await expect(card(two)).toHaveAttribute("data-public", "true");
     await expect(card(one)).toHaveAttribute("data-public", "false");
+
+    // Going back takes the new version from the people, not from the link:
+    // its card says so, and offers both ways out.
+    await card(two).getByTestId("share-go-back").click();
+    const shared = card(two).getByTestId("share-follow");
+    await expect(shared).toHaveAttribute("data-share-state", "taken_back");
+    await expect(shared).toHaveAttribute("data-share-link", "open");
+    await card(two).getByTestId("share-withdrawn-move-link").click();
+    await expect(card(one)).toHaveAttribute("data-public", "true");
+    await expect(card(two)).toHaveAttribute("data-public", "false");
+    await expect(shared).not.toHaveAttribute("data-share-link", "open");
+    await card(two).getByTestId("share-move-link").click();
+    await expect(card(two)).toHaveAttribute("data-public", "true");
+    await card(two).getByTestId("share-withdraw-link").click();
+    await expect(card(two)).toHaveAttribute("data-public", "false");
+    await expect(card(one)).toHaveAttribute("data-public", "false");
+    await expect(shared).toHaveAttribute("data-share-state", "taken_back");
   } finally {
     await context.close();
     await other.close();

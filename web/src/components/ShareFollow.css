@@ -39,6 +39,11 @@
 .ah-share-line[data-tone="wait"] > span:first-child > svg {
   color: var(--ah-warn);
 }
+.ah-share-line-acts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s1) var(--ah-s2);
+}
 /* The card's press lies beneath; only its own buttons take the pointer. */
 .ah-offer .ah-share-line-acts,
 .ah-offer .ah-share-line-acts * {

@@ -360,7 +360,13 @@ export type ItemFollow =
       previous?: ShareVersion;
       /** The public link, when it shows this older version, or shows one
        * while this is the newest (move). */
-      link?: { created_at: string; move?: () => Promise<void> };
+      link?: {
+        created_at: string;
+        move?: () => Promise<void>;
+        /** The people have another version, but anyone with the link still
+         * opens this one: end the link, or take it to what they see. */
+        left?: { withdraw: () => Promise<void>; move?: () => Promise<void> };
+      };
       show: (itemId: string, follow: boolean) => Promise<void>;
     };
 
@@ -427,6 +433,18 @@ export function useItemFollow(itemId: string): ItemFollow | undefined {
         .map((v) => ({ v, address: addressOf(links, v.item_id) }))
         .find((x) => canPublish && x.address && isPublic(x.address));
   const old = at === 0 ? older : undefined;
+  const { state } = versions[at];
+  const currentAddress = addressOf(links, versions[now].item_id);
+  const left =
+    shown && address && (state === "taken_back" || state === "unshared")
+      ? {
+          withdraw: () => setViewPublic(csrf, itemId, false, 1),
+          move:
+            currentAddress && isPublic(currentAddress)
+              ? undefined
+              : () => moveViewLink(csrf, address, versions[now].item_id),
+        }
+      : undefined;
   return {
     kind: "version",
     share: owned.follow,
@@ -435,8 +453,8 @@ export function useItemFollow(itemId: string): ItemFollow | undefined {
     current: versions[now],
     previous: versions.slice(now + 1).find((v) => v.state === "earlier"),
     link:
-      shown && at > 0
-        ? { created_at: versions[at].created_at }
+      shown && (at > 0 || left)
+        ? { created_at: versions[at].created_at, left }
         : old?.address
           ? {
               created_at: old.v.created_at,
