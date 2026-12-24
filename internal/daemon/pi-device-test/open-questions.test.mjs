@@ -86,7 +86,10 @@ test('question pages preserve legacy question keys while recording bounded optio
     assert.equal(openOwnerQuestions(branch)[0].recommended, 1);
     assert.match(await clarify(1), /No unanswered clarification/);
     ask(2);
-    assert.match(await clarify(2, { withdrawal: 'They are already backed up elsewhere.' }), /question page/);
+    const reason = 'They are already backed up elsewhere.';
+    assert.match(await clarify(2, { reply: undefined, withdrawal: reason }), /question page/);
+    assert.equal(branch.at(-1).data.reply, reason);
+    assert.equal(branch.at(-1).data.withdrawal, reason);
     assert.equal(openOwnerQuestions(branch).some(q => q.entry_key === opened.entry_key), false);
     ask(3);
     assert.match(await clarify(3, { recommended: 0 }), /conversation only/);

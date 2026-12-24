@@ -1625,12 +1625,13 @@ export default function (pi) {
       if (action === 'clarify') {
         if (!questionPages || Object.keys(args).some(key => !['action', 'entry_key', 'clarification_id', 'reply', 'recommended', 'withdrawal'].includes(key)) ||
             typeof entry_key !== 'string' || !questionKey.test(entry_key) || typeof clarification_id !== 'string' || !clarificationID.test(clarification_id) ||
-            !questionText(reply, 4000) || (withdrawal !== undefined && (!questionText(withdrawal, 1000) || recommended !== undefined)) ||
+            (reply !== undefined || withdrawal === undefined) && !questionText(reply, 4000) ||
+            (withdrawal !== undefined && (!questionText(withdrawal, 1000) || recommended !== undefined)) ||
             (recommended !== undefined && (!Number.isInteger(recommended) || recommended < 0 || recommended > 5))) return result('Invalid clarification reply.');
         if (!clarificationOnBranch(branch, entry_key, clarification_id)) return result('No unanswered clarification with those IDs on this branch.');
         const q = open.find(q => q.entry_key === entry_key);
         if (q && recommended !== undefined && recommended >= q.options.length) return result('The recommendation must name an existing option.');
-        pi.appendEntry(openQuestionType, { schema_version: 1, action, entry_key, clarification_id, reply: reply.trim(),
+        pi.appendEntry(openQuestionType, { schema_version: 1, action, entry_key, clarification_id, reply: (reply ?? withdrawal).trim(),
           ...(q && recommended !== undefined ? { recommended } : {}), ...(q && withdrawal !== undefined ? { withdrawal: withdrawal.trim() } : {}) });
         return result(q ? 'Clarification posted to the conversation and question page.' : 'The question is closed. Clarification posted to the conversation only.');
       }
