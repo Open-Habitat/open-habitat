@@ -121,31 +121,41 @@ func TestEditorSiteRuleStopsNativeEditorAndRetainsFiles(t *testing.T) {
 	if _, err := h.ensure(ctx); err != editorRuleError("site_rules_unavailable") {
 		t.Fatalf("start after read failure: %v", err)
 	}
-	mode.Store(2)
-	for {
+	for _, next := range []struct {
+		mode       int32
+		extensions siterules.ExtensionMode
+	}{{2, siterules.Builtin}, {0, siterules.Gallery}} {
+		mode.Store(next.mode)
+		deadline := time.Now().Add(4 * time.Second)
+		for {
+			h.mu.Lock()
+			child := h.child
+			h.mu.Unlock()
+			if child == nil {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("editor child was not reaped")
+			}
+			time.Sleep(25 * time.Millisecond)
+		}
+		if _, err := h.ensure(ctx); err != nil {
+			t.Fatal(err)
+		}
 		h.mu.Lock()
-		child := h.child
+		extensions := h.extensions
+		args := strings.Join(h.args(h.privateDir), " ")
 		h.mu.Unlock()
-		if child == nil || time.Now().After(deadline) {
-			break
+		if extensions != string(next.extensions) || strings.Contains(args, "--extensions-dir ") != (next.extensions == siterules.Builtin) {
+			t.Fatalf("restart ignored mode %s: %s", extensions, args)
 		}
-		time.Sleep(25 * time.Millisecond)
-	}
-	if _, err := h.ensure(ctx); err != nil {
-		t.Fatal(err)
-	}
-	h.mu.Lock()
-	extensions := h.extensions
-	h.mu.Unlock()
-	if extensions != "builtin" {
-		t.Fatalf("restart ignored mode: %s", extensions)
-	}
-	for _, file := range []string{normal, work} {
-		if b, err := os.ReadFile(file); err != nil || string(b) != "keep" {
-			t.Fatalf("file changed: %q, %v", b, err)
+		for _, file := range []string{normal, work} {
+			if b, err := os.ReadFile(file); err != nil || string(b) != "keep" {
+				t.Fatalf("file changed: %q, %v", b, err)
+			}
 		}
-	}
-	if err := h.stop(ctx); err != nil {
-		t.Fatal(err)
+		if err := h.stop(ctx); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
