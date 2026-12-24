@@ -2,13 +2,14 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: untriaged
+status: in-progress
 priority: low
 provenance: other
 provenance_detail: synthetic browser observation
 source_ref: taskfleet:01mak53md9j5vsgckrqga3kzsf/observed:direct-reply-work-strip-fall
 originating_run: 01mak53md9j5vsgckrqga3kzsf
 originating_run_kind: spinoff
+preparation: ready
 ---
 
 # A direct answer drops the sent bubble when its work strip disappears
