@@ -19,6 +19,17 @@ const json = (body: unknown, status = 200) =>
 const ms = "aino@company.example";
 const gmail = "aino@gmail.example";
 const checked = "2026-11-06T08:50:00Z";
+const emptyMachines: OwnMachines = {
+  schema_version: 1,
+  web_identity_id: "wid_synthetic_demo",
+  tailscale: { state: "off" },
+  peers: [],
+  machines: [],
+  ssh_include: false,
+  remove_command: "Remove the synthetic SSH key",
+  windows_remove_command: "Remove the synthetic SSH key",
+  windows_admin_remove_command: "Remove the synthetic SSH key",
+};
 
 const list = (over: Partial<IntegrationList> = {}): IntegrationList => ({
   schema_version: 1,
@@ -175,12 +186,21 @@ describe("agent resources", () => {
 
   it("offers what is not connected, and GitHub when gh is not", () => {
     const r = buildResources(list(), [], undefined, { state: "disconnected" });
-    expect(r.offers.map((o) => o.id)).toEqual([
-      "dropbox",
-      "apple",
-      "github",
-      "machine",
-    ]);
+    expect(r.offers.map((o) => o.id)).toEqual(["dropbox", "apple", "github"]);
+    expect(
+      buildResources(list(), [], emptyMachines, undefined).offers.map(
+        (o) => o.id,
+      ),
+    ).toContain("machine");
+    const unavailable = {
+      ...emptyMachines,
+      tailscale: { state: "unavailable" as const },
+    };
+    expect(
+      buildResources(list(), [], unavailable, undefined).offers.map(
+        (o) => o.id,
+      ),
+    ).not.toContain("machine");
     expect(r.offers.find((o) => o.id === "apple")?.kinds).toEqual([
       "mail",
       "calendar",
@@ -190,7 +210,9 @@ describe("agent resources", () => {
   });
 
   it("names an app folder's limit and a machine's end", () => {
-    const machines = {
+    const machines: OwnMachines = {
+      ...emptyMachines,
+      tailscale: { state: "on" },
       machines: [
         {
           name: "aino-mbp",
@@ -216,7 +238,7 @@ describe("agent resources", () => {
           connection_open: false,
         },
       ],
-    } as unknown as OwnMachines;
+    };
     const r = buildResources(
       list({
         accounts: [
@@ -271,6 +293,21 @@ describe("agent resources", () => {
     expect(paused.sources[0].can).toBe("none");
     expect(paused.sources[0].verbs.every((v) => !v.yes)).toBe(true);
     expect(paused.offers.some((offer) => offer.id === "machine")).toBe(false);
+    const unknown = buildResources(
+      list({ accounts: [] }),
+      [],
+      {
+        ...machines,
+        tailscale: { state: "rules_unavailable" },
+      },
+      undefined,
+    );
+    expect(unknown.sources).toHaveLength(2);
+    expect(unknown.sources[0].can).toBe("none");
+    expect(unknown.sources[0].pill?.text).toBe(
+      "Käyttörajoja ei voitu tarkistaa",
+    );
+    expect(unknown.offers.some((offer) => offer.id === "machine")).toBe(false);
   });
 });
 
