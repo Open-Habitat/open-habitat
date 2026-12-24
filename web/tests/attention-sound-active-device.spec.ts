@@ -1,4 +1,4 @@
-import type { Browser } from "@playwright/test";
+import type { Browser, Request } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
 
@@ -37,6 +37,58 @@ async function prefer(page: Page, data: object) {
 const plays = (page: Page) =>
   page.evaluate(() => (window.__ohSoundPlays ?? []).map((p) => p.id));
 
+/** Resolves when the daemon has accepted a report of this page's whose idle
+ * time matches. The daemon compares what every tab last told it, so a reply
+ * that arrives while a report is still on its way is judged by the one before
+ * it. Start waiting before the input or the clock step that sends it. */
+const reported = (page: Page, matches: (idle: number) => boolean) =>
+  page.waitForResponse((response) => {
+    const request = response.request();
+    if (
+      request.method() !== "PUT" ||
+      new URL(response.url()).pathname !== "/api/v1/account/active-device" ||
+      !response.ok()
+    )
+      return false;
+    const idle = request.postDataJSON().idle_ms;
+    return typeof idle === "number" && matches(idle);
+  });
+const fiveMinutes = 5 * 60_000;
+
+/** Input on this page that the daemon knows of. */
+async function touch(page: Page) {
+  const heard = reported(page, (idle) => idle < fiveMinutes);
+  await page.keyboard.press("Shift");
+  await heard;
+}
+
+/** Follows a page's reads of the rail; the returned wait resolves once none
+ * has been on its way for longer than the second between two refreshes. A
+ * clock step past a read's deadline would abort it: the page then takes the
+ * connection for lost, and the reply after it for old news without a sound. */
+function railReads(page: Page) {
+  const open = new Set<Request>();
+  let last = Date.now();
+  const rail = (request: Request) =>
+    ["/api/v1/snapshot", "/auth/session"].includes(
+      new URL(request.url()).pathname,
+    );
+  const end = (request: Request) => {
+    if (open.delete(request)) last = Date.now();
+  };
+  page.on("request", (request) => {
+    if (rail(request)) open.add(request);
+  });
+  page.on("requestfinished", end);
+  page.on("requestfailed", end);
+  return () =>
+    expect
+      .poll(() => open.size === 0 && Date.now() - last > 1500, {
+        timeout: 25000,
+      })
+      .toBe(true);
+}
+
 /** Two devices of one person, both on the rail with nothing selected, past
  * the settle window, with a conversation of theirs running. Returns the
  * conversation's id. */
@@ -52,6 +104,7 @@ async function twoDevices(browser: Browser, page: Page, feature: boolean) {
     await prefer(page, { experimental: { "sounds-active-device": false } });
   const other = await browser.newContext(options);
   const laptop = await other.newPage();
+  const laptopRead = railReads(laptop);
   await laptop.clock.install();
   await signIn(laptop);
 
@@ -79,7 +132,7 @@ async function twoDevices(browser: Browser, page: Page, feature: boolean) {
     ).toBeVisible({ timeout: 25000 });
     await device.clock.fastForward(5000);
   }
-  return { laptop, agent, close: () => other.close() };
+  return { laptop, laptopRead, agent, close: () => other.close() };
 }
 
 async function reply(devices: Page[], agent: string) {
@@ -99,9 +152,9 @@ test("@attention-sound only the device with the latest input plays", async ({
 }) => {
   const { laptop, agent, close } = await twoDevices(browser, page, true);
   // Input on the desktop, then, well past the tie margin, on the laptop.
-  await page.keyboard.press("Shift");
+  await touch(page);
   await page.waitForTimeout(1500);
-  await laptop.keyboard.press("Shift");
+  await touch(laptop);
   await reply([page, laptop], agent);
   await expect.poll(() => plays(laptop), { timeout: 10000 }).toHaveLength(1);
   // The desktop asked too and was told to stay quiet.
@@ -114,12 +167,24 @@ test("@attention-sound every device plays after five minutes without input", asy
   browser,
   page,
 }) => {
-  const { laptop, agent, close } = await twoDevices(browser, page, true);
+  const pageRead = railReads(page);
+  const { laptop, laptopRead, agent, close } = await twoDevices(
+    browser,
+    page,
+    true,
+  );
   // The fake clock moves the pages' time, not the daemon's: each page has
   // input of its own, so its heartbeat can say how long it has been idle.
-  await page.keyboard.press("Shift");
-  await laptop.keyboard.press("Shift");
-  for (const device of [page, laptop]) await device.clock.fastForward("05:30");
+  for (const [device, read] of [
+    [page, pageRead],
+    [laptop, laptopRead],
+  ] as const) {
+    await touch(device);
+    await read();
+    const idle = reported(device, (ms) => ms > fiveMinutes);
+    await device.clock.fastForward("05:30");
+    await idle;
+  }
   await reply([page, laptop], agent);
   for (const device of [page, laptop])
     await expect.poll(() => plays(device), { timeout: 10000 }).toHaveLength(1);
@@ -131,9 +196,9 @@ test("@attention-sound a retired off choice still plays only on the active devic
   page,
 }) => {
   const { laptop, agent, close } = await twoDevices(browser, page, false);
-  await page.keyboard.press("Shift");
+  await touch(page);
   await page.waitForTimeout(1500);
-  await laptop.keyboard.press("Shift");
+  await touch(laptop);
   await reply([page, laptop], agent);
   await expect.poll(() => plays(laptop), { timeout: 10000 }).toHaveLength(1);
   await page.waitForTimeout(1000);
