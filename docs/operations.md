@@ -1141,6 +1141,33 @@ owner continues alone. Memberships, roles and history are kept, and people can
 still be removed. Messages accepted before the rule wait for it in the owner's
 running daemon and are lost if that daemon restarts, like other queued messages.
 
+`experiments` takes `"all"` or a list of the experiments people may turn on for
+themselves, by the IDs that `open-habitat agent experimental list` shows; an
+empty list allows none. The list is what is allowed, so an experiment that a
+later release adds stays off until you add it. An ID this release does not have
+is refused with the plan. An experiment that ends in a later release is ignored
+in a saved browser choice, but has to be removed from `site.json` before the
+next apply. The experiment that only shows the Rules page is always available.
+
+People's own choices are kept: an experiment left out is paused for those who had
+it on, applies to them again when it is allowed, and is not turned on for anyone
+else. It stops at the next safe point:
+
+- A Microsoft folder on the server starts no new sync pass and uploads nothing on
+  the way out. The copy stays. Removing the Microsoft account ends the sync.
+- Protected Microsoft connections and site API keys refuse the next call. The
+  connections, keys, limits and counts are kept, and can be removed.
+- Named shares cannot be opened and shares that follow their output keep the
+  version people last saw. Owners can still withdraw them. Public links go on:
+  `public_links` is their rule.
+- Antigravity finishes a turn in progress, then closes its sessions.
+- Shared conversations close as with `shared_conversations` set to `"off"`.
+
+The daemon notices a change within about half a minute; what the gateway, the
+key proxy and the secrets companion decide follows at the next request. A
+running secrets companion or key proxy from an earlier release does not know
+the rule until it has restarted.
+
 Without the key proxy, a site key copy given before this release is not marked
 as the site's. When personal keys are turned off, the gateway marks the
 recorded copies within a minute and repeats for people it could not reach.

@@ -316,6 +316,11 @@ The packages divide the work as follows.
   every other closed link answers alike. The shared-conversation rule limits
   what the membership record gives and never edits the record, and both the
   gateway and the owner's daemon read it.
+  An experiment is asked about only through the masked answer (`experimentOn` in
+  the daemon, `experiments()` in the gateway), never from the saved switch, which
+  no rule writes. A new experiment that does work of its own, without a request
+  from its page, needs a safe point where the rule stops it and a way to clear up
+  what it left while it is stopped.
 - `storagebaseline/` and `bootguard/`: read-only home-volume predicates and the
   fixed installed-policy startup check. They must never gain maintenance,
   account, binding or service-start authority; a boot is verification, not repair.

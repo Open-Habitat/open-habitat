@@ -34,6 +34,8 @@ it carries. To upgrade, deliver the successor release and change only
 
 - **Site rules for sharing.** An administrator can turn public links off for the whole server, also those already sent: whoever opens one reads that links are paused, the owner sees it and can still withdraw the link, and it works again when the rule is lifted, to its original end date. Sharing with named people on the server is not affected. A new rule, `shared_conversations`, limits conversations with other people to talking only, or turns them off: people in an open conversation are cut off within seconds, and memberships are kept.
 
+- **Site rule for experiments.** An administrator can leave out single experiments, or all of them, with `experiments` in `site.json` or on the Rules settings page. What people had turned on is paused at the next safe point, including shares with named people, folder sync, site API keys and protected Microsoft connections. Their choices and data are kept and apply again when the experiment is allowed; nobody is opted in. Settings › Experimental features says which of a person's experiments are paused.
+
 ### Changed
 
 - A site API key can no longer be saved for a host that model, search or Slack keys already use.
@@ -52,6 +54,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Fixed
 
 - On a phone, a menu opened right after choosing a conversation stays open when the conversation appears, and a name being edited there is no longer hidden. Going back before the chosen page has appeared closes the menu.
+- Moving a public link to a newer version, or deleting an older version of a share that follows new versions, no longer makes the server refuse every view and file address after its next restart. A server left in that state reads its addresses again after the upgrade. A moved link also keeps its original start, so a site limit is counted from there.
 - Settings › Server administration › Integrations loads again after an administrator who signs in with a passkey or an organization account has saved an app. What was already saved is shown after the upgrade.
 - On a server without GitHub sign-in, onboarding and its administrator preview show the server's own sign-in instead of GitHub and repository steps.
 - A signed-out view or file link no longer offers GitHub sign-in on a server that does not have it.
