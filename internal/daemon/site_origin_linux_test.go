@@ -14,6 +14,9 @@ func TestSiteParse(t *testing.T) {
 		`{"origin":"https://habitat.example.org:8443","views":true}`:                                               {Origin: "https://habitat.example.org:8443", Views: true},
 		`{"origin":"https://habitat.example.org","views":false}`:                                                   {Origin: "https://habitat.example.org"},
 		`{"origin":"https://habitat.example.org","views":false,"scheduled_runs":{"enabled":false,"max_active":5}}`: {Origin: "https://habitat.example.org", legacySchedules: true},
+		// These are not valid legacy policies, but still mark a field as present.
+		`{"origin":"https://habitat.example.org","views":true,"scheduled_runs":{"enabled":true,"max_active":500}}`: {Origin: "https://habitat.example.org", Views: true, legacySchedules: true},
+		`{"origin":"https://habitat.example.org","views":false,"scheduled_runs":null}`:                             {Origin: "https://habitat.example.org", legacySchedules: true},
 	} {
 		if got, err := parseSite([]byte(text)); err != nil || got != want {
 			t.Fatalf("%s = %+v %v", text, got, err)
@@ -32,7 +35,7 @@ func TestSiteParse(t *testing.T) {
 		`{"origin":"https://habitat.example.org","views":"yes"}`,
 		`{"origin":"https://habitat.example.org","views":null}`,
 		`{"origin":"https://habitat.example.org","views":true,"uid":0}`,
-		`{"origin":"https://habitat.example.org","views":true,"scheduled_runs":{"enabled":true,"max_active":500}}`,
+		`{"origin":"https://habitat.example.org","views":true,"scheduled_runs":`,
 		`{"origin":"https://a.example.org","views":true}{"origin":"https://b.example.org","views":true}`,
 	} {
 		if o, err := parseSite([]byte(bad)); err == nil {

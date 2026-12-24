@@ -43,8 +43,9 @@ func parseSite(data []byte) (siteFacts, error) {
 	var cfg struct {
 		Origin string `json:"origin"`
 		Views  *bool  `json:"views"`
-		// An upgrade may still have the predecessor's projection until host apply.
-		// Scheduling reads only site-rules.json.
+		// Validate the origin record, not the obsolete schedule payload. Any
+		// JSON value here (even null) marks an upgrade that needs host apply;
+		// only site-rules.json can supply the schedule limit.
 		LegacyScheduledRuns json.RawMessage `json:"scheduled_runs"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))

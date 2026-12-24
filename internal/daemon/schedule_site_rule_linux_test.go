@@ -5,10 +5,13 @@ package daemon
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
@@ -37,16 +40,64 @@ func testScheduleRule(limit int) siterules.Snapshot {
 }
 
 func TestSiteRuleScheduleGateUsesAppliedValue(t *testing.T) {
+	readSite := func() (siteFacts, error) {
+		t.Fatal("origin record read even though rules were published")
+		return siteFacts{}, nil
+	}
 	snapshot := testScheduleRule(4)
-	if on, reason, max := scheduleRuleGate(snapshot, nil); !on || reason != "" || max != 4 {
+	if on, reason, max := scheduleRuleGate(snapshot, nil, readSite); !on || reason != "" || max != 4 {
 		t.Fatalf("browser cap: on=%v reason=%s max=%d", on, reason, max)
 	}
 	snapshot = testScheduleRule(0)
-	if on, reason, max := scheduleRuleGate(snapshot, nil); on || reason != "site_disabled" || max != 0 {
+	if on, reason, max := scheduleRuleGate(snapshot, nil, readSite); on || reason != "site_disabled" || max != 0 {
 		t.Fatalf("off: on=%v reason=%s max=%d", on, reason, max)
 	}
-	if on, reason, max := scheduleRuleGate(siterules.Snapshot{}, siterules.ErrUnavailable); on || reason != "site_rules_unavailable" || max != 0 {
+	if on, reason, max := scheduleRuleGate(siterules.Snapshot{}, siterules.ErrUnavailable, readSite); on || reason != "site_rules_unavailable" || max != 0 {
 		t.Fatal("untrusted applied facts widened the policy")
+	}
+}
+
+func TestSiteRuleScheduleGateBeforePublication(t *testing.T) {
+	const origin = `{"origin":"https://habitat.example.org","views":false`
+	for _, tc := range []struct {
+		name, json string
+		wantOn     bool
+	}{
+		{"no origin record", "", true},
+		{"no predecessor projection", origin + `}`, true},
+		{"legacy positive limit", origin + `,"scheduled_runs":{"enabled":true,"max_active":4}}`, false},
+		{"legacy disabled", origin + `,"scheduled_runs":{"enabled":false,"max_active":5}}`, false},
+		{"out of range limit", origin + `,"scheduled_runs":{"enabled":true,"max_active":500}}`, false},
+		{"null payload", origin + `,"scheduled_runs":null}`, false},
+		{"broken JSON", origin + `,"scheduled_runs":`, false},
+		{"invalid origin schema", origin + `,"scheduled_runs":{},"unknown":true}`, false},
+		{"untrusted origin path", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			readSite := func() (siteFacts, error) {
+				switch tc.name {
+				case "no origin record":
+					return siteFacts{}, core.ErrOperatorFileMissing
+				case "untrusted origin path":
+					dir := t.TempDir()
+					if err := os.Chmod(dir, 0o770); err != nil {
+						t.Fatal(err)
+					}
+					return loadSite(filepath.Join(dir, "site-origin.json"))
+				default:
+					return parseSite([]byte(tc.json))
+				}
+			}
+			missing := fmt.Errorf("%w: %w", siterules.ErrUnavailable, core.ErrOperatorFileMissing)
+			on, reason, max := scheduleRuleGate(siterules.Snapshot{}, missing, readSite)
+			wantReason, wantMax := "site_rules_unavailable", 0
+			if tc.wantOn {
+				wantReason, wantMax = "", siterules.DefaultScheduleLimit
+			}
+			if on != tc.wantOn || reason != wantReason || max != wantMax {
+				t.Fatalf("on=%v reason=%q max=%d; want on=%v reason=%q max=%d", on, reason, max, tc.wantOn, wantReason, wantMax)
+			}
+		})
 	}
 }
 

@@ -524,21 +524,22 @@ func (c *ConversationController) scheduleGate() (bool, string, int) {
 		read = installedSiteRules
 	}
 	facts, err := read()
-	if errors.Is(err, core.ErrOperatorFileMissing) {
-		// An upgrade may not have applied the declaration yet. Never widen
-		// a predecessor's declared limit just because the old projection is
-		// no longer authoritative.
-		if legacy, _ := loadSite(siteOriginPath); !legacy.legacySchedules {
-			return true, "", siterules.DefaultScheduleLimit
-		}
-	}
 	if c.fixture && err == nil && len(facts.Entries) == 0 {
 		return true, "", siterules.DefaultScheduleLimit
 	}
-	return scheduleRuleGate(facts, err)
+	return scheduleRuleGate(facts, err, func() (siteFacts, error) { return loadSite(siteOriginPath) })
 }
 
-func scheduleRuleGate(facts siterules.Snapshot, err error) (bool, string, int) {
+func scheduleRuleGate(facts siterules.Snapshot, err error, readSite func() (siteFacts, error)) (bool, string, int) {
+	if errors.Is(err, core.ErrOperatorFileMissing) {
+		// Before the first rules apply, use the default only if there is
+		// no predecessor projection. A rejected origin record cannot establish
+		// that no legacy limit was declared.
+		legacy, siteErr := readSite()
+		if errors.Is(siteErr, core.ErrOperatorFileMissing) || (siteErr == nil && !legacy.legacySchedules) {
+			return true, "", siterules.DefaultScheduleLimit
+		}
+	}
 	if err == nil {
 		limit, _, err := siterules.Value[int](facts, siterules.ScheduledRuns)
 		if err == nil {

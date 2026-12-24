@@ -41,6 +41,7 @@ it carries. To upgrade, deliver the successor release and change only
 - `doctor --host` names the affected systemd unit and file when it encounters a local override, including template drop-ins. Its inspection command shows the difference in contents or reports the file owner and mode when there is no content difference.
 - Onboarding and launchers no longer offer choices a site rule has paused. Personal settings say what still works, keep saved connections and schedules visible, and distinguish a pause from missing setup.
 - Turning off scheduled runs stops new runs, including those waiting to start in the current batch. Running jobs can finish and one-off wakes still go ahead.
+- On upgraded sites that have not yet published their rules, scheduled runs stay paused if the site-origin record is malformed or untrusted. Apply the site configuration to publish the scheduling rule.
 - The Rules page calls the server browser’s first choice Standard use, not Full rights allowed.
 - An open server browser panel follows rule changes. When the rule allows browsing again, you can start it from the same panel.
 - An expired public output link says it has expired or been closed without naming the shared item.
