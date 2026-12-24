@@ -17,7 +17,7 @@ export default locale("zh-TW", openQuestionsText, {
   clarificationUnanswered: "代理已結束工作，但沒有回覆。你可以再問一次。",
   clarificationReplied: "代理已回覆追問",
   recommendationChanged: "推薦選項已變更。",
-  recommendationWas: (prior) => `推薦選項已變更。先前推薦：${prior}。`,
+  recommendationWas: (prior) => `推薦選項已變更。先前推薦：${prior}`,
   withdrawn: "代理已撤回問題。",
   yourAnswer: "你的回答",
   ownerAnswers: "只有對話擁有者可以回答",

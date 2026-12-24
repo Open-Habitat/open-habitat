@@ -17,7 +17,7 @@ export default locale("zh-CN", openQuestionsText, {
   clarificationUnanswered: "智能体已结束工作，但没有回复。你可以再问一次。",
   clarificationReplied: "智能体已回复追问",
   recommendationChanged: "推荐选项已更改。",
-  recommendationWas: (prior) => `推荐选项已更改。之前推荐：${prior}。`,
+  recommendationWas: (prior) => `推荐选项已更改。之前推荐：${prior}`,
   withdrawn: "智能体已撤回问题。",
   yourAnswer: "你的回答",
   ownerAnswers: "只有对话所有者可以回答",

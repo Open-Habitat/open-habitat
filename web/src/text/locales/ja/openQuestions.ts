@@ -32,7 +32,7 @@ export default locale("ja", openQuestionsText, {
   clarificationReplied: "エージェントから説明が届きました",
   recommendationChanged: "おすすめが変わりました。",
   recommendationWas: (prior) =>
-    `おすすめが変わりました。以前のおすすめ：${prior}。`,
+    `おすすめが変わりました。以前のおすすめ：${prior}`,
   withdrawn: "エージェントが質問を取り下げました。",
   yourAnswer: "自分の回答",
   ownerAnswers: "会話の所有者だけが回答できます",

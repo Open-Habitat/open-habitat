@@ -55,6 +55,7 @@ it carries. To upgrade, deliver the successor release and change only
 - A GPT model has the same name everywhere, for example “GPT-5.4 mini”.
 - The first setup no longer suggests “root” as your name when the sign-in link was made by root.
 - Simplified and Traditional Chinese help now make clear that opening a question’s output in a new tab leaves the question unanswered, and that the model choice is sent as a reply.
+- **Experiment: Open question pages.** Agents can withdraw a question with just a reason. Clarifications keep the choice recommendation up to date, including when there is no recommendation. Question headings keep their line breaks, and participants can see that only the conversation owner can answer.
 - **Experiment: Protected Microsoft connection.** Check says when it checked and that nothing has changed.
 - **Experiment: Rules settings page.** Previewing a change no longer asks you to sign in again; saving still does.
 - When an agent edits this and future occurrences of a repeating Google Calendar event, gog 0.51.0 no longer drops the later occurrences.
