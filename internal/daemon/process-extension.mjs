@@ -8,6 +8,13 @@ import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 
 const live = p => ['running', 'terminating', 'terminate_timeout'].includes(p.status);
+// A process group that exited after pi-processes marked a timeout is ended,
+// even though that record keeps status terminate_timeout until a later kill.
+const groupAlive = p => {
+  if (!Number.isInteger(p?.pid) || p.pid <= 0) return true;
+  try { process.kill(-p.pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; }
+};
+const recordAlive = p => live(p) && (p.status !== 'terminate_timeout' || groupAlive(p));
 const token = p => `pt_${p.startTime}`;
 const maxFrame = 256 * 1024;
 const catchUpType = 'oh-resume-catch-up';
@@ -139,10 +146,7 @@ export async function inventoryWaitRuns(records, known = []) {
 const processBrief = p => ({ id: p.id, name: String(p.name ?? '').slice(0, 200), command: String(p.command ?? ''), startTime: p.startTime, status: p.status });
 async function waitRecord(p) {
   if (typeof p.command !== 'string') return false;
-  if (waitRuns(p.command).length > 0) return true;
-  if (p.status !== 'running' || !/\btaskfleet\b/.test(p.command)) return false;
-  const ids = await processWaitRuns(p);
-  return ids !== null && ids.length > 0;
+  return waitOperands(p.command).length > 0;
 }
 export async function foregroundWaitRuns(tools, records, scan = liveWaitRuns) {
   for (let attempt = 0; attempt < 2 && tools.size; attempt++) {
@@ -2092,7 +2096,7 @@ export default function (pi) {
     // (process_interrupted_linux.go personStopType). Recorded before the
     // process inventory is asked, whose failure must not lose it; not in
     // the LLM context.
-    if (q.op === 'shutdown' && q.person === true && context) { try { pi.appendEntry('oh-person-stop', { schema_version: 1 }); } catch {} }
+    if (q.op === 'shutdown' && q.person === true && q.archive !== true && context) { try { pi.appendEntry('oh-person-stop', { schema_version: 1 }); } catch {} }
     // The daemon is stopping (a restart or an upgrade) while a turn runs: Pi
     // saves the turn as aborted on its way down, which alone reads as the
     // person's stop. The mark ahead of it says the restart cut the turn
@@ -2103,11 +2107,12 @@ export default function (pi) {
     else if (q.op === 'shutdown' && q.restart === true && context && context.isIdle?.() === false && !context.signal?.aborted) { try { pi.appendEntry(restartStopType, { schema_version: 1, queue: 'kept' }); } catch {} }
     // Refuse ambiguous managers before dispatching ANY browser control. Shutdown
     // is different: it intentionally stops every native owner in this Pi.
-    const inventories = await ask('request:list', {}, q.op === 'shutdown');
     if (q.op === 'archive_release') {
       archiving = false;
+      shuttingDown = false;
       return { result: 'released' };
     }
+    const inventories = await ask('request:list', {}, q.op === 'shutdown');
     if (q.op === 'archive_stop') {
       if (!Array.isArray(q.processes) || q.processes.length > 200) throw new Error('invalid_request');
       const agreed = new Map();
@@ -2116,7 +2121,7 @@ export default function (pi) {
         agreed.set(item.id, item.token);
       }
       if (!Array.isArray(inventories) || inventories.length > 200) throw new Error('inventory_unavailable');
-      const liveRecords = inventories.filter(live);
+      const liveRecords = inventories.filter(recordAlive);
       const work = [];
       for (const p of liveRecords) if (!(await waitRecord(p))) work.push(p);
       if (work.some(p => agreed.get(p.id) !== token(p))) {
@@ -2124,16 +2129,22 @@ export default function (pi) {
       }
       archiving = true;
       const targets = liveRecords;
-      // As the person's own stop button does, ask each process to end first
-      // (SIGTERM) and verify it on the next list. A process that ignores the
-      // request stays in the archive refusal rather than being killed outright.
+      const workIDs = new Set(work.map(p => p.id));
+      // As the person's own stop button does, ask each work process to end
+      // with SIGTERM and verify it on the next list; an ignored request stays
+      // in the archive refusal rather than being killed outright. Automatic
+      // waits have no in-memory work to lose and stop with SIGKILL. The
+      // shorter work timeout keeps the archive lock below a queued archive's
+      // wait while still giving a graceful process time to exit.
       await Promise.all(targets.map(async p => {
-        try { await ask('command:kill', { id: p.id, signal: 'SIGTERM', timeoutMs: 3000 }); } catch { /* verified by the next list */ }
+        const signal = workIDs.has(p.id) ? 'SIGTERM' : 'SIGKILL';
+        const timeoutMs = signal === 'SIGKILL' ? 200 : 1000;
+        try { await ask('command:kill', { id: p.id, signal, timeoutMs }); } catch { /* verified by the next list */ }
       }));
       let after;
       try { after = await ask('request:list'); } catch { archiving = false; throw new Error('inventory_unavailable'); }
       if (!Array.isArray(after) || after.length > 200) { archiving = false; throw new Error('inventory_unavailable'); }
-      const still = new Map(after.filter(live).map(p => [p.id, p]));
+      const still = new Map(after.filter(recordAlive).map(p => [p.id, p]));
       const stopped = [], remaining = [];
       for (const p of targets) {
         const now = still.get(p.id);
@@ -2147,7 +2158,9 @@ export default function (pi) {
       return { result: 'stopped', stopped: stopped.map(processBrief) };
     }
     if (q.op === 'list') {
-      const records = inventories;
+      const records = Array.isArray(inventories) && inventories.length <= 200
+        ? inventories.map(p => p.status === 'terminate_timeout' && !groupAlive(p) ? { ...p, status: 'exited' } : p)
+        : inventories;
       if (!Array.isArray(records) || records.length > 200) throw new Error('inventory_unavailable');
       const branch = context.sessionManager.getBranch();
       const runIDsKnown = [];
@@ -2169,7 +2182,7 @@ export default function (pi) {
     if (q.op === 'shutdown') {
       shuttingDown = true;
       const records = inventories.flat();
-      const liveRecords = records.filter(live);
+      const liveRecords = records.filter(recordAlive);
       const outcomes = await Promise.all(liveRecords.map(async p => {
         try {
           const r = await ask('command:kill', { id: p.id, signal: 'SIGKILL', timeoutMs: 3000 });
@@ -2177,7 +2190,9 @@ export default function (pi) {
         } catch { return false; }
       }));
       const remaining = liveRecords.filter((_, i) => !outcomes[i]);
-      return remaining.length ? { result: 'failed', remaining: remaining.map(processBrief) } : { result: 'stopped' };
+      if (remaining.length) return { result: 'failed', remaining: remaining.map(processBrief) };
+      if (q.person === true && q.archive === true && context) { try { pi.appendEntry('oh-person-stop', { schema_version: 1 }); } catch {} }
+      return { result: 'stopped' };
     }
     if (!/^proc_[a-f0-9]{4}$/.test(q.id ?? '') || typeof q.token !== 'string') throw new Error('invalid_request');
     const p = await ask('request:get', { id: q.id });

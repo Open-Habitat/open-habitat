@@ -352,8 +352,8 @@ test('shutdown reports remaining processes instead of stopped when a kill fails'
   const path = join(directory, 'p.sock');
   const previous = process.env.OH_PROCESS_SOCKET;
   process.env.OH_PROCESS_SOCKET = path;
-  const hooks = new Map(), bus = new Map();
-  const api = { on: (k, f) => hooks.set(k, f), appendEntry() {}, events: {
+  const hooks = new Map(), bus = new Map(), appended = [];
+  const api = { on: (k, f) => hooks.set(k, f), appendEntry: (type, data) => appended.push([type, data]), events: {
     on(k, f) { bus.set(k, [...(bus.get(k) ?? []), f]); },
     emit(k, q) { for (const f of bus.get(k) ?? []) f(q); },
   } };
@@ -364,9 +364,54 @@ test('shutdown reports remaining processes instead of stopped when a kill fails'
   api.events.on('processes:command:kill', q => q.reply({ ok: false, reason: 'error' }));
   try {
     await hooks.get('session_start')({}, { sessionManager: { _persist() {}, getBranch: () => [] } });
-    const reply = await request(path, { op: 'shutdown', person: false });
+    const reply = await request(path, { op: 'shutdown', person: true, archive: true });
     assert.equal(reply.data.result, 'failed');
     assert.equal(reply.data.remaining[0].id, 'proc_a11a');
+    assert.deepEqual(appended, [], 'failed archive shutdown must not mark the Pi stopped by the person');
+  } finally {
+    hooks.get('session_shutdown')();
+    if (previous === undefined) delete process.env.OH_PROCESS_SOCKET; else process.env.OH_PROCESS_SOCKET = previous;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('archive_stop exempts a named wait but not a pipeline containing one', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'oh-archive-waits-'));
+  const path = join(directory, 'p.sock');
+  const previous = process.env.OH_PROCESS_SOCKET;
+  process.env.OH_PROCESS_SOCKET = path;
+  const hooks = new Map(), bus = new Map();
+  const api = { on: (k, f) => hooks.set(k, f), appendEntry() {}, events: {
+    on(k, f) { bus.set(k, [...(bus.get(k) ?? []), f]); },
+    emit(k, q) { for (const f of bus.get(k) ?? []) f(q); },
+  } };
+  companion(api);
+  const now = Date.now();
+  const records = [
+    { id: 'proc_a11a', name: 'wait', command: 'taskfleet run wait preview --output json', startTime: now, status: 'running' },
+    { id: 'proc_b22b', name: 'pipeline', command: 'taskfleet run wait 01m531x6y92ggdqcmb1exzmn10 && ./deploy.sh', startTime: now + 1, status: 'running' },
+  ];
+  const kills = [];
+  api.events.on('processes:request:list', q => q.reply(records));
+  api.events.on('processes:command:kill', q => {
+    kills.push(q);
+    const found = records.find(p => p.id === q.id);
+    if (found) found.status = 'killed';
+    q.reply({ ok: true });
+  });
+  try {
+    await hooks.get('session_start')({}, { sessionManager: { _persist() {}, getBranch: () => [] } });
+    const refused = await request(path, { op: 'archive_stop', processes: [{ id: 'proc_a11a', token: `pt_${now}` }] });
+    assert.equal(refused.data.result, 'refused');
+    assert.deepEqual(refused.data.processes.map(p => p.id), ['proc_b22b']);
+    const stopped = await request(path, {
+      op: 'archive_stop',
+      processes: [{ id: 'proc_a11a', token: `pt_${now}` }, { id: 'proc_b22b', token: `pt_${now + 1}` }],
+    });
+    assert.equal(stopped.data.result, 'stopped');
+    const byID = new Map(kills.map(k => [k.id, k]));
+    assert.equal(byID.get('proc_a11a').signal, 'SIGKILL');
+    assert.equal(byID.get('proc_b22b').signal, 'SIGTERM');
   } finally {
     hooks.get('session_shutdown')();
     if (previous === undefined) delete process.env.OH_PROCESS_SOCKET; else process.env.OH_PROCESS_SOCKET = previous;
