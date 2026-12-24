@@ -297,7 +297,13 @@ export type AIRuleRefusal = {
 };
 export type WriteOutcome =
   | { kind: "ok"; response: Response }
-  | { kind: "refused"; status: number; code: string; rule?: AIRuleRefusal }
+  | {
+      kind: "refused";
+      status: number;
+      code: string;
+      rule?: AIRuleRefusal;
+      details?: unknown;
+    }
   | { kind: "uncertain" }
   | { kind: "login" };
 
@@ -327,12 +333,18 @@ export function aiRule(details: unknown): AIRuleRefusal | undefined {
 
 export async function readRefusal(
   response: Response,
-): Promise<{ code: string; rule?: AIRuleRefusal }> {
+): Promise<{ code: string; rule?: AIRuleRefusal; details?: unknown }> {
   let rule: AIRuleRefusal | undefined;
-  const code = await errorCode(response, (details) => {
-    rule = aiRule(details);
+  let details: unknown;
+  const code = await errorCode(response, (value) => {
+    details = value;
+    rule = aiRule(value);
   });
-  return code === "capability_off" && rule ? { code, rule } : { code };
+  return {
+    code,
+    ...(code === "capability_off" && rule ? { rule } : {}),
+    ...(details !== undefined ? { details } : {}),
+  };
 }
 
 async function errorCode(
@@ -375,7 +387,7 @@ export async function writeOutcome(
     response.status < 500 &&
     response.status !== 408
   ) {
-    const { code, rule } = await readRefusal(response);
+    const { code, rule, details } = await readRefusal(response);
     // A refusal without a readable code says nothing about what was written,
     // except a rate limit, which never reaches the writer.
     return uncertainCodes.has(code) || (!code && response.status !== 429)
@@ -385,6 +397,7 @@ export async function writeOutcome(
           status: response.status,
           code,
           ...(rule ? { rule } : {}),
+          ...(details !== undefined ? { details } : {}),
         };
   }
   return { kind: "uncertain" };
@@ -574,6 +587,7 @@ export class WriteRefused extends Error {
     readonly status: number,
     readonly code: string,
     readonly rule?: AIRuleRefusal,
+    readonly details?: unknown,
   ) {
     super(code || "refused");
   }
@@ -592,7 +606,7 @@ export type PendingEntry<V = unknown> = {
 };
 export type Settled<R> =
   | { outcome: "confirmed"; reply: R }
-  | { outcome: "refused"; text: string; code: string }
+  | { outcome: "refused"; text: string; code: string; details?: unknown }
   | { outcome: "uncertain" }
   | { outcome: "superseded" }
   | { outcome: "login" }
@@ -615,7 +629,7 @@ export type MutationSpec<V, R> = {
   /** Applies the reply's changed resource to the host model. */
   confirmed?: (reply: R) => void;
   /** The problem text for a definite refusal. */
-  refused: (reason: string, code: string) => string;
+  refused: (reason: string, code: string, details?: unknown) => string;
   /** Reads the host's current state as this command's receipt after an
    * uncertain outcome. Without one the entry waits for `reconcile`. */
   receipt?: (
@@ -774,9 +788,13 @@ export class MutationLayer {
               ? {
                   outcome: "refused",
                   code: error.code,
+                  ...(error.details !== undefined
+                    ? { details: error.details }
+                    : {}),
                   text: spec.refused(
                     refusalReason(error.code, error.status, error.rule),
                     error.code,
+                    error.details,
                   ),
                 }
               : { outcome: "uncertain" };
@@ -792,9 +810,13 @@ export class MutationLayer {
         settled = {
           outcome: "refused",
           code: outcome.code,
+          ...(outcome.details !== undefined
+            ? { details: outcome.details }
+            : {}),
           text: spec.refused(
             refusalReason(outcome.code, outcome.status, outcome.rule),
             outcome.code,
+            outcome.details,
           ),
         };
       } else settled = { outcome: outcome.kind };

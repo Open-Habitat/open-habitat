@@ -737,6 +737,20 @@ const fi = {
       name: "Kumoa nimen vaihto",
       lead: "Palauttaa keskustelun edellisen vahvistetun nimen.",
     },
+    Y41: {
+      name: "Arkistoinnin vahvistus",
+      lead: "Kysyy ennen arkistointia, mitkä taustaprosessit pysäytetään. Luettelee jokaisen prosessin nimen ja komennon.",
+      know: "Mikään ei pysähdy ennen kuin vahvistat. Peruuta jättää keskustelun ja prosessit ennalleen.",
+    },
+    Y42: {
+      name: "Peruuta",
+      lead: "Sulkee kysymyksen pysäyttämättä prosesseja tai arkistoimatta keskustelua.",
+    },
+    Y43: {
+      name: "Arkistoi ja pysäytä",
+      lead: "Pysäyttää luetellut taustaprosessit ja agentin sekä arkistoi keskustelun vasta, kun ne ovat pysähtyneet.",
+      know: "Pysäytettyjä prosesseja ei voi palauttaa; keskustelun palauttaminen ei käynnistä niitä uudelleen.",
+    },
     S01: {
       name: "Palvelimen nimi",
       lead: "Tämän Habitatin nimi; napsautus vie etusivulle.",
@@ -4100,6 +4114,20 @@ export const explainModeText = catalog(
       Y40: {
         name: "Undo rename",
         lead: "Restores the last confirmed name of this conversation.",
+      },
+      Y41: {
+        name: "Archive confirmation",
+        lead: "Asks which background processes will stop before archiving. Lists each process's name and command.",
+        know: "Nothing stops until you confirm. Cancel leaves the conversation and its processes as they were.",
+      },
+      Y42: {
+        name: "Cancel",
+        lead: "Closes the question without stopping processes or archiving the conversation.",
+      },
+      Y43: {
+        name: "Archive and stop",
+        lead: "Stops the listed background processes and the agent, and archives the conversation only after they have stopped.",
+        know: "Stopped processes cannot be brought back; restoring the conversation does not start them again.",
       },
       S01: {
         name: "Server name",

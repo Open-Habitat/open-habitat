@@ -164,6 +164,46 @@ describe("MutationLayer", () => {
     vi.advanceTimersByTime(slowConfirmationMs);
     expect(layer.get("workspace:ws_a:visibility")?.phase).toBe("slow");
   });
+  it("keeps refusal details for callers that word a specific refusal", async () => {
+    const layer = new MutationLayer();
+    const details = {
+      processes: [
+        {
+          id: "proc_a11a",
+          name: "preview",
+          command_preview: "npm run dev",
+          process_token: "pt_1",
+          status: "running",
+        },
+      ],
+    };
+    const seen: unknown[] = [];
+    const done = await layer.run({
+      command: "conversation.archive",
+      key: "conversation:pi:example:archive",
+      value: "archived",
+      send: async () =>
+        json(409, {
+          schema_version: 1,
+          error: {
+            code: "process_stop_required",
+            message: "synthetic",
+            details,
+          },
+        }),
+      read: async (r) => (await r.json()) as unknown,
+      refused: (reason, code, got) => {
+        seen.push(got);
+        return `${code}: ${reason}`;
+      },
+    });
+    expect(done).toMatchObject({
+      outcome: "refused",
+      code: "process_stop_required",
+      details,
+    });
+    expect(seen).toEqual([details]);
+  });
   it("reverts a refusal with its reason", async () => {
     const layer = new MutationLayer();
     const done = await spec(layer, "hidden", async () =>

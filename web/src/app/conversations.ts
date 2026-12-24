@@ -11,6 +11,11 @@ import turnMarkSchema from "../../../contracts/v1/turn-mark.schema.json";
 import viewSchema from "../../../contracts/v1/view.schema.json";
 import type { PiProvider } from "../components/ModelPicker";
 import type { Permission } from "../components/PermissionQuestion";
+import {
+  type ArchiveProcessInstance,
+  type ArchiveProcessStop,
+  validArchiveReply,
+} from "./archiveProcesses";
 import { validBashReply, validBashStatus } from "./composerContract";
 import { conversationName } from "./conversationName";
 import { LazyAjv } from "./lazyAjv";
@@ -683,7 +688,12 @@ export async function create(
   const outcome = await writeOutcome(response);
   if (outcome.kind === "login") throw new Error("identity_lost");
   if (outcome.kind === "refused")
-    throw new WriteRefused(outcome.status, outcome.code, outcome.rule);
+    throw new WriteRefused(
+      outcome.status,
+      outcome.code,
+      outcome.rule,
+      outcome.details,
+    );
   if (outcome.kind === "uncertain") throw new Error("unavailable");
   const v = await json(outcome.response);
   if (
@@ -1381,6 +1391,7 @@ export function sendArchive(
   commandId: string,
   signal?: AbortSignal,
   restoreWakes = false,
+  stopProcesses?: ArchiveProcessStop[],
 ): Promise<Response> {
   if (!agent.test(id) || !ws.test(workspace) || !observation)
     throw new Error("invalid archive target");
@@ -1400,6 +1411,11 @@ export function sendArchive(
       // The archive notice's undo brings back the scheduled wakes the
       // archive cancelled; a later restore does not.
       ...(restoreWakes ? { restore_wakes: true } : {}),
+      // The exact process-tool instances the person agreed to stop. A
+      // restore or an ordinary archive agrees to nothing.
+      ...(archived && stopProcesses?.length
+        ? { stop_processes: stopProcesses }
+        : {}),
     },
     csrf,
     { signal },
@@ -1442,10 +1458,15 @@ export async function readArchiveResult(
   id: string,
   archived: boolean,
   commandId: string,
-): Promise<{ archive: "active" | "archived"; event_cursor?: string }> {
+): Promise<{
+  archive: "active" | "archived";
+  event_cursor?: string;
+  stopped_processes?: ArchiveProcessInstance[];
+}> {
   const value = await json(response);
   if (
     !object(value) ||
+    !validArchiveReply(value) ||
     value.schema_version !== 1 ||
     value.agent_id !== id ||
     value.archive !== (archived ? "archived" : "active") ||
@@ -1461,5 +1482,11 @@ export async function readArchiveResult(
   return {
     archive: value.archive as "active" | "archived",
     event_cursor: value.event_cursor as string | undefined,
+    ...(value.stopped_processes !== undefined
+      ? {
+          stopped_processes:
+            value.stopped_processes as ArchiveProcessInstance[],
+        }
+      : {}),
   };
 }

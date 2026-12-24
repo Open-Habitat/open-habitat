@@ -27,6 +27,7 @@ import {
 } from "../components";
 import { accountLabel } from "../components/Account";
 import { ArchiveNotice } from "../components/ArchiveNotice";
+import { ArchiveProcessDialog } from "../components/ArchiveProcessDialog";
 import { LinkRow } from "../components/ControlElements";
 import {
   LinkMissingWorkspace,
@@ -84,6 +85,13 @@ import {
 import { useActiveDeviceReports } from "./activeDevice";
 import { agentTitle } from "./agentTitle";
 import { acpFeature, acpHref, acpRoute } from "./antigravity";
+import {
+  type ArchiveProcessInstance,
+  type ArchiveProcessStop,
+  archiveProcessRefusal,
+  readArchiveRefusalDetails,
+  stoppedProcessesNotice,
+} from "./archiveProcesses";
 import { useAttentionSound } from "./attentionSound";
 import { BrowserConversation } from "./BrowserConversation";
 import type { LeaveSave } from "./BrowserDocument";
@@ -508,6 +516,9 @@ export function App() {
     wanted?: "archived" | "active";
     /** What went with it: its scheduled wakes and named helpers. */
     detail?: string;
+    /** The background processes this archive stopped, and whose Restore
+     * does not start them again. */
+    stoppedProcesses?: ArchiveProcessInstance[];
     /** The helper read behind the archive has not answered yet. */
     reading?: boolean;
     /** Palauta was pressed and the host has not yet said it is done. */
@@ -516,6 +527,13 @@ export function App() {
     undone?: boolean;
   }>();
   const noticeSeq = useRef(0);
+  const [archiveQuestion, setArchiveQuestion] = useState<{
+    agent: Agent;
+    origin: "conversation" | "home" | "rail" | "foot";
+    processes: ArchiveProcessInstance[];
+    fromRoute: string;
+    onLeave?: () => void;
+  }>();
   // The route a confirmed restore is taking the person back to. A newer
   // archive cancels that return even while the router is still rendering it.
   const restoreReturn = useRef<{ from: string; route: string } | undefined>(
@@ -2105,6 +2123,8 @@ export function App() {
     restoreWakes = false,
     // The row leaves the list now: once any question is answered yes.
     onLeave?: () => void,
+    // The exact process-tool instances the person agreed to stop.
+    stopProcesses?: ArchiveProcessStop[],
   ) => {
     const token = agent.observation_token;
     const pending = mutations?.get<Agent["archive"]>(
@@ -2146,6 +2166,7 @@ export function App() {
       archived && origin === "conversation"
         ? `/workspaces/${agent.workspace_id}`
         : currentView();
+    let archiveSeq: number | undefined;
     if (archived) {
       // The row leaves now: the write below starts in this same turn, and
       // MutationLayer presents the archive over the snapshot at once. What
@@ -2170,6 +2191,7 @@ export function App() {
         void navigate(scopeRoute, { flushSync: true });
       }
       const seq = noticeSeq.current;
+      archiveSeq = seq;
       void readArchiveHelpers(
         agent.agent_id,
         (agent.spinoffs_working ?? 0) + (agent.spinoffs_idle ?? 0) > 0,
@@ -2208,11 +2230,20 @@ export function App() {
           commandId,
           signal,
           restoreWakes,
+          stopProcesses,
         ),
       read: (response, commandId) =>
         readArchiveResult(response, agent.agent_id, archived, commandId),
       confirmed: (reply) => {
         onConfirmed?.();
+        if (archived && reply.stopped_processes?.length) {
+          const stopped = reply.stopped_processes;
+          setArchiveNotice((notice) =>
+            notice?.id === agent.agent_id && notice.seq === archiveSeq
+              ? { ...notice, stoppedProcesses: stopped }
+              : notice,
+          );
+        }
         if (!archived)
           setArchiveNotice((notice) =>
             notice?.id === agent.agent_id && notice.seq <= noticeAsOf
@@ -2239,9 +2270,13 @@ export function App() {
           });
         }
       },
-      refused: (reason, code) => {
+      refused: (reason, code, details) => {
         if (code === "archive_stale") return t.app.archiveStale;
         if (code === "handoff_in_progress") return t.app.archiveHandoffPending;
+        if (archived) {
+          const specific = archiveProcessRefusal(code, details);
+          if (specific) return specific;
+        }
         return archived
           ? t.app.archiveConversationRefused(reason)
           : t.app.restoreRefused(reason);
@@ -2250,6 +2285,33 @@ export function App() {
         ? t.app.archiveConversationReverted
         : t.app.restoreConversationReverted,
     });
+    const question =
+      archived &&
+      result.outcome === "refused" &&
+      result.code === "process_stop_required"
+        ? readArchiveRefusalDetails(result.details)?.processes
+        : undefined;
+    if (question?.length) {
+      // The daemon decides whether to ask. Nothing stopped; the row and
+      // conversation are back in place, and the refusal is the question.
+      mutations.dismiss(archiveKey(agent.agent_id));
+      if (archiveSeq !== undefined)
+        setArchiveNotice((notice) =>
+          notice?.id === agent.agent_id && notice.seq === archiveSeq
+            ? undefined
+            : notice,
+        );
+      if (origin === "conversation" && currentView() === scopeRoute)
+        void navigate(fromRoute, { replace: true, flushSync: true });
+      setArchiveQuestion({
+        agent,
+        origin,
+        processes: question,
+        fromRoute,
+        onLeave,
+      });
+      return false;
+    }
     if (result.outcome === "login") requireLogin();
     if (
       result.outcome === "uncertain" ||
@@ -3396,6 +3458,9 @@ export function App() {
             : restoredElsewhere
               ? archiveText.restoredElsewhere
               : [
+                  archiveNotice.stoppedProcesses?.length
+                    ? stoppedProcessesNotice(archiveNotice.stoppedProcesses)
+                    : undefined,
                   archiveNotice.detail,
                   archiveNotice.reading
                     ? archiveText.readingHelpers
@@ -3417,6 +3482,7 @@ export function App() {
         hold={
           !restoredElsewhere &&
           (!!archiveNotice.detail ||
+            !!archiveNotice.stoppedProcesses?.length ||
             !!archiveNotice.reading ||
             archiveWrite?.phase === "uncertain")
         }
@@ -4625,6 +4691,29 @@ export function App() {
                     {archiveNotice?.placement !== "foot"
                       ? archiveFeedback
                       : null}
+                    {archiveQuestion && phase === "authenticated" ? (
+                      <ArchiveProcessDialog
+                        key={`${archiveQuestion.agent.agent_id}:${archiveQuestion.processes.map((p) => `${p.id}:${p.process_token}`).join(",")}`}
+                        processes={archiveQuestion.processes}
+                        onCancel={() => setArchiveQuestion(undefined)}
+                        onConfirm={() => {
+                          const question = archiveQuestion;
+                          setArchiveQuestion(undefined);
+                          void changeArchive(
+                            question.agent,
+                            true,
+                            question.origin,
+                            undefined,
+                            false,
+                            question.onLeave,
+                            question.processes.map(({ id, process_token }) => ({
+                              id,
+                              process_token,
+                            })),
+                          );
+                        }}
+                      />
+                    ) : null}
                     <AccountLogoutDialog
                       open={
                         logoutPrompt &&

@@ -15,6 +15,10 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Added
+
+- Archiving a conversation with background processes now names each running process and asks before stopping it; agreeing stops exactly those instances, then the agent, and only then archives. The archive notice says what stopped and that restoring the conversation does not start them again. `open-habitat agent conversation update --archived true --stop-process ID:TOKEN` follows the same rule.
+
 ### Fixed
 
 - The sharing search finds a given name in a Japanese, Chinese or other unspaced-script name wherever it appears, while Latin names still match from the beginning of a word.

@@ -1,0 +1,52 @@
+.ah-archive-process-modal {
+  width: min(520px, 100%);
+}
+.ah-archive-process-dialog {
+  display: grid;
+  gap: var(--ah-s3);
+}
+.ah-archive-process-dialog h2 {
+  margin: 0;
+}
+.ah-archive-process-dialog p {
+  margin: 0;
+  color: var(--ah-ink-2);
+}
+.ah-archive-process-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--ah-s2);
+}
+.ah-archive-process-list li {
+  display: grid;
+  gap: var(--ah-s1);
+  padding: var(--ah-s3);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface-2);
+  overflow-wrap: anywhere;
+}
+.ah-archive-process-list code {
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+  overflow-wrap: anywhere;
+}
+.ah-archive-process-note {
+  font-size: var(--ah-size-meta);
+}
+.ah-archive-process-dialog .ah-dialog-actions {
+  margin-top: var(--ah-s2);
+  flex-wrap: wrap;
+}
+@media (max-width: 800px) {
+  .ah-archive-process-overlay {
+    place-items: end center;
+    padding: var(--ah-s2);
+  }
+  .ah-archive-process-dialog .ah-dialog-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}

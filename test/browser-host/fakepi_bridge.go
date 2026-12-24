@@ -35,7 +35,8 @@ type fakeBridge struct {
 	display fixtureDisplay
 	// procs are the background processes the fake agent started, as the
 	// companion's list, stop and output ops report them.
-	procs []*fakeProc
+	procs       []*fakeProc
+	archiveFail bool
 }
 
 type fixtureDisplay struct {
@@ -112,6 +113,10 @@ func (b *fakeBridge) handle(conn net.Conn) {
 		WorkerRuns []string       `json:"worker_run_ids"`
 		Wake       map[string]any `json:"wake"`
 		Reason     string         `json:"reason"`
+		Processes  []struct {
+			ID    string `json:"id"`
+			Token string `json:"token"`
+		} `json:"processes"`
 		fixtureDisplay
 	}
 	if json.Unmarshal(scanner.Bytes(), &q) != nil {
@@ -128,6 +133,20 @@ func (b *fakeBridge) handle(conn net.Conn) {
 			_, _ = conn.Write(append(reply, '\n'))
 			return
 		}
+	case "archive_release":
+		data = map[string]any{"result": "released"}
+	case "archive_stop":
+		data = b.archiveStop(q.Processes)
+	case "shutdown":
+		b.mu.Lock()
+		now := time.Now().UnixMilli()
+		for _, p := range b.procs {
+			if p.status == "running" {
+				p.status, p.end = "killed", &now
+			}
+		}
+		b.mu.Unlock()
+		data = map[string]any{"result": "stopped"}
 	case "grant":
 		data = map[string]any{"told": true}
 	case "reply_display_stage":
@@ -312,6 +331,62 @@ func (b *fakeBridge) list() map[string]any {
 	return map[string]any{"records": records, "protocol": 1, "foreground_run_ids": []string{}}
 }
 
+func (b *fakeBridge) archiveStop(agreed []struct {
+	ID    string `json:"id"`
+	Token string `json:"token"`
+}) map[string]any {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	brief := func(p *fakeProc) map[string]any {
+		return map[string]any{"id": p.id, "name": p.name, "command": p.command, "startTime": p.start, "status": p.status}
+	}
+	all := []*fakeProc{}
+	work := []*fakeProc{}
+	for _, p := range b.procs {
+		if p.status != "running" && p.status != "terminating" && p.status != "terminate_timeout" {
+			continue
+		}
+		all = append(all, p)
+		if !strings.HasPrefix(p.command, "taskfleet run wait") {
+			work = append(work, p)
+		}
+	}
+	want := map[string]string{}
+	for _, item := range agreed {
+		want[item.ID] = item.Token
+	}
+	for _, p := range work {
+		if want[p.id] != fmt.Sprintf("pt_%d", p.start) {
+			out := make([]map[string]any, 0, len(work))
+			for _, w := range work {
+				out = append(out, brief(w))
+			}
+			return map[string]any{"result": "refused", "processes": out}
+		}
+	}
+	if b.archiveFail {
+		stopped := make([]map[string]any, 0, 1)
+		remaining := make([]map[string]any, 0, len(all))
+		now := time.Now().UnixMilli()
+		for i, p := range all {
+			if i == 0 {
+				stopped = append(stopped, brief(p))
+				p.status, p.end = "killed", &now
+			} else {
+				remaining = append(remaining, brief(p))
+			}
+		}
+		return map[string]any{"result": "failed", "stopped": stopped, "remaining": remaining}
+	}
+	stopped := make([]map[string]any, 0, len(all))
+	now := time.Now().UnixMilli()
+	for _, p := range all {
+		stopped = append(stopped, brief(p))
+		p.status, p.end = "killed", &now
+	}
+	return map[string]any{"result": "stopped", "stopped": stopped}
+}
+
 func (b *fakeBridge) control(op, id, token string) (map[string]any, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -351,6 +426,22 @@ func (b *fakeBridge) startRailWait(prompt string) {
 	b.procs = append(b.procs, &fakeProc{id: "proc_a11a", name: "rail wait", command: command, start: start, status: "running", lastOutput: start, wakes: true})
 	b.mu.Unlock()
 	b.s.reply(b.emit, "Fixture progress reply")
+}
+
+// startArchiveProcesses makes an ordinary conversation own two running
+// process-tool instances, for the archive question.
+func (b *fakeBridge) startArchiveProcesses(prompt string) {
+	b.s.append(message("user", prompt, nil))
+	b.emit(map[string]any{"type": "agent_start"})
+	start := time.Now().UnixMilli()
+	b.mu.Lock()
+	b.archiveFail = strings.Contains(prompt, "stubborn")
+	b.procs = append(b.procs,
+		&fakeProc{id: "proc_a11a", name: "preview", command: "npm run dev", start: start, status: "running", lastOutput: start},
+		&fakeProc{id: "proc_b22b", name: "tests", command: "npm test -- --watch", start: start + 1, status: "running", lastOutput: start + 1},
+	)
+	b.mu.Unlock()
+	b.s.reply(b.emit, "Käynnistin esikatselun ja testit.")
 }
 
 // startProcesses makes the agent start two background processes with the

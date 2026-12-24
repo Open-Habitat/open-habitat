@@ -484,6 +484,9 @@ func runFakePi(args []string) {
 				}
 				if prompt == "fixture rail wake wait" || prompt == "fixture taskfleet wait" {
 					bridge.startRailWait(prompt)
+				} else if prompt == "fixture archive processes" ||
+					prompt == "fixture archive stubborn processes" {
+					bridge.startArchiveProcesses(prompt)
 				} else if prompt == "fixture display check" {
 					emit(map[string]any{"type": "agent_start"})
 					s.append(message("user", []map[string]any{{"type": "text", "text": prompt}}, nil))

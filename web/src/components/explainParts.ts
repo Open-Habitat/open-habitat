@@ -271,6 +271,13 @@ export const parts: Record<CardId, Part> = {
   Y38: { kind: "input", sel: '[data-testid="name-edit"]' },
   Y39: { kind: "once", sel: '[data-testid="name-dismiss"]' },
   Y40: { kind: "once", sel: '[data-testid="name-undo"]' },
+  Y41: {
+    kind: "panel",
+    sel: '[data-testid="archive-confirmation"]',
+    opens: true,
+  },
+  Y42: { kind: "once", sel: '[data-testid="archive-process-cancel"]' },
+  Y43: { kind: "once", sel: '[data-testid="archive-process-confirm"]' },
   S01: { kind: "nav", sel: '[data-testid="server-home"]', opens: true },
   S02: {
     kind: "info",
@@ -1383,6 +1390,7 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "Y30",
   "Y37",
   "Y40",
+  "Y43",
   "M55",
   "M56",
   "WM02",
