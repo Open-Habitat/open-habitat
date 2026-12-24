@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: visual review of the Chinese interface
@@ -11,6 +11,7 @@ originating_run: 01majzxr2qtcy3jehh8xcybf4v
 originating_run_kind: spinoff
 lane: unlaned
 preparation: ready
+closed: 2026-12-24
 ---
 
 # A schedule's model refusal is one character wide

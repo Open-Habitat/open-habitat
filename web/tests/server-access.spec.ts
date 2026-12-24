@@ -417,6 +417,40 @@ test("@server-access an administrator removes a person: grace period, undo, then
   await bobContext.close();
 });
 
+test("@server-access a batch lookup outage fills its row", async ({ page }) => {
+  await signIn(page, 0);
+  await page.goto("/settings/users");
+  await page.route("**/api/v1/server/access/lookup", (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({
+        error: { code: "github_lookup_unavailable", message: "failed" },
+      }),
+    }),
+  );
+  await page.getByTestId("access-login-input").fill("@nobody-one, @nobody-two");
+  await page.getByRole("button").and(page.getByTestId("access-add")).click();
+  const item = page.locator(
+    '[data-testid=access-batch-item][data-login="nobody-one"]',
+  );
+  await expect(item).toHaveAttribute("data-kind", "problem");
+  const failure = item.locator(".ah-service-failure");
+  await expect(failure).toBeVisible();
+  expect(
+    await failure.evaluate((el) => {
+      const parent = el.parentElement;
+      return (
+        !!parent &&
+        Math.abs(
+          el.getBoundingClientRect().width -
+            parent.getBoundingClientRect().width,
+        ) <= 1
+      );
+    }),
+  ).toBe(true);
+});
+
 /** The closed list on a page: every row equally low, the operator's own row
  * with its login above its state line and nothing overlapping, no sideways
  * scroll; then one opened row's actions spaced and the page accessible. */

@@ -209,7 +209,7 @@ test("@scheduled-runs the place counts a new schedule, and the person pauses, re
 
 test("@scheduled-runs a chat-only default pauses a run and a schedule-only model repairs it", async ({
   page,
-}) => {
+}, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   const { model: _model, ...inherited } = schedule;
@@ -253,6 +253,21 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
   const refusal = page.getByTestId("schedule-model-refusal");
   await expect(refusal).toHaveAttribute("data-service-status", "waiting");
   await expect(refusal).toContainText(sentence);
+  expect(
+    await refusal.evaluate((el) => {
+      const parent = el.parentElement;
+      return (
+        !!parent &&
+        Math.abs(
+          el.getBoundingClientRect().width -
+            parent.getBoundingClientRect().width,
+        ) <= 1
+      );
+    }),
+  ).toBe(true);
+  await page.screenshot({
+    path: testInfo.outputPath("evidence/ajastus-mallikielto-1440.png"),
+  });
   await page.getByTestId("schedule-pane-runs").locator("summary").click();
   const attempt = page.getByTestId("schedule-run-1");
   await expect(attempt).toContainText("Ei aloitettu · Aja nyt");

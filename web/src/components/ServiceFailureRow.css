@@ -4,6 +4,12 @@
   color: var(--ah-ink);
   font-size: var(--ah-size-ui);
 }
+/* Size containment leaves no intrinsic inline size, so a grid or flex parent
+   that shrink-wraps would collapse the row. A caller with its own width
+   (.sb-viewer-failure, .sb-failure-toast) overrides this regardless of order. */
+:where(.ah-service-failure) {
+  width: 100%;
+}
 
 .ah-service-failure-line,
 .ah-service-failure-copy {

@@ -174,6 +174,35 @@ for (const width of [1440, 390]) {
   }
 }
 
+test("a credential read failure fills its onboarding row", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.route("**/api/v1/pi/credentials", (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ error: { code: "internal", message: "failed" } }),
+    }),
+  );
+  await aiStep(page);
+  await choose(page, "anthropic_key").click();
+  const row = option(page, "anthropic_key");
+  await expect(row.getByTestId("api-key-input")).toBeVisible();
+  const failure = row.locator(".ah-service-failure");
+  await expect(failure).toBeVisible();
+  expect(
+    await failure.evaluate((el) => {
+      const parent = el.parentElement;
+      return (
+        !!parent &&
+        Math.abs(
+          el.getBoundingClientRect().width -
+            parent.getBoundingClientRect().width,
+        ) <= 1
+      );
+    }),
+  ).toBe(true);
+});
+
 test("an API key saved in its onboarding row is stored and shown by its suffix", async ({
   page,
 }) => {
