@@ -903,9 +903,10 @@
           }
         },
         "failure": {
-          "description": "The conversation's work ended in a failure nobody has acted on yet: turn_error when the last message on its branch is a reply that ended in an error, read only while its Pi runs; worker_failed when one of its own Taskfleet runs failed after the conversation last changed. turn_error wins when both hold. Absent otherwise; a Pi crash is rest.cause crash instead.",
+          "description": "The conversation's work ended in a failure nobody has acted on yet: turn_error when the last message on its branch is a reply that ended in an error, read only while its Pi runs; undelivered when a message the person sent did not reach the agent and waits for them to send or remove it; worker_failed when one of its own Taskfleet runs failed after the conversation last changed. undelivered wins over turn_error, and turn_error over worker_failed. Absent otherwise; a Pi crash is rest.cause crash instead.",
           "enum": [
             "turn_error",
+            "undelivered",
             "worker_failed"
           ]
         },

@@ -44,6 +44,37 @@
       "maxItems": 32,
       "items": { "$ref": "#/$defs/heldOther" }
     },
+    "undeliveredMessage": {
+      "description": "Something the person sent, or another agent or a scheduled run sent for them, that did not reach the agent before Habitat or the agent stopped, and that nothing sends by itself. The daemon keeps it until the person sends or removes it (POST /api/v1/conversations/<id>/undelivered). certain: native history proves the agent never got it; false when history cannot tell. kind answer is an answer to the agent's question, whose question field is what was asked; sending it sends both as a message. kind command is a typed shell command (with its ! or !!), which is not run again: it can only be taken back to the field.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message_id", "kind", "source", "certain", "sent_at", "text"],
+      "properties": {
+        "message_id": { "type": "string", "format": "uuid" },
+        "kind": { "enum": ["message", "answer", "command"] },
+        "source": { "enum": ["person", "agent", "schedule"] },
+        "certain": { "type": "boolean" },
+        "sent_at": { "$ref": "common.schema.json#/$defs/timestamp" },
+        "text": { "type": "string", "maxLength": 65536 },
+        "question": { "type": "string", "maxLength": 4000 }
+      }
+    },
+    "undeliveredList": {
+      "type": "array",
+      "maxItems": 256,
+      "items": { "$ref": "#/$defs/undeliveredMessage" }
+    },
+    "undeliveredReply": {
+      "description": "Reply of POST /api/v1/conversations/<id>/undelivered. held: the message is on its way under its own ID, as one the daemon holds. discarded: removed. A message that is no longer there answers 404: another press already took it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "message_id", "state"],
+      "properties": {
+        "schema_version": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+        "message_id": { "type": "string", "format": "uuid" },
+        "state": { "enum": ["held", "discarded"] }
+      }
+    },
     "sendReply": {
       "description": "Reply to a message send. pending: written to a running Pi, outcome follows in the receipt. held: Pi is not running yet; the daemon holds the message and starts Pi.",
       "type": "object",
