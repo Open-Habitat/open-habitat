@@ -105,6 +105,7 @@ export function useConversationActions({
   receipt,
   sendObservation,
   problem,
+  problemAwaitingRetry = false,
   serverUnavailable,
   connectionQuiet = false,
   alive,
@@ -143,6 +144,7 @@ export function useConversationActions({
   receipt: string;
   sendObservation?: Observation;
   problem: string;
+  problemAwaitingRetry?: boolean;
   serverUnavailable: boolean;
   /** An outage episode is open (connectionNotice.ts). */
   connectionQuiet?: boolean;
@@ -743,6 +745,7 @@ export function useConversationActions({
           problem, which its banner says (connectionNotice.ts); the read is
           retried by itself. A reply the view could not use still shows. */}
       {problem &&
+      !problemAwaitingRetry &&
       (!(serverUnavailable || connectionQuiet) ||
         !inEitherLanguage(problem, (l) => [
           useConversationText[l].disconnected,

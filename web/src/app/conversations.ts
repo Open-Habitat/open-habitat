@@ -26,7 +26,7 @@ import {
 } from "./mutations";
 import type { ReplyDisplayHint } from "./replyDisplay";
 import type { TurnMark } from "./snapshot";
-import { readFetch } from "./transportFailure";
+import { readFetch, readTransport } from "./transportFailure";
 
 /** What a message answers (reply-to-message): an agent
  * message's or an offer notice's native entry, and for an offer optionally
@@ -256,7 +256,10 @@ export class ContinuationRefused extends Error {
     super(code);
   }
 }
-async function json(response: Response): Promise<unknown> {
+async function json(
+  response: Response,
+  transport?: { signal: AbortSignal | undefined },
+): Promise<unknown> {
   if (response.status === 401) throw new Error("identity_lost");
   if (response.status === 404) throw new ConversationNotFound("not found");
   if (response.status === 409) {
@@ -273,7 +276,7 @@ async function json(response: Response): Promise<unknown> {
     response.headers.get("content-type")?.split(";")[0] !== "application/json"
   )
     throw new Error("unavailable");
-  return readBody(response);
+  return readBody(response, transport);
 }
 async function refusalCode(response: Response) {
   try {
@@ -284,14 +287,19 @@ async function refusalCode(response: Response) {
     return "";
   }
 }
-async function readBody(response: Response): Promise<unknown> {
+async function readBody(
+  response: Response,
+  transport?: { signal: AbortSignal | undefined },
+): Promise<unknown> {
   const reader = response.body?.getReader();
   if (!reader) throw new Error("unavailable");
   const chunks: Uint8Array[] = [];
   let size = 0;
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      const { done, value } = await (transport
+        ? readTransport(() => reader.read(), transport.signal)
+        : reader.read());
       if (done) break;
       size += value.byteLength;
       if (size > 1048576) {
@@ -330,6 +338,13 @@ const writeCommands: [RegExp, MutationCommand][] = [
   [/\/wake$/, "conversation.wake"],
   [/^\/api\/v1\/conversations$/, "conversation.create"],
 ];
+function fetchRead(path: string, signal?: AbortSignal) {
+  return readFetch(path, {
+    credentials: "same-origin",
+    cache: "no-store",
+    signal,
+  });
+}
 async function request(
   path: string,
   signal?: AbortSignal,
@@ -341,12 +356,7 @@ async function request(
     const command = writeCommands.find(([pattern]) => pattern.test(path))?.[1];
     if (!command || !csrf) throw new Error("unknown write");
     response = await jsonWrite(command, path, body, csrf, { signal });
-  } else
-    response = await readFetch(path, {
-      credentials: "same-origin",
-      cache: "no-store",
-      signal,
-    });
+  } else response = await fetchRead(path, signal);
   if (response.status === 401) throw new Error("identity_lost");
   return json(response);
 }
@@ -725,13 +735,11 @@ export async function status(
   signal?: AbortSignal,
   continuation = false,
 ): Promise<Status> {
-  return parseStatus(
-    await request(
-      `${path(id)}/status${continuation ? "?continuation=true" : ""}`,
-      signal,
-    ),
-    id,
+  const response = await fetchRead(
+    `${path(id)}/status${continuation ? "?continuation=true" : ""}`,
+    signal,
   );
+  return parseStatus(await json(response, { signal }), id);
 }
 export function parseStatus(v: unknown, id: string): Status {
   if (!agent.test(id)) throw new Error("invalid agent");

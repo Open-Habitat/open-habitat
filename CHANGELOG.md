@@ -20,6 +20,42 @@ it carries. To upgrade, deliver the successor release and change only
 - `open-habitat doctor --host --json` lets a server administrator diagnose managed units, entry state and other host problems without changing the server. `doctor` still checks your own setup.
 - When a chat-only plan blocks a worker, the owning conversation shows why once and lets you reply with an eligible model for that task. A blocked helper keeps its report and links to the reason; any model reply asks for a new worker, not a change to the helper or your defaults.
 - **Experiment: Open question pages.** Read why the agent needs a decision, see what each choice would do, and answer with a button or in your own words. Open related views and files straight from the question. Off by default.
+- **Public link time limits.** A positive maximum in `site.json` now applies to links already sent, just like a maximum set on the Rules page. After upgrade, links past that limit close immediately. The address and content are not deleted; owners see why the link expired and can publish it again. The host plan and upgrade report show a count when the gateway’s address store can be read.
+- **Site rule for Microsoft 365.** Set the highest level Habitat offers, from Full to Off. You can offer Read without a Full application. Connections above the limit pause without a final folder upload; sign-ins and local files are kept. The limit also applies to the agent's actions through protected Microsoft connections.
+
+### Changed
+
+- Installation and upgrades finish without Google Chrome. The server browser and agent page reading stay unavailable until an administrator adds or repairs Chrome; the host result gives a command that needs no service restart.
+- The Microsoft 365 setup guide illustrates where to allow all Entra tenants or add specific tenants, both when registering and when converting an app.
+- With Open question pages enabled, you can answer while the agent is working. The question shows the answer you sent; if you change your mind, send a message.
+
+### Fixed
+
+- Finishing a direct reply no longer drops the sent message when the work strip disappears.
+- Closing the offer to open another waiting conversation no longer pushes the conversation text down.
+- Choosing Back when Server administration asks you to sign in again drops the pending change without reporting a failure.
+- Organization sign-in from the new-workspace page now returns to the workspace list.
+- Settings search can find and open the server's Site API keys row whenever it is visible to the administrator, including when a site rule pauses the experiment.
+- On a phone, scrolled text no longer shows above the top bar in Settings and on other pages.
+- A page loads in the language you chose instead of showing Finnish or English first, and a language changed on another device is in use from the first view.
+- A GPT model has the same name everywhere, for example “GPT-5.4 mini”.
+- The first setup no longer suggests “root” as your name when the sign-in link was made by root.
+- **Experiment: Protected Microsoft connection.** Check says when it checked and that nothing has changed.
+- **Experiment: Rules settings page.** Previewing a change no longer asks you to sign in again; saving still does.
+
+<!-- oss-changelog:unreleased-end -->
+
+## [0.1.25] - 2026-12-24
+
+### Upgrade from 0.1.24
+
+- Wait for active turns to finish before upgrading from 0.1.24. A turn interrupted by that upgrade does not resume automatically; write to the conversation to continue it. For subsequent upgrades, the daemon records the interruption so that the turn can resume.
+- Run `host apply` once after upgrading to publish the site rules. The Rules page, `admin rules list`, `host check`, and `host upgrade` report when this is still needed.
+
+### Added
+
+- When handing off a conversation with Jatkumo, you can choose a different model for the continuation. The original model is still the default.
+
 - **Experiment: Protected Microsoft connection.** Sign in to Microsoft 365 without the agent seeing the sign-in, and choose what the agent may do. In this release it can find SharePoint files and download them, read and search mail, and write drafts; it cannot send. Each of these is its own choice, everything starts blocked, a change takes effect immediately, and a blocked call in a conversation links to the setting. An administrator must first approve the organization as the operator guide describes. Existing Microsoft connections do not change.
 - Choose 简体中文 (Simplified Chinese) or 繁體中文 (Traditional Chinese, Taiwanese vocabulary) in Settings › Appearance, or use a browser in that language with System selected. Browsers set to Hong Kong or Macao Chinese get 繁體中文. Both translations are marked Beta pending native-speaker review.
 - **Experiment: Site API keys.** A key can have a daily request limit: a default per key and a person's own where it differs. A call over the limit is refused on the server with HTTP 429 before it reaches the service, and a limit of 0 takes the service away from the person. Settings › Server shows a Limits table of people and keys with today's use, where an administrator changes the limits. Counts are kept for 30 days.
@@ -35,49 +71,37 @@ it carries. To upgrade, deliver the successor release and change only
 
 - **Site rule for mail, calendar and contacts accounts.** `mail_accounts` set to `false` pauses IMAP, CalDAV and CardDAV accounts, iCloud included: no new connections or checks, and agents are no longer told about them. Accounts and passwords are kept, people can remove their own, and turning the rule back on restores them. An agent that already knows a command can still run it from a shell.
 
-- **Public link time limits.** A positive maximum in `site.json` now applies to links already sent, just like a maximum set on the Rules page. After upgrade, links past that limit close immediately. The address and content are not deleted; owners see why the link expired and can publish it again. The host plan and upgrade report show a count when the gateway’s address store can be read.
-
-- **Site rule for Microsoft 365.** Set the highest level Habitat offers, from Full to Off. You can offer Read without a Full application. Connections above the limit pause without a final folder upload; sign-ins and local files are kept. The limit also applies to the agent's actions through protected Microsoft connections.
-
 - **Site rules for sharing.** An administrator can turn public links off for the whole server, also those already sent: whoever opens one reads that links are paused, the owner sees it and can still withdraw the link, and it works again when the rule is lifted, to its original end date. Sharing with named people on the server is not affected. A new rule, `shared_conversations`, limits conversations with other people to talking only, or turns them off: people in an open conversation are cut off within seconds, and memberships are kept.
 
 - **Site rule for experiments.** An administrator can leave out single experiments, or all of them, with `experiments` in `site.json` or on the Rules settings page. What people had turned on is paused at the next safe point, including shares with named people, folder sync, site API keys and protected Microsoft connections. Their choices and data are kept and apply again when the experiment is allowed; nobody is opted in. Settings › Experimental features says which of a person's experiments are paused.
 
 ### Changed
 
-- Installation and upgrades finish without Google Chrome. The server browser and agent page reading stay unavailable until an administrator adds or repairs Chrome; the host result gives a command that needs no service restart.
-- The Microsoft 365 setup guide illustrates where to allow all Entra tenants or add specific tenants, both when registering and when converting an app.
 - A site API key can no longer be saved for a host that model, search or Slack keys already use.
 - On a host that a site API key names, a request that carries a site API placeholder anywhere but alone in that key's own header is refused with HTTP 403 instead of being forwarded unchanged.
-- With Open question pages enabled, you can answer while the agent is working. The question shows the answer you sent; if you change your mind, send a message.
 - Draft attachment chips stay beside the message field.
 - Worker questions for the parent agent stay out of the conversation; questions that need your answer still appear there.
 - Expired integration sign-in links lead to the relevant Settings card so you can reconnect.
 - A warning triangle marks subscriptions that can be used only in conversations.
 - The Microsoft 365 Settings row shows which setup details have been saved.
 - Conversation names update as soon as you rename them.
-- Conversations run on Pi 1.11.0. Claude Opus 5.6 and Sonnet 5.6 are available with an Anthropic API key, and Gemini Helium with Google. Pi no longer lists GPT-5, GPT-5 mini, nano and Pro, o3 or o3-pro with an OpenAI key, or GLM-4.7, GLM-5-Turbo, GLM-5.2 and the GLM Highspeed models on the GLM Coding Plan. If one of these was your default, choose another model.
+- Conversations run on Pi 1.11.0. Claude Opus 5.6 and Sonnet 5.6 are available with an Anthropic API key, and Gemini Helium with Google. Background work using an Anthropic key now uses Sonnet 5.6 rather than 5.5. Pi no longer lists `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5-pro`, `o3`, or `o3-pro` for OpenAI API keys, or `glm-4.7`, `glm-5-turbo`, `glm-5.2`, `glm-5.2-highspeed`, or `glm-5.3-highspeed` for the GLM Coding Plan. Choose a different model if you used one of these as your default.
 - Google Workspace tools now use gog 0.50.1. After an unclear Gmail server error it does not send the message or create the draft again, and an empty account name is refused instead of using the default account.
 - GitLab tools now use glab 1.141.0 and keep existing GitLab logins.
 - Habitat bundles Taskfleet 0.34.0. Upgrades from 0.32.0 keep the same run stores and leave existing runs with their original launchers.
 
 ### Fixed
 
-- Finishing a direct reply no longer drops the sent message when the work strip disappears.
-- Closing the offer to open another waiting conversation no longer pushes the conversation text down.
 - A message sent right after opening a resting conversation is no longer refused with a notice that Habitat could not make sure the conversation is not being written elsewhere.
 - Opening Settings › Storage, or measuring again there, no longer kills an agent that is working. The same fault could end a terminal, the editor, the server browser or a sign-in in progress.
 - On a phone, a menu opened right after choosing a conversation stays open when the conversation appears, and a name being edited there is no longer hidden. Going back before the chosen page has appeared closes the menu.
-- Moving a public link to a newer version, or deleting an older version of a share that follows new versions, no longer makes the server refuse every view and file address after its next restart. A server left in that state reads its addresses again after the upgrade. A moved link also keeps its original start, so a site limit is counted from there.
 - Settings › Server administration › Integrations loads again after an administrator who signs in with a passkey or an organization account has saved an app. What was already saved is shown after the upgrade.
 - On a server without GitHub sign-in, onboarding and its administrator preview show the server's own sign-in instead of GitHub and repository steps.
 - A signed-out view or file link no longer offers GitHub sign-in on a server that does not have it.
 - Usage lists only the services you have connected, and says why when one gives no figures.
 - The Microsoft setup guide no longer shows notes about missing pictures.
 - The site API key form says what to correct when a field or the test request is refused.
-- Choosing Back when Server administration asks you to sign in again drops the pending change without reporting a failure.
-- Organization sign-in from the new-workspace page now returns to the workspace list.
-- Settings search can find and open the server's Site API keys row whenever it is visible to the administrator, including when a site rule pauses the experiment.
+- Choosing Back in the repeated sign-in no longer reports a failure when you remove a public address or change invitations or site API keys and limits.
 - Continuing with Jatkumo moves the workers to the new conversation and archives the old one when it has no remaining work or questions. If it stays open, it links to the new conversation.
 - Archiving after a handoff tells you whether the transfer is still in progress or the conversation has changed and needs another try.
 - A steering message left undelivered when the agent stops is marked as such, with instructions for recovering it safely.
@@ -96,20 +120,11 @@ it carries. To upgrade, deliver the successor release and change only
 - The status of a message an agent sent to another conversation no longer reads as still waiting after it has been answered.
 - The Workers panel clears stale attention and Handle actions after a worker lands and cleans up, even if the rest of the refresh is incomplete.
 - Claude’s web searches in multiplayer include clickable sources in the answer and when you reopen the conversation.
-- A turn that an upgrade cuts off continues by itself after the upgrade. Before, the server could stop before recording the cut, and the conversation rested until you wrote to it. The fix takes effect from the upgrade after the one that installs it, because the release being replaced does the stopping.
-- After an upgrade that brings new site rules, the Rules page, `admin rules list`, `host check` and the result of `host upgrade` say that `host apply` is needed and name the command.
-- **Experiment: Shares that follow new versions.** When you go back to an earlier version while a public link shows the newer one, the card says that anyone with the link still sees it, and offers to turn the link off or move it to the version others see.
+- **Experiment: Site API keys.** Paused keys stay visible to administrators so they can be removed, and the usage report checks dates before displaying them.
+- Settings search finds the private Pi trial and worktree cleanup advice.- **Experiment: Shares that follow new versions.** When you go back to an earlier version while a public link shows the newer one, the card says that anyone with the link still sees it, and offers to turn the link off or move it to the version others see.
 - Settings › Server administration › Integrations says that a site rule pauses mail, calendar and contacts accounts, with a way to the rule, instead of reporting a missing tool.
 - **Experiment: Rules settings page.** A rule names the administrator who last changed it, not their internal id.
 - When a site rule excludes the model of shared conversations, a message, a new shared conversation and a participant's message say that the rule stopped them and what to do next; the message stays in the field instead of reading as possibly sent. A suggested continuation on an excluded model names the rule too.
-- On a phone, scrolled text no longer shows above the top bar in Settings and on other pages.
-- A page loads in the language you chose instead of showing Finnish or English first, and a language changed on another device is in use from the first view.
-- A GPT model has the same name everywhere, for example “GPT-5.4 mini”.
-- The first setup no longer suggests “root” as your name when the sign-in link was made by root.
-- **Experiment: Protected Microsoft connection.** Check says when it checked and that nothing has changed.
-- **Experiment: Rules settings page.** Previewing a change no longer asks you to sign in again; saving still does.
-
-<!-- oss-changelog:unreleased-end -->
 
 ## [0.1.24] - 2026-12-23
 
@@ -693,6 +708,7 @@ pre-releases. Its runtime archives are those of the last pilot pre-release.
 Published without GitHub's release immutability and replaced by 0.1.1 with
 the same content. Do not install it.
 
+[0.1.25]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.25
 [0.1.24]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.24
 [0.1.22]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.22
 [0.1.15]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.15

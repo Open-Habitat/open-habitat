@@ -1,8 +1,10 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useConversationActions } from "./ConversationActions";
+import { useConnectionNotice } from "./connectionNotice";
 import type { ConversationPager } from "./conversationPager";
 import { ConversationStore } from "./conversationStore";
 import type { Status } from "./conversations";
@@ -55,6 +57,7 @@ function later<T>() {
   return { promise, release };
 }
 
+const realStatus = conversations.status;
 let reads: ReturnType<typeof later<Status>>[];
 let store: ConversationStore;
 let listeners: Set<(id: string, kind: string) => void>;
@@ -85,6 +88,7 @@ afterEach(() => {
   cleanup();
   store.dispose();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const onStatusEvent = (listener: (id: string, kind: string) => void) => {
@@ -96,13 +100,14 @@ const onStatusEvent = (listener: (id: string, kind: string) => void) => {
 const ignore = () => {};
 /** The conversation view's command parts, wired as BrowserConversation
  * wires them. */
-function useView(id: string | undefined) {
+function useView(id: string | undefined, connectionQuiet = false) {
   const view = useConversation({
     workspace,
     id,
     identity: "person",
     store,
     journalOffline: false,
+    connectionQuiet,
     onStatusEvent,
     onLogin: ignore,
   });
@@ -126,6 +131,8 @@ function useView(id: string | undefined) {
     receipt: view.receipt,
     sendObservation: view.sendObservation,
     problem: view.problem,
+    problemAwaitingRetry: view.problemAwaitingRetry,
+    connectionQuiet,
     serverUnavailable: false,
     alive: view.alive,
     generation: view.generation,
@@ -163,6 +170,113 @@ const event = (kind: string) =>
   act(() => {
     for (const listener of listeners) listener(agent, kind);
   });
+
+async function transportStatus(fetch: () => Promise<Response>) {
+  vi.stubGlobal("fetch", fetch);
+  vi.mocked(conversations.status).mockImplementationOnce(realStatus);
+  await act(async () => {
+    for (const listener of listeners) listener(agent, "process.progress");
+  });
+}
+const problemNotice = 'data-testid="conversation-problem"';
+const networkError = () => new TypeError("network disconnected");
+function interruptedBody() {
+  let first = true;
+  const body = new ReadableStream({
+    pull(stream) {
+      if (first) {
+        first = false;
+        stream.enqueue(new TextEncoder().encode("{"));
+      } else stream.error(networkError());
+    },
+  });
+  return Promise.resolve(
+    new Response(body, { headers: { "content-type": "application/json" } }),
+  );
+}
+
+it.each([
+  ["before headers", () => Promise.reject(networkError())],
+  ["inside the body", interruptedBody],
+])(
+  "keeps a status read interrupted %s quiet until a fresh read fails",
+  async (_, fetch) => {
+    const { result, rerender } = renderHook(
+      ({ quiet }) => useView(agent, quiet),
+      {
+        wrapper,
+        initialProps: { quiet: true },
+      },
+    );
+    await answer(status(5));
+    const notices = () => renderToStaticMarkup(result.current.actions.notices);
+    await transportStatus(fetch);
+    await transportStatus(fetch);
+    rerender({ quiet: false });
+    expect(result.current.view.problem).not.toBe("");
+    expect(notices()).not.toContain(problemNotice);
+
+    await transportStatus(fetch);
+    expect(notices()).toContain(problemNotice);
+    await event("process.progress");
+    await answer(status(6));
+    expect(result.current.view.problem).toBe("");
+    expect(notices()).not.toContain(problemNotice);
+  },
+);
+
+it("does not replay the failed read when recovery hold ends with the retry still pending", async () => {
+  vi.useFakeTimers();
+  try {
+    const { result, rerender } = renderHook(
+      ({ degraded }) => {
+        const connection = useConnectionNotice(degraded);
+        return { connection, ...useView(agent, connection.quiet) };
+      },
+      { wrapper, initialProps: { degraded: false } },
+    );
+    await answer(status(5));
+    const notices = () => renderToStaticMarkup(result.current.actions.notices);
+    rerender({ degraded: true });
+    await transportStatus(() => Promise.reject(networkError()));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    rerender({ degraded: false });
+    const retry = later<Response>();
+    const retryFetch = vi.fn(() => retry.promise);
+    vi.stubGlobal("fetch", retryFetch);
+    vi.mocked(conversations.status).mockImplementationOnce(realStatus);
+    await act(() => vi.advanceTimersByTimeAsync(1999));
+    expect(result.current.connection).toEqual({ shown: false, quiet: true });
+    expect(retryFetch).not.toHaveBeenCalled();
+    expect(notices()).not.toContain(problemNotice);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(result.current.connection).toEqual({ shown: false, quiet: false });
+    expect(retryFetch).toHaveBeenCalledOnce();
+    expect(result.current.view.problem).not.toBe("");
+    expect(notices()).not.toContain(problemNotice);
+    // A real failed retry still warns; a gateway that could not get a reply
+    // uses 503 at its finite-read ceiling. No browser timer is changed.
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(notices()).not.toContain(problemNotice);
+    await act(async () => retry.release(new Response(null, { status: 503 })));
+    expect(notices()).toContain(problemNotice);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("still warns when the host sends a complete but malformed status body", async () => {
+  const { result } = renderHook(() => useView(agent), { wrapper });
+  await answer(status(5));
+  await transportStatus(() =>
+    Promise.resolve(
+      new Response("{", { headers: { "content-type": "application/json" } }),
+    ),
+  );
+  expect(renderToStaticMarkup(result.current.actions.notices)).toContain(
+    problemNotice,
+  );
+});
 
 describe("the person's own command over a slow link", () => {
   it("keeps a steering message on its way out of the field, and Stop waits for it", async () => {
