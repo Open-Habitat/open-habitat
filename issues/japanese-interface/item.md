@@ -3,7 +3,7 @@ created: 2026-12-24
 updated: 2026-12-24
 type: feature
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 related: ['@chinese-interface']
 preparation: ready
@@ -20,8 +20,8 @@ The maintainer (24.12.2026) wants a Japanese interface, drafted by AI and marked
 
 ## Acceptance Criteria
 
-- [ ] A Japanese glossary settles the product's own words, the level of politeness and the punctuation before the catalogs are drafted.
-- [ ] Every catalog is complete; the build refuses a missing string. Language choice in Settings and from the browser, dates and numbers, marked Beta.
-- [ ] Japanese input works in the message field: Enter that confirms a conversion never sends.
-- [ ] Every screen has been looked at in Japanese at desktop and phone width, and labels that do not fit are fixed.
-- [ ] The native review page and `TRANSLATING.md` include Japanese.
+- [x] A Japanese glossary settles the product's own words, the level of politeness and the punctuation before the catalogs are drafted.
+- [x] Every catalog is complete; the build refuses a missing string. Language choice in Settings and from the browser, dates and numbers, marked Beta.
+- [x] Japanese input works in the message field: Enter that confirms a conversion never sends.
+- [x] Every screen has been looked at in Japanese at desktop and phone width, and labels that do not fit are fixed.
+- [x] The native review page and `TRANSLATING.md` include Japanese.
