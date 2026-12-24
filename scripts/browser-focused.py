@@ -61,8 +61,6 @@ def main():
     # disk-backed TMPDIR, so whatever a killed child leaves goes with the run.
     run_tmp, lease = scratch_dir()
     os.environ['TMPDIR'] = run_tmp
-    for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
-        signal.signal(sig, lambda signum, _frame: sys.exit(128 + signum))
     try:
         return run(args, repo)
     finally:
@@ -72,6 +70,20 @@ def main():
 
 
 def run(args, repo):
+    child = None
+    cancelled = 0
+    forwarded = False
+
+    def cancel(signum, _frame):
+        nonlocal cancelled, forwarded
+        cancelled = cancelled or signum
+        if child is not None and not forwarded:
+            forwarded = True
+            child.send_signal(cancelled)
+
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGQUIT):
+        signal.signal(sig, cancel)
+
     # `git bisect run` and hooks export GIT_DIR; the host fixtures' `git init`
     # inheriting it would rewrite this repository instead of a scratch one.
     for name in subprocess.run(['git', 'rev-parse', '--local-env-vars'], capture_output=True,
@@ -91,7 +103,10 @@ def run(args, repo):
         groups[args.lab] = []
     result = 0
     for lab, specs in groups.items():
-        command = ['npx', 'playwright', 'test']
+        if cancelled:
+            break
+        # Signal the Playwright runner itself, not npm or its worker group.
+        command = ['node', 'node_modules/@playwright/test/cli.js', 'test']
         if lab:
             command += ['--config', 'playwright.lab.config.ts']
         command += ['tests/' + spec for spec in specs]
@@ -99,17 +114,18 @@ def run(args, repo):
             command += ['--grep', args.tag]
         # Named specs share the same ports and Chromium budget as whole suites.
         command = [sys.executable, str(repo / 'scripts/browser-suite-lock.py'),
-                   '--label', f'{repo}: browser {specs or args.tag or "whole suite"}', '--'] + command
-        child = subprocess.Popen(command, cwd=repo / 'web')
-        try:
-            status = child.wait()
-        except BaseException:
-            child.terminate()
-            child.wait()
-            raise
+                   '--interrupt-main', '--label',
+                   f'{repo}: browser {specs or args.tag or "whole suite"}', '--'] + command
+        # The checkout lock signals our group. Relay that signal exactly once
+        # to the inner lock, rather than signalling its process twice.
+        child = subprocess.Popen(command, cwd=repo / 'web', start_new_session=True)
+        if cancelled:  # cancellation during spawn, before child was assigned
+            cancel(cancelled, None)
+        status = child.wait()
+        child = None
         if status and not result:
             result = status if status > 0 else 1
-    return result
+    return 128 + cancelled if cancelled else result
 
 
 if __name__ == '__main__':

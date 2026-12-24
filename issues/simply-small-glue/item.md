@@ -2,13 +2,14 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: untriaged
+status: in-progress
 priority: low
 provenance: other
 provenance_detail: focused browser verification
 source_ref: taskfleet:01majq7twpczbnkektmw6kptee/focused-browser-cancel-leaves-vite
 originating_run: 01majq7twpczbnkektmw6kptee
 originating_run_kind: spinoff
+preparation: ready
 ---
 
 # Cancelling a focused browser run can leave Vite listening on its test port

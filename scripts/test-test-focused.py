@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import socket
 import subprocess
 import tempfile
 import time
@@ -19,11 +20,10 @@ class FocusedTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.log = self.root / 'calls.jsonl'
-        npx = self.root / 'npx'
-        npx.write_text('''#!/usr/bin/env python3
-import json, os, sys
+        node = self.root / 'node'
+        node.write_text('''#!/usr/bin/env python3
+import json, os, signal, socket, subprocess, sys, time
 if os.environ.get('FOCUSED_IGNORE_SIGNALS'):
-    import signal
     for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
         signal.signal(sig, signal.SIG_IGN)
 with open(os.environ['FOCUSED_CALLS'], 'a') as out:
@@ -33,14 +33,43 @@ with open(os.environ['FOCUSED_ENV'], 'w') as out:
 with open(os.path.join(os.environ['TMPDIR'], 'left-behind'), 'w') as out:
     out.write('a killed child leaves this\\n')
 if os.environ.get('FOCUSED_DETACH'):
-    import subprocess
     child = subprocess.Popen(['sleep', '30'], start_new_session=True, close_fds=False,
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL)
     with open(os.environ['FOCUSED_DETACH'], 'w') as out:
         out.write(str(child.pid))
+if os.environ.get('FOCUSED_LISTEN'):
+    # Like Playwright's Vite, the listener has its own process group and
+    # must be reaped by the runner. Terminating the runner cannot close it.
+    port = int(os.environ['FOCUSED_LISTEN'])
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', port))
+        listener.listen()
+        port = listener.getsockname()[1]
+        worker = (subprocess.Popen(['sleep', '15'], start_new_session=True,
+                                   pass_fds=(listener.fileno(),))
+                  if os.environ.get('FOCUSED_RELEASE') else None)
+    if worker is not None:
+        def interrupt(_signum, _frame):
+            with open(os.environ['FOCUSED_INTERRUPTED'], 'w'):
+                pass
+        signal.signal(signal.SIGINT, interrupt)
+        ready = os.environ['FOCUSED_READY']
+        with open(ready + '.tmp', 'w') as out:
+            out.write(str(port))
+        os.replace(ready + '.tmp', ready)
+        try:
+            deadline = time.monotonic() + 8
+            while not (os.path.exists(os.environ['FOCUSED_INTERRUPTED']) and
+                       os.path.exists(os.environ['FOCUSED_RELEASE'])):
+                if time.monotonic() > deadline:
+                    sys.exit(99)
+                time.sleep(0.02)
+        finally:
+            worker.terminate()
+            worker.wait(timeout=2)
+        sys.exit(130)
 if os.environ.get('FOCUSED_RELEASE'):
-    import time
     deadline = time.monotonic() + 8
     while not os.path.exists(os.environ['FOCUSED_RELEASE']):
         if time.monotonic() > deadline:
@@ -51,9 +80,11 @@ if os.environ.get('FOCUSED_HANG'):
     time.sleep(float(os.environ['FOCUSED_HANG']))
 sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
 ''')
-        npx.chmod(0o700)
-        # The Go area runs `go test`; this stand-in behaves like the npx one.
-        (self.root / 'go').write_text(npx.read_text())
+        node.chmod(0o700)
+        # Keep the same stand-in under npx so the cancellation regression also
+        # reaches its listener on the old command path.
+        (self.root / 'npx').symlink_to(node)
+        (self.root / 'go').write_text(node.read_text())
         (self.root / 'go').chmod(0o700)
         self.scratch = self.root / 'scratch'
         self.scratch.mkdir()
@@ -81,7 +112,7 @@ sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
     def test_repeated_specs_and_tag(self):
         self.assertEqual(self.run_focused('--spec', 'github-first-onboarding.spec.ts',
                                          '--spec', 'host-lifetime.spec.ts', '--tag', '@focused'),
-                         [['playwright', 'test', 'tests/github-first-onboarding.spec.ts',
+                         [['node_modules/@playwright/test/cli.js', 'test', 'tests/github-first-onboarding.spec.ts',
                            'tests/host-lifetime.spec.ts', '--grep', '@focused']])
 
     def test_every_spec_validated_before_launch(self):
@@ -94,23 +125,23 @@ sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
         self.env['FOCUSED_EXIT'] = '7'
         self.assertEqual(self.run_focused('--spec', 'host-lifetime.spec.ts',
                                          '--spec', 'lab-conversation.spec.ts', status=7),
-                         [['playwright', 'test', 'tests/host-lifetime.spec.ts'],
-                          ['playwright', 'test', '--config', 'playwright.lab.config.ts',
+                         [['node_modules/@playwright/test/cli.js', 'test', 'tests/host-lifetime.spec.ts'],
+                          ['node_modules/@playwright/test/cli.js', 'test', '--config', 'playwright.lab.config.ts',
                            'tests/lab-conversation.spec.ts']])
 
     def test_lab_specs_together(self):
         self.assertEqual(self.run_focused('--lab', '--spec', 'lab-conversation.spec.ts',
                                          '--spec', 'lab-foundation.spec.ts'),
-                         [['playwright', 'test', '--config', 'playwright.lab.config.ts',
+                         [['node_modules/@playwright/test/cli.js', 'test', '--config', 'playwright.lab.config.ts',
                            'tests/lab-conversation.spec.ts', 'tests/lab-foundation.spec.ts']])
 
     def test_single_spec(self):
         self.assertEqual(self.run_focused('--spec', 'host-lifetime.spec.ts'),
-                         [['playwright', 'test', 'tests/host-lifetime.spec.ts']])
+                         [['node_modules/@playwright/test/cli.js', 'test', 'tests/host-lifetime.spec.ts']])
 
     def test_tag_only(self):
         self.assertEqual(self.run_focused('--tag', '@focused'),
-                         [['playwright', 'test', '--grep', '@focused']])
+                         [['node_modules/@playwright/test/cli.js', 'test', '--grep', '@focused']])
 
     def test_focused_jitter_default_and_overrides(self):
         for selection in (('--spec', 'host-lifetime.spec.ts'), ('--tag', '@focused')):
@@ -196,6 +227,28 @@ sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
                         os.killpg(proc.pid, signal.SIGKILL)
                     except ProcessLookupError:
                         pass
+
+    def test_browser_interrupt_reaps_listener_before_unlocking(self):
+        ready, interrupted, release = (self.root / name for name in ('ready', 'interrupted', 'release'))
+        first, _ = self.start_run('browser', {**self.env, 'FOCUSED_LISTEN': '0',
+                                              'FOCUSED_READY': str(ready),
+                                              'FOCUSED_INTERRUPTED': str(interrupted),
+                                              'FOCUSED_RELEASE': str(release)}, 'cancel')
+        self.addCleanup(release.touch)
+        self.wait_for(ready.exists)
+        port = int(ready.read_text())
+        first.terminate()
+        self.wait_for(interrupted.exists)
+        with socket.create_connection(('127.0.0.1', port), timeout=1):
+            pass  # The runner has received the cancel but still owns the listener.
+        for path in (self.env['OH_FOCUSED_LOCK'], self.env['OH_BROWSER_SUITE_LOCK']):
+            with open(path) as lock, self.assertRaises(BlockingIOError):
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        release.touch()
+        self.assertEqual(first.wait(timeout=10), 143)
+        self.env['FOCUSED_LISTEN'] = str(port)
+        second = self.run_area('browser')
+        self.assertEqual(second.returncode, 0, second.stderr)
 
     def test_scratch_root_selection_and_lease(self):
         helper = REPO / 'scripts/scratch.sh'
@@ -349,7 +402,7 @@ sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
         self.assertFalse(self.log.exists())
 
     def test_whole_suite(self):
-        self.assertEqual(self.run_focused(), [['playwright', 'test']])
+        self.assertEqual(self.run_focused(), [['node_modules/@playwright/test/cli.js', 'test']])
         observed = json.loads((self.root / 'env.json').read_text())
         self.assertIsNone(observed['OH_REPLY_DELAY_MS'])
 

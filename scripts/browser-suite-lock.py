@@ -79,6 +79,8 @@ def main():
                         help='who holds the lock, shown to waiters (default: working directory)')
     parser.add_argument('--status-fd', type=int, default=2,
                         help='descriptor for waiting messages (default: stderr)')
+    parser.add_argument('--interrupt-main', action='store_true',
+                        help='cancel with one SIGINT to the command, which owns child cleanup')
     parser.add_argument('command', nargs=argparse.REMAINDER)
     args = parser.parse_args()
     command = args.command[1:] if args.command[:1] == ['--'] else args.command
@@ -105,15 +107,23 @@ def main():
                 os.ftruncate(fd, 0)
                 os.pwrite(fd, description.encode() + b'\n', 0)
         status.close()
-        # Forward cancellation to the entire command, not just its shell, and
-        # retain the locks until that shell has reaped its tests and cleaned up.
+        # Retain locks until the command exits, including its teardown. Most
+        # commands need a signal to their whole group. Playwright instead owns
+        # detached processes (notably Vite) and tears them down on SIGINT.
         child = None
         cancelled = 0
+        interrupted = False
 
         def cancel(signum, _frame):
-            nonlocal cancelled
-            cancelled = signum
-            if child is not None:
+            nonlocal cancelled, interrupted
+            cancelled = cancelled or signum
+            if child is None:
+                return
+            if args.interrupt_main:
+                if not interrupted:
+                    interrupted = True
+                    child.send_signal(signal.SIGINT)
+            else:
                 try:
                     os.killpg(child.pid, signum)
                 except ProcessLookupError:
