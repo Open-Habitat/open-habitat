@@ -397,11 +397,6 @@ func (c *Catalog) tryResume(ctx context.Context, e resumableEntry, address strin
 		c.write.Unlock()
 		return resumeDone
 	}
-	if k.provider == Microsoft && microsoftRulePauses(c.env, address) ||
-		cloudProvider(k.provider) && cloudRulePauses(ctx, c.env, k.provider, address) {
-		c.write.Unlock()
-		return resumeWait
-	}
 	exists, err := c.has(e, address)
 	if err != nil {
 		c.write.Unlock()
@@ -413,6 +408,11 @@ func (c *Catalog) tryResume(ctx context.Context, e resumableEntry, address strin
 		c.write.Unlock()
 		c.markResume(k, 0)
 		return resumeDone
+	}
+	if k.provider == Microsoft && microsoftRulePauses(c.env, address) ||
+		cloudProvider(k.provider) && cloudRulePauses(ctx, c.env, k.provider, address) {
+		c.write.Unlock()
+		return resumeWait
 	}
 	c.relay.mu.Lock()
 	busy := !c.filesFree()

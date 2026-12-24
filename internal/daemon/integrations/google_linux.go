@@ -709,6 +709,11 @@ func (l *googleLogin) Wait(ctx context.Context) (string, error) {
 		if accounts, err := l.entry.Accounts(l.env); err != nil {
 			return "", ToolFailed
 		} else if slices.Contains(accounts, address) {
+			// Use the card's explicit reauthorization to replace a paused
+			// connection, even if the new application offers the same level.
+			if cloudRulePauses(ctx, l.env, Google, address) {
+				return "", AlreadyConnected
+			}
 			if own, known := googleOwnLevel(ctx, l.env, address); !known || own != l.level {
 				return "", AlreadyConnected
 			}

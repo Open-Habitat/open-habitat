@@ -2764,7 +2764,7 @@ function FailedStep({
           >
             <Icon name="warning" />
             <span>
-              {view.provider === "dropbox"
+              {view.provider === "dropbox" || view.provider === "google"
                 ? rules.cloud.alreadyConnected
                 : txt.alreadyConnected()}
             </span>

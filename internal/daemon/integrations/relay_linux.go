@@ -906,7 +906,14 @@ func (c *Catalog) driveLogin(ctx context.Context, e LoginEntry, a *attempt) {
 				c.write.Unlock()
 				return
 			}
-			c.forgetRefusal(key{e.Provider(), address})
+			// An earlier rule-paused choice is no longer authorized once
+			// the person explicitly leaves these files out.
+			if r, ok := fe.(resumableEntry); ok {
+				forgetInterruptedPasses(c.env, r, address)
+			}
+			k := key{e.Provider(), address}
+			c.markResume(k, 0)
+			c.forgetRefusal(k)
 			if !c.setAttempt(a, func() { a.state, a.address = "completed", address }) {
 				c.dropStale(e, a, address)
 				c.write.Unlock()
