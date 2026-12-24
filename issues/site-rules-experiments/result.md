@@ -36,7 +36,9 @@ An experiment that ends in a later release is dropped from a stored list instead
 
 ## Evidence
 
-The review is described in the result of @site-rules-sharing; it covered both. No installation was changed and no live trial has been run.
+The review is described in the result of @site-rules-sharing; it covered both. The daemon's tests now bring their own site rules, so they say the same on a machine without an installation; that is the subject of @faintly-sneaky-knee.
+
+No installation was changed and no live trial has been run.
 
 ## Decisions for later review
 
