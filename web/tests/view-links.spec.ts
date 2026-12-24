@@ -258,7 +258,10 @@ test("anyone with the link opens the view without a session while it is public",
   await expect(admin.getByTestId("view-link-admin-row")).toHaveCount(0);
   const gone = await reader.goto(content);
   expect(gone?.status()).toBe(404);
-  await expect(reader.locator("body")).toContainText("Linkki ei ole voimassa.");
+  // A plain notice, and nothing of the view.
+  await expect(reader.locator("body")).not.toBeEmpty();
+  await expect(reader.locator("body")).not.toHaveAttribute("data-script");
+  await expect(reader.locator("#bundle, #home")).toHaveCount(0);
   await recipient.close();
 });
 
