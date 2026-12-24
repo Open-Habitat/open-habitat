@@ -186,23 +186,29 @@ func TestSharedRuleHoldsAcceptedMessages(t *testing.T) {
 // that closes while it is being delivered, waits on.
 func TestSharedRuleKeepsMessagesThroughARestart(t *testing.T) {
 	f := newGuestTurnFixture(t)
-	rule := ruledBy(f.c)
+	rule := &sharingRule{}
+	rule.mode.Store("full")
+	var delivering atomic.Bool
+	var looks atomic.Int32
+	// Enqueue can launch delivery itself, so install the reader before enqueue.
+	f.c.siteRules = func() (siterules.Snapshot, error) {
+		if delivering.Load() && looks.Add(1) == 2 {
+			rule.mode.Store("off")
+		}
+		return rule.read()
+	}
 	set := func(change func()) { f.c.mu.Lock(); change(); f.c.mu.Unlock() }
 	set(func() { f.s.runActive = true })
 	if _, status, code := f.c.holdParticipantMessage(memberConv, ville, guestmessage.Send{Text: "kept"}); status != 0 {
 		t.Fatal(status, code)
 	}
-	set(func() { f.s.runActive = false })
-	// Open at the first look of the delivery, closed at the next.
-	looks := 0
-	f.c.siteRules = func() (siterules.Snapshot, error) {
-		if looks++; looks > 1 {
-			rule.mode.Store("off")
-		}
-		return rule.read()
-	}
+	set(func() {
+		// Open at the first look of the delivery, closed at the next.
+		delivering.Store(true)
+		f.s.runActive = false
+	})
 	f.deliver(t)
-	f.c.siteRules = rule.read
+	delivering.Store(false)
 	parked := func() (n int) { set(func() { n = len(f.c.guestParked[memberConv]) }); return n }
 	if len(f.seen()) != 0 || parked() != 1 {
 		t.Fatalf("closed during delivery: seen %v, parked %d", f.seen(), parked())
