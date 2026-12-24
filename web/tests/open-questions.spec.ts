@@ -204,9 +204,8 @@ for (const width of [1440, 390]) {
     await expect(
       questionPage.getByTestId("open-question-choice").first(),
     ).toHaveAttribute("data-recommended", "true");
-    await info.attach(`question-page-${width}`, {
-      body: await page.screenshot(),
-      contentType: "image/png",
+    await page.screenshot({
+      path: info.outputPath(`question-page-${width}.png`),
     });
     if (width === 1440) {
       await page.request.get("/fixture/scenario?value=pi-visual-hold");
@@ -239,9 +238,8 @@ for (const width of [1440, 390]) {
       "P27",
     );
     await expect(page.getByTestId("explain-card")).toBeInViewport();
-    await info.attach(`answer-explain-${width}`, {
-      body: await page.screenshot(),
-      contentType: "image/png",
+    await page.screenshot({
+      path: info.outputPath(`answer-explain-${width}.png`),
     });
     await questionPage
       .getByTestId("open-question-choice")
