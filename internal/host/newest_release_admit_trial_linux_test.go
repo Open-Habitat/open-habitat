@@ -32,10 +32,15 @@ func TestTrialRetentionAndPerHomeGuard(t *testing.T) {
 			{Name: "waiting", UID: 23456, GID: 23456, Home: "/home/waiting/.taskfleet", Identity: "waiting mount"},
 		},
 	}
-	s := trialSwitch{Operation: strings.Repeat("d", 32), Taskfleet: &p, Site: "/example/site.json", TargetGeneration: "/example/generations/target", Selectors: []trialSelector{}}
+	s := trialSwitch{
+		Operation: strings.Repeat("d", 32), Taskfleet: &p, Site: "/example/site.json",
+		TargetGeneration: "/example/generations/target", Selectors: []trialSelector{},
+		Pins: trialPins{Archives: []trialAssetRef{}},
+	}
 	s.Plan = s.approvalID()
 	b, err := json.Marshal(s)
 	mustSelector(t, err)
+	mustSelector(t, strictJSON(b))
 	mustSelector(t, os.WriteFile(filepath.Join(journal, s.Operation+"-trial-switch.json"), b, 0600))
 	paths, err := trialOperationPaths(journal, owner)
 	mustSelector(t, err)
