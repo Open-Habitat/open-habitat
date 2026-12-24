@@ -11,7 +11,6 @@ import (
 	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/siterules"
-	"github.com/open-habitat/open-habitat/internal/siterules/installed"
 )
 
 // The site's shared_conversations rule (ADR 0050) at the owner's daemon. The
@@ -22,7 +21,7 @@ import (
 
 func (read siteRulesReader) sharedMode() siterules.SharedMode {
 	if read == nil {
-		read = installed.Read
+		read = installedSiteRules
 	}
 	facts, err := read()
 	if errors.Is(err, core.ErrOperatorFileMissing) {

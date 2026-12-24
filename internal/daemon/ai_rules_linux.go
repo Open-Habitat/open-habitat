@@ -30,13 +30,17 @@ import (
 // moment. A paused route keeps its credential, its settings and its history;
 // only new work on it is refused, and the refusal names what may be used.
 
+// installedSiteRules is what a nil reader reads. Tests replace it, so that they
+// say the same on a machine with an installation and on one without.
+var installedSiteRules siteRulesReader = installed.Read
+
 type siteRulesReader func() (siterules.Snapshot, error)
 
 // limits reads the applied rules now. Only an installation where no rules were
 // ever published is unlimited without them.
 func (read siteRulesReader) limits() siterules.AI {
 	if read == nil {
-		read = installed.Read
+		read = installedSiteRules
 	}
 	facts, err := read()
 	if errors.Is(err, core.ErrOperatorFileMissing) {
@@ -49,7 +53,7 @@ func (read siteRulesReader) limits() siterules.AI {
 // catalog (integrations/mail_rule_linux.go).
 func (read siteRulesReader) mailAccounts() bool {
 	if read == nil {
-		read = installed.Read
+		read = installedSiteRules
 	}
 	facts, err := read()
 	if errors.Is(err, core.ErrOperatorFileMissing) {

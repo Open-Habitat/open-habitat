@@ -20,6 +20,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/daemon/integrations"
 	"github.com/open-habitat/open-habitat/internal/nativegitea"
 	"github.com/open-habitat/open-habitat/internal/nativegitea/giteafake"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/testgitenv"
 )
 
@@ -38,6 +39,9 @@ func TestMain(m *testing.M) {
 	// Use the fixtures' agent tools, never the host's selected runtime. The
 	// path tests exercise managed tool selection with synthetic runtimes.
 	agentSelectedRuntime = func() string { return "" }
+	// A site without rules, whatever is installed on this machine. A test of a
+	// rule supplies its own reader.
+	installedSiteRules = func() (siterules.Snapshot, error) { return siterules.Snapshot{}, nil }
 	os.Exit(m.Run())
 }
 

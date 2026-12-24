@@ -12,7 +12,6 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/internal/siterules"
-	"github.com/open-habitat/open-habitat/internal/siterules/installed"
 )
 
 // The site's experiments rule (ADR 0050) masks what the person turned on and
@@ -38,7 +37,7 @@ func homeRules(home string) siteRulesReader {
 
 func (read siteRulesReader) experiments() siterules.Experiments {
 	if read == nil {
-		read = installed.Read
+		read = installedSiteRules
 	}
 	facts, err := read()
 	if errors.Is(err, core.ErrOperatorFileMissing) {
