@@ -25,6 +25,7 @@ it carries. To upgrade, deliver the successor release and change only
 - **Site rules for Google and Dropbox.** Limit Google to read-only access or turn it off. For Dropbox, choose between reading the whole account, allowing changes in the app's own folder only, or turning access off. Connections outside the rule pause without a final upload. Sign-ins and local files stay, and changing a connection's access requires signing in again.
 
 - **Site rules for the browser, page reader and workspace VS Code.** Turn them off independently. The server browser can also use disposable sessions without changing ordinary sign-ins. Turning VS Code off closes its windows without removing saved files or extensions.
+- **Site rule for own machines.** Pause Habitat’s Tailscale connections without deleting saved machines or keys. Each person can still remove a machine and see how to remove the SSH key entry left on it.
 
 ### Changed
 

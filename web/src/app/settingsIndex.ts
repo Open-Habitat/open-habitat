@@ -1108,6 +1108,12 @@ export const settingsSections = [
         desc: "Salli tavallinen selainistunto, käytä kertakäyttöistä istuntoa tai poista palvelimen selain käytöstä.",
       },
       {
+        id: "rule-own-machines",
+        label: "Omat koneet",
+        kw: ["tailscale", "own machines", "ssh"],
+        desc: "Saako Habitatin Tailscale-yhteyttä käyttää omiin koneisiin.",
+      },
+      {
         id: "rule-read-page",
         label: "Sivunlukija",
         kw: ["read_page"],

@@ -12,6 +12,7 @@ const configTxt = liveText(sshConfigMachinesText);
  * Nothing here is a private key or a credential. */
 export type TailscaleState =
   | "unavailable"
+  | "site_paused"
   | "off"
   | "stopped"
   | "login"
@@ -259,6 +260,8 @@ export function seenAgo(iso: string | undefined, now = new Date()) {
 /** The person's own computers: what an action refused means for them. */
 export function ownMachinesRefusal(code: string) {
   switch (code) {
+    case "capability_off":
+      return txt.tsPaused;
     case "tailscale_unavailable":
       return txt.errors.tailscale_unavailable;
     case "user_manager_unavailable":

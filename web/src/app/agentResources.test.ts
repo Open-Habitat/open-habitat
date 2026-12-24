@@ -257,6 +257,20 @@ describe("agent resources", () => {
     expect(old.can).toBe("none");
     expect(old.pill?.full).toBe(false);
     expect(r.connections).toBe(3);
+
+    const paused = buildResources(
+      list({}),
+      [],
+      {
+        ...machines,
+        tailscale: { state: "site_paused" },
+      },
+      undefined,
+    );
+    expect(paused.sources).toHaveLength(2);
+    expect(paused.sources[0].can).toBe("none");
+    expect(paused.sources[0].verbs.every((v) => !v.yes)).toBe(true);
+    expect(paused.offers.some((offer) => offer.id === "machine")).toBe(false);
   });
 });
 

@@ -99,6 +99,7 @@ var (
 	errTailnetUnavailable = errors.New("tailscale_unavailable")
 	errUserManager        = errors.New("user_manager_unavailable")
 	errTailnetOff         = errors.New("tailscale_not_connected")
+	errTailnetPaused      = errors.New("capability_off")
 	errAccountKey         = errors.New("account_key_unusable")
 )
 
@@ -118,6 +119,7 @@ type ownMachineEnv struct {
 	userManager  func(ctx context.Context, args ...string) error
 	managerReady func() bool
 	managedUnit  func(ctx context.Context, path string, allowLegacy bool) (bool, error)
+	rules        siteRulesReader
 	now          func() time.Time
 	// comment names the account and site on the machine's line.
 	comment string
@@ -224,12 +226,13 @@ func (e ownMachineEnv) readManagedUnit(ctx context.Context, path string, allowLe
 	}
 	const service = "org.freedesktop.systemd1"
 	mgr := bus.Object(service, "/org/freedesktop/systemd1")
-	// RefUnit holds even an inactive unit loaded until this connection closes.
-	if err := mgr.CallWithContext(ctx, service+".Manager.RefUnit", 0, tailnetUnit).Err; err != nil {
+	// LoadUnit inspects disabled units too; it does not start them. RefUnit
+	// keeps the inactive unit loaded while the manager properties are read.
+	var object dbus.ObjectPath
+	if err := mgr.CallWithContext(ctx, service+".Manager.LoadUnit", 0, tailnetUnit).Store(&object); err != nil {
 		return false, err
 	}
-	var object dbus.ObjectPath
-	if err := mgr.CallWithContext(ctx, service+".Manager.GetUnit", 0, tailnetUnit).Store(&object); err != nil {
+	if err := mgr.CallWithContext(ctx, service+".Manager.RefUnit", 0, tailnetUnit).Err; err != nil {
 		return false, err
 	}
 	unit := bus.Object(service, object)
@@ -263,24 +266,40 @@ func (e ownMachineEnv) matchesManagedCommand(drops []string, commands []systemdE
 			return false
 		}
 	}
-	if len(commands) != 1 || commands[0].Path != e.tailscaled || len(commands[0].Flags) != 0 {
+	if len(commands) != 1 || len(commands[0].Flags) != 0 {
+		return false
+	}
+	cmd := commands[0]
+	if cmd.Path == installedHost && slices.Equal(cmd.Args, strings.Fields(tailnetSupervisorCommand)) {
+		return true
+	}
+	if !allowLegacy || cmd.Path != e.tailscaled {
 		return false
 	}
 	args := append([]string{e.tailscaled}, tailscaledArgs(e.socket(), filepath.Join(e.home, tailnetStateRel), filepath.Join(e.home, tailnetConfigRel, tailnetConfigName))...)
-	return slices.Equal(commands[0].Args, args) || (allowLegacy && slices.Equal(commands[0].Args, args[:len(args)-1]))
+	return slices.Equal(cmd.Args, args) || slices.Equal(cmd.Args, args[:len(args)-1])
 }
 
-// tailnetUnitText is the user unit. RuntimeDirectoryMode=0700 is what keeps
-// the LocalAPI socket the account's own.
+const tailnetSupervisorCommand = installedHost + " daemon tailnet-host"
+
+// RuntimeDirectoryMode=0700 keeps the LocalAPI socket the account's own.
 func (e ownMachineEnv) tailnetUnitText() string {
+	return tailnetUnitWithCommand(tailnetSupervisorCommand)
+}
+
+func (e ownMachineEnv) oldTailnetUnitText() string {
 	args := tailscaledArgs("%t/"+tailnetRuntimeName+"/"+tailnetSocketName, "%h/"+tailnetStateRel, "%h/"+tailnetConfigRel+"/"+tailnetConfigName)
+	return tailnetUnitWithCommand(e.tailscaled + " " + strings.Join(args, " "))
+}
+
+func tailnetUnitWithCommand(command string) string {
 	return "# Written by Open Habitat (Settings > Omat koneet): this account's own\n" +
 		"# Tailscale node. Its socket stays in the account's runtime directory and\n" +
 		"# its locked config keeps shields up. Removing the node there removes this.\n" +
 		"[Unit]\nDescription=Open Habitat: this account's Tailscale node\n\n" +
 		"[Service]\n" +
 		"Environment=TS_LOGS_DIR=%h/" + tailnetStateRel + "\n" +
-		"ExecStart=" + e.tailscaled + " " + strings.Join(args, " ") + "\n" +
+		"ExecStart=" + command + "\n" +
 		"RuntimeDirectory=" + tailnetRuntimeName + "\nRuntimeDirectoryMode=0700\n" +
 		"UMask=0077\nNoNewPrivileges=yes\nRestart=on-failure\nRestartSec=5\n\n" +
 		"[Install]\nWantedBy=default.target\n"
@@ -473,6 +492,8 @@ func (e ownMachineEnv) read(ctx context.Context) (ownMachinesView, error) {
 	view.Tailscale.State = "off"
 	if !e.available() {
 		view.Tailscale.State = "unavailable"
+	} else if !e.rules.ownMachines() {
+		view.Tailscale.State = "site_paused"
 	} else if e.unitInstalled() {
 		view.Tailscale.State = "stopped"
 		api := localAPI{e.socket()}
@@ -538,7 +559,7 @@ func (e ownMachineEnv) read(ctx context.Context) (ownMachinesView, error) {
 				mv.InTailnet, mv.Online, mv.LastSeen, mv.OS = true, p.Online, p.LastSeen, p.OS
 			}
 		}
-		if st, e := os.Lstat(e.controlPath(m.name)); e == nil && st.Mode()&os.ModeSocket != 0 {
+		if st, err := os.Lstat(e.controlPath(m.name)); view.Tailscale.State == "on" && err == nil && st.Mode()&os.ModeSocket != 0 {
 			mv.ConnectionOpen = true
 		}
 		view.Machines = append(view.Machines, mv)
@@ -847,6 +868,9 @@ func (e ownMachineEnv) ensureInclude() bool {
 // ---- The node: unit, config, start and stop ----
 
 func (e ownMachineEnv) connect(ctx context.Context) error {
+	if !e.rules.ownMachines() {
+		return errTailnetPaused
+	}
 	if !e.available() {
 		return errTailnetUnavailable
 	}
@@ -878,6 +902,9 @@ func (e ownMachineEnv) connect(ctx context.Context) error {
 	if *cfgChanged || *unitChanged {
 		verb = "restart"
 	}
+	if !e.rules.ownMachines() {
+		return errTailnetPaused
+	}
 	if err = e.userManager(ctx, "enable", tailnetUnit); err != nil {
 		return errUserManager
 	}
@@ -898,6 +925,9 @@ func (e ownMachineEnv) connect(ctx context.Context) error {
 	}
 	if st.BackendState != "NeedsLogin" {
 		return nil
+	}
+	if !e.rules.ownMachines() {
+		return errTailnetPaused
 	}
 	if _, err = api.do(ctx, http.MethodPost, "login-interactive", 4096); err != nil {
 		return err
@@ -927,10 +957,10 @@ func writeIfChanged(dir *os.File, name string, data []byte) *bool {
 	return &changed
 }
 
-// reconcileTailnetNoLogs updates only the exact old generated unit. A marker
+// reconcileTailnetUnit updates only exact predecessor units. A marker
 // preserves the need to reload and restart if the daemon exits after writing
 // the service file but before systemd applies it.
-func (e ownMachineEnv) reconcileTailnetNoLogs(ctx context.Context) error {
+func (e ownMachineEnv) reconcileTailnetUnit(ctx context.Context) error {
 	ownMachinesWriter.Lock()
 	defer ownMachinesWriter.Unlock()
 
@@ -944,11 +974,13 @@ func (e ownMachineEnv) reconcileTailnetNoLogs(ctx context.Context) error {
 		return nil
 	}
 	current := e.tailnetUnitText()
-	legacy := strings.Replace(current, " "+tailnetNoLogs+"\n", "\n", 1)
-	isLegacy := string(unit) == legacy
+	previous := e.oldTailnetUnitText()
+	legacy := strings.Replace(previous, " "+tailnetNoLogs+"\n", "\n", 1)
+	predecessor := func(b []byte) bool { return string(b) == previous || string(b) == legacy }
+	isLegacy := predecessor(unit)
 	if !isLegacy {
 		mark, _, err := readKeyFile(dir, tailnetReloadMark, 65536)
-		if string(unit) != current || err != nil || string(mark) != legacy {
+		if string(unit) != current || err != nil || !predecessor(mark) {
 			return nil
 		}
 	}
@@ -1437,6 +1469,7 @@ func OwnMachinesHandlerWithFixture(cfg transport.Config, trusted func(*http.Requ
 	env.userManager = f.UserManager
 	env.managerReady = func() bool { return true }
 	env.comment = f.Comment
+	env.rules = homeRules(cfg.Home)
 	return ownMachinesHandler(cfg, trusted, env)
 }
 
@@ -1505,9 +1538,16 @@ func ownMachinesHandler(cfg transport.Config, trusted func(*http.Request) bool, 
 // act performs one request and puts its own result into reply. It returns a
 // status and fixed code when it refuses.
 func (e ownMachineEnv) act(ctx context.Context, req ownMachinesRequest, reply map[string]any) (int, string) {
+	// Files and SSH config cleanup stay available, but a stale client must
+	// not obtain a new grant, use the node, or finish a managed login.
+	if req.Action != "remove" && !strings.HasPrefix(req.Action, "config_") && !e.rules.ownMachines() {
+		return 409, "capability_off"
+	}
 	switch req.Action {
 	case "connect":
 		switch err := e.connect(ctx); {
+		case errors.Is(err, errTailnetPaused):
+			return 409, "capability_off"
 		case errors.Is(err, errTailnetUnavailable):
 			return 409, "tailscale_unavailable"
 		case errors.Is(err, errUserManager):
@@ -1531,6 +1571,9 @@ func (e ownMachineEnv) act(ctx context.Context, req ownMachinesRequest, reply ma
 	}
 	// Removing a machine is local; everything else needs the node.
 	if view.Tailscale.Node == nil && req.Action != "remove" {
+		if view.Tailscale.State == "site_paused" {
+			return 409, "capability_off"
+		}
 		return 409, "tailscale_not_connected"
 	}
 	saved := map[string]machineView{}
@@ -1596,6 +1639,9 @@ func (e ownMachineEnv) act(ctx context.Context, req ownMachinesRequest, reply ma
 		target.expires = req.Expires
 		if req.Action == "extend" {
 			hostKeyLine = ""
+		}
+		if !e.rules.ownMachines() {
+			return 409, "capability_off"
 		}
 		e.closeControl(ctx, target.name)
 		if err := e.writeMachine(target, hostKeyLine); err != nil {

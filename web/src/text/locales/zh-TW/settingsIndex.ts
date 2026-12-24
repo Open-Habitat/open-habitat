@@ -580,6 +580,10 @@ export default settingsIndexLocale("zh-TW", {
         label: "伺服器瀏覽器",
         desc: "允許一般瀏覽器工作階段、使用不儲存的工作階段，或停用伺服器瀏覽器。",
       },
+      "rule-own-machines": {
+        label: "自己的電腦",
+        desc: "是否允許透過 Habitat 的 Tailscale 連線存取自己的電腦。",
+      },
       "rule-read-page": {
         label: "網頁閱讀器",
         desc: "代理是否能使用獨立的網頁閱讀工具。",

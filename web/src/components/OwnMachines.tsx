@@ -216,6 +216,7 @@ function TailscaleCard({
   const ts = data.tailscale;
   const pill: Record<string, Tone> = {
     unavailable: "neutral",
+    site_paused: "warning",
     off: "neutral",
     stopped: "warning",
     login: "info",
@@ -252,6 +253,21 @@ function TailscaleCard({
         <p className="om-blk om-note" data-testid="own-machines-unavailable">
           {txt.tsUnavailable}
         </p>
+      )}
+      {ts.state === "site_paused" && (
+        <div className="om-blk">
+          <p className="om-note" data-testid="own-machines-site-paused">
+            {txt.tsPaused}
+          </p>
+          {data.machines.length === 0 && (
+            <details className="om-more" data-testid="own-machine-cut">
+              <summary>{txt.howToCut}</summary>
+              <p className="s-desc">{txt.removeLine}</p>
+              <RemoveCommands data={data} onCopy={actions.copy} />
+              <RemoveCommands data={data} os="windows" onCopy={actions.copy} />
+            </details>
+          )}
+        </div>
       )}
       {ts.state === "stopped" && (
         <div className="om-blk">
@@ -366,10 +382,11 @@ function MachineCard({
   setConfirming: (v: string) => void;
   busy: boolean;
 }) {
+  const paused = data.tailscale.state === "site_paused";
   const state = machineState(machine, check?.result);
   const sshUnanswered = machine.online && check?.result === "no_ssh";
-  const label = txt.pill[state];
-  const tone = machineTone[state];
+  const label = paused ? txt.tsPill.site_paused : txt.pill[state];
+  const tone = paused ? "warning" : machineTone[state];
   const os = osFamily(machine.os);
   const mac = os === "mac";
   const node = data.tailscale.node?.name ?? txt.habitatDevice;
@@ -380,7 +397,7 @@ function MachineCard({
       className="s-card om-card om-machine"
       data-testid="own-machine"
       data-machine={machine.name}
-      data-state={state}
+      data-state={paused ? "site_paused" : state}
     >
       <div className="om-head">
         <span className="om-mark">
@@ -418,7 +435,7 @@ function MachineCard({
             {txt.changed()}
           </p>
         )}
-        {state === "asleep" && (
+        {!paused && state === "asleep" && (
           <ServiceFailureRow
             data-testid="own-machine-asleep"
             status="info"
@@ -430,7 +447,7 @@ function MachineCard({
             detail={sshUnanswered ? undefined : txt.asleep}
           />
         )}
-        {state === "gone" && (
+        {!paused && state === "gone" && (
           <p className="om-note" data-testid="own-machine-gone">
             {txt.gone(machine.name)}
           </p>
@@ -453,16 +470,20 @@ function MachineCard({
               {data.account_key?.fingerprint}
             </span>
           </dd>
-          <dt>{txt.inTailscale}</dt>
-          <dd>
-            {machine.online
-              ? txt.present
-              : machine.in_tailnet
-                ? txt.lastSeen(seenAgo(machine.last_seen))
-                : txt.offline}
-          </dd>
-          <dt>{txt.forAgent}</dt>
-          <dd className="om-mono">ssh {machine.name}</dd>
+          {!paused && (
+            <>
+              <dt>{txt.inTailscale}</dt>
+              <dd>
+                {machine.online
+                  ? txt.present
+                  : machine.in_tailnet
+                    ? txt.lastSeen(seenAgo(machine.last_seen))
+                    : txt.offline}
+              </dd>
+              <dt>{txt.forAgent}</dt>
+              <dd className="om-mono">ssh {machine.name}</dd>
+            </>
+          )}
         </dl>
         <details className="om-more">
           <summary>{txt.whatItGives}</summary>
@@ -474,7 +495,11 @@ function MachineCard({
             mac={mac}
           />
         </details>
-        <details className="om-more" data-testid="own-machine-cut">
+        <details
+          className="om-more"
+          data-testid="own-machine-cut"
+          open={paused || undefined}
+        >
           <summary>{txt.howToCut}</summary>
           <p className="s-desc">{txt.removeLine}</p>
           <RemoveCommands data={data} os={machine.os} onCopy={actions.copy} />
@@ -514,30 +539,36 @@ function MachineCard({
         </div>
       ) : (
         <div className="om-blk om-btns">
-          <ControlButton
-            data-testid="own-machine-check"
-            size="row"
-            variant="secondary"
-            isPending={checking}
-            isDisabled={data.tailscale.state !== "on"}
-            onPress={() => actions.recheck(machine.name)}
-          >
-            <Icon name="refresh" />
-            {txt.check}
-          </ControlButton>
-          <ControlButton
-            data-testid="own-machine-renew"
-            size="row"
-            variant={
-              state === "expired" || state === "revoked"
-                ? "primary"
-                : "secondary"
-            }
-            isDisabled={data.tailscale.state !== "on" || state === "changed"}
-            onPress={() => actions.renew(machine.name)}
-          >
-            {state === "revoked" ? txt.reconnect : txt.renew}
-          </ControlButton>
+          {!paused && (
+            <>
+              <ControlButton
+                data-testid="own-machine-check"
+                size="row"
+                variant="secondary"
+                isPending={checking}
+                isDisabled={data.tailscale.state !== "on"}
+                onPress={() => actions.recheck(machine.name)}
+              >
+                <Icon name="refresh" />
+                {txt.check}
+              </ControlButton>
+              <ControlButton
+                data-testid="own-machine-renew"
+                size="row"
+                variant={
+                  state === "expired" || state === "revoked"
+                    ? "primary"
+                    : "secondary"
+                }
+                isDisabled={
+                  data.tailscale.state !== "on" || state === "changed"
+                }
+                onPress={() => actions.renew(machine.name)}
+              >
+                {state === "revoked" ? txt.reconnect : txt.renew}
+              </ControlButton>
+            </>
+          )}
           <ControlButton
             data-testid="own-machine-remove"
             size="row"
@@ -665,17 +696,21 @@ export function OwnMachinesPage({
         <Surface pad="none" divided className="s-card om-card">
           <div className="om-blk om-btns">
             {none && <span className="om-muted">{txt.none}</span>}
-            <ControlButton
-              data-testid="own-machines-add"
-              size="row"
-              variant={data.machines.length === 0 ? "primary" : "secondary"}
-              isDisabled={ts === "unavailable"}
-              onPress={actions.addMachine}
-            >
-              <Icon name="plus" />
-              {data.machines.length === 0 ? txt.add : txt.addAnother}
-            </ControlButton>
-            {none && <span className="s-desc">{txt.addTime}</span>}
+            {ts !== "site_paused" && (
+              <ControlButton
+                data-testid="own-machines-add"
+                size="row"
+                variant={data.machines.length === 0 ? "primary" : "secondary"}
+                isDisabled={ts === "unavailable"}
+                onPress={actions.addMachine}
+              >
+                <Icon name="plus" />
+                {data.machines.length === 0 ? txt.add : txt.addAnother}
+              </ControlButton>
+            )}
+            {none && ts !== "site_paused" && (
+              <span className="s-desc">{txt.addTime}</span>
+            )}
           </div>
         </Surface>
       </div>

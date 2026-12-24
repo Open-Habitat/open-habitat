@@ -47,6 +47,7 @@ const ruleRows = {
   editor: "rule-vscode",
   server_browser: "rule-server-browser",
   read_page: "rule-read-page",
+  own_machines: "rule-own-machines",
   scheduled_runs: "rule-schedules",
   public_links: "rule-links",
   "file_offers.max_bytes": "rule-files",
@@ -75,6 +76,7 @@ const groups: readonly {
       "microsoft.max_level",
       "google.max_level",
       "dropbox.max_level",
+      "own_machines",
       "server_browser",
       "editor",
       "editor.extensions",
@@ -250,6 +252,8 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
           : t.consequences.browserRestart;
       case "read_page":
         return t.consequences.pageReader;
+      case "own_machines":
+        return t.consequences.ownMachines;
       case "editor":
         return t.consequences.stopEditor;
       case "editor.extensions":

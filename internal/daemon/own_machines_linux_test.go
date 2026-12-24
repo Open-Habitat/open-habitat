@@ -59,6 +59,7 @@ func newMachinesFixture(t *testing.T) *machinesFixture {
 	f.env = ownMachineEnv{
 		home: f.home, username: "alice", uid: os.Geteuid(), runtimeDir: f.runtime,
 		tailscale: filepath.Join(bin, "tailscale"), tailscaled: filepath.Join(bin, "tailscaled"), ssh: ssh,
+		rules:   noSiteRules,
 		keys:    keyTools{sshKeygen: "/usr/bin/ssh-keygen", ageKeygen: "/nonexistent"},
 		now:     func() time.Time { return time.Date(2026, 10, 29, 12, 0, 0, 0, time.Local) },
 		comment: "habitat:alice@habitat.example.org", managerReady: func() bool { return true },
@@ -157,7 +158,7 @@ func TestOwnMachinesUnitAndConfig(t *testing.T) {
 	env := ownMachineEnv{tailscaled: "/opt/x/tailscaled", username: "Alice"}
 	unit := env.tailnetUnitText()
 	for _, want := range []string{
-		"\nExecStart=/opt/x/tailscaled --tun=userspace-networking --socket=%t/habitat-tailscale/ts.sock --statedir=%h/.local/state/habitat-tailscale --port=0 --config=%h/.config/habitat-tailscale/tailscaled.json --no-logs-no-support\n",
+		"\nExecStart=/opt/open-habitat/current/open-habitat daemon tailnet-host\n",
 		"\nRuntimeDirectory=habitat-tailscale\n", "\nRuntimeDirectoryMode=0700\n", "\nNoNewPrivileges=yes\n", "\nEnvironment=TS_LOGS_DIR=%h/.local/state/habitat-tailscale\n",
 	} {
 		if !strings.Contains(unit, want) {
@@ -209,8 +210,9 @@ func TestOwnMachinesManagedUnitReadback(t *testing.T) {
 	env := ownMachineEnv{home: "/home/agent", runtimeDir: "/run/user/1000", tailscaled: "/opt/bin/tailscaled"}
 	const generic = "/home/agent/.config/systemd/user/service.d/10-policy.conf"
 	legacy := []string{"/opt/bin/tailscaled", "--tun=userspace-networking", "--socket=/run/user/1000/habitat-tailscale/ts.sock", "--statedir=/home/agent/.local/state/habitat-tailscale", "--port=0", "--config=/home/agent/.config/habitat-tailscale/tailscaled.json"}
-	current := append(slices.Clone(legacy), "--no-logs-no-support")
-	merged := append(slices.Clone(current[:5]), current[5]+" "+current[6])
+	previous := append(slices.Clone(legacy), "--no-logs-no-support")
+	current := strings.Fields(tailnetSupervisorCommand)
+	merged := append(slices.Clone(previous[:5]), previous[5]+" "+previous[6])
 	for _, tc := range []struct {
 		name, drop        string
 		args, flags       []string
@@ -218,15 +220,17 @@ func TestOwnMachinesManagedUnitReadback(t *testing.T) {
 	}{
 		{"current", "", current, nil, false, true},
 		{"legacy with service-wide default", generic, legacy, nil, true, true},
+		{"previous", "", previous, nil, true, true},
+		{"previous after reload", "", previous, nil, false, false},
 		{"legacy after reload", "", legacy, nil, false, false},
 		{"specific override", "/home/agent/.config/systemd/user/habitat-tailscale.service.d/override.conf", current, nil, false, false},
-		{"merged arguments", generic, merged, nil, false, false},
+		{"merged arguments", generic, merged, nil, true, false},
 		{"literal semicolon", generic, append(slices.Clone(current), " ; ", "--verbose=2"), nil, false, false},
 		{"execution modifier", generic, current, []string{"ignore-failure"}, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// ExecStartEx wire shape after godbus decodes the D-Bus variant.
-			wire := [][]any{{legacy[0], tc.args, tc.flags, uint64(0), uint64(0), uint64(0), uint64(0), uint32(0), int32(0), int32(0)}}
+			wire := [][]any{{tc.args[0], tc.args, tc.flags, uint64(0), uint64(0), uint64(0), uint64(0), uint32(0), int32(0), int32(0)}}
 			var commands []systemdExecStart
 			if err := dbus.Store([]any{wire}, &commands); err != nil {
 				t.Fatal(err)
@@ -242,12 +246,13 @@ func TestOwnMachinesManagedUnitReadback(t *testing.T) {
 	}
 }
 
-func TestOwnMachinesReconcileNoLogs(t *testing.T) {
+func TestOwnMachinesReconcileUnit(t *testing.T) {
 	for _, tc := range []struct {
 		name, unit, failCommand string
 		shadowed, update        bool
 	}{
 		{name: "legacy", unit: oldManagedTailnetUnit, update: true},
+		{name: "previous", unit: strings.Replace(oldManagedTailnetUnit, "tailscaled.json\n", "tailscaled.json --no-logs-no-support\n", 1), update: true},
 		{name: "reload interrupted", unit: oldManagedTailnetUnit, failCommand: "daemon-reload", update: true},
 		{name: "restart interrupted", unit: oldManagedTailnetUnit, failCommand: "try-restart", update: true},
 		{name: "no unit"},
@@ -290,19 +295,19 @@ func TestOwnMachinesReconcileNoLogs(t *testing.T) {
 					return nil
 				},
 			}
-			if err := env.reconcileTailnetNoLogs(t.Context()); (err != nil) != (fail != "") {
+			if err := env.reconcileTailnetUnit(t.Context()); (err != nil) != (fail != "") {
 				t.Fatalf("reconcile: %v", err)
 			}
 			if fail != "" {
 				fail = ""
 				calls = nil
-				if err := env.reconcileTailnetNoLogs(t.Context()); err != nil {
+				if err := env.reconcileTailnetUnit(t.Context()); err != nil {
 					t.Fatal(err)
 				}
 			}
 			wantUnit, wantCalls := tc.unit, ""
 			if tc.update {
-				wantUnit = strings.Replace(tc.unit, "tailscaled.json\n", "tailscaled.json --no-logs-no-support\n", 1)
+				wantUnit = env.tailnetUnitText()
 				// try-restart is conditional in systemd; neither starts nor
 				// enables an inactive node, even if it is enabled at login.
 				wantCalls = "daemon-reload;try-restart habitat-tailscale.service"
@@ -317,7 +322,7 @@ func TestOwnMachinesReconcileNoLogs(t *testing.T) {
 				t.Fatalf("state: %q, %v", got, err)
 			}
 			calls = nil
-			if err := env.reconcileTailnetNoLogs(t.Context()); err != nil || len(calls) != 0 {
+			if err := env.reconcileTailnetUnit(t.Context()); err != nil || len(calls) != 0 {
 				t.Fatalf("repeat: calls %v, err %v", calls, err)
 			}
 		})
@@ -342,7 +347,7 @@ func TestOwnMachinesGuidedFlow(t *testing.T) {
 		t.Fatalf("connect: %v", reply)
 	}
 	unit, err := os.ReadFile(filepath.Join(f.home, ".config/systemd/user", tailnetUnit))
-	if err != nil || !strings.Contains(string(unit), "ExecStart="+f.env.tailscaled+" ") {
+	if err != nil || !strings.Contains(string(unit), "ExecStart="+tailnetSupervisorCommand+"\n") {
 		t.Fatalf("unit: %v %s", err, unit)
 	}
 	if strings.Join(f.manager, ";") != "daemon-reload;enable habitat-tailscale.service;restart habitat-tailscale.service" {

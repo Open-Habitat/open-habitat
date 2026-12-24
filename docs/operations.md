@@ -2711,8 +2711,16 @@ is unavailable; local journal output remains available. When the upgraded
 Habitat daemon starts for an account, it updates the unmodified managed unit
 and restarts the node only if it is running. This can briefly interrupt SSH;
 node state and boot enablement are unchanged. Independent or overridden units
-are not migrated. If the daemon logs `tailnet_no_logs_reconcile`, fix the user
-manager or unit write failure and restart the account's Habitat daemon to retry.
+are not migrated. The daemon retries failed migrations; repeated
+`tailnet_unit_reconcile` events mean the user manager or the unit needs attention.
+An old managed unit can still run until its account's Habitat daemon first starts after upgrading.
+
+The `own_machines` rule (on by default) pauses the Habitat-managed node and
+its SSH connections, not the person's independently managed Tailscale. The
+node can only resume automatically if its user unit is enabled. Off does not
+remove keys, state or saved machines; the person can still remove a saved
+machine and see the command to remove the matching SSH key entry on the remote
+machine.
 
 What an administrator must know and tell people: **root on this server can
 use a person's grant.** The account's SSH key and the node's key are files in

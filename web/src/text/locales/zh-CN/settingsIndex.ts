@@ -580,6 +580,10 @@ export default settingsIndexLocale("zh-CN", {
         label: "服务器浏览器",
         desc: "允许普通浏览器会话、使用不保存的会话，或关闭服务器浏览器。",
       },
+      "rule-own-machines": {
+        label: "自己的电脑",
+        desc: "是否允许通过 Habitat 的 Tailscale 连接访问自己的电脑。",
+      },
       "rule-read-page": {
         label: "网页阅读器",
         desc: "智能体能否使用独立的网页阅读工具。",

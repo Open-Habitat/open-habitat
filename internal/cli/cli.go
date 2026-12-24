@@ -126,6 +126,18 @@ func Run(args []string, stdout, stderr io.Writer) int {
 			}
 			out, err = doctorCommand(rest[1:])
 		case "gateway", "daemon":
+			if rest[0] == "daemon" && len(rest) >= 2 && rest[1] == "tailnet-host" {
+				if len(rest) != 2 {
+					err = usage("tailnet-host takes no arguments")
+					break
+				}
+				ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+				if runErr := daemon.RunManagedTailnet(ctx, stderr); runErr != nil {
+					err = system("tailnet_failed", "the managed Tailscale node could not run")
+				}
+				stop()
+				break
+			}
 			if rest[0] == "daemon" && len(rest) >= 2 && rest[1] == "browser-host" {
 				out, err = browserHostCommand(rest[2:], stderr)
 				break

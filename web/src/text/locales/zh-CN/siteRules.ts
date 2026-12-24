@@ -111,6 +111,8 @@ export default locale("zh-CN", siteRulesText, {
       "用户自己的API密钥将暂停使用，也无法添加新的密钥。订阅和本站提供的密钥仍可使用。不会删除任何密钥。",
     mail: "IMAP、CalDAV和CardDAV账号（包括iCloud）将暂停使用，也无法连接新账号。Habitat不再向智能体提供这些账号的信息。账号和密码都会保留，用户可以移除自己的账号。已经知道相关命令的智能体仍可在Shell中执行该命令。",
     editor: "更改在下次启动VS Code时生效。已安装的扩展不会被移除。",
+    ownMachines:
+      "Habitat 的 Tailscale 连接将断开。已保存的电脑和密钥会保留。远程电脑上的 SSH 密钥条目不会被删除。每个人都可以在自己的电脑设置中找到删除命令。",
     stopEditor:
       "已打开的VS Code窗口将关闭。请先保存未保存的更改。文件和已安装的扩展会保留。",
     pageReader:

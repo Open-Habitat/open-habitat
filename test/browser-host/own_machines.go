@@ -105,10 +105,14 @@ Host *
 `
 
 // fixture serves /fixture/own-machines?do=approve|machine|hostkey|open|close|
-// ssh-config|config-host for alice.
+// ssh-config|config-host for a fixture account (Alice by default).
 func ownMachinesFixture(w http.ResponseWriter, r *http.Request) {
-	h := ownMachineHosts["alice"]
 	q := r.URL.Query()
+	user := q.Get("user")
+	if user == "" {
+		user = "alice"
+	}
+	h := ownMachineHosts[user]
 	if h == nil {
 		http.Error(w, "fixture failed", 400)
 		return

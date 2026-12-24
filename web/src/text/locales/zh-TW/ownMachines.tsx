@@ -46,6 +46,7 @@ export default locale("zh-TW", ownMachinesText, {
     "如果你的使用者是系統管理員，請在以系統管理員身分開啟的PowerShell中執行：",
   tsPill: {
     unavailable: "無法使用",
+    site_paused: "管理員已暫停",
     off: "未連線",
     stopped: "已停止",
     login: "等待登入",
@@ -57,6 +58,8 @@ export default locale("zh-TW", ownMachinesText, {
   tsDesc: "Habitat與你自己網路的連線",
   tsUnavailable:
     "此伺服器尚未提供Tailscale。它由伺服器管理員啟用，你不需要安裝任何東西。",
+  tsPaused:
+    "管理員已暫停 Habitat 的 Tailscale 連線。已儲存的電腦仍列在這裡。SSH 金鑰項目不會被移除；可在各台電腦的詳細資料中找到移除指令。",
   tsStopped: "Habitat的Tailscale裝置已在你的帳號中，但目前沒有執行。",
   start: "啟動",
   tsPending: "Tailscale登入正在進行中。",

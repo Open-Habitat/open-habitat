@@ -458,6 +458,99 @@ for (const width of [1440, 390]) {
         await expect(account.locator('[data-state="ok"]')).toBeVisible();
       });
 
+      test("own machines show the remote grant warning and allow cleanup while paused", async ({
+        page,
+        browser,
+      }, info) => {
+        await login(page);
+        await selectExperiment(page);
+        const context = await browser.newContext({
+          baseURL: labOrigin,
+          ignoreHTTPSErrors: true,
+          viewport: { width, height: 900 },
+          locale,
+        });
+        const bob = await context.newPage();
+        try {
+          await login(bob, "Bob");
+          const headers = await csrfHeaders(bob);
+          const action = (data: object) =>
+            bob.request.post("/api/v1/own-machines", { headers, data });
+          expect((await action({ action: "connect" })).ok()).toBe(true);
+          for (const command of [
+            "do=approve",
+            "do=machine&address=100.88.14.53&mode=ok",
+          ]) {
+            expect(
+              (
+                await bob.request.get(
+                  `/fixture/own-machines?user=bob&${command}`,
+                )
+              ).status(),
+            ).toBe(204);
+          }
+          const target = { peer: "alice-macbook", user: "demo" };
+          expect(
+            (await action({ action: "grant", ...target, days: 0 })).ok(),
+          ).toBe(true);
+          const { check } = await (
+            await action({ action: "check", ...target })
+          ).json();
+          expect(check.result).toBe("ok");
+          const saved = await action({
+            action: "save",
+            ...target,
+            expires: "",
+            host_key: check.host_key,
+          });
+          expect(saved.ok()).toBe(true);
+          await bob.goto("/settings/machines");
+          const machine = bob.getByTestId("own-machine");
+          await expect(machine).toBeVisible();
+          await expect(bob.getByTestId("own-machines-add")).toBeVisible();
+          await page.goto("/settings/rules");
+          const rule = page.getByTestId("rule-own-machines");
+          await rule.getByTestId("segment-false").click();
+          await expect(rule.getByTestId("rule-preview")).toContainText(
+            locale === "fi-FI"
+              ? "SSH-avainrivi ei poistu"
+              : "SSH key entry on each remote machine is not removed",
+          );
+          await rule.getByTestId("rule-save").click();
+          await expect(rule.getByTestId("rule-reset")).toBeVisible();
+          const refused = await action({ action: "connect" });
+          expect(refused.status()).toBe(409);
+          expect((await refused.json()).error.code).toBe("capability_off");
+          await bob.reload();
+          await expect(
+            bob.getByTestId("own-machines-site-paused"),
+          ).toBeVisible();
+          await expect(bob.getByTestId("own-machines-add")).toHaveCount(0);
+          await expect(machine).toHaveAttribute("data-state", "site_paused");
+          await expect(
+            machine.getByTestId("own-machine-cut").locator("code"),
+          ).toContainText("authorized_keys");
+          if (process.env.OH_VISUAL_CAPTURE === "1")
+            await bob.screenshot({
+              path: info.outputPath("machine-paused.png"),
+            });
+          await machine.getByTestId("own-machine-remove").click();
+          await bob.getByTestId("own-machine-remove-yes").click();
+          await expect(machine).toHaveCount(0);
+          await expect(
+            bob.getByTestId("own-machine-removed").locator("code"),
+          ).toContainText("authorized_keys");
+          await rule.getByTestId("rule-reset").click();
+          await rule.getByTestId("rule-save").click();
+          await expect(rule.getByTestId("rule-reset")).toHaveCount(0);
+          await bob.reload();
+          await expect(bob.getByTestId("own-machines-add")).toBeVisible();
+          await expect(machine).toHaveCount(0);
+        } finally {
+          await context.close();
+        }
+      });
+
       test("Microsoft shows the full ladder, previews a pause and restores Full", async ({
         page,
       }) => {

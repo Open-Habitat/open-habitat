@@ -32,7 +32,7 @@
       "properties": {
         "state": {
           "description": "unavailable: this server ships no Tailscale; off: no node on the account; stopped: the node's unit exists but does not answer; login: waiting for the person's Tailscale login; approval: waiting for the tailnet's administrator; starting; on.",
-          "enum": ["unavailable", "off", "stopped", "login", "approval", "starting", "on"]
+          "enum": ["unavailable", "site_paused", "off", "stopped", "login", "approval", "starting", "on"]
         },
         "auth_url": {"description": "Tailscale's own login page for this node, only while it waits for a login.", "type": "string", "pattern": "^https://login\\.tailscale\\.com/a/[^\\s?#]{1,280}$"},
         "node": {"$ref": "#/$defs/node"}

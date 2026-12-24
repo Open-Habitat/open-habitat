@@ -154,11 +154,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 		serialUsage(antigravitySubscription, antigravityUsage(cfg.Home))))
 	ownMachines := newOwnMachineEnv(cfg)
 	mux.Handle(OwnMachinesPath, ownMachinesHandler(cfg, server.TrustedPeer, ownMachines))
-	go func() {
-		if err := ownMachines.reconcileTailnetNoLogs(ctx); err != nil && ctx.Err() == nil {
-			diagnostic.New(os.Stderr, "daemon").Warn("tailnet_no_logs_reconcile", "outcome", "failed")
-		}
-	}()
+	go ownMachines.migrateTailnet(ctx, diagnostic.New(os.Stderr, "daemon"))
 	mux.Handle(FirstRoutePath, FirstRouteHandler(cfg, server.TrustedPeer))
 	mux.Handle(ActiveDevicePath, ActiveDeviceHandler(cfg, server.TrustedPeer))
 	mux.Handle(AgentInstructionsPath, AgentInstructionsHandler(cfg, server.TrustedPeer))

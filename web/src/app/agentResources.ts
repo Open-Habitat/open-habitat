@@ -24,6 +24,7 @@ import {
   syncedTime,
 } from "./integrations";
 import { LazyAjv } from "./lazyAjv";
+import { ownMachinesText } from "../text/ownMachines";
 import { machineState, type OwnMachines } from "./ownMachines";
 import { readJSON as bounded } from "./readJSON";
 import { settingsHref } from "./settingsRoute";
@@ -36,6 +37,7 @@ import { settingsHref } from "./settingsRoute";
 // its settings.
 
 const txt = liveText(agentResourcesText);
+const machineText = liveText(ownMachinesText);
 
 const ajv = new LazyAjv({ strict: false, addFormats: true });
 ajv.addSchema(listSchema);
@@ -593,6 +595,7 @@ function dateOf(iso: string) {
 }
 
 function machineSources(machines: OwnMachines): Source[] {
+  const paused = machines.tailscale?.state === "site_paused";
   return machines.machines.map((m) => {
     const state = machineState(m);
     const ended = state === "expired" || m.expired;
@@ -609,21 +612,23 @@ function machineSources(machines: OwnMachines): Source[] {
       who: m.user,
       place: m.os,
       pill: {
-        text: ended
-          ? txt.pill.ended(ends)
-          : ends
-            ? txt.pill.ends(ends)
-            : txt.pill.noEnd,
-        full: !ended,
+        text: paused
+          ? machineText.tsPill.site_paused
+          : ended
+            ? txt.pill.ended(ends)
+            : ends
+              ? txt.pill.ends(ends)
+              : txt.pill.noEnd,
+        full: !paused && !ended,
       },
-      can: ended ? ("none" as const) : ("change" as const),
+      can: paused || ended ? ("none" as const) : ("change" as const),
       settings: {
         label: txt.machineSettings,
         href: settingsHref("omatkoneet", "own-machines"),
       },
       scope: [],
       hidden:
-        mac && !ended
+        mac && !ended && !paused
           ? [
               {
                 id: "mac",
@@ -632,20 +637,24 @@ function machineSources(machines: OwnMachines): Source[] {
               },
             ]
           : [],
-      verbs: ended
-        ? [{ label: v.machineEnded, yes: false, note: v.machineEndedNote }]
-        : [
-            { label: v.machine(m.user), yes: true, note: v.machineNote },
-            { label: v.admin, yes: true, cannotBlock: true },
-          ],
+      verbs: paused
+        ? [{ label: v.machine(m.user), yes: false, note: machineText.tsPaused }]
+        : ended
+          ? [{ label: v.machineEnded, yes: false, note: v.machineEndedNote }]
+          : [
+              { label: v.machine(m.user), yes: true, note: v.machineNote },
+              { label: v.admin, yes: true, cannotBlock: true },
+            ],
       facts: [
         {
           label: txt.machine.state,
-          value: ended
-            ? txt.machine.expired
-            : m.online
-              ? txt.machine.active
-              : txt.machine.asleep,
+          value: paused
+            ? machineText.tsPill.site_paused
+            : ended
+              ? txt.machine.expired
+              : m.online
+                ? txt.machine.active
+                : txt.machine.asleep,
         },
         { label: txt.machine.user, value: m.user, mono: true },
         ...(m.os ? [{ label: txt.machine.os, value: m.os }] : []),
@@ -786,16 +795,17 @@ export function buildResources(
       kinds: ["code"],
       href: settingsHref("koodipalvelut", "github"),
     });
-  offers.push({
-    id: "machine",
-    mark: "+",
-    tone: 0,
-    name: txt.offers.machineName,
-    what: { machines: txt.offers.machineWhat },
-    kinds: ["machines"],
-    href: settingsHref("omatkoneet", "own-machines"),
-    add: true,
-  });
+  if (machines?.tailscale?.state !== "site_paused")
+    offers.push({
+      id: "machine",
+      mark: "+",
+      tone: 0,
+      name: txt.offers.machineName,
+      what: { machines: txt.offers.machineWhat },
+      kinds: ["machines"],
+      href: settingsHref("omatkoneet", "own-machines"),
+      add: true,
+    });
   // By kind in the list's order, each kind's sources in the accounts' order.
   const order = (k: Kind) => kinds.findIndex((x) => x.id === k);
   sources.sort((a, b) => order(a.kind) - order(b.kind));

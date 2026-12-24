@@ -56,6 +56,7 @@ const fi = {
     "Jos käyttäjäsi on järjestelmänvalvoja, PowerShellissä, joka on avattu järjestelmänvalvojana:",
   tsPill: {
     unavailable: "Ei saatavilla",
+    site_paused: "Ylläpitäjän tauolla",
     off: "Ei yhdistetty",
     stopped: "Pysähtynyt",
     login: "Odottaa kirjautumista",
@@ -67,6 +68,8 @@ const fi = {
   tsDesc: "Habitatin yhteys omaan verkkoosi",
   tsUnavailable:
     "Tämä palvelin ei vielä tarjoa Tailscalea. Palvelimen ylläpitäjä ottaa sen käyttöön; sinun ei tarvitse asentaa mitään.",
+  tsPaused:
+    "Ylläpitäjä on laittanut Habitatin Tailscale-yhteyden tauolle. Koneesi säilyvät. Niiden SSH-avainrivit eivät poistu: löydät poistokomennon kunkin koneen tiedoista.",
   tsStopped:
     "Habitatin Tailscale-laite on tililläsi, mutta se ei ole käynnissä.",
   start: "Käynnistä",
@@ -422,6 +425,7 @@ export const ownMachinesText = catalog(fi, {
     "If your user is an administrator, in PowerShell opened as administrator:",
   tsPill: {
     unavailable: "Unavailable",
+    site_paused: "Paused by administrator",
     off: "Not connected",
     stopped: "Stopped",
     login: "Waiting for sign-in",
@@ -433,8 +437,10 @@ export const ownMachinesText = catalog(fi, {
   tsDesc: "Habitat's connection to your own network",
   tsUnavailable:
     "This server does not offer Tailscale yet. The server's administrator turns it on; you need not install anything.",
+  tsPaused:
+    "The administrator has paused Habitat’s Tailscale connection. Your saved machines stay listed. Their SSH key entries are not removed: find the removal command in each machine’s details.",
   tsStopped:
-    "Habitat's Tailscale device is on your account, but it is not running.",
+    "Habitat’s Tailscale device is on your account, but it is not running.",
   start: "Start",
   tsPending: "Signing in to Tailscale is under way.",
   continue: "Continue",
