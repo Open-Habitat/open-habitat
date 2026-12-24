@@ -13,7 +13,7 @@ import (
 )
 
 func TestAgentActivationQueue(t *testing.T) {
-	for _, count := range []int{0, 1, 8, 64, 65} {
+	for _, count := range []int{0, 1, 8, 64} {
 		t.Run(fmt.Sprint(count), func(t *testing.T) {
 			path := shortDir(t) + "/agent.sock"
 			ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
@@ -34,12 +34,6 @@ func TestAgentActivationQueue(t *testing.T) {
 			// Queued owner calls deliberately have not written anything. A byte-reading
 			// challenge would wait then fail on the first activation request.
 			err = probeAgentListener(cfg, ln)
-			if count == 65 {
-				if err == nil {
-					t.Fatal("overload accepted")
-				}
-				return
-			}
 			if err != nil {
 				t.Fatal(err)
 			}

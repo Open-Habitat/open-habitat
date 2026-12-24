@@ -756,77 +756,16 @@ func checkListener(cfg Config, ln *net.UnixListener, testPath, probePath bool) e
 	if e != nil || path.Mode()&os.ModeSocket == 0 || path.Mode()&os.ModeSymlink != 0 {
 		return denied
 	}
-	if probePath {
-		var queued []*net.UnixConn
-		verified := false
-		defer func() {
-			if !verified {
-				for _, c := range queued {
-					_ = c.Close()
-				}
-			}
-		}()
-		// Socket fd inode differs from pathname inode on Linux. Prove this
-		// pathname reaches the supplied listener by a bounded connect/accept.
-		_ = ln.SetDeadline(time.Now().Add(time.Second))
-		defer ln.SetDeadline(time.Time{})
-		probe, e := net.DialTimeout("unix", cfg.Socket, time.Second)
-		if e != nil {
-			return denied
-		}
-		defer probe.Close()
-		var challenge [16]byte
-		if _, e = rand.Read(challenge[:]); e != nil {
-			return denied
-		}
-		_ = probe.SetDeadline(time.Now().Add(time.Second))
-		if _, e = probe.Write(challenge[:]); e != nil {
-			return denied
-		}
-		for {
-			accepted, e := ln.AcceptUnix()
-			if e != nil {
-				return denied
-			}
-			peer := peerUID(accepted)
-			if peer == cfg.GatewayUID && peer != cfg.UID {
-				if len(queued) == 64 {
-					_ = accepted.Close()
-					return denied
-				}
-				queued = append(queued, accepted)
-				continue
-			}
-			if peer != cfg.UID {
-				_ = accepted.Close()
-				return denied
-			}
-			_ = accepted.SetReadDeadline(time.Now().Add(time.Second))
-			var response [16]byte
-			_, e = io.ReadFull(accepted, response[:])
-			_ = accepted.Close()
-			if e != nil || response != challenge {
-				return denied
-			}
-			break
-		}
-		if !testPath {
-			stat, ok := path.Sys().(*syscall.Stat_t)
-			if !ok || int(stat.Uid) != cfg.UID || path.Mode().Perm() != 0660 {
-				return denied
-			}
-		}
-		if len(queued) > 0 {
-			startupConnections.Store(ln, queued)
-		}
-		verified = true
-		return nil
-	}
 	if !testPath {
 		stat, ok := path.Sys().(*syscall.Stat_t)
 		if !ok || int(stat.Uid) != cfg.UID || path.Mode().Perm() != 0660 {
 			return denied
 		}
+	}
+	if probePath {
+		// Socket fd inode differs from pathname inode on Linux. Prove this
+		// pathname reaches the supplied listener by a bounded connect/accept.
+		return probeListener(ln, cfg.Socket, cfg.GatewayUID, "@oh-daemon-probe-")
 	}
 	return nil
 }

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/udssecure"
+	"golang.org/x/sys/unix"
 )
 
 func AgentPath(c Config) string { return filepath.Join(filepath.Dir(c.Socket), "agent.sock") }
@@ -39,9 +40,20 @@ func probeAgentListener(c Config, ln *net.UnixListener) error {
 	return probeListener(ln, AgentPath(c), c.UID, "@oh-agent-probe-")
 }
 
+// maxStartupQueue is how many connections that arrived before the daemon are
+// kept for the server, which serves as many at a time.
+const maxStartupQueue = 64
+
 // probeListener connects to path from a random abstract address and accepts
-// until that probe arrives, keeping every connection from peer queued for
-// the server: a socket activation starts with the triggering request queued.
+// until that probe arrives, keeping the connections from peer queued for the
+// server: a socket activation starts with the triggering request queued.
+//
+// What else is in the queue never decides whether the daemon starts. systemd
+// keeps the listener open across a restart, so the queue holds everything that
+// arrived during a slow stop, and what an earlier daemon that died here left:
+// its own probe, in this daemon's UID. Refusing on any of it would meet the
+// rest of the same queue at the next start, and the next, until systemd's
+// start limit takes the person's sockets down.
 func probeListener(ln *net.UnixListener, path string, peer int, prefix string) error {
 	if ln == nil || ln.Addr().String() != path {
 		return denied
@@ -51,13 +63,10 @@ func probeListener(ln *net.UnixListener, path string, peer int, prefix string) e
 		return denied
 	}
 	name := prefix + hex.EncodeToString(nonce[:])
-	probe, err := (&net.Dialer{Timeout: time.Second, LocalAddr: &net.UnixAddr{Name: name, Net: "unix"}}).Dial("unix", path)
-	if err != nil {
-		return denied
-	}
-	defer probe.Close()
 	var queued []*net.UnixConn
 	verified := false
+	limit := time.Now().Add(time.Second)
+	ln.SetDeadline(limit)
 	defer func() {
 		ln.SetDeadline(time.Time{})
 		if !verified {
@@ -66,29 +75,52 @@ func probeListener(ln *net.UnixListener, path string, peer int, prefix string) e
 			}
 		}
 	}()
-	ln.SetDeadline(time.Now().Add(time.Second))
-	for {
+	// accept takes one connection and reports whether it is the probe.
+	accept := func() (bool, error) {
 		conn, err := ln.AcceptUnix()
+		if err != nil {
+			return false, denied
+		}
+		uid := peerUID(conn)
+		if uid == os.Geteuid() && conn.RemoteAddr().String() == name {
+			conn.Close()
+			return true, nil
+		}
+		if uid != peer {
+			conn.Close()
+			return false, nil
+		}
+		if len(queued) == maxStartupQueue {
+			// The one that waited longest is the likeliest to be abandoned.
+			queued[0].Close()
+			queued = queued[1:]
+		}
+		queued = append(queued, conn)
+		return false, nil
+	}
+	dialer := net.Dialer{Deadline: limit, LocalAddr: &net.UnixAddr{Name: name, Net: "unix"}}
+	for {
+		probe, err := dialer.Dial("unix", path)
+		if err == nil {
+			defer probe.Close()
+			break
+		}
+		// A full queue refuses the probe at once; only accepting makes room.
+		if !errors.Is(err, unix.EAGAIN) {
+			return denied
+		}
+		if _, err := accept(); err != nil {
+			return denied
+		}
+	}
+	for {
+		ours, err := accept()
 		if err != nil {
 			return denied
 		}
-		if conn.RemoteAddr().String() == name && peerUID(conn) == os.Geteuid() {
-			conn.Close()
+		if ours {
 			break
 		}
-		if peerUID(conn) != peer {
-			conn.Close()
-			continue
-		}
-		if conn.RemoteAddr().String() == name {
-			conn.Close()
-			break
-		}
-		if len(queued) == 64 {
-			conn.Close()
-			return denied
-		}
-		queued = append(queued, conn)
 	}
 	if len(queued) > 0 {
 		startupConnections.Store(ln, queued)
@@ -104,7 +136,7 @@ func ServeAgent(ctx context.Context, ln *net.UnixListener, c Config, handler htt
 		return denied
 	}
 	pending, _ := startupConnections.LoadAndDelete(ln)
-	guard := &guardListener{UnixListener: ln, cfg: Config{GatewayUID: c.UID}, ctx: ctx, slots: make(chan struct{}, 64)}
+	guard := &guardListener{UnixListener: ln, cfg: Config{GatewayUID: c.UID}, ctx: ctx, slots: make(chan struct{}, maxStartupQueue)}
 	if pending != nil {
 		guard.pending = pending.([]*net.UnixConn)
 	}
