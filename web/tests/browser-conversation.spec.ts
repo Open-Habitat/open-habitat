@@ -2456,8 +2456,7 @@ test("@browser-conversation a turn stopped in a restored conversation ends calml
         const response = await page.request.get(`/api/v1/agents/${id}/history`);
         if (!response.ok()) return false;
         const last = (await response.json()).entries?.at(-1) as
-          | { kind: string; blocks?: { type: string }[] }
-          | undefined;
+          { kind: string; blocks?: { type: string }[] } | undefined;
         return (
           last?.kind === "assistant" &&
           !!last.blocks?.some((block) => block.type === "toolCall")
@@ -3312,8 +3311,10 @@ test("@browser-conversation a receipt lost on daemon restart remains unknown", a
 // record, and that record is reconciled with history after a reload too.
 // The stopping daemon also leaves word that history had the command, so the
 // next one can answer a tab that asks before it has read any history.
+// forgotten: a second restart drops that word, so no daemon knows the command
+// and the reloaded tab settles it from history alone.
 // settled: a status had already said Pi accepted it when the reply was lost.
-for (const mode of ["live", "reload", "settled"] as const)
+for (const mode of ["live", "reload", "forgotten", "settled"] as const)
   test(`@browser-conversation a send whose acknowledgement a daemon restart lost resolves from history (${mode})`, async ({
     page,
   }) => {
@@ -3327,7 +3328,7 @@ for (const mode of ["live", "reload", "settled"] as const)
     let sends = 0;
     // Until the restart is over the page hears nothing from the host, so no
     // status settles the command; before a reload no history shows it either.
-    const reload = mode === "reload";
+    const reload = mode === "reload" || mode === "forgotten";
     const silent =
       mode === "settled"
         ? []
@@ -3385,9 +3386,10 @@ for (const mode of ["live", "reload", "settled"] as const)
         )
         .toBe(true);
       if (mode === "settled") await sendSettled().toBe(false);
-      expect((await page.request.get("/fixture/daemon-restart")).status()).toBe(
-        204,
-      );
+      for (let left = mode === "forgotten" ? 2 : 1; left > 0; left--)
+        expect(
+          (await page.request.get("/fixture/daemon-restart")).status(),
+        ).toBe(204);
       // ...and the page never hears the acknowledgement.
       await route.abort("failed");
       restarted();
@@ -3399,9 +3401,14 @@ for (const mode of ["live", "reload", "settled"] as const)
       .click();
     await restart;
     for (const url of silent) await page.unroute(url);
-    // The restarted daemon knows that Pi had the message.
-    if (lookedUp)
+    if (lookedUp && mode === "forgotten") {
+      expect((await lookedUp).status()).toBe(404);
+      // The send is still open when the tab is reloaded.
+      await sendSettled().toBe(true);
+    } else if (lookedUp) {
+      // The restarted daemon knows that Pi had the message.
       expect((await (await lookedUp).json()).state).toBe("accepted");
+    }
     if (reload) {
       await page.unroute(history);
       await page.reload();
