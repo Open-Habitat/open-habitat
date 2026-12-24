@@ -713,8 +713,8 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		reply["stopped_processes"] = stoppedProcesses
 	}
 	if in.handoff != nil && in.Archived && session != nil && liveChild(session) {
-		// A handoff archive keeps its existing deferred stop; process stops in
-		// a handoff are the next slice, and handoffWork refused live processes.
+		// The handoff already stopped the source's processes; its idle Pi is
+		// stopped in the background after the link and archive commit.
 		go c.stopIfIdle(context.Background(), id)
 	}
 	if archiveFenced {

@@ -1259,7 +1259,7 @@ func (c *ConversationController) recoverHandoffs(ctx context.Context) {
 			continue
 		}
 		link := handoffAnnotation(state, id)
-		if link.To == "" || link.Archived {
+		if link.To == "" || link.Archived || link.ContinuedTitle != "" {
 			continue
 		}
 		if ctx.Err() != nil {

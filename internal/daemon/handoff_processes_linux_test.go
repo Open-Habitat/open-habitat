@@ -479,3 +479,25 @@ func TestHandoffRecoveryLeavesAKeptSourceAfterItsOfferRetired(t *testing.T) {
 		t.Fatalf("recovery moved a kept source's wake: %+v %v", wakes.Wakes, err)
 	}
 }
+
+func TestHandoffRecoveryRefusalMarksSourceContinued(t *testing.T) {
+	home := t.TempDir()
+	from := "11111111-1111-4111-8111-111111111113"
+	to := "22222222-2222-4222-8222-222222222223"
+	key := "33333333-3333-4333-8333-333333333335"
+	link := handoffLink{From: from, To: to, Key: key}
+	offer := handoffOffer{handoffOfferRequest: handoffOfferRequest{Key: key, Title: "Next phase", Preview: "Review", Prompt: "Synthetic opening"}}
+	state, err := loadVisibility(home)
+	if err != nil || putHandoff(state, link) != nil || putHandoffOffers(state, from, handoffOffers{Offer: &offer}) != nil || saveVisibility(home, state) != nil {
+		t.Fatal("persist handoff")
+	}
+	c := &ConversationController{home: home, cfg: transport.Config{Home: home, UID: os.Geteuid()}, sessions: map[string]*conversation{}}
+	c.markRecoveryKept(link)
+	after, err := loadVisibility(home)
+	if err != nil || handoffAnnotation(after, from).ContinuedTitle != offer.Title {
+		t.Fatalf("refused recovery did not mark continued: %v %+v", err, handoffAnnotation(after, from))
+	}
+	if stored, err := readHandoffOffers(after, from); err != nil || stored.Offer != nil {
+		t.Fatalf("refused recovery left the offer live: %+v %v", stored, err)
+	}
+}
