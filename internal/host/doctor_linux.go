@@ -5,7 +5,6 @@ package host
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"strings"
 
@@ -17,12 +16,13 @@ import (
 )
 
 // Finding describes observed state, not permission to repair it. Evidence is
-// deliberately categorical: never include file contents or command stderr.
+// deliberately categorical: never include observed file contents or command stderr.
 type Finding struct {
 	Outcome       string `json:"outcome"`
 	Condition     string `json:"condition,omitempty"`
 	Reason        string `json:"reason,omitempty"`
 	Scope         string `json:"scope,omitempty"`
+	File          string `json:"file,omitempty"`
 	Serving       string `json:"serving,omitempty"`
 	Effect        string `json:"effect,omitempty"`
 	FixSuggestion string `json:"fix_suggestion,omitempty"`
@@ -201,27 +201,25 @@ func doctorUnitCheck(ctx context.Context, s Site, path string) Finding {
 	if err != nil {
 		return Finding{Outcome: "blocked", Condition: "unit_expectation_unavailable", Scope: "system services",
 			Effect:        "The expected host policy could not be calculated; no unit can be safely repaired.",
-			FixSuggestion: "/usr/bin/systemctl show --property=FragmentPath,DropInPaths open-habitat-gateway.service open-habitat-broker.service"}
+			FixSuggestion: "/usr/bin/getent group open-habitat-proc"}
 	}
 	paths, err := unitSearchPaths(ctx)
-	if err != nil || unitOverridesSafe(paths, unitDir, 0) != nil {
-		return Finding{Outcome: "blocked", Condition: "effective_unit_policy_unverified", Scope: "system services",
-			Effect:        "An effective fragment or override cannot be trusted; restarting with it could change how the site runs. No override will be overwritten.",
-			FixSuggestion: "/usr/bin/systemctl cat open-habitat-gateway.service open-habitat-broker.service"}
+	if err == nil {
+		err = unitOverridesSafe(paths, unitDir, 0)
 	}
-	ps = append(ps, applyUnitPolicies(s)...)
+	if err != nil {
+		return doctorOverrideFinding(err)
+	}
+	applied := applyUnitPolicies(s)
+	ps = append(ps, applied...)
 	var repair Finding
 	for i, p := range ps {
 		got, err := policyBytes("/", p, 0)
 		if err == nil && got.Mode == 0644 && got.Content == p.Content {
 			continue
 		}
-		f := Finding{Outcome: "blocked", Condition: "local_policy_difference", Scope: p.Path,
-			Effect:        "The managed file differs from the expected product file. Maintenance will not overwrite an unknown edit.",
-			FixSuggestion: fmt.Sprintf("/usr/bin/python3 -c 'import json,sys; sys.stdout.write(next(p[\"Content\"] for p in json.load(open(sys.argv[1])) if p[\"Path\"] == sys.argv[2]))' /opt/open-habitat/current/unit-policies.json %s | /usr/bin/diff -u -- %s -", shellWord(p.Path), shellWord(p.Path))}
-		if errors.Is(err, os.ErrNotExist) {
-			f.Condition, f.Effect = "managed_policy_missing", "The product file is missing; a restart may not restore the affected service."
-		} else if err == nil && p.Path == applyUnitPolicies(s)[2].Path && repairableUnitPolicy(got, p) {
+		f := doctorPolicyDifference(p, got, err, 0)
+		if err == nil && p.Path == applied[2].Path && repairableUnitPolicy(got, p) {
 			f.Outcome, f.Condition = "repairable", "managed_policy_legacy"
 			f.Effect = "The gateway unit is an exact older managed variant. A restart will keep using the old policy until the product reinstalls it."
 			f.FixSuggestion = doctorBinary + " host apply --site " + shellWord(path) + " --dry-run --json"
@@ -231,10 +229,8 @@ func doctorUnitCheck(ctx context.Context, s Site, path string) Finding {
 		}
 		return f
 	}
-	if verifyUnitPolicies(ctx, ps) != nil {
-		return Finding{Outcome: "blocked", Condition: "effective_unit_policy_mismatch", Scope: "system services",
-			Effect:        "Managed bytes match on disk but the effective unit paths could not be verified.",
-			FixSuggestion: "/usr/bin/systemctl show --property=FragmentPath,DropInPaths open-habitat-gateway.service open-habitat-broker.service"}
+	if err := verifyUnitPolicies(ctx, ps); err != nil {
+		return doctorEffectiveUnitFinding(err)
 	}
 	if repair.Outcome != "" {
 		return repair

@@ -16,6 +16,26 @@ import (
 
 var ErrUnitPolicy = errors.New("foreign_unit_policy: product units have foreign fragments or overrides; qualify the policy explicitly")
 
+// Keep the refusal and the location of its evidence separate. Enforcement
+// callers do not need to publish filesystem names to report a refusal.
+type unitOverrideError struct {
+	unit, path string
+	directory  bool
+	cause      error
+}
+
+func (e *unitOverrideError) Error() string { return e.cause.Error() }
+func (e *unitOverrideError) Unwrap() error { return e.cause }
+
+type effectiveUnitError struct {
+	unit, expected string
+	fields         map[string]string
+	cause          error
+}
+
+func (e *effectiveUnitError) Error() string { return e.cause.Error() }
+func (e *effectiveUnitError) Unwrap() error { return e.cause }
+
 // The gateway binds TCP itself (only daemon sockets support activation).
 // Grant only low-port binding, never root or filesystem capabilities. High-port
 // services get an empty capability set regardless of the host sysctl.
@@ -88,7 +108,7 @@ func unitOverridesSafe(paths []string, productDir string, owner uint32) error {
 			continue
 		}
 		if e != nil {
-			return e
+			return &unitOverrideError{path: path, directory: true, cause: e}
 		}
 		dir := os.NewFile(uintptr(fd), "unit-search")
 		entries, e := dir.ReadDir(-1)
@@ -111,30 +131,36 @@ func unitOverridesSafe(paths []string, productDir string, owner uint32) error {
 						override = true
 					}
 					if name != base && strings.HasPrefix(name, prefix+"@") && strings.HasSuffix(name, suffix) {
-						return ErrUnitPolicy
+						return &unitOverrideError{unit: name, path: filepath.Join(path, name), cause: ErrUnitPolicy}
 					}
 				}
 			}
 			if !override {
 				continue
 			}
-			child, e := openDir(filepath.Join(path, name), owner, false)
+			dropInDir := filepath.Join(path, name)
+			scope := strings.TrimSuffix(name, ".d")
+			child, e := openDir(dropInDir, owner, false)
 			if e != nil {
-				return e
+				return &unitOverrideError{unit: scope, path: dropInDir, directory: true, cause: e}
 			}
 			f := os.NewFile(uintptr(child), "unit-overrides")
 			members, e := f.ReadDir(-1)
 			f.Close()
 			if e != nil {
-				return e
+				return &unitOverrideError{unit: scope, path: dropInDir, directory: true, cause: e}
 			}
 			if path == productDir && productDaemonSlice(path, name, members, owner) {
 				continue
 			}
+			var refused string
 			for _, member := range members {
-				if strings.HasSuffix(member.Name(), ".conf") {
-					return ErrUnitPolicy
+				if strings.HasSuffix(member.Name(), ".conf") && (refused == "" || refused == provision.DaemonSliceFile || member.Name() != provision.DaemonSliceFile && member.Name() < refused) {
+					refused = member.Name()
 				}
+			}
+			if refused != "" {
+				return &unitOverrideError{unit: scope, path: filepath.Join(dropInDir, refused), cause: ErrUnitPolicy}
 			}
 		}
 	}
@@ -219,30 +245,39 @@ func verifyUnitPolicies(ctx context.Context, policies []policyFile) error {
 		}
 		// The probe instance is no possible account name (those start with a
 		// letter), so no person's own slice drop-in can attach to it.
-		name := strings.ReplaceAll(base, "@.", "@"+probeInstance+".")
+		name := unitProbeName(base)
+		want := unitDir + "/" + base
 		b, e := nativeCommand(ctx, "/usr/bin/systemctl", "show", "--property=FragmentPath,DropInPaths", name)
 		if e != nil {
-			return e
+			return &effectiveUnitError{unit: base, expected: want, cause: e}
 		}
-		if !unitFragmentMatches(b, "/etc/systemd/system/"+base) {
-			return ErrUnitPolicy
+		if !unitFragmentMatches(b, want) {
+			return &effectiveUnitError{unit: base, expected: want, fields: unitFragmentFields(b), cause: ErrUnitPolicy}
 		}
 	}
 	return nil
 }
+
+func unitProbeName(base string) string { return strings.ReplaceAll(base, "@.", "@"+probeInstance+".") }
+
 func unitFragmentMatches(b []byte, want string) bool {
+	fields := unitFragmentFields(b)
+	return len(fields) == 2 && fields["FragmentPath"] == want && fields["DropInPaths"] == ""
+}
+
+func unitFragmentFields(b []byte) map[string]string {
 	fields := map[string]string{}
 	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
 		key, value, ok := strings.Cut(line, "=")
 		if !ok || (key != "FragmentPath" && key != "DropInPaths") {
-			return false
+			return nil
 		}
 		if _, exists := fields[key]; exists {
-			return false
+			return nil
 		}
 		fields[key] = value
 	}
-	return len(fields) == 2 && fields["FragmentPath"] == want && fields["DropInPaths"] == ""
+	return fields
 }
 
 // A deliberate config apply may change the declared port across 1024. Both
