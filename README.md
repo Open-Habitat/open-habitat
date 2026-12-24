@@ -322,6 +322,13 @@ If it’s useful to you, give it a star on GitHub. For new versions, choose **Wa
 - **Bugs:** [Issues](https://github.com/Open-Habitat/open-habitat/issues).
   Describe the steps that reproduce the problem; do not post logs,
   screenshots or names from a real installation.
+- **Do you read Chinese?** AI drafted our Chinese interface and it is still
+  Beta, so we would love native readers to check it: open
+  [简体中文](https://open-habitat.ai/translate/zh-CN.html) or
+  [繁體中文](https://open-habitat.ai/translate/zh-TW.html). The first parts
+  matter most, and ten minutes help.<br/>
+  <span lang="zh-CN">中文界面由AI起草，仍是Beta，欢迎母语读者[帮忙检查](https://open-habitat.ai/translate/zh-CN.html)：前面的部分最重要，花十分钟就很有帮助。</span><br/>
+  <span lang="zh-TW">中文介面由AI起草，仍是Beta，歡迎母語讀者[幫忙檢查](https://open-habitat.ai/translate/zh-TW.html)：前面的部分最重要，花十分鐘就很有幫助。</span>
 - **Vulnerabilities:** GitHub's
   [private vulnerability reporting](https://github.com/Open-Habitat/open-habitat/security/advisories/new),
   never a public issue. [SECURITY.md](SECURITY.md) says what counts.

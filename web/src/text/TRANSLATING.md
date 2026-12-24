@@ -81,9 +81,25 @@ meaning. Before the new language is registered, `node web/scripts/catalog-transl
 
 A drafted language is `status: "beta"`, marked so in the language row, until
 a native speaker of that variant has reviewed it; then the status becomes
-`reviewed`, and only then may an announcement name the language.
+`reviewed`, and only then may an announcement name the language. A request for native
+readers names it earlier, because it says what is missing.
 
-The reviewer need not program or read this repository. Make them a page:
+The reviewer need not program or read this repository. Native readers are
+wanted for every Beta language, and the request to them is public: the
+README, `CONTRIBUTING.md` and the website's pages
+<https://open-habitat.ai/translate/zh-CN.html> and
+<https://open-habitat.ai/translate/zh-TW.html>. Wherever we ask, we say that
+AI drafted the translation and that it is marked Beta, that the first parts
+matter most and that ten minutes help. Corrections come back through the
+GitHub issue form "Review a translation", with the reader's language and
+region, because a word that is right in Taiwan may be wrong in Hong Kong.
+
+**简体中文：** 这份译文由AI起草，目前标为Beta，欢迎母语读者帮忙检查。前面的部分最重要，花十分钟就很有帮助。
+
+**繁體中文：** 這份譯文由AI起草，目前標示為Beta，歡迎母語讀者幫忙檢查。前面的部分最重要，花十分鐘就很有幫助。
+
+The website's pages show the newest release (`website/AGENTS.md`). For the
+words of your own checkout, make the pages yourself:
 
 ```
 node web/scripts/native-review.mjs --out DIR <tag> [<tag> ...]
@@ -96,7 +112,7 @@ and deletions, then the rest. Each row has the place in the interface, the
 English, the translation and an empty field. A message that takes values is
 shown with made-up ones, once for each wording it can produce. Corrections
 stay in the reviewer's browser until **Copy corrections** puts them on the
-clipboard with their message keys, to be sent back as an ordinary message.
+clipboard with their message keys, for the form or an ordinary message.
 Apply each one under its key, look for the same mistake elsewhere, and write
 the rule in `GLOSSARY.md` if there is one. The page is output, so it is not
 committed.
