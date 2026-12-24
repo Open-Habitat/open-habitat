@@ -105,6 +105,23 @@ func TestQuestionClarificationFollowsNativeBranch(t *testing.T) {
 	}
 }
 
+func TestQuestionClarificationRetainsNewestWithdrawal(t *testing.T) {
+	const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
+	oldestOpen := openQuestion{questionSummary: questionSummary{EntryKey: "old"}, questionThread: questionThread{Thread: []questionExchange{{ID: id, Text: "Is this still needed?"}}}}
+	list := []openQuestion{oldestOpen}
+	for i := 0; i < maxOpenQuestions; i++ {
+		list = append(list, openQuestion{
+			questionSummary: questionSummary{EntryKey: fmt.Sprintf("q%d", i)},
+			questionThread:  questionThread{Withdrawn: "A previous reason."},
+		})
+	}
+	changes := questionChange{Action: "clarify", openQuestion: openQuestion{questionSummary: questionSummary{EntryKey: "old"}}, reply: &clarificationReply{Request: id, Reply: "No.", Withdrawal: "No longer needed.", id: "reply"}}
+	list = applyQuestionChange(list, changes)
+	if len(list) != maxOpenQuestions || list[0].EntryKey != "q1" || list[len(list)-1].Withdrawn != "No longer needed." || hasOpenQuestion(list) {
+		t.Fatalf("old question's new withdrawal was not retained: %+v", list)
+	}
+}
+
 func TestClarificationTextDoesNotAttachAFile(t *testing.T) {
 	const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
 	text := fmt.Sprintf("What is in /api/v1/attachments/%s?", id)

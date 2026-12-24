@@ -284,7 +284,12 @@ func applyQuestionChange(list []openQuestion, q questionChange) []openQuestion {
 				return append(list[:i], list[i+1:]...)
 			}
 			list[i].applyClarification(q)
-			if q.reply != nil && q.reply.Withdrawal != "" {
+			if item.Withdrawn == "" && list[i].Withdrawn != "" {
+				// Retain withdrawals by when they happened, not when the
+				// question was opened. An old question can be withdrawn now.
+				latest := list[i]
+				copy(list[i:], list[i+1:])
+				list[len(list)-1] = latest
 				withdrawn := 0
 				for j := len(list) - 1; j >= 0; j-- {
 					if list[j].Withdrawn != "" {
