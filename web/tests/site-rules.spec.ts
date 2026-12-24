@@ -173,6 +173,10 @@ for (const width of [1440, 390]) {
             return (await response.json()).rule;
           })
           .toBeUndefined();
+        const start = page.getByTestId("browser-panel-start");
+        await expect(start).toBeVisible({ timeout: 15_000 });
+        await start.click();
+        await expect(page.getByTestId("browser-viewer")).toBeAttached();
         await settings.close();
       });
 

@@ -88,6 +88,7 @@ export default locale("zh-TW", serverBrowserText, {
     lost: "與伺服器瀏覽器畫面的連線已中斷。",
     retry: "重試",
     notRunning: "瀏覽器沒有在執行。",
+    start: "啟動瀏覽器",
   },
   bar: {
     more: "更多",

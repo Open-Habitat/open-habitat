@@ -99,6 +99,7 @@ const fi = {
     lost: "Katseluyhteys palvelinselaimeen katkesi.",
     retry: "Yritä uudelleen",
     notRunning: "Selain ei ole käynnissä.",
+    start: "Käynnistä selain",
   },
   // The bar above the picture in the right-hand panel: the turn, the
   // phone's keyboard, ⋯ and Valmis or ×. Nothing about tabs: Chrome's own
@@ -300,6 +301,7 @@ export const serverBrowserText = catalog(fi, {
     lost: "The connection to the server browser viewer was lost.",
     retry: "Try again",
     notRunning: "The browser is not running.",
+    start: "Start browser",
   },
   bar: {
     more: "More",

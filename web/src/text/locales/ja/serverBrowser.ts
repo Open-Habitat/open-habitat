@@ -88,6 +88,7 @@ export default locale("ja", serverBrowserText, {
     lost: "サーバーブラウザの画面との接続が切れました。",
     retry: "再試行",
     notRunning: "ブラウザは起動していません。",
+    start: "ブラウザを起動",
   },
   bar: {
     more: "その他",

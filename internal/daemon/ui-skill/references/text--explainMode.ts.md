@@ -1990,6 +1990,10 @@ const fi = {
       lead: "Kertoo, kuka ohjaa selainta, ja onko agentti kesken tai odottaako se sinua.",
       know: "Kehyksen yhtenäinen reuna tarkoittaa, että sinä ohjaat. Katkoviiva tarkoittaa, että agentti ohjaa.",
     },
+    B13: {
+      name: "Käynnistä selain",
+      lead: "Käynnistää palvelimen selaimen tässä avoimessa paneelissa.",
+    },
     H01: {
       name: "Keskustelun avustaja",
       lead: "Näyttää avustajan kierroksen tilan ja onko työ yhdistetty.",
@@ -5337,6 +5341,10 @@ export const explainModeText = catalog(
         name: "Turn",
         lead: "Shows who controls the browser, and whether the agent is mid-step or waiting for you.",
         know: "A solid frame means you are in control. A dashed one means the agent is.",
+      },
+      B13: {
+        name: "Start browser",
+        lead: "Starts the server browser in this open panel.",
       },
       H01: {
         name: "Conversation's helper",

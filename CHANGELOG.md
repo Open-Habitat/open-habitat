@@ -42,6 +42,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Onboarding and launchers no longer offer choices a site rule has paused. Personal settings say what still works, keep saved connections and schedules visible, and distinguish a pause from missing setup.
 - Turning off scheduled runs stops new runs, including those waiting to start in the current batch. Running jobs can finish and one-off wakes still go ahead.
 - The Rules page calls the server browser’s first choice Standard use, not Full rights allowed.
+- An open server browser panel follows rule changes. When the rule allows browsing again, you can start it from the same panel.
 - An expired public output link says it has expired or been closed without naming the shared item.
 - When the server turns off VS Code, the text editor remains available. Settings show the saved VS Code choice as paused, not removed.
 - Simplified and Traditional Chinese are set for Chinese reading: paragraphs avoid ending in a single character, punctuation leaves no gap inside a sentence, the narrow sidebar labels break between words, and names such as GitHub keep their own letters in section titles. Several wordings that did not fit their place are corrected.

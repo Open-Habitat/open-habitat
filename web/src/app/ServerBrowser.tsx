@@ -6,6 +6,7 @@ import {
   useEffect,
   useMemo,
 } from "react";
+import { ControlButton } from "../components/ControlElements";
 import {
   BrowserBar,
   BrowserPanel,
@@ -326,13 +327,26 @@ export function ServerBrowserPanel({
           }
         />
       ) : (
-        <p className="sb-viewer-note sb-pane-note">
-          {browser.busy === "start"
-            ? txt.sheet.connecting
-            : browser.status?.rule === "nosave"
-              ? txt.rule.nosave
-              : txt.sheet.notRunning}
-        </p>
+        <div className="sb-viewer-note sb-pane-note">
+          <p role="status">
+            {browser.busy === "start"
+              ? txt.sheet.connecting
+              : browser.status?.rule === "nosave"
+                ? txt.rule.nosave
+                : txt.sheet.notRunning}
+          </p>
+          {browser.status?.state === "stopped" && (
+            <ControlButton
+              data-testid="browser-panel-start"
+              size="row"
+              variant="secondary"
+              isDisabled={!!browser.busy}
+              onPress={() => void startBrowser()}
+            >
+              {txt.sheet.start}
+            </ControlButton>
+          )}
+        </div>
       )}
     </BrowserPanel>
   );

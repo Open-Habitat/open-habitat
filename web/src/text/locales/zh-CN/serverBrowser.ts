@@ -88,6 +88,7 @@ export default locale("zh-CN", serverBrowserText, {
     lost: "与服务器浏览器画面的连接已断开。",
     retry: "重试",
     notRunning: "浏览器没有运行。",
+    start: "启动浏览器",
   },
   bar: {
     more: "更多",
