@@ -335,9 +335,7 @@ for (const viewport of sizes) {
       expect(frames.at(-1)?.offer).toBe(false);
       const baseline = frames[0];
       expect(frames.at(-1)?.bottom).toBeGreaterThan(baseline.bottom + 35);
-      expect(
-        Math.max(...frames.map((frame) => frame.top - baseline.top)),
-      ).toBeLessThan(2);
+      expect(largestFall(frames)).toBeLessThan(2);
     } finally {
       await writer.context().close();
     }
@@ -538,124 +536,128 @@ for (const viewport of sizes) {
   });
 }
 
-for (const viewport of sizes)
-  for (const profile of [
-    "one line alone",
-    "tool rows",
-    "stopped",
-    "error",
-    "queued",
-    "wake",
-  ] as const) {
-    if (
-      viewport.width === 390 &&
-      (profile === "tool rows" || profile === "stopped")
-    )
-      continue;
-    test(`@settlement-frames ${profile} (${viewport.width})`, async ({
-      page,
-      browser,
-    }, info) => {
-      test.setTimeout(90000);
-      const writer = await elsewhere(browser);
-      try {
-        await setup(page, writer, 0);
-        await sendSettled(page, "Earlier message");
-        await page.setViewportSize(viewport);
-        await page.reload();
-        await expect(page.getByTestId("stage-reply").last()).toBeVisible();
-        await hold(page);
-        const prompt = positionPrompt(profile);
-        if (profile === "wake") {
-          const due = Date.now() + 3000;
-          const wake = new URLSearchParams({
-            id: conversationNow(page) ?? "",
-            at: new Date(due).toISOString(),
-            note: prompt,
-          });
-          expect((await page.request.get(`/fixture/wake?${wake}`)).ok()).toBe(
-            true,
-          );
-          await expect
-            .poll(
-              async () =>
-                (await (await page.request.get("/fixture/due-wakes")).json())
-                  .fired,
-            )
-            .toBe(1);
-        } else {
-          await send(page, prompt);
-        }
-        await expect(
-          page.getByText(positionReply(profile), { exact: true }),
-        ).toBeInViewport();
-        await expect(page.getByTestId("turn-progress")).toBeVisible();
-        if (profile === "queued") {
-          // Observe the server's queue from the original reader, without this
-          // tab's local grace period masking the delivery order.
-          await writer.goto(page.url());
-          await expect(writer.getByTestId("composer-stop")).toBeVisible();
-          await send(writer, "Check the bridge next");
-          await page.bringToFront();
-          await expect(page.getByTestId("composer-queue")).toContainText(
-            "Check the bridge next",
-          );
-        }
-        const trace = await tracePosition(page, {
-          text: profile === "wake" ? "Earlier message" : prompt,
-          bubble: true,
+const settlementProfiles = [
+  "one line alone",
+  "tool rows",
+  "stopped",
+  "error",
+  "queued",
+  "wake",
+] as const;
+for (const { viewport, profile } of sizes.flatMap((viewport) =>
+  settlementProfiles.map((profile) => ({ viewport, profile })),
+)) {
+  if (
+    viewport.width === 390 &&
+    (profile === "tool rows" || profile === "stopped")
+  )
+    continue;
+  test(`@settlement-frames ${profile} (${viewport.width})`, async ({
+    page,
+    browser,
+  }, info) => {
+    test.setTimeout(90000);
+    const writer = await elsewhere(browser);
+    try {
+      await setup(page, writer, 0);
+      await sendSettled(page, "Earlier message");
+      await page.setViewportSize(viewport);
+      await page.reload();
+      await expect(page.getByTestId("stage-reply").last()).toBeVisible();
+      await hold(page);
+      const prompt = positionPrompt(profile);
+      if (profile === "wake") {
+        const due = Date.now() + 3000;
+        const wake = new URLSearchParams({
+          id: conversationNow(page) ?? "",
+          at: new Date(due).toISOString(),
+          note: prompt,
         });
-        if (profile === "stopped") {
-          await page.getByTestId("composer-stop").click();
-          await expect(page.getByTestId("turn-stopped")).toBeVisible();
-        }
-        await finish(page);
-        if (profile === "tool rows")
-          await expect(
-            page
-              .locator(
-                '[data-testid="history-stage-toggle"][data-tool-count="1"]',
-              )
-              .last(),
-          ).toBeVisible();
-        if (profile === "error")
-          await expect(
-            page.locator('[data-reply-role="failed"]').last(),
-          ).toBeVisible();
-        if (profile === "queued") {
-          await expect(page.getByTestId("composer-queue")).toHaveCount(0);
-          await expect(
-            page.getByText('Selvä. Kysyit: "Check the bridge next".', {
-              exact: true,
-            }),
-          ).toBeVisible();
-        }
-        const frames = await trace.evaluate((stop) => stop());
-        await recordFrames(info, profile, frames);
-        expect(frames.length).toBeGreaterThan(1);
-        expect(frames[0].work).toBeGreaterThan(0);
-        expect(frames.at(-1)?.work).toBe(0);
-        expect(frames.every((f) => !f.offer)).toBe(true);
-        if (profile === "one line alone") {
-          expect(frames[0].scroll).toBe(0);
-          expect(frames.every((f) => f.bottom === frames[0].bottom)).toBe(true);
-          expect(
-            Math.max(...frames.map((f) => Math.abs(f.top - frames[0].top))),
-          ).toBeLessThan(2);
-        }
-        if (profile === "wake" || profile === "queued") {
-          const field = profile === "wake" ? "wakeChip" : "queued";
-          expect(frames.some((f) => f[field])).toBe(true);
-          expect(frames.at(-1)?.[field]).toBe(false);
-        }
-        if (profile !== "stopped" && profile !== "tool rows") {
-          expect(largestFall(frames)).toBeLessThan(2);
-        }
-      } finally {
-        await writer.context().close();
+        expect((await page.request.get(`/fixture/wake?${wake}`)).ok()).toBe(
+          true,
+        );
+        await expect
+          .poll(
+            async () =>
+              (await (await page.request.get("/fixture/due-wakes")).json())
+                .fired,
+          )
+          .toBe(1);
+      } else {
+        await send(page, prompt);
       }
-    });
-  }
+      await expect(
+        page.getByText(positionReply(profile), { exact: true }),
+      ).toBeInViewport();
+      await expect(page.getByTestId("turn-progress")).toBeVisible();
+      if (profile === "queued") {
+        // Observe the server's queue from the original reader, without this
+        // tab's local grace period masking the delivery order.
+        await writer.goto(page.url());
+        await expect(writer.getByTestId("composer-stop")).toBeVisible();
+        await send(writer, "Check the bridge next");
+        await page.bringToFront();
+        await expect(page.getByTestId("composer-queue")).toContainText(
+          "Check the bridge next",
+        );
+      }
+      const trace = await tracePosition(page, {
+        text: profile === "wake" ? "Earlier message" : prompt,
+        bubble: true,
+      });
+      if (profile === "stopped") {
+        await page.getByTestId("composer-stop").click();
+        await expect(page.getByTestId("turn-stopped")).toBeVisible();
+      }
+      await finish(page);
+      if (profile === "tool rows")
+        await expect(
+          page
+            .locator(
+              '[data-testid="history-stage-toggle"][data-tool-count="1"]',
+            )
+            .last(),
+        ).toBeVisible();
+      if (profile === "error")
+        await expect(
+          page.locator('[data-reply-role="failed"]').last(),
+        ).toBeVisible();
+      if (profile === "queued") {
+        await expect(page.getByTestId("composer-queue")).toHaveCount(0);
+        await expect(
+          page.getByText('Selvä. Kysyit: "Check the bridge next".', {
+            exact: true,
+          }),
+        ).toBeVisible();
+      }
+      const frames = await trace.evaluate((stop) => stop());
+      await recordFrames(info, profile, frames);
+      expect(frames.length).toBeGreaterThan(1);
+      expect(frames[0].work).toBeGreaterThan(0);
+      expect(frames.at(-1)?.work).toBe(0);
+      expect(frames.every((f) => !f.offer)).toBe(true);
+      if (profile === "one line alone") {
+        expect(frames[0].scroll).toBe(0);
+        expect(frames.every((f) => f.bottom === frames[0].bottom)).toBe(true);
+        expect(
+          Math.max(...frames.map((f) => Math.abs(f.top - frames[0].top))),
+        ).toBeLessThan(2);
+      }
+      if (profile === "wake" || profile === "queued") {
+        const field = profile === "wake" ? "wakeChip" : "queued";
+        expect(frames.some((f) => f[field])).toBe(true);
+        expect(frames.at(-1)?.[field]).toBe(false);
+      }
+      if (profile === "error")
+        expect(frames.some((f) => f.workAfterReply)).toBe(true);
+      if (profile !== "stopped" && profile !== "tool rows") {
+        expect(largestFall(frames)).toBeLessThan(2);
+      }
+    } finally {
+      await writer.context().close();
+    }
+  });
+}
 
 for (const viewport of sizes) {
   test(`@settlement-frames an unregistered row closes (${viewport.width})`, async ({
