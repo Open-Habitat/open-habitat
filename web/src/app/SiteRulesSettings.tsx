@@ -14,7 +14,7 @@ import { Icon } from "../components/Icon";
 import { NumberStepper } from "../components/NumberStepper";
 import { Surface } from "../components/Surface";
 import { formatDate, formatNumber, useLanguage, useText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, listComma, sentences } from "../i18n/facts";
 import { experimentalFeaturesText } from "../text/experimentalFeatures";
 import { siteRulesText } from "../text/siteRules";
 import { useModelPickerServer } from "./modelPickerRoutes";
@@ -411,7 +411,7 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
               <strong>{displayValue(row.id, row.value)}</strong>
               {Array.isArray(row.value) && row.value.length > 0 && (
                 <span className="s-desc">
-                  {row.value.map((v) => memberName(row, v)).join(", ")}
+                  {row.value.map((v) => memberName(row, v)).join(listComma())}
                 </span>
               )}
             </>
@@ -546,9 +546,7 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
 
   return (
     <div className="s-stack" data-testid="site-rules-page">
-      <p className="s-intro">
-        {t.intro} {t.native}
-      </p>
+      <p className="s-intro">{sentences(t.intro, t.native)}</p>
       {notice && (
         <p
           role={notice === "saved" ? "status" : "alert"}

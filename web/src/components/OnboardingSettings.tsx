@@ -64,6 +64,7 @@ import { Surface } from "./Surface";
 import "./OnboardingSettings.css";
 
 import { liveText, useLanguage, useText } from "../i18n";
+import { gapAfter } from "../i18n/facts";
 import { agentNoteText } from "../text/agentNote";
 import { onboardingSettingsText } from "../text/onboardingSettings";
 import { serverAIText } from "../text/serverAI";
@@ -456,7 +457,9 @@ function InstructionSettings({
 function Effect({ children }: { children: ReactNode }) {
   return (
     <p className="ob-effect" data-testid="onboarding-effect">
-      <strong>{txt.personSees}</strong> {children}
+      <strong>{txt.personSees}</strong>
+      {gapAfter(txt.personSees)}
+      {children}
     </p>
   );
 }
@@ -495,7 +498,8 @@ function RepositorySettings({
         onChange={(m) => set({ mode: m })}
       />
       <p className="ob-lbl ob-list-lbl">
-        {txt.defaultRepos}&nbsp;
+        {txt.defaultRepos}
+        {gapAfter(txt.defaultRepos) && "\u00a0"}
         <span data-testid="onboarding-list-label">{listLabel[mode]}</span>
       </p>
       <p className="ob-muted">{listHint[mode]}</p>
@@ -798,7 +802,13 @@ function AISettings({
           {aiText.summary(
             aiText.regions[settings.region],
             aiText.worlds[settings.world],
-          )}{" "}
+          )}
+          {gapAfter(
+            aiText.summary(
+              aiText.regions[settings.region],
+              aiText.worlds[settings.world],
+            ),
+          )}
           <Link
             data-testid="onboarding-ai-server-link"
             to={settingsHref("palvelin", "server-ai")}

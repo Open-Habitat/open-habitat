@@ -11,6 +11,7 @@ import {
 import { Surface } from "./Surface";
 import "./AccountKeys.css";
 import { liveText } from "../i18n";
+import { gapAfter } from "../i18n/facts";
 import { accountKeysText } from "../text/accountKeys";
 import { ControlButton, IconButton } from "./ControlElements";
 import { Icon } from "./Icon";
@@ -329,7 +330,9 @@ export function AccountKeysTable({
               <span className="s-desc">
                 {m.can_create ? (
                   <>
-                    {kinds[m.kind].makes} {txt.privateStays}
+                    {kinds[m.kind].makes}
+                    {gapAfter(txt.privateStays)}
+                    {txt.privateStays}
                   </>
                 ) : (
                   txt.noTool(<code>{kinds[m.kind].tool}</code>)

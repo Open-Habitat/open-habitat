@@ -13,6 +13,7 @@ import { Surface } from "./Surface";
 import type { Tone } from "./types";
 import "./SSHConfigMachines.css";
 import { liveText } from "../i18n";
+import { gapAfter } from "../i18n/facts";
 import { sshConfigMachinesText } from "../text/sshConfigMachines";
 
 const txt = liveText(sshConfigMachinesText);
@@ -296,7 +297,8 @@ function Skipped({ config }: { config: SSHConfig }) {
         ))}
       </ul>
       <p className="s-desc">
-        {txt.files}{" "}
+        {txt.files}
+        {gapAfter(txt.files)}
         {config.files.map((f, i) => (
           <span key={f}>
             {i > 0 && ", "}

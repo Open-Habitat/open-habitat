@@ -22,7 +22,7 @@ import {
   useNavigate,
 } from "react-router";
 import { textNow, useText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, listComma } from "../i18n/facts";
 import { explainModeText } from "../text/explainMode";
 import { navigationText } from "../text/navigation";
 import { scheduledWakeText } from "../text/scheduledWake";
@@ -2444,12 +2444,12 @@ export function AgentHeader({
             <span
               className="ah-machine-open"
               data-testid="machine-open"
-              title={t.machineOpen(openMachines.join(", "))}
+              title={t.machineOpen(openMachines.join(listComma()))}
             >
               <i className="ah-machine-open-dot" aria-hidden="true" />
               <span className="ah-visually-hidden">{t.machineOpenPrefix}</span>
               <span className="ah-machine-open-name">
-                {openMachines.join(", ")}
+                {openMachines.join(listComma())}
               </span>
             </span>
           ) : null}

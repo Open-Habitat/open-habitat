@@ -6,6 +6,7 @@ import { Icon } from "../components/Icon";
 import frame from "../components/OnboardingFrame.module.css";
 import { StatusMark } from "../components/Status";
 import { useText } from "../i18n";
+import { gapAfter } from "../i18n/facts";
 import { adminConfirmationText } from "../text/adminConfirmation";
 import {
   type ConfirmOutcome,
@@ -255,7 +256,8 @@ function SignInSheet({
               </Heading>
             </header>
             <p>
-              {t.waiting}{" "}
+              {t.waiting}
+              {gapAfter(t.waiting)}
               <b data-testid="confirm-change" data-purpose={purpose}>
                 {change}
               </b>

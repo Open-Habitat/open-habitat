@@ -8,6 +8,7 @@ import {
   Popover,
 } from "react-aria-components";
 import { formatDate, liveText } from "../i18n";
+import { clauseComma, fullStop } from "../i18n/facts";
 import { gitStatusText } from "../text/gitStatus";
 import { ControlButton } from "./ControlElements";
 import { useConversationPane } from "./ConversationFrame";
@@ -93,7 +94,7 @@ export function gitSentence(f: GitSummaryFacts, inner = false): string {
         : txt.baseCounts(f.base.ahead, f.base.behind, f.base.name),
     );
   parts.push(txt.changedFiles(f.dirty_count));
-  return `${parts.join(", ")}.`;
+  return `${parts.join(clauseComma())}${fullStop()}`;
 }
 
 /** The chip's counts: only the ones that are not zero (round 2 of

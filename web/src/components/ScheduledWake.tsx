@@ -1,5 +1,6 @@
 import { type FormEvent, useId, useState } from "react";
 import { useText } from "../i18n";
+import { sentences } from "../i18n/facts";
 import { scheduledWakeText } from "../text/scheduledWake";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
@@ -51,15 +52,19 @@ export function WakeLineMarker({ line }: { line: WakeLine }) {
       <span className="ah-wake-line-who">{t.habitat}</span>{" "}
       {line.kind === "fired" && first ? (
         <span>
-          {first.late_seconds && first.fired_at
-            ? t.firedLate(wakeFull(ms(first.at)), wakeFull(ms(first.fired_at)))
-            : t.fired(
-                wakeFull(ms(first.at)),
-                first.set_at ? wakeFull(ms(first.set_at)) : "",
-              )}
-          {first.moved_from
-            ? ` ${t.moved(wakeFull(ms(first.moved_from)), wakeFull(ms(first.at)))}`
-            : null}
+          {sentences(
+            first.late_seconds && first.fired_at
+              ? t.firedLate(
+                  wakeFull(ms(first.at)),
+                  wakeFull(ms(first.fired_at)),
+                )
+              : t.fired(
+                  wakeFull(ms(first.at)),
+                  first.set_at ? wakeFull(ms(first.set_at)) : "",
+                ),
+            first.moved_from &&
+              t.moved(wakeFull(ms(first.moved_from)), wakeFull(ms(first.at))),
+          )}
           <span className="ah-wake-note">{first.note}</span>
         </span>
       ) : (

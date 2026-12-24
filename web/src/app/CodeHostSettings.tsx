@@ -11,6 +11,7 @@ import {
 import { StatusMark } from "../components/Status";
 import { Surface } from "../components/Surface";
 import { liveText } from "../i18n";
+import { gapAfter, listComma, sentences } from "../i18n/facts";
 import { codeHostsText } from "../text/codeHosts";
 import { setGitHubWorkflow, useAccountPreferences } from "./accountPreferences";
 import { type GiteaConnection, host, usable } from "./gitea";
@@ -160,10 +161,11 @@ function ScopeChips({ scopes }: { scopes: readonly string[] | null }) {
     );
   return (
     <span className="s-desc" data-testid="github-scopes">
-      {txt.scopesLabel}{" "}
+      {txt.scopesLabel}
+      {gapAfter(txt.scopesLabel)}
       {scopes.map((s, i) => (
         <span key={s} data-scope={s}>
-          {i ? ", " : ""}
+          {i ? listComma() : ""}
           {Object.hasOwn(txt.scopeNames, s)
             ? txt.scopeNames[s as keyof typeof txt.scopeNames]
             : s}
@@ -225,7 +227,7 @@ function GitHubWorkflowRow({
         : s === "missing"
           ? txt.wfMissingDesc
           : s === "unknown"
-            ? `${txt.wfUnknownDesc} ${txt.wfShort}`
+            ? sentences(txt.wfUnknownDesc, txt.wfShort)
             : txt.wfExplain;
   // "Don't allow" is confirmed by the daemon's reply, which turns the state
   // to off; its sentence follows that confirmation.

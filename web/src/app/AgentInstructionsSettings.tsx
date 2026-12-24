@@ -14,7 +14,7 @@ import { readSiteOnboarding } from "./onboardingConfig";
 import { AccountSiteText } from "./SiteText";
 import { useAgentInstructions } from "./useAgentInstructions";
 import "./AgentInstructions.css";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, sentences } from "../i18n/facts";
 
 const PI_FILE = "~/.pi/agent/AGENTS.md";
 
@@ -198,14 +198,16 @@ function Source({
         {date ? t.modified(date) : t.notYet}
       </p>
       <p>
-        {t.pi}{" "}
-        {claude === "imports"
-          ? t.claudeImports
-          : claude === "own"
-            ? t.claudeOwn
-            : claude === "none"
-              ? t.claudeNone
-              : t.claudeUnknown}
+        {sentences(
+          t.pi,
+          claude === "imports"
+            ? t.claudeImports
+            : claude === "own"
+              ? t.claudeOwn
+              : claude === "none"
+                ? t.claudeNone
+                : t.claudeUnknown,
+        )}
       </p>
     </div>
   );

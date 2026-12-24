@@ -5,6 +5,7 @@ import { SectionLead, ServerSection } from "../components/ServerSection";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { Surface } from "../components/Surface";
 import { formatDate, liveText } from "../i18n";
+import { clauseComma, fullStop } from "../i18n/facts";
 import { speechSettingsText } from "../text/speechSettings";
 import { SignInDeclined } from "./adminConfirmation";
 import {
@@ -469,8 +470,9 @@ export function SpeechKeyAdministration({ csrf }: { csrf?: string }) {
             >
               {given
                 .map(([word, n]) => `${n} ${givenWords[word] ?? word}`)
-                .join(", ")}
-              .{missed ? txt.missed : ""}
+                .join(clauseComma())}
+              {fullStop()}
+              {missed ? txt.missed : ""}
             </p>
           ) : null}
           {problem ? (

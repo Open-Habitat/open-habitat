@@ -23,6 +23,7 @@ import { ServiceFailureRow } from "./ServiceFailureRow";
 import { Surface } from "./Surface";
 import "./Integrations.css";
 import { liveText } from "../i18n";
+import { sentences } from "../i18n/facts";
 import { giteaText } from "../text/gitea";
 
 const txt = liveText(giteaText);
@@ -353,9 +354,7 @@ export function GiteaDialog({
             data-push="read_only"
           >
             <Icon name="warning" />
-            <span>
-              {readOnlyText()} {txt.readOnlyClone}
-            </span>
+            <span>{sentences(readOnlyText(), txt.readOnlyClone)}</span>
           </p>
         ) : null}
         {gitReady(c) ? (

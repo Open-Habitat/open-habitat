@@ -28,7 +28,7 @@ import overviewImg from "../assets/entra/overview.avif";
 import permsImg from "../assets/entra/perms.avif";
 import registerImg from "../assets/entra/register.avif";
 import { currentLanguage, liveText, localeOf } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, fullStop, gapAfter, listComma } from "../i18n/facts";
 import { microsoftLevelsText } from "../text/microsoftLevels";
 import { microsoftOrganisationsText } from "../text/microsoftOrganisations";
 import { ControlButton, ExternalLink, Segmented } from "./ControlElements";
@@ -462,7 +462,9 @@ export function MicrosoftSavedFacts({
     <span className="ml-result" data-testid="si-microsoft-saved">
       {saved.length > 0 && (
         <ResultLine icon="check">
-          <strong>{result.rowSaved}</strong> {saved.join(", ")}
+          <strong>{result.rowSaved}</strong>
+          {gapAfter(result.rowSaved)}
+          {saved.join(listComma())}
           {!listInvalid && (
             <>
               {factSeparator()}
@@ -1162,7 +1164,9 @@ function ConsentLink({ ctx, l }: { ctx: Ctx; l: MsLevel }) {
       data-filled={ok || undefined}
     >
       <span className="ml-quiet">
-        {txt.ifNoRole} {!ok && txt.linkFills}
+        {txt.ifNoRole}
+        {gapAfter(txt.ifNoRole)}
+        {!ok && txt.linkFills}
       </span>
       {ok && (
         <Value value={consentURL(tenant, client)} label={txt.consentLink} />
@@ -1715,11 +1719,11 @@ function Walk({
                     {txt.skippedShort(skipped.length)}
                   </span>
                   <span className="ml-sr">
-                    {txt.skipped(skipped.join(", "))}
+                    {txt.skipped(skipped.join(listComma()))}
                   </span>
                 </>
               ) : (
-                txt.skipped(skipped.join(", "))
+                txt.skipped(skipped.join(listComma()))
               )}
             </p>
           )}
@@ -1945,7 +1949,8 @@ function Start({
               <Icon name="check" />
               <span>
                 <strong>{txt.saved}</strong>{" "}
-                {justSaved.map((l) => txt.short[l]).join(", ")}.
+                {justSaved.map((l) => txt.short[l]).join(listComma())}
+                {fullStop()}
               </span>
             </p>
           )}
@@ -2007,7 +2012,7 @@ function Start({
           <div className="ml-convert" data-testid="ml-convert">
             <RadioGroup
               label={txt.convertLabel(
-                convertible.map((m) => txt.short[m.id]).join(", "),
+                convertible.map((m) => txt.short[m.id]).join(listComma()),
               )}
               value={convert ? "convert" : "new"}
               onChange={(v) => setConvert(v === "convert")}
@@ -2041,7 +2046,9 @@ function Start({
                     line(a)
                   ) : (
                     <span className="ml-bad-text">
-                      {txt.unusable} {invalid(a)}
+                      {txt.unusable}
+                      {gapAfter(txt.unusable)}
+                      {invalid(a)}
                     </span>
                   )}
                 </span>

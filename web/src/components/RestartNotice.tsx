@@ -1,6 +1,6 @@
 import { clockTime, syncedTime } from "../app/integrations";
 import { textNow, useText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, listComma } from "../i18n/facts";
 import { restartNoticeText } from "../text/restartNotice";
 import { Icon, type IconName } from "./Icon";
 
@@ -129,7 +129,7 @@ export function RestCard({
       {cut.length ? (
         <p className="ah-rest-text">
           {txt.cutList}
-          {cut.map((p) => p.name || p.process_id).join(", ")}
+          {cut.map((p) => p.name || p.process_id).join(listComma())}
         </p>
       ) : null}
       {runs.length ? (
@@ -236,10 +236,12 @@ export function RestartNoticeMarker({
       <RestCard stop={notice.stopped} notice={notice} wokeAt={timestamp} />
     );
   // A catch-up written before Habitat named the stop.
-  const cut = notice.processes.map((p) => p.name || p.process_id).join(", ");
+  const cut = notice.processes
+    .map((p) => p.name || p.process_id)
+    .join(listComma());
   const running = notice.still_running
     .map((r) => r.title || r.run_id)
-    .join(", ");
+    .join(listComma());
   return (
     <aside
       className="ah-pi-marker ah-restart-notice"

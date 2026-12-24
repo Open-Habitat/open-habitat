@@ -32,7 +32,7 @@ import { SpinoffContext } from "./Spinoffs";
 import { WarningBanner } from "./WarningBanner";
 import { WorkerMark } from "./WorkerMark";
 import "./BackgroundStrip.css";
-import { factSeparator } from "../i18n/facts";
+import { clauseComma, factSeparator, listComma } from "../i18n/facts";
 import { isImeKey } from "./ime";
 
 // Merkit (Jari 16.10.2026, round 2026-10-16-taustatyo-riff): two small pills
@@ -492,7 +492,7 @@ export function BackgroundStrip({
             helperWord(i).text,
           ),
         ),
-      ].join(", ");
+      ].join(clauseComma());
     if (kind === "spin") {
       const f = facts.spin;
       return [
@@ -507,7 +507,7 @@ export function BackgroundStrip({
                     f.marks
                       .filter((i) => i.waited)
                       .map((i) => i.run.title || i.run.run_id)
-                      .join(", "),
+                      .join(listComma()),
                   )
                 : "",
               unwaited(f.marks).length
@@ -515,14 +515,14 @@ export function BackgroundStrip({
                 : "",
             ]
               .filter(Boolean)
-              .join(", ")
+              .join(clauseComma())
           : "",
         f.attention ? txt.spin.unfinished(f.attention) : "",
         handled.length ? txt.spin.handled(handled.length) : "",
         f.ended.length ? txt.ended(f.ended.length) : "",
       ]
         .filter(Boolean)
-        .join(", ");
+        .join(clauseComma());
     }
     const f = facts.proc;
     if (!f.known)
@@ -536,14 +536,14 @@ export function BackgroundStrip({
             f.live
               .filter((p) => p.wakes_agent)
               .map((p) => p.name)
-              .join(", "),
+              .join(listComma()),
           )
         : "",
       f.ended.length ? txt.ended(f.ended.length) : "",
       interrupted.length ? txt.proc.cut(interrupted.length) : "",
     ]
       .filter(Boolean)
-      .join(", ");
+      .join(clauseComma());
   };
   const icon: Record<BackgroundKind, IconName> = {
     spin: "branch",

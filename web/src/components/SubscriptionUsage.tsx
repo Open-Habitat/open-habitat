@@ -9,6 +9,7 @@ import {
   useSubscriptionUsage,
 } from "../app/subscriptionUsage";
 import { useLanguage, useText } from "../i18n";
+import { clauseComma } from "../i18n/facts";
 import { subscriptionUsageText } from "../text/subscriptionUsage";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
@@ -240,7 +241,7 @@ export function useUsageMenu(active: boolean) {
           p.mark !== undefined && t.passed(pct(Math.round(p.mark))),
         ]
           .filter(Boolean)
-          .join(", ");
+          .join(clauseComma());
       }),
       note ??
         problem(sub, t) ??

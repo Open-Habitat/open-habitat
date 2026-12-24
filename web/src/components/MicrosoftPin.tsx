@@ -20,6 +20,7 @@ import {
 } from "../app/microsoftPin";
 import { settingsHref } from "../app/settingsRoute";
 import { formatNumber, useText } from "../i18n";
+import { colon, factSeparator, sentences } from "../i18n/facts";
 import { microsoftPinText } from "../text/microsoftPin";
 import { ControlButton, controlClassName } from "./ControlElements";
 import { formatOfferSize as bytes } from "./FileOffer";
@@ -327,7 +328,9 @@ export function MicrosoftPin({
         )}
         {recovery && (
           <p className="ig-meta">
-            {words.archived}: <code className="ig-pin-path">{recovery}</code>
+            {words.archived}
+            {colon()}
+            <code className="ig-pin-path">{recovery}</code>
           </p>
         )}
       </div>
@@ -755,12 +758,14 @@ function PinDialog({
               <li key={item.directory}>
                 {item.folder && <h3 className="ig-pin-path">{item.folder}</h3>}
                 <div>
-                  {words.archived}:{" "}
+                  {words.archived}
+                  {colon()}
                   <code className="ig-pin-path">{item.directory}</code>
                 </div>
                 {item.stopped_copy && (
                   <div>
-                    {words.stoppedCopy}:{" "}
+                    {words.stoppedCopy}
+                    {colon()}
                     <code className="ig-pin-path">{item.stopped_copy}</code>
                   </div>
                 )}
@@ -908,7 +913,8 @@ function PinCost({
   return (
     <div className="ig-pin-cost" data-testid="microsoft-pin-cost">
       <p>
-        <strong>{words.size(bytes(offer.bytes))}</strong> ·{" "}
+        <strong>{words.size(bytes(offer.bytes))}</strong>
+        {factSeparator()}
         {words.files(offer.files)}
       </p>
       <div className="ig-bar" role="img" aria-label={space}>
@@ -919,9 +925,12 @@ function PinCost({
         />
       </div>
       <p>
-        {space}{" "}
-        {fits && words.after(bytes(Math.max(0, offer.room - offer.additional)))}
-        {offer.reusable ? ` ${words.reusable(bytes(offer.reusable))}` : ""}
+        {sentences(
+          space,
+          fits &&
+            words.after(bytes(Math.max(0, offer.room - offer.additional))),
+          offer.reusable && words.reusable(bytes(offer.reusable)),
+        )}
       </p>
       {fits ? (
         <>
@@ -952,7 +961,8 @@ function PinCost({
                       {child.name}
                     </ControlButton>
                     <span className="ig-meta">
-                      {words.size(bytes(child.bytes))} ·{" "}
+                      {words.size(bytes(child.bytes))}
+                      {factSeparator()}
                       {words.files(child.files)}
                     </span>
                   </li>

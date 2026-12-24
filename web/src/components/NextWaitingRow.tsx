@@ -1,4 +1,5 @@
 import { useText } from "../i18n";
+import { listComma } from "../i18n/facts";
 import { nextWaitingRowText } from "../text/nextWaitingRow";
 import { altKey } from "./altKey";
 import type { AgentNavModel } from "./Navigation";
@@ -36,7 +37,7 @@ export function NextWaitingRow({
         <span className="ah-next-ball" aria-hidden="true" />
         <span className="ah-next-title">{txt.waiting(waiting.length)}</span>
         <span className="ah-next-det">
-          {waiting.map((a) => a.title).join(", ")}
+          {waiting.map((a) => a.title).join(listComma())}
         </span>
         <span className="ah-next-go">
           {txt.go} <kbd>{altKey("↓", true)}</kbd>

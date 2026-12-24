@@ -9,6 +9,7 @@ import {
 } from "../components/SiteText";
 import { Surface } from "../components/Surface";
 import { useText } from "../i18n";
+import { colon } from "../i18n/facts";
 import { onboardingSettingsText } from "../text/onboardingSettings";
 import { siteTextCopy } from "../text/siteText";
 import { useSession } from "./accountPreferences";
@@ -123,7 +124,9 @@ export function SiteTextEditor({
   return (
     <div className="ob-site-details" data-testid="site-text-editor">
       <p className="ob-effect">
-        <strong>{t.preview}:</strong> {t.effect}
+        <strong>{t.preview}</strong>
+        {colon()}
+        {t.effect}
       </p>
       <p className="ob-muted">{t.reach}</p>
       <strong className="ob-lbl">{t.order}</strong>

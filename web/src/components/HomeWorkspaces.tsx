@@ -20,7 +20,7 @@ import { StatusMark } from "./Status";
 import { Surface } from "./Surface";
 import { WorkspaceActions } from "./WorkspaceActions";
 import "./HomeWorkspaces.css";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, listComma } from "../i18n/facts";
 
 const txt = liveText(homeWorkspacesText);
 
@@ -191,7 +191,7 @@ export function HomeCard({
                 conversation.waitingOn
                   .filter(waitedFor)
                   .map(waitingName)
-                  .join(", "),
+                  .join(listComma()),
               )
             : ""}
         </p>

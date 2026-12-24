@@ -1,5 +1,5 @@
 import { liveText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, listComma } from "../i18n/facts";
 import { statusText } from "../text/status";
 import { wakeFull, wakeShort } from "./wakeTime";
 
@@ -203,7 +203,7 @@ export function waitSinceCaption(
 
 export function waitingName(item: WaitingOn): string {
   return item.kind === "taskfleet_wait" && item.spinoff?.length
-    ? item.spinoff.map((run) => run.title || run.run_id).join(", ")
+    ? item.spinoff.map((run) => run.title || run.run_id).join(listComma())
     : item.name;
 }
 

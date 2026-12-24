@@ -67,7 +67,7 @@ import { commitNote, useWorkspaceIconWrite } from "./workspaceIconWrite";
 import { worktreeRuleFeature } from "./workspaceWorktrees";
 import "./WorkspacePage.css";
 import "./WorkspaceHeader.css";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, listComma } from "../i18n/facts";
 
 const txt = liveText(workspacePageText);
 
@@ -712,7 +712,7 @@ function seenText(seen: IconSeen | undefined) {
   if (!seen) return txt.seenAll;
   const languages = seen.languages
     ?.map((l) => txt.languagePercent(l.name, l.percent))
-    .join(", ");
+    .join(listComma());
   return [
     txt.seenName,
     seen.readme ? txt.seenReadme : "",
@@ -721,5 +721,5 @@ function seenText(seen: IconSeen | undefined) {
     seen.logo ? txt.seenLogo : "",
   ]
     .filter(Boolean)
-    .join(", ");
+    .join(listComma());
 }

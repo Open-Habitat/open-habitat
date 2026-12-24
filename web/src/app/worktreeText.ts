@@ -1,4 +1,5 @@
 import { liveText, textNow } from "../i18n";
+import { sentences } from "../i18n/facts";
 import { trashText } from "../text/trash";
 import { worktreesText } from "../text/worktrees";
 import { refusalReason, writerHolder } from "./mutations";
@@ -121,7 +122,10 @@ export function removedText(w: Worktree, r: WorktreeRemoveResult): string {
   const name = worktreeName(w);
   if (r.state === "pruned") return txt.pruned(name);
   if (r.state === "blocked")
-    return txt.blocked(name, (r.blockers ?? []).map(plainBlocker).join(" "));
+    return txt.blocked(
+      name,
+      sentences(...(r.blockers ?? []).map(plainBlocker)),
+    );
   if (r.state === "partial") return txt.partial(name, r.remaining ?? 1);
   const saved = r.committed ? txt.committed : "";
   const branch = !r.branch

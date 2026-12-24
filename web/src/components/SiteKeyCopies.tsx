@@ -18,6 +18,7 @@ import { Surface } from "./Surface";
 import "./ServerAccess.css";
 import "./SiteKeySettings.css";
 import { formatDate, liveText } from "../i18n";
+import { fullStop, gapAfter, listComma } from "../i18n/facts";
 import { siteKeyText } from "../text/siteKey";
 
 const txt = liveText(siteKeyText);
@@ -47,7 +48,7 @@ export const day = (iso: string) => {
 export const list = (xs: string[]) =>
   xs.length < 2
     ? xs.join("")
-    : `${xs.slice(0, -1).join(", ")}${txt.and}${xs[xs.length - 1]}`;
+    : `${xs.slice(0, -1).join(listComma())}${txt.and}${xs[xs.length - 1]}`;
 
 /** Only an earlier copy of this route is a target for its rotation. */
 export const earlierHolders = (c: SiteKeyCopies, siteKey: SiteKey) =>
@@ -246,7 +247,8 @@ export function GiveDialog({
               {prefix(siteKey)}
               {siteKey.suffix}
             </code>
-            .{" "}
+            {fullStop()}
+            {gapAfter(fullStop())}
             {phase === "checking"
               ? txt.checking
               : phase === "done"

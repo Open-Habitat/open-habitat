@@ -9,6 +9,7 @@ import { useNavigate } from "react-router";
 import { ControlButton } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
 import { useText } from "../i18n";
+import { fullStop, gapAfter } from "../i18n/facts";
 import { schedulesText } from "../text/schedules";
 import { useSession } from "./accountPreferences";
 import { usePlaceNavigation } from "./placeNavigation";
@@ -92,10 +93,12 @@ export function ScheduledRunLine({ fact }: { fact: ScheduledRunFact }) {
       <Icon name="clock" className="ah-wake-icon" aria-hidden="true" />
       <span className="ah-wake-line-who">{t.habitat}</span>{" "}
       <span>
-        {sentence}{" "}
+        {sentence}
+        {gapAfter(sentence)}
         {fact.previous ? (
           <>
-            {t.previous}{" "}
+            {t.previous}
+            {gapAfter(t.previous)}
             <ControlButton
               size="inline"
               variant="quiet"
@@ -109,11 +112,12 @@ export function ScheduledRunLine({ fact }: { fact: ScheduledRunFact }) {
                 t.state[fact.previous.state].toLowerCase(),
               )}
             </ControlButton>
-            .
+            {fullStop()}
           </>
         ) : (
           t.firstRun
-        )}{" "}
+        )}
+        {gapAfter(fact.previous ? fullStop() : t.firstRun)}
         {exists ? (
           <ControlButton
             size="inline"
@@ -182,10 +186,10 @@ export function ScheduleChangeLine({ fact }: { fact: ScheduleChangeFact }) {
       <span className="ah-wake-line-who">{t.habitat}</span>{" "}
       <span>
         {sentence}
-        {next ? ` ${next}` : ""}
+        {next ? `${gapAfter(sentence)}${next}` : ""}
         {refusal ? <span role="status"> {refusal}</span> : null}
         {fact.action === "deleted" ? null : gone ? (
-          ` ${t.scheduleGone}`
+          `${gapAfter(next || sentence)}${t.scheduleGone}`
         ) : (
           <span className="ah-schedule-line-actions">
             <ControlButton

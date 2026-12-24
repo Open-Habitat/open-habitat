@@ -1,4 +1,5 @@
 import { useText } from "../../i18n";
+import { sentences } from "../../i18n/facts";
 import { attachmentRefusalText } from "../../text/attachmentRefusal";
 import { ControlButton } from "../ControlElements";
 import { Icon } from "../Icon";
@@ -88,9 +89,7 @@ export function AttachmentRefusal({
         ) : null,
       )}
       {one ? (
-        <>
-          {detail(one)} {t.todo[one.reason]}
-        </>
+        sentences(detail(one), t.todo[one.reason])
       ) : (
         <>
           <ul className="ah-refused-files">
@@ -104,7 +103,7 @@ export function AttachmentRefusal({
               </li>
             ))}
           </ul>
-          <p>{[...new Set(refused.map((r) => t.todo[r.reason]))].join(" ")}</p>
+          <p>{sentences(...new Set(refused.map((r) => t.todo[r.reason])))}</p>
         </>
       )}
     </WarningBanner>

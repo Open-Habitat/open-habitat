@@ -34,7 +34,7 @@ import {
   spinoffLabel,
 } from "../app/processes";
 import { formatDate, textNow, useText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, gapAfter, listComma } from "../i18n/facts";
 import { processTrayText } from "../text/processTray";
 import {
   type BackgroundWait,
@@ -559,7 +559,7 @@ function ProcessOutputView({
     <div className="ah-process-output">
       <div className="ah-process-output-head">
         {process.run_ids.length ? (
-          <p>{txt.workerRuns(process.run_ids.join(", "))}</p>
+          <p>{txt.workerRuns(process.run_ids.join(listComma()))}</p>
         ) : null}
         <ControlButton
           size="inline"
@@ -580,7 +580,14 @@ function ProcessOutputView({
               ? txt.tailUnknown
               : output.omitted_before
                 ? txt.omitted(output.omitted_before)
-                : txt.tail}{" "}
+                : txt.tail}
+            {gapAfter(
+              output.omitted_before === null
+                ? txt.tailUnknown
+                : output.omitted_before
+                  ? txt.omitted(output.omitted_before)
+                  : txt.tail,
+            )}
             {output.retention_restarted === true
               ? txt.retentionRestarted
               : output.retention_restarted === null

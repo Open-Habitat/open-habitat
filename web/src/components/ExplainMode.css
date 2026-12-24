@@ -344,6 +344,12 @@ html[data-explain-mode] {
   flex: 1 1 220px;
   min-width: 0;
 }
+/* The two buttons wrap under the text together, never the close alone. */
+.ah-explain-strip-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s3);
+}
 .ah-explain-strip b {
   display: block;
   font-weight: 600;

@@ -22,7 +22,7 @@ import "./Multiplayer.css";
 import { ServiceFailureRow } from "./ServiceFailureRow";
 import "./ServerBrowser.css";
 import "./TurnChanges.css";
-import { factSeparator } from "../i18n/facts";
+import { colon, factSeparator, listComma } from "../i18n/facts";
 import { isImeKey } from "./ime";
 
 type Text = typeof serverBrowserText.fi;
@@ -300,7 +300,7 @@ function VisitDetail({
                 <time>{a.at !== undefined ? clock(a.at) : ""}</time>
                 <span className="sb-card-title">{txt.card.action[a.kind]}</span>
                 <code className="sb-card-path">
-                  {a.files?.join(", ") ??
+                  {a.files?.join(listComma()) ??
                     a.selector ??
                     (a.page ? host(a.page.origin) + a.page.path : "")}
                 </code>
@@ -566,7 +566,11 @@ export function BrowserPanel({
           // biome-ignore lint/a11y/noNoninteractiveTabindex: the bounded request region must be keyboard-scrollable
           tabIndex={0}
         >
-          <b>{txt.frame.says}:</b> <span>{says}</span>
+          <b>
+            {txt.frame.says}
+            {colon()}
+          </b>
+          <span>{says}</span>
         </section>
       ) : null}
       {children}

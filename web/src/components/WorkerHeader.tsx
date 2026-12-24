@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import type { WorkerPullRequest } from "../app/spinoffWork";
 import { useText } from "../i18n";
+import { sentences } from "../i18n/facts";
 import { spinoffsText } from "../text/spinoffs";
 import { ContextRing, type ContextUsage } from "./ContextRing";
 import { ControlButton, controlClassName } from "./ControlElements";
@@ -63,7 +64,7 @@ function UnknownChip({
       size="inline"
       presentation="pill"
       className={`${className} ah-worker-unknown`}
-      aria-label={`${sentence} ${txt.header.openDetails}`}
+      aria-label={sentences(sentence, txt.header.openDetails)}
       title={sentence}
       onPress={onPress}
     >
@@ -211,7 +212,7 @@ export function WorkerModel({
       size="inline"
       presentation="pill"
       className="ah-set-chip ah-set-compact"
-      aria-label={`${sentence} ${txt.header.openDetails}`}
+      aria-label={sentences(sentence, txt.header.openDetails)}
       aria-expanded={open}
       title={sentence}
       onPress={onToggle}

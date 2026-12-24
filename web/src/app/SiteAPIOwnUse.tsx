@@ -5,6 +5,7 @@ import { UsageFigure } from "../components/ServerSection";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { Surface } from "../components/Surface";
 import { formatNumber, useText } from "../i18n";
+import { colon } from "../i18n/facts";
 import { siteAPIKeysText } from "../text/siteAPIKeys";
 import { useExperimentalFeature } from "./accountPreferences";
 import { clockTime } from "./integrations";
@@ -108,7 +109,9 @@ export function SiteAPIOwnUse() {
                     </Callout>
                   ) : null}
                   <p className="s-desc so-hosts">
-                    {t.ownHosts}: <code>{s.hosts.join(", ")}</code>
+                    {t.ownHosts}
+                    {colon()}
+                    <code>{s.hosts.join(", ")}</code>
                   </p>
                 </Surface>
               );

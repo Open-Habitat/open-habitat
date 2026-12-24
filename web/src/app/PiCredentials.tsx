@@ -12,6 +12,7 @@ import type { RegisteredModelRoute } from "../components/modelRoutes";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { StatusMark } from "../components/Status";
 import { liveText } from "../i18n";
+import { listComma } from "../i18n/facts";
 import { piCredentialsText } from "../text/piCredentials";
 import { aiProvider, announceSignedIn } from "./aiSignIn";
 import { LazyAjv } from "./lazyAjv";
@@ -220,7 +221,7 @@ export function modelsLine(
         offered.length,
         offered
           .map((m) => modelDisplayName(`${provider}/${m.id}`, [m]))
-          .join(", "),
+          .join(listComma()),
       )
     : "";
 }

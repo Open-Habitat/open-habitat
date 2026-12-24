@@ -29,6 +29,7 @@ import {
 import { useNear } from "../app/TurnChangesSource";
 import type { FileChange } from "../app/turnChanges";
 import { formatNumber, useText } from "../i18n";
+import { gapAfter } from "../i18n/facts";
 import { lineReviewText } from "../text/lineReview";
 import { ControlButton, IconButton } from "./ControlElements";
 import { Icon } from "./Icon";
@@ -140,7 +141,8 @@ function ReviewFile({
         <p>{t.loading}</p>
       ) : result === "failed" ? (
         <p>
-          {t.unavailable}{" "}
+          {t.unavailable}
+          {gapAfter(t.unavailable)}
           <ControlButton
             data-testid="review-retry"
             size="inline"

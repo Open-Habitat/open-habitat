@@ -8,6 +8,7 @@ import {
   type TrashRow,
 } from "../components/WorkspaceTrash";
 import { liveText } from "../i18n";
+import { colon, gapAfter, sentences } from "../i18n/facts";
 import { trashText } from "../text/trash";
 import { useExperimentalFeature } from "./accountPreferences";
 import { type CleanupWorkspace, StorageBreakdown } from "./StorageBreakdown";
@@ -186,7 +187,7 @@ function TrashSettings({
           );
           onRestored?.();
         },
-        (e) => setStatus(`${rowName(row)}: ${problemOf(e)}`),
+        (e) => setStatus(`${rowName(row)}${colon()}${problemOf(e)}`),
       )
       .finally(() => {
         setBusy(undefined);
@@ -233,7 +234,7 @@ function TrashSettings({
             onFreed();
           } else if (result.state === "blocked") {
             setPurgeProblem(
-              txt.notPurged((result.blockers ?? []).map(plain).join(" ")),
+              txt.notPurged(sentences(...(result.blockers ?? []).map(plain))),
             );
           } else {
             setPurgeProblem(txt.partlyPurged(result.remaining ?? 1));
@@ -246,7 +247,7 @@ function TrashSettings({
             (e.code === "trash_changed" || e.code === "trash_entry_missing")
           ) {
             setPurge(undefined);
-            setStatus(`${rowName(row)}: ${problemOf(e)}`);
+            setStatus(`${rowName(row)}${colon()}${problemOf(e)}`);
           } else setPurgeProblem(problemOf(e));
         },
       )
@@ -273,14 +274,18 @@ function TrashSettings({
           const kept = result.kept.map((k) => {
             const why =
               k.state === "blocked"
-                ? (k.blockers ?? []).map(plain).join(" ")
+                ? sentences(...(k.blockers ?? []).map(plain))
                 : k.state === "partial"
                   ? txt.keptPartial
                   : txt.keptChanged;
-            return `${names.get(k.entry) ?? k.entry}: ${why}`;
+            return `${names.get(k.entry) ?? k.entry}${colon()}${why}`;
           });
           setStatus(
-            txt.emptiedSome(result.deleted, result.kept.length, kept.join(" ")),
+            txt.emptiedSome(
+              result.deleted,
+              result.kept.length,
+              sentences(...kept),
+            ),
           );
         },
         (e) => {
@@ -326,7 +331,8 @@ function TrashSettings({
       {status ? <p role="status">{status}</p> : null}
       {loadProblem ? (
         <p role="alert">
-          {txt.trashReadFailed} {loadProblem}{" "}
+          {sentences(txt.trashReadFailed, loadProblem)}
+          {gapAfter(loadProblem)}
           <ControlButton variant="quiet" size="row" onPress={reload}>
             {txt.retry}
           </ControlButton>

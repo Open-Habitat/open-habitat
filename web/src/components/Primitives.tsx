@@ -11,6 +11,7 @@ import {
   Text,
 } from "react-aria-components";
 import { liveText } from "../i18n";
+import { gapAfter } from "../i18n/facts";
 import { statusText } from "../text/status";
 import {
   ControlButton,
@@ -424,7 +425,9 @@ export function ControlReason({
 }) {
   return (
     <div className="ah-control-reason">
-      <strong>{txt.unavailableAction}</strong> {reason}
+      <strong>{txt.unavailableAction}</strong>
+      {gapAfter(txt.unavailableAction)}
+      {reason}
       {relatedAction}
     </div>
   );

@@ -7,6 +7,7 @@ import {
 } from "../app/githubDisconnectReturn";
 import { mutationFetch } from "../app/mutations";
 import { liveText } from "../i18n";
+import { gapAfter } from "../i18n/facts";
 import { inlineSettingsText } from "../text/inlineSettings";
 import { ControlButton } from "./ControlElements";
 import { StatusMark } from "./Status";
@@ -183,7 +184,8 @@ export function NativeDisconnect({
             <Heading slot="title">{txt.question}</Heading>
             <p>{txt.effect}</p>
             <p className="s-desc">
-              {txt.note}{" "}
+              {txt.note}
+              {gapAfter(txt.note)}
               <a
                 href="https://github.com/settings/applications"
                 target="_blank"

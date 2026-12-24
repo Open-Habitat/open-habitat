@@ -18,7 +18,7 @@ import {
 } from "./repoCatalog";
 import { ServiceFailureRow } from "./ServiceFailureRow";
 import "./ClonePage.css";
-import { factSeparator } from "../i18n/facts";
+import { clauseComma, factSeparator } from "../i18n/facts";
 
 const txt = liveText(clonePageText);
 
@@ -1151,7 +1151,7 @@ export function RailClones({
       current={current}
       className="ah-rail-clones"
       aria-label={txt.railLabel(
-        items.map((i) => `${i.name} ${i.label}`).join(", "),
+        items.map((i) => `${i.name} ${i.label}`).join(clauseComma()),
       )}
     >
       {items.map((i) => (

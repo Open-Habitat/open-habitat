@@ -9,6 +9,7 @@ import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { StatusMark } from "../components/Status";
 import { Surface } from "../components/Surface";
 import { formatDate, liveText } from "../i18n";
+import { clauseComma, fullStop, gapAfter } from "../i18n/facts";
 import { webSearchText } from "../text/webSearch";
 import { SignInDeclined } from "./adminConfirmation";
 import { usePiModels } from "./PiModels";
@@ -159,7 +160,8 @@ function KeyDialog({
             <span role="alert">{txt.notKey}</span>
           ) : (
             <>
-              {admin ? txt.siteSaveNote : txt.saveNote}{" "}
+              {admin ? txt.siteSaveNote : txt.saveNote}
+              {gapAfter(admin ? txt.siteSaveNote : txt.saveNote)}
               <ExternalLink
                 href={keyLink[backend]}
                 target="_blank"
@@ -241,7 +243,7 @@ function KeyDialog({
 const givenText = (given: SiteSearchKey["given"]) => {
   const entries = Object.entries(given ?? {}).filter(([, n]) => n);
   if (!entries.length) return "";
-  return `${entries.map(([word, n]) => `${n} ${txt.given[word] ?? word}`).join(", ")}.${given?.not_reached || given?.unknown ? txt.missed : ""}`;
+  return `${entries.map(([word, n]) => `${n} ${txt.given[word] ?? word}`).join(clauseComma())}${fullStop()}${given?.not_reached || given?.unknown ? txt.missed : ""}`;
 };
 
 /** Palvelinintegraatiot: one row per search service at the end of the

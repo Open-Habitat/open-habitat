@@ -8,6 +8,7 @@ import {
 } from "../components/ModelListPicker";
 import { routeOf } from "../components/modelRoutes";
 import { useText } from "../i18n";
+import { gapAfter } from "../i18n/facts";
 import { schedulesText } from "../text/schedules";
 import {
   ModelCatalogFailure,
@@ -154,7 +155,8 @@ export function ScheduleModelSetting({
         eligible({ provider: routeOf(m.provider), model: m.id }),
       ) ? (
         <p>
-          {t.noEligibleModel}{" "}
+          {t.noEligibleModel}
+          {gapAfter(t.noEligibleModel)}
           <a href={settingsHref("tekoaly")} data-testid="schedule-model-ai">
             {t.aiSettings}
           </a>

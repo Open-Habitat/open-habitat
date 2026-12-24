@@ -3,6 +3,7 @@ import { conversationName } from "../app/conversationName";
 import { NameNotSaved } from "../app/namingRefusal";
 import "./NameEditor.css";
 import { liveText } from "../i18n";
+import { sentences } from "../i18n/facts";
 import { overlaysText } from "../text/overlays";
 import { isImeKey } from "./ime";
 
@@ -121,7 +122,7 @@ export function NameEditor({
           role="status"
           data-testid="conversation-name-problem"
         >
-          {reason ? `${reason} ${txt.nameEscape}` : txt.nameNotSaved}
+          {reason ? sentences(reason, txt.nameEscape) : txt.nameNotSaved}
         </span>
       ) : null}
     </span>

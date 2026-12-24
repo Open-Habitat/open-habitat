@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { FileOfferSummary } from "../app/fileOffers";
 import { formatDate, useText } from "../i18n";
+import { factSeparator, sentences } from "../i18n/facts";
 import { agentNoticeText } from "../text/agentNotice";
 import { ControlButton } from "./ControlElements";
 import type { ViewSummary } from "./ViewOffer";
@@ -33,7 +34,8 @@ export function AgentNoticeCard({ notice }: { notice: AgentNotice }) {
       >
         <header className="ah-agent-notice-header">
           <span className="ah-agent-notice-label">
-            {t.label} ·{" "}
+            {t.label}
+            {factSeparator()}
             <time dateTime={notice.timestamp}>
               {formatDate(new Date(notice.timestamp), {
                 dateStyle: "short",
@@ -56,10 +58,12 @@ export function AgentNoticeCard({ notice }: { notice: AgentNotice }) {
         </p>
         {notice.persistence !== "persisted" ? (
           <p>
-            {notice.persistence === "not_persisted"
-              ? t.notPersisted
-              : t.persistenceUnknown}{" "}
-            {t.temporary}
+            {sentences(
+              notice.persistence === "not_persisted"
+                ? t.notPersisted
+                : t.persistenceUnknown,
+              t.temporary,
+            )}
           </p>
         ) : null}
       </aside>

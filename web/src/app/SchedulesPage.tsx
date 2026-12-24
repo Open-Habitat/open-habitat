@@ -10,7 +10,7 @@ import { PlaceHeader } from "../components/PlaceHeader";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { Badge } from "../components/Status";
 import { formatNumber, useText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, fullStop, gapAfter } from "../i18n/facts";
 import { schedulesText } from "../text/schedules";
 import { agentTitle } from "./agentTitle";
 import { usePiModels } from "./PiModels";
@@ -944,8 +944,10 @@ function OriginPane({
         <span>
           {s.created_by.agent_id ? (
             <>
-              {t.madeIn(fullTime(s.created_by.at))}{" "}
-              {link(s.created_by.agent_id)}.
+              {t.madeIn(fullTime(s.created_by.at))}
+              {gapAfter(t.madeIn(fullTime(s.created_by.at)))}
+              {link(s.created_by.agent_id)}
+              {fullStop()}
             </>
           ) : (
             t.madeOutside(fullTime(s.created_by.at))
@@ -958,8 +960,15 @@ function OriginPane({
           {changed ? (
             changed.agent_id ? (
               <>
-                {t.changedIn(fullTime(changed.at), t.changedWhat[changed.what])}{" "}
-                {link(changed.agent_id)}.
+                {t.changedIn(fullTime(changed.at), t.changedWhat[changed.what])}
+                {gapAfter(
+                  t.changedIn(
+                    fullTime(changed.at),
+                    t.changedWhat[changed.what],
+                  ),
+                )}
+                {link(changed.agent_id)}
+                {fullStop()}
               </>
             ) : (
               t.changedOutside(

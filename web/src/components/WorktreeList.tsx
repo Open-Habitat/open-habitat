@@ -19,7 +19,13 @@ import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
 import { BlockerList, Facts, TrashModal } from "./WorkspaceTrash";
 import "./WorkspaceTrash.css";
-import { factSeparator } from "../i18n/facts";
+import {
+  factSeparator,
+  fullStop,
+  gapAfter,
+  listComma,
+  sentences,
+} from "../i18n/facts";
 
 // Worktree cleanup (ADR 0025): every linked worktree of the person's Git
 // workspaces with what Git says about it, and the removals the host would
@@ -104,7 +110,8 @@ export function WorktreeList({
               </span>
               {w.owner ? (
                 <span className="ah-trash-why">
-                  {txt.runState[w.owner.state]}{" "}
+                  {txt.runState[w.owner.state]}
+                  {gapAfter(txt.runState[w.owner.state])}
                   {liveRun
                     ? txt.askParent
                     : w.blockers.length
@@ -126,10 +133,11 @@ export function WorktreeList({
               {w.blockers.filter((b) => !w.owner || b.kind !== "taskfleet_run")
                 .length ? (
                 <span className="ah-trash-why">
-                  {w.blockers
-                    .filter((b) => !w.owner || b.kind !== "taskfleet_run")
-                    .map(plainBlocker)
-                    .join(" ")}
+                  {sentences(
+                    ...w.blockers
+                      .filter((b) => !w.owner || b.kind !== "taskfleet_run")
+                      .map(plainBlocker),
+                  )}
                 </span>
               ) : null}
               {renderRule?.(w)}
@@ -168,14 +176,16 @@ function IgnoredNote({ worktree }: { worktree: Worktree }) {
     <p className="ah-trash-note warn">
       <Icon name="warning" />
       <span>
-        {txt.ignoredLost}{" "}
+        {txt.ignoredLost}
+        {gapAfter(txt.ignoredLost)}
         {shown.map((p, i) => (
           <span key={p}>
-            {i ? ", " : ""}
+            {i ? listComma() : ""}
             <code>{p}</code>
           </span>
         ))}
-        {more > 0 ? txt.ignoredMore(more) : ""}.
+        {more > 0 ? txt.ignoredMore(more) : ""}
+        {fullStop()}
       </span>
     </p>
   );
@@ -230,9 +240,7 @@ export function WorktreeRemoveDialog({
     ) : w.state === "merged" ? (
       <p>{txt.leadMerged}</p>
     ) : (
-      <p>
-        {txt.leadRemove} {w.branch ? txt.branchKept : null}
-      </p>
+      <p>{sentences(txt.leadRemove, w.branch && txt.branchKept)}</p>
     );
   return (
     <TrashModal
@@ -271,9 +279,7 @@ export function WorktreeRemoveDialog({
         ) : null}
         {blockers?.length ? (
           <>
-            <p role="alert">
-              {txt.inUse} {txt.askCleanup}
-            </p>
+            <p role="alert">{sentences(txt.inUse, txt.askCleanup)}</p>
             <BlockerList blockers={blockers} describe={worktreeBlockerText} />
           </>
         ) : null}
@@ -335,9 +341,7 @@ export function WorktreeCleanDialog({
       dismissable={!busy}
     >
       <Heading slot="title">{txt.cleanTitle}</Heading>
-      <p>
-        {txt.cleanLead(merged.length)} {txt.cleanSafe}
-      </p>
+      <p>{sentences(txt.cleanLead(merged.length), txt.cleanSafe)}</p>
       <ul className="ah-trash-facts">
         {merged.map((w) => (
           <li key={worktreeKey(w)} className="ok">
@@ -350,10 +354,11 @@ export function WorktreeCleanDialog({
         <p className="ah-trash-note warn">
           <Icon name="warning" />
           <span>
-            {txt.ignoredLostFrom}{" "}
+            {txt.ignoredLostFrom}
+            {gapAfter(txt.ignoredLostFrom)}
             {ignored.map((n, i) => (
               <span key={n}>
-                {i ? ", " : ""}
+                {i ? listComma() : ""}
                 <code>{n}</code>
               </span>
             ))}

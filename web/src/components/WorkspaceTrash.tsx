@@ -29,7 +29,7 @@ import { relativeRecapAge } from "./RecapCard";
 import { ServiceFailureRow } from "./ServiceFailureRow";
 import "./WorkspaceTrash.css";
 import { liveText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, fullStop, gapAfter, listComma } from "../i18n/facts";
 import { trashText } from "../text/trash";
 
 const txt = liveText(trashText);
@@ -377,14 +377,16 @@ function DeletionBody({
           <p className="ah-trash-note warn">
             <Icon name="warning" />
             <span>
-              {txt.ignoredLost}{" "}
+              {txt.ignoredLost}
+              {gapAfter(txt.ignoredLost)}
               {ignored.map((p, i) => (
                 <span key={p}>
-                  {i ? ", " : ""}
+                  {i ? listComma() : ""}
                   <code>{p}</code>
                 </span>
               ))}
-              {more > 0 ? txt.andMore(more) : ""}.
+              {more > 0 ? txt.andMore(more) : ""}
+              {fullStop()}
             </span>
           </p>
         ) : null}

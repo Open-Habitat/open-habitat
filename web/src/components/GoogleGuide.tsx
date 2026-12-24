@@ -4,6 +4,7 @@ import { googleCrops, googlePlaceholders } from "../assets/google/crops";
 import warningImg from "../assets/google/warning.svg";
 import warningOpenImg from "../assets/google/warning-open.svg";
 import { liveText } from "../i18n";
+import { gapAfter, sentences } from "../i18n/facts";
 import { googleGuideText } from "../text/googleGuide";
 import { serverIntegrationsText } from "../text/serverIntegrations";
 import { ControlButton, Segmented } from "./ControlElements";
@@ -277,7 +278,7 @@ function Publishing({ existing }: { existing?: boolean }) {
         <p className="si-quiet">{txt.capWhere}</p>
       </div>
       <p className="si-quiet">
-        {txt.noVerification} {txt.smallGroup}
+        {sentences(txt.noVerification, txt.smallGroup)}
       </p>
       <p className="si-effect">{txt.publishInGoogle}</p>
     </>
@@ -362,7 +363,9 @@ export function readyStep(audience: Audience, existing?: boolean): Step {
         {existing && audience === "personal" && (
           <p className="si-warn gg-inline" data-testid="gg-migration">
             <Icon name="warning" />
-            <span>{txt.migrationNote}</span> <Unconfirmed />
+            <span>{txt.migrationNote}</span>
+            {gapAfter(txt.migrationNote)}
+            <Unconfirmed />
           </p>
         )}
         {existing && audience === "org" && (

@@ -6,6 +6,7 @@ import {
   ModalOverlay,
 } from "react-aria-components";
 import { useText } from "../i18n";
+import { sentences } from "../i18n/facts";
 import { capacityRefusalText } from "../text/capacityRefusal";
 import { pendingConversationText } from "../text/pendingConversation";
 import { statusText } from "../text/status";
@@ -167,7 +168,7 @@ export function CapacityRefusal({
         </>
       }
     >
-      <p id={sentence}>{tries ? `${said} ${t.stillFull}` : said}</p>
+      <p id={sentence}>{tries ? sentences(said, t.stillFull) : said}</p>
       <p>{t.scope}</p>
       {groups.length ? (
         <div className="ah-capacity-chips" data-testid="capacity-workspaces">

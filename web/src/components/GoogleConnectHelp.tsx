@@ -5,6 +5,7 @@ import {
   type ServiceId,
 } from "../app/integrations";
 import { liveText } from "../i18n";
+import { fullStop, gapAfter, sentences } from "../i18n/facts";
 import { googleConnectText } from "../text/googleConnect";
 import { ControlButton } from "./ControlElements";
 import { GoogleShot } from "./GoogleGuide";
@@ -75,7 +76,12 @@ function CopyClient({ id }: { id: string }) {
 function Answer({ id, client }: { id: HelpId; client: string }) {
   const code = (c: string) => (
     <p className="ig-meta">
-      {txt.code} <code>{c}</code>. {txt.retryNoHelp}
+      {txt.code}
+      {gapAfter(txt.code)}
+      <code>{c}</code>
+      {fullStop()}
+      {gapAfter(fullStop())}
+      {txt.retryNoHelp}
     </p>
   );
   return (
@@ -89,11 +95,16 @@ function Answer({ id, client }: { id: HelpId; client: string }) {
           <p>{txt.warningBody}</p>
           <p>
             <b>
-              {txt.warningCheck} <code>https://accounts.google.com</code>.
+              {txt.warningCheck}
+              {gapAfter(txt.warningCheck)}
+              <code>https://accounts.google.com</code>
+              {fullStop()}
             </b>
           </p>
           <p>
-            {txt.pathLead} <kbd>Advanced</kbd> → <kbd>Go to … (unsafe)</kbd>
+            {txt.pathLead}
+            {gapAfter(txt.pathLead)}
+            <kbd>Advanced</kbd> → <kbd>Go to … (unsafe)</kbd>
           </p>
           <GoogleShot
             name="warning"
@@ -137,7 +148,10 @@ function Answer({ id, client }: { id: HelpId; client: string }) {
         <>
           <p>{txt.rateBody}</p>
           <p className="ig-meta">
-            {txt.code} <code>rate_limit_exceeded</code>.
+            {txt.code}
+            {gapAfter(txt.code)}
+            <code>rate_limit_exceeded</code>
+            {fullStop()}
           </p>
         </>
       )}
@@ -187,7 +201,7 @@ export function GoogleNote({
       <div className="ig-notice gc-note" role="note" data-testid="gc-note">
         <Icon name="info" />
         <div>
-          {txt.note} {txt.noteCheck(host)}
+          {sentences(txt.note, txt.noteCheck(host))}
           {/* Its own line: the one sentence people read before Google
               refuses a personal account on an organisation-only app. */}
           <b className="gc-blocked" data-testid="gc-blocked">

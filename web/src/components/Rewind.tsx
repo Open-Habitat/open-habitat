@@ -7,7 +7,7 @@ import { Icon } from "./Icon";
 import { Menu } from "./Overlays";
 import { Button, Checkbox } from "./Primitives";
 import "./Rewind.css";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, gapAfter, sentences } from "../i18n/facts";
 
 // Palaa tähän (experimental; prototype round 2026-11-06-palaa-tahan-vahvistus,
 // C Pieni arkki with C Valitse mitä). The same conversation continues from
@@ -327,7 +327,8 @@ export function RewindRow({
             <>
               <strong>
                 {t.filesRestored(marker.files_restored ?? 0, time)}
-              </strong>{" "}
+              </strong>
+              {gapAfter(t.filesRestored(marker.files_restored ?? 0, time))}
               {t.conversationContinues}
             </>
           )}
@@ -382,8 +383,10 @@ export function RewindRow({
       {open ? (
         <div className="ah-rewind-branch-body" data-testid="rewind-branch-body">
           <p className="ah-rewind-meta">
-            {t.agentDoesNotSee}{" "}
-            {marker.files_return ? t.filesReturn : t.canContinue}
+            {sentences(
+              t.agentDoesNotSee,
+              marker.files_return ? t.filesReturn : t.canContinue,
+            )}
           </p>
           <div className="ah-rewind-continuation">{continuation}</div>
           {error ? (

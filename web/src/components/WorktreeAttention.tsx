@@ -19,7 +19,7 @@ import { ControlButton, LinkRow } from "./ControlElements";
 import { Icon } from "./Icon";
 import { WorkerMark, type WorkerMarkKind } from "./WorkerMark";
 import "./WorktreeAttention.css";
-import { factSeparator } from "../i18n/facts";
+import { clauseComma, factSeparator, sentences } from "../i18n/facts";
 
 // A workspace page's worktrees, direction 1 Huomio of the worktree list
 // prototype (Jari 8.11.2026): each row is named by what it is for the person
@@ -157,7 +157,7 @@ export function WorktreeAttention({
     working.length ? t.restWorking(names(working), working.length) : "",
   ]
     .filter(Boolean)
-    .join(", ");
+    .join(clauseComma());
   const line = (r: Row, quiet: boolean) => (
     <AttentionRow
       key={`${r.w.workspace_id}/${r.w.entry}`}
@@ -294,10 +294,9 @@ function AttentionRow({
     ) : null;
   // Blockers other than the owning run itself still say why nothing can be
   // removed (a process in the directory, an unread check).
-  const why = w.blockers
-    .filter((b) => b.kind !== "taskfleet_run")
-    .map(plainBlocker)
-    .join(" ");
+  const why = sentences(
+    ...w.blockers.filter((b) => b.kind !== "taskfleet_run").map(plainBlocker),
+  );
   return (
     <li
       className={`ah-wt-row${quiet ? " quiet" : ""}`}

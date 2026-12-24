@@ -18,6 +18,7 @@ import {
 import { SiteKeyPage } from "../components/SiteKeySettings";
 import { Surface } from "../components/Surface";
 import { liveText } from "../i18n";
+import { gapAfter } from "../i18n/facts";
 import { siteKeyText } from "../text/siteKey";
 import {
   deleteSiteKey,
@@ -243,7 +244,9 @@ export function SiteKeyAdministration({ csrf }: { csrf?: string }) {
           <p className="sk-notice" data-testid="old-copies">
             <Icon name="warning" />
             <span>
-              {txt.oldCopies(old.length, list(old.map(at)))} {giveOld}
+              {txt.oldCopies(old.length, list(old.map(at)))}
+              {gapAfter(txt.oldCopies(old.length, ""))}
+              {giveOld}
             </span>
           </p>
         ) : null}

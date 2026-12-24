@@ -1,4 +1,5 @@
 import { useText } from "../i18n";
+import { gapAfter } from "../i18n/facts";
 import { editorReplaceNoteText } from "../text/editorReplaceNote";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
@@ -45,7 +46,8 @@ export function EditorReplaceNote({
       <ul>
         {changes.map((change) => (
           <li key={change.line} data-testid="replace-note-line">
-            {t.line(change.line)}{" "}
+            {t.line(change.line)}
+            {gapAfter(t.line(change.line))}
             <code>
               {change.theirs.filter(Boolean).join(" / ") || t.deletion}
             </code>

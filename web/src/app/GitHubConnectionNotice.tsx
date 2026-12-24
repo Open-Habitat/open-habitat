@@ -2,6 +2,7 @@ import { ControlButton, controlClassName } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
 import { WarningBanner } from "../components/WarningBanner";
 import { liveText } from "../i18n";
+import { sentences } from "../i18n/facts";
 import { githubConnectionNoticeText } from "../text/githubConnectionNotice";
 import type {
   GitHubProgress,
@@ -162,8 +163,7 @@ export function GitHubPlaceNotice({
         ) : null
       }
     >
-      {warning?.place ?? txt.placeText}
-      {also ? ` ${also}` : ""}
+      {sentences(warning?.place ?? txt.placeText, also)}
     </WarningBanner>
   );
 }

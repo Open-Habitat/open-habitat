@@ -6,7 +6,7 @@ import { OfferMark } from "../components/OfferCard";
 import { useShareMoment } from "../components/ShareFollow";
 import { ViewFrame } from "../components/ViewPanel";
 import { useText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, gapAfter } from "../i18n/facts";
 import { internalSharesText } from "../text/internalShares";
 import { shareFollowText } from "../text/shareFollow";
 import {
@@ -325,7 +325,9 @@ function ShareFrame({
         <p className="ah-share-changed" data-testid="share-change">
           <Icon name="refresh" />{" "}
           <span>
-            <strong>{f.changed}</strong> {update.change}
+            <strong>{f.changed}</strong>
+            {gapAfter(f.changed)}
+            {update.change}
           </span>
         </p>
       ) : null}

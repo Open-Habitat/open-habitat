@@ -12,6 +12,7 @@ import {
   worktreeKey,
 } from "../components/WorktreeList";
 import { liveText } from "../i18n";
+import { colon, gapAfter, sentences } from "../i18n/facts";
 import { worktreeAttentionText } from "../text/worktreeAttention";
 import { worktreeCleanupText } from "../text/worktreeCleanup";
 import {
@@ -149,17 +150,17 @@ export function WorktreeCleanup({
           const kept = result.kept.map((k) => {
             const why =
               k.state === "blocked"
-                ? (k.blockers ?? []).map(plainBlocker).join(" ")
+                ? sentences(...(k.blockers ?? []).map(plainBlocker))
                 : k.state === "partial"
                   ? txt.keptPartial
                   : txt.keptChanged;
-            return `${names.get(worktreeKey(k)) ?? k.entry}: ${why}`;
+            return `${names.get(worktreeKey(k)) ?? k.entry}${colon()}${why}`;
           });
           const branches = result.branches_kept.map((b) =>
             txt.branchKept(b.branch, b.reason === "moved"),
           );
           setStatus(
-            [txt.removed(result.removed), ...kept, ...branches].join(" "),
+            sentences(txt.removed(result.removed), ...kept, ...branches),
           );
           if (result.removed) onChanged?.();
         },
@@ -222,7 +223,8 @@ export function WorktreeCleanup({
       {status ? <p role="status">{status}</p> : null}
       {loadProblem ? (
         <p role="alert">
-          {txt.readFailed} {loadProblem}{" "}
+          {sentences(txt.readFailed, loadProblem)}
+          {gapAfter(loadProblem)}
           <ControlButton variant="quiet" size="row" onPress={reload}>
             {txt.retry}
           </ControlButton>

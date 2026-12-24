@@ -27,7 +27,7 @@ import { Surface } from "./Surface";
 import type { Tone } from "./types";
 import "./OwnMachines.css";
 import { liveText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, fullStop, gapAfter } from "../i18n/facts";
 import { ownMachinesText } from "../text/ownMachines";
 import { sshConfigMachinesText } from "../text/sshConfigMachines";
 import {
@@ -954,8 +954,10 @@ export function AddMachineDialog({
           onCopy={copy}
         />
         <p className="s-desc">
-          {txt.fedora}{" "}
-          <span className="om-mono">sudo dnf install openssh-server</span>.
+          {txt.fedora}
+          {gapAfter(txt.fedora)}
+          <span className="om-mono">sudo dnf install openssh-server</span>
+          {fullStop()}
         </p>
       </>
     );

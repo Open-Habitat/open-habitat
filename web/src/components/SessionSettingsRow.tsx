@@ -1,6 +1,7 @@
 import { syncedTime } from "../app/integrations";
 import type { SessionMarker } from "../app/sessionSettings";
 import { useText } from "../i18n";
+import { gapAfter } from "../i18n/facts";
 import { sessionSettingsRowText } from "../text/sessionSettingsRow";
 import { Icon } from "./Icon";
 import { modelDisplayName, thinkingDisplayName } from "./modelPresentation";
@@ -42,13 +43,16 @@ export function SessionSettingsRow({ marker }: { marker: SessionMarker }) {
     >
       {marker.model !== undefined ? (
         <span data-testid="model-change">
-          {t.modelChanged} {modelDisplayName(marker.oldModel)} →{" "}
-          {modelDisplayName(marker.model)}
+          {t.modelChanged}
+          {gapAfter(t.modelChanged)}
+          {modelDisplayName(marker.oldModel)} → {modelDisplayName(marker.model)}
         </span>
       ) : null}
       {marker.thinking !== undefined ? (
         <span data-testid="thinking-change">
-          {t.thinkingChanged} {thinkingDisplayName(marker.oldThinking)} →{" "}
+          {t.thinkingChanged}
+          {gapAfter(t.thinkingChanged)}
+          {thinkingDisplayName(marker.oldThinking)} →{" "}
           {thinkingDisplayName(marker.thinking)}
         </span>
       ) : null}

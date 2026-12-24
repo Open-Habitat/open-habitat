@@ -16,7 +16,7 @@ import { Icon, type IconName } from "./Icon";
 import { TextArea } from "./Primitives";
 import { Surface } from "./Surface";
 import "./ContextView.css";
-import { factSeparator } from "../i18n/facts";
+import { clauseComma, factSeparator } from "../i18n/facts";
 
 // The context view (Jari 7.11.2026, proto-conversation-context-view round 3,
 // direction 2 without its own Open column): what fills the context, item by
@@ -52,7 +52,7 @@ function didText(item: ContextItem) {
       return times.length ? txt.did(txt.verbs[verb], times, lines) : "";
     })
     .filter((t) => !!t)
-    .join(", ");
+    .join(clauseComma());
   return `${text}${item.ops_omitted ? txt.more(item.ops_omitted) : ""}`;
 }
 

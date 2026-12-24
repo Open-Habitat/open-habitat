@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useText } from "../i18n";
+import { factSeparator, gapAfter } from "../i18n/facts";
 import { archiveNoticeText } from "../text/archiveNotice";
 import { ControlButton } from "./ControlElements";
 import type { IconName } from "./Icon";
@@ -181,15 +182,21 @@ export function ArchiveNotice({
           {message ?? t.archived}
           {title ? (
             <>
-              {" "}
+              {gapAfter(message ?? t.archived)}
               <b>{title}</b>
             </>
           ) : null}
           {detail ? (
-            <span data-testid="archive-notice-detail"> · {detail}</span>
+            <span data-testid="archive-notice-detail">
+              {factSeparator()}
+              {detail}
+            </span>
           ) : null}
           {problem ? (
-            <span data-testid="archive-error"> · {problem}</span>
+            <span data-testid="archive-error">
+              {factSeparator()}
+              {problem}
+            </span>
           ) : null}
         </WarningBanner>
       )}

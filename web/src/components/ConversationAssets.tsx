@@ -495,7 +495,8 @@ export function ConversationAssets({
                 data-testid="asset-origin"
               >
                 <summary>
-                  {t.earlierConversation(group.position)} ·{" "}
+                  {t.earlierConversation(group.position)}
+                  {factSeparator()}
                   {group.entries.length}
                 </summary>
                 <Link to={group.href}>{t.openConversation}</Link>

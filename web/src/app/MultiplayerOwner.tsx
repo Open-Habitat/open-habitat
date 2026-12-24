@@ -16,7 +16,7 @@ import { Button } from "../components";
 import { PersonAvatar, SharedCard } from "../components/Multiplayer";
 import { useProcessView } from "../components/ProcessTray";
 import { formatDate, useText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, listComma, quoted } from "../i18n/facts";
 import { multiplayerText } from "../text/multiplayer";
 import { NotAdmitted, respondQuestion, type Status } from "./conversations";
 import type { HistoryEntry } from "./history";
@@ -845,8 +845,8 @@ export function TakeBackCard({
         <span>
           {t.leftRunning(
             [...liveRows, ...liveUnknown]
-              .map((r) => `”${r.process.command_preview || r.process.name}”`)
-              .join(", "),
+              .map((r) => quoted(r.process.command_preview || r.process.name))
+              .join(listComma()),
           )}
         </span>
         <Button

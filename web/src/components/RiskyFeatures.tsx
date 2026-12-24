@@ -7,6 +7,7 @@ import {
 } from "react-aria-components";
 import type { RiskyAllowance, RiskyFeatureId } from "../app/accountPreferences";
 import { formatDate, useText } from "../i18n";
+import { gapAfter } from "../i18n/facts";
 import { riskyFeaturesText } from "../text/riskyFeatures";
 import { Callout } from "./Callout";
 import { ControlButton } from "./ControlElements";
@@ -191,7 +192,9 @@ export function RiskyFeaturesControl({
               </div>
               {error === id && alert(`risky-${id}-error`, t.writeError)}
               <p className="rk-allows">
-                <span>{t.allowsLabel}</span> {f.allows}
+                <span>{t.allowsLabel}</span>
+                {gapAfter(t.allowsLabel)}
+                {f.allows}
               </p>
               {on && (
                 <p className="rk-since" data-testid={`risky-${id}-since`}>

@@ -24,7 +24,7 @@ import { GeneralFeedback } from "./GeneralFeedback";
 import { Icon } from "./Icon";
 import { Surface } from "./Surface";
 import "./ExplainMode.css";
-import { factSeparator } from "../i18n/facts";
+import { colon, factSeparator } from "../i18n/facts";
 import {
   hideState,
   showState,
@@ -272,33 +272,35 @@ export function ExplainStrip() {
         <span className="ah-explain-pointer">{t.strip.text}</span>
         <span className="ah-explain-touch">{t.strip.textTouch}</span>
       </div>
-      <ControlButton
-        data-testid="explain-strip-go"
-        data-explain-own=""
-        size="row"
-        variant="primary"
-        onPress={mode.toggle}
-      >
-        {mode.on ? t.strip.end : t.strip.go}
-      </ControlButton>
-      <ControlButton
-        data-testid="explain-strip-close"
-        data-explain-own=""
-        size="row"
-        variant="quiet"
-        aria-label={t.strip.close}
-        title={t.strip.close}
-        onPress={() => {
-          try {
-            localStorage.setItem(stripKey, "1");
-          } catch {
-            // Without storage the strip closes for this page only.
-          }
-          setClosed(true);
-        }}
-      >
-        <span aria-hidden="true">×</span>
-      </ControlButton>
+      <span className="ah-explain-strip-actions">
+        <ControlButton
+          data-testid="explain-strip-go"
+          data-explain-own=""
+          size="row"
+          variant="primary"
+          onPress={mode.toggle}
+        >
+          {mode.on ? t.strip.end : t.strip.go}
+        </ControlButton>
+        <ControlButton
+          data-testid="explain-strip-close"
+          data-explain-own=""
+          size="row"
+          variant="quiet"
+          aria-label={t.strip.close}
+          title={t.strip.close}
+          onPress={() => {
+            try {
+              localStorage.setItem(stripKey, "1");
+            } catch {
+              // Without storage the strip closes for this page only.
+            }
+            setClosed(true);
+          }}
+        >
+          <span aria-hidden="true">×</span>
+        </ControlButton>
+      </span>
     </section>
   );
 }
@@ -336,7 +338,10 @@ function ExplainBar({
         >
           <i data-dot={dots[situation]} aria-hidden="true" />
           <span>
-            <em className="ah-explain-prefix">{t.bar.now}: </em>
+            <em className="ah-explain-prefix">
+              {t.bar.now}
+              {colon()}
+            </em>
             {t.states[situation].name}
           </span>
           <em aria-hidden="true">›</em>

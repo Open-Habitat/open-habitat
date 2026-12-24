@@ -12,6 +12,7 @@ import {
   iCloudMail,
 } from "../app/integrations";
 import { liveText } from "../i18n";
+import { gapAfter, listComma } from "../i18n/facts";
 import { appleText } from "../text/apple";
 import { ControlButton, ExternalLink } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
@@ -81,7 +82,7 @@ const failureText = new Proxy({} as Record<string, string>, {
 const and = (xs: string[]) =>
   xs.length < 2
     ? xs.join("")
-    : `${xs.slice(0, -1).join(", ")}${txt.and}${xs.at(-1)}`;
+    : `${xs.slice(0, -1).join(listComma())}${txt.and}${xs.at(-1)}`;
 
 type StepId = "choose" | "password" | "enter";
 const stepTitle = new Proxy({} as Record<StepId, string>, {
@@ -124,7 +125,8 @@ function HowTo({ renew }: { renew?: AppleService[] }) {
       ) : null}
       <ol className="ap-how" data-testid="apple-how">
         <li>
-          {txt.signIn}{" "}
+          {txt.signIn}
+          {gapAfter(txt.signIn)}
           <ExternalLink
             href="https://account.apple.com"
             target="_blank"
@@ -147,7 +149,9 @@ function HowTo({ renew }: { renew?: AppleService[] }) {
           </span>
         </li>
         <li>
-          {txt.copyLooks} <code>abcd-efgh-ijkl-mnop</code>
+          {txt.copyLooks}
+          {gapAfter(txt.copyLooks)}
+          <code>abcd-efgh-ijkl-mnop</code>
         </li>
       </ol>
       <p className="ap-warn" data-testid="apple-twofa">

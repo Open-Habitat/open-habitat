@@ -21,6 +21,7 @@ import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { StatusMark } from "../components/Status";
 import { Surface } from "../components/Surface";
 import { formatDate, liveText } from "../i18n";
+import { colon } from "../i18n/facts";
 import { accountText } from "../text/account";
 import { aiConnectionsText } from "../text/aiConnections";
 import { aiSignInText } from "../text/aiSignIn";
@@ -944,11 +945,14 @@ function KeyDialog({
               </label>
             ) : (
               <p className="s-desc">
-                {t.region}: {accountRegionAndPlan(chosen)}
+                {t.region}
+                {colon()}
+                {accountRegionAndPlan(chosen)}
               </p>
             )}
             <p className="s-desc">
-              {t.providerId}:{" "}
+              {t.providerId}
+              {colon()}
               <code data-testid="ai-key-provider-id">{chosen.provider}</code>
             </p>
             <Billing route={chosen} />

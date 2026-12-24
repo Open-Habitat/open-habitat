@@ -71,7 +71,7 @@ import {
 import { Badge, StatusMark } from "./Status";
 import "./ServerIntegrations.css";
 import { formatDate, liveText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { colon, factSeparator, gapAfter, listComma } from "../i18n/facts";
 import { microsoftLevelsText } from "../text/microsoftLevels";
 import { microsoftOrganisationsText } from "../text/microsoftOrganisations";
 import { serverIntegrationsText } from "../text/serverIntegrations";
@@ -228,7 +228,7 @@ function Mark({ p, s }: { p: ProviderId | AnySection; s: Status }) {
           data-testid={id}
           kind="error"
           tone="danger"
-          label={txt.toolMissing(s.tools.join(", "))}
+          label={txt.toolMissing(s.tools.join(listComma()))}
         />
       );
     case "set":
@@ -934,7 +934,7 @@ function FixDialog({
   return (
     <Modalish
       testId="si-fix-dialog"
-      title={txt.fixTitle(name(provider), tools.join(", "))}
+      title={txt.fixTitle(name(provider), tools.join(listComma()))}
       onClose={onClose}
     >
       <p>{txt.runOnServer}</p>
@@ -1009,7 +1009,7 @@ function MicrosoftRowButtons({
   const names = msLevels
     .filter((m) => set.includes(m.id))
     .map((m) => levelsTxt.short[m.id])
-    .join(", ");
+    .join(listComma());
   return (
     <>
       <CountButton
@@ -1019,7 +1019,7 @@ function MicrosoftRowButtons({
         variant="quiet"
         name={orgsTxt.orgsName(
           orgs.length,
-          orgs.map((o) => organisationName(o)).join(", "),
+          orgs.map((o) => organisationName(o)).join(listComma()),
         )}
         onPress={onOrganisations}
       />
@@ -1268,8 +1268,11 @@ export function ServerIntegrations({
                                 data-testid={`si-invalid-${a.provider}`}
                               >
                                 <Icon name="warning" />
-                                {txt.level(levelName("microsoft", level))}:{" "}
-                                {txt.invalid} {invalidText(a)}
+                                {txt.level(levelName("microsoft", level))}
+                                {colon()}
+                                {txt.invalid}
+                                {gapAfter(txt.invalid)}
+                                {invalidText(a)}
                               </span>
                             ),
                         )}
@@ -1307,7 +1310,9 @@ export function ServerIntegrations({
                             data-testid={`si-invalid-${p}`}
                           >
                             <Icon name="warning" />
-                            {txt.invalid} {invalidText(app)}
+                            {txt.invalid}
+                            {gapAfter(txt.invalid)}
+                            {invalidText(app)}
                           </span>
                         )}
                         {problem?.provider === p && !pending[p] && (
@@ -1553,7 +1558,9 @@ export function ServerIntegrations({
                                 data-testid={`si-invalid-${section}`}
                               >
                                 <Icon name="warning" />
-                                {txt.invalid} {invalidText(levelApp)}
+                                {txt.invalid}
+                                {gapAfter(txt.invalid)}
+                                {invalidText(levelApp)}
                               </span>
                             )}
                           {problem?.provider === section &&

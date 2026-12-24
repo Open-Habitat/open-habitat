@@ -9,6 +9,7 @@ import {
   unifiedDiff,
 } from "../app/turnChanges";
 import { liveText } from "../i18n";
+import { fullStop, gapAfter, listComma } from "../i18n/facts";
 import { lineReviewText } from "../text/lineReview";
 import { turnChangesText } from "../text/turnChanges";
 import { ControlButton } from "./ControlElements";
@@ -239,7 +240,9 @@ function FileDiff({
       {f.oldPath ? <Note icon="file">{txt.renamedFrom(f.oldPath)}</Note> : null}
       {f.command ? (
         <Note icon="terminal">
-          {txt.commandNote} <code>{f.command}</code>.{" "}
+          {txt.commandNote} <code>{f.command}</code>
+          {fullStop()}
+          {known ? null : gapAfter(fullStop())}
           {known ? null : txt.commandSource}
         </Note>
       ) : f.byCommand ? (
@@ -270,7 +273,10 @@ function EventDiff({ e, f }: { e: FileEvent; f: FileChange }) {
   return (
     <div className="ah-tc-diff">
       <Note icon="terminal">
-        {txt.commandNote} <code>{e.command}</code>. {txt.commandSource}
+        {txt.commandNote} <code>{e.command}</code>
+        {fullStop()}
+        {gapAfter(fullStop())}
+        {txt.commandSource}
       </Note>
     </div>
   );
@@ -576,10 +582,11 @@ export function TurnChanges({
           {unrecorded.length || unrecordedMore ? (
             <div data-testid="turn-changes-unrecorded">
               <Note icon="file">
-                {txt.unrecorded(unrecorded.length + unrecordedMore)}{" "}
+                {txt.unrecorded(unrecorded.length + unrecordedMore)}
+                {gapAfter(txt.unrecorded(unrecorded.length + unrecordedMore))}
                 {unrecorded.map((p, i) => (
                   <Fragment key={p}>
-                    {i ? ", " : null}
+                    {i ? listComma() : null}
                     <code>{p}</code>
                   </Fragment>
                 ))}

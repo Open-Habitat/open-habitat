@@ -54,7 +54,13 @@ import {
 } from "../app/integrations";
 import { microsoftLevels } from "../app/siteRules";
 import { formatDate, liveText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import {
+  factSeparator,
+  fullStop,
+  gapAfter,
+  listComma,
+  sentences,
+} from "../i18n/facts";
 import { atlassianText } from "../text/atlassian";
 import { integrationsText } from "../text/integrations";
 import { iprallyText } from "../text/iprally";
@@ -294,7 +300,7 @@ export function accountLevel(
   return {
     text: txt.without(
       levelName(account.provider, match),
-      without.map((s) => serviceName(account.provider, s.id)).join(", "),
+      without.map((s) => serviceName(account.provider, s.id)).join(listComma()),
     ),
     full: false,
   };
@@ -460,8 +466,8 @@ function GrantNotice({ account }: { account: Account }) {
       <Icon name="info" />
       <span>
         {account.provider === "microsoft"
-          ? txt.narrowedOrg(missing.join(", "))
-          : txt.narrowedSelf(missing.join(", "))}
+          ? txt.narrowedOrg(missing.join(listComma()))
+          : txt.narrowedSelf(missing.join(listComma()))}
       </span>
     </p>
   );
@@ -540,7 +546,8 @@ function SyncProgressStatus({ progress: p }: { progress: SyncProgress }) {
       className="ig-sync-progress"
       role="status"
     >
-      {txt.batch}{" "}
+      {txt.batch}
+      {gapAfter(txt.batch)}
       {p.phase === "inventory"
         ? txt.inventory
         : p.phase === "preparing"
@@ -1209,7 +1216,7 @@ export function AppleCard({
           <div>
             <span className="ig-meta">
               {txt.notConnected(
-                missing.map((m) => serviceName("apple", m)).join(", "),
+                missing.map((m) => serviceName("apple", m)).join(listComma()),
               )}
             </span>
           </div>
@@ -2202,7 +2209,9 @@ function PasteStep({
       <p className="ig-wait quiet">
         <Icon name="clock" />
         <span>
-          {txt.validFor} <b>{minutesLeft(left)}</b>.{" "}
+          {txt.validFor} <b>{minutesLeft(left)}</b>
+          {fullStop()}
+          {gapAfter(fullStop())}
           <a
             className="ig-link"
             href={href}
@@ -2249,7 +2258,8 @@ function RedirectExpected({ site, prefix }: { site: string; prefix: string }) {
     >
       <Icon name="info" />
       <div>
-        <strong>{txt.errorPageLead}</strong>{" "}
+        <strong>{txt.errorPageLead}</strong>
+        {gapAfter(txt.errorPageLead)}
         {txt.errorPageBody(site, <code>{prefix}</code>)}
       </div>
     </div>
@@ -2379,12 +2389,14 @@ function FolderStep({
         <span role="status">
           {selected.length === 0 ? (
             <span>
-              {txt.nothingChosen}{" "}
+              {txt.nothingChosen}
+              {gapAfter(txt.nothingChosen)}
               {view.free_bytes !== undefined ? txt.free(gigabytes(free)) : null}
             </span>
           ) : unknown ? (
             <span>
-              {txt.measuringChosen}{" "}
+              {txt.measuringChosen}
+              {gapAfter(txt.measuringChosen)}
               {view.free_bytes !== undefined
                 ? txt.free(gigabytes(free))
                 : txt.freeUnknown}
@@ -2652,12 +2664,10 @@ function FailedStep({
             data-testid="integration-quota-refusal"
           >
             <Icon name="warning" />
-            <span>
-              {txt.quotaInsufficient} {txt.nothingCopied}
-            </span>
+            <span>{sentences(txt.quotaInsufficient, txt.nothingCopied)}</span>
           </p>
           <p className="ig-p">
-            {others ? txt.keptOthers : txt.kept} {txt.moreSpace}
+            {sentences(others ? txt.keptOthers : txt.kept, txt.moreSpace)}
           </p>
           {restart}
         </>
@@ -2669,7 +2679,9 @@ function FailedStep({
           <p className="ig-result bad" role="alert">
             <Icon name="warning" />
             <span>
-              <b>{txt.consentLead}</b> {txt.consentBody}
+              <b>{txt.consentLead}</b>
+              {gapAfter(txt.consentLead)}
+              {txt.consentBody}
             </span>
           </p>
           {consent ? (
@@ -2695,7 +2707,8 @@ function FailedStep({
           >
             <Icon name="stop" />
             <span>
-              <b>{txt.nothingGrantedLead}</b>{" "}
+              <b>{txt.nothingGrantedLead}</b>
+              {gapAfter(txt.nothingGrantedLead)}
               {txt.nothingGrantedBody(copy.site)}
             </span>
           </p>
@@ -2728,7 +2741,9 @@ function FailedStep({
           message={txt.levelNotChanged}
           detail={
             <>
-              {txt.finalSyncFailed(view.provider === "google")} {txt.checkFiles}
+              {txt.finalSyncFailed(view.provider === "google")}
+              {gapAfter(txt.finalSyncFailed(view.provider === "google"))}
+              {txt.checkFiles}
             </>
           }
           action={restart}
@@ -3362,7 +3377,8 @@ function LevelWarning({
     >
       <Icon name="shield" />
       <div>
-        <strong>{first}</strong>{" "}
+        <strong>{first}</strong>
+        {gapAfter(first)}
         {isMicrosoftOrGoogle(provider) ? (
           <span data-testid="integration-requested-access">
             {txt.requestedAccess(providerCopy[provider.id].site)}
@@ -3995,16 +4011,13 @@ export function RemoveDialog({
   const copy = providerCopy[account.provider];
   const dirs = account.services.filter((s) => s.directory);
   const tools = account.services.filter((s) => !s.directory);
-  const lost = [
-    tools.length
-      ? txt.lostTools(
-          tools.map((s) => serviceName(account.provider, s.id)).join(txt.and),
-        )
-      : "",
-    dirs.length ? txt.lostSync(copy.ill) : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const lost = sentences(
+    tools.length > 0 &&
+      txt.lostTools(
+        tools.map((s) => serviceName(account.provider, s.id)).join(txt.and),
+      ),
+    dirs.length > 0 && txt.lostSync(copy.ill),
+  );
   return (
     <ModalOverlay
       className="ah-overlay"
@@ -4023,10 +4036,13 @@ export function RemoveDialog({
             {txt.removeTitle(copy.name, account.email ?? account.address)}
           </Heading>
           <p>
-            {lost} {txt.signInRemoved}{" "}
-            {["imap", "caldav", "carddav"].includes(account.provider)
-              ? txt.appPasswordStays(account.provider === "imap")
-              : txt.grantStays(copy.name)}
+            {sentences(
+              lost,
+              txt.signInRemoved,
+              ["imap", "caldav", "carddav"].includes(account.provider)
+                ? txt.appPasswordStays(account.provider === "imap")
+                : txt.grantStays(copy.name),
+            )}
           </p>
           {dirs.length ? (
             <Checkbox

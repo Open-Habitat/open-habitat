@@ -3,6 +3,13 @@ import { ControlButton, LinkRow } from "../components/ControlElements";
 import { WarningBanner } from "../components/WarningBanner";
 import { TrashModal } from "../components/WorkspaceTrash";
 import { formatDate, useText } from "../i18n";
+import {
+  colon,
+  factSeparator,
+  fullStop,
+  gapAfter,
+  sentences,
+} from "../i18n/facts";
 import { worktreeRuleText } from "../text/worktreeRule";
 import { bytes } from "./trashText";
 import { WorkspaceTrashError } from "./workspaceTrash";
@@ -219,7 +226,8 @@ function RuleError({ rule }: { rule: RuleControl }) {
         : t.error;
   return (
     <p role="alert">
-      {text}{" "}
+      {text}
+      {gapAfter(text)}
       <ControlButton
         size="row"
         variant="quiet"
@@ -253,7 +261,12 @@ function RuleResults({
               key={`${row.id}:${row.outcome}`}
               data-testid={`worktree-rule-result-${row.outcome}`}
             >
-              <b>{row.name}</b> · {t.state[row.outcome]}. {t.reason[row.reason]}
+              <b>{row.name}</b>
+              {factSeparator()}
+              {sentences(
+                `${t.state[row.outcome]}${fullStop()}`,
+                t.reason[row.reason],
+              )}
               {row.run_id ? (
                 <>
                   {" "}
@@ -262,15 +275,19 @@ function RuleResults({
               ) : null}
               {row.review_on ? (
                 <>
-                  {" "}
+                  {gapAfter(fullStop())}
                   {t.date}{" "}
-                  <time dateTime={row.review_on}>{date(row.review_on)}</time>.
+                  <time dateTime={row.review_on}>{date(row.review_on)}</time>
+                  {fullStop()}
                 </>
               ) : null}
               {row.size_bytes !== undefined ? (
                 <>
-                  {" "}
-                  {t.estimated}: {bytes(row.size_bytes)}.
+                  {gapAfter(fullStop())}
+                  {t.estimated}
+                  {colon()}
+                  {bytes(row.size_bytes)}
+                  {fullStop()}
                 </>
               ) : null}
               {row.outcome === "removed" && row.branch && onRestore ? (

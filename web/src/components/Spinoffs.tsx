@@ -16,6 +16,7 @@ import {
 import type { WorkerWork } from "../app/spinoffWork";
 import { handledFailure } from "../app/workerRequests";
 import { useText } from "../i18n";
+import { gapAfter } from "../i18n/facts";
 import { spinoffsText } from "../text/spinoffs";
 import { type ContextUsage, contextSentence } from "./ContextRing";
 import { ControlButton } from "./ControlElements";
@@ -139,14 +140,18 @@ function WorkerResult({ run, onTell }: { run: Spinoff; onTell?: () => void }) {
       {run.summary ? <Markdown text={run.summary} /> : null}
       {!merged && !handled ? (
         <p className="ah-worker-recover">
-          {txt.recover} <code>taskfleet run show {run.run_id}</code> ·{" "}
+          {txt.recover}
+          {gapAfter(txt.recover)}
+          <code>taskfleet run show {run.run_id}</code> ·{" "}
           <code>taskfleet run salvage {run.run_id}</code>
         </p>
       ) : null}
       {onTell ? (
         <div className="ah-worker-decide" data-testid="worker-decide">
           <p>
-            <strong>{txt.decideQuestion}</strong> {txt.decide}
+            <strong>{txt.decideQuestion}</strong>
+            {gapAfter(txt.decideQuestion)}
+            {txt.decide}
           </p>
           <ControlButton
             data-testid="worker-tell"
@@ -343,7 +348,8 @@ export function WorkerView({
         <p className="ah-worker-closed" data-testid="worker-closed">
           <Icon name="terminal" />
           <span>
-            <strong>{txt.closedTitle}</strong>{" "}
+            <strong>{txt.closedTitle}</strong>
+            {gapAfter(txt.closedTitle)}
             {txt.closed(
               transcript?.availability === "unsupported" ? harness : undefined,
             )}

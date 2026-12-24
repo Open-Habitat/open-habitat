@@ -3,6 +3,7 @@ import { chatgptCrops } from "../assets/chatgpt/crops";
 import securityEn from "../assets/chatgpt/security-en.avif";
 import securityFi from "../assets/chatgpt/security-fi.avif";
 import { liveText, useLanguage } from "../i18n";
+import { sentences } from "../i18n/facts";
 import { piDeviceSignInText } from "../text/piDeviceSignIn";
 import { ExternalLink, IconButton } from "./ControlElements";
 import { Icon } from "./Icon";
@@ -100,9 +101,7 @@ export function PiDeviceSignIn({
       ? txt.disabled
       : undefined;
   const hint = (
-    <p className={styles.hint}>
-      {txt.hint} {txt.deviceSetting}
-    </p>
+    <p className={styles.hint}>{sentences(txt.hint, txt.deviceSetting)}</p>
   );
   const content = (
     <section

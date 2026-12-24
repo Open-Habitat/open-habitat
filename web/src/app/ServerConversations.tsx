@@ -13,6 +13,7 @@ import {
   ServerSection,
 } from "../components/ServerSection";
 import { textNow, useText } from "../i18n";
+import { sentences } from "../i18n/facts";
 import { serverConversationsText } from "../text/serverConversations";
 import { changeLiveLimit, type LiveLimitsView, liveLimits } from "./liveLimits";
 import { administration, type BoundUser } from "./serverAdministration";
@@ -90,7 +91,7 @@ export function ServerConversations({ csrf }: { csrf?: string }) {
   const over = !!memory && worstBytes > memory.total_bytes;
   const over32 =
     installation > view.host_default
-      ? ` ${t.overHostDefault(view.host_default)}`
+      ? t.overHostDefault(view.host_default)
       : "";
   return (
     <ServerSection testId="live-limits">
@@ -141,7 +142,7 @@ export function ServerConversations({ csrf }: { csrf?: string }) {
           row="live-limit-default"
           testId="live-default"
           label={t.perPerson}
-          description={`${t.perPersonDesc}${over32}`}
+          description={sentences(t.perPersonDesc, over32)}
           value={installation}
           min={1}
           max={view.max_limit}

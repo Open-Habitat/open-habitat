@@ -14,7 +14,7 @@ import type { FileKind } from "../app/fileOffers";
 import type { ItemFollow, ItemSharing } from "../app/internalShares";
 import { daysLabel, defaultExpiry, expiryChoices } from "../app/viewLinks";
 import { liveText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, listComma } from "../i18n/facts";
 import { internalSharesText } from "../text/internalShares";
 import { offerCardText } from "../text/offerCard";
 import { viewLinksText } from "../text/viewLinks";
@@ -746,7 +746,7 @@ export function OfferCard({
             {!sharing?.available
               ? shareTxt.paused
               : names.length <= 3
-                ? shareTxt.sharedWith(names.join(", "))
+                ? shareTxt.sharedWith(names.join(listComma()))
                 : shareTxt.namedCount(names.length)}
           </span>
         )}

@@ -8,7 +8,7 @@ import {
 } from "react";
 import type { WorkPreview } from "../app/liveWork";
 import { formatDate, liveText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, gapAfter } from "../i18n/facts";
 import { agentTurnText } from "../text/agentTurn";
 import { conversationTimesText } from "../text/conversationTimes";
 import { getWorkPreference } from "../workPreference";
@@ -364,7 +364,8 @@ function StoppedRow({
         className="ah-turn-stopped"
       >
         <span className="ah-turn-stopped-text">
-          {by === "restart" ? txt.stoppedRestart : txt.stopped}{" "}
+          {by === "restart" ? txt.stoppedRestart : txt.stopped}
+          {gapAfter(by === "restart" ? txt.stoppedRestart : txt.stopped)}
           <MessageTime at={at} took={took} />
         </span>
       </div>

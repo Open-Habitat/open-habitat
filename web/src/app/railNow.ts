@@ -8,7 +8,7 @@ import { markAsk } from "../components/markState";
 import type { AgentNavModel, WorkspaceHint } from "../components/Navigation";
 import type { WorkspaceIconModel } from "../components/WorkspaceIcon";
 import { liveText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, listComma } from "../i18n/facts";
 import { statusText } from "../text/status";
 import { agentTitle } from "./agentTitle";
 import {
@@ -353,7 +353,7 @@ export function railNow({
             .length + (a.non_waking_processes?.length ?? 0)
         : 0;
     const servicesClause = services.length
-      ? txt.rail.backgroundService(services.join(", "))
+      ? txt.rail.backgroundService(services.join(listComma()))
       : "";
     // Scheduled wake: a waiting conversation shows when it wakes. A wake
     // that fired is Habitat's line in the conversation, not the row's.

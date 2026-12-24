@@ -11,6 +11,7 @@ import { ControlButton, Segmented } from "../components/ControlElements";
 import { NumberStepper } from "../components/NumberStepper";
 import { Surface } from "../components/Surface";
 import { useText } from "../i18n";
+import { listComma } from "../i18n/facts";
 import { siteAPIKeysText } from "../text/siteAPIKeys";
 import { signInDeclined } from "./adminConfirmation";
 import { LazyAjv } from "./lazyAjv";
@@ -97,7 +98,8 @@ export function limitsSummary(
   if (fullNow.length)
     parts.push(
       t.summaryFull(
-        fullNow.slice(0, 3).join(", ") + (fullNow.length > 3 ? " …" : ""),
+        fullNow.slice(0, 3).join(listComma()) +
+          (fullNow.length > 3 ? " …" : ""),
       ),
     );
   return parts.join(" · ");

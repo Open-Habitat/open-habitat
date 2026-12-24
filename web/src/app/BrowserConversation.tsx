@@ -100,7 +100,7 @@ import { WarningBanner } from "../components/WarningBanner";
 import { UnpresentedEvents } from "../components/WorkingProgress";
 import { wakeFull } from "../components/wakeTime";
 import { formatDate, liveText, textNow, useLanguage, useText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, sentences } from "../i18n/facts";
 import { browserConversationText } from "../text/browserConversation";
 import { openQuestionsText } from "../text/openQuestions";
 import { permissionQuestionText } from "../text/permissionQuestion";
@@ -4823,10 +4823,11 @@ function BrowserConversationContent({
                         />
                       }
                     >
-                      {txt.historyCutDetail}
-                      {unknownSend
-                        ? ` ${txt.historyUnavailableSend(unknownInField)}`
-                        : null}
+                      {sentences(
+                        txt.historyCutDetail,
+                        unknownSend &&
+                          txt.historyUnavailableSend(unknownInField),
+                      )}
                     </WarningBanner>
                   </div>
                 ) : !statusStale && historyCard ? (
@@ -4854,12 +4855,13 @@ function BrowserConversationContent({
                     >
                       {/* The one warning also says what the person's own
                         message is waiting for. */}
-                      {recheckState === "done"
-                        ? txt.historyStillUnavailable(checkedAt)
-                        : txt.historyUnavailableDetail}
-                      {unknownSend
-                        ? ` ${txt.historyUnavailableSend(unknownInField)}`
-                        : null}
+                      {sentences(
+                        recheckState === "done"
+                          ? txt.historyStillUnavailable(checkedAt)
+                          : txt.historyUnavailableDetail,
+                        unknownSend &&
+                          txt.historyUnavailableSend(unknownInField),
+                      )}
                     </WarningBanner>
                   </div>
                 ) : !statusStale && unknownSend ? (

@@ -1,6 +1,6 @@
 import type { GitSummaryFacts } from "../components/GitStatus";
 import { liveText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { clauseComma, factSeparator, fullStop, sentences } from "../i18n/facts";
 import { workSentenceText } from "../text/workSentence";
 import type { WorkerPullRequest, WorkerWork } from "./spinoffWork";
 
@@ -86,7 +86,7 @@ export function workSentence(work: WorkerWork, sourceBranch: string): string {
       work.ahead !== undefined ? txt.onBranch(work.ahead) : "",
       work.dirty_count !== undefined ? txt.uncommitted(work.dirty_count) : "",
     ].filter(Boolean);
-    parts.push(`${said.join(", ")}.`);
+    parts.push(`${said.join(clauseComma())}${fullStop()}`);
     if (work.added !== undefined && work.removed !== undefined)
       parts.push(txt.lines(work.added, work.removed));
   }
@@ -98,7 +98,7 @@ export function workSentence(work: WorkerWork, sourceBranch: string): string {
     parts.push(txt.pr(pr.number, pr.state === "draft", checks));
   } else if (work.pull_request_state === "none") parts.push(txt.noPr);
   else if (work.pull_request_state === "unknown") parts.push(txt.prUnknown);
-  return parts.join(" ");
+  return sentences(...parts);
 }
 
 /** A worktree conversation's short line in the rail, from the snapshot's own

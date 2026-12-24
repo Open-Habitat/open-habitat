@@ -1,5 +1,5 @@
 import { textNow } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, listComma } from "../i18n/facts";
 import { archiveNoticeText } from "../text/archiveNotice";
 import { liveHelper, type Spinoff } from "./spinoffs";
 
@@ -15,14 +15,18 @@ export function helpersArchiveDetail(
   if (live.length)
     parts.push(
       t.helpersWent(
-        live.map((r) => r.resident?.name || r.title || r.run_id).join(", "),
+        live
+          .map((r) => r.resident?.name || r.title || r.run_id)
+          .join(listComma()),
       ),
     );
   const working = live.filter((r) => r.resident?.round_state === "working");
   if (working.length)
     parts.push(
       t.helpersWorking(
-        working.map((r) => r.resident?.name || r.title || r.run_id).join(", "),
+        working
+          .map((r) => r.resident?.name || r.title || r.run_id)
+          .join(listComma()),
       ),
     );
   if (incomplete) parts.push(live.length ? t.helpersPartial : t.helpersUnread);

@@ -3,6 +3,7 @@ import "./ModelListPicker.css";
 import { useId, useLayoutEffect, useRef } from "react";
 import { settingsHref } from "../app/settingsRoute";
 import { liveText } from "../i18n";
+import { gapAfter } from "../i18n/facts";
 import { aiConnectionsText } from "../text/aiConnections";
 import { chatOnlyText } from "../text/chatOnly";
 import { modelListPickerText } from "../text/modelListPicker";
@@ -181,7 +182,8 @@ function RouteSection({
         <p className="md-note">{connections.unavailableRow}</p>
       ) : !ready ? (
         <p className="md-note" data-testid="claude-provider-unavailable">
-          {txt.claudeUnconfirmed}{" "}
+          {txt.claudeUnconfirmed}
+          {gapAfter(txt.claudeUnconfirmed)}
           <a
             data-testid="settings-claude"
             href={settingsHref("tekoaly", route.settingsRow)}

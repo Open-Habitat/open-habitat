@@ -2,6 +2,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Dialog, DialogTrigger, Popover } from "react-aria-components";
 import type { ItemSharing, SharePerson } from "../app/internalShares";
 import { useText } from "../i18n";
+import { sentences } from "../i18n/facts";
 import { internalSharesText } from "../text/internalShares";
 import { shareFollowText } from "../text/shareFollow";
 import { ControlButton } from "./ControlElements";
@@ -312,10 +313,7 @@ export function ViewSharingMenu({
                   </ControlButton>
                   <h2>{t.named}</h2>
                 </div>
-                <p>
-                  {t.namedHelp}
-                  {isPublic ? ` ${t.publicStays}` : ""}
-                </p>
+                <p>{sentences(t.namedHelp, isPublic && t.publicStays)}</p>
                 <div className="ah-share-chip-field">
                   {(allChips ? selected : selected.slice(-chipLimit)).map(
                     (id) => {

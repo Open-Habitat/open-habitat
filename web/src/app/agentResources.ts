@@ -8,6 +8,7 @@ import {
   serviceName,
 } from "../components/Integrations";
 import { formatDate, liveText } from "../i18n";
+import { listComma } from "../i18n/facts";
 import { agentResourcesText } from "../text/agentResources";
 import type { GiteaConnection } from "./gitea";
 import type { GitLabConnection } from "./gitlab";
@@ -760,7 +761,7 @@ export function buildResources(
       // "OneDrive ja SharePoint" already names SharePoint.
       what[kind] = names
         .filter((n, i) => !names.some((m, j) => j !== i && m.includes(n)))
-        .join(", ");
+        .join(listComma());
     }
     offers.push({
       id: p.id,

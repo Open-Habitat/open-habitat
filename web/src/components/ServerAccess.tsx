@@ -21,7 +21,7 @@ import { ServiceFailureRow } from "./ServiceFailureRow";
 import { InlineNotice, StatusMark } from "./Status";
 import "./ServerAccess.css";
 import { formatDate, liveText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, listComma } from "../i18n/facts";
 import { serverAccessText } from "../text/serverAccess";
 
 const txt = liveText(serverAccessText);
@@ -1550,7 +1550,10 @@ export function ServerAccess({
                 key={r.id}
                 data-testid={`access-leaver-${r.id}`}
                 tone="warning"
-                title={txt.leaverTitle(who(r), (r.teams ?? []).join(", "))}
+                title={txt.leaverTitle(
+                  who(r),
+                  (r.teams ?? []).join(listComma()),
+                )}
                 description={txt.leaverDetail(day(r.at))}
                 actions={[
                   ...(canAllow

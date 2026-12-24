@@ -1,4 +1,5 @@
 import { formatDate, liveText } from "../i18n";
+import { clauseComma } from "../i18n/facts";
 import { workerRequestsText } from "../text/workerRequests";
 import type { HistoryEntry } from "./history";
 import type { Spinoff } from "./spinoffs";
@@ -63,7 +64,7 @@ function oneLine(run: Spinoff) {
     run.worktree ? txt.worktree(run.worktree) : "",
   ]
     .filter(Boolean)
-    .join(", ");
+    .join(clauseComma());
   return txt.line(run.title || run.run_id, facts, what);
 }
 

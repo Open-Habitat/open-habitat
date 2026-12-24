@@ -16,6 +16,7 @@ import { ControlButton, Segmented } from "./ControlElements";
 import { Surface } from "./Surface";
 import "./SiteKeySettings.css";
 import { liveText } from "../i18n";
+import { listComma } from "../i18n/facts";
 import { siteKeyText } from "../text/siteKey";
 
 const txt = liveText(siteKeyText);
@@ -317,7 +318,7 @@ export function SiteKeyRemoval({
                     holders.length,
                     holders.length < 2
                       ? holders.join("")
-                      : `${holders.slice(0, -1).join(", ")}${txt.and}${holders[holders.length - 1]}`,
+                      : `${holders.slice(0, -1).join(listComma())}${txt.and}${holders[holders.length - 1]}`,
                     name,
                   )
                 : txt.noHolders}

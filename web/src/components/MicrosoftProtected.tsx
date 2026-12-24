@@ -23,6 +23,7 @@ import {
   microsoftSignInLocation,
 } from "../app/microsoftProtected";
 import { useText } from "../i18n";
+import { fullStop, sentences } from "../i18n/facts";
 import { microsoftProtectedText } from "../text/microsoftProtected";
 import { siteRulesText } from "../text/siteRules";
 import { Callout } from "./Callout";
@@ -885,8 +886,10 @@ function AgentWindow({
                       ) : null}
                     </ControlButton>
                     <span className="ig-meta">
-                      {t.switch[s.id].detail}
-                      {can ? null : ` ${t.notGranted}.`}
+                      {sentences(
+                        t.switch[s.id].detail,
+                        !can && `${t.notGranted}${fullStop()}`,
+                      )}
                     </span>
                   </div>
                 );

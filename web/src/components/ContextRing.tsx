@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { formatNumber, liveText } from "../i18n";
+import { gapAfter } from "../i18n/facts";
 import { contextRingText } from "../text/contextRing";
 import { ControlButton } from "./ControlElements";
 import "./ContextRing.css";
@@ -86,7 +87,7 @@ export function contextSentence(usage: ContextUsage) {
       : usage.autoCompaction === false
         ? txt.autoOff
         : "";
-  return `${txt.usage(pct(percent), full(tokens), full(window))}${compaction ? ` ${compaction}` : ""}`;
+  return `${txt.usage(pct(percent), full(tokens), full(window))}${compaction ? `${gapAfter(compaction)}${compaction}` : ""}`;
 }
 
 export function Ring({

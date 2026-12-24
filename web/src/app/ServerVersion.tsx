@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { ControlButton } from "../components/ControlElements";
 import { liveText } from "../i18n";
+import { gapAfter } from "../i18n/facts";
 import { serverVersionText } from "../text/serverVersion";
 import {
   checkBundle,
@@ -83,7 +84,8 @@ export function ServerVersionLine({
         <code data-testid="version-value">
           {versionLabel(version, commit)}
         </code>,
-      )}{" "}
+      )}
+      {gapAfter(")")}
       <TabState />
     </p>
   );

@@ -19,6 +19,7 @@ import {
 } from "../../app/dictation";
 import { mintSpeechSession, type SpeechFailure } from "../../app/speech";
 import { liveText, useLanguage, useText } from "../../i18n";
+import { listComma } from "../../i18n/facts";
 import { dictationText } from "../../text/dictation";
 import { Icon } from "../Icon";
 import { isImeKey } from "../ime";
@@ -111,7 +112,7 @@ export function useDictationShortcut(): DictationShortcut {
 function either(keys: string[]) {
   return keys.length < 2
     ? (keys[0] ?? "")
-    : txt.or(keys.slice(0, -1).join(", "), keys.at(-1) ?? "");
+    : txt.or(keys.slice(0, -1).join(listComma()), keys.at(-1) ?? "");
 }
 
 /** Where a dictation writes: the selection it replaces or the caret. */

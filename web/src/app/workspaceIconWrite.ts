@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { liveText } from "../i18n";
+import { sentences } from "../i18n/facts";
 import { workspaceIconWriteText } from "../text/workspaceIconWrite";
 import { refusalReason, writeOutcome, writerHolder } from "./mutations";
 import type { Workspace } from "./snapshot";
@@ -116,7 +117,7 @@ export function useWorkspaceIconWrite({
         Object.hasOwn(txt.refusals, outcome.code)
           ? txt.refusals[outcome.code]
           : writerHolder(outcome.code)
-            ? `${txt.refused} ${refusalReason(outcome.code)}`
+            ? sentences(txt.refused, refusalReason(outcome.code))
             : txt.refused,
       );
     } else if (outcome.kind === "login") {
