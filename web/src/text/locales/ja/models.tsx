@@ -37,6 +37,7 @@ export default locale("ja", modelsText, {
   claudeUnavailable:
     "Claudeサブスクリプションは利用できません。サインインを確認できていません。",
   aiSettings: "AI設定",
+  savedDefault: (route) => `保存した既定のモデル：${route}。`,
   currentDefault: (route) =>
     `エージェントの現在の既定：${route}。自動では変更されません。`,
   notForBackground: "バックグラウンド処理には使えません",

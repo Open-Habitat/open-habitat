@@ -58,6 +58,7 @@ export default locale("ja", ownMachinesText, {
   tsPill: {
     unavailable: "利用できません",
     site_paused: "管理者が一時停止",
+    rules_unavailable: "利用制限を確認できません",
     off: "未接続",
     stopped: "停止中",
     login: "サインイン待ち",
@@ -70,7 +71,9 @@ export default locale("ja", ownMachinesText, {
   tsUnavailable:
     "このサーバーでは、まだTailscaleを利用できません。サーバーの管理者が有効にします。自分で何かをインストールする必要はありません。",
   tsPaused:
-    "管理者がHabitatのTailscale接続を一時停止しています。保存したコンピューターは一覧に残ります。接続先のコンピューターにあるSSHキーの行は削除されません。削除コマンドは下にあります。",
+    "管理者がHabitatのTailscale接続を一時停止しています。保存したコンピューターの一覧と、接続先からSSHキーの登録を外すコマンドは引き続き表示されます。",
+  tsRulesUnavailable:
+    "Tailscaleの利用制限を確認できませんでした。保存したコンピューターと、SSHキーの登録を外すコマンドは引き続き表示されます。もう一度試すか、管理者に相談してください。",
   tsStopped:
     "Habitat用のTailscaleデバイスは自分のアカウントにありますが、動いていません。",
   start: "起動",
