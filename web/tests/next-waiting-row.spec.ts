@@ -206,6 +206,7 @@ function tracePosition(page: Page, marker: { text: string; bubble?: boolean }) {
       top: number;
       offer: boolean;
       bottom: number;
+      viewportTop: number;
       scroll: number;
       work: number;
       workAfterReply: boolean;
@@ -235,10 +236,12 @@ function tracePosition(page: Page, marker: { text: string; bubble?: boolean }) {
         ]
           .at(-1)
           ?.getBoundingClientRect();
+        const viewport = feed.getBoundingClientRect();
         frames.push({
           top: target.getBoundingClientRect().top,
           offer: !!document.querySelector('[data-testid="next-waiting"]'),
-          bottom: feed.getBoundingClientRect().bottom,
+          bottom: viewport.bottom,
+          viewportTop: viewport.top,
           scroll: feed.scrollTop,
           work: work?.height ?? 0,
           workAfterReply: !!(work && reply && work.top >= reply.bottom),
@@ -669,6 +672,14 @@ for (const viewport of sizes) {
     try {
       await setup(page, writer, 1);
       await page.setViewportSize(viewport);
+      // Name the still-empty conversation. Its generated title can arrive
+      // during settlement and wrap on a phone, moving the whole viewport.
+      // This witness measures a footer closure under a stable header.
+      await pressHeaderRow(page, "rename");
+      const name = page.getByTestId("conversation-name-field");
+      await name.fill("Route");
+      await name.press("Enter");
+      await expect(page.getByTestId("workspace-title")).toHaveText("Route");
       await hold(page);
       const prompt = positionPrompt("first answer");
       const reply = positionReply("first answer");
@@ -678,9 +689,17 @@ for (const viewport of sizes) {
       const first = await tracePosition(page, { text: prompt, bubble: true });
       await finish(page);
       const topAligned = await first.evaluate((stop) => stop());
-      expect(topAligned[0].scroll).toBe(0);
+      await recordFrames(info, "first-exchange", topAligned);
+      const baseline = topAligned[0];
+      expect(baseline.offer).toBe(true);
       expect(topAligned.at(-1)?.offer).toBe(false);
-      expect(topAligned.every((f) => f.retained === 0)).toBe(true);
+      expect(topAligned.at(-1)?.bottom).toBeGreaterThan(baseline.bottom + 35);
+      expect(
+        topAligned.every((f) => f.viewportTop === baseline.viewportTop),
+      ).toBe(true);
+      expect(topAligned.every((f) => f.scroll === 0 && f.retained === 0)).toBe(
+        true,
+      );
       expect(largestFall(topAligned)).toBeLessThan(2);
 
       await page.reload();
