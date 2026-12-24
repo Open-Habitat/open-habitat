@@ -1400,11 +1400,10 @@ export function IntegrationsOverview({
             p.unavailable_reason === "app_credentials_required"
               ? txt.waitingAdmin
               : p.unavailable_reason === "site_rule"
-                ? p.microsoft_max_level
-                  ? rules.microsoft.above
-                  : p.cloud_max_level
-                    ? rules.cloud.above
-                    : txt.ruleOffersNone
+                ? (p.microsoft_max_level && p.microsoft_max_level !== "off") ||
+                  (p.cloud_max_level && p.cloud_max_level !== "off")
+                  ? txt.ruleNoRegisteredLevel
+                  : txt.ruleOffersNone
                 : txt.unavailableHere
           }
         />
@@ -1562,51 +1561,61 @@ export function IntegrationsOverview({
                   (a) => p.id !== "apple" && listedProvider(a) === p.id,
                 );
                 const several = severalOrganisations(p);
-                const card = (a: Account) => (
-                  <AccountCard
-                    key={key(a)}
-                    account={a}
-                    pinCSRF={pinCSRF}
-                    pinPaused={pinPaused}
-                    microsoftLimit={p.microsoft_max_level}
-                    cloudLimit={p.cloud_max_level}
-                    organisation={
-                      several && a.tenant_id
-                        ? organisationLabel(a.tenant_id, p, a.organisation)
-                        : undefined
-                    }
-                    unavailable={
-                      p.available
-                        ? undefined
-                        : (p.unavailable_reason ?? "tool_unavailable")
-                    }
-                    checking={isChecking(a)}
-                    onCheck={() => onCheck(a)}
-                    onSignInAgain={
-                      p.available &&
-                      !microsoftSitePaused(a) &&
-                      !cloudSitePaused(a)
-                        ? () => onSignInAgain(a)
-                        : undefined
-                    }
-                    onChangeLevel={
-                      p.available &&
-                      p.levels &&
-                      (!cloudSitePaused(a) ||
-                        p.levels.some((level) => level.available)) &&
-                      onChangeLevel &&
-                      (!microsoftSitePaused(a) ||
-                        !a.tenant_id ||
-                        p.organisations?.some(
-                          (o) => o.tenant_id === a.tenant_id,
-                        ))
-                        ? () => onChangeLevel(a)
-                        : undefined
-                    }
-                    onStopSync={onStopSync ? () => onStopSync(a) : undefined}
-                    onRemove={() => onRemove(a)}
-                  />
-                );
+                const card = (a: Account) => {
+                  // An application registered elsewhere cannot renew this
+                  // connection or change the level in its organisation.
+                  const levels =
+                    a.tenant_id && p.organisations
+                      ? (p.organisations.find(
+                          (org) => org.tenant_id === a.tenant_id,
+                        )?.levels ?? [])
+                      : p.levels;
+                  const allowed = levels?.filter((level) => level.available);
+                  return (
+                    <AccountCard
+                      key={key(a)}
+                      account={a}
+                      pinCSRF={pinCSRF}
+                      pinPaused={pinPaused}
+                      microsoftLimit={p.microsoft_max_level}
+                      cloudLimit={p.cloud_max_level}
+                      organisation={
+                        several && a.tenant_id
+                          ? organisationLabel(a.tenant_id, p, a.organisation)
+                          : undefined
+                      }
+                      unavailable={
+                        p.available
+                          ? undefined
+                          : (p.unavailable_reason ?? "tool_unavailable")
+                      }
+                      checking={isChecking(a)}
+                      onCheck={() => onCheck(a)}
+                      onSignInAgain={
+                        p.available &&
+                        !microsoftSitePaused(a) &&
+                        !cloudSitePaused(a) &&
+                        (!allowed ||
+                          (a.level
+                            ? allowed.some((level) => level.id === a.level)
+                            : allowed.length > 0))
+                          ? () => onSignInAgain(a)
+                          : undefined
+                      }
+                      onChangeLevel={
+                        p.available &&
+                        onChangeLevel &&
+                        allowed?.some(
+                          (level) => level.id !== a.level || cloudSitePaused(a),
+                        )
+                          ? () => onChangeLevel(a)
+                          : undefined
+                      }
+                      onStopSync={onStopSync ? () => onStopSync(a) : undefined}
+                      onRemove={() => onRemove(a)}
+                    />
+                  );
+                };
                 if (!several) return accounts.map(card);
                 // One place per organisation the server serves, its own
                 // first (prototype round 2): its connections, or an offer to
@@ -3178,6 +3187,17 @@ function LevelChoice({
   onChange: (level: Level) => void;
 }) {
   const copy = providerCopy[provider.id];
+  const blocked = (l: NonNullable<Provider["levels"]>[number]) => {
+    const microsoftOrder: readonly string[] = microsoftLevels;
+    const level = microsoftOrder.indexOf(l.id);
+    return (
+      l.reason === "site_rule" ||
+      (!!provider.microsoft_max_level &&
+        level >= 0 &&
+        level < microsoftOrder.indexOf(provider.microsoft_max_level))
+    );
+  };
+  const levels = provider.levels ?? [];
   return (
     <AriaRadioGroup
       className="ig-levels"
@@ -3185,52 +3205,53 @@ function LevelChoice({
       value={level ?? null}
       onChange={(v) => onChange(v as Level)}
     >
-      {(provider.levels ?? []).map((l) => {
-        const text = levelCopy[provider.id]?.[l.id];
-        return (
-          <Radio
-            key={l.id}
-            value={l.id}
-            isDisabled={!l.available}
-            className="ig-level"
-            data-testid={`integration-level-${l.id}`}
-          >
-            <span className="ig-level-dot" aria-hidden="true" />
-            <span className="ig-level-body">
-              <b className="ig-level-name">{text?.name ?? l.id}</b>
-              <span className="ig-meta">
-                {l.available
-                  ? text?.sum
-                  : provider.microsoft_max_level &&
-                      microsoftLevels.findIndex((v) => v === l.id) <
-                        microsoftLevels.indexOf(provider.microsoft_max_level)
-                    ? rules.microsoft.above
+      {levels.some(blocked) && (
+        <p className="ig-meta" data-testid="integration-level-limit">
+          {txt.ruleLevelChoices}
+        </p>
+      )}
+      {levels
+        .filter((l) => !blocked(l))
+        .map((l) => {
+          const text = levelCopy[provider.id]?.[l.id];
+          return (
+            <Radio
+              key={l.id}
+              value={l.id}
+              isDisabled={!l.available}
+              className="ig-level"
+              data-testid={`integration-level-${l.id}`}
+            >
+              <span className="ig-level-dot" aria-hidden="true" />
+              <span className="ig-level-body">
+                <b className="ig-level-name">{text?.name ?? l.id}</b>
+                <span className="ig-meta">
+                  {l.available
+                    ? text?.sum
                     : l.reason === "not_offered"
                       ? notOffered(provider.id, l.id)
-                      : l.reason === "site_rule"
-                        ? rules.cloud.above
-                        : txt.levelNeedsApp(copy.name)}
+                      : txt.levelNeedsApp(copy.name)}
+                </span>
+                {l.available && level === l.id ? (
+                  <ul className="ig-level-svc">
+                    {provider.services
+                      .filter((s) => s !== "sharepoint")
+                      .map((s) => (
+                        <li key={s}>
+                          <b className="ig-level-svc-name">
+                            {serviceName(provider.id, s)}
+                          </b>
+                          <span className="ig-level-svc-text">
+                            {levelAbility(provider.id, l.id, s)}
+                          </span>
+                        </li>
+                      ))}
+                  </ul>
+                ) : null}
               </span>
-              {l.available && level === l.id ? (
-                <ul className="ig-level-svc">
-                  {provider.services
-                    .filter((s) => s !== "sharepoint")
-                    .map((s) => (
-                      <li key={s}>
-                        <b className="ig-level-svc-name">
-                          {serviceName(provider.id, s)}
-                        </b>
-                        <span className="ig-level-svc-text">
-                          {levelAbility(provider.id, l.id, s)}
-                        </span>
-                      </li>
-                    ))}
-                </ul>
-              ) : null}
-            </span>
-          </Radio>
-        );
-      })}
+            </Radio>
+          );
+        })}
     </AriaRadioGroup>
   );
 }

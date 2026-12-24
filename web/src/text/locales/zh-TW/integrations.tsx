@@ -312,9 +312,11 @@ locale("zh-TW", integrationsText, {
     "無法更新代理的資料對照表（~/.agents/skills/personal-data）。新增或移除帳號時就會修正。",
 
   waitingAdmin: "管理員必須先設定應用程式，你才能連接。",
-  ruleOffersNone: "本站規則不允許使用這類帳號。",
+  ruleOffersNone: "管理員已暫停連接這項服務的帳號。",
+  ruleNoRegisteredLevel: "管理員允許的等級沒有註冊應用程式。請聯絡管理員。",
+  ruleLevelChoices: "管理員已限制存取權限。請選擇可用的等級。",
   rulePausesAccount:
-    "本站規則已暫停使用此帳號。帳號和密碼都會保留，規則取消後即可繼續使用。你也可以移除此帳號。",
+    "管理員已暫停使用此帳號。帳號和密碼都會保留，規則取消後即可繼續使用。你也可以移除此帳號。",
   unavailableHere: "無法從此伺服器連接這項服務。",
   connect: "連接…",
   intro: "連接你在其他服務的帳號，代理就能使用其中的檔案、郵件和日曆。",

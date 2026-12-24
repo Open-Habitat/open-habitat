@@ -343,9 +343,13 @@ const fi = {
     "Agenttien tietokarttaa (~/.agents/skills/personal-data) ei saatu ajan tasalle. Se korjautuu, kun lisäät tai poistat tilin.",
 
   waitingAdmin: "Yhdistämiseen tarvitaan ylläpitäjän sovellusasetukset.",
-  ruleOffersNone: "Sivuston sääntö ei salli näitä tilejä.",
+  ruleOffersNone: "Ylläpitäjä ei salli näiden tilien yhdistämistä.",
+  ruleNoRegisteredLevel:
+    "Ylläpitäjän sallimille tasoille ei ole rekisteröity sovellusta. Pyydä ylläpitäjältä apua.",
+  ruleLevelChoices:
+    "Ylläpitäjä on rajannut käyttöoikeuksia. Valitse käytettävissä oleva taso.",
   rulePausesAccount:
-    "Sivuston sääntö on asettanut tilin tauolle. Tili ja salasana ovat tallella ja toimivat taas, kun sääntö poistuu. Voit myös poistaa tilin.",
+    "Ylläpitäjä on laittanut tilin tauolle. Tili ja salasana ovat tallella ja toimivat taas, kun sääntö poistuu. Voit myös poistaa tilin.",
   unavailableHere: "Tähän palveluun ei voi yhdistää tältä palvelimelta.",
   connect: "Yhdistä…",
   intro:
@@ -1042,9 +1046,14 @@ export const integrationsText = catalog(
 
     waitingAdmin:
       "The administrator needs to configure the app before you can connect.",
-    ruleOffersNone: "A site rule doesn't allow these accounts.",
+    ruleOffersNone:
+      "The administrator has paused connections for this service.",
+    ruleNoRegisteredLevel:
+      "No application is registered for the levels the administrator allows. Ask the administrator for help.",
+    ruleLevelChoices:
+      "The administrator has limited access. Choose an available level.",
     rulePausesAccount:
-      "A site rule has paused this account. The account and its password are kept and work again once the rule is lifted. You can also remove it.",
+      "The administrator has paused this account. The account and its password are kept and work again once the rule is lifted. You can also remove it.",
     unavailableHere: "You can't connect to this service from this server.",
     connect: "Connect…",
     intro:

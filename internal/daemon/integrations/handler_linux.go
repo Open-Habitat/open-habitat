@@ -601,13 +601,17 @@ func (c *Catalog) loginRequestOwned(w http.ResponseWriter, r *http.Request, owne
 		}
 		if in.Provider == Microsoft && (microsoftStartPaused(c.env, in.Level) ||
 			c.env.microsoftCeiling() != siterules.MicrosoftFull && len(c.env.microsoftTable().cells) != 0 && len(c.env.microsoftOffers().cells) == 0) {
-			failWith(w, 409, siterules.CapabilityOff, "The site's Microsoft 365 access limit does not allow this sign-in.")
+			failWith(w, 409, siterules.CapabilityOff, "The administrator has limited Microsoft 365 access; choose a level still offered in Settings, or keep or remove the saved connection.")
 			return
 		}
 		if levels && cloudProvider(in.Provider) {
 			limit := c.env.cloudCeiling(in.Provider)
 			if cloudOffersPaused(limit, le.Levels(c.env)) || in.Level != "" && limit != siterules.CloudFull && !limit.Allows(siterules.CloudLevel(in.Level)) {
-				failWith(w, 409, siterules.CapabilityOff, "The site's access limit does not allow this sign-in.")
+				service := "Google"
+				if in.Provider == Dropbox {
+					service = "Dropbox"
+				}
+				failWith(w, 409, siterules.CapabilityOff, "The administrator has limited "+service+" access; choose a level still offered in Settings, or keep or remove the saved connection.")
 				return
 			}
 		}
@@ -763,7 +767,7 @@ func fail(w http.ResponseWriter, status int, code string) {
 // failCapabilityOff also reaches an agent's command line, which has no page
 // that would explain the code.
 func failCapabilityOff(w http.ResponseWriter) {
-	failWith(w, 409, siterules.CapabilityOff, "A site rule has paused mail, calendar and contacts accounts. Existing accounts and passwords are kept and can be removed. Ask the site's administrator.")
+	failWith(w, 409, siterules.CapabilityOff, "The administrator has paused mail, calendar and contacts accounts; saved accounts and passwords are kept, and you can remove the accounts in Settings.")
 }
 
 func failWith(w http.ResponseWriter, status int, code, message string) {

@@ -314,9 +314,11 @@ locale("zh-CN", integrationsText, {
     "未能更新智能体的数据地图（~/.agents/skills/personal-data）。添加或移除账号时会修复此问题。",
 
   waitingAdmin: "管理员需要先配置应用，你才能连接。",
-  ruleOffersNone: "本站规则不允许使用这类账号。",
+  ruleOffersNone: "管理员已暂停关联此服务的账号。",
+  ruleNoRegisteredLevel: "管理员允许的级别未注册应用。请联系管理员。",
+  ruleLevelChoices: "管理员已限制访问权限。请选择可用的级别。",
   rulePausesAccount:
-    "本站规则已暂停使用此账号。账号和密码都会保留，规则取消后即可继续使用。你也可以移除此账号。",
+    "管理员已暂停使用此账号。账号和密码都会保留，规则取消后即可继续使用。你也可以移除此账号。",
   unavailableHere: "无法从此服务器连接到该服务。",
   connect: "连接…",
   intro:

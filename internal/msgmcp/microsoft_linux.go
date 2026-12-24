@@ -128,7 +128,7 @@ var microsoftErrors = map[string]struct{ message, outcome string }{
 	"sign_in_required":    {"The person must sign in to Microsoft again in Settings, Data for agents.", tooloutcome.MicrosoftSignInRequired},
 	"outcome_unknown":     {"Microsoft did not confirm the draft. It may have been saved. Look for it with search_mail before trying again.", tooloutcome.MicrosoftWrite},
 	"unknown_reference":   {"The connection or reference is not valid any more. Get a new one from the tool that returned it.", ""},
-	"capability_off":      {"The site's Microsoft 365 access limit does not allow this operation. Tell the person; do not try a different client or connection to bypass the limit.", ""},
+	"capability_off":      {"The administrator has limited Microsoft 365 access; the person can review what still works or disconnect in Settings → Integrations. Do not retry through a different connection.", ""},
 	"paused_by_site_rule": {"The server's administrator has paused protected Microsoft connections. Tell the person; only the administrator can allow them again. Do not look for another way.", ""},
 	"unavailable":         {"Microsoft or the connection is not available now. Try again later.", ""},
 	"no_mailbox":          {"This account has no mailbox in this organisation.", ""},
@@ -144,6 +144,9 @@ func microsoftFailure(code string) map[string]any {
 	known, ok := microsoftErrors[code]
 	if !ok {
 		return microsoftFailure("unavailable")
+	}
+	if code == "paused_by_site_rule" {
+		code = "capability_off" // The companion distinguishes the rule for its callers; the tool reports the common refusal.
 	}
 	result := map[string]string{"error": code, "message": known.message}
 	if known.outcome == "" {

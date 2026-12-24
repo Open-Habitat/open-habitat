@@ -485,7 +485,9 @@ export function IntegrationsSettings({
       if (
         e instanceof Refused &&
         e.code === "capability_off" &&
-        (provider.id === "google" || provider.id === "dropbox")
+        (provider.id === "google" ||
+          provider.id === "dropbox" ||
+          provider.id === "microsoft")
       ) {
         setFlow({
           provider,
@@ -497,7 +499,10 @@ export function IntegrationsSettings({
               schema_version: 1,
               state: "failed",
               provider: provider.id,
-              failure: "cloud_site_rule",
+              failure:
+                provider.id === "microsoft"
+                  ? "microsoft_site_rule"
+                  : "cloud_site_rule",
             },
           },
         });

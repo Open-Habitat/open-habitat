@@ -250,12 +250,13 @@ export function MicrosoftProtected({
     open && open.dialog !== "connect"
       ? view?.connections.find((c) => c.id === open.connection)
       : undefined;
+  const canConnect =
+    !!view?.available && !paused && view.microsoft_max_level !== "off";
   const connectButton = (label: string, testId: string) => (
     <ControlButton
       size="row"
       variant="secondary"
       data-testid={testId}
-      isDisabled={paused}
       onPress={() => show({ dialog: "connect" })}
     >
       {label}
@@ -314,7 +315,7 @@ export function MicrosoftProtected({
           data-outcome={failure}
           message={t.signIn[failure]}
           action={
-            view.available
+            canConnect
               ? connectButton(t.retry, "microsoft-protected-sign-in-retry")
               : undefined
           }
@@ -324,6 +325,7 @@ export function MicrosoftProtected({
         <ConnectionCard
           key={c.id}
           view={view}
+          paused={paused}
           connection={c}
           busy={busy}
           note={!open && note?.on === c.id ? note.message : undefined}
@@ -356,7 +358,7 @@ export function MicrosoftProtected({
         />
       ) : null}
       {same && !same.on ? <Unchanged at={same.at} /> : null}
-      {missing.length && !failure ? (
+      {canConnect && missing.length && !failure ? (
         <div className="mp-connect">
           {connectButton(
             view?.connections.length ? t.connectAnother : t.connect,
@@ -364,7 +366,7 @@ export function MicrosoftProtected({
           )}
         </div>
       ) : null}
-      {open?.dialog === "connect" && view?.available ? (
+      {open?.dialog === "connect" && view && canConnect ? (
         <ConnectDialog
           organisations={failure ? view.organisations : missing}
           busy={busy}
@@ -375,9 +377,11 @@ export function MicrosoftProtected({
       ) : null}
       {open?.dialog === "agent" &&
       shown &&
+      !paused &&
       view?.microsoft_max_level !== "off" ? (
         <AgentWindow
           connection={shown}
+          readOnly={view?.microsoft_max_level === "read"}
           busy={busy}
           error={note?.message}
           onSignIn={() => void signIn(shown.tenant_id ?? "", shown.id)}
@@ -421,6 +425,7 @@ const choices = (c: MicrosoftConnection) =>
 
 function ConnectionCard({
   view,
+  paused,
   connection: c,
   busy,
   note,
@@ -432,6 +437,7 @@ function ConnectionCard({
   onRefresh,
 }: {
   view: MicrosoftView;
+  paused: boolean;
   connection: MicrosoftConnection;
   busy: boolean;
   note?: string;
@@ -445,7 +451,7 @@ function ConnectionCard({
 }) {
   const t = useText(microsoftProtectedText);
   const [detail, setDetail] = useState<Service>();
-  const siteOff = view.microsoft_max_level === "off";
+  const siteOff = paused || view.microsoft_max_level === "off";
   const problem = siteOff ? undefined : microsoftProblem(view, c);
   const organisation = view.organisations.find(
     (o) => o.tenant_id === c.tenant_id,
@@ -584,25 +590,28 @@ function ConnectionCard({
                 </ControlButton>
               );
             })}
-            <span className="mp-sep" aria-hidden="true" />
-            <ControlButton
-              size="row"
-              presentation="pill"
-              className="mp-chip"
-              data-testid="microsoft-protected-agent"
-              isDisabled={siteOff}
-              aria-label={t.agentCount(on, granted.length)}
-              onPress={onAgent}
-            >
-              <Icon name="agent" />
-              {t.agent}
-              <span className="mp-count">
-                {on}/{granted.length}
-              </span>
-              {c.new.length ? (
-                <span className="mp-new">{t.newBadge}</span>
-              ) : null}
-            </ControlButton>
+            {!siteOff && (
+              <>
+                <span className="mp-sep" aria-hidden="true" />
+                <ControlButton
+                  size="row"
+                  presentation="pill"
+                  className="mp-chip"
+                  data-testid="microsoft-protected-agent"
+                  aria-label={t.agentCount(on, granted.length)}
+                  onPress={onAgent}
+                >
+                  <Icon name="agent" />
+                  {t.agent}
+                  <span className="mp-count">
+                    {on}/{granted.length}
+                  </span>
+                  {c.new.length ? (
+                    <span className="mp-new">{t.newBadge}</span>
+                  ) : null}
+                </ControlButton>
+              </>
+            )}
           </fieldset>
           {detail ? (
             <Surface
@@ -771,6 +780,7 @@ function ConnectDialog({
 
 function AgentWindow({
   connection: c,
+  readOnly,
   busy,
   error,
   onSignIn,
@@ -778,6 +788,7 @@ function AgentWindow({
   onClose,
 }: {
   connection: MicrosoftConnection;
+  readOnly: boolean;
   busy: boolean;
   error?: string;
   onSignIn: () => void;
@@ -785,6 +796,7 @@ function AgentWindow({
   onClose: () => void;
 }) {
   const t = useText(microsoftProtectedText);
+  const rules = useText(siteRulesText).microsoft;
   // The last choice was not stored. What the window shows, nothing allowed
   // included, is then a choice still to be made.
   const unsaved = c.state === "blocked";
@@ -801,8 +813,11 @@ function AgentWindow({
         <strong className="mp-account">{c.address ?? t.unknownAccount}</strong>
         {t.windowLead}
       </p>
+      {readOnly && <p className="ig-meta">{rules.protected(rules.read)}</p>}
       {bundles.map((b) => {
-        const own = switches.filter((s) => s.bundle === b.id);
+        const own = switches.filter(
+          (s) => s.bundle === b.id && (!readOnly || s.id !== "mail_drafts"),
+        );
         const granted = own.filter((s) => c.granted.includes(s.id));
         const on = granted.filter((s) => c.allowed.includes(s.id));
         const all = granted.length > 0 && on.length === granted.length;

@@ -707,8 +707,10 @@ test.describe("rules conflicts and access", () => {
     await expect(card.getByTestId("integration-reauth")).toHaveCount(0);
     await card.getByTestId("integration-change-level").click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByTestId("integration-level-read")).toContainText(
-      "not allowed by the site's access limit",
+    await expect(dialog.getByTestId("integration-level-read")).toHaveCount(0);
+    await expect(dialog.getByTestId("integration-level-full")).toHaveCount(0);
+    await expect(dialog.getByTestId("integration-level-limit")).toContainText(
+      "The administrator has limited access",
     );
     await expect(dialog).toContainText(
       "will not upload local changes before switching",

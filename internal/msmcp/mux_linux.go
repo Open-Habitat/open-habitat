@@ -320,7 +320,7 @@ var ErrCapabilityOff = errors.New("capability_off")
 
 func bindingError(err error, fallback *rpcError) *rpcError {
 	if errors.Is(err, ErrCapabilityOff) {
-		return &rpcError{-32000, "capability_off: The site's Microsoft 365 access limit has paused this connection. The person can review allowed levels in Settings → Integrations."}
+		return &rpcError{-32000, "capability_off: The administrator has limited Microsoft 365 access; the person can review what still works or disconnect the account in Settings → Integrations."}
 	}
 	return fallback
 }
