@@ -23,6 +23,7 @@ import {
   type SendObservationValue,
 } from "./sentMessages";
 import type { Snapshot, Workspace } from "./snapshot";
+import { TransportReadFailure } from "./transportFailure";
 import { useConversationDraft } from "./useConversationDraft";
 import { useReadingPosition } from "./useReadingPosition";
 
@@ -41,6 +42,7 @@ export function useConversation({
   identity,
   store,
   journalOffline,
+  connectionQuiet,
   recoverySnapshot,
   onStatusEvent,
   onLogin,
@@ -50,6 +52,7 @@ export function useConversation({
   identity: string;
   store: ConversationStore;
   journalOffline: boolean;
+  connectionQuiet: boolean;
   recoverySnapshot?: Snapshot;
   onStatusEvent: (
     listener: (
@@ -87,7 +90,13 @@ export function useConversation({
     command: string;
     after: number;
   }>();
-  const [problem, setProblem] = useState("");
+  const [readProblem, setReadProblem] = useState<{
+    message: string;
+    transport?: "retrying" | "persistent";
+  }>();
+  const problem = readProblem?.message ?? "";
+  const quiet = useRef(connectionQuiet);
+  quiet.current = connectionQuiet;
   const [busy, setBusy] = useState(false);
   const historyError =
     windowView?.state === "stale" || windowView?.state === "error";
@@ -207,7 +216,7 @@ export function useConversation({
     openReady.current = false;
     setLocalId(id);
     setOpened(false);
-    setProblem("");
+    setReadProblem(undefined);
     setSendObservation(undefined);
     setReceipt("");
     setConfirmStop(false);
@@ -269,7 +278,7 @@ export function useConversation({
                 replace: true,
                 state: { readOnly: true },
               });
-            else setProblem(txt.loadFailed);
+            else setReadProblem({ message: txt.loadFailed });
           }
         }
       })();
@@ -530,6 +539,7 @@ export function useConversation({
         });
       }
       pending.current = true;
+      const startedQuiet = quiet.current;
       const version = generation.current;
       let receiptPending = false;
       // A command sent after these reads started, or not yet answered when
@@ -571,7 +581,7 @@ export function useConversation({
         )
           setFinishedInBackground(true);
         wasWorking.current = working;
-        setProblem("");
+        setReadProblem(undefined);
         const command = sessionStorage.getItem(sendKey);
         if (command) {
           let outcome =
@@ -690,14 +700,27 @@ export function useConversation({
               // A restarted daemon no longer knows this controller or its
               // receipt. Keep the readable window and the unknown draft.
               store.markStale(id);
-              setProblem(txt.controlGone);
+              setReadProblem({ message: txt.controlGone });
             } else
               navigate(`/agents/${id}`, {
                 replace: true,
                 state: { readOnly: true },
               });
           } else {
-            setProblem(txt.disconnected);
+            // An unanswered read blocks writes immediately, but the frame
+            // owns the outage. Reopening its stream is not a new status
+            // failure: warn here only if a fresh read outside the outage
+            // fails too. A reply we couldn't use is a separate problem.
+            const unansweredStatus = error instanceof TransportReadFailure;
+            const message = txt.disconnected;
+            setReadProblem((previous) => ({
+              message,
+              transport: unansweredStatus
+                ? startedQuiet || !previous?.transport
+                  ? "retrying"
+                  : "persistent"
+                : undefined,
+            }));
             scheduleRetry(requestContinuation, readHistory);
           }
         }
@@ -801,6 +824,7 @@ export function useConversation({
     receipt: localReady ? receipt : "",
     sendObservation: localReady ? sendObservation : undefined,
     problem: localReady ? problem : "",
+    problemAwaitingRetry: readProblem?.transport === "retrying",
     busy: localReady && busy,
     continuation: localReady ? continuation : undefined,
     events,
@@ -846,7 +870,6 @@ export function useConversation({
     setSendObservation,
     setContinuation,
     navigate,
-    setProblem,
     setFinishedInBackground,
     historyError,
     setHistoryError,
