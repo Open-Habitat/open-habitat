@@ -437,8 +437,8 @@ func (b *fakeBridge) startArchiveProcesses(prompt string) {
 	b.mu.Lock()
 	b.archiveFail = strings.Contains(prompt, "stubborn")
 	b.procs = append(b.procs,
-		&fakeProc{id: "proc_a11a", name: "preview", command: "npm run dev", start: start, status: "running", lastOutput: start},
-		&fakeProc{id: "proc_b22b", name: "tests", command: "npm test -- --watch", start: start + 1, status: "running", lastOutput: start + 1},
+		&fakeProc{id: "proc_a11a", name: "preview", command: "npm run dev", start: start, status: "running", lastOutput: start, wakes: true},
+		&fakeProc{id: "proc_b22b", name: "tests", command: "npm test -- --watch", start: start + 1, status: "running", lastOutput: start + 1, wakes: true},
 	)
 	b.mu.Unlock()
 	b.s.reply(b.emit, "Käynnistin esikatselun ja testit.")

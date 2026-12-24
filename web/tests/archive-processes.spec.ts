@@ -258,3 +258,24 @@ for (const width of [1440, 390]) {
     });
   }
 }
+
+test("@archive the home card asks without reporting an error and stays enabled", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { id } = await openConversationWithProcesses(page);
+  await page.goto("/workspaces");
+  const card = page.getByTestId(`conversation-card-${id}`);
+  await expect(card).toBeVisible();
+  const archive = card.getByTestId("archive-conversation");
+  await expect(archive).toBeEnabled();
+  await archive.click();
+  const dialog = page.getByTestId("archive-confirmation");
+  await expect(dialog).toBeVisible();
+  await expect(card.getByRole("alert")).toHaveCount(0);
+  await dialog.getByTestId("archive-process-cancel").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(card.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByTestId("archive-error")).toHaveCount(0);
+});

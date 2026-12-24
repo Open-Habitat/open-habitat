@@ -2310,7 +2310,8 @@ export function App() {
         fromRoute,
         onLeave,
       });
-      return false;
+      // The dialog is the feedback, not a failed archive for a card.
+      return true;
     }
     if (result.outcome === "login") requireLogin();
     if (
@@ -2798,8 +2799,6 @@ export function App() {
       return t.app.archiveStateUnconfirmed;
     if (conversation.process === "terminal_observed_live")
       return t.app.writerRunning;
-    if (conversation.waitingOn?.length || agent.waiting_on?.length)
-      return t.app.waitBackgroundAndTurn;
     if (
       conversation.runActive ||
       agent.run_active ||

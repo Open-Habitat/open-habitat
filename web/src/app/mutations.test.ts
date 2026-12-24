@@ -164,6 +164,29 @@ describe("MutationLayer", () => {
     vi.advanceTimersByTime(slowConfirmationMs);
     expect(layer.get("workspace:ws_a:visibility")?.phase).toBe("slow");
   });
+  it("reads a large refusal body listing many processes", async () => {
+    const details = {
+      processes: Array.from({ length: 20 }, (_, i) => ({
+        id: `proc_${String(i).padStart(4, "0")}`,
+        name: `process ${i}`,
+        command_preview: "x".repeat(600),
+        process_token: `pt_${i}`,
+        status: "running",
+      })),
+    };
+    const response = json(409, {
+      schema_version: 1,
+      error: { code: "process_stop_required", message: "synthetic", details },
+    });
+    expect(
+      JSON.stringify(await response.clone().json()).length,
+    ).toBeGreaterThan(4096);
+    await expect(writeOutcome(response)).resolves.toMatchObject({
+      kind: "refused",
+      code: "process_stop_required",
+      details,
+    });
+  });
   it("keeps refusal details for callers that word a specific refusal", async () => {
     const layer = new MutationLayer();
     const details = {

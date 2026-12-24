@@ -357,7 +357,8 @@ async function errorCode(
     )
       return "";
     const text = await response.text();
-    if (text.length > 4096) return "";
+    // A refusal may list up to 200 process instances with command previews.
+    if (text.length > 512 * 1024) return "";
     const value: unknown = JSON.parse(text);
     if (!value || typeof value !== "object") return "";
     const error = (value as { error?: unknown }).error;
