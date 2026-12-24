@@ -1,14 +1,16 @@
 ---
 created: 2026-12-05
-updated: 2026-12-09
+updated: 2026-12-24
 type: feature
-status: open
+status: done
 priority: normal
 provenance: other
 provenance_detail: Maintainer product decision
 source_ref: maintainer:local-sign-in/github-code-host-after-setup
 lane: unlaned
 preparation: ready
+closed: 2026-12-24
+closed_by: audit
 ---
 
 # Connect GitHub as a code host after local sign-in
@@ -132,3 +134,9 @@ Part 3 uses the existing New Workspace picker and a transfer-only Git helper. Na
 ### 2026-12-09T06:06:57Z · @verification-worker
 
 Part 3 verification: the whole daemon package passed with the race detector in 865.544 seconds, resolving the earlier 650-second cutoff without a verdict. The focused web checks also passed (2,470 tests). The reviewed implementation and browser fixtures are unchanged; the prior focused browser, nativegh, gateway and contract results still apply.
+
+## Resolution
+
+### 2026-12-24T03:20:30Z · @audit
+
+78bfc959e and 3782917db connect and disconnect native GitHub after local passkey sign-in and bind repository selection to HTTPS clone. 4c53b4136 records full daemon verification.

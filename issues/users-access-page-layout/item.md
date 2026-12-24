@@ -1,9 +1,9 @@
 ---
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-24
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: normal
 provenance: conductor
 provenance_detail: Jari's screenshot from a pilot installation, 1.12.2026 (not stored)
@@ -44,3 +44,9 @@ tries it on the test server and closes the issue, or reports what to change.
 ### 2026-12-01T06:44:47Z · @jari
 
 (via conductor) Jari 1.12.2026 (round 1): direction 1 Rivit. The single Poista… dialog (Vain pääsy / Henkilö kokonaan, default Vain pääsy) replaces the separate buttons, per the round's recommendation. Next: implementation.
+
+## Comments
+
+### 2026-12-24T03:20:30Z · @audit
+
+6684f7d7f and 83d5598c2 implement compact ServerAccess rows, one removal dialog and refresh-only uncertain state. Try a crowded real list and check the distinction between ending access and removing the person.

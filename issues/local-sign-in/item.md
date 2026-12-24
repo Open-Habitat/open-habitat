@@ -1,8 +1,8 @@
 ---
 created: 2026-12-03
-updated: 2026-12-04
+updated: 2026-12-24
 type: feature
-status: in-progress
+status: testing
 priority: normal
 provenance: other
 originating_run: conductor
@@ -101,3 +101,7 @@ Conductor 4.12.2026: slice 4 left root without a way to end the owner's admissio
 ### 2026-12-04T12:47:48Z · @conductor
 
 Conductor 4.12.2026, for slice 7 (from slice 5): host upgrade's preservation proof must also digest local-identities.json; recovery does not restore the owner's administrator role if administration.json is lost (decide: restore it, or document root's admin role update). Plus owner revoke (noted earlier).
+
+### 2026-12-24T03:20:30Z · @audit
+
+7f04c90d4 implements owner replacement alongside host sign-in-link, gateway passkeys and local-sign-in.spec.ts. On an approved trusted HTTPS route, enrol a physical platform passkey and sign back in after logout. Invited-person recovery is separate.
