@@ -55,7 +55,7 @@ func ServeGuest(ctx context.Context, ln *net.UnixListener, c Config, handler htt
 		return denied
 	}
 	pending, _ := startupConnections.LoadAndDelete(ln)
-	guard := &guardListener{UnixListener: ln, cfg: Config{GatewayUID: c.GatewayUID}, ctx: ctx, slots: make(chan struct{}, 64)}
+	guard := &guardListener{UnixListener: ln, cfg: Config{GatewayUID: c.GatewayUID}, ctx: ctx, slots: make(chan struct{}, maxStartupQueue)}
 	if pending != nil {
 		guard.pending = pending.([]*net.UnixConn)
 	}

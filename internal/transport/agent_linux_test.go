@@ -13,7 +13,7 @@ import (
 )
 
 func TestAgentActivationQueue(t *testing.T) {
-	for _, count := range []int{0, 1, 8, 64} {
+	for _, count := range []int{0, 1, 8, 64, 65} {
 		t.Run(fmt.Sprint(count), func(t *testing.T) {
 			path := shortDir(t) + "/agent.sock"
 			ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
@@ -40,6 +40,8 @@ func TestAgentActivationQueue(t *testing.T) {
 			if count == 0 {
 				return
 			}
+			// More than the server takes at once: the oldest gives way.
+			conns = conns[max(0, count-maxStartupQueue):]
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			done := make(chan error, 1)

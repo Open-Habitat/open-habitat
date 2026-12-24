@@ -712,7 +712,7 @@ func (s *Server) ServeMux(ctx context.Context, ln *net.UnixListener, mux *http.S
 		}
 	}()
 	pending, _ := startupConnections.LoadAndDelete(ln)
-	guard := &guardListener{UnixListener: ln, cfg: s.cfg, ctx: ctx, slots: make(chan struct{}, 64)}
+	guard := &guardListener{UnixListener: ln, cfg: s.cfg, ctx: ctx, slots: make(chan struct{}, maxStartupQueue)}
 	if pending != nil {
 		guard.pending = pending.([]*net.UnixConn)
 		defer func() {
