@@ -13,6 +13,9 @@ const maxFrame = 256 * 1024;
 const catchUpType = 'oh-resume-catch-up';
 // The companion marks a turn the daemon's own stop cuts (shutdown op).
 const restartStopType = 'oh-restart-stop';
+// The next Pi closes that mark (session_start): what stands between the two
+// the stopped Pi wrote on its way down.
+const restartEndType = 'oh-restart-end';
 const reloadStopType = 'oh-reload-process-stop';
 const runPattern = /^[0-9a-hjkmnp-tv-z]{26}$/;
 const key = p => `${p.id}:${p.startTime}`;
@@ -200,7 +203,7 @@ export function silentTurns(branch) {
 
 export function branchFacts(branch) {
   const open = new Map(), order = [], reported = new Set(), runs = new Set();
-  let turnCut = false, restartStop = false, restartCut = false, activityAt = 0;
+  let turnCut = false, restartStop = false, restartCut = false, queueUnsaved = false, activityAt = 0;
   const turns = silentTurns(branch);
   const silentMarks = new Set(turns.map(t => t.mark));
   const silentOutput = new Set(turns.flatMap(t => [t.assistant, t.result]));
@@ -214,8 +217,13 @@ export function branchFacts(branch) {
         (entry?.type === 'custom_message' && entry.display === true))) {
       activityAt = Date.parse(entry.timestamp ?? '') || activityAt;
     }
-    if (custom?.customType === participantMessageType) { turnCut = true; restartCut = restartStop = false; }
-    if (entry?.type === 'custom' && entry.customType === restartStopType) restartStop = true;
+    if (custom?.customType === participantMessageType) { turnCut = true; restartCut = false; }
+    if (entry?.type === 'custom' && entry.customType === restartStopType) {
+      restartStop = true;
+      // An earlier release's daemon lost what waited in Pi's queue.
+      queueUnsaved = entry.data?.queue !== 'kept';
+    }
+    if (entry?.type === 'custom' && entry.customType === restartEndType) { restartCut ||= restartStop && turnCut; restartStop = false; }
     // An automatic wake opens its run with the catch-up, not a person's message.
     if (custom?.customType === catchUpType) { restartStop = false; restartCut = false; }
     // The person's own stop overrules a cut for any later wake.
@@ -224,7 +232,8 @@ export function branchFacts(branch) {
     // A reply Pi aborted or failed after the daemon's restart mark was cut by
     // the restart, not stopped by the person.
     if (entry?.type === 'message' && ['user', 'assistant', 'toolResult'].includes(m?.role)) {
-      if (m.role === 'user') restartStop = false;
+      // A user message leaves the mark open: Pi takes a queued steer into
+      // history while it stops, which is no new prompt.
       const cut = restartStop && m.role === 'assistant' && (m.stopReason === 'aborted' || m.stopReason === 'error');
       if (cut) restartStop = false;
       turnCut = m.role !== 'assistant' || m.stopReason === 'toolUse' || cut;
@@ -253,7 +262,7 @@ export function branchFacts(branch) {
   // reply as aborted or died before saving anything after the mark
   // (process_interrupted_linux.go branchScan.restartCut). It is what the
   // daemon wakes a conversation for after a graceful restart.
-  return { open: order.filter(p => open.get(p.id) === p), reported, runs, activityAt, turnCut, restartCut: restartCut || (restartStop && turnCut) };
+  return { open: order.filter(p => open.get(p.id) === p), reported, runs, activityAt, turnCut, restartCut: restartCut || (restartStop && turnCut), restartOpen: restartStop, queueUnsaved };
 }
 // The list reads here are scoped by creator; the buffer is a runaway-reply
 // guard, not a budget for the account's entire history.
@@ -469,7 +478,7 @@ function turnCutMessage(processes, spinoffs, stopped, version) {
   );
   return lines;
 }
-export function catchUpMessage(processes, spinoffs, stopped = null, turnCut = false, woke = null, version = null) {
+export function catchUpMessage(processes, spinoffs, stopped = null, turnCut = false, woke = null, version = null, queueUnsaved = false) {
   const news = processes.length || spinoffs.settled.length;
   const cut = !!stopped && turnCut;
   if (woke === 'turn_cut') {
@@ -478,7 +487,7 @@ export function catchUpMessage(processes, spinoffs, stopped = null, turnCut = fa
     return {
       customType: catchUpType, display: true, content: turnCutMessage(processes, spinoffs, stopped, version).join('\n'),
       details: {
-        schema_version: 1, stopped, woke, interrupted_turn: true,
+        schema_version: 1, stopped, woke, interrupted_turn: true, ...(queueUnsaved ? { queue_unsaved: true } : {}),
         ...(versionPattern.test(version ?? '') ? { version } : {}),
         processes: processes.map(p => ({ id: p.id, startTime: p.startTime, name: p.name.slice(0, 200) })),
         spinoffs: spinoffs.settled.map(r => ({ run_id: r.run_id, state: r.state, title: r.title, ...(r.round ? { round: r.round, name: r.name } : {}), ...(r.summary ? { summary: r.summary } : {}), ...(r.ended_at ? { ended_at: r.ended_at } : {}), ...(r.branch ? { branch: r.branch } : {}) })),
@@ -521,6 +530,7 @@ export function catchUpMessage(processes, spinoffs, stopped = null, turnCut = fa
       ...(stopped ? { stopped } : {}),
       ...(woke ? { woke } : {}),
       ...(cut ? { interrupted_turn: true } : {}),
+      ...(cut && queueUnsaved ? { queue_unsaved: true } : {}),
       processes: processes.map(p => ({ id: p.id, startTime: p.startTime, name: p.name.slice(0, 200) })),
       spinoffs: spinoffs.settled.map(r => ({ run_id: r.run_id, state: r.state, title: r.title, ...(r.round ? { round: r.round, name: r.name } : {}), ...(r.summary ? { summary: r.summary } : {}), ...(r.ended_at ? { ended_at: r.ended_at } : {}), ...(r.branch ? { branch: r.branch } : {}) })),
       rearm: spinoffs.rearm.map(r => ({ run_id: r.run_id, title: r.title })),
@@ -1907,7 +1917,7 @@ export default function (pi) {
       // A message the person sent meanwhile took the catch-up with it.
       if (catchUp !== pending || shuttingDown) return { woken: false, reason: 'told' };
       if (q.reason === 'turn_cut' && !pending.restartCut) return { woken: false, reason: 'nothing_to_tell' };
-      const message = catchUpMessage(pending.processes, spinoffs, pending.stopped, pending.turnCut, q.reason, typeof q.version === 'string' ? q.version : null);
+      const message = catchUpMessage(pending.processes, spinoffs, pending.stopped, pending.turnCut, q.reason, typeof q.version === 'string' ? q.version : null, pending.queueUnsaved);
       if (!message) return { woken: false, reason: 'nothing_to_tell' };
       catchUp = null;
       pi.sendMessage(message, { triggerTurn: true });
@@ -2070,8 +2080,10 @@ export default function (pi) {
     // saves the turn as aborted on its way down, which alone reads as the
     // person's stop. The mark ahead of it says the restart cut the turn
     // (branchFacts, process_interrupted_linux.go restartStopType). An idle
-    // Pi gets none, so a restart does not touch a finished conversation.
-    else if (q.op === 'shutdown' && q.restart === true && context && context.isIdle?.() === false) { try { pi.appendEntry(restartStopType, { schema_version: 1 }); } catch {} }
+    // Pi gets none, so a restart does not touch a finished conversation, and
+    // neither does a turn the person had already stopped: that abort is theirs.
+    // queue says that the daemon keeps what waited (unsent_linux.go).
+    else if (q.op === 'shutdown' && q.restart === true && context && context.isIdle?.() === false && !context.signal?.aborted) { try { pi.appendEntry(restartStopType, { schema_version: 1, queue: 'kept' }); } catch {} }
     // Refuse ambiguous managers before dispatching ANY browser control. Shutdown
     // is different: it intentionally stops every native owner in this Pi.
     const inventories = await ask('request:list', {}, q.op === 'shutdown');
@@ -2425,6 +2437,8 @@ export default function (pi) {
       const branch = ctx.sessionManager.getBranch();
       if (!branch?.length) return null;
       const facts = branchFacts(branch);
+      // This Pi's own turns come after the stop the mark is about.
+      if (facts.restartOpen) { try { pi.appendEntry(restartEndType, { schema_version: 1 }); } catch {} }
       const processes = facts.open.filter(p => p.startTime < launchedAt && !facts.reported.has(key(p))).slice(-20);
       const waited = new Set(processes.filter(p => p.wakes).flatMap(p => waitOperands(p.command)));
       const sessionId = ctx.sessionManager.getSessionId?.();
@@ -2434,7 +2448,7 @@ export default function (pi) {
       const read = () => typeof sessionId === 'string' && sessionId && cwd
         ? readSpinoffs({ sessionId, cwd, since: facts.activityAt, waited, reported: facts.runs }).catch(() => unread)
         : Promise.resolve(unread);
-      return { processes, spinoffs: read(), read, at: Date.now(), stopped, turnCut: facts.turnCut, restartCut: facts.restartCut };
+      return { processes, spinoffs: read(), read, at: Date.now(), stopped, turnCut: facts.turnCut, restartCut: facts.restartCut, queueUnsaved: facts.restartCut && facts.queueUnsaved };
     } catch { return null; }
   }
   // Before the bridge reads its transcript for this run (see guardBridgeTranscript).
@@ -2464,7 +2478,7 @@ export default function (pi) {
       let timer;
       const spinoffs = await Promise.race([current, new Promise(resolve => { timer = setTimeout(() => resolve(unread), 3000); })]);
       clearTimeout(timer);
-      const message = catchUpMessage(pending.processes, spinoffs, pending.stopped, pending.turnCut);
+      const message = catchUpMessage(pending.processes, spinoffs, pending.stopped, pending.turnCut, null, null, pending.queueUnsaved);
       if (message) return { message };
     }
     // Another agent's letter or a scheduled run reaches Pi as an RPC prompt

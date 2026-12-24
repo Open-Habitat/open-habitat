@@ -38,6 +38,12 @@ const personStopType = "oh-person-stop"
 // person's stop.
 const restartStopType = "oh-restart-stop"
 
+// The next Pi's companion appends this entry when it finds that mark still
+// open. Whatever stands between the two was written by the stopped Pi on its
+// way down, also a steering message it took off its queue then: who stopped
+// the turn is decided by the mark, not by what Pi wrote after it.
+const restartEndType = "oh-restart-end"
+
 // Reload stops these jobs by the person's choice without ending Pi.
 const reloadStopType = "oh-reload-process-stop"
 
@@ -142,6 +148,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		activityAt   time.Time
 		personStop   bool
 		restartStop  bool
+		restartEnd   bool
 		catchUp      bool // Habitat's catch-up, which opens a woken run
 		message      bool // a conversation message, which ends (or not) a turn
 		open         bool // that message leaves its turn unfinished
@@ -294,6 +301,8 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 			f.personStop = true
 		case e.Type == "custom" && e.CustomType == restartStopType:
 			f.restartStop = true
+		case e.Type == "custom" && e.CustomType == restartEndType:
+			f.restartEnd = true
 		case e.Type == "custom" && e.CustomType == reloadStopType:
 			var d struct {
 				Schema    int             `json:"schema_version"`
@@ -347,7 +356,8 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 	reported := map[string]bool{}
 	scan := branchScan{runs: map[string]bool{}, refused: map[string]int64{}, works: map[string]int64{}}
 	// The daemon's restart mark is ahead of the reply Pi aborted on its way
-	// down, within the run it cut; the first such reply uses it up.
+	// down, within the run it cut; the first such reply uses it up, as does the
+	// end entry of the Pi that started next.
 	restarted := false
 	// A verified silent turn closes its turn and is otherwise as if it had
 	// not happened: the reply, failure and turn start from before its input
@@ -392,6 +402,10 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		if f.restartStop {
 			restarted = true
 		}
+		if f.restartEnd {
+			scan.restartCut = scan.restartCut || restarted && scan.turnCut
+			restarted = false
+		}
 		// An automatic wake opens its run with Habitat's catch-up, not with
 		// the person's message: the mark belongs to the run before it.
 		// A catch-up told the agent of the cut, and the person's own stop
@@ -412,9 +426,9 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 			if f.person && !scan.turnCut {
 				scan.turnAt = f.at
 			}
-			if f.person {
-				restarted = false
-			}
+			// A person's message does not end the stop's scope: Pi takes a
+			// queued steer into history while it stops. The next Pi's end
+			// entry does.
 			// A reply the restart aborted or failed leaves its turn cut, not
 			// stopped by the person nor failed by the provider.
 			cut := restarted && f.halted

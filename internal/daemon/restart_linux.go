@@ -18,10 +18,13 @@ type restartNotice struct {
 	// restart cut its turn). Absent: a person's message.
 	Woke string `json:"woke,omitempty"`
 	// The turn Pi was working on when it stopped never finished.
-	InterruptedTurn bool             `json:"interrupted_turn,omitempty"`
-	Processes       []restartProcess `json:"processes"`
-	Runs            []restartRun     `json:"runs"`
-	StillRunning    []restartRun     `json:"still_running"`
+	InterruptedTurn bool `json:"interrupted_turn,omitempty"`
+	// The release that stopped the turn did not keep queued messages, so one
+	// may be missing. Nothing on disk can tell.
+	QueueUnsaved bool             `json:"queue_unsaved,omitempty"`
+	Processes    []restartProcess `json:"processes"`
+	Runs         []restartRun     `json:"runs"`
+	StillRunning []restartRun     `json:"still_running"`
 }
 type restartProcess struct {
 	ID   string `json:"process_id"`
@@ -61,6 +64,7 @@ func nativeRestart(e nativeEntry) (historyEntry, bool) {
 			} `json:"stopped"`
 			Woke            string            `json:"woke"`
 			InterruptedTurn bool              `json:"interrupted_turn"`
+			QueueUnsaved    bool              `json:"queue_unsaved"`
 			Processes       []json.RawMessage `json:"processes"`
 			Spinoffs        []json.RawMessage `json:"spinoffs"`
 			Rearm           []json.RawMessage `json:"rearm"`
@@ -80,6 +84,7 @@ func nativeRestart(e nativeEntry) (historyEntry, bool) {
 		}
 	}
 	n.InterruptedTurn = n.Stopped != nil && m.Details.InterruptedTurn
+	n.QueueUnsaved = n.InterruptedTurn && m.Details.QueueUnsaved
 	if w := m.Details.Woke; w == "settled" || w == "cut_off" || w == "turn_cut" {
 		n.Woke = w
 	}

@@ -139,6 +139,19 @@ test('a turn the restart cut is woken with its own catch-up, and only then', () 
   assert.equal(branchFacts([prompt, call, mark, aborted, { type: 'custom_message', customType: 'oh-resume-catch-up', details: {} }, answer]).restartCut, false, 'already woken and finished');
   assert.equal(branchFacts([prompt, call, mark, aborted, { type: 'custom_message', customType: 'oh-resume-catch-up', details: {} }]).restartCut, false, 'already told, even if Pi ended before answering');
   assert.equal(branchFacts([prompt, call, mark, aborted, { type: 'custom', customType: 'oh-person-stop', data: { schema_version: 1 } }]).restartCut, false, 'the person stopped it afterwards');
+  // Pi takes a queued steer into history while it stops: still the restart's
+  // cut, until the next Pi's end entry says that what follows is its own.
+  const end = { type: 'custom', customType: 'oh-restart-end', data: { schema_version: 1 } };
+  assert.equal(branchFacts([prompt, call, mark, result, prompt, aborted]).restartCut, true, 'a steer consumed on the way down');
+  assert.equal(branchFacts([prompt, call, mark, result, prompt]).restartCut, true, 'killed right after the steer');
+  assert.equal(branchFacts([prompt, call, mark, result, prompt, aborted, end]).restartCut, true, 'opened, not yet told');
+  assert.equal(branchFacts([prompt, call, mark, end]).restartCut, true, 'opened after a kill');
+  assert.equal(branchFacts([prompt, answer, mark, end, prompt, aborted]).restartCut, false, 'the person\'s stop in the next Pi');
+  assert.equal(branchFacts([prompt, answer, mark]).restartOpen, true);
+  assert.equal(branchFacts([prompt, call, mark, end]).restartOpen, false);
+  // Only an earlier release's mark leaves the queue in doubt.
+  const kept = { ...mark, data: { schema_version: 1, queue: 'kept' } };
+  assert.deepEqual([mark, kept].map(m => branchFacts([prompt, call, m, aborted]).queueUnsaved), [true, false]);
   const stopped = { cause: 'restart', at: '2026-11-23T12:03:10Z' };
   const none = { settled: [], rearm: [], available: true };
   const m = catchUpMessage([], none, stopped, true, 'turn_cut', '0.9.0');

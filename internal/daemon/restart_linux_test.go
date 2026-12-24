@@ -21,7 +21,7 @@ import (
 // or the raw commands it repeats; both native entry forms are recognised.
 func TestRestartCatchUpIsPresentedFromItsDetails(t *testing.T) {
 	const run, live = "01m531x6y92ggdqcmb1exzmn00", "01m531x6y92ggdqcmb1exzmn01"
-	body := `"customType":"oh-resume-catch-up","display":true,"content":"[Open Habitat] This conversation's Pi had stopped: taskfleet run wait ` + run + `","details":{"schema_version":1,"stopped":{"cause":"idle","at":"2026-10-26T18:20:00Z"},"interrupted_turn":true,` +
+	body := `"customType":"oh-resume-catch-up","display":true,"content":"[Open Habitat] This conversation's Pi had stopped: taskfleet run wait ` + run + `","details":{"schema_version":1,"stopped":{"cause":"idle","at":"2026-10-26T18:20:00Z"},"interrupted_turn":true,"queue_unsaved":true,` +
 		`"processes":[{"id":"proc_8ffc","startTime":1,"name":"wait-gate-evidence"},{"id":"bad","startTime":2,"name":"x"}],` +
 		`"spinoffs":[{"run_id":"` + run + `","state":"stalled","title":"release pilot.12","summary":"Taskfleet's words","branch":"wt/pilot","ended_at":"2026-10-26T18:41:00Z"},{"run_id":"` + run + `","state":"invented","title":"x"}],` +
 		`"rearm":[{"run_id":"` + live + `","title":"gate"},"` + run + `"]}`
@@ -36,6 +36,7 @@ func TestRestartCatchUpIsPresentedFromItsDetails(t *testing.T) {
 		want := restartNotice{
 			Stopped:         map[string]any{"cause": "idle", "at": "2026-10-26T18:20:00Z"},
 			InterruptedTurn: true,
+			QueueUnsaved:    true,
 			Processes:       []restartProcess{{"proc_8ffc", "wait-gate-evidence"}},
 			Runs:            []restartRun{{run, "release pilot.12", "stalled", "Taskfleet's words", "2026-10-26T18:41:00Z", "wt/pilot", 0, ""}},
 			StillRunning:    []restartRun{{ID: live, Title: "gate"}, {ID: run}},
@@ -77,6 +78,9 @@ func TestBranchScanSeesACutTurn(t *testing.T) {
 		if message == "restart" {
 			return `{"type":"custom","customType":"oh-restart-stop","id":"` + id + `","parentId":` + p + `,"timestamp":"2030-01-01T00:00:00Z","data":{"schema_version":1}}`
 		}
+		if message == "end" {
+			return `{"type":"custom","customType":"oh-restart-end","id":"` + id + `","parentId":` + p + `,"timestamp":"2030-01-01T00:00:00Z","data":{"schema_version":1}}`
+		}
 		return `{"type":"message","id":"` + id + `","parentId":` + p + `,"timestamp":"2030-01-01T00:00:00Z","message":` + message + `}`
 	}
 	prompt, call, result := `{"role":"user","content":"x"}`, `{"role":"assistant","stopReason":"toolUse"}`, `{"role":"toolResult","toolName":"read"}`
@@ -101,6 +105,11 @@ func TestBranchScanSeesACutTurn(t *testing.T) {
 		// An automatic wake opens its run with the catch-up: a stop in that
 		// run is the person's, and only the first halted reply is the cut.
 		{"stop in a woken run", []string{line("e1", "", prompt), line("e2", "e1", "restart"), line("e3", "e2", aborted), `{"type":"custom_message","customType":"oh-resume-catch-up","id":"e4","parentId":"e3","timestamp":"2030-01-01T00:00:00Z","display":true,"content":"x","details":{}}`, line("e5", "e4", aborted)}, false},
+		// Pi took a queued steer into history on its way down; the next Pi's
+		// end entry closes what the stop covers.
+		{"steer consumed by a stopping Pi", []string{line("e1", "", prompt), line("e2", "e1", call), line("e3", "e2", "restart"), line("e4", "e3", result), line("e5", "e4", prompt), line("e6", "e5", aborted)}, true},
+		{"the same, opened since", []string{line("e1", "", prompt), line("e2", "e1", "restart"), line("e3", "e2", prompt), line("e4", "e3", aborted), line("e5", "e4", "end")}, true},
+		{"person's stop in the next Pi", []string{line("e1", "", prompt), line("e2", "e1", answer), line("e3", "e2", "restart"), line("e4", "e3", "end"), line("e5", "e4", prompt), line("e6", "e5", aborted)}, false},
 		{"restart while idle", []string{line("e1", "", prompt), line("e2", "e1", answer), line("e3", "e2", "restart")}, false},
 		// The person's `!command` and Habitat's messages are not the answer.
 		{"shell after a tool result", []string{line("e1", "", prompt), line("e2", "e1", call), line("e3", "e2", result), line("e4", "e3", shell)}, true},
@@ -109,7 +118,13 @@ func TestBranchScanSeesACutTurn(t *testing.T) {
 		// Only the active leaf's ancestry counts.
 		{"cut sibling branch", []string{line("e1", "", prompt), line("e2", "e1", answer), line("e3", "e2", prompt), line("e4", "e2", "")}, false},
 	} {
-		if got := scanBranch([]byte(strings.Join(tc.lines, "\n"))).turnCut; got != tc.cut {
+		scan := scanBranch([]byte(strings.Join(tc.lines, "\n")))
+		if strings.Contains(tc.name, "steer") || strings.Contains(tc.name, "opened") {
+			if !scan.restartCut {
+				t.Errorf("%s: not the restart's cut", tc.name)
+			}
+		}
+		if got := scan.turnCut; got != tc.cut {
 			t.Errorf("%s: turnCut %v, want %v", tc.name, got, tc.cut)
 		}
 	}

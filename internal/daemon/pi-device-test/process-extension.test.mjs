@@ -208,7 +208,7 @@ for (const idle of [false, true]) test(`a restart's shutdown ${idle ? 'leaves an
   try {
     await hooks.get('session_start')({}, { sessionManager: { _persist() {}, getBranch: () => [] }, isIdle: () => idle });
     assert.equal((await request(path, { op: 'shutdown', person: false, restart: true })).data.result, 'stopped');
-    assert.deepEqual(appended, idle ? [] : [['oh-restart-stop', { schema_version: 1 }]]);
+    assert.deepEqual(appended, idle ? [] : [['oh-restart-stop', { schema_version: 1, queue: 'kept' }]]);
   } finally {
     hooks.get('session_shutdown')();
     if (previous === undefined) delete process.env.OH_PROCESS_SOCKET; else process.env.OH_PROCESS_SOCKET = previous;
