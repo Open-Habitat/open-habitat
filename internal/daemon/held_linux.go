@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -556,15 +557,50 @@ func (c *ConversationController) deliverHeld(s *conversation) {
 	}
 }
 
+// heldStopTarget fences a Stop deferred across a status read. The check is
+// made under the same controller lock as the write, not just in the tab.
+type heldStopTarget struct {
+	Instance string   `json:"instance"`
+	Messages []string `json:"messages"`
+}
+
+func (t *heldStopTarget) valid() bool {
+	if t == nil {
+		return true
+	}
+	if !sessionIDPattern.MatchString(t.Instance) || len(t.Messages) == 0 || len(t.Messages) > 2*maxHeldMessages {
+		return false
+	}
+	for i, id := range t.Messages {
+		if !sessionIDPattern.MatchString(id) || slices.Contains(t.Messages[:i], id) {
+			return false
+		}
+	}
+	return true
+}
+
+func (t *heldStopTarget) matches(c *ConversationController, ids []string) bool {
+	if len(ids) == 0 || !strings.HasPrefix(c.journalPosition(), "ev1:"+t.Instance+":") {
+		return false
+	}
+	for _, id := range ids {
+		if !slices.Contains(t.Messages, id) {
+			return false
+		}
+	}
+	return true
+}
+
 // cancelHeld removes every held message and returns exactly those texts, in
 // order. Messages Pi has already taken are not returned: their receipts say so.
 // A Pi started only to deliver them is stopped; a new conversation's own start
 // continues.
 func (c *ConversationController) cancelHeld(w http.ResponseWriter, r *http.Request, id string) {
 	var body struct {
-		CommandID string `json:"command_id"`
+		CommandID string          `json:"command_id"`
+		Target    *heldStopTarget `json:"stop_target"`
 	}
-	if decodeControl(r, &body, 1024) != nil || !sessionIDPattern.MatchString(body.CommandID) {
+	if decodeControl(r, &body, 4096) != nil || !sessionIDPattern.MatchString(body.CommandID) || !body.Target.valid() {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -579,6 +615,17 @@ func (c *ConversationController) cancelHeld(w http.ResponseWriter, r *http.Reque
 		c.mu.Unlock()
 		snapshotError(w, 409, "control_uncertain")
 		return
+	}
+	if body.Target != nil {
+		ids := make([]string, 0, len(s.held))
+		for _, h := range s.held {
+			ids = append(ids, h.id)
+		}
+		if !body.Target.matches(c, ids) {
+			c.mu.Unlock()
+			snapshotError(w, 409, "stop_target_changed")
+			return
+		}
 	}
 	for _, h := range s.held {
 		if _, ok := clarificationBody(h.text); ok {

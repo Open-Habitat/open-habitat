@@ -509,6 +509,97 @@ func TestAWakeDuringAHeldStartKeepsPiUp(t *testing.T) {
 	}
 }
 
+// A send can install its starting handle while the wake proves ownership.
+// The wake must adopt that start, not return a conflict and leave it lazy.
+func TestAWakeOvertakenDuringProofKeepsPiUp(t *testing.T) {
+	h := newHeldHarness(t)
+	first, stopFirst := h.daemon()
+	id := h.create(first)
+	if w := h.send(first, id, "Alku", heldA); w.Code != 200 {
+		t.Fatalf("first send: %d %s", w.Code, w.Body.String())
+	}
+	h.eventually("first turn settled", func() bool {
+		_, v := h.status(first, id)
+		return v.State == "idle" && h.receipt(first, id, heldA) == "accepted"
+	})
+	stopFirst()
+	c, stop := h.daemon()
+	defer stop()
+	h.setFile("start-delay", "1")
+	wake := make(chan int, 1)
+	func() {
+		// Hold the census after continuation has acquired the owner fence but
+		// before it installs a handle. A held send can publish its handle
+		// without that fence; its child must wait for the wake's proof permit.
+		c.helperCensus.Lock()
+		defer c.helperCensus.Unlock()
+		go func() { code, _ := h.wake(c, id); wake <- code }()
+		h.eventually("wake holds the owner fence", func() bool {
+			owner, err := acquirePiOwnership(h.root, id)
+			if err != nil {
+				return true
+			}
+			_ = owner.release()
+			return false
+		})
+		if w := h.send(c, id, "Peruttava", heldB); w.Code != 200 || !strings.Contains(w.Body.String(), `"held"`) {
+			t.Fatalf("held send: %d %s", w.Code, w.Body.String())
+		}
+	}()
+	select {
+	case code := <-wake:
+		if code != 200 {
+			t.Fatalf("wake overtaken by send: HTTP %d", code)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("wake did not answer")
+	}
+	w := h.post(func(w http.ResponseWriter, r *http.Request) { c.cancelHeld(w, r, id) }, fmt.Sprintf(`{"command_id":%q}`, heldC))
+	if w.Code != 200 || h.receipt(c, id, heldB) != "cancelled" {
+		t.Fatalf("cancel held: %d %s", w.Code, w.Body.String())
+	}
+	h.eventually("woken Pi stays up", func() bool {
+		_, v := h.status(c, id)
+		return v.State == "idle" && h.live(c, id)
+	})
+	if prompts := h.prompts(); len(prompts) != 1 {
+		t.Fatalf("a taken-back message reached Pi: %q", prompts)
+	}
+}
+
+// The write itself must reject a newer message, even if the status that
+// sent the deferred Stop still described the original held batch or turn.
+func TestHeldStopCannotActOnLaterMessages(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("start-delay", "1")
+	h.setFile("prompt-hold", "1")
+	c, stop := h.daemon()
+	defer stop()
+	defer h.setFile("prompt-hold", "")
+	id := h.create(c)
+	for _, command := range []string{heldA, heldB} {
+		if w := h.send(c, id, "Held example", command); w.Code != 200 {
+			t.Fatalf("held send: %d %s", w.Code, w.Body.String())
+		}
+	}
+	body := fmt.Sprintf(`{"command_id":%q,"stop_target":{"instance":%q,"messages":[%q]}}`, heldC, c.journal.instance, heldA)
+	refused := func(name string, w *httptest.ResponseRecorder) {
+		t.Helper()
+		if w.Code != 409 || !strings.Contains(w.Body.String(), `"stop_target_changed"`) {
+			t.Fatalf("%s: %d %s", name, w.Code, w.Body.String())
+		}
+	}
+	refused("cancel includes an unobserved message", h.post(func(w http.ResponseWriter, r *http.Request) { c.cancelHeld(w, r, id) }, body))
+	h.eventually("joined prompt accepted", func() bool { return h.receipt(c, id, heldB) == "accepted" })
+	refused("clear of a different prompt", h.post(func(w http.ResponseWriter, r *http.Request) { c.clearQueue(w, r, id) }, strings.TrimSuffix(body, "}")+`,"unanswered":true}`))
+	refused("abort of a different prompt", h.post(func(w http.ResponseWriter, r *http.Request) { c.abort(w, r, id) }, body))
+	h.setFile("prompt-hold", "")
+	h.eventually("the prompt still settles", func() bool { _, v := h.status(c, id); return v.State == "idle" })
+	if prompts := h.prompts(); len(prompts) != 1 || prompts[0] != "Held example\n\nHeld example" {
+		t.Fatalf("deferred Stop changed the prompt: %q", prompts)
+	}
+}
+
 // The same race before the held start has replaced the dead handle with a
 // child: taking the message back after the wake leaves the start running.
 func TestAWakeBeforeTheHeldChildExistsKeepsTheStart(t *testing.T) {

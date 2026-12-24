@@ -1031,17 +1031,20 @@ export async function send(
     throw new Error("invalid send");
   return v.state;
 }
+export type HeldStopTarget = { instance: string; messages: string[] };
+
 /** Take back every held message; returns exactly the texts Pi never received. */
 export async function cancelHeld(
   id: string,
   commandId: string,
   csrf: string,
+  target?: HeldStopTarget,
 ): Promise<HeldMessage[]> {
   if (!uuid.test(commandId)) throw new Error("invalid command");
   const v = await request(
     `${path(id)}/cancel_held`,
     undefined,
-    { command_id: commandId },
+    { command_id: commandId, stop_target: target },
     csrf,
   );
   if (
@@ -1147,12 +1150,17 @@ async function readJSON(response: Response): Promise<unknown> {
     throw new Error("unavailable");
   return readBody(response);
 }
-export async function abortTurn(id: string, commandId: string, csrf: string) {
+export async function abortTurn(
+  id: string,
+  commandId: string,
+  csrf: string,
+  target?: HeldStopTarget,
+) {
   if (!uuid.test(commandId)) throw new Error("invalid command");
   const v = await request(
     `${path(id)}/abort`,
     undefined,
-    { command_id: commandId },
+    { command_id: commandId, stop_target: target },
     csrf,
   );
   if (
@@ -1322,13 +1330,14 @@ export async function clearQueue(
   commandId: string,
   csrf: string,
   stop = false,
+  target?: HeldStopTarget,
 ): Promise<{ steering: string[]; follow_up: string[]; unanswered: string[] }> {
   if (!uuid.test(commandId)) throw new Error("invalid command");
   const v = await request(
     `${path(id)}/clear_queue`,
     undefined,
     stop
-      ? { command_id: commandId, unanswered: true }
+      ? { command_id: commandId, unanswered: true, stop_target: target }
       : { command_id: commandId },
     csrf,
   );

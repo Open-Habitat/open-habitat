@@ -542,6 +542,7 @@ func (c *ConversationController) drain(s *conversation) {
 			if s.state == "idle" || s.state == "rejected" {
 				s.handoffTurnUnknown = c.retireHandoffLocked(s.id) != nil
 				s.state = "accepted"
+				s.promptIDs = nil // a deferred Stop of the preceding prompt cannot act here
 				s.turnGeneration++
 			}
 		}

@@ -12,6 +12,7 @@ import {
   cancelHeld,
   continueConversation,
   type HeldMessage,
+  type HeldStopTarget,
   NotAdmitted,
   type Status,
   send,
@@ -155,6 +156,7 @@ export function useHeldMessages({
     [],
   );
   const [busy, setBusy] = useState(false);
+  const cancelling = useRef(false);
   const chain = useRef<Promise<void>>(Promise.resolve());
   const ownSends = useRef(
     new Map<string, (event: import("./nextWaiting").SendWindowEvent) => void>(),
@@ -346,6 +348,11 @@ export function useHeldMessages({
           return; // Transport failure is not evidence; try on the next status.
         }
         if (!live) return;
+        if (!readHeld(key).some((l) => l.command_id === entry.command_id))
+          continue;
+        // A successful cancel reply restores the text itself. A lost reply
+        // is reconciled from the fresh status the cancel reads on completion.
+        if (outcome === "cancelled" && cancelling.current) continue;
         if (outcome === "held" || outcome === "pending") continue;
         if (outcome === "accepted")
           update(key, (old) =>
@@ -443,39 +450,51 @@ export function useHeldMessages({
     return () => window.clearTimeout(timer);
   }, [local, entries, key, update]);
   /** Stop before Pi runs: the daemon gives back exactly what it held. */
-  const cancel = useCallback(async () => {
-    if (!id || !csrf || busy) return;
-    setBusy(true);
-    const forKey = key;
-    try {
-      // A message still being posted must reach the daemon before the cancel,
-      // or it would be held after the cancel and start Pi.
-      await chain.current;
-      const returned = await cancelHeld(id, crypto.randomUUID(), csrf);
-      const ids = new Set(returned.map((r) => r.command_id));
-      for (const command of ids) {
-        ownSends.current.get(command)?.("failed");
-        ownSends.current.delete(command);
-      }
-      update(forKey, (old) => old.filter((l) => !ids.has(l.command_id)));
-      if (forKey === latest.current.key) {
-        giveBack(returned.map((r) => r.text));
-        setNotice(
-          returned.length > 1
-            ? txt.manyNotDelivered
-            : returned.length
-              ? txt.notDelivered
-              : txt.alreadyTaken,
+  const cancel = useCallback(
+    async (target?: HeldStopTarget) => {
+      if (!id || !csrf || busy || cancelling.current) return;
+      cancelling.current = true;
+      setBusy(true);
+      const forKey = key;
+      try {
+        // A message still being posted must reach the daemon before the cancel,
+        // or it would be held after the cancel and start Pi.
+        await chain.current;
+        const returned = await cancelHeld(
+          id,
+          crypto.randomUUID(),
+          csrf,
+          target,
         );
+        const ids = new Set(returned.map((r) => r.command_id));
+        for (const command of ids) {
+          ownSends.current.get(command)?.("failed");
+          ownSends.current.delete(command);
+        }
+        update(forKey, (old) => old.filter((l) => !ids.has(l.command_id)));
+        if (forKey === latest.current.key) {
+          giveBack(returned.map((r) => r.text));
+          setNotice(
+            returned.length > 1
+              ? txt.manyNotDelivered
+              : returned.length
+                ? txt.notDelivered
+                : txt.alreadyTaken,
+          );
+        }
+      } catch (error) {
+        if ((error as Error).message === "identity_lost") onLogin();
+        else if (target && error instanceof NotAdmitted)
+          setNotice(txt.stopNotDone, true);
+        else setNotice(txt.stopUncertain);
+      } finally {
+        cancelling.current = false;
+        setBusy(false);
+        void refresh();
       }
-    } catch (error) {
-      if ((error as Error).message === "identity_lost") onLogin();
-      else setNotice(txt.stopUncertain);
-    } finally {
-      setBusy(false);
-      void refresh();
-    }
-  }, [id, csrf, busy, key, update, giveBack, onLogin, refresh, setNotice]);
+    },
+    [id, csrf, busy, key, update, giveBack, onLogin, refresh, setNotice],
+  );
   /** Start Pi again after a failed start; the held messages go with it. */
   const retry = useCallback(async () => {
     if (!id || !csrf || busy) return;

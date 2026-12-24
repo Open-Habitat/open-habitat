@@ -195,6 +195,13 @@ func (c *ConversationController) continueEnded(w http.ResponseWriter, r *http.Re
 	old := c.sessions[id]
 	c.mu.Unlock()
 	s, problem := c.resume(id, old, startWake)
+	// A send can publish its starting handle during the native proof even
+	// though its child must wait for this permit. Adopt that start before
+	// releasing the permit; a real competing writer has no such handle.
+	if (problem == "unproven" || problem == "writer_present") && c.awake(w, id) {
+		releasePermit()
+		return
+	}
 	releasePermit()
 	if problem != "" {
 		switch problem {

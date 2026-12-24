@@ -172,7 +172,7 @@ test("@lazy-resume after a daemon restart the conversation stays writable, openi
   ).toHaveLength(1);
 });
 
-test("@lazy-resume Stop before Pi runs returns the waiting message to the field and Pi never receives it", async ({
+test("@lazy-resume @stop-recheck Stop before Pi runs returns the waiting message to the field and Pi never receives it", async ({
   page,
 }) => {
   test.setTimeout(90000);
@@ -184,8 +184,20 @@ test("@lazy-resume Stop before Pi runs returns the waiting message to the field 
   await expect(editor(page)).toBeEnabled({ timeout: 20000 });
   // Pi's own start takes six seconds in this scenario.
   await scenario(page, "pi-slow-start");
+  // Make the send win at the daemon, even though typing initiates a wake.
+  const sendAdmitted = page.waitForResponse((response) =>
+    response.url().endsWith(`/conversations/${id.slice(3)}/send`),
+  );
+  await page.route("**/continue", async (route) => {
+    await sendAdmitted;
+    await route.continue();
+  });
+  const wake = page.waitForResponse((response) =>
+    response.url().endsWith(`/conversations/${id.slice(3)}/continue`),
+  );
   await editor(page).fill("tämä ei saa lähteä");
   await send(page).click();
+  expect((await wake).status()).toBe(200);
   const bubble = waiting(page).first();
   await expect(bubble).toHaveAttribute("data-waiting", "waiting");
   // The agreed waiting look (Kupla odottaa): a dashed bubble, not a sent one.
@@ -467,10 +479,8 @@ test("@queued-send Luo työtila gives the new workspace one conversation with fo
   expect(sessions.filter((s) => s.workspace_id === wsId)).toHaveLength(1);
 });
 
-test("@lazy-resume a lost Stop reply still returns the text, exactly once", async ({
-  page,
-}) => {
-  test.setTimeout(90000);
+/** Press Stop while the status invalidated by the send is still in flight. */
+async function stopWhileReading(page: Page, text: string, pressTwice = false) {
   const id = await answeredConversation(page, "ennen pysäytystä");
   expect((await page.request.get("/fixture/daemon-restart")).status()).toBe(
     204,
@@ -478,18 +488,60 @@ test("@lazy-resume a lost Stop reply still returns the text, exactly once", asyn
   await page.reload();
   await expect(editor(page)).toBeEnabled({ timeout: 20000 });
   await scenario(page, "pi-slow-start");
-  await editor(page).fill("palautuva viesti");
-  await send(page).click();
-  await expect(waiting(page)).toHaveCount(1);
+  const statusPath = `**/api/v1/conversations/${id.slice(3)}/status*`;
+  const starting = page.waitForResponse(async (response) => {
+    if (!new URL(response.url()).pathname.endsWith(`/${id.slice(3)}/status`))
+      return false;
+    return response.ok() && (await response.json()).state === "starting";
+  });
+  // Wake Pi by typing, then hold the status read invalidated by the send.
+  await editor(page).fill(text);
+  await starting;
+  let releaseStatus!: () => void;
+  const reading = new Promise<void>((resolve) => {
+    releaseStatus = resolve;
+  });
+  await page.route(statusPath, async (route) => {
+    await reading;
+    await route.continue();
+  });
+  try {
+    await send(page).click();
+    await expect(waiting(page)).toHaveCount(1);
+    await expect(page.getByTestId("conversation-stale")).toBeVisible();
+    const stop = page
+      .getByTestId("composer-stop")
+      .and(page.locator('[data-stop-target="unsent"]'));
+    await stop.click({ timeout: 5000 });
+    if (pressTwice) await stop.click({ timeout: 5000 });
+  } catch (error) {
+    releaseStatus();
+    throw error;
+  }
+  return { id, releaseStatus };
+}
+
+test("@lazy-resume @stop-recheck a lost Stop reply still returns the text, exactly once", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  let cancels = 0;
   // The daemon takes the message back, but its reply never reaches the tab.
   await page.route("**/cancel_held", async (route) => {
+    cancels++;
     await route.fetch();
     await route.abort("failed");
   });
-  await page
-    .getByTestId("composer-stop")
-    .and(page.locator('[data-stop-target="unsent"]'))
-    .click();
+  const { id, releaseStatus } = await stopWhileReading(
+    page,
+    "palautuva viesti",
+    true,
+  );
+  try {
+    expect(cancels).toBe(0);
+  } finally {
+    releaseStatus();
+  }
   // The cancelled receipt alone restores it.
   await expect(editor(page)).toHaveValue("palautuva viesti", {
     timeout: 20000,
@@ -497,7 +549,51 @@ test("@lazy-resume a lost Stop reply still returns the text, exactly once", asyn
   await expect(waiting(page)).toHaveCount(0);
   await page.waitForTimeout(1500);
   await expect(editor(page)).toHaveValue("palautuva viesti");
+  expect(cancels).toBe(1);
   expect(await nativeUserTexts(page, id)).not.toContain("palautuva viesti");
+});
+
+test("@queued-send Stop becomes an ordinary Stop if Pi took the waiting message during the read", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const text = "hidas valmistelu";
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    const action = request
+      .url()
+      .match(/\/(cancel_held|clear_queue|abort)$/)?.[1];
+    if (request.method() === "POST" && action) writes.push(action);
+  });
+  const { id, releaseStatus } = await stopWhileReading(page, text);
+  try {
+    await expect
+      .poll(async () => (await status(page, id)).state)
+      .toBe("accepted");
+    expect(writes).toEqual([]);
+  } finally {
+    releaseStatus();
+  }
+  await expect.poll(() => writes).toEqual(["clear_queue", "abort"]);
+  await expect.poll(async () => (await status(page, id)).state).toBe("idle");
+  expect(await nativeUserTexts(page, id)).toEqual(["ennen pysäytystä", text]);
+});
+
+test("@queued-send Stop of a waiting message reports when its turn has already ended", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const text = "lyhyt kysymys";
+  const { id, releaseStatus } = await stopWhileReading(page, text);
+  try {
+    await expect.poll(async () => (await status(page, id)).state).toBe("idle");
+  } finally {
+    releaseStatus();
+  }
+  await expect(page.getByTestId("held-message-notice")).toContainText(
+    "Odottavan viestin pysäytys ei onnistunut.",
+  );
+  expect(await nativeUserTexts(page, id)).toEqual(["ennen pysäytystä", text]);
 });
 
 type HandoverSample = { waiting: number; native: boolean; processes: boolean };

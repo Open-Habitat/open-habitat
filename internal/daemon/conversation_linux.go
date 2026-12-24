@@ -2153,10 +2153,11 @@ func (c *ConversationController) answerQuestion(w http.ResponseWriter, r *http.R
 // answered (pi_unanswered_linux.go); the turn it stops will never answer them.
 func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Request, id string) {
 	var body struct {
-		CommandID  string `json:"command_id"`
-		Unanswered bool   `json:"unanswered"`
+		CommandID  string          `json:"command_id"`
+		Unanswered bool            `json:"unanswered"`
+		Target     *heldStopTarget `json:"stop_target"`
 	}
-	if decodeControl(r, &body, 1024) != nil || !sessionIDPattern.MatchString(body.CommandID) {
+	if decodeControl(r, &body, 4096) != nil || !sessionIDPattern.MatchString(body.CommandID) || !body.Target.valid() || (body.Target != nil && !body.Unanswered) {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -2170,6 +2171,11 @@ func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Reque
 	if c.closed || s.aborting || s.state == "pending" || s.state == "uncertain" || s.state == "stopping" || s.rpc.overflow.Load() || s.commands[body.CommandID] || len(s.commands) >= maxConversationCommands {
 		c.mu.Unlock()
 		snapshotError(w, 409, "control_uncertain")
+		return
+	}
+	if body.Target != nil && (s.state != "accepted" || s.settled || !body.Target.matches(c, s.promptIDs)) {
+		c.mu.Unlock()
+		snapshotError(w, 409, "stop_target_changed")
 		return
 	}
 	if !body.Unanswered && s.clarificationInPiQueue() {
@@ -2290,9 +2296,10 @@ func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Reque
 // A command ID is spent before writing so an uncertain receipt cannot be retried.
 func (c *ConversationController) abort(w http.ResponseWriter, r *http.Request, id string) {
 	var body struct {
-		CommandID string `json:"command_id"`
+		CommandID string          `json:"command_id"`
+		Target    *heldStopTarget `json:"stop_target"`
 	}
-	if decodeControl(r, &body, 1024) != nil || !sessionIDPattern.MatchString(body.CommandID) {
+	if decodeControl(r, &body, 4096) != nil || !sessionIDPattern.MatchString(body.CommandID) || !body.Target.valid() {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -2301,6 +2308,11 @@ func (c *ConversationController) abort(w http.ResponseWriter, r *http.Request, i
 	if s == nil {
 		c.mu.Unlock()
 		snapshotError(w, 404, "resource_not_found")
+		return
+	}
+	if body.Target != nil && (s.state != "accepted" || s.settled || !body.Target.matches(c, s.promptIDs)) {
+		c.mu.Unlock()
+		snapshotError(w, 409, "stop_target_changed")
 		return
 	}
 	if c.closed || s.dead || s.state != "accepted" || s.settled || s.aborting || s.rpc.overflow.Load() || s.commands[body.CommandID] || len(s.commands) >= maxConversationCommands {

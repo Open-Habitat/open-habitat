@@ -12,12 +12,14 @@ import { Icon } from "../components/Icon";
 import { WarningBanner } from "../components/WarningBanner";
 import { type Language, liveText } from "../i18n";
 import { conversationActionsText } from "../text/conversationActions";
+import { heldMessagesText } from "../text/heldMessages";
 import { useConversationText } from "../text/useConversation";
 import {
   abortTurn,
   clearQueue,
   closeEmpty,
   createTracked,
+  type HeldStopTarget,
   NotAdmitted,
   queueMessage,
   type ReplyTo,
@@ -47,6 +49,7 @@ import {
 import type { Workspace } from "./snapshot";
 
 const txt = liveText(conversationActionsText);
+const heldText = liveText(heldMessagesText);
 
 /** How many times a send that failed in transit is repeated (retryDelay
  * apart) before its outcome is called unknown. */
@@ -572,7 +575,7 @@ export function useConversationActions({
     }
   };
   // stop: the restored texts in the field are the whole outcome.
-  const clearNativeQueue = async (stop = false) => {
+  const clearNativeQueue = async (stop = false, target?: HeldStopTarget) => {
     if (
       busy ||
       !current ||
@@ -594,6 +597,7 @@ export function useConversationActions({
         crypto.randomUUID(),
         token,
         stop,
+        target,
       );
       if (!alive.current) return;
       if (!stop) onQueueRestored?.();
@@ -626,7 +630,14 @@ export function useConversationActions({
       }
     } catch (error) {
       if ((error as Error).message === "identity_lost") onLogin();
-      else if (alive.current)
+      else if (
+        alive.current &&
+        !(
+          target &&
+          error instanceof NotAdmitted &&
+          error.code === "stop_target_changed"
+        )
+      )
         setReceipt(sent ? txt.clearUncertain : txt.sessionUnconfirmed);
     } finally {
       if (alive.current) setBusy(false);
@@ -646,7 +657,9 @@ export function useConversationActions({
   // still on its way, or sent and not yet taken, waits for that instead of
   // being dropped: the message may be in Pi's queue by then, and Pi refuses
   // to clear a queue while a command is pending.
-  const stopWanted = useRef<StopAttempt | undefined>(undefined);
+  const stopWanted = useRef<
+    (StopAttempt & { target?: HeldStopTarget }) | undefined
+  >(undefined);
   useEffect(() => {
     const wanted = stopWanted.current;
     if (!wanted) return;
@@ -664,36 +677,43 @@ export function useConversationActions({
     )
       return;
     stopWanted.current = undefined;
-    void runStop(wanted.command);
+    void runStop(wanted.command, wanted.target);
   });
-  const stopNow = () => {
+  const stopNow = (target?: HeldStopTarget) => {
     if (!current || !csrf) return;
     const wanted = {
       id: current.agent_id,
       command: crypto.randomUUID(),
       phase: "pending",
+      target,
     } as const;
     stopWanted.current = wanted;
     setStopAttempt(wanted);
   };
-  const runStop = async (command: string) => {
+  const runStop = async (command: string, target?: HeldStopTarget) => {
     if (!current || !csrf) return;
     const id = current.agent_id;
     const settle = (phase: StopAttempt["phase"]) =>
       setStopAttempt((attempt) =>
         attempt?.command === command ? { ...attempt, phase } : attempt,
       );
-    await clearNativeQueue(true);
+    await clearNativeQueue(true, target);
     if (!alive.current) return;
     setBusy(true);
     try {
-      await abortTurn(id, command, csrf);
+      await abortTurn(id, command, csrf, target);
     } catch (error) {
       if ((error as Error).message === "identity_lost") onLogin();
       else if (alive.current) {
         // Read status first: a turn that ended just before the press refuses
         // the abort, and that is not a failure worth a message.
         const phase = error instanceof NotAdmitted ? "rejected" : "uncertain";
+        if (target)
+          setReceipt(
+            phase === "rejected"
+              ? heldText.stopNotDone
+              : heldText.stopUncertain,
+          );
         setBusy(false);
         await refresh();
         settle(phase);

@@ -9,6 +9,7 @@ export default locale("zh-CN", heldMessagesText, {
   notDelivered: "消息未发出。它已放回输入框。",
   manyNotDelivered: "消息均未发出。它们已放回输入框。",
   alreadyTaken: "智能体已经接收了该消息。",
+  stopNotDone: "未能停止这条等待中的消息。",
   stopUncertain:
     "无法确定是否已停止。在服务器确认之前，消息会继续保留在队列中。",
   restartFailed: "未能重新启动智能体。你的消息已妥善保留。",

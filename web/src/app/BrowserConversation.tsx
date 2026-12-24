@@ -103,6 +103,7 @@ import { wakeFull } from "../components/wakeTime";
 import { formatDate, liveText, textNow, useLanguage, useText } from "../i18n";
 import { factSeparator, sentences } from "../i18n/facts";
 import { browserConversationText } from "../text/browserConversation";
+import { heldMessagesText } from "../text/heldMessages";
 import { openQuestionsText } from "../text/openQuestions";
 import { permissionQuestionText } from "../text/permissionQuestion";
 import { scheduledWakeText } from "../text/scheduledWake";
@@ -170,6 +171,7 @@ import { useAgentNotices } from "./conversationStore";
 import {
   abortBash,
   currentRecap,
+  type HeldStopTarget,
   NotAdmitted,
   type Recap,
   type RecapFailureReason,
@@ -242,6 +244,7 @@ import {
   hostReachable,
   readOutbox,
   remove as removeFromOutbox,
+  statusInstance,
   useOutbox,
   useOutboxLead,
 } from "./outbox";
@@ -2276,6 +2279,62 @@ function BrowserConversationContent({
   const hasQueuedClarification = !!archive?.open_questions?.some((q) =>
     q.thread?.some((exchange) => exchange.state === "queued"),
   );
+  // This intent belongs to the mounted conversation, not to the send outbox.
+  // Its IDs fence both the held batch and, if already handed over, its turn.
+  const deferredStop = useRef<
+    { id: string; target: HeldStopTarget } | undefined
+  >(undefined);
+  const instance = statusInstance(current);
+  const canDeferStop = !!(
+    id &&
+    csrf &&
+    instance &&
+    !statusLost &&
+    !serverUnavailable
+  );
+  const stopWaiting = () => {
+    if (deferredStop.current || held.busy) return;
+    if (!statusStale) {
+      void held.cancel();
+      return;
+    }
+    if (!canDeferStop || !id) return;
+    const messages = [...new Set(held.waiting.map((m) => m.command_id))];
+    deferredStop.current = { id, target: { instance, messages } };
+  };
+  useEffect(() => {
+    const wanted = deferredStop.current;
+    if (!wanted) return;
+    const notDone = () => {
+      deferredStop.current = undefined;
+      held.setNotice(textNow(heldMessagesText).stopNotDone, true);
+    };
+    if (
+      wanted.id !== id ||
+      !canDeferStop ||
+      wanted.target.instance !== instance ||
+      !controlled ||
+      archive?.archive === "archived"
+    ) {
+      notDone();
+      return;
+    }
+    if (statusStale || busy || held.busy || current?.state === "pending")
+      return;
+    const selected = (m: { command_id: string }) =>
+      wanted.target.messages.includes(m.command_id);
+    if (
+      !hasQueuedClarification &&
+      (current?.held?.some(selected) ||
+        (current?.state === "starting" && held.waiting.some(selected)))
+    ) {
+      deferredStop.current = undefined;
+      void held.cancel(wanted.target);
+    } else if (current?.run_active ?? current?.state === "accepted") {
+      deferredStop.current = undefined;
+      stopNow(wanted.target);
+    } else notDone();
+  });
   const queueRestoreAvailability =
     !busy &&
     !ambiguous &&
@@ -3754,15 +3813,17 @@ function BrowserConversationContent({
         onModeChange: setWorkingMode,
         onInterrupt:
           (current?.run_active ?? current?.state === "accepted") && !statusStale
-            ? () => void stopNow()
+            ? () => {
+                if (!deferredStop.current) stopNow();
+              }
             : undefined,
         onStopWaiting: keptItems.length
           ? () => giveBackKept()
           : waitingForPi &&
               current?.state === "starting" &&
-              !statusStale &&
+              (!statusStale || (canDeferStop && !heldOthers)) &&
               !hasQueuedClarification
-            ? () => void held.cancel()
+            ? stopWaiting
             : undefined,
         // Refreshing status suspends host actions, not the controls' place
         // in the composer. Pending sends can invalidate status in bursts.

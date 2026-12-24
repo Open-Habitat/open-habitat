@@ -11,6 +11,7 @@ export default locale("ja", heldMessagesText, {
   manyNotDelivered:
     "メッセージは送信されませんでした。すべてメッセージ欄に戻しました。",
   alreadyTaken: "エージェントはすでにメッセージを受け取っていました。",
+  stopNotDone: "待機中のメッセージを停止できませんでした。",
   stopUncertain:
     "停止できたかどうか確認できません。サーバーが確認するまで、メッセージは保留のままです。",
   restartFailed:
