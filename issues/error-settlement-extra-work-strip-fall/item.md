@@ -23,9 +23,9 @@ Run `web/tests/next-waiting-row.spec.ts` with `--tag '@settlement-frames error'`
 
 ## Observed
 
-At 1280 × 900 in Chromium the sent bubble and the reply moved down 49 px between frames. The offer never appeared and the reading area did not resize. The transcript first grew while the saved error arrived and a separate, taller work strip was still shown, then lost 49 px when that intermediate strip disappeared. The sent bubble finished 32.6 px above where it started; comparing only the first and last frame misses the fall.
+At 1280 × 900 in Chromium the sent bubble and the reply moved down 49 px between frames. The offer never appeared and the reading area did not resize. The 24 px work strip above the streaming reply was replaced by a 41 px strip **below** the saved error. The transcript then lost 49 px when the extra strip disappeared. The sent bubble finished 32.6 px above where it started; comparing only the first and last frame misses the fall.
 
-The failed native entry is deliberately not merged with the live tail in `HistoryView.tsx`. This needs its own handoff check: do not leave a permanent blank where the extra strip flashed. The ordinary direct-reply fix in @direct-reply-work-strip-fall holds the space before the same reply; this is a separate live row during the error handoff.
+The failed native entry does not merge with the live tail in `web/src/app/HistoryView.tsx`. This needs its own handoff check: do not leave a permanent blank where the extra strip flashed. The ordinary direct-reply fix in @direct-reply-work-strip-fall holds the space before the same reply; this is a separate live row during the error handoff.
 
 ## Expected
 

@@ -23,7 +23,7 @@ Run `web/tests/next-waiting-row.spec.ts` with `--tag '@settlement-frames wake'`.
 
 ## Observed
 
-At 1280 × 900 in Chromium the transcript viewport's bottom moved down 35 px and the earlier bubble and latest reply moved down exactly 35 px on the same frame. The transcript itself kept the same measured height, with no waiting-conversation offer present. This therefore remains after @direct-reply-work-strip-fall, which preserves the space within the transcript. The wake's footer lifecycle, rather than the reply layout, needs attention.
+At 1280 × 900 in Chromium the wake chip disappeared, the transcript viewport's bottom moved down 35 px, and the earlier bubble and latest reply moved down exactly 35 px on that same frame. The 24 px work strip was still visible, the transcript kept the same height, and no waiting-conversation offer was present. The wake's footer lifecycle needs attention separately from @direct-reply-work-strip-fall.
 
 ## Expected
 
