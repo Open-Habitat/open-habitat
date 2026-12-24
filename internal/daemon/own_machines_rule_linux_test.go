@@ -54,7 +54,7 @@ func TestOwnMachinesPausedViewAndStaleClient(t *testing.T) {
 	cfg := transport.Config{Home: f.home, UID: os.Geteuid(), Username: "alice", Provider: "github", Subject: "42"}
 	f.handler = ownMachinesHandler(cfg, func(*http.Request) bool { return true }, f.env)
 	view := f.must(t, "") // Even before the supervisor stops the old process.
-	if field(view, "tailscale", "state") != "site_paused" || len(view["machines"].([]any)) != 1 || len(view["peers"].([]any)) != 0 || !strings.Contains(view["windows_remove_command"].(string), f.env.comment) {
+	if field(view, "tailscale", "state") != "site_paused" || len(view["machines"].([]any)) != 1 || len(view["peers"].([]any)) != 0 || !strings.Contains(view["windows_remove_command"].(string), "authorized_keys") || !strings.Contains(view["windows_remove_command"].(string), commentRegexp(f.env.comment)) {
 		t.Fatalf("paused view: %v", view)
 	}
 	for _, body := range []string{`{"action":"connect"}`, `{"action":"disconnect"}`, `{"action":"recheck","machine":"atlas"}`} {

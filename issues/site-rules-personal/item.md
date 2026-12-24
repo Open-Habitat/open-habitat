@@ -2,7 +2,7 @@
 created: 2026-12-17
 updated: 2026-12-24
 type: feature
-status: open
+status: testing
 priority: normal
 provenance: technical-decision
 source_ref: taskfleet:01ma1s0ce3yzgyy6vkzwnne5q2/decision:site-rules-personal
