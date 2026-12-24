@@ -2,8 +2,8 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: untriaged
-priority: normal
+status: in-progress
+priority: high
 provenance: ai-review
 source_ref: taskfleet:01mak83bfyj172p1enq6wsrxbg/review-finding:sha1:9ea6631ede49d56ec723fefb8890bd5214669fb9
 review_source: ai-review
@@ -15,6 +15,7 @@ assessment_classification: CONFIRMED
 assessment_outcome: SPIN_OFF
 review_severity: low
 review_target: 6599cea9a..d03a059bb
+preparation: ready
 ---
 
 # Keep earlier backups when a cloud folder is initialized again
