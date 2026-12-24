@@ -51,7 +51,7 @@ it carries. To upgrade, deliver the successor release and change only
 - After changing the interface language, an open worker's conversation and the captions inside replies follow at once.
 - A person without an AI account can open shared outputs from onboarding and join a shared conversation from an invitation on the first page. Joining does not require turning on the experiment for starting shared conversations. The address of a shared output opens it directly, including after sign-in. A site text that new people must acknowledge still comes first.
 - Conversation text stays in place when a status row above the message field closes on its own, including after an answer, a queued follow-up, or a scheduled wake.
-- Adding an attachment no longer leaves a blank gap above the message field while another message is queued.
+- Adding an attachment or taking queued messages back into the draft no longer leaves a blank gap above the message field.
 - A new first sync of Google Drive, Dropbox, OneDrive or SharePoint no longer overwrites earlier backups of local files; Settings → Integrations tells you where to find them.
 - Choosing Back when Server administration asks you to sign in again drops the pending change without reporting a failure.
 - Organization sign-in from the new-workspace page now returns to the workspace list.

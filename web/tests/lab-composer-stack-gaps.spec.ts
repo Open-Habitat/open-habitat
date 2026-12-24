@@ -39,6 +39,14 @@ async function send(page: Page, text: string) {
   await page.getByTestId("message-input").fill(text);
   await page.getByTestId("send").click();
 }
+function afterInputFrame(page: Page) {
+  return page.evaluate(
+    () =>
+      new Promise<void>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done())),
+      ),
+  );
+}
 
 for (const width of [1440, 1024, 800, 390]) {
   test(`composer stack gaps and edges at ${width}`, async ({
@@ -215,10 +223,7 @@ for (const width of [1440, 1024, 800, 390]) {
       try {
         await expect(page.getByTestId("attachment-cancel")).toBeVisible();
         // Observe the pending chip after the picker input has had its frame.
-        await page.evaluate(
-          () =>
-            new Promise<void>((done) => requestAnimationFrame(() => done())),
-        );
+        await afterInputFrame(page);
         pending = await attachmentFrame();
       } finally {
         releaseUpload();
@@ -236,8 +241,18 @@ for (const width of [1440, 1024, 800, 390]) {
       });
       await measure("attachment");
       await page.getByTestId("attachment-remove").click();
+      // Let the host act, but deliver the receipt after the click's frame.
+      // A queue update can already reach the page while the receipt waits.
+      await page.route("**/clear_queue", async (route) => {
+        const response = await route.fetch();
+        await afterInputFrame(page);
+        await route.fulfill({ response });
+      });
       await page.getByTestId("composer-restore-queue").click();
       await expect(page.getByTestId("composer-queue")).toHaveCount(0);
+      await expect(page.getByTestId("message-input")).toHaveValue(
+        "A queued steer",
+      );
       await measure("draft");
     } finally {
       await context.close();

@@ -228,6 +228,25 @@ export function useReadingLayoutSpace({
     next.maxScroll = viewport.scrollHeight - viewport.clientHeight;
   }, [clear, following, opening, readingAnchor, setSpace]);
 
+  const noteInput = useCallback(
+    (input: "action" | "draft") => {
+      const s = state.current;
+      s.input = input;
+      cancelAnimationFrame(s.frame ?? 0);
+      s.frame = requestAnimationFrame(() => {
+        measure();
+        s.input = undefined;
+      });
+    },
+    [measure],
+  );
+  const acknowledgeLayoutAction = useCallback(() => {
+    // An explicit footer action can take effect in a status update before
+    // its acknowledgement arrives. Release any space already held for it.
+    clear();
+    noteInput("action");
+  }, [clear, noteInput]);
+
   // Create the observer for the actual mounted element, not the turn. Retain
   // the last measurement over React commits, and also cover CSS / DOM changes
   // which do not render this component at all.
@@ -287,12 +306,7 @@ export function useReadingLayoutSpace({
         // Sample ahead of edits when possible; classify the input fallback
         // before reading geometry. Never carry intent to a later host update.
         if (event.type !== "input") measure();
-        s.input = draft ? "draft" : "action";
-        cancelAnimationFrame(s.frame ?? 0);
-        s.frame = requestAnimationFrame(() => {
-          measure();
-          s.input = undefined;
-        });
+        noteInput(draft ? "draft" : "action");
       };
       frame?.addEventListener("beforeinput", userAction, true);
       frame?.addEventListener("input", userAction, true);
@@ -330,5 +344,5 @@ export function useReadingLayoutSpace({
     [],
   );
   const retained = useCallback(() => state.current.held, []);
-  return { clear, retained };
+  return { acknowledgeLayoutAction, clear, retained };
 }

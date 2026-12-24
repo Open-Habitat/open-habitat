@@ -845,15 +845,18 @@ function BrowserConversationContent({
     current?.run_active ??
     (current?.state === "working" || current?.state === "accepted")
   );
-  const { clear: clearLayoutSpace, retained: retainedLayoutSpace } =
-    useReadingLayoutSpace({
-      feed,
-      scope: `${identity}/${id ?? ""}/${contextOpen}`,
-      following: wasAtBottom,
-      opening: positioningHistory,
-      readingAnchor,
-      contentKey: entries.findLast((entry) => entry.kind === "user")?.entry_key,
-    });
+  const {
+    acknowledgeLayoutAction,
+    clear: clearLayoutSpace,
+    retained: retainedLayoutSpace,
+  } = useReadingLayoutSpace({
+    feed,
+    scope: `${identity}/${id ?? ""}/${contextOpen}`,
+    following: wasAtBottom,
+    opening: positioningHistory,
+    readingAnchor,
+    contentKey: entries.findLast((entry) => entry.kind === "user")?.entry_key,
+  });
   useReadingPositionLayout({
     entries,
     live,
@@ -1267,6 +1270,7 @@ function BrowserConversationContent({
     setSendObservation,
     setConfirmStop,
     changeDraft,
+    onQueueRestored: acknowledgeLayoutAction,
     onSent,
     onQueued,
     queued,

@@ -122,6 +122,7 @@ export function useConversationActions({
   setSendObservation,
   setConfirmStop,
   changeDraft,
+  onQueueRestored,
   onSent,
   onQueued,
   queued = [],
@@ -163,6 +164,8 @@ export function useConversationActions({
   setSendObservation: Dispatch<SetStateAction<Observation | undefined>>;
   setConfirmStop: Dispatch<SetStateAction<boolean>>;
   changeDraft: (value: string) => void;
+  /** An explicit Restore, not the queue cleanup that accompanies Stop. */
+  onQueueRestored?: () => void;
   /** Draws a direct send as the person's message. */
   onSent: (message: OwnSend) => void;
   /** Draws a steering or follow-up message, or with `clear` drops them all. */
@@ -593,6 +596,7 @@ export function useConversationActions({
         stop,
       );
       if (!alive.current) return;
+      if (!stop) onQueueRestored?.();
       // Restored in Pi's reported order, never from an earlier observation
       // of the queue: first what Pi delivered and the stopped turn left
       // unanswered, then what was still queued. Do not overwrite an edited

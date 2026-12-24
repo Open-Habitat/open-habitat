@@ -22,6 +22,7 @@ function layout() {
   const readingAnchor: { current: { scrollTop: number } | undefined } = {
     current: undefined,
   };
+  let acknowledgeAction = () => {};
   function Reader({
     first,
     contentKey,
@@ -30,13 +31,14 @@ function layout() {
     contentKey: string;
   }) {
     const feed = useRef<HTMLDivElement>(null);
-    useReadingLayoutSpace({
+    const { acknowledgeLayoutAction } = useReadingLayoutSpace({
       feed,
       scope: "test",
       contentKey,
       following,
       readingAnchor,
     });
+    acknowledgeAction = acknowledgeLayoutAction;
     return (
       <section data-created-here={first || undefined}>
         <div ref={feed} data-testid="reader">
@@ -114,6 +116,7 @@ function layout() {
       height += space;
       act(resize);
     },
+    acknowledgeAction: () => act(acknowledgeAction),
     space: () => [tail(), inline()],
   };
 }
@@ -164,6 +167,15 @@ it("treats a delayed attachment write as drafting, not as an automatic closure",
   );
   visualChange(42, 0);
   expect(space()).toEqual([42, 0]);
+});
+
+it("releases space when an explicit footer action is confirmed after a status update", () => {
+  const { acknowledgeAction, visualChange, space } = layout();
+  visualChange(42, 0);
+  expect(space()).toEqual([42, 0]);
+  acknowledgeAction();
+  visualChange(30, 0);
+  expect(space()).toEqual([0, 0]);
 });
 
 it("does not hold a fitting first conversation or keep the space after a new message", () => {
