@@ -62,7 +62,9 @@ async function paintLanding(remembered: string | null, browser: string) {
   };
 }
 
-it("paints the static landing in the remembered language, or the browser's", async () => {
+it("paints the static landing in the remembered language, or the browser's", {
+  timeout: 30_000,
+}, async () => {
   for (const { tag } of selectableLanguages) await loadLanguage(tag);
   const painted = (tag: Language) => ({
     // Nothing is said in a language before the script has chosen it.

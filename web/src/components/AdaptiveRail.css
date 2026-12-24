@@ -151,11 +151,10 @@
   font-weight: 600;
   line-height: 1.1;
 }
-/* Kana words are long: five tiles share the rail only at the smallest
-   readable size and without the side padding. */
+/* Kana words are long: five tiles share the rail only without the side
+   padding. */
 :root:lang(ja) .ah-places .ah-place.ah-place-tile {
   padding-inline: 0;
-  font-size: 12px;
 }
 .ah-place-count {
   position: absolute;
