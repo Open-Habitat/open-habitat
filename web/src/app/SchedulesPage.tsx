@@ -1009,9 +1009,13 @@ function SettingsPane({
     ],
     [t.facts.workspace, <code key="w">{workspace}</code>],
     [t.facts.zone, <code key="z">{s.zone}</code>],
-    [t.facts.limits, t.limits(list.limits.active, list.limits.max_active)],
-    [t.facts.id, <code key="i">{s.id}</code>],
   ];
+  if (list.enabled)
+    facts.push([
+      t.facts.limits,
+      t.limits(list.limits.active, list.limits.max_active),
+    ]);
+  facts.push([t.facts.id, <code key="i">{s.id}</code>]);
   return (
     <dl className="sc-pane sc-facts" data-testid="schedule-settings">
       {facts.map(([k, v]) => (

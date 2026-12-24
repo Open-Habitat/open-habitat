@@ -545,7 +545,7 @@ func scheduleRuleGate(facts siterules.Snapshot, err error) (bool, string, int) {
 			return true, "", limit
 		}
 	}
-	return false, "site_disabled", siterules.DefaultScheduleLimit
+	return false, "site_disabled", 0
 }
 
 // ---- Views ----

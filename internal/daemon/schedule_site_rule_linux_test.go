@@ -42,8 +42,8 @@ func TestSiteRuleScheduleGateUsesAppliedValue(t *testing.T) {
 		t.Fatalf("browser cap: on=%v reason=%s max=%d", on, reason, max)
 	}
 	snapshot = testScheduleRule(0)
-	if on, reason, _ := scheduleRuleGate(snapshot, nil); on || reason != "site_disabled" {
-		t.Fatalf("off: on=%v reason=%s", on, reason)
+	if on, reason, max := scheduleRuleGate(snapshot, nil); on || reason != "site_disabled" || max != 0 {
+		t.Fatalf("off: on=%v reason=%s max=%d", on, reason, max)
 	}
 	if on, _, _ := scheduleRuleGate(siterules.Snapshot{}, siterules.ErrUnavailable); on {
 		t.Fatal("untrusted applied facts widened the policy")
