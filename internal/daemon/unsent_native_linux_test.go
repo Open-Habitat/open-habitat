@@ -560,10 +560,16 @@ func TestAnAnswerCutOffByARestartIsKept(t *testing.T) {
 	q.once(id, "Paint it", "> Which colour?\n\nDeep blue")
 }
 
-// A restored steer that reaches Pi as the turn settles would stay in its
-// queue until a later prompt, and go behind it. It is taken out again and
+// A restored steer or follow-up that reaches Pi as the turn settles would stay
+// in its queue until a later prompt, and go behind it. It is taken out again and
 // goes first, once.
 func TestARestoredSteerStrandedAtSettlementStillGoesFirst(t *testing.T) {
+	for _, kind := range []string{"steer", "follow_up"} {
+		t.Run(kind, func(t *testing.T) { strandedAtSettlement(t, kind) })
+	}
+}
+
+func strandedAtSettlement(t *testing.T, kind string) {
 	q := newQueueHost(t)
 	c, stop := q.daemon()
 	defer stop()
@@ -574,13 +580,13 @@ func TestARestoredSteerStrandedAtSettlementStillGoesFirst(t *testing.T) {
 	q.eventuallyWithin(40*time.Second, "settled", func() bool { return q.rested(c, id) })
 	c.mu.Lock()
 	s := c.sessions[id]
-	_ = c.keepUnsentLocked(s, unsentMessage{ID: heldB, Kind: "steer", Text: "Steer first"}, nil)
+	_ = c.keepUnsentLocked(s, unsentMessage{ID: heldB, Kind: kind, Text: "Goes first"}, nil)
 	_ = c.keepUnsentLocked(s, unsentMessage{ID: heldC, Kind: "follow_up", Text: "Then this"}, nil)
 	s.commands[heldB], s.commands[heldC] = true, true
-	c.markSentLocked(s, []string{heldB}, "Steer first")
+	c.markSentLocked(s, []string{heldB}, "Goes first")
 	s.unsent.find(heldB).restored = true
 	c.mu.Unlock()
-	if reply, err := s.rpc.requestQueue("steer", "Steer first", 5*time.Second); err != nil || !reply.Accepted {
+	if reply, err := s.rpc.requestQueue(kind, "Goes first", 5*time.Second); err != nil || !reply.Accepted {
 		t.Fatal(reply, err)
 	}
 	c.mu.Lock()
@@ -589,5 +595,5 @@ func TestARestoredSteerStrandedAtSettlementStillGoesFirst(t *testing.T) {
 	c.mu.Unlock()
 	c.deliverHeld(s)
 	q.eventuallyWithin(40*time.Second, "delivered", func() bool { return q.rested(c, id) && len(q.userTexts(id)) == 3 })
-	q.once(id, "Opening", "Steer first", "Then this")
+	q.once(id, "Opening", "Goes first", "Then this")
 }

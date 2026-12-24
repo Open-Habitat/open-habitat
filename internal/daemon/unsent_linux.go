@@ -92,7 +92,7 @@ type unsentMessage struct {
 
 	acked    bool // Pi acknowledged the write
 	begun    bool // Pi's events showed that it has it
-	restored bool // delivered by Habitat after a restart: no page holds its text
+	restored bool // written to Pi by Habitat from what waited: no page holds its text
 }
 
 // unsentWrite names one native write, so that history can show it. A held
@@ -1133,6 +1133,12 @@ func (c *ConversationController) feedQueue(s *conversation) {
 			s.held = nil
 		}
 		c.markSentLocked(s, []string{h.id}, h.text)
+		if m := s.unsent.find(h.id); m != nil {
+			// Also one that came behind the restored: Habitat writes it now,
+			// so Habitat takes it back if the turn settles first
+			// (strandedLocked), and shows it if Pi refuses it.
+			m.restored = true
+		}
 		if h.questionReply {
 			s.beginQuestionWrite(h.id, h.text)
 		}

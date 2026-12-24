@@ -15,6 +15,10 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Fixed
+
+- After an update, a message queued behind ones that were already waiting is no longer left in the queue when the agent finishes at that same moment. It starts the next turn, in its order.
+
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.26] - 2026-12-24

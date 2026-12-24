@@ -126,6 +126,51 @@ func TestRestoredMessagesKeepTheirOrderAndANewOneFollows(t *testing.T) {
 	if w := h.send(c, id, "Jono yksi", heldB); w.Code != 200 {
 		t.Fatalf("repeat: %d %s", w.Code, w.Body.String())
 	}
+	h.deliveredInOrder(c, id)
+}
+
+// A turn that ends just as the next waiting message is written to its queue
+// leaves that message with a settled Pi. It is taken out again and goes
+// before the newer one, and the record does not outlive it: also a follow-up
+// the person wrote behind restored ones, which admission holds as here.
+func TestAWaitingFollowUpThatMissesItsTurnKeepsItsPlace(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("prompt-hold", "1")
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.send(c, id, "Jono yksi", heldB)
+	h.eventually("the turn runs", func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.sessions[id].runActive && c.sessions[id].state == "accepted"
+	})
+	c.mu.Lock()
+	s := c.sessions[id]
+	for _, m := range []unsentMessage{{ID: heldC, Kind: "follow_up", Text: "Jono kaksi"}, {ID: heldD, Kind: "send", Text: "Uusi"}} {
+		if err := c.keepUnsentLocked(s, m, nil); err != nil {
+			t.Error(err)
+		}
+		s.commands[m.ID] = true
+		item := heldMessage{id: m.ID, text: m.Text, seq: s.nextHeldSeq()}
+		if m.Kind != "send" {
+			item.kind, item.alone = m.Kind, true
+		}
+		s.held = append(s.held, item)
+	}
+	c.mu.Unlock()
+	fed := make(chan struct{})
+	go func() { c.feedQueue(s); close(fed) }()
+	h.eventually("the follow-up is written", func() bool { return h.receipt(c, id, heldC) == "pending" })
+	h.setFile("prompt-hold", "") // the synthetic Pi reads it only once settled
+	<-fed
+	h.deliveredInOrder(c, id)
+}
+
+// deliveredInOrder waits for the three messages of an order test: each is a
+// prompt of its own, once, and the record goes with the last.
+func (h *heldHarness) deliveredInOrder(c *ConversationController, id string) {
+	h.t.Helper()
 	h.eventually("all delivered", func() bool { return h.receipt(c, id, heldD) == "accepted" })
 	h.eventually("record gone", func() bool {
 		_, err := os.Stat(filepath.Join(h.root, "pi-owners", id+unsentSuffix))
@@ -137,8 +182,8 @@ func TestRestoredMessagesKeepTheirOrderAndANewOneFollows(t *testing.T) {
 			got = append(got, p)
 		}
 	}
-	if strings.Join(got, "|") != "Jono yksi|Jono kaksi|Uusi" && len(h.lines("steered.log")) == 0 {
-		t.Fatalf("prompts %q", h.prompts())
+	if strings.Join(got, "|") != "Jono yksi|Jono kaksi|Uusi" {
+		h.t.Fatalf("prompts %q", h.prompts())
 	}
 }
 

@@ -28,6 +28,9 @@ import (
 // process bridge with one running background process; background-state
 // finished answers with none), wake-decline (refuse Habitat's own wake) and
 // stop-delay (seconds the bridge takes to record a restart's stop).
+// It reads no request while a turn runs, so a steer or follow-up written then
+// reaches it settled. As in Pi, it stays in the queue until a clear returns it
+// or a later prompt's run takes it.
 const heldFakePi = `#!/usr/bin/env python3
 import datetime,json,os,sys,time,uuid
 home=os.environ["HOME"]; args=sys.argv[1:]
@@ -68,6 +71,8 @@ import threading
 LOCK=threading.Lock()
 def out(v):
     with LOCK: print(json.dumps(v),flush=True)
+QUEUE=dict(steering=[],followUp=[])
+def queue_update(): out(dict(type="queue_update",**QUEUE))
 if os.path.exists(os.path.join(home,"background")):
     import socket,threading
     # Pi awaits the companion's session_start, which listens before it
@@ -160,6 +165,10 @@ for line in sys.stdin:
         ms=int(time.time()*1000)
         append(dict(type="message",message=dict(role="user",content=r["message"],timestamp=ms)))
         append(dict(type="message",message=dict(role="assistant",content=[dict(type="text",text="ok")],timestamp=ms,stopReason="stop")))
+        for kind in ("steering","followUp"):
+            while QUEUE[kind]:
+                text=QUEUE[kind].pop(0); queue_update()
+                append(dict(type="message",message=dict(role="user",content=text,timestamp=ms)))
         out(dict(type="agent_end"))
         out(dict(type="agent_settled"))
         if defer_ack:
@@ -186,8 +195,12 @@ for line in sys.stdin:
     elif r["type"]=="abort_bash":
         open(os.path.join(home,"bash-abort"),"w").write("1")
         out(dict(type="response",id=r["id"],command="abort_bash",success=True))
+    elif r["type"] in ("steer","follow_up"):
+        QUEUE["steering" if r["type"]=="steer" else "followUp"].append(r["message"]); queue_update()
+        out(dict(type="response",id=r["id"],command=r["type"],success=True))
     elif r["type"]=="clear_queue":
-        out(dict(type="response",id=r["id"],command="clear_queue",success=True,data=dict(steering=[],followUp=[])))
+        had=QUEUE; QUEUE=dict(steering=[],followUp=[]); queue_update()
+        out(dict(type="response",id=r["id"],command="clear_queue",success=True,data=had))
     else:
         out(dict(type="response",id=r["id"],command=r["type"],success=True))
 `
