@@ -1102,6 +1102,24 @@ export const settingsSections = [
         desc: "Voiko Habitatissa käyttää IMAP-, CalDAV- ja CardDAV-tilejä, myös iCloudia.",
       },
       {
+        id: "rule-server-browser",
+        label: "Palvelimen selain",
+        kw: ["server browser", "nosave"],
+        desc: "Salli tavallinen selainistunto, käytä kertakäyttöistä istuntoa tai poista palvelimen selain käytöstä.",
+      },
+      {
+        id: "rule-read-page",
+        label: "Sivunlukija",
+        kw: ["read_page"],
+        desc: "Saako agentti käyttää erillistä työkalua verkkosivujen lukemiseen.",
+      },
+      {
+        id: "rule-vscode",
+        label: "Työtilan VS Code",
+        kw: ["editor", "code-server"],
+        desc: "Voiko työtilan avata palvelimen VS Codessa. Tekstieditori toimii tästä riippumatta.",
+      },
+      {
         id: "rule-editor",
         label: "Editorin laajennukset",
         kw: ["extensions"],

@@ -27,6 +27,11 @@ export type BrowserStatus = {
   schema_version: 1;
   state: "unavailable" | "stopped" | "running";
   survives_restart: boolean;
+  rule?:
+    | "nosave"
+    | "browser_site_off"
+    | "site_rules_unavailable"
+    | "browser_nosave_unavailable";
   control?: "agent" | "person";
   agent_connected: boolean;
   windows: BrowserWindow[];
@@ -192,11 +197,15 @@ function observe(status: BrowserStatus) {
     !!state.sheet &&
     before?.state === "running" &&
     status.state === "stopped" &&
+    status.rule === before.rule &&
     state.busy !== "stop" &&
     !stopping;
   set({
     status,
     failed: false,
+    ...(status.rule && status.state === "unavailable"
+      ? { error: undefined }
+      : {}),
     ...(state.error?.browserUnavailable &&
     (status.state === "running" ||
       (before?.state === "unavailable" && status.state === "stopped"))

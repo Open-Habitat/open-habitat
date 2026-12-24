@@ -183,7 +183,15 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       },
     },
   },
-  kaytto: { label: "Usage", rows: {} },
+  kaytto: {
+    label: "Usage",
+    rows: {
+      "site-api-own-use": {
+        label: "Server services",
+        desc: "Your own use of the server's services and the daily limit that applies to you.",
+      },
+    },
+  },
   koodipalvelut: {
     label: "Code hosts",
     intro: "The services workspaces are cloned from and that agents push to.",
@@ -221,6 +229,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       microsoft: {
         label: "Microsoft 365",
         desc: "Outlook, calendar, contacts, OneDrive and SharePoint.",
+      },
+      "protected-microsoft": {
+        label: "Protected Microsoft connection",
+        desc: "Decide what the agent may do in your Microsoft account.",
       },
       apple: {
         label: "Apple (iCloud)",
@@ -362,9 +374,17 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Conversation handoff",
         desc: "Your agent can prepare the next phase in a fresh conversation in the same workspace.",
       },
+      "microsoft-protected": {
+        label: "Protected Microsoft connection",
+        desc: "Sign in without the agent seeing it, and limit what the agent may do.",
+      },
       "microsoft-folder-pin": {
         label: "Microsoft folder on the server",
         desc: "Keep one OneDrive or SharePoint folder on the server.",
+      },
+      "open-question-pages": {
+        label: "Open question pages",
+        desc: "Read the agent’s explanation and answer with a button or in your own words.",
       },
       "reply-display-hint": {
         label: "Show the agent which reply endings appeared",
@@ -377,6 +397,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       "internal-sharing": {
         label: "Sharing within the server",
         desc: "Share an output with selected people on the server.",
+      },
+      "following-shares": {
+        label: "Shares that follow new versions",
+        desc: "Selected people see your agent’s new version from the same share.",
       },
       "antigravity-conversations": {
         label: "Antigravity conversations",
@@ -393,6 +417,14 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       "site-api-keys": {
         label: "Site API keys",
         desc: "Show the shared API key settings for a server administrator.",
+      },
+      "taskfleet-owner-pi": {
+        label: "Private Pi trial",
+        desc: "Try Pi in a separate conversation that only you can open.",
+      },
+      "worktree-cleanup-rule": {
+        label: "Worktree cleanup rule",
+        desc: "See worktree review dates and why checkouts stay.",
       },
     },
   },
@@ -517,6 +549,42 @@ export const settingsIndexEnglish: SettingsIndexNames = {
   saannot: {
     label: "Rules",
     rows: {
+      "rule-ai-routes": {
+        label: "AI services",
+        desc: "Which subscriptions and API keys can be used in Habitat.",
+      },
+      "rule-own-keys": {
+        label: "Personal API keys",
+        desc: "Whether people can use their own keys, billed by use.",
+      },
+      "rule-microsoft": {
+        label: "Microsoft 365 access limit",
+        desc: "The highest Microsoft 365 level Habitat allows.",
+      },
+      "rule-google": {
+        label: "Google access limit",
+        desc: "Allow full or read-only Google access, or turn Google connections off.",
+      },
+      "rule-dropbox": {
+        label: "Dropbox access limit",
+        desc: "Read only covers the whole Dropbox without allowing changes. App folder only allows changes in that folder but no access to other folders.",
+      },
+      "rule-mail": {
+        label: "Mail, calendar and contacts",
+        desc: "Whether IMAP, CalDAV and CardDAV accounts, including iCloud, can be used in Habitat.",
+      },
+      "rule-server-browser": {
+        label: "Server browser",
+        desc: "Allow ordinary browser sessions, use disposable sessions, or turn the server browser off.",
+      },
+      "rule-read-page": {
+        label: "Page reader",
+        desc: "Whether agents can use the separate tool that reads web pages.",
+      },
+      "rule-vscode": {
+        label: "Workspace VS Code",
+        desc: "Whether workspaces can open in the server’s VS Code. This does not affect the text editor.",
+      },
       "rule-editor": {
         label: "Editor extensions",
         desc: "Which extensions the Habitat editor can load.",
@@ -528,6 +596,14 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       "rule-links": {
         label: "Public links",
         desc: "How long public links to views and file offers can last.",
+      },
+      "rule-shared": {
+        label: "Shared conversations",
+        desc: "Whether people can invite others into a conversation, and whether they can give them full rights.",
+      },
+      "rule-experiments": {
+        label: "Experimental features",
+        desc: "Which experiments people can turn on for themselves.",
       },
       "rule-files": {
         label: "File offers",

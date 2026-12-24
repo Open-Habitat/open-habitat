@@ -8,6 +8,9 @@ import { errorCode } from "./speech";
 export type RuleId =
   | "scheduled_runs"
   | "editor.extensions"
+  | "editor"
+  | "server_browser"
+  | "read_page"
   | "public_links"
   | "file_offers.max_bytes"
   | "ai.providers"
@@ -24,6 +27,7 @@ export type RuleValue =
   | boolean
   | "gallery"
   | "builtin"
+  | "nosave"
   | "all"
   | MicrosoftLevel
   | CloudLevel

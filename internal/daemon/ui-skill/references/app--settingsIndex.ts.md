@@ -35,6 +35,8 @@ type RowEntry = {
   readonly when?: string;
   /** Unlike `when`, an off experiment hides the row from search too. */
   readonly requiresExperiment?: ExperimentalFeatureId;
+  /** This row stays on the page to show its saved state when paused. */
+  readonly showWhenExperimentPaused?: true;
 };
 type SectionEntry = {
   readonly id: string;
@@ -392,7 +394,15 @@ export const settingsSections = [
     icon: "gauge",
     experimental: "subscription-usage",
     kw: ["tilaukset", "kiintiö", "Claude", "subscription", "quota"],
-    rows: [],
+    rows: [
+      {
+        id: "site-api-own-use",
+        label: "Palvelimen palvelut",
+        kw: ["päiväraja", "pyyntöraja", "daily limit", "429"],
+        desc: "Oma käyttösi palvelimen palveluista ja päiväraja, joka sinua koskee.",
+        requiresExperiment: "site-api-keys",
+      },
+    ],
   },
   {
     id: "koodipalvelut",
@@ -486,6 +496,13 @@ export const settingsSections = [
           "mail",
         ],
         desc: "Outlook, kalenteri, yhteystiedot, OneDrive ja SharePoint.",
+      },
+      {
+        id: "protected-microsoft",
+        label: "Suojattu Microsoft-yhteys",
+        kw: ["sharepoint", "m365", "oikeudet", "rajaus", "permissions"],
+        desc: "Päätä, mitä agentti saa tehdä Microsoft-tililläsi.",
+        requiresExperiment: "microsoft-protected",
       },
       {
         id: "apple",
@@ -773,10 +790,27 @@ export const settingsSections = [
         desc: "Agentti voi ehdottaa seuraavaa työvaihetta uudessa keskustelussa samassa työtilassa.",
       },
       {
+        id: "microsoft-protected",
+        label: "Suojattu Microsoft-yhteys",
+        kw: ["sharepoint", "m365", "oikeudet", "permissions"],
+        desc: "Kirjaudu niin, ettei agentti näe kirjautumista, ja rajaa sen toiminnot.",
+      },
+      {
         id: "microsoft-folder-pin",
         label: "Microsoft-kansio palvelimella",
         kw: ["onedrive", "sharepoint", "kansio", "folder", "pin"],
         desc: "Pidä yksi OneDrive- tai SharePoint-kansio palvelimella.",
+      },
+      {
+        id: "open-question-pages",
+        label: "Avoimen kysymyksen sivu",
+        kw: [
+          "avoimet kysymykset",
+          "lisätietoa",
+          "open questions",
+          "answer options",
+        ],
+        desc: "Lue agentin selitys ja vastaa napilla tai omin sanoin.",
       },
       {
         id: "reply-display-hint",
@@ -795,6 +829,12 @@ export const settingsSections = [
         label: "Jakaminen palvelimen sisällä",
         kw: ["tuotokset", "jako", "valitut henkilöt", "outputs", "sharing"],
         desc: "Jaa tuotos valitsemillesi palvelimen käyttäjille.",
+      },
+      {
+        id: "following-shares",
+        label: "Jako seuraa uusia versioita",
+        kw: ["tuotokset", "jako", "päivitys", "versio", "update", "version"],
+        desc: "Valitut henkilöt näkevät agentin uuden version samasta jaosta.",
       },
       {
         id: "antigravity-conversations",
@@ -820,6 +860,18 @@ export const settingsSections = [
         label: "Palveluavaimet",
         kw: ["api-avaimet", "service keys", "shared api"],
         desc: "Näytä yhteisten API-avainten asetukset palvelimen ylläpitäjälle.",
+      },
+      {
+        id: "taskfleet-owner-pi",
+        label: "Oma Pi-kokeilu",
+        kw: ["Pi", "oma keskustelu", "private", "trial"],
+        desc: "Kokeile Pi:tä erillisessä keskustelussa, jonka vain sinä voit avata.",
+      },
+      {
+        id: "worktree-cleanup-rule",
+        label: "Worktreiden siivoussääntö",
+        kw: ["worktree", "työkopio", "siivous", "cleanup", "review date"],
+        desc: "Katso worktreiden tarkistuspäivät ja syyt, joiden vuoksi työkopio jää paikalleen.",
       },
     ],
   },
@@ -873,6 +925,7 @@ export const settingsSections = [
         kw: ["api-avaimet", "service keys", "shared api"],
         desc: "Määritä yhteiset API-avaimet ja osoitteet, joissa niitä voi käyttää.",
         requiresExperiment: "site-api-keys",
+        showWhenExperimentPaused: true,
       },
     ],
   },
@@ -1018,6 +1071,60 @@ export const settingsSections = [
     kw: ["rules", "site policy", "rajat", "säännöt"],
     rows: [
       {
+        id: "rule-ai-routes",
+        label: "Tekoälypalvelut",
+        kw: ["ai providers", "claude", "openai", "mallit"],
+        desc: "Mitä tilauksia ja API-avaimia Habitatissa voi käyttää.",
+      },
+      {
+        id: "rule-own-keys",
+        label: "Omat API-avaimet",
+        kw: ["own api keys"],
+        desc: "Saavatko ihmiset käyttää omia, käytön mukaan laskutettavia avaimiaan.",
+      },
+      {
+        id: "rule-microsoft",
+        label: "Microsoft 365:n käyttöraja",
+        kw: ["microsoft", "entra", "sharepoint", "m365"],
+        desc: "Korkein Microsoft 365 -taso, jonka Habitat sallii.",
+      },
+      {
+        id: "rule-google",
+        label: "Googlen käyttöraja",
+        kw: ["google", "gmail", "drive"],
+        desc: "Salli täydet oikeudet tai vain luku tai poista Google-yhteydet käytöstä.",
+      },
+      {
+        id: "rule-dropbox",
+        label: "Dropboxin käyttöraja",
+        kw: ["dropbox", "sync", "sovelluskansio"],
+        desc: "Vain luku kattaa koko Dropboxin ilman kirjoitusoikeutta. Vain sovelluskansio sallii muutokset siinä kansiossa, mutta ei pääsyä muihin kansioihin.",
+      },
+      {
+        id: "rule-mail",
+        label: "Sähköposti, kalenteri ja yhteystiedot",
+        kw: ["imap", "caldav", "carddav", "icloud", "mail accounts"],
+        desc: "Voiko Habitatissa käyttää IMAP-, CalDAV- ja CardDAV-tilejä, myös iCloudia.",
+      },
+      {
+        id: "rule-server-browser",
+        label: "Palvelimen selain",
+        kw: ["server browser", "nosave"],
+        desc: "Salli tavallinen selainistunto, käytä kertakäyttöistä istuntoa tai poista palvelimen selain käytöstä.",
+      },
+      {
+        id: "rule-read-page",
+        label: "Sivunlukija",
+        kw: ["read_page"],
+        desc: "Saako agentti käyttää erillistä työkalua verkkosivujen lukemiseen.",
+      },
+      {
+        id: "rule-vscode",
+        label: "Työtilan VS Code",
+        kw: ["editor", "code-server"],
+        desc: "Voiko työtilan avata palvelimen VS Codessa. Tekstieditori toimii tästä riippumatta.",
+      },
+      {
         id: "rule-editor",
         label: "Editorin laajennukset",
         kw: ["extensions"],
@@ -1034,6 +1141,18 @@ export const settingsSections = [
         label: "Julkiset linkit",
         kw: ["public links"],
         desc: "Näkymien ja tiedostotarjousten julkisten linkkien voimassaoloaika.",
+      },
+      {
+        id: "rule-shared",
+        label: "Yhteiset keskustelut",
+        kw: ["multiplayer", "moninpeli", "shared conversations", "kutsu"],
+        desc: "Voiko keskusteluun kutsua muita, ja voiko heille antaa täydet oikeudet.",
+      },
+      {
+        id: "rule-experiments",
+        label: "Kokeelliset ominaisuudet",
+        kw: ["experiments", "kokeilut", "beta"],
+        desc: "Mitä kokeiluja ihmiset voivat ottaa käyttöön itselleen.",
       },
       {
         id: "rule-files",
@@ -1247,12 +1366,14 @@ export function searchSettings(
     scope = "all",
     subscriptionUsage = false,
     experiments,
+    pausedExperiments,
     language = currentLanguage(),
   }: {
     admin: boolean;
     scope?: "all" | "personal" | "server";
     subscriptionUsage?: boolean;
     experiments?: Readonly<Record<string, true>>;
+    pausedExperiments?: Readonly<Record<string, boolean>>;
     language?: Language;
   },
 ): SettingsHit[] {
@@ -1261,7 +1382,12 @@ export function searchSettings(
   const hits: SettingsHit[] = [];
   const where = settingsSearchText[language];
   for (const section of shownSettingsSections(language)) {
-    if (section.id === "kaytto" && !subscriptionUsage) continue;
+    if (
+      section.id === "kaytto" &&
+      !subscriptionUsage &&
+      !experiments?.["site-api-keys"]
+    )
+      continue;
     if (section.id === "saannot" && !experiments?.["site-rules"]) continue;
     if (section.admin ? !admin || scope === "personal" : scope === "server")
       continue;
@@ -1278,7 +1404,10 @@ export function searchSettings(
         .filter(
           (row) =>
             (!row.admin || admin) &&
-            (!row.requiresExperiment || experiments?.[row.requiresExperiment]),
+            (!row.requiresExperiment ||
+              experiments?.[row.requiresExperiment] ||
+              (row.showWhenExperimentPaused &&
+                pausedExperiments?.[row.requiresExperiment])),
         )
         .map((row) => ({
           kind: "row" as const,

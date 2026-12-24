@@ -568,6 +568,18 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Mail, calendar and contacts",
         desc: "Whether IMAP, CalDAV and CardDAV accounts, including iCloud, can be used in Habitat.",
       },
+      "rule-server-browser": {
+        label: "Server browser",
+        desc: "Allow ordinary browser sessions, use disposable sessions, or turn the server browser off.",
+      },
+      "rule-read-page": {
+        label: "Page reader",
+        desc: "Whether agents can use the separate tool that reads web pages.",
+      },
+      "rule-vscode": {
+        label: "Workspace VS Code",
+        desc: "Whether workspaces can open in the server’s VS Code. This does not affect the text editor.",
+      },
       "rule-editor": {
         label: "Editor extensions",
         desc: "Which extensions the Habitat editor can load.",

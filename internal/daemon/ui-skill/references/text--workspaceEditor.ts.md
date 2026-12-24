@@ -34,8 +34,12 @@ const fi = {
   linkedWorkspace: (name: string) =>
     `Näytetään työtilan ${name} tiedostoja linkin kautta.`,
   closeEditor: "Sulje editori",
+  site_off:
+    "Ylläpitäjä on poistanut työtilan VS Coden käytöstä. Tallennetut tiedostot ja laajennukset säilyvät.",
+  rules_unavailable:
+    "VS Code suljettiin, koska sen sääntöä ei voitu tarkistaa.",
   editor: "Editori",
-  openEditor: "Avaa työtilan editori keskustelun viereen (Ctrl+Alt+K)",
+  openEditor: "Avaa editori",
 };
 
 export const workspaceEditorText = catalog(fi, {
@@ -63,8 +67,12 @@ export const workspaceEditorText = catalog(fi, {
   vscodeFrame: "VS Code: workspace editor",
   linkedWorkspace: (name) => `Showing files of ${name}, from a link.`,
   closeEditor: "Close editor",
+  site_off:
+    "The administrator has turned off workspace VS Code. Saved files and installed extensions stay in place.",
+  rules_unavailable:
+    "VS Code closed because its site rule could not be checked.",
   editor: "Editor",
-  openEditor: "Open the workspace editor beside the conversation (Ctrl+Alt+K)",
+  openEditor: "Open editor",
 });
 
 ```

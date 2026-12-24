@@ -11,6 +11,18 @@ import { catalog, formatNumber, plural } from "../i18n";
 // agent's request come in as arguments and stay as they are.
 const fi = {
   ownBrowser: "Oma selain",
+  rule: {
+    nosave:
+      "Sääntö: Ei tallennusta. Kirjautumiset, selaushistoria ja oletuskansioon ladatut tiedostot poistuvat istunnon päätyttyä. Muualle itse tallennetut tiedostot säilyvät.",
+    browser_site_off:
+      "Ylläpitäjä on poistanut palvelimen selaimen käytöstä. Tavallisen istunnon kirjautumiset säilyvät.",
+    site_rules_unavailable:
+      "Palvelimen selaimen sääntöä ei voitu tarkistaa. Yritä uudelleen tai pyydä ylläpitäjää tarkistamaan säännöt.",
+    browser_nosave_unavailable:
+      "Palvelin ei voi aloittaa kertakäyttöistä selainistuntoa. Pyydä ylläpitäjää tarkistamaan käyttäjän palvelut.",
+  },
+  runtimeMissing:
+    "Tällä palvelimella ei ole käyttövalmista selainta. Palvelimen ylläpitäjä voi asentaa tai korjata selaimen.",
   windows: (n: number) => (n === 1 ? "1 ikkuna" : `${n} ikkunaa`),
   stop: "Sulje selain",
   takeControl: "Ota ohjaus",
@@ -18,12 +30,14 @@ const fi = {
   // state for a screen reader.
   rail: {
     stopped: "ei auki",
+    unavailable: "ei käytettävissä",
     starting: "käynnistyy…",
     agent: "agentti",
     ask: "odottaa sinua",
     control: "sinä ohjaat",
     said: {
       stopped: "Oma selain, ei auki. Avaa painamalla.",
+      unavailable: "Oma selain ei ole käytettävissä. Katso syy painamalla.",
       starting: "Oma selain käynnistyy",
       idle: (windows: string) => `Oma selain, ${windows}, agentti ei käytä`,
       agent: (windows: string) => `Oma selain, agentti käyttää, ${windows}`,
@@ -87,7 +101,7 @@ const fi = {
   },
   sheet: {
     connecting: "Yhdistetään…",
-    lost: "Yhteys selaimeen katkesi.",
+    lost: "Katseluyhteys palvelinselaimeen katkesi.",
     retry: "Yritä uudelleen",
     notRunning: "Selain ei ole käynnissä.",
   },
@@ -148,6 +162,8 @@ const fi = {
     tookAfter: "Agentin toiminto päättyi. Sinä ohjaat.",
     back: "Agentti jatkaa.",
     backCleared: "Agentti jatkaa. Etäkoneen leikepöytä tyhjennettiin.",
+    backFailed:
+      "Selain jäi ohjaukseesi. Avaa Oma selain ja palauta ohjaus agentille.",
     idleBack: "Selain palautui agentille tauon jälkeen.",
     typed: (n: number) => `Kirjoitettiin sivulle näppäilyinä · ${n} merkkiä`,
     pastedClipboard: (n: number) =>
@@ -184,28 +200,47 @@ const fi = {
   truth:
     "Agentti saa käyttää kaikkea, mihin tämä selain on kirjautunut, sinun nimissäsi.",
   errors: {
-    closeWindow:
-      "Ponnahdusikkunan sulkemista ei voitu vahvistaa. Yritä uudelleen.",
-    start: "Selain ei käynnistynyt. Yritä hetken päästä uudelleen.",
-    stop: "Selain ei sulkeutunut. Yritä uudelleen.",
-    control: "Ohjauksen vaihto ei onnistunut. Yritä uudelleen.",
+    closeWindow: "Ponnahdusikkunan sulkeminen ei onnistunut.",
+    start: "Selain ei käynnistynyt.",
+    stop: "Selain ei sulkeutunut.",
+    control: "Ohjauksen vaihto ei onnistunut.",
     read: "Selaimen tilaa ei saatu luettua.",
+  },
+  uncertain: {
+    closeWindow: "Ponnahdusikkunan sulkemista ei voitu vahvistaa.",
+    start: "Selaimen käynnistymistä ei voitu vahvistaa.",
+    stop: "Selaimen sulkemista ei voitu vahvistaa.",
+    control: "Selaimen ohjauksen vaihtoa ei voitu vahvistaa.",
   },
 };
 
 export const serverBrowserText = catalog(fi, {
   ownBrowser: "Your browser",
+  rule: {
+    nosave:
+      "Rule: Don't save. Sign-ins, history and downloads in the default folder are discarded at the end of the session. Files you explicitly save elsewhere stay there.",
+    browser_site_off:
+      "The administrator has turned off the server browser. Sign-ins from ordinary sessions are kept.",
+    site_rules_unavailable:
+      "The server browser rule could not be checked. Try again or ask the administrator to check the site rules.",
+    browser_nosave_unavailable:
+      "The server cannot start a disposable browser session. Ask the administrator to check the user services.",
+  },
+  runtimeMissing:
+    "This server has no browser ready to use. The server administrator can install or repair it.",
   windows: (n: number) => (n === 1 ? "1 window" : `${n} windows`),
   stop: "Close browser",
   takeControl: "Take control",
   rail: {
     stopped: "off",
+    unavailable: "unavailable",
     starting: "starting…",
     agent: "agent",
     ask: "waiting for you",
     control: "you control",
     said: {
       stopped: "Your browser, off. Press to open.",
+      unavailable: "Your browser is unavailable. Press to find out why.",
       starting: "Your browser is starting",
       idle: (windows: string) =>
         `Your browser, ${windows}, the agent is not using it`,
@@ -267,7 +302,7 @@ export const serverBrowserText = catalog(fi, {
   },
   sheet: {
     connecting: "Connecting…",
-    lost: "The connection to the browser was lost.",
+    lost: "The connection to the server browser viewer was lost.",
     retry: "Try again",
     notRunning: "The browser is not running.",
   },
@@ -322,6 +357,8 @@ export const serverBrowserText = catalog(fi, {
     tookAfter: "The agent’s step finished. You are in control.",
     back: "The agent continues.",
     backCleared: "The agent continues. The remote clipboard was cleared.",
+    backFailed:
+      "You still control the browser. Open Your browser and give control back to the agent.",
     idleBack: "The browser went back to the agent after a pause.",
     typed: (n: number) => `Typed into the page as keystrokes · ${n} characters`,
     pastedClipboard: (n: number) =>
@@ -359,11 +396,17 @@ export const serverBrowserText = catalog(fi, {
   truth:
     "The agent may use everything this browser is signed in to, in your name.",
   errors: {
-    closeWindow: "Could not confirm the popup closed. Try again.",
-    start: "The browser did not start. Try again in a moment.",
-    stop: "The browser did not close. Try again.",
-    control: "Control could not be changed. Try again.",
+    closeWindow: "The pop-up did not close.",
+    start: "The browser did not start.",
+    stop: "The browser did not close.",
+    control: "Control could not be changed.",
     read: "The browser's state could not be read.",
+  },
+  uncertain: {
+    closeWindow: "Could not confirm that the pop-up closed.",
+    start: "Could not confirm that the browser started.",
+    stop: "Could not confirm that the browser closed.",
+    control: "Could not confirm the change of browser control.",
   },
 });
 

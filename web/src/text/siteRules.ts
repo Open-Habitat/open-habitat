@@ -82,6 +82,7 @@ const fi = {
   talk: "Vain keskustelu",
   gallery: "Laajennusvalikoima",
   builtin: "Vain sisäänrakennetut",
+  nosave: "Ei tallennusta",
   mib: (n: string) => `${n} MiB`,
   gib: (n: string) => `${n} GiB`,
   maxDays: (n: string) => `Enintään ${n} pv`,
@@ -118,7 +119,15 @@ const fi = {
       "Ihmisten omat API-avaimet menevät tauolle, eikä uusia voi lisätä. Tilaukset ja sivuston antama avain toimivat edelleen. Avaimia ei poisteta.",
     mail: "IMAP-, CalDAV- ja CardDAV-tilit, myös iCloud, menevät tauolle, eikä uusia voi yhdistää. Habitat ei enää kerro niistä agenteille. Tilit ja salasanat säilyvät, ja jokainen voi poistaa omansa. Agentti, joka jo tuntee komennon, voi silti ajaa sen komentorivillä.",
     editor:
-      "Itse asennetut laajennukset eivät lataudu editorin seuraavassa käynnistyksessä. Mitään ei poisteta.",
+      "Muutos tulee voimaan, kun VS Code käynnistetään seuraavan kerran. Asennettuja laajennuksia ei poisteta.",
+    stopEditor:
+      "Avoimet VS Code -ikkunat sulkeutuvat. Tallenna keskeneräiset muutokset ensin. Tiedostot ja laajennukset säilyvät.",
+    pageReader:
+      "Agentin seuraava sivunlukupyyntö estetään ennen sivun hakemista. Tämä ei vaikuta selaimeen eikä verkkohakuun.",
+    browserRestart:
+      "Avoin selain sulkeutuu. Tavallisen selainistunnon kirjautumiset säilyvät.",
+    browserNoSave:
+      "Avoin selain sulkeutuu. Uusi istunto alkaa tyhjänä, ja sen tiedot häviävät istunnon päätyttyä. Tavallisen selainistunnon kirjautumiset säilyvät.",
     experiments:
       "Pois jätetyt kokeilut menevät tauolle kaikilta seuraavassa turvallisessa kohdassa: käynnissä oleva vuoro saa valmistua, kansion synkronointi ei aloita uutta kierrosta, ja nimetyt jaot sekä palveluavaimet lakkaavat toimimasta. Mitään ei poisteta. Jokaisen oma valinta säilyy ja tulee taas voimaan, kun kokeilu sallitaan, eikä kokeilu kytkeydy päälle kenellekään, joka ei ole sitä valinnut. Myöhemmin tulevat kokeilut pysyvät pois, kunnes valitset ne. Tämän Säännöt-sivun kokeilua ei voi jättää pois.",
     linksOff:
@@ -226,6 +235,7 @@ export const siteRulesText = catalog(
     talk: "Talking only",
     gallery: "Extension gallery",
     builtin: "Built-in only",
+    nosave: "Don't save",
     mib: (n) => `${n} MiB`,
     gib: (n) => `${n} GiB`,
     maxDays: (n) => `Up to ${n} days`,
@@ -260,8 +270,16 @@ export const siteRulesText = catalog(
       ownKeys:
         "People's own API keys are paused and new ones can't be added. Subscriptions and the key this site provides keep working. No keys are removed.",
       mail: "IMAP, CalDAV and CardDAV accounts, including iCloud, are paused and new ones can't be connected. Habitat stops telling agents about them. Accounts and passwords are kept, and people can remove their own. An agent that already knows a command can still run it from a shell.",
+      stopEditor:
+        "Open VS Code windows will close. Save any unsaved changes first. Files and installed extensions stay in place.",
+      pageReader:
+        "The agent’s next page-reader call will be refused before it fetches the page. This does not affect the browser or web search.",
+      browserRestart:
+        "The open browser will close. Sign-ins from ordinary browser sessions stay in place.",
+      browserNoSave:
+        "The open browser will close. Each new session starts clean and its data is discarded when it ends. Sign-ins from ordinary browser sessions stay in place.",
       editor:
-        "Installed extensions won't load the next time the editor starts. Nothing is removed.",
+        "The change applies the next time VS Code starts. Installed extensions are not removed.",
       experiments:
         "Experiments you leave out are paused for everyone at the next safe point: a turn in progress can finish, folder sync starts no new pass, and shares with named people and site API keys stop working. Nothing is deleted. People's own choices are kept and apply again once the experiment is allowed, and nobody who hadn't chosen it is opted in. Experiments added later stay off until you choose them. The experiment that shows this Rules page can't be left out.",
       linksOff:

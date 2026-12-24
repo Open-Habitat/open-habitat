@@ -5,7 +5,13 @@
 import type { FileRef } from "../components/fileRefs";
 import { mutationFetch, type WriteOutcome, writeOutcome } from "./mutations";
 
-export type EditorState = "absent" | "unavailable" | "stopped" | "running";
+export type EditorState =
+  | "absent"
+  | "unavailable"
+  | "stopped"
+  | "running"
+  | "site_off"
+  | "rules_unavailable";
 
 const limit = 4096;
 async function smallJSON(response: Response): Promise<unknown> {
@@ -36,7 +42,13 @@ export async function editorStatus(signal?: AbortSignal): Promise<EditorState> {
   )
     throw new Error("unexpected editor reply");
   const state = (value as { state?: unknown }).state;
-  if (state !== "unavailable" && state !== "stopped" && state !== "running")
+  if (
+    state !== "unavailable" &&
+    state !== "stopped" &&
+    state !== "running" &&
+    state !== "site_off" &&
+    state !== "rules_unavailable"
+  )
     throw new Error("unexpected editor reply");
   return state;
 }

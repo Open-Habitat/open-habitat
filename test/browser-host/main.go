@@ -819,10 +819,16 @@ esac
 		}
 		// The person's server browser: a stand-in host (browser.go), or the
 		// real one where BROWSER_HOST_REAL_BROWSER names Xvnc and Chrome.
-		daemon.MountBrowserFixture(context.Background(), mux, fixtureWorkspaceCfg, trusted, daemon.BrowserFixture{Dir: filepath.Join(tmp, "browser-"+m.Username), Start: newBrowserStart(tmp, m.Username), Installed: func() bool { return !browserRuntimeMissing.Load() }}, diagnostic.New(os.Stderr, "daemon").With("user", cfg.Username, "component", "browser"))
+		daemon.MountBrowserFixture(context.Background(), mux, fixtureWorkspaceCfg, trusted, daemon.BrowserFixture{
+			Dir: filepath.Join(tmp, "browser-"+m.Username), Start: newBrowserStart(tmp, m.Username), Installed: func() bool { return !browserRuntimeMissing.Load() },
+			Policy: func() (siterules.BrowserMode, bool) {
+				browser, _, _, known := siterules.ToolRules(readRules())
+				return browser, known
+			},
+		}, diagnostic.New(os.Stderr, "daemon").With("user", cfg.Username, "component", "browser"))
 		if editorMode {
 			editorDir := filepath.Join(tmp, "editor-"+filepath.Base(home))
-			daemon.MountEditorFixture(editorCtx, mux, fixtureWorkspaceCfg, trusted, editorDir, os.Getenv("BROWSER_HOST_CODE_SERVER"), os.Getenv("BROWSER_HOST_CODE_SERVER_EXTENSIONS"), startFakeEditor, diagnostic.New(os.Stderr, "daemon").With("user", cfg.Username))
+			daemon.MountEditorFixture(editorCtx, mux, fixtureWorkspaceCfg, trusted, editorDir, os.Getenv("BROWSER_HOST_CODE_SERVER"), os.Getenv("BROWSER_HOST_CODE_SERVER_EXTENSIONS"), startFakeEditor, diagnostic.New(os.Stderr, "daemon").With("user", cfg.Username), readRules)
 		}
 		mux.Handle("/api/v1/agents/", daemon.HistoryHandlerWithNativeRoot(cfg, trusted, home))
 		mux.Handle(daemon.SearchPath, daemon.SearchHandlerWithNativeRoot(cfg, trusted, home))
@@ -2338,7 +2344,9 @@ func (b *fixtureBroker) ReadSiteRulesSnapshot() (siterules.Snapshot, error) {
 	defer b.mu.Unlock()
 	var s siterules.Snapshot
 	for _, row := range b.ruleStateLocked().Rows {
-		if row.ID == siterules.AIProviders || row.ID == siterules.AIOwnKeys || row.ID == siterules.MailAccounts || row.ID == siterules.SharedConversations || row.ID == siterules.ExperimentSet || row.ID == siterules.MicrosoftMaxLevel {
+		switch row.ID {
+		case siterules.AIProviders, siterules.AIOwnKeys, siterules.MailAccounts, siterules.SharedConversations, siterules.ExperimentSet, siterules.MicrosoftMaxLevel,
+			siterules.ServerBrowser, siterules.ReadPage, siterules.Editor:
 			s.Entries = append(s.Entries, row.Fact)
 		}
 		// A chosen limit on public links is enforced; until then the host's own

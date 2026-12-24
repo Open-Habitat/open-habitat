@@ -6,6 +6,16 @@ import { catalog, formatNumber, plural } from "../i18n";
 // agent's request come in as arguments and stay as they are.
 const fi = {
   ownBrowser: "Oma selain",
+  rule: {
+    nosave:
+      "Sääntö: Ei tallennusta. Kirjautumiset, selaushistoria ja oletuskansioon ladatut tiedostot poistuvat istunnon päätyttyä. Muualle itse tallennetut tiedostot säilyvät.",
+    browser_site_off:
+      "Ylläpitäjä on poistanut palvelimen selaimen käytöstä. Tavallisen istunnon kirjautumiset säilyvät.",
+    site_rules_unavailable:
+      "Palvelimen selaimen sääntöä ei voitu tarkistaa. Yritä uudelleen tai pyydä ylläpitäjää tarkistamaan säännöt.",
+    browser_nosave_unavailable:
+      "Palvelin ei voi aloittaa kertakäyttöistä selainistuntoa. Pyydä ylläpitäjää tarkistamaan käyttäjän palvelut.",
+  },
   runtimeMissing:
     "Tällä palvelimella ei ole käyttövalmista selainta. Palvelimen ylläpitäjä voi asentaa tai korjata selaimen.",
   windows: (n: number) => (n === 1 ? "1 ikkuna" : `${n} ikkunaa`),
@@ -201,6 +211,16 @@ const fi = {
 
 export const serverBrowserText = catalog(fi, {
   ownBrowser: "Your browser",
+  rule: {
+    nosave:
+      "Rule: Don't save. Sign-ins, history and downloads in the default folder are discarded at the end of the session. Files you explicitly save elsewhere stay there.",
+    browser_site_off:
+      "The administrator has turned off the server browser. Sign-ins from ordinary sessions are kept.",
+    site_rules_unavailable:
+      "The server browser rule could not be checked. Try again or ask the administrator to check the site rules.",
+    browser_nosave_unavailable:
+      "The server cannot start a disposable browser session. Ask the administrator to check the user services.",
+  },
   runtimeMissing:
     "This server has no browser ready to use. The server administrator can install or repair it.",
   windows: (n: number) => (n === 1 ? "1 window" : `${n} windows`),

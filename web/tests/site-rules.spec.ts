@@ -96,6 +96,86 @@ for (const width of [1440, 390]) {
         ).toBe(true);
       });
 
+      test("@site-tool-rules browser and page reader can be changed independently", async ({
+        page,
+      }) => {
+        await login(page);
+        await selectExperiment(page);
+        const headers = await csrfHeaders(page);
+        if (width < 800)
+          await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto("/workspaces");
+        const running = await page.request.post("/api/v1/browser/start", {
+          headers,
+        });
+        expect((await running.json()).state).toBe("running");
+        await page
+          .getByRole("button")
+          .and(page.getByTestId("browser-rail-row"))
+          .click();
+        await expect(page.getByTestId("browser-viewer")).toBeAttached();
+        if (width < 800) await page.setViewportSize({ width, height: 900 });
+        const settings = await page.context().newPage();
+        await settings.goto(new URL("/settings/rules", page.url()).href);
+        const browser = settings.getByTestId("rule-server-browser");
+        const reader = settings.getByTestId("rule-read-page");
+        await browser.getByTestId("segment-nosave").click();
+        await expect(browser.getByTestId("rule-preview")).toContainText(
+          locale === "fi-FI" ? "istunto alkaa tyhjänä" : "session starts clean",
+        );
+        await browser.getByTestId("rule-cancel").click();
+        await reader.getByTestId("segment-false").click();
+        await expect(reader.getByTestId("rule-preview")).toContainText(
+          locale === "fi-FI"
+            ? "ennen sivun hakemista"
+            : "before it fetches the page",
+        );
+        await reader.getByTestId("rule-save").click();
+        await expect(reader.getByTestId("segment-false")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        expect(
+          (await (await page.request.get("/api/v1/browser")).json()).state,
+        ).toBe("running");
+        await browser.getByTestId("segment-off").click();
+        await browser.getByTestId("rule-save").click();
+        await expect(browser.getByTestId("segment-off")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await page.bringToFront();
+        await expect(
+          page.getByTestId("browser-panel-unavailable"),
+        ).toContainText(
+          locale === "fi-FI"
+            ? "Ylläpitäjä on poistanut"
+            : "administrator has turned off",
+        );
+        await expect(page.getByTestId("browser-viewer")).toHaveCount(0);
+        const refused = await page.request.post("/api/v1/browser/start", {
+          headers,
+        });
+        expect(refused.status()).toBe(403);
+        await browser.getByTestId("rule-reset").click();
+        await browser.getByTestId("rule-save").click();
+        await expect(browser.getByTestId("segment-full")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await expect(reader.getByTestId("segment-false")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await expect
+          .poll(async () => {
+            const response = await page.request.get("/api/v1/browser");
+            return (await response.json()).rule;
+          })
+          .toBeUndefined();
+        await settings.close();
+      });
+
       test("rules navigation, lock, inline preview, cancel, save and reset", async ({
         page,
       }) => {

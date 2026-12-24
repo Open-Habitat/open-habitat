@@ -576,6 +576,18 @@ export default settingsIndexLocale("zh-CN", {
         label: "邮件、日历和通讯录",
         desc: "Habitat中是否可以使用IMAP、CalDAV和CardDAV账号（包括iCloud）。",
       },
+      "rule-server-browser": {
+        label: "服务器浏览器",
+        desc: "允许普通浏览器会话、使用不保存的会话，或关闭服务器浏览器。",
+      },
+      "rule-read-page": {
+        label: "网页阅读器",
+        desc: "智能体能否使用独立的网页阅读工具。",
+      },
+      "rule-vscode": {
+        label: "工作区VS Code",
+        desc: "能否用服务器上的VS Code打开工作区。这不影响文本编辑器。",
+      },
       "rule-editor": {
         label: "编辑器扩展",
         desc: "Habitat编辑器可以加载哪些扩展。",

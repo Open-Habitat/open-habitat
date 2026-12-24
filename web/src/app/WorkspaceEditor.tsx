@@ -1,3 +1,4 @@
+import { ToastRegion } from "../components/Status";
 import { Surface } from "../components/Surface";
 // The editor owns the document and frame; ViewHost owns which resident
 // occupies the slot. The frame lives on the separate editor origin.
@@ -72,11 +73,6 @@ interface EditorChannel {
 }
 const EditorChannelContext = createContext<EditorChannel | null>(null);
 
-// Whether an editor is offered changes only with the installation, so a tab
-// reads it once per signed-in session (keyed by its CSRF binding): returning
-// to a conversation reads nothing new.
-const offered = new Map<string, EditorState>();
-
 /** Wraps a conversation route. Where no editor is offered (no editor origin,
  * no editor in the person's daemon) it renders only the conversation,
  * in the same place, so the conversation never remounts. */
@@ -140,9 +136,10 @@ function WorkspaceEditorInner({
   useEffect(() => {
     if (linked && linked.from !== workspaceId) setLinked(undefined);
   }, [linked, workspaceId]);
-  const [state, setState] = useState<EditorState | undefined>(() =>
-    csrf ? offered.get(csrf) : undefined,
-  );
+  const [state, setState] = useState<EditorState>();
+  const [ruleNotice, setRuleNotice] = useState<
+    "site_off" | "rules_unavailable"
+  >();
   const [open, setOpen] = useState(false);
   const [viewing, setViewing] = useState<{ ref: FileRef; text: string }>();
   const [phase, setPhase] = useState<Phase>("idle");
@@ -250,22 +247,25 @@ function WorkspaceEditorInner({
   // Whether the editor is offered at all; a read starts nothing.
   useEffect(() => {
     if (!workspaceId || !csrf || browser) return;
-    const known = offered.get(csrf);
-    if (known) {
-      setState(known);
-      return;
-    }
     const abort = new AbortController();
-    editorStatus(abort.signal)
-      .then((next) => {
-        offered.set(csrf, next);
-        setState(next);
-      })
-      .catch(() => {
-        if (!abort.signal.aborted) setState("absent");
-      });
-    return () => abort.abort();
-  }, [workspaceId, csrf, browser]);
+    let timer: ReturnType<typeof setTimeout>;
+    const read = async () => {
+      try {
+        const next = await editorStatus(abort.signal);
+        if (!abort.signal.aborted) setState(next);
+      } catch {
+        // A dropped request does not close an editor or tell us its rule.
+      } finally {
+        if (!abort.signal.aborted)
+          timer = setTimeout(() => void read(), open || frame ? 1500 : 8000);
+      }
+    };
+    void read();
+    return () => {
+      abort.abort();
+      clearTimeout(timer);
+    };
+  }, [workspaceId, csrf, browser, open, frame]);
 
   // Below 800 px an open VS Code asks, on Habitat's own row, to be saved
   // there first: Habitat cannot see or save VS Code's buffers, so VS Code
@@ -434,6 +434,29 @@ function WorkspaceEditorInner({
     setOpen(false);
     closeSlot?.();
   }, [closeSlot]);
+  useEffect(() => {
+    if (
+      browser ||
+      (!open && !frame) ||
+      (state !== "site_off" && state !== "rules_unavailable")
+    )
+      return;
+    if (open) {
+      setRuleNotice(state);
+      if (!viewing) close();
+      else setOpen(false);
+    }
+    pendingToken.current = undefined;
+    // The site rule disconnects the server, but unmounting the workbench
+    // here could also discard client-side buffers the server never received.
+    // Keep an existing frame until the person chooses to restart it.
+    setPhase(frame ? "failed" : "idle");
+  }, [state, browser, open, viewing, frame, close]);
+  useEffect(() => {
+    if (!ruleNotice) return;
+    const timer = setTimeout(() => setRuleNotice(undefined), 8000);
+    return () => clearTimeout(timer);
+  }, [ruleNotice]);
   const mountEditor = useCallback(
     (browseBlank = false) => {
       if (!open) {
@@ -848,7 +871,7 @@ function WorkspaceEditorInner({
   const vsWorkspace =
     currentVsFolder?.workspace ?? currentVsPath?.workspace ?? workspaceId;
   const editor =
-    available && (open || frame) ? (
+    (available || (!browser && !!frame)) && (open || frame) ? (
       <>
         {!browser && (
           <EditorHeader title="VS Code" {...headerActions}>
@@ -1001,6 +1024,7 @@ function WorkspaceEditorInner({
         <FileLinkContext.Provider value={links}>
           <FileLinkHome.Provider value={links ? home : undefined}>
             {children}
+            {ruleNotice && <ToastRegion message={txt[ruleNotice]} />}
             {slotHost &&
               createPortal(
                 <>

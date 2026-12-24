@@ -111,7 +111,8 @@ export function useServerBrowserRail({
       if (
         summary.kind === "stopped" &&
         !(await startBrowser()) &&
-        !readServerBrowser().error?.browserUnavailable
+        !readServerBrowser().error?.browserUnavailable &&
+        !readServerBrowser().status?.rule
       )
         return;
       if (!stillHere()) return;
@@ -176,7 +177,11 @@ export function ServerBrowserSettingsNotice() {
     <ServiceFailureRow
       status="info"
       data-testid="browser-settings-unavailable"
-      message={txt.runtimeMissing}
+      message={
+        browser.status?.rule
+          ? txt.rule[browser.status.rule]
+          : txt.runtimeMissing
+      }
     />
   );
 }
@@ -249,6 +254,13 @@ export function ServerBrowserPanel({
         }
       >
         {error}
+        {browser.status.rule === "nosave" && (
+          <ServiceFailureRow
+            status="info"
+            data-testid="browser-nosave"
+            message={txt.rule.nosave}
+          />
+        )}
         <BrowserViewer
           ref={viewer}
           csrf={csrf}
@@ -298,13 +310,19 @@ export function ServerBrowserPanel({
           announce="status"
           className="sb-pane-error"
           data-testid="browser-panel-unavailable"
-          message={txt.runtimeMissing}
+          message={
+            browser.status?.rule
+              ? txt.rule[browser.status.rule]
+              : txt.runtimeMissing
+          }
         />
       ) : (
         <p className="sb-viewer-note sb-pane-note">
           {browser.busy === "start"
             ? txt.sheet.connecting
-            : txt.sheet.notRunning}
+            : browser.status?.rule === "nosave"
+              ? txt.rule.nosave
+              : txt.sheet.notRunning}
         </p>
       )}
     </BrowserPanel>

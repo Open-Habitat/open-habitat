@@ -44,6 +44,9 @@ import "./SiteRulesSettings.css";
 
 const ruleRows = {
   "editor.extensions": "rule-editor",
+  editor: "rule-vscode",
+  server_browser: "rule-server-browser",
+  read_page: "rule-read-page",
   scheduled_runs: "rule-schedules",
   public_links: "rule-links",
   "file_offers.max_bytes": "rule-files",
@@ -72,10 +75,16 @@ const groups: readonly {
       "microsoft.max_level",
       "google.max_level",
       "dropbox.max_level",
+      "server_browser",
+      "editor",
       "editor.extensions",
     ],
   },
-  { id: "agents", rules: ["scheduled_runs"], links: ["keskustelut"] },
+  {
+    id: "agents",
+    rules: ["scheduled_runs", "read_page"],
+    links: ["keskustelut"],
+  },
   {
     id: "sharing",
     rules: ["public_links", "shared_conversations", "file_offers.max_bytes"],
@@ -235,6 +244,14 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
       case "google.max_level":
       case "dropbox.max_level":
         return t.cloud.consequences;
+      case "server_browser":
+        return value === "nosave"
+          ? t.consequences.browserNoSave
+          : t.consequences.browserRestart;
+      case "read_page":
+        return t.consequences.pageReader;
+      case "editor":
+        return t.consequences.stopEditor;
       case "editor.extensions":
         return t.consequences.editor;
       case "scheduled_runs":
@@ -503,7 +520,12 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
                   displayValue(row.id, preview.value),
                 )}
               >
-                {preview.narrowing && <p>{consequences(row, preview.value)}</p>}
+                {(preview.narrowing ||
+                  row.id === "editor.extensions" ||
+                  row.id === "server_browser") &&
+                  !sameRuleValue(row.value, preview.value) && (
+                    <p>{consequences(row, preview.value)}</p>
+                  )}
                 <p>
                   {preview.affected === null
                     ? t.unknown

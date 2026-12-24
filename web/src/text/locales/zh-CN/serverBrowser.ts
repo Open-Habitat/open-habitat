@@ -4,6 +4,15 @@ import { serverBrowserText } from "../../serverBrowser";
 export default locale("zh-CN", serverBrowserText, {
   // The zero-width space is where the rail's narrow tile may break the line.
   ownBrowser: "你的\u200b浏览器",
+  rule: {
+    nosave:
+      "规则：不保存。会话结束时，登录状态、浏览记录和默认文件夹中的下载文件会被清除。你明确保存到其他位置的文件会保留。",
+    browser_site_off: "管理员已关闭服务器浏览器。普通会话的登录状态会保留。",
+    site_rules_unavailable:
+      "无法检查服务器浏览器的规则。请重试或请管理员检查站点规则。",
+    browser_nosave_unavailable:
+      "服务器无法启动不保存的浏览器会话。请管理员检查用户服务。",
+  },
   runtimeMissing:
     "此服务器没有可用的浏览器。服务器管理员可以安装或修复浏览器。",
   windows: (n: number) => `${n}个窗口`,

@@ -25,6 +25,8 @@ export default locale("zh-TW", workspaceEditorText, {
   vscodeFrame: "VS Code：工作區編輯器",
   linkedWorkspace: (name) => `透過連結顯示${name}的檔案。`,
   closeEditor: "關閉編輯器",
+  site_off: "管理員已停用工作區VS Code。已儲存的檔案和已安裝的擴充功能會保留。",
+  rules_unavailable: "無法檢查VS Code的網站規則，已關閉VS Code。",
   editor: "編輯器",
   openEditor: "開啟編輯器",
 });
