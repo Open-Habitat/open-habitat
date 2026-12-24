@@ -402,6 +402,11 @@ func (c *ConversationController) FixtureSetCatalogModel(lookup func(provider, id
 func (c *ConversationController) FixtureShutdown() {
 	if c.fixture {
 		c.shutdown()
+		// A start that was still proving ownership holds the lock until it
+		// notices. In production its process is gone.
+		if release, ok := c.proofPermit(context.Background()); ok {
+			release()
+		}
 	}
 }
 

@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: in-progress
+status: testing
 priority: high
 provenance: other
 provenance_detail: trial of the installed product
@@ -44,8 +44,8 @@ new prompt, so the aborted reply reads as the person's own stop.
 
 ## Acceptance Criteria
 
-- [ ] The cut is decided by who stopped the turn, not by the order of two
+- [x] The cut is decided by who stopped the turn, not by the order of two
       entries, in both readers.
-- [ ] The person's own stop just before the restart stays theirs.
-- [ ] A turn an earlier release cut in this way continues too.
-- [ ] Proven with the pinned Pi over two restarts in a row.
+- [x] The person's own stop just before the restart stays theirs.
+- [x] A turn an earlier release cut in this way continues too.
+- [x] Proven with the pinned Pi over two restarts in a row.

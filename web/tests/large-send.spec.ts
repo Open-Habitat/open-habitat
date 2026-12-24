@@ -138,27 +138,28 @@ test("pictures the agent cannot take in time come back with a true message, then
       .toBe("stopped");
   await waitStopped();
   // The next send starts Pi again and is held meanwhile. Still too slow:
-  // it comes back, and the notice stays until the person sends again.
+  // the daemon had it by then, so it stands in the conversation as not
+  // delivered, whether or not this page is still open.
   await send.click();
-  const held = page.getByTestId("held-message-notice");
-  await expect(held).toContainText("siirtäminen agentille keskeytyi", {
-    timeout: 45000,
-  });
-  await expect(field).toHaveValue("Tässä ne isot liitteet.");
-  await expect(chips).toHaveCount(6);
-  await expect(page.getByTestId("waiting-message")).toHaveCount(0);
+  const kept = page.getByTestId("undelivered-message");
+  await expect(kept).toHaveCount(1, { timeout: 45000 });
+  await expect(kept.getByTestId("attachment-chip")).toHaveCount(6);
+  await expect(field).toHaveValue("");
+  await expect(
+    page.locator('[data-testid="waiting-message"][data-waiting="waiting"]'),
+  ).toHaveCount(0);
   await expect(page.getByTestId("send-uncertain")).toHaveCount(0);
   await page.waitForTimeout(7000);
-  await expect(held).toBeVisible();
+  await expect(kept).toHaveCount(1);
   expect(
     (await nativeUserTexts(page, id)).some((t) => t.includes("isot liitteet")),
   ).toBe(false);
 
-  // With a Pi that keeps up, the same send arrives and settles normally.
+  // With a Pi that keeps up, one press sends it and it settles normally.
   await waitStopped();
   await page.request.get("/fixture/scenario?value=ready");
-  await send.click();
-  await expect(held).toHaveCount(0);
+  await kept.getByTestId("undelivered-send").click();
+  await expect(kept).toHaveCount(0);
   const sent = page.locator('.ah-feed > li[data-kind="user"]').last();
   await expect(sent.getByTestId("attachment-chip")).toHaveCount(6, {
     timeout: 45000,

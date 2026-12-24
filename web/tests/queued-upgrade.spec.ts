@@ -134,6 +134,10 @@ for (const [size, viewport] of [
       // Nothing sends them by itself.
       await page.request.get("/fixture/wake-resting");
       expect((await userTexts(page, id)).length).toBeLessThanOrEqual(1);
+      for (const button of ["send", "edit", "remove"])
+        await expect(
+          undelivered(page).nth(0).getByTestId(`undelivered-${button}`),
+        ).toBeInViewport({ ratio: 1 });
       // The page does not grow wider than the screen for them.
       expect(
         await page.evaluate(

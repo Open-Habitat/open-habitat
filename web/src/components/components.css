@@ -4566,8 +4566,20 @@ details[open] > summary:not([class])::before {
   font-family: var(--ah-mono);
   font-size: max(var(--ah-size-meta), 0.95em);
 }
-/* Why a message was not delivered, below it. */
+/* A message that was not delivered: why, and the choices, below it. */
+.ah-undelivered {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.ah-undelivered-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ah-s2);
+}
 .ah-undelivered-note {
+  text-align: end;
   margin: var(--ah-s1) 0;
   color: var(--ah-muted);
   font-size: var(--ah-size-meta);

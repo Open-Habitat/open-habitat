@@ -76,14 +76,30 @@ lost; the changelog and the operator guide say what to do before that upgrade.
 - Browser: `web/tests/queued-upgrade.spec.ts`, page open and reloaded, at
   1280 and 390 px.
 
-REVIEW_PLACEHOLDER
+## Independent review
+
+A finder (gpt-6-astra) and an independent verifier (claude-fable-5-2) were
+asked whether a message could be lost or sent twice. The verifier confirmed
+the rule that history decides against the pinned Pi's sources. Together they
+found eleven defects, all fixed, among them: Stop could let restored messages
+start new turns, Edit could lose a text with a lost reply, a held message Pi
+refused was dropped, and a delivered agent message's key answered with a
+conflict after a restart. The fixes made after the verifier's pass were
+checked with focused tests, also under the race detector, not by a further
+review. The browser spec found two more: the gateway did not admit the new
+route, and a steer that met a settling turn was overtaken by the follow-up
+behind it.
 
 ## Limits
 
 - No installed host was upgraded with this. That trial is what remains.
-- If Pi refuses a message while the daemon lives (for example no usable
-  model), the text goes back to the field of the page that sent it, as before.
-  A page closed in between does not get it.
+- If a running Pi refuses a message sent straight to it, the text goes back to
+  the field of the page that sent it, as before. A page closed in between does
+  not get it. A message that was held is shown as not delivered instead.
+- If Pi cannot write its history (full disk), it is stopped, and a message it
+  had only in memory may have reached the model although history lacks it.
+- When tools run in parallel, one that succeeds settles a dialog answer whose
+  own tool failed.
 - A steering message that a person's own Pi extension rewrites is shown as
   *delivery unknown* when that Pi stops, because history shows other words.
 - A record that cannot be written (full disk) refuses the message; its text
@@ -104,3 +120,7 @@ REVIEW_PLACEHOLDER
 - **No experiment switch.** This repairs a promise the product already makes.
 - **Undelivered raises the conversation** to the person's turn. The
   alternative was to show it only inside the conversation.
+- **A held message Pi refuses becomes a card, also with the page open.**
+  Before, its text went back to the field with a note about large attachments.
+  The daemon had already taken the message, and it cannot know that a page is
+  still there. A message sent straight to a running Pi keeps the old way.

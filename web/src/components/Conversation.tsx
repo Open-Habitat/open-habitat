@@ -608,6 +608,7 @@ export function UndeliveredMessage({
 }) {
   return (
     <div
+      className="ah-undelivered"
       data-testid="undelivered-message"
       data-kind={kind}
       data-certain={certain}
@@ -625,40 +626,38 @@ export function UndeliveredMessage({
             </p>
           ) : undefined
         }
-        actions={
-          <>
-            {onSend ? (
-              <Button
-                data-testid="undelivered-send"
-                label={txt.undeliveredSend}
-                variant="primary"
-                size="row"
-                pending={busy}
-                onPress={onSend}
-              />
-            ) : null}
-            {onEdit ? (
-              <Button
-                data-testid="undelivered-edit"
-                label={txt.edit}
-                variant="quiet"
-                size="row"
-                onPress={onEdit}
-              />
-            ) : null}
-            <Button
-              data-testid="undelivered-remove"
-              label={txt.undeliveredRemove}
-              variant="quiet"
-              size="row"
-              onPress={onRemove}
-            />
-          </>
-        }
       />
       <p className="ah-undelivered-note" role="status">
         {certain ? txt.undeliveredWhy : txt.undeliveredCheck}
       </p>
+      <div className="ah-undelivered-actions">
+        {onSend ? (
+          <Button
+            data-testid="undelivered-send"
+            label={txt.undeliveredSend}
+            variant="primary"
+            size="row"
+            pending={busy}
+            onPress={onSend}
+          />
+        ) : null}
+        {onEdit ? (
+          <Button
+            data-testid="undelivered-edit"
+            label={txt.edit}
+            variant="quiet"
+            size="row"
+            onPress={onEdit}
+          />
+        ) : null}
+        <Button
+          data-testid="undelivered-remove"
+          label={txt.undeliveredRemove}
+          variant="quiet"
+          size="row"
+          onPress={onRemove}
+        />
+      </div>
     </div>
   );
 }

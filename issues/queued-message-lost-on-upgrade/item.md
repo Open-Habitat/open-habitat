@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2026-12-24
 type: bug
-status: in-progress
+status: testing
 priority: high
 provenance: other
 provenance_detail: trial of the installed product
@@ -45,13 +45,13 @@ daemon's own held messages, receipts and pending answers live only in memory.
 
 ## Acceptance Criteria
 
-- [ ] Every kind of the person's words that only memory held is covered:
+- [x] Every kind of the person's words that only memory held is covered:
       follow-ups, steers, messages held while Pi starts, an answer to an open
       question, a clarification, a message from another conversation and a
       scheduled wake being delivered.
-- [ ] After a planned stop they are delivered in order, each exactly once.
-- [ ] After a crash, or where delivery cannot be proven, they stand in the
+- [x] After a planned stop they are delivered in order, each exactly once.
+- [x] After a crash, or where delivery cannot be proven, they stand in the
       conversation as not delivered, with a press to send.
-- [ ] The upgrade banner and the operator guide say what happens.
-- [ ] Proven with the pinned Pi and a synthetic provider over two restarts in
+- [x] The upgrade banner and the operator guide say what happens.
+- [x] Proven with the pinned Pi and a synthetic provider over two restarts in
       a row, and in the browser at desktop and phone width.
