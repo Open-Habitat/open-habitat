@@ -1,8 +1,8 @@
 ---
 created: 2026-11-27
-updated: 2026-12-10
+updated: 2026-12-24
 type: feature
-status: open
+status: testing
 priority: normal
 provenance: other
 provenance_detail: 'GitHub issue #2'
@@ -70,3 +70,7 @@ guest invitations) and `docs/operations.md`; it needs real people and stays
 ### 2026-12-10T17:29:13Z · @conductor
 
 10.12.2026: at Jari's request the conductor emailed the team member asking for the multi-tenant setup details and whether a one-time live acceptance can use it (two non-production tenants, member with mailbox, same identity as B2B guest without mailbox, a readable test file, who consents and cleans up). Awaiting reply.
+
+### 2026-12-24T03:20:31Z · @audit
+
+ad6e34dda and 9e4e90d24 enforce tenant membership and file-only guest access; docs/operations.md documents microsoft_tenants. With two consenting organisations, verify member mail, guest files without mail, approval, removal and cleanup. No additional application design is required.

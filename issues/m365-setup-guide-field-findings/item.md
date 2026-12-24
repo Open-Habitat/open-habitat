@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18
-updated: 2026-12-22
+updated: 2026-12-24
 type: improvement
 reporter: conductor
 status: open
@@ -58,6 +58,10 @@ Hold `46f02fa79` (v0.1.22) constant: resume, tenant guidance, naming and consent
 ### 2026-12-21T21:34:25Z · @agent
 
 Prototype round 1 is ready for Jari's choice: design-system/prototypes/rounds/2026-12-21-m365-tallennettu-1/ (NOTES.md). Recommendation: direction 1 (Rivillä). Questions and checks are in result.md; preparation stays pending until a direction is chosen.
+
+### 2026-12-24T03:20:31Z · @audit
+
+46f02fa79 and fd54cdb69 implement resume, tenant guidance and MicrosoftSavedFacts. The restricted choice in MicrosoftLevels.tsx is still text only. Add the synthetic restricted-tenants illustration and verify the saved configuration, consent and sign-in with a second organisation.
 
 ## Decisions
 

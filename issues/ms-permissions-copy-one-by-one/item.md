@@ -1,6 +1,6 @@
 ---
 created: 2026-11-06
-updated: 2026-11-06
+updated: 2026-12-24
 type: bug
 reporter: jari
 status: open
@@ -34,3 +34,9 @@ todella hyväksyy sen syötteenä, muuten sama rivikohtainen malli.
 ## Acceptance Criteria
 
 - [ ] Microsoftin oikeudet kopioituvat yksitellen; Google ja Dropbox tarkistettu ja perusteltu result.md:ssä
+
+## Comments
+
+### 2026-12-24T03:20:31Z · @audit
+
+6d73ba3c6 supplies PermCopy per Microsoft permission. ServerIntegrations.tsx still copies comma-joined Google and space-joined Dropbox scopes. Verify what both consoles accept, replace any unusable bulk action and document the two results. Microsoft needs no second copy control.

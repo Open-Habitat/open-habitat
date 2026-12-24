@@ -1,6 +1,6 @@
 ---
 created: 2026-11-29
-updated: 2026-12-21
+updated: 2026-12-24
 type: task
 reporter: jari
 status: open
@@ -48,3 +48,9 @@ Research question first (no implementation): how far today's levels (separate En
 ### 2026-12-21T20:23:14Z · @jari
 
 Jari 21.12.2026: yes, a person may restrict their own agent below what the administrator has consented to.
+
+## Comments
+
+### 2026-12-24T03:20:31Z · @audit
+
+9f77ed554 and 1d375031c implement personal file, mail and draft restrictions under ADR 0049. Continue through m365-agent-permissions rather than implementing a second filter: uploads, calendar, contacts, Teams, folder scope, approval and send plus a real-tenant trial remain.

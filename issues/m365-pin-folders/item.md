@@ -1,8 +1,8 @@
 ---
 created: 2026-11-14
-updated: 2026-12-15
+updated: 2026-12-24
 type: feature
-status: open
+status: testing
 priority: normal
 preparation: ready
 lane: m365-connect
@@ -35,3 +35,9 @@ Selected the common placement of Kortissa (ap9tpt) and Palvelurivillä (wjfaay):
 ### 2026-12-15T15:24:36Z · @jari
 
 15.12.2026 (via conductor): Kortissa confirmed (Jari). Build the feature. Because the product has no local-copy sync for Microsoft folders yet, first an ADR on the sync mechanism (Graph delta vs. a pinned sync tool, where it runs and under which UID, quota check before pinning, conflict rule 'keep separate or push to cloud', stop = push pending changes then remove local copy, never delete in the cloud), then implementation with the Kortissa UI. The prototype's flows are the behaviour spec; no other new consent or deletion rule.
+
+## Comments
+
+### 2026-12-24T03:20:31Z · @audit
+
+03f3a6ef7, 66620d035 and db142b635 deliver account-card pinning, stop and recovery; 01e4ca131 retires the design. Run the restricted copy, conflict and stop trial in m365-pin-folder-sync. Existing-file replacement and empty-file creation remain gated on separate live commit proof.
