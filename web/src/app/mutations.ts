@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { liveText } from "../i18n";
+import { sentences } from "../i18n/facts";
 import { largeContentText } from "../text/largeContent";
 import { refusalsText } from "../text/refusals";
 import {
@@ -473,7 +474,10 @@ function ruleReason(rule?: AIRuleRefusal) {
   if (rule.shared) return txt.rule.shared;
   const why =
     rule.reason === "own_key" ? txt.rule.ownKey : txt.rule.model(rule.model);
-  return `${why} ${rule.alternative ? txt.rule.use(rule.alternative) : txt.rule.none}`;
+  return sentences(
+    why,
+    rule.alternative ? txt.rule.use(rule.alternative) : txt.rule.none,
+  );
 }
 
 /** Why the host said no, in words the person can act on. */

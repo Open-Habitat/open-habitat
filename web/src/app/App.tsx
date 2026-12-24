@@ -47,7 +47,7 @@ import {
   type UpgradeSchedule,
 } from "../components/UpgradeNotice";
 import { setPersonalLanguage, textNow, useLanguage, useText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, sentences } from "../i18n/facts";
 import { agentNoteText } from "../text/agentNote";
 import { agentResourcesText } from "../text/agentResources";
 import { appText } from "../text/app";
@@ -4159,7 +4159,7 @@ export function App() {
             <PageNotice
               data-testid="archive-incomplete"
               title={t.app.archiveIncompleteTitle}
-              description={[
+              description={sentences(
                 snapshot.sources.find((f) => f.source === "annotation")
                   ?.state !== "confirmed"
                   ? t.app.archiveMarksUnread
@@ -4169,9 +4169,7 @@ export function App() {
                   ? t.app.archiveHistoryUnread
                   : "",
                 t.app.refreshData,
-              ]
-                .filter(Boolean)
-                .join(" ")}
+              )}
               tone="neutral"
             />
           </div>

@@ -12,7 +12,7 @@ import { ControlButton, ExternalLink } from "../components/ControlElements";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import type { StatusItem } from "../components/StatusBell";
 import { formatDate, useText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
+import { factSeparator, gapAfter } from "../i18n/facts";
 import { serverReleaseText } from "../text/serverRelease";
 import {
   checkServerRelease,
@@ -374,7 +374,8 @@ function ReleaseDialog({
             {view === "details" ? t.title : t.adviceTitle}
           </Heading>
           <p>
-            {t.newer(release.tag)}{" "}
+            {t.newer(release.tag)}
+            {gapAfter(t.newer(release.tag))}
             {release.prerelease ? t.prerelease : t.release}
             {factSeparator()}
             {date(release.published_at)}

@@ -5,7 +5,7 @@ export default locale("ja", taskfleetOwnerTrialText, {
   available: "利用できます",
   unavailable: "まだ利用できません",
   signIn: "AI設定でChatGPTにサインイン",
-  start: "非公開のPiの試用を開始",
+  start: "自分だけのPi試用を開始",
   reopen: "同じ会話をもう一度開く",
   status: {
     unavailable: "試用の会話は利用できません。",
