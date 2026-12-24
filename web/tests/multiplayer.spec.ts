@@ -116,6 +116,59 @@ async function inviteAndJoin(alice: Page, bob: Page) {
   ).toContainText("Bob Example", { timeout: 20000 });
 }
 
+for (const width of [1440, 390]) {
+  test(`@shared-reading-space a shared reader stays put when composer space disappears (${width}px)`, async ({
+    page,
+    browser,
+  }) => {
+    await aliceConversation(page);
+    const bob = await bobPage(browser);
+    try {
+      await inviteAndJoin(page, bob);
+      await bob.setViewportSize({ width, height: 844 });
+      await bob.bringToFront();
+      const positions = await bob
+        .getByTestId("shared-feed")
+        .evaluate(async (feed) => {
+          const viewport = feed.closest(".ah-conversation-stream");
+          const strip = viewport?.parentElement?.querySelector(
+            '[data-testid="shared-strip"]',
+          );
+          if (!viewport || !strip) throw new Error("Missing shared layout");
+          const row = document.createElement("div");
+          row.style.height = "53px";
+          strip.append(row);
+          const painted = () =>
+            new Promise<void>((done) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => done())),
+            );
+          await painted();
+          const before = {
+            top: feed.getBoundingClientRect().top,
+            bottom: viewport.getBoundingClientRect().bottom,
+          };
+          row.remove();
+          await painted();
+          return {
+            before,
+            after: {
+              top: feed.getBoundingClientRect().top,
+              bottom: viewport.getBoundingClientRect().bottom,
+            },
+          };
+        });
+      expect(positions.after.bottom - positions.before.bottom).toBeGreaterThan(
+        52,
+      );
+      expect(Math.abs(positions.after.top - positions.before.top)).toBeLessThan(
+        2,
+      );
+    } finally {
+      await bob.context().close();
+    }
+  });
+}
+
 async function expectBubble(
   bubble: Locator,
   name: string | undefined,
