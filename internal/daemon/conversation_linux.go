@@ -83,7 +83,7 @@ type ConversationController struct {
 	fixture            bool   // untrusted synthetic runtime: never set in production
 	fixtureMultiplayer func(string) (string, string)
 	iconSuggester      iconSuggester                           // unit fixture only
-	site               func() (siteFacts, error)               // unit fixture only; nil reads the published site file
+	site               func() (siteFacts, error)               // fixtures only; nil reads the installed site's facts
 	siteRules          siteRulesReader                         // fixture only; nil reads the installed rules
 	fileOfferQuota     func() (storagequota.Quota, error)      // unit fixture only
 	fileOfferCapacity  func() (storagequota.Filesystem, error) // unit fixture only
@@ -354,6 +354,9 @@ func ConversationHandlerWithFixtureRuntime(ctx context.Context, cfg transport.Co
 	c.home = root
 	c.discover = func(transport.Config) Discovery { return scan(root, cfg.UID, unix.Openat2, true) }
 	c.fixture = true
+	// A synthetic site that declares nothing: schedules get the product default.
+	// Without it the fixture would follow whatever is installed on this machine.
+	c.site = func() (siteFacts, error) { return siteFacts{}, nil }
 	// The browser-host exercises the controller's real event publisher. Without
 	// its journal the fake Pi RPC stream can never reach /api/v1/events.
 	c.journal = newEventJournal()
