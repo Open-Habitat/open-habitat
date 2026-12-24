@@ -71,6 +71,12 @@ func TestHandoffOfferSurvivesPiRestart(t *testing.T) {
 		return fmt.Sprintf(`{"idempotency_key":%q,"title":%q,"preview":"Review the draft","prompt":"Synthetic opening"}`, k, title)
 	}
 	c := controller(first)
+	rule := experimentRule(t, home)
+	rule.Store(`[]`)
+	call(c, first, "POST", body(key, "Next"), 409, `"code":"capability_off"`)
+	rule.Store("")
+	call(c, first, "POST", body(key, "Next"), 503, `"code":"site_rules_unavailable"`)
+	rule.Store(`"all"`)
 	call(c, first, "GET", "", 200, `"reason":"not_offered"`)
 	call(c, first, "POST", body(key, "Next"), 200, key)
 	s := c.sessions[id]

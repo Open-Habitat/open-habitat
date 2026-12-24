@@ -244,7 +244,7 @@ func agentJSONReply(method, path string, status int, retryAfter string, body []b
 			return nil, &cliError{code: "slack_rate_limited", message: "Slack limited reads; wait and tell the person, do not poll", details: details, exit: 1}
 		}
 		route, _, _ := strings.Cut(path, "?")
-		if scheduleAgentPath(route) && wire.Error.Code == "site_rules_unavailable" && wire.Error.Message != "" {
+		if wire.Error.Code == "site_rules_unavailable" && wire.Error.Message != "" {
 			return nil, system(wire.Error.Code, wire.Error.Message)
 		}
 		if wire.Error.Code == siterules.CapabilityOff && wire.Error.Message != "" ||

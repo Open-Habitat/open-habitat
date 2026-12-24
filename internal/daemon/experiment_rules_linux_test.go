@@ -126,11 +126,19 @@ func TestExperimentRuleReachesTheAgentsSwitches(t *testing.T) {
 	rule := experimentRule(t, home)
 	rule.Store(`["line-review"]`)
 	w := httptest.NewRecorder()
-	if !refuseExperiment(w, home, map[string]bool{"site-text": true}) || w.Code != 409 {
+	if !refuseExperiment(w, home, map[string]bool{"site-text": true}) || w.Code != 409 || !strings.Contains(w.Body.String(), siterules.CapabilityOff) {
 		t.Fatalf("turned on: %d", w.Code)
 	}
 	if refuseExperiment(httptest.NewRecorder(), home, map[string]bool{"site-text": false}) || refuseExperiment(httptest.NewRecorder(), home, map[string]bool{"line-review": true}) {
 		t.Fatal("refused what the rule allows")
+	}
+	rule.Store("")
+	w = httptest.NewRecorder()
+	if !refuseExperiment(w, home, map[string]bool{"site-text": true}) || w.Code != 503 || !strings.Contains(w.Body.String(), "site_rules_unavailable") {
+		t.Fatalf("unreadable rules were not distinguished: %d %s", w.Code, w.Body)
+	}
+	if refuseExperiment(httptest.NewRecorder(), home, map[string]bool{"site-text": false}) {
+		t.Fatal("an unreadable rule blocked turning an experiment off")
 	}
 }
 

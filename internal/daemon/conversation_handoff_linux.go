@@ -370,9 +370,15 @@ func (c *ConversationController) recordHandoffOffer(w http.ResponseWriter, q age
 		return nil
 	}
 	if reason == "disabled" || reason == "unavailable" {
-		if reason == "disabled" && experimentChosen(c.home, HandoffFeature) && !experimentAllowed(c.home, HandoffFeature) {
-			writeSnapshotProblem(w, 409, siterules.CapabilityOff, "The administrator has paused conversation handoff; you can continue in this conversation.", nil)
-			return nil
+		if reason == "disabled" && experimentChosen(c.home, HandoffFeature) {
+			switch code := experimentRefusal(c.home, HandoffFeature); code {
+			case siterules.CapabilityOff:
+				writeSnapshotProblem(w, 409, code, "The administrator has paused conversation handoff; you can continue in this conversation.", nil)
+				return nil
+			case "site_rules_unavailable":
+				writeSnapshotProblem(w, 503, code, "The conversation handoff limit could not be checked; you can continue in this conversation.", nil)
+				return nil
+			}
 		}
 		snapshotError(w, 409, "handoff_unavailable")
 		return nil

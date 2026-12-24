@@ -23,6 +23,7 @@ The Rules page is the administrator's place to preview, change or reset the rule
 
 - Chromium: 23 selected cases passed across `paused-capabilities.spec.ts`, `site-rules.spec.ts` and `site-rules-sharing.spec.ts`, including separate administrator and ordinary-person sessions at 1440 and 390 px, Finnish and US/UK English, keyboard saving, a stale browser start and restored choices. After rebasing onto the Japanese catalog, the combined walk and the four Explain-mode cases passed again. The cloud cards in the walk use synthetic catalog facts rather than real OAuth.
 - Web static checks, TypeScript and 2,842 unit/component tests passed after rebasing. New notices are in Finnish, US/UK English, Simplified and Traditional Chinese, and Japanese; the contract check found no untranslated messages. The regenerated contracts, focused Go checks for the daemon, gateway, integrations, CLI and both Microsoft tool relays, and the page-reader loader test all passed. The loader test covers an already registered tool and a rule change between checks.
+- A focused review of the rule checks caught the same distinction for experiment writes: unreadable limits now refuse handoff and enabling an experiment without calling it an administrator's pause. Focused handoff, experiment and CLI tests passed after the correction.
 - The live trial is separate; keep this issue in **testing** until it has checked the installed prerequisites, real providers and cleanup/restoration paths. No installation was changed by this work.
 
 ## Decisions for later review

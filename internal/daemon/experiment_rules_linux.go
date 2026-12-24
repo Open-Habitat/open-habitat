@@ -36,14 +36,31 @@ func homeRules(home string) siteRulesReader {
 }
 
 func (read siteRulesReader) experiments() siterules.Experiments {
+	limits, _ := read.experimentLimits()
+	return limits
+}
+
+func (read siteRulesReader) experimentLimits() (siterules.Experiments, bool) {
 	if read == nil {
 		read = installedSiteRules
 	}
 	facts, err := read()
 	if errors.Is(err, core.ErrOperatorFileMissing) {
-		return siterules.EveryExperiment()
+		return siterules.EveryExperiment(), true
 	}
-	return siterules.ExperimentsAllowed(facts, err)
+	return siterules.ExperimentsAllowed(facts, err), err == nil
+}
+
+// A rule read can fail closed without anyone having paused the experiment.
+func experimentRefusal(home, id string) string {
+	limits, known := homeRules(home).experimentLimits()
+	if limits.Allows(id) {
+		return ""
+	}
+	if !known {
+		return "site_rules_unavailable"
+	}
+	return siterules.CapabilityOff
 }
 
 func experimentAllowed(home, id string) bool { return homeRules(home).experiments().Allows(id) }
@@ -79,8 +96,15 @@ func maskExperiments(saved map[string]bool, limits siterules.Experiments) (on, p
 // leaves out. Turning one off is always possible.
 func refuseExperiment(w http.ResponseWriter, home string, change map[string]bool) bool {
 	for id, on := range change {
-		if on && !experimentAllowed(home, id) {
-			writeSnapshotProblem(w, http.StatusConflict, siterules.CapabilityOff, "The administrator has paused this experiment; your saved choice is kept, and ordinary features still work.", nil)
+		if !on {
+			continue
+		}
+		switch code := experimentRefusal(home, id); code {
+		case siterules.CapabilityOff:
+			writeSnapshotProblem(w, http.StatusConflict, code, "The administrator has paused this experiment; your saved choice is kept, and ordinary features still work.", nil)
+			return true
+		case "site_rules_unavailable":
+			writeSnapshotProblem(w, http.StatusServiceUnavailable, code, "The experiment's limit could not be checked; your saved choice is unchanged, and ordinary features still work.", nil)
 			return true
 		}
 	}
