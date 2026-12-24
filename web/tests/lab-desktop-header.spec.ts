@@ -234,6 +234,12 @@ for (const width of [860, 1000, 1280, 1600]) {
       // A panel narrows the conversation independently of the window.
       await header.getByTestId("toggle-editor").click();
       await expect(page.locator(".ah-editor-pane")).toBeVisible();
+      // A fresh editor opens Files once it mounts. Dismiss that overlay
+      // before opening the header menu so Files cannot take its focus.
+      const files = page.getByTestId("editor-file-picker");
+      await expect(files.getByRole("heading")).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(files).toHaveCount(0);
       await expectReadingHeader(page, header, width);
       await shoot(page, header, `${width}-editor`);
       await openHeaderPanel(page, "toggle-editor");
@@ -349,6 +355,7 @@ async function expectReadingHeader(page: Page, header: Locator, width: number) {
     await expect(items.getByTestId("menu-retitle")).toHaveCount(0);
     const popover = await actionsPopover.boundingBox();
     expect(popover && popover.x + popover.width).toBeLessThanOrEqual(width);
+    await expect(items).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(items).toHaveCount(0);
   }
