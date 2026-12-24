@@ -8,7 +8,7 @@ A live direct reply has a work strip above its text. A saved reply without work 
 
 Before the fix, the extended browser check failed at both 1440 × 900 and 390 × 844. In each trace the work strip was 24 px tall, the transcript lost 16 px, and the sent bubble fell 16 px with the offer absent and the reading area unchanged. On the scrollable transcript it fell once when the strip disappeared and again when the existing short rebuild hold expired.
 
-The existing reading-position hook now measures the distance from the preceding row to the streamed reply, then keeps only the missing part of that distance before the saved reply. The sent bubble and reply moved **0 px** across all sampled settling frames at both sizes, and also in a short reopened conversation that did not scroll. The waiting-offer check still passes; the two holds can coexist and release together. After rebasing, all 16 cases in `web/tests/next-waiting-row.spec.ts`, type checking, and 50 reading-position and turn component tests passed.
+The existing reading-position hook now measures the distance from the preceding row to the streamed reply, then keeps only the missing part of that distance before the saved reply. The sent bubble and reply moved **0 px** across all sampled settling frames at both sizes, and also in a short reopened conversation that did not scroll. The waiting-offer check still passes; the two holds can coexist and release together. All 16 cases in `web/tests/next-waiting-row.spec.ts` passed. After rebasing again, the desktop, phone, short-thread and wake checks passed three times each. Type checking and all 50 focused reading-position and turn component tests passed on that base.
 
 ## Other settlement paths
 
