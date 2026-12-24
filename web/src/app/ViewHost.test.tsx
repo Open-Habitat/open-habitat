@@ -255,6 +255,34 @@ describe("shared view addresses", () => {
     return { writes, fetch };
   }
 
+  it("explains site-limit expiry on the offer without showing the public link", async () => {
+    host(
+      () => {
+        throw new Error("unexpected write");
+      },
+      () =>
+        json({
+          schema_version: 1,
+          max_days: 1,
+          addresses: [
+            {
+              ...shared,
+              state: "expired_by_rule",
+              public_until: "2026-10-30T12:00:00Z",
+            },
+          ],
+        }),
+    );
+    const page = render(<ViewHost csrf="csrf">{entry(true)}</ViewHost>);
+    expect(
+      (await page.findByTestId("link-expired-by-rule")).textContent,
+    ).toMatch(/server’s time limit|palvelimen aikarajan/);
+    expect(page.getByTestId("view-public").getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+    expect(page.queryByTestId("view-copy-link")).toBeNull();
+  });
+
   it("makes the view public in one press, copies and opens one address, and back", async () => {
     const { writes } = host((url) => {
       if (url === "/api/v1/view-addresses")
