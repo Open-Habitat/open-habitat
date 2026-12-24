@@ -5,9 +5,10 @@ export default locale("ja", githubOnboardingText, {
   errors: {
     login: "サインインの有効期限が切れました。もう一度サインインしてください。",
     auth: "GitHubの認可を確認できませんでした。",
-    denied: "取得がブロックされました。セッションと権限を確認してください。",
+    denied:
+      "取得がブロックされました。サインインの状態と権限を確認してください。",
     conflict:
-      "取得先に別のリポジトリがあります。サーバー上で確認してください。",
+      "保存先に別のリポジトリがあります。サーバー上で確認してください。",
     storage:
       "ストレージがいっぱいです。管理者にストレージの上限の引き上げを依頼してください。",
     busy: "別のクローンを実行中です。終わるまでお待ちください。",
@@ -15,7 +16,7 @@ export default locale("ja", githubOnboardingText, {
   unconfirmed:
     "状態を確認できませんでした。接続を確認して、もう一度お試しください。",
   sessionFailed:
-    "セッションを確認できませんでした。ページを再読み込みしてください。",
+    "サインインの状態を確認できませんでした。ページを再読み込みしてください。",
   cannotStart:
     "現在、リポジトリの取得を開始できません。リポジトリなしで続けるか、ページを再読み込みしてください。",
   siteFetchingPercent: (n) => `サイトが取得中 · ${n}%`,
@@ -33,15 +34,15 @@ export default locale("ja", githubOnboardingText, {
   connected: "接続済み",
   skipped: "スキップ済み",
   abort: "初期設定を中止してサインアウト",
-  finishing: "初期設定を仕上げています…",
-  sessionUnconfirmed: "セッションが確認されていません。",
+  finishing: "初期設定を完了しています…",
+  sessionUnconfirmed: "サインインの状態を確認できていません。",
   identityTitle: "Gitの作成者情報",
   identityText:
-    "リポジトリの前に、名前とメールアドレスを確認してください。既存のGitの設定は変更しません。",
+    "リポジトリを選ぶ前に、名前とメールアドレスを確認してください。既存のGitの設定は変更しません。",
   backToRepos: "リポジトリに戻る",
   back: "戻る",
   checkingIntegrations: "外部サービス連携を確認しています…",
-  confirmingSession: "セッションを確認しています…",
+  confirmingSession: "サインインの状態を確認しています…",
   noticeTitle: "取得の状態を確認してください",
   recheckRepos: "リポジトリをもう一度確認",
   reload: "ページを再読み込み",

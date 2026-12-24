@@ -6,8 +6,8 @@ export default locale("ja", internalSharesText, {
   named: "選んだユーザー",
   server: "サーバーの全員",
   public: "公開リンク",
-  levels: "見られる人",
-  namedHelp: "見られる人を選んでください。",
+  levels: "閲覧できる人",
+  namedHelp: "閲覧できる人を選んでください。",
   publicStays: "公開リンクは有効なままです。",
   frozen:
     "共有するのはこのバージョンです。以後のバージョンはこの共有には表示されません。",

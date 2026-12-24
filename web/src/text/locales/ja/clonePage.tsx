@@ -72,7 +72,7 @@ export default locale("ja", clonePageText, {
     `アーカイブ済み：${gitlab ? "GitLab" : "Gitea"}で読み取り専用`,
   defaultBranch: "既定のブランチ",
   noBranch: "ブランチなし",
-  lastActivity: "最近のアクティビティ",
+  lastActivity: "最後のアクティビティ",
   lastPush: "最後のプッシュ",
   size: "サイズ",
   unknown: "不明",
@@ -92,7 +92,7 @@ export default locale("ja", clonePageText, {
   takenUnknown: (path) => (
     <>
       ディレクトリ{path}
-      はすでに存在しますが、originの設定からは、このリポジトリかどうかを判断できません（SSHアドレスの場合など）。ここにはクローンしません。ワークスペースの一覧から開くか、先に名前を変更するか削除してください。
+      はすでに存在しますが、originの設定からは、このリポジトリかどうかを判断できません（SSHアドレスの場合など）。そこにはクローンしません。ワークスペースの一覧から開くか、先に名前を変更するか削除してください。
     </>
   ),
   taken: (path) => (

@@ -44,7 +44,7 @@ export default locale("ja", dictationText, {
   reconnecting: "再接続しています…",
   reconnectingStream:
     "Sonioxとの音声入力の接続が切れました。Habitatが再接続しています。",
-  finishing: "仕上げています…",
+  finishing: "終了しています…",
   letGo: "離すと終了",
   pause: (time) => `無音 ${time}`,
   stopAt: (time) => `音声入力を終了、${time}`,

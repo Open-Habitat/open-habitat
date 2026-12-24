@@ -83,7 +83,7 @@ export default locale("ja", composerText, {
       : "一致するものはありません。",
   waitingForAgent: "エージェントを待っています",
   restoreTip:
-    "エージェントのキューからメッセージを取り出し、編集できるようにメッセージ欄へ戻します。すでに届いた途中の指示は取り消せません。",
+    "エージェントのキューからメッセージを取り出し、編集できるようにメッセージ欄へ戻します。「途中で指示」ですでに届いたメッセージは取り消せません。",
   restore: "メッセージ欄に戻す",
   atNextStep: "次のステップで",
   messageQueue: "メッセージのキュー",
@@ -97,7 +97,7 @@ export default locale("ja", composerText, {
   commands: "コマンド",
   file: "ファイル",
   steerPlaceholder: "作業中のエージェントに指示",
-  followUpPlaceholder: "作業が終わったあとにすることを入力",
+  followUpPlaceholder: "作業完了後にエージェントがすることを入力",
   workingPlaceholder: (instruction, alt, mode) =>
     `${instruction}… · ${alt}+Enter：${mode}`,
   modeLabel: (mode, other) => `メッセージの送り方：${mode}。切り替え：${other}`,

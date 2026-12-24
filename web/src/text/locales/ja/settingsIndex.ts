@@ -406,7 +406,7 @@ export default settingsIndexLocale("ja", {
         desc: "サーバーの管理者に、共有APIキーの設定を表示します。",
       },
       "taskfleet-owner-pi": {
-        label: "非公開のPiの試用",
+        label: "自分だけのPi試用",
         desc: "自分だけが開ける別の会話でPiを試します。",
       },
       "worktree-cleanup-rule": {

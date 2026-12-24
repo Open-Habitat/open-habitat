@@ -42,11 +42,11 @@ export default locale("ja", multiplayerText, {
   confirmLead:
     "エージェントは、この人のメッセージに、あなたのメッセージと同じツールを使って対応するようになります。エージェントはあなたのユーザーとして動作するため、この人は次のものを、確認なしでエージェントに使わせることができます：",
   lent: [
-    "このサーバーにある自分のファイル",
-    "自分のGitHubアカウント",
-    "メールやカレンダーなど、自分が接続したサービス",
-    "Habitatに接続した自分のコンピューター",
-    "自分の割り当てとAIの認証情報",
+    "このサーバーにあるあなたのファイル",
+    "あなたのGitHubアカウント",
+    "メールやカレンダーなど、あなたが接続したサービス",
+    "Habitatに接続したあなた自身のコンピューター",
+    "あなたの割り当てとAIの認証情報",
   ],
   confirmAfter:
     "フルアクセスはすぐに取り消せます。ただし、エージェントがすでに行ったことは元に戻りません。",
@@ -94,7 +94,7 @@ export default locale("ja", multiplayerText, {
   seconds: (n) => `${formatNumber(n)}秒`,
   minutes: (n) => `${formatNumber(n)}分`,
   hours: (n) => `${formatNumber(n)}時間`,
-  stopAll: (n) => `${formatNumber(n)}個すべて停止`,
+  stopAll: (n) => `${formatNumber(n)}件すべて停止`,
   leaveRunning: "実行したままにする",
   stoppedRow: "停止済み",
   exitedRow: (label) => `自然に終了 · ${label}`,
@@ -162,7 +162,7 @@ export default locale("ja", multiplayerText, {
   loading: "会話を開いています…",
   unavailable: "会話を表示できません",
   unavailableDetail:
-    "所有者があなたを会話から外したか、会話をアーカイブした可能性があります。または、所有者のサービスが現在動いていません。",
+    "所有者があなたを会話から外したか、会話をアーカイブした可能性があります。または、所有者のサービスが現在動いていない可能性があります。",
   hostProblem: "会話を読み込めませんでした。再試行しています。",
   retry: "再試行",
   toAll: "すべてのワークスペース",

@@ -6,11 +6,11 @@ export default locale("ja", githubRepoChooserText, {
   title: "取得するGitHubリポジトリを選択",
   instructions:
     "ここで使うリポジトリを選んでください。AIアカウントへのサインインに進む間に、バックグラウンドでワークスペースとして取得します。リポジトリなしで続けて、あとでワークスペースの画面から取得することもできます。",
-  loading: "GitHubリポジトリを取得しています…",
+  loading: "GitHubリポジトリの一覧を読み込んでいます…",
   noAuthTitle: "GitHubにサインインしていません",
   noAuth:
     "GitHubにサインインするまで、リポジトリは表示できません。リポジトリなしで続けることもできます。",
-  unavailableTitle: "リポジトリを取得できませんでした",
+  unavailableTitle: "リポジトリの一覧を読み込めませんでした",
   unavailable:
     "接続を確認してもう一度試すか、リポジトリなしで続けて、あとで取得してください。",
   recheck: "もう一度確認",

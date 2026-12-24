@@ -13,7 +13,7 @@ export default locale("ja", conversationText, {
   jumpReply: (count) => `● 新しい返信（${count}）`,
   jumpLatest: "最新へ",
   sinceAway: (total: number, left: number) =>
-    `不在中の新着 · ${left ? `未読 ${formatNumber(left)}/${formatNumber(total)}件` : `${formatNumber(total)}件、既読`}`,
+    `不在中の新着 · ${left ? `未読${formatNumber(left)}/${formatNumber(total)}件` : `${formatNumber(total)}件、既読`}`,
   jumpSinceAway: (seen: boolean, left: number) =>
     `${seen ? "次の未読" : "下に新着"} · ${formatNumber(left)}`,
   jumpWorkingLabel: (count) =>
@@ -63,7 +63,7 @@ export default locale("ja", conversationText, {
   questionUncertain:
     "? エージェントが要求を処理したか不明です。状態を確認してください。もう一度送信しないでください。",
   questionStale:
-    "? 要求が古くなっているか、届いたかどうか確認できません。状態を確認してください。",
+    "? 要求が古くなっているか、届いていない可能性があります。状態を確認してください。",
   processing: "処理しています…",
   noControl: "操作できません。",
   yes: "はい",
@@ -71,7 +71,7 @@ export default locale("ja", conversationText, {
   respond: "回答",
   sendEditorAnswer: "送信",
   editorPrefillTruncated:
-    "エージェントのテキストが長すぎます。先頭しか表示されないため、キャンセルだけができます。",
+    "エージェントのテキストが長すぎます。先頭しか表示されないため、キャンセルしかできません。",
   answerTooLong: "回答が長すぎます",
   writeAnswer: "回答を入力",
   cancelQuestion: "質問をキャンセル",

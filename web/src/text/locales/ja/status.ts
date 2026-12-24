@@ -25,24 +25,23 @@ export default locale("ja", statusText, {
     },
     "daemon-unavailable": {
       title: "接続できません",
-      detail:
-        "情報を確認できませんでした。作業内容が失われたという意味ではありません。",
+      detail: "情報を確認できませんでした。作業内容が失われたとは限りません。",
     },
     "host-read-only": {
       title: "現在、ワークスペースを変更できません",
-      detail: "接続は正常ですが、ワークスペースの編集は利用できません。",
+      detail: "接続は正常ですが、ワークスペースは編集できません。",
     },
   },
   interrupted: "サーバーとの接続が切れています",
   interruptedDetail: (at) =>
     `自動で再接続しています。${at ? `${at}に確認した情報を表示しています。` : "最後に確認した情報を表示しています。"}下書きと読んでいた位置は残り、送信は接続が戻るまで待ちます。`,
-  alsoReadOnly: "ワークスペースの編集も利用できません。",
+  alsoReadOnly: "ワークスペースの編集もできません。",
   lastConfirmed: "最後に確認した情報を表示しています。",
   connect: "接続",
   retry: "再試行",
   quotasShort: "割り当てがディスクを超過",
   quotasTitle: "割り当ての合計がサーバーのディスク容量を超えています",
-  quotasMeta: (limits, disk) => `割り当て ${limits} · ディスク ${disk}`,
+  quotasMeta: (limits, disk) => `割り当て${limits} · ディスク${disk}`,
   quotasBody:
     "全員が割り当てを使い切ろうとすると、その前にディスクがいっぱいになります。そうなると、誰も保存できなくなります。",
   diskPlace: "サーバー › ディスク容量",
@@ -75,7 +74,7 @@ export default locale("ja", statusText, {
     unknown: "状態不明",
     doneShort: "完了",
     workingShort: "作業中",
-    waitingShort: "待機中",
+    waitingShort: "返答待ち",
   },
   wait: {
     for: (what) => `待っているもの：${what}`,
@@ -101,7 +100,7 @@ export default locale("ja", statusText, {
     turnError: "ターンがエラーで終了しました",
     workerFailed: "ワーカーが失敗しました",
     newReply: "新しい返信",
-    readReply: "既読 · 返信待ち",
+    readReply: "既読 · 返答待ち",
     raised: "自分で「あなたの番」に移しました",
     asks: "質問があります",
     crashed: "Piがクラッシュしました",

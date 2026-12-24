@@ -84,7 +84,7 @@ export default locale("ja", navigationText, {
   restoring: "再表示しています…",
   restore: "再表示",
   modelUnknown: "モデル不明",
-  modelSummary: (model, thinking) => `${model} · 思考 ${thinking}`,
+  modelSummary: (model, thinking) => `${model} · 思考：${thinking}`,
   thinkingFallback: "エージェント",
   openWorkspace: "ワークスペースを開く",
   details: "詳細",

@@ -41,7 +41,7 @@ export default locale("ja", contextViewText, {
     turn_running:
       "エージェントは作業中のため、圧縮しませんでした。メッセージを待っているときに圧縮できます。",
     compacting: "エージェントはすでに会話を圧縮しています。",
-    cancelled: "圧縮を中断しました。会話に変更はありません。",
+    cancelled: "圧縮を停止しました。会話に変更はありません。",
     compaction_failed:
       "圧縮できませんでした。会話に変更はありません。もう一度試せます。",
     unavailable:
@@ -54,7 +54,7 @@ export default locale("ja", contextViewText, {
   where: "容量の使い道",
   show: "表示",
   all: "すべて",
-  filesOnly: (n) => `ファイルのみ ${n}`,
+  filesOnly: (n) => `ファイルのみ（${n}）`,
   filesNote:
     "この会話でエージェントが読み取ったか変更したファイルです。エージェントがスクリプトで書き込んだファイルは、変更済みとして表示されません。",
   seen: "全文がエージェントに見えるもの",
@@ -73,7 +73,7 @@ export default locale("ja", contextViewText, {
     from
       ? `${at(from)}以降の自分のメッセージ、エージェントの返信と思考`
       : "自分のメッセージ、エージェントの返信と思考",
-  system: "エージェントの指示とツール",
+  system: "エージェントへの指示とツール",
   systemMeta: "AGENTS.md、スキル、ツールの説明（常に含まれます）",
   summary: "以前のメッセージの要約",
   summaryMeta: (m, before) =>

@@ -31,7 +31,7 @@ export default locale("ja", conversationHandoffText, {
   handoff_workers_full:
     "ワーカーの引き継ぎが多すぎるため、ワーカーを移せませんでした。ここで続けてください。",
   handoff_wake_pending:
-    "以前に予約した再開が、すでに実行されたか確認できませんでした。完了を待つか取り消してから、切り替えてください。",
+    "以前の再開予定が、この会話ですでに実行された可能性があります。完了を待つかキャンセルしてから、切り替えてください。",
   handoff_work_unknown:
     "進行中の作業を確認できませんでした。ここで続けるか、あとでもう一度お試しください。",
   handoff_model_unavailable:
@@ -42,7 +42,7 @@ export default locale("ja", conversationHandoffText, {
   handoff_stale: "この提案はすでに古くなっています。ここで続けてください。",
   handoff_unavailable: "この会話では引き継ぎを利用できません。",
   handoff_in_progress:
-    "別のタブがすでに続きの会話を開いています。お待ちください。最初のメッセージは再送信しないでください。",
+    "別のタブがすでに続きの会話を開いています。そのまま待ってください。最初のメッセージは再送信しないでください。",
   unknown:
     "切り替えできたか確認できませんでした。続ける前に、会話の状態を確認してください。",
 });

@@ -33,7 +33,7 @@ The product's words were checked against the Japanese texts of VS Code, GitLab, 
 | Sign in / sign out / account / identity | サインイン / サインアウト / アカウント / ID情報 | Git identity: Gitの作成者情報. Username: ユーザー名. Passkey: パスキー. |
 | Server / host / connection / device | サーバー / ホスト / 接続 / デバイス | Connect a service: 連携する or 接続する; a disconnected line: 切断. This device: このデバイス. |
 | Own machine | 自分のコンピューター | The person's own computer reached over SSH, never the server. |
-| Storage / quota / limit / disk | ストレージ / 割り当て / 上限 / ディスク | Memory: メモリ. Cache: キャッシュ. Free space (noun): 空き容量. |
+| Storage / quota / limit / disk | ストレージ / 割り当て / 上限 / ディスク | A provider's usage allowance: 使用枠. Memory: メモリ. Cache: キャッシュ. Free space (noun): 空き容量. |
 | Browser / server browser / terminal / editor | ブラウザ / サーバーブラウザ / ターミナル / エディター | Shell: シェル. The server browser runs on the server and the agent can use it. |
 | Link / invite / share | リンク / 招待 / 共有 | Public link: 公開リンク. A share as a thing: 共有. |
 | Owner / participant / guest / administrator | 所有者 / 参加者 / ゲスト / 管理者 | Server operator: サーバーの運用担当者. User or person: ユーザー. |
@@ -72,14 +72,14 @@ The product's words were checked against the Japanese texts of VS Code, GitLab, 
 
 - Sentences are です・ます and end in 。, also in descriptions of a setting. Address the reader without あなた: leave the subject out, or write 自分の for what is theirs. 自分 points to the subject of its sentence, so where the agent, Habitat, an administrator or another person is the subject, the reader is あなた: エージェントは、あなたのユーザーとして動きます (自分の would be the agent's own). A cost says あなたに請求されます. あなたの番 is a fixed name.
 - Buttons, menu items, headings and labels are short noun or verb forms without 。: 送信, 名前を変更, ゴミ箱を空にする. Not してください or する where the noun is enough (保存, not 保存する). A button that stops, deletes or restores something names it: ワークスペースを削除.
-- A question before an action asks plainly: 「…を削除しますか？」. Requests are …してください. Avoid …していただく, …させていただきます, お…ください and ございます.
+- A question before an action asks plainly: 「…を削除しますか？」. Requests are …してください. Avoid …していただく, …させていただきます and ございます. お…ください only in the set phrases もう一度お試しください and お待ちください.
 - `…できません` for a limitation, `…できませんでした` when an attempt failed, `…しています…` or `…中` for ongoing work, `…はありません` or `まだ…ありません` for an empty state. Prefer the active する/します to されます when the agent or the person is the one who acts, and say who: エージェントが, 所有者が, このサーバーのユーザー全員が.
 - Who can see, who can act, under whose account and what cannot be undone is said exactly as in the original. 削除 is not 非表示, 外す is not 削除, and できなくなります is not できない場合があります.
 - Keep names of settings and sections exactly as in `settingsIndex.ts` and quote them in 「」 inside a sentence. A path in the interface: 「設定 › 外観」.
 - A name of a setting must not read as a command: エージェントが提供するファイル, not ファイルを提供.
 - Avoid chains of の and of katakana nouns: add a particle or a verb. Katakana compounds are written together without ・ or a space (サーバーブラウザ, コンテキストウィンドウ); in a narrow label prefer the shorter word.
 - 〜的な, 〜において, 〜することができます, 〜を行います and 〜に関して usually shorten: 〜で, 〜できます, 〜します, 〜の.
-- Counts: 件 for messages, conversations, notices and results; 個 for files, workspaces, worktrees and skills; 人 for people; 台 for devices and machines; 回 for times; 日, 時間, 分, 秒 for durations.
+- Counts: 件 for messages, conversations, notices, results, workers and processes; 個 for files, workspaces, worktrees and skills; 人 for people; 台 for devices and machines; 回 for times; 日, 時間, 分, 秒 for durations.
 - Common words in kana: ください, すべて, できる, ため, とき, こと, もの, まで, ほか, さらに, すでに, まだ, もう一度, および, または. In kanji: 後で → あとで, 出来る → できる, 無い → ない, 下さい → ください, 全て → すべて, 既に → すでに, 我々 is not used.
 
 ## Characters and punctuation

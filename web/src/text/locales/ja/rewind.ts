@@ -11,7 +11,7 @@ export default locale("ja", rewindText, {
   menuItemDesc: "会話、ファイル、またはその両方",
   sheetLabel: "ここに戻る",
   title: (time) =>
-    time ? `${time}の自分のメッセージの前に戻る` : "自分のメッセージの前に戻る",
+    time ? `${time}に送ったメッセージの前に戻る` : "自分のメッセージの前に戻る",
   close: "閉じる",
   conversation: "会話",
   files: "ファイル",
@@ -20,7 +20,7 @@ export default locale("ja", rewindText, {
   aside: (own, rep) =>
     own + rep
       ? `${messages(own)}と${replies(rep)}は「以前の続き」として残ります`
-      : "外れるメッセージはありません",
+      : "「以前の続き」に移るメッセージはありません",
   continues: "そのまま続きます",
   restoring: (n) => `${files(n)}を復元`,
   staying: (n) => `${files(n)}はそのまま`,
@@ -30,7 +30,7 @@ export default locale("ja", rewindText, {
   readFailed: "詳細を読み取れませんでした。会話を戻すことはできます。",
   commandsStay: "コマンドだけで変更されたファイルは、そのまま残ります。",
   restoreWarning:
-    "これらのファイルにあとから加えた変更は、自分で加えたものも含めてすべて置き換えられます。復元を元に戻せるように、現在の内容を先に保存します。",
+    "これらのファイルにあとから加えた変更は、自分で加えたものも含めてすべて上書きされます。復元を元に戻せるように、現在の内容を先に保存します。",
   showFiles: "ファイルを表示",
   hideFiles: "ファイルを隠す",
   created: "新規",
@@ -56,7 +56,7 @@ export default locale("ja", rewindText, {
   agentDoesNotSee: "エージェントにはこの続きは見えません。",
   filesReturn:
     "この続きでのファイルの変更は取り消されています。ここから続けると、変更も戻ります。",
-  canContinue: "ここから続けることができます。",
+  canContinue: "ここから続けられます。",
   branchLoading: "続きを読み取っています…",
   branchFailed: "続きを読み取れませんでした。",
   branchEmpty: "この続きにはメッセージがありませんでした。",
@@ -65,7 +65,7 @@ export default locale("ja", rewindText, {
   alsoFiles: "この続きのファイルも復元",
   alsoFilesHint: "ファイルは、前回の復元の直前に保存した状態に戻ります",
   filesRestored: (n, time) =>
-    `${files(n)}を${time ? `${time}の自分のメッセージの前の状態に` : ""}復元しました。`,
+    `${files(n)}を${time ? `${time}に送ったメッセージの前の状態に` : ""}復元しました。`,
   conversationContinues:
     "会話はそのまま続きます。復元したことはエージェントに伝えました。",
   undo: "復元を元に戻す",
@@ -76,7 +76,7 @@ export default locale("ja", rewindText, {
     turn_running: "エージェントが作業を始めました。もう一度選んでください。",
     queued:
       "エージェントのキューにメッセージがあります。エージェントが受け取るまで待つか、先にキャンセルしてください。",
-    busy: "前に戻る操作がまだ終わっていません。",
+    busy: "前回の戻る操作がまだ終わっていません。",
     no_checkpoint: "このメッセージの時点のファイルのコピーがありません。",
     not_switchable: "この続きには戻れません。",
     already_undone: "復元はすでに元に戻しています。",

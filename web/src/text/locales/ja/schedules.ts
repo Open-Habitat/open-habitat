@@ -76,8 +76,8 @@ export default locale("ja", schedulesText, {
     first ? `実行はまだありません。初回は${first}` : "実行はまだありません",
   runsCount: (n) => `${n}回`,
   runsRunning: (head, previous) =>
-    `${head} · 現在実行中${previous ? `、前回 ${previous}` : ""}`,
-  runsLatest: (head, latest) => `${head} · 最新 ${latest}`,
+    `${head} · 現在実行中${previous ? `、前回：${previous}` : ""}`,
+  runsLatest: (head, latest) => `${head} · 最新：${latest}`,
   state: {
     running: "実行中",
     done: "完了",
@@ -194,7 +194,7 @@ export default locale("ja", schedulesText, {
   closeModel: "モデルの選択を閉じる",
   modelLoading: "モデルを読み込んでいます…",
   noEligibleModel:
-    "AI設定で、スケジュール実行に対応したモデルを接続してください。",
+    "「AI設定」で、スケジュール実行に対応したモデルを接続してください。",
   aiSettings: "AI設定を開く",
   chatOnly: "チャットのみ",
   defaultUnknown: "既定のモデルを特定できませんでした",

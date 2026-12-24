@@ -11,8 +11,7 @@ export default locale("ja", restartNoticeText, {
     awaiting: "返答待ち",
     stalled: "停滞（Taskfleetの判定）",
   },
-  roundReported: (n) =>
-    `ラウンド${n}を報告し、メインエージェントを待っています`,
+  roundReported: (n) => `ラウンド${n}を報告し、親エージェントを待っています`,
   turnCut: "エージェントの途中の作業は中断されました。",
   cutOff: (n) => `同時に、バックグラウンド処理${n}件が中断されました。`,
   nothingCut: "中断された作業はありません。",

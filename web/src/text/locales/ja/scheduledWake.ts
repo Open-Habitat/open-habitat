@@ -5,7 +5,7 @@ export default locale("ja", scheduledWakeText, {
   weekdays: ["日", "月", "火", "水", "木", "金", "土"],
   full: (weekday, date, time) => `${date}（${weekday}）${time}`,
   waitsWake: (at) => `${at}の再開を待っています`,
-  bar: (at) => `再開予定 ${at}`,
+  bar: (at) => `再開予定：${at}`,
   setByAgent: "エージェントが設定",
   title: "再開予定",
   close: "再開予定を閉じる",

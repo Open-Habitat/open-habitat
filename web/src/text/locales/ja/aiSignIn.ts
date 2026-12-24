@@ -29,7 +29,7 @@ export default locale("ja", aiSignInText, {
     "google-ai-ultra": {
       title: "Googleのサインインの有効期限が切れました",
       cause:
-        "GoogleがAI Ultraプランのサインインを受け付けなくなりました（Googleは7日後にサインインを終了します）。サーバー側では更新できません。",
+        "GoogleがAI Ultraプランのサインインを受け付けなくなりました（Googleは7日でサインインを無効にします）。サーバー側では更新できません。",
       short:
         "もう一度サインインするまで、Geminiプランの会話には返信がありません。",
       fix: "もう一度サインイン",

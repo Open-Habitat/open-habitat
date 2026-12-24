@@ -63,7 +63,7 @@ export default locale("ja", onboardingSettingsText, {
   signIn: "サインイン",
   newStep: "AIアカウントの前の新しいステップ",
   personSees: "ユーザーに表示される内容：",
-  repoMode: "リポジトリの始め方",
+  repoMode: "リポジトリの用意",
   defaultRepos: "既定のリポジトリ：",
   private: "非公開",
   removeRepo: (name) => `${name}を既定のリポジトリから外す`,
@@ -91,7 +91,7 @@ export default locale("ja", onboardingSettingsText, {
   noneReady: "まだ追加していない連携のうち、使える状態のものはありません。",
   add: "追加",
   way: "方法",
-  aiWay: "AIアカウントの方法",
+  aiWay: "AIアカウントの設定方法",
   wayDefault: "既定",
   waySiteKey: "サイトのキー",
   defaultFor: "新しいユーザーの既定",
@@ -145,7 +145,7 @@ export default locale("ja", onboardingSettingsText, {
     `サイトがリポジトリ${n}個をあらかじめ選択しています。選択は解除できます。`,
   siteFetchesShort: "サイトが取得",
   previewOnlyDefaults:
-    "プレビューに表示されるのは、サイトの既定のリポジトリだけです。実際の画面では自分のリポジトリも表示され、アクセス権のない既定のリポジトリは表示されません。",
+    "プレビューに表示されるのは、サイトの既定のリポジトリだけです。ユーザーの実際の画面にはそのユーザー自身のリポジトリも表示され、アクセス権のない既定のリポジトリは表示されません。",
   continue: "続ける",
   connectOwn: (name) =>
     `エージェントに${name}のデータを使わせる場合は、自分の${name}アカウントを接続してください。`,
@@ -204,7 +204,7 @@ export default locale("ja", onboardingSettingsText, {
       "サイトのルールを読み込めないため、AIサービスは一時停止しています。",
     onboarding_world_conflict:
       "このサービスは、このサーバーで使うモデルの範囲に含まれていません。「サーバー」の設定を確認し、範囲内のサービスを選んでください。",
-    admin_required: "自分の管理者権限が削除されています。",
+    admin_required: "管理者権限が取り消されています。",
     csrf_denied:
       "サインインが無効になりました。ページを再読み込みしてください。",
     origin_denied:

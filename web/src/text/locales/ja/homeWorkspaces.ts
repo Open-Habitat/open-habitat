@@ -25,7 +25,7 @@ export default locale("ja", homeWorkspacesText, {
   changes: (n) => `変更${n}件`,
   worktreeBranch: "ワークツリーのエージェント、ブランチ：",
   archiving: "アーカイブしています。",
-  archiveUnavailable: "アーカイブは利用できません。",
+  archiveUnavailable: "アーカイブできません。",
   title: "ワークスペース",
   summary: (workspaces, waiting, working) =>
     `ワークスペース${workspaces}個 · ${waiting}件が返答待ち · ${working}件が実行中`,

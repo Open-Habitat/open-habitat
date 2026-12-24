@@ -75,7 +75,7 @@ export default locale("ja", gitStatusText, {
   incomingNote: (readAt) =>
     `未取り込みのコミットは、最後にフェッチした時点の情報です。${readAt ? `状態は${readAt}に読み取りました。` : ""}`,
   fetchTitle:
-    "自分のユーザーでgit fetchを実行します。ブランチもファイルも変更しません。",
+    "自分のユーザーとしてgit fetchを実行します。ブランチもファイルも変更しません。",
   fetching: "更新しています…",
   fetch: "状態を更新",
   fetchNote:

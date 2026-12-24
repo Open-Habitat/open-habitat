@@ -32,7 +32,7 @@ export default locale("ja", processTrayText, {
     "中断したプロセスのことは、次のメッセージと一緒にエージェントに伝わります。",
   workerRuns: (ids) =>
     `ワーカーの実行：${ids}。待機を停止しても、これらの実行は止まりません。`,
-  pauseFollow: "追従を停止",
+  pauseFollow: "追従を一時停止",
   follow: "末尾に追従",
   paused:
     "追従を一時停止しています。プロセスは続いています。再開すると最新の出力を取得します。",
@@ -42,7 +42,7 @@ export default locale("ja", processTrayText, {
     "残っている出力の末尾を表示しています。それより前の行数は不明です。",
   omitted: (n) => `これより前の${n}行は表示していません。`,
   tail: "残っている出力の末尾です。",
-  retentionRestarted: "ログの保存は途中から新しく始まっています。",
+  retentionRestarted: "ログの保存は途中で最初からやり直されています。",
   retentionUnknown: "以前のログが保存されていたかどうかは不明です。",
   output: "プロセスの出力",
   loading: "出力を読み込んでいます…",
