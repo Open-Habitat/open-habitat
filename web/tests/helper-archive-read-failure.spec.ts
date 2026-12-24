@@ -69,14 +69,16 @@ test("a failed helper read asks only when helpers may exist", async ({
   const rail = page.getByRole("navigation").getByTestId(`agent-item-${id}`);
   const archive = rail.getByTestId("rail-archive-conversation");
   await expect(archive).toBeEnabled({ timeout: 25000 });
-  let writes = 0;
+  const writes: ("archive" | "restore")[] = [];
   page.on("request", (request) => {
     if (
-      request.method() === "POST" &&
-      request.url().endsWith("/api/v1/workspaces") &&
-      request.postDataJSON()?.action === "conversation_archive"
+      request.method() !== "POST" ||
+      !request.url().endsWith("/api/v1/workspaces")
     )
-      writes++;
+      return;
+    const body = request.postDataJSON();
+    if (body?.action === "conversation_archive")
+      writes.push(body.archived ? "archive" : "restore");
   });
 
   // The fake Pi's history is still being written for a moment after the turn
@@ -85,22 +87,37 @@ test("a failed helper read asks only when helpers may exist", async ({
   await page.waitForTimeout(500);
   const notice = page.getByTestId("archive-notice");
   const detail = notice.getByTestId("archive-notice-detail");
-  const archiveOnce = async (expectedWrites: number) => {
+  const sent: typeof writes = [];
+  const archiveOnce = async () => {
     const read = page.waitForResponse((r) => r.url().includes("/spinoffs"));
     await archive.click();
     await expect(rail).toHaveCount(0);
     await expect(notice).toBeVisible();
+    // The page has left the conversation, and its composer with it.
+    await expect(page.getByTestId("message-input")).toHaveCount(0);
     await read;
-    await expect.poll(() => writes).toBe(expectedWrites);
+    sent.push("archive");
+    await expect.poll(() => writes).toEqual(sent);
+  };
+  // The row is back with the click, but the restore is sent only once the
+  // archive before it is answered, and the page returns to the conversation
+  // only once the restore is. A next round begun before either would count
+  // one write too few, or be carried into the archived conversation, where
+  // the notice is not shown.
+  const restoreOnce = async () => {
+    await page.getByTestId("restore-notice").click();
+    await expect(archive).toBeEnabled({ timeout: 25000 });
+    sent.push("restore");
+    await expect.poll(() => writes).toEqual(sent);
+    await expect(page.getByTestId("message-input")).toBeVisible();
   };
 
   // Helpers, and a read that could not reach every record: they are named,
   // and the notice waits for × rather than closing.
-  await archiveOnce(1);
+  await archiveOnce();
   await expect(detail).toHaveCount(1);
   await expect(detail).toContainText("reviewer");
-  await page.getByTestId("restore-notice").click();
-  await expect(archive).toBeEnabled({ timeout: 25000 });
+  await restoreOnce();
 
   // No helpers, and the read fails outright or reads only part: the
   // conversation archives the ordinary way and the notice has nothing to add.
@@ -109,11 +126,17 @@ test("a failed helper read asks only when helpers may exist", async ({
     { availability: "partial", runs: [] },
   ] as Reply[]) {
     reply = failed;
-    await archiveOnce(writes + 1);
+    await archiveOnce();
     await expect(detail).toHaveCount(0);
-    await page.getByTestId("restore-notice").click();
-    await expect(archive).toBeEnabled({ timeout: 25000 });
+    await restoreOnce();
   }
-  // Three archives and three restores.
-  expect(writes).toBe(6);
+  // Three archives and three restores, each sent once.
+  expect(writes).toEqual([
+    "archive",
+    "restore",
+    "archive",
+    "restore",
+    "archive",
+    "restore",
+  ]);
 });
