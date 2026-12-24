@@ -112,6 +112,10 @@
   text-wrap-style: balance;
 }
 
+:root:lang(zh) :is(h1, h2, h3) {
+  letter-spacing: normal; /* Latin titles are drawn tighter; Han are not. */
+}
+
 /* The browser's own "smaller" takes Han below a readable size; a component
    that sets a size of its own still wins. */
 :where(:root:lang(zh) small) {
