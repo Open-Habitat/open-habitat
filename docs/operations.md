@@ -1123,13 +1123,30 @@ them. `himalaya` and `curl` run as the person, so an agent that already knows a
 command, or reads those files, is not blocked. Microsoft 365, Google and
 Dropbox are not affected.
 
-`public_links` also covers links people have already sent. At zero, and once a
-shorter maximum chosen on the Rules page has run out for a link, whoever opens
-it reads that public links are paused. Nothing is deleted: the owner sees the
-pause, can still withdraw the link, and it works again when the rule allows, to
-the end date the owner chose. A maximum declared in `site.json` limits only new
-and renewed links. Sharing with named people on the server is another setting
-(`views.internal_sharing`); neither turns the other off.
+`public_links` also covers links people have already sent. At zero, public
+links are paused and whoever opens a still-current link reads why. Under a
+positive limit, a link expires at the earlier of the owner's chosen end and
+the current maximum counted from the start of the publication (from address
+creation if an old record has no start). The same rule applies whether the
+maximum is set on the Rules page or in `site.json`, including through
+`views.link_max_days`. An expired link no longer opens publicly. The owner sees
+if the server's maximum ended it and can withdraw it or publish it again at
+the same address. Raising the maximum can reopen a link only within its
+original term and only if it was not withdrawn. Sharing with named people on
+the server is another setting (`views.internal_sharing`); neither turns the
+other off.
+
+An upgrade from a release that capped only new and renewed links under
+`site.json` can close existing public links immediately. Under a positive
+configured maximum, `host plan` and the plan in `host upgrade` report
+`public_links_past_site_limit` when it can be read from the gateway's address
+store. This count is a snapshot of recorded publications beyond that maximum
+but still within the owner's chosen term, not a check of files in people's
+homes. It contains no addresses or owner information. `host plan` uses the
+proposed declaration; `host upgrade` uses the installed rule (or the gateway
+setting on older installations). A missing count means no applicable declared
+limit or no observation (for example, when resuming an upgrade without a new
+plan), not zero.
 
 With the `multiplayer` key configured, `shared_conversations` takes `"full"`,
 `"talk"` or `"off"`. Under `"talk"` invited people read and write, but full
