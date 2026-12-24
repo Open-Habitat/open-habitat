@@ -282,6 +282,7 @@ A label alone does not establish that a control is available to this person.
 - [text/waitReminder.ts](text--waitReminder.ts.md)
 - [text/webSearch.tsx](text--webSearch.tsx.md)
 - [text/workSentence.ts](text--workSentence.ts.md)
+- [text/workerRefusal.ts](text--workerRefusal.ts.md)
 - [text/workerRequests.ts](text--workerRequests.ts.md)
 - [text/workerTerminal.ts](text--workerTerminal.ts.md)
 - [text/workingProgress.ts](text--workingProgress.ts.md)

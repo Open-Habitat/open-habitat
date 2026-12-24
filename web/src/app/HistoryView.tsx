@@ -108,6 +108,7 @@ import { providerLimitResetDescription } from "./providerLimitReset";
 import { ChooseRewindContext, RewindEntryRow } from "./rewindView";
 import { ScheduleChangeLine, ScheduledRunLine } from "./ScheduleLines";
 import { SpinoffProvider } from "./SpinoffConversation";
+import { useWorkerRefusalRows } from "./WorkerRefusalRows";
 import { useStoragePressure } from "./StoragePressure";
 import { SearchJumpBand, useJumpToHit, useSearchJump } from "./searchJump";
 import { latestSettings } from "./sessionSettings";
@@ -2564,6 +2565,7 @@ function HistoryViewContent({
   });
   const state =
     agent.history !== "readable" ? "error" : (window?.state ?? "loading");
+  const workerRefusalRows = useWorkerRefusalRows(agent.agent_id);
   const timeline = timelineItems(
     entries,
     onLogin,
@@ -2789,7 +2791,7 @@ function HistoryViewContent({
                       : "loading"
                     : state
               }
-              items={timeline}
+              items={[...timeline, ...workerRefusalRows]}
               recap={
                 recapAfter
                   ? {

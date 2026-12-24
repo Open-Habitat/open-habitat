@@ -77,6 +77,7 @@ export type IconName =
   | "shield"
   | "shieldAsk"
   | "slash"
+  | "blocked"
   | "at"
   | "file"
   | "steer"
@@ -341,6 +342,12 @@ export function Icon({
     ),
     up: <path d="M12 20V4m-6 6 6-6 6 6" />,
     slash: <path d="M15 4 9 20" />,
+    blocked: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="m6 18 12-12" />
+      </>
+    ),
     at: (
       <>
         <circle cx="12" cy="12" r="3.5" />

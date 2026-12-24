@@ -273,6 +273,7 @@ import { replyExcerpt, replyText } from "./replyExcerpt";
 import { useRest } from "./rest";
 import { RewindProvider, useRewind } from "./rewindView";
 import { SpinoffProvider } from "./SpinoffConversation";
+import { useWorkerRefusalRows } from "./WorkerRefusalRows";
 import { StartPageRead } from "./StartPageRead";
 import { useStoragePressure } from "./StoragePressure";
 import {
@@ -3312,6 +3313,18 @@ function BrowserConversationContent({
     creation &&
     (creationBlock(creation) ||
       (modelBlocked ? txt.chooseOtherModel : undefined));
+  const workerRefusalRows = useWorkerRefusalRows(
+    id,
+    csrf &&
+      !notStarted &&
+      !offline &&
+      !keeps &&
+      !outbox.length &&
+      !tellBlocked &&
+      !replyNow?.question
+      ? (text) => tell(text, undefined, undefined, "follow_up")
+      : undefined,
+  );
   const composer: Omit<ComponentProps<typeof Composer>, "value"> = creating &&
   creation
     ? {
@@ -4225,6 +4238,7 @@ function BrowserConversationContent({
                               ),
                             )
                           : timeline),
+                        ...workerRefusalRows,
                         ...takeBackOffers.offers.map((offer) => ({
                           id: `take-back:${offer.take.subject}`,
                           kind: "question" as const,

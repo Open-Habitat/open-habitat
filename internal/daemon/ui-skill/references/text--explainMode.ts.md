@@ -113,6 +113,7 @@ const fi = {
     checking: "Agentti käsittelee pyyntöä",
     answer: "Odottaa vastaustasi",
     reported: "Avustajan uusi kierrosraportti",
+    refused: "Avustajan kierros ei käynnistynyt",
     waited: "Kehä: agentti odottaa workeria",
     gone: "Työn jäljet poistettu",
   },
@@ -1802,6 +1803,15 @@ const fi = {
       lead: "Avaa avustajan keskustelun luettavaksi. Rivillä näkyvät tehtävä, kierrokset ja viimeisin raportti.",
       know: "Kirjoita avustajalle pääagentin kautta. Raportin avaaminen kuittaa sen nähdyksi, ei yhdistä työtä.",
     },
+    V59: {
+      name: "Vastaa mallivalinnalla",
+      lead: "Lähettää agentille mallivalintasi vain tähän tehtävään. Oletukset eivät muutu.",
+      know: "Uusi työagentti ei jatka avustajan omaa keskustelua eikä muuta sen raporttia.",
+    },
+    V60: {
+      name: "Katso syy keskustelussa",
+      lead: "Yliviivattu rengas kertoo, ettei avustajan seuraava kierros käynnistynyt. Painike vie keskustelussa näkyvään syyhyn.",
+    },
     V17: {
       name: "Avaa tuotos",
       lead: "Avaa näkymän tai tiedoston keskustelun viereen. Uusi painallus sulkee sen.",
@@ -3301,6 +3311,7 @@ export const explainModeText = catalog(
       checking: "Agent handling the request",
       answer: "Waiting for your answer",
       reported: "A helper's new round report",
+      refused: "A helper's round didn't start",
       waited: "Outer ring: agent waiting for the worker",
       gone: "Work cleaned up",
     },
@@ -4986,6 +4997,15 @@ export const explainModeText = catalog(
         name: "Helper",
         lead: "Opens the helper's conversation to read. The row shows its task, rounds and latest report.",
         know: "Write to helpers through the main agent. Opening a report marks it as seen, without landing the work.",
+      },
+      V59: {
+        name: "Reply with a model",
+        lead: "Sends your model choice to the agent for this task only. Defaults stay as they are.",
+        know: "A new worker doesn't resume the helper's conversation or change its report.",
+      },
+      V60: {
+        name: "See why in the conversation",
+        lead: "A crossed-out ring means the helper's next round didn't start. This button takes you to the reason in the conversation.",
       },
       V17: {
         name: "Open item",

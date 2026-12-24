@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fixture from "../../../contracts/v1/examples/spinoffs.json";
 import { parseSpinoffs, splitBrief } from "./spinoffs";
+import { blockedHelperRefusal, chatOnlyRefusals } from "./workerRefusals";
 
 describe("native spinoff wire boundary", () => {
   it("keeps a rejected create and a past helper refusal separate from worker rows", () => {
@@ -19,6 +20,31 @@ describe("native spinoff wire boundary", () => {
     expect(parsed.runs.some((run) => run.run_id === create.run_id)).toBe(false);
     expect(parsed.model_refusals).toEqual([create, helper]);
     expect(parsed.model_refusals?.[1].model_refusal).toBeUndefined();
+  });
+
+  it("keeps one row per native run and round, even when the retry time changes", () => {
+    const create = fixture.model_refusals[0];
+    const fact = create.model_refusal;
+    const history = { ...fact, launch: { kind: "resume", round: 2 } };
+    const current = { ...history, at: "2026-12-24T03:00:00Z" };
+    const run = fixture.runs[0].run_id;
+    const helper = {
+      run_id: run,
+      title: "Helper",
+      model_refusal_history: [history],
+    };
+    const old = chatOnlyRefusals(
+      parseSpinoffs({ ...fixture, model_refusals: [create, helper] }),
+    );
+    const data = parseSpinoffs({
+      ...fixture,
+      model_refusals: [create, { ...helper, model_refusal: current }],
+    });
+    const rows = chatOnlyRefusals(data);
+    expect(rows.map((row) => row.id)).toEqual(old.map((row) => row.id));
+    expect(rows[1]).toMatchObject({ refusal: current, current: true });
+    expect(blockedHelperRefusal(data, run)).toBe(rows[1].id);
+    expect(old[1].current).toBe(false);
   });
 
   it.each([

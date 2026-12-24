@@ -5,6 +5,9 @@
   justify-content: center;
   line-height: 0;
 }
+.ah-worker-mark[data-kind="refused"] {
+  color: var(--ah-warn-ink);
+}
 .ah-worker-legend {
   width: 100%;
   border-collapse: collapse;

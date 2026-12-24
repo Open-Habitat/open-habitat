@@ -18,9 +18,11 @@ import {
   type RequestPhase,
   unfinished,
 } from "../app/workerRequests";
+import { blockedHelperRefusal } from "../app/workerRefusals";
 import { checksWord, prName, workClause } from "../app/workSentence";
 import { formatDate, textNow, useText } from "../i18n";
 import { backgroundStripText } from "../text/backgroundStrip";
+import { workerRefusalText } from "../text/workerRefusal";
 import { ControlButton, LinkRow } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
 import {
@@ -815,6 +817,10 @@ export function BackgroundStrip({
   const helpRow = (i: SpinoffItem, gone = false) => {
     const r = i.run;
     const res = r.resident;
+    const refusal =
+      !gone && r.state !== "unknown" && res?.round_state === "refused"
+        ? blockedHelperRefusal(spinoffs?.data, r.run_id)
+        : undefined;
     const word = gone
       ? { text: txt.help.ended, tone: "ok" as const }
       : helperWord(i);
@@ -879,6 +885,24 @@ export function BackgroundStrip({
             </span>
           </span>
         </button>
+        {refusal && (
+          <ControlButton
+            data-testid="helper-refusal-link"
+            size="inline"
+            variant="quiet"
+            onPress={() => {
+              const row = document.getElementById(refusal);
+              if (!row) return;
+              view?.setPanel(null);
+              requestAnimationFrame(() => {
+                row.focus({ preventScroll: true });
+                row.scrollIntoView({ block: "nearest" });
+              });
+            }}
+          >
+            {textNow(workerRefusalText).seeRefusal}
+          </ControlButton>
+        )}
         {i.wait && !gone ? (
           <ControlButton
             data-testid="stop-wait"
@@ -1432,9 +1456,11 @@ function HelperMark({ item }: { item: SpinoffItem }) {
           ? "unknown"
           : r.round_state === "working"
             ? "working"
-            : item.unseen
-              ? "reported"
-              : "waiting_parent"
+            : r.round_state === "refused"
+              ? "refused"
+              : item.unseen
+                ? "reported"
+                : "waiting_parent"
       }
       waited={item.waited}
     />

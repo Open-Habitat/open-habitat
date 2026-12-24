@@ -1,4 +1,5 @@
 import { HabitatMark } from "./HabitatMark";
+import { Icon } from "./Icon";
 import { workerMark } from "./markState";
 import "./WorkerMark.css";
 
@@ -13,7 +14,8 @@ export type WorkerMarkKind =
   | "unmerged"
   | "checking"
   | "answer"
-  | "reported";
+  | "reported"
+  | "refused";
 
 /** A worker's state as the Open Habitat mark (markState.workerMark). State
  * and the parent's wait are independent: an idle worker can have both. */
@@ -33,7 +35,11 @@ export function WorkerMark({
       data-waited={waited || undefined}
       aria-hidden="true"
     >
-      <HabitatMark state={workerMark(kind, waited)} size={size} />
+      {kind === "refused" ? (
+        <Icon name="blocked" width={size} height={size} />
+      ) : (
+        <HabitatMark state={workerMark(kind, waited)} size={size} />
+      )}
     </span>
   );
 }

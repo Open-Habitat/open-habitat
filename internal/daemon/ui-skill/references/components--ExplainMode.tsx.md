@@ -72,6 +72,7 @@ const workerKinds: WorkerMarkKind[] = [
   "checking",
   "answer",
   "reported",
+  "refused",
 ];
 function WorkerLegend() {
   const t = useText(explainModeText).workerLegend;
