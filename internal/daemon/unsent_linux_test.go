@@ -185,6 +185,11 @@ func (h *heldHarness) deliveredInOrder(c *ConversationController, id string) {
 	if strings.Join(got, "|") != "Jono yksi|Jono kaksi|Uusi" {
 		h.t.Fatalf("prompts %q", h.prompts())
 	}
+	// None also went through Pi's queue.
+	all := strings.Join(h.userTexts(id), "|")
+	if !strings.HasSuffix(all, "Jono yksi|Jono kaksi|Uusi") || strings.Count(all, "Jono") != 2 || strings.Count(all, "Uusi") != 1 {
+		h.t.Fatalf("history %q", all)
+	}
 }
 
 // History decides, whatever a record says: a delivered text is not offered
@@ -353,8 +358,13 @@ func TestAPiThatEndsLeavesItsMessageInTheConversation(t *testing.T) {
 		t.Fatalf("receipt: %q", got)
 	}
 	h.setFile("prompt-exit", "")
+	h.setFile("start-delay", "1")
 	if w := h.resolve(c, id, heldA, "send"); w.Code != 200 {
 		t.Fatalf("press: %d %s", w.Code, w.Body.String())
+	}
+	// The page knows no "held" outcome in a status, and would drop it whole.
+	if _, v := h.status(c, id); v.State != "starting" || v.SendReceipt != "pending" {
+		t.Fatalf("status while the pressed message waits: %+v", v)
 	}
 	h.eventually("delivered", func() bool { return h.receipt(c, id, heldA) == "accepted" })
 }

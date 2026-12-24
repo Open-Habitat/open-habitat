@@ -141,7 +141,7 @@ func (q *queueHost) queue(c *ConversationController, id, kind, text, command str
 }
 
 // userTexts are the person's messages in native history, in order.
-func (q *queueHost) userTexts(id string) []string {
+func (q *heldHarness) userTexts(id string) []string {
 	q.t.Helper()
 	files, _ := filepath.Glob(filepath.Join(q.root, ".pi/agent/sessions/*/*_"+id+".jsonl"))
 	if len(files) == 0 {

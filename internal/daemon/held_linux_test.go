@@ -274,6 +274,7 @@ type heldStatus struct {
 	State        string `json:"state"`
 	WorkspaceID  string `json:"workspace_id"`
 	StartProblem string `json:"start_problem"`
+	SendReceipt  string `json:"send_receipt"`
 	Held         []struct {
 		CommandID string `json:"command_id"`
 		Text      string `json:"text"`

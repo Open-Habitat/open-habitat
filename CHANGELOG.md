@@ -18,6 +18,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Fixed
 
 - After an update, a message queued behind ones that were already waiting is no longer left in the queue when the agent finishes at that same moment. It starts the next turn, in its order.
+- Sending an undelivered message again while the agent starts no longer makes the page show the conversation as disconnected until the message goes out.
 
 <!-- oss-changelog:unreleased-end -->
 

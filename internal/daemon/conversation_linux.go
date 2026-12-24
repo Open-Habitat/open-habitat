@@ -1948,6 +1948,12 @@ func (c *ConversationController) observe(w http.ResponseWriter, r *http.Request,
 	if s.receipts != nil {
 		receipt = s.receipts[s.command]
 	}
+	// The latest command can wait here again (a press on an undelivered one,
+	// or one taken back from Pi's queue): its outcome is still to come, and
+	// the held list says that it waits.
+	if receipt == "held" {
+		receipt = "pending"
+	}
 	queueSteering, queueFollowUp, queueRevision := writtenTexts(c.home, s.queueSteering), writtenTexts(c.home, s.queueFollowUp), s.queueRevision
 	bash := s.bash.view()
 	events := append([]json.RawMessage{}, s.events...)
