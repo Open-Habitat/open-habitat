@@ -42,22 +42,23 @@
 ## Proof
 
 - Daemon focused tests (through `scripts/test-focused.sh --area go
-  --go-package ./internal/daemon` under `umask 077`): passed (1021.3 s),
-  including targeted new tests for joined/pending agreement, re-asking
+  --go-package ./internal/daemon` under `umask 077`): passed after rebase
+  (1012.3 s), including targeted new tests for joined/pending agreement, re-asking
   after a participant is added, combined process+worker+sharing, worker-state
   unknown with process+sharing, unreadable membership refusal, membership
   write-error and visibility-failure rollback, landed archive/restore wake
   rollback and the existing stop/commit failure path.
-- CLI focused package (`./internal/cli`): passed (52.4 s, including new parser
-  and refusal-detail tests and help arity).
+- CLI focused package (`./internal/cli`): passed after rebase (52.5 s,
+  including new parser and refusal-detail tests and help arity).
 - Contracts: `scripts/test-focused.sh --area contracts` passed (146 schemas,
   236 fixtures, 54 scenarios); generated files clean.
-- Web static/unit: `scripts/test-web-fast.sh` passed (biome, tsc, 332 files,
-  2928 tests).
+- Web static/unit: `scripts/test-web-fast.sh` passed after rebase (biome, tsc,
+  333 files, 2935 tests).
 - Browser with `OH_BROWSER_WORKERS=2`: `archive-sharing.spec.ts` 5 passed at
   1440 and 390 px in Finnish and English plus the unreadable combined case;
   regression specs `archive-workers`, `archive-processes`, `helper-archive`,
-  `archive-immediate`, `archive-restore-controls` 43 passed (4.1 min).
+  `archive-immediate`, `archive-restore-controls` 44 passed after rebase
+  (3.8 min).
   Screenshots at 1440/390 px in Finnish and English (pending and joined
   question, notice) were inspected and left under
   `~/.local/state/oh-conductor/shots/archive-names-sharing-end/`; no overflow
