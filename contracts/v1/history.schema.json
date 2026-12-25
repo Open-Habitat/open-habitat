@@ -901,7 +901,7 @@
                 "maxLength": 200
               },
               "state": {
-                "description": "round_reported: a named worker (Taskfleet resident run) reported a round and waits for its parent's next message; round and name say which.",
+                "description": "round_reported: a named worker (Taskfleet resident run) reported a round and waits for its parent's next message; round and name say which. handed_over: a handed-over worker without a successor waits for one.",
                 "enum": [
                   "merged",
                   "not_merged",
@@ -909,7 +909,8 @@
                   "cancelled",
                   "awaiting",
                   "stalled",
-                  "round_reported"
+                  "round_reported",
+                  "handed_over"
                 ]
               },
               "round": {

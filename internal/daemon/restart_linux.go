@@ -44,7 +44,7 @@ type restartRun struct {
 // The stop causes the daemon passes to Pi at launch (rest_linux.go).
 var restCauses = map[string]bool{"idle": true, "room": true, "person": true, "crash": true, "restart": true}
 
-var restartStates = map[string]bool{"merged": true, "not_merged": true, "failed": true, "cancelled": true, "awaiting": true, "stalled": true, "round_reported": true}
+var restartStates = map[string]bool{"merged": true, "not_merged": true, "failed": true, "cancelled": true, "awaiting": true, "stalled": true, "round_reported": true, "handed_over": true}
 
 func nativeRestart(e nativeEntry) (historyEntry, bool) {
 	raw := e.Raw

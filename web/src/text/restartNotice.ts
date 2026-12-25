@@ -12,6 +12,7 @@ const fi = {
     cancelled: "peruttu",
     awaiting: "odottaa sinua",
     stalled: "Taskfleetin mukaan pysähtynyt",
+    handed_over: "odottaa seuraajaa",
   },
   // A named worker (avustaja) reported a round and waits for the main agent.
   roundReported: (n: number) =>
@@ -79,6 +80,7 @@ export const restartNoticeText = catalog(
       cancelled: "canceled",
       awaiting: "waiting for you",
       stalled: "stalled, according to Taskfleet",
+      handed_over: "waiting for a successor",
     },
     roundReported: (n) => `reported round ${n} and waits for the main agent`,
     turnCut: " The work the agent had under way was cut off.",

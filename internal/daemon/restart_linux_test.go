@@ -20,10 +20,10 @@ import (
 // The person sees the catch-up's details, never its agent-facing English text
 // or the raw commands it repeats; both native entry forms are recognised.
 func TestRestartCatchUpIsPresentedFromItsDetails(t *testing.T) {
-	const run, live = "01m531x6y92ggdqcmb1exzmn00", "01m531x6y92ggdqcmb1exzmn01"
+	const run, live, handed = "01m531x6y92ggdqcmb1exzmn00", "01m531x6y92ggdqcmb1exzmn01", "01m531x6y92ggdqcmb1exzmn03"
 	body := `"customType":"oh-resume-catch-up","display":true,"content":"[Open Habitat] This conversation's Pi had stopped: taskfleet run wait ` + run + `","details":{"schema_version":1,"stopped":{"cause":"idle","at":"2026-10-26T18:20:00Z"},"interrupted_turn":true,"queue_unsaved":true,` +
 		`"processes":[{"id":"proc_8ffc","startTime":1,"name":"wait-gate-evidence"},{"id":"bad","startTime":2,"name":"x"}],` +
-		`"spinoffs":[{"run_id":"` + run + `","state":"stalled","title":"release pilot.12","summary":"Taskfleet's words","branch":"wt/pilot","ended_at":"2026-10-26T18:41:00Z"},{"run_id":"` + run + `","state":"invented","title":"x"}],` +
+		`"spinoffs":[{"run_id":"` + run + `","state":"stalled","title":"release pilot.12","summary":"Taskfleet's words","branch":"wt/pilot","ended_at":"2026-10-26T18:41:00Z"},{"run_id":"` + run + `","state":"invented","title":"x"},{"run_id":"` + handed + `","state":"handed_over","title":"Kuvien pakkaus","summary":"Pohjatyö valmis.","branch":"wt/pack","ended_at":"2026-10-26T18:42:00Z"}],` +
 		`"rearm":[{"run_id":"` + live + `","title":"gate"},"` + run + `"]}`
 	for _, e := range []nativeEntry{
 		{ID: "a", Type: "custom_message", Raw: json.RawMessage(`{"type":"custom_message",` + body + `}`)},
@@ -38,7 +38,7 @@ func TestRestartCatchUpIsPresentedFromItsDetails(t *testing.T) {
 			InterruptedTurn: true,
 			QueueUnsaved:    true,
 			Processes:       []restartProcess{{"proc_8ffc", "wait-gate-evidence"}},
-			Runs:            []restartRun{{run, "release pilot.12", "stalled", "Taskfleet's words", "2026-10-26T18:41:00Z", "wt/pilot", 0, ""}},
+			Runs:            []restartRun{{run, "release pilot.12", "stalled", "Taskfleet's words", "2026-10-26T18:41:00Z", "wt/pilot", 0, ""}, {handed, "Kuvien pakkaus", "handed_over", "Pohjatyö valmis.", "2026-10-26T18:42:00Z", "wt/pack", 0, ""}},
 			StillRunning:    []restartRun{{ID: live, Title: "gate"}, {ID: run}},
 		}
 		if a, b := mustJSON(got.Restart), mustJSON(want); a != b {

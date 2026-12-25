@@ -18,7 +18,8 @@ export type RestRunState =
   | "cancelled"
   | "awaiting"
   | "stalled"
-  | "round_reported";
+  | "round_reported"
+  | "handed_over";
 export type RestartNotice = {
   stopped?: RestStop;
   /** Habitat woke the agent itself because what it waited for ended. */
@@ -55,6 +56,7 @@ const runIcon: Record<RestRunState, IconName> = {
   awaiting: "question",
   stalled: "warning",
   round_reported: "bots",
+  handed_over: "clock",
 };
 
 /** A run's state in the card's words; a named worker's names its round. */

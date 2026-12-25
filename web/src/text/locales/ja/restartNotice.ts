@@ -10,6 +10,7 @@ export default locale("ja", restartNoticeText, {
     cancelled: "キャンセル",
     awaiting: "返答待ち",
     stalled: "停滞（Taskfleetの判定）",
+    handed_over: "後続のワーカーを待っています",
   },
   roundReported: (n) => `ラウンド${n}を報告し、親エージェントを待っています`,
   turnCut: "エージェントの途中の作業は中断されました。",

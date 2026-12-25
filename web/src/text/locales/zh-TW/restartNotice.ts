@@ -9,6 +9,7 @@ export default locale("zh-TW", restartNoticeText, {
     cancelled: "已取消",
     awaiting: "等待你回應",
     stalled: "Taskfleet回報已停滯",
+    handed_over: "等待後續工作代理",
   },
   roundReported: (n) => `已回報第${n}輪，正在等待主代理`,
   turnCut: "代理當時正在進行的工作已中斷。",

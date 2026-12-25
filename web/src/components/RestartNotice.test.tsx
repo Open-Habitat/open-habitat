@@ -13,6 +13,11 @@ const restart: RestartNotice = {
       state: "merged",
     },
     { run_id: "01m531x6y92ggdqcmb1exzmn01", title: "", state: "stalled" },
+    {
+      run_id: "01m531x6y92ggdqcmb1exzmn03",
+      title: "",
+      state: "handed_over",
+    },
   ],
   still_running: [{ run_id: "01m531x6y92ggdqcmb1exzmn02", title: "release" }],
 };
@@ -40,6 +45,9 @@ describe("restart catch-up", () => {
     // A stall is Taskfleet's verdict; an untitled run shows its id.
     expect(note.textContent).toContain(
       "01m531x6y92ggdqcmb1exzmn01: Taskfleetin mukaan pysähtynyt",
+    );
+    expect(note.textContent).toContain(
+      "01m531x6y92ggdqcmb1exzmn03: odottaa seuraajaa",
     );
     expect(note.textContent).toContain(
       "Yhä käynnissä, odotus katkesi: release",

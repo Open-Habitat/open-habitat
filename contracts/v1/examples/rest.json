@@ -31,6 +31,14 @@
         "round": 2,
         "name": "proto-example",
         "summary": "Kierros 2: kolme riffiä A:sta, suositus A1."
+      },
+      {
+        "run_id": "01m531x6y92ggdqcmb1exzmn04",
+        "title": "Kuvien pakkaus",
+        "state": "handed_over",
+        "summary": "Pohjatyö valmis, seuraaja jatkaa.",
+        "ended_at": "2026-10-26T18:42:00Z",
+        "branch": "wt/example-pack"
       }
     ],
     "still_running": [
