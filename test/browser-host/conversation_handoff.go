@@ -30,7 +30,9 @@ func syntheticHandoffOffer(args []string, home string, chooseModel bool) {
 			continue
 		}
 		script, _ := os.ReadFile(args[i])
-		if !bytes.Contains(script, []byte("open-habitat agent handoff create --current")) {
+		// The handoff guide is its own part of the launch, identified by its
+		// heading rather than a command example the guide may rewrite.
+		if !bytes.Contains(script, []byte("## Conversation handoff")) {
 			continue
 		}
 		f, err := os.CreateTemp(home, "fixture-handoff-")

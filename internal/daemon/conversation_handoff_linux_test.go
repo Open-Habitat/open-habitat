@@ -20,7 +20,7 @@ import (
 func TestHandoffLaunchGuidance(t *testing.T) {
 	home := t.TempDir()
 	workspace := "ws_example123"
-	guidance := "open-habitat agent handoff create --help"
+	guidance := "## Conversation handoff"
 	if strings.Contains(personalHandoffContext(home, workspace, false), guidance) {
 		t.Fatal("off by default")
 	}
