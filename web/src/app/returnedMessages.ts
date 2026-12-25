@@ -11,7 +11,18 @@ type ReturnedRecord = {
   before: string;
   draft: string;
   seen?: string[];
+  edited?: boolean;
+  detached?: boolean;
+  replaced?: boolean;
 };
+
+function returnedOnly(rec: ReturnedRecord, text: string) {
+  return (
+    rec.before === "" &&
+    !rec.edited &&
+    text === rec.items.map((item) => item.text).join("\n\n")
+  );
+}
 
 function readRecord(key: string): ReturnedRecord | undefined {
   if (!key) return undefined;
@@ -42,6 +53,9 @@ function readRecord(key: string): ReturnedRecord | undefined {
         Array.isArray(seen) && seen.every((x) => typeof x === "string")
           ? seen
           : [],
+      ...((v as ReturnedRecord).edited ? { edited: true } : {}),
+      ...((v as ReturnedRecord).detached ? { detached: true } : {}),
+      ...((v as ReturnedRecord).replaced ? { replaced: true } : {}),
     };
   } catch {
     return undefined;
@@ -142,6 +156,8 @@ export function useReturnedMessages({
           before: previous.before,
           draft: "",
           seen: previous.seen ?? [],
+          ...(previous.edited ? { edited: true } : {}),
+          ...(previous.replaced ? { replaced: true } : {}),
         };
       } else {
         if (previous) void discardItems(previous.items);
@@ -165,6 +181,13 @@ export function useReturnedMessages({
       const rec = recordRef.current;
       if (!rec) return;
       const now = latest.current.draftNow();
+      if (rec.detached) {
+        // A kept or outbox message given back to the field brings the same
+        // returned words back; reattach to them.
+        if (rec.items.every((item) => now.includes(item.text)))
+          save({ ...rec, detached: false, draft: now });
+        return;
+      }
       if (now === rec.draft) return;
       const kept: ReturnedItem[] = [];
       const dropped: ReturnedItem[] = [];
@@ -177,7 +200,7 @@ export function useReturnedMessages({
         save(undefined);
         return;
       }
-      save({ ...rec, items: kept, draft: now });
+      save({ ...rec, items: kept, draft: now, edited: true });
     };
     return draftSource.subscribe(check);
   }, [key, draftSource, save, discardItems]);
@@ -212,7 +235,11 @@ export function useReturnedMessages({
     }
     if (missing) {
       const before = rec.before;
-      const untouched = latest.current.draftNow() === rec.draft;
+      const untouched =
+        !rec.edited &&
+        !rec.detached &&
+        !rec.replaced &&
+        latest.current.draftNow() === rec.draft;
       save(undefined);
       if (untouched) latest.current.changeDraft(before);
       return;
@@ -227,7 +254,10 @@ export function useReturnedMessages({
     async (
       text: string,
       keepDraft: boolean,
-      proceed: (replaces?: string[]) => boolean | Promise<boolean>,
+      proceed: (
+        replaces?: string[],
+        replacesOnly?: boolean,
+      ) => boolean | Promise<boolean>,
     ): Promise<boolean> => {
       const rec = recordRef.current;
       if (
@@ -239,16 +269,47 @@ export function useReturnedMessages({
       )
         return proceed();
       const replaces = [...new Set(rec.items.map((item) => item.message_id))];
+      const only = returnedOnly(rec, text);
+      save({ ...rec, detached: true, replaced: true });
       sending.current = true;
       try {
-        return await proceed(replaces);
+        return await proceed(replaces, only);
       } finally {
         sending.current = false;
       }
     },
-    [],
+    [save],
   );
+  /** Hands the field's returned copy to a kept or outbox message: the
+   * daemon's records stay hidden until that message sends them or drops. */
+  const detachReturned = useCallback(
+    (
+      text: string,
+    ): { replaces: string[]; replacesOnly: boolean } | undefined => {
+      const rec = recordRef.current;
+      if (!rec || text !== latest.current.draftNow()) return undefined;
+      const replaces = [...new Set(rec.items.map((item) => item.message_id))];
+      const replacesOnly = returnedOnly(rec, text);
+      save({ ...rec, detached: true, replaced: true });
+      return { replaces, replacesOnly };
+    },
+    [save],
+  );
+  /** A kept or outbox message the person removed without sending takes the
+   * daemon's hidden copies with it. */
+  const discardDetached = useCallback(() => {
+    const rec = recordRef.current;
+    if (!rec?.detached) return;
+    save(undefined);
+    void discardItems(rec.items);
+  }, [save, discardItems]);
   const active = state.key === key ? state.rec : recordRef.current;
   const hidden = new Set((active?.items ?? []).map((item) => item.message_id));
-  return { restoreReturned, hidden, prepareSend };
+  return {
+    restoreReturned,
+    hidden,
+    prepareSend,
+    detachReturned,
+    discardDetached,
+  };
 }

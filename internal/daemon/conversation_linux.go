@@ -1285,6 +1285,10 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		Quote    string     `json:"quote,omitempty"`
 		Replaces []string   `json:"replaces,omitempty"`
 	}
+	if decodeControl(r, &body, 66000) != nil || body.Message == "" || len(body.Message) > 65536 || !sessionIDPattern.MatchString(body.CommandID) {
+		snapshotError(w, 400, "invalid_request")
+		return
+	}
 	replacesValid := len(body.Replaces) <= 128 && (agent == nil || len(body.Replaces) == 0)
 	seenReplaces := map[string]bool{}
 	for _, rid := range body.Replaces {
@@ -1293,7 +1297,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		}
 		seenReplaces[rid] = true
 	}
-	if decodeControl(r, &body, 66000) != nil || body.Message == "" || len(body.Message) > 65536 || !sessionIDPattern.MatchString(body.CommandID) || !replacesValid {
+	if !replacesValid {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}

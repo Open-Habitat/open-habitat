@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -543,5 +544,33 @@ func TestASendReplacesUndeliveredTextsAtomically(t *testing.T) {
 	}
 	if s.unsent.find(heldD) != nil {
 		t.Fatalf("a refused replace wrote the new message: %+v", s.unsent.Messages)
+	}
+}
+
+// Replaces is read from the decoded body and belongs only to the browser
+// route: a malformed, repeated or agent-supplied list is refused before any
+// admission.
+func TestReplacesIsValidatedFromTheDecodedBody(t *testing.T) {
+	c := &ConversationController{}
+	id := "12345678-1234-4123-8123-000000000001"
+	cases := []struct {
+		name  string
+		body  string
+		agent *agentMessage
+	}{
+		{"malformed", `{"message":"x","command_id":"` + id + `","replaces":["bad"]}`, nil},
+		{"duplicate", `{"message":"x","command_id":"` + id + `","replaces":["` + id + `","` + id + `"]}`, nil},
+		{"agent route", `{"message":"x","command_id":"` + id + `","replaces":["` + id + `"]}`, &agentMessage{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest("POST", "http://unix/send", strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+			c.admitMessage(w, req, ownershipTestID, "send", true, tc.agent)
+			if w.Code != 400 || !strings.Contains(w.Body.String(), `"invalid_request"`) {
+				t.Fatalf("%s: %d %s", tc.name, w.Code, w.Body.String())
+			}
+		})
 	}
 }

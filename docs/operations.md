@@ -1625,11 +1625,14 @@ agent that is starting, are kept over the stop and follow the continued turn in
 their order, each once, about a minute after the successor's daemon starts. The
 daemon keeps their text in the person's own home (`~/pi-owners/<id>.unsent`,
 mode 0600) only until the conversation's history has it, or until the person
-sends or removes text a Stop or queue restore gave back to the field. After a
-crash or a reboot without a graceful stop, or when history cannot prove what the agent
-got, nothing is sent: the message stands in its conversation as not delivered,
-with a button to send it, and the conversation is raised to the person. A shell
-command typed with `!` is never run again by a restart. The daemon being stopped
+sends or removes text a Stop or queue restore gave back to the field. Like
+other undelivered messages, such a record pins its conversation record until
+sent or removed or the conversation is closed, and marks the conversation as
+not delivered in the rail. After a crash or a reboot without a graceful stop,
+or when history cannot prove what the agent got, nothing is sent: the message
+stands in its conversation as not delivered, with a button to send it, and the
+conversation is raised to the person. A shell command typed with `!` is never
+run again by a restart. The daemon being stopped
 does the keeping, so an upgrade **from** 0.1.25 or earlier still loses messages
 that wait in an agent's queue. Before that one upgrade, ask people to let queued
 messages go through or to copy them; a turn it cut then says in the

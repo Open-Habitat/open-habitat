@@ -51,10 +51,12 @@ field it fills, and Stop clears the queue and stops the turn in one request.
 - `internal/daemon/unsent_linux_test.go`:
   `TestASendReplacesUndeliveredTextsAtomically` proves a replacing send drops
   the old record in one write and a gone target refuses without writing the
-  new message; a taken-back message stays undelivered across a daemon restart
-  without reaching Pi, then is discarded; a Stop clear keeps a restored
-  waiting message as undelivered. Affected held, close and cancellation tests
-  pass under the focused Go runner with the race detector.
+  new message; `TestReplacesIsValidatedFromTheDecodedBody` proves malformed,
+  duplicate and agent-route lists are refused before admission; a taken-back
+  message stays undelivered across a daemon restart without reaching Pi, then
+  is discarded; a Stop clear keeps a restored waiting message as undelivered.
+  Affected held, close and cancellation tests pass under the focused Go runner
+  with the race detector.
 - Browser (`web/tests/queued-send.spec.ts`, all cases pass; the new ones):
   - Stop returned text survives a closed tab: same tab reload keeps the field
     once; a new tab shows one not-delivered copy; two open tabs see one copy,
@@ -68,8 +70,10 @@ field it fills, and Stop clears the queue and stops the turn in one request.
   - Closing the tab at the Stop press stops the turn and leaves the returned
     text as the one undelivered message; nothing reached Pi.
 - `web/src/app/returnedMessages.test.tsx` proves a send keeping the draft
-  (an editor note) does not carry `replaces`, while sending the field's text
-  names the returned IDs.
+  (an editor note) does not carry `replaces`, sending the field's text names
+  the returned IDs and whether they are the whole text, an untouched field is
+  retracted when another tab acts, and an edited field is not; the outbox test
+  proves a queued message keeps its `replaces` fields.
 - `web/tests/browser-conversation.spec.ts` late-steering restore and refused or
   unknown Stop, and `web/tests/lab-composer-area.spec.ts` Esc Stop and
   `lab-composer-stack-gaps.spec.ts` restore-queue cases pass. Web typecheck,
@@ -87,7 +91,15 @@ message was marked certain. They were fixed with the `replaces` replacement,
 the ordinary send path, keep-draft handling, `replaces_gone` handling and
 edit retention described above; the reviewer's note about `Settled` keeping
 text was removed and the retention consequences are recorded under Limits.
-A second Claude check read the amended diff.
+
+A second Claude check of the amended diff found the `replaces` validation was
+computed before decoding, an edited field was still retracted when another
+tab resolved the card, `replaces_gone` was silent on mixed drafts, and kept
+or outbox sends still discarded the copy before sending. Validation now runs
+on the decoded body, edited fields are kept, a gone replacement gives mixed
+text back with the ordinary refusal notice, and kept/outbox messages carry
+`replaces` and `replaces_only` with their detached record until sent or
+discarded. A third Claude check read the final amended diff.
 
 ## Limits
 
@@ -133,4 +145,11 @@ A second Claude check read the amended diff.
   the words themselves are removed.** Alternative: discard the daemon copy on
   any field change, or never discard it. Dropping only words no longer in the
   field keeps programmatic appends (rewind, notes, dictation) from losing sent
-  text without bringing back text the person deleted.
+  text without bringing back text the person deleted. An in-place edit inside
+  the returned words counts as removing them; the daemon copy is discarded.
+- **A replacing send names the old records rather than trusting a prior
+  discard.** Alternative: discard the old rows before sending, or send through
+  the undelivered send action. Naming them in `replaces` makes admission and
+  removal one write, refuses when another tab already acted, and keeps
+  ordinary send fields (model choice, reply quote, queue kind). A kept or
+  outbox message carries the same IDs while its record stays detached.

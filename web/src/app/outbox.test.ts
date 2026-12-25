@@ -105,6 +105,14 @@ describe("outbox", () => {
     expect(readOutbox(me, "pi:1")).toEqual([]);
   });
 
+  it("keeps the returned-text replacement with the queued message", () => {
+    const id = "aaaaaaaa-0000-4000-8000-00000000000a";
+    enqueue(me, "pi:1", "palautettu", undefined, [id], true);
+    const [item] = readOutbox(me, "pi:1");
+    expect(item.replaces).toEqual([id]);
+    expect(item.replaces_only).toBe(true);
+  });
+
   it("is wiped with its person, and only theirs", () => {
     enqueue(me, "pi:1", "minun");
     enqueue(me, "pi:2", "minun toinen");

@@ -45,6 +45,7 @@ export type LocalHeld = {
   reply_to?: ReplyTo;
   /** Undelivered records this held message sends in their place. */
   replaces?: string[];
+  replaces_only?: boolean;
 };
 
 export type WaitingView = {
@@ -269,7 +270,7 @@ export function useHeldMessages({
               old.filter((l) => l.command_id !== next.command_id),
             );
             if (forKey === latest.current.key) {
-              if (error.code === "replaces_gone") {
+              if (error.code === "replaces_gone" && next.replaces_only) {
                 setNotice("");
               } else {
                 giveBack([next.text]);
@@ -301,6 +302,7 @@ export function useHeldMessages({
       commandId?: string,
       replyTo?: ReplyTo,
       replaces?: string[],
+      replacesOnly?: boolean,
     ) => {
       if (!text.trim()) return;
       const entry: LocalHeld = {
@@ -313,6 +315,7 @@ export function useHeldMessages({
         ...(choice && !readHeld(key).length ? { choice } : {}),
         ...(replyTo ? { reply_to: replyTo } : {}),
         ...(replaces?.length ? { replaces } : {}),
+        ...(replacesOnly ? { replaces_only: true } : {}),
       };
       if (onSendOutcome) {
         onSendOutcome("pending");

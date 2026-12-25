@@ -348,6 +348,7 @@ export function useConversationActions({
     replyTo?: ReplyTo,
     replyDisplay?: ReplyDisplayHint,
     replaces?: string[],
+    silentGone?: boolean,
   ) => {
     try {
       ownWrites.begin(command);
@@ -390,8 +391,9 @@ export function useConversationActions({
         sessionStorage.removeItem(sendKey);
         sessionStorage.removeItem(uncertainKey);
         sessionStorage.removeItem(resentKey);
-        if (error.code === "replaces_gone") {
-          // Another tab sent or removed the returned text this send replaced.
+        if (error.code === "replaces_gone" && silentGone) {
+          // Another tab sent or removed exactly the returned text this send
+          // replaced; there is no other wording to give back.
           setSendObservation({ text, state: "rejected", command, gone: true });
           setReceipt("");
         } else {
@@ -467,6 +469,7 @@ export function useConversationActions({
     // the text, without waiting for a receipt that may never reach this view.
     onHandoff?: () => void,
     replaces?: string[],
+    replacesOnly?: boolean,
   ): Promise<boolean> => {
     if (
       busy ||
@@ -503,6 +506,7 @@ export function useConversationActions({
       replyTo,
       replyDisplay,
       replaces,
+      replacesOnly,
     );
     return true;
   };
@@ -513,6 +517,7 @@ export function useConversationActions({
     replyTo?: ReplyTo,
     commandId?: string,
     replaces?: string[],
+    replacesOnly?: boolean,
   ) => {
     if (
       busy ||
@@ -573,7 +578,7 @@ export function useConversationActions({
         sessionStorage.removeItem(sendKey);
         sessionStorage.removeItem(uncertainKey);
         sessionStorage.removeItem(submittedKey);
-        if (error.code === "replaces_gone") {
+        if (error.code === "replaces_gone" && replacesOnly) {
           setSendObservation({ text, state: "rejected", command, gone: true });
           onQueued("clear");
           setReceipt("");

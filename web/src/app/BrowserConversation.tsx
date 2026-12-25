@@ -852,6 +852,8 @@ function BrowserConversationContent({
     restoreReturned,
     hidden: hiddenReturned,
     prepareSend: prepareReturnedSend,
+    detachReturned,
+    discardDetached,
   } = useReturnedMessages({
     identity,
     id,
@@ -1401,25 +1403,32 @@ function BrowserConversationContent({
     replyTo?: ReplyTo,
     replyDisplay?: ReplyDisplayHint,
     onHandoff?: () => void,
+    givenReplaces?: string[],
+    givenReplacesOnly?: boolean,
   ) => {
     held.setNotice("");
-    return prepareReturnedSend(text, keepDraft, async (replaces) => {
-      const sent = await submitDirect(
-        text,
-        keepDraft,
-        commandId,
-        replyTo,
-        replyDisplay,
-        onHandoff,
-        replaces,
-      );
-      // A held message's lasting outcome notice is over once another send goes.
-      if (sent) {
-        held.release(text);
-        held.setNotice("");
-      }
-      return sent;
-    });
+    return prepareReturnedSend(
+      text,
+      keepDraft,
+      async (replaces, replacesOnly) => {
+        const sent = await submitDirect(
+          text,
+          keepDraft,
+          commandId,
+          replyTo,
+          replyDisplay,
+          onHandoff,
+          givenReplaces ?? replaces,
+          givenReplacesOnly ?? replacesOnly,
+        );
+        // A held message's lasting outcome notice is over once another send goes.
+        if (sent) {
+          held.release(text);
+          held.setNotice("");
+        }
+        return sent;
+      },
+    );
   };
   const submitQueue: typeof submitQueueDirect = (
     kind,
@@ -1427,18 +1436,21 @@ function BrowserConversationContent({
     keepDraft,
     replyTo,
     commandId,
+    givenReplaces,
+    givenReplacesOnly,
   ) => {
     held.setNotice("");
     const value = text ?? draftNow();
     const keep = keepDraft ?? false;
-    return prepareReturnedSend(value, keep, async (replaces) => {
+    return prepareReturnedSend(value, keep, async (replaces, replacesOnly) => {
       await submitQueueDirect(
         kind,
         value,
         keepDraft,
         replyTo,
         commandId,
-        replaces,
+        givenReplaces ?? replaces,
+        givenReplacesOnly ?? replacesOnly,
       );
       return true;
     }).then(() => undefined);
@@ -1449,8 +1461,20 @@ function BrowserConversationContent({
     // as a direct send's progress replaces it.
     setReceipt("");
     const keepDraft = rest[1] ?? false;
-    void prepareReturnedSend(text, keepDraft, (replaces) => {
-      held.submit(text, rest[0], rest[1], rest[2], rest[3], replaces);
+    void prepareReturnedSend(text, keepDraft, (replaces, replacesOnly) => {
+      const det =
+        rest[4] === undefined && rest[5] === undefined && !keepDraft
+          ? detachReturned(text)
+          : undefined;
+      held.submit(
+        text,
+        rest[0],
+        rest[1],
+        rest[2],
+        rest[3],
+        rest[4] ?? replaces ?? det?.replaces,
+        rest[5] ?? replacesOnly ?? det?.replacesOnly,
+      );
       return true;
     });
   };
@@ -1625,6 +1649,8 @@ function BrowserConversationContent({
     replyTo?: ReplyTo,
     command?: string,
     mode: "steer" | "follow_up" = workingMode,
+    replaces?: string[],
+    replacesOnly?: boolean,
   ) => {
     dismissRecap();
     rest.onSend();
@@ -1635,10 +1661,30 @@ function BrowserConversationContent({
         true,
         command,
         replyTo,
+        replaces,
+        replacesOnly,
       );
     else if (tellWorking)
-      return submitQueue(mode, text, true, replyTo, command);
-    else return submit(text, true, command, replyTo);
+      return submitQueue(
+        mode,
+        text,
+        true,
+        replyTo,
+        command,
+        replaces,
+        replacesOnly,
+      );
+    else
+      return submit(
+        text,
+        true,
+        command,
+        replyTo,
+        undefined,
+        undefined,
+        replaces,
+        replacesOnly,
+      );
   };
   // An AI provider refusing the person's sign-in (aiSignIn.ts). This
   // conversation is refused when its own newest reply was refused and the
@@ -1847,6 +1893,8 @@ function BrowserConversationContent({
     mode?: "steer" | "follow_up";
     /** The agent message or offer it answers (reply-to-message). */
     replyTo?: ReplyTo;
+    replaces?: string[];
+    replaces_only?: boolean;
   };
   const [kept, setKeptState] = useState<{ key: string; items: Kept[] }>();
   const keptItems = kept?.key === keptKey ? kept.items : [];
@@ -1863,9 +1911,21 @@ function BrowserConversationContent({
     if (!text.trim()) return;
     // A kept message keeps its quote and goes with it (reply-to-message).
     const replyTo = takeReply(text);
+    const detached = detachReturned(text);
     setKept((items) => [
       ...items,
-      { id: crypto.randomUUID(), text, mode, replyTo },
+      {
+        id: crypto.randomUUID(),
+        text,
+        mode,
+        replyTo,
+        ...(detached
+          ? {
+              replaces: detached.replaces,
+              replaces_only: detached.replacesOnly,
+            }
+          : {}),
+      },
     ]);
     changeDraft("");
   };
@@ -1899,6 +1959,8 @@ function BrowserConversationContent({
             command_id: crypto.randomUUID(),
             text: k.text,
             ...(k.replyTo ? { reply_to: k.replyTo } : {}),
+            ...(k.replaces ? { replaces: k.replaces } : {}),
+            ...(k.replaces_only ? { replaces_only: true } : {}),
             created: now,
           })),
         )
@@ -1914,8 +1976,24 @@ function BrowserConversationContent({
       );
     setKept((items) => items.slice(1));
     if (next.mode && tellWorking)
-      void submitQueue(next.mode, next.text, true, next.replyTo);
-    else tell(next.text, next.replyTo);
+      void submitQueue(
+        next.mode,
+        next.text,
+        true,
+        next.replyTo,
+        undefined,
+        next.replaces,
+        next.replaces_only,
+      );
+    else
+      tell(
+        next.text,
+        next.replyTo,
+        undefined,
+        undefined,
+        next.replaces,
+        next.replaces_only,
+      );
   }, [keptItems, tellBlocked, sendWhenReady, offline]);
   // Messages kept by a view that is gone (left, reloaded) were never sent:
   // they come back into the field rather than go later unasked.
@@ -1962,7 +2040,18 @@ function BrowserConversationContent({
    * refused it, or it carries an attachment, which is not queued). */
   const queueOut = (text: string, replyTo?: ReplyTo) => {
     if (!id || !text.trim() || attachmentsIn(text).length) return false;
-    if (!enqueue(identity, id, text, replyTo)) return false;
+    const detached = detachReturned(text);
+    if (
+      !enqueue(
+        identity,
+        id,
+        text,
+        replyTo,
+        detached?.replaces,
+        detached?.replacesOnly,
+      )
+    )
+      return false;
     changeDraft("");
     return true;
   };
@@ -2007,7 +2096,14 @@ function BrowserConversationContent({
       // Another tab or an earlier run of this effect may have sent it.
       const [first] = readOutbox(identity, id);
       if (first?.command_id !== outboxHead.command_id) return;
-      tell(first.text, first.reply_to, first.command_id, "follow_up");
+      tell(
+        first.text,
+        first.reply_to,
+        first.command_id,
+        "follow_up",
+        first.replaces,
+        first.replaces_only,
+      );
       if (handedOver(first.command_id))
         removeFromOutbox(identity, id, first.command_id);
     })();
@@ -4793,12 +4889,13 @@ function BrowserConversationContent({
                                   if (gone) restoreKept([gone.text]);
                                 }}
                                 onCancel={() => {
-                                  if (id)
-                                    removeFromOutbox(
-                                      identity,
-                                      id,
-                                      o.command_id,
-                                    );
+                                  if (!id) return;
+                                  const gone = removeFromOutbox(
+                                    identity,
+                                    id,
+                                    o.command_id,
+                                  );
+                                  if (gone?.replaces?.length) discardDetached();
                                 }}
                               />
                             ),

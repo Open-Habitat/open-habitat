@@ -21,6 +21,8 @@ export type OutboxItem = {
   command_id: string;
   text: string;
   reply_to?: ReplyTo;
+  replaces?: string[];
+  replaces_only?: boolean;
   created: number;
 };
 
@@ -57,7 +59,15 @@ function valid(value: unknown): value is OutboxItem {
     v.created >= 0 &&
     (v.reply_to === undefined ||
       (typeof v.reply_to === "object" &&
-        typeof v.reply_to?.entry_key === "string"))
+        typeof v.reply_to?.entry_key === "string")) &&
+    (v.replaces === undefined ||
+      (Array.isArray(v.replaces) &&
+        v.replaces.length <= 128 &&
+        new Set(v.replaces).size === v.replaces.length &&
+        v.replaces.every(
+          (r: unknown) => typeof r === "string" && uuid.test(r),
+        ))) &&
+    (v.replaces_only === undefined || typeof v.replaces_only === "boolean")
   );
 }
 
@@ -109,6 +119,8 @@ export function enqueue(
   id: string,
   text: string,
   replyTo?: ReplyTo,
+  replaces?: string[],
+  replacesOnly?: boolean,
   now = Date.now(),
 ): OutboxItem | undefined {
   if (!text.trim()) return undefined;
@@ -116,6 +128,8 @@ export function enqueue(
     command_id: crypto.randomUUID(),
     text,
     ...(replyTo ? { reply_to: replyTo } : {}),
+    ...(replaces?.length ? { replaces } : {}),
+    ...(replacesOnly ? { replaces_only: true } : {}),
     created: stamp(now),
   };
   if (!put(identity, id, item)) return undefined;

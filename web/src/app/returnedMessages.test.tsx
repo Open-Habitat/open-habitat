@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
+import type { Status } from "./conversations";
 import { useReturnedMessages } from "./returnedMessages";
 import type { ConversationDraft } from "./useConversationDraft";
 
@@ -29,6 +30,9 @@ function source(initial: string) {
   return draft;
 }
 
+const status = (undelivered: { message_id: string; text: string }[]) =>
+  ({ agent_id: "pi:one", undelivered }) as unknown as Status;
+
 it("keeps the daemon copy for a send that keeps the draft, and replaces it otherwise", async () => {
   const draft = source("");
   const { result } = renderHook(() =>
@@ -51,19 +55,64 @@ it("keeps the daemon copy for a send that keeps the draft, and replaces it other
   );
   expect(result.current.hidden.has(a)).toBe(true);
   let replaces: string[] | undefined;
+  let only: boolean | undefined;
   await act(async () => {
-    await result.current.prepareSend("returned", true, async (ids) => {
+    await result.current.prepareSend("returned", true, async (ids, exact) => {
       replaces = ids;
+      only = exact;
       return true;
     });
   });
   expect(replaces).toBeUndefined();
+  expect(only).toBeUndefined();
   expect(result.current.hidden.has(a)).toBe(true);
   await act(async () => {
-    await result.current.prepareSend("returned", false, async (ids) => {
+    await result.current.prepareSend("returned", false, async (ids, exact) => {
       replaces = ids;
+      only = exact;
       return true;
     });
   });
   expect(replaces).toEqual([a]);
+  expect(only).toBe(true);
+});
+
+it("retracts an untouched field when another tab acts, but not an edited one", () => {
+  const props = (current?: Status) => ({
+    identity: "person",
+    id: "pi:one",
+    csrf: "csrf",
+    current,
+    draftSource: draft,
+    draftNow: () => draft.get(),
+    changeDraft: draft.change,
+    onLogin: () => {},
+  });
+  const draft = source("");
+  const { result, rerender } = renderHook((p) => useReturnedMessages(p), {
+    initialProps: props(),
+  });
+  act(() =>
+    result.current.restoreReturned(
+      [{ message_id: a, text: "returned" }],
+      () => "returned",
+    ),
+  );
+  rerender(props(status([{ message_id: a, text: "returned" }])));
+  rerender(props(status([])));
+  expect(draft.get()).toBe("");
+  expect(result.current.hidden.has(a)).toBe(false);
+
+  // Edited around the returned words: another tab's send leaves the draft.
+  act(() =>
+    result.current.restoreReturned(
+      [{ message_id: a, text: "returned" }],
+      () => "returned",
+    ),
+  );
+  act(() => draft.change("returned plus my note"));
+  rerender(props(status([{ message_id: a, text: "returned" }])));
+  rerender(props(status([])));
+  expect(draft.get()).toBe("returned plus my note");
+  expect(result.current.hidden.has(a)).toBe(false);
 });
