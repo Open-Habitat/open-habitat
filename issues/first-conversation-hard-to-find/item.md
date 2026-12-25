@@ -7,7 +7,7 @@ status: open
 priority: high
 related: ['@server-browser-hard-to-find', '@explain-mode-unnoticed']
 lane: unlaned
-preparation: ready
+preparation: pending
 provenance: chat
 source_ref: chat:2026-12-22/users-meeting
 ---
@@ -20,7 +20,7 @@ The maintainer's idea is a large, clear plus for a new conversation. It is an id
 
 ## Next action
 
-A prototype round together with @server-browser-hard-to-find and @explain-mode-unnoticed, because all three are about the same screen: what a person sees first and what they take it to be. The round starts by looking at today's product as a new person meets it: no conversations, one or two workspaces, on a computer and on a phone.
+The maintainer chooses a direction from round 1, which also covers @server-browser-hard-to-find and @explain-mode-unnoticed. The directions, their costs and the decisions to make are in `result.md` and the round's `NOTES.md`.
 
 ## Acceptance Criteria
 
