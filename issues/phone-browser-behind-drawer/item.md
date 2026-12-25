@@ -2,7 +2,7 @@
 created: 2026-12-25
 updated: 2026-12-25
 type: bug
-status: open
+status: fixed
 priority: high
 provenance: other
 provenance_detail: found while preparing a prototype round
@@ -11,6 +11,7 @@ originating_run: 01map0hx7ka8j3khs91wn7e0f8
 originating_run_kind: spinoff
 lane: unlaned
 preparation: ready
+closed: 2026-12-25
 ---
 
 # Phone: the server browser opens behind the navigation drawer

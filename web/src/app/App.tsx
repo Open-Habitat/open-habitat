@@ -4669,12 +4669,12 @@ export function App() {
                               </>
                             }
                             browser={
-                              places ||
-                              (railCompact && !mobileLayout) ? undefined : (
+                              places ? undefined : (
                                 <ServerBrowserRail
                                   identity={identity}
                                   csrf={csrf}
                                   titleOf={browserTitle}
+                                  collapsed={railCompact && !mobileLayout}
                                 />
                               )
                             }

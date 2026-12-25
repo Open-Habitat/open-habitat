@@ -43,6 +43,8 @@ it carries. To upgrade, deliver the successor release and change only
 - The sharing search finds a given name in a Japanese, Chinese or other unspaced-script name wherever it appears, while Latin names still match from the beginning of a word.
 - An agent can quote a message it sent in a command that also printed other output or sent several messages, and the browser shows the sent-message card when other JSON came before the send. A quote that cannot be found now says nothing was sent and that the same message can be sent again without `--quote` with the same key.
 
+- The collapsed desktop rail keeps the server browser among its icon places, with its state mark, and its button has the same surface as the other places in the icon and tile steps. On a phone, pressing a rail row that opens a panel closes the drawer, and Back or closing the server browser returns to the page that was there.
+
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.26] - 2026-12-24

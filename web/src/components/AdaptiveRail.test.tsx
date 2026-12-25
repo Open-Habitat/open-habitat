@@ -1,8 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { type RailPlace, RailPlaces, type RailSearch } from "./AdaptiveRail";
 import type { Step } from "./railAllocation";
+import { RailDrawerContext } from "./railDrawer";
 
 const places: RailPlace[] = [
   { id: "home", testId: "home-link", label: "Etusivu", href: "/workspaces" },
@@ -43,6 +44,29 @@ describe("the adaptive rail's places", () => {
         rerender(view(to));
         expect(document.activeElement).toBe(screen.getByTestId(id));
       });
+
+  it("closes the phone drawer for a place that opens a panel, not for a link", () => {
+    const close = vi.fn();
+    const open = vi.fn();
+    render(
+      <MemoryRouter>
+        <RailDrawerContext.Provider value={close}>
+          <RailPlaces
+            step={2}
+            places={places.map((p) =>
+              p.id === "browser" ? { ...p, onOpen: open } : p,
+            )}
+            search={search}
+          />
+        </RailDrawerContext.Provider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByTestId("browser-rail-row"));
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId("rail-shares"));
+    expect(close).toHaveBeenCalledTimes(1);
+  });
 
   it("leaves focus alone when it was elsewhere", () => {
     const { rerender } = render(

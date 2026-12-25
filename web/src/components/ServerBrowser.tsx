@@ -17,6 +17,7 @@ import { serverBrowserText } from "../text/serverBrowser";
 import { ControlButton, ControlMenuItem } from "./ControlElements";
 import controls from "./Controls.module.css";
 import { Icon } from "./Icon";
+import { useDismissRailDrawer } from "./railDrawer";
 import { Surface } from "./Surface";
 import "./Multiplayer.css";
 import { ServiceFailureRow } from "./ServiceFailureRow";
@@ -95,6 +96,7 @@ export function BrowserRailRow({
   windows,
   busy,
   conversation,
+  collapsed = false,
   onOpen,
 }: {
   summary: BrowserSummary;
@@ -102,9 +104,12 @@ export function BrowserRailRow({
   busy?: string;
   /** The conversation the open request belongs to, when one is known. */
   conversation?: string;
+  /** The desktop rail is a strip of icons: the state is a mark, not words. */
+  collapsed?: boolean;
   onOpen: () => void;
 }) {
   const txt = useText(serverBrowserText);
+  const dismissDrawer = useDismissRailDrawer();
   if (summary.kind === "off") return null;
   const { shown, said } = browserRailWords(
     txt,
@@ -113,6 +118,10 @@ export function BrowserRailRow({
     busy,
     conversation,
   );
+  const marked =
+    summary.kind === "agent" ||
+    summary.kind === "ask" ||
+    summary.kind === "person";
   return (
     <div className="ah-rail-home-row">
       <button
@@ -121,10 +130,16 @@ export function BrowserRailRow({
         data-testid="browser-rail-row"
         data-state={summary.kind}
         aria-label={said}
-        onClick={onOpen}
+        onClick={() => {
+          dismissDrawer();
+          onOpen();
+        }}
       >
         <Icon name="browser" />
         <span className="ah-rail-home-label">{txt.ownBrowser}</span>
+        {collapsed && marked ? (
+          <span className="ah-place-dot" data-state={summary.kind} />
+        ) : null}
         <span
           className="sb-rail-state"
           data-testid="browser-rail-state"

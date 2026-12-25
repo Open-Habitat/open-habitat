@@ -18,6 +18,7 @@ import {
   type Consts,
   type Step,
 } from "./railAllocation";
+import { useDismissRailDrawer } from "./railDrawer";
 import { RAIL_BEYOND_CUE } from "./railRegions";
 import { SearchDoor } from "./Switcher";
 import "./AdaptiveRail.css";
@@ -90,6 +91,7 @@ export function RailPlaces({
   measure?: boolean;
 }) {
   const t = useText(navigationText);
+  const dismissDrawer = useDismissRailDrawer();
   const tid = (id: string) => (measure ? undefined : id);
   // Each step draws its own controls, so a step change would drop the
   // keyboard's place: remember the focused place as the step changes and
@@ -181,7 +183,14 @@ export function RailPlaces({
         data-state={p.state}
         aria-label={label}
         title={!measure && step < 2 ? name(p) : undefined}
-        onClick={measure ? undefined : p.onOpen}
+        onClick={
+          measure
+            ? undefined
+            : () => {
+                dismissDrawer();
+                p.onOpen?.();
+              }
+        }
       >
         {body(p)}
       </button>

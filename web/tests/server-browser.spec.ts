@@ -932,7 +932,9 @@ test("@panel-memory leaving a conversation gives the browser back and returning 
   await expect(button(page, "browser-rail-row")).toBeVisible();
   await expect(viewer).toHaveCount(0);
   await openView(page);
-  await button(page, "close-navigation").click();
+  await expect(page.locator(".ah-shell-body")).not.toHaveClass(
+    /ah-mobile-open/,
+  );
   await expect(viewer).toBeVisible();
   await expect(page.getByTestId("browser-view")).toHaveAttribute(
     "data-mode",

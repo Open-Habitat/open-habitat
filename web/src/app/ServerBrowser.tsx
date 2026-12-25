@@ -130,9 +130,11 @@ export function ServerBrowserRail(props: {
   identity?: string;
   csrf?: string;
   titleOf?: (agentId: string) => string | undefined;
+  collapsed?: boolean;
 }) {
-  const row = useServerBrowserRail(props);
-  return row ? <BrowserRailRow {...row} /> : null;
+  const { collapsed, ...rail } = props;
+  const row = useServerBrowserRail(rail);
+  return row ? <BrowserRailRow {...row} collapsed={collapsed} /> : null;
 }
 
 /** Keeps the browser read for the whole app, so

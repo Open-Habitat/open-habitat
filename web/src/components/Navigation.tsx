@@ -65,6 +65,7 @@ import { TooltipButton, TooltipSide } from "./QuickTooltip";
 import { type RailMotionState, RailStateMotion } from "./RailStateMotion";
 import { relativeRecapAge, useMinuteNow } from "./RecapCard";
 import { NarrowFace, RowFaces, useRowPeopleSaid } from "./RowFaces";
+import { RailDrawerContext } from "./railDrawer";
 import { RailBeyondChips, useRailRegions } from "./railRegions";
 import { useRowPeople } from "./rowPeople";
 import {
@@ -257,6 +258,7 @@ function Shell({
     setMobileOpen(false);
     requestAnimationFrame(() => mobileTrigger.current?.focus());
   };
+  const dismissDrawer = useCallback(() => setMobileOpen(false), []);
   return (
     <div
       ref={shell}
@@ -291,7 +293,9 @@ function Shell({
         ) : null}
         {rail ? (
           <div className="ah-rail-slot" ref={mobileNav}>
-            {rail}
+            <RailDrawerContext.Provider value={dismissDrawer}>
+              {rail}
+            </RailDrawerContext.Provider>
             {drawerActive ? (
               <ControlButton
                 data-testid="close-navigation"

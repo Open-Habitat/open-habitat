@@ -7,11 +7,25 @@
 button.sb-rail-item {
   width: 100%;
   box-sizing: border-box;
-  border: 0;
-  background: none;
   font: inherit;
   font-weight: 600;
   text-align: left;
+}
+/* A plain row, not the adaptive rail's icon or tile surface. */
+button.sb-rail-item:not(.ah-place-icon):not(.ah-place-tile) {
+  border: 0;
+  background: none;
+}
+.ah-rail-collapsed .sb-rail-item {
+  position: relative;
+}
+/* The collapsed strip has room for the icon and its state mark, not words. */
+.ah-rail-collapsed .sb-rail-item .sb-rail-state {
+  display: none;
+}
+.ah-rail-collapsed .sb-rail-item > .ah-place-dot {
+  right: 3px;
+  bottom: 3px;
 }
 button.sb-rail-item:focus-visible {
   outline: var(--ah-focus-width) solid var(--ah-focus);
