@@ -27,6 +27,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- A Taskfleet wait that returns a check-in or context-size notice while its worker goes on no longer reads as a failed process or a finished worker: the process list, the wait mark, catch-up and the agent's notice leave the worker working, and the agent is woken.
 - Archiving a conversation leaves a named helper that is waiting between rounds untouched, so it returns with Restore. A helper in the middle of a round is named in the confirmation, and agreeing interrupts that round with Taskfleet while keeping the helper, its session, its worktree and uncommitted changes; the notice says the round stopped. One-off workers are still stopped as before.
 - The sharing search finds a given name in a Japanese, Chinese or other unspaced-script name wherever it appears, while Latin names still match from the beginning of a word.
 - An agent can quote a message it sent in a command that also printed other output or sent several messages, and the browser shows the sent-message card when other JSON came before the send. A quote that cannot be found now says nothing was sent and that the same message can be sent again without `--quote` with the same key.
