@@ -614,3 +614,17 @@ printf '{"schema_version":1,"data":{"run_id":"%s","kind":"spinoff","source_repo"
 		t.Fatalf("another parent got a remembered run: %+v", other)
 	}
 }
+
+// A Taskfleet wait notice ends the wait process without cutting the worker off:
+// its live run remains working under the daemon's catch-up read.
+func TestTaskfleetWaitNoticeClosesWaitNotWorker(t *testing.T) {
+	run := "01m531x6y92ggdqcmb1exzmnya"
+	start := fmt.Sprintf(`{"type":"message","id":"a","parentId":null,"message":{"role":"toolResult","toolName":"process","details":{"action":"start","process":{"id":"proc_aaaa","name":"odota","command":"taskfleet run wait %s --output json","startTime":1},"notify":{"onSuccess":"turn","onFailure":"turn"}}}}`, run)
+	for _, code := range []int{4, 5} {
+		note := fmt.Sprintf(`{"type":"custom_message","id":"b","parentId":"a","customType":"ad-process:notification","details":{"kind":"success","processId":"proc_aaaa","exitCode":%d,"summary":"the worker goes on"}}`, code)
+		scan := scanBranch([]byte(`{"type":"session","version":3,"id":"00000000-0000-4000-8000-000000000001","cwd":"/w"}` + "\n" + start + "\n" + note + "\n"))
+		if len(scan.open) != 0 {
+			t.Fatalf("exit %d left the wait open: %+v", code, scan.open)
+		}
+	}
+}

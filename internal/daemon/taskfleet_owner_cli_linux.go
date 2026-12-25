@@ -105,7 +105,7 @@ func (c taskfleetOwnerCLI) invoke(ctx context.Context, workspace *os.File, input
 	case "expected_launch_mismatch", "expected_checkout_mismatch", "idempotency_key_conflict",
 		"conversation_target_stale", "conversation_inactive", "conversation_not_busy", "conversation_not_parked",
 		"conversation_policy_denied", "dialog_closed", "delivery_key_conflict", "receipt_not_found",
-		"delivery_queue_full", "delivery_unavailable":
+		"delivery_queue_full", "delivery_unavailable", "merge_in_progress", "run_closed":
 		return nil, taskfleetOwnerRefusal(refused.Error.Code)
 	default:
 		return nil, errTaskfleetOwnerUnavailable

@@ -762,3 +762,28 @@ func TestSpinoffsReadALongTaskfleetHistory(t *testing.T) {
 		t.Fatalf("live worker hidden by a long history: %s", w.Body.String())
 	}
 }
+
+// The real released 0.36.0 run show adds context_size and leaves ancillary
+// fields go; the daemon's existing reader must accept the unmodified reply.
+func TestTaskfleet036RunShowRealReply(t *testing.T) {
+	home := t.TempDir()
+	bin := filepath.Join(home, ".local", "bin", "taskfleet")
+	if err := os.MkdirAll(filepath.Dir(bin), 0700); err != nil {
+		t.Fatal(err)
+	}
+	fixture, err := filepath.Abs("testdata/taskfleet-0.36.0-run-show.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexec cat '"+fixture+"'\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	var reply struct {
+		Schema int           `json:"schema_version"`
+		Data   nativeSpinoff `json:"data"`
+	}
+	if !taskfleetRead(t.Context(), home, []string{"run", "show", "01manqf2b1h2an52g5p5fjsfrc", "--output", "json"}, &reply) ||
+		reply.Schema != 1 || reply.Data.ID != "01manqf2b1h2an52g5p5fjsfrc" || reply.Data.Status != "pending" {
+		t.Fatalf("real 0.36.0 reply rejected: %+v", reply)
+	}
+}
