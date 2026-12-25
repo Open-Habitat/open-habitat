@@ -59,18 +59,24 @@ spending limit was built.
   the new `schedules.json` with no fallback fields in it; fallback values
   round-trip and orphan sidecar entries are ignored/pruned; CLI validation
   and body handling; create/update/browser set/clear and all model/site
-  refusals; preflight fallback when the own model or credential is gone and
-  both models failing; provider refusal after Pi-side retries switching the
-  same conversation and resending the identical instruction with one run and
-  one conversation; fallback not taking over after output or a tool call;
-  site rule forbidding the own model skipping; fallback becoming forbidden
-  later not stopping the schedule.
+  refusals; setting or clearing a fallback and resuming with an unusable
+  fallback now validate only what changed; preflight fallback when the own
+  model or credential is gone and both models failing; provider refusal after
+  Pi-side retries (including the fake Pi writing two refused attempts)
+  switching the same conversation and resending the identical instruction
+  with one run and one conversation; fallback not taking over after partial
+  text on an errored reply or a tool call; person stop during retry wait, a
+  turned-off scheduled-runs switch, and a site rule forbidding the own model
+  all stopping the fallback; an untried fallback after a restart leaving no
+  live conversation not recorded; site rule forbidding the own model skipping
+  at launch; fallback becoming forbidden later not stopping the schedule.
 - Real pinned Pi binary test (`TestPiRPCNativeFallbackOnRefusedEmptyTurn`):
   a local synthetic provider refuses the initial model with HTTP 429 after
   Pi's retry, the final branch has no text/tool and `provider_rate_limit`
-  evidence, then production `switchModelForRetry` changes the model on the
-  same conversation, the instruction is sent again, the same session answers
-  on the fallback, and its history has the fallback model change and answer.
+  evidence (also through `runOutcomeWithFallback`), then production
+  `switchModelForRetry` changes the model on the same conversation, the
+  instruction is sent again, the same session answers on the fallback, and
+  its history has the fallback model change and answer.
 - I temporarily disabled both fallback paths and saw
   `TestScheduleFallbackAtStartWhenOwnModelIsUnavailable` and
   `TestScheduleFallbackAfterRefusedFirstTurnInSameConversation` fail, then
@@ -137,4 +143,15 @@ spending limit was built.
   configured fallback is checked at the start but fails validation, the run
   still records `fallback_model` and the primary reason, and fails as before;
   equality with the own model is ignored as no distinct fallback. Why: the
-  run says both models were considered without inventing a success.
+  run says both models were considered without inventing a success. At the
+  retry point after a refusal, the conversation is reserved before anything
+  is persisted, so a missing live conversation after a restart fails without
+  naming a fallback that was never tried.
+- **Edit validation checks only what changes.** Choice: changing or resuming
+  the own model validates it but tolerates an unusable fallback; clearing a
+  fallback validates nothing; setting a fallback validates it and distinctness
+  without requiring the own model to be currently available. Alternative:
+  validate both every time, which blocked clearing a fallen-back schedule's
+  fallback, resuming with an unusable fallback, and setting a fallback when
+  the own model was already gone. Why: a fallback that becomes unusable must
+  not stop the schedule or block repair.
