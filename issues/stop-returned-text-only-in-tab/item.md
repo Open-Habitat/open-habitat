@@ -1,14 +1,17 @@
 ---
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 type: bug
-status: untriaged
+status: open
 priority: low
 provenance: other
 provenance_detail: trial of the installed product
 source_ref: taskfleet:01mam2vmyztefnprd3y6zta4sr/trial-finding:stop-returned-text-only-in-tab
 originating_run: 01mam8gm9a5jsmfm9t8yvt5w7q
 originating_run_kind: spinoff
+lane: stop-returned-text
+lane_seq: 10
+preparation: ready
 ---
 
 # Queued messages that Stop returns to the field are lost when the tab closes
