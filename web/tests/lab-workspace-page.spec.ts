@@ -426,7 +426,7 @@ test("@workspace-page copy uses the full native path and GitHub opens the observ
   await destination.close();
 });
 
-test("@workspace-page archive blocks active turns, process waits and spinoff waits without sending a write", async ({
+test("@workspace-page archive blocks an active turn; a waiting process leaves the card enabled", async ({
   page,
 }) => {
   // Wire-level activity seams: native histories/recaps remain lab-backed.
@@ -467,10 +467,14 @@ test("@workspace-page archive blocks active turns, process waits and spinoff wai
       .first()
       .getByRole("button")
       .and(page.getByTestId("archive-conversation"));
-    if (next === "idle") await expect(archive).toBeEnabled();
-    else {
+    if (next === "working") {
+      // Only an active turn keeps the card's archive control disabled.
       await expect(archive).toBeDisabled();
       await archive.press("Enter");
+    } else {
+      // Commit fa5b8283b lets the card ask the daemon about waiting
+      // processes or workers instead of disabling the control.
+      await expect(archive).toBeEnabled();
     }
   }
   expect(writes).toBe(0);
