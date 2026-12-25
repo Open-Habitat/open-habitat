@@ -1,0 +1,157 @@
+/* Review frame: the lab bar, the production shell, the picker. */
+html, body { margin: 0; background: var(--ah-bg); color: var(--ah-ink); }
+.lab {
+  position: relative; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--ah-s4);
+  padding: 6px var(--ah-s3); background: var(--ah-surface); border-bottom: 1px solid var(--ah-line);
+  font: var(--ah-size-meta) / 1.4 var(--ah-font); color: var(--ah-ink-2);
+}
+.lab p { margin: 0; }
+.lab-line { flex: 1 1 100%; min-width: 0; color: var(--ah-ink); }
+.lab-task { flex: 1 1 260px; min-width: 0; }
+.lab-row { display: flex; gap: 6px; overflow-x: auto; min-width: 0; max-width: 100%; scrollbar-width: none; }
+.lab button {
+  flex: none; min-height: 28px; padding: 3px 8px; border: 1px solid var(--ah-line-strong); border-radius: var(--ah-r-md);
+  background: var(--ah-bg); color: inherit; font: inherit; white-space: nowrap; cursor: pointer;
+}
+.lab button[aria-pressed="true"] { background: var(--ah-accent-soft); border-color: var(--ah-accent); color: var(--ah-ink); }
+.proto-picker-item { white-space: nowrap; }
+.fl-stage { height: calc(100dvh - var(--lab-h, 92px) - 68px); display: grid; justify-items: center; }
+/* The transform keeps the shell's fixed parts inside the scene. */
+.fl-app { position: relative; width: 100%; height: 100%; min-height: 0; overflow: hidden; transform: translateZ(0); }
+.fl-app[data-frame="phone"] { width: 390px; max-height: 844px; margin-top: 8px; border: 1px solid var(--ah-line-strong); border-radius: 18px; }
+.fl-scene { position: absolute; inset: 0; }
+.fl-scene .ah-app-shell:has(.ah-rail) { position: absolute; inset: 0; height: auto; }
+.fl-note {
+  position: absolute; z-index: 9; left: 50%; bottom: 20px; translate: -50% 0; margin: 0; padding: 8px 14px; width: max-content; max-width: calc(100% - 32px);
+  border-radius: var(--ah-r-md); background: var(--ah-ink); color: var(--ah-bg); font-size: var(--ah-size-meta);
+}
+
+/* "Näytä paikka": where the moment's answer is. The phone's menu button is
+   ringed when the answer is behind it. */
+.fl-app[data-show="1"] [data-spot~="1"], .fl-app[data-show="2"] [data-spot~="2"], .fl-app[data-show="3"] [data-spot~="3"], .fl-app[data-show="4"] [data-spot~="4"],
+.fl-app[data-show="3"] .fl-scene:is([data-v="2"], [data-v="4"]) .ah-rail [data-testid="browser-rail-row"],
+.fl-app[data-show="3"] .fl-scene[data-phone] .ah-navigation-open,
+.fl-app[data-show="4"] .fl-scene[data-v="1"][data-phone] .ah-navigation-open,
+.fl-app[data-show="4"] .fl-scene[data-v="4"] :is(.ah-account-shelf, .ah-navigation-open),
+.fl-app[data-show="1"] .fl-scene[data-v="4"] main .ah-home-more, .fl-app[data-show="2"] .fl-scene[data-v="4"] main .ah-home-more {
+  outline: 3px solid var(--ah-turn, #c60); outline-offset: 3px; border-radius: var(--ah-r-md);
+}
+
+/* ---------- Shared by the directions ---------- */
+.fl-add { display: inline-flex; align-items: center; justify-self: start; align-self: start; gap: 8px; width: max-content; min-height: 32px; color: var(--ah-muted); font-size: var(--ah-size-meta); text-decoration: none; }
+.fl-add:hover { color: var(--ah-ink); }
+.fl-add svg { width: 16px; height: 16px; }
+.fl-add-rail { padding-inline: 6px; }
+.fl-done { color: var(--ah-muted); font-size: var(--ah-size-meta); }
+.fl-quiet-start p { margin: var(--ah-s2) 6px; color: var(--ah-muted); font-size: var(--ah-size-ui); }
+.fl-explain svg { width: 16px; height: 16px; }
+.fl-ws-actions { display: flex; gap: var(--ah-s2); }
+.fl-empty { display: grid; align-content: end; min-height: 100%; padding-bottom: var(--ah-s4); }
+.fl-empty h2 { margin: 0; font-size: var(--ah-size-title, 22px); }
+.fl-empty p { margin: 6px 0 0; color: var(--ah-ink-2); }
+.fl-new-ws label { display: grid; gap: 6px; max-width: 360px; font-weight: 600; }
+.fl-new-ws input { min-height: 40px; padding: 0 12px; border: 1px solid var(--ah-line-strong); border-radius: var(--ah-r-md); background: var(--ah-surface); color: inherit; font: inherit; }
+.fl-new-ws > button { align-self: start; }
+
+.fl-where { position: relative; display: inline-flex; min-width: 0; }
+.fl-where-chip, .fl-door {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 12px;
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-pill); background: var(--ah-surface); color: var(--ah-ink-2);
+  font: var(--ah-size-meta) / 1.2 var(--ah-font); cursor: pointer; white-space: nowrap;
+}
+.fl-where-chip:hover, .fl-door:hover { background: var(--ah-surface-hover, var(--ah-surface-2)); color: var(--ah-ink); }
+:is(.fl-where-chip, .fl-door, .fl-where-list button, .fl-bigplus, .fl-only-start, .fl-browser-own):focus-visible { outline: var(--ah-focus-width) solid var(--ah-focus); outline-offset: var(--ah-focus-offset); }
+.fl-where-chip svg, .fl-door svg { width: 15px; height: 15px; flex: none; }
+.fl-where b { font-family: var(--ah-mono); font-weight: 600; color: var(--ah-ink); }
+.fl-where-list {
+  position: absolute; z-index: 8; left: 0; bottom: calc(100% + 6px); display: grid; min-width: 210px; padding: 5px;
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-surface); box-shadow: 0 8px 28px rgb(0 0 0 / .18);
+}
+.fl-write .fl-where-list { top: calc(100% + 6px); bottom: auto; }
+.fl-where-list button { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 0 10px; border: 0; border-radius: var(--ah-r-sm); background: none; color: inherit; font: inherit; cursor: pointer; }
+.fl-where-list button:hover { background: var(--ah-accent-soft); }
+.fl-where-list svg { width: 15px; height: 15px; color: var(--ah-muted); }
+.ah-composer-stack .fl-where { margin-bottom: 8px; }
+
+/* ---------- 1 Plus ---------- */
+.fl-scene[data-v="1"] .ah-rail-title { order: -2; }
+.fl-pair { order: -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.fl-pair > button { min-height: 44px; justify-content: center; gap: 8px; font-size: var(--ah-size-ui); }
+.fl-pair-new { font-weight: 650; }
+.fl-pair-new svg { width: 21px; height: 21px; stroke-width: 2.4; }
+.fl-pair-browser { background: var(--ah-surface); }
+.ah-rail-collapsed .fl-pair { grid-template-columns: 40px; justify-content: center; }
+.ah-rail-collapsed .fl-pair > button { padding: 0; }
+.ah-rail-collapsed .fl-pair span { display: none; }
+.fl-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.fl-hero { min-height: 72%; justify-content: center; align-items: center; gap: var(--ah-s4); text-align: center; }
+.fl-hero h1 { font-size: 28px; text-wrap: balance; }
+.fl-hero p { max-width: 46ch; margin: 0; color: var(--ah-ink-2); text-wrap: pretty; }
+.fl-hero .fl-add { align-self: center; justify-self: center; margin-top: var(--ah-s5); }
+.fl-bigplus {
+  display: inline-flex; align-items: center; gap: 14px; margin-top: var(--ah-s3); min-height: 72px; padding: 0 32px 0 24px;
+  border: 0; border-radius: var(--ah-r-lg, 16px); background: var(--ah-accent); color: var(--ah-on-accent, #fff);
+  font: 650 20px / 1.2 var(--ah-font); cursor: pointer; transition: transform 140ms ease-out;
+}
+.fl-bigplus svg { width: 34px; height: 34px; stroke-width: 2.2; }
+.fl-bigplus:hover { filter: brightness(1.07); }
+.fl-bigplus:active { transform: scale(.98); }
+.fl-phone-plus { flex: none; width: 44px; height: 44px; }
+.fl-phone-plus svg { width: 23px; height: 23px; stroke-width: 2.4; }
+.fl-scene > .fl-phone-plus { position: absolute; z-index: 3; top: 6px; right: 10px; }
+.fl-scene[data-v="1"][data-phone] .ah-agent-header { padding-right: 62px; }
+
+/* ---------- 2 Kenttä ---------- */
+.fl-write-box { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ah-s3); }
+.fl-write-box p { margin: 0; color: var(--ah-ink-2); }
+.fl-doors { display: flex; flex-wrap: wrap; gap: 8px; }
+.fl-write-first { min-height: 68%; justify-content: center; max-width: 720px; }
+.fl-write-first h1 { font-size: 30px; }
+.fl-facts { margin: 0 0 calc(-1 * var(--ah-s4)); color: var(--ah-muted); font-size: var(--ah-size-meta); }
+
+/* ---------- 3 Järjestys ---------- */
+.fl-first-list .ah-home-row { min-height: 60px; }
+.fl-scene[data-v="3"] .ah-rail .ah-workspace-more { opacity: 1; visibility: visible; }
+.fl-browser-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--ah-s3); padding: var(--ah-s3) var(--ah-s4); border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-surface); }
+.fl-browser-card > svg { width: 22px; height: 22px; }
+.fl-browser-card h2 { margin: 0; font-size: var(--ah-size-ui); }
+.fl-browser-card p { margin: 2px 0 0; color: var(--ah-ink-2); font-size: var(--ah-size-meta); }
+.fl-browser-own { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 0 10px; border: 1px solid var(--ah-line-soft); border-radius: var(--ah-r-md); background: var(--ah-surface); color: var(--ah-ink); font: 600 var(--ah-size-ui) / 1.2 var(--ah-font); cursor: pointer; text-align: start; }
+.fl-browser-own svg { flex: none; width: 17px; height: 17px; }
+.fl-browser-hint { margin-left: auto; color: var(--ah-muted); font-size: var(--ah-size-meta); font-weight: 400; }
+.ah-rail-collapsed .fl-browser-hint { display: none; }
+.fl-only-start { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 6px; border: 0; background: none; color: var(--ah-accent-ink); font: 600 var(--ah-size-ui) / 1.2 var(--ah-font); cursor: pointer; }
+.fl-only-start svg { width: 16px; height: 16px; }
+
+/* ---------- The drawn web page in the server browser ---------- */
+.fl-web { display: grid; grid-template-rows: auto minmax(0, 1fr); width: 100%; height: 100%; background: #fff; color: #1b1f23; font: 15px / 1.45 var(--ah-font); }
+.fl-web-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #e7eaee; }
+.fl-web-bar svg { width: 14px; height: 14px; }
+.fl-web input { box-sizing: border-box; width: 100%; min-height: 36px; padding: 0 12px; border: 1px solid #b7bec7; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
+.fl-web-page { display: grid; align-content: start; gap: 12px; width: min(300px, 100% - 32px); margin: 36px auto; }
+.fl-web-page h3, .fl-web-page p { margin: 0; }
+.fl-web-page label { display: grid; gap: 4px; font-size: 13px; }
+.fl-web-page button { min-height: 40px; border: 0; border-radius: 8px; background: #1f4f8f; color: #fff; font: 600 15px var(--ah-font); cursor: pointer; }
+
+@media (max-width: 800px) {
+  .lab-line, .lab-task { flex-basis: 100%; }
+  .fl-stage { height: calc(100dvh - var(--lab-h, 150px) - 68px); }
+}
+.fl-scene[data-phone] .fl-start-here { min-height: 44px; }
+.fl-scene[data-phone] :is(.fl-door, .fl-where-chip) { min-height: 40px; }
+.fl-scene[data-phone] .fl-browser-card { grid-template-columns: auto minmax(0, 1fr); }
+.fl-scene[data-phone] .fl-browser-card > button { grid-column: 1 / -1; min-height: 44px; }
+.fl-scene[data-phone] .fl-browser-own { min-height: 44px; }
+.fl-scene[data-phone] .fl-hero { min-height: 60%; }
+.fl-scene[data-phone] .fl-hero h1, .fl-scene[data-phone] .fl-write-first h1 { font-size: 25px; }
+@media (prefers-reduced-motion: reduce) { .fl-bigplus { transition: none; } }
+
+/* ---------- Corrections after looking at it ---------- */
+.fl-hero, .fl-write-first { min-height: 0; margin-top: clamp(16px, 9vh, 96px); }
+.fl-scene[data-phone] :is(.fl-hero, .fl-write-first) { min-height: 0; margin-top: 20px; }
+.fl-write .ah-composer { padding: 0; border: 0; background: none; max-width: none; }
+.ah-mobile-toolbar .fl-phone-plus[data-ah-primitive="button"] { --i-fg: var(--ah-on-accent); color: var(--ah-on-accent); }
+/* The pair replaces the browser's row, and the drawer grows by nothing. */
+.fl-scene[data-phone] .fl-pair + .ah-rail-home-row { margin-top: calc(2px - var(--ah-s3)); }
+.fl-scene[data-phone] .fl-pair { margin-bottom: calc(2px - var(--ah-s3)); }
+.fl-scene:has([data-testid="browser-view"]) .ah-home-grid { grid-template-columns: minmax(0, 1fr); }
