@@ -14,13 +14,15 @@ import (
 )
 
 var historyModelProvider = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
-var aiRuleModel = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$`)
-var aiRuleAlternative = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}/[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$`)
+var aiRuleProviderName = regexp.MustCompile(`^[A-Za-z0-9@~][A-Za-z0-9._~@:-]{0,99}$`)
+var aiRuleModelName = regexp.MustCompile(`^[A-Za-z0-9@~][A-Za-z0-9._~:@/-]{0,159}$`)
+var aiRuleAlternative = regexp.MustCompile(`^[A-Za-z0-9@~][A-Za-z0-9._~@:-]{0,99}/[A-Za-z0-9@~][A-Za-z0-9._~:@/-]{0,159}$`)
 
 // aiRuleFactOf keeps only a complete typed refusal from the extension's own
-// details. Malformed or foreign details give no fact, so the entry falls back
-// to its stored sentence instead of guessing a cause.
-func aiRuleFactOf(details json.RawMessage) *aiRuleRefusal {
+// details. A recognised cause survives an unusual provider or model spelling,
+// dropping just those display names; malformed or foreign details give no
+// fact, so the entry falls back to its stored sentence instead of guessing.
+func aiRuleFactOf(details json.RawMessage) *aiRuleFact {
 	if len(details) == 0 {
 		return nil
 	}
@@ -31,9 +33,7 @@ func aiRuleFactOf(details json.RawMessage) *aiRuleRefusal {
 		Alternative string `json:"alternative"`
 		Shared      bool   `json:"shared"`
 	}
-	if json.Unmarshal(details, &d) != nil || !historyModelProvider.MatchString(d.Provider) ||
-		d.Model != "" && !aiRuleModel.MatchString(d.Model) ||
-		d.Alternative != "" && !aiRuleAlternative.MatchString(d.Alternative) {
+	if json.Unmarshal(details, &d) != nil {
 		return nil
 	}
 	switch d.Reason {
@@ -41,7 +41,16 @@ func aiRuleFactOf(details json.RawMessage) *aiRuleRefusal {
 	default:
 		return nil
 	}
-	return &aiRuleRefusal{Provider: d.Provider, Model: d.Model, Reason: d.Reason, Alternative: d.Alternative, Shared: d.Shared}
+	if d.Alternative != "" && !aiRuleAlternative.MatchString(d.Alternative) {
+		return nil
+	}
+	if !aiRuleProviderName.MatchString(d.Provider) {
+		d.Provider = ""
+	}
+	if !aiRuleModelName.MatchString(d.Model) {
+		d.Model = ""
+	}
+	return &aiRuleFact{Provider: d.Provider, Model: d.Model, Reason: d.Reason, Alternative: d.Alternative, Shared: d.Shared}
 }
 
 // A bounded, explicitly selected projection of native message structure. Raw

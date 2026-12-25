@@ -162,7 +162,15 @@ type historyEntry struct {
 	aiRuleAbort bool
 	// AIRule is the extension's typed refusal when the browser can word it
 	// in the page's language; absent leaves the stored sentence as fallback.
-	AIRule *aiRuleRefusal `json:"ai_rule,omitempty"`
+	AIRule *aiRuleFact `json:"ai_rule,omitempty"`
+}
+
+type aiRuleFact struct {
+	Provider    string `json:"provider,omitempty"`
+	Model       string `json:"model,omitempty"`
+	Reason      string `json:"reason"`
+	Alternative string `json:"alternative,omitempty"`
+	Shared      bool   `json:"shared,omitempty"`
 }
 type historyBlock struct {
 	ProcessEvent *processEvent `json:"process_event,omitempty"`

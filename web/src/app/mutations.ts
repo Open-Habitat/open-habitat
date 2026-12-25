@@ -311,7 +311,10 @@ export type WriteOutcome =
 const uncertainCodes = new Set(["workspace_partial"]);
 
 const modelPair = (value: unknown) =>
-  typeof value === "string" && /^[a-z0-9._-]+\/[^\s]{1,160}$/.test(value)
+  typeof value === "string" &&
+  /^[A-Za-z0-9@~][A-Za-z0-9._~@:-]{0,99}\/[A-Za-z0-9@~][A-Za-z0-9._~:@/-]{0,159}$/.test(
+    value,
+  )
     ? value
     : undefined;
 

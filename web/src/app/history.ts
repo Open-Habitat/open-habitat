@@ -115,7 +115,7 @@ export interface HistoryEntry {
   /** On the rule extension's refusal: the typed cause the browser words in
    * the page's language. Absent leaves the stored extension sentence. */
   ai_rule?: {
-    provider: string;
+    provider?: string;
     model?: string;
     reason: "provider" | "own_key" | "unavailable";
     alternative?: string;

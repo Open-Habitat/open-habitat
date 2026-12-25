@@ -12,15 +12,15 @@
   ],
   "$defs": {
     "aiRule": {
-      "description": "On the rule extension's oh-ai-rule refusal: the route and cause the site rule refused, read from the extension's own typed details. The browser words the refusal in the page's language from this fact; content and blocks keep the extension's stored sentence as the fallback when it is absent or malformed. Only the extension's own typed refusal sets it, never a person's text or another extension's message.",
+      "description": "On the rule extension's oh-ai-rule refusal: the route and cause the site rule refused, read from the extension's own typed details. The browser words the refusal in the page's language from this fact; content and blocks keep the extension's stored sentence as the fallback when it is absent or malformed. Only the extension's own typed refusal sets it, never a person's text or another extension's message. Provider and model are display names and may be absent when their spelling is not recognised.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["provider", "reason"],
+      "required": ["reason"],
       "properties": {
-        "provider": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
-        "model": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$" },
+        "provider": { "type": "string", "pattern": "^[A-Za-z0-9@~][A-Za-z0-9._~@:-]{0,99}$" },
+        "model": { "type": "string", "pattern": "^[A-Za-z0-9@~][A-Za-z0-9._~:@/-]{0,159}$" },
         "reason": { "enum": ["provider", "own_key", "unavailable"] },
-        "alternative": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}/[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$" },
+        "alternative": { "type": "string", "pattern": "^[A-Za-z0-9@~][A-Za-z0-9._~@:-]{0,99}/[A-Za-z0-9@~][A-Za-z0-9._~:@/-]{0,159}$" },
         "shared": { "type": "boolean" }
       }
     },

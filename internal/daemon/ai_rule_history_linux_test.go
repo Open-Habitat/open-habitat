@@ -208,20 +208,35 @@ func TestAIRuleRefusalCarriesTypedCauseToBrowser(t *testing.T) {
 	cases := []struct {
 		name string
 		raw  string
-		want *aiRuleRefusal
+		want *aiRuleFact
 	}{
 		{"provider",
 			`{"type":"custom_message","id":"r1","customType":"oh-ai-rule","display":true,"content":"Paused.","details":{"provider":"claude-bridge","model":"claude-example","reason":"provider","alternative":"openai-codex/gpt-example"}}`,
-			&aiRuleRefusal{Provider: "claude-bridge", Model: "claude-example", Reason: "provider", Alternative: "openai-codex/gpt-example"}},
+			&aiRuleFact{Provider: "claude-bridge", Model: "claude-example", Reason: "provider", Alternative: "openai-codex/gpt-example"}},
 		{"own key",
 			`{"type":"custom_message","id":"r2","customType":"oh-ai-rule","display":true,"content":"Paused.","details":{"provider":"openai-codex","model":"gpt-example","reason":"own_key"}}`,
-			&aiRuleRefusal{Provider: "openai-codex", Model: "gpt-example", Reason: "own_key"}},
+			&aiRuleFact{Provider: "openai-codex", Model: "gpt-example", Reason: "own_key"}},
 		{"unavailable",
 			`{"type":"custom_message","id":"r3","customType":"oh-ai-rule","display":true,"content":"Paused.","details":{"provider":"openai-codex","reason":"unavailable"}}`,
-			&aiRuleRefusal{Provider: "openai-codex", Reason: "unavailable"}},
+			&aiRuleFact{Provider: "openai-codex", Reason: "unavailable"}},
 		{"shared custom message",
 			`{"type":"message","id":"r4","message":{"role":"custom","customType":"oh-ai-rule","display":true,"content":"Paused.","details":{"provider":"anthropic","model":"claude-example","reason":"provider","shared":true}}}`,
-			&aiRuleRefusal{Provider: "anthropic", Model: "claude-example", Reason: "provider", Shared: true}},
+			&aiRuleFact{Provider: "anthropic", Model: "claude-example", Reason: "provider", Shared: true}},
+		{"openrouter alias model",
+			`{"type":"custom_message","id":"r9","customType":"oh-ai-rule","display":true,"content":"Paused.","details":{"provider":"openrouter","model":"~anthropic/claude-sonnet-latest","reason":"provider"}}`,
+			&aiRuleFact{Provider: "openrouter", Model: "~anthropic/claude-sonnet-latest", Reason: "provider"}},
+		{"cloudflare model",
+			`{"type":"custom_message","id":"r10","customType":"oh-ai-rule","display":true,"content":"Paused.","details":{"provider":"cloudflare-workers-ai","model":"@cf/openai/gpt-oss-120b","reason":"provider"}}`,
+			&aiRuleFact{Provider: "cloudflare-workers-ai", Model: "@cf/openai/gpt-oss-120b", Reason: "provider"}},
+		{"custom provider name",
+			`{"type":"custom_message","id":"r11","customType":"oh-ai-rule","display":true,"content":"Paused.","details":{"provider":"lm_studio","model":"local-model","reason":"unavailable"}}`,
+			&aiRuleFact{Provider: "lm_studio", Model: "local-model", Reason: "unavailable"}},
+		{"unrecognised names keep the cause",
+			`{"type":"custom_message","id":"r12","customType":"oh-ai-rule","display":true,"content":"Paused.","details":{"provider":"bad provider","model":"bad model","reason":"unavailable"}}`,
+			&aiRuleFact{Reason: "unavailable"}},
+		{"invalid alternative leaves the stored sentence",
+			`{"type":"custom_message","id":"r13","customType":"oh-ai-rule","display":true,"content":"Paused.","details":{"provider":"openai-codex","model":"gpt-example","reason":"provider","alternative":"bad alternative"}}`,
+			nil},
 		{"missing details leave the stored sentence",
 			`{"type":"custom_message","id":"r5","customType":"oh-ai-rule","display":true,"content":"Paused.","details":{}}`,
 			nil},
@@ -256,8 +271,14 @@ func TestAIRuleRefusalCarriesTypedCauseToBrowser(t *testing.T) {
 			t.Fatalf("%s: rule fact %+v, want %+v", c.name, out.AIRule, c.want)
 		}
 		wire, _ := json.Marshal(nativeEntryPayload(out))
-		if !strings.Contains(string(wire), `"ai_rule":{"provider":"`+c.want.Provider+`"`) {
+		if !strings.Contains(string(wire), `"ai_rule":{`) || !strings.Contains(string(wire), `"reason":"`+c.want.Reason+`"`) {
 			t.Fatalf("%s: wire lacks the typed rule fact: %s", c.name, wire)
+		}
+		if c.want.Provider != "" && !strings.Contains(string(wire), `"provider":"`+c.want.Provider+`"`) {
+			t.Fatalf("%s: wire lacks the provider: %s", c.name, wire)
+		}
+		if c.want.Provider == "" && strings.Contains(string(wire), `"provider":`) {
+			t.Fatalf("%s: wire kept an unrecognised provider: %s", c.name, wire)
 		}
 	}
 }

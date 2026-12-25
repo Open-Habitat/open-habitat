@@ -1913,6 +1913,19 @@ it("words a recognised rule refusal in every shipped language and keeps stored t
       expected: (tag: typeof refusalsText.fi) => tag.rule.ownKey,
     },
     {
+      rule: { reason: "provider" as const },
+      expected: (tag: typeof refusalsText.fi) => tag.rule.model(undefined),
+    },
+    {
+      rule: {
+        provider: "openrouter",
+        model: "~anthropic/claude-sonnet-latest",
+        reason: "provider" as const,
+      },
+      expected: (tag: typeof refusalsText.fi) =>
+        tag.rule.model("openrouter/~anthropic/claude-sonnet-latest"),
+    },
+    {
       rule: { provider: "openai-codex", reason: "unavailable" as const },
       expected: (tag: typeof refusalsText.fi) => tag.rule.unread,
     },
@@ -1941,7 +1954,7 @@ it("words a recognised rule refusal in every shipped language and keeps stored t
         <>
           {causes.map((cause, index) => (
             <Entry
-              key={`${cause.rule.provider}-${cause.rule.reason}-${cause.rule.shared ? "shared" : "plain"}`}
+              key={`${cause.rule.provider ?? "no-provider"}-${cause.rule.model ?? "no-model"}-${cause.rule.reason}-${cause.rule.shared ? "shared" : "plain"}`}
               entry={{
                 ...entry,
                 kind: "unknown",
