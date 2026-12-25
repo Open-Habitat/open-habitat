@@ -3,7 +3,7 @@ created: 2026-12-25
 updated: 2026-12-25
 type: feature
 reporter: jari
-status: open
+status: in-progress
 priority: normal
 provenance: chat
 source_ref: conductor-2026-12-25/schedule-fallback
