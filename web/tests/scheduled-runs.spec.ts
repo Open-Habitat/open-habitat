@@ -108,6 +108,11 @@ test("@scheduled-runs the place counts a new schedule, and the person pauses, re
   await expect(page).toHaveURL(/\/schedules/);
   const detail = page.getByTestId("schedule-detail");
   await expect(detail).toHaveAttribute("data-schedule", id);
+  // A schedule from a server without the new fields still shows the empty
+  // fallback row and its own model row.
+  await expect(page.getByTestId("schedule-fallback-row")).toBeVisible();
+  await expect(page.getByTestId("schedule-fallback-edit")).toBeVisible();
+  await expect(page.getByTestId("schedule-model-edit")).toBeVisible();
   // The model by the pickers' name; its id is only the element's title.
   const chosen = page
     .getByTestId(`schedule-open-${id}`)
@@ -303,7 +308,7 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
   const card = page.getByTestId("explain-card");
   const edit = page.getByTestId("schedule-model-edit");
   const close = page.getByTestId("schedule-model-close");
-  const unchosen = await edit.innerText();
+  await expect(edit).not.toHaveAttribute("data-explicit", "");
   await edit.hover();
   await expect(card).toHaveAttribute("data-card", "SR13");
   await save.hover();
@@ -333,8 +338,8 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
     "title",
     "openai-codex/gpt-6-astra",
   );
-  // With a model chosen the control offers to change it, not to choose one.
-  expect(await edit.innerText()).not.toBe(unchosen);
+  // The row now records an explicit choice for future runs.
+  await expect(edit).toHaveAttribute("data-explicit", "");
   await page.reload();
   await edit.click();
   await expect(astra).toBeChecked();

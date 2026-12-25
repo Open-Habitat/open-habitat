@@ -1,0 +1,464 @@
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import AxeBuilder from "@axe-core/playwright";
+import type { Schedule } from "../src/app/schedules";
+import { hostOrigin } from "../test-ports.mjs";
+import { expect, type Page, test } from "./worker-host";
+
+// A schedule's fallback model: choosing it from a failed run (Valinta), the
+// schedule's Model and Fallback rows and list row (Ajastus), and a morning
+// where one run used the fallback and another could use neither (Aamulla).
+// The synthetic Pi's schedule prompts refuse the own model's first empty turn
+// with provider evidence and then either answer on the fallback or refuse it
+// too, as the real provider does.
+test.use({
+  baseURL: hostOrigin,
+  ignoreHTTPSErrors: true,
+  reducedMotion: "reduce",
+});
+
+const OWN = "openai-codex/gpt-6-astra";
+const SAME_PLAN = "openai-codex/gpt-6-luna";
+const METERED = "anthropic/claude-sonnet-5-5";
+
+const names = {
+  fi: {
+    morning: "Aamukatsaus",
+    deps: "Riippuvuudet",
+    monthly: "Kuukausikooste",
+    morningPrompt:
+      "Kokoa yön aikana tulleet tukipyynnöt. synthetic-schedule-fallback-done",
+    depsPrompt:
+      "Tarkista riippuvuuksien uudet versiot. synthetic-schedule-fallback-fail",
+    monthlyPrompt: "Tee edellisen kuun tukipyynnöistä kooste.",
+  },
+  "en-GB": {
+    morning: "Morning review",
+    deps: "Dependency check",
+    monthly: "Monthly report",
+    morningPrompt:
+      "Summarize overnight requests. synthetic-schedule-fallback-done",
+    depsPrompt: "Check dependency updates. synthetic-schedule-fallback-fail",
+    monthlyPrompt: "Write a report of last month's requests.",
+  },
+} as const;
+
+const base = {
+  every: "daily",
+  time: "06:00",
+  zone: "Europe/Helsinki",
+  model: OWN,
+};
+
+async function withCatalog(page: Page) {
+  await page.route("**/api/v1/pi/models", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const body = await response.json();
+    const extra = [
+      {
+        provider: "anthropic",
+        id: "claude-sonnet-5-5",
+        name: "Claude Sonnet 5.5",
+        thinking_levels: ["off", "high"],
+        context_window: 1000000,
+        compaction_reserve_tokens: 16384,
+      },
+      {
+        provider: "kimi-coding",
+        id: "k3",
+        name: "Kimi K3",
+        thinking_levels: ["off", "high"],
+        context_window: 256000,
+        compaction_reserve_tokens: 16384,
+      },
+    ];
+    for (const model of extra)
+      if (
+        !body.models.some(
+          (m: { provider?: string; id: string }) =>
+            (m.provider ?? "openai-codex") === model.provider &&
+            m.id === model.id,
+        )
+      )
+        body.models.push(model);
+    await route.fulfill({ response, json: body });
+  });
+  await page.route("**/api/v1/pi/claude-login", (route) =>
+    route.fulfill({ json: { schema_version: 1, state: "completed" } }),
+  );
+}
+
+async function signIn(page: Page, language: string) {
+  await page.request.get("/fixture/scenario?value=ready");
+  await page.goto(`${hostOrigin}/workspaces`);
+  await page.getByTestId("github-sign-in").click();
+  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
+  const session = await (await page.request.get("/auth/session")).json();
+  const saved = await page.request.put("/api/v1/account/preferences", {
+    headers: {
+      Origin: new URL(page.url()).origin,
+      "X-Agent-Host-CSRF": session.csrf,
+    },
+    data: { language },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  await page.reload();
+}
+
+type ScheduleInput = typeof base & {
+  name: string;
+  prompt: string;
+  fallback_model?: string;
+};
+
+async function agentMakesSchedules(page: Page, inputs: ScheduleInput[]) {
+  await page
+    .getByRole("navigation")
+    .getByTestId("workspace-ordinary-dir")
+    .click();
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
+  const id = new URL(page.url()).searchParams.get("conversation") ?? "";
+  await page.getByTestId("message-input").fill("Set up recurring work");
+  await page.getByTestId("send").click();
+  await expect(page.getByTestId("user-content")).toBeVisible();
+  await expect(page.getByTestId("stage-reply").last()).toBeVisible();
+  await expect(page.getByTestId("composer-stop")).toHaveCount(0, {
+    timeout: 15000,
+  });
+  const made: string[] = [];
+  for (const input of inputs) {
+    let scheduleId = "";
+    await expect
+      .poll(
+        async () => {
+          const reply = await page.request.post(
+            `/fixture/schedule?id=${encodeURIComponent(id)}`,
+            { data: input },
+          );
+          if (reply.ok()) {
+            const result = await reply.json();
+            scheduleId = result.schedule.id;
+          }
+          return reply.status();
+        },
+        { timeout: 15000 },
+      )
+      .toBe(200);
+    made.push(scheduleId);
+  }
+  return made;
+}
+
+async function scheduleHeaders(page: Page) {
+  const session = await (await page.request.get("/auth/session")).json();
+  return {
+    Origin: new URL(page.url()).origin,
+    "X-Agent-Host-CSRF": session.csrf,
+  };
+}
+
+function scheduleReader(page: Page, id: string) {
+  return async (): Promise<Schedule> => {
+    const response = await page.request.get("/api/v1/schedules", {
+      headers: { "X-Open-Habitat-Schedule-Attention": "1" },
+    });
+    expect(response.ok()).toBe(true);
+    const body = await response.json();
+    const found = body.schedules.find((s: Schedule) => s.id === id);
+    expect(found).toBeDefined();
+    return found;
+  };
+}
+
+async function runNow(page: Page, id: string) {
+  const headers = await scheduleHeaders(page);
+  const read = scheduleReader(page, id);
+  const before = (await read()).run_count;
+  const response = await page.request.post(`/api/v1/schedules/${id}`, {
+    headers,
+    data: { action: "run_now" },
+  });
+  expect(response.ok(), await response.text()).toBe(true);
+  await expect
+    .poll(
+      async () => {
+        const schedule = await read();
+        const run = schedule.runs?.find((r) => r.n === before + 1);
+        return run?.state;
+      },
+      { timeout: 45000 },
+    )
+    .toMatch(/^(done|failed)$/);
+  return read();
+}
+
+async function capture(
+  page: Page,
+  width: number,
+  theme: string,
+  language: string,
+  moment: string,
+) {
+  const dir = process.env.OH_FALLBACK_CAPTURES;
+  if (!dir) return;
+  await mkdir(dir, { recursive: true });
+  await page.screenshot({
+    path: join(
+      dir,
+      `${moment}-${width}-${theme}-${language === "fi" ? "fi" : "en"}.png`,
+    ),
+  });
+}
+
+const matrix = [
+  { width: 1440, theme: "light", language: "fi" },
+  { width: 1440, theme: "dark", language: "fi" },
+  { width: 1440, theme: "light", language: "en-GB" },
+  { width: 390, theme: "light", language: "fi" },
+  { width: 390, theme: "light", language: "en-GB" },
+] as const;
+
+for (const { width, theme, language } of matrix) {
+  test(`@schedule-fallback three moments ${width} ${theme} ${language}`, async ({
+    page,
+  }) => {
+    test.setTimeout(180000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await withCatalog(page);
+    await signIn(page, language);
+    const text = names[language === "fi" ? "fi" : "en-GB"];
+    const [morning, deps] = await agentMakesSchedules(page, [
+      {
+        ...base,
+        name: text.morning,
+        prompt: text.morningPrompt,
+      },
+      {
+        ...base,
+        name: text.deps,
+        prompt: text.depsPrompt,
+        fallback_model: SAME_PLAN,
+      },
+      {
+        ...base,
+        name: text.monthly,
+        prompt: text.monthlyPrompt,
+        fallback_model: METERED,
+      },
+    ]);
+    const readMorning = scheduleReader(page, morning);
+
+    // 1. Valinta: the own model failed; choose the schedule's fallback.
+    await runNow(page, morning);
+    expect((await readMorning()).attention_run?.state).toBe("failed");
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${hostOrigin}/schedules?schedule=${morning}`);
+    const detail = page.getByTestId("schedule-detail");
+    await expect(detail).toHaveAttribute("data-schedule", morning);
+    await expect(page.getByTestId("schedule-run-failed")).toBeVisible();
+    await capture(page, width, theme, language, "moment1");
+
+    const chooser = page.locator(
+      '[data-testid="schedule-model-setting"][data-kind="fallback"]',
+    );
+    await page.getByTestId("schedule-fallback-edit").click();
+    await expect(chooser).toBeVisible();
+    await expect(
+      chooser.getByTestId("model-anthropic-claude-sonnet-5-5"),
+    ).toBeVisible();
+    const ownRadio = chooser.getByTestId("model-openai-codex-gpt-6-astra");
+    await expect(ownRadio).toBeDisabled();
+    await expect(
+      chooser.getByTestId("model-reason-openai-codex-gpt-6-astra"),
+    ).toBeVisible();
+    const chatOnly = chooser.getByTestId("model-kimi-coding-k3");
+    await expect(chatOnly).toBeDisabled();
+    await expect(
+      chooser.getByTestId("model-reason-kimi-coding-k3"),
+    ).toBeVisible();
+    // Choosing a metered model says so, and choosing another model of the
+    // same subscription warns that the same quota may be gone.
+    await chooser.getByTestId("model-anthropic-claude-sonnet-5-5").click();
+    await expect(chooser.getByTestId("schedule-model-metered")).toBeVisible();
+    await chooser.getByTestId("model-openai-codex-gpt-6-luna").click();
+    await expect(chooser.getByTestId("schedule-model-same-plan")).toBeVisible();
+    await expect(chooser.getByTestId("schedule-model-metered")).toHaveCount(0);
+    await chooser.getByTestId("model-anthropic-claude-sonnet-5-5").click();
+    await chooser.getByTestId("schedule-model-save").click();
+    await expect(chooser).toHaveCount(0);
+    await expect
+      .poll(async () => (await readMorning()).fallback_model)
+      .toBe(METERED);
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include('[data-testid="schedule-models"]')
+          .analyze()
+      ).violations,
+    ).toEqual([]);
+
+    // 2. Ajastus: the list row names the fallback and the page has Model and
+    // Fallback rows, with billing where a metered model is shown.
+    await page.getByTestId("schedule-acknowledge").click();
+    await expect(page.getByTestId("schedule-run-failed")).toHaveCount(0);
+    await expect(page.getByTestId("schedule-fallback-value")).toHaveAttribute(
+      "data-metered",
+      "",
+    );
+    if (width < 800) {
+      await page.goto(`${hostOrigin}/schedules`);
+      const listRow = page.getByTestId(`schedule-open-${morning}`);
+      await expect(listRow.getByTestId("schedule-fallback")).toHaveAttribute(
+        "title",
+        METERED,
+      );
+      await expect(listRow.getByTestId("schedule-fallback")).toHaveAttribute(
+        "data-metered",
+        "",
+      );
+    } else {
+      const listRow = page.getByTestId(`schedule-open-${morning}`);
+      await expect(listRow.getByTestId("schedule-fallback")).toHaveAttribute(
+        "title",
+        METERED,
+      );
+      await expect(listRow.getByTestId("schedule-fallback")).toHaveAttribute(
+        "data-metered",
+        "",
+      );
+    }
+    await page.goto(`${hostOrigin}/schedules?schedule=${morning}`);
+    await expect(page.getByTestId("schedule-detail")).toHaveAttribute(
+      "data-schedule",
+      morning,
+    );
+    await expect(page.getByTestId("schedule-fallback-value")).toContainText(
+      language === "fi" ? "maksu käytön mukaan" : "pay per use",
+    );
+    await expect(page.getByTestId("schedule-model-value")).toContainText(
+      "ChatGPT",
+    );
+    await capture(page, width, theme, language, "moment2");
+
+    // 3. Aamulla: a run done with the fallback says so and why on the page,
+    // on the run list and on the list row; one where neither worked names both.
+    await runNow(page, morning);
+    const morningAfter = await readMorning();
+    const doneRun = morningAfter.runs?.find((r) => r.state === "done");
+    expect(doneRun?.fallback_model).toBe(METERED);
+    expect(doneRun?.fallback_reason).toBe("provider_usage_limit");
+    await runNow(page, deps);
+    const depsAfter = await scheduleReader(page, deps)();
+    const failedRun = depsAfter.runs?.find((r) => r.state === "failed");
+    expect(failedRun?.fallback_model).toBe(SAME_PLAN);
+    expect(failedRun?.fallback_reason).toBe("provider_usage_limit");
+    await page.goto(`${hostOrigin}/schedules?schedule=${morning}&pane=runs`);
+    const used = page.getByTestId("schedule-fallback-used");
+    await expect(used).toBeVisible();
+    await expect(used).toContainText("Sonnet 5.5");
+    await expect(used).toContainText(
+      language === "fi" ? "maksu käytön mukaan" : "pay per use",
+    );
+    await expect(used).toContainText("GPT-6 Astra");
+    await expect(page.getByTestId("schedule-run-fallback")).toBeVisible();
+    await expect(
+      page.getByTestId("schedule-run-fallback-reason"),
+    ).toContainText("GPT-6 Astra");
+    if (width >= 800)
+      await expect(
+        page
+          .getByTestId(`schedule-open-${morning}`)
+          .getByTestId("schedule-row-fallback-used"),
+      ).toContainText("Sonnet 5.5");
+    await capture(page, width, theme, language, "moment3");
+
+    await page.goto(`${hostOrigin}/schedules?schedule=${deps}&pane=runs`);
+    const notice = page.getByTestId("schedule-run-failed");
+    await expect(notice).toBeVisible();
+    const both = page.getByTestId("schedule-failure-both");
+    await expect(both.locator("li")).toHaveCount(2);
+    await expect(both).toContainText("GPT-6 Astra");
+    await expect(both).toContainText("GPT-6 Luna");
+    await expect(page.getByTestId("schedule-run-neither")).toBeVisible();
+    await expect(page.getByTestId("schedule-run-fallback-both")).toBeVisible();
+    await capture(page, width, theme, language, "moment3-both");
+  });
+}
+
+test("@schedule-fallback the fallback can be cleared and a fallback cannot be the own model", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await withCatalog(page);
+  await signIn(page, "fi");
+  const [id] = await agentMakesSchedules(page, [
+    {
+      ...base,
+      name: "Siivous",
+      prompt: "Siivoa työtila.",
+      fallback_model: SAME_PLAN,
+    },
+  ]);
+  const read = scheduleReader(page, id);
+  await page.goto(`${hostOrigin}/schedules?schedule=${id}`);
+  await page.getByTestId("schedule-model-edit").click();
+  const primary = page.locator(
+    '[data-testid="schedule-model-setting"][data-kind="model"]',
+  );
+  await expect(primary).toBeVisible();
+  const fallbackRadio = primary.getByTestId("model-openai-codex-gpt-6-luna");
+  await expect(fallbackRadio).toBeDisabled();
+  await expect(
+    primary.getByTestId("model-reason-openai-codex-gpt-6-luna"),
+  ).toBeVisible();
+  await primary.getByTestId("schedule-model-close").click();
+  await expect(primary).toHaveCount(0);
+
+  await page.getByTestId("schedule-fallback-edit").click();
+  const fallback = page.locator(
+    '[data-testid="schedule-model-setting"][data-kind="fallback"]',
+  );
+  await expect(fallback).toBeVisible();
+  await fallback.getByTestId("model-automatic").click();
+  await fallback.getByTestId("schedule-model-save").click();
+  await expect(fallback).toHaveCount(0);
+  await expect.poll(async () => (await read()).fallback_model).toBeUndefined();
+  await expect(page.getByTestId("schedule-fallback-value")).not.toHaveAttribute(
+    "data-metered",
+    "",
+  );
+});
+
+test("@schedule-fallback a run that stopped after output fails as before", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await withCatalog(page);
+  await signIn(page, "fi");
+  const [id] = await agentMakesSchedules(page, [
+    {
+      ...base,
+      name: "Keskeytyvä",
+      prompt: "Aloita työ. synthetic-schedule-mid-output",
+      fallback_model: SAME_PLAN,
+    },
+  ]);
+  const schedule = await runNow(page, id);
+  const run = schedule.runs?.find((r) => r.state === "failed");
+  expect(run?.reason).toBe("turn_error");
+  expect(run?.fallback_model).toBeUndefined();
+  expect(run?.fallback_reason).toBeUndefined();
+  await page.goto(`${hostOrigin}/schedules?schedule=${id}&pane=runs`);
+  await expect(page.getByTestId("schedule-run-failed")).toBeVisible();
+  await expect(page.getByTestId("schedule-fallback-used")).toHaveCount(0);
+  await expect(page.getByTestId("schedule-run-fallback")).toHaveCount(0);
+  await expect(page.getByTestId("schedule-run-neither")).toHaveCount(0);
+  await expect(page.getByTestId("schedule-run-1")).toContainText(
+    "Mallipalvelun käyttökiintiö on käytetty loppuun",
+  );
+});

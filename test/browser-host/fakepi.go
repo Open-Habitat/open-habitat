@@ -1018,6 +1018,39 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		emit(map[string]any{"type": "agent_settled", "aborted": false})
 		return
 	}
+	// Schedule fallback: the own model is refused with usage evidence, and
+	// the fallback either answers or is refused too. A middle failure wrote
+	// text before the error, so no fallback may take over.
+	fallbackDone := strings.HasSuffix(prompt, "synthetic-schedule-fallback-done")
+	fallbackFail := strings.HasSuffix(prompt, "synthetic-schedule-fallback-fail")
+	fallbackMiddle := strings.HasSuffix(prompt, "synthetic-schedule-mid-output")
+	if (fallbackDone && s.model == "gpt-6-astra") || fallbackFail || fallbackMiddle {
+		provider, model := s.provider, s.model
+		if provider == "" {
+			provider = "openai-codex"
+		}
+		if model == "" {
+			model = "gpt-6-astra"
+		}
+		reset := time.Now().Add(3 * time.Hour).UTC()
+		text := fmt.Sprintf(`429 {"error":{"type":"usage_limit_reached","resets_at":%d,"detail":"synthetic-private-payload"}}`, reset.Unix())
+		if provider == "claude-bridge" {
+			text = fmt.Sprintf("Claude quota exceeded — rate limit (five_hour) — resets %s: synthetic-private-payload", reset.Format(time.RFC3339))
+		}
+		var content []map[string]any
+		if fallbackMiddle {
+			content = []map[string]any{{"type": "text", "text": "Synthetic partial work."}}
+		}
+		entry := message("assistant", content, map[string]any{
+			"provider": provider, "model": model, "stopReason": "error", "errorMessage": text,
+		})
+		s.append(entry)
+		emit(map[string]any{"type": "message_end", "message": entry["message"]})
+		emit(map[string]any{"type": "turn_end", "message": entry["message"]})
+		emit(map[string]any{"type": "agent_end", "willRetry": false})
+		emit(map[string]any{"type": "agent_settled", "aborted": false})
+		return
+	}
 	// Scheduled-run evidence comes from the fake provider's native error,
 	// not from a schedule endpoint mock or the schedule's selected model.
 	if strings.HasSuffix(prompt, "synthetic-schedule-quota-late") || strings.HasSuffix(prompt, "synthetic-schedule-quota-soon") || strings.HasSuffix(prompt, "synthetic-schedule-unknown") {
