@@ -1,21 +1,22 @@
-# Kierros 1: mallin ja tason valinta
+# Kierros 2: vain ne mallit, joita käyttää
 
-Kierros odottaa valintaa. Lähde on `design-system/prototypes/rounds/2026-12-25-mallin-pikavalinta-1`, ja sen `NOTES.md` kertoo luvut, kaikki paikat, joissa malli valitaan, ja sen, mitä aiemmasta Yksi lista -valinnasta pätee.
+Kierros odottaa valintaa. Lähde on `design-system/prototypes/rounds/2026-12-25-mallin-pikavalinta-2`, ja sen `NOTES.md` kertoo perusmallien säännön, luvut ja sen, mitä Pi:ssä on valmiina. Kierroksen 1 taulukko on hylätty.
 
-**Akseli:** mikä on heti käden ulottuvilla, kun mallivalinta avataan.
+**Akseli:** miten malli tulee lyhyelle listalle ja miten se lähtee siltä.
 
-1. **Omat:** kiinnitetyt ja viimeksi käytetyt parit (”Opus 5.5 · High”), kaikki mallit yhden painalluksen takana.
-2. **Taulukko:** kaikki mallit kerralla, tasot mallin omalla rivillä.
-3. **Kirjoita:** ”op high” ja Enter, lista kentän alla.
+1. **Valmis:** kunkin palvelun perusmallit ovat valmiina ja vaihtuvat uusiin versioihin. Kaikki mallit -kohdassa mallin saa listalle tai pois yhdellä painalluksella.
+2. **Oma:** lista rastitaan asetuksissa. Uudesta versiosta kysytään.
+3. **Oppiva:** käytetyt mallin ja tason parit nousevat listalle, ja kuukauden käyttämättä ollut lähtee. Kiinnitetty pysyy.
 
-Arjen vaihto parista toiseen vie nyt neljä painallusta ja noin 650 pikselin vierityksen. Suunnissa 1 ja 2 se on kaksi painallusta, suunnassa 3 yksi painallus ja 5–8 näppäintä. Ajastuksessa nykyinen on kolme painallusta ja vieritys ilman tasoa.
+Arjen vaihto on joka suunnassa kaksi painallusta ilman vieritystä, nyt neljä ja vieritys. Listan ulkopuolinen malli vie kolme.
 
-**Suositus:** Omat, ja sen Kaikki mallit -näkymäksi Taulukko.
+**Suositus:** Valmis lista. Se toimii säätämättä, pysyy ajan tasalla ja mahtuu Pi:n omaan `enabledModels`-asetukseen, joten selain ja pääte näyttävät saman listan. Oppiva lista ei mahdu siihen.
 
-**Näkymä olettaa hostilta:** viimeksi käytetyt parit (Pi:n historiassa on mallin ja tason vaihdot), kiinnitykset tilin asetuksissa ja ajastukselle oman tason. Kaksi viimeistä ovat uusia kenttiä. Taulukko ja Kirjoita tarvitsevat näistä vain ajastuksen tason.
+**Näkymä olettaa hostilta:** listan lukemisen ja kirjoittamisen Pi:n asetuksiin, perusmallien säännön daemonissa ja ajastukselle oman tason. Keskustelu on aina käynnistettävä nimetyllä mallilla, koska Pi aloittaa muuten listan ensimmäisellä, jos oletusmalli ei ole listalla.
 
 ## Päätettävä
 
-1. Mikä suunta, vai suositeltu yhdistelmä?
-2. Saako ajastus oman tason? Suositus: kyllä.
-3. Viimeksi käytetyt yksin vai myös kiinnitys? Suositus: molemmat.
+1. Mikä suunta? Suositus: Valmis.
+2. Ovatko perusmallit oikeat: Claudelta Opus, Sonnet ja Haiku, ChatGPT:ltä Astra, Sol ja Luna, muilta Pi:n oletusmalli? Suositus: kyllä.
+3. Vaihtuuko uusi versio listalla itsestään vanhan tilalle? Suositus: kyllä; ajastukset ja oletukset pysyvät valitussa versiossa.
+4. Saako ajastus oman tason? Suositus: kyllä.
