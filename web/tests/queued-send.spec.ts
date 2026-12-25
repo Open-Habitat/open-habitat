@@ -645,7 +645,7 @@ test("@queued-send Stop becomes an ordinary Stop if Pi took the waiting message 
   } finally {
     releaseStatus();
   }
-  await expect.poll(() => writes).toEqual(["clear_queue", "abort"]);
+  await expect.poll(() => writes).toEqual(["clear_queue"]);
   await expect.poll(async () => (await status(page, id)).state).toBe("idle");
   expect(await nativeUserTexts(page, id)).toEqual(["ennen pysäytystä", text]);
 });
@@ -719,9 +719,7 @@ test("@queued-send a deferred Stop takes back the remaining message and interrup
     releaseStatus();
   }
   await expect(editor(page)).toHaveValue(second);
-  await expect
-    .poll(() => writes)
-    .toEqual(["cancel_held", "clear_queue", "abort"]);
+  await expect.poll(() => writes).toEqual(["cancel_held", "clear_queue"]);
   await expect.poll(async () => (await status(page, id)).state).toBe("idle");
 });
 
@@ -770,9 +768,7 @@ test("@queued-send Stop interrupts the turn if Pi took the message before the ca
   test.setTimeout(90000);
   const { id, writes, releaseCancel } = await stopOvertakenByPi(page);
   releaseCancel();
-  await expect
-    .poll(() => writes)
-    .toEqual(["cancel_held", "clear_queue", "abort"]);
+  await expect.poll(() => writes).toEqual(["cancel_held", "clear_queue"]);
   await expect.poll(async () => (await status(page, id)).state).toBe("idle");
   await expect(page.getByTestId("held-message-notice")).toHaveCount(0);
 });
@@ -785,9 +781,7 @@ test("@queued-send Stop finishes both parts if Pi took one of them before the ca
   const { id, writes, releaseCancel } = await stopOvertakenByPi(page, second);
   releaseCancel();
   await expect(editor(page)).toHaveValue(second);
-  await expect
-    .poll(() => writes)
-    .toEqual(["cancel_held", "clear_queue", "abort"]);
+  await expect.poll(() => writes).toEqual(["cancel_held", "clear_queue"]);
   await expect.poll(async () => (await status(page, id)).state).toBe("idle");
 });
 
@@ -1086,6 +1080,122 @@ test("@queued-send Stop after the agent began acting on a queued message keeps i
     exact: true,
     count: 1,
   });
+});
+
+test("@queued-send Stop returned text survives a closed tab and is sent once", async ({
+  context,
+}) => {
+  test.setTimeout(120000);
+  const tab = await context.newPage();
+  const id = await workingTurn(tab);
+  const text = "jonossa suljetun välilehden yli";
+  await steer(tab, text);
+  await expect(
+    tab.getByTestId("composer-queue").getByRole("listitem"),
+  ).toHaveCount(1);
+  await stopAgent(tab).click();
+  await expect(editor(tab)).toHaveValue(text);
+  await expect
+    .poll(async () => (await status(tab, id)).undelivered?.length)
+    .toBe(1);
+  // The same tab keeps the field across a reload without showing a second copy.
+  await tab.reload();
+  await expect(editor(tab)).toHaveValue(text, { timeout: 20000 });
+  await expect(tab.getByTestId("undelivered-message")).toHaveCount(0);
+  const url = tab.url();
+  await tab.close();
+  const next = await context.newPage();
+  await next.goto(url);
+  const card = next.getByTestId("undelivered-message");
+  await expect(card).toHaveCount(1, { timeout: 20000 });
+  await expect(card).toContainText(text);
+  await expect(editor(next)).toHaveValue("");
+  // A second tab sees the same one copy; sending in one removes it from both.
+  const other = await context.newPage();
+  await other.goto(url);
+  await expect(other.getByTestId("undelivered-message")).toHaveCount(1, {
+    timeout: 20000,
+  });
+  await other
+    .getByTestId("undelivered-message")
+    .getByTestId("undelivered-send")
+    .click();
+  await expect(other.getByTestId("undelivered-message")).toHaveCount(0, {
+    timeout: 20000,
+  });
+  await expect(next.getByTestId("undelivered-message")).toHaveCount(0, {
+    timeout: 20000,
+  });
+  await expect
+    .poll(async () => (await status(other, id)).state, { timeout: 30000 })
+    .toBe("idle");
+  expect(
+    (await nativeUserTexts(other, id)).filter((t) => t === text),
+  ).toHaveLength(1);
+  await next.reload();
+  await expect(next.getByTestId("undelivered-message")).toHaveCount(0);
+  await expect(editor(next)).toHaveValue("");
+});
+
+test("@queued-send removing a Stop returned message keeps it gone", async ({
+  context,
+}) => {
+  test.setTimeout(120000);
+  const tab = await context.newPage();
+  const id = await workingTurn(tab);
+  const text = "poistettava palautettu viesti";
+  await steer(tab, text);
+  await expect(
+    tab.getByTestId("composer-queue").getByRole("listitem"),
+  ).toHaveCount(1);
+  await stopAgent(tab).click();
+  await expect(editor(tab)).toHaveValue(text);
+  await expect
+    .poll(async () => (await status(tab, id)).undelivered?.length)
+    .toBe(1);
+  const url = tab.url();
+  await tab.close();
+  const next = await context.newPage();
+  await next.goto(url);
+  const card = next.getByTestId("undelivered-message");
+  await expect(card).toHaveCount(1, { timeout: 20000 });
+  await card.getByTestId("undelivered-remove").click();
+  await expect(card).toHaveCount(0, { timeout: 20000 });
+  await next.reload();
+  await expect(card).toHaveCount(0);
+  await expect(editor(next)).toHaveValue("");
+  expect(
+    (await nativeUserTexts(next, id)).filter((t) => t === text),
+  ).toHaveLength(0);
+});
+
+test("@queued-send closing the tab at the Stop press stops the turn and keeps the text", async ({
+  context,
+}) => {
+  test.setTimeout(120000);
+  const tab = await context.newPage();
+  const id = await workingTurn(tab);
+  const text = "pysäytys sulki välilehden heti";
+  await steer(tab, text);
+  await expect
+    .poll(async () => (await status(tab, id)).queue?.steering)
+    .toEqual([text]);
+  const url = tab.url();
+  await stopAgent(tab).click();
+  await tab.close();
+  const next = await context.newPage();
+  await expect
+    .poll(async () => (await status(next, id)).state, { timeout: 30000 })
+    .toBe("idle");
+  const left = (await status(next, id)).undelivered ?? [];
+  expect(left.map((m: { text: string }) => m.text)).toEqual([text]);
+  await next.goto(url);
+  const card = next.getByTestId("undelivered-message");
+  await expect(card).toHaveCount(1, { timeout: 20000 });
+  await expect(card).toContainText(text);
+  expect(
+    (await nativeUserTexts(next, id)).filter((t) => t === text),
+  ).toHaveLength(0);
 });
 
 // Native content is asserted independently of translated controls. This helper

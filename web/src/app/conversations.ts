@@ -383,12 +383,13 @@ async function request(
   signal?: AbortSignal,
   body?: object,
   csrf?: string,
+  init?: { keepalive?: boolean },
 ) {
   let response: Response;
   if (body || csrf) {
     const command = writeCommands.find(([pattern]) => pattern.test(path))?.[1];
     if (!command || !csrf) throw new Error("unknown write");
-    response = await jsonWrite(command, path, body, csrf, { signal });
+    response = await jsonWrite(command, path, body, csrf, { signal, ...init });
   } else response = await fetchRead(path, signal);
   if (response.status === 401) throw new Error("identity_lost");
   return json(response);
@@ -1059,6 +1060,7 @@ export async function cancelHeld(
     undefined,
     { command_id: commandId, stop_target: target },
     csrf,
+    { keepalive: true },
   );
   if (
     !heldValidator.getSchema(heldSchema.$id)(v) ||
@@ -1335,24 +1337,39 @@ export async function queueMessage(
   )
     throw new Error("invalid queue send");
 }
+export type ReturnedMessage = { message_id: string; text: string };
 /** Takes Pi's queued messages back. A Stop also asks for the queued messages
  * Pi delivered that the model has not answered yet: the stopped turn never
- * will, so they go back to the person too. */
+ * will, so they go back to the person too. With stop the daemon also
+ * interrupts the turn in the same request, so closing the tab cannot leave
+ * half of it unsent. The daemon keeps the returned texts as undelivered
+ * messages; returned names them so the page can show them once. */
 export async function clearQueue(
   id: string,
   commandId: string,
   csrf: string,
   stop = false,
   target?: HeldStopTarget,
-): Promise<{ steering: string[]; follow_up: string[]; unanswered: string[] }> {
+): Promise<{
+  steering: string[];
+  follow_up: string[];
+  unanswered: string[];
+  returned?: ReturnedMessage[];
+}> {
   if (!uuid.test(commandId)) throw new Error("invalid command");
   const v = await request(
     `${path(id)}/clear_queue`,
     undefined,
     stop
-      ? { command_id: commandId, unanswered: true, stop_target: target }
+      ? {
+          command_id: commandId,
+          unanswered: true,
+          stop: true,
+          stop_target: target,
+        }
       : { command_id: commandId },
     csrf,
+    stop ? { keepalive: true } : undefined,
   );
   if (
     !object(v) ||
@@ -1364,6 +1381,7 @@ export async function clearQueue(
     throw new Error("invalid clear");
   const q = v.removed_queue;
   const unanswered = stop ? v.unanswered : [];
+  const returned = v.returned;
   if (
     !Array.isArray(q.steering) ||
     !Array.isArray(q.follow_up) ||
@@ -1373,13 +1391,25 @@ export async function clearQueue(
     ![...q.steering, ...q.follow_up, ...unanswered].every(
       (t: unknown) =>
         typeof t === "string" && new TextEncoder().encode(t).length <= 65536,
-    )
+    ) ||
+    (returned !== undefined &&
+      (!Array.isArray(returned) ||
+        returned.length > 128 ||
+        !returned.every(
+          (r: unknown) =>
+            object(r) &&
+            typeof r.message_id === "string" &&
+            uuid.test(r.message_id) &&
+            typeof r.text === "string" &&
+            new TextEncoder().encode(r.text).length <= 65536,
+        )))
   )
     throw new Error("invalid clear");
   return {
     steering: q.steering as string[],
     follow_up: q.follow_up as string[],
     unanswered: unanswered as string[],
+    ...(returned ? { returned: returned as ReturnedMessage[] } : {}),
   };
 }
 

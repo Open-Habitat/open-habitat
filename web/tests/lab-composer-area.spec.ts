@@ -199,18 +199,16 @@ test("@lab composer: Esc in the field stops Pi and puts the queue back into the 
   });
   await expect(stop).toBeEnabled();
   await field.focus();
-  const replyTo = (command: "clear_queue" | "abort") =>
-    page.waitForResponse((response) => {
-      const path = new URL(response.url()).pathname;
-      return (
-        response.request().method() === "POST" &&
-        path.startsWith("/api/v1/conversations/") &&
-        path.endsWith(`/${command}`)
-      );
-    });
-  const [cleared, aborted] = await Promise.all([
-    replyTo("clear_queue"),
-    replyTo("abort"),
+  const clearedReply = page.waitForResponse((response) => {
+    const path = new URL(response.url()).pathname;
+    return (
+      response.request().method() === "POST" &&
+      path.startsWith("/api/v1/conversations/") &&
+      path.endsWith("/clear_queue")
+    );
+  });
+  const [cleared] = await Promise.all([
+    clearedReply,
     field.press("Escape").then(() => expect(field).toHaveValue(queuedText)),
   ]);
   expect(cleared.status()).toBe(200);
@@ -218,8 +216,6 @@ test("@lab composer: Esc in the field stops Pi and puts the queue back into the 
     state: "accepted",
     removed_queue: { follow_up: [queuedText] },
   });
-  expect(aborted.status()).toBe(200);
-  expect(await aborted.json()).toMatchObject({ state: "pending" });
   await expect(queue).toHaveCount(0);
   // The turn ends; a successful stop leaves no message behind.
   await expect(

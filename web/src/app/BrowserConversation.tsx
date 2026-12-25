@@ -278,6 +278,7 @@ import { useReload } from "./reloadView";
 import { type ReplyDisplayHint, useReplyDisplay } from "./replyDisplay";
 import { replyExcerpt, replyText } from "./replyExcerpt";
 import { useRest } from "./rest";
+import { useReturnedMessages } from "./returnedMessages";
 import { RewindProvider, useRewind } from "./rewindView";
 import { SpinoffProvider } from "./SpinoffConversation";
 import { StartPageRead } from "./StartPageRead";
@@ -847,6 +848,21 @@ function BrowserConversationContent({
   const { get: draftNow, change: changeDraft } = draftSource;
   // Recap and waiting states need to know whether a draft exists, not its text.
   const drafting = useDraftValue(draftSource, (text) => !!text.trim());
+  const {
+    restoreReturned,
+    hidden: hiddenReturned,
+    prepareSend: prepareReturnedSend,
+  } = useReturnedMessages({
+    identity,
+    id,
+    csrf,
+    current,
+    draftSource,
+    draftNow,
+    changeDraft,
+    refresh: () => refresh(),
+    onLogin,
+  });
   // What the daemon holds or shows as not delivered is drawn from there, not
   // from this tab's record of having sent it.
   const daemonKey = [
@@ -1302,6 +1318,7 @@ function BrowserConversationContent({
     setSendObservation,
     setConfirmStop,
     changeDraft,
+    restoreReturned,
     onQueueRestored: acknowledgeLayoutAction,
     onSent,
     onQueued,
@@ -1321,11 +1338,14 @@ function BrowserConversationContent({
     entries,
     draftNow,
     changeDraft,
+    restoreReturned,
     refresh: () => refresh(false, true),
     onLogin,
     onSendOutcome: waitingOutcome,
   });
-  const notDelivered = current?.undelivered ?? [];
+  const notDelivered = (current?.undelivered ?? []).filter(
+    (m) => !hiddenReturned.has(m.message_id),
+  );
   // Text this tab gave back to an untouched field while the outcome was
   // unknown leaves it again: the conversation now shows the message.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new list, not a draft edit, moves the text.
@@ -1384,20 +1404,22 @@ function BrowserConversationContent({
     onHandoff?: () => void,
   ) => {
     held.setNotice("");
-    const sent = await submitDirect(
-      text,
-      keepDraft,
-      commandId,
-      replyTo,
-      replyDisplay,
-      onHandoff,
-    );
-    // A held message's lasting outcome notice is over once another send goes.
-    if (sent) {
-      held.release(text);
-      held.setNotice("");
-    }
-    return sent;
+    return prepareReturnedSend(text, async () => {
+      const sent = await submitDirect(
+        text,
+        keepDraft,
+        commandId,
+        replyTo,
+        replyDisplay,
+        onHandoff,
+      );
+      // A held message's lasting outcome notice is over once another send goes.
+      if (sent) {
+        held.release(text);
+        held.setNotice("");
+      }
+      return sent;
+    });
   };
   const submitQueue: typeof submitQueueDirect = (
     kind,
@@ -1407,14 +1429,21 @@ function BrowserConversationContent({
     commandId,
   ) => {
     held.setNotice("");
-    return submitQueueDirect(kind, text, keepDraft, replyTo, commandId);
+    const value = text ?? draftNow();
+    return prepareReturnedSend(value, async () => {
+      await submitQueueDirect(kind, value, keepDraft, replyTo, commandId);
+      return true;
+    }).then(() => undefined);
   };
   const sendHeld: typeof held.submit = (text, ...rest) => {
     releaseUnknown(text);
     // A notice about an earlier send's outcome is over once a new one goes,
     // as a direct send's progress replaces it.
     setReceipt("");
-    held.submit(text, ...rest);
+    void prepareReturnedSend(text, () => {
+      held.submit(text, ...rest);
+      return true;
+    });
   };
   // One warning says that a message's outcome is unknown: this tab's direct
   // send, or messages it sent while the agent was not running. It says the

@@ -17,9 +17,11 @@ import {
   type Status,
   send,
   sendReceipt,
+  status,
 } from "./conversations";
 import type { HistoryEntry } from "./history";
 import { messageContentRefused, refusalReason } from "./mutations";
+import type { ReturnedItem } from "./returnedMessages";
 
 /** A message this tab sent while Pi was not running. The daemon owns it once
  * posted; the browser keeps the text only to draw it and to recover it. */
@@ -126,6 +128,7 @@ export function useHeldMessages({
   entries,
   draftNow,
   changeDraft,
+  restoreReturned,
   refresh,
   onLogin,
   onSendOutcome,
@@ -138,6 +141,10 @@ export function useHeldMessages({
   entries: HistoryEntry[];
   draftNow: () => string;
   changeDraft: (value: string) => void;
+  restoreReturned?: (
+    items: ReturnedItem[],
+    merge: (draft: string) => string,
+  ) => void;
   refresh: () => Promise<void>;
   onLogin: () => void;
   onSendOutcome?: (event: import("./nextWaiting").SendWindowEvent) => void;
@@ -167,6 +174,7 @@ export function useHeldMessages({
     key,
     draftNow,
     changeDraft,
+    restoreReturned,
     csrf,
     id,
     refresh,
@@ -175,8 +183,17 @@ export function useHeldMessages({
   // The still-mounted creation view must not post through an ID that only
   // exists in a speculative render. Adoption commits before the passive flush.
   useLayoutEffect(() => {
-    latest.current = { key, draftNow, changeDraft, csrf, id, refresh, entries };
-  }, [key, draftNow, changeDraft, csrf, id, refresh, entries]);
+    latest.current = {
+      key,
+      draftNow,
+      changeDraft,
+      restoreReturned,
+      csrf,
+      id,
+      refresh,
+      entries,
+    };
+  }, [key, draftNow, changeDraft, restoreReturned, csrf, id, refresh, entries]);
   useEffect(() => {
     setLocalState(readHeld(key));
     setNotice("");
@@ -373,7 +390,12 @@ export function useHeldMessages({
           update(key, (old) =>
             old.filter((l) => l.command_id !== entry.command_id),
           );
-          giveBack([entry.text]);
+          if (outcome === "cancelled" && latest.current.restoreReturned)
+            latest.current.restoreReturned(
+              [{ message_id: entry.command_id, text: entry.text }],
+              (draft) => restoreToDraft([entry.text], draft),
+            );
+          else giveBack([entry.text]);
           if (outcome === "undelivered") setNotice(txt.undelivered, true);
           else
             setNotice(outcome === "rejected" ? txt.rejected : txt.notDelivered);
@@ -460,6 +482,7 @@ export function useHeldMessages({
       setBusy(true);
       const forKey = key;
       let back: string[] | undefined;
+      let recover: string[] | undefined;
       try {
         // A message still being posted must reach the daemon before the cancel,
         // or it would be held after the cancel and start Pi.
@@ -478,7 +501,19 @@ export function useHeldMessages({
         }
         update(forKey, (old) => old.filter((l) => !ids.has(l.command_id)));
         if (forKey === latest.current.key) {
-          giveBack(returned.map((r) => r.text));
+          if (returned.length && restoreReturned)
+            restoreReturned(
+              returned.map((r) => ({
+                message_id: r.command_id,
+                text: r.text,
+              })),
+              (draft) =>
+                restoreToDraft(
+                  returned.map((r) => r.text),
+                  draft,
+                ),
+            );
+          else giveBack(returned.map((r) => r.text));
           setNotice(
             returned.length > 1
               ? txt.manyNotDelivered
@@ -492,16 +527,74 @@ export function useHeldMessages({
         else if (target && error instanceof NotAdmitted) {
           if (error.code === "stop_target_changed") back = [];
           else setNotice(txt.stopNotDone, true);
-        } else setNotice(txt.stopUncertain);
+        } else {
+          setNotice(txt.stopUncertain);
+          // The cancel may have reached the daemon although its reply did
+          // not: ask what the daemon returned so the text still comes back
+          // once, with the daemon's copy behind it.
+          const ids = new Set<string>(target?.messages ?? []);
+          for (const l of readHeld(forKey)) if (l.posted) ids.add(l.command_id);
+          for (const h of current?.held ?? []) ids.add(h.command_id);
+          recover = [...ids];
+        }
       } finally {
         cancelling.current = false;
         setBusy(false);
         const read = refresh();
-        if (target) await read;
+        if (target || recover) await read;
+        if (recover?.length && id) {
+          try {
+            const currentStatus = await status(id);
+            const mine = (currentStatus.undelivered ?? []).filter((m) =>
+              recover?.includes(m.message_id),
+            );
+            if (mine.length) {
+              const ids = new Set(mine.map((m) => m.message_id));
+              const items = mine.map((m) => ({
+                message_id: m.message_id,
+                text: m.text,
+              }));
+              for (const command of ids) {
+                ownSends.current.get(command)?.("failed");
+                ownSends.current.delete(command);
+              }
+              update(forKey, (old) =>
+                old.filter((l) => !ids.has(l.command_id)),
+              );
+              if (forKey === latest.current.key) {
+                if (latest.current.restoreReturned)
+                  latest.current.restoreReturned(items, (draft) =>
+                    restoreToDraft(
+                      items.map((i) => i.text),
+                      draft,
+                    ),
+                  );
+                else giveBack(items.map((i) => i.text));
+                setNotice(
+                  items.length > 1 ? txt.manyNotDelivered : txt.notDelivered,
+                );
+              }
+            }
+          } catch {
+            /* The next status still shows the daemon's copy. */
+          }
+        }
       }
       return back;
     },
-    [id, csrf, busy, key, update, giveBack, onLogin, refresh, setNotice],
+    [
+      id,
+      csrf,
+      busy,
+      key,
+      update,
+      giveBack,
+      restoreReturned,
+      onLogin,
+      refresh,
+      setNotice,
+      current?.held,
+    ],
   );
   /** Start Pi again after a failed start; the held messages go with it. */
   const retry = useCallback(async () => {

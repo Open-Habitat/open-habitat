@@ -15,7 +15,6 @@ import { conversationActionsText } from "../text/conversationActions";
 import { heldMessagesText } from "../text/heldMessages";
 import { useConversationText } from "../text/useConversation";
 import {
-  abortTurn,
   clearQueue,
   closeEmpty,
   createTracked,
@@ -37,6 +36,7 @@ import {
 } from "./mutations";
 import { retryDelay, statusInstance } from "./outbox";
 import type { ReplyDisplayHint } from "./replyDisplay";
+import type { ReturnedItem } from "./returnedMessages";
 import {
   lastUserKey,
   type SendObservationValue as Observation,
@@ -125,6 +125,7 @@ export function useConversationActions({
   setSendObservation,
   setConfirmStop,
   changeDraft,
+  restoreReturned,
   onQueueRestored,
   onSent,
   onQueued,
@@ -167,6 +168,11 @@ export function useConversationActions({
   setSendObservation: Dispatch<SetStateAction<Observation | undefined>>;
   setConfirmStop: Dispatch<SetStateAction<boolean>>;
   changeDraft: (value: string) => void;
+  /** Puts texts the daemon returned into the field, tied to its copies. */
+  restoreReturned?: (
+    items: ReturnedItem[],
+    merge: (draft: string) => string,
+  ) => void;
   /** An explicit Restore, not the queue cleanup that accompanies Stop. */
   onQueueRestored?: () => void;
   /** Draws a direct send as the person's message. */
@@ -574,8 +580,29 @@ export function useConversationActions({
       if (alive.current) setBusy(false);
     }
   };
-  // stop: the restored texts in the field are the whole outcome.
-  const clearNativeQueue = async (stop = false, target?: HeldStopTarget) => {
+  // Put what the daemon returned into the field; returned names the daemon's
+  // undelivered copies so this tab shows the text once and another tab's
+  // send or removal takes it back.
+  const restoreRemoved = (
+    removed: Awaited<ReturnType<typeof clearQueue>>,
+  ): boolean => {
+    const raw = [
+      ...removed.unanswered,
+      ...removed.steering,
+      ...removed.follow_up,
+    ];
+    const items = removed.returned ?? [];
+    const restored = (items.length ? items.map((i) => i.text) : raw).join(
+      "\n\n",
+    );
+    if (!restored) return false;
+    const merge = (draft: string) =>
+      draft ? `${draft}\n\n${restored}` : restored;
+    if (items.length && restoreReturned) restoreReturned(items, merge);
+    else changeDraft(merge(draftNow()));
+    return true;
+  };
+  const clearNativeQueue = async () => {
     if (
       busy ||
       !current ||
@@ -596,24 +623,11 @@ export function useConversationActions({
         current.agent_id,
         crypto.randomUUID(),
         token,
-        stop,
-        target,
+        false,
       );
       if (!alive.current) return;
-      if (!stop) onQueueRestored?.();
-      // Restored in Pi's reported order, never from an earlier observation
-      // of the queue: first what Pi delivered and the stopped turn left
-      // unanswered, then what was still queued. Do not overwrite an edited
-      // draft.
-      const restored = [
-        ...removed.unanswered,
-        ...removed.steering,
-        ...removed.follow_up,
-      ].join("\n\n");
-      if (restored) {
-        const draft = draftNow();
-        changeDraft(draft ? `${draft}\n\n${restored}` : restored);
-      }
+      onQueueRestored?.();
+      const restored = restoreRemoved(removed);
       // Pi's answer is the whole truth about its queue now; a delivered
       // message this tab still drew is in native history or soon will be.
       onQueued("clear");
@@ -622,22 +636,11 @@ export function useConversationActions({
           id: current.agent_id,
           revision: current.queue.revision,
         });
-      // Stop reads status after its abort; an earlier read here would only
-      // hold that one back.
-      if (!stop) {
-        setReceipt(restored ? txt.queueRestored : txt.queueEmpty);
-        void refresh();
-      }
+      setReceipt(restored ? txt.queueRestored : txt.queueEmpty);
+      void refresh();
     } catch (error) {
       if ((error as Error).message === "identity_lost") onLogin();
-      else if (
-        alive.current &&
-        !(
-          target &&
-          error instanceof NotAdmitted &&
-          error.code === "stop_target_changed"
-        )
-      )
+      else if (alive.current)
         setReceipt(sent ? txt.clearUncertain : txt.sessionUnconfirmed);
     } finally {
       if (alive.current) setBusy(false);
@@ -679,6 +682,63 @@ export function useConversationActions({
     stopWanted.current = undefined;
     void runStop(wanted.command, wanted.target);
   });
+  const runStop = async (command: string, target?: HeldStopTarget) => {
+    if (!current || !csrf) return;
+    const settle = (phase: StopAttempt["phase"]) =>
+      setStopAttempt((attempt) =>
+        attempt?.command === command ? { ...attempt, phase } : attempt,
+      );
+    let sent = false;
+    let phase: "rejected" | "uncertain" | undefined;
+    setBusy(true);
+    try {
+      const token = csrf;
+      if (!alive.current) return;
+      sent = true;
+      // Clear and abort travel in one request so that closing the tab right
+      // after the press stops the turn and the daemon keeps the texts.
+      const removed = await clearQueue(
+        current.agent_id,
+        command,
+        token,
+        true,
+        target,
+      );
+      if (!alive.current) return;
+      restoreRemoved(removed);
+      onQueued("clear");
+      if (current.queue)
+        setRestoredQueue({
+          id: current.agent_id,
+          revision: current.queue.revision,
+        });
+    } catch (error) {
+      if ((error as Error).message === "identity_lost") onLogin();
+      else if (alive.current) {
+        if (
+          error instanceof NotAdmitted &&
+          error.code === "stop_target_changed"
+        ) {
+          if (target) setReceipt(heldText.stopNotDone);
+          phase = "rejected";
+        } else if (error instanceof NotAdmitted) {
+          setReceipt(sent ? txt.clearUncertain : txt.sessionUnconfirmed);
+        } else {
+          if (target) setReceipt(heldText.stopUncertain);
+          phase = "uncertain";
+        }
+      }
+    } finally {
+      if (alive.current) {
+        setBusy(false);
+        setConfirmStop(false);
+      }
+    }
+    if (!alive.current) return;
+    await refresh();
+    if (!alive.current) return;
+    if (phase) settle(phase);
+  };
   const stopNow = (target?: HeldStopTarget) => {
     if (!current || !csrf || stopWanted.current) return;
     const wanted = {
@@ -689,43 +749,17 @@ export function useConversationActions({
     } as const;
     stopWanted.current = wanted;
     setStopAttempt(wanted);
-  };
-  const runStop = async (command: string, target?: HeldStopTarget) => {
-    if (!current || !csrf) return;
-    const id = current.agent_id;
-    const settle = (phase: StopAttempt["phase"]) =>
-      setStopAttempt((attempt) =>
-        attempt?.command === command ? { ...attempt, phase } : attempt,
-      );
-    await clearNativeQueue(true, target);
-    if (!alive.current) return;
-    setBusy(true);
-    try {
-      await abortTurn(id, command, csrf, target);
-    } catch (error) {
-      if ((error as Error).message === "identity_lost") onLogin();
-      else if (alive.current) {
-        // Read status first: a turn that ended just before the press refuses
-        // the abort, and that is not a failure worth a message.
-        const phase = error instanceof NotAdmitted ? "rejected" : "uncertain";
-        if (target)
-          setReceipt(
-            phase === "rejected"
-              ? heldText.stopNotDone
-              : heldText.stopUncertain,
-          );
-        setBusy(false);
-        await refresh();
-        settle(phase);
-        return;
-      }
-    } finally {
-      if (alive.current) {
-        setBusy(false);
-        setConfirmStop(false);
-      }
+    // Start before React's effect when nothing is in flight, so a tab closed
+    // right after this press still sends the Stop.
+    const pending = sessionStorage.getItem(sendKey);
+    if (
+      !busy &&
+      sendObservation?.state !== "pending" &&
+      !(pending && ownWrites.snapshot().has(pending))
+    ) {
+      stopWanted.current = undefined;
+      void runStop(wanted.command, wanted.target);
     }
-    if (alive.current) void refresh();
   };
   const clearStopAttempt = () => setStopAttempt(undefined);
   const sendFailed = inEitherLanguage(receipt, (l) => [

@@ -1659,8 +1659,8 @@ test("@browser-conversation a refused or unknown stop says so once and Stop work
   await stop.click();
   await expect(notice).toHaveAttribute("data-state", "rejected");
   await expect(stop).toBeEnabled();
-  // The reply to the next abort is lost: its outcome is unknown.
-  await page.route("**/api/v1/conversations/*/abort", (route) =>
+  // The reply to the next Stop is lost: its outcome is unknown.
+  await page.route("**/api/v1/conversations/*/clear_queue", (route) =>
     route.abort("failed"),
   );
   await stop.click();

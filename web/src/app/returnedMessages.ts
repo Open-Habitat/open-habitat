@@ -1,0 +1,260 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { resolveUndelivered, type Status } from "./conversations";
+import type { ConversationDraft } from "./useConversationDraft";
+
+/** A message the daemon returned to this tab's field and keeps until the
+ * person sends or removes it. */
+export type ReturnedItem = { message_id: string; text: string };
+
+type ReturnedRecord = {
+  items: ReturnedItem[];
+  before: string;
+  draft: string;
+  seen?: string[];
+};
+
+function readRecord(key: string): ReturnedRecord | undefined {
+  if (!key) return undefined;
+  try {
+    const v: unknown = JSON.parse(sessionStorage.getItem(key) ?? "null");
+    if (
+      !v ||
+      typeof v !== "object" ||
+      typeof (v as ReturnedRecord).before !== "string" ||
+      typeof (v as ReturnedRecord).draft !== "string" ||
+      !Array.isArray((v as ReturnedRecord).items) ||
+      !(v as ReturnedRecord).items.length ||
+      !(v as ReturnedRecord).items.every(
+        (i) =>
+          i &&
+          typeof i === "object" &&
+          typeof i.message_id === "string" &&
+          typeof i.text === "string",
+      )
+    )
+      return undefined;
+    const seen = (v as ReturnedRecord).seen;
+    return {
+      items: (v as ReturnedRecord).items,
+      before: (v as ReturnedRecord).before,
+      draft: (v as ReturnedRecord).draft,
+      seen:
+        Array.isArray(seen) && seen.every((x) => typeof x === "string")
+          ? seen
+          : [],
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Ties returned-to-field texts to the daemon's undelivered messages. The
+ * daemon owns each text, so another tab's send or removal retracts an
+ * untouched field, and editing or sending resolves the daemon's copy. */
+export function useReturnedMessages({
+  identity,
+  id,
+  csrf,
+  current,
+  draftSource,
+  draftNow,
+  changeDraft,
+  refresh,
+  onLogin,
+}: {
+  identity: string;
+  id?: string;
+  csrf?: string;
+  current?: Status;
+  draftSource: ConversationDraft;
+  draftNow: () => string;
+  changeDraft: (value: string) => void;
+  refresh: () => Promise<void>;
+  onLogin: () => void;
+}) {
+  const key = id ? `nah:${identity}:returned:${id}` : "";
+  const [state, setState] = useState<{ key: string; rec?: ReturnedRecord }>(
+    () => ({
+      key,
+      rec: readRecord(key),
+    }),
+  );
+  const recordRef = useRef<ReturnedRecord | undefined>(
+    state.key === key ? state.rec : undefined,
+  );
+  if (state.key !== key) {
+    const rec = readRecord(key);
+    recordRef.current = rec;
+    setState({ key, rec });
+  }
+  const latest = useRef({
+    id,
+    csrf,
+    draftNow,
+    changeDraft,
+    refresh,
+    onLogin,
+  });
+  latest.current = { id, csrf, draftNow, changeDraft, refresh, onLogin };
+  const save = useCallback(
+    (rec?: ReturnedRecord) => {
+      recordRef.current = rec;
+      setState({ key, rec });
+      if (!key) return;
+      try {
+        if (rec) sessionStorage.setItem(key, JSON.stringify(rec));
+        else sessionStorage.removeItem(key);
+      } catch {
+        /* The in-memory record still protects this view. */
+      }
+    },
+    [key],
+  );
+  const discardItems = useCallback(async (items: ReturnedItem[]) => {
+    const { id: agent, csrf: token, onLogin: login } = latest.current;
+    if (!agent || !token) return;
+    const done = new Set<string>();
+    for (const item of items) {
+      if (done.has(item.message_id)) continue;
+      done.add(item.message_id);
+      try {
+        await resolveUndelivered(agent, item.message_id, "discard", token);
+      } catch (error) {
+        if ((error as Error).message === "identity_lost") {
+          login();
+          return;
+        }
+      }
+    }
+  }, []);
+  const restoreReturned = useCallback(
+    (items: ReturnedItem[], merge: (draft: string) => string) => {
+      if (!key || !items.length) return;
+      const before = latest.current.draftNow();
+      const previous = recordRef.current;
+      let next: ReturnedRecord;
+      if (previous && before === previous.draft) {
+        const byId = new Map(
+          previous.items.map((item) => [item.message_id, { ...item }]),
+        );
+        for (const item of items)
+          byId.set(item.message_id, {
+            message_id: item.message_id,
+            text: item.text,
+          });
+        next = {
+          items: [...byId.values()],
+          before: previous.before,
+          draft: "",
+          seen: previous.seen ?? [],
+        };
+      } else {
+        if (previous) void discardItems(previous.items);
+        const byId = new Map(items.map((item) => [item.message_id, item]));
+        next = { items: [...byId.values()], before, draft: "", seen: [] };
+      }
+      const draft = merge(before);
+      next.draft = draft;
+      save(next);
+      latest.current.changeDraft(draft);
+    },
+    [key, save, discardItems],
+  );
+  // A person's edit or deletion takes the text out of the daemon's keeping:
+  // what was sent is no longer what the field holds.
+  useEffect(() => {
+    if (!key) return;
+    const check = () => {
+      const rec = recordRef.current;
+      if (!rec || latest.current.draftNow() === rec.draft) return;
+      save(undefined);
+      void discardItems(rec.items);
+    };
+    return draftSource.subscribe(check);
+  }, [key, draftSource, save, discardItems]);
+  // Once the daemon has shown a returned message and no longer does, it was
+  // sent or removed in another tab: an untouched field gives it up so two
+  // tabs cannot send it twice.
+  const currentAgent = current?.agent_id;
+  const undelivered = current?.undelivered;
+  useEffect(() => {
+    const rec = recordRef.current;
+    // A fresh page has no status yet; an empty one is not evidence of removal.
+    if (!rec || !id || !currentAgent) return;
+    const present = new Set((undelivered ?? []).map((m) => m.message_id));
+    const seen = new Set(rec.seen ?? []);
+    const nextSeen = [...seen];
+    const nextItems: ReturnedItem[] = [];
+    let changed = false;
+    let missing = false;
+    for (const item of rec.items) {
+      if (present.has(item.message_id)) {
+        if (!seen.has(item.message_id)) {
+          seen.add(item.message_id);
+          nextSeen.push(item.message_id);
+          changed = true;
+        }
+        nextItems.push(item);
+      } else if (seen.has(item.message_id)) {
+        missing = true;
+      } else {
+        nextItems.push(item);
+      }
+    }
+    if (missing) {
+      const before = rec.before;
+      const untouched = latest.current.draftNow() === rec.draft;
+      save(undefined);
+      if (untouched) latest.current.changeDraft(before);
+      return;
+    }
+    if (changed) save({ ...rec, items: nextItems, seen: nextSeen });
+  }, [undelivered, currentAgent, id, save]);
+  const prepareSend = useCallback(
+    async (
+      text: string,
+      proceed: () => boolean | Promise<boolean>,
+    ): Promise<boolean> => {
+      const rec = recordRef.current;
+      if (!rec || !latest.current.id || !latest.current.csrf) return proceed();
+      const {
+        id: agent,
+        csrf: token,
+        draftNow: field,
+        changeDraft: set,
+        refresh: again,
+        onLogin: login,
+      } = latest.current;
+      const exact =
+        text === rec.draft &&
+        rec.before === "" &&
+        rec.items.length === 1 &&
+        rec.items[0].text === text;
+      if (exact) {
+        let sent: boolean;
+        try {
+          sent = await resolveUndelivered(
+            agent,
+            rec.items[0].message_id,
+            "send",
+            token,
+          );
+        } catch (error) {
+          if ((error as Error).message === "identity_lost") login();
+          return false;
+        }
+        save(undefined);
+        if (field() === text) set(sent ? "" : rec.before);
+        void again();
+        return true;
+      }
+      save(undefined);
+      await discardItems(rec.items);
+      return proceed();
+    },
+    [save, discardItems],
+  );
+  const active = state.key === key ? state.rec : recordRef.current;
+  const hidden = new Set((active?.items ?? []).map((item) => item.message_id));
+  return { restoreReturned, hidden, prepareSend };
+}
