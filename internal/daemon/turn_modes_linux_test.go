@@ -92,12 +92,15 @@ func newGuestTurnFixture(t *testing.T) *guestTurnFixture {
 	}
 	c.memberLineMu.Lock()
 	c.memberLineMu.Unlock() //nolint:staticcheck // waits for the delivery to return
-	// A held message may still be going out when a test ends. Its record is
-	// written under c.mu, so none is begun in the home that is removed next.
+	// A held message or a member line may still be going out when a test ends.
+	// Close the controller so none is begun, and wait for a member-line writer
+	// already past that check before the home is removed.
 	t.Cleanup(func() {
 		c.mu.Lock()
 		c.closed = true
 		c.mu.Unlock()
+		c.memberLineMu.Lock()
+		c.memberLineMu.Unlock()
 	})
 	return f
 }
