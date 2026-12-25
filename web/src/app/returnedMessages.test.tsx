@@ -178,6 +178,7 @@ it("restores a returned answer's reply target and drops it when the copy resolve
   act(() =>
     result.current.restoreReturned([item], (value) => value || "Musta"),
   );
+  expect(draft.get()).toBe("Musta");
   expect(replies.at(-1)).toEqual(item.reply_to);
   act(() => draft.change("Musta plus note"));
   rerender(props(status([item])));
@@ -276,6 +277,8 @@ it("does not tie a mixed returned set to one question", () => {
       onLogin: () => {},
     }),
   );
+  const merge = (before: string, returned: string) =>
+    before ? `${before}\n\n${returned}` : returned;
   act(() =>
     result.current.restoreReturned(
       [
@@ -293,8 +296,133 @@ it("does not tie a mixed returned set to one question", () => {
           text: "ja muuta",
         },
       ],
-      () => "Musta\n\nja muuta",
+      merge,
     ),
   );
+  expect(draft.get()).toBe("> Which colour?\n\nMusta\n\nja muuta");
   expect(replies.at(-1)).toBeUndefined();
+});
+
+it("quotes each returned answer above it when one quote cannot carry both", async () => {
+  const draft = source("");
+  const replies: unknown[] = [];
+  const { result } = renderHook(() =>
+    useReturnedMessages({
+      identity: "person",
+      id: "pi:one",
+      csrf: "csrf",
+      current: undefined,
+      draftSource: draft,
+      draftNow: () => draft.get(),
+      changeDraft: draft.change,
+      restoreReply: (reply: unknown) => replies.push(reply),
+      onLogin: () => {},
+    }),
+  );
+  const items = [
+    {
+      message_id: a,
+      text: "White",
+      reply_to: {
+        entry_key: "q1",
+        excerpt: "The gate's colour?",
+        question: true,
+      },
+    },
+    {
+      message_id: "bbbbbbbb-0000-4000-8000-00000000000b",
+      text: "Black",
+      reply_to: {
+        entry_key: "q2",
+        excerpt: "The mailbox's colour?",
+        question: true,
+      },
+    },
+  ];
+  act(() =>
+    result.current.restoreReturned(items, (before, returned) =>
+      before ? `${before}\n\n${returned}` : returned,
+    ),
+  );
+  expect(draft.get()).toBe(
+    "> The gate's colour?\n\nWhite\n\n> The mailbox's colour?\n\nBlack",
+  );
+  expect(replies.at(-1)).toBeUndefined();
+  let replaces: string[] | undefined;
+  let only: boolean | undefined;
+  await act(async () => {
+    await result.current.prepareSend(draft.get(), false, async (ids, exact) => {
+      replaces = ids;
+      only = exact;
+      return true;
+    });
+  });
+  expect(replaces).toEqual(items.map((item) => item.message_id));
+  expect(only).toBe(true);
+});
+
+it("quotes a returned answer beside a draft", () => {
+  const draft = source("My own note");
+  const replies: unknown[] = [];
+  const { result } = renderHook(() =>
+    useReturnedMessages({
+      identity: "person",
+      id: "pi:one",
+      csrf: "csrf",
+      current: undefined,
+      draftSource: draft,
+      draftNow: () => draft.get(),
+      changeDraft: draft.change,
+      restoreReply: (reply: unknown) => replies.push(reply),
+      onLogin: () => {},
+    }),
+  );
+  act(() =>
+    result.current.restoreReturned(
+      [
+        {
+          message_id: a,
+          text: "Black",
+          reply_to: {
+            entry_key: "q1",
+            excerpt: "The gate's colour?\n\nChoose one.",
+            question: true,
+          },
+        },
+      ],
+      (before, returned) => `${before}\n\n${returned}`,
+    ),
+  );
+  expect(draft.get()).toBe(
+    "My own note\n\n> The gate's colour?\n> \n> Choose one.\n\nBlack",
+  );
+  expect(replies.at(-1)).toBeUndefined();
+});
+
+it("keeps the reply target and plain text for one returned answer", () => {
+  const draft = source("");
+  const replies: unknown[] = [];
+  const item = {
+    message_id: a,
+    text: "Musta",
+    reply_to: { entry_key: "q1", excerpt: "Which colour?", question: true },
+  };
+  const { result } = renderHook(() =>
+    useReturnedMessages({
+      identity: "person",
+      id: "pi:one",
+      csrf: "csrf",
+      current: undefined,
+      draftSource: draft,
+      draftNow: () => draft.get(),
+      changeDraft: draft.change,
+      restoreReply: (reply: unknown) => replies.push(reply),
+      onLogin: () => {},
+    }),
+  );
+  act(() =>
+    result.current.restoreReturned([item], (value) => value || "Musta"),
+  );
+  expect(draft.get()).toBe("Musta");
+  expect(replies.at(-1)).toEqual(item.reply_to);
 });

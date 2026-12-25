@@ -52,8 +52,27 @@ function returnedOnly(rec: ReturnedRecord, text: string) {
   return (
     rec.before === "" &&
     !rec.edited &&
-    text === rec.items.map((item) => item.text).join("\n\n")
+    text === returnedFieldText(rec.items, rec.before)
   );
+}
+
+/** The returned texts as the field shows them. When the field's one quote
+ * slot covers every item, the texts stay plain and the composer quote names
+ * it; otherwise each answer carries its question as a Markdown quote above
+ * it, in the order they were sent. */
+function returnedFieldText(
+  items: readonly ReturnedItem[],
+  before: string,
+): string {
+  const carried = before === "" && returnedReply(items) !== undefined;
+  return items
+    .map((item) => {
+      if (carried) return item.text;
+      const excerpt = item.reply_to?.excerpt.trim();
+      if (!excerpt) return item.text;
+      return `> ${excerpt.replace(/\n/g, "\n> ")}\n\n${item.text}`;
+    })
+    .join("\n\n");
 }
 
 function readRecord(key: string): ReturnedRecord | undefined {
@@ -199,12 +218,16 @@ export function useReturnedMessages({
     }
   }, []);
   const restoreReturned = useCallback(
-    (items: ReturnedItem[], merge: (draft: string) => string) => {
+    (
+      items: ReturnedItem[],
+      merge: (draft: string, returned: string) => string,
+    ) => {
       if (!key || !items.length) return;
       const before = latest.current.draftNow();
       const previous = recordRef.current;
+      const appending = !!previous && before === previous.draft;
       let next: ReturnedRecord;
-      if (previous && before === previous.draft) {
+      if (appending && previous) {
         const byId = new Map(
           previous.items.map((item) => [item.message_id, { ...item }]),
         );
@@ -229,7 +252,21 @@ export function useReturnedMessages({
         const byId = new Map(items.map((item) => [item.message_id, item]));
         next = { items: [...byId.values()], before, draft: "", seen: [] };
       }
-      const draft = merge(before);
+      const rebuild =
+        appending &&
+        !!previous &&
+        !previous.edited &&
+        !previous.detached &&
+        !previous.replaced;
+      const draft = rebuild
+        ? merge(next.before, returnedFieldText(next.items, next.before))
+        : merge(
+            before,
+            returnedFieldText(
+              appending ? items : next.items,
+              appending ? before : next.before,
+            ),
+          );
       next.draft = draft;
       save(next);
       latest.current.changeDraft(draft);

@@ -2451,6 +2451,20 @@ function BrowserConversationContent({
       ? { ...current.queue, steering: [], follow_up: [] }
       : current?.queue;
   const shownQueue = withSentQueue(nativeQueue, queued);
+  // A waiting answer names its open question where the snapshot knows it,
+  // unless two queued messages share the same text.
+  const queueQuestions = new Map<string, string>();
+  const repeatedQueueText = new Set<string>();
+  for (const q of archive?.open_questions ?? []) {
+    const answer = q.pending_answer;
+    if (!answer) continue;
+    if (queueQuestions.has(answer)) {
+      queueQuestions.delete(answer);
+      repeatedQueueText.add(answer);
+    } else if (!repeatedQueueText.has(answer)) {
+      queueQuestions.set(answer, q.text);
+    }
+  }
   // Only entries still in Pi's queue after native settlement are stranded.
   // The card lists those before this tab's unconfirmed or in-transit texts.
   const stuckSteeringCount =
@@ -3933,6 +3947,7 @@ function BrowserConversationContent({
               followUp: shownQueue.follow_up,
             }
           : undefined,
+        queueQuestions,
         queueKnown: !!current?.queue,
         stuckSteeringCount,
         onRestoreQueue: hasQueuedClarification

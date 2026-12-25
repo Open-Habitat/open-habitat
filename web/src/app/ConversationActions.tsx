@@ -171,7 +171,7 @@ export function useConversationActions({
   /** Puts texts the daemon returned into the field, tied to its copies. */
   restoreReturned?: (
     items: ReturnedItem[],
-    merge: (draft: string) => string,
+    merge: (draft: string, returned: string) => string,
   ) => void;
   /** An explicit Restore, not the queue cleanup that accompanies Stop. */
   onQueueRestored?: () => void;
@@ -620,10 +620,10 @@ export function useConversationActions({
       "\n\n",
     );
     if (!restored) return false;
-    const merge = (draft: string) =>
-      draft ? `${draft}\n\n${restored}` : restored;
+    const merge = (draft: string, returned: string) =>
+      draft ? `${draft}\n\n${returned}` : returned;
     if (items.length && restoreReturned) restoreReturned(items, merge);
-    else changeDraft(merge(draftNow()));
+    else changeDraft(merge(draftNow(), restored));
     return true;
   };
   const clearNativeQueue = async () => {

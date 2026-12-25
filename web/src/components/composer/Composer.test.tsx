@@ -296,6 +296,36 @@ describe("composer keys and controls", () => {
     fireEvent.keyDown(field(view), { key: "Escape" });
     expect(interrupt).toHaveBeenCalledTimes(2);
   });
+  it("names the open question above a queued answer, unless the text repeats", () => {
+    const questions = new Map([
+      ["Keep the backups", "May I delete the old backups?"],
+    ]);
+    const view = render(
+      <Composer
+        {...base}
+        value=""
+        activity="working"
+        queue={{ steering: [], followUp: ["Keep the backups"] }}
+        queueQuestions={questions}
+      />,
+    );
+    const card = view.getByTestId("composer-queue");
+    expect(card.textContent).toContain("May I delete the old backups?");
+    expect(card.textContent).toContain("Keep the backups");
+    view.rerender(
+      <Composer
+        {...base}
+        value=""
+        activity="working"
+        queue={{
+          steering: [],
+          followUp: ["Keep the backups", "Keep the backups"],
+        }}
+        queueQuestions={questions}
+      />,
+    );
+    expect(card.textContent).not.toContain("May I delete the old backups?");
+  });
   it("shows Pi's queue as a card and restores it from one button; an unknown queue is never zero", () => {
     const restore = vi.fn();
     const view = render(

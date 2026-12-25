@@ -565,12 +565,18 @@ for (const width of [1440, 390]) {
     await expect(pending(other)).toHaveCount(2);
     await other.close();
 
-    // Clearing the ordinary queue returns plain text to the composer, not
-    // editable answers to question pages. The clear reply alone reopens nothing.
+    // Clearing the ordinary queue returns the answers with their questions to
+    // the composer, not editable answers to question pages. The clear reply
+    // alone reopens nothing.
     if (width === 390) await page.getByTestId("slot-conversation").click();
+    const queueCard = page.getByTestId("composer-queue");
+    await expect(queueCard).toContainText("May I delete the old backups?");
+    await expect(queueCard).toContainText("Should I check the new backup?");
     await page.getByTestId("composer-restore-queue").click();
     const composer = page.getByTestId("message-input");
-    await expect(composer).toHaveValue("Keep the backups\n\nCheck the backup");
+    await expect(composer).toHaveValue(
+      "> May I delete the old backups?\n\nKeep the backups\n\n> Should I check the new backup?\n\nCheck the backup",
+    );
     if (width === 390) await notice(page).click();
     // The phone may have returned to the list when changing slots.
     if (await questionPage.isVisible())
@@ -818,4 +824,91 @@ test("@open-question-stop Stop returns an open question's answer with its questi
       { timeout: 30000 },
     )
     .toBe(true);
+});
+
+test("@open-question-stop Stop returns several open answers with their questions", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await open(page);
+  const session = await (await page.request.get("/auth/session")).json();
+  expect(
+    (
+      await page.request.put("/api/v1/account/preferences", {
+        headers: {
+          Origin: new URL(page.url()).origin,
+          "X-Agent-Host-CSRF": session.csrf,
+        },
+        data: { experimental: { "open-question-pages": true } },
+      })
+    ).ok(),
+  ).toBe(true);
+  await page.reload();
+  await openQuestionsAndSettle(page, "Fixture: open two backup questions");
+  await page.request.get("/fixture/scenario?value=pi-visual-hold");
+  await page.getByTestId("message-input").fill("Hold before answering");
+  await page.getByTestId("send").click();
+  await expect(page.getByTestId("composer-stop")).toBeVisible();
+  await notice(page).click();
+  const details = panel(page).getByTestId("open-question-details");
+  const questionPage = panel(page).getByTestId("open-question-page");
+  await details.first().click();
+  await questionPage.getByTestId("open-question-choice").first().click();
+  await questionPage.getByTestId("open-question-list-back").click();
+  await details.last().click();
+  await questionPage.getByTestId("open-question-choice").first().click();
+  const conversation =
+    new URL(page.url()).searchParams.get("conversation") ?? "";
+  const id = conversation.replace(/^pi:/, "");
+  await expect
+    .poll(async () => {
+      const reply = await page.request.get(
+        `/api/v1/conversations/${id}/status`,
+      );
+      const status = await reply.json();
+      return [
+        ...(status.queue?.steering ?? []),
+        ...(status.queue?.follow_up ?? []),
+      ];
+    })
+    .toEqual(["Keep the backups", "Check the backup"]);
+  await panel(page).getByTestId("close-view").click();
+  await expect(panel(page)).toBeHidden();
+  await page.getByTestId("composer-stop").click();
+  const expected =
+    "> May I delete the old backups?\n\nKeep the backups\n\n> Should I check the new backup?\n\nCheck the backup";
+  await expect(page.getByTestId("message-input")).toHaveValue(expected);
+  await expect(page.getByTestId("composer-quote")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("message-input")).toHaveValue(expected, {
+    timeout: 20000,
+  });
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  await expect(page.getByTestId("message-input")).toHaveValue("");
+  await expect
+    .poll(
+      async () => {
+        const reply = await page.request.get(
+          `/api/v1/agents/pi:${id}/history?limit=100&after=`,
+        );
+        const body = await reply.json();
+        return (
+          body.entries as {
+            kind: string;
+            content?: { text?: string };
+            reply_to?: unknown;
+          }[]
+        )
+          .filter((entry) => entry.kind === "user")
+          .map((entry) => ({
+            text: entry.content?.text,
+            replyTo: entry.reply_to,
+          }));
+      },
+      { timeout: 30000 },
+    )
+    .toContainEqual({ text: expected, replyTo: undefined });
 });

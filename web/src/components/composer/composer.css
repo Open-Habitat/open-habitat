@@ -388,6 +388,14 @@
 .ah-cq-content {
   min-width: 0;
 }
+.ah-cq-question {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
 .ah-cq-text {
   min-width: 0;
   overflow: hidden;

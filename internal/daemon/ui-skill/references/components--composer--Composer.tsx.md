@@ -551,6 +551,7 @@ export function Composer({
   suppressAvailabilityReason = false,
   refusalSubject,
   queue,
+  queueQuestions,
   queueKnown = true,
   stuckSteeringCount = 0,
   onChange: onDraftChange,
@@ -611,6 +612,8 @@ export function Composer({
   refusalSubject?: string;
   /** Pi's queue while it works: shown as a card above the field. */
   queue?: { steering: string[]; followUp: string[] };
+  /** The question a queued answer answers, by its exact text. */
+  queueQuestions?: ReadonlyMap<string, string>;
   queueKnown?: boolean;
   /** Pi-owned steering rows before any optimistic rows from this tab. */
   stuckSteeringCount?: number;
@@ -1872,13 +1875,21 @@ export function Composer({
       text,
       stuck: false,
     })),
-  ].map((q) => {
+  ];
+  const counts = new Map<string, number>();
+  for (const q of queued) counts.set(q.text, (counts.get(q.text) ?? 0) + 1);
+  const rows = queued.map((q) => {
     const id = `${q.kind}:${q.text}`;
     const n = (seen.get(id) ?? 0) + 1;
     seen.set(id, n);
-    return { ...q, key: `${id}:${n}` };
+    return {
+      ...q,
+      question:
+        counts.get(q.text) === 1 ? queueQuestions?.get(q.text) : undefined,
+      key: `${id}:${n}`,
+    };
   });
-  const queueLabel = queued.some((q) => q.stuck)
+  const queueLabel = rows.some((q) => q.stuck)
     ? t.messageQueue
     : t.waitingForAgent;
   const queueCard =
@@ -1911,7 +1922,7 @@ export function Composer({
         </div>
         {queueKnown ? (
           <ul className="ah-cq-list">
-            {queued.map((q) => (
+            {rows.map((q) => (
               <li
                 key={q.key}
                 className={`ah-cq-row ah-cq-${q.kind}`}
@@ -1922,6 +1933,9 @@ export function Composer({
                   {MODE[q.kind].queued}
                 </span>
                 <div className="ah-cq-content">
+                  {q.question ? (
+                    <div className="ah-cq-question">{q.question}</div>
+                  ) : null}
                   <div className="ah-cq-text">{messageText(q.text)}</div>
                   <AttachmentChips attachments={attachmentsIn(q.text)} />
                 </div>

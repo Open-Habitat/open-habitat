@@ -146,7 +146,7 @@ export function useHeldMessages({
   changeDraft: (value: string) => void;
   restoreReturned?: (
     items: ReturnedItem[],
-    merge: (draft: string) => string,
+    merge: (draft: string, returned: string) => string,
   ) => void;
   refresh: () => Promise<void>;
   onLogin: () => void;
@@ -408,7 +408,7 @@ export function useHeldMessages({
           if (outcome === "cancelled" && latest.current.restoreReturned)
             latest.current.restoreReturned(
               [{ message_id: entry.command_id, text: entry.text }],
-              (draft) => restoreToDraft([entry.text], draft),
+              (draft, restored) => restoreToDraft([restored], draft),
             );
           else giveBack([entry.text]);
           if (outcome === "undelivered") setNotice(txt.undelivered, true);
@@ -522,11 +522,7 @@ export function useHeldMessages({
                 message_id: r.command_id,
                 text: r.text,
               })),
-              (draft) =>
-                restoreToDraft(
-                  returned.map((r) => r.text),
-                  draft,
-                ),
+              (draft, restored) => restoreToDraft([restored], draft),
             );
           else giveBack(returned.map((r) => r.text));
           setNotice(
@@ -578,11 +574,8 @@ export function useHeldMessages({
               );
               if (forKey === latest.current.key) {
                 if (latest.current.restoreReturned)
-                  latest.current.restoreReturned(items, (draft) =>
-                    restoreToDraft(
-                      items.map((i) => i.text),
-                      draft,
-                    ),
+                  latest.current.restoreReturned(items, (draft, restored) =>
+                    restoreToDraft([restored], draft),
                   );
                 else giveBack(items.map((i) => i.text));
                 setNotice(
