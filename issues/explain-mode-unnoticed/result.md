@@ -18,10 +18,9 @@ wondering. A tooltip gives only a name, the button sits beside Archive as if it
 belonged to the conversation, and the start page and phone keep it in a menu.
 
 Build: `node design-system/prototypes/build-round.mjs rounds/2026-12-25-selitan-loytyminen-1`.
-Checked with `check-round.mjs` (92 captures) and in a sandboxed frame with a
-content policy `viewCSP` sends, light and dark, at 1280 and 390 px.
-The long press was tried
-with emulated touch only, not on an iPhone or Android device.
+Checked with `check-round.mjs` (92 captures) and in a sandboxed frame with the
+content policy `viewCSP` sends, light and dark, at 1280 and 390 px. The long
+press was tried with emulated touch only, not on an iPhone or Android device.
 
 No product code changed. The first acceptance criterion waits for the choice,
 the second for the implementation.
