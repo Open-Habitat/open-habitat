@@ -201,7 +201,8 @@ func TestHandoffRecoveryMovesQuestionsWithoutLivePi(t *testing.T) {
 	sourcePath := filepath.Join(root, "source.jsonl")
 	sourceBody := fmt.Sprintf(`{"type":"session","version":3,"id":%q,"cwd":%q}`+"\n", from, cwd) +
 		`{"type":"message","id":"m1","message":{"role":"user","content":"saved"}}` + "\n" +
-		fmt.Sprintf(`{"type":"custom","id":"q1","parentId":"m1","timestamp":%q,"customType":"oh-open-question","data":{"schema_version":1,"action":"open","text":"Which day?","options":["Tuesday"]}}`+"\n", now.Format(time.RFC3339Nano))
+		fmt.Sprintf(`{"type":"custom","id":"q1","parentId":"m1","timestamp":%q,"customType":"oh-open-question","data":{"schema_version":1,"action":"open","text":"Which day?","options":["Tuesday"]}}`+"\n", now.Format(time.RFC3339Nano)) +
+		fmt.Sprintf(`{"type":"custom","id":"q2","parentId":"q1","timestamp":%q,"customType":"oh-open-question","data":{"schema_version":1,"action":"open","text":"What budget?"}}`+"\n", now.Format(time.RFC3339Nano))
 	if err := os.WriteFile(sourcePath, []byte(sourceBody), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -248,8 +249,12 @@ func TestHandoffRecoveryMovesQuestionsWithoutLivePi(t *testing.T) {
 		t.Fatalf("recovery did not archive: %+v %v", after.Conversations, err)
 	}
 	open, ok := openQuestionsAt(destPath, c.cfg.UID)
-	if !ok || len(open) != 1 || open[0].EntryKey != "q1" || open[0].Text != "Which day?" {
-		t.Fatalf("recovery did not move question to successor: %v %+v", ok, open)
+	if !ok || len(open) != 2 || open[0].EntryKey != "q1" || open[0].Text != "Which day?" || open[1].EntryKey != "q2" || open[1].Text != "What budget?" {
+		t.Fatalf("recovery did not move questions to successor: %v %+v", ok, open)
+	}
+	destBytes, err := os.ReadFile(destPath)
+	if err != nil || !strings.Contains(string(destBytes), `"options":[]`) {
+		t.Fatalf("recovered question without options was not an empty array: %s (%v)", destBytes, err)
 	}
 	if remaining, ok := openQuestionsAt(sourcePath, c.cfg.UID); !ok || len(remaining) != 0 {
 		t.Fatalf("recovery left question open on source: %v %+v", ok, remaining)
@@ -349,11 +354,15 @@ func TestPendingHandoffAnswerFallsBackToSourceWhenSuccessorRefuses(t *testing.T)
 	o := &handoffAttempt{pendingAnswers: []handoffPendingAnswer{{
 		CommandID: "aaaaaaaa-0000-4000-8000-0000000000b1",
 		Message:   "Answer after a failed start.", EntryKey: open[0].EntryKey,
+	}, {
+		CommandID: "aaaaaaaa-0000-4000-8000-0000000000b2",
+		Message:   "Second answer after a failed start.", EntryKey: open[1].EntryKey,
 	}}}
-	c.flushHandoffAnswers(o, "99999999-9999-4999-8999-999999999999", from)
-	h.eventually("fallback answer reached source", func() bool {
+	c.flushHandoffAnswers(o, "99999999-9999-4999-8999-999999999999", from, true)
+	h.eventually("both fallback answers reached source", func() bool {
 		b, err := os.ReadFile(sourcePath)
-		return err == nil && strings.Contains(string(b), "Answer after a failed start.")
+		return err == nil && strings.Contains(string(b), "Answer after a failed start.") &&
+			strings.Contains(string(b), "Second answer after a failed start.")
 	})
 	c.mu.Lock()
 	left := len(o.pendingAnswers)

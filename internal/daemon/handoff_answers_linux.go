@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"time"
 )
 
 // A source can still be open while its handoff proves the successor's
@@ -33,6 +34,13 @@ func (c *ConversationController) handoffAnswerRoute(w http.ResponseWriter, id *s
 			c.mu.Unlock()
 			snapshotError(w, 409, "reply_target_gone")
 			return true
+		}
+		for _, pending := range s.handoff.pendingAnswers {
+			if pending.EntryKey == key {
+				c.mu.Unlock()
+				snapshotError(w, 409, "reply_target_gone")
+				return true
+			}
 		}
 		path := s.historyPath
 		c.mu.Unlock()
@@ -71,6 +79,19 @@ func (c *ConversationController) handoffAnswerRoute(w http.ResponseWriter, id *s
 	if link.To == "" || link.To == source {
 		return false
 	}
+	c.mu.Lock()
+	targetSession := c.sessions[link.To]
+	spent := targetSession != nil && targetSession.commands[commandID]
+	c.mu.Unlock()
+	if spent {
+		*id = link.To
+		if c.handoffAnswerKind(link.To) == "follow_up" {
+			*kind = "follow_up"
+		} else {
+			*kind = "send"
+		}
+		return false
+	}
 	sourcePath := c.nativePathForQuestion(source)
 	destPath := c.nativePathForQuestion(link.To)
 	if sourcePath == "" || destPath == "" {
@@ -105,7 +126,29 @@ func (c *ConversationController) handoffAnswerKind(target string) string {
 	return "send"
 }
 
-func (c *ConversationController) flushHandoffAnswers(o *handoffAttempt, target, fallback string) {
+func (c *ConversationController) recordUndeliveredHandoffAnswer(answer handoffPendingAnswer, targets ...string) bool {
+	for _, id := range targets {
+		if id == "" {
+			continue
+		}
+		c.mu.Lock()
+		s := c.sessions[id]
+		if c.home != "" && s != nil {
+			m := unsentMessage{ID: answer.CommandID, Kind: "send", Text: answer.Message, At: stamp(time.Now()), Problem: unsentUndelivered}
+			if c.keepUnsentLocked(s, m, nil) == nil {
+				s.commands[m.ID] = true
+				s.setReceipt(m.ID, "kept")
+				c.invalidateLocked(s)
+				c.mu.Unlock()
+				return true
+			}
+		}
+		c.mu.Unlock()
+	}
+	return false
+}
+
+func (c *ConversationController) flushHandoffAnswers(o *handoffAttempt, target, fallback string, final bool) {
 	if o == nil || target == "" {
 		return
 	}
@@ -134,24 +177,47 @@ func (c *ConversationController) flushHandoffAnswers(o *handoffAttempt, target, 
 		c.admitMessage(res, req, to, c.handoffAnswerKind(to), true, nil)
 		return res.code == http.StatusOK
 	}
+	waitReady := func(to string) {
+		deadline := time.Now().Add(5 * time.Second)
+		for {
+			c.mu.Lock()
+			s := c.sessions[to]
+			pending := s != nil && s.state == "pending"
+			c.mu.Unlock()
+			if !pending || time.Now().After(deadline) {
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	var failed []handoffPendingAnswer
 	for {
 		c.mu.Lock()
 		if len(o.pendingAnswers) == 0 {
 			c.mu.Unlock()
-			return
+			break
 		}
 		answer := o.pendingAnswers[0]
 		o.pendingAnswers = o.pendingAnswers[1:]
 		c.mu.Unlock()
+		waitReady(target)
 		if deliver(answer, target) {
 			continue
 		}
-		if fallback != "" && fallback != target && deliver(answer, fallback) {
+		if fallback != "" && fallback != target {
+			waitReady(fallback)
+			if deliver(answer, fallback) {
+				continue
+			}
+		}
+		if final && c.recordUndeliveredHandoffAnswer(answer, target, fallback) {
 			continue
 		}
+		failed = append(failed, answer)
+	}
+	if len(failed) > 0 {
 		c.mu.Lock()
-		o.pendingAnswers = append([]handoffPendingAnswer{answer}, o.pendingAnswers...)
+		o.pendingAnswers = append(failed, o.pendingAnswers...)
 		c.mu.Unlock()
-		return
 	}
 }

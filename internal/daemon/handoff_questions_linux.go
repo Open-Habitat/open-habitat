@@ -47,7 +47,7 @@ func handoffQuestionWires(questions []openQuestion) []handoffQuestionWire {
 		}
 		out = append(out, handoffQuestionWire{
 			EntryKey: q.EntryKey, OpenedAt: q.OpenedAt, Text: q.Text,
-			Options: append([]string(nil), q.Options...),
+			Options: append([]string{}, q.Options...),
 			Details: q.Details, Effects: append([]string(nil), q.Effects...),
 			Recommended: q.Recommended,
 			Ready:       append([]preparedAnswer(nil), q.Ready...),
@@ -258,10 +258,14 @@ func appendNativeQuestionRecord(path string, uid int, leaf string, data map[stri
 }
 
 func appendMovedQuestion(path string, uid int, leaf string, q handoffQuestionWire, from, handoffID string) bool {
+	options := q.Options
+	if options == nil {
+		options = []string{}
+	}
 	data := map[string]any{
 		"schema_version": 1, "action": "open", "entry_key": q.EntryKey,
 		"moved_from": from, "handoff_id": handoffID, "text": q.Text,
-		"options": q.Options,
+		"options": options,
 	}
 	if q.OpenedAt != "" {
 		data["opened_at"] = q.OpenedAt
@@ -370,13 +374,22 @@ func (c *ConversationController) moveHandoffQuestions(from, to string, link hand
 		if !ok {
 			return false
 		}
+		destOpen, ok := openQuestionsAt(destPath, c.cfg.UID)
+		if !ok {
+			return false
+		}
+		destCount := len(destOpen)
 		for _, wire := range wires {
 			if moved[wire.EntryKey] {
 				continue
 			}
+			if destCount >= maxOpenQuestions {
+				return false
+			}
 			if !appendMovedQuestion(destPath, c.cfg.UID, leaf, wire, from, link.Key) {
 				return false
 			}
+			destCount++
 			// The next record answers at the entry just appended.
 			leaf, moved, ok = nativeQuestionTrail(destPath, c.cfg.UID, from, link.Key)
 			if !ok || !moved[wire.EntryKey] {

@@ -14,7 +14,7 @@
 - Existing recovery tests (`TestHandoffRecoveryFinishesMoveAndArchive`, kept/refusal cases) and all handoff/question Go tests pass.
 - Browser `confirmation timeout and later manual archive settle the successor` at 1440 and 390 px now passes without the manual archive: after the proof timeout the source reports `source_kept`, releasing the held opening makes it `archived` automatically, and the successor's opening and previous-conversation link remain.
 - **Seen failing before the fix:** with the event-driven late recovery trigger disabled, `TestHandoffLateOpeningFinishesAfterProofDeadline` fails because the source is never archived after the opening arrives, and passes with it enabled.
-- **Independent review (Claude Fable 5.2, per brief).** Finder call `4dc1323a54784714a407c3a9cb2fc0be` identified the missing late-event recheck after the deadline and the unlocked shutdown read; the defer recheck and locked check are fixed here. The other findings from that call and their fixes are recorded in `handoff-moves-open-questions/result.md`.
+- **Independent review (Claude, per brief).** Finder `claude-fable-5-2` call `4dc1323a54784714a407c3a9cb2fc0be` identified the missing late-event recheck after the deadline and the unlocked shutdown read; verifier `claude-opus-5-6` call `d1eb8cb26d4e455a8b356319a7f8c7c1` confirmed the defer recheck and locked read hold. The other findings from those calls and their fixes are recorded in `handoff-moves-open-questions/result.md`.
 
 ## Limits and decisions for later review
 

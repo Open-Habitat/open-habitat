@@ -908,7 +908,7 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 	defer func() {
 		if !async {
 			c.handoffFinished(s, offer, "")
-			c.flushHandoffAnswers(offer, id, "")
+			c.flushHandoffAnswers(offer, id, "", true)
 		}
 	}()
 	if path == "" {
@@ -1201,7 +1201,7 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 				answersTarget = link.To
 			}
 		}
-		c.flushHandoffAnswers(o, answersTarget, link.From)
+		c.flushHandoffAnswers(o, answersTarget, link.From, true)
 	}()
 	// The opening's turn either began (agent_start cleared this) or will not
 	// be awaited any longer: an undelivered dispatch must not stay working.
@@ -1243,7 +1243,7 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 					c.forgetLateHandoff(link.To)
 					if c.moveHandoffQuestionsWithRetry(link.From, link.To, link) {
 						answersTarget = link.To
-						c.flushHandoffAnswers(o, answersTarget, link.From)
+						c.flushHandoffAnswers(o, answersTarget, link.From, false)
 					}
 					// Check again after transfer: a worker not in the opening
 					// (for example one adopted since dispatch) must not be hidden.

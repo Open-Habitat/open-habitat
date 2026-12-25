@@ -2178,9 +2178,11 @@ export default function (pi) {
         if (entry.type === 'custom' && entry.customType === openQuestionType && entry.data?.schema_version === 1 && entry.data.action === 'open' &&
             entry.data.moved_from === q.from && entry.data.handoff_id === q.handoff_id) present.add(questionEntryKey(entry));
       }
+      let openCount = openOwnerQuestions(branch).length;
       const keys = [];
       for (const question of questions) {
         if (present.has(question.entry_key)) { keys.push(question.entry_key); continue; }
+        if (openCount >= maxOpenQuestions) return { written: false, keys, reason: 'too_many_open_questions' };
         const data = { schema_version: 1, action: 'open', entry_key: question.entry_key, moved_from: q.from, handoff_id: q.handoff_id,
           text: question.text, options: question.options ?? [] };
         if (question.opened_at !== undefined) data.opened_at = question.opened_at;
@@ -2189,7 +2191,7 @@ export default function (pi) {
         if (question.recommended !== undefined) data.recommended = question.recommended;
         if (question.ready !== undefined) data.ready = question.ready;
         if (question.offers !== undefined) data.offers = question.offers;
-        try { pi.appendEntry(openQuestionType, data); keys.push(question.entry_key); }
+        try { pi.appendEntry(openQuestionType, data); keys.push(question.entry_key); openCount++; }
         catch { return { written: false, keys, reason: 'native_write_failed' }; }
       }
       return { written: true, keys };
