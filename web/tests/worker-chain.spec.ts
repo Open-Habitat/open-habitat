@@ -146,10 +146,13 @@ async function journey(page: Page, lang: "fi" | "en") {
   await expect(page.getByTestId("worker-band")).toBeVisible();
   const chain = page.getByTestId("worker-chain");
   await expect(chain).toBeVisible();
-  await expect(chain.getByTestId("worker-chain-row")).toHaveCount(2);
+  await expect(chain.getByTestId("worker-chain-row")).toHaveCount(1);
   await expect(chain).toContainText("Done: the layout. Next: add the tests.");
   await expect(chain).toContainText(lang === "fi" ? "1. workeri" : "worker 1");
-  await expect(chain).toContainText(lang === "fi" ? "2. workeri" : "worker 2");
+  await expect(chain).not.toContainText(
+    lang === "fi" ? "2. workeri" : "worker 2",
+  );
+  await expect(page.getByText("Working on the tests.")).toBeVisible();
   for (const width of [1440, 390] as const) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await expect(chain).toBeVisible();

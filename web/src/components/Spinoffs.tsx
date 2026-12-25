@@ -170,11 +170,22 @@ function WorkerResult({ run, onTell }: { run: Spinoff; onTell?: () => void }) {
   );
 }
 
+function chainMessageRows(chain: WorkerChain) {
+  return chain.members
+    .map((member, index) => ({ member, index }))
+    .filter(
+      ({ member }) =>
+        member.run_id !== chain.active.run_id || workerMessage(member) !== "",
+    );
+}
+
 /** The workers of one chain and the message each left, in the existing
- * result card's quiet look. */
+ * result card's quiet look. The active worker is listed only when it left a
+ * message; the earlier workers always are. */
 function WorkerChainList({ chain }: { chain: WorkerChain }) {
   const txt = useText(spinoffsText);
   const stateTxt = useText(spinoffStateText);
+  const members = chainMessageRows(chain);
   return (
     <aside
       className="ah-worker-result"
@@ -186,7 +197,7 @@ function WorkerChainList({ chain }: { chain: WorkerChain }) {
         <strong>{txt.chain}</strong>
       </header>
       <ol className="ah-worker-chain-list">
-        {chain.members.map((member, index) => {
+        {members.map(({ member, index }) => {
           const message = workerMessage(member);
           return (
             <li
@@ -296,6 +307,18 @@ export function WorkerView({
       ? txt.unsupported(harness)
       : txt.replaces;
   const feed: (TimelineItem & { kind?: string })[] = [];
+  if (
+    run &&
+    chain &&
+    chainMessageRows(chain).length > 0 &&
+    (chain.members.length > 1 ||
+      (run.state === "handed_over" && !!run.handoff_message))
+  )
+    feed.push({
+      id: "worker-chain",
+      kind: "marker",
+      content: <WorkerChainList chain={chain} />,
+    });
   // The brief opens the conversation whenever the history does not show it
   // itself: before it can be read, or when only its newest part is read.
   if (run?.brief && (!readable || transcript.truncated || !items.length))
@@ -311,17 +334,6 @@ export function WorkerView({
       content: <PiBoundary>{txt.truncated}</PiBoundary>,
     });
   if (readable) feed.push(...items);
-  if (
-    run &&
-    chain &&
-    (chain.members.length > 1 ||
-      (run.state === "handed_over" && !!run.handoff_message))
-  )
-    feed.push({
-      id: "worker-chain",
-      kind: "marker",
-      content: <WorkerChainList chain={chain} />,
-    });
   if (run?.awaiting_input && live)
     feed.push({
       id: "worker-prompt",

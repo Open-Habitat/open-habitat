@@ -194,7 +194,7 @@ it("reads a kept branch's counts as the chip, with nothing uncommitted", () => {
   ).toBeUndefined();
 });
 
-it("lists every worker of a chain and the message each left in the opened view", async () => {
+it("lists earlier workers before the transcript and omits an active worker with no message", async () => {
   const fixture = (
     await import("../../../contracts/v1/examples/spinoffs-chain.json")
   ).default;
@@ -202,10 +202,31 @@ it("lists every worker of a chain and the message each left in the opened view",
   const { workerChains } = await import("../app/workerChain");
   const runs = parseSpinoffs(fixture).runs;
   const chain = workerChains(runs)[0];
-  const v = view({ run: chain.active, chain, items: [] });
-  expect(v.getAllByTestId("worker-chain-row")).toHaveLength(3);
+  const v = view({
+    run: chain.active,
+    chain,
+    transcript: {
+      node_id: "n-0001",
+      harness: "pi",
+      availability: "available",
+      truncated: false,
+      entries: [],
+    },
+    items: [
+      {
+        id: "active-transcript",
+        content: <p data-testid="active-transcript">Working on the tests.</p>,
+      },
+    ],
+  });
+  expect(v.getAllByTestId("worker-chain-row")).toHaveLength(2);
   expect(v.getByTestId("worker-chain").textContent).toContain(
     "Done: first half. Next: finish and test.",
   );
-  expect(v.getByTestId("worker-chain").textContent).toContain("3. workeri");
+  expect(v.getByTestId("worker-chain").textContent).toContain("2. workeri");
+  expect(v.getByTestId("worker-chain").textContent).not.toContain("3. workeri");
+  const text = v.container.textContent ?? "";
+  expect(text.indexOf("Done: first half. Next: finish and test.")).toBeLessThan(
+    text.indexOf("Working on the tests."),
+  );
 });
