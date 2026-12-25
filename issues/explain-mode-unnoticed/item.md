@@ -7,7 +7,7 @@ status: open
 priority: normal
 related: ['@first-conversation-hard-to-find']
 lane: unlaned
-preparation: ready
+preparation: pending
 provenance: chat
 source_ref: chat:2026-12-22/users-meeting
 ---
