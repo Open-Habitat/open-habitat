@@ -5,6 +5,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -68,4 +69,58 @@ func siteAPIServer(ctx context.Context, a *gateway.Auth, gate string) *http.Serv
 			return ctx
 		},
 	}
+}
+
+// siteAPIClientSocket is the discovery socket the agent command reads. It is a
+// variable so tests can substitute a synthetic listener.
+var siteAPIClientSocket = siteAPISocket
+
+// agentSiteAPICommand lists the site's shared API services from the discovery
+// socket. It is read-only and never handles a service key; the placeholder it
+// returns is what the socket already gives this person.
+func agentSiteAPICommand(args []string) (any, error) {
+	if len(args) != 1 || args[0] != "list" {
+		return nil, usage("expected agent site-api list; inspect agent site-api --help")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", siteAPIClientSocket)
+	if err != nil {
+		return nil, system("site_api_unavailable", "site API discovery is unavailable; nothing was read")
+	}
+	defer conn.Close()
+	tr := &http.Transport{
+		DialContext:            func(context.Context, string, string) (net.Conn, error) { return conn, nil },
+		DisableKeepAlives:      true,
+		MaxResponseHeaderBytes: 8192,
+	}
+	defer tr.CloseIdleConnections()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://localhost/v1/site-api-keys", nil)
+	if err != nil {
+		return nil, system("site_api_unavailable", "site API discovery request could not be formed")
+	}
+	req.Close = true
+	client := &http.Client{
+		Transport: tr,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		return nil, system("site_api_unavailable", "site API discovery response is unavailable; nothing was read")
+	}
+	defer res.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(res.Body, (1<<20)+1))
+	if err != nil || len(body) > 1<<20 || !json.Valid(body) {
+		return nil, system("invalid_agent_response", "site API discovery returned an invalid response")
+	}
+	if res.StatusCode != http.StatusOK {
+		return nil, &cliError{code: "site_api_unavailable", message: "site API discovery refused or could not read the service list; nothing was read", exit: 1}
+	}
+	var found ironproxy.SiteAPIDiscovery
+	if json.Unmarshal(body, &found) != nil || found.SchemaVersion != 1 || found.Services == nil {
+		return nil, system("invalid_agent_response", "site API discovery returned an invalid service list")
+	}
+	return envelope(map[string]any{"cli_version": version, "result": json.RawMessage(body)}), nil
 }

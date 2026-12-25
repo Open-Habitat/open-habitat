@@ -5,6 +5,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -94,6 +95,17 @@ func TestAgentHelpDescribesProcessLifetimeAndCommandSpecificIO(t *testing.T) {
 					flag := raw.(map[string]any)
 					if flag["long"] == tc.flag {
 						text = flag["description"].(string)
+					}
+				}
+			} else {
+				for _, field := range []string{"input", "reply", "if_reply_lost", "refusals"} {
+					switch lines := data[field].(type) {
+					case []string:
+						text += "\n" + strings.Join(lines, "\n")
+					case []any:
+						for _, line := range lines {
+							text += "\n" + fmt.Sprint(line)
+						}
 					}
 				}
 			}

@@ -39,36 +39,37 @@ var helpSpecs = []helpSpec{
 	{"agent attachment show", "Download registered bytes into a private new file, never inline", "agent attachment show --attachment 00000000-0000-4000-8000-000000000001 --output image.png --json", []string{"--attachment", "--output"}},
 
 	{"agent integration list", "Read native accounts and sync state; no login tokens", "agent integration list --json", nil},
-	{"agent question answer", "Answer the observed pending native question; protected JSON: request_id, value (boolean or string)", "agent question answer --conversation pi:00000000-0000-4000-8000-000000000001 --input-file - --json", []string{"--conversation", "--input-file", "--dry-run"}},
-	{"agent question cancel", "Cancel the observed native question; protected JSON: request_id; delivery remains uncertain", "agent question cancel --conversation pi:00000000-0000-4000-8000-000000000001 --input-file - --json", []string{"--conversation", "--input-file", "--dry-run"}},
-	{"agent integration-login create", "Start own-UID OAuth; JSON: provider, optional existing address, optional account level (full, nosend, drafts, read, app_folder) and for Microsoft optional tenant_id (an organisation from integrations list; needed with an address connected in several) from integrations list; give URL/device code to the person", "agent integration-login create --input-file - --json", []string{"--input-file", "--dry-run"}},
+	{"agent site-api list", "List the site's shared API services with the proxy address, CA file and each service's routing facts", "agent site-api list --json", nil},
+	{"agent question answer", "Answer the observed pending native question in a conversation", "agent question answer --conversation pi:00000000-0000-4000-8000-000000000001 --input-file - --json", []string{"--conversation", "--input-file", "--dry-run"}},
+	{"agent question cancel", "Cancel the observed pending native question in a conversation", "agent question cancel --conversation pi:00000000-0000-4000-8000-000000000001 --input-file - --json", []string{"--conversation", "--input-file", "--dry-run"}},
+	{"agent integration-login create", "Start an own-UID OAuth sign-in for a mail, calendar or cloud provider and give the person the URL or device code", "agent integration-login create --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent integration-login show", "Observe own-UID OAuth attempt, never a browser lease", "agent integration-login show --json", nil},
-	{"agent integration-login update", "Submit protected JSON: attempt_id and either redirect_url (loopback) or folders (IDs)", "agent integration-login update --input-file - --json", []string{"--input-file", "--dry-run"}},
-	{"agent integration-login delete", "Cancel own-UID OAuth; protected JSON: attempt_id; not grant revocation", "agent integration-login delete --input-file - --json", []string{"--input-file", "--dry-run"}},
-	{"agent pi-login create", "Start native Pi device login; give URL and device code to the person, never handle their password", "agent pi-login create --json", []string{"--dry-run"}},
+	{"agent integration-login update", "Submit the person's answer to an own-UID OAuth attempt", "agent integration-login update --input-file - --json", []string{"--input-file", "--dry-run"}},
+	{"agent integration-login delete", "Cancel an own-UID OAuth attempt; not grant revocation", "agent integration-login delete --input-file - --json", []string{"--input-file", "--dry-run"}},
+	{"agent pi-login create", "Start Pi's device-code sign-in and give the person the URI and code", "agent pi-login create --json", []string{"--dry-run"}},
 	{"agent pi-login show", "Observe the exact own-UID Pi attempt from create", "agent pi-login show --attempt 00000000000000000000000000000001 --json", []string{"--attempt"}},
-	{"agent pi-login delete", "Cancel the exact own-UID Pi attempt; not logout", "agent pi-login delete --attempt 00000000000000000000000000000001 --json", []string{"--attempt", "--dry-run"}},
-	{"agent claude-login create", "Start native Claude subscription login; give browser URL to the person", "agent claude-login create --json", []string{"--dry-run"}},
+	{"agent pi-login delete", "Cancel the exact own-UID Pi sign-in attempt; not logout", "agent pi-login delete --attempt 00000000000000000000000000000001 --json", []string{"--attempt", "--dry-run"}},
+	{"agent claude-login create", "Start the Claude subscription sign-in and give the person the browser URL", "agent claude-login create --json", []string{"--dry-run"}},
 	{"agent claude-login show", "Read own-UID Claude attempt or native subscription presence", "agent claude-login show --json", nil},
-	{"agent claude-login update", "Submit one-time Claude code through protected JSON: attempt_id, code", "agent claude-login update --input-file - --json", []string{"--input-file", "--dry-run"}},
-	{"agent claude-login delete", "Cancel own-UID Claude attempt through protected JSON: attempt_id; not logout", "agent claude-login delete --input-file - --json", []string{"--input-file", "--dry-run"}},
-	{"agent google-login create", "Start native Google AI Ultra plan sign-in; give the browser URL to the person", "agent google-login create --json", []string{"--dry-run"}},
+	{"agent claude-login update", "Submit the one-time Claude code the person returned", "agent claude-login update --input-file - --json", []string{"--input-file", "--dry-run"}},
+	{"agent claude-login delete", "Cancel an own-UID Claude sign-in attempt; not logout", "agent claude-login delete --input-file - --json", []string{"--input-file", "--dry-run"}},
+	{"agent google-login create", "Start the Google AI Ultra plan sign-in through Pi and give the person the browser URL", "agent google-login create --json", []string{"--dry-run"}},
 	{"agent google-login show", "Read own-UID Google attempt or native plan sign-in presence", "agent google-login show --json", nil},
-	{"agent google-login update", "Submit the address Google redirected the person's browser to through protected JSON: attempt_id, callback_url", "agent google-login update --input-file - --json", []string{"--input-file", "--dry-run"}},
-	{"agent google-login delete", "Cancel own-UID Google attempt through protected JSON: attempt_id; not sign-out", "agent google-login delete --input-file - --json", []string{"--input-file", "--dry-run"}},
-	{"agent integration-account create", "Connect a password account using protected integration-account JSON, excluding action", "agent integration-account create --input-file - --json", []string{"--input-file", "--dry-run"}},
-	{"agent integration-account update", "Change a password using protected JSON: provider, address, password", "agent integration-account update --input-file - --json", []string{"--input-file", "--dry-run"}},
-	{"agent integration-account delete", "Remove native account using protected JSON: provider, address, for Microsoft tenant_id when the address is connected in several organisations, delete_directories (Trash when true)", "agent integration-account delete --input-file - --json", []string{"--input-file", "--dry-run"}},
+	{"agent google-login update", "Submit the callback address Google sent the person's browser to", "agent google-login update --input-file - --json", []string{"--input-file", "--dry-run"}},
+	{"agent google-login delete", "Cancel an own-UID Google sign-in attempt; not sign-out", "agent google-login delete --input-file - --json", []string{"--input-file", "--dry-run"}},
+	{"agent integration-account create", "Connect an IMAP or CalDAV/CardDAV account with a password", "agent integration-account create --input-file - --json", []string{"--input-file", "--dry-run"}},
+	{"agent integration-account update", "Change the password of a connected password account", "agent integration-account update --input-file - --json", []string{"--input-file", "--dry-run"}},
+	{"agent integration-account delete", "Remove a password account from this account's native state", "agent integration-account delete --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent credential list", "Read Pi credential presence, never keys or references", "agent credential list --json", nil},
-	{"agent credential update", "Save a literal key for a registered model provider from protected raw input, not argv or environment. When the key is held by the proxy, only the person can save it in Settings › AI", "agent credential update --provider anthropic --secret-file - --json", []string{"--provider", "--secret-file", "--dry-run"}},
+	{"agent credential update", "Save a literal API key for a registered model provider from protected raw input", "agent credential update --provider anthropic --secret-file - --json", []string{"--provider", "--secret-file", "--dry-run"}},
 	{"agent credential delete", "Remove one provider's API key from native Pi auth if not held by the key proxy; subscriptions unchanged", "agent credential delete --provider openai --json", []string{"--provider", "--dry-run"}},
-	{"agent code-host create", "Connect a Gitea or GitLab account with the person's personal access token from protected raw input, exactly as Settings → code hosts does; the token goes only into tea's or glab's own file", "agent code-host create --provider gitea --base-url https://gitea.example.test --secret-file - --json", []string{"--provider", "--base-url", "--secret-file", "--dry-run"}},
-	{"agent code-host update", "Replace the token of one connection from integration list with a new token of the same account", "agent code-host update --connection gitea_0123456789abcdef01234567 --secret-file - --json", []string{"--connection", "--secret-file", "--dry-run"}},
+	{"agent code-host create", "Connect a Gitea or GitLab account with the person's personal access token", "agent code-host create --provider gitea --base-url https://gitea.example.test --secret-file - --json", []string{"--provider", "--base-url", "--secret-file", "--dry-run"}},
+	{"agent code-host update", "Replace the token of one code-host connection with a new token of the same account", "agent code-host update --connection gitea_0123456789abcdef01234567 --secret-file - --json", []string{"--connection", "--secret-file", "--dry-run"}},
 	{"agent code-host check", "Ask the server whether the stored token still works and may push; writes nothing", "agent code-host check --connection gitea_0123456789abcdef01234567 --json", []string{"--connection"}},
 	{"agent code-host repair", "Register Git's credential helper again for a connection whose git state is not registered", "agent code-host repair --connection gitea_0123456789abcdef01234567 --json", []string{"--connection", "--dry-run"}},
 	{"agent code-host delete", "Remove one connection's local tea or glab login; the token is not revoked on the server", "agent code-host delete --connection gitlab_0123456789abcdef01234567 --json", []string{"--connection", "--dry-run"}},
 	{"agent speech-key show", "Read whether the person has a dictation (Soniox) key: presence, region, source (own or site) and at most its last four characters", "agent speech-key show --json", nil},
-	{"agent speech-key update", "Save the person's own Soniox key from protected raw input, as Settings → dictation does; stored only after Soniox takes it, under the region it answered in", "agent speech-key update --secret-file - --json", []string{"--secret-file", "--dry-run"}},
+	{"agent speech-key update", "Save the person's own Soniox dictation key from protected raw input", "agent speech-key update --secret-file - --json", []string{"--secret-file", "--dry-run"}},
 	{"agent speech-key delete", "Remove the dictation key file; dictation stops until a key is saved again", "agent speech-key delete --json", []string{"--dry-run"}},
 	{"agent slack-key list", "List verified Slack workspace and user IDs through HTTPS Settings, from a trusted client outside the agent account; never returns a token", "agent slack-key list --origin https://app.example.org --session-file SESSION.json --json", []string{"--origin", "--session-file"}},
 	{"agent slack-key update", "Verify and save a read-only Slack User OAuth Token behind iron; run only from a trusted client outside the agent account", "agent slack-key update --origin https://app.example.org --session-file SESSION.json --workspace TDEMO --user UDEMO --secret-file - --json", []string{"--origin", "--session-file", "--workspace", "--user", "--secret-file", "--dry-run"}},
@@ -84,7 +85,7 @@ var helpSpecs = []helpSpec{
 	{"agent conversation list", "List the rail's native-history conversations, including archived and not-yet-written ones, with title and lifecycle (live/resting/archived); never starts Pi", "agent conversation list --output conversations.jsonl --json", []string{"--output"}},
 	{"agent conversation create", "Start a conversation; lost replies are uncertain, inspect list before acting", "agent conversation create --workspace ws_example123 --json", []string{"--workspace", "--title", "--provider", "--model", "--thinking", "--worktree", "--dry-run"}},
 	{"agent conversation resume", "Resume after the existing native ownership and one-writer proof", "agent conversation resume --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation", "--dry-run"}},
-	{"agent conversation stop", "Stop the daemon-owned Pi and its managed background processes (process tool). Work started from its tools that remains in the daemon's cgroup also ends when the daemon stops, even if detached. Independently owned work survives: Taskfleet workers, user-manager units (XDG_RUNTIME_DIR=/run/user/$(id -u) systemd-run --user), shell-tab and SSH work", "agent conversation stop --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation", "--dry-run"}},
+	{"agent conversation stop", "Stop the daemon-owned Pi and its managed background processes (process tool)", "agent conversation stop --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation", "--dry-run"}},
 	{"agent conversation delete", "Close only a fresh empty daemon-owned conversation, also one whose Pi never started", "agent conversation delete --conversation pi:00000000-0000-4000-8000-000000000001 --empty-only --json", []string{"--conversation", "--empty-only", "--dry-run"}},
 	{"agent conversation update", "Set a title or change archive annotation using an explicit fresh observation", "agent conversation update --conversation pi:00000000-0000-4000-8000-000000000001 --workspace ws_example123 --title Report --json", []string{"--conversation", "--workspace", "--title", "--archived", "--previous-archive", "--observation-token", "--stop-process", "--stop-worker", "--skip-workers", "--dry-run"}},
 	{"agent archive show", "Read the native archive state and freshness token", "agent archive show --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation"}},
@@ -94,7 +95,7 @@ var helpSpecs = []helpSpec{
 	{"agent queue delete", "Clear the native queue or cancel held messages with --held", "agent queue delete --conversation pi:00000000-0000-4000-8000-000000000001 --idempotency-key 00000000-0000-4000-8000-000000000002 --json", []string{"--conversation", "--idempotency-key", "--held", "--dry-run"}},
 	{"agent turn interrupt", "Interrupt the active turn without stopping Pi", "agent turn interrupt --conversation pi:00000000-0000-4000-8000-000000000001 --idempotency-key 00000000-0000-4000-8000-000000000002 --json", []string{"--conversation", "--idempotency-key", "--dry-run"}},
 	{"agent handoff show", "Read the current personal conversation's offer as shown to the person, or why no card is visible; changes nothing", "agent handoff show --current --json", []string{"--current"}},
-	{"agent handoff create", "Offer a prepared opening prompt for this conversation's next phase; only the person can start it. Omit model flags to keep the current model, or pass --provider P --model M [--thinking T]", "agent handoff create --current --title 'Next phase' --preview 'Review the draft.' --text-file handoff.txt --idempotency-key 00000000-0000-4000-8000-000000000001 --json", []string{"--current", "--title", "--preview", "--text-file", "--idempotency-key", "--provider", "--model", "--thinking"}},
+	{"agent handoff create", "Offer the person a prepared opening prompt for this conversation's next phase; only the person can start it", "agent handoff create --current --title 'Next phase' --preview 'Review the draft.' --text-file handoff.txt --idempotency-key 00000000-0000-4000-8000-000000000001 --json", []string{"--current", "--title", "--preview", "--text-file", "--idempotency-key", "--provider", "--model", "--thinking"}},
 	{"agent title set", "Title the current conversation without a separate model call; a person's name wins", "agent title set --current --title 'Weekly report' --idempotency-key 00000000-0000-4000-8000-000000000001 --json", []string{"--current", "--title", "--idempotency-key", "--dry-run"}},
 	{"agent recap show", "Read the latest native recap", "agent recap show --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation"}},
 	{"agent recap create", "Generate a native recap; inspect recap show after an uncertain reply", "agent recap create --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation", "--dry-run"}},
@@ -167,28 +168,28 @@ var helpSpecs = []helpSpec{
 	{"skill print", "Read a bundled skill without installing", "skill print agent --json", nil},
 	{"skill install", "Install operator or agent skill to native runtime layouts", "skill install agent --target ./skills-example --dry-run --json", []string{"--agent", "--target", "--dry-run", "--force"}},
 	{"agent notice create", "Send an agent notice through the native conversation writer; persistence is explicit", "agent notice create --current --text Blocked --idempotency-key 00000000-0000-4000-8000-000000000001 --json", []string{"--conversation", "--current", "--text", "--text-file", "--idempotency-key", "--dry-run"}},
-	{"agent wake create", "Schedule a wake for your own conversation (scheduled wake): at --at Habitat starts your Pi if it stopped and gives you a turn with --note, and your reply rises to the person's turn; does not choose the section: a wake-only reply defaults to Hiljaiset, so choose yours with section update if the person has something to answer or read; at most 100 pending per person; use when the person asks to be reminded or you need to follow up later", "agent wake create --current --at 2026-11-19T09:00:00+02:00 --note Remind-to-remove-backup-2024 --idempotency-key 00000000-0000-4000-8000-000000000003 --json", []string{"--current", "--at", "--note", "--idempotency-key", "--dry-run"}},
+	{"agent wake create", "Schedule a wake for your own conversation at --at with --note, so Habitat gives you a future turn when the person asks for a reminder or you need to follow up", "agent wake create --current --at 2026-11-19T09:00:00+02:00 --note Remind-to-remove-backup-2024 --idempotency-key 00000000-0000-4000-8000-000000000003 --json", []string{"--current", "--at", "--note", "--idempotency-key", "--dry-run"}},
 	{"agent wake list", "List your conversation's wakes in every status (--current) or every pending wake of the person (--all)", "agent wake list --current --json", []string{"--current", "--all", "--output"}},
 	{"agent wake update", "Move a pending wake of your own conversation or change its note", "agent wake update wk_0123456789abcdef --current --at 2026-11-20T09:00:00+02:00 --json", []string{"--current", "--at", "--note"}},
 	{"agent wake delete", "Cancel a pending wake of your own conversation, for example when the conversation made it moot", "agent wake delete wk_0123456789abcdef --current --json", []string{"--current"}},
 	{"agent wake due", "Fire the person's wakes that are due; the person's own systemd timer runs this, and it fires nothing that is not due", "agent wake due --json", nil},
-	{"agent schedule create", "Make a scheduled run for the person (scheduled runs): from the conversation where they asked for recurring work, every --every at --time in --zone Habitat starts a new conversation in the workspace whose first message is the prompt; only when the person asked for recurring work, and say in your reply what you created; at most 20 active schedules per person unless the administrator set otherwise, daily is the finest step", "agent schedule create --name README-tarkistus --prompt-file - --every weekly --days mon --time 06:00 --zone Europe/Helsinki --idempotency-key 00000000-0000-4000-8000-000000000004 --json", []string{"--current", "--name", "--prompt-file", "--every", "--days", "--day", "--time", "--zone", "--workspace", "--model", "--fallback-model", "--notify", "--idempotency-key", "--dry-run"}},
+	{"agent schedule create", "Make a recurring scheduled run for the person from the conversation where they asked for it", "agent schedule create --name README-tarkistus --prompt-file - --every weekly --days mon --time 06:00 --zone Europe/Helsinki --idempotency-key 00000000-0000-4000-8000-000000000004 --json", []string{"--current", "--name", "--prompt-file", "--every", "--days", "--day", "--time", "--zone", "--workspace", "--model", "--fallback-model", "--notify", "--idempotency-key", "--dry-run"}},
 	{"agent schedule list", "List the person's schedules as the Ajastukset page shows them: cadence in fields and words, next run, state, new, maker, last change and last run", "agent schedule list --json", []string{"--workspace", "--output"}},
 	{"agent schedule show", "Show one schedule with its runs, newest first", "agent schedule show sch_0123456789abcdef --json", []string{"--current"}},
-	{"agent schedule update", "Change any of the person's schedules when they ask: name, prompt, cadence, zone, workspace, model, fallback model, notify, or --state paused|active; the change records this conversation", "agent schedule update sch_0123456789abcdef --every weekly --days tue --time 06:00 --json", []string{"--current", "--name", "--prompt-file", "--every", "--days", "--day", "--time", "--zone", "--workspace", "--model", "--fallback-model", "--notify", "--state", "--dry-run"}},
+	{"agent schedule update", "Change one of the person's schedules when they ask; the change records this conversation", "agent schedule update sch_0123456789abcdef --every weekly --days tue --time 06:00 --json", []string{"--current", "--name", "--prompt-file", "--every", "--days", "--day", "--time", "--zone", "--workspace", "--model", "--fallback-model", "--notify", "--state", "--dry-run"}},
 	{"agent schedule delete", "Delete one of the person's schedules when they ask; its runs stay as ordinary conversations", "agent schedule delete sch_0123456789abcdef --json", []string{"--current", "--dry-run"}},
 	{"agent schedule due", "Start the person's scheduled runs that are due; the person's own systemd timer runs agent wake due, which does the same", "agent schedule due --json", nil},
 	{"agent schedule-run list", "List a schedule's runs newest first: number, due and start time, state (running, done, asks, failed, skipped), reason and conversation; --current lists the runs of the schedule this conversation is a run of, to compare with earlier runs", "agent schedule-run list --current --limit 5 --json", []string{"--schedule", "--current", "--limit", "--output"}},
 	{"agent schedule-run create", "Start a schedule's run now in a new conversation, when the person asks; refused while its previous run is still going", "agent schedule-run create --schedule sch_0123456789abcdef --json", []string{"--schedule", "--dry-run"}},
-	{"agent section update", "Choose your rail section before your final reply. The default is running (Käynnissä) for verified live waits, quiet (Hiljaiset) if only a scheduled wake remains, and yours (Sinun vuorosi) otherwise. Choose yours if the person still needs to answer an earlier question, or if you have a question, offer or result for them. Write updates for someone who may read them together. Ask once; repeat only a changed or blocking question. If a send-time display hint is present, lead with relevant results that may be new. Never announce read status, treat it as approval, or suppress an important warning. The person's words win. Choose running while work continues or a wake is pending (the reply says effective_section and a warning when nothing holds it, so do not claim a move that did not happen), or quiet (Hiljaiset) when requested. The person's Nosta or Ei nyt wins; idempotent", "agent section update --current --section running --json", []string{"--current", "--section"}},
-	{"agent run update", "Take Taskfleet runs over into your own conversation, for example when continuing from a TODO file: they then show at the bottom of this conversation as its own, as if it had started them, and leave the conversation that had them; a run in a continuation chain takes its whole chain with it; the workers are not told and nothing changes in Taskfleet, so start your own taskfleet run wait for them; all or nothing: an unknown run id, or a fan-out unit or caller-owned run, changes none; repeating it reports unchanged", "agent run update --current --run 01m53wnktnxb4w2xgdd79a66de --run 01m521vczarx5bkx086n64t1t2 --json", []string{"--current", "--run", "--dry-run"}},
+	{"agent section update", "Choose the rail section for your own conversation before your final reply; idempotent and lasts for this turn", "agent section update --current --section running --json", []string{"--current", "--section"}},
+	{"agent run update", "Take Taskfleet runs over into your own conversation, for example when continuing from a TODO file", "agent run update --current --run 01m53wnktnxb4w2xgdd79a66de --run 01m521vczarx5bkx086n64t1t2 --json", []string{"--current", "--run", "--dry-run"}},
 	{"agent notice list", "Read the latest 200 native conversation notices", "agent notice list --current --json", []string{"--conversation", "--current", "--output"}},
-	{"agent view offer", "Offer a readable HTML file, or a directory with --entry-file, as a frozen view the person opens in a side panel or own tab; publishes a card in the --current or --conversation conversation, never opens anything; refused with views_unavailable where the site has no view origin", "agent view offer --current --source /var/tmp/report.html --title Quarterly-results --idempotency-key 00000000-0000-4000-8000-000000000002 --json", []string{"--workspace", "--source", "--entry-file", "--title", "--change", "--conversation", "--current", "--idempotency-key", "--dry-run"}},
+	{"agent view offer", "Offer a readable HTML file or a directory as a frozen view the person opens beside the conversation or in a tab", "agent view offer --current --source /var/tmp/report.html --title Quarterly-results --idempotency-key 00000000-0000-4000-8000-000000000002 --json", []string{"--workspace", "--source", "--entry-file", "--title", "--change", "--conversation", "--current", "--idempotency-key", "--dry-run"}},
 	{"agent view list", "List the person's frozen views, newest first", "agent view list --json", []string{"--output"}},
-	{"agent view remove", "Remove one frozen view's export; open cards say it is gone", "agent view remove --view vabcdefghijklmnopqrstuvwxyz --dry-run --json", []string{"--view", "--dry-run"}},
-	{"agent file offer", "Offer readable files (repeat --source; a directory keeps its folders) as a frozen copy the person previews and downloads; publishes a card in the --current or --conversation conversation, never sends anything elsewhere", "agent file offer --current --source /var/tmp/report.pdf --title Quarterly-results --idempotency-key 00000000-0000-4000-8000-000000000003 --json", []string{"--workspace", "--source", "--title", "--change", "--conversation", "--current", "--idempotency-key", "--dry-run"}},
+	{"agent view remove", "Remove one frozen view's export; its cards and links or shares showing it end", "agent view remove --view vabcdefghijklmnopqrstuvwxyz --dry-run --json", []string{"--view", "--dry-run"}},
+	{"agent file offer", "Offer readable files as a frozen copy the person previews and downloads in a conversation card", "agent file offer --current --source /var/tmp/report.pdf --title Quarterly-results --idempotency-key 00000000-0000-4000-8000-000000000003 --json", []string{"--workspace", "--source", "--title", "--change", "--conversation", "--current", "--idempotency-key", "--dry-run"}},
 	{"agent file list", "List the person's file offers, newest first", "agent file list --json", []string{"--output"}},
-	{"agent file remove", "Remove one file offer's frozen copy; its card says it was removed", "agent file remove --offer-id fabcdefghijklmnopqrstuvwxyz --dry-run --json", []string{"--offer-id", "--dry-run"}},
+	{"agent file remove", "Remove one file offer's frozen copy; its card and any share still showing it end", "agent file remove --offer-id fabcdefghijklmnopqrstuvwxyz --dry-run --json", []string{"--offer-id", "--dry-run"}},
 	{"agent environment show", "Read own quota, capacity, daemon version, the site's public origin for links and whether it shows views", "agent environment show --json", nil},
 	{"agent workspace list", "Discover native workspaces", "agent workspace list --json", []string{"--output"}},
 	{"agent work show", "Read what stopping your daemon would cut: conversations with a turn, a command, Habitat's own work or running background processes, and handle-less jobs; never starts Pi", "agent work show --json", nil},
@@ -253,6 +254,10 @@ func commandHelp(args []string) (any, error) {
 	description := "Open Habitat: personal agent operations and explicit operator services"
 	if exact != nil {
 		description = exact.description
+	} else if group := groupHelpDescription(key); group != "" {
+		description = group
+	}
+	if exact != nil {
 		commandFlags := exact.flags
 		if key == "doctor" {
 			commandFlags = doctorHelpFlags(commandFlags)
@@ -273,6 +278,9 @@ func commandHelp(args []string) (any, error) {
 				case "--selected-at":
 					flag["description"] = "Trial only: RFC3339 UTC observation time paired with --metadata-dir"
 				}
+			}
+			if f == "--dry-run" {
+				flag["description"] = dryRunHelpDescription(key)
 			}
 			if key == "doctor" {
 				switch f {
@@ -339,6 +347,14 @@ func commandHelp(args []string) (any, error) {
 				}[f]; ok {
 					flag["description"] = d
 				}
+				switch f {
+				case "--every":
+					flag["possible_values"] = []string{"daily", "weekdays", "weekly", "monthly"}
+				case "--notify":
+					flag["possible_values"] = []string{"always", "attention"}
+				case "--state":
+					flag["possible_values"] = []string{"active", "paused"}
+				}
 
 			}
 			if f == "--provider" && key == "agent code-host create" {
@@ -358,7 +374,7 @@ func commandHelp(args []string) (any, error) {
 				flag["description"] = "Own-UID mode 0600 JSON with the trusted client's session and csrf; do not copy it to the agent account"
 			}
 			if f == "--input-file" && key == "agent recap-settings update" {
-				flag["description"] = "Complete recap settings JSON (level short|standard|thorough|custom, delay_seconds 60–540, model provider/id or null for automatic, words 10–80, next_words 4–25, messages 4–128, history_tokens 2000–32000, message_tokens 250–4000, response_tokens 128–2048, first_after_turns 1–10), at most 1024 bytes; own-UID mode 0600 file or - for stdin"
+				flag["description"] = "Complete recap settings JSON (level short|standard|thorough|custom|off, delay_seconds 60–3600, model provider/id or null for automatic, never Fable or Opus, words 10–80, next_words 4–25, messages 4–128, history_tokens 2000–32000, message_tokens 250–4000, response_tokens 128–2048, first_after_turns 1–10), at most 1024 bytes; own-UID mode 0600 file or - for stdin"
 			}
 			if f == "--provider" && strings.HasPrefix(key, "admin integrations ") {
 				flag["description"] = "Required provider whose app credentials change; microsoft_nosend, microsoft_drafts, microsoft_read and dropbox_app_folder are the applications of a narrower account level, and microsoft_shared and its levels the multi-tenant applications for the allowed organisations"
@@ -483,7 +499,8 @@ func commandHelp(args []string) (any, error) {
 	case "admin role update", "admin storage update", "revoke subject":
 		arguments = append(arguments, map[string]any{"name": "subject", "required": true, "description": "A person's subject: a canonical positive decimal GitHub id, or local:<id> for a person who signs in locally"})
 	}
-	return envelope(map[string]any{"name": "open-habitat", "command_path": append([]string{"open-habitat"}, path...), "description": description, "subcommands": subs, "flags": flags, "args": arguments, "examples": examples, "exit_codes": map[string]string{"0": "success (including help/version)", "1": "caller or domain error", "2": "system or internal error", "130": "SIGINT", "143": "SIGTERM"}}), nil
+	details := helpDetailFor(key)
+	return envelope(map[string]any{"name": "open-habitat", "command_path": append([]string{"open-habitat"}, path...), "description": description, "subcommands": subs, "flags": flags, "args": arguments, "examples": examples, "input": details.Input, "reply": details.Reply, "if_reply_lost": details.Lost, "refusals": details.Refusals, "exit_codes": map[string]string{"0": "success (including help/version)", "1": "caller or domain error", "2": "system or internal error", "130": "SIGINT", "143": "SIGTERM"}}), nil
 }
 func helpFlag(name string) map[string]any {
 	v := map[string]any{"long": name, "description": name, "default": nil, "env": nil, "possible_values": []string{}, "deprecated": false, "takes_value": true}
@@ -627,9 +644,9 @@ func helpFlag(name string) map[string]any {
 	case "--attempt":
 		v["description"] = "Exact 32-lowercase-hex Pi attempt_id returned by create; stale IDs never select a successor"
 	case "--input-file":
-		v["description"] = "Protected command JSON (no action), maximum 8192 bytes (question: 66000); regular own-UID mode 0600 file or - for redirected stdin"
+		v["description"] = "Protected command JSON (no action), maximum 8192 bytes (question: 66000); regular own-UID mode 0600 file or - for redirected stdin; a file given by path is not deleted afterwards"
 	case "--secret-file":
-		v["description"] = "Raw literal API key of --provider, maximum 256 bytes; regular own-UID mode 0600 file or - for redirected stdin; never argv/environment"
+		v["description"] = "Raw literal secret, maximum 256 bytes; regular own-UID mode 0600 file or - for redirected stdin; never argv/environment; a file given by path is not deleted afterwards"
 	case "--text-file":
 		v["description"] = "Read UTF-8 from FILE or - for stdin; notice maximum 4096 bytes, message maximum 65536 raw bytes and 66000 encoded request bytes"
 	case "--login":
@@ -642,7 +659,7 @@ func helpFlag(name string) map[string]any {
 	case "--idempotency-key":
 		v["description"] = "Explicit UUID for notice/view-offer/file-offer/message/control intent; spent control IDs are refused, never replayed; never use a new key to retry uncertain work"
 	case "--output":
-		v["description"] = "Export to a new FILE.jsonl (refuses overwrite; stdout reports path and count), or - for JSONL records only on stdout, even with --json. Omit --output for the normal inline result. A failed stream may be partial: check exit status"
+		v["description"] = "Export to a new private (0600) FILE.jsonl: never replaces an existing file, is removed if the export fails halfway, and stdout reports path and count; or - for JSONL records only on stdout, even with --json (an empty row list writes nothing). Omit --output for the normal inline result. A failed stream may be partial: check exit status"
 	case "--host":
 		v["description"] = "Inspect the server"
 	case "--component":
@@ -714,6 +731,49 @@ func helpText(out any) string {
 		v := e.(map[string]any)
 		fmt.Fprintf(&b, "Example: %s\n", strings.Join(v["argv"].([]string), " "))
 	}
+	for _, section := range []struct {
+		heading, field string
+	}{
+		{"Input", "input"},
+		{"Reply", "reply"},
+		{"If the reply is lost", "if_reply_lost"},
+		{"Refusals", "refusals"},
+	} {
+		lines, _ := data[section.field].([]string)
+		if len(lines) == 0 {
+			continue
+		}
+		fmt.Fprintf(&b, "%s:\n", section.heading)
+		for _, text := range lines {
+			for _, line := range wrapHelpText(text, 78) {
+				fmt.Fprintf(&b, "  %s\n", line)
+			}
+		}
+	}
 	b.WriteString("Exit codes: 0 success; 1 caller/domain error; 2 system/internal error; 130 SIGINT; 143 SIGTERM.\n")
 	return strings.TrimSuffix(b.String(), "\n")
+}
+
+// wrapHelpText wraps paragraph text for a terminal, keeping explicit newlines
+// and indenting continuation lines by nothing (the caller supplies the indent).
+func wrapHelpText(text string, width int) []string {
+	out := []string{}
+	for _, paragraph := range strings.Split(text, "\n") {
+		words := strings.Fields(paragraph)
+		if len(words) == 0 {
+			out = append(out, "")
+			continue
+		}
+		line := words[0]
+		for _, word := range words[1:] {
+			if len(line)+1+len(word) > width {
+				out = append(out, line)
+				line = word
+			} else {
+				line += " " + word
+			}
+		}
+		out = append(out, line)
+	}
+	return out
 }

@@ -45,6 +45,8 @@ func personalSocket() (string, error) {
 func agentCommand(args []string) (any, error) {
 	if len(args) > 0 {
 		switch args[0] {
+		case "site-api":
+			return agentSiteAPICommand(args[1:])
 		case "slack-key":
 			return agentSlackKeyCommand(args[1:])
 		case "slack":
