@@ -356,6 +356,26 @@ func (a *Auth) reconcileShare(owner session, conversation, participant string, i
 	})
 }
 
+// forgetConversationShares deletes every share of one owner's conversation
+// from the index after the owner's daemon ended its sharing, as an archive
+// does: the dead rows leave the others' lists and their relays end. The
+// daemon's record already refuses access.
+func (a *Auth) forgetConversationShares(owner, conversation string) error {
+	conversation = strings.ToLower(conversation)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.changeShares(func(next map[string]shareEntry) bool {
+		removed := false
+		for id, v := range next {
+			if v.Owner.Subject == owner && v.Conversation == conversation {
+				delete(next, id)
+				removed = true
+			}
+		}
+		return removed
+	})
+}
+
 // shareFor is the entry a participant's session may use, or nothing. The
 // owner must not be denied and must not be the participant. Call under mu.
 func (a *Auth) shareForLocked(s session, id string) (shareEntry, bool) {

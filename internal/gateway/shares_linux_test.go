@@ -36,6 +36,8 @@ type fakeOwnerDaemon struct {
 	// without mu, so a stream can stay open.
 	guest  func(w http.ResponseWriter, r *http.Request, body []byte)
 	bodies []string
+	// workspaces answers the workspace route when set; it runs without mu.
+	workspaces func(w http.ResponseWriter, r *http.Request, body []byte)
 }
 
 func (d *fakeOwnerDaemon) membersReply(w io.Writer) {
@@ -64,6 +66,12 @@ func (d *fakeOwnerDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		d.bodies = append(d.bodies, string(body))
 		d.mu.Unlock()
 		guest(w, r, body)
+		return
+	}
+	if workspaces := d.workspaces; workspaces != nil && r.URL.Path == "/api/v1/workspaces" && r.Method == http.MethodPost {
+		body, _ := io.ReadAll(r.Body)
+		d.mu.Unlock()
+		workspaces(w, r, body)
 		return
 	}
 	defer d.mu.Unlock()
@@ -151,11 +159,15 @@ func newShareFixture(t *testing.T, sessionFile string) *shareFixture {
 }
 
 func (f *shareFixture) send(cookie, method, path, body string) *httptest.ResponseRecorder {
+	return f.sendContext(context.Background(), cookie, method, path, body)
+}
+
+func (f *shareFixture) sendContext(ctx context.Context, cookie, method, path, body string) *httptest.ResponseRecorder {
 	var reader io.Reader
 	if body != "" {
 		reader = strings.NewReader(body)
 	}
-	r := httptest.NewRequest(method, "https://host.test"+path, reader)
+	r := httptest.NewRequest(method, "https://host.test"+path, reader).WithContext(ctx)
 	r.RequestURI = r.URL.RequestURI()
 	r.AddCookie(&http.Cookie{Name: cookieName, Value: cookie})
 	r.Header.Set("Origin", "https://host.test")
@@ -302,6 +314,116 @@ func TestSharesRouteParticipantsOnlyThroughTheIndexAndTheRecord(t *testing.T) {
 	}
 	if _, _, _, ok := f.a.shareRequest(shareCookieRequest("b"), f.a.sessions["b"], share, false); ok {
 		t.Fatal("a relay was admitted after removal")
+	}
+}
+
+// Archiving ends every membership, so the participants' list entries and
+// relays go with it. A refused archive keeps both; withdrawing one person
+// clears only that person.
+func TestArchiveClearsSharesAndTheirRelays(t *testing.T) {
+	f := newShareFixture(t, "")
+	f.invite(t, "invite", "github:43")
+	f.invite(t, "invite", "github:46")
+	share := f.shares(t, "b")[0].ShareID
+	if w := f.send("b", "POST", sharedPrefix+share+"/join", ""); w.Code != 200 {
+		t.Fatalf("join: %d %s", w.Code, w.Body.String())
+	}
+	if list := f.shares(t, "b"); len(list) != 1 || list[0].State != "joined" {
+		t.Fatalf("joined list: %+v", list)
+	}
+	if list := f.shares(t, "c"); len(list) != 1 || list[0].State != "invited" {
+		t.Fatalf("invited list: %+v", list)
+	}
+	archive := `{"action":"conversation_archive","agent_id":"pi:` + membersConv + `","workspace_id":"ws_example123","observation_token":"obs_example123","archived":true,"previous_archive":"active","end_sharing":["github:43","github:46"]}`
+	f.daemon.workspaces = func(w http.ResponseWriter, _ *http.Request, _ []byte) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(409)
+		io.WriteString(w, `{"schema_version":1,"error":{"code":"sharing_end_required"},"participants":[{"subject":"github:43","display_name":"Someone","state":"joined"}]}`)
+	}
+	if w := f.send("a", "POST", "/api/v1/workspaces", archive); w.Code != 409 {
+		t.Fatalf("refused archive: %d %s", w.Code, w.Body.String())
+	}
+	if len(f.shares(t, "b")) != 1 || len(f.shares(t, "c")) != 1 {
+		t.Fatal("a refused archive removed a share")
+	}
+	_, ctx, release, ok := f.a.shareRequest(shareCookieRequest("b"), f.a.sessions["b"], share, false)
+	if !ok {
+		t.Fatal("relay not admitted")
+	}
+	defer release()
+	forwarded := ""
+	f.daemon.workspaces = func(w http.ResponseWriter, _ *http.Request, body []byte) {
+		forwarded = string(body)
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"schema_version":1,"agent_id":"pi:`+membersConv+`","archive":"archived","sharing_ended":[{"subject":"github:43","display_name":"Someone","state":"joined"},{"subject":"github:46","display_name":"Someone","state":"invited"}]}`)
+	}
+	if w := f.send("a", "POST", "/api/v1/workspaces", archive); w.Code != 200 {
+		t.Fatalf("archive: %d %s", w.Code, w.Body.String())
+	}
+	if forwarded != archive {
+		t.Fatalf("archive body changed: %s", forwarded)
+	}
+	if len(f.shares(t, "b")) != 0 || len(f.shares(t, "c")) != 0 {
+		t.Fatal("archiving left a share on another person's list")
+	}
+	select {
+	case <-ctx.Done():
+	case <-time.After(2 * time.Second):
+		t.Fatal("archiving left a participant's relay running")
+	}
+	if _, _, _, ok := f.a.shareRequest(shareCookieRequest("b"), f.a.sessions["b"], share, false); ok {
+		t.Fatal("a relay was admitted after archive")
+	}
+}
+
+// The daemon commits a started archive even if the browser leaves, so the
+// gateway stays for the bounded reply and clears the shares.
+func TestArchiveClearsSharesEvenIfBrowserLeaves(t *testing.T) {
+	f := newShareFixture(t, "")
+	f.invite(t, "invite", "github:43")
+	started, release := make(chan struct{}), make(chan struct{})
+	f.daemon.workspaces = func(w http.ResponseWriter, _ *http.Request, _ []byte) {
+		close(started)
+		<-release
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"schema_version":1,"agent_id":"pi:`+membersConv+`","archive":"archived","sharing_ended":[{"subject":"github:43","display_name":"Someone","state":"invited"}]}`)
+	}
+	archive := `{"action":"conversation_archive","agent_id":"pi:` + membersConv + `","workspace_id":"ws_example123","observation_token":"obs_example123","archived":true,"previous_archive":"active","end_sharing":["github:43"]}`
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() { done <- f.sendContext(ctx, "a", "POST", "/api/v1/workspaces", archive) }()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("archive did not reach the daemon")
+	}
+	cancel()
+	// Give an undetached exchange time to see the cancellation before the
+	// daemon answers, so the test reliably catches that regression.
+	time.Sleep(100 * time.Millisecond)
+	close(release)
+	if w := <-done; w.Code != 200 {
+		t.Fatalf("archive after browser left: %d %s", w.Code, w.Body.String())
+	}
+	if len(f.shares(t, "b")) != 0 {
+		t.Fatal("browser leaving kept the dead share")
+	}
+}
+
+func TestWithdrawingAnInvitationClearsItsShare(t *testing.T) {
+	f := newShareFixture(t, "")
+	f.invite(t, "invite", "github:43")
+	f.invite(t, "invite", "github:46")
+	share := f.shares(t, "b")[0].ShareID
+	f.invite(t, "remove", "github:43")
+	if len(f.shares(t, "b")) != 0 {
+		t.Fatal("withdrawn invitation stayed on the list")
+	}
+	if len(f.shares(t, "c")) != 1 {
+		t.Fatal("withdrawing one invitation removed another person's share")
+	}
+	if _, _, _, ok := f.a.shareRequest(shareCookieRequest("b"), f.a.sessions["b"], share, false); ok {
+		t.Fatal("a withdrawn invitation still admitted a relay")
 	}
 }
 

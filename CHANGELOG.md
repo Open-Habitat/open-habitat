@@ -43,6 +43,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- **An archived shared conversation leaves the others' lists.** Archiving a shared conversation in the browser removes it from the participants' *Shared with you* list and withdraws pending invitations, as removing a person or withdrawing an invitation already did.
 - `open-habitat agent notice list`, `view list`, `file list` and `wake list` now accept `--output -` and stream JSONL records like the other list commands; a notice stream omits `has_more`, which only the file reply carries. `agent recap-settings update --help` now gives the accepted 60–3600 second delay and the `off` level.
 - **Text that Stop returns is not lost when the tab closes.** Stop clears the queue and stops the turn in one request, so a tab closed at the press still stops the turn. The daemon keeps the returned messages until you send or remove them: the field shows them once in the same tab, another tab shows one copy as not delivered, and closing the tab no longer loses text you had sent. An ordinary unsent draft still lives in its tab as before.
 - A Taskfleet wait that returns a check-in or context-size notice while its worker goes on no longer reads as a failed process or a finished worker: the process list, the wait mark, catch-up and the agent's notice leave the worker working, and the agent is woken.
