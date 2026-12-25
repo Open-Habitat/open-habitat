@@ -127,3 +127,35 @@ test('only an actual quoted reply clears its question without an explicit close'
   branch.push(user([{ type: 'text', text: '<reply-to entry="day">\nWhich day?\n</reply-to>\n\nTuesday.' }]));
   assert.deepEqual(openOwnerQuestions(branch).map(q => q.entry_key), ['time']);
 });
+
+test('an open question with recommended null records no recommendation', async () => {
+  const key = Symbol.for('open-habitat:companion-launch-facts');
+  const previous = globalThis[key];
+  delete globalThis[key];
+  const branch = [];
+  const tools = new Map();
+  const env = process.env.OPEN_HABITAT_CONVERSATION_ID;
+  const pages = process.env.OPEN_HABITAT_QUESTION_PAGES;
+  process.env.OPEN_HABITAT_CONVERSATION_ID = 'pi:fixture';
+  process.env.OPEN_HABITAT_QUESTION_PAGES = 'true';
+  try {
+    load({
+      on() {}, events: { on() {}, emit() {} },
+      registerTool: tool => tools.set(tool.name, tool),
+      appendEntry: (customType, data) => branch.push({ type: 'custom', customType, data, id: `entry-${branch.length}`, timestamp: stamp }),
+    });
+    const ctx = { sessionManager: { getBranch: () => branch, getLeafId: () => branch.at(-1)?.id, getSessionId: () => 'fixture' } };
+    const result = await tools.get('open_questions').execute('call', {
+      action: 'open', text: 'Delete the old backups?', options: ['Keep', 'Delete'], recommended: null,
+    }, undefined, undefined, ctx);
+    assert.equal(result.isError, undefined);
+    assert.equal(Object.hasOwn(JSON.parse(result.content[0].text), 'recommended'), false);
+    assert.equal(Object.hasOwn(branch[0].data, 'recommended'), false);
+  } finally {
+    if (previous === undefined) delete globalThis[key]; else globalThis[key] = previous;
+    if (env === undefined) delete process.env.OPEN_HABITAT_CONVERSATION_ID;
+    else process.env.OPEN_HABITAT_CONVERSATION_ID = env;
+    if (pages === undefined) delete process.env.OPEN_HABITAT_QUESTION_PAGES;
+    else process.env.OPEN_HABITAT_QUESTION_PAGES = pages;
+  }
+});

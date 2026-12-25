@@ -1545,7 +1545,7 @@ const questionOffers = offers => Array.isArray(offers) && offers.length <= 3 &&
   new Set(offers).size === offers.length && offers.every(id => typeof id === 'string' && /^[fv][a-z2-7]{26}$/.test(id));
 function questionDetailsError({ details, recommended, ready, offers }, options) {
   if (details !== undefined && !questionText(details, 4000)) return ['details', 'use 1–4000 bytes of Markdown'];
-  if (recommended !== undefined && (!Number.isInteger(recommended) || recommended < 0 || recommended >= options.length)) return ['recommended', 'use the zero-based index of an existing option'];
+  if (recommended !== undefined && recommended !== null && (!Number.isInteger(recommended) || recommended < 0 || recommended >= options.length)) return ['recommended', 'use the zero-based index of an existing option, or null for no recommendation'];
   if (ready !== undefined && !questionReady(ready)) return ['ready', 'use up to three {question, answer} pairs with non-empty text'];
   if (offers !== undefined && !questionOffers(offers)) return ['offers', 'use up to three distinct view or file offer IDs'];
   return null;
@@ -1555,7 +1555,7 @@ function questionDetails({ details, recommended, ready, offers }, options, effec
   return {
     ...(details !== undefined ? { details: details.trim() } : {}),
     ...(effects.some(Boolean) ? { effects } : {}),
-    ...(recommended !== undefined ? { recommended } : {}),
+    ...(recommended !== undefined && recommended !== null ? { recommended } : {}),
     ...(offers?.length ? { offers } : {}),
     ...(ready?.length ? { ready: ready.map(({ question, answer }) => ({ question: question.trim(), answer: answer.trim() })) } : {}),
   };
