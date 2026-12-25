@@ -30,7 +30,13 @@ if (args.length === 1 && args[0] === '--help') {
         return hit ? {path:join(dir,hit)} : undefined;
       });
     }};
-    const result = await build({plugins:[rawPicker,viteUrl,exactCase],entryPoints:[join(round.dir,'round.tsx')],bundle:true,write:false,outfile:'prototype.js',platform:'browser',format:'iife',jsx:'automatic',nodePaths:[join(root,'web/node_modules')],loader:{'.module.css':'local-css','.woff2':'dataurl','.woff':'dataurl','.svg':'dataurl','.avif':'dataurl','.png':'dataurl','.webp':'dataurl'},define:{'process.env.NODE_ENV':'"production"','import.meta.env.VITE_SYNTHETIC_DEMO':'"false"'},minify:true,metafile:true,logLevel:'error'});
+    // The account button reaches the live server browser's client, which awaits
+    // at top level and never runs in an offline view.
+    const noVnc = {name:'no-vnc', setup(b) {
+      b.onResolve({filter:/^@novnc/}, a => ({path:a.path,namespace:'no-vnc'}));
+      b.onLoad({filter:/.*/,namespace:'no-vnc'}, () => ({contents:'export default class {}',loader:'js'}));
+    }};
+    const result = await build({plugins:[noVnc,rawPicker,viteUrl,exactCase],entryPoints:[join(round.dir,'round.tsx')],bundle:true,write:false,outfile:'prototype.js',platform:'browser',format:'iife',jsx:'automatic',nodePaths:[join(root,'web/node_modules')],loader:{'.module.css':'local-css','.woff2':'dataurl','.woff':'dataurl','.svg':'dataurl','.avif':'dataurl','.png':'dataurl','.webp':'dataurl'},define:{'process.env.NODE_ENV':'"production"','import.meta.env.VITE_SYNTHETIC_DEMO':'"false"'},minify:true,metafile:true,logLevel:'error'});
     const js = result.outputFiles.find(f=>f.path.endsWith('.js')).text;
     const css = result.outputFiles.find(f=>f.path.endsWith('.css'))?.text ?? '';
     const html = styles => `<!doctype html><html lang="fi"><head><meta charset="utf-8"><meta name="prototype-round" content="${round.name}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHTML(round.title)}</title><style>${styles}</style></head><body><div id="root"></div><script>${js.replace(/<\/script/gi,'<\\/script')}</script></body></html>`;
