@@ -2,12 +2,13 @@
 created: 2026-12-25
 updated: 2026-12-25
 type: bug
-status: open
+status: fixed
 priority: high
 lane: unlaned
 preparation: ready
 provenance: lab-test
 source_ref: taskfleet:01mapcpxwx8e24w7cz52whw9h0/section-names-without-language
+closed: 2026-12-25
 ---
 
 # Agents invent section names when the person has not chosen a language
@@ -29,4 +30,4 @@ Tell the agent the names when no language is stored. The smallest way: the launc
 
 ## Acceptance Criteria
 
-- [ ] Each finding above is reproduced and fixed, with a test that fails without the fix, or the result says why it stays.
+- [x] Each finding above is reproduced and fixed, with a test that fails without the fix, or the result says why it stays.
