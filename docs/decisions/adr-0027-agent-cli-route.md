@@ -90,8 +90,8 @@ directory or the newest session.
 ### F. One binary, a discoverable `agent` namespace
 
 `open-habitat agent <noun> <verb>` ships beside `admin`, with a
-version-matched `agent` skill through `skill print` that host context points
-to, following the AI-first CLI canon. The first slice also repairs the shared
+version-matched `agent` skill and its companions through `skill print` that
+host context points to, following the AI-first CLI canon. The first slice also repairs the shared
 canon gaps the research found, since the agent surface would inherit them,
 and the built surface is checked with `project-canon review` and `/cli-canon`.
 

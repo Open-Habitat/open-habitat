@@ -113,9 +113,10 @@ every other write (live Pi through its RPC, a settled history through
 
 ### The first title, and what the agent is told
 
-The agent writes it. The Habitat environment guide (`host-context.md`) and the
-agent skill (`internal/cli/agent/SKILL.md`) state the duty in a few lines, so it
-happens unprompted: once the first request is understood, usually with
+The agent writes it. The conversation-title part of the Habitat environment guide
+(`internal/daemon/agent-title-context.md`) and the agent skill
+(`internal/cli/agent/SKILL.md`) state the duty in a few lines, so it happens
+unprompted: once the first request is understood, usually with
 the first reply, run `title set` with a title of a few words in the person's
 language; change it later only when the conversation has clearly become
 about something else; if `title_given`, leave it. Scheduled runs and workers
