@@ -63,6 +63,11 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 				out.Kind, out.EntryType, out.full = "unknown", "open_question", q.Text
 				return
 			}
+			if q.Action == "close" && q.MovedTo != "" {
+				out.Kind, out.EntryType = "unknown", "question_moved"
+				out.QuestionMoved = &questionMovedFact{To: q.MovedTo}
+				return
+			}
 			if q.reply != nil {
 				out.Kind, out.full = "assistant", q.reply.Reply
 				if q.reply.Withdrawal != "" {

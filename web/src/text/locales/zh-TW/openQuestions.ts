@@ -44,5 +44,6 @@ export default locale("zh-TW", openQuestionsText, {
   waiting: "Pi正在等待你的回答",
   empty: "沒有待回答的問題。",
   asked: "代理的問題",
+  moved: "問題已移至新對話",
   replying: "正在回答問題",
 });

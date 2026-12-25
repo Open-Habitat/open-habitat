@@ -987,6 +987,7 @@ export function Entry({
   results,
   liveTools,
   toolExpansion,
+  workspaceId,
 }: {
   entry: HistoryEntry;
   /** Local presentation only; never enters the native-history store. */
@@ -1004,6 +1005,7 @@ export function Entry({
   onLogin?: () => void;
   agentId?: string;
   revision?: string;
+  workspaceId?: string;
 }) {
   const chooseRewind = useContext(ChooseRewindContext);
   const questions = useText(openQuestionsText);
@@ -1012,6 +1014,25 @@ export function Entry({
       <aside className="ah-pi-extension" role="note">
         <span>{questions.asked}</span>
         <p>{entry.content.text}</p>
+      </aside>
+    );
+  }
+  if (entry.entry_type === "question_moved") {
+    return (
+      <aside
+        className="ah-pi-extension"
+        role="note"
+        data-testid="question-moved"
+      >
+        {workspaceId && entry.question_moved ? (
+          <a
+            href={`/workspaces/${workspaceId}?conversation=pi:${entry.question_moved.to}`}
+          >
+            {questions.moved}
+          </a>
+        ) : (
+          <span>{questions.moved}</span>
+        )}
       </aside>
     );
   }
@@ -1527,6 +1548,7 @@ export function savedTimeline(
   handoffFrom?: { workspace: string; previous: string },
   /** The conversation is shared with other people (snapshot fact). */
   sharedConversation?: boolean,
+  workspaceId?: string,
 ) {
   return prepareSavedTimeline(
     entries,
@@ -1539,6 +1561,7 @@ export function savedTimeline(
     restartCut,
     handoffFrom,
     sharedConversation,
+    workspaceId,
   ).withLiveTail(live, wasRunning);
 }
 
@@ -1556,6 +1579,7 @@ export function prepareSavedTimeline(
   handoffFrom?: { workspace: string; previous: string },
   /** The conversation is shared with other people (snapshot fact). */
   sharedConversation?: boolean,
+  workspaceId?: string,
 ) {
   // An older page can arrive before recovery, and the resolving reply can
   // arrive separately through the journal. Reconcile only the named attempts.
@@ -1954,7 +1978,7 @@ export function prepareSavedTimeline(
               id: entry.entry_key,
               kind: entry.kind,
               awayEntry: entry.entry_key,
-              content: <Entry entry={entry} />,
+              content: <Entry entry={entry} workspaceId={workspaceId} />,
             },
       );
       if (!turn.length) flushAfterTurn();
@@ -2129,6 +2153,7 @@ export function prepareSavedTimeline(
               onLogin={onLogin}
               agentId={agentId}
               revision={revision}
+              workspaceId={workspaceId}
             />
           ),
         });
@@ -2603,6 +2628,7 @@ function HistoryViewContent({
       ? { workspace: workspaceId, previous: handoff.previous }
       : undefined,
     !!agent.people?.some((person) => person.state === "joined"),
+    workspaceId,
   );
   const sinceAway = useNewSinceAway({
     scope:

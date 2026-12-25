@@ -3,7 +3,7 @@ created: 2026-12-24
 updated: 2026-12-25
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 provenance: chat
 source_ref: chat:open-habitat-dev/2026-12-24/handoff-questions

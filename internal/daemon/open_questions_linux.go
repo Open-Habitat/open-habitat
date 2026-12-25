@@ -128,6 +128,8 @@ type questionChange struct {
 	openQuestion
 	ask   *questionExchange
 	reply *clarificationReply
+	// A question moved to another conversation closes with the destination.
+	MovedTo string `json:"moved_to,omitempty"`
 }
 
 func readQuestionChange(e nativeEntry) (questionChange, bool) {
@@ -139,6 +141,7 @@ func readQuestionChange(e nativeEntry) (questionChange, bool) {
 		Version int    `json:"schema_version"`
 		Action  string `json:"action"`
 		questionSummary
+		MovedTo string `json:"moved_to"`
 	}
 	if e.Type != "custom" || json.Unmarshal(e.Raw, &record) != nil || record.CustomType != openQuestionType ||
 		json.Unmarshal(record.Data, &base) != nil || base.Version != 1 {
@@ -147,8 +150,20 @@ func readQuestionChange(e nativeEntry) (questionChange, bool) {
 	q := questionChange{Version: base.Version, Action: base.Action, openQuestion: openQuestion{questionSummary: base.questionSummary}}
 	switch q.Action {
 	case "open":
-		q.EntryKey, q.OpenedAt = e.ID, nativeTimestamp(e.Timestamp)
-		if q.OpenedAt == "" || !entryIDPattern.MatchString(e.ID) || strings.TrimSpace(q.Text) == "" || len(q.Text) > 480 || len(q.Options) > 6 {
+		// A moved question keeps its original key, so answers and quote links
+		// name the same question in both conversations.
+		key := e.ID
+		if base.EntryKey != "" {
+			if !entryIDPattern.MatchString(base.EntryKey) {
+				return questionChange{}, false
+			}
+			key = base.EntryKey
+		}
+		q.EntryKey, q.OpenedAt = key, nativeTimestamp(e.Timestamp)
+		if opened := nativeTimestamp(base.OpenedAt); opened != "" {
+			q.OpenedAt = opened
+		}
+		if q.OpenedAt == "" || !entryIDPattern.MatchString(key) || strings.TrimSpace(q.Text) == "" || len(q.Text) > 480 || len(q.Options) > 6 {
 			return questionChange{}, false
 		}
 		for _, option := range q.Options {
@@ -162,6 +177,12 @@ func readQuestionChange(e nativeEntry) (questionChange, bool) {
 	case "close", "clarify":
 		if !entryIDPattern.MatchString(q.EntryKey) {
 			return questionChange{}, false
+		}
+		if q.Action == "close" {
+			if base.MovedTo != "" && !sessionIDPattern.MatchString(base.MovedTo) {
+				return questionChange{}, false
+			}
+			q.MovedTo = base.MovedTo
 		}
 		if q.Action == "clarify" {
 			var ok bool

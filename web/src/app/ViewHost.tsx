@@ -1532,44 +1532,56 @@ export function NoticeEntry({ notice }: { notice: AgentNotice }) {
 export function QuestionOffer({
   id,
   conversation,
+  conversations,
 }: {
   id: string;
   conversation: string;
+  /** The conversation and the handoff ancestors whose offers it may name. */
+  conversations?: readonly string[];
 }) {
+  const allowed = conversations?.length ? conversations : [conversation];
   return id.startsWith("v") ? (
     <QuestionViewOffer
       key={`${conversation}:${id}`}
       id={id}
-      conversation={conversation}
+      conversations={allowed}
     />
   ) : (
-    <QuestionFileOffer id={id} conversation={conversation} />
+    <QuestionFileOffer id={id} conversations={allowed} />
   );
 }
 
 function QuestionViewOffer({
   id,
-  conversation,
+  conversations,
 }: {
   id: string;
-  conversation: string;
+  conversations: readonly string[];
 }) {
   const [result, setResult] = useState<
     ViewSummary | "missing" | "unavailable"
   >();
+  const key = conversations.join(",");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: key represents the ids.
   useEffect(() => {
     const request = new AbortController();
-    void findView(id, request.signal, conversation).then(
+    void findView(id, request.signal).then(
       (view) => {
         if (!request.signal.aborted)
-          setResult(view?.conversation_id === conversation ? view : "missing");
+          setResult(
+            view &&
+              typeof view.conversation_id === "string" &&
+              conversations.includes(view.conversation_id)
+              ? view
+              : "missing",
+          );
       },
       () => {
         if (!request.signal.aborted) setResult("unavailable");
       },
     );
     return () => request.abort();
-  }, [id, conversation]);
+  }, [id, key]);
   return typeof result === "object" ? (
     <QuestionOfferActions
       item={{ kind: "view", view: result }}
@@ -1582,10 +1594,10 @@ function QuestionViewOffer({
 
 function QuestionFileOffer({
   id,
-  conversation,
+  conversations,
 }: {
   id: string;
-  conversation: string;
+  conversations: readonly string[];
 }) {
   const state = useFileOffer(id);
   if (state.state !== "ready")
@@ -1595,7 +1607,7 @@ function QuestionFileOffer({
       />
     );
   const offer = state.manifest.offer;
-  if (offer.conversation_id !== conversation)
+  if (!conversations.includes(offer.conversation_id))
     return <QuestionOfferStatus state="missing" />;
   return (
     <QuestionOfferActions

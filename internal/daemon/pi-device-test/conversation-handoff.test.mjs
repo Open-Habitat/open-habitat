@@ -21,6 +21,20 @@ test('the first model input names inherited workers apart from the prepared prom
   assert.doesNotMatch(handoffOpeningMessage({ ...offer, worker_run_ids: [] }).content, /Taskfleet/);
 });
 
+test('the opening names moved open questions with their keys and says not to ask again', () => {
+  const message = handoffOpeningMessage({ ...offer, worker_run_ids: [], open_questions: [
+    { entry_key: 'q1', text: 'Which day?', options: ['Tuesday', 'Wednesday'] },
+    { entry_key: 'q2', text: 'What budget?' },
+  ] });
+  const [preamble, prompt] = message.content.split('\n\n');
+  assert.match(preamble, /open questions from the previous conversation move to this one/);
+  assert.match(preamble, /Do not ask them again/);
+  assert.match(preamble, /"Which day\?" \(options: "Tuesday", "Wednesday"\) — key: q1/);
+  assert.match(preamble, /"What budget\?" — key: q2/);
+  assert.equal(prompt, offer.prompt);
+  assert.doesNotMatch(handoffOpeningMessage({ ...offer, worker_run_ids: [] }).content, /open questions from the previous/);
+});
+
 test('the opening names stopped processes with command and directory as information', () => {
   const stopped = [{ name: 'preview', command: 'npm run dev', directory: '/home/example/src/project' }];
   const message = handoffOpeningMessage({ ...offer, worker_run_ids: [], stopped_processes: stopped });

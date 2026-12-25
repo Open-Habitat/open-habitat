@@ -93,6 +93,9 @@ type ConversationController struct {
 	fileOfferQuota     func() (storagequota.Quota, error)      // unit fixture only
 	fileOfferCapacity  func() (storagequota.Filesystem, error) // unit fixture only
 	journal            *eventJournal
+	// lateHandoffs names links whose proof may arrive after the opening
+	// check's deadline; keyed by successor id, under mu.
+	lateHandoffs map[string]handoffLink
 	// github follows the person's GitHub connection after a failed agent
 	// command (github_restrictions_linux.go); nil in fixtures without one.
 	github *githubWatch
@@ -1323,6 +1326,9 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	if body.ReplyTo != nil {
 		if !replyblock.ValidKey(body.ReplyTo.EntryKey) || body.ReplyTo.Path != "" && !validViewPath(body.ReplyTo.Path) || strings.HasPrefix(body.Message, "/") {
 			snapshotError(w, 400, "invalid_request")
+			return
+		}
+		if agent == nil && c.handoffAnswerRoute(w, &id, body.CommandID, body.Message, body.ReplyTo.EntryKey, body.ReplyTo.Path, body.ReplyTo.Clarify, kind) {
 			return
 		}
 		// Read before taking the lock. Refuse a missing target only after

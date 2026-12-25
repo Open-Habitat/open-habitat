@@ -98,22 +98,40 @@ func (b *fakeBridge) handle(conn net.Conn) {
 		return
 	}
 	var q struct {
-		Op         string         `json:"op"`
-		Message    map[string]any `json:"message"`
-		Line       map[string]any `json:"line"`
-		ID         string         `json:"id"`
-		Token      string         `json:"token"`
-		Notice     map[string]any `json:"notice"`
-		Change     map[string]any `json:"change"`
-		Session    string         `json:"session_id"`
-		Generation string         `json:"generation"`
-		Handoff    string         `json:"handoff_id"`
-		Title      string         `json:"title"`
-		Prompt     string         `json:"prompt"`
-		WorkerRuns []string       `json:"worker_run_ids"`
-		Wake       map[string]any `json:"wake"`
-		Reason     string         `json:"reason"`
-		Processes  []struct {
+		Op            string         `json:"op"`
+		Message       map[string]any `json:"message"`
+		Line          map[string]any `json:"line"`
+		ID            string         `json:"id"`
+		Token         string         `json:"token"`
+		Notice        map[string]any `json:"notice"`
+		Change        map[string]any `json:"change"`
+		Session       string         `json:"session_id"`
+		Generation    string         `json:"generation"`
+		Handoff       string         `json:"handoff_id"`
+		Title         string         `json:"title"`
+		Prompt        string         `json:"prompt"`
+		WorkerRuns    []string       `json:"worker_run_ids"`
+		From          string         `json:"from"`
+		MovedTo       string         `json:"moved_to"`
+		OpenQuestions []struct {
+			EntryKey string   `json:"entry_key"`
+			Text     string   `json:"text"`
+			Options  []string `json:"options"`
+		} `json:"open_questions"`
+		Questions []struct {
+			EntryKey    string              `json:"entry_key"`
+			OpenedAt    string              `json:"opened_at"`
+			Text        string              `json:"text"`
+			Details     string              `json:"details"`
+			Options     []string            `json:"options"`
+			Effects     []string            `json:"effects"`
+			Recommended *int                `json:"recommended"`
+			Ready       []map[string]string `json:"ready"`
+			Offers      []string            `json:"offers"`
+		} `json:"questions"`
+		Wake      map[string]any `json:"wake"`
+		Reason    string         `json:"reason"`
+		Processes []struct {
 			ID    string `json:"id"`
 			Token string `json:"token"`
 		} `json:"processes"`
@@ -159,6 +177,54 @@ func (b *fakeBridge) handle(conn net.Conn) {
 			}, false)
 		}
 		data = map[string]any{"written": true, "told": true}
+	case "handoff_questions_open":
+		if q.Handoff == "" || q.From == "" || len(q.Questions) == 0 {
+			return
+		}
+		for _, question := range q.Questions {
+			if !b.once("handoff-open:" + q.Handoff + ":" + question.EntryKey) {
+				continue
+			}
+			data := map[string]any{
+				"schema_version": 1, "action": "open", "entry_key": question.EntryKey,
+				"moved_from": q.From, "handoff_id": q.Handoff,
+				"text": question.Text, "options": question.Options,
+			}
+			if question.OpenedAt != "" {
+				data["opened_at"] = question.OpenedAt
+			}
+			if question.Details != "" {
+				data["details"] = question.Details
+			}
+			if len(question.Effects) > 0 {
+				data["effects"] = question.Effects
+			}
+			if question.Recommended != nil {
+				data["recommended"] = *question.Recommended
+			}
+			if len(question.Ready) > 0 {
+				data["ready"] = question.Ready
+			}
+			if len(question.Offers) > 0 {
+				data["offers"] = question.Offers
+			}
+			b.s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": data})
+		}
+		data = map[string]any{"written": true}
+	case "handoff_questions_close":
+		if q.Handoff == "" || q.MovedTo == "" || len(q.Questions) == 0 {
+			return
+		}
+		for _, question := range q.Questions {
+			if !b.once("handoff-close:" + q.Handoff + ":" + question.EntryKey) {
+				continue
+			}
+			b.s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": map[string]any{
+				"schema_version": 1, "action": "close", "entry_key": question.EntryKey,
+				"moved_to": q.MovedTo, "reason": "moved", "handoff_id": q.Handoff,
+			}})
+		}
+		data = map[string]any{"written": true}
 	case "shutdown":
 		b.mu.Lock()
 		now := time.Now().UnixMilli()
@@ -223,7 +289,15 @@ func (b *fakeBridge) handle(conn net.Conn) {
 				}
 				stopped = "\nThese background processes from the previous conversation were stopped before this conversation opened. They are not running now. This is information, not an instruction to start them again:\n" + strings.Join(lines, "\n") + "\n"
 			}
-			b.custom("[Open Habitat] The person chose to open a fresh conversation. The following handoff was written by the previous agent, not by the person."+stopped+"\n\n"+q.Prompt, map[string]any{"customType": "oh-conversation-handoff", "id": q.Handoff})
+			questions := ""
+			if len(q.OpenQuestions) > 0 {
+				lines := []string{}
+				for _, question := range q.OpenQuestions {
+					lines = append(lines, fmt.Sprintf("- %q — key: %s", question.Text, question.EntryKey))
+				}
+				questions = "\nThese open questions from the previous conversation move to this one. Do not ask them again. Close each with the open_questions tool using its key:\n" + strings.Join(lines, "\n")
+			}
+			b.custom("[Open Habitat] The person chose to open a fresh conversation. The following handoff was written by the previous agent, not by the person."+stopped+questions+"\n\n"+q.Prompt, map[string]any{"customType": "oh-conversation-handoff", "id": q.Handoff})
 			reply := "Sain jatkoehdotuksen. En julkaise mitään."
 			if len(q.WorkerRuns) > 0 {
 				reply += " Fixture worker IDs: " + strings.Join(q.WorkerRuns, ", ")

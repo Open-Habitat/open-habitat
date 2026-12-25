@@ -1,7 +1,6 @@
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { workerHostPort } from "../test-ports.mjs";
-import { headerAction, prepareHeaderAction } from "./conversation-view";
 import { createHostTest, expect, type Page } from "./worker-host";
 
 const test = createHostTest(false, { BROWSER_HOST_VIEWS: "1" });
@@ -687,7 +686,7 @@ for (const width of [1440, 390]) {
   });
 }
 
-test("@handoff keeps a source with unanswered questions quiet and links to the successor", async ({
+test("@handoff moves open questions to the successor and archives the source", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -696,36 +695,70 @@ test("@handoff keeps a source with unanswered questions quiet and links to the s
   await send(page, "fixture jatkumo");
   const item = `agent-item-${source}`;
   await expect(page.getByTestId("rail-yours").getByTestId(item)).toBeVisible();
-  const title = (await state(page, source)).offer.title;
   await start(page).click();
   await expect(page.getByTestId("handoff-opening")).toBeVisible();
   const dest = idOf(page);
   expect(dest).not.toBe(source);
   await expect
-    .poll(async () => (await state(page, source)).transition_state)
-    .toBe("continued");
-  await expect(page.getByTestId("rail-yours").getByTestId(item)).toHaveCount(0);
-  const quiet = page.getByTestId("rail-quiet").getByTestId(item);
-  await expect(quiet).toBeVisible();
-  await quiet.click();
-  const links = page.getByTestId("handoff-links");
-  await expect(links).toContainText("Työ jatkuu keskustelussa:");
-  await expect(
-    links.getByRole("link", { name: `Työ jatkuu keskustelussa: ${title}` }),
-  ).toHaveAttribute("href", new RegExp(`conversation=${dest}$`));
-  await expect(page.getByTestId("archived-foot")).toHaveCount(0);
-
-  await prepareHeaderAction(page);
-  const archived = page.waitForResponse(
-    (response) =>
-      response.url().endsWith("/api/v1/workspaces") &&
-      response.request().postDataJSON()?.action === "conversation_archive",
-  );
-  await headerAction(page, "archive").click();
-  expect((await archived).ok()).toBe(true);
-  await expect(page.getByTestId("archive-notice")).toBeVisible();
-  await expect(page.getByTestId("archive-error")).toHaveCount(0);
+    .poll(async () => (await state(page, source)).transition_state, {
+      timeout: 15000,
+    })
+    .toBe("archived");
   expect((await state(page, dest)).previous_state).toBe("archived");
+  await expect(page.getByTestId("open-questions-notice")).toContainText(
+    /2 (avointa|open)/,
+  );
+  await page.getByTestId("open-questions-notice").click();
+  await expect(page.getByTestId("open-questions-panel")).toContainText(
+    "Which day should we meet?",
+  );
+  await expect(page.getByTestId("open-questions-panel")).toContainText(
+    "What budget should we use?",
+  );
+  // The archived source's own transcript shows that the questions moved.
+  const workspace = new URL(page.url()).pathname;
+  await page.goto(`${workspace}?conversation=${source}`);
+  await expect(page.getByTestId("question-moved")).toHaveCount(2);
+});
+
+test("@handoff keeps an offer link on a moved question", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const source = await setup(page);
+  const session = await (await page.request.get("/auth/session")).json();
+  const saved = await page.request.put("/api/v1/account/preferences", {
+    headers: { Origin: hostOrigin, "X-Agent-Host-CSRF": session.csrf },
+    data: { experimental: { "open-question-pages": true } },
+  });
+  expect(saved.ok()).toBe(true);
+  const target = encodeURIComponent(source);
+  const viewResponse = await page.request.get(`/fixture/view?target=${target}`);
+  expect(viewResponse.ok()).toBe(true);
+  const view = (await viewResponse.json()).view_id;
+  const filesResponse = await page.request.get(
+    `/fixture/files?target=${target}&set=single`,
+  );
+  expect(filesResponse.ok()).toBe(true);
+  const file = (await filesResponse.json()).offer_ids[0];
+  await send(page, `Fixture: ask about backups ${view} ${file}`);
+  await send(page, "fixture jatkumo");
+  await start(page).click();
+  await expect(page.getByTestId("handoff-opening")).toBeVisible();
+  const dest = idOf(page);
+  expect(dest).not.toBe(source);
+  await expect
+    .poll(async () => (await state(page, source)).transition_state, {
+      timeout: 15000,
+    })
+    .toBe("archived");
+  await expect(page.getByTestId("open-questions-notice")).toBeVisible();
+  await page.getByTestId("open-questions-notice").click();
+  const panel = page.getByTestId("open-questions-panel");
+  await panel.getByTestId("open-question-details").click();
+  await expect(panel.getByTestId("open-question-offer")).toHaveCount(2);
+  await expect(panel.getByTestId("open-question-offer-status")).toHaveCount(0);
+  await expect(
+    panel.getByTestId("open-question-offer-tab").first(),
+  ).toBeVisible();
 });
 
 const handoffProcessCopy = {

@@ -12,6 +12,7 @@ export default locale("ja", openQuestionsText, {
   waiting: "Piが回答を待っています",
   empty: "未回答の質問はありません。",
   asked: "エージェントからの質問",
+  moved: "質問は新しい会話に移動しました",
   replying: "質問に回答中",
   details: "詳細",
   list: "一覧",

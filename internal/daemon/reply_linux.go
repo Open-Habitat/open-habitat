@@ -69,6 +69,19 @@ func (c *ConversationController) replyTarget(id, key, path string) (text string,
 	}
 	for _, line := range branch {
 		if line.id != key {
+			// A moved question keeps its key in the record data while its
+			// native entry has a new id.
+			if line.kind == "custom" && line.customType == openQuestionType && path == "" {
+				if record, ok := readNativeRecord(s.path, s.uid, line.offset); ok {
+					var e nativeEntry
+					if json.Unmarshal(record, &e) == nil {
+						e.Raw = record
+						if q, ok := readQuestionChange(e); ok && q.Action == "open" && q.EntryKey == key {
+							return "", false, s.path
+						}
+					}
+				}
+			}
 			continue
 		}
 		switch {

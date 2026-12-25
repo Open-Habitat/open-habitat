@@ -2033,6 +2033,16 @@ function BrowserConversationContent({
     });
   }, [clarificationObserved, submittedClarification, questionDraftScope]);
   const questionText = useText(openQuestionsText);
+  const handoff = useConversationHandoff(
+    id,
+    csrf,
+    `${current?.command_id ?? ""}:${current?.state ?? ""}:${current?.run_active ?? ""}`,
+  );
+  const questionConversations = [
+    ...(id ? [id] : []),
+    ...(handoff.previous ? [handoff.previous] : []),
+    ...handoff.ancestors,
+  ];
   const panelQuestions: PanelQuestion[] = [];
   const liveQuestion =
     !statusStale && !connectionQuiet ? current?.pending_question : undefined;
@@ -2151,6 +2161,7 @@ function BrowserConversationContent({
                     key={`${id}:${offer}`}
                     id={offer}
                     conversation={id}
+                    conversations={questionConversations}
                   />
                 )),
               send: canRespond
@@ -2189,11 +2200,6 @@ function BrowserConversationContent({
       pressed={questionsSlot.active}
       onToggle={questionsSlot.toggle}
     />
-  );
-  const handoff = useConversationHandoff(
-    id,
-    csrf,
-    `${current?.command_id ?? ""}:${current?.state ?? ""}:${current?.run_active ?? ""}`,
   );
   // A successor whose stored history does not yet carry its opening shows
   // the opening it was started with: the person reads it at once, in the

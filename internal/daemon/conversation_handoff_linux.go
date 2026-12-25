@@ -57,6 +57,7 @@ type handoffAttempt struct {
 	commands          int
 	starting, claimed bool
 	began             time.Time // existing wake delivery and transfer use this fence
+	pendingAnswers    []handoffPendingAnswer
 }
 
 // Keep only the current prompt. A digest makes a spent key comparable even
@@ -917,6 +918,11 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		snapshotError(w, 409, "handoff_history_unavailable")
 		return
 	}
+	sourceQuestions, questionsOK := openQuestionsAt(path, c.cfg.UID)
+	if !questionsOK {
+		snapshotError(w, 409, "handoff_work_unknown")
+		return
+	}
 	work, code := c.handoffPreflight(ctx, s, began)
 	if code != "" {
 		snapshotError(w, 409, code)
@@ -1069,7 +1075,7 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		Delivered bool `json:"delivered"`
 	}
 	dispatch, cancel := context.WithTimeout(ctx, 5*time.Second)
-	err = dest.rpc.processRequest(dispatch, map[string]any{"op": "conversation_handoff", "session_id": to, "generation": dest.rpc.processGeneration, "handoff_id": key, "title": offer.Title, "prompt": offer.Prompt, "worker_run_ids": runIDs, "stopped_processes": handoffStoppedPayload(stopped)}, &outcome)
+	err = dest.rpc.processRequest(dispatch, map[string]any{"op": "conversation_handoff", "session_id": to, "generation": dest.rpc.processGeneration, "handoff_id": key, "title": offer.Title, "prompt": offer.Prompt, "worker_run_ids": runIDs, "stopped_processes": handoffStoppedPayload(stopped), "open_questions": handoffOpeningQuestions(sourceQuestions)}, &outcome)
 	cancel()
 	preferencesLock.Unlock() // ordered with disabling the experiment at dispatch
 	if err == nil && !outcome.Delivered {
@@ -1184,7 +1190,11 @@ var handoffProofTimeout = 45 * time.Second
 
 func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoffAttempt, link handoffLink, native nativeSession, began time.Time, workers []nativeSpinoff) {
 	archived := false
-	defer c.handoffFinished(s, o, link.To)
+	answersTarget := link.From
+	defer func() {
+		c.handoffFinished(s, o, link.To)
+		c.flushHandoffAnswers(o, answersTarget)
+	}()
 	// The opening's turn either began (agent_start cleared this) or will not
 	// be awaited any longer: an undelivered dispatch must not stay working.
 	defer func() {
@@ -1221,6 +1231,10 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 				res := new(handoffResponse)
 				if c.handoffWork(ctx, s, began) == "" && c.transferHandoffMove(s, dest, o, link, workers) {
 					transferred = true
+					if c.moveHandoffQuestions(link.From, link.To, link) {
+						answersTarget = link.To
+						c.flushHandoffAnswers(o, answersTarget)
+					}
 					// Check again after transfer: a worker not in the opening
 					// (for example one adopted since dispatch) must not be hidden.
 					if remaining, code := c.handoffWorkers(ctx, link); code == "" && len(remaining) == 0 {
@@ -1333,13 +1347,13 @@ func (c *ConversationController) recoverHandoff(ctx context.Context, link handof
 		return
 	}
 	defer c.wakeFire.Unlock()
-	workers, code := c.handoffRecoveryWorkers(ctx, link)
-	if code != "" {
-		return
-	}
 	began := link.beganTime()
 	if began.IsZero() {
 		began = c.wakeNow()
+	}
+	workers, code := c.handoffRecoveryWorkers(ctx, link)
+	if code != "" {
+		return
 	}
 	// Take the same locks in the same order as the move and archive, then
 	// recheck what may have changed while Taskfleet was read.
@@ -1371,6 +1385,7 @@ func (c *ConversationController) recoverHandoff(ctx context.Context, link handof
 	}
 	c.handoffChanged(link.From)
 	c.handoffChanged(link.To)
+	c.moveHandoffQuestions(link.From, link.To, link)
 	origin, err := peekBrowserOrigin(c.home, link.From)
 	if err != nil {
 		c.markRecoveryKept(link)

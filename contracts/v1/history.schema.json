@@ -310,6 +310,7 @@
             "session_info",
             "handoff_opening",
             "open_question",
+            "question_moved",
             "label",
             "compaction",
             "branch_summary",
@@ -360,6 +361,9 @@
         },
         "rewind": {
           "$ref": "#/$defs/rewind"
+        },
+        "question_moved": {
+          "$ref": "#/$defs/questionMoved"
         }
       }
     },
@@ -381,6 +385,15 @@
           "signal_delivery_unknown",
           "whatsapp_delivery_unknown"
         ]
+      }
+    },
+    "questionMoved": {
+      "description": "On the close record of a question moved by a conversation handoff: the successor conversation it now belongs to. The successor branch carries the same question key.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["to"],
+      "properties": {
+        "to": { "$ref": "common.schema.json#/$defs/uuid" }
       }
     },
     "rewind": {

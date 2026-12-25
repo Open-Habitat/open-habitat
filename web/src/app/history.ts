@@ -58,6 +58,8 @@ export interface HistoryEntry {
     /** The offer card it answers (reply-view-file). */
     offer?: { kind: "view" | "file" | "files"; title: string; path?: string };
   };
+  /** The close record of an open question moved to a successor conversation. */
+  question_moved?: { to: string };
   /** A message another agent of the person sent here, and one this
    * conversation's agent sent. */
   agent_message?: import("../components/AgentMessage").AgentMessageFact;
@@ -139,7 +141,8 @@ export interface HistoryEntry {
     | "compaction"
     | "branch_summary"
     | "context_edit"
-    | "open_question";
+    | "open_question"
+    | "question_moved";
   truncated_blocks?: boolean;
   native_revision?: string;
 }

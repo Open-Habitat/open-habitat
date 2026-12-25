@@ -484,10 +484,13 @@ only if there is more to do. Write the next step, completed work, useful paths,
 and constraints in the person's language, without secrets or a transcript copy.
 You do not need to stop your own `taskfleet run wait` processes before offering:
 when the person continues, automatic waits stop without a question and the
-successor starts its own waits. Running work processes are named once and stop
-only when the person agrees; the successor’s opening names each stopped process
-with its command and directory as information, not as an instruction to start
-it. Pass the text from a file or stdin, with a specific title and short preview:
+successor starts its own waits. Open questions also move with the continuation
+automatically: before offering you do not need to close or repeat them, and the
+successor’s opening names their keys so it can close them and does not ask them
+again. Running work processes are named once and stop only when the person
+agrees; the successor’s opening names each stopped process with its command and
+directory as information, not as an instruction to start it. Pass the text from
+a file or stdin, with a specific title and short preview:
 
     open-habitat agent handoff create --current --title 'Review examples' --preview 'Check the remaining examples against the draft.' --text-file handoff.txt --idempotency-key 00000000-0000-4000-8000-000000000001 --json
 

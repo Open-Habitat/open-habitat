@@ -124,6 +124,52 @@ if os.path.exists(os.path.join(home,"background")):
                     content="[Open Habitat] Synthetic source stop notice",details=dict(schema_version=1,handoff_id=q["handoff_id"],processes=q.get("stopped_processes",[]))))
                 conn.sendall((json.dumps(dict(ok=True,data=dict(written=True,told=True)))+"\n").encode()); conn.close()
                 continue
+            if q.get("op")=="handoff_questions_open":
+                open(os.path.join(home,"handoff-questions.log"),"a").write(json.dumps(q)+"\n")
+                keys=[]
+                try:
+                    existing={}
+                    if os.path.exists(path):
+                        for line in open(path):
+                            try: e=json.loads(line)
+                            except Exception: continue
+                            d=e.get("data") or {}
+                            if e.get("type")=="custom" and e.get("customType")=="oh-open-question" and d.get("action")=="open" and d.get("moved_from")==q.get("from") and d.get("handoff_id")==q.get("handoff_id"):
+                                existing[d.get("entry_key") or e.get("id")]=True
+                    for question in q.get("questions",[]):
+                        key=question["entry_key"]
+                        if not existing.get(key):
+                            data=dict(schema_version=1,action="open",entry_key=key,moved_from=q.get("from"),handoff_id=q.get("handoff_id"),text=question["text"],options=question.get("options",[]))
+                            for field in ("opened_at","details","effects","recommended","ready","offers"):
+                                if field in question: data[field]=question[field]
+                            append(dict(type="custom",customType="oh-open-question",data=data))
+                        keys.append(key)
+                    conn.sendall((json.dumps(dict(ok=True,data=dict(written=True,keys=keys)))+"\n").encode()); conn.close()
+                except Exception:
+                    conn.sendall((json.dumps(dict(ok=True,data=dict(written=False,keys=keys,reason="native_write_failed")))+"\n").encode()); conn.close()
+                continue
+            if q.get("op")=="handoff_questions_close":
+                open(os.path.join(home,"handoff-questions.log"),"a").write(json.dumps(q)+"\n")
+                keys=[]
+                try:
+                    open_keys={}
+                    if os.path.exists(path):
+                        for line in open(path):
+                            try: e=json.loads(line)
+                            except Exception: continue
+                            d=e.get("data") or {}
+                            if e.get("type")=="custom" and e.get("customType")=="oh-open-question" and d.get("schema_version")==1:
+                                if d.get("action")=="open": open_keys[d.get("entry_key") or e.get("id")]=True
+                                elif d.get("action")=="close": open_keys.pop(d.get("entry_key"),None)
+                    for question in q.get("questions",[]):
+                        key=question["entry_key"]
+                        if open_keys.get(key):
+                            append(dict(type="custom",customType="oh-open-question",data=dict(schema_version=1,action="close",entry_key=key,moved_to=q.get("moved_to"),reason="moved",handoff_id=q.get("handoff_id"))))
+                            keys.append(key)
+                    conn.sendall((json.dumps(dict(ok=True,data=dict(written=True,keys=keys)))+"\n").encode()); conn.close()
+                except Exception:
+                    conn.sendall((json.dumps(dict(ok=True,data=dict(written=False,keys=keys,reason="native_write_failed")))+"\n").encode()); conn.close()
+                continue
             if q.get("op")=="conversation_handoff":
                 open(os.path.join(home,"handoff-opening.log"),"a").write(json.dumps(q)+"\n")
                 if os.path.exists(os.path.join(home,"handoff-deliver-false")):
@@ -131,6 +177,21 @@ if os.path.exists(os.path.join(home,"background")):
                     continue
                 if os.path.exists(os.path.join(home,"handoff-no-proof")):
                     conn.sendall((json.dumps(dict(ok=True,data=dict(delivered=True)))+"\n").encode()); conn.close()
+                    continue
+                hold=os.path.join(home,"handoff-proof-hold")
+                if os.path.exists(hold):
+                    conn.sendall((json.dumps(dict(ok=True,data=dict(delivered=True)))+"\n").encode()); conn.close()
+                    def late(hold=hold, q=q):
+                        while os.path.exists(hold): time.sleep(.02)
+                        out(dict(type="agent_start"))
+                        content="[Open Habitat] Synthetic handoff\n\n"+q["prompt"]
+                        append(dict(type="custom_message",customType="oh-conversation-handoff",display=True,
+                            content=content,details=dict(id=q["handoff_id"])))
+                        ms=int(time.time()*1000)
+                        append(dict(type="message",message=dict(role="assistant",content=[dict(type="text",text="ok")],timestamp=ms,stopReason="stop")))
+                        out(dict(type="message_end",message=dict(role="assistant",stopReason="stop")))
+                        out(dict(type="agent_end")); out(dict(type="agent_settled"))
+                    threading.Thread(target=late,daemon=True).start()
                     continue
                 out(dict(type="agent_start"))
                 content="[Open Habitat] Synthetic handoff\n\n"+q["prompt"]
@@ -255,6 +316,9 @@ for line in sys.stdin:
                 append(dict(type="message",message=dict(role="assistant",provider=current_provider,model=current_model,content=[],timestamp=ms,stopReason="error",errorMessage=error)))
         else:
             append(dict(type="message",message=dict(role="assistant",provider=current_provider,model=current_model,content=[dict(type="text",text="ok")],timestamp=ms,stopReason="stop")))
+        if r["message"]=="Fixture: open questions":
+            append(dict(type="custom",customType="oh-open-question",data=dict(schema_version=1,action="open",text="Which day should we meet?",options=["Tuesday","Wednesday"],details="Pick one day.",effects=["Tuesday works.","Wednesday works."],recommended=1,ready=[dict(question="Can both days work?",answer="Yes, the sample room is free.")],offers=["v"+"a"*26])))
+            append(dict(type="custom",customType="oh-open-question",data=dict(schema_version=1,action="open",text="What budget should we use?")))
         for kind in ("steering","followUp"):
             while QUEUE[kind]:
                 text=QUEUE[kind].pop(0); queue_update()
