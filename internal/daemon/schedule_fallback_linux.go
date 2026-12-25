@@ -77,6 +77,15 @@ func (c *ConversationController) retryScheduleRunWithFallback(s schedule, r sche
 	if configured == "" || o.evidence == nil || !o.empty {
 		return false, "", "", o
 	}
+	if ok, _, _ := c.scheduleGate(); !ok {
+		return false, "", "", o
+	}
+	if primaryPair != "" {
+		provider, model, _ := strings.Cut(primaryPair, "/")
+		if c.aiRefusal(context.Background(), provider, model, true) != nil {
+			return false, "", "", o
+		}
+	}
 	choice, code, _ := c.checkScheduleFallback(context.Background(), s.WorkspaceID, primaryPair, configured)
 	if code == "fallback_model_conflict" {
 		return false, "", "", o
@@ -88,8 +97,15 @@ func (c *ConversationController) retryScheduleRunWithFallback(s schedule, r sche
 	if !ok {
 		return false, configured, reason, o
 	}
+	// Reserve the live conversation before recording the fallback, so a
+	// restart that left no live conversation never names a fallback it did
+	// not try.
+	conversation, err := c.reserveScheduleConversation(r.AgentID)
+	if err != nil {
+		return false, "", "", o
+	}
 	persisted := false
-	err := changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
+	err = changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
 		for i := range value.Schedules {
 			if value.Schedules[i].ID != s.ID {
 				continue
@@ -108,42 +124,46 @@ func (c *ConversationController) retryScheduleRunWithFallback(s schedule, r sche
 		return false, nil
 	})
 	if err != nil || !persisted {
-		return false, configured, reason, o
+		c.releaseScheduleConversation(conversation)
+		return false, "", "", o
 	}
-	if err := c.retryScheduleConversation(r.AgentID, choice, message); err != nil {
+	if err := c.finishScheduleFallback(conversation, choice, message); err != nil {
 		return false, choice.pair(), reason, o
 	}
 	return true, "", "", o
 }
 
-// retryScheduleConversation changes the live conversation's model and admits
-// the instruction again. Pi may have retried the first request by itself; the
-// caller reaches this only after the turn has finally failed and is empty.
-func (c *ConversationController) retryScheduleConversation(agentID string, choice scheduleModelChoice, message string) error {
+func (c *ConversationController) reserveScheduleConversation(agentID string) (*conversation, error) {
 	id := strings.TrimPrefix(agentID, "pi:")
 	c.mu.Lock()
+	defer c.mu.Unlock()
 	s := c.sessions[id]
 	if s == nil || s.dead || s.rpc == nil || s.rpc.closing.Load() || s.rpc.overflow.Load() || s.rpc.inputEndCause() != "" ||
-		s.state != "idle" || s.runActive || s.aborting || s.recapping || s.questionID != "" ||
+		s.state != "idle" || s.runActive || s.runAborted || s.aborting || s.recapping || s.questionID != "" ||
 		len(s.held) > 0 || len(s.guestHeld) > 0 || c.archivingLocked(id) || c.closed {
-		c.mu.Unlock()
-		return errors.New("conversation not ready")
+		return nil, errors.New("conversation not ready")
 	}
 	s.state = "pending"
-	c.mu.Unlock()
-	restore := func() {
-		c.mu.Lock()
-		if c.sessions[id] == s && s.state == "pending" {
-			s.state = "idle"
-		}
-		c.mu.Unlock()
+	return s, nil
+}
+
+func (c *ConversationController) releaseScheduleConversation(s *conversation) {
+	c.mu.Lock()
+	if c.sessions[s.id] == s && s.state == "pending" {
+		s.state = "idle"
 	}
+	c.mu.Unlock()
+}
+
+// finishScheduleFallback changes the reserved conversation's model and admits
+// the instruction again.
+func (c *ConversationController) finishScheduleFallback(s *conversation, choice scheduleModelChoice, message string) error {
 	if err := switchModelForRetry(s, choice); err != nil {
-		restore()
+		c.releaseScheduleConversation(s)
 		return err
 	}
 	c.mu.Lock()
-	if c.sessions[id] != s || s.dead || s.state != "pending" {
+	if c.sessions[s.id] != s || s.dead || s.state != "pending" {
 		c.mu.Unlock()
 		return errors.New("conversation changed")
 	}
@@ -151,7 +171,7 @@ func (c *ConversationController) retryScheduleConversation(agentID string, choic
 	s.startupChoice = &piStartupChoice{Provider: choice.Provider, Model: choice.Model, Thinking: choice.thinking, Source: "explicit"}
 	s.launchChoice = s.startupChoice
 	if c.journal != nil {
-		c.journal.appendInvalidation("pi:" + id)
+		c.journal.appendInvalidation("pi:" + s.id)
 	}
 	c.mu.Unlock()
 	command, ok := uuid()
@@ -159,7 +179,7 @@ func (c *ConversationController) retryScheduleConversation(agentID string, choic
 		return errors.New("command id unavailable")
 	}
 	status, _ := c.internalCall(context.Background(), func(w http.ResponseWriter, r *http.Request) {
-		c.sendKind(w, r, id, "send")
+		c.sendKind(w, r, s.id, "send")
 	}, map[string]any{"message": message, "command_id": command})
 	if status != 200 {
 		return errors.New("prompt not admitted")

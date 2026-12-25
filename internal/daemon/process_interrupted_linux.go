@@ -93,6 +93,9 @@ type branchScan struct {
 	runFailure   *scheduleFailureFact
 	runFailureAt int64
 	runInputAt   int64
+	// firstPersonAt is the first person input on the active branch, kept
+	// when a later Pi retry error resets the initial-turn fields.
+	firstPersonAt int64
 	// finalFailure is the newest failed assistant reply on the active branch,
 	// cleared by a later reply or input. It is what a schedule's fallback
 	// decides on after Pi's own retries have ended.
@@ -151,13 +154,18 @@ func conversationActivity(typ, role string, display bool) bool {
 		typ == "custom_message" && display
 }
 
-// messageProduced says a completed assistant message contains visible text or
-// a tool call. Provider error notices, often stored as synthetic text on a
-// failed reply, are not something the agent produced.
-func messageProduced(content json.RawMessage) bool {
+// messageProduced says an assistant message contains visible text or a tool
+// call. On a failed reply, text equal to the provider error notice is not
+// something the agent produced; streamed text before the error still is.
+func messageProduced(content json.RawMessage, errorMessage string, failed bool) bool {
+	errorText := strings.TrimSpace(errorMessage)
+	producedText := func(text string) bool {
+		text = strings.TrimSpace(text)
+		return text != "" && (!failed || errorText == "" || text != errorText)
+	}
 	var plain string
 	if json.Unmarshal(content, &plain) == nil {
-		return strings.TrimSpace(plain) != ""
+		return producedText(plain)
 	}
 	var blocks []struct {
 		Type string `json:"type"`
@@ -167,7 +175,7 @@ func messageProduced(content json.RawMessage) bool {
 		return false
 	}
 	for _, b := range blocks {
-		if b.Type == "text" && strings.TrimSpace(b.Text) != "" || b.Type == "toolCall" {
+		if b.Type == "text" && producedText(b.Text) || b.Type == "toolCall" {
 			return true
 		}
 	}
@@ -295,7 +303,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 				f.failed = stop == "error"
 				f.halted = stop == "error" || stop == "aborted"
 				f.answer = !f.open && stop != "error" && stop != "aborted"
-				if stop != "error" && stop != "aborted" && messageProduced(e.Message.Content) {
+				if messageProduced(e.Message.Content, e.Message.ErrorMessage, stop == "error" || stop == "aborted") {
 					f.produced = true
 				}
 				if piConversationProvider(e.Message.Provider) {
@@ -439,6 +447,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		if silent.next(f.silent) {
 			initialTurnClosed = true
 			scan.runFailure, scan.runFailureAt, scan.runInputAt = nil, 0, 0
+			scan.finalFailure, scan.finalFailureAt = nil, 0
 			scan.turnCut, scan.restartCut, restarted = false, false, false
 			scan.reply, scan.replyAt, scan.turnAt, scan.turnError = before.reply, before.replyAt, before.turnAt, before.turnError
 			scan.activityAt = before.activityAt // the input stays visible, the silent reply and result do not
@@ -448,6 +457,9 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		}
 		if f.message && f.person {
 			personInputs++
+			if personInputs == 1 {
+				scan.firstPersonAt = f.at
+			}
 			if personInputs > 1 {
 				scan.laterInput = true
 			}
@@ -476,6 +488,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		if f.catchUp || f.personStop {
 			initialTurnClosed = true
 			scan.runFailure, scan.runFailureAt, scan.runInputAt = nil, 0, 0
+			scan.finalFailure, scan.finalFailureAt = nil, 0
 			restarted = false
 			scan.restartCut = false
 		}

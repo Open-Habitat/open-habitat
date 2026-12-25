@@ -139,6 +139,7 @@ func TestPiRPCNativeFallbackOnRefusedEmptyTurn(t *testing.T) {
 			}
 		}
 	}
+	started := time.Now().UTC().Add(-time.Second)
 	if accepted, err := p.request("prompt", "Do the work", 15*time.Second); err != nil || !accepted {
 		t.Fatalf("Pi prompt: %v %v", accepted, err)
 	}
@@ -166,6 +167,10 @@ func TestPiRPCNativeFallbackOnRefusedEmptyTurn(t *testing.T) {
 	c := &ConversationController{home: home, cfg: transport.Config{Home: home, UID: os.Geteuid()}, sessions: map[string]*conversation{}}
 	child := &conversation{id: id, cwd: cwd, rpc: p, owner: owner, state: "idle"}
 	c.sessions[id] = child
+	outcome := c.runOutcomeWithFallback("pi:"+id, started, time.Now().UTC(), false)
+	if outcome.state != "failed" || outcome.reason != "turn_error" || outcome.evidence == nil || outcome.evidence.Cause != "provider_rate_limit" || !outcome.empty || outcome.aborted {
+		t.Fatalf("run outcome after Pi retry: %+v evidence=%+v", outcome, outcome.evidence)
+	}
 	if err := switchModelForRetry(child, scheduleModelChoice{Provider: "openai", Model: "fallback", Source: "explicit"}); err != nil {
 		t.Fatal(err)
 	}

@@ -4,6 +4,7 @@ package daemon
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -281,6 +283,7 @@ func TestScheduleFallbackAtStartWhenOwnModelIsUnavailable(t *testing.T) {
 func TestScheduleFallbackAfterRefusedFirstTurnInSameConversation(t *testing.T) {
 	h := newHeldHarness(t)
 	h.setFile("prompt-refuse-model", "openai-codex/primary")
+	h.setFile("prompt-refuse-twice", "1")
 	c, stop := h.daemon()
 	defer stop()
 	id := h.create(c)
@@ -449,5 +452,214 @@ func TestScheduleFallbackBecomingUnusableDoesNotStopSchedule(t *testing.T) {
 	}
 	if len(h.prompts()) != basePrompts {
 		t.Fatalf("forbidden fallback reached Pi: %d", len(h.prompts())-basePrompts)
+	}
+}
+
+func TestScheduleFallbackValidationOnlyChecksWhatChanges(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	var mu sync.Mutex
+	available := map[string]bool{"openai-codex/primary": true, "openai-codex/backup": true}
+	c.FixtureSetCatalogModel(func(provider, id, thinking string) (string, bool, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return id, available[provider+"/"+id], nil
+	})
+	id := h.create(c)
+	h.converse(c, id, "Every day", heldA)
+	cur := h.current(c, id)
+	const primary, backup = "openai-codex/primary", "openai-codex/backup"
+	code, out := h.agentSchedule(c, "POST", "", cur, scheduleBodyJSON("Check", map[string]any{"every": "daily", "on": nil, "time": "06:00", "zone": "UTC", "model": primary}))
+	if code != 200 {
+		t.Fatalf("create: %d %v", code, out)
+	}
+	schID := out["schedule"].(map[string]any)["id"].(string)
+	// Setting a fallback works while the own model is unavailable; clearing
+	// it works too.
+	mu.Lock()
+	available[primary] = false
+	mu.Unlock()
+	if code, out := h.agentSchedule(c, "PATCH", "/"+schID, "", `{"fallback_model":"`+backup+`"}`); code != 200 || out["schedule"].(map[string]any)["fallback_model"] != backup {
+		t.Fatalf("set fallback with unavailable own model: %d %v", code, out)
+	}
+	if code, out := h.agentSchedule(c, "PATCH", "/"+schID, "", `{"fallback_model":""}`); code != 200 {
+		t.Fatalf("clear fallback with unavailable own model: %d %v", code, out)
+	}
+	// A fallback that later becomes unusable does not stop resuming the
+	// schedule when its own model is fine.
+	mu.Lock()
+	available[primary] = true
+	mu.Unlock()
+	if code, out := h.agentSchedule(c, "PATCH", "/"+schID, "", `{"fallback_model":"`+backup+`"}`); code != 200 {
+		t.Fatalf("set fallback: %d %v", code, out)
+	}
+	if _, status, code := c.personSchedule(context.Background(), schID, "pause"); status != 0 {
+		t.Fatalf("pause: %d %s", status, code)
+	}
+	mu.Lock()
+	available[backup] = false
+	mu.Unlock()
+	if _, status, code := c.personSchedule(context.Background(), schID, "resume"); status != 0 {
+		t.Fatalf("resume with unusable fallback: %d %s", status, code)
+	}
+}
+
+func TestScheduleFallbackStopsForAbortedTurn(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("prompt-refuse-model", "openai-codex/primary")
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.converse(c, id, "Every day", heldA)
+	cur := h.current(c, id)
+	const primary, backup = "openai-codex/primary", "openai-codex/backup"
+	code, out := h.agentSchedule(c, "POST", "", cur, scheduleBodyJSON("Check", map[string]any{"every": "daily", "on": nil, "time": "06:00", "zone": "UTC", "model": primary, "fallback_model": backup}))
+	if code != 200 {
+		t.Fatalf("create: %d %v", code, out)
+	}
+	schID := out["schedule"].(map[string]any)["id"].(string)
+	basePrompts := len(h.prompts())
+	reply, status, problem := c.runNow(schID, "person")
+	if status != 0 {
+		t.Fatalf("run now: %d %s", status, problem)
+	}
+	child := strings.TrimPrefix(reply["run"].(map[string]any)["agent_id"].(string), "pi:")
+	h.eventually("refused turn settled", func() bool {
+		_, v := h.status(c, child)
+		return v.State == "idle"
+	})
+	// The person stopped the turn while Pi waited to retry: no fallback.
+	c.mu.Lock()
+	c.sessions[child].runAborted = true
+	c.mu.Unlock()
+	c.settleRuns()
+	stored := h.storedSchedules()[0]
+	r := stored.Runs[0]
+	if r.State != "failed" || r.Reason != "turn_error" || r.FallbackModel != nil || len(h.prompts()) != basePrompts+1 {
+		t.Fatalf("aborted turn got fallback: %+v prompts=%d", r, len(h.prompts())-basePrompts)
+	}
+}
+
+func TestScheduleFallbackDoesNotNameUntriedFallbackWhenConversationGone(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("prompt-refuse-model", "openai-codex/primary")
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.converse(c, id, "Every day", heldA)
+	cur := h.current(c, id)
+	const primary, backup = "openai-codex/primary", "openai-codex/backup"
+	code, out := h.agentSchedule(c, "POST", "", cur, scheduleBodyJSON("Check", map[string]any{"every": "daily", "on": nil, "time": "06:00", "zone": "UTC", "model": primary, "fallback_model": backup}))
+	if code != 200 {
+		t.Fatalf("create: %d %v", code, out)
+	}
+	schID := out["schedule"].(map[string]any)["id"].(string)
+	basePrompts := len(h.prompts())
+	reply, status, problem := c.runNow(schID, "person")
+	if status != 0 {
+		t.Fatalf("run now: %d %s", status, problem)
+	}
+	child := strings.TrimPrefix(reply["run"].(map[string]any)["agent_id"].(string), "pi:")
+	h.eventually("refused turn settled", func() bool {
+		_, v := h.status(c, child)
+		return v.State == "idle"
+	})
+	// No live handle after a restart: the run fails without naming a
+	// fallback it never tried.
+	c.mu.Lock()
+	delete(c.sessions, child)
+	c.mu.Unlock()
+	c.settleRuns()
+	stored := h.storedSchedules()[0]
+	r := stored.Runs[0]
+	if r.State != "failed" || r.Reason != "turn_error" || r.FallbackModel != nil || r.FallbackReason != "" || len(h.prompts()) != basePrompts+1 {
+		t.Fatalf("untried fallback was recorded: %+v", r)
+	}
+}
+
+func TestScheduleFallbackRespectsRunsSwitchAtRetry(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("prompt-refuse-model", "openai-codex/primary")
+	c, stop := h.daemon()
+	defer stop()
+	var off atomic.Bool
+	c.FixtureSetSiteRules(func() (siterules.Snapshot, error) {
+		limit := json.RawMessage(`20`)
+		if off.Load() {
+			limit = json.RawMessage(`0`)
+		}
+		d := siterules.EmptyDeclarations()
+		d.Entries = append(d.Entries,
+			siterules.Entry{Key: siterules.Key{For: siterules.Everyone, ID: siterules.ScheduledRuns}, Value: limit},
+			siterules.Entry{Key: siterules.Key{For: siterules.Everyone, ID: siterules.AIProviders}, Value: json.RawMessage(`"all"`)},
+			siterules.Entry{Key: siterules.Key{For: siterules.Everyone, ID: siterules.AIOwnKeys}, Value: json.RawMessage(`true`)},
+		)
+		facts, err := siterules.Resolve(d, siterules.EmptyBrowser())
+		return siterules.Snapshot{Version: siterules.Version, Revision: 1, Entries: facts}, err
+	})
+	id := h.create(c)
+	h.converse(c, id, "Every day", heldA)
+	cur := h.current(c, id)
+	const primary, backup = "openai-codex/primary", "openai-codex/backup"
+	code, out := h.agentSchedule(c, "POST", "", cur, scheduleBodyJSON("Check", map[string]any{"every": "daily", "on": nil, "time": "06:00", "zone": "UTC", "model": primary, "fallback_model": backup}))
+	if code != 200 {
+		t.Fatalf("create: %d %v", code, out)
+	}
+	schID := out["schedule"].(map[string]any)["id"].(string)
+	basePrompts := len(h.prompts())
+	reply, status, problem := c.runNow(schID, "person")
+	if status != 0 {
+		t.Fatalf("run now: %d %s", status, problem)
+	}
+	child := strings.TrimPrefix(reply["run"].(map[string]any)["agent_id"].(string), "pi:")
+	h.eventually("refused turn settled", func() bool {
+		_, v := h.status(c, child)
+		return v.State == "idle"
+	})
+	off.Store(true)
+	c.settleRuns()
+	stored := h.storedSchedules()[0]
+	r := stored.Runs[0]
+	if r.State != "failed" || r.Reason != "turn_error" || r.FallbackModel != nil || len(h.prompts()) != basePrompts+1 {
+		t.Fatalf("turned-off scheduled runs still resent: %+v prompts=%d", r, len(h.prompts())-basePrompts)
+	}
+}
+
+func TestScheduleFallbackRespectsGateAndOwnModelRuleAtRetry(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("prompt-refuse-model", "openai-codex/primary")
+	c, stop := h.daemon()
+	defer stop()
+	rules := &ruleSwitch{}
+	rules.set(t, `"all"`, `true`)
+	c.FixtureSetSiteRules(rules.read)
+	id := h.create(c)
+	h.converse(c, id, "Every day", heldA)
+	cur := h.current(c, id)
+	const primary, backup = "openai-codex/primary", "anthropic/backup"
+	code, out := h.agentSchedule(c, "POST", "", cur, scheduleBodyJSON("Check", map[string]any{"every": "daily", "on": nil, "time": "06:00", "zone": "UTC", "model": primary, "fallback_model": backup}))
+	if code != 200 {
+		t.Fatalf("create: %d %v", code, out)
+	}
+	schID := out["schedule"].(map[string]any)["id"].(string)
+	basePrompts := len(h.prompts())
+	reply, status, problem := c.runNow(schID, "person")
+	if status != 0 {
+		t.Fatalf("run now: %d %s", status, problem)
+	}
+	child := strings.TrimPrefix(reply["run"].(map[string]any)["agent_id"].(string), "pi:")
+	h.eventually("refused turn settled", func() bool {
+		_, v := h.status(c, child)
+		return v.State == "idle"
+	})
+	// The site now forbids the schedule's own provider: no fallback goes
+	// round that rule.
+	rules.set(t, `["anthropic"]`, `true`)
+	c.settleRuns()
+	stored := h.storedSchedules()[0]
+	r := stored.Runs[0]
+	if r.State != "failed" || r.FallbackModel != nil || len(h.prompts()) != basePrompts+1 {
+		t.Fatalf("own-model rule went round with fallback: %+v", r)
 	}
 }

@@ -190,7 +190,7 @@ func (c *ConversationController) updateSchedule(ctx context.Context, agentID, id
 		if in.WorkspaceID != nil {
 			old.WorkspaceID = *in.WorkspaceID
 		}
-		if reply, status, code := c.validateScheduleSelection(ctx, old); status != 0 {
+		if reply, status, code := c.validateScheduleUpdate(ctx, old, in); status != 0 {
 			return reply, status, code
 		}
 	}
@@ -312,21 +312,53 @@ func (c *ConversationController) scheduleForSelection(id string) (schedule, stri
 	return schedule{}, "schedule_not_found"
 }
 
+// validateScheduleSelection checks the schedule's own model for resume.
+// A fallback that became unusable does not stop the schedule.
 func (c *ConversationController) validateScheduleSelection(ctx context.Context, s schedule) (map[string]any, int, string) {
 	if !c.workspaceUsable(s.WorkspaceID) {
 		return nil, 404, "workspace_not_found"
 	}
-	primary, code, refusal := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model)
-	if code != "" {
-		return map[string]any{"refusal": refusal}, scheduleModelStatus(code), code
+	_, code, refusal := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model)
+	return map[string]any{"refusal": refusal}, scheduleModelStatus(code), code
+}
+
+// validateScheduleUpdate checks only what the change touches: the own model
+// when it or the workspace changes or the schedule resumes, and the fallback
+// when one is set. Clearing a fallback or keeping an unusable one does not
+// require the other model to be available.
+func (c *ConversationController) validateScheduleUpdate(ctx context.Context, s schedule, in scheduleInput) (map[string]any, int, string) {
+	if !c.workspaceUsable(s.WorkspaceID) {
+		return nil, 404, "workspace_not_found"
 	}
-	if s.FallbackModel != "" {
-		_, fallbackCode, fallbackRefusal := c.checkScheduleFallback(ctx, s.WorkspaceID, primary.pair(), s.FallbackModel)
-		if fallbackCode != "" {
+	needsOwn := in.Model != nil || in.WorkspaceID != nil || in.State != nil && *in.State == "active"
+	needsFallback := in.FallbackModel != nil && *in.FallbackModel != ""
+	var primary scheduleModelChoice
+	if needsOwn {
+		var code string
+		var refusal *scheduleModelRefusal
+		primary, code, refusal = c.checkScheduleModel(ctx, s.WorkspaceID, s.Model)
+		if code != "" {
+			return map[string]any{"refusal": refusal}, scheduleModelStatus(code), code
+		}
+		if s.FallbackModel != "" && primary.Provider != "" && s.FallbackModel == primary.pair() {
+			return nil, 400, "fallback_model_conflict"
+		}
+	}
+	if needsFallback {
+		primaryPair := ""
+		if needsOwn {
+			primaryPair = primary.pair()
+		} else {
+			// Resolve the own pair for the distinctness check even when its
+			// model or credential is currently unavailable.
+			own, _, _ := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model)
+			primaryPair = own.pair()
+		}
+		if _, fallbackCode, fallbackRefusal := c.checkScheduleFallback(ctx, s.WorkspaceID, primaryPair, s.FallbackModel); fallbackCode != "" {
 			return map[string]any{"refusal": fallbackRefusal}, scheduleModelStatus(fallbackCode), fallbackCode
 		}
 	}
-	return map[string]any{"refusal": refusal}, 0, ""
+	return nil, 0, ""
 }
 
 // deleteSchedule removes a schedule; its runs stay as ordinary
@@ -961,7 +993,7 @@ func (c *ConversationController) settleRuns() {
 			if o.state == "running" {
 				continue
 			}
-			if o.state == "failed" && o.reason == "turn_error" && r.FallbackReason == "" && s.FallbackModel != "" && o.evidence != nil && o.empty {
+			if o.state == "failed" && o.reason == "turn_error" && !o.aborted && r.FallbackReason == "" && s.FallbackModel != "" && o.evidence != nil && o.empty {
 				retry, fbModel, fbReason, fallbackOutcome := c.retryScheduleRunWithFallback(s, r, o)
 				if retry {
 					continue
@@ -1018,6 +1050,9 @@ type scheduleOutcome struct {
 	evidence             *scheduleFailureFact
 	// empty says the first turn produced no visible text and called no tool.
 	empty bool
+	// aborted says Pi's last settled turn was stopped, not a provider failure
+	// to continue from.
+	aborted bool
 }
 
 // runOutcome reads one run's state from its conversation.
@@ -1034,6 +1069,7 @@ func (c *ConversationController) runOutcomeWithFallback(agentID string, started,
 	c.mu.Lock()
 	s := c.sessions[id]
 	alive := s != nil && !s.dead && s.state != "stopped"
+	aborted := s != nil && s.runAborted
 	if s != nil {
 		if s.state == "start_failed" {
 			c.mu.Unlock()
@@ -1080,10 +1116,13 @@ func (c *ConversationController) runOutcomeWithFallback(agentID string, started,
 	}
 	switch {
 	case scan.turnError:
-		o := scheduleOutcome{state: "failed", reason: "turn_error", empty: !scan.producedOutput}
+		o := scheduleOutcome{state: "failed", reason: "turn_error", empty: !scan.producedOutput, aborted: aborted}
 		failure, failureAt, inputAt := scan.runFailure, scan.runFailureAt, scan.runInputAt
 		if fallbackUsed || !scan.laterInput {
 			failure, failureAt = scan.finalFailure, scan.finalFailureAt
+			if !fallbackUsed {
+				inputAt = scan.firstPersonAt
+			}
 		}
 		if !started.IsZero() && (fallbackUsed || inputAt >= started.UnixMilli()) && failure != nil && failureAt > 0 {
 			o.ended, o.evidence = at(failureAt), failure

@@ -248,9 +248,11 @@ for line in sys.stdin:
         refuse=os.path.join(home,"prompt-refuse-model")
         refused=os.path.exists(refuse) and open(refuse).read().strip()==current_provider+"/"+current_model
         if refused:
-            if os.path.exists(os.path.join(home,"prompt-refuse-output")):
-                append(dict(type="message",message=dict(role="assistant",provider=current_provider,model=current_model,content=[dict(type="text",text="working")],timestamp=ms,stopReason="toolUse")))
-            append(dict(type="message",message=dict(role="assistant",provider=current_provider,model=current_model,content=[],timestamp=ms,stopReason="error",errorMessage="You have hit your ChatGPT usage limit. Try again in ~45 min.")))
+            content=[dict(type="text",text="I have started the work")] if os.path.exists(os.path.join(home,"prompt-refuse-output")) else []
+            error="You have hit your ChatGPT usage limit. Try again in ~45 min."
+            append(dict(type="message",message=dict(role="assistant",provider=current_provider,model=current_model,content=content,timestamp=ms,stopReason="error",errorMessage=error)))
+            if os.path.exists(os.path.join(home,"prompt-refuse-twice")):
+                append(dict(type="message",message=dict(role="assistant",provider=current_provider,model=current_model,content=[],timestamp=ms,stopReason="error",errorMessage=error)))
         else:
             append(dict(type="message",message=dict(role="assistant",provider=current_provider,model=current_model,content=[dict(type="text",text="ok")],timestamp=ms,stopReason="stop")))
         for kind in ("steering","followUp"):
