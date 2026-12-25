@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -185,8 +186,13 @@ func taskfleetRunJSON(ctx context.Context, home string, args []string, dest any)
 		return false, false
 	}
 	var out boundedSpinoffBuffer
-	cmd.Stdout = &out
+	var errOut discardOverflowBuffer
+	cmd.Stdout, cmd.Stderr = &out, &errOut
 	err := cmd.Run()
+	if err != nil && len(bytes.TrimSpace(out.b)) == 0 {
+		// Taskfleet writes a failed command's JSON error envelope to stderr.
+		return false, json.Unmarshal(bytes.TrimSpace(errOut.b), dest) == nil
+	}
 	return err == nil, json.Unmarshal(out.b, dest) == nil
 }
 
@@ -213,6 +219,21 @@ func (b *boundedSpinoffBuffer) Write(p []byte) (int, error) {
 		return 0, io.ErrShortBuffer
 	}
 	b.b = append(b.b, p...)
+	return len(p), nil
+}
+
+// Keep at most the bounded answer's worth of diagnostic stderr, discarding
+// the rest without failing the command's own exit status.
+type discardOverflowBuffer struct{ b []byte }
+
+func (b *discardOverflowBuffer) Write(p []byte) (int, error) {
+	if room := taskfleetReadLimit - len(b.b); room > 0 {
+		if len(p) <= room {
+			b.b = append(b.b, p...)
+		} else {
+			b.b = append(b.b, p[:room]...)
+		}
+	}
 	return len(p), nil
 }
 func spinoffState(r nativeSpinoff) string {

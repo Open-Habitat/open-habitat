@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/conversation-archive.schema.json",
   "title": "Conversation archive",
-  "description": "POST /api/v1/workspaces action conversation_archive changes the person's archive annotation. An archive request may name the exact running process instances and Taskfleet workers the person agreed to stop; anything else running is refused with the list, so the browser shows one confirmation from that list. skip_workers archives without stopping any worker when their state cannot be read. A refusal's details carry processes, workers, stopped_processes, stopped_workers, remaining_processes or remaining_workers.",
+  "description": "POST /api/v1/workspaces action conversation_archive changes the person's archive annotation. An archive request may name the exact running process instances and Taskfleet workers the person agreed to stop, or a named helper's working round they agreed to interrupt; anything else running is refused with the list, so the browser shows one confirmation from that list. A helper between rounds is left alone. skip_workers archives without stopping any worker or interrupting any helper round when their state cannot be read. A refusal's details carry processes, workers, stopped_processes, stopped_workers, remaining_processes or remaining_workers.",
   "oneOf": [
     {
       "$ref": "#/$defs/request"
@@ -176,7 +176,7 @@
           }
         },
         "stop_workers": {
-          "description": "Exact unfinished Taskfleet workers the person agreed to stop, each by run id and round. Absent or empty means agreement to nothing.",
+          "description": "Exact unfinished Taskfleet workers the person agreed to stop, or a named helper's working round they agreed to interrupt, each by run id and round. Absent or empty means agreement to nothing.",
           "type": "array",
           "maxItems": 200,
           "uniqueItems": true,
@@ -185,7 +185,7 @@
           }
         },
         "skip_workers": {
-          "description": "Archive without stopping any Taskfleet worker, including when their state could not be read. The reply says workers were skipped.",
+          "description": "Archive without stopping any Taskfleet worker or interrupting any helper round, including when their state could not be read. The reply says workers were skipped.",
           "type": "boolean"
         }
       },
@@ -301,7 +301,7 @@
           }
         },
         "stopped_workers": {
-          "description": "The Taskfleet workers this archive stopped, named by title.",
+          "description": "The Taskfleet workers this archive stopped and the named helper rounds it interrupted, named by title; a helper round has a positive round and keeps its helper.",
           "type": "array",
           "maxItems": 200,
           "items": {
@@ -328,7 +328,7 @@
           }
         },
         "workers": {
-          "description": "Unfinished Taskfleet workers that need agreement, started other live runs, or could not be read; the driver named when its children keep running.",
+          "description": "Unfinished Taskfleet workers and working named helper rounds that need agreement, started other live runs, or could not be read; the driver named when its children keep running.",
           "type": "array",
           "maxItems": 200,
           "items": {
@@ -344,7 +344,7 @@
           }
         },
         "stopped_workers": {
-          "description": "Taskfleet workers that stopped before the archive failed or refused.",
+          "description": "Taskfleet workers that stopped and named helper rounds that were interrupted before the archive failed or refused.",
           "type": "array",
           "maxItems": 200,
           "items": {
@@ -360,7 +360,7 @@
           }
         },
         "remaining_workers": {
-          "description": "Taskfleet workers that were still running or could not be proven stopped when the stop failed.",
+          "description": "Taskfleet workers that were still running, or helper rounds whose worker could not be proven gone, when the stop failed.",
           "type": "array",
           "maxItems": 200,
           "items": {

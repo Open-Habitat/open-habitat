@@ -60,5 +60,10 @@ taskfleet run list --creator-session current --json
 ```
 
 Helpers of other conversations are theirs to manage and report. When the
-person archives this conversation its helpers are hidden, not stopped; a
-working round finishes. Restoring shows them again without starting a round.
+person archives this conversation, a helper between rounds is left as it is:
+it is hidden with the conversation and restoring shows it again without
+starting a round. A helper working on a round is named in the archive
+confirmation, and if the person agrees its round is interrupted
+(`taskfleet run interrupt`); the helper, its session, worktree and
+uncommitted changes stay, and restoring shows it again without starting a
+round.

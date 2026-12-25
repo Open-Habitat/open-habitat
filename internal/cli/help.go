@@ -376,10 +376,10 @@ func commandHelp(args []string) (any, error) {
 				flag["description"] = "Repeatable exact running process-tool instance the person agreed to stop, as ID:process_token from agent process list; archive is refused with process_stop_required until every running instance is named"
 			}
 			if f == "--stop-worker" && key == "agent conversation update" {
-				flag["description"] = "Repeatable exact unfinished Taskfleet worker the person agreed to stop, as RUN_ID:ROUND from taskfleet run list (the round shown for a named helper, 0 for an ordinary worker); archive is refused with worker_stop_required until every unfinished worker is named"
+				flag["description"] = "Repeatable exact unfinished Taskfleet worker the person agreed to stop or working round of a named helper they agreed to interrupt, as RUN_ID:ROUND from taskfleet run list (the round shown for a named helper, 0 for an ordinary worker); archive is refused with worker_stop_required until every unfinished worker and working helper round is named; a helper between rounds is never named or touched"
 			}
 			if f == "--skip-workers" && key == "agent conversation update" {
-				flag["description"] = "Archive without stopping any Taskfleet worker, including when their state could not be read; the archive reply says workers_skipped, and Restore does not start them"
+				flag["description"] = "Archive without stopping any Taskfleet worker or interrupting any helper round, including when their state could not be read; the archive reply says workers_skipped, and Restore does not start them"
 			}
 			if f == "--title" && key == "agent file offer" {
 				flag["description"] = "Always supply a short descriptive title in the person's language, not a filename; plain text, 1–200 UTF-8 bytes; defaults to the file or directory name if omitted; required with several --source"

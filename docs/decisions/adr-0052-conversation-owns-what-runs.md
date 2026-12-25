@@ -109,9 +109,9 @@ still makes its own changes under the daemon's existing locks.
 | Pi | stops, always | source stops with the archive | — | starts at the next message |
 | Process-tool process | stops; named first | stops when the person agrees, before the successor's opening is sent; named first; the successor is told what stopped | — | does not come back |
 | `taskfleet run wait` | stops, not named | stops, not named; the successor waits again | the old conversation's wait stops when every run it names moved; a wait that also names a kept run stays, and the old agent is told which runs left | — |
-| Working worker | stops (`taskfleet run cancel`, or `run interrupt` for a named helper's round); named first; its branch and worktree stay, uncommitted changes included | moves | moves | returns unstarted, as today |
+| Working worker | stops (`taskfleet run cancel`, or `run interrupt` for a named helper's round); named first; a stopped worker's branch and worktree stay, and an interrupted helper's session, branch, worktree and uncommitted changes stay | moves | moves | returns unstarted, as today |
 | Helper between rounds, ended worker | stays attributed, nothing runs | moves | moves | returns unstarted |
-| Worker's open question | closes with the stopped worker | moves with id and deadline | moves; the old agent is told it no longer answers | — |
+| Worker's open question | closes with the stopped worker; a helper's interrupted round leaves its open question until answered or its deadline | moves with id and deadline | moves; the old agent is told it no longer answers | — |
 | Scheduled wake | cancelled | moves in the same step as the workers | — | restored from the notice, as today |
 | Held or queued message, running turn, question of a turn | archive refuses with the reason | handoff refuses with the reason | — | — |
 | Participants | end; named first when there are any | handoff is for personal conversations only | — | do not come back |
@@ -197,8 +197,9 @@ disagree with the archive, and a process started between the two is asked
 about again.
 
 The archive notice then says what was stopped and that restoring does not
-start it. The agent is told at its next start, as it is today after any stop
-by the person.
+start it; when a named helper's round stopped, it says that and that the
+helper stayed. The agent is told at its next start, as it is today after any
+stop by the person.
 
 | Event | Asks |
 |---|---|

@@ -52,18 +52,18 @@ case "$1 $2" in
         printf '{"schema_version":1,"data":{"run_id":"%s","cancelled_nodes":["n-0001"],"nodes_already_terminal":[],"already_cancelled":false}}\n' "$id"
         ;;
       already_terminal)
-        printf '{"schema_version":1,"error":{"code":"run_already_terminal","message":"run is done, cannot cancel","invalid_value":"done"}}\n'
+        printf '{"schema_version":1,"error":{"code":"run_already_terminal","message":"run is done, cannot cancel","invalid_value":"done"}}\n' >&2
         exit 1
         ;;
       fail)
-        printf '{"schema_version":1,"error":{"code":"worker_stop_failed","message":"synthetic worker stop failure"}}\n'
+        printf '{"schema_version":1,"error":{"code":"worker_stop_failed","message":"synthetic worker stop failure"}}\n' >&2
         exit 1
         ;;
       cancelled_alive)
         for f in "$d/show-$id.json" "$d/list.json"; do
           sed 's/"status":"running"/"status":"cancelled"/g; s/"status":"pending"/"status":"cancelled"/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
         done
-        printf '{"schema_version":1,"error":{"code":"worker_stop_failed","message":"cancellation recorded, worker stop failed"}}\n'
+        printf '{"schema_version":1,"error":{"code":"worker_stop_failed","message":"cancellation recorded, worker stop failed"}}\n' >&2
         exit 1
         ;;
       already_cancelled)
@@ -71,6 +71,63 @@ case "$1 $2" in
         ;;
       still_running)
         printf '{"schema_version":1,"data":{"run_id":"%s","cancelled_nodes":["n-0001"],"nodes_already_terminal":[],"already_cancelled":false}}\n' "$id"
+        ;;
+      *) exit 1 ;;
+    esac
+    ;;
+  "run interrupt")
+    id="$3"
+    behavior=$(cat "$d/interrupt-$id" 2>/dev/null || echo stop)
+    case "$behavior" in
+      stop)
+        for f in "$d/show-$id.json" "$d/list.json"; do
+          sed 's/"round_state":"working"/"round_state":"waiting"/g; s/"worker_running":true/"worker_running":false/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+        done
+        printf '{"schema_version":1,"data":{"run_id":"%s","node_id":"n-0001","resident_name":"helper","harness":"pi","attempt":0,"outcome":"interrupted","round":1,"worker_state":"live","signals":["SIGTERM"],"event_seq":1,"next":"the worker is between rounds"}}\n' "$id"
+        ;;
+      between_rounds)
+        for f in "$d/show-$id.json" "$d/list.json"; do
+          sed 's/"round_state":"working"/"round_state":"waiting"/g; s/"worker_running":true/"worker_running":false/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+        done
+        printf '{"schema_version":1,"data":{"run_id":"%s","node_id":"n-0001","resident_name":"helper","harness":"pi","attempt":0,"outcome":"between-rounds","round":1,"worker_state":"exited","signals":[],"next":"the worker is between rounds"}}\n' "$id"
+        ;;
+      gone_told_missing)
+        for f in "$d/show-$id.json" "$d/list.json"; do
+          sed 's/"round_state":"working"/"round_state":"waiting"/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+        done
+        printf '{"schema_version":1,"data":{"run_id":"%s","node_id":"n-0001","resident_name":"helper","harness":"pi","attempt":0,"outcome":"interrupted","round":1,"worker_state":"live","signals":["SIGTERM"],"next":"the worker is between rounds"}}\n' "$id"
+        ;;
+      round_reported)
+        for f in "$d/show-$id.json" "$d/list.json"; do
+          sed 's/"round_state":"working"/"round_state":"waiting"/g; s/"worker_running":true/"worker_running":false/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+        done
+        printf '{"schema_version":1,"data":{"run_id":"%s","node_id":"n-0001","resident_name":"helper","harness":"pi","attempt":0,"outcome":"round-reported","round":1,"worker_state":"live","signals":[],"next":"the worker already reported its round and is stopping"}}\n' "$id"
+        ;;
+      round_reported_running)
+        for f in "$d/show-$id.json" "$d/list.json"; do
+          sed 's/"round_state":"working"/"round_state":"waiting"/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+        done
+        printf '{"schema_version":1,"data":{"run_id":"%s","node_id":"n-0001","resident_name":"helper","harness":"pi","attempt":0,"outcome":"round-reported","round":1,"worker_state":"live","signals":[],"next":"the worker already reported its round and is stopping"}}\n' "$id"
+        ;;
+      round_reported_gone)
+        for f in "$d/show-$id.json" "$d/list.json"; do
+          sed 's/"round_state":"working"/"round_state":"waiting"/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+        done
+        printf '{"schema_version":1,"data":{"run_id":"%s","node_id":"n-0001","resident_name":"helper","harness":"pi","attempt":0,"outcome":"round-reported","round":1,"worker_state":"gone","signals":[],"next":"the worker already reported its round and is stopping"}}\n' "$id"
+        ;;
+      interrupt_recorded)
+        for f in "$d/show-$id.json" "$d/list.json"; do
+          sed 's/"round_state":"working"/"round_state":"waiting"/g; s/"worker_running":true/"worker_running":false/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+        done
+        printf '{"schema_version":1,"data":{"run_id":"%s","node_id":"n-0001","resident_name":"helper","harness":"pi","attempt":0,"outcome":"interrupt-recorded","round":1,"worker_state":"live","signals":[],"event_seq":1,"next":"The owner is draining; wait for verified shutdown before land or the next message."}}\n' "$id"
+        ;;
+      not_active)
+        printf '{"schema_version":1,"error":{"code":"worker_not_active","message":"run is terminal; there is no round to interrupt","invalid_value":"%s"}}\n' "$id" >&2
+        exit 1
+        ;;
+      fail|still_running)
+        printf '{"schema_version":1,"error":{"code":"worker_still_running","message":"the interrupted round was recorded, but its worker has not exited","invalid_value":"%s"}}\n' "$id" >&2
+        exit 1
         ;;
       *) exit 1 ;;
     esac
@@ -107,6 +164,13 @@ func (f *fakeArchiveTaskfleet) setRuns(runs []map[string]any) {
 func (f *fakeArchiveTaskfleet) cancelAs(id, behavior string) {
 	f.t.Helper()
 	if err := os.WriteFile(filepath.Join(f.dir, "cancel-"+id), []byte(behavior), 0600); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func (f *fakeArchiveTaskfleet) interruptAs(id, behavior string) {
+	f.t.Helper()
+	if err := os.WriteFile(filepath.Join(f.dir, "interrupt-"+id), []byte(behavior), 0600); err != nil {
 		f.t.Fatal(err)
 	}
 }
@@ -315,6 +379,32 @@ func TestArchiveRetriesACancelledRunWhoseWorkerStopFailed(t *testing.T) {
 	}
 }
 
+func TestArchiveCancelsACancelledHelperWithLiveSupervisorAsAWorker(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Peruttu avustaja")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	run := archiveWorkerRunJSON(id, "Kuvien pakkaus", "cancelled")
+	run["resident"] = map[string]any{"name": "kuvien-pakkaus", "round_state": "working", "rounds_reported": 2, "worker_running": true}
+	tf.setRuns([]map[string]any{run})
+	tf.cancelAs(archiveWorkerRun, "already_cancelled")
+
+	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	code, details := archiveRefusal(t, refused.Body.String())
+	workers := archiveWorkerWires(t, details, "workers")
+	if refused.Code != 409 || code != "worker_stop_required" || len(workers) != 1 || workers[0]["round"] != float64(0) {
+		t.Fatalf("cancelled helper refusal: %d %s", refused.Code, refused.Body.String())
+	}
+	agreed := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
+	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"round":0`) {
+		t.Fatalf("cancelled helper archive: %d %s", agreed.Code, agreed.Body.String())
+	}
+	if !strings.Contains(fakeCalls(tf), "run cancel "+archiveWorkerRun) || strings.Contains(fakeCalls(tf), "run interrupt") {
+		t.Fatalf("cancelled helper not cancelled: %s", fakeCalls(tf))
+	}
+}
+
 func TestArchiveAsksOnceForProcessesAndWorkersTogether(t *testing.T) {
 	h := newHeldHarness(t)
 	h.setFile("background", "1")
@@ -348,45 +438,183 @@ func TestArchiveAsksOnceForProcessesAndWorkersTogether(t *testing.T) {
 	}
 }
 
-func TestArchiveStopsAHelperWaitingBetweenRoundsByRound(t *testing.T) {
+func TestArchiveLeavesAHelperWaitingBetweenRoundsAlone(t *testing.T) {
 	h := newHeldHarness(t)
 	c, stop := h.daemon()
 	defer stop()
 	id := h.idleConversation(c, "Odota avustajaa")
 	tf := newFakeArchiveTaskfleet(t, h.root)
 	run := archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")
-	run["resident"] = map[string]any{"name": "kuvien-pakkaus", "round_state": "waiting", "rounds_reported": 2}
+	run["resident"] = map[string]any{"name": "kuvien-pakkaus", "round_state": "waiting", "rounds_reported": 2, "worker_running": false}
 	tf.setRuns([]map[string]any{run})
 
-	// The round they saw is part of the exact instance: an older round is asked again.
-	wrong := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 1}}, false)
-	code, details := archiveRefusal(t, wrong.Body.String())
+	w := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	if w.Code != 200 || strings.Contains(w.Body.String(), "stopped_workers") {
+		t.Fatalf("waiting helper archive: %d %s", w.Code, w.Body.String())
+	}
+	if calls := fakeCalls(tf); strings.Contains(calls, "run cancel") || strings.Contains(calls, "run interrupt") {
+		t.Fatalf("waiting helper was touched: %s", calls)
+	}
+	if tf.status(archiveWorkerRun) != "running" {
+		t.Fatalf("waiting helper status changed: %s", tf.status(archiveWorkerRun))
+	}
+	if h.live(c, id) {
+		t.Fatal("archived conversation kept its Pi")
+	}
+}
+
+func TestArchiveInterruptsAWorkingHelperRound(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Anna kierros")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	run := archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")
+	run["resident"] = map[string]any{"name": "kuvien-pakkaus", "round_state": "working", "rounds_reported": 2, "worker_running": true}
+	tf.setRuns([]map[string]any{run})
+
+	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	code, details := archiveRefusal(t, refused.Body.String())
 	workers := archiveWorkerWires(t, details, "workers")
-	if wrong.Code != 409 || code != "worker_stop_required" || len(workers) != 1 || workers[0]["round"] != float64(2) {
-		t.Fatalf("wrong helper round: %d %s", wrong.Code, wrong.Body.String())
+	if refused.Code != 409 || code != "worker_stop_required" || len(workers) != 1 || workers[0]["round"] != float64(3) {
+		t.Fatalf("working helper refusal: %d %s", refused.Code, refused.Body.String())
 	}
-	agreed := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 2}}, false)
-	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"round":2`) {
-		t.Fatalf("waiting helper archive: %d %s", agreed.Code, agreed.Body.String())
+	wrong := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 2}}, false)
+	if wrong.Code != 409 || !strings.Contains(wrong.Body.String(), `"round":3`) {
+		t.Fatalf("stale helper round accepted: %d %s", wrong.Code, wrong.Body.String())
 	}
-	if tf.status(archiveWorkerRun) != "cancelled" {
-		t.Fatalf("waiting helper not cancelled: %s", tf.status(archiveWorkerRun))
+	if strings.Contains(fakeCalls(tf), "run interrupt") || strings.Contains(fakeCalls(tf), "run cancel") {
+		t.Fatalf("refused archive touched the helper: %s", fakeCalls(tf))
 	}
 
-	// A working helper is on its next round.
-	h2 := newHeldHarness(t)
-	c2, stop2 := h2.daemon()
-	defer stop2()
-	id2 := h2.idleConversation(c2, "Anna kierros")
-	tf2 := newFakeArchiveTaskfleet(t, h2.root)
-	run2 := archiveWorkerRunJSON(id2, "Kuvien pakkaus", "running")
-	run2["resident"] = map[string]any{"name": "kuvien-pakkaus", "round_state": "working", "rounds_reported": 2}
-	tf2.setRuns([]map[string]any{run2})
-	refused := h2.archiveWorkerAttempt(c2, id2, nil, nil, false)
-	_, details = archiveRefusal(t, refused.Body.String())
-	workers = archiveWorkerWires(t, details, "workers")
-	if len(workers) != 1 || workers[0]["round"] != float64(3) {
-		t.Fatalf("working helper round: %s", refused.Body.String())
+	agreed := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 3}}, false)
+	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"stopped_workers"`) || !strings.Contains(agreed.Body.String(), `"round":3`) {
+		t.Fatalf("working helper archive: %d %s", agreed.Code, agreed.Body.String())
+	}
+	calls := fakeCalls(tf)
+	if !strings.Contains(calls, "run interrupt "+archiveWorkerRun) || strings.Contains(calls, "run cancel") {
+		t.Fatalf("helper round was not interrupted: %s", calls)
+	}
+	if tf.status(archiveWorkerRun) != "running" {
+		t.Fatalf("helper was not kept after its round stopped: calls=%s status=%s", calls, tf.status(archiveWorkerRun))
+	}
+	if h.live(c, id) {
+		t.Fatal("archived conversation kept its Pi")
+	}
+}
+
+func TestArchiveStillInterruptsARecordedRoundWhoseWorkerIsRunning(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Keskeytetty kierros")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	run := archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")
+	run["resident"] = map[string]any{"name": "kuvien-pakkaus", "round_state": "waiting", "rounds_reported": 1, "worker_running": true}
+	tf.setRuns([]map[string]any{run})
+
+	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	code, details := archiveRefusal(t, refused.Body.String())
+	workers := archiveWorkerWires(t, details, "workers")
+	if refused.Code != 409 || code != "worker_stop_required" || len(workers) != 1 || workers[0]["round"] != float64(1) {
+		t.Fatalf("still-running recorded round refusal: %d %s", refused.Code, refused.Body.String())
+	}
+	agreed := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 1}}, false)
+	if agreed.Code != 200 {
+		t.Fatalf("still-running recorded round archive: %d %s", agreed.Code, agreed.Body.String())
+	}
+	calls := fakeCalls(tf)
+	if !strings.Contains(calls, "run interrupt "+archiveWorkerRun) || strings.Contains(calls, "run cancel") {
+		t.Fatalf("still-running helper round was not interrupted again: %s", calls)
+	}
+}
+
+func TestArchiveOmitsAHelperThatFinishedItsRoundMeanwhile(t *testing.T) {
+	for _, behavior := range []string{"between_rounds", "round_reported", "round_reported_gone", "not_active"} {
+		t.Run(behavior, func(t *testing.T) {
+			h := newHeldHarness(t)
+			c, stop := h.daemon()
+			defer stop()
+			id := h.idleConversation(c, "Ehti valmistua")
+			tf := newFakeArchiveTaskfleet(t, h.root)
+			run := archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")
+			run["resident"] = map[string]any{"name": "kuvien-pakkaus", "round_state": "working", "rounds_reported": 2, "worker_running": true}
+			tf.setRuns([]map[string]any{run})
+			tf.interruptAs(archiveWorkerRun, behavior)
+
+			agreed := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 3}}, false)
+			if agreed.Code != 200 || strings.Contains(agreed.Body.String(), "stopped_workers") {
+				t.Fatalf("helper finished meanwhile: %d %s", agreed.Code, agreed.Body.String())
+			}
+			if !strings.Contains(fakeCalls(tf), "run interrupt "+archiveWorkerRun) {
+				t.Fatalf("finished helper was not left alone: %s", fakeCalls(tf))
+			}
+		})
+	}
+}
+
+func TestArchiveAcceptsAnInterruptedRoundWhoseWorkerExitWasNotRecorded(t *testing.T) {
+	previous := archiveWorkerInterruptTimeout
+	archiveWorkerInterruptTimeout = 300 * time.Millisecond
+	defer func() { archiveWorkerInterruptTimeout = previous }()
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Kadonnut työläinen")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	run := archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")
+	run["resident"] = map[string]any{"name": "kuvien-pakkaus", "round_state": "working", "rounds_reported": 2, "worker_running": true}
+	tf.setRuns([]map[string]any{run})
+	tf.interruptAs(archiveWorkerRun, "gone_told_missing")
+
+	agreed := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 3}}, false)
+	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"stopped_workers"`) {
+		t.Fatalf("gone worker interrupt: %d %s", agreed.Code, agreed.Body.String())
+	}
+}
+
+func TestArchiveReportsAStructuredInterruptRecordedAsStopped(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Rakenteinen työläinen")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	run := archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")
+	run["resident"] = map[string]any{"name": "kuvien-pakkaus", "round_state": "working", "rounds_reported": 2, "worker_running": true}
+	tf.setRuns([]map[string]any{run})
+	tf.interruptAs(archiveWorkerRun, "interrupt_recorded")
+
+	agreed := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 3}}, false)
+	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"stopped_workers"`) || !strings.Contains(agreed.Body.String(), `"round":3`) {
+		t.Fatalf("structured interrupt: %d %s", agreed.Code, agreed.Body.String())
+	}
+}
+
+func TestArchiveInterruptFailureNamesTheHelperRound(t *testing.T) {
+	previous := archiveWorkerInterruptTimeout
+	archiveWorkerInterruptTimeout = 300 * time.Millisecond
+	defer func() { archiveWorkerInterruptTimeout = previous }()
+	for _, behavior := range []string{"fail", "still_running", "round_reported_running"} {
+		t.Run(behavior, func(t *testing.T) {
+			h := newHeldHarness(t)
+			c, stop := h.daemon()
+			defer stop()
+			id := h.idleConversation(c, "Estä kierros")
+			tf := newFakeArchiveTaskfleet(t, h.root)
+			run := archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")
+			run["resident"] = map[string]any{"name": "kuvien-pakkaus", "round_state": "working", "rounds_reported": 2, "worker_running": true}
+			tf.setRuns([]map[string]any{run})
+			tf.interruptAs(archiveWorkerRun, behavior)
+			w := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 3}}, false)
+			code, details := archiveRefusal(t, w.Body.String())
+			remaining := archiveWorkerWires(t, details, "remaining_workers")
+			if w.Code != 409 || code != "archive_worker_stop_failed" || len(remaining) != 1 || remaining[0]["title"] != "Kuvien pakkaus" || remaining[0]["round"] != float64(3) {
+				t.Fatalf("helper interrupt failure: %d %s", w.Code, w.Body.String())
+			}
+			if !h.live(c, id) {
+				t.Fatal("failed helper interrupt stopped Pi")
+			}
+		})
 	}
 }
 
