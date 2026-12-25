@@ -267,3 +267,130 @@ func TestClearAndLateDeliveryInEitherOrder(t *testing.T) {
 		}
 	}
 }
+
+// A single Stop request clears the queue and aborts the turn. A tab that
+// closes at the press therefore neither loses the queued text nor leaves the
+// turn running, and the text stays as an undelivered message until the person
+// sends or removes it.
+func TestStopRequestClearsAbortsAndKeepsReturnedTexts(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("requires nonroot")
+	}
+	h := newHeldHarness(t)
+	home := h.root
+	script := filepath.Join(home, "pi")
+	code := `#!/usr/bin/env python3
+import json,os,sys
+q=[]
+home=os.environ["HOME"]
+def out(v): print(json.dumps(v),flush=True)
+for line in sys.stdin:
+ r=json.loads(line)
+ t=r["type"]
+ if t in ("steer","follow_up"):
+  q.append(r["message"]); out(dict(type="queue_update",steering=q,followUp=[]))
+  out(dict(type="response",id=r["id"],command=t,success=True))
+ elif t=="clear_queue":
+  result=dict(steering=q,followUp=[]); q=[]
+  out(dict(type="queue_update",steering=[],followUp=[]))
+  out(dict(type="response",id=r["id"],command=t,success=True,data=result))
+ elif t=="abort":
+  open(os.path.join(home,"abort.log"),"a").write("abort\n")
+  out(dict(type="agent_end",aborted=True)); out(dict(type="agent_settled",aborted=True))
+  out(dict(type="response",id=r["id"],command=t,success=True))
+ elif t=="prompt":
+  open(os.path.join(home,"prompts.log"),"a").write(json.dumps(r["message"])+"\n")
+  out(dict(type="agent_start"))
+  out(dict(type="agent_end")); out(dict(type="agent_settled"))
+  out(dict(type="response",id=r["id"],command=t,success=True))
+ else:
+  out(dict(type="response",id=r["id"],command=t,success=True))
+`
+	if err := os.WriteFile(script, []byte(code), 0700); err != nil {
+		t.Fatal(err)
+	}
+	p, err := launchPiRPC(script, home, home, "", []string{"PATH=/usr/bin:/bin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.close()
+	id := ownershipTestID
+	s := &conversation{id: id, rpc: p, state: "accepted", runActive: true, commands: map[string]bool{}, unsent: &unsentRecord{}, events: []json.RawMessage{}}
+	c := &ConversationController{home: home, cfg: h.cfg, runtime: h.runtime, sessions: map[string]*conversation{id: s}}
+	go c.drain(s)
+	steerID := "12345678-1234-4123-8123-000000000001"
+	body := fmt.Sprintf(`{"message":"Keep me","command_id":%q}`, steerID)
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "http://unix/steer", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	c.sendKind(w, req, id, "steer")
+	if w.Code != 200 {
+		t.Fatalf("steer: %d %s", w.Code, w.Body.String())
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		c.mu.Lock()
+		ready := s.ack == "accepted" && len(s.queueSteering) == 1 && s.state == "accepted"
+		c.mu.Unlock()
+		if ready {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	c.mu.Lock()
+	ready := s.ack == "accepted" && len(s.queueSteering) == 1 && s.state == "accepted"
+	c.mu.Unlock()
+	if !ready {
+		c.mu.Lock()
+		t.Fatalf("steer not queued: state=%s ack=%s queue=%v", s.state, s.ack, s.queueSteering)
+		c.mu.Unlock()
+	}
+	clearID := "12345678-1234-4123-8123-000000000002"
+	w = httptest.NewRecorder()
+	req = httptest.NewRequest("POST", "http://unix/clear_queue", strings.NewReader(fmt.Sprintf(`{"command_id":%q,"unanswered":true,"stop":true}`, clearID)))
+	req.Header.Set("Content-Type", "application/json")
+	c.clearQueue(w, req, id)
+	var reply struct {
+		Removed struct {
+			Steering []string `json:"steering"`
+		} `json:"removed_queue"`
+		Returned []returnedMessage `json:"returned"`
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &reply) != nil || !reflect.DeepEqual(reply.Removed.Steering, []string{"Keep me"}) || len(reply.Returned) != 1 || reply.Returned[0].MessageID != steerID || reply.Returned[0].Text != "Keep me" {
+		t.Fatalf("stop clear: %d %s", w.Code, w.Body.String())
+	}
+	deadline = time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		c.mu.Lock()
+		aborting := s.aborting
+		c.mu.Unlock()
+		if !aborting {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if b, err := os.ReadFile(filepath.Join(home, "abort.log")); err != nil || string(b) != "abort\n" {
+		t.Fatalf("the combined request did not abort: %q %v", b, err)
+	}
+	left := h.undelivered(c, id)
+	if len(left) != 1 || left[0].MessageID != steerID || left[0].Text != "Keep me" || !left[0].Certain {
+		t.Fatalf("returned text not kept: %+v", left)
+	}
+	if got := h.prompts(); len(got) != 0 {
+		t.Fatalf("returned text reached Pi by itself: %q", got)
+	}
+	if w := h.resolve(c, id, steerID, "send"); w.Code != 200 {
+		t.Fatalf("send: %d %s", w.Code, w.Body.String())
+	}
+	if w := h.resolve(c, id, steerID, "send"); w.Code != 404 {
+		t.Fatalf("second send found something: %d %s", w.Code, w.Body.String())
+	}
+	deadline = time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if got := h.prompts(); len(got) == 1 && got[0] == "Keep me" {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("the pressed text did not reach Pi once: %q", h.prompts())
+}

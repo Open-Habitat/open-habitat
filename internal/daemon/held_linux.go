@@ -642,11 +642,19 @@ func (c *ConversationController) cancelHeld(w http.ResponseWriter, r *http.Reque
 	s.commands[body.CommandID] = true
 	returned := heldView(s.held)
 	back := make([]string, 0, len(s.held))
+	returnIDs := map[string]bool{}
 	for _, h := range s.held {
 		c.receipt(s, h.id, "cancelled")
 		back = append(back, h.id)
+		if _, _, ok := agentblock.Parse(h.text); ok {
+			continue
+		}
+		if _, _, ok := scheduleblock.Parse(h.text); ok {
+			continue
+		}
+		returnIDs[h.id] = true
 	}
-	c.dropUnsentLocked(s, back...)
+	c.keepReturnedIDsLocked(s, returnIDs, back)
 	s.held, s.heldChoice = nil, nil
 	stopChild := false
 	switch {

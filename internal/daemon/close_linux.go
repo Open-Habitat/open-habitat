@@ -114,7 +114,7 @@ func (c *ConversationController) closeEmptyInput(w http.ResponseWriter, ctx cont
 		code := ""
 		working := s.state == "starting" || s.state == "stopping" || liveChild(s) && s.state != "idle"
 		switch {
-		case len(s.held) != 0 || !s.unsent.empty():
+		case len(s.held) != 0 || s.keepsUnsent():
 			code = "undelivered_messages"
 		case s.acceptedMessages != 0 || (live && len(s.commands) != 0):
 			code = "not_empty"
@@ -293,6 +293,7 @@ func (c *ConversationController) closeEmptyInput(w http.ResponseWriter, ctx cont
 		}
 	}
 	// A closed conversation has no native history and must not be rediscovered.
+	c.forgetUnsentLocked(s)
 	delete(c.sessions, id)
 	if s.recapTimer != nil {
 		s.recapTimer.Stop()

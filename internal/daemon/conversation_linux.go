@@ -2197,17 +2197,47 @@ func (c *ConversationController) answerQuestion(w http.ResponseWriter, r *http.R
 	historyJSON(w, map[string]any{"schema_version": 1, "request_id": body.RequestID, "state": "uncertain"})
 }
 
+// startAbortLocked begins interrupting the accepted turn under command. The
+// caller has already checked that command's own spent-ID and target rules.
+// Caller holds c.mu.
+func (c *ConversationController) startAbortLocked(s *conversation, command string) bool {
+	if c.closed || s.dead || s.state != "accepted" || s.settled || s.aborting || s.rpc.overflow.Load() {
+		return false
+	}
+	s.command = command
+	s.ack = "pending"
+	c.beginAbort(s, func(accepted bool, err error) {
+		if s.command != command || c.closed || s.state == "uncertain" || s.state == "stopping" {
+			return
+		}
+		switch {
+		case err != nil:
+			s.ack = "uncertain"
+			s.state = "uncertain"
+		case !accepted:
+			s.ack = "rejected"
+		default:
+			s.ack = "accepted"
+		}
+	})
+	return true
+}
+
 // clearQueue returns only Pi's correlated clear_queue response. No local queue
 // snapshot is interpreted as proof of removal: delivery may race the clear.
 // A Stop also asks for the queued messages Pi delivered that the model has not
 // answered (pi_unanswered_linux.go); the turn it stops will never answer them.
+// With stop, the same request interrupts the turn after the clear: a browser
+// that closes right after the press still stops the turn, and the returned
+// texts stay as undelivered messages for the next page.
 func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Request, id string) {
 	var body struct {
 		CommandID  string          `json:"command_id"`
 		Unanswered bool            `json:"unanswered"`
+		Stop       bool            `json:"stop"`
 		Target     *heldStopTarget `json:"stop_target"`
 	}
-	if decodeControl(r, &body, 4096) != nil || !sessionIDPattern.MatchString(body.CommandID) || !body.Target.valid() || (body.Target != nil && !body.Unanswered) {
+	if decodeControl(r, &body, 4096) != nil || !sessionIDPattern.MatchString(body.CommandID) || !body.Target.valid() || (body.Target != nil && !body.Unanswered) || (body.Stop && !body.Unanswered) {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -2242,12 +2272,14 @@ func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Reque
 	// Asked back: whatever happens to this request, they do not go by
 	// themselves after a restart.
 	taken := []string{}
+	fedIDs := map[string]bool{}
 	// Those from before a restart that are not in Pi's queue again yet are
 	// part of the queue the person sees and takes back.
 	var fed, rest []heldMessage
 	for _, h := range s.held {
 		if h.kind != "" {
 			fed, taken = append(fed, h), append(taken, h.id)
+			fedIDs[h.id] = true
 			if m := s.unsent.find(h.id); m != nil {
 				m.Taken = true
 			}
@@ -2305,16 +2337,60 @@ func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Reque
 			go c.feedQueue(s)
 		}
 	}
+	unanswered := s.clearReturn
+	var returned []returnedMessage
 	if !c.closed && accepted {
-		c.dropUnsentLocked(s, taken...)
+		if c.home == "" {
+			c.dropUnsentLocked(s, taken...)
+		} else {
+			converted := map[string]bool{}
+			changed := false
+			for _, group := range []struct {
+				raw  []string
+				kind string
+			}{{unanswered, "send"}, {reply.Steering, "steer"}, {reply.FollowUp, "follow_up"}} {
+				refs, ok := c.keepReturnedLocked(s, group.raw, group.kind)
+				if ok {
+					changed = true
+				}
+				for _, ref := range refs {
+					converted[ref.MessageID] = true
+				}
+				returned = append(returned, refs...)
+			}
+			var drop, reset []string
+			for _, msgID := range taken {
+				if converted[msgID] {
+					continue
+				}
+				if fedIDs[msgID] {
+					drop = append(drop, msgID)
+				} else {
+					reset = append(reset, msgID)
+				}
+			}
+			for _, msgID := range reset {
+				if m := s.unsent.find(msgID); m != nil {
+					m.Taken = false
+				}
+			}
+			if len(drop) > 0 {
+				c.dropUnsentLocked(s, drop...)
+			}
+			if changed || len(reset) > 0 {
+				_ = c.saveUnsentLocked(s)
+			}
+		}
 	} else if !c.closed && err == nil {
-		for _, id := range taken {
-			if m := s.unsent.find(id); m != nil {
+		for _, msgID := range taken {
+			if m := s.unsent.find(msgID); m != nil {
 				m.Taken = false
 			}
 		}
 	}
-	unanswered := s.clearReturn
+	if body.Stop && !c.closed && (body.Target == nil || body.Target.matchesTurn(c, s)) && (accepted || err == nil) {
+		c.startAbortLocked(s, body.CommandID)
+	}
 	s.clearStop, s.clearReturn = false, nil
 	// A correlated clear receipt remains valid even if Pi exits or a stop races
 	// after the native removal. Never discard the only copy of these texts.
@@ -2338,6 +2414,9 @@ func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Reque
 	result := map[string]any{"schema_version": 1, "command_id": body.CommandID, "state": "accepted", "removed_queue": map[string]any{"steering": written(reply.Steering), "follow_up": written(reply.FollowUp)}}
 	if body.Unanswered {
 		result["unanswered"] = written(unanswered)
+	}
+	if len(returned) > 0 {
+		result["returned"] = returned
 	}
 	historyJSON(w, result)
 }
@@ -2371,22 +2450,7 @@ func (c *ConversationController) abort(w http.ResponseWriter, r *http.Request, i
 		return
 	}
 	s.commands[body.CommandID] = true
-	s.command = body.CommandID
-	s.ack = "pending"
-	c.beginAbort(s, func(accepted bool, err error) {
-		if s.command != body.CommandID || c.closed || s.state == "uncertain" || s.state == "stopping" {
-			return
-		}
-		switch {
-		case err != nil:
-			s.ack = "uncertain"
-			s.state = "uncertain"
-		case !accepted:
-			s.ack = "rejected"
-		default:
-			s.ack = "accepted"
-		}
-	})
+	c.startAbortLocked(s, body.CommandID)
 	c.mu.Unlock()
 	historyJSON(w, map[string]any{"schema_version": 1, "command_id": body.CommandID, "state": "pending"})
 }

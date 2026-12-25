@@ -121,6 +121,36 @@ type unsentGuest struct {
 
 func (r *unsentRecord) empty() bool { return r == nil || len(r.Messages) == 0 }
 
+// keepsUnsent reports whether the record holds something the conversation
+// would lose if it closed: a message no Stop or cancel gave back to the
+// person. A taken-back one is already in their field, so closing drops it.
+func (s *conversation) keepsUnsent() bool {
+	if s.unsent == nil {
+		return false
+	}
+	for _, m := range s.unsent.Messages {
+		if !m.Taken {
+			return true
+		}
+	}
+	return false
+}
+
+// forgetUnsentLocked removes the conversation's record with the conversation.
+// Caller holds c.mu.
+func (c *ConversationController) forgetUnsentLocked(s *conversation) {
+	if s.unsent == nil {
+		return
+	}
+	if c.home != "" {
+		if dir, err := personalDir(c.home, false, "pi-owners"); err == nil {
+			_ = unix.Unlinkat(int(dir.Fd()), s.id+unsentSuffix, 0)
+			dir.Close()
+		}
+	}
+	s.unsent = nil
+}
+
 func (r *unsentRecord) find(id string) *unsentMessage {
 	if r == nil {
 		return nil
@@ -680,7 +710,7 @@ func (c *ConversationController) applyDeliveriesLocked(s *conversation, found ma
 		if r := s.receipts[m.ID]; r == "uncertain" || r == "kept" {
 			c.receipt(s, m.ID, "accepted")
 		}
-		s.unsent.Settled = append(s.unsent.Settled, unsentMessage{ID: m.ID, Kind: m.Kind, At: m.At, Sent: m.Sent})
+		s.unsent.Settled = append(s.unsent.Settled, unsentMessage{ID: m.ID, Kind: m.Kind, Text: m.Text, At: m.At, Sent: m.Sent})
 	}
 	if len(kept) == len(s.unsent.Messages) {
 		return false
@@ -984,6 +1014,153 @@ func (s *conversation) setReceipt(id, outcome string) {
 }
 
 // ---- What the person sees and does ----
+
+// returnedMessage names a person's text Stop or a queue restore took back.
+// The daemon keeps it as not delivered until the person sends or removes it.
+type returnedMessage struct {
+	MessageID string `json:"message_id"`
+	Text      string `json:"text"`
+}
+
+// keepReturnedLocked turns texts the daemon returned to the person into
+// undelivered messages, under their original command IDs where the record
+// still names them. The page puts the texts in the field, and the daemon
+// keeps them so closing the tab loses nothing. Caller holds c.mu.
+func (c *ConversationController) keepReturnedLocked(s *conversation, raw []string, kind string) (out []returnedMessage, changed bool) {
+	if c.home == "" || len(raw) == 0 {
+		return nil, false
+	}
+	if s.unsent == nil {
+		s.unsent = &unsentRecord{}
+	}
+	used := map[string]bool{}
+	for _, text := range raw {
+		if _, _, ok := agentblock.Parse(text); ok {
+			continue
+		}
+		if _, _, ok := scheduleblock.Parse(text); ok {
+			continue
+		}
+		display := writtenText(c.home, text)
+		if display == "" {
+			continue
+		}
+		var found *unsentMessage
+		for i := range s.unsent.Messages {
+			m := &s.unsent.Messages[i]
+			if used[m.ID] || m.Guest != nil || m.Problem != "" {
+				continue
+			}
+			if m.Sent != nil && m.Sent.matches(text) || m.Text != "" && (m.Text == text || writtenText(c.home, m.Text) == display) {
+				found = m
+				break
+			}
+		}
+		if found != nil {
+			used[found.ID] = true
+			found.Problem, found.Sent, found.Taken, found.restored = unsentUndelivered, nil, true, false
+			found.acked, found.begun = false, false
+			if found.Text == "" {
+				found.Text = display
+			}
+			out = append(out, returnedMessage{MessageID: found.ID, Text: writtenText(c.home, found.Text)})
+			changed = true
+			continue
+		}
+		for i := range s.unsent.Settled {
+			m := &s.unsent.Settled[i]
+			if used[m.ID] || m.Guest != nil {
+				continue
+			}
+			if m.Sent != nil && m.Sent.matches(text) || m.Text != "" && (m.Text == text || writtenText(c.home, m.Text) == display) {
+				used[m.ID] = true
+				kept := unsentMessage{ID: m.ID, Kind: m.Kind, Text: m.Text, At: m.At, Seq: m.Seq, QuestionReply: m.QuestionReply, Alone: m.Alone, Question: m.Question, Delivery: m.Delivery, Problem: unsentUndelivered, Taken: true}
+				if kept.Text == "" {
+					kept.Text = display
+				}
+				s.unsent.Settled = append(s.unsent.Settled[:i:i], s.unsent.Settled[i+1:]...)
+				s.unsent.Messages = append(s.unsent.Messages, kept)
+				out = append(out, returnedMessage{MessageID: kept.ID, Text: writtenText(c.home, kept.Text)})
+				changed = true
+				found = &kept
+				break
+			}
+		}
+		if found != nil {
+			continue
+		}
+		id, ok := uuid()
+		if !ok {
+			continue
+		}
+		kept := unsentMessage{ID: id, Kind: kind, Text: display, At: stamp(time.Now()), Problem: unsentUndelivered, Taken: true}
+		s.unsent.Messages = append(s.unsent.Messages, kept)
+		s.commands[id] = true
+		c.receipt(s, id, "kept")
+		used[id] = true
+		out = append(out, returnedMessage{MessageID: id, Text: display})
+		changed = true
+	}
+	return out, changed
+}
+
+// keepReturnedIDsLocked is keepReturnedLocked for held messages the daemon
+// already names by command ID: the person's held ones stay as undelivered
+// under those IDs, and the rest are dropped.
+func (c *ConversationController) keepReturnedIDsLocked(s *conversation, returnIDs map[string]bool, dropIDs []string) {
+	if c.home == "" {
+		c.dropUnsentLocked(s, dropIDs...)
+		return
+	}
+	if s.unsent == nil {
+		s.unsent = &unsentRecord{}
+	}
+	kept := map[string]bool{}
+	for i := len(s.unsent.Messages) - 1; i >= 0; i-- {
+		m := &s.unsent.Messages[i]
+		if returnIDs[m.ID] {
+			kept[m.ID] = true
+			m.Problem, m.Sent, m.Taken, m.restored = unsentUndelivered, nil, true, false
+			m.acked, m.begun = false, false
+			continue
+		}
+		for _, id := range dropIDs {
+			if m.ID == id {
+				s.unsent.Messages = append(s.unsent.Messages[:i], s.unsent.Messages[i+1:]...)
+				break
+			}
+		}
+	}
+	for i := 0; i < len(s.unsent.Settled); i++ {
+		m := s.unsent.Settled[i]
+		if !returnIDs[m.ID] {
+			continue
+		}
+		kept[m.ID] = true
+		s.unsent.Messages = append(s.unsent.Messages, unsentMessage{ID: m.ID, Kind: m.Kind, Text: m.Text, At: m.At, Sent: nil, Problem: unsentUndelivered, Taken: true})
+		s.unsent.Settled = append(s.unsent.Settled[:i:i], s.unsent.Settled[i+1:]...)
+		i--
+	}
+	for _, id := range dropIDs {
+		if !returnIDs[id] || kept[id] {
+			continue
+		}
+		// A held message whose record predates this daemon still stays.
+		text := ""
+		for _, h := range s.held {
+			if h.id == id {
+				text = writtenText(c.home, h.text)
+				break
+			}
+		}
+		if text == "" {
+			continue
+		}
+		s.unsent.Messages = append(s.unsent.Messages, unsentMessage{ID: id, Kind: "send", Text: text, At: stamp(time.Now()), Problem: unsentUndelivered, Taken: true})
+		kept[id] = true
+	}
+	_ = c.saveUnsentLocked(s)
+}
 
 // undeliveredView lists what stands in the conversation as not delivered, in
 // the order it was sent. Caller holds c.mu.

@@ -276,8 +276,9 @@ func TestAHeldShellCommandIsKeptButNotRunAfterARestart(t *testing.T) {
 	}
 }
 
-// What the person took back, or already has in the field, does not return.
-func TestTakenBackMessagesDoNotReturnAfterARestart(t *testing.T) {
+// What the person took back stays as not delivered across a restart: no
+// second turn sends it, and only the person's press does (or removal drops it).
+func TestTakenBackMessagesStayUndeliveredAndDoNotReturnToPi(t *testing.T) {
 	h := newHeldHarness(t)
 	h.setFile("start-delay", "2")
 	first, stop := h.daemon()
@@ -286,13 +287,23 @@ func TestTakenBackMessagesDoNotReturnAfterARestart(t *testing.T) {
 	if w := h.post(func(w http.ResponseWriter, r *http.Request) { first.cancelHeld(w, r, id) }, `{"command_id":"`+heldB+`"}`); w.Code != 200 {
 		t.Fatalf("cancel: %d %s", w.Code, w.Body.String())
 	}
-	if _, err := os.Stat(filepath.Join(h.root, "pi-owners", id+unsentSuffix)); !os.IsNotExist(err) {
-		t.Fatalf("a taken-back message is still on disk: %v", err)
+	if _, err := os.Stat(filepath.Join(h.root, "pi-owners", id+unsentSuffix)); err != nil {
+		t.Fatalf("a taken-back message was not kept: %v", err)
 	}
 	c, stopSecond := h.restart(stop)
 	defer stopSecond()
-	if left := h.undelivered(c, id); len(left) != 0 {
+	left := h.undelivered(c, id)
+	if len(left) != 1 || left[0].Text != "Peruttava" || !left[0].Certain {
 		t.Fatalf("undelivered: %+v", left)
+	}
+	if len(h.prompts()) != 0 {
+		t.Fatalf("a taken-back message reached Pi after the restart: %q", h.prompts())
+	}
+	if w := h.resolve(c, id, heldA, "discard"); w.Code != 200 || len(h.undelivered(c, id)) != 0 {
+		t.Fatalf("take back: %d %s", w.Code, w.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(h.root, "pi-owners", id+unsentSuffix)); !os.IsNotExist(err) {
+		t.Fatalf("a discarded message stayed on disk: %v", err)
 	}
 }
 
@@ -389,14 +400,17 @@ func TestStopTakesBackRestoredMessagesNotYetQueued(t *testing.T) {
 	// The synthetic Pi answers nothing while its turn is held.
 	time.AfterFunc(500*time.Millisecond, func() { _ = os.Remove(filepath.Join(h.root, "prompt-hold")) })
 	w := h.post(func(w http.ResponseWriter, r *http.Request) { c.clearQueue(w, r, id) }, `{"command_id":"`+heldC+`","unanswered":true}`)
-	if w.Code != 200 || strings.Count(w.Body.String(), "Palautettu") != 1 {
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"returned":[{"message_id":"`+heldB+`","text":"Palautettu"}]`) {
 		t.Fatalf("clear: %d %s", w.Code, w.Body.String())
 	}
 	c.mu.Lock()
 	left, held := s.unsent.find(heldB), len(s.held)
 	c.mu.Unlock()
-	if left != nil || held != 0 || h.receipt(c, id, heldB) != "cancelled" || strings.Contains(strings.Join(h.prompts(), "|"), "Palautettu") {
-		t.Fatalf("still waits: %v, %d held, receipt %q, prompts %q", left, held, h.receipt(c, id, heldB), h.prompts())
+	if left == nil || left.Problem != unsentUndelivered || !left.Taken || held != 0 || h.receipt(c, id, heldB) != "cancelled" || strings.Contains(strings.Join(h.prompts(), "|"), "Palautettu") {
+		t.Fatalf("still waits: %+v, %d held, receipt %q, prompts %q", left, held, h.receipt(c, id, heldB), h.prompts())
+	}
+	if got := h.undelivered(c, id); len(got) != 1 || got[0].Text != "Palautettu" || !got[0].Certain {
+		t.Fatalf("undelivered: %+v", got)
 	}
 }
 
