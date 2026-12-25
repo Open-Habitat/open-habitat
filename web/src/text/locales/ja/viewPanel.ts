@@ -12,7 +12,7 @@ export default locale("ja", viewPanelText, {
     "ビューを開けませんでした。削除されたか、接続が切れた可能性があります。",
   opening: "ビューを開いています…",
   navigationBlocked: "ビューが別のページを開こうとしました",
-  embedBlocked: "ビューが、表示できないページを埋め込もうとしました",
+  partBlocked: "ビューの一部を表示できませんでした。",
   reopen: "ビューを開き直す",
   showConversation: "会話を表示",
   showConversationState: (label) => `会話を表示：${label}`,

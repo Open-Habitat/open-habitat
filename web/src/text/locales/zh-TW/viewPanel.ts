@@ -11,7 +11,7 @@ export default locale("zh-TW", viewPanelText, {
   failed: "無法開啟檢視畫面。它可能已被移除，或連線已中斷。",
   opening: "正在開啟檢視畫面…",
   navigationBlocked: "檢視畫面嘗試開啟另一個頁面",
-  embedBlocked: "檢視畫面嘗試嵌入無法顯示的頁面",
+  partBlocked: "檢視畫面的一部分無法顯示。",
   reopen: "重新開啟檢視畫面",
   showConversation: "顯示對話",
   showConversationState: (label) => `顯示對話：${label}`,

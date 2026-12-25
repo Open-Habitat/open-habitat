@@ -1700,7 +1700,7 @@ const fi = {
     V44: {
       name: "Avaa näkymä uudelleen",
       lead: "Avaa näkymätuotoksen uudelleen alusta.",
-      know: "Näkymässä tekemäsi valinnat nollautuvat. Sisäkkäiset sivut pysyvät estettyinä, joten sama este voi toistua.",
+      know: "Näkymässä tekemäsi valinnat nollautuvat. Jos näkymä yrittää taas avata toisen sivun, sama ilmoitus tulee uudelleen.",
       try: "Avaa näkymä uudelleen",
     },
     V45: {
@@ -5076,7 +5076,7 @@ export const explainModeText = catalog(
       V44: {
         name: "Reopen the view",
         lead: "Opens the agent's original view again from the start.",
-        know: "Choices made inside the view reset. Embedded pages stay blocked, so the same problem may return.",
+        know: "Choices made inside the view reset. If the view tries to open another page again, the same notice returns.",
         try: "Reopen the view",
       },
       V45: {

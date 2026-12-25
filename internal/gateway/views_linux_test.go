@@ -568,7 +568,7 @@ func TestViewFramesOnlyItsOwnPages(t *testing.T) {
 		res := d.do("GET", p.host, p.path, "", p.edit)
 		csp := res.Header.Get("Content-Security-Policy")
 		self := "https://" + p.host
-		if !strings.Contains(csp, "; frame-src "+self+"; child-src "+self+"; ") || strings.Contains(csp, "*") {
+		if !strings.Contains(csp, "; frame-src "+self+" data: blob:; child-src "+self+" data: blob:; ") || strings.Contains(csp, "*") {
 			t.Fatalf("%s: frame sources %q", p.what, csp)
 		}
 		if released := !strings.Contains(csp, "frame-ancestors"); released != p.released || !p.released && !strings.HasSuffix(csp, "; frame-ancestors https://host.test") {

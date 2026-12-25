@@ -64,7 +64,7 @@ func TestViewLinkHostServesPublishedViewsDirectly(t *testing.T) {
 		assertViewCSP(t, res, "file")
 		assertNoCookieNoIndex(t, res, "file")
 		csp := res.Header.Get("Content-Security-Policy")
-		for _, src := range []string{"script-src " + self + " ", "style-src " + self + " ", "img-src " + self + " ", "font-src " + self + " ", "media-src " + self + " ", "frame-src " + self + ";", "child-src " + self + ";"} {
+		for _, src := range []string{"script-src " + self + " ", "style-src " + self + " ", "img-src " + self + " ", "font-src " + self + " ", "media-src " + self + " ", "frame-src " + self + " data: blob:;", "child-src " + self + " data: blob:;"} {
 			if !strings.Contains(csp, src) {
 				t.Fatalf("CSP lacks %q: %q", src, csp)
 			}
@@ -229,7 +229,7 @@ func TestViewLinkHostFramesOnlyTheViewsOwnPages(t *testing.T) {
 	} {
 		res := d.do("GET", linkHost, p.path, "", p.edit)
 		csp := res.Header.Get("Content-Security-Policy")
-		if !strings.Contains(csp, "; frame-src "+self+"; child-src "+self+"; ") || strings.Contains(csp, "*") {
+		if !strings.Contains(csp, "; frame-src "+self+" data: blob:; child-src "+self+" data: blob:; ") || strings.Contains(csp, "*") {
 			t.Fatalf("%s: frame sources %q", p.what, csp)
 		}
 		if released := !strings.Contains(csp, "frame-ancestors"); released != p.released || !p.released && !strings.HasSuffix(csp, "; frame-ancestors https://host.test") {

@@ -11,7 +11,7 @@ export default locale("zh-CN", viewPanelText, {
   failed: "无法打开视图。它可能已被移除，或者连接已断开。",
   opening: "正在打开视图…",
   navigationBlocked: "视图试图打开另一个页面",
-  embedBlocked: "视图试图嵌入无法显示的页面",
+  partBlocked: "视图的一部分无法显示。",
   reopen: "重新打开视图",
   showConversation: "显示对话",
   showConversationState: (label) => `显示对话：${label}`,

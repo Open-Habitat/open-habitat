@@ -52,6 +52,14 @@ function themedViewURL(src: string): string {
   return url.href;
 }
 
+/** Whether a window is the view's own or framed somewhere inside it. */
+function within(source: MessageEventSource | null, view: Window): boolean {
+  // A frame removed since it wrote has no parent, and no source either.
+  let at = source as Window | null;
+  while (at && at !== view) at = at.parent === at ? null : at.parent;
+  return at === view;
+}
+
 function RecoverableViewFrame({
   src: handoff,
   title,
@@ -59,26 +67,30 @@ function RecoverableViewFrame({
 }: ViewFrameProps) {
   const [src] = useState(() => themedViewURL(handoff));
   const frame = useRef<HTMLIFrameElement>(null);
-  // A frame-src/child-src report means the view tried to embed a page; a
-  // missing answer means its document was replaced, normally because it
-  // navigated somewhere the app's frame-src refuses.
-  const [blocked, setBlocked] = useState<false | "embed" | "navigation">(false);
+  // A missing answer means the view's document was replaced, normally because
+  // it navigated somewhere the app's frame-src refuses.
+  const [left, setLeft] = useState(false);
+  // The view's policy refused a frame somewhere in it. The view stays, since
+  // the person's own work may be in it.
+  const [partMissing, setPartMissing] = useState(false);
   const check = useRef<{ challenge: string; timer?: number } | undefined>(
     undefined,
   );
   useEffect(() => {
     const receive = (event: MessageEvent) => {
-      if (
-        event.source !== frame.current?.contentWindow ||
-        event.origin !== "null" ||
-        !check.current ||
-        event.data?.type !== "oh-view-status" ||
-        event.data.challenge !== check.current.challenge ||
-        typeof event.data.blocked !== "boolean"
-      )
+      const view = frame.current?.contentWindow;
+      if (!view || event.origin !== "null") return;
+      if (event.data?.type === "oh-view-frame-blocked") {
+        if (within(event.source, view)) setPartMissing(true);
         return;
-      window.clearTimeout(check.current.timer);
-      if (event.data.blocked) setBlocked("embed");
+      }
+      if (
+        event.source === view &&
+        check.current &&
+        event.data?.type === "oh-view-status" &&
+        event.data.challenge === check.current.challenge
+      )
+        window.clearTimeout(check.current.timer);
     };
     window.addEventListener("message", receive);
     return () => {
@@ -91,7 +103,7 @@ function RecoverableViewFrame({
     const challenge = crypto.randomUUID();
     check.current = {
       challenge,
-      timer: window.setTimeout(() => setBlocked("navigation"), 3000),
+      timer: window.setTimeout(() => setLeft(true), 3000),
     };
     // An opaque document needs '*'; the payload carries no authority or data.
     // A fresh challenge rejects queued replies from the previous document.
@@ -100,14 +112,13 @@ function RecoverableViewFrame({
       "*",
     );
   };
-  return blocked ? (
+  return left ? (
     <div
       className="ah-view-frame-status"
       data-testid="view-blocked"
-      data-reason={blocked}
       role="status"
     >
-      <p>{blocked === "embed" ? txt.embedBlocked : txt.navigationBlocked}</p>
+      <p>{txt.navigationBlocked}</p>
       <ControlButton
         data-testid="reopen-view"
         size="row"
@@ -118,17 +129,28 @@ function RecoverableViewFrame({
       </ControlButton>
     </div>
   ) : (
-    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: load observes document replacement, not user interaction.
-    <iframe
-      ref={frame}
-      onLoad={loaded}
-      data-testid="view-frame"
-      src={src}
-      title={txt.frame(title)}
-      sandbox="allow-scripts"
-      referrerPolicy="no-referrer"
-      allow=""
-    />
+    <>
+      {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: load observes document replacement, not user interaction. */}
+      <iframe
+        ref={frame}
+        onLoad={loaded}
+        data-testid="view-frame"
+        src={src}
+        title={txt.frame(title)}
+        sandbox="allow-scripts"
+        referrerPolicy="no-referrer"
+        allow=""
+      />
+      {partMissing ? (
+        <p
+          className="ah-view-frame-note"
+          data-testid="view-part-blocked"
+          role="status"
+        >
+          {txt.partBlocked}
+        </p>
+      ) : null}
+    </>
   );
 }
 

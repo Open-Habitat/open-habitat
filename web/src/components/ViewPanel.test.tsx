@@ -14,13 +14,13 @@ function load() {
   return { frame, challenge };
 }
 
-function reply(source: Window | null, challenge: string, blocked = false) {
+function reply(source: Window | null, challenge: string) {
   act(() =>
     window.dispatchEvent(
       new MessageEvent("message", {
         source,
         origin: "null",
-        data: { type: "oh-view-status", challenge, blocked },
+        data: { type: "oh-view-status", challenge },
       }),
     ),
   );
@@ -59,7 +59,7 @@ it("recovers without replaying a spent handoff; foreign and stale replies do not
   expect(screen.getByTestId("view-blocked")).toBeTruthy();
 });
 
-it("accepts the current document, then replaces it on a blocked nested frame report", () => {
+it("keeps the view when a frame in it was refused, and says that a part is missing", () => {
   vi.useFakeTimers();
   render(
     <ViewFrame
@@ -72,10 +72,22 @@ it("accepts the current document, then replaces it on a blocked nested frame rep
   reply(frame.contentWindow, challenge);
   act(() => vi.advanceTimersByTime(10000));
   expect(screen.queryByTestId("view-blocked")).toBeNull();
-  reply(frame.contentWindow, challenge, true);
-  expect(screen.queryByTestId("view-frame")).toBeNull();
-  // An embedding is not a navigation; the notice names what was refused.
-  expect(screen.getByTestId("view-blocked").textContent).toContain(
-    "Näkymä yritti upottaa sivun, jota ei voi näyttää",
+  const refused = (source: unknown) => {
+    const event = new MessageEvent("message", {
+      origin: "null",
+      data: { type: "oh-view-frame-blocked" },
+    });
+    Object.defineProperty(event, "source", { value: source });
+    act(() => window.dispatchEvent(event));
+  };
+  // Another window's word, or a removed frame's, says nothing of this view.
+  refused(window);
+  refused(null);
+  expect(screen.queryByTestId("view-part-blocked")).toBeNull();
+  // A frame two levels down in the view.
+  refused({ parent: { parent: frame.contentWindow } });
+  expect(screen.getByTestId("view-part-blocked").textContent).toBe(
+    "Osaa näkymästä ei voitu näyttää.",
   );
+  expect(screen.getByTestId("view-frame")).toBe(frame);
 });

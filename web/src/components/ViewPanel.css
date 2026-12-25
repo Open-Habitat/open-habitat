@@ -118,12 +118,15 @@
 }
 .ah-view-frame {
   position: relative;
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
   background: var(--ah-bg);
 }
 .ah-view-frame iframe {
   display: block;
+  min-height: 0;
   width: 100%;
   height: 100%;
   border: 0;
@@ -141,6 +144,15 @@
   margin: 0;
   padding: var(--ah-s6);
   color: var(--ah-muted);
+}
+/* Below the view, never over it. */
+.ah-view-frame-note {
+  flex: none;
+  margin: 0;
+  padding: var(--ah-s2) var(--ah-s4);
+  border-top: 1px solid var(--ah-line);
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
 }
 .ah-view-divider {
   flex: none;

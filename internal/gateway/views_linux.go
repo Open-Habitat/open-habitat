@@ -423,15 +423,17 @@ func (a *Auth) viewHeaders(next http.Handler) http.Handler {
 
 // viewCSP is a view host's policy. A view may frame only its own files
 // (viewSelf: its host, or its token path on the public link host), so a
-// same-view page can embed another; the app, the editor, other views,
-// external pages and data:/blob: documents stay refused. framedByApp keeps
-// frame-ancestors, which every response carries except a view's non-entry
-// HTML page loaded as a frame (viewFrameable): a sandboxed view's origin is
-// opaque and matches no frame-ancestors source, so only a page without the
-// directive can load inside it.
+// same-view page can embed another; the app, the editor, other views and
+// external pages stay refused. data: and blob: documents are allowed: each is
+// confined exactly as a srcdoc frame of the same page is, by the policy and
+// sandbox it inherits (web/tests/view-frames.spec.ts, in three engines).
+// framedByApp keeps frame-ancestors, which every response carries except a
+// view's non-entry HTML page loaded as a frame (viewFrameable): a sandboxed
+// view's origin is opaque and matches no frame-ancestors source, so only a
+// page without the directive can load inside it.
 func (a *Auth) viewCSP(r *http.Request, framedByApp bool) string {
 	self := a.viewSelf(r)
-	csp := "sandbox allow-scripts; default-src 'none'; script-src " + self + " 'unsafe-inline' 'unsafe-eval'; style-src " + self + " 'unsafe-inline'; img-src " + self + " data: blob:; font-src " + self + " data:; media-src " + self + " data: blob:; connect-src 'none'; frame-src " + self + "; child-src " + self + "; worker-src 'none'; object-src 'none'; manifest-src 'none'; form-action 'none'; base-uri 'none'"
+	csp := "sandbox allow-scripts; default-src 'none'; script-src " + self + " 'unsafe-inline' 'unsafe-eval'; style-src " + self + " 'unsafe-inline'; img-src " + self + " data: blob:; font-src " + self + " data:; media-src " + self + " data: blob:; connect-src 'none'; frame-src " + self + " data: blob:; child-src " + self + " data: blob:; worker-src 'none'; object-src 'none'; manifest-src 'none'; form-action 'none'; base-uri 'none'"
 	if framedByApp {
 		csp += "; frame-ancestors " + a.cfg.Origin
 	}

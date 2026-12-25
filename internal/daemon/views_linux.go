@@ -1217,6 +1217,7 @@ func (c *ConversationController) fixtureView(target string, native bool) (string
 		"assets/mark.svg":  `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8"/></svg>`,
 		"bundle.html":      viewFixtureBundle,
 		"nested.html":      viewFixtureNested,
+		"names.html":       viewFixtureNames,
 		"part.html":        `<!doctype html><html><head><meta charset="utf-8"><title>Osa</title></head><body><p id="part">Osa</p><script>addEventListener("load", function () { parent.postMessage("part:" + innerWidth, "*"); });</script></body></html>` + "\n",
 		"srcdoc.html":      viewFixtureSrcdoc,
 		"peer.svg":         viewFixturePeerSVG,
@@ -1343,6 +1344,11 @@ try { var w = new Worker(URL.createObjectURL(new Blob(["postMessage(1)"], { type
 // viewFixtureNested frames another page of the same view by URL, which the
 // view's frame-src admits; the child reports its own width by message.
 const viewFixtureNested = `<!doctype html><html><head><meta charset="utf-8"><title>Upotus</title></head><body><iframe id="part" width="200" height="100" src="part.html"></iframe><script>addEventListener("message", function (e) { if (typeof e.data === "string") document.body.dataset.nested = e.data; });</script></body></html>
+`
+
+// viewFixtureNames is viewFixtureNested written as a page with names of its
+// own for what a window already has, which generated pages often declare.
+const viewFixtureNames = `<!doctype html><html><head><meta charset="utf-8"><title>Nimet</title></head><body><iframe id="part" width="200" height="100" src="part.html"></iframe><input id="note"><script>const frames = []; const parent = null; const origin = ""; var length = 7; var HTMLAnchorElement = null; addEventListener("message", function (e) { if (typeof e.data === "string") document.body.dataset.nested = e.data; });</script></body></html>
 `
 
 // viewFixtureSrcdoc embeds a narrow page the way the agent guide tells agents
