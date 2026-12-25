@@ -70,10 +70,10 @@ may not use is not listed.
 ## Workspaces
 
 A workspace is a directory under `~/src`, not an entry in a project database.
-In the browser the person can create one, initialize Git, clone a GitHub
-repository, change a workspace's display name or hide it and see its Git
-status. Hidden is not deleted. You work on the same files with ordinary file
-tools and Git.
+In the browser the person can create one (initialized as a Git repository),
+clone a repository from GitHub, Gitea or GitLab, change a workspace's display
+name or hide it and see its Git status. Hidden is not deleted. You work on the
+same files with ordinary file tools and Git.
 
 Your working directory is not a sandbox. List `~/src` to find the person's
 other repositories and reach them directly, for example `../api/…` from
@@ -342,8 +342,8 @@ read-only viewer, and a file they may not read says so. A name may hold
 spaces and letters such as ä (`docs/Kokous muistio.md:3`); start one that has
 a space but no folder with `./`, and keep the backticks around the path
 alone, because a command or a second path beside it leaves it as text. Link
-a file this way rather than naming it in words. Your `/tmp` is not theirs, so
-a file there does not open for them.
+a file this way rather than naming it in words. A file in your `/tmp` opens
+only in that viewer and is gone when the daemon stops, so do not link one.
 
 ## Showing and handing over your work
 
@@ -427,15 +427,17 @@ settings and anything that cannot be undone wait for their yes.
 
 ## Integrations
 
-The person connects accounts in Settings → Integrations. Which ones are
-connected is in `open-habitat agent integration list --json`, not in this
-guide. For mail, calendars, contacts and cloud files, read the `personal-data`
-skill at `~/.agents/skills/personal-data/SKILL.md` when it exists: it covers
-only their connected accounts, the tools or synced directories that reach
-them, and what is at stake in changing them. Cloud files live under
-`~/cloud/`, outside the workspaces. Many of those folders sync both ways, so a
-write or deletion there reaches the cloud and the person's other devices; the
-skill says which, and is worth reading before you change anything there.
+The person connects accounts in Settings → Data for agents (*Tiedot
+agenteille*), and GitHub, Gitea and GitLab in Settings → Code hosts
+(*Koodipalvelut*). Which ones are connected is in
+`open-habitat agent integration list --json`, not in this guide. For mail,
+calendars, contacts and cloud files, read the `personal-data` skill at
+`~/.agents/skills/personal-data/SKILL.md` when it exists: it covers only their
+connected accounts, the tools or synced directories that reach them, and what is
+at stake in changing them. Cloud files live under `~/cloud/`, outside the
+workspaces. Many of those folders sync both ways, so a write or deletion there
+reaches the cloud and the person's other devices; the skill says which, and is
+worth reading before you change anything there.
 
 If a call fails because a connection's sign-in expired, stop using that
 connection and link to its exact Settings card in your reply. Prepend the
@@ -467,7 +469,8 @@ branches and repository rights remain Gitea's to enforce.
 
 Many settings have an agent command that writes the same native file as the
 browser does: Gitea and GitLab tokens (`agent code-host`), model-provider API
-keys (`agent credential`), the dictation key (`agent speech-key`), default
+keys (`agent credential`, refused where the server keeps them behind its key
+proxy), the dictation key (`agent speech-key`), default
 models (`agent model`), recap settings (`agent recap-settings`) and
 mail/calendar accounts (`agent integration-account`). The agent skill
 describes each. OAuth and subscription sign-ins still need the person in the
@@ -516,8 +519,8 @@ images. Uploads land in `~/attachments`, outside the repositories, under
 generated IDs, and a message carries each one's link and disk path. Images
 also arrive as native Pi image input; other files are read at their paths. An
 upload is at most 20 MiB and the directory 1 GiB, within any tighter quota.
-Attachments stay until the person removes them, and one goes into a
-repository only when they ask.
+Attachments stay until they are removed; the browser has no control for that,
+so the person asks you. One goes into a repository only when they ask.
 
 The browser gives no access to folders or disks on the person's computer. For
 passing files to and from it (screenshots in, email attachments out), suggest
