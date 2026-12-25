@@ -1212,6 +1212,11 @@ test("@queued-send closing the tab at the Stop press stops the turn and keeps th
 }) => {
   test.setTimeout(120000);
   const tab = await context.newPage();
+  // Hold the turn open until Stop aborts it, so the press cannot race its
+  // natural end under load.
+  expect(
+    (await tab.request.get("/fixture/scenario?value=pi-visual-hold")).status(),
+  ).toBe(204);
   const id = await workingTurn(tab);
   const text = "pysäytys sulki välilehden heti";
   await steer(tab, text);
