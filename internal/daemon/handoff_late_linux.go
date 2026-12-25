@@ -44,6 +44,10 @@ func (c *ConversationController) holdLateAnswers(to string, answers []handoffPen
 	if entry == nil {
 		return false
 	}
+	dest := c.sessions[to]
+	if dest == nil || dest.dead || !liveChild(dest) {
+		return false
+	}
 	entry.pendingAnswers = append(entry.pendingAnswers, answers...)
 	return true
 }
@@ -115,6 +119,7 @@ func (c *ConversationController) recoverLateHandoff(to string) {
 // when the successor's Pi exits without proving the opening, so they are not
 // left pending with no agent to receive them.
 func (c *ConversationController) flushLateAnswersOnExit(to string) {
+	c.recoverLateHandoff(to)
 	c.mu.Lock()
 	entry := c.lateHandoffs[to]
 	if entry == nil {
@@ -123,7 +128,7 @@ func (c *ConversationController) flushLateAnswersOnExit(to string) {
 	}
 	link := entry.link
 	answers := entry.pendingAnswers
-	delete(c.lateHandoffs, to)
+	entry.pendingAnswers = nil
 	c.mu.Unlock()
 	if len(answers) > 0 {
 		c.flushHandoffAnswers(&handoffAttempt{pendingAnswers: answers}, link.From, "", true)

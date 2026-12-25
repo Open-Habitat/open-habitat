@@ -402,7 +402,7 @@ export function HandoffCard({
         !mounted.current ||
         last.current.id !== id ||
         last.current.csrf !== csrf ||
-        last.current.offerKey !== key
+        (last.current.offerKey !== undefined && last.current.offerKey !== key)
       )
         return;
       if (!response.ok) {
@@ -468,7 +468,7 @@ export function HandoffCard({
         mounted.current &&
         last.current.id === id &&
         last.current.csrf === csrf &&
-        last.current.offerKey === key
+        (last.current.offerKey === undefined || last.current.offerKey === key)
       )
         setProblem("unknown");
     } finally {

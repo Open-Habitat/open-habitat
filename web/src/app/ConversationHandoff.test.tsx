@@ -67,3 +67,42 @@ it("clears a refused offer's message when a new offer shows working buttons", as
     false,
   );
 });
+
+it("keeps a pending start's response when a poll hides the same offer", async () => {
+  const dest = "44444444-4444-4444-8444-444444444444";
+  const first = offer("11111111-1111-4111-8111-111111111111");
+  let reply!: (response: Response) => void;
+  vi.spyOn(globalThis, "fetch").mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        reply = resolve;
+      }),
+  );
+  const onStarted = vi.fn();
+  const props = {
+    id: "pi:33333333-3333-4333-8333-333333333333",
+    csrf: "synthetic-csrf",
+    recheck: () => {},
+    onStarted,
+  };
+  const shown = render(<HandoffCard {...props} offer={first} />);
+  fireEvent.click(screen.getByTestId("handoff-start"));
+  shown.rerender(<HandoffCard {...props} offer={undefined} />);
+  reply(
+    new Response(
+      JSON.stringify({
+        schema_version: 1,
+        state: "opening",
+        transition: {
+          from: props.id.slice(3),
+          to: dest,
+          key: first.idempotency_key,
+          archived: false,
+        },
+        opening: { title: first.title, prompt: first.prompt },
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    ),
+  );
+  await waitFor(() => expect(onStarted).toHaveBeenCalledWith(`pi:${dest}`));
+});

@@ -112,6 +112,11 @@ func TestHandoffLateOpeningCarriesHeldAnswerToSuccessor(t *testing.T) {
 		c.mu.Unlock()
 		return err == nil && link.To != "" && !link.Archived && !attempt && archiveFact(state, nil, "pi:"+from) == "active"
 	})
+	// Repeating the held command before the opening arrives is observed as
+	// pending, not admitted to the old agent.
+	if w := h.post(func(w http.ResponseWriter, r *http.Request) { c.sendKind(w, r, from, "send") }, string(body)); w.Code != 200 || !strings.Contains(w.Body.String(), `"state":"pending"`) {
+		t.Fatalf("repeat of late held answer was not observed as pending: %d %s", w.Code, w.Body.String())
+	}
 	h.setFile("handoff-proof-hold", "")
 	h.eventually("late opening finished the handoff", func() bool {
 		state, err := loadVisibility(h.root)

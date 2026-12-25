@@ -97,6 +97,20 @@ func (c *ConversationController) handoffAnswerRoute(w http.ResponseWriter, id *s
 		return false
 	}
 	c.mu.Lock()
+	if entry := c.lateHandoffs[link.To]; entry != nil {
+		for _, pending := range entry.pendingAnswers {
+			if pending.CommandID == commandID {
+				c.mu.Unlock()
+				historyJSON(w, map[string]any{"schema_version": 1, "command_id": commandID, "state": "pending"})
+				return true
+			}
+			if pending.EntryKey == key {
+				c.mu.Unlock()
+				snapshotError(w, 409, "reply_target_gone")
+				return true
+			}
+		}
+	}
 	targetSession := c.sessions[link.To]
 	spent := targetSession != nil && targetSession.commands[commandID]
 	c.mu.Unlock()
