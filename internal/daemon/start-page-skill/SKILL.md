@@ -1,12 +1,12 @@
 ---
 name: open-habitat-start-page
-description: Create or refresh a repository's Aloita tästä start page for Open Habitat and the goals' own skills. Use when asked to generate starting goals, introduce a repository to newcomers, or update .agents/start-page.md. Not for changing other skills.
+description: Create or refresh a repository's Start here start page for Open Habitat and the goals' own skills. Use when asked to generate starting goals, introduce a repository to newcomers, or update .agents/start-page.md. Not for changing other skills.
 ---
 
 # A useful first conversation
 
 Someone who opens this repository in Open Habitat for the first time often does
-not know what to ask an agent for here. The start page (*Aloita tästä*) answers
+not know what to ask an agent for here. The start page (*Start here*) answers
 that with a short introduction and a few goals, each a ready request the person
 can pick, adjust and send. Open Habitat reads it from `.agents/start-page.md`
 at the workspace root, including uncommitted edits. Sharing it through Git

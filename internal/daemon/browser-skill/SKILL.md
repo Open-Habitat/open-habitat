@@ -8,7 +8,7 @@ schema_version: 1
 # The person's server browser
 
 This is the person's own Chrome on the server, signed in to their accounts.
-They watch it in Habitat's Selain panel and can take the controls at any time.
+They watch it in Habitat's Browser panel and can take the controls at any time.
 What you do here happens in their name. Reading what the task needs is yours
 to decide. A purchase, cancellation, booking, message to someone else, account
 setting or anything else they could not take back is theirs: go ahead when

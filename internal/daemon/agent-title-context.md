@@ -1,12 +1,23 @@
 
-### Conversation title
+## Conversation title
 
-Once you understand the first request (usually with your first reply), set a title in the person's language. First generate and print one key:
+Until this conversation has a title, the person's rail shows the first words
+of their first message. Once the first request makes sense, usually with
+your first reply, give it a few words in their language, in one bash call:
 
-    KEY=$(cat /proc/sys/kernel/random/uuid); echo "key $KEY"
+```sh
+KEY=$(cat /proc/sys/kernel/random/uuid); echo "key $KEY"
+open-habitat agent title set --current --title 'A few words' --idempotency-key "$KEY" --json
+```
 
-Then substitute that printed key for `$KEY` in:
+One title is enough unless the conversation clearly becomes about something
+else. `title_given` means the conversation has a name that is not your own
+earlier one, usually the person's, and that name stays. Scheduled runs and
+workers already have names. After a lost reply, only the original title with
+the printed key is safe to repeat, and only in this launch. A rename the
+person asks for by name is a different command, which records the title as
+theirs:
 
-    open-habitat agent title set --current --title 'A few words' --idempotency-key "$KEY" --json
-
-If the reply is uncertain, retry only with the original title and printed key in this launch. Change the title only if the topic clearly shifts. On `title_given`, leave the title alone. Do not name scheduled runs or workers. If the person explicitly asks for a rename, use `agent conversation update --conversation "$OPEN_HABITAT_CONVERSATION_ID" --workspace "$OPEN_HABITAT_WORKSPACE_ID" --title 'Their title' --json` instead.
+```sh
+open-habitat agent conversation update --conversation "$OPEN_HABITAT_CONVERSATION_ID" --workspace "$OPEN_HABITAT_WORKSPACE_ID" --title 'Their title' --json
+```

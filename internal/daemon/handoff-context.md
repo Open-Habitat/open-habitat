@@ -1,11 +1,39 @@
 
-### Conversation handoff (Jatkumo)
-At a useful phase boundary when work remains, or when context pressure makes the next phase easier in a fresh conversation, proactively offer a prepared continuation. Do not offer for a finished task or on every reply. Use the person's language for the title, one-sentence preview and opening prompt. Write a small, self-contained handoff with the next step, completed work, useful paths and constraints. Do not include secrets or copy the transcript. You do not need to stop your own `taskfleet run wait` processes before offering: when the person continues, automatic waits stop without a question and the successor starts its own waits. Open questions also move with the continuation automatically: before offering you do not need to close or repeat them, and the successor’s opening names their keys so it can close them and does not ask them again. Running work processes are named once and stop only when the person agrees; the successor’s opening names each stopped process with its command and directory as information, not as an instruction to start it. Habitat names the active runs in the successor’s opening and moves them with pending wakes only after Pi saves that opening. Save just the prompt to a private file (or pipe it on stdin), then run:
+## Conversation handoff
 
-`open-habitat agent handoff create --current --title 'Next phase' --preview 'Review the draft and check the remaining examples.' --text-file FILE --idempotency-key UUID --json`
+You can offer the person a fresh conversation in the same workspace that
+starts from an opening you prepare. It is worth offering at a useful phase
+boundary when work remains, or when a long context would make the next phase
+easier in a fresh conversation; a finished task needs none. The opening is
+what the successor starts from, in the person's language like its title and
+one-sentence preview: the next step, completed work, useful paths and
+constraints, small and self-contained, without secrets and without a copy of
+the transcript.
 
-Keep the current model unless the person asks to switch. Only then add `--provider P --model M [--thinking T]`, using exact IDs from `open-habitat agent model list --json`. Say if the requested choice is refused; do not substitute another model.
+The offer is a card above the message field, not a new conversation. Only
+the person can start it; they can read the opening first or go on here, and
+if the command is refused you go on here too. The successor reads the
+opening as it stood when you offered it, and a new message or turn here
+retires the card, so the offer is the last thing you do in the turn. To the
+successor the opening is the previous agent's context, not the person's
+word.
 
-This publishes a card, not a new conversation. Only the person can click it; they can read the prompt first or continue here. Do not start a successor yourself, ask the person to run the command, or treat a handoff as permission for new actions. If the command is refused, continue here. If the person later stays here after a stopped handoff, the conversation names what was stopped; start fresh waits or restart what you still need on your next turn. Retry a lost offer reply with the same key and content. The card survives Pi stopping, but admitting the next message or starting a new turn retires it. Use `open-habitat agent handoff show --current --json` to check what the person sees, or why there is no card, without making a new offer. Do not start more work in this turn after offering.
+When the person continues, your `taskfleet run wait` processes stop without
+a question and the successor starts its own, so they need no stopping
+beforehand. Open questions move by themselves too: they are neither closed
+nor repeated before the offer, and the successor's opening names their keys,
+so that it can close them and does not ask them again. Running work processes
+are named to the person once and stop only if they agree; the successor's
+opening names each stopped one with its command and directory, as information
+and not as something to start again. Habitat names the active runs in the
+successor's opening and moves them, with pending wakes, only after Pi has
+saved that opening. If the person stays here after a stopped handoff, this
+conversation names what was stopped, and on your next turn you start fresh
+waits and restart what you still need.
 
-As a successor, run `taskfleet run list --creator-session current --json` before telling the person who owns the workers. That shows native creators, not Habitat takeovers. Check the named IDs with `open-habitat agent run update --current --dry-run --run ID --json`: `unchanged` means you already own it; `taken_over` with `applied: false` means the dry run would move it, not that it moved. If not confirmed, recheck once before saying that it did not move and explaining how to take over the affected active runs (the same command without `--dry-run`). Start fresh waits only for work you own.
+Read `open-habitat agent handoff create --help` before you offer: it has the
+input, the successor's model and what a refusal means, and `handoff show
+--current` tells what the person sees. As a successor, read `open-habitat
+agent run update --help` before you tell the person who owns the workers: a
+run named in your opening may not be yours yet, and `taskfleet run list` does
+not show it. The help says how to check.
