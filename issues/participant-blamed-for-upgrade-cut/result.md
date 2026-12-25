@@ -27,16 +27,21 @@ frontend. The v0.1.25 daemon also lacked the queued-steer restart-mark fix
 ## What changed
 
 - `conversation-guest.schema.json` and `guest_routes_linux.go`: the guest
-  state now carries the same `rest` and `interrupted_turn` facts as the owner
-  snapshot for a browser-managed shared conversation.
+  state now carries `rest` when the rest cause is `restart`, and
+  `interrupted_turn` from the same cached branch scan as the owner snapshot,
+  for a browser-managed shared conversation.
 - `SharedConversation.tsx`: passes that restart cut to the history timeline,
-  and after a stream error closes the dead stream and reopens it at the new
-  journal cursor once a read succeeds.
-- `AgentTurn.tsx`, `HistoryView.tsx`, `text/agentTurn.ts` and the complete
-  locale catalogs: in a shared conversation, a person-stopped turn now says
-  "Vuoro pysäytettiin" / "The turn was stopped", naming nobody. A conversation
-  that is not shared keeps "Keskeytit" / "You stopped it". Restart-cut turns
-  still say the server restarted.
+  and when a read sees a different journal cursor it reopens the stream at
+  that cursor. A dropped connection keeps the browser's own Last-Event-ID
+  retry; only a changed cursor replaces the stream.
+- `AgentTurn.tsx`, `HistoryView.tsx`, `BrowserConversation.tsx`,
+  `text/agentTurn.ts` and the complete locale catalogs: in a shared
+  conversation, a person-stopped turn now says "Vuoro pysäytettiin" / "The
+  turn was stopped", naming nobody. The snapshot's joined people mark a
+  shared conversation even when the loaded history tail has no membership
+  line; history entries still mark it too. A conversation that is not shared
+  keeps "Keskeytit" / "You stopped it". Restart-cut turns still say the server
+  restarted.
 - Regenerated contracts and UI references; added one `[Unreleased]` changelog
   entry.
 
@@ -71,13 +76,18 @@ frontend. The v0.1.25 daemon also lacked the queued-steer restart-mark fix
   stored native entry, a companion call of up to a second before Stop, a
   contract field and reader/UI attribution for a wording fault; the page has
   no durable knowledge after the stop settles without that new data.
-- **Guest rest gated on a browser origin.** Choice: expose `rest` and
-  `interrupted_turn` for a shared conversation whose browser origin matches
-  its native cwd. Alternative: expose rest for every readable shared history.
-  Why: mirrors the owner snapshot, which only offers rest to conversations the
-  browser can resume; avoids labelling foreign/terminal history as resting.
-- **Reopen the guest stream only after a successful read.** Choice: on stream
-  error mark a reopen, read state/history, and reopen at the new cursor.
-  Alternative: reconnect immediately on error. Why: the old cursor is refused
-  after a daemon restart, and waiting for the read avoids a loop while the
-  host is down while still recovering promptly once it is back.
+- **Guest rest gated on a browser origin and a restart cause.** Choice:
+  expose `rest` only when the rest cause is `restart` for a shared
+  conversation whose browser origin matches its native cwd, and use the
+  cached branch scan for `interrupted_turn`. Alternative: expose every rest
+  cause for every readable shared history. Why: the page only uses a restart
+  cut, and other causes (such as making room for another conversation) are
+  the owner's information; the cached scan avoids a full branch read on every
+  participant poll.
+- **Reopen the guest stream only when the journal cursor changes.** Choice:
+  read state and history after a stream error and replace the stream only
+  when the read returns a different cursor. Alternative: reconnect
+  immediately on any error, or wait only for polls. Why: a dropped connection
+  keeps the browser's own Last-Event-ID retry, a restarted daemon's new
+  cursor replaces the refused stream, and an unchanged cursor cannot drive a
+  reconnect loop.
