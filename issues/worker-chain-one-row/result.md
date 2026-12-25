@@ -1,9 +1,9 @@
 # Result: a handed-over worker and its successor show as one piece of work
 
-The worker chain is implemented behind the default-off experiment
-`worker-chain-row`, with the daemon, contracts, browser and agent guide
-agreeing on one chain row. **This branch is unfinished and handed over before
-the independent review and the full Go suite completed.**
+The worker chain is now part of the product without an experiment switch:
+Taskfleet's optional continuation fields drive one row per chain, and an
+unknown status word still reads as unknown. The behaviour was agreed with the
+maintainer, so there is no default-off switch.
 
 ## What changed
 
@@ -16,65 +16,76 @@ the independent review and the full Go suite completed.**
   conversation counted. Older Taskfleet replies and unknown status words keep
   today's behaviour.
 - Conversation handoff moves the whole chain, including a handed-over worker
-  with no successor, and the opening names its run ids. `agent run update`
+  with no successor, and the opening names the run ids. `agent run update`
   expands a requested run to its whole chain.
+- Archiving names a handed-over worker without a successor as unfinished work;
+  it has no process to stop, so archive tolerates Taskfleet refusing the cancel
+  as already terminal while a handed-over worker with a successor is untouched.
 - Browser: one Workers-panel row per chain saying which worker is on the job
   (for example `2. workeri`), with the active worker's state, wait, attention
-  and time; opened, the worker view lists every worker and the message each
-  left. The pill, archive traces, helper archive reads, workspace worktree
-  owner and process/wait labels use the same chain facts.
-- Default-off experiment card and settings search row in Finnish, US/UK
-  English, zh-CN, zh-TW and ja. Changelog under `[Unreleased]`.
+  and time. Opened, the earlier workers and the message each left appear
+  before the active worker's transcript; the active worker is listed only when
+  it left a message. The pill, archive traces, helper archive reads, workspace
+  worktree owner and process/wait labels use the same chain facts.
+- The short agent guidance for `handed-over` and `taskfleet run create
+  --continue-from` lives in the host worker section; the separate context file
+  and the `worker-chain-row` experiment catalog, Settings card, index row and
+  translations are gone.
+- Chains are followed to three workers, and chain completion stops at three
+  workers and the 20-row limit instead of spending the read deadline on serial
+  `run show` calls or growing the list beyond twenty rows.
+- Changelog entry under `[Unreleased]`.
 
 ## Proof
 
 - Real Taskfleet binary built from the read-only public checkout into scratch
-  `/var/tmp/agent-scratch/worker-chain-k6z8l6/target/debug/taskfleet`, used to
-  produce real three-worker chain replies (`handed-over` → `failed` middle →
-  active successor) in `/var/tmp/agent-scratch/worker-chain-k6z8l6/realchain4`;
-  sanitised raw replies are committed at
-  `internal/daemon/testdata/worker-chain/{list,show-1,show-2,show-3}.json`.
-- A temporary end-to-end daemon proof against that real Taskfleet state and
-  binary passed (`serveSpinoffs` returned three chain rows, active state
-  working, middle failed suppressed, counts one working, handoff selected all
-  three workers, selecting the first worker returned the whole chain); the
-  temporary test file was removed before commit.
-- Web fixture `contracts/v1/examples/spinoffs-chain.json` is parsed and used
-  by unit tests; Playwright `worker-chain.spec.ts` passed 2 tests (fi and
-  English-gb) at 1440 and 390 px. Screenshots are under
-  `~/.local/state/oh-conductor/shots/worker-chain-one-row/` (closed/opened row,
-  fi/en, 1440/390).
-- Focused Go checks for chain logic, handoff/takeover, workspace owner, process
-  wait display, shared catch-up table, existing spinoff/takeover/worktree tests
-  and `internal/cli` passed. Contracts check passed; web lint and typecheck
-  passed; focused web unit tests passed. The full `internal/daemon` package run
-  was terminated by the outer timeout without a result. One full web unit run
-  hit the known slow parallel timeout in `SpinoffConversation.test.tsx`; that
-  test passes alone.
+  `/var/tmp/agent-scratch/worker-chain-k6z8l6/target/debug/taskfleet` produced
+  real three-worker chain replies (`handed-over` -> `failed` middle -> active
+  successor); sanitised raw replies are committed at
+  `internal/daemon/testdata/worker-chain/{list,show-1,show-2,show-3}.json` and
+  drive `TestRealTaskfleetChainRepliesDriveTheDaemon`.
+- Tests for the three-worker bound were seen to fail with the bound reverted:
+  row-limit chain expansion, long-chain skip, and process wait follow-up all
+  failed against the old unbounded loops, and pass with the bound.
+- Post-rebase full daemon package with race detector passed:
+  `scripts/test-focused.sh --area go --go-package ./internal/daemon`
+  (1026.7s before the archive rebase; final post-rebase run recorded below).
+- `internal/cli` focused Go tests passed. Contracts generation and validation
+  passed. Web check, typecheck and full unit suite passed (331 files, 2896
+  tests). Browser specs touching workers, archive and processes passed:
+  `worker-chain`, `worker-panel`, `worker-view`, `spinoffs`, `process-tray`,
+  `archive-workers`, `archive-processes`, `helper-archive`, `named-workers`,
+  `worker-badges` (38 tests).
+- Screenshots are under
+  `~/.local/state/oh-conductor/shots/worker-chain-one-row/` (closed and opened
+  row, fi/en, 1440/390), refreshed after moving earlier messages before the
+  transcript.
 
-## Limits / unfinished
+## Limits
 
-- Independent Claude review of the final diff was required and was not run.
-- Full `internal/daemon` package suite and full Playwright suite were not
-  completed.
-- Rebase expected with `archive-stops-workers` in `run_owners_linux.go` and
-  `spinoffs_linux.go`; archive transaction was not touched.
-- Catch-up recognition of `handed-over` is unconditional in the companion and
-  daemon so both shared-table readers agree; UI chain display and daemon chain
-  exposure/handoff/workspace/count rules are gated by `worker-chain-row`.
+- Taskfleet's release that carries the continuation fields is not yet pinned;
+  this lands with the code ready for it.
+- A chain longer than three workers is bounded: earlier members beyond the
+  bound are not expanded in a list read and process wait display stops at the
+  third worker. This is deliberate and rare.
+- The archive follow-up `archive-keeps-waiting-helper` may change how named
+  helpers between rounds are named or stopped; the handed-over cases here are
+  independent.
 
 ## Decisions for later review
 
+- **No experiment switch.** The maintainer agreed the behaviour itself, and an
+  off switch would make a normal handed-over worker read as unknown. Older
+  Taskfleet omits the optional fields and behaves exactly as before.
 - **New wire state `handed_over` rather than overloading `waiting_parent`.**
   It keeps a handed-over worker distinct from one waiting for its parent, and
-  lets every surface say "waiting for a successor" without changing old rows.
+  every surface can say "waiting for a successor" without changing old rows.
 - **Rows stay per native run on the wire; the browser groups chains.** This
   keeps older consumers and fixtures valid and lets opening a chain resolve
-  the active worker while still listing every member and message. Daemon
-  keeps every member of a visible chain in the `/spinoffs` read.
+  the active worker while still listing every member.
 - **Handed-over without a successor counts in `spinoffs_idle`.** It is waiting
   for its agent/successor, stays in the person's queue, and is not shown as
   working, failed, done or unmerged.
-- **Feature off omits chain fields and maps `handed-over` to unknown state.**
-  Today's display is preserved exactly for a new Taskfleet until the experiment
-  is enabled.
+- **Bound at three workers.** A chain longer than three is rare; a plain bound
+  avoids concurrent `run show` machinery and keeps the read inside its
+  deadline and row limit.

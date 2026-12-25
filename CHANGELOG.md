@@ -17,7 +17,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Added
 
-- **Experiment: a worker chain as one row.** A Taskfleet worker that hands its work to a successor (`handed-over`) and that successor are shown as one worker row saying which worker is on the job; opened, it lists the workers and the message each left. A handed-over worker without a successor reads as waiting for one, and a chain's state, waits and open question come from its active worker. Continuing a conversation moves the whole chain and `open-habitat agent run update` takes it too. Off by default, and needs a Taskfleet that supports continuation.
+- **A worker chain as one row.** A Taskfleet worker that hands its work to a successor (`handed-over`) and that successor are shown as one worker row saying which worker is on the job; opened, it lists the earlier workers and the message each left before the active worker's transcript. A handed-over worker without a successor reads as waiting for one, and a chain's state, waits and open question come from its active worker. Continuing a conversation moves the whole chain, `open-habitat agent run update` takes it too, and archiving names a handed-over worker without a successor as unfinished work whose branch stays. Needs a Taskfleet that supports continuation.
 - Archiving a conversation with background processes now names each running process and asks before stopping it; agreeing stops exactly those instances, then the agent, and only then archives. The archive notice says what stopped and that restoring the conversation does not start them again. `open-habitat agent conversation update --archived true --stop-process ID:TOKEN` follows the same rule.
 
 ### Fixed
