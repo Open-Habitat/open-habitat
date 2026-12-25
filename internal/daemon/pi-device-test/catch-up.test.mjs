@@ -322,3 +322,21 @@ test('a run another conversation took over is its news, not its creator\'s', asy
     await rm(home, { recursive: true, force: true });
   }
 });
+
+test('a wait notice is not a cut-off wait and its live worker is still working', async () => {
+  const runId = ids.live;
+  for (const exitCode of [4, 5]) {
+    const command = `taskfleet run wait ${runId} --output json`;
+    const note = {
+      type: 'custom_message',
+      customType: 'ad-process:notification',
+      details: { processId: 'proc_aaaa', kind: 'success', exitCode, summary: 'Process "odota" returned a Taskfleet notice; the worker goes on.' },
+    };
+    assert.deepEqual(branchFacts([start('proc_aaaa', 1, command), note]).open, [], `exit ${exitCode} is not a cut-off wait`);
+    const live = run(runId, { status: 'running' });
+    const read = async args => args[1] === 'list' ? { runs: [live] } : live;
+    const result = await readSpinoffs({ sessionId: 's1', cwd: '/w', since: 0, waited: new Set([runId]), reported: new Set(), read });
+    assert.deepEqual(result.settled, [], `exit ${exitCode} did not finish the worker`);
+    assert.deepEqual(result.rearm.map(r => r.run_id), [runId], `exit ${exitCode} kept the live worker running`);
+  }
+});

@@ -65,13 +65,13 @@ function provider() {
 }
 
 // One Pi in RPC mode, as the daemon runs it, with the companion's bridge.
-async function launch(t, f, { sessionId = randomUUID(), membersRecord, silentContinuation = false, checkpoints = false, reloadProbe = false } = {}) {
+async function launch(t, f, { sessionId = randomUUID(), membersRecord, silentContinuation = false, checkpoints = false, reloadProbe = false, processes = false } = {}) {
   const generation = randomUUID();
   const socket = join(f.root, `b-${generation.slice(0, 8)}.sock`);
   const child = spawn(process.execPath, [cli, '--mode', 'rpc', '--provider', 'fixture', '--model', 'fixture-model',
-    '--session-dir', f.sessions, '--session-id', sessionId, '--tools', reloadProbe ? 'mark,codemode,no_reply,process' : 'mark,codemode,no_reply',
+    '--session-dir', f.sessions, '--session-id', sessionId, '--tools', reloadProbe || processes ? 'mark,codemode,no_reply,process' : 'mark,codemode,no_reply',
     '--extension', join(fixtures, 'fixture.mjs'), '--extension', join(fixtures, 'hostile-before.mjs'),
-    ...(reloadProbe ? ['--extension', resolve(here, 'node_modules/@aliou/pi-processes/extensions/processes/index.ts')] : []),
+    ...(reloadProbe || processes ? ['--extension', resolve(here, 'node_modules/@aliou/pi-processes/extensions/processes/index.ts')] : []),
     '--extension', companion, ...(checkpoints ? ['--extension', rewindExtension, '--extension', turnSnapshots] : []),
     '--extension', join(fixtures, 'hostile-after.mjs')], {
     cwd: f.cwd, stdio: ['pipe', 'pipe', 'pipe'],
@@ -297,6 +297,45 @@ test('Pi RPC keeps a stale skill catalog; full reload discovers and invokes the 
     await new Promise(resolve => setTimeout(resolve, 25));
   }
   assert.ok((await invoke()).includes(marker), 'Pi should send the skill body, not the literal slash command');
+});
+
+// A Taskfleet wait exits 4 on a check-in and 5 on a context-size notice while
+// its worker goes on. Neither is the worker finishing or a failed process: the
+// notice reads as success, says the worker goes on, and wakes the agent under
+// the default notify settings and under onFailure-only wake.
+test('a Taskfleet wait check-in or context-size notice wakes and says the worker goes on', async t => {
+  const run = '01m531x6y92ggdqcmb1exzmn10';
+  for (const [exitCode, outcome, notify] of [
+    [4, 'check-in', undefined],
+    [5, 'context-size notice', undefined],
+    [4, 'check-in', { onSuccess: 'ignore', onFailure: 'turn' }],
+    [5, 'context-size notice', { onSuccess: 'ignore', onFailure: 'turn' }],
+  ]) {
+    const f = await fixture(t);
+    const pi = await launch(t, f, { processes: true });
+    const release = join(f.root, `release-${exitCode}`);
+    const args = { action: 'start', name: 'odota', command: `for i in $(seq 1 250); do [ -e '${release}' ] && break; sleep 0.02; done; : taskfleet run wait ${run} --output json; exit ${exitCode}` };
+    if (notify) args.notify = notify;
+    f.provider.queue.push({ calls: [{ name: 'process', args }] }, { text: 'Waiting.' });
+    const settled = pi.settledCount();
+    assert.equal((await pi.rpc({ type: 'prompt', message: 'Wait for the synthetic worker.' })).success, true);
+    await pi.waitSettled(settled);
+    const beforeWake = pi.settledCount();
+    f.provider.queue.push({ text: 'Noted.' });
+    await writeFile(release, 'go');
+    const wakeRequest = () => f.provider.requests.find(r => JSON.stringify(r.messages).includes('worker goes on'));
+    await pi.until(() => wakeRequest() !== undefined, 'wake after the wait notice');
+    const text = JSON.stringify(wakeRequest().messages);
+    assert.ok(text.includes(`returned a Taskfleet ${outcome}`), text);
+    assert.ok(text.includes('the worker goes on.'), text);
+    assert.ok(!text.includes('failed with exit code'), text);
+    const note = branchOf(f, pi.sessionId).findLast(e => e.customType === 'ad-process:notification');
+    assert.equal(note?.details?.kind, 'success');
+    assert.equal(note?.details?.attention, 'turn');
+    assert.ok(note?.details?.summary?.includes(`returned a Taskfleet ${outcome}`), note?.details?.summary);
+    assert.ok(note?.details?.summary?.endsWith('the worker goes on.'), note?.details?.summary);
+    await pi.waitSettled(beforeWake);
+  }
 });
 
 test('Pi 1.9 ends a solitary shared no_reply call without another request', async t => {

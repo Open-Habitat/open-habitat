@@ -173,15 +173,18 @@ clean gate.
 
 ## Carried patches
 
-`core-runtime-build.py` patches pi-claude-bridge at build time
-(`runtime/core/bridge-patch.json`) so Claude Code may run its WebSearch and
-WebFetch on the provider path, except in a query that starts in a turn whose
-Habitat turn mode is not all tools: those tools run outside Pi's `tool_call`,
-where the turn mode cannot block them. Every
-bridge version bump re-applies it, and the build fails unless it applies
-exactly once, so a moved line stops the build instead of shipping without web
-search. Once upstream releases its `provider.builtinTools` setting, the web-tools
-hunk gives way to that setting. The setting lives in the person's own
+`core-runtime-build.py` patches pi-claude-bridge and the bundled process
+extension at build time (`runtime/core/bridge-patch.json`). The bridge patches
+let Claude Code run its WebSearch and WebFetch on the provider path, except in
+a query that starts in a turn whose Habitat turn mode is not all tools: those
+tools run outside Pi's `tool_call`, where the turn mode cannot block them. The
+process extension patches make a Taskfleet `run wait` that exits 4 (check-in)
+or 5 (context-size) a success notice that says the worker goes on, still waking
+the agent under the default and an `onFailure`-only wake rule. Every dependency
+version bump re-applies them, and the build fails unless each applies exactly
+once, so a moved line stops the build instead of shipping unpatched. Once
+upstream releases its `provider.builtinTools` setting, the web-tools hunk
+gives way to that setting. The setting lives in the person's own
 `claude-bridge.json`, which the product does not write today, so that change
 also decides how the runtime supplies it.
 

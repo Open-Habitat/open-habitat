@@ -32,8 +32,9 @@ def digest(p):
 # has no option for it; elidickinson/pi-claude-bridge#261 proposes
 # `provider.builtinTools`. They run outside Pi's tool dispatch, so Habitat's
 # turn mode (process-extension.mjs, ADR 0038) turns them off for a query that
-# starts in a turn without all its tools. The patch (bridge-patch.json, which
-# the companion's device test applies too) must apply exactly once, so a pin
+# starts in a turn without all its tools. The carried patches (bridge-patch.json,
+# which the companion's device test applies too) also cover the bundled process
+# extension's Taskfleet wait notices. Each must apply exactly once, so a pin
 # bump that moves the code fails the build instead of shipping unpatched.
 def patch_bridge(modules, inputs):
     for patch in json.loads((inputs / 'bridge-patch.json').read_text()):

@@ -43,5 +43,25 @@
     "path": "pi-claude-bridge/src/models.ts",
     "old": "\tif (MEASURED_ONE_M.has(modelId)) {",
     "new": "\t// These versions have 1M by default in Claude Code; the bare ID is sufficient.\n\tif (HABITAT_MODELS.some(m => m.id === modelId)) {\n\t\treturn { cliModelId: modelId, contextWindow: ONE_M_CONTEXT };\n\t}\n\tif (MEASURED_ONE_M.has(modelId)) {"
+  },
+  {
+    "path": "@aliou/pi-processes/extensions/processes/notifications/classify.ts",
+    "old": "export function classifyProcessEnd(info: ProcessInfo): ProcessNotificationKind {\n  if (info.status === \"killed\") return \"killed\";\n  if (info.success === true) return \"success\";\n",
+    "new": "// A Taskfleet `run wait` returns 4 on a check-in and 5 on an unreported\n// context-size notice while the worker goes on; neither is a crash.\nexport function isTaskfleetWaitNotice(info: ProcessInfo): boolean {\n  return (info.exitCode === 4 || info.exitCode === 5) &&\n    /(?:^|\\s)(?:\\S*\\/)?taskfleet\\s+run\\s+wait(?:\\s|$)/.test(info.command ?? \"\");\n}\n\nexport function classifyProcessEnd(info: ProcessInfo): ProcessNotificationKind {\n  if (info.status === \"killed\") return \"killed\";\n  if (info.success === true) return \"success\";\n  if (isTaskfleetWaitNotice(info)) return \"success\";\n"
+  },
+  {
+    "path": "@aliou/pi-processes/extensions/processes/notifications/service.ts",
+    "old": "import { classifyProcessEnd } from \"./classify\";",
+    "new": "import { classifyProcessEnd, isTaskfleetWaitNotice } from \"./classify\";"
+  },
+  {
+    "path": "@aliou/pi-processes/extensions/processes/notifications/service.ts",
+    "old": "    const config = registry.get(info.id);\n    const attention = resolveAttention(kind, config);\n",
+    "new": "    const config = registry.get(info.id);\n    // A wait notice is not a failure, but a caller that only wakes on failure\n    // asked to be woken when its wait ends too.\n    const attention = isTaskfleetWaitNotice(info) && config?.onFailure === \"turn\"\n      ? \"turn\"\n      : resolveAttention(kind, config);\n"
+  },
+  {
+    "path": "@aliou/pi-processes/extensions/processes/notifications/service.ts",
+    "old": "    let summary: string;\n    if (kind === \"success\") {\n      summary =\n        elapsed !== null\n          ? `Process \"${info.name}\" succeeded after ${elapsed}s.`\n          : `Process \"${info.name}\" succeeded.`;\n",
+    "new": "    let summary: string;\n    if (isTaskfleetWaitNotice(info)) {\n      const what = info.exitCode === 5 ? \"context-size notice\" : \"check-in\";\n      summary =\n        elapsed !== null\n          ? `Process \"${info.name}\" returned a Taskfleet ${what} after ${elapsed}s; the worker goes on.`\n          : `Process \"${info.name}\" returned a Taskfleet ${what}; the worker goes on.`;\n    } else if (kind === \"success\") {\n      summary =\n        elapsed !== null\n          ? `Process \"${info.name}\" succeeded after ${elapsed}s.`\n          : `Process \"${info.name}\" succeeded.`;\n"
   }
 ]
