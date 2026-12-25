@@ -5,6 +5,7 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -15,23 +16,10 @@ import (
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
-func enableWorkerChain(t *testing.T, home string) {
-	t.Helper()
-	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{WorkerChainFeature: true}}); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestSpinoffStateHandedOverAndUnknown(t *testing.T) {
 	handed := nativeSpinoff{Status: "handed-over"}
 	if got := spinoffState(handed); got != "handed_over" {
 		t.Fatalf("handed-over state = %q", got)
-	}
-	if got := spinoffStateFor(false, handed); got != "unknown" {
-		t.Fatalf("handed-over with the feature off = %q", got)
-	}
-	if got := spinoffStateFor(true, handed); got != "handed_over" {
-		t.Fatalf("handed-over with the feature on = %q", got)
 	}
 	if got := spinoffState(nativeSpinoff{Status: "future-word"}); got != "unknown" {
 		t.Fatalf("unknown status word = %q", got)
@@ -69,7 +57,6 @@ func TestSpinoffChainsFollowLinksToTheActiveWorker(t *testing.T) {
 
 func TestWorkingSpinoffsCountsAChainOnceAndHandedOverAsWaiting(t *testing.T) {
 	home := t.TempDir()
-	enableWorkerChain(t, home)
 	file, err := os.Open(home)
 	if err != nil {
 		t.Fatal(err)
@@ -98,36 +85,22 @@ func TestWorkingSpinoffsCountsAChainOnceAndHandedOverAsWaiting(t *testing.T) {
 	if working, idle := workingSpinoffs(file, os.Getuid(), waiting, time.Now()); working != 0 || idle != 1 {
 		t.Fatalf("waiting handover working=%d idle=%d", working, idle)
 	}
-	// With the experiment off it reads exactly as before this status existed.
-	offHome := t.TempDir()
-	offFile, err := os.Open(offHome)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer offFile.Close()
-	if working, idle := workingSpinoffs(offFile, os.Getuid(), waiting, time.Now()); working != 0 || idle != 0 {
-		t.Fatalf("off handover working=%d idle=%d", working, idle)
-	}
 }
 
 func TestWorkerFailedUnseenIgnoresACrashedMiddleWhenSuccessorWorks(t *testing.T) {
 	home := t.TempDir()
-	enableWorkerChain(t, home)
-	off := t.TempDir()
 	path := filepath.Join(home, "session.jsonl")
 	body := []byte(`{"type":"session","version":3,"id":"22222222-2222-4222-8222-222222222222","cwd":"/invented/repo"}` + "\n" + `{"type":"message","id":"m1","parentId":null,"timestamp":"2026-12-25T00:00:00Z","message":{"role":"assistant","content":[{"type":"text","text":"old work"}]}}` + "\n")
 	if err := os.WriteFile(path, body, 0600); err != nil {
 		t.Fatal(err)
 	}
 	parent := nativeSession{id: spinoffParent, cwd: "/invented/repo", path: path, state: "readable"}
-	for _, root := range []string{home, off} {
-		dir := filepath.Join(root, ".taskfleet", "runs", "01m521vczarx5bkx086n64t1t2")
-		if err := os.MkdirAll(dir, 0700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(`{"status":"failed","updated_at":"2026-12-25T01:00:00Z"}`), 0600); err != nil {
-			t.Fatal(err)
-		}
+	dir := filepath.Join(home, ".taskfleet", "runs", "01m521vczarx5bkx086n64t1t2")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(`{"status":"failed","updated_at":"2026-12-25T01:00:00Z"}`), 0600); err != nil {
+		t.Fatal(err)
 	}
 	owned := []nativeSpinoff{
 		{ID: "01m521vczarx5bkx086n64t1t2", Kind: "spinoff", Status: "failed", SourceRepo: "/invented/repo", SuccessorRunID: "01m521vczarx5bkx086n64t1t3", Manifest: struct {
@@ -144,9 +117,6 @@ func TestWorkerFailedUnseenIgnoresACrashedMiddleWhenSuccessorWorks(t *testing.T)
 	}
 	if workerFailedUnseen(context.Background(), home, os.Getuid(), owned, parent) {
 		t.Fatal("a crashed middle worker alarmed while its successor worked")
-	}
-	if !workerFailedUnseen(context.Background(), off, os.Getuid(), owned, parent) {
-		t.Fatal("the feature off did not keep the old failed-worker rule")
 	}
 }
 
@@ -173,7 +143,6 @@ func chainTaskfleetScript(t *testing.T, home string, listJSON string, shows map[
 
 func TestSpinoffsAPIReturnsOneChainsWorkersAndHandoffMessages(t *testing.T) {
 	home := t.TempDir()
-	enableWorkerChain(t, home)
 	const a, b = "01m521vczarx5bkx086n64t1t2", "01m521vczarx5bkx086n64t1t3"
 	creator := map[string]string{"harness": "pi", "session_id": spinoffParent}
 	listRows := []map[string]any{
@@ -221,17 +190,6 @@ func TestSpinoffsAPIReturnsOneChainsWorkersAndHandoffMessages(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), b) || !strings.Contains(w.Body.String(), "MESSAGE-FROM-ONE") {
 		t.Fatalf("selected chain: %d %s", w.Code, w.Body.String())
 	}
-	// With the experiment off the added fields are absent and the new
-	// status reads as the unknown state it did before.
-	off := t.TempDir()
-	chainTaskfleetScript(t, off, string(list), shows)
-	t.Setenv("PATH", filepath.Dir(filepath.Join(off, ".local", "bin", "taskfleet")))
-	cfg.Home = off
-	w = httptest.NewRecorder()
-	serveSpinoffs(w, httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:"+spinoffParent+"/spinoffs", nil), cfg, []nativeSession{parent})
-	if w.Code != 200 || strings.Contains(w.Body.String(), "predecessor_run_id") || strings.Contains(w.Body.String(), "handoff_message") || !strings.Contains(w.Body.String(), `"state":"unknown"`) {
-		t.Fatalf("feature off reply: %d %s", w.Code, w.Body.String())
-	}
 }
 
 func TestHandoffAndTakeoverCarryTheWholeChain(t *testing.T) {
@@ -244,7 +202,6 @@ func TestHandoffAndTakeoverCarryTheWholeChain(t *testing.T) {
 	}
 	list, _ := json.Marshal(map[string]any{"schema_version": 1, "data": map[string]any{"runs": rows}})
 	home := t.TempDir()
-	enableWorkerChain(t, home)
 	chainTaskfleetScript(t, home, string(list), nil)
 	t.Setenv("PATH", filepath.Dir(filepath.Join(home, ".local", "bin", "taskfleet")))
 	link := handoffLink{From: spinoffParent, To: "33333333-3333-4333-8333-333333333333"}
@@ -270,7 +227,6 @@ func TestHandoffAndTakeoverCarryTheWholeChain(t *testing.T) {
 
 func TestRunTakeoverTakesTheChain(t *testing.T) {
 	c, home := takeoverFixture(t)
-	enableWorkerChain(t, home)
 	const a, b, cID = "01m521vczarx5bkx086n64t1t2", "01m521vczarx5bkx086n64t1t3", "01m521vczarx5bkx086n64t1t4"
 	creator := map[string]string{"harness": "pi", "session_id": takeoverOld}
 	run := func(id, title, status string, extra map[string]any) map[string]any {
@@ -310,37 +266,28 @@ func TestWorkspaceOwnerTreatsChainMembersAsWaiting(t *testing.T) {
 	const a, b = "01m521vczarx5bkx086n64t1t2", "01m521vczarx5bkx086n64t1t3"
 	handed := nativeSpinoff{ID: a, Title: "Chain", Status: "handed-over", SuccessorRunID: b}
 	successor := nativeSpinoff{ID: b, Title: "Chain", Status: "running", PredecessorRunID: a}
-	if owner := runOwnerChain(handed, nil, true, true); owner.Role != "worker" || owner.State != "waiting" {
+	if owner := runOwner(handed, nil, true); owner.Role != "worker" || owner.State != "waiting" {
 		t.Fatalf("predecessor owner %+v", owner)
 	}
-	if owner := runOwnerChain(successor, nil, true, false); owner.Role != "worker" || owner.State != "working" {
+	if owner := runOwner(successor, nil, false); owner.Role != "worker" || owner.State != "working" {
 		t.Fatalf("active owner %+v", owner)
 	}
-	waiting := runOwnerChain(handed, nil, true, false)
+	waiting := runOwner(handed, nil, false)
 	if waiting.Role != "worker" || waiting.State != "waiting" {
 		t.Fatalf("handed-over without successor owner %+v", waiting)
 	}
 }
 
-func TestWorkerChainGuideOnlyWithTheExperiment(t *testing.T) {
-	home := t.TempDir()
-	if strings.Contains(launchContext(home, "ws_0123456789"), "handed-over") {
-		t.Fatal("guide mentions handed-over with the experiment off")
-	}
-	enableWorkerChain(t, home)
-	guide := launchContext(home, "ws_0123456789")
+func TestHostGuideNamesHandedOverWorkers(t *testing.T) {
+	guide := launchContext(t.TempDir(), "ws_0123456789")
 	if !strings.Contains(guide, "handed-over") || !strings.Contains(guide, "taskfleet run create --continue-from <run-id>") || !strings.Contains(guide, "Taskfleet's own skill") {
 		t.Fatal("guide lacks the short handed-over guidance")
-	}
-	if strings.Contains(launchContext(home, ""), "handed-over") {
-		t.Fatal("auxiliary launch got worker chain guidance")
 	}
 }
 
 func TestRealTaskfleetChainRepliesDriveTheDaemon(t *testing.T) {
 	fixtures := filepath.Join("testdata", "worker-chain")
 	home := t.TempDir()
-	enableWorkerChain(t, home)
 	dir := filepath.Join(home, ".fixtures")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		t.Fatal(err)
@@ -424,7 +371,6 @@ esac
 func TestWorktreeRunsShowsChainMembersWithoutAlarm(t *testing.T) {
 	const a, b = "01m521vczarx5bkx086n64t1t2", "01m521vczarx5bkx086n64t1t3"
 	home := t.TempDir()
-	enableWorkerChain(t, home)
 	creator := map[string]string{"harness": "pi", "session_id": spinoffParent}
 	rows := []map[string]any{
 		{"run_id": a, "kind": "spinoff", "title": "Chain job", "status": "handed-over", "created_at": "2026-12-25T01:00:00Z", "source_repo": "/invented/repo", "successor_run_id": b, "worktree_path": "/invented/worktrees/old", "created_by_session": creator, "node_transcripts": []any{}},
@@ -445,7 +391,6 @@ func TestWorktreeRunsShowsChainMembersWithoutAlarm(t *testing.T) {
 
 func TestProcessWaitDisplayReadsHandedOverAsWaiting(t *testing.T) {
 	home := t.TempDir()
-	enableWorkerChain(t, home)
 	show, err := os.ReadFile(filepath.Join("testdata", "worker-chain", "show-1.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -464,26 +409,11 @@ func TestProcessWaitDisplayReadsHandedOverAsWaiting(t *testing.T) {
 	if !ok || got.State != "handed_over" || got.Status != "handed-over" || got.SuccessorRunID != "01k00000000000000000000102" {
 		t.Fatalf("process wait display: ok=%v %+v", ok, got)
 	}
-	// With the experiment off, the status is accepted but the state is the
-	// unknown one it used to be, and the chain fields are absent.
-	off := t.TempDir()
-	bin2 := filepath.Join(off, ".local", "bin", "taskfleet")
-	if err := os.MkdirAll(filepath.Dir(bin2), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(bin2, []byte(script), 0700); err != nil {
-		t.Fatal(err)
-	}
-	got, _, ok = showProcessSpinoff(context.Background(), bin2, off, []string{"PATH=/usr/bin:/bin"}, id, parent)
-	if !ok || got.State != "unknown" || got.SuccessorRunID != "" {
-		t.Fatalf("process wait display off: ok=%v %+v", ok, got)
-	}
 }
 
 func TestProcessWaitDisplayFollowsTheChainToTheActiveWorker(t *testing.T) {
 	home := t.TempDir()
-	enableWorkerChain(t, home)
-	const a, b = "01k00000000000000000000102", "01k00000000000000000000103"
+	const a = "01k00000000000000000000102"
 	dir := filepath.Join(home, ".fixtures")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		t.Fatal(err)
@@ -512,11 +442,151 @@ esac
 		t.Fatal(err)
 	}
 	got, _, ok := showProcessSpinoff(context.Background(), bin, home, []string{"PATH=/usr/bin:/bin"}, a, nativeSession{id: spinoffParent})
-	if !ok || got.RunID != a || got.Status != "failed" || got.State != "working" || got.SuccessorRunID != "" || got.PredecessorRunID != "01k00000000000000000000102" && got.PredecessorRunID != "" {
+	if !ok || got.RunID != a || got.Status != "failed" || got.State != "working" || got.SuccessorRunID != "" || got.PredecessorRunID != a {
 		t.Fatalf("chain wait display: ok=%v %+v", ok, got)
 	}
-	if got.State != "working" || got.Title != "Fixture chain" {
+	if got.Title != "Fixture chain" {
 		t.Fatalf("active worker not used: %+v", got)
 	}
-	_ = b
+}
+
+func TestSpinoffsAPIStopsChainExpansionAtRowLimit(t *testing.T) {
+	home := t.TempDir()
+	creator := map[string]string{"harness": "pi", "session_id": spinoffParent}
+	pred := fmt.Sprintf("01m521vczarx5bkx086n64t%03d", 100)
+	active := fmt.Sprintf("01m521vczarx5bkx086n64t%03d", 101)
+	rows := []map[string]any{
+		{"run_id": pred, "kind": "spinoff", "title": "Long chain", "status": "done", "created_at": "2026-12-25T00:00:00Z", "source_repo": "/invented/repo", "successor_run_id": active, "created_by_session": creator, "node_transcripts": []any{}},
+		{"run_id": active, "kind": "spinoff", "title": "Long chain", "status": "running", "created_at": "2026-12-25T03:00:00Z", "source_repo": "/invented/repo", "predecessor_run_id": pred, "created_by_session": creator, "node_transcripts": []any{}},
+	}
+	for i := 0; i < 19; i++ {
+		id := fmt.Sprintf("01m521vczarx5bkx086n64t%03d", 102+i)
+		rows = append(rows, map[string]any{
+			"run_id": id, "kind": "spinoff", "title": fmt.Sprintf("Other %d", i), "status": "running",
+			"created_at": fmt.Sprintf("2026-12-25T02:%02d:00Z", i), "source_repo": "/invented/repo",
+			"created_by_session": creator, "node_transcripts": []any{},
+		})
+	}
+	list, _ := json.Marshal(map[string]any{"schema_version": 1, "data": map[string]any{"runs": rows}})
+	show, _ := json.Marshal(map[string]any{"schema_version": 1, "data": map[string]any{
+		"run_id": pred, "kind": "spinoff", "title": "Long chain", "status": "done", "landed": true,
+		"created_at": "2026-12-25T00:00:00Z", "source_repo": "/invented/repo", "successor_run_id": active,
+		"created_by_session": creator, "preserved_work": []any{}, "node_transcripts": []any{},
+	}})
+	chainTaskfleetScript(t, home, string(list), map[string]string{pred: string(show)})
+	t.Setenv("PATH", filepath.Dir(filepath.Join(home, ".local", "bin", "taskfleet")))
+	cfg := transport.Config{Home: home, UID: os.Getuid(), Provider: "github", Subject: "42"}
+	parent := nativeSession{id: spinoffParent, cwd: "/invented/repo", state: "readable"}
+	w := httptest.NewRecorder()
+	serveSpinoffs(w, httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:"+spinoffParent+"/spinoffs", nil), cfg, []nativeSession{parent})
+	if w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body.String())
+	}
+	var reply struct {
+		Availability string           `json:"availability"`
+		Runs         []map[string]any `json:"runs"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &reply); err != nil || len(reply.Runs) != 20 || reply.Availability != "partial" {
+		t.Fatalf("row-limited chain reply: %+v %s", reply, w.Body.String())
+	}
+	for _, row := range reply.Runs {
+		if row["run_id"] == pred {
+			t.Fatalf("chain completion exceeded the row limit: %v", row)
+		}
+	}
+}
+
+func TestSpinoffsAPIDoesNotExpandALongChain(t *testing.T) {
+	home := t.TempDir()
+	creator := map[string]string{"harness": "pi", "session_id": spinoffParent}
+	ids := []string{
+		fmt.Sprintf("01m521vczarx5bkx086n64t%03d", 200),
+		fmt.Sprintf("01m521vczarx5bkx086n64t%03d", 201),
+		fmt.Sprintf("01m521vczarx5bkx086n64t%03d", 202),
+		fmt.Sprintf("01m521vczarx5bkx086n64t%03d", 203),
+	}
+	rows := []map[string]any{
+		{"run_id": ids[0], "kind": "spinoff", "title": "Long chain", "status": "done", "created_at": "2026-12-25T00:00:00Z", "source_repo": "/invented/repo", "successor_run_id": ids[1], "created_by_session": creator, "node_transcripts": []any{}},
+		{"run_id": ids[1], "kind": "spinoff", "title": "Long chain", "status": "running", "created_at": "2026-12-25T01:00:00Z", "source_repo": "/invented/repo", "predecessor_run_id": ids[0], "successor_run_id": ids[2], "created_by_session": creator, "node_transcripts": []any{}},
+		{"run_id": ids[2], "kind": "spinoff", "title": "Long chain", "status": "running", "created_at": "2026-12-25T02:00:00Z", "source_repo": "/invented/repo", "predecessor_run_id": ids[1], "successor_run_id": ids[3], "created_by_session": creator, "node_transcripts": []any{}},
+		{"run_id": ids[3], "kind": "spinoff", "title": "Long chain", "status": "running", "created_at": "2026-12-25T03:00:00Z", "source_repo": "/invented/repo", "predecessor_run_id": ids[2], "created_by_session": creator, "node_transcripts": []any{}},
+	}
+	list, _ := json.Marshal(map[string]any{"schema_version": 1, "data": map[string]any{"runs": rows}})
+	show, _ := json.Marshal(map[string]any{"schema_version": 1, "data": map[string]any{
+		"run_id": ids[0], "kind": "spinoff", "title": "Long chain", "status": "done", "landed": true,
+		"created_at": "2026-12-25T00:00:00Z", "source_repo": "/invented/repo", "successor_run_id": ids[1],
+		"created_by_session": creator, "preserved_work": []any{}, "node_transcripts": []any{},
+	}})
+	chainTaskfleetScript(t, home, string(list), map[string]string{ids[0]: string(show)})
+	t.Setenv("PATH", filepath.Dir(filepath.Join(home, ".local", "bin", "taskfleet")))
+	cfg := transport.Config{Home: home, UID: os.Getuid(), Provider: "github", Subject: "42"}
+	parent := nativeSession{id: spinoffParent, cwd: "/invented/repo", state: "readable"}
+	w := httptest.NewRecorder()
+	serveSpinoffs(w, httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:"+spinoffParent+"/spinoffs", nil), cfg, []nativeSession{parent})
+	if w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body.String())
+	}
+	var reply struct {
+		Availability string           `json:"availability"`
+		Runs         []map[string]any `json:"runs"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &reply); err != nil || len(reply.Runs) != 3 || reply.Availability != "partial" {
+		t.Fatalf("long chain reply: %+v %s", reply, w.Body.String())
+	}
+	for _, row := range reply.Runs {
+		if row["run_id"] == ids[0] {
+			t.Fatalf("long chain was expanded: %v", row)
+		}
+	}
+}
+
+func TestProcessWaitDisplayStopsAtLongChain(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, ".fixtures")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	ids := []string{
+		fmt.Sprintf("01m521vczarx5bkx086n64t%03d", 300),
+		fmt.Sprintf("01m521vczarx5bkx086n64t%03d", 301),
+		fmt.Sprintf("01m521vczarx5bkx086n64t%03d", 302),
+		fmt.Sprintf("01m521vczarx5bkx086n64t%03d", 303),
+	}
+	titles := []string{"Run one", "Run two", "Run three", "Run four"}
+	statuses := []string{"failed", "failed", "running", "done"}
+	creator := map[string]string{"harness": "pi", "session_id": spinoffParent}
+	for i, id := range ids {
+		data := map[string]any{
+			"run_id": id, "kind": "spinoff", "title": titles[i], "status": statuses[i],
+			"created_at": fmt.Sprintf("2026-12-25T0%d:00:00Z", i+1), "source_repo": "/invented/repo",
+			"created_by_session": creator, "node_transcripts": []any{},
+		}
+		if i > 0 {
+			data["predecessor_run_id"] = ids[i-1]
+		}
+		if i+1 < len(ids) {
+			data["successor_run_id"] = ids[i+1]
+		}
+		b, _ := json.Marshal(map[string]any{"schema_version": 1, "data": data})
+		if err := os.WriteFile(filepath.Join(dir, id+".json"), b, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bin := filepath.Join(home, ".local", "bin", "taskfleet")
+	if err := os.MkdirAll(filepath.Dir(bin), 0700); err != nil {
+		t.Fatal(err)
+	}
+	var script strings.Builder
+	script.WriteString("#!/bin/sh\ncase \"$3\" in\n")
+	for _, id := range ids {
+		fmt.Fprintf(&script, "%s) cat \"$HOME/.fixtures/%s.json\";;\n", id, id)
+	}
+	script.WriteString("*) exit 1;;\nesac\n")
+	if err := os.WriteFile(bin, []byte(script.String()), 0700); err != nil {
+		t.Fatal(err)
+	}
+	got, _, ok := showProcessSpinoff(context.Background(), bin, home, []string{"PATH=/usr/bin:/bin"}, ids[0], nativeSession{id: spinoffParent})
+	if !ok || got.RunID != ids[0] || got.Title != "Run three" || got.State != "working" {
+		t.Fatalf("long chain stop: ok=%v %+v", ok, got)
+	}
 }

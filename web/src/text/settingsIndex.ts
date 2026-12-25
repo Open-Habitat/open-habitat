@@ -421,10 +421,6 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Worktree cleanup rule",
         desc: "See worktree review dates and why checkouts stay.",
       },
-      "worker-chain-row": {
-        label: "Worker chain as one row",
-        desc: "Show a handed-over worker and its successor as one row.",
-      },
     },
   },
   palvelin: {

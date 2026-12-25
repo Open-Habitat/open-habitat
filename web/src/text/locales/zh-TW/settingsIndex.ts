@@ -398,10 +398,6 @@ export default settingsIndexLocale("zh-TW", {
         label: "工作樹清理規則",
         desc: "查看工作樹的檢查日期，以及工作副本為何保留。",
       },
-      "worker-chain-row": {
-        label: "工作代理鏈合併為一列",
-        desc: "將移交的工作代理及其後續工作代理顯示為一列。",
-      },
     },
   },
   palvelin: {

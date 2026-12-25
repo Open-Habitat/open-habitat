@@ -147,15 +147,6 @@ export default locale("zh-CN", experimentalFeaturesText, {
       needs: "不需要其他实验功能。关闭后会恢复当前的页眉，不会更改工作区设置。",
       caption: "图块和操作",
     },
-    "worker-chain-row": {
-      name: "工作智能体链合并为一行",
-      desc: "将移交的工作智能体及其后续工作智能体视为同一项工作，并说明当前轮到哪个工作智能体。",
-      where: "对话的“工作智能体”面板和工作智能体视图中。",
-      shows:
-        "一行如“第2个工作智能体”；打开后会列出各个工作智能体及其留下的消息。",
-      needs: "支持将工作移交给后续工作智能体的Taskfleet。",
-      caption: "第2个工作智能体",
-    },
     "conversation-handoff": {
       name: "对话接续",
       desc: "智能体可以在同一工作区的新对话中准备下一阶段的工作。由你决定是否打开。",

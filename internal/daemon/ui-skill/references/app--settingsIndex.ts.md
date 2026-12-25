@@ -12,6 +12,9 @@ import {
 } from "../text/settingsIndex";
 import { settingsSearchText } from "../text/settingsSearch";
 import type { ExperimentalFeatureId } from "./accountPreferences";
+import { wordHits as findWordHits, fold, unspaced } from "./searchText";
+
+export { fold };
 
 /** One setting row as the search knows it: its name, the words a person
  * might type for it, and a short description. This is a list of the rows'
@@ -873,12 +876,6 @@ export const settingsSections = [
         kw: ["worktree", "työkopio", "siivous", "cleanup", "review date"],
         desc: "Katso worktreiden tarkistuspäivät ja syyt, joiden vuoksi työkopio jää paikalleen.",
       },
-      {
-        id: "worker-chain-row",
-        label: "Worker-ketju yhtenä rivinä",
-        kw: ["worker", "ketju", "seuraaja", "handover", "successor", "chain"],
-        desc: "Näytä luovutettu worker ja sen seuraaja yhtenä rivinä.",
-      },
     ],
   },
   {
@@ -1320,38 +1317,14 @@ export function settingsRowWithin(id: string): string | undefined {
 
 // ---- Matching ----
 
-/** Lower case without accents, one character for one: "Ääni" → "aani".
- * Indices in the folded text are indices in the original. */
-export function fold(text: string) {
-  return [...text]
-    .map(
-      (c) =>
-        c
-          .toLowerCase()
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")[0] || " ",
-    )
-    .join("");
-}
 const terms = (query: string) => fold(query).split(/\s+/).filter(Boolean);
-
-/** Scripts written without spaces between words, where a word can start
- * anywhere and two characters already make a word. */
-const unspaced =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
 
 /** Where `term` (folded) starts in `text`. A short term must begin a word;
  * from four letters it may sit inside one, because Finnish compounds
  * ("Oletusmalli", "Saneluavain") hide the word a person types. A term in an
  * unspaced script ("模型") may sit anywhere. */
 function wordHits(text: string, term: string) {
-  const folded = fold(text);
-  const anywhere = term.length >= 4 || unspaced.test(term);
-  const out: number[] = [];
-  for (let i = folded.indexOf(term); i >= 0; i = folded.indexOf(term, i + 1))
-    if (anywhere || i === 0 || /[^\p{L}\p{N}]/u.test(folded[i - 1]))
-      out.push(i);
-  return out;
+  return findWordHits(text, term, 4);
 }
 
 export type SettingsHit = {

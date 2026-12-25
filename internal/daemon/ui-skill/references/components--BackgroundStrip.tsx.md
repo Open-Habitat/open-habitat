@@ -759,7 +759,9 @@ export function BackgroundStrip({
                 {chainSize > 1 ? (
                   <span className="ah-bg-task">
                     {factSeparator()}
-                    {textNow(spinoffStateText).workerOrdinal(i.workerIndex ?? 1)}
+                    {textNow(spinoffStateText).workerOrdinal(
+                      i.workerIndex ?? 1,
+                    )}
                   </span>
                 ) : null}
               </span>
@@ -1337,9 +1339,7 @@ export function stateWord(i: SpinoffItem): {
   const kept = r.preserved ? txt.kept : "";
   if (r.state === "handed_over") {
     const state = textNow(spinoffStateText);
-    const word = r.successor_run_id
-      ? state.handedOver
-      : state.waitingSuccessor;
+    const word = r.successor_run_id ? state.handedOver : state.waitingSuccessor;
     return i.waited
       ? { text: txt.waitedWith(word), tone: "wait" }
       : { text: word, tone: "muted" };

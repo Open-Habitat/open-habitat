@@ -250,16 +250,6 @@ func spinoffState(r nativeSpinoff) string {
 	return "unknown"
 }
 
-// spinoffStateFor keeps the feature off showing exactly what it did before a
-// handed-over status existed. The old switch did not know the word.
-func spinoffStateFor(chain bool, r nativeSpinoff) string {
-	state := spinoffState(r)
-	if state == "handed_over" && !chain {
-		return "unknown"
-	}
-	return state
-}
-
 // A run belongs to the conversation responsible for it: the one that took
 // it over (agent run update), else the Pi conversation that created it.
 // Attribution is independent of the target repository. The inventory is
@@ -411,7 +401,6 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 	}
 	ctx, cancel := context.WithTimeout(req.Context(), 5*time.Second)
 	defer cancel()
-	chainEnabled := workerChainOn(cfg.Home)
 	rows := []spinoffRow{}
 	var modelRefusals []workerRunRefusals
 	var handledFailures []spinoffRow
@@ -451,7 +440,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 		// older binary's un-attributable inventory as proof that no children exist.
 		sort.Slice(runs, func(i, j int) bool { return runs[i].CreatedAt > runs[j].CreatedAt })
 		const rowLimit = 20
-		if chainEnabled && runID != "" {
+		if runID != "" {
 			if selected, ok := spinoffChainFor(runs, runID); ok {
 				selectedChain = map[string]bool{}
 				for _, member := range selected.Members {
@@ -482,21 +471,16 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 			if !belongsSpinoff(r, *parent) {
 				continue
 			}
-			if runID != "" && !(chainEnabled && selectedChain != nil && selectedChain[r.ID]) && r.ID != runID {
+			if runID != "" && !(selectedChain != nil && selectedChain[r.ID]) && r.ID != runID {
 				continue
 			}
 			if len(rows) >= rowLimit {
 				availability = "partial"
 				break
 			}
-			row := spinoffRow{ID: r.ID, Title: prefixBytes(r.Title, 200), CreatedAt: nativeTimestamp(r.CreatedAt), State: "unknown", Harness: workerHarness(r.Harness), AwaitingInput: r.AwaitingInput, OtherRepo: otherRepository(r.SourceRepo, parent.cwd), Resident: residentRow(r), Model: workerLaunchedModel(r.Model)}
-			if chainEnabled {
-				row.Status = r.Status
-				row.PredecessorID = r.PredecessorRunID
-				row.SuccessorID = r.SuccessorRunID
-			}
+			row := spinoffRow{ID: r.ID, Title: prefixBytes(r.Title, 200), CreatedAt: nativeTimestamp(r.CreatedAt), State: "unknown", Harness: workerHarness(r.Harness), AwaitingInput: r.AwaitingInput, OtherRepo: otherRepository(r.SourceRepo, parent.cwd), Resident: residentRow(r), Model: workerLaunchedModel(r.Model), Status: r.Status, PredecessorID: r.PredecessorRunID, SuccessorID: r.SuccessorRunID}
 			if runID == "" && spinoffFromList(r) {
-				row.State, row.AwaitingInput = liveWorkerStateFor(home, cfg.UID, r, now, chainEnabled)
+				row.State, row.AwaitingInput = liveWorkerState(home, cfg.UID, r, now)
 				row.SourceBranch = prefixBytes(r.SourceBranch, 200)
 				live = append(live, len(rows))
 				rows = append(rows, row)
@@ -539,7 +523,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 					}
 					continue
 				}
-				row.State, row.AwaitingInput = liveWorkerStateFor(home, cfg.UID, detail, now, chainEnabled)
+				row.State, row.AwaitingInput = liveWorkerState(home, cfg.UID, detail, now)
 				row.Resident = residentRow(detail)
 				row.Model = workerLaunchedModel(detail.Manifest.Model)
 				row.Harness = workerHarness(detail.Harness)
@@ -547,13 +531,11 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 				row.Worktree = prefixBytes(detail.WorktreePath, 1024)
 				row.Profile = prefixBytes(detail.Manifest.Selection.Profile, 64)
 				row.OtherRepo = otherRepository(detail.SourceRepo, parent.cwd)
-				if chainEnabled {
-					row.Status = detail.Status
-					row.PredecessorID = detail.PredecessorRunID
-					row.SuccessorID = detail.SuccessorRunID
-					row.LandedMethod = detail.LandedMethod
-					row.Handoff = prefixBytes(detail.Report.HandoffMessage, 16000)
-				}
+				row.Status = detail.Status
+				row.PredecessorID = detail.PredecessorRunID
+				row.SuccessorID = detail.SuccessorRunID
+				row.LandedMethod = detail.LandedMethod
+				row.Handoff = prefixBytes(detail.Report.HandoffMessage, 16000)
 				// Taskfleet records no end time; an ended run's manifest was
 				// last written when it ended.
 				if s := detail.Status; s == "done" || s == "failed" || s == "cancelled" || s == "handed-over" {
@@ -577,12 +559,9 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 					}
 					continue
 				}
-				if chainEnabled {
-					row.Summary = prefixBytes(workerReportSummary(detail), 16000)
-				}
-				selected := runID == r.ID || chainEnabled && runID != "" && selectedActive == r.ID
+				row.Summary = prefixBytes(workerReportSummary(detail), 16000)
+				selected := runID == r.ID || runID != "" && selectedActive == r.ID
 				if selected {
-					row.Summary = prefixBytes(workerReportSummary(detail), 16000)
 					discovery := Discover(cfg)
 					if token := workerTerminal(detail); token != "" {
 						if space := workerTerminalWorkspaceIn(cfg, discovery, detail.WorktreePath); space != "" {
@@ -605,11 +584,12 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 
 			rows = append(rows, row)
 		}
-		if chainEnabled {
+		{
 			// One chain is one row in the panel, but opening it lists every
 			// worker and the message it left. Keep every member of a visible
 			// chain in the read even when the old list would have folded it
-			// away as ended work.
+			// away as ended work. A chain longer than chainLimit is rare and
+			// is not expanded here; the row limit still bounds the read.
 			present := map[string]bool{}
 			for _, row := range rows {
 				present[row.ID] = true
@@ -618,19 +598,28 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 				present[row.ID] = true
 			}
 			for _, group := range spinoffChains(runs) {
-				visible := false
+				visible, missing := false, false
 				for _, member := range group.Members {
 					if present[member.ID] {
 						visible = true
-						break
+					} else if belongsSpinoff(member, *parent) {
+						missing = true
 					}
 				}
 				if !visible {
 					continue
 				}
+				if missing && len(group.Members) > chainLimit {
+					availability = "partial"
+					continue
+				}
 				for _, member := range group.Members {
 					if present[member.ID] || !belongsSpinoff(member, *parent) {
 						continue
+					}
+					if len(rows) >= rowLimit {
+						availability = "partial"
+						break
 					}
 					observed, found := details[member.ID]
 					if !found && !spinoffFromList(member) && ctx.Err() == nil {
@@ -654,7 +643,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 							Preserved:    kept, Branch: prefixBytes(branch, 300),
 							Summary: prefixBytes(workerReportSummary(detail), 16000),
 						}
-						row.State, row.AwaitingInput = liveWorkerStateFor(home, cfg.UID, detail, now, true)
+						row.State, row.AwaitingInput = liveWorkerState(home, cfg.UID, detail, now)
 						if s := detail.Status; s == "done" || s == "failed" || s == "cancelled" || s == "handed-over" {
 							row.EndedAt = nativeTimestamp(detail.Manifest.UpdatedAt)
 						}
@@ -676,7 +665,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 							PredecessorID: member.PredecessorRunID, SuccessorID: member.SuccessorRunID,
 							SourceBranch: prefixBytes(member.SourceBranch, 200),
 						}
-						row.State, row.AwaitingInput = liveWorkerStateFor(home, cfg.UID, member, now, true)
+						row.State, row.AwaitingInput = liveWorkerState(home, cfg.UID, member, now)
 						rows = append(rows, row)
 						present[member.ID] = true
 						continue
@@ -976,23 +965,12 @@ func groupAdoptableRuns(runs []nativeSpinoff) map[string][]nativeSpinoff {
 }
 
 // workingSpinoffs counts already attributed runs at work and those whose Pi
-// waits at its prompt, even after a daemon restart. With the chain experiment
-// on, a chain is one piece of work and only its active worker counts.
+// waits at its prompt, even after a daemon restart. A chain is one piece of
+// work and only its active worker counts.
 func workingSpinoffs(home *os.File, uid int, owned []nativeSpinoff, now time.Time) (working, idle int) {
-	chain := false
-	if home != nil {
-		chain = workerChainOn(home.Name())
-	}
-	considered := owned
-	if chain {
-		chains := spinoffChains(owned)
-		considered = make([]nativeSpinoff, 0, len(chains))
-		for _, c := range chains {
-			considered = append(considered, c.Active)
-		}
-	}
+	considered := activeSpinoffs(owned)
 	for _, r := range considered {
-		state, _ := liveWorkerStateFor(home, uid, r, now, chain)
+		state, _ := liveWorkerState(home, uid, r, now)
 		// A worker asking its parent still has its work under way: the
 		// conversation's agent owes it an answer, so it is not at rest.
 		if state == "waiting_parent" && askingParent(r) {
@@ -1028,17 +1006,8 @@ func workerFailedUnseen(ctx context.Context, home string, uid int, owned []nativ
 	}
 	var dir *os.File
 	routed := selectedTaskfleet() != ""
-	chain := workerChainOn(home)
-	considered := owned
-	if chain {
-		chains := spinoffChains(owned)
-		considered = make([]nativeSpinoff, 0, len(chains))
-		for _, c := range chains {
-			considered = append(considered, c.Active)
-		}
-	}
-	for _, r := range considered {
-		if spinoffStateFor(chain, r) != "failed" {
+	for _, r := range activeSpinoffs(owned) {
+		if spinoffState(r) != "failed" {
 			continue
 		}
 		if routed {

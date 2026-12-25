@@ -155,21 +155,17 @@ func showProcessSpinoff(ctx context.Context, binary, home string, env []string, 
 	default:
 		return processSpinoff{}, false, false
 	}
-	chain := workerChainOn(home)
 	active := d
-	if chain {
-		// A chain's row shows its active worker's state. Follow the one
-		// successor Taskfleet records, bounded so a malformed link cannot
-		// make a page read unbounded.
-		seen := map[string]bool{d.ID: true}
-		for depth := 0; depth < 8 && taskfleetIDPattern.MatchString(active.SuccessorRunID) && !seen[active.SuccessorRunID]; depth++ {
-			next, ok := read(active.SuccessorRunID)
-			if !ok {
-				break
-			}
-			seen[next.ID] = true
-			active = next
+	// A chain's row shows its active worker's state. Follow the one successor
+	// Taskfleet records, bounded to a short chain and against malformed links.
+	seen := map[string]bool{d.ID: true}
+	for depth := 0; depth < chainLimit-1 && taskfleetIDPattern.MatchString(active.SuccessorRunID) && !seen[active.SuccessorRunID]; depth++ {
+		next, ok := read(active.SuccessorRunID)
+		if !ok {
+			break
 		}
+		seen[next.ID] = true
+		active = next
 	}
 	// worker_oid is pre-rebase, not a verified integrated commit.
 	var commit *string
@@ -177,7 +173,7 @@ func showProcessSpinoff(ctx context.Context, binary, home string, env []string, 
 	for _, p := range active.Preserved {
 		preserved = preserved || p.BranchPresent || p.WorktreePresent
 	}
-	state := spinoffStateFor(chain, active)
+	state := spinoffState(active)
 	if state == "failed" && !preserved && !failedWorkGone(active) {
 		state = "unknown"
 	}
@@ -185,10 +181,8 @@ func showProcessSpinoff(ctx context.Context, binary, home string, env []string, 
 	if resident := active.resident(); title == "" && resident != nil {
 		title = resident.Name
 	}
-	out := processSpinoff{state, preserved, id, prefixBytes(title, 200), d.Status, active.Landed, commit, "", "", ""}
-	if chain {
-		out.PredecessorRunID, out.SuccessorRunID, out.LandedMethod = active.PredecessorRunID, active.SuccessorRunID, active.LandedMethod
-	}
+	out := processSpinoff{state, preserved, id, prefixBytes(title, 200), d.Status, active.Landed, commit,
+		active.PredecessorRunID, active.SuccessorRunID, active.LandedMethod}
 	return out, settledSpinoff(d), true
 }
 

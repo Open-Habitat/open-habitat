@@ -4,14 +4,10 @@ package daemon
 
 import "sort"
 
-// WorkerChainFeature is the default-off experiment for showing a handed-over
-// worker and its successors as one piece of work. Off, every field Taskfleet
-// added for continuation is ignored and an unknown status word stays unknown.
-const WorkerChainFeature = "worker-chain-row"
-
-func workerChainOn(home string) bool {
-	return home != "" && experimentOn(home, WorkerChainFeature)
-}
+// chainLimit bounds how many workers a continuation chain follows. A chain
+// longer than three is rare; past this bound the daemon stops following and
+// completing it rather than spending a read deadline on serial run shows.
+const chainLimit = 3
 
 // spinoffChain is one continuation chain, oldest first. Active is the last
 // worker in the chain known to this inventory: its state, question, waits,

@@ -258,7 +258,10 @@ start or merge them. For work in another repository, create the run from that
 repository (for example `cd ~/src/api && taskfleet run create …`). It belongs
 to that repository's worktrees and also appears among this conversation's
 spinoffs, through the Pi creator-session attribution Habitat set for you;
-leave that as it is.
+leave that as it is. A Taskfleet worker can end with status `handed-over` when
+it hands its work to a successor; that is not a failure. If it has no
+successor, create one with `taskfleet run create --continue-from <run-id>`.
+Taskfleet's own skill has the exact use.
 
 Before creating a worker, run `open-habitat agent workspace list --json`.
 Match the target repository's checkout to its workspace row. From a linked
