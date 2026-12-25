@@ -19,39 +19,47 @@ const settled = (page: Page) =>
   );
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
+
+/** Opens the authored start page for the first new conversation in
+ * aurinkokello, with the requested theme applied. */
+async function openAuthoredStartPage(page: Page, width: number, theme: string) {
+  await page.setViewportSize({ width, height: 900 });
+  await page.request.get("/fixture/conversations-reset");
+  await page.request.get("/fixture/scenario?value=ready");
+  await page.goto("/workspaces");
+  await page.getByTestId("github-sign-in").click();
+  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
+  await page.evaluate((t) => {
+    document.documentElement.dataset.theme = t;
+  }, theme);
+  if (width === 390) await page.getByTestId("navigation-open").click();
+  const fileResponse = page.waitForResponse((r) =>
+    r.url().includes("/workspaces/start_page?"),
+  );
+  await page
+    .getByRole("navigation")
+    .getByTestId("workspace-start-aurinkokello")
+    .click();
+  // The authored page is also shown during creation. Wait for the durable
+  // conversation before testing focus: the handoff replaces the composer.
+  await expect(page).toHaveURL(/\?conversation=pi:/);
+  const field = page.getByTestId("message-input");
+  const resource = await fileResponse;
+  return { field, startURL: resource.url() };
+}
+
 for (const width of [1440, 390]) {
   for (const theme of ["light", "dark"]) {
-    test(`@lab @a11y authored start page and safe draft ${width} ${theme}`, async ({
+    test(`@lab @a11y authored start page reads its content and opens its goals ${width} ${theme}`, async ({
       page,
     }, testInfo) => {
-      await page.setViewportSize({ width, height: 900 });
-      await page.request.get("/fixture/conversations-reset");
-      await page.request.get("/fixture/scenario?value=ready");
-      await page.goto("/workspaces");
-      await page.getByTestId("github-sign-in").click();
-      await page
-        .getByRole("link")
-        .and(page.locator('a[href*="code=42"]'))
-        .click();
-      await page.evaluate((t) => {
-        document.documentElement.dataset.theme = t;
-      }, theme);
-      if (width === 390) await page.getByTestId("navigation-open").click();
-      const fileResponse = page.waitForResponse((r) =>
-        r.url().includes("/workspaces/start_page?"),
+      const { field: _field, startURL } = await openAuthoredStartPage(
+        page,
+        width,
+        theme,
       );
-      await page
-        .getByRole("navigation")
-        .getByTestId("workspace-start-aurinkokello")
-        .click();
-      // The authored page is also shown during creation. Wait for the durable
-      // conversation before testing focus: the handoff replaces the composer.
-      await expect(page).toHaveURL(/\?conversation=pi:/);
-      const field = page.getByTestId("message-input");
       // Compare the old combined endpoint with the file-only path on the same
       // synthetic host. These are observations, not a flaky speed threshold.
-      const resource = await fileResponse;
-      const startURL = resource.url();
       const timings: Record<string, number[]> = {};
       for (const [name, url] of [
         ["file_only", startURL],
@@ -91,6 +99,17 @@ for (const width of [1440, 390]) {
       await expect(
         page.getByTestId("start-page-body").locator("strong"),
       ).toHaveText("retkireittien suunnittelija");
+      await expect(page.getByTestId("start-page-title")).toBeInViewport();
+      const { snapshot } = await import("../lab/session.mjs");
+      await snapshot(page, testInfo.outputPath(`home-${width}-${theme}`), {
+        labOrigin,
+      });
+    });
+
+    test(`@lab @a11y safe draft goals keep their placeholders and selections ${width} ${theme}`, async ({
+      page,
+    }, testInfo) => {
+      const { field } = await openAuthoredStartPage(page, width, theme);
       const sent: string[] = [];
       page.on("request", (r) => {
         if (
@@ -99,11 +118,7 @@ for (const width of [1440, 390]) {
         )
           sent.push(r.url());
       });
-      await expect(page.getByTestId("start-page-title")).toBeInViewport();
       const { snapshot } = await import("../lab/session.mjs");
-      await snapshot(page, testInfo.outputPath(`home-${width}-${theme}`), {
-        labOrigin,
-      });
       await field.fill("Oma keskeneräinen ajatus.");
       // Choosing a goal is its Aloita (Jari 29.10.2026): no guide stops in
       // between, and the guide stays reachable beside the conversation.
@@ -132,9 +147,7 @@ for (const width of [1440, 390]) {
       await snapshot(
         page,
         testInfo.outputPath(`placeholder-${width}-${theme}`),
-        {
-          labOrigin,
-        },
+        { labOrigin },
       );
       await field.press("X");
       await expect(field).toHaveValue("Oma keskeneräinen ajatus.\n\nX");
@@ -193,6 +206,29 @@ for (const width of [1440, 390]) {
       await expect(field).toHaveValue(
         "Lue repon ohjeet ja kerro lyhyesti, mitä Aurinkopolku tekee. Näytä tärkeimmät hakemistot ja mistä testit ajetaan. Älä muuta tiedostoja.\n\n",
       );
+    });
+
+    test(`@lab @a11y missing and outdated start pages keep the draft and send skills natively ${width} ${theme}`, async ({
+      page,
+    }, testInfo) => {
+      const { field, startURL } = await openAuthoredStartPage(
+        page,
+        width,
+        theme,
+      );
+      const sent: string[] = [];
+      page.on("request", (r) => {
+        if (
+          r.method() === "POST" &&
+          /\/(send|steer|follow_up)$/.test(new URL(r.url()).pathname)
+        )
+          sent.push(r.url());
+      });
+      const { snapshot } = await import("../lab/session.mjs");
+      await page.getByTestId("starting-goal").nth(1).click();
+      await expect(field).toHaveValue(
+        "Lue repon ohjeet ja kerro lyhyesti, mitä Aurinkopolku tekee. Näytä tärkeimmät hakemistot ja mistä testit ajetaan. Älä muuta tiedostoja.\n\n",
+      );
       await page.goto("/workspaces");
       if (width === 390) await page.getByTestId("navigation-open").click();
       await page
@@ -239,9 +275,7 @@ for (const width of [1440, 390]) {
       await snapshot(
         page,
         testInfo.outputPath(`needs-update-${width}-${theme}`),
-        {
-          labOrigin,
-        },
+        { labOrigin },
       );
       expect(sent).toEqual([]);
       // A typed short skill crosses the real composer/actions/send boundary
