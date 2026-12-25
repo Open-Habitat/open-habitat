@@ -151,6 +151,24 @@ func undeliveredHandoffUnsent(answer handoffPendingAnswer) unsentMessage {
 	return unsentMessage{ID: answer.CommandID, Kind: "send", Text: text, At: stamp(time.Now()), QuestionReply: answer.Excerpt != "", Problem: unsentUndelivered}
 }
 
+// keepHandoffAnswersLocked writes held answers to the target conversation's
+// unsent store. Caller holds c.mu and c.home is set for a durable target.
+func (c *ConversationController) keepHandoffAnswersLocked(target *conversation, answers []handoffPendingAnswer) {
+	if target == nil {
+		return
+	}
+	for _, answer := range answers {
+		m := undeliveredHandoffUnsent(answer)
+		if c.keepUnsentLocked(target, m, nil) == nil {
+			if target.commands == nil {
+				target.commands = map[string]bool{}
+			}
+			target.commands[m.ID] = true
+			target.setReceipt(m.ID, "kept")
+		}
+	}
+}
+
 func (c *ConversationController) recordUndeliveredHandoffAnswer(answer handoffPendingAnswer, targets ...string) bool {
 	for _, id := range targets {
 		if id == "" {

@@ -110,3 +110,22 @@ func (c *ConversationController) recoverLateHandoff(to string) {
 		}
 	}
 }
+
+// flushLateAnswersOnExit returns answers parked on a late link to the source
+// when the successor's Pi exits without proving the opening, so they are not
+// left pending with no agent to receive them.
+func (c *ConversationController) flushLateAnswersOnExit(to string) {
+	c.mu.Lock()
+	entry := c.lateHandoffs[to]
+	if entry == nil {
+		c.mu.Unlock()
+		return
+	}
+	link := entry.link
+	answers := entry.pendingAnswers
+	delete(c.lateHandoffs, to)
+	c.mu.Unlock()
+	if len(answers) > 0 {
+		c.flushHandoffAnswers(&handoffAttempt{pendingAnswers: answers}, link.From, "", true)
+	}
+}

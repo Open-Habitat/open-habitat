@@ -569,16 +569,7 @@ func (c *ConversationController) shutdown() {
 			if target == nil {
 				target = s
 			}
-			for _, answer := range s.handoff.pendingAnswers {
-				m := undeliveredHandoffUnsent(answer)
-				if c.keepUnsentLocked(target, m, nil) == nil {
-					if target.commands == nil {
-						target.commands = map[string]bool{}
-					}
-					target.commands[m.ID] = true
-					target.setReceipt(m.ID, "kept")
-				}
-			}
+			c.keepHandoffAnswersLocked(target, s.handoff.pendingAnswers)
 			s.handoff.pendingAnswers = nil
 		}
 		// So is a queue that outlived a stopped turn: Pi keeps it for the
@@ -601,6 +592,13 @@ func (c *ConversationController) shutdown() {
 		}
 		c.uncertainPrompt(s)
 		list = append(list, s)
+	}
+	for _, entry := range c.lateHandoffs {
+		if len(entry.pendingAnswers) == 0 {
+			continue
+		}
+		c.keepHandoffAnswersLocked(c.sessions[entry.link.From], entry.pendingAnswers)
+		entry.pendingAnswers = nil
 	}
 	acp := make([]*acpSession, 0, c.acpRunning)
 	for _, s := range c.acpSessions {
@@ -1222,6 +1220,7 @@ func (c *ConversationController) watch(s *conversation) {
 	c.mu.Unlock()
 	_ = s.owner.release()
 	c.endUnsent(s.id, writes)
+	c.flushLateAnswersOnExit(s.id)
 }
 
 // uncertainPrompt resolves every still-pending command of the outstanding

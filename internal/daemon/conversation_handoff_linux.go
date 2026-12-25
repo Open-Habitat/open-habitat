@@ -1059,7 +1059,11 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 	// process that arrived meanwhile is asked about again and nothing is
 	// stopped.
 	out := stopProcessesForArchive(context.Background(), s.rpc, stopProcesses, true)
-	unclaimStopped := func() bool { return c.unclaimHandoff(ctx, link) }
+	unclaimStopped := func() bool {
+		rollbackCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		return c.unclaimHandoff(rollbackCtx, link)
+	}
 	switch out.kind {
 	case "refused":
 		if !unclaimStopped() {
@@ -1101,10 +1105,13 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		return
 	}
 	stopped := out.stopped
-	link.StoppedProcesses = stopped
 	if len(stopped) > 0 {
 		c.tellSourceStopped(s, key, stopped)
-		c.recordHandoffStopped(ctx, link)
+		withStopped := link
+		withStopped.StoppedProcesses = stopped
+		if c.recordHandoffStopped(ctx, withStopped) {
+			link = withStopped
+		}
 	}
 	sent = true
 	var outcome struct {
@@ -1118,7 +1125,7 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 	if err == nil && !outcome.Delivered {
 		// An explicit refusal occurred before the companion submitted a turn.
 		// Retire the claim only if the write succeeds; otherwise never replay.
-		if c.unclaimHandoff(ctx, link) {
+		if unclaimStopped() {
 			sent = false
 			if s.rpc != nil {
 				s.rpc.releaseArchive()
