@@ -152,3 +152,149 @@ it("does not attach a detached record's IDs to a later message", async () => {
   });
   expect(later).toBeUndefined();
 });
+
+it("restores a returned answer's reply target and drops it when the copy resolves", () => {
+  const draft = source("");
+  const replies: unknown[] = [];
+  const props = (current?: Status) => ({
+    identity: "person",
+    id: "pi:one",
+    csrf: "csrf",
+    current,
+    draftSource: draft,
+    draftNow: () => draft.get(),
+    changeDraft: draft.change,
+    restoreReply: (reply: unknown) => replies.push(reply),
+    onLogin: () => {},
+  });
+  const item = {
+    message_id: a,
+    text: "Musta",
+    reply_to: { entry_key: "q1", excerpt: "Which colour?", question: true },
+  };
+  const { result, rerender } = renderHook((p) => useReturnedMessages(p), {
+    initialProps: props(),
+  });
+  act(() =>
+    result.current.restoreReturned([item], (value) => value || "Musta"),
+  );
+  expect(replies.at(-1)).toEqual(item.reply_to);
+  act(() => draft.change("Musta plus note"));
+  rerender(props(status([item])));
+  rerender(props(status([])));
+  expect(replies.at(-1)).toBeUndefined();
+});
+
+it("restores the reply target from the tab's record after a reload", () => {
+  const draft = source("");
+  const restored = renderHook(() =>
+    useReturnedMessages({
+      identity: "person",
+      id: "pi:one",
+      csrf: "csrf",
+      current: undefined,
+      draftSource: draft,
+      draftNow: () => draft.get(),
+      changeDraft: draft.change,
+      restoreReply: () => {},
+      onLogin: () => {},
+    }),
+  );
+  const item = {
+    message_id: a,
+    text: "Musta",
+    reply_to: { entry_key: "q1", excerpt: "Which colour?", question: true },
+  };
+  act(() =>
+    restored.result.current.restoreReturned(
+      [item],
+      (value) => value || "Musta",
+    ),
+  );
+  restored.unmount();
+  const draftAgain = source(draft.get());
+  const reloaded: unknown[] = [];
+  renderHook(() =>
+    useReturnedMessages({
+      identity: "person",
+      id: "pi:one",
+      csrf: "csrf",
+      current: undefined,
+      draftSource: draftAgain,
+      draftNow: () => draftAgain.get(),
+      changeDraft: draftAgain.change,
+      restoreReply: (reply: unknown) => reloaded.push(reply),
+      onLogin: () => {},
+    }),
+  );
+  expect(reloaded.at(-1)).toEqual(item.reply_to);
+});
+
+it("keeps the returned answer's reply target when an edit drops the daemon copy", () => {
+  const draft = source("");
+  const replies: unknown[] = [];
+  const item = {
+    message_id: a,
+    text: "Musta",
+    reply_to: { entry_key: "q1", excerpt: "Which colour?", question: true },
+  };
+  const { result } = renderHook(() =>
+    useReturnedMessages({
+      identity: "person",
+      id: "pi:one",
+      csrf: "csrf",
+      current: undefined,
+      draftSource: draft,
+      draftNow: () => draft.get(),
+      changeDraft: draft.change,
+      restoreReply: (reply: unknown) => replies.push(reply),
+      onLogin: () => {},
+    }),
+  );
+  act(() => result.current.restoreReturned([item], () => "Musta"));
+  act(() => draft.change("Musta plus note"));
+  expect(replies).toHaveLength(1);
+  act(() => draft.change("Must"));
+  expect(result.current.hidden.has(a)).toBe(false);
+  expect(replies).toHaveLength(1);
+  expect(replies.at(-1)).toEqual(item.reply_to);
+});
+
+it("does not tie a mixed returned set to one question", () => {
+  const draft = source("");
+  const replies: unknown[] = [];
+  const { result } = renderHook(() =>
+    useReturnedMessages({
+      identity: "person",
+      id: "pi:one",
+      csrf: "csrf",
+      current: undefined,
+      draftSource: draft,
+      draftNow: () => draft.get(),
+      changeDraft: draft.change,
+      restoreReply: (reply: unknown) => replies.push(reply),
+      onLogin: () => {},
+    }),
+  );
+  act(() =>
+    result.current.restoreReturned(
+      [
+        {
+          message_id: a,
+          text: "Musta",
+          reply_to: {
+            entry_key: "q1",
+            excerpt: "Which colour?",
+            question: true,
+          },
+        },
+        {
+          message_id: "bbbbbbbb-0000-4000-8000-00000000000b",
+          text: "ja muuta",
+        },
+      ],
+      () => "Musta\n\nja muuta",
+    ),
+  );
+  expect(replies.at(-1)).toBeUndefined();
+});

@@ -730,3 +730,92 @@ test("a blocking Pi question is named and opens the existing response control", 
   await page.getByTestId("agent-question").getByRole("button").first().click();
   await expect(notice(page)).toHaveCount(0);
 });
+
+test("@open-question-stop Stop returns an open question's answer with its question", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await open(page);
+  const session = await (await page.request.get("/auth/session")).json();
+  expect(
+    (
+      await page.request.put("/api/v1/account/preferences", {
+        headers: {
+          Origin: new URL(page.url()).origin,
+          "X-Agent-Host-CSRF": session.csrf,
+        },
+        data: { experimental: { "open-question-pages": true } },
+      })
+    ).ok(),
+  ).toBe(true);
+  await page.reload();
+  await send(page, "Fixture: open backup clarification");
+  await expect(notice(page)).toBeVisible();
+  await page.request.get("/fixture/scenario?value=pi-visual-hold");
+  await page.getByTestId("message-input").fill("Hold before answering");
+  await page.getByTestId("send").click();
+  await expect(page.getByTestId("composer-stop")).toBeVisible();
+  await notice(page).click();
+  await panel(page).getByTestId("open-question-details").click();
+  const questionPage = panel(page).getByTestId("open-question-page");
+  const answer = "Keep the backups";
+  await questionPage.getByTestId("open-question-choice").first().click();
+  const conversation =
+    new URL(page.url()).searchParams.get("conversation") ?? "";
+  const id = conversation.replace(/^pi:/, "");
+  await expect
+    .poll(async () => {
+      const reply = await page.request.get(
+        `/api/v1/conversations/${id}/status`,
+      );
+      const status = await reply.json();
+      return [
+        ...(status.queue?.steering ?? []),
+        ...(status.queue?.follow_up ?? []),
+      ];
+    })
+    .toContain(answer);
+  await panel(page).getByTestId("close-view").click();
+  await expect(panel(page)).toBeHidden();
+  await page.getByTestId("composer-stop").click();
+  await expect(page.getByTestId("message-input")).toHaveValue(answer);
+  const quote = page.getByTestId("composer-quote");
+  await expect(quote).toBeVisible();
+  await expect(quote).toContainText("May I delete the old backups?");
+  await page.reload();
+  await expect(page.getByTestId("message-input")).toHaveValue(answer, {
+    timeout: 20000,
+  });
+  await expect(page.getByTestId("composer-quote")).toContainText(
+    "May I delete the old backups?",
+  );
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  await expect(page.getByTestId("message-input")).toHaveValue("");
+  await expect
+    .poll(
+      async () => {
+        const reply = await page.request.get(
+          `/api/v1/agents/pi:${id}/history?limit=100&after=`,
+        );
+        const body = await reply.json();
+        return (
+          body.entries as {
+            kind: string;
+            content?: { text?: string };
+            reply_to?: { entry_key: string; excerpt: string };
+          }[]
+        ).some(
+          (entry) =>
+            entry.kind === "user" &&
+            entry.content?.text === answer &&
+            !!entry.reply_to?.entry_key &&
+            entry.reply_to.excerpt.includes("May I delete the old backups?"),
+        );
+      },
+      { timeout: 30000 },
+    )
+    .toBe(true);
+});

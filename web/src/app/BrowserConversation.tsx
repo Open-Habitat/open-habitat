@@ -177,6 +177,7 @@ import {
   type RecapFailureReason,
   RecapGenerationFailed,
   type ReplyTo,
+  type ReturnedReply,
   readRecap,
   renameConversation,
   requestRecap,
@@ -853,6 +854,47 @@ function BrowserConversationContent({
   const { get: draftNow, change: changeDraft } = draftSource;
   // Recap and waiting states need to know whether a draft exists, not its text.
   const drafting = useDraftValue(draftSource, (text) => !!text.trim());
+  // What the field's quote answers, for this conversation
+  // only. The next message sent takes it; a slash command goes without it,
+  // since Pi reads one only at the start of the text.
+  const [replyTarget, setReplyTarget] = useState<{
+    agent: string;
+    key: string;
+    excerpt: string;
+    time?: string;
+    question?: boolean;
+    /** Set when the quote came back with a Stop-returned message. */
+    returned?: boolean;
+    /** An offer card, or one file of it (reply-view-file). */
+    offer?: ReplyOffer & { id: string };
+  }>();
+  const replyNow =
+    replyTarget && replyTarget.agent === id ? replyTarget : undefined;
+  const takeReply = (text: string) => {
+    if (!replyNow || text.startsWith("/")) return undefined;
+    setReplyTarget(undefined);
+    return {
+      entry_key: replyNow.key,
+      ...(replyNow.offer?.path ? { path: replyNow.offer.path } : {}),
+    };
+  };
+  const restoreReturnedReply = useCallback(
+    (reply?: ReturnedReply) => {
+      if (!id) return;
+      if (!reply) {
+        setReplyTarget((old) => (old?.returned ? undefined : old));
+        return;
+      }
+      setReplyTarget({
+        agent: id,
+        key: reply.entry_key,
+        excerpt: reply.excerpt,
+        question: reply.question,
+        returned: true,
+      });
+    },
+    [id],
+  );
   const {
     restoreReturned,
     hidden: hiddenReturned,
@@ -868,6 +910,7 @@ function BrowserConversationContent({
     draftSource,
     draftNow,
     changeDraft,
+    restoreReply: restoreReturnedReply,
     onLogin,
   });
   // What the daemon holds or shows as not delivered is drawn from there, not
@@ -1503,28 +1546,6 @@ function BrowserConversationContent({
   // Pi is not running: a send is held by the daemon and starts Pi. A previous
   // uncertain send does not block a new message then; it is never resent.
   const notStarted = piNotRunning(current?.state);
-  // What the field's quote answers, for this conversation
-  // only. The next message sent takes it; a slash command goes without it,
-  // since Pi reads one only at the start of the text.
-  const [replyTarget, setReplyTarget] = useState<{
-    agent: string;
-    key: string;
-    excerpt: string;
-    time?: string;
-    question?: boolean;
-    /** An offer card, or one file of it (reply-view-file). */
-    offer?: ReplyOffer & { id: string };
-  }>();
-  const replyNow =
-    replyTarget && replyTarget.agent === id ? replyTarget : undefined;
-  const takeReply = (text: string) => {
-    if (!replyNow || text.startsWith("/")) return undefined;
-    setReplyTarget(undefined);
-    return {
-      entry_key: replyNow.key,
-      ...(replyNow.offer?.path ? { path: replyNow.offer.path } : {}),
-    };
-  };
   // Habitat's card of a rest, and the wake the person's typing starts.
   const rest = useRest({
     id,

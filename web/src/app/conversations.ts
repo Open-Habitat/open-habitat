@@ -1008,6 +1008,15 @@ export async function sendReceipt(
   return v.state as Receipt;
 }
 export const messageByteLimit = 65536;
+// Browsers keep a keepalive fetch alive after the page closes only while all
+// in-flight keepalive bodies stay within 64 KiB; leave room for a Stop or
+// queue request sent meanwhile. A larger message goes as an ordinary request.
+const keepaliveBodyLimit = 64 * 1024 - 4096;
+function keepaliveBody(body: object) {
+  return (
+    new TextEncoder().encode(JSON.stringify(body)).length <= keepaliveBodyLimit
+  );
+}
 
 export async function send(
   id: string,
@@ -1031,18 +1040,20 @@ export async function send(
         !replaces.every((r) => uuid.test(r))))
   )
     throw new Error("invalid message");
+  const body = {
+    message,
+    command_id: commandId,
+    ...(choice ? { first_choice: choice } : {}),
+    ...(replyDisplay ? { reply_display_hint: replyDisplay } : {}),
+    ...(replyTo ? { reply_to: replyTo } : {}),
+    ...(replaces?.length ? { replaces } : {}),
+  };
   const v = await request(
     `${path(id)}/send`,
     signal,
-    {
-      message,
-      command_id: commandId,
-      ...(choice ? { first_choice: choice } : {}),
-      ...(replyDisplay ? { reply_display_hint: replyDisplay } : {}),
-      ...(replyTo ? { reply_to: replyTo } : {}),
-      ...(replaces?.length ? { replaces } : {}),
-    },
+    body,
     csrf,
+    keepaliveBody(body) ? { keepalive: true } : undefined,
   );
   if (
     !object(v) ||
@@ -1332,16 +1343,18 @@ export async function queueMessage(
         !replaces.every((r) => uuid.test(r))))
   )
     throw new Error("invalid message");
+  const body = {
+    message,
+    command_id: commandId,
+    ...(replyTo ? { reply_to: replyTo } : {}),
+    ...(replaces?.length ? { replaces } : {}),
+  };
   const v = await request(
     `${path(id)}/${kind}`,
     undefined,
-    {
-      message,
-      command_id: commandId,
-      ...(replyTo ? { reply_to: replyTo } : {}),
-      ...(replaces?.length ? { replaces } : {}),
-    },
+    body,
     csrf,
+    keepaliveBody(body) ? { keepalive: true } : undefined,
   );
   if (
     !object(v) ||
@@ -1351,7 +1364,16 @@ export async function queueMessage(
   )
     throw new Error("invalid queue send");
 }
-export type ReturnedMessage = { message_id: string; text: string };
+export type ReturnedReply = {
+  entry_key: string;
+  excerpt: string;
+  question?: boolean;
+};
+export type ReturnedMessage = {
+  message_id: string;
+  text: string;
+  reply_to?: ReturnedReply;
+};
 /** Takes Pi's queued messages back. A Stop also asks for the queued messages
  * Pi delivered that the model has not answered yet: the stopped turn never
  * will, so they go back to the person too. With stop the daemon also
@@ -1414,14 +1436,28 @@ export async function clearQueue(
     (returned !== undefined &&
       (!Array.isArray(returned) ||
         returned.length > 128 ||
-        !returned.every(
-          (r: unknown) =>
-            object(r) &&
-            typeof r.message_id === "string" &&
-            uuid.test(r.message_id) &&
-            typeof r.text === "string" &&
-            new TextEncoder().encode(r.text).length <= 65536,
-        )))
+        !returned.every((r: unknown) => {
+          if (
+            !object(r) ||
+            typeof r.message_id !== "string" ||
+            !uuid.test(r.message_id) ||
+            typeof r.text !== "string" ||
+            new TextEncoder().encode(r.text).length > 65536
+          )
+            return false;
+          const reply = r.reply_to;
+          return (
+            reply === undefined ||
+            (object(reply) &&
+              typeof reply.entry_key === "string" &&
+              reply.entry_key.length > 0 &&
+              reply.entry_key.length <= 128 &&
+              typeof reply.excerpt === "string" &&
+              new TextEncoder().encode(reply.excerpt).length <= 2048 &&
+              (reply.question === undefined ||
+                typeof reply.question === "boolean"))
+          );
+        })))
   )
     throw new Error("invalid clear");
   return {

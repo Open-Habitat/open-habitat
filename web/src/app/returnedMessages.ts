@@ -1,10 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { resolveUndelivered, type Status } from "./conversations";
+import {
+  type ReturnedReply,
+  resolveUndelivered,
+  type Status,
+} from "./conversations";
 import type { ConversationDraft } from "./useConversationDraft";
 
 /** A message the daemon returned to this tab's field and keeps until the
  * person sends or removes it. */
-export type ReturnedItem = { message_id: string; text: string };
+export type ReturnedItem = {
+  message_id: string;
+  text: string;
+  reply_to?: ReturnedReply;
+};
+
+function returnedReply(
+  items: readonly ReturnedItem[],
+): ReturnedReply | undefined {
+  if (!items.length) return undefined;
+  let found: ReturnedReply | undefined;
+  for (const item of items) {
+    const reply = item.reply_to;
+    if (!reply) return undefined;
+    if (!found) found = reply;
+    else if (
+      found.entry_key !== reply.entry_key ||
+      found.excerpt !== reply.excerpt ||
+      !!found.question !== !!reply.question
+    )
+      return undefined;
+  }
+  return found;
+}
 
 type ReturnedRecord = {
   items: ReturnedItem[];
@@ -15,6 +42,11 @@ type ReturnedRecord = {
   detached?: boolean;
   replaced?: boolean;
 };
+
+function recordReply(rec: ReturnedRecord | undefined) {
+  if (rec?.before !== "") return undefined;
+  return rec ? returnedReply(rec.items) : undefined;
+}
 
 function returnedOnly(rec: ReturnedRecord, text: string) {
   return (
@@ -40,7 +72,14 @@ function readRecord(key: string): ReturnedRecord | undefined {
           i &&
           typeof i === "object" &&
           typeof i.message_id === "string" &&
-          typeof i.text === "string",
+          typeof i.text === "string" &&
+          ((i as ReturnedItem).reply_to === undefined ||
+            (typeof (i as ReturnedItem).reply_to === "object" &&
+              (i as ReturnedItem).reply_to !== null &&
+              typeof (i as ReturnedItem).reply_to?.entry_key === "string" &&
+              typeof (i as ReturnedItem).reply_to?.excerpt === "string" &&
+              ((i as ReturnedItem).reply_to?.question === undefined ||
+                typeof (i as ReturnedItem).reply_to?.question === "boolean"))),
       )
     )
       return undefined;
@@ -74,6 +113,7 @@ export function useReturnedMessages({
   draftSource,
   draftNow,
   changeDraft,
+  restoreReply,
   onLogin,
 }: {
   identity: string;
@@ -83,6 +123,7 @@ export function useReturnedMessages({
   draftSource: ConversationDraft;
   draftNow: () => string;
   changeDraft: (value: string) => void;
+  restoreReply?: (reply: ReturnedReply | undefined) => void;
   onLogin: () => void;
 }) {
   const key = id ? `nah:${identity}:returned:${id}` : "";
@@ -103,8 +144,29 @@ export function useReturnedMessages({
   // True while the send path clears the field for a send that carries the
   // record's IDs as replaces; the daemon removes the old copy atomically.
   const sending = useRef(false);
-  const latest = useRef({ id, csrf, draftNow, changeDraft, onLogin });
-  latest.current = { id, csrf, draftNow, changeDraft, onLogin };
+  const latest = useRef({
+    id,
+    csrf,
+    draftNow,
+    changeDraft,
+    restoreReply,
+    onLogin,
+  });
+  latest.current = {
+    id,
+    csrf,
+    draftNow,
+    changeDraft,
+    restoreReply,
+    onLogin,
+  };
+  useEffect(() => {
+    if (!key) return;
+    const rec = recordRef.current;
+    if (!rec || rec.detached) return;
+    const reply = recordReply(rec);
+    if (reply) latest.current.restoreReply?.(reply);
+  }, [key]);
   const save = useCallback(
     (rec?: ReturnedRecord) => {
       recordRef.current = rec;
@@ -146,11 +208,14 @@ export function useReturnedMessages({
         const byId = new Map(
           previous.items.map((item) => [item.message_id, { ...item }]),
         );
-        for (const item of items)
+        for (const item of items) {
+          const reply = item.reply_to ?? byId.get(item.message_id)?.reply_to;
           byId.set(item.message_id, {
             message_id: item.message_id,
             text: item.text,
+            ...(reply ? { reply_to: reply } : {}),
           });
+        }
         next = {
           items: [...byId.values()],
           before: previous.before,
@@ -168,6 +233,7 @@ export function useReturnedMessages({
       next.draft = draft;
       save(next);
       latest.current.changeDraft(draft);
+      latest.current.restoreReply?.(recordReply(next));
     },
     [key, save, discardItems],
   );
@@ -184,7 +250,7 @@ export function useReturnedMessages({
       if (rec.detached) {
         // A kept or outbox message given back to the field brings the same
         // returned words back; reattach to them.
-        if (rec.items.every((item) => now.includes(item.text)))
+        if (rec.items.every((item) => now.includes(item.text))) {
           save({
             ...rec,
             detached: false,
@@ -192,6 +258,8 @@ export function useReturnedMessages({
             replaced: false,
             ...(now !== rec.draft ? { edited: true } : {}),
           });
+          latest.current.restoreReply?.(recordReply(rec));
+        }
         return;
       }
       if (now === rec.draft) return;
@@ -207,6 +275,10 @@ export function useReturnedMessages({
         return;
       }
       save({ ...rec, items: kept, draft: now, edited: true });
+      if (dropped.length)
+        latest.current.restoreReply?.(
+          rec.before === "" ? returnedReply(kept) : undefined,
+        );
     };
     return draftSource.subscribe(check);
   }, [key, draftSource, save, discardItems]);
@@ -247,6 +319,7 @@ export function useReturnedMessages({
         !rec.replaced &&
         latest.current.draftNow() === rec.draft;
       save(undefined);
+      latest.current.restoreReply?.(undefined);
       if (untouched) latest.current.changeDraft(before);
       return;
     }
@@ -285,8 +358,10 @@ export function useReturnedMessages({
       } finally {
         sending.current = false;
         const current = recordRef.current;
-        if (current?.detached && latest.current.draftNow() === text)
+        if (current?.detached && latest.current.draftNow() === text) {
           save({ ...current, detached: false, draft: text, replaced: false });
+          latest.current.restoreReply?.(recordReply(current));
+        }
       }
     },
     [save],
@@ -320,7 +395,7 @@ export function useReturnedMessages({
       if (!rec?.detached) return;
       const now = latest.current.draftNow();
       if (text !== undefined && now !== text) return;
-      if (rec.items.every((item) => now.includes(item.text)))
+      if (rec.items.every((item) => now.includes(item.text))) {
         save({
           ...rec,
           detached: false,
@@ -328,6 +403,8 @@ export function useReturnedMessages({
           replaced: false,
           ...(now !== rec.draft ? { edited: true } : {}),
         });
+        latest.current.restoreReply?.(recordReply(rec));
+      }
     },
     [save],
   );

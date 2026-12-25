@@ -1241,6 +1241,46 @@ test("@queued-send closing the tab at the Stop press stops the turn and keeps th
   ).toHaveLength(0);
 });
 
+test("@queued-send Stop pressed while a queued send is on its way holds after the tab closes", async ({
+  context,
+}) => {
+  test.setTimeout(120000);
+  const tab = await context.newPage();
+  await tab.request.get("/fixture/scenario?value=pi-visual-hold");
+  const id = await workingTurn(tab);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await tab.route("**/api/v1/conversations/*/steer", async (route) => {
+    const response = await route.fetch();
+    await held;
+    try {
+      await route.fulfill({ response });
+    } catch {
+      /* the tab closed while its reply was held */
+    }
+  });
+  const text = "pysäytys keskellä lähetystä";
+  await editor(tab).fill(text);
+  await tab.getByTestId("send").and(tab.locator('[data-mode="steer"]')).click();
+  await expect
+    .poll(async () => (await status(tab, id)).queue?.steering)
+    .toContain(text);
+  await stopAgent(tab).click();
+  await tab.close();
+  release();
+  const next = await context.newPage();
+  await expect
+    .poll(async () => (await status(next, id)).state, { timeout: 30000 })
+    .toBe("idle");
+  const left = (await status(next, id)).undelivered ?? [];
+  expect(left.map((m: { text: string }) => m.text)).toEqual([text]);
+  expect(
+    (await nativeUserTexts(next, id)).filter((t) => t === text),
+  ).toHaveLength(0);
+});
+
 // Native content is asserted independently of translated controls. This helper
 // only reads rendered content; it never finds an element for an interaction.
 async function expectNativeContent(

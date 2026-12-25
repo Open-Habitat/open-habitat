@@ -2,12 +2,15 @@ import { describe, expect, it, vi } from "vitest";
 import {
   ContinuationRefused,
   canRecheckCreation,
+  clearQueue,
   continueConversation,
   createTracked,
   currentRecap,
   questionTextFits,
+  queueMessage,
   readRecap,
   renameConversation,
+  send,
   turnUnderway,
 } from "./conversations";
 
@@ -184,4 +187,96 @@ it("accepts fixed rename failure codes without leaking native errors or retrying
   } finally {
     fetch.mockRestore();
   }
+});
+
+describe("ordinary sends outlive a closing tab where keepalive allows", () => {
+  const id = "pi:11111111-1111-4111-8111-111111111111";
+  const command = "22222222-2222-4222-8222-222222222222";
+
+  it("keeps a send and a queued message alive while their body fits 64 KiB", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(
+      async (_url, _init) =>
+        new Response(
+          JSON.stringify({
+            schema_version: 1,
+            command_id: command,
+            state: "pending",
+          }),
+          { headers: { "Content-Type": "application/json" } },
+        ),
+    );
+    try {
+      await send(id, "short", command, "csrf");
+      await queueMessage(id, "short", command, "csrf", "steer");
+      expect(fetch).toHaveBeenCalledTimes(2);
+      for (const [, init] of fetch.mock.calls)
+        expect(init?.keepalive).toBe(true);
+
+      fetch.mockClear();
+      const small = "x".repeat(60 * 1024 - 256);
+      const large = "x".repeat(60 * 1024);
+      await send(id, small, command, "csrf");
+      await send(id, large, command, "csrf");
+      expect(fetch.mock.calls[0][1]?.keepalive).toBe(true);
+      expect(fetch.mock.calls[1][1]?.keepalive).toBeUndefined();
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
+  it("keeps the returned reply target through the clear reply and refuses a malformed one", async () => {
+    const reply = {
+      schema_version: 1,
+      command_id: command,
+      state: "accepted",
+      removed_queue: { steering: ["Musta"], follow_up: [] },
+      unanswered: [],
+      returned: [
+        {
+          message_id: "33333333-3333-4333-8333-333333333333",
+          text: "Musta",
+          reply_to: {
+            entry_key: "q1",
+            excerpt: "Which colour?",
+            question: true,
+          },
+        },
+      ],
+      stop: "pending",
+    };
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify(reply), {
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    try {
+      const got = await clearQueue(id, command, "csrf", true);
+      expect(got.returned?.[0]?.reply_to).toEqual({
+        entry_key: "q1",
+        excerpt: "Which colour?",
+        question: true,
+      });
+      expect(fetch.mock.calls[0][1]?.keepalive).toBe(true);
+    } finally {
+      fetch.mockRestore();
+    }
+    const bad = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          ...reply,
+          returned: [
+            { ...reply.returned[0], reply_to: { entry_key: "", excerpt: 3 } },
+          ],
+        }),
+        { headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    try {
+      await expect(clearQueue(id, command, "csrf", true)).rejects.toThrow(
+        "invalid clear",
+      );
+    } finally {
+      bad.mockRestore();
+    }
+  });
 });

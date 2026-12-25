@@ -768,6 +768,20 @@ export function useConversationActions({
     if (!alive.current) return;
     if (phase) settle(phase);
   };
+  // A Stop waiting for this tab's send to settle still has to reach the
+  // server if the tab closes first; the keepalive request outlives the page.
+  const flushStop = useRef(runStop);
+  flushStop.current = runStop;
+  useEffect(() => {
+    const flush = () => {
+      const wanted = stopWanted.current;
+      if (!wanted) return;
+      stopWanted.current = undefined;
+      void flushStop.current(wanted.command, wanted.target);
+    };
+    window.addEventListener("pagehide", flush);
+    return () => window.removeEventListener("pagehide", flush);
+  }, []);
   const stopNow = (target?: HeldStopTarget) => {
     if (!current || !csrf || stopWanted.current) return;
     const wanted = {
