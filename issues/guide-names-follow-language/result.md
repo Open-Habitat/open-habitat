@@ -57,16 +57,16 @@ person's interface language and rail section names at launch.
   guide commands skipped by the parser, and a test-only `launchContext`. All five
   were corrected and the focused checks rerun.
 - Launch word count with every conditional feature on: **6587 words before,
-  5307 after** with a stored Finnish or English language (5308 with en-US, 5306
-  with Japanese; 5307 when unknown). Before includes the old host guide, five
+  5307 after** with a stored Finnish or English language (5308 with en-US or
+  en-GB, 5306 with Japanese; 5299 when unknown). Before includes the old host guide, five
   old fragments and old handoff text; after includes the new host guide, five
   new fragments, handoff text and the interface part.
 
 ## Limits
 
-- `python3 scripts/generate-ui-reference.py --check` still reports stale
-  `components--BrowserEditor.tsx.md`, `components--FileViewer.tsx.md` and
-  `index.md`; those are unrelated to this change and were not regenerated.
+- `python3 scripts/generate-ui-reference.py --check` still reports six stale
+  reference files from recent unrelated browser changes; they were not
+  regenerated here and were filed as `enormously-brainy-cactus`.
 - No live installation or human browser trial was part of this change; the
   tests exercise the Go, CLI and catalog contracts directly.
 
