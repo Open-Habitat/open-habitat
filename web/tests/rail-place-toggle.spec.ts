@@ -13,6 +13,7 @@ test.use({
 test.beforeEach(async ({ page }) => {
   await page.request.get("/fixture/conversations-reset");
   await page.request.get("/fixture/scenario?value=ready");
+  await page.request.get("/fixture/taskfleet?status=empty");
   await page.request.get("/fixture/pi-state?value=usable");
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();

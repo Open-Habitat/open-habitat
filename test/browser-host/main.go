@@ -2544,6 +2544,16 @@ case "$1 $2" in
  "version --output") printf '%s\n' '{"schema_version":1,"data":{"version":"0.15.0"}}' ;;
  "run list") test -f "$dir/fixture-list.json" && cat "$dir/fixture-list.json" || exit 1 ;;
  "run show") if [ -f "$dir/runs/$3/show.json" ]; then cat "$dir/runs/$3/show.json"; else test -f "$dir/fixture-show.json" && cat "$dir/fixture-show.json" || exit 1; fi ;;
+ "run cancel")
+   id="$3"
+   if [ -f "$dir/fixture-cancel-fail" ]; then printf '%s\n' '{"schema_version":1,"error":{"code":"worker_stop_failed","message":"synthetic worker stop failure"}}'; exit 1; fi
+   for f in "$dir/fixture-show.json" "$dir/fixture-list.json" "$dir/runs/$id/manifest.json"; do
+     if [ -f "$f" ]; then
+       sed 's/"status":"running"/"status":"cancelled"/g; s/"status":"pending"/"status":"cancelled"/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+     fi
+   done
+   printf '{"schema_version":1,"data":{"run_id":"%s","cancelled_nodes":["n-0001"],"nodes_already_terminal":[],"already_cancelled":false}}\n' "$id"
+   ;;
  *) exit 1 ;;
 esac
 `

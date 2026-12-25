@@ -27,4 +27,25 @@ export default locale("zh-TW", processArchiveText, {
       : "無法儲存封存。對話未封存。",
   stateUnknown: "無法讀取背景處理程序的狀態。對話未封存。",
   inProgress: "此對話已在封存中。",
+  dialogLeadWorkers:
+    "此對話有尚未完成的代理。封存前會停止它們，其工作會保留在分支和工作樹中：",
+  dialogLeadBoth:
+    "此對話有正在執行的背景處理程序與尚未完成的代理。封存前會全部停止：",
+  workerNote: "代理的工作會保留在分支和工作樹中。還原對話不會重新啟動它們。",
+  stoppedWorkers: (names: string) =>
+    `已停止代理：${names}。其工作會保留在分支和工作樹中。還原對話不會重新啟動它們。`,
+  stoppedBoth: (processes: string, workers: string) =>
+    `已停止處理程序：${processes}。已停止代理：${workers}；其工作會保留在分支和工作樹中。還原對話不會重新啟動已停止的處理程序或代理。`,
+  workersSkipped: "未停止任何代理。",
+  workersUnknown: "無法讀取代理的狀態。對話未封存。",
+  workersUnknownLead: "你仍然可以封存，但不會停止任何代理。",
+  archiveAnyway: "仍然封存",
+  workerChildren: (names: string) =>
+    `代理啟動了會繼續執行的其他工作：${names}。對話未封存。`,
+  workerStopFailed: (stopped: string, remaining: string) =>
+    stopped && remaining
+      ? `已停止：${stopped}。未能停止代理：${remaining}。對話未封存。`
+      : remaining
+        ? `未能停止代理：${remaining}。對話未封存。`
+        : `已停止：${stopped}。對話未封存。`,
 });

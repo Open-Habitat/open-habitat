@@ -20,6 +20,7 @@ const row = (page: Page, section: string, id: string) =>
 
 async function start(page: Page, language = "fi"): Promise<string> {
   await page.request.get("/fixture/scenario?value=ready");
+  await page.request.get("/fixture/taskfleet?status=empty");
   await page.goto(`${hostOrigin}/workspaces`);
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();

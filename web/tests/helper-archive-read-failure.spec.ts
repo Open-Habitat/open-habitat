@@ -1,8 +1,10 @@
 import type { Spinoff } from "../src/app/spinoffs";
 import { hostOrigin } from "../test-ports.mjs";
+import { answeringTaskfleet } from "./answering-taskfleet";
 import { createHostTest, expect } from "./worker-host";
 
 const test = createHostTest(false);
+answeringTaskfleet(test);
 
 test.use({
   baseURL: hostOrigin,

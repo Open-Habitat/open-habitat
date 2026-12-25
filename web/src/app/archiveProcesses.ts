@@ -15,10 +15,22 @@ export type ArchiveProcessInstance = {
 
 export type ArchiveProcessStop = { id: string; process_token: string };
 
+/** One unfinished Taskfleet worker, named by its title and round. */
+export type ArchiveWorkerInstance = {
+  run_id: string;
+  title: string;
+  round: number;
+};
+
+export type ArchiveWorkerStop = { run_id: string; round: number };
+
 export type ArchiveRefusalDetails = {
   processes?: ArchiveProcessInstance[];
+  workers?: ArchiveWorkerInstance[];
   stopped_processes?: ArchiveProcessInstance[];
+  stopped_workers?: ArchiveWorkerInstance[];
   remaining_processes?: ArchiveProcessInstance[];
+  remaining_workers?: ArchiveWorkerInstance[];
 };
 
 const ajv = new LazyAjv({ strict: false });
@@ -26,6 +38,9 @@ ajv.addSchema(common);
 ajv.addSchema(archiveSchema);
 const validProcess = ajv.compile({
   $ref: `${archiveSchema.$id}#/$defs/processInstance`,
+});
+const validWorker = ajv.compile({
+  $ref: `${archiveSchema.$id}#/$defs/workerInstance`,
 });
 const validRefusal = ajv.compile({
   $ref: `${archiveSchema.$id}#/$defs/refusal`,
@@ -44,12 +59,26 @@ function validList(value: unknown): ArchiveProcessInstance[] | undefined {
   return value as ArchiveProcessInstance[];
 }
 
+function validWorkers(value: unknown): ArchiveWorkerInstance[] | undefined {
+  if (!Array.isArray(value) || value.length > 200) return undefined;
+  if (!value.every((item) => validWorker(item))) return undefined;
+  return value as ArchiveWorkerInstance[];
+}
+
 /** The reply's stopped list, when the host sent a valid one. */
 export function readStoppedProcesses(
   value: unknown,
 ): ArchiveProcessInstance[] | undefined {
   if (value === undefined) return undefined;
   return validList(value);
+}
+
+/** The reply's stopped workers, when the host sent a valid one. */
+export function readStoppedWorkers(
+  value: unknown,
+): ArchiveWorkerInstance[] | undefined {
+  if (value === undefined) return undefined;
+  return validWorkers(value);
 }
 
 /** Refusal details the browser can show; anything malformed is ignored. */
@@ -74,6 +103,21 @@ export function readArchiveRefusalDetails(
     if (!list) return undefined;
     out.remaining_processes = list;
   }
+  if (record.workers !== undefined) {
+    const list = validWorkers(record.workers);
+    if (!list) return undefined;
+    out.workers = list;
+  }
+  if (record.stopped_workers !== undefined) {
+    const list = validWorkers(record.stopped_workers);
+    if (!list) return undefined;
+    out.stopped_workers = list;
+  }
+  if (record.remaining_workers !== undefined) {
+    const list = validWorkers(record.remaining_workers);
+    if (!list) return undefined;
+    out.remaining_workers = list;
+  }
   return out;
 }
 
@@ -84,10 +128,7 @@ export function archiveProcessLabel(p: ArchiveProcessInstance): string {
     : p.name;
 }
 
-export function archiveProcessNames(
-  processes: readonly ArchiveProcessInstance[],
-): string {
-  const labels = processes.map(archiveProcessLabel);
+function joinLabels(labels: readonly string[]): string {
   if (!labels.length) return "";
   try {
     return new Intl.ListFormat(localeOf(currentLanguage()), {
@@ -99,10 +140,51 @@ export function archiveProcessNames(
   }
 }
 
+export function archiveProcessNames(
+  processes: readonly ArchiveProcessInstance[],
+): string {
+  return joinLabels(processes.map(archiveProcessLabel));
+}
+
+export function archiveWorkerNames(
+  workers: readonly ArchiveWorkerInstance[],
+): string {
+  return joinLabels(workers.map((worker) => worker.title));
+}
+
+function stoppedNames(
+  processes: readonly ArchiveProcessInstance[],
+  workers: readonly ArchiveWorkerInstance[],
+): string {
+  return joinLabels([
+    ...processes.map(archiveProcessLabel),
+    ...workers.map((worker) => worker.title),
+  ]);
+}
+
 export function stoppedProcessesNotice(
   processes: readonly ArchiveProcessInstance[],
 ): string {
   return textNow(processArchiveText).stopped(archiveProcessNames(processes));
+}
+
+export function archiveStoppedNotice(
+  processes: readonly ArchiveProcessInstance[],
+  workers: readonly ArchiveWorkerInstance[],
+): string {
+  const t = textNow(processArchiveText);
+  if (processes.length && workers.length)
+    return t.stoppedBoth(
+      archiveProcessNames(processes),
+      archiveWorkerNames(workers),
+    );
+  if (workers.length) return t.stoppedWorkers(archiveWorkerNames(workers));
+  if (processes.length) return t.stopped(archiveProcessNames(processes));
+  return "";
+}
+
+export function workersSkippedNotice(): string {
+  return textNow(processArchiveText).workersSkipped;
 }
 
 /** A refusal of the archive that has its own words in this conversation's
@@ -113,35 +195,53 @@ export function archiveProcessRefusal(
 ): string | undefined {
   const t = textNow(processArchiveText);
   if (code === "process_state_unknown") return t.stateUnknown;
+  if (code === "worker_state_unknown") return t.workersUnknown;
   if (code === "archive_in_progress") return t.inProgress;
-  if (code === "process_stop_required") return undefined;
+  if (code === "process_stop_required" || code === "worker_stop_required")
+    return undefined;
   const parsed = readArchiveRefusalDetails(details);
+  if (code === "archive_worker_children") {
+    const workers = parsed?.workers ?? [];
+    return workers.length
+      ? t.workerChildren(archiveWorkerNames(workers))
+      : undefined;
+  }
+  if (code === "archive_worker_stop_failed") {
+    const stopped = stoppedNames(
+      parsed?.stopped_processes ?? [],
+      parsed?.stopped_workers ?? [],
+    );
+    const remaining = archiveWorkerNames(parsed?.remaining_workers ?? []);
+    if (!stopped && !remaining) return undefined;
+    return t.workerStopFailed(stopped, remaining);
+  }
   if (code === "archive_process_stop_failed") {
-    const stopped = parsed?.stopped_processes ?? [];
-    const remaining = parsed?.remaining_processes ?? [];
-    if (stopped.length && remaining.length)
-      return t.stopFailedBoth(
-        archiveProcessNames(stopped),
-        archiveProcessNames(remaining),
-      );
-    if (remaining.length)
-      return t.stopFailedRemaining(archiveProcessNames(remaining));
-    if (stopped.length)
-      return t.stopFailedStopped(archiveProcessNames(stopped));
+    const stopped = stoppedNames(
+      parsed?.stopped_processes ?? [],
+      parsed?.stopped_workers ?? [],
+    );
+    const remaining = archiveProcessNames(parsed?.remaining_processes ?? []);
+    if (stopped && remaining) return t.stopFailedBoth(stopped, remaining);
+    if (remaining) return t.stopFailedRemaining(remaining);
+    if (stopped) return t.stopFailedStopped(stopped);
     return undefined;
   }
   if (code === "archive_pi_stop_failed") {
-    const stopped = parsed?.stopped_processes ?? [];
-    if (parsed?.stopped_processes && stopped.length)
-      return t.piStopFailed(archiveProcessNames(stopped));
-    if (parsed?.stopped_processes) return t.piStopFailed("");
+    const stopped = stoppedNames(
+      parsed?.stopped_processes ?? [],
+      parsed?.stopped_workers ?? [],
+    );
+    if (parsed?.stopped_processes || parsed?.stopped_workers)
+      return t.piStopFailed(stopped);
     return undefined;
   }
   if (code === "archive_commit_failed") {
-    const stopped = parsed?.stopped_processes ?? [];
-    if (parsed?.stopped_processes && stopped.length)
-      return t.commitFailed(archiveProcessNames(stopped));
-    if (parsed?.stopped_processes) return t.commitFailed("");
+    const stopped = stoppedNames(
+      parsed?.stopped_processes ?? [],
+      parsed?.stopped_workers ?? [],
+    );
+    if (parsed?.stopped_processes || parsed?.stopped_workers)
+      return t.commitFailed(stopped);
     return undefined;
   }
   return undefined;

@@ -31,4 +31,28 @@ export default locale("ja", processArchiveText, {
   stateUnknown:
     "バックグラウンドプロセスの状態を読み取れませんでした。会話はアーカイブされていません。",
   inProgress: "この会話はすでにアーカイブ中です。",
+  dialogLeadWorkers:
+    "この会話には未完了のワーカーがあります。アーカイブ前に停止し、その作業はブランチとワークツリーに残ります：",
+  dialogLeadBoth:
+    "この会話には実行中のバックグラウンドプロセスと未完了のワーカーがあります。アーカイブ前にすべて停止します：",
+  workerNote:
+    "ワーカーの作業はブランチとワークツリーに残ります。復元しても再起動しません。",
+  stoppedWorkers: (names: string) =>
+    `ワーカーを停止しました：${names}。その作業はブランチとワークツリーに残ります。復元しても再起動しません。`,
+  stoppedBoth: (processes: string, workers: string) =>
+    `プロセスを停止しました：${processes}。ワーカーを停止しました：${workers}。ワーカーの作業はブランチとワークツリーに残ります。復元しても停止したプロセスやワーカーを再起動しません。`,
+  workersSkipped: "ワーカーは停止しませんでした。",
+  workersUnknown:
+    "ワーカーの状態を読み取れませんでした。会話はアーカイブされていません。",
+  workersUnknownLead:
+    "このままアーカイブできますが、ワーカーは停止されません。",
+  archiveAnyway: "このままアーカイブ",
+  workerChildren: (names: string) =>
+    `ワーカーが開始した別の実行が残ります：${names}。会話はアーカイブされていません。`,
+  workerStopFailed: (stopped: string, remaining: string) =>
+    stopped && remaining
+      ? `停止しました：${stopped}。ワーカーを停止できませんでした：${remaining}。会話はアーカイブされていません。`
+      : remaining
+        ? `ワーカーを停止できませんでした：${remaining}。会話はアーカイブされていません。`
+        : `停止しました：${stopped}。会話はアーカイブされていません。`,
 });

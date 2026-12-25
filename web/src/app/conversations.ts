@@ -14,6 +14,9 @@ import type { Permission } from "../components/PermissionQuestion";
 import {
   type ArchiveProcessInstance,
   type ArchiveProcessStop,
+  type ArchiveWorkerInstance,
+  type ArchiveWorkerStop,
+  readStoppedWorkers,
   validArchiveReply,
 } from "./archiveProcesses";
 import { validBashReply, validBashStatus } from "./composerContract";
@@ -1392,6 +1395,8 @@ export function sendArchive(
   signal?: AbortSignal,
   restoreWakes = false,
   stopProcesses?: ArchiveProcessStop[],
+  stopWorkers?: ArchiveWorkerStop[],
+  skipWorkers = false,
 ): Promise<Response> {
   if (!agent.test(id) || !ws.test(workspace) || !observation)
     throw new Error("invalid archive target");
@@ -1416,6 +1421,8 @@ export function sendArchive(
       ...(archived && stopProcesses?.length
         ? { stop_processes: stopProcesses }
         : {}),
+      ...(archived && stopWorkers?.length ? { stop_workers: stopWorkers } : {}),
+      ...(archived && skipWorkers ? { skip_workers: true } : {}),
     },
     csrf,
     { signal },
@@ -1462,6 +1469,8 @@ export async function readArchiveResult(
   archive: "active" | "archived";
   event_cursor?: string;
   stopped_processes?: ArchiveProcessInstance[];
+  stopped_workers?: ArchiveWorkerInstance[];
+  workers_skipped?: true;
 }> {
   const value = await json(response);
   if (
@@ -1488,5 +1497,11 @@ export async function readArchiveResult(
             value.stopped_processes as ArchiveProcessInstance[],
         }
       : {}),
+    ...(value.stopped_workers !== undefined
+      ? {
+          stopped_workers: readStoppedWorkers(value.stopped_workers) ?? [],
+        }
+      : {}),
+    ...(value.workers_skipped === true ? { workers_skipped: true } : {}),
   };
 }

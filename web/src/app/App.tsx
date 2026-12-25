@@ -88,9 +88,12 @@ import { acpFeature, acpHref, acpRoute } from "./antigravity";
 import {
   type ArchiveProcessInstance,
   type ArchiveProcessStop,
+  type ArchiveWorkerInstance,
+  type ArchiveWorkerStop,
   archiveProcessRefusal,
+  archiveStoppedNotice,
   readArchiveRefusalDetails,
-  stoppedProcessesNotice,
+  workersSkippedNotice,
 } from "./archiveProcesses";
 import { useAttentionSound } from "./attentionSound";
 import { BrowserConversation } from "./BrowserConversation";
@@ -521,6 +524,12 @@ export function App() {
     /** The background processes this archive stopped, and whose Restore
      * does not start them again. */
     stoppedProcesses?: ArchiveProcessInstance[];
+    /** The Taskfleet workers this archive stopped, by title. */
+    stoppedWorkers?: ArchiveWorkerInstance[];
+    /** The archive was told to stop no worker because their state was unread. */
+    workersSkipped?: boolean;
+    /** The scheduled-wake part of detail, kept when worker facts replace it. */
+    wakeDetail?: string;
     /** The helper read behind the archive has not answered yet. */
     reading?: boolean;
     /** Palauta was pressed and the host has not yet said it is done. */
@@ -533,6 +542,9 @@ export function App() {
     agent: Agent;
     origin: "conversation" | "home" | "rail" | "foot";
     processes: ArchiveProcessInstance[];
+    workers: ArchiveWorkerInstance[];
+    unreadableWorkers?: boolean;
+    skipWorkers?: boolean;
     fromRoute: string;
     onLeave?: () => void;
   }>();
@@ -2127,6 +2139,10 @@ export function App() {
     onLeave?: () => void,
     // The exact process-tool instances the person agreed to stop.
     stopProcesses?: ArchiveProcessStop[],
+    // The exact unfinished Taskfleet workers the person agreed to stop.
+    stopWorkers?: ArchiveWorkerStop[],
+    // Archive without stopping any worker because their state was unread.
+    skipWorkers = false,
   ) => {
     const token = agent.observation_token;
     const pending = mutations?.get<Agent["archive"]>(
@@ -2183,6 +2199,7 @@ export function App() {
         route: fromRoute,
         scopeRoute,
         detail: wakeDetail,
+        wakeDetail,
         reading: true,
       });
       if (origin === "conversation") {
@@ -2210,7 +2227,13 @@ export function App() {
             .join(factSeparator()) || undefined;
         setArchiveNotice((notice) =>
           notice?.id === agent.agent_id && notice.seq === seq && !notice.problem
-            ? { ...notice, reading: false, detail }
+            ? {
+                ...notice,
+                reading: false,
+                ...(notice.stoppedWorkers?.length || notice.workersSkipped
+                  ? {}
+                  : { detail }),
+              }
             : notice,
         );
       });
@@ -2233,18 +2256,36 @@ export function App() {
           signal,
           restoreWakes,
           stopProcesses,
+          stopWorkers,
+          skipWorkers,
         ),
       read: (response, commandId) =>
         readArchiveResult(response, agent.agent_id, archived, commandId),
       confirmed: (reply) => {
         onConfirmed?.();
-        if (archived && reply.stopped_processes?.length) {
-          const stopped = reply.stopped_processes;
-          setArchiveNotice((notice) =>
-            notice?.id === agent.agent_id && notice.seq === archiveSeq
-              ? { ...notice, stoppedProcesses: stopped }
-              : notice,
-          );
+        if (archived) {
+          setArchiveNotice((notice) => {
+            if (notice?.id !== agent.agent_id || notice.seq !== archiveSeq)
+              return notice;
+            const stoppedWorkers = reply.stopped_workers ?? [];
+            const skipped = reply.workers_skipped === true;
+            return {
+              ...notice,
+              ...(reply.stopped_processes?.length
+                ? { stoppedProcesses: reply.stopped_processes }
+                : {}),
+              ...(stoppedWorkers.length
+                ? { stoppedWorkers: stoppedWorkers }
+                : {}),
+              ...(skipped ? { workersSkipped: true } : {}),
+              ...(stoppedWorkers.length || skipped
+                ? {
+                    detail: notice.wakeDetail,
+                    reading: false,
+                  }
+                : {}),
+            };
+          });
         }
         if (!archived)
           setArchiveNotice((notice) =>
@@ -2287,13 +2328,24 @@ export function App() {
         ? t.app.archiveConversationReverted
         : t.app.restoreConversationReverted,
     });
-    const question =
+    const details =
       archived &&
       result.outcome === "refused" &&
-      result.code === "process_stop_required"
-        ? readArchiveRefusalDetails(result.details)?.processes
+      (result.code === "process_stop_required" ||
+        result.code === "worker_stop_required")
+        ? readArchiveRefusalDetails(result.details)
         : undefined;
-    if (question?.length) {
+    const questionProcesses = details?.processes ?? [];
+    const questionWorkers = details?.workers ?? [];
+    const unreadableWorkers =
+      archived &&
+      result.outcome === "refused" &&
+      result.code === "worker_state_unknown";
+    if (
+      unreadableWorkers ||
+      questionProcesses.length > 0 ||
+      questionWorkers.length > 0
+    ) {
       // The daemon decides whether to ask. Nothing stopped; the row and
       // conversation are back in place, and the refusal is the question.
       mutations.dismiss(archiveKey(agent.agent_id));
@@ -2308,7 +2360,10 @@ export function App() {
       setArchiveQuestion({
         agent,
         origin,
-        processes: question,
+        processes: questionProcesses,
+        workers: questionWorkers,
+        unreadableWorkers,
+        skipWorkers,
         fromRoute,
         onLeave,
       });
@@ -2325,6 +2380,7 @@ export function App() {
       result.outcome === "refused" &&
       archived &&
       (result.code === "archive_process_stop_failed" ||
+        result.code === "archive_worker_stop_failed" ||
         result.code === "archive_pi_stop_failed" ||
         result.code === "archive_commit_failed");
     if (
@@ -3477,8 +3533,12 @@ export function App() {
             : restoredElsewhere
               ? archiveText.restoredElsewhere
               : [
-                  archiveNotice.stoppedProcesses?.length
-                    ? stoppedProcessesNotice(archiveNotice.stoppedProcesses)
+                  archiveStoppedNotice(
+                    archiveNotice.stoppedProcesses ?? [],
+                    archiveNotice.stoppedWorkers ?? [],
+                  ) || undefined,
+                  archiveNotice.workersSkipped
+                    ? workersSkippedNotice()
                     : undefined,
                   archiveNotice.detail,
                   archiveNotice.reading
@@ -3502,6 +3562,8 @@ export function App() {
           !restoredElsewhere &&
           (!!archiveNotice.detail ||
             !!archiveNotice.stoppedProcesses?.length ||
+            !!archiveNotice.stoppedWorkers?.length ||
+            !!archiveNotice.workersSkipped ||
             !!archiveNotice.reading ||
             archiveWrite?.phase === "uncertain")
         }
@@ -4712,8 +4774,10 @@ export function App() {
                       : null}
                     {archiveQuestion && phase === "authenticated" ? (
                       <ArchiveProcessDialog
-                        key={`${archiveQuestion.agent.agent_id}:${archiveQuestion.processes.map((p) => `${p.id}:${p.process_token}`).join(",")}`}
+                        key={`${archiveQuestion.agent.agent_id}:${archiveQuestion.unreadableWorkers ? "unreadable" : ""}:${archiveQuestion.processes.map((p) => `${p.id}:${p.process_token}`).join(",")}:${archiveQuestion.workers.map((w) => `${w.run_id}:${w.round}`).join(",")}`}
                         processes={archiveQuestion.processes}
+                        workers={archiveQuestion.workers}
+                        unreadableWorkers={archiveQuestion.unreadableWorkers}
                         onCancel={() => setArchiveQuestion(undefined)}
                         onConfirm={() => {
                           const question = archiveQuestion;
@@ -4725,10 +4789,23 @@ export function App() {
                             undefined,
                             false,
                             question.onLeave,
-                            question.processes.map(({ id, process_token }) => ({
-                              id,
-                              process_token,
-                            })),
+                            question.unreadableWorkers
+                              ? undefined
+                              : question.processes.map(
+                                  ({ id, process_token }) => ({
+                                    id,
+                                    process_token,
+                                  }),
+                                ),
+                            question.unreadableWorkers
+                              ? undefined
+                              : question.workers.map(({ run_id, round }) => ({
+                                  run_id,
+                                  round,
+                                })),
+                            question.unreadableWorkers
+                              ? true
+                              : (question.skipWorkers ?? false),
                           );
                         }}
                       />

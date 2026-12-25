@@ -1,11 +1,13 @@
 import { snapshot } from "../lab/session.mjs";
 import type { Spinoff } from "../src/app/spinoffs";
 import { hostOrigin } from "../test-ports.mjs";
+import { answeringTaskfleet } from "./answering-taskfleet";
 import { createHostTest, expect } from "./worker-host";
 
 const captureAlignment = process.env.OH_RESTORE_ALIGNMENT_CAPTURE === "1";
 const capture = process.env.OH_VISUAL_CAPTURE === "1" || captureAlignment;
 const test = createHostTest(false, capture ? { BROWSER_HOST_LAB: "1" } : {});
+answeringTaskfleet(test);
 const workspaceTestId = capture
   ? "workspace-aurinkokello"
   : "workspace-ordinary-dir";

@@ -1,26 +1,44 @@
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
-import type { ArchiveProcessInstance } from "../app/archiveProcesses";
+import type {
+  ArchiveProcessInstance,
+  ArchiveWorkerInstance,
+} from "../app/archiveProcesses";
 import { useText } from "../i18n";
 import { processArchiveText } from "../text/processArchive";
 import { ControlButton } from "./ControlElements";
 import "./ArchiveProcessDialog.css";
 
-/** One question before archiving a conversation that has processes running:
- * names each exact instance, and agreeing stops those and archives. Esc, a
- * press outside or Peruuta leaves everything as it was. */
+/** One question before archiving a conversation that has processes running or
+ * unfinished workers: names each exact instance, and agreeing stops those and
+ * archives. Esc, a press outside or Peruuta leaves everything as it was. */
 export function ArchiveProcessDialog({
   processes,
+  workers = [],
   mode = "archive",
+  unreadableWorkers = false,
   onCancel,
   onConfirm,
 }: {
   processes: readonly ArchiveProcessInstance[];
+  workers?: readonly ArchiveWorkerInstance[];
   mode?: "archive" | "handoff";
+  unreadableWorkers?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
   const t = useText(processArchiveText);
   const handoff = mode === "handoff";
+  const hasProcesses = processes.length > 0;
+  const hasWorkers = workers.length > 0;
+  const lead = unreadableWorkers
+    ? t.workersUnknown
+    : handoff
+      ? t.handoffLead
+      : hasProcesses && hasWorkers
+        ? t.dialogLeadBoth
+        : hasWorkers
+          ? t.dialogLeadWorkers
+          : t.dialogLead;
   return (
     <ModalOverlay
       isOpen
@@ -40,22 +58,39 @@ export function ArchiveProcessDialog({
           <Heading slot="title">
             {handoff ? t.handoffTitle : t.dialogTitle}
           </Heading>
-          <p>{handoff ? t.handoffLead : t.dialogLead}</p>
-          <ul className="ah-archive-process-list">
-            {processes.map((process) => (
-              <li
-                key={`${process.id}:${process.process_token}`}
-                data-testid="archive-process-row"
-              >
-                <strong>{process.name}</strong>
-                {process.command_preview &&
-                process.command_preview !== process.name ? (
-                  <code>{process.command_preview}</code>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-          <p className="ah-archive-process-note">{t.commandNote}</p>
+          <p>{lead}</p>
+          {unreadableWorkers ? <p>{t.workersUnknownLead}</p> : null}
+          {!unreadableWorkers && (hasProcesses || hasWorkers) ? (
+            <ul className="ah-archive-process-list">
+              {processes.map((process) => (
+                <li
+                  key={`${process.id}:${process.process_token}`}
+                  data-testid="archive-process-row"
+                >
+                  <strong>{process.name}</strong>
+                  {process.command_preview &&
+                  process.command_preview !== process.name ? (
+                    <code>{process.command_preview}</code>
+                  ) : null}
+                </li>
+              ))}
+              {workers.map((worker) => (
+                <li
+                  key={`${worker.run_id}:${worker.round}`}
+                  data-testid="archive-worker-row"
+                >
+                  <strong>{worker.title}</strong>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {!unreadableWorkers && (hasProcesses || hasWorkers) ? (
+            <p className="ah-archive-process-note">
+              {hasProcesses ? t.commandNote : null}
+              {hasProcesses && hasWorkers ? " " : null}
+              {hasWorkers ? t.workerNote : null}
+            </p>
+          ) : null}
           <div className="ah-dialog-actions">
             <ControlButton
               data-testid="archive-process-cancel"
@@ -72,7 +107,11 @@ export function ArchiveProcessDialog({
               variant="danger-subtle"
               onPress={onConfirm}
             >
-              {handoff ? t.handoffConfirm : t.confirm}
+              {unreadableWorkers
+                ? t.archiveAnyway
+                : handoff
+                  ? t.handoffConfirm
+                  : t.confirm}
             </ControlButton>
           </div>
         </Dialog>

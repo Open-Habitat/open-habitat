@@ -3,11 +3,15 @@ import refusalFixture from "../../../contracts/v1/examples/conversation-archive-
 import replyFixture from "../../../contracts/v1/examples/conversation-archive-reply.json";
 import {
   type ArchiveProcessInstance,
+  type ArchiveWorkerInstance,
   archiveProcessNames,
   archiveProcessRefusal,
+  archiveStoppedNotice,
   readArchiveRefusalDetails,
   readStoppedProcesses,
+  readStoppedWorkers,
   stoppedProcessesNotice,
+  workersSkippedNotice,
 } from "./archiveProcesses";
 
 describe("archive process contract details", () => {
@@ -20,10 +24,17 @@ describe("archive process contract details", () => {
   });
 
   it("accepts the refusal fixture and rejects unknown shapes", () => {
+    expect(readStoppedWorkers(replyFixture.stopped_workers)).toEqual(
+      replyFixture.stopped_workers,
+    );
+    expect(readStoppedWorkers([{ run_id: "not-a-run" }])).toBeUndefined();
     expect(readArchiveRefusalDetails(refusalFixture)).toEqual({
       processes: refusalFixture.processes,
+      workers: refusalFixture.workers,
       stopped_processes: refusalFixture.stopped_processes,
+      stopped_workers: refusalFixture.stopped_workers,
       remaining_processes: refusalFixture.remaining_processes,
+      remaining_workers: refusalFixture.remaining_workers,
     });
     expect(
       readArchiveRefusalDetails({ processes: [], extra: true }),
@@ -40,6 +51,35 @@ describe("archive process contract details", () => {
     const notice = stoppedProcessesNotice(processes);
     expect(notice).toContain("preview (npm run dev)");
     expect(notice).toContain("Palautus ei käynnistä pysäytettyjä prosesseja");
+  });
+
+  it("names stopped workers by title and says their work stays in the branch", () => {
+    const workers = replyFixture.stopped_workers as ArchiveWorkerInstance[];
+    const notice = archiveStoppedNotice(
+      replyFixture.stopped_processes as ArchiveProcessInstance[],
+      workers,
+    );
+    expect(notice).toContain("Kuvien pakkaus");
+    expect(notice).toContain("preview (npm run dev)");
+    expect(notice).toContain("työ jää haaraansa");
+    expect(workersSkippedNotice()).toContain("ei pysäyttänyt workereita");
+  });
+
+  it("words unread worker state, children and failed worker stops", () => {
+    expect(archiveProcessRefusal("worker_state_unknown", undefined)).toBe(
+      "Avustajien tilaa ei saatu luettua. Keskustelua ei arkistoitu.",
+    );
+    const worker = replyFixture.stopped_workers[0];
+    expect(
+      archiveProcessRefusal("archive_worker_children", { workers: [worker] }),
+    ).toContain("Kuvien pakkaus");
+    const failed = archiveProcessRefusal("archive_worker_stop_failed", {
+      stopped_processes: [],
+      stopped_workers: [],
+      remaining_workers: [worker],
+    });
+    expect(failed).toContain("Kuvien pakkaus");
+    expect(failed).toContain("Keskustelua ei arkistoitu.");
   });
 
   it("words a failed stop with what stopped and what did not", () => {
