@@ -4806,20 +4806,14 @@ export function App() {
                             undefined,
                             false,
                             question.onLeave,
-                            question.unreadableWorkers
-                              ? undefined
-                              : question.processes.map(
-                                  ({ id, process_token }) => ({
-                                    id,
-                                    process_token,
-                                  }),
-                                ),
-                            question.unreadableWorkers
-                              ? undefined
-                              : question.workers.map(({ run_id, round }) => ({
-                                  run_id,
-                                  round,
-                                })),
+                            question.processes.map(({ id, process_token }) => ({
+                              id,
+                              process_token,
+                            })),
+                            question.workers.map(({ run_id, round }) => ({
+                              run_id,
+                              round,
+                            })),
                             question.unreadableWorkers
                               ? true
                               : (question.skipWorkers ?? false),

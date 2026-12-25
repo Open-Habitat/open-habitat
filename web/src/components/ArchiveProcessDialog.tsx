@@ -78,7 +78,8 @@ export function ArchiveProcessDialog({
           </Heading>
           {lead ? <p>{lead}</p> : null}
           {unreadableWorkers ? <p>{t.workersUnknownLead}</p> : null}
-          {!unreadableWorkers && (hasProcesses || hasUnfinished) ? (
+          {unreadableWorkers && hasProcesses ? <p>{t.dialogLead}</p> : null}
+          {hasProcesses || (!unreadableWorkers && hasUnfinished) ? (
             <ul className="ah-archive-process-list">
               {processes.map((process) => (
                 <li
@@ -92,20 +93,22 @@ export function ArchiveProcessDialog({
                   ) : null}
                 </li>
               ))}
-              {workers.map((worker) => (
-                <li
-                  key={`${worker.run_id}:${worker.round}`}
-                  data-testid="archive-worker-row"
-                >
-                  <strong>{worker.title}</strong>
-                  {worker.started_workers > 0 ? (
-                    <span>
-                      {factSeparator()}
-                      {t.workerStarted(worker.started_workers)}
-                    </span>
-                  ) : null}
-                </li>
-              ))}
+              {!unreadableWorkers
+                ? workers.map((worker) => (
+                    <li
+                      key={`${worker.run_id}:${worker.round}`}
+                      data-testid="archive-worker-row"
+                    >
+                      <strong>{worker.title}</strong>
+                      {worker.started_workers > 0 ? (
+                        <span>
+                          {factSeparator()}
+                          {t.workerStarted(worker.started_workers)}
+                        </span>
+                      ) : null}
+                    </li>
+                  ))
+                : null}
             </ul>
           ) : null}
           {hasParticipants ? <p>{t.sharingLead}</p> : null}
@@ -127,19 +130,22 @@ export function ArchiveProcessDialog({
               ))}
             </ul>
           ) : null}
-          {(!unreadableWorkers && (hasProcesses || hasUnfinished)) ||
+          {hasProcesses ||
+          (!unreadableWorkers && hasUnfinished) ||
           hasParticipants ? (
             <p className="ah-archive-process-note">
-              {!unreadableWorkers && hasProcesses ? t.commandNote : null}
-              {!unreadableWorkers && hasProcesses && (hasWorkers || hasHelpers)
+              {hasProcesses ? t.commandNote : null}
+              {hasProcesses &&
+              ((!unreadableWorkers && (hasWorkers || hasHelpers)) ||
+                hasParticipants)
                 ? " "
                 : null}
               {!unreadableWorkers && hasWorkers ? t.workerNote : null}
               {!unreadableWorkers && hasWorkers && hasHelpers ? " " : null}
               {!unreadableWorkers && hasHelpers ? t.helperNote : null}
-              {!unreadableWorkers &&
-              hasParticipants &&
-              (hasProcesses || hasWorkers || hasHelpers)
+              {hasParticipants &&
+              (hasProcesses ||
+                (!unreadableWorkers && (hasWorkers || hasHelpers)))
                 ? " "
                 : null}
               {hasParticipants ? t.sharingNote : null}

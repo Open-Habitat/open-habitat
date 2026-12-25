@@ -419,6 +419,75 @@ func TestArchiveCommitFailureRestoresSharing(t *testing.T) {
 	}
 }
 
+func TestArchiveCommitFailureKeepsSharingEndedWhenArchiveLanded(t *testing.T) {
+	c, _ := membershipFixture(t)
+	memberCall(t, c, "POST", control("invite", ville.Subject, "Example Participant"))
+	if _, ok := c.joinMember(memberConv, ville); !ok {
+		t.Fatal("join failed")
+	}
+	previous := archiveSaveVisibility
+	archiveSaveVisibility = func(home string, state workspaceVisibility) error {
+		if err := saveVisibility(home, state); err != nil {
+			return err
+		}
+		return errors.New("synthetic directory sync failure")
+	}
+	defer func() { archiveSaveVisibility = previous }()
+	code, _, raw := membershipArchiveAttempt(t, c, memberConv, true, []string{ville.Subject})
+	if code == 200 {
+		t.Fatalf("directory sync failure reported success: %s", raw)
+	}
+	archiveSaveVisibility = previous
+	visibility, err := loadVisibility(c.home)
+	if err != nil || archiveFact(visibility, nil, "pi:"+memberConv) != "archived" {
+		t.Fatalf("archive did not land before directory sync error: %v %v", visibility, err)
+	}
+	if _, ok := c.authorizeGuest(memberConv, ville, true); ok {
+		t.Fatal("archived conversation admitted a participant")
+	}
+	if code, _, raw := membershipArchiveAttempt(t, c, memberConv, false, nil); code != 200 {
+		t.Fatalf("restore: %d %s", code, raw)
+	}
+	if _, ok := c.authorizeGuest(memberConv, ville, true); ok {
+		t.Fatal("restore brought sharing back after landed archive")
+	}
+}
+
+func TestArchiveMembershipWriteErrorRestoresSharing(t *testing.T) {
+	c, _ := membershipFixture(t)
+	memberCall(t, c, "POST", control("invite", ville.Subject, "Example Participant"))
+	if _, ok := c.joinMember(memberConv, ville); !ok {
+		t.Fatal("join failed")
+	}
+	failed := false
+	writeMembership = func(home, name string, b []byte) error {
+		if !failed {
+			failed = true
+			if err := writeStateFile(home, name, b); err != nil {
+				return err
+			}
+			return errors.New("synthetic directory sync failure after membership write")
+		}
+		return writeStateFile(home, name, b)
+	}
+	defer func() { writeMembership = writeStateFile }()
+	code, _, raw := membershipArchiveAttempt(t, c, memberConv, true, []string{ville.Subject})
+	if code == 200 {
+		t.Fatalf("membership write error archived: %s", raw)
+	}
+	writeMembership = writeStateFile
+	if _, ok := c.authorizeGuest(memberConv, ville, true); !ok {
+		t.Fatal("failed membership write left sharing ended")
+	}
+	if _, body, _ := memberCall(t, c, "GET", nil); len(body.Members) != 1 {
+		t.Fatalf("failed membership write lost the member record: %v", body.Members)
+	}
+	visibility, err := loadVisibility(c.home)
+	if err != nil || archiveFact(visibility, nil, "pi:"+memberConv) != "active" {
+		t.Fatalf("failed membership write archived: %v %v", visibility, err)
+	}
+}
+
 func TestArchiveRefusesUnreadableMembershipRecord(t *testing.T) {
 	c, _ := membershipFixture(t)
 	memberCall(t, c, "POST", control("invite", ville.Subject, "Example Participant"))

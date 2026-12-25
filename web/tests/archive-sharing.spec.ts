@@ -92,7 +92,10 @@ async function bobPage(browser: Browser, lang: Lang) {
   return page;
 }
 
-async function openSharedConversation(page: Page) {
+async function openSharedConversation(
+  page: Page,
+  prompt = "Fixture archive sharing",
+) {
   expect(
     (await page.request.get("/fixture/scenario?value=ready")).status(),
   ).toBe(204);
@@ -105,7 +108,7 @@ async function openSharedConversation(page: Page) {
   const start = page.getByTestId("invite-dialog");
   await expect(start).toBeVisible();
   await start.getByTestId("invite-dialog-close").click();
-  await page.getByTestId("message-input").fill("Fixture archive sharing");
+  await page.getByTestId("message-input").fill(prompt);
   await page.getByTestId("send").click();
   await expect(page).toHaveURL(/conversation=pi:|\/agents\/pi:/, {
     timeout: 20000,
@@ -308,25 +311,32 @@ test("@archive unreadable worker state and a pending invitation share one confir
   await signIn(page, "42");
   const bob = await bobPage(browser, "en");
   try {
-    await openSharedConversation(page);
+    await openSharedConversation(page, "fixture archive processes");
     await inviteBob(page);
     await prepareHeaderAction(page);
     await pressHeaderRow(page, "archive");
     const dialog = page.getByTestId("archive-confirmation");
     await expect(dialog).toBeVisible();
+    await expect(dialog.getByTestId("archive-process-row")).toHaveCount(2);
     const participant = dialog.getByTestId("archive-participant-row");
     await expect(participant).toHaveCount(1);
     await expect(participant).toContainText("Bob Example");
     await expect(dialog.getByTestId("archive-process-confirm")).toHaveText(
       "Arkistoi silti",
     );
-    const archiveWrites: { skip_workers?: boolean; end_sharing?: string[] }[] =
-      [];
+    const archiveWrites: {
+      skip_workers?: boolean;
+      stop_processes?: unknown[];
+      stop_workers?: unknown[];
+      end_sharing?: string[];
+    }[] = [];
     page.on("request", (request) => {
       if (isArchive(request))
         archiveWrites.push(
           request.postDataJSON() as {
             skip_workers?: boolean;
+            stop_processes?: unknown[];
+            stop_workers?: unknown[];
             end_sharing?: string[];
           },
         );
@@ -339,11 +349,15 @@ test("@archive unreadable worker state and a pending invitation share one confir
     expect(reply.status()).toBe(200);
     const body = await reply.json();
     expect(body.workers_skipped).toBe(true);
+    expect(body.stopped_processes).toHaveLength(2);
     expect(body.sharing_ended).toHaveLength(1);
-    expect(archiveWrites.at(-1)).toMatchObject({
+    const agreed = archiveWrites.at(-1);
+    expect(agreed).toMatchObject({
       skip_workers: true,
       end_sharing: ["github:43"],
     });
+    expect(agreed?.stop_processes).toHaveLength(2);
+    expect(agreed?.stop_workers).toBeUndefined();
     await expect(page.getByTestId("archive-notice")).toBeVisible();
   } finally {
     await bob.context().close();

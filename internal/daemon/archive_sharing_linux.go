@@ -40,9 +40,10 @@ func archiveParticipantsOf(conv *membershipSettings) []archiveParticipantWire {
 }
 
 // readArchiveParticipants reads the people whose access or invitation an
-// archive would end. A record that cannot be read admits nobody, so it names
-// nobody here, as ending memberships treats it. It takes only memberMu, like
-// the other membership reads.
+// archive would end. A record that cannot be read is unknown, never an empty
+// record: the archive refuses instead of archiving a shared conversation
+// without naming anyone. It takes only memberMu, like the other membership
+// reads.
 func (c *ConversationController) readArchiveParticipants(key string) ([]archiveParticipantWire, bool) {
 	c.memberMu.Lock()
 	defer c.memberMu.Unlock()
@@ -91,7 +92,7 @@ func (c *ConversationController) endConversationSharing(key string, agreed []str
 		c.endGuestStreamsLocked(key, "")
 		c.dropPresence(strings.TrimPrefix(key, "pi:"), "")
 		if err := saveMembership(c.home, record); err != nil {
-			return ended, nil, true, err
+			return ended, conv, true, err
 		}
 		c.publishMembers(key, nil)
 		return ended, conv, true, nil

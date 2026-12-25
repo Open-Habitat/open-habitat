@@ -989,6 +989,7 @@ func TestArchiveRefusesUnreadableWorkerStateWithSkipWayPast(t *testing.T) {
 
 func TestArchiveWorkerStateUnknownNamesSharingInTheSameQuestion(t *testing.T) {
 	h := newHeldHarness(t)
+	h.setFile("background", "1")
 	c, stop := h.daemon()
 	defer stop()
 	id := h.idleConversation(c, "Tuntematon tila ja jakaminen")
@@ -1012,23 +1013,25 @@ func TestArchiveWorkerStateUnknownNamesSharingInTheSameQuestion(t *testing.T) {
 	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
 	code, details := archiveRefusal(t, refused.Body.String())
 	participants := archiveWorkerWires(t, details, "participants")
-	if refused.Code != 409 || code != "worker_state_unknown" || len(participants) != 1 || participants[0]["subject"] != "github:1001" {
-		t.Fatalf("unreadable worker state with sharing: %d %s", refused.Code, refused.Body.String())
+	if refused.Code != 409 || code != "worker_state_unknown" || len(participants) != 1 || participants[0]["subject"] != "github:1001" ||
+		!sortedStringContains(archiveProcessIDs(details, "processes"), "proc_1a2b") {
+		t.Fatalf("unreadable worker state with processes and sharing: %d %s", refused.Code, refused.Body.String())
 	}
 	if !h.live(c, id) {
 		t.Fatal("unreadable worker state stopped Pi")
 	}
-	// Archive anyway still asks about and ends sharing once in the same step.
+	// Skipping the worker stop without the process or sharing agreement asks
+	// again about what is still running, not as a surprise second confirmation.
 	still := h.archiveAllAttempt(c, id, nil, nil, nil, true)
-	if still.Code != 409 {
-		t.Fatalf("skip without sharing agreement: %d %s", still.Code, still.Body.String())
+	code, details = archiveRefusal(t, still.Body.String())
+	if still.Code != 409 || code != "process_stop_required" || !sortedStringContains(archiveProcessIDs(details, "processes"), "proc_1a2b") ||
+		len(archiveWorkerWires(t, details, "participants")) != 1 {
+		t.Fatalf("skip without process agreement: %d %s", still.Code, still.Body.String())
 	}
-	if code, _ := archiveRefusal(t, still.Body.String()); code != "sharing_end_required" {
-		t.Fatalf("skip without sharing agreement code: %d %s", still.Code, still.Body.String())
-	}
-	agreed := h.archiveAllAttempt(c, id, nil, nil, []string{"github:1001"}, true)
-	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"sharing_ended"`) || !strings.Contains(agreed.Body.String(), `"workers_skipped":true`) {
-		t.Fatalf("skip with sharing agreement: %d %s", agreed.Code, agreed.Body.String())
+	agreed := h.archiveAllAttempt(c, id, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}}, nil, []string{"github:1001"}, true)
+	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"sharing_ended"`) ||
+		!strings.Contains(agreed.Body.String(), `"workers_skipped":true`) || !strings.Contains(agreed.Body.String(), `"stopped_processes"`) {
+		t.Fatalf("skip with process and sharing agreement: %d %s", agreed.Code, agreed.Body.String())
 	}
 	if h.live(c, id) {
 		t.Fatal("archive kept Pi")

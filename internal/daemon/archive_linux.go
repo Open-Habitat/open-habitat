@@ -405,6 +405,20 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 				workers := c.readArchiveWorkers(ctx, id)
 				if !workers.known {
 					details := map[string]any{}
+					// Name agreed processes in the same unreadable-worker question
+					// rather than opening a second dialog after the person skips
+					// the worker stop.
+					if session != nil {
+						c.mu.Lock()
+						rpc := session.rpc
+						liveNow := liveChild(session)
+						c.mu.Unlock()
+						if liveNow && rpc != nil {
+							if list, ok := listArchiveProcesses(context.Background(), rpc); ok && len(list.work) > 0 {
+								details["processes"] = cleanedProcessWire(archiveRecordsWire(list.work), false)
+							}
+						}
+					}
 					if len(participants) > 0 {
 						details["participants"] = participants
 					}
@@ -769,22 +783,24 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	// a wake change that cannot be written refuses the archive, and an
 	// archive that cannot be written puts the wakes back.
 	// Its participants' memberships end before the archive commits, so a
-	// restore cannot bring them back (ADR 0038 section 7). A record that
-	// cannot be written refuses the archive; memberships it already ended
-	// stay ended. Ending sharing rechecks the agreement under memberMu, so a
-	// person added after the question was shown is asked about again.
+	// successful restore cannot bring them back (ADR 0038 section 7). A
+	// record that cannot be read or written refuses the archive; if the
+	// membership write itself failed after renaming, put the record back
+	// before refusing. Ending sharing rechecks the agreement under memberMu,
+	// so a person added after the question was shown is asked about again.
 	if in.handoff == nil && in.Archived {
 		ended, snapshot, agreed, err := c.endConversationSharing(key, in.EndSharing)
+		if err != nil {
+			_ = c.restoreConversationSharing(key, snapshot)
+			failCommit()
+			return
+		}
 		if !agreed {
 			if stoppedAnything {
 				failCommit()
 			} else {
 				writeArchiveRefusal(w, 409, "sharing_end_required", archiveFailureMessage("sharing_end_required"), map[string]any{"participants": ended})
 			}
-			return
-		}
-		if err != nil {
-			failCommit()
 			return
 		}
 		sharingEnded = ended
@@ -814,8 +830,13 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	}
 	if archiveSaveVisibility(c.home, state) != nil {
 		if in.handoff == nil {
-			undoWakes()
-			_ = c.restoreConversationSharing(key, endedSharing)
+			// A failed directory sync does not always undo the rename. Restore
+			// sharing only while the conversation is provably still active.
+			observed, readErr := loadVisibility(c.home)
+			if archiveFact(observed, readErr, key) == "active" {
+				undoWakes()
+				_ = c.restoreConversationSharing(key, endedSharing)
+			}
 			failCommit()
 			return
 		}
