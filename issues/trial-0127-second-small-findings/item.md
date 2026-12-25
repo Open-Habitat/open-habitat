@@ -21,6 +21,7 @@ Second trial of the v0.1.27 candidate, 25.12.2026 (`1a552a543`). None was caused
 - On a phone, Back from an open view leaves the conversation instead of closing the view. 2 of 2.
 - A row's time in the list jumps to *now* some minutes after the last reply with nothing new in it. Cause not found.
 - The recap shows Markdown backticks as such.
+- A keyboard focus on a conversation's row is lost when its reply arrives and the row moves to Your turn, because the row is made anew there (seen in a browser test's trace).
 - A small model told an English and a Japanese speaker to pause a schedule from the shell, and for a Finnish one paused it itself without asking. A larger model named the page's buttons each time.
 - Asked for a reminder at a clock time, one model asked for the time zone in 2 of 4 although the server's zone was the person's.
 
