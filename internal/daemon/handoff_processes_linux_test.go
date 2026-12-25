@@ -501,3 +501,60 @@ func TestHandoffRecoveryRefusalMarksSourceContinued(t *testing.T) {
 		t.Fatalf("refused recovery left the offer live: %+v %v", stored, err)
 	}
 }
+
+func TestHandoffRefusalBeforeClaimStopsNoProcess(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	h.setFile("start-delay", "2")
+	c, stop := h.daemon()
+	defer stop()
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+		t.Fatal(err)
+	}
+	from, source := heldSettledSource(t, h, c, "Käynnistä palvelin")
+	h.eventually("source has a running background process", func() bool {
+		records, ok := source.rpc.archiveProcesses(context.Background())
+		return ok && len(records) == 1 && records[0].ID == "proc_1a2b" && archiveProcessLive(records[0].Status)
+	})
+	const key = "22222222-2222-4222-8222-222222222234"
+	handoffTestOffer(t, h, c, from, key)
+	result := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		result <- handoffStartRequest(t, c, from, key, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}})
+	}()
+	h.eventually("successor starting before the claim", func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		for id, s := range c.sessions {
+			if id != from && s.handoffOpening && s.state == "starting" {
+				src := c.sessions[from]
+				return src != nil && src.handoff != nil && src.handoff.starting && !src.handoff.claimed
+			}
+		}
+		return false
+	})
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: false}}); err != nil {
+		t.Fatal(err)
+	}
+	h.setFile("start-delay", "")
+	var started *httptest.ResponseRecorder
+	select {
+	case started = <-result:
+	case <-time.After(15 * time.Second):
+		t.Fatal("handoff start did not finish")
+	}
+	if started.Code != 409 || !strings.Contains(started.Body.String(), `"code":"handoff_unavailable"`) {
+		t.Fatalf("disabled handoff was not refused: %d %s", started.Code, started.Body.String())
+	}
+	if strings.Contains(started.Body.String(), "stopped_processes") {
+		t.Fatalf("refusal reported stopped processes: %s", started.Body.String())
+	}
+	records, ok := source.rpc.archiveProcesses(context.Background())
+	if !ok || len(records) != 1 || records[0].ID != "proc_1a2b" || !archiveProcessLive(records[0].Status) {
+		t.Fatalf("refused continuation stopped the background process: %v %+v", ok, records)
+	}
+	state, err := loadVisibility(h.root)
+	if err != nil || handoffAnnotation(state, from).To != "" {
+		t.Fatalf("refused continuation left a handoff link: %+v %v", handoffAnnotation(state, from), err)
+	}
+}

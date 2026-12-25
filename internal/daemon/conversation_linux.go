@@ -95,7 +95,7 @@ type ConversationController struct {
 	journal            *eventJournal
 	// lateHandoffs names links whose proof may arrive after the opening
 	// check's deadline; keyed by successor id, under mu.
-	lateHandoffs map[string]handoffLink
+	lateHandoffs map[string]*lateHandoff
 	// github follows the person's GitHub connection after a failed agent
 	// command (github_restrictions_linux.go); nil in fixtures without one.
 	github *githubWatch

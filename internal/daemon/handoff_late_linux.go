@@ -6,6 +6,11 @@ import (
 	"context"
 )
 
+type lateHandoff struct {
+	link           handoffLink
+	pendingAnswers []handoffPendingAnswer
+}
+
 func (c *ConversationController) rememberLateHandoff(link handoffLink) {
 	if link.To == "" || !handoffEnabled(c.home) {
 		return
@@ -16,19 +21,57 @@ func (c *ConversationController) rememberLateHandoff(link handoffLink) {
 		return
 	}
 	if c.lateHandoffs == nil {
-		c.lateHandoffs = map[string]handoffLink{}
+		c.lateHandoffs = map[string]*lateHandoff{}
 	}
-	c.lateHandoffs[link.To] = link
+	if entry := c.lateHandoffs[link.To]; entry != nil {
+		entry.link = link
+	} else {
+		c.lateHandoffs[link.To] = &lateHandoff{link: link}
+	}
 	c.mu.Unlock()
 }
 
-func (c *ConversationController) forgetLateHandoff(to string) {
-	if to == "" {
-		return
+// holdLateAnswers keeps an answer that arrived while the opening check was
+// still waiting with the remembered link, so proof arriving after the
+// deadline carries it to the successor instead of the old agent.
+func (c *ConversationController) holdLateAnswers(to string, answers []handoffPendingAnswer) bool {
+	if to == "" || len(answers) == 0 {
+		return false
 	}
 	c.mu.Lock()
+	defer c.mu.Unlock()
+	entry := c.lateHandoffs[to]
+	if entry == nil {
+		return false
+	}
+	entry.pendingAnswers = append(entry.pendingAnswers, answers...)
+	return true
+}
+
+func (c *ConversationController) takeLateAnswers(to string) []handoffPendingAnswer {
+	if to == "" {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	entry := c.lateHandoffs[to]
+	if entry == nil {
+		return nil
+	}
+	answers := entry.pendingAnswers
+	entry.pendingAnswers = nil
+	return answers
+}
+
+func (c *ConversationController) forgetLateHandoff(to string) *lateHandoff {
+	if to == "" {
+		return nil
+	}
+	c.mu.Lock()
+	entry := c.lateHandoffs[to]
 	delete(c.lateHandoffs, to)
 	c.mu.Unlock()
+	return entry
 }
 
 // recoverLateHandoff runs when the successor's history shows its opening
@@ -36,11 +79,13 @@ func (c *ConversationController) forgetLateHandoff(to string) {
 // link when the source is still idle and no new turn or work holds it.
 func (c *ConversationController) recoverLateHandoff(to string) {
 	c.mu.Lock()
-	link, ok := c.lateHandoffs[to]
-	c.mu.Unlock()
+	entry, ok := c.lateHandoffs[to]
 	if !ok {
+		c.mu.Unlock()
 		return
 	}
+	link := entry.link
+	c.mu.Unlock()
 	c.recoverHandoff(context.Background(), link)
 	state, err := loadVisibility(c.home)
 	if err != nil {
@@ -48,8 +93,20 @@ func (c *ConversationController) recoverLateHandoff(to string) {
 	}
 	now := handoffAnnotation(state, link.From)
 	stored, readErr := readHandoffOffers(state, link.From)
-	if !now.same(link) || now.Archived || now.ContinuedTitle != "" || archiveFact(state, nil, "pi:"+link.From) != "active" ||
-		readErr != nil || stored.Offer == nil || stored.Offer.Key != link.Key {
+	if now.Archived || now.ContinuedTitle != "" {
+		answers := c.takeLateAnswers(to)
 		c.forgetLateHandoff(to)
+		if len(answers) > 0 {
+			c.flushHandoffAnswers(&handoffAttempt{pendingAnswers: answers}, link.To, link.From, true)
+		}
+		return
+	}
+	if !now.same(link) || archiveFact(state, nil, "pi:"+link.From) != "active" ||
+		readErr != nil || stored.Offer == nil || stored.Offer.Key != link.Key {
+		answers := c.takeLateAnswers(to)
+		c.forgetLateHandoff(to)
+		if len(answers) > 0 {
+			c.flushHandoffAnswers(&handoffAttempt{pendingAnswers: answers}, link.From, "", true)
+		}
 	}
 }

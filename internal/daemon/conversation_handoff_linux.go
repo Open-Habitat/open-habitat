@@ -1026,51 +1026,85 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		snapshotError(w, 409, code)
 		return
 	}
-	// Stop the agreed work processes and automatic waits before the opening
-	// is claimed or sent. The companion's archive_stop rechecks the exact
-	// instances atomically, so a process that arrived meanwhile is asked
-	// about again and nothing is stopped.
-	out := stopProcessesForArchive(context.Background(), s.rpc, stopProcesses, true)
-	switch out.kind {
-	case "refused":
-		writeSnapshotProblem(w, 409, "process_stop_required", archiveFailureMessage("process_stop_required"), map[string]any{"processes": out.refused})
-		return
-	case "unknown":
-		if s.rpc != nil {
-			s.rpc.releaseArchive()
-		}
-		writeSnapshotProblem(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
-		return
-	case "failed":
-		c.tellSourceStopped(s, key, out.stopped)
-		if s.rpc != nil {
-			s.rpc.releaseArchive()
-		}
-		writeSnapshotProblem(w, 409, "archive_process_stop_failed", archiveFailureMessage("archive_process_stop_failed"), map[string]any{"stopped_processes": out.stopped, "remaining_processes": out.remaining})
-		return
-	}
-	stopped := out.stopped
-	link.Began = began.UTC().Format(time.RFC3339Nano)
-	link.StoppedProcesses = stopped
-	if len(stopped) > 0 {
-		c.tellSourceStopped(s, key, stopped)
-	}
 	runIDs := make([]string, 0, len(workers))
 	for _, worker := range workers {
 		runIDs = append(runIDs, worker.ID)
 	}
 	sort.Strings(runIDs)
+	link.Began = began.UTC().Format(time.RFC3339Nano)
 	link.WorkerRunIDs = runIDs
-	// A durable, non-replayable dispatch claim is written first. A crash or
-	// lost reply after this point never sends another opening prompt.
+	// A durable, non-replayable dispatch claim is written first, after every
+	// check that can refuse the switch. A crash or lost reply after this
+	// point never sends another opening prompt, and nothing is stopped until
+	// the continuation is certain to go on.
 	preferencesLock.Lock()
+	unlockPreferences := func() { preferencesLock.Unlock() }
+	locked := true
+	defer func() {
+		if locked {
+			unlockPreferences()
+		}
+	}()
 	if code := c.claimHandoff(ctx, s, dest, offer, link); code != "" {
-		preferencesLock.Unlock()
+		unlockPreferences()
+		locked = false
 		if s.rpc != nil {
 			s.rpc.releaseArchive()
 		}
-		writeSnapshotProblem(w, 409, code, "The handoff could not be started; the conversation was not archived.", handoffErrorDetails(stopped))
+		writeSnapshotProblem(w, 409, code, "The handoff could not be started; the conversation was not archived.", nil)
 		return
+	}
+	// Stop the agreed work processes and automatic waits after the claim. The
+	// companion's archive_stop rechecks the exact instances atomically, so a
+	// process that arrived meanwhile is asked about again and nothing is
+	// stopped.
+	out := stopProcessesForArchive(context.Background(), s.rpc, stopProcesses, true)
+	unclaimStopped := func() bool { return c.unclaimHandoff(ctx, link) }
+	switch out.kind {
+	case "refused":
+		if !unclaimStopped() {
+			unlockPreferences()
+			locked = false
+			writeSnapshotProblem(w, 409, "handoff_start_failed", "The continuation did not start; the conversation was not archived.", nil)
+			return
+		}
+		unlockPreferences()
+		locked = false
+		writeSnapshotProblem(w, 409, "process_stop_required", archiveFailureMessage("process_stop_required"), map[string]any{"processes": out.refused})
+		return
+	case "unknown":
+		unclaimed := unclaimStopped()
+		if s.rpc != nil {
+			s.rpc.releaseArchive()
+		}
+		unlockPreferences()
+		locked = false
+		if !unclaimed {
+			writeSnapshotProblem(w, 409, "handoff_start_failed", "The continuation did not start; the conversation was not archived.", nil)
+			return
+		}
+		writeSnapshotProblem(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
+		return
+	case "failed":
+		c.tellSourceStopped(s, key, out.stopped)
+		unclaimed := unclaimStopped()
+		if s.rpc != nil {
+			s.rpc.releaseArchive()
+		}
+		unlockPreferences()
+		locked = false
+		if !unclaimed {
+			writeSnapshotProblem(w, 409, "handoff_start_failed", "The continuation did not start; the conversation was not archived.", handoffErrorDetails(out.stopped))
+			return
+		}
+		writeSnapshotProblem(w, 409, "archive_process_stop_failed", archiveFailureMessage("archive_process_stop_failed"), map[string]any{"stopped_processes": out.stopped, "remaining_processes": out.remaining})
+		return
+	}
+	stopped := out.stopped
+	link.StoppedProcesses = stopped
+	if len(stopped) > 0 {
+		c.tellSourceStopped(s, key, stopped)
+		c.recordHandoffStopped(ctx, link)
 	}
 	sent = true
 	var outcome struct {
@@ -1079,7 +1113,8 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 	dispatch, cancel := context.WithTimeout(ctx, 5*time.Second)
 	err = dest.rpc.processRequest(dispatch, map[string]any{"op": "conversation_handoff", "session_id": to, "generation": dest.rpc.processGeneration, "handoff_id": key, "title": offer.Title, "prompt": offer.Prompt, "worker_run_ids": runIDs, "stopped_processes": handoffStoppedPayload(stopped), "open_questions": handoffOpeningQuestions(sourceQuestions)}, &outcome)
 	cancel()
-	preferencesLock.Unlock() // ordered with disabling the experiment at dispatch
+	unlockPreferences() // ordered with disabling the experiment at dispatch
+	locked = false
 	if err == nil && !outcome.Delivered {
 		// An explicit refusal occurred before the companion submitted a turn.
 		// Retire the claim only if the write succeeds; otherwise never replay.
@@ -1198,6 +1233,9 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 	defer func() {
 		c.handoffFinished(s, o, link.To)
 		if late {
+			if c.holdLateAnswers(link.To, o.pendingAnswers) {
+				o.pendingAnswers = nil
+			}
 			c.recoverLateHandoff(link.To)
 			if state, err := loadVisibility(c.home); err == nil && handoffAnnotation(state, link.From).Archived {
 				answersTarget = link.To
@@ -1500,10 +1538,36 @@ func (c *ConversationController) unclaimHandoff(ctx context.Context, link handof
 	visibilityWriter.Lock()
 	defer visibilityWriter.Unlock()
 	state, err := loadVisibility(c.home)
-	if err != nil || !handoffAnnotation(state, link.From).same(link) {
+	if err != nil {
+		return false
+	}
+	stored := handoffAnnotation(state, link.From)
+	if stored.From != link.From || stored.To != link.To || stored.Key != link.Key || stored.Began != link.Began || stored.Archived || stored.ContinuedTitle != "" {
 		return false
 	}
 	return putHandoff(state, handoffLink{From: link.From}) == nil && saveVisibility(c.home, state) == nil
+}
+
+// recordHandoffStopped adds the agreed processes that stopped to the durable
+// link after the claim. The claim already let the continuation go on, so a
+// failed detail write never refuses it; the opening still names them.
+func (c *ConversationController) recordHandoffStopped(ctx context.Context, link handoffLink) bool {
+	if code := cloneWriter.waitBriefly(ctx, "handoff_busy"); code != "" {
+		return false
+	}
+	defer cloneWriter.Unlock()
+	visibilityWriter.Lock()
+	defer visibilityWriter.Unlock()
+	state, err := loadVisibility(c.home)
+	if err != nil {
+		return false
+	}
+	stored := handoffAnnotation(state, link.From)
+	if stored.From != link.From || stored.To != link.To || stored.Key != link.Key || stored.Began != link.Began || stored.Archived || stored.ContinuedTitle != "" {
+		return false
+	}
+	stored.StoppedProcesses = link.StoppedProcesses
+	return putHandoff(state, stored) == nil && saveVisibility(c.home, state) == nil
 }
 
 func (c *ConversationController) handoffDestinationExists(link handoffLink) bool {

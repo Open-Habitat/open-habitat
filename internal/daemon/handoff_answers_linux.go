@@ -32,7 +32,7 @@ func (c *ConversationController) handoffAnswerRoute(w http.ResponseWriter, id *s
 	source := *id
 	c.mu.Lock()
 	s := c.sessions[source]
-	if s != nil && !s.dead && s.handoff != nil && s.handoff.claimed {
+	if s != nil && !s.dead && s.handoff != nil && (s.handoff.starting || s.handoff.claimed) {
 		if _, exists := pendingReplies(c.home, s)[key]; exists {
 			c.mu.Unlock()
 			snapshotError(w, 409, "reply_target_gone")
@@ -62,7 +62,7 @@ func (c *ConversationController) handoffAnswerRoute(w http.ResponseWriter, id *s
 		if path != "" && excerpt != "" {
 			c.mu.Lock()
 			s = c.sessions[source]
-			if s != nil && !s.dead && s.handoff != nil && s.handoff.claimed {
+			if s != nil && !s.dead && s.handoff != nil && (s.handoff.starting || s.handoff.claimed) {
 				o := s.handoff
 				found := false
 				for _, pending := range o.pendingAnswers {

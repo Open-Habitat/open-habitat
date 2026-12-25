@@ -374,3 +374,68 @@ func TestPendingHandoffAnswerFallsBackToSourceWhenSuccessorRefuses(t *testing.T)
 		t.Fatalf("pending answers not drained after fallback: %d", left)
 	}
 }
+
+func TestHandoffHoldsAnswerWhileSuccessorStarts(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	h.setFile("background-state", "finished")
+	h.setFile("start-delay", "2")
+	c, stop := h.daemon()
+	defer stop()
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+		t.Fatal(err)
+	}
+	from, _ := heldSettledSource(t, h, c, "Fixture: open questions")
+	sourcePath := c.nativePathForQuestion(from)
+	before, ok := openQuestionsAt(sourcePath, c.cfg.UID)
+	if !ok || len(before) != 2 {
+		t.Fatalf("source questions: %v %+v", ok, before)
+	}
+	const offerKey = "22222222-2222-4222-8222-222222222233"
+	handoffTestOffer(t, h, c, from, offerKey)
+	result := make(chan *httptest.ResponseRecorder, 1)
+	go func() { result <- handoffStartRequest(t, c, from, offerKey, nil) }()
+	var to string
+	h.eventually("successor starting while the source attempt is unclaimed", func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		for id, s := range c.sessions {
+			if id != from && s.handoffOpening && s.state == "starting" {
+				to = id
+			}
+		}
+		source := c.sessions[from]
+		return to != "" && source != nil && source.handoff != nil && source.handoff.starting && !source.handoff.claimed
+	})
+	const command = "aaaaaaaa-0000-4000-8000-0000000000c1"
+	body, _ := json.Marshal(map[string]any{
+		"message": "Tuesday, while the new Pi starts.", "command_id": command,
+		"reply_to": map[string]any{"entry_key": before[0].EntryKey},
+	})
+	if w := h.post(func(w http.ResponseWriter, r *http.Request) { c.sendKind(w, r, from, "send") }, string(body)); w.Code != 200 || !strings.Contains(w.Body.String(), `"state":"pending"`) {
+		t.Fatalf("answer during start was not held: %d %s", w.Code, w.Body.String())
+	}
+	h.setFile("start-delay", "")
+	var started *httptest.ResponseRecorder
+	select {
+	case started = <-result:
+	case <-time.After(15 * time.Second):
+		t.Fatal("handoff start did not finish")
+	}
+	if started.Code != 200 {
+		t.Fatalf("handoff start after held answer: %d %s", started.Code, started.Body.String())
+	}
+	destPath := c.nativePathForQuestion(to)
+	h.eventually("held answer reached successor", func() bool {
+		b, err := os.ReadFile(destPath)
+		return err == nil && strings.Contains(string(b), "Tuesday, while the new Pi starts.")
+	})
+	destBytes, _ := os.ReadFile(destPath)
+	sourceBytes, _ := os.ReadFile(sourcePath)
+	if strings.Count(string(destBytes), "Tuesday, while the new Pi starts.") != 1 {
+		t.Fatalf("successor did not receive the answer once: %s", destBytes)
+	}
+	if strings.Contains(string(sourceBytes), "Tuesday, while the new Pi starts.") {
+		t.Fatalf("source took an answer meant for successor: %s", sourceBytes)
+	}
+}
