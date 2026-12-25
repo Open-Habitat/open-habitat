@@ -301,6 +301,8 @@ it("does not tie a mixed returned set to one question", () => {
   );
   expect(draft.get()).toBe("> Which colour?\n\nMusta\n\nja muuta");
   expect(replies.at(-1)).toBeUndefined();
+  act(() => draft.change("> Which colour?\n\nMusta"));
+  expect(replies.at(-1)).toBeUndefined();
 });
 
 it("quotes each returned answer above it when one quote cannot carry both", async () => {
@@ -421,8 +423,124 @@ it("keeps the reply target and plain text for one returned answer", () => {
     }),
   );
   act(() =>
-    result.current.restoreReturned([item], (value) => value || "Musta"),
+    result.current.restoreReturned([item], (before, returned) =>
+      before ? `${before}\n\n${returned}` : returned,
+    ),
   );
   expect(draft.get()).toBe("Musta");
   expect(replies.at(-1)).toEqual(item.reply_to);
+});
+
+it("keeps the inline form when one returned answer is edited away", () => {
+  const draft = source("");
+  const replies: unknown[] = [];
+  const items = [
+    {
+      message_id: a,
+      text: "White",
+      reply_to: {
+        entry_key: "q1",
+        excerpt: "The gate's colour?",
+        question: true,
+      },
+    },
+    {
+      message_id: "bbbbbbbb-0000-4000-8000-00000000000b",
+      text: "Black",
+      reply_to: {
+        entry_key: "q2",
+        excerpt: "The mailbox's colour?",
+        question: true,
+      },
+    },
+  ];
+  const { result } = renderHook(() =>
+    useReturnedMessages({
+      identity: "person",
+      id: "pi:one",
+      csrf: "csrf",
+      current: undefined,
+      draftSource: draft,
+      draftNow: () => draft.get(),
+      changeDraft: draft.change,
+      restoreReply: (reply: unknown) => replies.push(reply),
+      onLogin: () => {},
+    }),
+  );
+  act(() =>
+    result.current.restoreReturned(items, (before, returned) =>
+      before ? `${before}\n\n${returned}` : returned,
+    ),
+  );
+  act(() =>
+    draft.change(
+      "> The gate's colour?\n\nGreen\n\n> The mailbox's colour?\n\nBlack",
+    ),
+  );
+  expect(replies.at(-1)).toBeUndefined();
+  expect(draft.get()).toBe(
+    "> The gate's colour?\n\nGreen\n\n> The mailbox's colour?\n\nBlack",
+  );
+  const saved = draft.get();
+  const reloaded: unknown[] = [];
+  renderHook(() =>
+    useReturnedMessages({
+      identity: "person",
+      id: "pi:one",
+      csrf: "csrf",
+      current: undefined,
+      draftSource: source(saved),
+      draftNow: () => saved,
+      changeDraft: () => {},
+      restoreReply: (reply: unknown) => reloaded.push(reply),
+      onLogin: () => {},
+    }),
+  );
+  expect(reloaded).toHaveLength(0);
+});
+
+it("quotes an edited single answer before a second returned answer", () => {
+  const draft = source("");
+  const replies: unknown[] = [];
+  const gate = {
+    message_id: a,
+    text: "White",
+    reply_to: {
+      entry_key: "q1",
+      excerpt: "The gate's colour?",
+      question: true,
+    },
+  };
+  const mailbox = {
+    message_id: "bbbbbbbb-0000-4000-8000-00000000000b",
+    text: "Black",
+    reply_to: {
+      entry_key: "q2",
+      excerpt: "The mailbox's colour?",
+      question: true,
+    },
+  };
+  const { result } = renderHook(() =>
+    useReturnedMessages({
+      identity: "person",
+      id: "pi:one",
+      csrf: "csrf",
+      current: undefined,
+      draftSource: draft,
+      draftNow: () => draft.get(),
+      changeDraft: draft.change,
+      restoreReply: (reply: unknown) => replies.push(reply),
+      onLogin: () => {},
+    }),
+  );
+  const merge = (before: string, returned: string) =>
+    before ? `${before}\n\n${returned}` : returned;
+  act(() => result.current.restoreReturned([gate], merge));
+  expect(replies.at(-1)).toEqual(gate.reply_to);
+  act(() => draft.change("White, matte"));
+  act(() => result.current.restoreReturned([mailbox], merge));
+  expect(draft.get()).toBe(
+    "> The gate's colour?\n\nWhite, matte\n\n> The mailbox's colour?\n\nBlack",
+  );
+  expect(replies.at(-1)).toBeUndefined();
 });

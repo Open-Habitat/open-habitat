@@ -41,11 +41,17 @@ type ReturnedRecord = {
   edited?: boolean;
   detached?: boolean;
   replaced?: boolean;
+  /** The field carries each answer's question inline as a Markdown quote. */
+  inline?: boolean;
 };
 
 function recordReply(rec: ReturnedRecord | undefined) {
-  if (rec?.before !== "") return undefined;
-  return rec ? returnedReply(rec.items) : undefined;
+  if (!rec || rec.inline || rec.before !== "") return undefined;
+  return returnedReply(rec.items);
+}
+
+function quoteQuestion(excerpt: string): string {
+  return `> ${excerpt.trim().replace(/\n/g, "\n> ")}`;
 }
 
 function returnedOnly(rec: ReturnedRecord, text: string) {
@@ -70,9 +76,19 @@ function returnedFieldText(
       if (carried) return item.text;
       const excerpt = item.reply_to?.excerpt.trim();
       if (!excerpt) return item.text;
-      return `> ${excerpt.replace(/\n/g, "\n> ")}\n\n${item.text}`;
+      return `${quoteQuestion(excerpt)}\n\n${item.text}`;
     })
     .join("\n\n");
+}
+
+function returnedInline(
+  items: readonly ReturnedItem[],
+  before: string,
+): boolean {
+  return (
+    !(before === "" && returnedReply(items) !== undefined) &&
+    items.some((item) => !!item.reply_to?.excerpt.trim())
+  );
 }
 
 function readRecord(key: string): ReturnedRecord | undefined {
@@ -114,6 +130,7 @@ function readRecord(key: string): ReturnedRecord | undefined {
       ...((v as ReturnedRecord).edited ? { edited: true } : {}),
       ...((v as ReturnedRecord).detached ? { detached: true } : {}),
       ...((v as ReturnedRecord).replaced ? { replaced: true } : {}),
+      ...((v as ReturnedRecord).inline ? { inline: true } : {}),
     };
   } catch {
     return undefined;
@@ -258,15 +275,26 @@ export function useReturnedMessages({
         !previous.edited &&
         !previous.detached &&
         !previous.replaced;
-      const draft = rebuild
-        ? merge(next.before, returnedFieldText(next.items, next.before))
-        : merge(
-            before,
-            returnedFieldText(
-              appending ? items : next.items,
-              appending ? before : next.before,
-            ),
-          );
+      let draft: string;
+      let inline: boolean;
+      if (rebuild) {
+        draft = merge(next.before, returnedFieldText(next.items, next.before));
+        inline = returnedInline(next.items, next.before);
+      } else if (appending && previous) {
+        // An edited plain field moves to inline quotes when new returned
+        // items break the one quote it had; keep the old answer tied too.
+        const carried = recordReply(previous);
+        const base = carried
+          ? `${quoteQuestion(carried.excerpt)}\n\n${before}`
+          : before;
+        draft = merge(base, returnedFieldText(items, base));
+        inline = !!previous.inline || !!carried || returnedInline(items, base);
+      } else {
+        draft = merge(next.before, returnedFieldText(next.items, next.before));
+        inline = returnedInline(next.items, next.before);
+      }
+      if (inline) next.inline = true;
+      else delete next.inline;
       next.draft = draft;
       save(next);
       latest.current.changeDraft(draft);
@@ -311,11 +339,9 @@ export function useReturnedMessages({
         save(undefined);
         return;
       }
-      save({ ...rec, items: kept, draft: now, edited: true });
-      if (dropped.length)
-        latest.current.restoreReply?.(
-          rec.before === "" ? returnedReply(kept) : undefined,
-        );
+      const updated = { ...rec, items: kept, draft: now, edited: true };
+      save(updated);
+      if (dropped.length) latest.current.restoreReply?.(recordReply(updated));
     };
     return draftSource.subscribe(check);
   }, [key, draftSource, save, discardItems]);

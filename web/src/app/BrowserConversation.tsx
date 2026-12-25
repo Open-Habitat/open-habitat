@@ -2455,9 +2455,14 @@ function BrowserConversationContent({
   // unless two queued messages share the same text.
   const queueQuestions = new Map<string, string>();
   const repeatedQueueText = new Set<string>();
+  const answeredQuestions = new Set(
+    entries.flatMap((e) =>
+      e.kind === "user" && e.reply_to?.entry_key ? [e.reply_to.entry_key] : [],
+    ),
+  );
   for (const q of archive?.open_questions ?? []) {
     const answer = q.pending_answer;
-    if (!answer) continue;
+    if (!answer || answeredQuestions.has(q.entry_key)) continue;
     if (queueQuestions.has(answer)) {
       queueQuestions.delete(answer);
       repeatedQueueText.add(answer);
