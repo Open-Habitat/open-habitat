@@ -1,6 +1,6 @@
 ---
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 type: bug
 status: fixed
 priority: normal
@@ -29,3 +29,7 @@ Linked the Japanese review page in the translation form, README and CONTRIBUTING
 ### 2026-12-24T21:14:18Z · @conductor
 
 Only the form keeps the Japanese link. The request to Japanese readers in README and CONTRIBUTING.md is withdrawn again: TRANSLATING.md says it waits for the first feedback on the Chinese versions, and the brief for this fix overlooked that.
+
+### 2026-12-25T04:14:21Z · @jari
+
+(via conductor) Japanese readers are asked now, at the same time as Chinese ones; the order written in the plan had no reason behind it. The request in README and CONTRIBUTING.md is back.
