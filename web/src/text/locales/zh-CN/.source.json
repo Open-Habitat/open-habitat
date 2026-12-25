@@ -7461,7 +7461,7 @@
   "processArchive.ts#processArchiveText.workersUnknown": "62cf61f47c611050",
   "processArchive.ts#processArchiveText.workersUnknownLead": "7ad547e84401ad6b",
   "processArchive.ts#processArchiveText.archiveAnyway": "92182e5a3215b43b",
-  "processArchive.ts#processArchiveText.workerChildren": "ddda8a72e8254035",
+  "processArchive.ts#processArchiveText.workerStarted": "7c5f138c937b1ba4",
   "processArchive.ts#processArchiveText.workerStopFailed": "7484c82672c1edfb",
   "processArchive.ts#processArchiveText.stopFailedBoth": "124c93419ec106df",
   "processArchive.ts#processArchiveText.stopFailedRemaining": "3d22b25841edafce",
