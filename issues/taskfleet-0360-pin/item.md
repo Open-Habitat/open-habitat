@@ -9,6 +9,8 @@ source_ref: taskfleet:01manp826fyzhdg0cjvk1s051p/taskfleet-0360-pin
 originating_run: 01manp826fyzhdg0cjvk1s051p
 originating_run_kind: spinoff
 preparation: ready
+lane: release-runtime
+lane_seq: 40
 ---
 
 # Pin and qualify Taskfleet 0.36.0
