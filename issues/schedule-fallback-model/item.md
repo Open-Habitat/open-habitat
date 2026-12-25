@@ -3,13 +3,14 @@ created: 2026-12-25
 updated: 2026-12-25
 type: feature
 reporter: jari
-status: open
+status: done
 priority: normal
 provenance: chat
 source_ref: conductor-2026-12-25/schedule-fallback
 lane: schedule-fallback
 lane_seq: 10
 preparation: pending
+closed: 2026-12-25
 ---
 
 # A scheduled run has a fallback model
@@ -24,3 +25,9 @@ First action: a prototype round with three directions. Two earlier rounds, `desi
 
 - [x] Prototype round with three working directions and a recommendation
 - [ ] The maintainer chooses a direction
+
+## Decisions
+
+### 2026-12-25T04:54:38Z · @conductor
+
+The maintainer chose direction 1, Ajastuksessa: the fallback is chosen for each schedule, under its own model; no shared fallback. An allowance that runs out in the middle of a run is deliberately out of scope: that run fails as today.
