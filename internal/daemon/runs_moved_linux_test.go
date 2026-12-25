@@ -115,6 +115,16 @@ func TestRunsMovedChunksAtTwenty(t *testing.T) {
 	if len(chunks) != 2 || len(chunks[0]) != 20 || len(chunks[1]) != 1 || chunks[1][0].RunID != runs[20].RunID {
 		t.Fatalf("chunks: %d %+v", len(chunks), chunks)
 	}
+	if first := runsMovedChunkStops(0, nil); first == nil || len(first) != 0 {
+		t.Fatalf("first chunk stops must encode as an array: %#v", first)
+	}
+	if later := runsMovedChunkStops(1, nil); later == nil || len(later) != 0 {
+		t.Fatalf("later chunk stops must encode as an empty array: %#v", later)
+	}
+	wire, _ := json.Marshal(map[string]any{"stopped_processes": runsMovedChunkStops(1, nil)})
+	if strings.Contains(string(wire), "null") {
+		t.Fatalf("chunk request sent null stopped_processes: %s", wire)
+	}
 }
 
 func heldTakeOver(t *testing.T, c *ConversationController, dest string, ids ...string) (map[string]any, []oldWaitCleanup) {
@@ -407,6 +417,9 @@ func TestTakeoverReportsUnknownWaitRunsAndUnreadableWaits(t *testing.T) {
 		}},
 		{"shell-expanded wait naming moved run", `taskfleet run wait "$ID" --output json`, func(h *heldHarness, old string) {
 			h.setFile("background-wait-run-ids", moved)
+		}},
+		{"shell-expanded wait with unknown run ids", `taskfleet run wait "$ID" --output json`, func(h *heldHarness, old string) {
+			h.setFile("background-wait-run-ids", "")
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

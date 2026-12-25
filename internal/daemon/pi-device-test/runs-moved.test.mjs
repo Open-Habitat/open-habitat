@@ -82,6 +82,10 @@ test('runs_moved writes a non-triggering custom message once', async t => {
   assert.equal(sent.length, 1);
   const failed = await request(path, { ...q, id: 'nobranch' });
   assert.deepEqual(failed, { ok: true, data: { written: false, reason: 'native_write_failed' } });
+  const empty = await request(path, { ...q, id: 'emptystops', stopped_processes: [] });
+  assert.deepEqual(empty, { ok: true, data: { written: true } });
+  const nullStops = await request(path, { ...q, id: 'nullstops', stopped_processes: null });
+  assert.equal(nullStops.ok, false, 'a later chunk must send an empty array, never null');
 });
 
 test('branchFacts clears only waits named by stopped_processes', () => {

@@ -19,9 +19,9 @@
     },
     "event_cursor": { "$ref": "common.schema.json#/$defs/cursor" },
     "old_waits": {
-      "description": "What Habitat did about each previous conversation's automatic taskfleet run wait processes, per conversation that lost at least one taken_over run: stopped (all waits whose runs all moved were stopped), none (no wait needed stopping, including mixed waits left for a run that stayed), failed (a matching wait did not stop) or unknown (the old conversation's waits or their runs could not be read). The takeover applied in every case.",
+      "description": "What Habitat did about each previous conversation's automatic taskfleet run wait processes, per conversation that lost at least one taken_over run: stopped (all waits whose runs all moved were stopped), none (no wait needed stopping, including mixed waits left for a run that stayed), failed (a matching wait did not stop) or unknown (the old conversation's waits or their runs could not be read, the cleanup deadline passed, or its line could not be written). line_written says whether Habitat's line naming the moved runs reached the old conversation's history. The takeover applied in every case.",
       "type": "array",
-      "maxItems": 20,
+      "maxItems": 512,
       "items": {
         "type": "object",
         "additionalProperties": false,

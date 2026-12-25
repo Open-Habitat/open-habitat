@@ -178,6 +178,7 @@ func (p *piRPC) archiveProcesses(ctx context.Context) ([]processRecord, bool) {
 			RunIDs:        r.RunIDs,
 			taskfleetWait: len(taskfleetWaitOperands(r.Command)) > 0,
 			rawCommand:    r.Command,
+			runIDsKnown:   r.RunIDsKnown != nil && *r.RunIDsKnown,
 		})
 	}
 	return records, true

@@ -412,6 +412,13 @@ func runsMovedChunks(runs []runsMovedRun) [][]runsMovedRun {
 	return chunks
 }
 
+func runsMovedChunkStops(index int, stopped []runsMovedStopped) []runsMovedStopped {
+	if index == 0 && stopped != nil {
+		return stopped
+	}
+	return []runsMovedStopped{}
+}
+
 func cleanupContext(deadline time.Time, limit time.Duration) (context.Context, context.CancelFunc) {
 	at := time.Now().Add(limit)
 	if deadline.Before(at) {
@@ -435,10 +442,7 @@ func (c *ConversationController) writeRunsMovedLines(deadline time.Time, rpc *pi
 			allWritten = false
 			continue
 		}
-		var stops []runsMovedStopped
-		if i == 0 {
-			stops = stopped
-		}
+		stops := runsMovedChunkStops(i, stopped)
 		wrote := false
 		if rpc != nil {
 			ctx, cancel := cleanupContext(deadline, 2*time.Second)
@@ -558,7 +562,11 @@ func (c *ConversationController) cleanupOldWaits(preRuns []nativeSpinoff, preOwn
 							continue
 						}
 						// A shell-expanded wait is not killed: the shell may do
-						// more after it. Naming a moved run still has to be said.
+						// more after it. Naming a moved run, or being unable
+						// to read its runs, still has to be said.
+						if !p.runIDsKnown {
+							unknown = true
+						}
 						for _, id := range p.RunIDs {
 							if !evidence.known(id) || evidence.touched[id] || evidence.leftOld(id, oldBare) {
 								unknown = true
