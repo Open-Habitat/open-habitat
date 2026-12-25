@@ -11,20 +11,23 @@
   fallback on the same subscription warns that the same quota may be gone.
 - The schedule list row names the fallback; the done-by-fallback note appears
   there when it is the latest run. A model's route and billing stay together
-  wherever a billed model is shown. A run done with the fallback says so and
-  why on the schedule page (a callout with Open run) and on its run row. A
+  wherever a billed model is shown, falling back to the known route table when
+  the server route read has not answered. A run done with the fallback says so
+  and why on the schedule page (a callout with Open run) and on its run row. A
   failed run where the model attempts were what failed names both models and
-  both reasons on the page notice and in the run row; its advice now points at
-  both models and the fallback instead of only choosing another model. A
-  fallback run stopped, interrupted or failed for a non-model reason keeps the
-  ordinary failure notice and advice, not the neither-model wording.
+  both reasons on the page notice and in the run row; its wording says the run
+  failed on both models (true even when the fallback had started) and its
+  advice points at both models and the fallback instead of only choosing
+  another model. A fallback run stopped, interrupted or failed for a non-model
+  reason keeps the ordinary failure notice and advice and still names the
+  fallback that ran when the run had a conversation.
 - The runs pane no longer treats a fallback run's checked own model as the
   model that did the work; a failed fallback run attributes provider evidence to
   the fallback only when the evidence names it, labels a reset with the model it
   belongs to, and the run button describes its fallback text to assistive
   technology. The settings facts include the fallback. A run that stopped after
   producing text still fails as today with today's text; the prototype's
-  mid-run model switch is not built.
+  mid-run own-to-fallback model switch is not built.
 - A schedule without a fallback, and one from a server without the new fields,
   keep working with an empty Fallback row. Explain mode has a card for the
   fallback row, and the existing save/choice cards now cover both rows.
@@ -68,7 +71,11 @@
 - Independent review of the branch diff with Claude Fable 5.2 found the
   overbroad neither-model classification, the fallback/own evidence mix-up and
   the missing accessible description, plus test gaps; all four were confirmed
-  locally and fixed in the follow-up commit, with the cases above added.
+  locally and fixed, with the cases above added. A second Claude review of the
+  final diff confirmed those fixes and found three smaller points, all fixed:
+  wording true for a fallback that worked before a provider limit, the fallback
+  name on an ordinary failed run that has a conversation, and billing without
+  the live server route read (covered by a new `scheduleModelText.test.ts`).
 - Focused checks run: web area (biome, typecheck and all Vitest files),
   `git diff --check`, `python3 scripts/generate-ui-reference.py --check`,
   catalog review, `schedule-fallback.spec.ts`, `scheduled-runs.spec.ts`,
@@ -82,7 +89,10 @@
   a real model provider. The real Pi `set_model` path is covered by the server
   half's Go test; the browser only consumes the recorded run fields.
 - A run that changed models in the middle is deliberately not built, as the
-  maintainer chose for direction 1.
+  maintainer chose for direction 1. The wire does not record whether a
+  fallback run produced text before its provider failed, so such a run names
+  both models as failed rather than claiming the run was never made; the
+  own-to-fallback mid-run switch stays unbuilt and fails with today's text.
 - The fallback reason shown for a done run is the recorded cause
   (`fallback_reason`); a provider's reset window is not present on a done run
   because the server records failure evidence only on failed runs, so a
@@ -119,11 +129,20 @@
   evidence on a fallback run to the fallback. Why: the wire data does not carry
   a primary provider reset window on a done run, and the server keeps the own
   model's evidence when the fallback switch or validation fails.
-- **Neither-model wording only for model-caused failures.** Choice: a failed
-  run keeps the neither-model notice only for `model_unavailable`,
+- **Two-model failure wording only for model-caused failures.** Choice: a
+  failed run keeps the both-model notice only for `model_unavailable`,
   `schedule_model_required`, or `turn_error` with provider evidence; a fallback
   run stopped, interrupted or failing for a non-model reason uses the ordinary
-  notice and advice. Alternative: treat every failed run with `fallback_model`
-  as a two-model failure. Why: the server keeps the fallback record on runs a
-  person stopped or that failed after the fallback took over, and those are not
-  evidence that both models were unusable.
+  notice and advice plus the fallback name when it ran. The both-model wording
+  says the run failed on both models, not that it was never made, because the
+  wire cannot distinguish an empty fallback refusal from a fallback that ran
+  and then failed. Alternative: treat every failed run with `fallback_model` as
+  a two-model failure, or claim no work started. Why: the server keeps the
+  fallback record on runs a person stopped or that failed after the fallback
+  took over, and a fallback that already did work must not be described as never
+  run.
+- **Metered billing without the server route read.** Choice: resolve a route
+  missing from the live read through the static route table before deciding it
+  is unmetered. Alternative: show no billing until the server answers. Why: a
+  slow or failed server read must not make an API-key model look like a
+  subscription model, even briefly.

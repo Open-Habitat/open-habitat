@@ -512,9 +512,17 @@ test("@schedule-fallback an unknown failure after the fallback took over is not 
   await expect(page.getByTestId("schedule-run-failed")).toBeVisible();
   await expect(page.getByTestId("schedule-failure-both")).toHaveCount(0);
   await expect(page.getByTestId("schedule-run-neither")).toHaveCount(0);
+  await expect(page.getByTestId("schedule-failure-fallback-did")).toContainText(
+    "GPT-6 Luna",
+  );
   await expect(
     page.getByTestId("schedule-run-failed").getByRole("heading"),
   ).toContainText("Epäonnistumisen syy ei ole tiedossa");
+  await expect(
+    page
+      .getByTestId(`schedule-run-${unknownRun?.n}`)
+      .getByTestId("schedule-run-fallback-did"),
+  ).toContainText("GPT-6 Luna");
 
   const switchRun = (await runNow(page, switchFail)).runs?.find(
     (r) => r.state === "failed",

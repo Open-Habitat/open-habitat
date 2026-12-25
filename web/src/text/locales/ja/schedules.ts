@@ -222,9 +222,9 @@ export default locale("ja", schedulesText, {
   openRunAction: "実行を開く",
   runFallback: (fallback) => `予備モデル：${fallback}`,
   runFallbackReason: (primary, cause) => `${primary}：${cause}`,
-  runNeither: "どちらのモデルも利用できませんでした",
+  runNeither: "どちらのモデルも失敗しました",
   runNeitherFallback: (fallback, cause) => `予備モデル：${fallback}：${cause}`,
-  failureNeither: "実行できませんでした：どちらのモデルも利用できませんでした",
+  failureNeither: "どちらのモデルでも実行に失敗しました",
   failureNeitherPrimary: (primary, cause) => `${primary}：${cause}`,
   failureNeitherFallback: (fallback, cause) =>
     `予備モデル：${fallback}：${cause}`,

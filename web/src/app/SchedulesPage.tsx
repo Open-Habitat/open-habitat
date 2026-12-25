@@ -986,6 +986,11 @@ function FailureNotice({
   const detail = (
     <>
       {!run.ended_at && <p>{f.timeUnknown}</p>}
+      {!both && run.fallback_model && run.agent_id ? (
+        <p data-testid="schedule-failure-fallback-did">
+          {t.runFallback(display.full(run.fallback_model))}
+        </p>
+      ) : null}
       {both ? (
         <ul className="sc-failure-both" data-testid="schedule-failure-both">
           <li>
@@ -1137,7 +1142,17 @@ function RunsPane({
               </span>
             </>
           ) : r.state === "failed" ? (
-            `${failureTitle(r)}${duration(r) ? `${factSeparator()}${duration(r)}` : ""}`
+            <>
+              {`${failureTitle(r)}${duration(r) ? `${factSeparator()}${duration(r)}` : ""}`}
+              {fallbackRun && r.agent_id ? (
+                <span
+                  className="sc-run-model"
+                  data-testid="schedule-run-fallback-did"
+                >
+                  {t.runFallback(display.full(r.fallback_model))}
+                </span>
+              ) : null}
+            </>
           ) : (
             duration(r)
           );

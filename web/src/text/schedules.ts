@@ -239,10 +239,10 @@ const fi = {
   openRunAction: "Avaa ajo",
   runFallback: (fallback: string) => `Varamalli ${fallback}`,
   runFallbackReason: (primary: string, cause: string) => `${primary}: ${cause}`,
-  runNeither: "Kumpaakaan mallia ei voinut käyttää",
+  runNeither: "Kumpikin malli epäonnistui",
   runNeitherFallback: (fallback: string, cause: string) =>
     `Varamalli ${fallback}: ${cause}`,
-  failureNeither: "Ajo jäi tekemättä: kumpaakaan mallia ei voitu käyttää",
+  failureNeither: "Ajo epäonnistui kummallakin mallilla",
   failureNeitherPrimary: (primary: string, cause: string) =>
     `${primary}: ${cause}`,
   failureNeitherFallback: (fallback: string, cause: string) =>
@@ -550,9 +550,9 @@ export const schedulesText = catalog(
     openRunAction: "Open run",
     runFallback: (fallback) => `Fallback ${fallback}`,
     runFallbackReason: (primary, cause) => `${primary}: ${cause}`,
-    runNeither: "Neither model could be used",
+    runNeither: "Both models failed",
     runNeitherFallback: (fallback, cause) => `Fallback ${fallback}: ${cause}`,
-    failureNeither: "The run was not made: neither model could be used",
+    failureNeither: "The run failed on both models",
     failureNeitherPrimary: (primary, cause) => `${primary}: ${cause}`,
     failureNeitherFallback: (fallback, cause) =>
       `Fallback ${fallback}: ${cause}`,

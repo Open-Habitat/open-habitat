@@ -1,8 +1,8 @@
 import { routePresentation } from "../components/aiRoutePresentation";
 import { providerRoute } from "../components/ModelField";
-import type { ModelChoice } from "../components/ModelPicker";
+import type { ModelChoice, PiProvider } from "../components/ModelPicker";
 import { chosenModelName } from "../components/modelPresentation";
-import type { ModelRoute } from "../components/modelRoutes";
+import { legacyRoute, type ModelRoute } from "../components/modelRoutes";
 import { liveText } from "../i18n";
 import { schedulesText } from "../text/schedules";
 
@@ -29,7 +29,9 @@ export function routeMetered(
   provider: string,
   routes: readonly ModelRoute[],
 ): boolean {
-  const route = routes.find((r) => r.provider === provider);
+  const route =
+    routes.find((r) => r.provider === provider) ??
+    legacyRoute(provider as PiProvider);
   return route?.group === "key" || route?.registered?.payment === "api_key";
 }
 

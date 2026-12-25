@@ -195,9 +195,9 @@ export default locale("zh-CN", schedulesText, {
   openRunAction: "打开运行",
   runFallback: (fallback) => `备用模型：${fallback}`,
   runFallbackReason: (primary, cause) => `${primary}：${cause}`,
-  runNeither: "两个模型都不可用",
+  runNeither: "两个模型都失败了",
   runNeitherFallback: (fallback, cause) => `备用模型：${fallback}：${cause}`,
-  failureNeither: "未能运行：两个模型都不可用",
+  failureNeither: "两个模型都未能完成运行",
   failureNeitherPrimary: (primary, cause) => `${primary}：${cause}`,
   failureNeitherFallback: (fallback, cause) =>
     `备用模型：${fallback}：${cause}`,
