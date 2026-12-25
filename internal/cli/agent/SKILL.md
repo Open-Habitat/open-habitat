@@ -55,10 +55,11 @@ again after a refusal. The check commands are not reservations: the write
 checks everything again and may still refuse.
 
 **Failure carries information.** A blocked or partial result exits nonzero
-with what was observed in `error.result` (what remains, what was kept and
-why). Read it before deciding what to do next.
+with what was observed in `error.result` or `error.details` (what remains,
+what was kept and why). Read it before deciding what to do next.
 
-**`--dry-run`** previews a notice, a view or file offer, or view/file removal.
+**`--dry-run`** previews a notice, a view or file offer, view/file removal, or
+`run update`.
 Other writes that accept the flag refuse it with `dry_run_unsupported`, because
 native state cannot be reserved between a plan and its execution.
 
@@ -66,7 +67,8 @@ native state cannot be reserved between a plan and its execution.
 is private (0600), never overwrites an existing one and is removed if the
 export fails half way. Stdout then reports only the path and count. Use
 `--output -` for the same JSONL records directly on stdout, without a trailing
-envelope, even with `--json`; an empty row list writes nothing. Check the exit
+envelope, even with `--json`; an empty row list writes nothing. `notice list`,
+`view list`, `file list` and `wake list` take only a file. Check the exit
 status: a failed stream can leave partial records. Omit `--output` for the
 normal inline result (with `--json`, inside `data.result`). Binary attachment
 exports remain file-only and refuse `-`. In worktree, Trash,
@@ -120,7 +122,8 @@ If all that remains is a scheduled wake, the default is *Hiljaiset*; you
 don't need to choose `quiet`. Otherwise a reply defaults to *Sinun vuorosi*.
 Ask the conversation owner once with Pi's `open_questions` tool when you
 can continue working. The open question keeps the conversation in *Sinun vuorosi*
-until it is answered, closed or put aside. Don't repeat it or choose `yours`
+until it is answered, closed or put aside, unless you choose `quiet`.
+Don't repeat it or choose `yours`
 for it. Choose `yours` before your final reply for a separate offer or result,
 or a question you must ask in prose because the tool is unavailable.
 When the tool supports linking offers, link the conversation's offered
@@ -181,8 +184,8 @@ If you cannot honor the exact route and constraints, stop and say so; do not
 substitute another. Report a launch only once Taskfleet confirms it. Leave
 conversation, workspace and account defaults unchanged.
 
-A refused helper still has its earlier work. `run message` cannot override
-its recorded model for one round. Do not edit its native session, settings,
+A refused helper still has its earlier work. A plain `run message` uses its
+recorded model again. Do not edit its native session, settings,
 profile or manifest to get around that check. If the person chooses a new
 worker, give it only the blocked task with the context it needs; leave the
 helper and its report alone. Do not present that as resuming the helper.
@@ -219,7 +222,8 @@ command output, so in your reply say it too, with the first run's time from
 could not verify that line: tell the person, and do not repeat the mutation to
 repair history. The schedule is new for the
 person until they open it, and it runs whether or not they do. Refusals
-change nothing: `capability_off` when the administrator paused scheduled runs,
+change nothing: `capability_off` when the administrator paused scheduled runs
+or the model,
 `site_rules_unavailable` when the limit could not be checked, and
 `schedule_limit_reached` when the active-schedule limit is full. `schedule list` shows every schedule as the person's
 Ajastukset page does; any of their schedules can be changed from any
@@ -303,7 +307,8 @@ deprecated alias of the same fields; do not read it.
 For both, the title is what the person reads on the card, so give `--title` in
 their language naming the content and, when useful, the iteration
 ("Viimeisimmät sivupalkissa – prototyyppi, kierros 2"); without it a single-source
-card shows a file name; several file sources require a title. Offered copies
+card shows the file or folder name; several file sources require a title.
+Offered copies
 stay until removed and count against the person's storage. Names starting
 with a dot are skipped inside a directory and a symlink anywhere in the path
 refuses the offer (`unsafe_view_source`,
@@ -363,8 +368,9 @@ and pending question. Sessions started in a terminal can be read through
   the error says what must change first), run it again with
   that key and the same text: a message already taken answers with its
   `outcome` (`accepted` means Pi took it, into its queue for a follow-up)
-  and is not sent twice; other text under the key is `idempotency_conflict`. To attach a file, register it with `attachment create` and put the
-  returned `/api/v1/attachments/UUID` in the message text.
+  and is not sent twice; other text under the key is `idempotency_conflict`. To attach a
+  file, register it with `attachment create` and put
+  `/api/v1/attachments/ID`, with the returned `id`, in the message text.
   The daemon puts an `<agent-message>` block in front of every such message
   naming the sender: this conversation when the CLI runs in a Habitat Pi
   (its launch context; `current_context_stale` after that launch ended),
@@ -380,7 +386,8 @@ and pending question. Sessions started in a terminal can be read through
   finds its `message_id` there, so print the result whole and unfiltered
   (no `jq`, `head` or `grep`), which makes your own "I sent …" sentence
   unnecessary. `state: held` means the receiver's Pi was not
-  running (stopped, or never started): the daemon keeps the message and
+  running (stopped, or never started) or could not take the message yet
+  (starting, reloading or compacting): the daemon keeps the message and
   starts Pi for it. If that start fails the message stays held, never
   dropped: the reply, and the same command with the same key later, carry
   `outcome: held` with a `start_problem`, and it is delivered when a start
@@ -426,8 +433,8 @@ and pending question. Sessions started in a terminal can be read through
   explicit conversation and workspace IDs instead. `title set` calls no extra
   model; if the reply is uncertain, retry only with the original title and
   printed key in this launch.
-- `recap create`/`recap show` may make model calls; `state: failed` in a reply
-  is not completion.
+- `recap create` may make a model call and exits nonzero
+  (`native_operation_failed`) when it fails; `recap show` only reads.
 - A `pending_question` is answered with `question answer --input-file -` and
   JSON `{"request_id":"…","value":…}` (true/false for a confirm, a string for
   input, one of the offered choices for a select), or dismissed with
@@ -550,8 +557,8 @@ and what blocks them. `worktree delete --disposal remove|commit|force|prune`:
 already gone, and `force` discards changes and therefore also wants
 `--confirmation` with the worktree's exact name. `--merged-only` with the
 listing's token removes exactly the merged set that listing showed. Worktrees
-of Taskfleet runs belong to Taskfleet: use `taskfleet` for them, since
-removing one here would pull it from under a run.
+of Taskfleet runs belong to Taskfleet: use `taskfleet` for them; this
+command refuses one whose run is unfinished (`taskfleet_run`).
 
 `trash list|show|restore|delete`: restore never overwrites an existing
 directory, and permanent deletion (one entry or `--all`) takes the listing
@@ -565,7 +572,8 @@ token. Nothing is purged automatically, and Trash counts against the quota.
 - `experimental list|update ID --on|--off` is Settings → *Kokeelliset
   ominaisuudet* for this person; the browser notices within a few seconds.
 - `recap-settings show|update` is Settings → *Tilannekatsaus*. Update replaces
-  the whole document, so edit what `show` returned and pipe it back. Values
+  the whole document, so edit the `settings` object `show` returned and pipe it
+  back. Values
   out of range and Fable or Opus recap models are refused.
 
 ## Credentials and connected accounts
@@ -693,7 +701,9 @@ In Settings → *Omat koneet* (`<origin>/settings/machines`) the person can give
 you SSH access to their own computers. Each is a host in
 `~/.ssh/config.d/habitat-<name>.conf`, reached through their own Tailscale
 node on this account: `ssh <name> -- <command>`, or `scp`. Those files are the
-only list of machines (`grep -h '^Host ' ~/.ssh/config.d/habitat-*.conf`).
+only list of the machines added there
+(`grep -h '^Host ' ~/.ssh/config.d/habitat-*.conf`). The page also shows
+hosts from the person's own `~/.ssh/config`, which `ssh <alias>` reaches as that file says.
 
 On such a machine you are the person's own user, with everything that user
 can do, on a computer that holds their private life. Say which machine you are
