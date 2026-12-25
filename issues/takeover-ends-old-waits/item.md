@@ -3,7 +3,7 @@ created: 2026-12-25
 updated: 2026-12-25
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@conversation-owns-what-runs', '@conversation-worker-takeover']
 lane: unlaned
@@ -25,6 +25,6 @@ ADR 0052, slice 4. When a conversation takes over runs from another (`open-habit
 
 ## Acceptance Criteria
 
-- [ ] After a takeover the old conversation is not woken by the moved run.
-- [ ] A mixed wait still wakes the old conversation for the run it kept.
-- [ ] The old agent's next turn names the moved runs.
+- [x] After a takeover the old conversation is not woken by the moved run.
+- [x] A mixed wait still wakes the old conversation for the run it kept.
+- [x] The old agent's next turn names the moved runs.
