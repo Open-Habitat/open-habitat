@@ -157,6 +157,19 @@ for (const width of [1440, 390]) {
           headers,
         });
         expect(refused.status()).toBe(403);
+        // Turning the rule off stops the running browser; wait until that
+        // policy pass has reached the host before restoring the rule.
+        await expect
+          .poll(
+            async () => {
+              const response = await page.request.get(
+                "/fixture/browser?input=1",
+              );
+              return (await response.json()).running;
+            },
+            { timeout: 15_000 },
+          )
+          .toBe(false);
         await browser.getByTestId("rule-reset").click();
         await browser.getByTestId("rule-save").click();
         await expect(browser.getByTestId("segment-full")).toHaveAttribute(

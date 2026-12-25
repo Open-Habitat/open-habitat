@@ -251,7 +251,8 @@ func (b *fakeBrowser) serveControl(w http.ResponseWriter, r *http.Request) {
 // viewer), ?popup=on|off (a sign-in popup in front), ?tabs=N (only the
 // first N windows), ?exit=1 (Chrome exits,
 // as when its last tab closes: the host stops) and ?input=1, which answers
-// the input the RFB server has seen and the windows the viewer closed.
+// whether the host runs, the input the RFB server has seen and the windows
+// the viewer closed.
 func fakeBrowserFixture(w http.ResponseWriter, r *http.Request, user string) {
 	if q := r.URL.Query(); q.Has("installed") {
 		browserRuntimeMissing.Store(q.Get("installed") == "off")
@@ -279,7 +280,7 @@ func fakeBrowserFixture(w http.ResponseWriter, r *http.Request, user string) {
 		if closed == nil {
 			closed = []string{}
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"pointer_events": b.pointers, "key_events": b.keys, "keysyms": keysyms, "cuts": cuts, "closed": closed})
+		_ = json.NewEncoder(w).Encode(map[string]any{"running": b.running, "pointer_events": b.pointers, "key_events": b.keys, "keysyms": keysyms, "cuts": cuts, "closed": closed})
 		return
 	case q.Has("popup"):
 		b.popup = q.Get("popup") == "on"
