@@ -37,6 +37,10 @@ test("rail titles have no field outline at rest, selected, hovered or focused", 
     .and(page.locator('[data-mode="send"]'))
     .click();
   await expect(row.locator("time")).toHaveCount(1);
+  // The reply ends in Sinun vuorosi, which moves the row and remounts it.
+  await expect(
+    page.getByTestId("rail-yours").getByTestId(`agent-item-${id}`),
+  ).toBeVisible({ timeout: 25000 });
   for (const theme of ["light", "dark", "contrast"]) {
     await page.getByTestId("account-menu-trigger").click();
     await page.getByTestId(`segment-${theme}`).click();
