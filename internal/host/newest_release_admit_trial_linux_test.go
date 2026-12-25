@@ -257,7 +257,15 @@ func TestTrialNativeUpgradeHome(t *testing.T) {
 				}
 				return nil
 			}
-			checks := trialHomeChecks{binding: check, run: func(ctx context.Context, u upgradeUser, path string, args ...string) ([]byte, []byte, error) {
+			checks := trialHomeChecks{binding: check, markAdmitted: func(ctx context.Context, got trialBoundHome) error {
+				if got != h {
+					return ErrTrust
+				}
+				if _, stderr, err := invoke(ctx, "/bin/sh", "-c", "export TASKFLEET_HOME=$HOME/.taskfleet; "+trialAdmissionMarkerScript); err != nil {
+					return fmt.Errorf("marker: %v: %s", err, stderr)
+				}
+				return nil
+			}, run: func(ctx context.Context, u upgradeUser, path string, args ...string) ([]byte, []byte, error) {
 				if u.UID != uid || u.GID != h.GID || u.Name != h.Name {
 					t.Fatal("wrong bound user")
 				}

@@ -4,12 +4,15 @@ package host
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -135,7 +138,7 @@ func trialPrepareStored(s trialSwitch, sitePath string) (trialPrepared, error) {
 		return p, ErrRecovery
 	}
 	p.sourceRaw, err = trustedBytesAs(filepath.Join(s.SourceGeneration, "site.json"), MaxSiteBytes, 0)
-	if err != nil || trialDigest(p.sourceRaw) != s.Before {
+	if err != nil {
 		return p, ErrRecovery
 	}
 	p.sourceSite, err = ParseSite(p.sourceRaw)
@@ -282,13 +285,16 @@ func DirectUpgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, erro
 		if d == nil || d.Operation == "" {
 			work, doctor = prepared.work, prepared.doctor
 		}
-		machine, err := hostIdentity(productionSources())
+		machine, err := trialMachineIdentity()
 		if err != nil {
 			return UpgradePlan{}, err
 		}
 		approval := trialPlanApproval(req.ApprovedPlan, d.Operation, d.Plan)
 		binding, err := bindTrialSwitch(ctx, operationDir, approval, path, machine, work, doctor, d, 0, trialBoundUserCommand)
 		if err != nil {
+			if req.DryRun && d.Operation == "" && !prepared.plan.Approvable {
+				return prepared.plan, nil
+			}
 			return UpgradePlan{}, err
 		}
 		if d.Operation != "" {
@@ -309,7 +315,7 @@ func DirectUpgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, erro
 		if d == nil {
 			return "", ErrStalePlan
 		}
-		machine, err := hostIdentity(productionSources())
+		machine, err := trialMachineIdentity()
 		if err != nil {
 			return "", err
 		}
@@ -409,12 +415,26 @@ func DirectUpgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, erro
 			return trialActivate(ctx, l, o, n, prepared)
 		}},
 		{"verifying", n.verify},
-		{"verified", n.open},
+		{"verified", func(ctx context.Context, l *Lock, o Operation) error {
+			if err := n.open(ctx, l, o); err != nil {
+				return err
+			}
+			return trialMarkAdmissionOpen()
+		}},
+	}
+	finishAccepted := func(ctx context.Context, l *Lock, o Operation) (bool, error) {
+		done, err := n.finishAccepted(ctx, l, o)
+		if err == nil && done {
+			if markErr := trialMarkAdmissionOpen(); markErr != nil {
+				return false, markErr
+			}
+		}
+		return done, err
 	}
 	d := upgradeDriver{journal: operationDir, owner: 0, now: time.Now, plan: planFn, binding: bindingFn,
 		stage: stage, payloads: func() []PayloadTiming { return prepared.timings }, isOwner: isOwner,
 		prepare: n.prepare, preQuiesce: preQuiesce, fence: n.failureFence, verifyComplete: verifyComplete,
-		finishAccepted: n.finishAccepted, notice: upgradenotice.Path, reach: func() []upgradeUser { return n.proof.Users },
+		finishAccepted: finishAccepted, notice: upgradenotice.Path, reach: func() []upgradeUser { return n.proof.Users },
 		daemonsActive: daemonsActive, removing: removalUnderWay, recordInputs: recordInputs, steps: steps}
 	if n.trialReady == nil {
 		return UpgradeResult{}, ErrRecovery
@@ -454,7 +474,9 @@ func DirectUpgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, erro
 		r.RuntimePayloads = prepared.timings
 	}
 	if err == nil && (r.Outcome == "upgraded" || r.Outcome == "no_change") {
-		_ = trialMarkAdmissionOpen()
+		if markErr := trialMarkAdmissionOpen(); markErr != nil {
+			err = markErr
+		}
 	}
 	r.ServerBrowser, err = browserAfterTransition(ctx, req.DryRun, r.Outcome, err, req.Progress, InstallServerBrowser)
 	if r.ServerBrowser != nil {
@@ -651,7 +673,7 @@ func trialPrepareFresh(ctx context.Context, req UpgradeRequest, sourceSite Site,
 	if err != nil {
 		return prep, nil, err
 	}
-	machine, err := hostIdentity(productionSources())
+	machine, err := trialMachineIdentity()
 	if err != nil {
 		return prep, nil, err
 	}
@@ -695,6 +717,19 @@ func trialPrepareFresh(ctx context.Context, req UpgradeRequest, sourceSite Site,
 		PublicLinksPastSiteLimit: pastLimit}
 	prep.plan = p
 	return prep, &sw, nil
+}
+
+func trialMachineIdentity() (string, error) {
+	return trialMachineIdentityFrom(productionSources())
+}
+
+func trialMachineIdentityFrom(src inspectSources) (string, error) {
+	a, err := os.ReadFile(src.machineID)
+	if err != nil || len(a) > 128 || !regexp.MustCompile(`^[0-9a-f]{32}$`).MatchString(strings.TrimSpace(string(a))) {
+		return "", ErrTrust
+	}
+	sum := sha256.Sum256([]byte(strings.TrimSpace(string(a))))
+	return hex.EncodeToString(sum[:]), nil
 }
 
 func trialPlanApproval(requested, operation, draft string) string {
@@ -882,6 +917,9 @@ func trialActivate(ctx context.Context, l *Lock, o Operation, n *nativeUpgrade, 
 		return err
 	}
 	if err := trialPublishRetentionLinks(s); err != nil {
+		return err
+	}
+	if err := finishGenerationPolicies(prep.targetSite); err != nil {
 		return err
 	}
 	ps, err := nativePreparePolicies(ctx, prep.targetSite)

@@ -48,6 +48,8 @@ func trialWorkDigest(work []upgradeUser) string {
 	normalized := slices.Clone(work)
 	for i := range normalized {
 		normalized[i].Notice = nil
+		normalized[i].UserUnits = nil
+		normalized[i].UserUnitsObservable = false
 	}
 	b, _ := json.Marshal(normalized)
 	return trialDigest(b)

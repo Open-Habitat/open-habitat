@@ -259,7 +259,7 @@ func trialStageSpace(targetR AuthenticatedRelease, packageSize int64) []Check {
 	}
 	spool := trialSpoolRoot()
 	if spool == "" {
-		spool = "/"
+		spool = os.TempDir()
 	}
 	var spoolRequired int64 = 128 << 20
 	for _, a := range targetR.manifest.Artifacts {
@@ -336,18 +336,35 @@ func trialStageTarget(ctx context.Context, targetSite Site, siteRaw []byte, targ
 		if err != nil || trialDigest(raw) != pins.Target.ManifestSHA256 {
 			return nil, ErrReleaseTarget
 		}
-		stagedSite, err := trustedBytesAs(filepath.Join(gen, "site.json"), MaxSiteBytes, 0)
-		if err != nil || !bytes.Equal(stagedSite, siteRaw) {
-			return nil, ErrRecovery
-		}
 		ps, err := nativePreparePolicies(ctx, targetSite)
 		if err != nil {
 			return nil, err
 		}
 		wantUnits, _ := json.Marshal(append(ps, applyUnitPolicies(targetSite)...))
-		gotUnits, err := trustedBytesAs(filepath.Join(gen, "unit-policies.json"), MaxReleaseManifestBytes, 0)
-		if err != nil || !bytes.Equal(gotUnits, wantUnits) {
+		stagedSite, siteErr := trustedBytesAs(filepath.Join(gen, "site.json"), MaxSiteBytes, 0)
+		gotUnits, unitsErr := trustedBytesAs(filepath.Join(gen, "unit-policies.json"), MaxReleaseManifestBytes, 0)
+		if siteErr != nil || unitsErr != nil {
 			return nil, ErrRecovery
+		}
+		if !bytes.Equal(stagedSite, siteRaw) || !bytes.Equal(gotUnits, wantUnits) {
+			if target, err := os.Readlink(filepath.Join(installPrefix, "current")); err == nil && target == gen {
+				return nil, ErrRecovery
+			}
+			fd, err := openDir(gen, 0, false)
+			if err != nil {
+				return nil, err
+			}
+			defer unix.Close(fd)
+			if !bytes.Equal(stagedSite, siteRaw) {
+				if err := replaceAtMode(fd, "site.json", siteRaw, 0600); err != nil {
+					return nil, err
+				}
+			}
+			if !bytes.Equal(gotUnits, wantUnits) {
+				if err := replaceAtMode(fd, "unit-policies.json", wantUnits, 0644); err != nil {
+					return nil, err
+				}
+			}
 		}
 		rt, err := generationRuntime(gen, "core")
 		if err != nil {

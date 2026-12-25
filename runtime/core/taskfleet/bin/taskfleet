@@ -54,6 +54,9 @@ if [ -d "$admission" ]; then
         const regular = (p) => { try { const s=fs.lstatSync(p); return s.isFile() && !s.isSymbolicLink(); } catch { return false; } };
         const grant = path.join(dir, uid + ".json");
         const exists = (p) => { try { fs.lstatSync(p); return true; } catch { return false; } };
+        const modePath = path.join(dir, "mode");
+        let mode = "";
+        if (regular(modePath)) { try { mode = fs.readFileSync(modePath, "utf8").trim(); } catch {} }
         if (exists(grant)) {
             if (!regular(grant)) refuse("Home admission grant is unreadable.");
             let g;
@@ -61,17 +64,17 @@ if [ -d "$admission" ]; then
             if (!g || g.schema_version !== 1 || g.uid !== Number(uid) ||
                 g.account !== path.basename(home) || g.home !== tfhome || !g.result ||
                 !/^[0-9a-f]{32}$/.test(g.operation || "") || !/^[0-9a-f]{64}$/.test(g.plan || "") ||
-                !/^[0-9a-f]{64}$/.test(g.target_sha256 || "") || g.router !== router) {
-                refuse("Home admission grant does not match this account or release.");
+                !/^[0-9a-f]{64}$/.test(g.target_sha256 || "")) {
+                refuse("Home admission grant does not match this account.");
             }
             if (g.result.state !== "done") {
                 refuse("This home has not completed staged Taskfleet admission. Retry the printed command: " + (g.result.retry || ""), g.result.retry);
             }
+            if (g.router !== router && mode !== "open") {
+                refuse("Home admission grant does not match this release.");
+            }
             process.exit(0);
         }
-        const modePath = path.join(dir, "mode");
-        let mode = "";
-        if (regular(modePath)) { try { mode = fs.readFileSync(modePath, "utf8").trim(); } catch {} }
         if (mode === "open") process.exit(0);
         refuse("This home has no installer admission decision while the site is closed.");
     ' "$admission" "$HOME" "$(/usr/bin/id -u)" "$root" "$router") || exit 1

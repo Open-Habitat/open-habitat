@@ -244,6 +244,29 @@ func TestTrialDirectLayoutProbeAndMarker(t *testing.T) {
 	}
 }
 
+func TestTrialDirectMachineIdentitySurvivesReboot(t *testing.T) {
+	dir := t.TempDir()
+	machine := filepath.Join(dir, "machine-id")
+	boot1, boot2 := filepath.Join(dir, "boot1"), filepath.Join(dir, "boot2")
+	mustSelector(t, os.WriteFile(machine, []byte("0123456789abcdef0123456789abcdef\n"), 0600))
+	mustSelector(t, os.WriteFile(boot1, []byte("11111111-1111-4111-8111-111111111111\n"), 0600))
+	mustSelector(t, os.WriteFile(boot2, []byte("22222222-2222-4222-8222-222222222222\n"), 0600))
+	a, err := trialMachineIdentityFrom(inspectSources{machineID: machine, bootID: boot1})
+	mustSelector(t, err)
+	b, err := trialMachineIdentityFrom(inspectSources{machineID: machine, bootID: boot2})
+	mustSelector(t, err)
+	if a == "" || a != b {
+		t.Fatalf("boot id changed the machine identity: %q %q", a, b)
+	}
+	changed := filepath.Join(dir, "changed")
+	mustSelector(t, os.WriteFile(changed, []byte("ffffffffffffffffffffffffffffffff\n"), 0600))
+	c, err := trialMachineIdentityFrom(inspectSources{machineID: changed, bootID: boot1})
+	mustSelector(t, err)
+	if c == a {
+		t.Fatal("machine id change did not change the machine identity")
+	}
+}
+
 func TestTrialDirectAdmissionMarkerScript(t *testing.T) {
 	home := t.TempDir()
 	root := filepath.Join(home, ".taskfleet")
