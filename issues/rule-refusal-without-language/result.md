@@ -59,9 +59,9 @@ instead of closing its question.
   failed (`rule fact <nil>`); restored, it passes.
 - Focused daemon Go history/native/event/rule tests through
   `scripts/test-focused.sh --area go --go-package ./internal/daemon` passed
-  (249.2 s) after the final rebase and review fix.
-- `scripts/test-focused.sh --area web` passed: biome, typecheck, 335 test files
-  and 2961 tests, including rendering the refusal in Finnish, US/UK English,
+  (246.9 s) after the final rebase and review fix.
+- `scripts/test-focused.sh --area web` passed: biome, typecheck, 336 test files
+  and 2968 tests, including rendering the refusal in Finnish, US/UK English,
   Japanese, Simplified and Traditional Chinese for every cause, a missing
   provider name, an OpenRouter model alias and the stored fallback. The
   rendering test was run with the HistoryView branch reverted and failed
