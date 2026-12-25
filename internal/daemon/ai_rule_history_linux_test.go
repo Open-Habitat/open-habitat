@@ -135,6 +135,32 @@ func TestAIRuleAbortFilterAcrossPagesAndStops(t *testing.T) {
 			t.Fatalf("forward leaked the rule abort: %v", entryKeys(forward.entries))
 		}
 	}
+	// Two settlements on one handle: the dropped abort key is marked so the
+	// next publication does not show it alone.
+	published := map[string]bool{}
+	retain := func(id string, project func() historyEntry) (historyEntry, bool) {
+		if published[id] {
+			return historyEntry{}, false
+		}
+		e := project()
+		return e, e.Kind != ""
+	}
+	first := readNativeRetaining(path, os.Geteuid(), retain)
+	if len(first.ruleAborts) != 1 || first.ruleAborts[0] != "abort1" {
+		t.Fatalf("first settlement dropped %v", first.ruleAborts)
+	}
+	for _, e := range first.entries {
+		published[e.Key] = true
+	}
+	for _, key := range first.ruleAborts {
+		published[key] = true
+	}
+	second := readNativeRetaining(path, os.Geteuid(), retain)
+	for _, key := range entryKeys(second.entries) {
+		if key == "abort1" {
+			t.Fatalf("second settlement republished the rule abort: %v", entryKeys(second.entries))
+		}
+	}
 	content := readNativeWindowFor(path, os.Geteuid(), "", 1, "stop3")
 	if content.state != "readable" || len(content.entries) != 1 || content.entries[0].Key != "stop3" {
 		t.Fatalf("content read of a stopped reply: %s %v", content.state, entryKeys(content.entries))

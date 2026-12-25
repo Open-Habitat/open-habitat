@@ -502,6 +502,11 @@ func (c *ConversationController) publishNativeTurn(s *conversation, turn uint64,
 		if s.publishedHistory == nil {
 			s.publishedHistory = make(map[string]bool)
 		}
+		// The rule-abort keys were removed before publication; mark them so a
+		// later settlement on this handle does not publish the abort alone.
+		for _, key := range native.ruleAborts {
+			s.publishedHistory[key] = true
+		}
 		fresh := make([]historyEntry, 0)
 		for _, entry := range native.entries {
 			// A bash reply during an assistant turn must not publish or mark

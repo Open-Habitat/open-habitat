@@ -84,6 +84,8 @@ type nativeSession struct {
 	silentInputs map[string]bool
 	// The verified silent turn that ends the active branch, if one does.
 	silentTail silentNative
+	// ruleAborts are the Pi abort keys the rule-abort filter removed.
+	ruleAborts []string
 }
 type recapData struct {
 	Recap       string `json:"recap"`
@@ -609,7 +611,7 @@ func decodeNativeStream(r io.Reader, path string, keep retainEntry) (result nati
 			}
 			result.entries = filtered
 		}
-		result.entries = dropAIRuleAborts(result.entries)
+		result.entries, result.ruleAborts = dropAIRuleAborts(result.entries)
 	}
 	return result
 }
@@ -634,16 +636,18 @@ func (f *ruleAbortFilter) drop(e historyEntry) bool {
 	return false
 }
 
-func dropAIRuleAborts(entries []historyEntry) []historyEntry {
+func dropAIRuleAborts(entries []historyEntry) ([]historyEntry, []string) {
 	kept := entries[:0]
+	var dropped []string
 	var filter ruleAbortFilter
 	for _, e := range entries {
 		if filter.drop(e) {
+			dropped = append(dropped, e.Key)
 			continue
 		}
 		kept = append(kept, e)
 	}
-	return kept
+	return kept, dropped
 }
 func nativeTimestamp(raw string) string {
 	if raw == "" {

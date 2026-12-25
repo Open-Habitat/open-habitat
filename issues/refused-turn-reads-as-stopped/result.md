@@ -33,8 +33,9 @@ failure path is the only route to that sentence.
 - `history_blocks_linux.go`, `history_linux.go`, `history_window_linux.go`:
   the extension's `oh-ai-rule` refusal is marked, and Pi's empty aborted reply
   after it (also across another extension's message and forward, tail and
-  content page boundaries) is left out. A stopped reply with visible content
-  is kept and content reads do not scan past their target.
+  content page boundaries) is left out. The dropped key is marked published
+  so a later settlement does not send the abort alone; a stopped reply with
+  visible text or thinking is kept and content reads stop at their target.
 - `process_interrupted_linux.go` / `schedule_runs_linux.go`: the refusal
   message is the turn's answer in the branch scan, marked `replyRefused`, and
   the synthetic aborted reply after it does not clear it. The snapshot names
@@ -64,7 +65,7 @@ failure path is the only route to that sentence.
   later stopped reply is not swallowed; `scanBranch` names the refusal as the
   reply with no cut turn or error; and `runOutcome` reports a refused scheduled
   run as failed/interrupted. The added forward/tail/content cases cover page
-  boundaries.
+  boundaries and two settlements on one handle.
 - `TestAIRuleExtensionCarriesThePersonsLanguage` checks the Finnish and
   English generated extension; `TestRestReportSeparatesACutWaitFromAnAutomaticWake`
   checks the wake eligibility fact.

@@ -177,14 +177,15 @@ func messageProduced(content json.RawMessage, errorMessage string, failed bool) 
 		return producedText(plain)
 	}
 	var blocks []struct {
-		Type string `json:"type"`
-		Text string `json:"text"`
+		Type     string `json:"type"`
+		Text     string `json:"text"`
+		Thinking string `json:"thinking"`
 	}
 	if json.Unmarshal(content, &blocks) != nil {
 		return false
 	}
 	for _, b := range blocks {
-		if b.Type == "text" && producedText(b.Text) || b.Type == "toolCall" {
+		if b.Type == "text" && producedText(b.Text) || b.Type == "thinking" && producedText(b.Thinking) || b.Type == "toolCall" {
 			return true
 		}
 	}

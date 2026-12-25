@@ -319,11 +319,10 @@ func (c *ConversationController) restReport(w http.ResponseWriter, r *http.Reque
 	c.mu.Lock()
 	s := c.sessions[id]
 	rest, _, resting := c.restOf(s)
-	stopCause, waitChecked := "", false
+	facts := restWakeFacts{rest: rest, now: c.wakeNow(), hasHandle: s != nil, restartScanned: c.restartScanned, inRestartWaits: c.restartWaits[id]}
 	if s != nil {
-		stopCause, waitChecked = s.stopCause, s.waitChecked
+		facts.stopCause, facts.waitChecked = s.stopCause, s.waitChecked
 	}
-	restartWait := s == nil && c.restartWaits[id]
 	c.mu.Unlock()
 	report := map[string]any{"processes": []any{}, "runs": []restRun{}, "still_running": []restRun{}}
 	reply := map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "availability": "available", "report": report}
@@ -354,15 +353,11 @@ func (c *ConversationController) restReport(w http.ResponseWriter, r *http.Reque
 	// the person's stop, an old rest or branch, and a recent automatic wake
 	// are not woken. The promise is its own report fact, so `waited` keeps
 	// saying a wait was cut off even when no automatic wake will follow.
-	now := c.wakeNow()
 	c.mu.Lock()
 	wokeAt, autoWoke := c.autoWoke[id]
 	c.mu.Unlock()
-	wakeEligible := stopCause != "person" && !waitChecked && rest.cause != "person" &&
-		now.Sub(rest.at) <= wakeHorizon &&
-		now.Sub(scan.activityAt) <= wakeHorizon &&
-		(!autoWoke || now.Sub(wokeAt) >= wakeCooldown) &&
-		(s != nil || restartWait)
+	facts.activityAt, facts.autoWoke, facts.autoWokeAt = scan.activityAt, autoWoke, wokeAt
+	wakeEligible := restWakeEligible(facts)
 	// The companion's waited set: the waking waits among the newest twenty
 	// cut-off processes nobody was told about.
 	var unreported []branchProcess
@@ -411,6 +406,29 @@ func (c *ConversationController) restReport(w http.ResponseWriter, r *http.Reque
 	report["wakes_itself"] = restWakesItself(wakeEligible, working, autoWaited)
 	reply["availability"] = availability
 	historyJSON(w, reply)
+}
+
+// restWakeFacts are the facts wake_linux.go checks before waking a rest.
+type restWakeFacts struct {
+	rest           restFact
+	activityAt     time.Time
+	stopCause      string
+	waitChecked    bool
+	autoWoke       bool
+	autoWokeAt     time.Time
+	hasHandle      bool
+	inRestartWaits bool
+	restartScanned bool
+	now            time.Time
+}
+
+func restWakeEligible(f restWakeFacts) bool {
+	restartWait := !f.hasHandle && (f.inRestartWaits || !f.restartScanned)
+	return f.stopCause != "person" && !f.waitChecked && f.rest.cause != "person" &&
+		f.now.Sub(f.rest.at) <= wakeHorizon &&
+		f.now.Sub(f.activityAt) <= wakeHorizon &&
+		(!f.autoWoke || f.now.Sub(f.autoWokeAt) >= wakeCooldown) &&
+		(f.hasHandle || restartWait)
 }
 
 // restWakesItself says an automatic wake will come for at least one of the

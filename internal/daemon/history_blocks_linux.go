@@ -32,16 +32,21 @@ func noReplyContent(raw json.RawMessage) bool {
 		return strings.TrimSpace(plain) == ""
 	}
 	var blocks []struct {
-		Type string `json:"type"`
-		Text string `json:"text"`
+		Type     string `json:"type"`
+		Text     string `json:"text"`
+		Thinking string `json:"thinking"`
 	}
 	if json.Unmarshal(raw, &blocks) != nil {
 		return false
 	}
 	for _, b := range blocks {
 		switch b.Type {
-		case "text", "thinking":
+		case "text":
 			if strings.TrimSpace(b.Text) != "" {
+				return false
+			}
+		case "thinking":
+			if strings.TrimSpace(b.Thinking) != "" {
 				return false
 			}
 		case "":

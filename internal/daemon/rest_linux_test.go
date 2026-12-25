@@ -241,6 +241,36 @@ func TestRacingWakesShareOnePi(t *testing.T) {
 // that settled and the stop; a conversation that does not rest has no stop.
 func TestRestReportSeparatesACutWaitFromAnAutomaticWake(t *testing.T) {
 	yes, no := true, false
+	now := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
+	fresh := restWakeFacts{
+		rest: restFact{cause: "restart", at: now.Add(-time.Minute)}, activityAt: now.Add(-time.Minute),
+		now: now, hasHandle: true,
+	}
+	if !restWakeEligible(fresh) {
+		t.Fatal("a fresh rest is not wake-eligible")
+	}
+	for name, change := range map[string]func(*restWakeFacts){
+		"person stop":       func(f *restWakeFacts) { f.rest.cause = "person" },
+		"person stop cause": func(f *restWakeFacts) { f.stopCause = "person" },
+		"wait checked":      func(f *restWakeFacts) { f.waitChecked = true },
+		"old rest":          func(f *restWakeFacts) { f.rest.at = now.Add(-2 * wakeHorizon) },
+		"old branch":        func(f *restWakeFacts) { f.activityAt = now.Add(-2 * wakeHorizon) },
+		"recent wake":       func(f *restWakeFacts) { f.autoWoke, f.autoWokeAt = true, now.Add(-time.Minute) },
+		"restarted ruled out": func(f *restWakeFacts) {
+			f.hasHandle, f.restartScanned = false, true
+		},
+	} {
+		f := fresh
+		change(&f)
+		if restWakeEligible(f) {
+			t.Errorf("%s: wake-ineligible rest was eligible", name)
+		}
+	}
+	preScan := fresh
+	preScan.hasHandle = false
+	if !restWakeEligible(preScan) {
+		t.Fatal("a rest that may have a cut wait before the first scan was not eligible")
+	}
 	working := []restRun{{ID: "01m531x6y92ggdqcmb1exzmn00", Title: "Work", Waited: &yes}}
 	if !restWakesItself(true, working, map[string]bool{"01m531x6y92ggdqcmb1exzmn00": true}) {
 		t.Fatal("an eligible waited run did not promise an automatic wake")
