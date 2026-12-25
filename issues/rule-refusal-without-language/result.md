@@ -18,13 +18,17 @@ instead of closing its question.
 
 - `history.schema.json` / `event.schema.json` and the generated Go/TS
   fingerprints add a bounded optional `ai_rule` fact to a history entry. It
-  carries only the typed provider, model, reason, alternative and shared flag
-  from a displayed `oh-ai-rule` extension message; raw extension details never
-  enter the browser contract.
+  carries the typed provider, model, reason, alternative and shared flag from a
+  displayed `oh-ai-rule` extension message; raw extension details never enter
+  the browser contract. Provider and model are optional display names: an
+  unusual spelling (for example `~anthropic/…`, `@cf/…` or a custom provider
+  name) drops only that name and keeps the localised cause, and an invalid
+  alternative keeps the stored sentence fallback instead of claiming no
+  alternative exists.
 - `history_blocks_linux.go` reads that fact only from `oh-ai-rule` custom
-  messages (both custom-message layouts), rejecting malformed or incomplete
-  details so the entry keeps its stored sentence as fallback. A person's message
-  or another extension's message never gets the fact. `events_linux.go`,
+  messages (both custom-message layouts), rejecting malformed or unknown causes
+  so the entry keeps its stored sentence as fallback. A person's message or
+  another extension's message never gets the fact. `events_linux.go`,
   `history.ts` and `conversationEvents.ts` carry it through history pages and
   live entries.
 - `ai-rule-extension.mjs` attaches the existing typed refusal shape with reason
@@ -48,19 +52,30 @@ instead of closing its question.
   and failed (exit 1); restored, they pass.
 - `TestAIRuleRefusalCarriesTypedCauseToBrowser` in
   `internal/daemon/ai_rule_history_linux_test.go` covers provider, own-key,
-  unavailable, shared, malformed/missing details, another extension and a
+  unavailable, shared, OpenRouter and Cloudflare model spellings, a custom
+  provider name, unrecognised display names keeping the cause, invalid
+  alternative fallback, malformed/missing details, another extension and a
   person's identical text. Run with the projection assignment reverted, it
   failed (`rule fact <nil>`); restored, it passes.
 - Focused daemon Go history/native/event/rule tests through
   `scripts/test-focused.sh --area go --go-package ./internal/daemon` passed
-  (257.7 s).
+  (249.2 s) after the final rebase and review fix.
 - `scripts/test-focused.sh --area web` passed: biome, typecheck, 335 test files
-  and 2955 tests, including rendering the refusal in Finnish, US/UK English,
-  Japanese, Simplified and Traditional Chinese for every cause and the stored
-  fallback. The rendering test was run with the HistoryView branch reverted and
-  failed (`STORED CAUSE 0` shown instead of the localised refusal).
+  and 2961 tests, including rendering the refusal in Finnish, US/UK English,
+  Japanese, Simplified and Traditional Chinese for every cause, a missing
+  provider name, an OpenRouter model alias and the stored fallback. The
+  rendering test was run with the HistoryView branch reverted and failed
+  (`STORED CAUSE 0` shown instead of the localised refusal).
 - `scripts/test-focused.sh --area contracts` passed: contract generation clean,
   all schemas, fixtures, scenarios and negative checks valid.
+- Independent Claude Opus review (`claude-opus-5-6`, call
+  `9f811deedfad4a2c932a928d4f6a25cb`, receipt
+  `2026-12-25-llm-review-rule-refusal-page-language`) found one real defect: narrow
+  provider/model patterns dropped the whole fact for valid Pi model IDs such as
+  `~anthropic/claude-sonnet-latest` and `@cf/…`. The projection, schema and
+  browser model pair now handle those names, and the Go test covers them. Two
+  remaining notes were considered and accepted as recorded in the decisions
+  below.
 
 ## Limits
 
@@ -70,6 +85,10 @@ instead of closing its question.
   translation catalogs without layout or CSS changes.
 - Existing saved `oh-ai-rule` messages with missing or malformed details keep
   their stored English/Finnish sentence as the fallback; they are not rewritten.
+- `open_questions` still validates the tool schema's own length/range limits
+  for `close` arguments before the handler runs, so an out-of-range `details`
+  or `text` sent with `close` is still refused by Pi. Ordinary `details` with
+  `close` succeeds; the reported failure was not caused by those bounds.
 - No live trial was run; the issue is left for human/live trial verification.
 
 ## Decisions for later review
@@ -101,3 +120,17 @@ instead of closing its question.
   translations. Why: every shipped language already has the rule-refusal
   catalog and the row's blocked label, so the smallest change reaches all
   languages without new copy.
+- **A failed rule check keeps the `unavailable` cause.** Choice: the
+  extension's failed check records reason `unavailable`, so the browser shows
+  its existing unread-rules wording. Alternative: add a fourth `check_failed`
+  reason with new copy translated into every shipped language. Why: the site
+  rules vocabulary has only provider, own-key and unavailable, the daemon's own
+  unreadable-rule refusal already uses this wording, and the release is frozen;
+  the wording says the site rules cannot be read rather than the narrower
+  "this turn was not run".
+- **Display names degrade instead of hiding the cause.** Choice: a valid typed
+  cause survives an unusual provider or model spelling by dropping only the
+  name, while an invalid alternative keeps the stored sentence fallback.
+  Alternative: reject the whole fact on any unusual name, or silently drop a
+  bad alternative. Why: valid Pi model IDs include `~` and `@`, and dropping an
+  alternative would falsely say no other model is available.

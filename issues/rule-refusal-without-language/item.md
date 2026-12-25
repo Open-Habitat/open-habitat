@@ -2,7 +2,7 @@
 created: 2026-12-25
 updated: 2026-12-25
 type: bug
-status: in-progress
+status: testing
 priority: normal
 lane: unlaned
 preparation: ready
@@ -24,5 +24,5 @@ The browser knows the page's language, so it is the place to word a refusal it c
 
 ## Acceptance Criteria
 
-- [ ] The refusal reads in the language of the page, for each cause the rules have.
-- [ ] Closing a question with extra details succeeds.
+- [x] The refusal reads in the language of the page, for each cause the rules have.
+- [x] Closing a question with extra details succeeds.
