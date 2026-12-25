@@ -7,7 +7,7 @@ status: open
 priority: normal
 related: ['@schedule-model-saves-on-pick']
 lane: unlaned
-preparation: ready
+preparation: pending
 provenance: chat
 source_ref: chat:2026-12-25/quick-model-choice
 ---
