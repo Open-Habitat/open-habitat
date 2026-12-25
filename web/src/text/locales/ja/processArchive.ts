@@ -9,9 +9,15 @@ export default locale("ja", processArchiveText, {
   handoffConfirm: "続けて停止",
   dialogLead:
     "この会話には実行中のバックグラウンドプロセスがあります。アーカイブする前に次を停止します：",
+  sharingLead:
+    "アーカイブする前に共有が終了します。次の人はアクセスまたは招待を失い、復元しても戻りません：",
+  participantJoined: "参加中",
+  participantInvited: "招待済み、未参加",
+  sharingNote: "復元しても参加者や招待は戻りません。",
   commandNote: "プロセスの進行中の作業とログは失われることがあります。",
   cancel: "キャンセル",
   confirm: "アーカイブして停止",
+  confirmSharing: "アーカイブして共有を終了",
   stopped: (names) =>
     `停止しました：${names}。復元しても、停止したプロセスは再起動しません。`,
   stopFailedBoth: (stopped, remaining) =>
@@ -53,6 +59,8 @@ export default locale("ja", processArchiveText, {
     `ヘルパーのラウンドを停止しました：${names}。ヘルパー、そのセッション、未コミットの変更は残りました。作業はブランチとワークツリーに残ります。復元しても新しいラウンドは始まりません。`,
   stoppedBoth: (processes: string, workers: string) =>
     `プロセスを停止しました：${processes}。ワーカーを停止しました：${workers}。ワーカーの作業はブランチとワークツリーに残ります。復元しても停止したプロセスやワーカーを再起動しません。`,
+  sharingEnded: (names: string) =>
+    `共有を終了しました：${names}。復元しても参加者や招待は戻りません。`,
   workersSkipped: "ワーカーは停止しませんでした。",
   workersUnknown:
     "ワーカーの状態を読み取れませんでした。会話はアーカイブされていません。",

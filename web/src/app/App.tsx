@@ -86,6 +86,7 @@ import { useActiveDeviceReports } from "./activeDevice";
 import { agentTitle } from "./agentTitle";
 import { acpFeature, acpHref, acpRoute } from "./antigravity";
 import {
+  type ArchiveParticipantInstance,
   type ArchiveProcessInstance,
   type ArchiveProcessStop,
   type ArchiveWorkerInstance,
@@ -526,6 +527,8 @@ export function App() {
     stoppedProcesses?: ArchiveProcessInstance[];
     /** The Taskfleet workers this archive stopped, by title. */
     stoppedWorkers?: ArchiveWorkerInstance[];
+    /** The people whose access or pending invitation this archive ended. */
+    sharingEnded?: ArchiveParticipantInstance[];
     /** The archive was told to stop no worker because their state was unread. */
     workersSkipped?: boolean;
     /** The scheduled-wake part of detail, kept when worker facts replace it. */
@@ -543,6 +546,7 @@ export function App() {
     origin: "conversation" | "home" | "rail" | "foot";
     processes: ArchiveProcessInstance[];
     workers: ArchiveWorkerInstance[];
+    participants: ArchiveParticipantInstance[];
     unreadableWorkers?: boolean;
     skipWorkers?: boolean;
     fromRoute: string;
@@ -2143,6 +2147,8 @@ export function App() {
     stopWorkers?: ArchiveWorkerStop[],
     // Archive without stopping any worker because their state was unread.
     skipWorkers = false,
+    // The exact people whose access or invitation the person agreed to end.
+    endSharing?: string[],
   ) => {
     const token = agent.observation_token;
     const pending = mutations?.get<Agent["archive"]>(
@@ -2230,7 +2236,9 @@ export function App() {
             ? {
                 ...notice,
                 reading: false,
-                ...(notice.stoppedWorkers?.length || notice.workersSkipped
+                ...(notice.stoppedWorkers?.length ||
+                notice.sharingEnded?.length ||
+                notice.workersSkipped
                   ? {}
                   : { detail }),
               }
@@ -2258,6 +2266,7 @@ export function App() {
           stopProcesses,
           stopWorkers,
           skipWorkers,
+          endSharing,
         ),
       read: (response, commandId) =>
         readArchiveResult(response, agent.agent_id, archived, commandId),
@@ -2268,6 +2277,7 @@ export function App() {
             if (notice?.id !== agent.agent_id || notice.seq !== archiveSeq)
               return notice;
             const stoppedWorkers = reply.stopped_workers ?? [];
+            const sharingEnded = reply.sharing_ended ?? [];
             const skipped = reply.workers_skipped === true;
             return {
               ...notice,
@@ -2277,8 +2287,9 @@ export function App() {
               ...(stoppedWorkers.length
                 ? { stoppedWorkers: stoppedWorkers }
                 : {}),
+              ...(sharingEnded.length ? { sharingEnded } : {}),
               ...(skipped ? { workersSkipped: true } : {}),
-              ...(stoppedWorkers.length || skipped
+              ...(stoppedWorkers.length || sharingEnded.length || skipped
                 ? {
                     detail: notice.wakeDetail,
                     reading: false,
@@ -2332,11 +2343,13 @@ export function App() {
       archived &&
       result.outcome === "refused" &&
       (result.code === "process_stop_required" ||
-        result.code === "worker_stop_required")
+        result.code === "worker_stop_required" ||
+        result.code === "sharing_end_required")
         ? readArchiveRefusalDetails(result.details)
         : undefined;
     const questionProcesses = details?.processes ?? [];
     const questionWorkers = details?.workers ?? [];
+    const questionParticipants = details?.participants ?? [];
     const unreadableWorkers =
       archived &&
       result.outcome === "refused" &&
@@ -2344,7 +2357,8 @@ export function App() {
     if (
       unreadableWorkers ||
       questionProcesses.length > 0 ||
-      questionWorkers.length > 0
+      questionWorkers.length > 0 ||
+      questionParticipants.length > 0
     ) {
       // The daemon decides whether to ask. Nothing stopped; the row and
       // conversation are back in place, and the refusal is the question.
@@ -2362,6 +2376,7 @@ export function App() {
         origin,
         processes: questionProcesses,
         workers: questionWorkers,
+        participants: questionParticipants,
         unreadableWorkers,
         skipWorkers,
         fromRoute,
@@ -3536,6 +3551,7 @@ export function App() {
                   archiveStoppedNotice(
                     archiveNotice.stoppedProcesses ?? [],
                     archiveNotice.stoppedWorkers ?? [],
+                    archiveNotice.sharingEnded ?? [],
                   ) || undefined,
                   archiveNotice.workersSkipped
                     ? workersSkippedNotice()
@@ -3563,6 +3579,7 @@ export function App() {
           (!!archiveNotice.detail ||
             !!archiveNotice.stoppedProcesses?.length ||
             !!archiveNotice.stoppedWorkers?.length ||
+            !!archiveNotice.sharingEnded?.length ||
             !!archiveNotice.workersSkipped ||
             !!archiveNotice.reading ||
             archiveWrite?.phase === "uncertain")
@@ -4774,9 +4791,10 @@ export function App() {
                       : null}
                     {archiveQuestion && phase === "authenticated" ? (
                       <ArchiveProcessDialog
-                        key={`${archiveQuestion.agent.agent_id}:${archiveQuestion.unreadableWorkers ? "unreadable" : ""}:${archiveQuestion.processes.map((p) => `${p.id}:${p.process_token}`).join(",")}:${archiveQuestion.workers.map((w) => `${w.run_id}:${w.round}`).join(",")}`}
+                        key={`${archiveQuestion.agent.agent_id}:${archiveQuestion.unreadableWorkers ? "unreadable" : ""}:${archiveQuestion.processes.map((p) => `${p.id}:${p.process_token}`).join(",")}:${archiveQuestion.workers.map((w) => `${w.run_id}:${w.round}`).join(",")}:${archiveQuestion.participants.map((p) => `${p.subject}:${p.state}`).join(",")}`}
                         processes={archiveQuestion.processes}
                         workers={archiveQuestion.workers}
+                        participants={archiveQuestion.participants}
                         unreadableWorkers={archiveQuestion.unreadableWorkers}
                         onCancel={() => setArchiveQuestion(undefined)}
                         onConfirm={() => {
@@ -4806,6 +4824,11 @@ export function App() {
                             question.unreadableWorkers
                               ? true
                               : (question.skipWorkers ?? false),
+                            question.unreadableWorkers
+                              ? undefined
+                              : question.participants.map(
+                                  ({ subject }) => subject,
+                                ),
                           );
                         }}
                       />

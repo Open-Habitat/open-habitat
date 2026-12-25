@@ -8,9 +8,15 @@ export default locale("zh-TW", processArchiveText, {
     "新對話開始前會停止以下背景處理程序。新對話會得知已停止的處理程序，並可在需要時重新啟動它們：",
   handoffConfirm: "繼續並停止",
   dialogLead: "此對話有正在執行的背景處理程序。封存前會停止以下處理程序：",
+  sharingLead:
+    "封存前會結束分享。以下人員將失去存取權限或邀請，還原對話也不會恢復他們：",
+  participantJoined: "已加入對話",
+  participantInvited: "已邀請，尚未加入",
+  sharingNote: "還原對話不會恢復參與者或邀請。",
   commandNote: "處理程序尚未完成的工作和記錄檔可能會遺失。",
   cancel: "取消",
   confirm: "封存並停止",
+  confirmSharing: "封存並結束分享",
   stopped: (names) =>
     `已停止：${names}。還原對話不會重新啟動已停止的處理程序。`,
   stopFailedBoth: (stopped, remaining) =>
@@ -48,6 +54,8 @@ export default locale("zh-TW", processArchiveText, {
     `已停止協助代理的一輪：${names}。協助代理、其工作階段和未提交的變更都已保留；其工作會保留在分支和工作樹中。還原對話不會開始新的一輪。`,
   stoppedBoth: (processes: string, workers: string) =>
     `已停止處理程序：${processes}。已停止代理：${workers}；其工作會保留在分支和工作樹中。還原對話不會重新啟動已停止的處理程序或代理。`,
+  sharingEnded: (names: string) =>
+    `已結束分享：${names}。還原對話不會恢復參與者或邀請。`,
   workersSkipped: "未停止任何代理。",
   workersUnknown: "無法讀取代理的狀態。對話未封存。",
   workersUnknownLead: "你仍然可以封存，但不會停止任何代理。",

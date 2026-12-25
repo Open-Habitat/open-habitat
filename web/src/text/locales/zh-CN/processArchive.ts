@@ -8,9 +8,15 @@ export default locale("zh-CN", processArchiveText, {
     "新对话开始前将停止以下后台进程。新对话会得知已停止的进程，并可在需要时重新启动它们：",
   handoffConfirm: "继续并停止",
   dialogLead: "此对话有正在运行的后台进程。归档前将停止以下进程：",
+  sharingLead:
+    "归档前将结束共享。以下人员将失去访问权限或邀请，恢复对话也不会恢复他们：",
+  participantJoined: "已加入对话",
+  participantInvited: "已受邀，尚未加入",
+  sharingNote: "恢复对话不会恢复参与者或邀请。",
   commandNote: "进程未完成的工作和日志可能会丢失。",
   cancel: "取消",
   confirm: "归档并停止",
+  confirmSharing: "归档并结束共享",
   stopped: (names) => `已停止：${names}。恢复对话不会重新启动已停止的进程。`,
   stopFailedBoth: (stopped, remaining) =>
     `已停止：${stopped}。未能停止：${remaining}。对话未归档。`,
@@ -47,6 +53,8 @@ export default locale("zh-CN", processArchiveText, {
     `已停止协助智能体的一轮：${names}。协助智能体、其会话和未提交的更改都已保留；其工作会保留在分支和工作树中。恢复对话不会开始新的一轮。`,
   stoppedBoth: (processes: string, workers: string) =>
     `已停止进程：${processes}。已停止智能体：${workers}；其工作会保留在分支和工作树中。恢复对话不会重新启动已停止的进程或智能体。`,
+  sharingEnded: (names: string) =>
+    `已结束共享：${names}。恢复对话不会恢复参与者或邀请。`,
   workersSkipped: "未停止任何智能体。",
   workersUnknown: "无法读取智能体的状态。对话未归档。",
   workersUnknownLead: "你仍然可以归档，但不会停止任何智能体。",

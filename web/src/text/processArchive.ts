@@ -10,6 +10,11 @@ const fi = {
   handoffConfirm: "Jatka ja pysäytä",
   dialogLead:
     "Keskustelulla on käynnissä olevia taustaprosesseja. Ne pysäytetään ennen arkistointia:",
+  sharingLead:
+    "Keskustelun jakaminen päättyy ennen arkistointia. Nämä ihmiset menettävät pääsyn tai kutsun, eikä palautus tuo heitä takaisin:",
+  participantJoined: "Mukana",
+  participantInvited: "Kutsuttu, ei vielä liittynyt",
+  sharingNote: "Palautus ei tuo osallistujia tai kutsuja takaisin.",
   dialogLeadWorkers:
     "Keskustelulla on keskeneräisiä workereita. Ne pysäytetään ennen arkistointia. Niiden työ jää haaraansa ja työpuuhunsa:",
   dialogLeadBoth:
@@ -29,6 +34,7 @@ const fi = {
     "Avustaja, sen sessio ja commitoimattomat muutokset jäävät; työ jää haaraansa ja työpuuhunsa. Palautus ei käynnistä uutta kierrosta.",
   cancel: "Peruuta",
   confirm: "Arkistoi ja pysäytä",
+  confirmSharing: "Arkistoi ja lopeta jakaminen",
   stopped: (names: string) =>
     `Pysäytettiin: ${names}. Palautus ei käynnistä pysäytettyjä prosesseja uudelleen.`,
   stoppedWorkers: (names: string) =>
@@ -37,6 +43,8 @@ const fi = {
     `Pysäytettiin avustajan kierros: ${names}. Avustaja, sen sessio ja commitoimattomat muutokset jäivät; työ jää haaraansa ja työpuuhunsa. Palautus ei käynnistä uutta kierrosta.`,
   stoppedBoth: (processes: string, workers: string) =>
     `Pysäytettiin prosessit: ${processes}. Pysäytettiin workerit: ${workers}; niiden työ jää haaraansa ja työpuuhunsa. Palautus ei käynnistä pysäytettyjä prosesseja tai workereita uudelleen.`,
+  sharingEnded: (names: string) =>
+    `Jakaminen päättyi: ${names}. Palautus ei tuo osallistujia tai kutsuja takaisin.`,
   workersSkipped: "Arkistointi ei pysäyttänyt workereita.",
   workersUnknown:
     "Avustajien tilaa ei saatu luettua. Keskustelua ei arkistoitu.",
@@ -80,6 +88,11 @@ export const processArchiveText = catalog(fi, {
   handoffConfirm: "Continue and stop",
   dialogLead:
     "This conversation has background processes running. They will stop before it is archived:",
+  sharingLead:
+    "Sharing ends before the conversation is archived. These people lose their access or invitation, and restoring does not bring them back:",
+  participantJoined: "In the conversation",
+  participantInvited: "Invited, not joined yet",
+  sharingNote: "Restore does not bring participants or invitations back.",
   dialogLeadWorkers:
     "This conversation has unfinished workers. They will stop before it is archived, and their work stays in their branch and worktree:",
   dialogLeadBoth:
@@ -99,6 +112,7 @@ export const processArchiveText = catalog(fi, {
     "The helper, its session and uncommitted changes stay; its work stays in its branch and worktree. Restore does not start a new round.",
   cancel: "Cancel",
   confirm: "Archive and stop",
+  confirmSharing: "Archive and end sharing",
   stopped: (names) =>
     `Stopped: ${names}. Restore does not start stopped processes again.`,
   stoppedWorkers: (names) =>
@@ -107,6 +121,8 @@ export const processArchiveText = catalog(fi, {
     `Stopped helper round: ${names}. The helper, its session and uncommitted changes stayed; its work stays in its branch and worktree. Restore does not start a new round.`,
   stoppedBoth: (processes, workers) =>
     `Stopped processes: ${processes}. Stopped workers: ${workers}; their work stays in their branch and worktree. Restore does not start stopped processes or workers again.`,
+  sharingEnded: (names) =>
+    `Sharing ended: ${names}. Restore does not bring participants or invitations back.`,
   workersSkipped: "No workers were stopped.",
   workersUnknown:
     "The workers' state could not be read. The conversation was not archived.",

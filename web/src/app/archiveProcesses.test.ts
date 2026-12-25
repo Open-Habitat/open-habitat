@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import refusalFixture from "../../../contracts/v1/examples/conversation-archive-refusal.json";
 import replyFixture from "../../../contracts/v1/examples/conversation-archive-reply.json";
 import {
+  type ArchiveParticipantInstance,
   type ArchiveProcessInstance,
   type ArchiveWorkerInstance,
+  archiveParticipantNames,
   archiveProcessNames,
   archiveProcessRefusal,
   archiveStoppedNotice,
   readArchiveRefusalDetails,
+  readSharingEnded,
   readStoppedProcesses,
   readStoppedWorkers,
   stoppedProcessesNotice,
@@ -28,9 +31,14 @@ describe("archive process contract details", () => {
       replyFixture.stopped_workers,
     );
     expect(readStoppedWorkers([{ run_id: "not-a-run" }])).toBeUndefined();
+    expect(readSharingEnded(replyFixture.sharing_ended)).toEqual(
+      replyFixture.sharing_ended,
+    );
+    expect(readSharingEnded([{ subject: "github:1001" }])).toBeUndefined();
     expect(readArchiveRefusalDetails(refusalFixture)).toEqual({
       processes: refusalFixture.processes,
       workers: refusalFixture.workers,
+      participants: refusalFixture.participants,
       stopped_processes: refusalFixture.stopped_processes,
       stopped_workers: refusalFixture.stopped_workers,
       remaining_processes: refusalFixture.remaining_processes,
@@ -83,6 +91,17 @@ describe("archive process contract details", () => {
     expect(notice).toContain("sessio ja commitoimattomat muutokset jäivät");
     expect(notice).toContain("Palautus ei käynnistä uutta kierrosta");
     expect(notice).not.toContain("Pysäytettiin workerit");
+  });
+
+  it("names ended sharing and says Restore does not bring people back", () => {
+    const sharing = replyFixture.sharing_ended as ArchiveParticipantInstance[];
+    expect(archiveParticipantNames(sharing)).toContain("Example Participant");
+    const notice = archiveStoppedNotice([], [], sharing);
+    expect(notice).toContain("Example Participant");
+    expect(notice).toContain("Jakaminen päättyi");
+    expect(notice).toContain(
+      "Palautus ei tuo osallistujia tai kutsuja takaisin.",
+    );
   });
 
   it("words unread worker state and failed worker stops", () => {

@@ -12,10 +12,12 @@ import viewSchema from "../../../contracts/v1/view.schema.json";
 import type { PiProvider } from "../components/ModelPicker";
 import type { Permission } from "../components/PermissionQuestion";
 import {
+  type ArchiveParticipantInstance,
   type ArchiveProcessInstance,
   type ArchiveProcessStop,
   type ArchiveWorkerInstance,
   type ArchiveWorkerStop,
+  readSharingEnded,
   readStoppedWorkers,
   validArchiveReply,
 } from "./archiveProcesses";
@@ -1445,6 +1447,7 @@ export function sendArchive(
   stopProcesses?: ArchiveProcessStop[],
   stopWorkers?: ArchiveWorkerStop[],
   skipWorkers = false,
+  endSharing?: string[],
 ): Promise<Response> {
   if (!agent.test(id) || !ws.test(workspace) || !observation)
     throw new Error("invalid archive target");
@@ -1470,6 +1473,7 @@ export function sendArchive(
         ? { stop_processes: stopProcesses }
         : {}),
       ...(archived && stopWorkers?.length ? { stop_workers: stopWorkers } : {}),
+      ...(archived && endSharing?.length ? { end_sharing: endSharing } : {}),
       ...(archived && skipWorkers ? { skip_workers: true } : {}),
     },
     csrf,
@@ -1518,6 +1522,7 @@ export async function readArchiveResult(
   event_cursor?: string;
   stopped_processes?: ArchiveProcessInstance[];
   stopped_workers?: ArchiveWorkerInstance[];
+  sharing_ended?: ArchiveParticipantInstance[];
   workers_skipped?: true;
 }> {
   const value = await json(response);
@@ -1548,6 +1553,11 @@ export async function readArchiveResult(
     ...(value.stopped_workers !== undefined
       ? {
           stopped_workers: readStoppedWorkers(value.stopped_workers) ?? [],
+        }
+      : {}),
+    ...(value.sharing_ended !== undefined
+      ? {
+          sharing_ended: readSharingEnded(value.sharing_ended) ?? [],
         }
       : {}),
     ...(value.workers_skipped === true ? { workers_skipped: true } : {}),

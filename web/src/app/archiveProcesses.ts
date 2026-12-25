@@ -26,9 +26,17 @@ export type ArchiveWorkerInstance = {
 
 export type ArchiveWorkerStop = { run_id: string; round: number };
 
+/** One person whose access or pending invitation ends with the archive. */
+export type ArchiveParticipantInstance = {
+  subject: string;
+  display_name: string;
+  state: "invited" | "joined";
+};
+
 export type ArchiveRefusalDetails = {
   processes?: ArchiveProcessInstance[];
   workers?: ArchiveWorkerInstance[];
+  participants?: ArchiveParticipantInstance[];
   stopped_processes?: ArchiveProcessInstance[];
   stopped_workers?: ArchiveWorkerInstance[];
   remaining_processes?: ArchiveProcessInstance[];
@@ -43,6 +51,9 @@ const validProcess = ajv.compile({
 });
 const validWorker = ajv.compile({
   $ref: `${archiveSchema.$id}#/$defs/workerInstance`,
+});
+const validParticipant = ajv.compile({
+  $ref: `${archiveSchema.$id}#/$defs/participant`,
 });
 const validRefusal = ajv.compile({
   $ref: `${archiveSchema.$id}#/$defs/refusal`,
@@ -67,6 +78,14 @@ function validWorkers(value: unknown): ArchiveWorkerInstance[] | undefined {
   return value as ArchiveWorkerInstance[];
 }
 
+function validParticipants(
+  value: unknown,
+): ArchiveParticipantInstance[] | undefined {
+  if (!Array.isArray(value) || value.length > 16) return undefined;
+  if (!value.every((item) => validParticipant(item))) return undefined;
+  return value as ArchiveParticipantInstance[];
+}
+
 /** The reply's stopped list, when the host sent a valid one. */
 export function readStoppedProcesses(
   value: unknown,
@@ -81,6 +100,14 @@ export function readStoppedWorkers(
 ): ArchiveWorkerInstance[] | undefined {
   if (value === undefined) return undefined;
   return validWorkers(value);
+}
+
+/** The reply's ended sharing list, when the host sent a valid one. */
+export function readSharingEnded(
+  value: unknown,
+): ArchiveParticipantInstance[] | undefined {
+  if (value === undefined) return undefined;
+  return validParticipants(value);
 }
 
 /** Refusal details the browser can show; anything malformed is ignored. */
@@ -120,6 +147,11 @@ export function readArchiveRefusalDetails(
     if (!list) return undefined;
     out.remaining_workers = list;
   }
+  if (record.participants !== undefined) {
+    const list = validParticipants(record.participants);
+    if (!list) return undefined;
+    out.participants = list;
+  }
   return out;
 }
 
@@ -154,6 +186,14 @@ export function archiveWorkerNames(
   return joinLabels(workers.map((worker) => worker.title));
 }
 
+export function archiveParticipantNames(
+  participants: readonly ArchiveParticipantInstance[],
+): string {
+  return joinLabels(
+    participants.map((participant) => participant.display_name),
+  );
+}
+
 function stoppedNames(
   processes: readonly ArchiveProcessInstance[],
   workers: readonly ArchiveWorkerInstance[],
@@ -173,6 +213,7 @@ export function stoppedProcessesNotice(
 export function archiveStoppedNotice(
   processes: readonly ArchiveProcessInstance[],
   workers: readonly ArchiveWorkerInstance[],
+  sharing: readonly ArchiveParticipantInstance[] = [],
 ): string {
   const t = textNow(processArchiveText);
   const ordinary = workers.filter((worker) => worker.round === 0);
@@ -190,6 +231,8 @@ export function archiveStoppedNotice(
   else if (processes.length)
     parts.push(t.stopped(archiveProcessNames(processes)));
   if (helpers.length) parts.push(t.stoppedHelpers(archiveWorkerNames(helpers)));
+  if (sharing.length)
+    parts.push(t.sharingEnded(archiveParticipantNames(sharing)));
   return parts.join(" ");
 }
 

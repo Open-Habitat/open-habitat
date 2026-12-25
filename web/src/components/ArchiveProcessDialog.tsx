@@ -1,5 +1,6 @@
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import type {
+  ArchiveParticipantInstance,
   ArchiveProcessInstance,
   ArchiveWorkerInstance,
 } from "../app/archiveProcesses";
@@ -9,12 +10,14 @@ import { processArchiveText } from "../text/processArchive";
 import { ControlButton } from "./ControlElements";
 import "./ArchiveProcessDialog.css";
 
-/** One question before archiving a conversation that has processes running or
- * unfinished workers: names each exact instance, and agreeing stops those and
- * archives. Esc, a press outside or Peruuta leaves everything as it was. */
+/** One question before archiving a conversation that has processes running,
+ * unfinished workers or shared people: names everything that ends, and
+ * agreeing stops, ends sharing and archives. Esc, a press outside or Peruuta
+ * leaves everything as it was. */
 export function ArchiveProcessDialog({
   processes,
   workers = [],
+  participants = [],
   mode = "archive",
   unreadableWorkers = false,
   onCancel,
@@ -22,6 +25,7 @@ export function ArchiveProcessDialog({
 }: {
   processes: readonly ArchiveProcessInstance[];
   workers?: readonly ArchiveWorkerInstance[];
+  participants?: readonly ArchiveParticipantInstance[];
   mode?: "archive" | "handoff";
   unreadableWorkers?: boolean;
   onCancel: () => void;
@@ -33,23 +37,26 @@ export function ArchiveProcessDialog({
   const hasWorkers = workers.some((worker) => worker.round === 0);
   const hasHelpers = workers.some((worker) => worker.round > 0);
   const hasUnfinished = hasWorkers || hasHelpers;
+  const hasParticipants = participants.length > 0 && !handoff;
   const lead = unreadableWorkers
     ? t.workersUnknown
     : handoff
       ? t.handoffLead
-      : hasProcesses && hasWorkers && hasHelpers
-        ? t.dialogLeadAll
-        : hasProcesses && hasWorkers
-          ? t.dialogLeadBoth
-          : hasProcesses && hasHelpers
-            ? t.dialogLeadProcessesAndHelpers
-            : hasWorkers && hasHelpers
-              ? t.dialogLeadWorkersAndHelpers
-              : hasHelpers
-                ? t.dialogLeadHelpers
-                : hasWorkers
-                  ? t.dialogLeadWorkers
-                  : t.dialogLead;
+      : hasProcesses || hasUnfinished
+        ? hasProcesses && hasWorkers && hasHelpers
+          ? t.dialogLeadAll
+          : hasProcesses && hasWorkers
+            ? t.dialogLeadBoth
+            : hasProcesses && hasHelpers
+              ? t.dialogLeadProcessesAndHelpers
+              : hasWorkers && hasHelpers
+                ? t.dialogLeadWorkersAndHelpers
+                : hasHelpers
+                  ? t.dialogLeadHelpers
+                  : hasWorkers
+                    ? t.dialogLeadWorkers
+                    : t.dialogLead
+        : undefined;
   return (
     <ModalOverlay
       isOpen
@@ -69,9 +76,11 @@ export function ArchiveProcessDialog({
           <Heading slot="title">
             {handoff ? t.handoffTitle : t.dialogTitle}
           </Heading>
-          <p>{lead}</p>
+          {lead ? <p>{lead}</p> : null}
           {unreadableWorkers ? <p>{t.workersUnknownLead}</p> : null}
-          {!unreadableWorkers && (hasProcesses || hasUnfinished) ? (
+          {hasParticipants ? <p>{t.sharingLead}</p> : null}
+          {!unreadableWorkers &&
+          (hasProcesses || hasUnfinished || hasParticipants) ? (
             <ul className="ah-archive-process-list">
               {processes.map((process) => (
                 <li
@@ -99,15 +108,32 @@ export function ArchiveProcessDialog({
                   ) : null}
                 </li>
               ))}
+              {participants.map((participant) => (
+                <li
+                  key={participant.subject}
+                  data-testid="archive-participant-row"
+                >
+                  <strong>{participant.display_name}</strong>
+                  <span>
+                    {factSeparator()}
+                    {participant.state === "invited"
+                      ? t.participantInvited
+                      : t.participantJoined}
+                  </span>
+                </li>
+              ))}
             </ul>
           ) : null}
-          {!unreadableWorkers && (hasProcesses || hasUnfinished) ? (
+          {!unreadableWorkers &&
+          (hasProcesses || hasUnfinished || hasParticipants) ? (
             <p className="ah-archive-process-note">
               {hasProcesses ? t.commandNote : null}
-              {hasProcesses && hasUnfinished ? " " : null}
+              {hasProcesses && (hasUnfinished || hasParticipants) ? " " : null}
               {hasWorkers ? t.workerNote : null}
-              {hasWorkers && hasHelpers ? " " : null}
+              {hasWorkers && (hasHelpers || hasParticipants) ? " " : null}
               {hasHelpers ? t.helperNote : null}
+              {hasHelpers && hasParticipants ? " " : null}
+              {hasParticipants ? t.sharingNote : null}
             </p>
           ) : null}
           <div className="ah-dialog-actions">
@@ -130,7 +156,9 @@ export function ArchiveProcessDialog({
                 ? t.archiveAnyway
                 : handoff
                   ? t.handoffConfirm
-                  : t.confirm}
+                  : hasParticipants && !hasProcesses && !hasUnfinished
+                    ? t.confirmSharing
+                    : t.confirm}
             </ControlButton>
           </div>
         </Dialog>
