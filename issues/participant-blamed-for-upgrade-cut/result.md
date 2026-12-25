@@ -31,9 +31,11 @@ frontend. The v0.1.25 daemon also lacked the queued-steer restart-mark fix
   `interrupted_turn` from the same cached branch scan as the owner snapshot,
   for a browser-managed shared conversation.
 - `SharedConversation.tsx`: passes that restart cut to the history timeline,
-  and when a read sees a different journal cursor it reopens the stream at
-  that cursor. A dropped connection keeps the browser's own Last-Event-ID
-  retry; only a changed cursor replaces the stream.
+  and when a read sees a different journal instance it reopens the stream at
+  the new cursor, also retrying an owed stream after a failed read. A dropped
+  connection keeps the browser's own Last-Event-ID retry; only a new journal
+  instance replaces the stream, so ordinary journal sequence growth does not
+  reconnect it.
 - `AgentTurn.tsx`, `HistoryView.tsx`, `BrowserConversation.tsx`,
   `text/agentTurn.ts` and the complete locale catalogs: in a shared
   conversation, a person-stopped turn now says "Vuoro pysäytettiin" / "The
@@ -66,6 +68,12 @@ frontend. The v0.1.25 daemon also lacked the queued-steer restart-mark fix
   the turn ends; it deliberately names nobody there.
 - A shared conversation without a browser origin is not given a rest, matching
   the owner snapshot's rule for browser-managed conversations.
+- A page still running a bundle from before this change rejects the new guest
+  state fields when a restart rest is present (the guest schema forbids
+  unknown properties), so on the one upgrade that delivers this change the old
+  bundle stops updating state until reload; the reload or the next upgrade
+  gets the new bundle and the restart label. The pre-release contract policy
+  keeps these formats changeable without compatibility code.
 
 ## Decisions for later review
 
@@ -84,10 +92,11 @@ frontend. The v0.1.25 daemon also lacked the queued-steer restart-mark fix
   cut, and other causes (such as making room for another conversation) are
   the owner's information; the cached scan avoids a full branch read on every
   participant poll.
-- **Reopen the guest stream only when the journal cursor changes.** Choice:
-  read state and history after a stream error and replace the stream only
-  when the read returns a different cursor. Alternative: reconnect
-  immediately on any error, or wait only for polls. Why: a dropped connection
-  keeps the browser's own Last-Event-ID retry, a restarted daemon's new
-  cursor replaces the refused stream, and an unchanged cursor cannot drive a
-  reconnect loop.
+- **Reopen the guest stream only for a new journal instance.** Choice: read
+  state and history after a stream error, compare only the instance part of
+  the journal cursor, and replace the stream when the instance changes or
+  when a stream is still owed after a failed read. Alternative: compare the
+  whole cursor, reconnect immediately on any error, or wait only for polls.
+  Why: a dropped connection keeps the browser's own Last-Event-ID retry; the
+  sequence part changes on every event and would reconnect on every reread; a
+  restarted daemon has a new instance and cannot loop on an unchanged one.
