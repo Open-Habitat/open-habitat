@@ -95,4 +95,5 @@ export default locale("zh-CN", spinoffsText, {
   conversation: "工作智能体的对话",
   empty: "还没有工作智能体的详细信息。",
   runContext: "Taskfleet给工作智能体的运行指令",
+  chain: "工作智能体",
 });

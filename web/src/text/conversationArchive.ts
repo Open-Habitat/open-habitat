@@ -31,6 +31,8 @@ const fi = {
     unmerged: (n: number) => (n === 1 ? "työ haarassa" : `${n} työtä haarassa`),
     failed: (n: number) =>
       n === 1 ? "työ epäonnistui" : `${n} työtä epäonnistui`,
+    handedOver: (n: number) =>
+      n === 1 ? "työ odottaa seuraajaa" : `${n} työtä odottaa seuraajaa`,
     working: (n: number) =>
       n === 1 ? "työ käynnissä" : `${n} työtä käynnissä`,
   },
@@ -72,6 +74,7 @@ export const conversationArchiveText = catalog(fi, {
     merged: (n) => workers(n, "merged"),
     unmerged: (n) => workers(n, "on branch"),
     failed: (n) => workers(n, "failed"),
+    handedOver: (n) => workers(n, "waiting for a successor"),
     working: (n) => workers(n, "running"),
   },
   foot: {

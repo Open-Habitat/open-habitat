@@ -193,3 +193,19 @@ it("reads a kept branch's counts as the chip, with nothing uncommitted", () => {
     ),
   ).toBeUndefined();
 });
+
+it("lists every worker of a chain and the message each left in the opened view", async () => {
+  const fixture = (
+    await import("../../../contracts/v1/examples/spinoffs-chain.json")
+  ).default;
+  const { parseSpinoffs } = await import("../app/spinoffs");
+  const { workerChains } = await import("../app/workerChain");
+  const runs = parseSpinoffs(fixture).runs;
+  const chain = workerChains(runs)[0];
+  const v = view({ run: chain.active, chain, items: [] });
+  expect(v.getAllByTestId("worker-chain-row")).toHaveLength(3);
+  expect(v.getByTestId("worker-chain").textContent).toContain(
+    "Done: first half. Next: finish and test.",
+  );
+  expect(v.getByTestId("worker-chain").textContent).toContain("3. workeri");
+});

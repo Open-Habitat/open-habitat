@@ -101,4 +101,5 @@ export default locale("ja", spinoffsText, {
   conversation: "ワーカーの会話",
   empty: "ワーカーの詳細はまだありません。",
   runContext: "Taskfleetからワーカーへの実行の指示",
+  chain: "ワーカー",
 });

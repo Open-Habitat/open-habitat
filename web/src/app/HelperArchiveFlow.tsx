@@ -7,6 +7,7 @@ import { Icon } from "../components/Icon";
 import { useText } from "../i18n";
 import { helperArchiveText } from "../text/helperArchive";
 import { liveHelper, readSpinoffs, type Spinoff } from "./spinoffs";
+import { activeWorkers } from "./workerChain";
 
 export const HelperRestoreContext = createContext<ReadonlySet<string>>(
   new Set(),
@@ -72,7 +73,7 @@ export function ArchivedHelpers({
         if (!controller.signal.aborted)
           setResult({
             agent,
-            runs: reply.runs.filter(liveHelper),
+            runs: activeWorkers(reply.runs).filter(liveHelper),
             incomplete: reply.availability !== "available",
           });
       })
@@ -152,7 +153,7 @@ export function useArchiveHelperRead(binding: string | undefined) {
         AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
       ).catch(() => undefined);
       if (controller.signal.aborted) return undefined;
-      const runs = reply?.runs.filter(liveHelper) ?? [];
+      const runs = reply ? activeWorkers(reply.runs).filter(liveHelper) : [];
       return {
         runs,
         incomplete:

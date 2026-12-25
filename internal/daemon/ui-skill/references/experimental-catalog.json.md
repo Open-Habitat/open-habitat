@@ -21,10 +21,19 @@ Generated from internal/experimental/catalog.json; do not edit.
     { "id": "site-api-keys", "landed": true },
     { "id": "taskfleet-owner-pi", "landed": true },
     { "id": "line-review", "landed": true },
-    { "id": "worktree-cleanup-rule", "landed": true }
+    { "id": "worktree-cleanup-rule", "landed": true },
+    { "id": "worker-chain-row", "landed": true }
   ],
   "fi": {
     "features": {
+      "worker-chain-row": {
+        "name": "Worker-ketju yhtenä rivinä",
+        "desc": "Näytä luovutettu worker ja sen seuraaja yhtenä työnä ja kerro, kuka workereista on vuorossa.",
+        "where": "Keskustelun Workerit-paneelissa ja workerin näkymässä.",
+        "shows": "Yksi rivi, jossa lukee esimerkiksi ”2. workeri”, ja avattuna lista workereista ja heidän viestinsä.",
+        "needs": "Taskfleet, joka tukee työn luovuttamista seuraajalle.",
+        "caption": "2. workeri"
+      },
       "line-review": {
         "name": "Muutosten katselmointi",
         "desc": "Kommentoi muuttuneiden tiedostojen rivejä ja lähetä kaikki kohdat agentille yhdessä viestissä.",
@@ -188,6 +197,14 @@ Generated from internal/experimental/catalog.json; do not edit.
   },
   "en": {
     "features": {
+      "worker-chain-row": {
+        "name": "Worker chain as one row",
+        "desc": "Show a handed-over worker and its successor as one piece of work and say which worker is on it.",
+        "where": "In the conversation's Workers panel and the worker view.",
+        "shows": "One row such as “worker 2”, and opened, a list of the workers and the message each left.",
+        "needs": "A Taskfleet that can hand work to a successor.",
+        "caption": "worker 2"
+      },
       "line-review": {
         "name": "Review changes",
         "desc": "Comment on lines in changed files and send all the comments to the agent in one message.",

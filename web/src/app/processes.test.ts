@@ -139,3 +139,24 @@ describe("native process boundary", () => {
     );
   });
 });
+
+it("labels a handed-over worker as waiting for a successor, not failed or unmerged", async () => {
+  const { spinoffLabel } = await import("./processes");
+  const base = {
+    run_id: "01m53wnktnxb4w2xgdd79a66de",
+    title: "Chain",
+    landed: false,
+    commit: null,
+    status: "handed-over" as const,
+  };
+  expect(spinoffLabel({ ...base, state: "handed_over" })).toBe(
+    "Odottaa seuraajaa",
+  );
+  expect(
+    spinoffLabel({
+      ...base,
+      state: "handed_over",
+      successor_run_id: "01m53wnktnxb4w2xgdd79a66df",
+    }),
+  ).toBe("Luovutettu seuraajalle");
+});

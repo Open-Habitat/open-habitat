@@ -2,6 +2,7 @@ import { textNow } from "../i18n";
 import { factSeparator, listComma } from "../i18n/facts";
 import { archiveNoticeText } from "../text/archiveNotice";
 import { liveHelper, type Spinoff } from "./spinoffs";
+import { activeWorkers } from "./workerChain";
 
 /** What the archive notice says went with the conversation: its named
  * helpers, an unfinished round, and a read that could not name them all. */
@@ -10,7 +11,7 @@ export function helpersArchiveDetail(
   incomplete = false,
 ): string | undefined {
   const t = textNow(archiveNoticeText);
-  const live = runs.filter(liveHelper);
+  const live = activeWorkers(runs).filter(liveHelper);
   const parts: string[] = [];
   if (live.length)
     parts.push(

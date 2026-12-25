@@ -29,6 +29,7 @@ export default locale("ja", conversationArchiveText, {
     merged: (n) => workers(n, "マージ済み"),
     unmerged: (n) => workers(n, "作業はブランチ上"),
     failed: (n) => workers(n, "失敗"),
+    handedOver: (n) => workers(n, "後続のワーカーを待っています"),
     working: (n) => workers(n, "作業中"),
   },
   foot: {

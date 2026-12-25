@@ -108,6 +108,7 @@ const fi = {
   conversation: "Workerin keskustelu",
   empty: "Workerin tietoja ei ole vielä.",
   runContext: "Taskfleetin ajo-ohje workerille",
+  chain: "Workerit",
 };
 
 export const spinoffsText = catalog(fi, {
@@ -210,4 +211,5 @@ export const spinoffsText = catalog(fi, {
   conversation: "Worker's conversation",
   empty: "No worker details yet.",
   runContext: "Taskfleet's run instructions for the worker",
+  chain: "Workers",
 });

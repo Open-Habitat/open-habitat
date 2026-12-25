@@ -191,3 +191,27 @@ describe("archiveTraces", () => {
     ]);
   });
 });
+
+it("counts a chain once by its active worker in the archive traces", async () => {
+  const fixture = (
+    await import("../../../contracts/v1/examples/spinoffs-chain.json")
+  ).default;
+  const runs = fixture.runs as Spinoff[];
+  const traces = archiveTraces(runs, fi);
+  expect(traces.map((x) => [x.short, x.attention])).toEqual([
+    ["työ käynnissä", false],
+  ]);
+  const handed = archiveTraces(
+    [
+      {
+        ...runs[2],
+        run_id: "01m6xq1testaaja00000000099",
+        state: "handed_over",
+        successor_run_id: undefined,
+        predecessor_run_id: undefined,
+      } as Spinoff,
+    ],
+    fi,
+  );
+  expect(handed.map((x) => x.short)).toEqual(["työ odottaa seuraajaa"]);
+});

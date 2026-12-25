@@ -14,9 +14,11 @@ import {
   type WorkerTranscript,
 } from "../app/spinoffs";
 import type { WorkerWork } from "../app/spinoffWork";
+import { type WorkerChain, workerMessage } from "../app/workerChain";
 import { handledFailure } from "../app/workerRequests";
 import { useText } from "../i18n";
 import { gapAfter } from "../i18n/facts";
+import { spinoffStateText } from "../text/spinoffState";
 import { spinoffsText } from "../text/spinoffs";
 import { type ContextUsage, contextSentence } from "./ContextRing";
 import { ControlButton } from "./ControlElements";
@@ -168,6 +170,41 @@ function WorkerResult({ run, onTell }: { run: Spinoff; onTell?: () => void }) {
   );
 }
 
+/** The workers of one chain and the message each left, in the existing
+ * result card's quiet look. */
+function WorkerChainList({ chain }: { chain: WorkerChain }) {
+  const txt = useText(spinoffsText);
+  const stateTxt = useText(spinoffStateText);
+  return (
+    <aside
+      className="ah-worker-result"
+      data-testid="worker-chain"
+      aria-label={txt.chain}
+    >
+      <header>
+        <Icon name="branch" />
+        <strong>{txt.chain}</strong>
+      </header>
+      <ol className="ah-worker-chain-list">
+        {chain.members.map((member, index) => {
+          const message = workerMessage(member);
+          return (
+            <li
+              key={member.run_id}
+              data-testid="worker-chain-row"
+              data-worker={index + 1}
+              data-active={member.run_id === chain.active.run_id || undefined}
+            >
+              <strong>{stateTxt.workerOrdinal(index + 1)}</strong>
+              {message ? <Markdown text={message} /> : null}
+            </li>
+          );
+        })}
+      </ol>
+    </aside>
+  );
+}
+
 /**
  * A Taskfleet worker's view in place of its parent conversation (Kehys with
  * Pääte keskustelussa, Jari 26.10.2026): the worker's own native
@@ -178,6 +215,7 @@ function WorkerResult({ run, onTell }: { run: Spinoff; onTell?: () => void }) {
  */
 export function WorkerView({
   run,
+  chain,
   transcript,
   items,
   stale,
@@ -195,6 +233,7 @@ export function WorkerView({
   onTell,
 }: {
   run?: Spinoff;
+  chain?: WorkerChain;
   transcript?: WorkerTranscript;
   /** The worker's history in conversation form; empty when unreadable. */
   items: TimelineItem[];
@@ -272,6 +311,17 @@ export function WorkerView({
       content: <PiBoundary>{txt.truncated}</PiBoundary>,
     });
   if (readable) feed.push(...items);
+  if (
+    run &&
+    chain &&
+    (chain.members.length > 1 ||
+      (run.state === "handed_over" && !!run.handoff_message))
+  )
+    feed.push({
+      id: "worker-chain",
+      kind: "marker",
+      content: <WorkerChainList chain={chain} />,
+    });
   if (run?.awaiting_input && live)
     feed.push({
       id: "worker-prompt",
@@ -418,7 +468,13 @@ export function WorkerView({
         activityKind={run ? stateKind(run) : "neutral"}
         activityMark={
           run
-            ? workerMark(handledFailure(run) ? "unmerged" : run.state)
+            ? workerMark(
+                handledFailure(run)
+                  ? "unmerged"
+                  : run.state === "handed_over"
+                    ? "waiting_parent"
+                    : run.state,
+              )
             : "loading"
         }
         controlLabel={txt.readOnlyControl}

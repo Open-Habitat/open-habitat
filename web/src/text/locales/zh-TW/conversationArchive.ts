@@ -28,6 +28,7 @@ export default locale("zh-TW", conversationArchiveText, {
     merged: (n) => workers(n, "的工作已合併"),
     unmerged: (n) => workers(n, "的工作還在分支上"),
     failed: (n) => workers(n, "失敗"),
+    handedOver: (n) => workers(n, "正在等待後續工作代理"),
     working: (n) => workers(n, "執行中"),
   },
   foot: {

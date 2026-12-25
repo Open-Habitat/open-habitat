@@ -6,6 +6,8 @@ export default locale("ja", processesText, {
     working: "作業中",
     idle: "返答待ち",
     waiting_parent: "親エージェントを待っています",
+    handedOver: "後続のワーカーに引き継ぎ済み",
+    waitingSuccessor: "後続のワーカーを待っています",
     merged: "マージ済み",
     unmerged: "未マージ",
     unmergedKept: "未マージ · 作業は残っています",

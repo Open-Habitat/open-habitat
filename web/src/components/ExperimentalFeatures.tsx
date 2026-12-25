@@ -58,6 +58,7 @@ function Picture({ id, on }: { id: string; on: boolean }) {
     id === "site-rules" ||
     id === "site-api-keys" ||
     id === "taskfleet-owner-pi" ||
+    id === "worker-chain-row" ||
     id === "microsoft-protected"
   )
     body = (

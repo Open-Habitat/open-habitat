@@ -32,6 +32,7 @@ import {
 import { readSpinoffWork, type SpinoffWork } from "./spinoffWork";
 import { useWorkerGit } from "./WorkerGitStatus";
 import { WorkerTerminal } from "./WorkerTerminal";
+import { chainForRun, type WorkerChain } from "./workerChain";
 import { askable, handledFailure } from "./workerRequests";
 // An incomplete read is not proof that a run vanished: Taskfleet keeps
 // settled runs. Keep the runs it did not mention until a complete read.
@@ -139,7 +140,9 @@ export function SpinoffProvider({
     else q.delete("spinoff");
     navigate(`${location.pathname}?${q}`);
   };
-  const selected = data?.runs.find((r) => r.run_id === run);
+  const selectedChain = data && run ? chainForRun(data.runs, run) : undefined;
+  const selected =
+    selectedChain?.active ?? data?.runs.find((r) => r.run_id === run);
   const [helpersSeen, setHelpersSeen] = useState(readHelpersSeen);
   // Opening a named worker's own conversation shows its report: the
   // chip's unseen mark clears (proto-named-workers round 2).
@@ -168,6 +171,7 @@ export function SpinoffProvider({
         <WorkerConversation
           key={run}
           run={selected}
+          chain={selectedChain}
           transcript={data?.transcripts[0]}
           loading={!data && !stale}
           stale={stale || (!!data && data.availability !== "available")}
@@ -247,6 +251,7 @@ function workNote(work: SpinoffWork, githubState?: string) {
 
 function WorkerConversation({
   run,
+  chain,
   transcript,
   loading,
   stale,
@@ -257,6 +262,7 @@ function WorkerConversation({
   onTell,
 }: {
   run?: Spinoff;
+  chain?: WorkerChain;
   transcript?: WorkerTranscript;
   loading: boolean;
   stale: boolean;
@@ -362,6 +368,7 @@ function WorkerConversation({
   return (
     <WorkerView
       run={run}
+      chain={chain}
       transcript={transcript}
       items={items}
       loading={loading}

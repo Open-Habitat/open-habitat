@@ -12,6 +12,7 @@ import {
   recordExit,
 } from "../app/processes";
 import { liveHelper, type Spinoff } from "../app/spinoffs";
+import { workerChains } from "../app/workerChain";
 import { blockedHelperRefusal } from "../app/workerRefusals";
 import {
   askable,
@@ -23,6 +24,7 @@ import { checksWord, prName, workClause } from "../app/workSentence";
 import { formatDate, textNow, useText } from "../i18n";
 import { backgroundStripText } from "../text/backgroundStrip";
 import { factsText } from "../text/facts";
+import { spinoffStateText } from "../text/spinoffState";
 import { workerRefusalText } from "../text/workerRefusal";
 import { ControlButton, LinkRow } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
@@ -101,6 +103,11 @@ const clock = (ms: number) =>
 
 export interface SpinoffItem {
   run: Spinoff;
+  /** Every worker of this row's chain, oldest first. */
+  members?: Spinoff[];
+  /** 1-based position of the active worker in its chain. */
+  workerIndex?: number;
+  chainKey?: string;
   live: boolean;
   wait?: ProcessRecord;
   /** The agent's turn resumes when this spinoff settles. */
@@ -146,6 +153,13 @@ export function backgroundFacts({
   // The daemon joins a running wait to its run ids; Taskfleet may not answer.
   const waits = processes.filter((p) => p.run_ids.length && processLive(p));
   const known = new Set(runs.map((r) => r.run_id));
+  // A chain is one row; its active worker's facts stand for it.
+  const chainItems = workerChains(runs).map((chain) => ({
+    run: chain.active,
+    members: chain.members,
+    workerIndex: chain.index,
+    chainKey: chain.key,
+  }));
   // A run the list did not name (it could not be read) keeps the state the
   // daemon read for the wait itself, so a live waited run is not drawn as
   // one of unknown state.
@@ -170,16 +184,29 @@ export function backgroundFacts({
   // Only a wait whose end starts a turn is the agent waiting (the daemon's
   // waiting_on rule); any running wait can still be stopped from its row.
   const waking = (p?: ProcessRecord) => p?.wakes_agent === true;
-  const all: SpinoffItem[] = [...runs, ...waitOnly].map((run) => {
-    const live = ["working", "idle", "waiting_parent", "unknown"].includes(
-      run.state,
-    );
+  const all: SpinoffItem[] = [
+    ...chainItems,
+    ...waitOnly.map((run) => ({
+      run,
+      members: [run],
+      workerIndex: 1,
+      chainKey: run.run_id,
+    })),
+  ].map((item) => {
+    const run = item.run;
+    const live = [
+      "working",
+      "idle",
+      "waiting_parent",
+      "unknown",
+      "handed_over",
+    ].includes(run.state);
     const matching = waits.filter((p) => p.run_ids.includes(run.run_id));
     // An earlier non-waking observer must not hide a newly started waking
     // wait (or put Stop on that older observer instead).
     const wait = matching.find(waking) ?? matching[0];
     return {
-      run,
+      ...item,
       live,
       wait,
       waited: live && (waking(wait) || foregroundRunIDs.includes(run.run_id)),
@@ -664,15 +691,16 @@ export function BackgroundStrip({
       : phase
         ? phaseWord(phase, ask?.target ?? "here")
         : stateWord(i);
-    const when = i.live
-      ? r.state === "working" ||
+    const chainSize = i.members?.length ?? 1;
+    const when =
+      i.live &&
+      (r.state === "working" ||
         r.state === "idle" ||
-        r.state === "waiting_parent"
+        r.state === "waiting_parent")
         ? duration(Date.now() - Date.parse(r.created_at))
-        : ""
-      : r.ended_at && Number.isFinite(Date.parse(r.ended_at))
-        ? clock(Date.parse(r.ended_at))
-        : "";
+        : r.ended_at && Number.isFinite(Date.parse(r.ended_at))
+          ? clock(Date.parse(r.ended_at))
+          : "";
     const agent = runAgent(r);
     // Worker-row sentence: what the worker has
     // produced, right after the state word, so a narrow row cuts the agent
@@ -689,11 +717,14 @@ export function BackgroundStrip({
         className="ah-bg-row"
         data-kind="spin"
         data-state={r.state}
+        data-chain={chainSize > 1 ? i.chainKey : undefined}
+        data-worker={chainSize > 1 ? i.workerIndex : undefined}
+        data-workers={chainSize > 1 ? chainSize : undefined}
         data-attention={i.attention || undefined}
         data-waited={i.live ? i.waited : undefined}
         data-phase={gone ? "gone" : phase}
         data-leaving={gone || undefined}
-        key={r.run_id}
+        key={i.chainKey ?? r.run_id}
       >
         <button
           data-testid={`spinoff-${r.title || r.run_id}`}
@@ -723,7 +754,15 @@ export function BackgroundStrip({
           </span>
           <span className="ah-bg-lines">
             <span className="ah-bg-line">
-              <span className="ah-bg-name">{r.title || r.run_id}</span>
+              <span className="ah-bg-name">
+                {r.title || r.run_id}
+                {chainSize > 1 ? (
+                  <span className="ah-bg-task">
+                    {factSeparator()}
+                    {textNow(spinoffStateText).workerOrdinal(i.workerIndex ?? 1)}
+                  </span>
+                ) : null}
+              </span>
               {when ? <span className="ah-bg-meta">{when}</span> : null}
             </span>
             <span className="ah-bg-sub" data-testid="spinoff-facts">
@@ -1296,6 +1335,15 @@ export function stateWord(i: SpinoffItem): {
   const txt = textNow(backgroundStripText).state;
   const r = i.run;
   const kept = r.preserved ? txt.kept : "";
+  if (r.state === "handed_over") {
+    const state = textNow(spinoffStateText);
+    const word = r.successor_run_id
+      ? state.handedOver
+      : state.waitingSuccessor;
+    return i.waited
+      ? { text: txt.waitedWith(word), tone: "wait" }
+      : { text: word, tone: "muted" };
+  }
   if (r.state === "merged")
     return r.preserved
       ? { text: txt.mergedKept, tone: "ok" }
@@ -1400,7 +1448,9 @@ function WaitMark({ item }: { item: SpinoffItem }) {
       kind={
         state === "working" || state === "idle" || state === "waiting_parent"
           ? state
-          : "unknown"
+          : state === "handed_over"
+            ? "waiting_parent"
+            : "unknown"
       }
       waited={item.waited}
     />

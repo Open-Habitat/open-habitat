@@ -148,6 +148,15 @@ export default locale("zh-TW", experimentalFeaturesText, {
       needs: "不需要其他實驗功能。關閉後會回到目前的頁首，不會變更工作區設定。",
       caption: "圖塊和操作",
     },
+    "worker-chain-row": {
+      name: "工作代理鏈合併為一列",
+      desc: "將移交的工作代理及其後續工作代理視為同一項工作，並說明目前是哪個工作代理在處理。",
+      where: "對話的「工作代理」面板和工作代理畫面中。",
+      shows:
+        "一列如「第2個工作代理」；開啟後會列出各個工作代理及其留下的訊息。",
+      needs: "支援將工作移交給後續工作代理的Taskfleet。",
+      caption: "第2個工作代理",
+    },
     "conversation-handoff": {
       name: "對話交接",
       desc: "代理可以在同一工作區的新對話中準備下一階段的工作。要不要開啟由你決定。",

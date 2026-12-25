@@ -43,10 +43,20 @@ export interface Spinoff {
     | "working"
     | "idle"
     | "waiting_parent"
+    | "handed_over"
     | "merged"
     | "unmerged"
     | "failed"
     | "unknown";
+  /** Taskfleet's effective status word; absent on an older Taskfleet. */
+  status?: string;
+  /** Continuation links, when Taskfleet supplies them. */
+  predecessor_run_id?: string;
+  successor_run_id?: string;
+  /** How Taskfleet decided that the work landed, when run show supplied it. */
+  landed_method?: string;
+  /** The handoff message the worker left for its successor. */
+  handoff_message?: string;
   summary: string;
   /** The concrete model Taskfleet last launched. */
   model?: string;
@@ -194,6 +204,9 @@ export async function readSpinoffs(
     result.parent_id !== parent ||
     (run &&
       !result.runs.some((r) => r.run_id === run) &&
+      !result.runs.some(
+        (r) => r.predecessor_run_id === run || r.successor_run_id === run,
+      ) &&
       result.availability === "available")
   )
     throw new Error("spinoffs_unavailable");
@@ -223,6 +236,8 @@ export function spinoffStateLabel(run: Spinoff) {
         : r.round_state === "refused"
           ? txt.roundRefused(r.rounds + 1)
           : txt.roundWaiting(r.rounds);
+  if (run.state === "handed_over")
+    return run.successor_run_id ? txt.handedOver : txt.waitingSuccessor;
   return {
     working: txt.working,
     idle: run.awaiting_input ? txt.awaitingInput : txt.idle,

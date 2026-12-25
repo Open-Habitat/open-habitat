@@ -15,6 +15,8 @@ const fi = {
   awaitingInput: "Kehote päätteessä · odottaa pääagenttia",
   idle: "Pysähtyi · odottaa pääagenttia",
   waiting_parent: "Odottaa pääagenttia",
+  handedOver: "Luovutettu seuraajalle",
+  waitingSuccessor: "Odottaa seuraajaa",
   merged: "Mergetty",
   unmerged: "Ei mergetty",
   unmergedKept: "Ei mergetty · työ tallessa",
@@ -28,6 +30,7 @@ const fi = {
     `Avustaja · ${n} ${n === 1 ? "kierros" : "kierrosta"} · odottaa pääagenttia`,
   roundDormant: (n: number) =>
     `Avustaja · ${n} ${n === 1 ? "kierros" : "kierrosta"} · lepää`,
+  workerOrdinal: (n: number) => `${n}. workeri`,
 };
 
 export const spinoffStateText = catalog(fi, {
@@ -35,6 +38,8 @@ export const spinoffStateText = catalog(fi, {
   awaitingInput: "Prompt in its terminal · waiting for the main agent",
   idle: "Stopped · waiting for the main agent",
   waiting_parent: "Waiting for the main agent",
+  handedOver: "Handed over",
+  waitingSuccessor: "Waiting for a successor",
   merged: "Merged",
   unmerged: "Not merged",
   unmergedKept: "Not merged · work kept",
@@ -47,6 +52,7 @@ export const spinoffStateText = catalog(fi, {
     `Helper · ${n} ${n === 1 ? "round" : "rounds"} · waiting for the main agent`,
   roundDormant: (n) =>
     `Helper · ${n} ${n === 1 ? "round" : "rounds"} · resting`,
+  workerOrdinal: (n) => `worker ${n}`,
 });
 
 ```

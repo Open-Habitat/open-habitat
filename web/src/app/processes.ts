@@ -12,12 +12,23 @@ export interface ProcessSpinoff {
   preserved?: boolean;
   run_id: string;
   title: string;
-  status: "pending" | "running" | "done" | "failed" | "cancelled";
+  status:
+    | "pending"
+    | "running"
+    | "done"
+    | "handed-over"
+    | "failed"
+    | "cancelled";
   landed: boolean;
   commit: string | null;
+  predecessor_run_id?: string;
+  successor_run_id?: string;
+  landed_method?: string;
 }
 export function spinoffLabel(run: ProcessSpinoff): string {
   const t = txt.run;
+  if (run.state === "handed_over")
+    return run.successor_run_id ? t.handedOver : t.waitingSuccessor;
   if (run.state)
     return {
       working: t.working,
@@ -30,11 +41,15 @@ export function spinoffLabel(run: ProcessSpinoff): string {
     }[run.state];
   return run.status === "pending" || run.status === "running"
     ? t.working
-    : run.landed
-      ? t.merged
-      : run.status === "cancelled"
-        ? t.cancelledKept
-        : t.unmergedKept;
+    : run.status === "handed-over"
+      ? run.successor_run_id
+        ? t.handedOver
+        : t.waitingSuccessor
+      : run.landed
+        ? t.merged
+        : run.status === "cancelled"
+          ? t.cancelledKept
+          : t.unmergedKept;
 }
 export interface ProcessRecord {
   spinoff?: ProcessSpinoff[];

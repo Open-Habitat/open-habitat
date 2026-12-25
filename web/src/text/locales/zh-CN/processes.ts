@@ -6,6 +6,8 @@ export default locale("zh-CN", processesText, {
     working: "正在工作",
     idle: "等待你回应",
     waiting_parent: "正在等待主智能体",
+    handedOver: "已交给后续工作智能体",
+    waitingSuccessor: "等待后续工作智能体",
     merged: "已合并",
     unmerged: "未合并",
     unmergedKept: "未合并 · 工作已保留",

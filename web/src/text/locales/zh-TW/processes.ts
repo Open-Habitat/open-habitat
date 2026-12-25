@@ -6,6 +6,8 @@ export default locale("zh-TW", processesText, {
     working: "工作中",
     idle: "等待你回應",
     waiting_parent: "正在等待主代理",
+    handedOver: "已交給後續工作代理",
+    waitingSuccessor: "等待後續工作代理",
     merged: "已合併",
     unmerged: "未合併",
     unmergedKept: "未合併 · 工作已保留",

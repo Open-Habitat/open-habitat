@@ -375,3 +375,68 @@ describe("named workers (Avustajat)", () => {
     );
   });
 });
+
+describe("worker chain rows", () => {
+  it("shows one row for a chain, with the active worker's state and time", async () => {
+    const fixture = (
+      await import("../../../contracts/v1/examples/spinoffs-chain.json")
+    ).default;
+    const runs = fixture.runs as Spinoff[];
+    const f = facts(runs, []);
+    expect(f.spin.items).toHaveLength(1);
+    const item = f.spin.live[0];
+    expect(item.run.run_id).toBe("01k00000000000000000000103");
+    expect(item.members?.map((r: Spinoff) => r.run_id)).toEqual([
+      "01k00000000000000000000101",
+      "01k00000000000000000000102",
+      "01k00000000000000000000103",
+    ]);
+    expect(item.workerIndex).toBe(3);
+    expect(f.spin.attention).toBe(0);
+    expect(stateWord(item).tone).toBe("muted");
+  });
+  it("ignores a crashed middle worker and a predecessor's stale wait", () => {
+    const a = run({
+      run_id: "01m53wnktnxb4w2xgdd79a66d0",
+      title: "Chain",
+      state: "failed",
+      preserved: true,
+      successor_run_id: "01m53wnktnxb4w2xgdd79a66d1",
+    });
+    const b = run({
+      run_id: "01m53wnktnxb4w2xgdd79a66d1",
+      title: "Chain",
+      state: "working",
+      predecessor_run_id: a.run_id,
+      created_at: "2026-10-16T11:00:00Z",
+    });
+    const oldWait = proc({
+      id: "proc_old",
+      name: "wait",
+      process_token: "pt_old",
+      run_ids: [a.run_id],
+      wakes_agent: true,
+    });
+    const f = facts([a, b], [oldWait]);
+    expect(f.spin.items).toHaveLength(1);
+    expect(f.spin.live[0].run.run_id).toBe(b.run_id);
+    expect(f.spin.live[0].wait).toBeUndefined();
+    expect(f.spin.live[0].attention).toBe(false);
+    expect(f.spin.marks).toHaveLength(1);
+  });
+  it("reads a handed-over worker with no successor as waiting, not ended", () => {
+    const handed = run({
+      run_id: "01m53wnktnxb4w2xgdd79a66d2",
+      state: "handed_over",
+      status: "handed-over",
+      preserved: true,
+    });
+    const f = facts([handed], []);
+    expect(f.spin.live).toHaveLength(1);
+    expect(f.spin.ended).toHaveLength(0);
+    expect(stateWord(f.spin.items[0])).toEqual({
+      text: "Odottaa seuraajaa",
+      tone: "muted",
+    });
+  });
+});

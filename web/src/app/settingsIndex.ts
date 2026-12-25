@@ -871,6 +871,12 @@ export const settingsSections = [
         kw: ["worktree", "työkopio", "siivous", "cleanup", "review date"],
         desc: "Katso worktreiden tarkistuspäivät ja syyt, joiden vuoksi työkopio jää paikalleen.",
       },
+      {
+        id: "worker-chain-row",
+        label: "Worker-ketju yhtenä rivinä",
+        kw: ["worker", "ketju", "seuraaja", "handover", "successor", "chain"],
+        desc: "Näytä luovutettu worker ja sen seuraaja yhtenä rivinä.",
+      },
     ],
   },
   {

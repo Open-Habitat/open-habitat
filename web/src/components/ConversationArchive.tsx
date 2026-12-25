@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { liveHelper, type Spinoff } from "../app/spinoffs";
+import { activeWorkers } from "../app/workerChain";
 import { formatDate, useLanguage, useText } from "../i18n";
 import { conversationArchiveText } from "../text/conversationArchive";
 import { ControlButton, LinkRow } from "./ControlElements";
@@ -87,7 +88,7 @@ export function byArchivedAt(a: { archivedAt?: string }, b: typeof a) {
  * where the conversation is read. */
 export function archiveTraces(runs: Spinoff[], t: Text) {
   const out: ArchiveTrace[] = [];
-  for (const run of runs) {
+  for (const run of activeWorkers(runs)) {
     const r = run.resident;
     // An ended helper's run is counted with the workers below.
     if (!r || !liveHelper(run)) continue;
@@ -108,21 +109,23 @@ export function archiveTraces(runs: Spinoff[], t: Text) {
       attention: open || unknown,
     });
   }
+  const active = activeWorkers(runs);
   const kinds = [
     ["unmerged", ["unmerged"], true],
     ["failed", ["failed"], true],
+    ["handedOver", ["handed_over"], false],
     ["working", ["working", "idle", "waiting_parent"], false],
     ["merged", ["merged"], false],
   ] as const;
   for (const [kind, states, attention] of kinds) {
-    const these = runs.filter(
+    const these = active.filter(
       (run) =>
         !liveHelper(run) && (states as readonly string[]).includes(run.state),
     );
     if (!these.length) continue;
     out.push({
       key: `workers:${kind}`,
-      mark: kind,
+      mark: kind === "handedOver" ? "waiting_parent" : kind,
       short: t.traces[kind](these.length),
       detail: these.map((run) => run.title).join(factSeparator()),
       attention,

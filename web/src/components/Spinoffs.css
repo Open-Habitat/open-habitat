@@ -240,6 +240,20 @@
   font: 400 var(--ah-size-meta) var(--ah-mono);
   color: var(--ah-muted);
 }
+.ah-worker-chain-list {
+  margin: var(--ah-s2) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--ah-s2);
+}
+.ah-worker-chain-list li {
+  display: grid;
+  gap: var(--ah-s1);
+}
+.ah-worker-chain-list p {
+  margin: 0;
+}
 .ah-worker-recover {
   margin: var(--ah-s2) 0 0;
   color: var(--ah-muted);

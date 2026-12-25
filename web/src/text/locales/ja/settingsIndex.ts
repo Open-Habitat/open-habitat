@@ -413,6 +413,10 @@ export default settingsIndexLocale("ja", {
         label: "ワークツリーの整理ルール",
         desc: "ワークツリーの確認日と、チェックアウトが残っている理由を確認できます。",
       },
+      "worker-chain-row": {
+        label: "ワーカーの連鎖を1行にまとめる",
+        desc: "引き継いだワーカーと後続のワーカーを1行にまとめて表示します。",
+      },
     },
   },
   palvelin: {
