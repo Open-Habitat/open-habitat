@@ -328,13 +328,16 @@ export function HandoffCard({
   >([]);
   const [question, setQuestion] = useState<ArchiveProcessInstance[]>();
   const [rule, setRule] = useState<AIRuleRefusal>();
-  const last = useRef({ id, csrf, onStarted });
-  last.current = { id, csrf, onStarted };
+  const offerKey = offer?.idempotency_key;
+  const last = useRef({ id, csrf, onStarted, offerKey });
+  last.current = { id, csrf, onStarted, offerKey };
+  const shownOffer = useRef(offerKey);
   // A new offer is a new question: the previous card's refusal belongs to
   // the offer it answered, not to the one now showing its working buttons.
-  const offerKey = offer?.idempotency_key;
+  // A poll that momentarily hides the same offer (undefined) keeps it.
   useEffect(() => {
-    void offerKey;
+    if (!offerKey || offerKey === shownOffer.current) return;
+    shownOffer.current = offerKey;
     setProblem(undefined);
     setProblemStopped([]);
     setRule(undefined);
@@ -398,7 +401,8 @@ export function HandoffCard({
       if (
         !mounted.current ||
         last.current.id !== id ||
-        last.current.csrf !== csrf
+        last.current.csrf !== csrf ||
+        last.current.offerKey !== key
       )
         return;
       if (!response.ok) {
@@ -460,7 +464,13 @@ export function HandoffCard({
       started = true;
       last.current.onStarted(to);
     } catch {
-      if (mounted.current) setProblem("unknown");
+      if (
+        mounted.current &&
+        last.current.id === id &&
+        last.current.csrf === csrf &&
+        last.current.offerKey === key
+      )
+        setProblem("unknown");
     } finally {
       // A started switch leaves this view; until it does, it stays pending.
       if (mounted.current && !started) {

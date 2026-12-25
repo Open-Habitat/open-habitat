@@ -45,6 +45,13 @@ it("clears a refused offer's message when a new offer shows working buttons", as
       /The offer is no longer current|Ehdotus ei ole enää ajantasainen/,
     ),
   ).toBeTruthy();
+  shown.rerender(<HandoffCard {...props} offer={undefined} />);
+  shown.rerender(<HandoffCard {...props} offer={first} />);
+  expect(
+    screen.getByText(
+      /The offer is no longer current|Ehdotus ei ole enää ajantasainen/,
+    ),
+  ).toBeTruthy();
   shown.rerender(<HandoffCard {...props} offer={second} />);
   await waitFor(() =>
     expect(

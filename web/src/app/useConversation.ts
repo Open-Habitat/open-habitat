@@ -247,6 +247,7 @@ export function useConversation({
         try {
           let state: Status | undefined;
           let delay = 1000;
+          let unavailable = 0;
           for (;;) {
             try {
               state = await status(id, controller.signal).then(
@@ -258,11 +259,15 @@ export function useConversation({
               break;
             } catch (error) {
               if (!alive.current || version !== generation.current) return;
-              const transient =
-                error instanceof TransportReadFailure ||
-                ((error as Error).message === "unavailable" &&
-                  !controller.signal.aborted);
-              if (!transient) throw error;
+              const transport = error instanceof TransportReadFailure;
+              const unavailableReply =
+                !transport &&
+                error instanceof Error &&
+                error.message === "unavailable" &&
+                !controller.signal.aborted;
+              if (!transport && (!unavailableReply || unavailable >= 2))
+                throw error;
+              if (unavailableReply) unavailable++;
               // A new conversation opened while the host is busy is worth
               // waiting for; the connection owner reports an outage, and this
               // read recovers on its own instead of holding the field shut.
