@@ -81,7 +81,8 @@ test("@thread-fill a short conversation sits on the composer and a tall thread s
   expect(await gapAbove(".ah-feed > li")).toBeGreaterThan(
     await gapBelow(".ah-feed > li"),
   );
-  // Below the last message is only the stream's own padding (Jari
+  // Below the last message is only the stream's own padding and its own
+  // tail space (the rebuild hold and retained reading space; Jari
   // 29.10.2026): no list margin, and no empty item under a running turn.
   const spareBelow = () =>
     stream.evaluate((el) => {
@@ -89,11 +90,13 @@ test("@thread-fill a short conversation sits on the composer and a tall thread s
         (li) => li.getBoundingClientRect().height > 0,
       );
       const bottom = shown.at(-1)?.getBoundingClientRect().bottom;
+      const after = getComputedStyle(el, "::after");
       return (
         el.getBoundingClientRect().bottom -
         (bottom ?? Number.NaN) -
         Number.parseFloat(getComputedStyle(el).paddingBottom) -
-        Number.parseFloat(getComputedStyle(el, "::after").height)
+        Number.parseFloat(after.height) -
+        Number.parseFloat(after.paddingBottom)
       );
     });
   await expect.poll(async () => Math.abs(await spareBelow())).toBeLessThan(1);
