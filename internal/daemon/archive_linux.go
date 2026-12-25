@@ -652,9 +652,9 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		if in.recoverHandoff {
 			// After a crash the source session is a stand-in or absent; the
 			// stored link and the proved opening are the authority. A live
-			// source is not recovered from underneath its person.
+			// source is recovered only while idle and holding no new attempt.
 			if live := c.sessions[id]; live != nil && liveChild(live) {
-				valid = false
+				valid = valid && live.handoff == nil && handoffIdle(live)
 			}
 			began = link.beganTime()
 			if began.IsZero() {

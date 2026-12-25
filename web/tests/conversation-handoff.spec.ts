@@ -493,23 +493,11 @@ for (const width of [1440, 390]) {
     await expect(page.getByTestId("handoff-links")).toBeInViewport({
       ratio: 1,
     });
-    const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
-    const previous = snapshot.agents.find(
-      (agent: { agent_id: string }) => agent.agent_id === source,
-    );
-    const archived = await page.request.post("/api/v1/workspaces", {
-      headers: await headers(page),
-      data: {
-        action: "conversation_archive",
-        agent_id: source,
-        workspace_id: previous.workspace_id,
-        observation_token: previous.observation_token,
-        archived: true,
-        previous_archive: "active",
-        client_command_id: "44444444-4444-4444-8444-444444444444",
-      },
-    });
-    expect(archived.ok(), await archived.text()).toBe(true);
+    await expect
+      .poll(async () => (await state(page, source)).transition_state, {
+        timeout: 15000,
+      })
+      .toBe("archived");
     expect((await state(page, dest)).previous_state).toBe("archived");
     await expect(kept).toHaveCount(0);
     await expect(page.getByTestId("handoff-links")).toHaveCount(0);

@@ -1220,6 +1220,7 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 		stop := c.closed || !o.current(s) || dest.dead || dest.authError != ""
 		c.mu.Unlock()
 		if stop || !handoffEnabled(c.home) {
+			c.forgetLateHandoff(link.To)
 			return
 		}
 		// A positive bridge receipt alone can leave no native successor after
@@ -1231,6 +1232,7 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 				res := new(handoffResponse)
 				if c.handoffWork(ctx, s, began) == "" && c.transferHandoffMove(s, dest, o, link, workers) {
 					transferred = true
+					c.forgetLateHandoff(link.To)
 					if c.moveHandoffQuestions(link.From, link.To, link) {
 						answersTarget = link.To
 						c.flushHandoffAnswers(o, answersTarget)
@@ -1250,6 +1252,7 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 		}
 		select {
 		case <-ctx.Done():
+			c.rememberLateHandoff(link)
 			return
 		case <-ticker.C:
 		}
@@ -1278,6 +1281,12 @@ func (c *ConversationController) recoverHandoffs(ctx context.Context) {
 		}
 		if ctx.Err() != nil {
 			return
+		}
+		// An opening may still appear after startup. Remember the link so the
+		// successor's own history event runs the same recovery check then.
+		if !c.handoffConfirmed(link) {
+			c.rememberLateHandoff(link)
+			continue
 		}
 		c.recoverHandoff(ctx, link)
 	}
@@ -1351,6 +1360,22 @@ func (c *ConversationController) recoverHandoff(ctx context.Context, link handof
 	if began.IsZero() {
 		began = c.wakeNow()
 	}
+	// A live source can still be the one a late opening belongs to. It is
+	// safe only while idle, with no new turn retired the offer, and with no
+	// live work or due wake.
+	c.mu.Lock()
+	source := c.sessions[link.From]
+	live := source != nil && liveChild(source)
+	idle := !live || source.handoff == nil && handoffIdle(source)
+	c.mu.Unlock()
+	if !idle {
+		return
+	}
+	if live {
+		if c.handoffWork(ctx, source, began) != "" {
+			return
+		}
+	}
 	workers, code := c.handoffRecoveryWorkers(ctx, link)
 	if code != "" {
 		return
@@ -1363,10 +1388,11 @@ func (c *ConversationController) recoverHandoff(ctx context.Context, link handof
 	c.memberMu.Lock()
 	wakesLock.Lock()
 	state, err := loadVisibility(c.home)
+	sourceLive := c.sessions[link.From] != nil && liveChild(c.sessions[link.From])
 	valid := err == nil && handoffAnnotation(state, link.From).same(link) &&
 		archiveFact(state, nil, "pi:"+link.To) == "active" && archiveFact(state, nil, "pi:"+link.From) == "active" &&
 		link.ContinuedTitle == "" && handoffEnabled(c.home) && handoffPersonal(c.home, link.From) && handoffPersonal(c.home, link.To) &&
-		(c.sessions[link.From] == nil || !liveChild(c.sessions[link.From]))
+		(!sourceLive || c.sessions[link.From].handoff == nil && handoffIdle(c.sessions[link.From]))
 	if valid {
 		stored, readErr := readHandoffOffers(state, link.From)
 		valid = readErr == nil && stored.Offer != nil && stored.Offer.Key == link.Key

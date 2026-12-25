@@ -238,6 +238,9 @@ func (c *ConversationController) drain(s *conversation) {
 			} `json:"assistantMessageEvent"`
 		}
 		_ = json.Unmarshal(raw, &callFrame)
+		if len(c.lateHandoffs) != 0 && (frame.Type == "agent_settled" || frame.Type == "message_end" && callFrame.Message.Role == "assistant") {
+			go c.recoverLateHandoff(s.id)
+		}
 		if frame.Type == "agent_start" || frame.Type == "message_start" && callFrame.Message.Role == "assistant" {
 			toolNames = map[int]string{}
 		}
