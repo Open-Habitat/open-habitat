@@ -274,6 +274,7 @@ export function applyTurnEvent(
         payload.participant_message as HistoryEntry["participant_message"],
       conversation_line:
         payload.conversation_line as HistoryEntry["conversation_line"],
+      runs_moved: payload.runs_moved as HistoryEntry["runs_moved"],
       kind: payload.entry_kind as HistoryEntry["kind"],
       content: payload.content as HistoryEntry["content"],
       blocks: payload.blocks as HistoryEntry["blocks"],

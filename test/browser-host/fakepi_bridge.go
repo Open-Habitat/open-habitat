@@ -131,6 +131,13 @@ func (b *fakeBridge) handle(conn net.Conn) {
 		} `json:"questions"`
 		Wake      map[string]any `json:"wake"`
 		Reason    string         `json:"reason"`
+		WaitsOnly bool           `json:"waits_only"`
+		To        string         `json:"to"`
+		ToTitle   string         `json:"to_title"`
+		Runs      []struct {
+			RunID string `json:"run_id"`
+			Title string `json:"title"`
+		} `json:"runs"`
 		Processes []struct {
 			ID    string `json:"id"`
 			Token string `json:"token"`
@@ -139,6 +146,8 @@ func (b *fakeBridge) handle(conn net.Conn) {
 			Name      string `json:"name"`
 			Command   string `json:"command"`
 			Directory string `json:"directory"`
+			ID        string `json:"id"`
+			StartTime int64  `json:"startTime"`
 		} `json:"stopped_processes"`
 		fixtureDisplay
 	}
@@ -159,7 +168,44 @@ func (b *fakeBridge) handle(conn net.Conn) {
 	case "archive_release":
 		data = map[string]any{"result": "released"}
 	case "archive_stop":
-		data = b.archiveStop(q.Processes)
+		data = b.archiveStop(q.Processes, q.WaitsOnly)
+	case "runs_moved":
+		if q.ID == "" || q.To == "" || len(q.Runs) == 0 || !b.once("runs-moved:"+q.ID) {
+			if q.ID != "" && q.To != "" && len(q.Runs) > 0 {
+				data = map[string]any{"written": true, "reason": "already_written"}
+			}
+			break
+		}
+		names := []string{}
+		items := []any{}
+		for _, run := range q.Runs {
+			if run.Title != "" {
+				names = append(names, run.RunID+" "+run.Title)
+				items = append(items, map[string]any{"run_id": run.RunID, "title": run.Title})
+			} else {
+				names = append(names, run.RunID)
+				items = append(items, map[string]any{"run_id": run.RunID})
+			}
+		}
+		details := map[string]any{
+			"customType": "oh-runs-moved", "id": q.ID, "to": q.To, "runs": items,
+		}
+		if q.ToTitle != "" {
+			details["to_title"] = q.ToTitle
+		}
+		if len(q.StoppedProcesses) > 0 {
+			stops := []any{}
+			for _, p := range q.StoppedProcesses {
+				if p.ID != "" {
+					stops = append(stops, map[string]any{"id": p.ID, "startTime": p.StartTime})
+				}
+			}
+			if len(stops) > 0 {
+				details["stopped_processes"] = stops
+			}
+		}
+		b.custom("[Open Habitat] These Taskfleet runs moved to another conversation ("+q.To+") and are no longer yours: "+strings.Join(names, ", ")+". Do not wait for them, answer them or land them.", details)
+		data = map[string]any{"written": true}
 	case "handoff_process_stopped":
 		if q.Handoff == "" || len(q.StoppedProcesses) == 0 {
 			return
@@ -427,6 +473,20 @@ func (b *fakeBridge) memberLine(l map[string]any) map[string]any {
 
 // list answers the companion's list op from the processes started so far.
 // The preview keeps printing; the watcher went quiet.
+func fakeWaitRunIDs(command string) []string {
+	fields := strings.Fields(command)
+	if len(fields) < 4 || fields[0] != "taskfleet" || fields[1] != "run" || fields[2] != "wait" {
+		return []string{}
+	}
+	ids := []string{}
+	for _, field := range fields[3:] {
+		if len(field) == 26 && !strings.HasPrefix(field, "-") {
+			ids = append(ids, field)
+		}
+	}
+	return ids
+}
+
 func (b *fakeBridge) list() map[string]any {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -440,7 +500,7 @@ func (b *fakeBridge) list() map[string]any {
 		records = append(records, map[string]any{
 			"id": p.id, "name": p.name, "command": p.command, "cwd": p.cwd, "startTime": p.start, "endTime": p.end,
 			"status": p.status, "exitCode": nil, "signal": nil, "endReason": nil, "wakes_agent": p.wakes,
-			"run_ids": []string{}, "run_ids_known": true, "wakes_on_exit": p.wakes, "last_output_at": last,
+			"run_ids": fakeWaitRunIDs(p.command), "run_ids_known": true, "wakes_on_exit": p.wakes, "last_output_at": last,
 		})
 	}
 	return map[string]any{"records": records, "protocol": 1, "foreground_run_ids": []string{}}
@@ -449,7 +509,7 @@ func (b *fakeBridge) list() map[string]any {
 func (b *fakeBridge) archiveStop(agreed []struct {
 	ID    string `json:"id"`
 	Token string `json:"token"`
-}) map[string]any {
+}, waitsOnly bool) map[string]any {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	brief := func(p *fakeProc) map[string]any {
@@ -469,6 +529,21 @@ func (b *fakeBridge) archiveStop(agreed []struct {
 	want := map[string]string{}
 	for _, item := range agreed {
 		want[item.ID] = item.Token
+	}
+	if waitsOnly {
+		waits := []*fakeProc{}
+		for _, p := range all {
+			if strings.HasPrefix(p.command, "taskfleet run wait") && want[p.id] == fmt.Sprintf("pt_%d", p.start) {
+				waits = append(waits, p)
+			}
+		}
+		stopped := make([]map[string]any, 0, len(waits))
+		now := time.Now().UnixMilli()
+		for _, p := range waits {
+			stopped = append(stopped, brief(p))
+			p.status, p.end = "killed", &now
+		}
+		return map[string]any{"result": "stopped", "stopped": stopped}
 	}
 	for _, p := range work {
 		if want[p.id] != fmt.Sprintf("pt_%d", p.start) {

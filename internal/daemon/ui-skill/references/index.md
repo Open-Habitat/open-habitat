@@ -242,6 +242,7 @@ A label alone does not establish that a control is available to this person.
 - [text/returnView.ts](text--returnView.ts.md)
 - [text/rewind.ts](text--rewind.ts.md)
 - [text/riskyFeatures.ts](text--riskyFeatures.ts.md)
+- [text/runsMoved.ts](text--runsMoved.ts.md)
 - [text/scheduledWake.ts](text--scheduledWake.ts.md)
 - [text/schedules.ts](text--schedules.ts.md)
 - [text/sectionFilter.ts](text--sectionFilter.ts.md)

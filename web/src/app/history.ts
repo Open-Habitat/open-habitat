@@ -60,6 +60,8 @@ export interface HistoryEntry {
   };
   /** The close record of an open question moved to a successor conversation. */
   question_moved?: { to: string };
+  /** Habitat's line that another conversation took this one's runs over. */
+  runs_moved?: import("../components/RunsMoved").RunsMovedFact;
   /** A message another agent of the person sent here, and one this
    * conversation's agent sent. */
   agent_message?: import("../components/AgentMessage").AgentMessageFact;

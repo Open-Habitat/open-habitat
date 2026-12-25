@@ -64,6 +64,7 @@ import { RecapCard, useMinuteNow } from "../components/RecapCard";
 import { SentQuote } from "../components/ReplyQuote";
 import { RestartNoticeMarker } from "../components/RestartNotice";
 import { RewindMenu } from "../components/Rewind";
+import { RunsMovedMarker } from "../components/RunsMoved";
 import { WakeLineMarker } from "../components/ScheduledWake";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { SessionSettingsRow } from "../components/SessionSettingsRow";
@@ -1034,6 +1035,11 @@ export function Entry({
           <span>{questions.moved}</span>
         )}
       </aside>
+    );
+  }
+  if (entry.runs_moved) {
+    return (
+      <RunsMovedMarker fact={entry.runs_moved} workspaceId={workspaceId} />
     );
   }
   if (entry.notice) return <NoticeEntry notice={entry.notice} />;

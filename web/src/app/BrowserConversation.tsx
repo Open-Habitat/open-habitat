@@ -369,7 +369,11 @@ export function showMissedEvents(liveMissed: boolean, current?: Status) {
   );
 }
 
-function renderReplacedBranch(entries: HistoryEntry[], shared: boolean) {
+function renderReplacedBranch(
+  entries: HistoryEntry[],
+  shared: boolean,
+  workspaceId: string,
+) {
   return (
     <ol className="ah-feed">
       {timelineItems(
@@ -385,6 +389,7 @@ function renderReplacedBranch(entries: HistoryEntry[], shared: boolean) {
         undefined,
         undefined,
         shared,
+        workspaceId,
       ).map((item) => (
         <li key={item.id} data-kind={item.kind}>
           {item.content}
@@ -3446,8 +3451,8 @@ function BrowserConversationContent({
   );
   const renderReplaced = useCallback(
     (entries: HistoryEntry[]) =>
-      renderReplacedBranch(entries, sharedBySnapshot),
-    [sharedBySnapshot],
+      renderReplacedBranch(entries, sharedBySnapshot, workspace.workspace_id),
+    [sharedBySnapshot, workspace.workspace_id],
   );
   const rewind = useRewind({
     id,
@@ -3502,6 +3507,7 @@ function BrowserConversationContent({
           ? { workspace: workspace.workspace_id, previous: handoff.previous }
           : undefined,
         sharedBySnapshot,
+        workspace.workspace_id,
       ),
     [
       entries,

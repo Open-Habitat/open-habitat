@@ -1,3 +1,5 @@
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
@@ -106,3 +108,125 @@ test("@run-takeover a run taken over shows in the new conversation's worker list
       .getByTestId("spinoff-ui-test-ok"),
   ).toBeVisible();
 });
+
+const takeoverCopy = {
+  fi: {
+    locale: "fi-FI",
+    moved: "siirsi työntekijät ui-test-ok",
+    destinationPrefix: "keskusteluun",
+  },
+  en: {
+    locale: "en-US",
+    moved: "moved the workers ui-test-ok",
+    destinationPrefix: "to the conversation",
+  },
+} as const;
+
+async function takeoverShot(
+  page: Page,
+  name: string,
+  width: number,
+  lang: string,
+) {
+  const dir = process.env.OH_TAKEOVER_EVIDENCE;
+  if (!dir) return;
+  await mkdir(dir, { recursive: true });
+  await page.screenshot({ path: join(dir, `${name}-${width}-${lang}.png`) });
+}
+
+for (const width of [1440, 390])
+  for (const lang of ["fi", "en"] as const) {
+    const copy = takeoverCopy[lang];
+    test.describe(`takeover waits ${width} ${lang}`, () => {
+      test.use({ locale: copy.locale });
+      test(`@run-takeover taking over a waited run stops the old wait and leaves a line (${width}, ${lang})`, async ({
+        page,
+      }) => {
+        test.setTimeout(120000);
+        await page.goto("/workspaces");
+        await page.getByTestId("github-sign-in").click();
+        await page
+          .getByRole("link")
+          .and(page.locator('a[href*="code=42"]'))
+          .click();
+        await expect(page.getByRole("navigation")).toBeVisible();
+        await page
+          .getByRole("navigation")
+          .getByTestId("workspace-ordinary-dir")
+          .click();
+        await page
+          .getByTestId(/^(new-conversation|conversation-start)$/)
+          .click();
+        await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
+        const old = new URL(page.url()).searchParams.get("conversation") ?? "";
+        await editor(page).fill("fixture taskfleet wait");
+        await send(page).click();
+        await expect(
+          page.getByText("Fixture progress reply", { exact: true }),
+        ).toBeVisible({
+          timeout: 20000,
+        });
+        // The old conductor started the waited run.
+        expect(
+          (
+            await page.request.get(
+              `/fixture/taskfleet?parent=${old.slice(3)}&workspace=ordinary-dir&status=running`,
+            )
+          ).status(),
+        ).toBe(204);
+        const waiting = async () => {
+          const snapshot = await (
+            await page.request.get("/api/v1/snapshot")
+          ).json();
+          const agent = snapshot.agents?.find(
+            (a: { agent_id: string }) => a.agent_id === `pi:${old.slice(3)}`,
+          );
+          return agent?.waiting_on?.length ?? 0;
+        };
+        await expect.poll(waiting).toBeGreaterThan(0);
+        const oldPage = await page.context().newPage();
+        await oldPage.setViewportSize({
+          width,
+          height: width === 390 ? 844 : 900,
+        });
+        await oldPage.goto(page.url());
+        if (width === 1440)
+          await expect(
+            oldPage
+              .getByTestId("rail-running")
+              .getByTestId(`agent-item-${old}`),
+          ).toBeVisible({ timeout: 20000 });
+        const next = await answeredConversation(page, "jatka yötä");
+        expect(
+          (
+            await page.request.get(
+              `/fixture/take-over-runs?id=${encodeURIComponent(next)}&run=${runID}`,
+            )
+          ).status(),
+        ).toBe(204);
+        // The old wait was stopped, so the old conversation leaves Running.
+        await expect.poll(waiting).toBe(0);
+        if (width === 1440)
+          await expect(
+            oldPage
+              .getByTestId("rail-running")
+              .getByTestId(`agent-item-${old}`),
+          ).toHaveCount(0, { timeout: 20000 });
+        await oldPage.reload();
+        const line = oldPage.getByTestId("runs-moved");
+        await expect(line).toBeVisible({ timeout: 20000 });
+        await expect(line).toContainText(copy.moved);
+        await expect(line).toContainText(copy.destinationPrefix);
+        await expect(line.getByRole("link")).toHaveAttribute(
+          "href",
+          new RegExp(`conversation=pi:${next.slice(3)}`),
+        );
+        await expect(oldPage.getByText("Fixture wake reply")).toHaveCount(0);
+        expect(
+          await oldPage.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(width);
+        await line.scrollIntoViewIfNeeded();
+        await takeoverShot(oldPage, "runs-moved", width, lang);
+      });
+    });
+  }
