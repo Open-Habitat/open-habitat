@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
+import type { Request, Route } from "@playwright/test";
 import type { Schedule } from "../src/app/schedules";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Locator, type Page, test } from "./worker-host";
@@ -287,15 +288,32 @@ for (const { width, theme, language } of matrix) {
     await expect(
       chooser.getByTestId("model-reason-kimi-coding-k3"),
     ).toBeVisible();
-    // Choosing a metered model says so, and choosing another model of the
-    // same subscription warns that the same quota may be gone.
+    // Choosing a metered model saves at once and says so on the row; the
+    // list shows the same fact before another choice, and choosing another
+    // model of the same subscription warns that the same quota may be gone.
     await chooser.getByTestId("model-anthropic-claude-sonnet-5-5").click();
+    await expect(chooser).toHaveCount(0);
+    await expect
+      .poll(async () => (await readMorning()).fallback_model)
+      .toBe(METERED);
+    await expect(page.getByTestId("schedule-fallback-value")).toHaveAttribute(
+      "data-metered",
+      "",
+    );
+    await page.getByTestId("schedule-fallback-edit").click();
     await expect(chooser.getByTestId("schedule-model-metered")).toBeVisible();
     await chooser.getByTestId("model-openai-codex-gpt-6-luna").click();
+    await expect(chooser).toHaveCount(0);
+    await expect
+      .poll(async () => (await readMorning()).fallback_model)
+      .toBe(SAME_PLAN);
+    await expect(
+      page.getByTestId("schedule-fallback-value"),
+    ).not.toHaveAttribute("data-metered", "");
+    await expect(page.getByTestId("schedule-fallback-same-plan")).toBeVisible();
+    await page.getByTestId("schedule-fallback-edit").click();
     await expect(chooser.getByTestId("schedule-model-same-plan")).toBeVisible();
-    await expect(chooser.getByTestId("schedule-model-metered")).toHaveCount(0);
     await chooser.getByTestId("model-anthropic-claude-sonnet-5-5").click();
-    await chooser.getByTestId("schedule-model-save").click();
     await expect(chooser).toHaveCount(0);
     await expect
       .poll(async () => (await readMorning()).fallback_model)
@@ -442,7 +460,6 @@ test("@schedule-fallback the fallback can be cleared and a fallback cannot be th
   );
   await expect(fallback).toBeVisible();
   await fallback.getByTestId("model-automatic").click();
-  await fallback.getByTestId("schedule-model-save").click();
   await expect(fallback).toHaveCount(0);
   await expect.poll(async () => (await read()).fallback_model).toBeUndefined();
   await expect(page.getByTestId("schedule-fallback-value")).not.toHaveAttribute(
@@ -450,6 +467,165 @@ test("@schedule-fallback the fallback can be cleared and a fallback cannot be th
     "",
   );
 });
+
+for (const { width, language } of [
+  { width: 1440, language: "fi" },
+  { width: 1440, language: "en-GB" },
+  { width: 390, language: "fi" },
+  { width: 390, language: "en-GB" },
+] as const) {
+  test.describe(`@schedule-fallback choosing saves at once ${width} ${language}`, () => {
+    test.use({ viewport: { width, height: 900 }, hasTouch: width === 390 });
+
+    test("keyboard, outside click and failed save", async ({ page }) => {
+      test.setTimeout(120000);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await withCatalog(page);
+      await signIn(page, language);
+      const text = names[language === "fi" ? "fi" : "en-GB"];
+      const [id] = await agentMakesSchedules(page, [
+        {
+          ...base,
+          name: text.morning,
+          prompt: text.morningPrompt,
+        },
+      ]);
+      const read = scheduleReader(page, id);
+      const press = (locator: Locator) =>
+        width === 390 ? locator.tap() : locator.click();
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${hostOrigin}/schedules?schedule=${id}`);
+      const chooser = (kind: "model" | "fallback") =>
+        page.locator(
+          `[data-testid="schedule-model-setting"][data-kind="${kind}"]`,
+        );
+      const fallbackEdit = page.getByTestId("schedule-fallback-edit");
+      const modelEdit = page.getByTestId("schedule-model-edit");
+
+      // A press outside or Escape closes the list without changing anything.
+      await fallbackEdit.click();
+      await expect(chooser("fallback")).toBeVisible();
+      await press(page.getByTestId("schedule-when"));
+      await expect(chooser("fallback")).toHaveCount(0);
+      expect((await read()).fallback_model).toBeUndefined();
+      await fallbackEdit.click();
+      await expect(chooser("fallback")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(chooser("fallback")).toHaveCount(0);
+      expect((await read()).fallback_model).toBeUndefined();
+
+      // A click or tap chooses and saves at once; the row keeps the warning.
+      await fallbackEdit.click();
+      await press(
+        chooser("fallback").getByTestId("model-openai-codex-gpt-6-luna"),
+      );
+      await expect(chooser("fallback")).toHaveCount(0);
+      await expect
+        .poll(async () => (await read()).fallback_model)
+        .toBe(SAME_PLAN);
+      await expect(
+        page.getByTestId("schedule-fallback-value"),
+      ).not.toHaveAttribute("data-metered", "");
+      await expect(
+        page.getByTestId("schedule-fallback-same-plan"),
+      ).toBeVisible();
+
+      // The list shows the warning before the next choice; arrow keys move
+      // without saving, and Space chooses the focused model.
+      await fallbackEdit.click();
+      const openFallback = chooser("fallback");
+      await expect(
+        openFallback.getByTestId("schedule-model-same-plan"),
+      ).toBeVisible();
+      const writes: string[] = [];
+      const onRequest = (request: Request) => {
+        if (
+          request.method() === "POST" &&
+          request.url().endsWith(`/api/v1/schedules/${id}`)
+        )
+          writes.push(request.postData() ?? "");
+      };
+      page.on("request", onRequest);
+      try {
+        await openFallback.getByTestId("model-openai-codex-gpt-6-luna").focus();
+        await page.keyboard.press("ArrowDown");
+        await expect(openFallback).toBeVisible();
+        expect(writes).toEqual([]);
+        const metered = openFallback.getByTestId(
+          "model-anthropic-claude-sonnet-5-5",
+        );
+        await metered.focus();
+        await page.keyboard.press("Space");
+        await expect(openFallback).toHaveCount(0);
+        await expect
+          .poll(async () => (await read()).fallback_model)
+          .toBe(METERED);
+        expect(writes).toHaveLength(1);
+      } finally {
+        page.off("request", onRequest);
+      }
+      await expect(page.getByTestId("schedule-fallback-value")).toHaveAttribute(
+        "data-metered",
+        "",
+      );
+      await expect(page.getByTestId("schedule-fallback-same-plan")).toHaveCount(
+        0,
+      );
+
+      // A failed save keeps the list with the reason and the row stays true.
+      let failNext = true;
+      const failure = async (route: Route) => {
+        if (
+          route.request().method() !== "POST" ||
+          !route.request().url().endsWith(`/api/v1/schedules/${id}`) ||
+          !failNext
+        )
+          return route.continue();
+        failNext = false;
+        await route.fulfill({
+          status: 409,
+          contentType: "application/json",
+          body: JSON.stringify({ error: { code: "fallback_model_conflict" } }),
+        });
+      };
+      await page.route("**/api/v1/schedules/*", failure);
+      try {
+        await fallbackEdit.click();
+        const failed = chooser("fallback");
+        await expect(
+          failed.getByTestId("schedule-model-metered"),
+        ).toBeVisible();
+        await press(failed.getByTestId("model-openai-codex-gpt-6-luna"));
+        await expect(failed).toBeVisible();
+        const error = failed.getByTestId("schedule-model-error");
+        await expect(error).toBeVisible();
+        expect((await error.textContent())?.trim()).not.toBe("");
+        await expect(
+          failed.getByTestId("model-anthropic-claude-sonnet-5-5"),
+        ).toBeChecked();
+        await expect(
+          page.getByTestId("schedule-fallback-value"),
+        ).toHaveAttribute("data-metered", "");
+        expect((await read()).fallback_model).toBe(METERED);
+        await page.getByTestId("schedule-model-close").click();
+        await expect(failed).toHaveCount(0);
+      } finally {
+        await page.unroute("**/api/v1/schedules/*", failure);
+      }
+
+      // Enter chooses the schedule's own model by keyboard too.
+      await modelEdit.click();
+      const modelChooser = chooser("model");
+      await modelChooser.getByTestId("model-openai-codex-gpt-6-luna").focus();
+      await page.keyboard.press("Enter");
+      await expect(modelChooser).toHaveCount(0);
+      await expect.poll(async () => (await read()).model).toBe(SAME_PLAN);
+      await expect(
+        page.getByTestId("schedule-model-value").locator("strong"),
+      ).toHaveAttribute("title", SAME_PLAN);
+    });
+  });
+}
 
 test("@schedule-fallback a run that stopped after output fails as before", async ({
   page,

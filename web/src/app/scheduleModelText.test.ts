@@ -4,6 +4,7 @@ import {
   routeMetered,
   scheduleModelFullName,
   scheduleModelRouteLine,
+  scheduleSamePlan,
 } from "./scheduleModelText";
 
 afterEach(() => resetLanguageForTests());
@@ -30,5 +31,31 @@ describe("schedule model names", () => {
     expect(
       scheduleModelFullName("anthropic/claude-sonnet-5-5", models, []),
     ).toBe("Sonnet 5.5, Anthropic API, pay per use");
+  });
+
+  it("names the shared non-metered route only when own and fallback share it", () => {
+    resetLanguageForTests("fi");
+    expect(
+      scheduleSamePlan(
+        "openai-codex/gpt-6-astra",
+        "openai-codex/gpt-6-luna",
+        [],
+      ),
+    ).toBe("ChatGPT-tilaus");
+    expect(
+      scheduleSamePlan(
+        "openai-codex/gpt-6-astra",
+        "anthropic/claude-sonnet-5-5",
+        [],
+      ),
+    ).toBe("");
+    expect(
+      scheduleSamePlan(
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-opus-5-5",
+        [],
+      ),
+    ).toBe("");
+    expect(scheduleSamePlan(undefined, "openai-codex/gpt-6-luna", [])).toBe("");
   });
 });

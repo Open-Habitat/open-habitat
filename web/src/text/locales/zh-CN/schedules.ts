@@ -172,7 +172,6 @@ export default locale("zh-CN", schedulesText, {
   rowAction: (action, label) => `${label}：${action}`,
   chooseFallback: "为此计划选择备用模型",
   fallbackIntro: (model) => `当${model}不可用时，由备用模型运行。`,
-  saveFallback: "保存备用模型",
   fallbackSaved: "备用模型已保存。",
   fallbackRemoved: "备用模型已移除。",
   noFallback: "无备用模型",
@@ -206,7 +205,6 @@ export default locale("zh-CN", schedulesText, {
   interactiveModel: (model) =>
     `${model}仅支持交互式对话。请选择支持按计划运行的模型。`,
   modelSaved: "计划使用的模型已保存。",
-  saveModel: "保存模型",
   closeModel: "关闭模型选择器",
   modelLoading: "正在加载模型…",
   noEligibleModel: "请在AI设置中连接支持计划运行的模型。",

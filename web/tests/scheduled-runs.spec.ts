@@ -292,10 +292,6 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
     .and(picker.getByTestId("model-openai-codex-gpt-6-astra"));
   await expect(useDefault).toBeChecked();
   await expect(useDefault).toBeDisabled();
-  const save = page.getByTestId("schedule-model-save");
-  await expect(save).toBeDisabled();
-  await astra.click();
-  await expect(astra).toBeChecked();
   expect(
     (
       await new AxeBuilder({ page })
@@ -304,18 +300,22 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
     ).violations,
   ).toEqual([]);
   await page.getByTestId("account-menu-trigger").click();
+  await expect(picker).toHaveCount(0); // A press outside closes the open list.
   await page.getByTestId("menu-explain").click();
   const card = page.getByTestId("explain-card");
   const edit = page.getByTestId("schedule-model-edit");
   const close = page.getByTestId("schedule-model-close");
   await expect(edit).not.toHaveAttribute("data-explicit", "");
+  await edit.click();
+  await expect(picker).toBeVisible();
   await edit.hover();
   await expect(card).toHaveAttribute("data-card", "SR13");
-  await save.hover();
-  await expect(card).toHaveAttribute("data-card", "SR14");
+  await picker.hover();
+  await expect(card).toHaveAttribute("data-card", "SR15");
+  await expect(card).toContainText("Valinta tallentuu heti");
   await expect(card).toContainText("Keskeytetty ajastus pysyy keskeytettynä");
-  await save.click();
-  await expect(picker).toBeVisible(); // Save is a lasting action: Explain mode waits.
+  await astra.click();
+  await expect(picker).toBeVisible(); // Choosing saves at once: Explain mode waits.
   await page.getByTestId("explain-stop").click();
   let releaseList!: () => void;
   const heldList = new Promise<void>((resolve) => {
@@ -326,7 +326,8 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
     await route.continue();
   });
   try {
-    await save.click();
+    await edit.click();
+    await astra.click();
     await expect(picker).toHaveCount(0);
     await edit.click();
     await expect(astra).toBeChecked();
@@ -380,7 +381,6 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
   await page.goto(`/schedules?schedule=${id}`);
   await edit.click();
   await useDefault.click();
-  await save.click();
   await expect(picker).toHaveCount(0);
   await page.reload();
   await edit.click();

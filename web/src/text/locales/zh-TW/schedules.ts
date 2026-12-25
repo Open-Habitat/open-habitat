@@ -174,7 +174,6 @@ export default locale("zh-TW", schedulesText, {
   rowAction: (action, label) => `${label}：${action}`,
   chooseFallback: "為這個排程選擇備用模型",
   fallbackIntro: (model) => `當${model}無法使用時，由備用模型執行。`,
-  saveFallback: "儲存備用模型",
   fallbackSaved: "已儲存備用模型。",
   fallbackRemoved: "已移除備用模型。",
   noFallback: "沒有備用模型",
@@ -208,7 +207,6 @@ export default locale("zh-TW", schedulesText, {
   interactiveModel: (model) =>
     `${model}僅限對話使用；請選擇支援排程執行的模型。`,
   modelSaved: "已儲存排程的模型。",
-  saveModel: "儲存模型",
   closeModel: "關閉模型選單",
   modelLoading: "正在載入模型…",
   noEligibleModel: "請在「設定 › AI」中連接支援排程執行的模型。",

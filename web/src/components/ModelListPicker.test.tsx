@@ -131,6 +131,50 @@ describe("one-list model picker", () => {
     },
   );
 
+  it("activates a pick on click or Enter and Space, not while arrows move", () => {
+    const onSelect = vi.fn();
+    const onActivate = vi.fn();
+    const onAuto = vi.fn();
+    const onAutoActivate = vi.fn();
+    picker({
+      onSelect,
+      onActivate,
+      auto: {
+        label: "Default",
+        detail: "",
+        selected: false,
+        onSelect: onAuto,
+        onActivate: onAutoActivate,
+      },
+    });
+    const radio = screen.getByTestId("model-openai-gpt-6-luna");
+    const pick = { provider: "openai", model: "gpt-6-luna" };
+    for (const key of ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"])
+      fireEvent.keyDown(radio, { key });
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onActivate).not.toHaveBeenCalled();
+    fireEvent.keyDown(radio, { key: "Enter" });
+    expect(onSelect).toHaveBeenLastCalledWith(pick);
+    expect(onActivate).toHaveBeenLastCalledWith(pick);
+    onSelect.mockClear();
+    onActivate.mockClear();
+    fireEvent.keyDown(radio, { key: " " });
+    expect(onSelect).toHaveBeenLastCalledWith(pick);
+    expect(onActivate).toHaveBeenLastCalledWith(pick);
+    onSelect.mockClear();
+    onActivate.mockClear();
+    fireEvent.click(radio, { detail: 1 });
+    expect(onSelect).toHaveBeenLastCalledWith(pick);
+    expect(onActivate).toHaveBeenLastCalledWith(pick);
+    const auto = screen.getByTestId("model-automatic");
+    fireEvent.keyDown(auto, { key: "Enter" });
+    expect(onAuto).toHaveBeenCalledTimes(1);
+    expect(onAutoActivate).toHaveBeenCalledTimes(1);
+    fireEvent.click(auto, { detail: 1 });
+    expect(onAuto).toHaveBeenCalledTimes(2);
+    expect(onAutoActivate).toHaveBeenCalledTimes(2);
+  });
+
   it("offers the Google AI Ultra connection when nothing is connected", () => {
     picker({
       models: models.filter((m) => m.provider === "claude-bridge"),

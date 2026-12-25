@@ -71,3 +71,19 @@ export function scheduleModelRouteLine(
     ? scheduleText.meteredRoute(route)
     : route;
 }
+
+/** The shared subscription name when the fallback uses the schedule's own
+ * non-metered route, otherwise empty. */
+export function scheduleSamePlan(
+  own: string | undefined,
+  fallback: string | undefined,
+  routes: readonly ModelRoute[],
+): string {
+  const provider = own?.includes("/") ? own.split("/")[0] : "";
+  const fallbackProvider = fallback?.includes("/")
+    ? fallback.split("/")[0]
+    : "";
+  if (!provider || fallbackProvider !== provider) return "";
+  if (routeMetered(provider, routes)) return "";
+  return scheduleRouteName(provider, routes);
+}

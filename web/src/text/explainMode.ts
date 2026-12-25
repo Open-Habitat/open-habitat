@@ -316,19 +316,14 @@ const fi = {
       know: "Valinta ei muuta keskustelujesi mallia.",
       try: "Avaa mallilista",
     },
-    SR14: {
-      name: "Tallenna valinta",
-      lead: "Tallentaa valitun mallin tai varamallin tämän ajastuksen seuraavia ajoja varten.",
-      know: "Keskeytetty ajastus pysyy keskeytettynä, kunnes painat Jatka.",
-    },
     SR15: {
       name: "Mallivalinta",
       lead: "Valitse ajastukselle oma malli tai varamalli, tai jätä varamalli valitsematta.",
-      know: "Vain keskusteluihin käyviä malleja ei voi valita. Ajastuksen oma malli ei kelpaa varamalliksi.",
+      know: "Valinta tallentuu heti. Vain keskusteluihin käyviä malleja ei voi valita. Ajastuksen oma malli ei kelpaa varamalliksi. Keskeytetty ajastus pysyy keskeytettynä, kunnes painat Jatka.",
     },
     SR16: {
       name: "Sulje mallivalinta",
-      lead: "Sulkee listan tallentamatta uutta valintaa.",
+      lead: "Sulkee listan muuttamatta valintaa.",
     },
     SR17: {
       name: "Avaa Tekoäly-asetukset",
@@ -3700,19 +3695,14 @@ export const explainModeText = catalog(
         know: "This choice does not change your chat model.",
         try: "Open model list",
       },
-      SR14: {
-        name: "Save choice",
-        lead: "Saves the selected model or fallback for future runs of this schedule.",
-        know: "A paused schedule stays paused until you choose Resume.",
-      },
       SR15: {
         name: "Model choice",
         lead: "Choose the schedule’s own model or its fallback, or leave the fallback unset.",
-        know: "Models that are only for chat cannot be chosen. The schedule’s own model cannot be its fallback.",
+        know: "The choice is saved at once. Models that are only for chat cannot be chosen. The schedule’s own model cannot be its fallback. A paused schedule stays paused until you choose Resume.",
       },
       SR16: {
         name: "Close model picker",
-        lead: "Closes the list without saving a new choice.",
+        lead: "Closes the list without changing the choice.",
       },
       SR17: {
         name: "Open AI Settings",

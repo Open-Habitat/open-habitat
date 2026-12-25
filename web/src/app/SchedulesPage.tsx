@@ -24,11 +24,15 @@ import { pickerRoutes, useModelPickerServer } from "./modelPickerRoutes";
 import { usePiModels } from "./PiModels";
 import { usePlaceNavigation, usePlaceSearchParams } from "./placeNavigation";
 import { ScheduleDeleteDialog } from "./ScheduleLines";
-import { ScheduleModelSetting } from "./ScheduleModelSetting";
+import {
+  type SaveChoiceOutcome,
+  ScheduleModelSetting,
+} from "./ScheduleModelSetting";
 import {
   routeMetered,
   scheduleModelFullName,
   scheduleModelRouteLine,
+  scheduleSamePlan,
 } from "./scheduleModelText";
 import {
   failedRunNeedingAttention,
@@ -38,8 +42,10 @@ import {
   type Schedule,
   type ScheduleAction,
   type ScheduleList,
+  type ScheduleModelChoice,
   type ScheduleRun,
   scheduleAction,
+  scheduleDefault,
   useSchedules,
   useSchedulesCount,
 } from "./schedules";
@@ -302,6 +308,7 @@ type ScheduleModelDisplay = {
   full: (pair?: string) => string;
   routeLine: (pair?: string) => string;
   metered: (pair?: string) => boolean;
+  samePlan: (own?: string, fallback?: string) => string;
 };
 const ScheduleModelsContext = createContext<ScheduleModelDisplay | null>(null);
 
@@ -317,6 +324,7 @@ function useScheduleModelDisplay(): ScheduleModelDisplay {
       pair ? chosenModelName(pair, data?.models) : t.defaultModel,
     routeLine: () => "",
     metered: () => false,
+    samePlan: () => "",
   };
 }
 
@@ -334,6 +342,7 @@ function useProvideScheduleModels(): ScheduleModelDisplay {
       const provider = pair?.includes("/") ? pair.split("/")[0] : "";
       return !!provider && routeMetered(provider, routes);
     },
+    samePlan: (own, fallback) => scheduleSamePlan(own, fallback, routes),
   };
 }
 
@@ -447,17 +456,33 @@ function Detail({
   const [deleting, setDeleting] = useState(false);
   const [editing, setEditing] = useState<"model" | "fallback">();
   const [acknowledged, setAcknowledged] = useState<number>();
+  const [inherited, setInherited] = useState<ScheduleModelChoice | null>();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const modelButton = useRef<HTMLButtonElement>(null);
   const fallbackButton = useRef<HTMLButtonElement>(null);
-  const closeModel = () => {
+  const closeModel = (refocus = true) => {
     const kind = editing;
     setEditing(undefined);
-    // The trigger remains mounted and is the next useful control.
-    requestAnimationFrame(() =>
-      (kind === "fallback" ? fallbackButton : modelButton).current?.focus(),
-    );
+    if (refocus)
+      // The trigger remains mounted and is the next useful control.
+      requestAnimationFrame(() =>
+        (kind === "fallback" ? fallbackButton : modelButton).current?.focus(),
+      );
   };
+  useEffect(() => {
+    const controller = new AbortController();
+    void scheduleDefault(s.id, controller.signal)
+      .then((choice) => {
+        if (!controller.signal.aborted) setInherited(choice ?? null);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setInherited(null);
+      });
+    return () => controller.abort();
+  }, [s.id]);
+  const ownModel =
+    s.model ??
+    (inherited ? `${inherited.provider}/${inherited.model}` : undefined);
   const running = runningRun(s);
   const failure = failedRunNeedingAttention(s);
   const failedN = s.attention_run?.n;
@@ -467,8 +492,8 @@ function Detail({
       ? undefined
       : latest;
   const workspace = workspaceName(places, s.workspace_id);
-  const act = async (action: ScheduleAction) => {
-    if (!csrf || busy) return;
+  const act = async (action: ScheduleAction): Promise<SaveChoiceOutcome> => {
+    if (!csrf || busy) return { ok: false, reason: t.failed.other };
     setBusy(true);
     const outcome = await scheduleAction(csrf, s.id, action);
     setBusy(false);
@@ -483,7 +508,7 @@ function Detail({
             : t.failure.saveFailed,
         );
       }
-      return;
+      return { ok: true };
     }
     if (outcome.kind === "ok") {
       if (typeof action === "object") {
@@ -504,8 +529,10 @@ function Detail({
             ? t.runFailed(t.reason[outcome.run.reason].toLowerCase())
             : t.runStarted,
         );
-    } else if (outcome.kind === "refused") {
-      onSaid(
+      return { ok: true };
+    }
+    if (outcome.kind === "refused") {
+      const reason =
         outcome.code === "model_interactive_only" && outcome.model
           ? t.interactiveModel(outcome.model)
           : outcome.code === "capability_off"
@@ -515,8 +542,8 @@ function Detail({
             : outcome.code === "site_rules_unavailable"
               ? t.disabled.site_rules_unavailable
               : (t.failed[outcome.code as keyof typeof t.failed] ??
-                t.failed.other),
-      );
+                t.failed.other);
+      onSaid(reason);
       if (
         action === "resume" &&
         [
@@ -526,7 +553,10 @@ function Detail({
         ].includes(outcome.code)
       )
         setEditing("model");
-    } else if (outcome.kind !== "login") onSaid(t.failed.other);
+      return { ok: false, reason };
+    }
+    if (outcome.kind !== "login") onSaid(t.failed.other);
+    return { ok: false, reason: t.failed.other };
   };
   const change = () => {
     const made = s.created_by.agent_id;
@@ -544,6 +574,7 @@ function Detail({
     void navigator.clipboard?.writeText(s.id);
     onSaid(t.copied(s.id));
   };
+  const fallbackSamePlan = display.samePlan(ownModel, s.fallback_model);
   const summaries: Record<Pane, string> = {
     runs: runsSummary(s),
     origin: t.originSummary(
@@ -718,8 +749,9 @@ function Detail({
               kind="model"
               schedule={s}
               busy={busy}
+              inherited={inherited}
               onClose={closeModel}
-              onSave={(model) => void act({ setModel: model })}
+              onSave={(model) => act({ setModel: model })}
             />
           ) : null}
           <div className="sc-model-row" data-testid="schedule-fallback-row">
@@ -736,6 +768,11 @@ function Detail({
                   </strong>
                   {display.routeLine(s.fallback_model) ? (
                     <span>{display.routeLine(s.fallback_model)}</span>
+                  ) : null}
+                  {fallbackSamePlan ? (
+                    <small data-testid="schedule-fallback-same-plan">
+                      {t.sameSubscription(fallbackSamePlan)}
+                    </small>
                   ) : null}
                 </>
               ) : (
@@ -769,8 +806,9 @@ function Detail({
               kind="fallback"
               schedule={s}
               busy={busy}
+              inherited={inherited}
               onClose={closeModel}
-              onSave={(model) => void act({ setFallbackModel: model })}
+              onSave={(model) => act({ setFallbackModel: model })}
             />
           ) : null}
         </div>

@@ -198,7 +198,6 @@ export default locale("ja", schedulesText, {
   chooseFallback: "このスケジュールの予備モデルを選択",
   fallbackIntro: (model) =>
     `${model}を利用できないとき、予備モデルが実行します。`,
-  saveFallback: "予備モデルを保存",
   fallbackSaved: "予備モデルを保存しました。",
   fallbackRemoved: "予備モデルを削除しました。",
   noFallback: "予備モデルなし",
@@ -235,7 +234,6 @@ export default locale("ja", schedulesText, {
   interactiveModel: (model) =>
     `${model}はチャットのみに対応しています。スケジュール実行に対応したモデルを選んでください。`,
   modelSaved: "スケジュールのモデルを保存しました。",
-  saveModel: "モデルを保存",
   closeModel: "モデルの選択を閉じる",
   modelLoading: "モデルを読み込んでいます…",
   noEligibleModel:

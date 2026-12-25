@@ -3,7 +3,7 @@ created: 2026-12-25
 updated: 2026-12-25
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@schedule-fallback-browser']
 lane: unlaned
@@ -29,5 +29,5 @@ Clicking a model in the schedule's Model or Fallback list chooses it: it is save
 
 ## Acceptance Criteria
 
-- [ ] One click changes the model and one the fallback, with a mouse, by touch and with a keyboard.
-- [ ] A failed save is told and the row stays true.
+- [x] One click changes the model and one the fallback, with a mouse, by touch and with a keyboard.
+- [x] A failed save is told and the row stays true.

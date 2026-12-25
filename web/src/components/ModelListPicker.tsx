@@ -12,6 +12,7 @@ import { accountRegionAndPlan, routePresentation } from "./aiRoutePresentation";
 import { ChatOnlyMark } from "./ChatOnlyMark";
 import { ControlButton, Segmented } from "./ControlElements";
 import { LetterMark } from "./Integrations";
+import { isImeKey } from "./ime";
 import { ModelGlyph, ThinkingMark } from "./ModelGlyph";
 import { type ModelChoice, type PiProvider, refused } from "./ModelPicker";
 import {
@@ -89,6 +90,7 @@ function RouteSection({
   thinking,
   busy,
   onSelect,
+  onActivate,
   unavailable,
   nested,
 }: {
@@ -100,6 +102,7 @@ function RouteSection({
   thinking?: string;
   busy?: boolean;
   onSelect: (pick: ListPick) => void;
+  onActivate?: (pick: ListPick) => void;
   unavailable?: (model: ModelChoice) => string | undefined;
 }) {
   const { route, models, ready } = section;
@@ -113,11 +116,35 @@ function RouteSection({
       ? `${group}-${route.provider}-${m.id}`
       : undefined;
     const reason = refused(m) ? words.unavailable : unavailable?.(m);
+    const pick = { provider: route.provider, model: m.id };
+    const available = !busy && ready && !route.unavailable && !reason;
+    const activate = onActivate
+      ? () => {
+          if (!available) return;
+          onActivate(pick);
+        }
+      : undefined;
+    const activateKey = onActivate
+      ? () => {
+          if (!available) return;
+          onSelect(pick);
+          onActivate(pick);
+        }
+      : undefined;
     return (
+      // biome-ignore lint/a11y/useKeyWithClickEvents: the radio input is the keyboard path.
+      // biome-ignore lint/a11y/noNoninteractiveElementInteractions: a pointer press on the row chooses through its radio.
       <label
         key={m.id}
         className="md-row"
         title={refused(m) ? words.refusedTitle : undefined}
+        onClick={
+          onActivate
+            ? (event) => {
+                if (event.detail > 0) activate?.();
+              }
+            : undefined
+        }
       >
         <input
           type="radio"
@@ -126,7 +153,20 @@ function RouteSection({
           checked={chosen(m)}
           disabled={busy || !ready || route.unavailable || !!reason}
           aria-describedby={describedBy}
-          onChange={() => onSelect({ provider: route.provider, model: m.id })}
+          onChange={() => onSelect(pick)}
+          onKeyDown={
+            activateKey
+              ? (event) => {
+                  if (
+                    isImeKey(event) ||
+                    (event.key !== "Enter" && event.key !== " ")
+                  )
+                    return;
+                  event.preventDefault();
+                  if (!event.repeat) activateKey();
+                }
+              : undefined
+          }
         />
         <ModelGlyph
           model={`${route.provider}/${m.id}`}
@@ -303,6 +343,7 @@ export function ModelListPicker({
   busy,
   canCommit = true,
   onSelect,
+  onActivate,
   onThinking,
   onCommit,
   showLinks = true,
@@ -323,6 +364,9 @@ export function ModelListPicker({
   /** Something outside the list (a session, the catalog) prevents choosing. */
   canCommit?: boolean;
   onSelect: (pick: ListPick) => void;
+  /** A pointer pick or Enter/Space on a row also activates it; arrow keys
+   * only move the selection. */
+  onActivate?: (pick: ListPick) => void;
   onThinking?: (level: string) => void;
   onCommit?: () => void;
   showLinks?: boolean;
@@ -332,6 +376,7 @@ export function ModelListPicker({
     selected: boolean;
     disabled?: boolean;
     onSelect: () => void;
+    onActivate?: () => void;
   };
   /** Opened under a section's h3 instead of a page's h1. */
   nested?: boolean;
@@ -368,20 +413,60 @@ export function ModelListPicker({
         <p className="md-note">{words.oldRefusal}</p>
       ) : null}
       <div className="ml-list" data-testid="model-list">
-        {auto && (
-          <label className="md-row">
-            <input
-              type="radio"
-              name={group}
-              data-testid="model-automatic"
-              checked={auto.selected}
-              disabled={busy || auto.disabled}
-              onChange={auto.onSelect}
-            />
-            <span className="md-t">{auto.label ?? words.automatic}</span>
-            <span className="md-note">{auto.detail}</span>
-          </label>
-        )}
+        {auto &&
+          (() => {
+            const activateAuto = auto.onActivate
+              ? () => {
+                  if (busy || auto.disabled) return;
+                  auto.onActivate?.();
+                }
+              : undefined;
+            const activateAutoKey = auto.onActivate
+              ? () => {
+                  if (busy || auto.disabled) return;
+                  auto.onSelect();
+                  auto.onActivate?.();
+                }
+              : undefined;
+            return (
+              // biome-ignore lint/a11y/useKeyWithClickEvents: the radio input is the keyboard path.
+              // biome-ignore lint/a11y/noNoninteractiveElementInteractions: a pointer press on the row chooses through its radio.
+              <label
+                className="md-row"
+                onClick={
+                  activateAuto
+                    ? (event) => {
+                        if (event.detail > 0) activateAuto();
+                      }
+                    : undefined
+                }
+              >
+                <input
+                  type="radio"
+                  name={group}
+                  data-testid="model-automatic"
+                  checked={auto.selected}
+                  disabled={busy || auto.disabled}
+                  onChange={auto.onSelect}
+                  onKeyDown={
+                    activateAutoKey
+                      ? (event) => {
+                          if (
+                            isImeKey(event) ||
+                            (event.key !== "Enter" && event.key !== " ")
+                          )
+                            return;
+                          event.preventDefault();
+                          if (!event.repeat) activateAutoKey();
+                        }
+                      : undefined
+                  }
+                />
+                <span className="md-t">{auto.label ?? words.automatic}</span>
+                <span className="md-note">{auto.detail}</span>
+              </label>
+            );
+          })()}
         {groups.map((g) => (
           <div key={g.group} className="ml-group">
             <GroupHeading
@@ -400,6 +485,7 @@ export function ModelListPicker({
                 thinking={thinking}
                 busy={busy}
                 onSelect={onSelect}
+                onActivate={onActivate}
                 unavailable={unavailable}
               />
             ))}

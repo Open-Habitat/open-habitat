@@ -218,7 +218,6 @@ const fi = {
   chooseFallback: "Valitse ajastukselle varamalli",
   fallbackIntro: (model: string) =>
     `Varamalli tekee ajon, kun ${model} ei ole käytettävissä.`,
-  saveFallback: "Tallenna varamalli",
   fallbackSaved: "Varamalli tallennettu.",
   fallbackRemoved: "Varamalli poistettu.",
   noFallback: "Ei varamallia",
@@ -258,7 +257,6 @@ const fi = {
   interactiveModel: (model: string) =>
     `${model} käy vain keskusteluihin; valitse malli, joka tukee ajastettuja ajoja.`,
   modelSaved: "Ajastuksen malli tallennettu.",
-  saveModel: "Tallenna malli",
   closeModel: "Sulje mallivalinta",
   modelLoading: "Luetaan malleja…",
   noEligibleModel:
@@ -531,7 +529,6 @@ export const schedulesText = catalog(
     rowAction: (action, label) => `${action}: ${label.toLowerCase()}`,
     chooseFallback: "Choose a fallback model for this schedule",
     fallbackIntro: (model) => `The fallback runs when ${model} is unavailable.`,
-    saveFallback: "Save fallback",
     fallbackSaved: "Fallback model saved.",
     fallbackRemoved: "Fallback model removed.",
     noFallback: "No fallback",
@@ -566,7 +563,6 @@ export const schedulesText = catalog(
     modelPaused:
       "Resume the schedule separately. Missed runs will not be replayed.",
     modelSaved: "Schedule model saved.",
-    saveModel: "Save model",
     closeModel: "Close model picker",
     modelLoading: "Loading models…",
     noEligibleModel:
