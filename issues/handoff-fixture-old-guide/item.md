@@ -2,13 +2,15 @@
 created: 2026-12-25
 updated: 2026-12-25
 type: bug
-status: untriaged
-priority: normal
+status: open
+priority: high
 provenance: other
 provenance_detail: Observed while running focused browser specs in this run
 source_ref: taskfleet:01map86sbr929e5fhcc6tkpjen/unrelated-defect:handoff-browser-fixture-guide-match
 originating_run: 01map86sbr929e5fhcc6tkpjen
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Browser handoff fixture no longer matches the shipped handoff guide
