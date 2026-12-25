@@ -57,7 +57,9 @@ field it fills, and Stop clears the queue and stops the turn in one request.
   is discarded; a Stop clear keeps a restored waiting message as undelivered.
   Affected held, close and cancellation tests pass under the focused Go runner
   with the race detector.
-- Browser (`web/tests/queued-send.spec.ts`, all cases pass; the new ones):
+- Browser (`web/tests/queued-send.spec.ts`, all cases pass; the new ones;
+  the closed-tab case was run on `main` in a temporary worktree first and
+  failed: status had 0 undelivered messages instead of 1):
   - Stop returned text survives a closed tab: same tab reload keeps the field
     once; a new tab shows one not-delivered copy; two open tabs see one copy,
     sending in one removes it from both and native history has it once; after
