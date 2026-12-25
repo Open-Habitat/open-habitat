@@ -78,11 +78,16 @@ func TestTrialRetentionAndPerHomeGuard(t *testing.T) {
 }
 
 func TestTrialNativeUpgradeHome(t *testing.T) {
-	target := os.Getenv("OH_TEST_UPGRADE_HOME_TARGET")
 	releases := []string{"0.28.1", "0.29.1", "0.33.0", "0.34.0"}
 	assets, stub := os.Getenv("OH_TEST_UPGRADE_HOME_RELEASES"), os.Getenv("OH_TEST_UPGRADE_HOME_SYSTEMD_STUB")
+	target := os.Getenv("OH_TEST_TASKFLEET_0360")
+	if target == "" && assets != "" {
+		if b, err := os.ReadFile(filepath.Join(assets, "0.36.0", "taskfleet")); err == nil && len(b) > 0 {
+			target = filepath.Join(assets, "0.36.0", "taskfleet")
+		}
+	}
 	if target == "" || assets == "" || stub == "" || os.Geteuid() == 0 {
-		t.Skip("requires scratch native target, authenticated released writers and native user-manager test stub, as a non-root UID")
+		t.Skip("requires OH_TEST_TASKFLEET_0360 naming the released 0.36.0 executable, authenticated released writers and a user-manager test stub, as a non-root UID")
 	}
 	journal, uid := operationFixture(t)
 	base := filepath.Dir(journal)

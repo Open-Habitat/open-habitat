@@ -22,10 +22,14 @@ import (
 // from the published v0.1.22 core and the rebuilt core. No provider, real
 // account home or host selector is used. Each mode checks the released router's actual reply.
 func TestTaskfleetUpgradeFiveNative(t *testing.T) {
-	old, next, owner := os.Getenv("OH_TEST_TASKFLEET_0291"), os.Getenv("OH_TEST_TASKFLEET_SUCCESSOR"), os.Getenv("OH_TEST_TASKFLEET_OWNER")
+	old, owner := os.Getenv("OH_TEST_TASKFLEET_0291"), os.Getenv("OH_TEST_TASKFLEET_OWNER")
+	next := os.Getenv("OH_TEST_TASKFLEET_0360")
+	if next == "" {
+		next = os.Getenv("OH_TEST_TASKFLEET_SUCCESSOR")
+	}
 	previousRouter := os.Getenv("OH_TEST_TASKFLEET_0340")
 	if old == "" || next == "" || owner == "" || os.Geteuid() == 0 {
-		t.Skip("requires the released 0.29.1 and successor routers and the built product, as a non-root fixture UID")
+		t.Skip("requires released 0.29.1 and 0.36.0 routers and the built product, as a non-root fixture UID")
 	}
 	if previousRouter == "" {
 		t.Fatal("OH_TEST_TASKFLEET_0340 must name the released previous router for the admission preflight")

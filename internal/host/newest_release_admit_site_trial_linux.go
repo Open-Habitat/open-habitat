@@ -35,6 +35,16 @@ func (s trialSwitch) verifyTrialTaskfleet(owner uint32) error {
 	return p.verify(owner)
 }
 
+func trialPreviousUpgradeRetry(l *Lock, site string, source Release) string {
+	b, err := readPrivateAt(l.fd, "active.json", l.owner)
+	var o Operation
+	if err != nil || decodeOperation(b, &o) != nil || o.Kind != "upgrade" || o.Status != "completed" || o.Target != source || o.Reason == "precondition_changed" {
+		return ""
+	}
+	q := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
+	return q(filepath.Join(generationParent, o.OwnerGeneration, "open-habitat")) + " host upgrade --site " + q(site) + " --approved-plan " + q(o.PlanID) + " --approve-maintenance --output=jsonl"
+}
+
 func (p trialHomePlans) matchScope(users []upgradeUser) error {
 	remaining := make(map[uint32]trialBoundHome, len(p.Homes))
 	for _, h := range p.Homes {
@@ -74,13 +84,19 @@ func checkTrialPriorAdmission(ctx context.Context, l *Lock, o Operation, draft *
 		seenSource = seenSource || prior.Target == draft.Pins.Source
 		for _, h := range s.Taskfleet.Homes {
 			if r, err := s.Taskfleet.status(s, h, l.owner); err != nil || r.State != "done" {
-				return ErrTaskfleetCutover
+				return fmt.Errorf("%w: pending_home_admission (%s) retry: %s", ErrTaskfleetCutover, h.Name, trialHomeRetry(s))
 			}
 		}
 	}
 	if !seenSource && o.Reason != "precondition_changed" {
-		// Pre-native receipt: the old owner must finish pending admission.
-		return trialPriorHomes(ctx, draft.Pins.SourceWriter, draft.SourceRuntime, l.owner, work, run)
+		// Pre-native receipt: the old owner must finish pending admission. Show
+		// its recorded retry instead of making the operator reconstruct it.
+		if err := trialPriorHomes(ctx, draft.Pins.SourceWriter, draft.SourceRuntime, l.owner, work, run); err != nil {
+			if cmd := trialPreviousUpgradeRetry(l, draft.Site, draft.Pins.Source); cmd != "" {
+				return fmt.Errorf("%w; finish the original owner's pending admission: %s", err, cmd)
+			}
+			return err
+		}
 	}
 	return nil
 }
@@ -103,6 +119,11 @@ func withTrialHomeAdmission(d upgradeDriver, draft *trialSwitch, checks trialHom
 		}
 		if e := draft.verifyTrialTaskfleet(d.owner); e != nil {
 			return p, e
+		}
+		if draft.Operation != "" {
+			// An already published operation resumes through its journal. A
+			// pending native inhibit is expected and must not block its retry.
+			return p, err
 		}
 		results, surveyErr := draft.Taskfleet.run(ctx, *draft, d.owner, true, checks)
 		report(results)

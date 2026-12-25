@@ -41,4 +41,9 @@ func TestHostUpgradeExplicitApprovalAndStrictFlags(t *testing.T) {
 	if e != nil || !o.immediate || o.leadTime != 0 {
 		t.Fatal(o, e)
 	}
+	if !directUpgradeAvailable {
+		if _, e = parseHostUpgrade(append(append([]string{}, args...), "--direct"), false); e == nil {
+			t.Fatal("untagged build accepted the trial direct flag")
+		}
+	}
 }

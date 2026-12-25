@@ -63,9 +63,10 @@ type trialHomeResult struct {
 // writer exclusion as the bound account. Retained links are immutable installer
 // paths, not moving selectors.
 type trialHomeChecks struct {
-	run     trialUserCommand
-	binding func(context.Context, trialBoundHome) error
-	guard   func(context.Context, trialSwitch) error // verify all managed launch routes use the recorded per-home decision
+	run          trialUserCommand
+	binding      func(context.Context, trialBoundHome) error
+	guard        func(context.Context, trialSwitch) error // verify all managed launch routes use the recorded per-home decision
+	markAdmitted func(context.Context, trialBoundHome) error
 }
 
 func trialHomeKey(operation string, uid uint32) string {
@@ -241,6 +242,11 @@ func (p trialHomePlans) run(ctx context.Context, s trialSwitch, owner uint32, dr
 	for _, h := range p.Homes {
 		if !dry {
 			if r, err := p.status(s, h, owner); err == nil && r.State == "done" {
+				if p.Dir == trialAdmissionDir {
+					if err := publishTrialLaunchGrant(p.Dir, s, h, r); err != nil {
+						return results, err
+					}
+				}
 				results = append(results, r)
 				continue
 			}
@@ -261,6 +267,12 @@ func (p trialHomePlans) run(ctx context.Context, s trialSwitch, owner uint32, dr
 		r := p.call(ctx, h, path, plan.Operation, dry, checks)
 		if !dry {
 			r.Retry = retry
+			if r.State == "done" && checks.markAdmitted != nil {
+				if err := checks.markAdmitted(ctx, h); err != nil {
+					r.State, r.Reason = "pending", "admission_marker_unverified"
+					blocked = ErrTaskfleetCutover
+				}
+			}
 			if r.State != "done" {
 				r.State = "pending"
 				if !trialCanDefer(r) {
@@ -274,6 +286,11 @@ func (p trialHomePlans) run(ctx context.Context, s trialSwitch, owner uint32, dr
 			grant, _ := json.Marshal(r)
 			if err := trialPublishHome(p.Dir, trialHomeKey(s.Operation, h.UID)+".status", h.GID, grant); err != nil {
 				return results, err
+			}
+			if p.Dir == trialAdmissionDir {
+				if err := publishTrialLaunchGrant(p.Dir, s, h, r); err != nil {
+					return results, err
+				}
 			}
 		} else if r.State == "blocked" {
 			blocked = ErrTaskfleetCutover
@@ -330,14 +347,43 @@ func (p trialHomePlans) launch(ctx context.Context, s trialSwitch, owner uint32,
 	}) || check == nil || check(ctx, h) != nil {
 		return r, ErrTaskfleetCutover
 	}
-	status, err := p.status(s, h, owner)
+	status, err := p.launchGrant(s, h, owner)
 	if err != nil {
-		return r, err
+		return status, err
 	}
 	if status.State != "done" {
 		return status, ErrTaskfleetCutover
 	}
 	return status, nil
+}
+
+// launchGrant also enforces the installer's durable decision in the managed
+// worker launcher: a pending home reports its exact retry, and an entry added
+// while the site is closed has no grant. Fixture directories keep their own
+// isolated behavior and never touch the host path.
+func (p trialHomePlans) launchGrant(s trialSwitch, h trialBoundHome, owner uint32) (trialHomeResult, error) {
+	if p.Dir != trialAdmissionDir {
+		return p.launchStatus(s, h, owner)
+	}
+	path := filepath.Join(p.Dir, fmt.Sprintf("%d.json", h.UID))
+	b, err := trialReadHome(path, owner)
+	var g trialLaunchGrant
+	if err != nil || strictJSON(b) != nil || json.Unmarshal(b, &g) != nil || g.Schema != 1 || g.UID != h.UID || g.Account != h.Name || g.Home != h.Home || g.Identity != h.Identity || g.Operation != s.Operation {
+		r := trialHomeResult{Account: h.Name, State: "pending", Reason: "home_admission_unverified", Retry: trialHomeRetry(s)}
+		return r, ErrTaskfleetCutover
+	}
+	r := g.Result
+	if r.State != "done" || g.TargetSHA != s.Pins.TargetBinary || g.Router != filepath.Join(s.TargetRuntime, strings.TrimPrefix(s.Pins.Writer.Path, "runtime/")) {
+		if r.Retry == "" {
+			r.Retry = trialHomeRetry(s)
+		}
+		return r, ErrTaskfleetCutover
+	}
+	return r, nil
+}
+
+func (p trialHomePlans) launchStatus(s trialSwitch, h trialBoundHome, owner uint32) (trialHomeResult, error) {
+	return p.status(s, h, owner)
 }
 
 func (p trialHomePlans) status(s trialSwitch, h trialBoundHome, owner uint32) (trialHomeResult, error) {

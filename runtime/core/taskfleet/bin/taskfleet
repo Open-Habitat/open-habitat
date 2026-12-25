@@ -42,6 +42,40 @@ if [ -f "$format/.habitat-admitted" ] && [ ! -L "$format/.habitat-admitted" ]; t
     admitted=yes
 fi
 
+admission=/var/lib/open-habitat-taskfleet-admission
+if [ -d "$admission" ]; then
+    "$base/../bin/node" -e '
+        const fs = require("node:fs"), path = require("node:path");
+        const [dir, home, uid, tfhome] = process.argv.slice(1);
+        const refuse = (message, retry) => {
+            process.stderr.write(JSON.stringify({schema_version:1,error:{code:"taskfleet_home_admission_pending",message,details:{contract:1,state:"blocked",inhibited:true,next:"original-owner",retry:retry||""}})+"\n");
+            process.exit(1);
+        };
+        const regular = (p) => { try { const s=fs.lstatSync(p); return s.isFile() && !s.isSymbolicLink(); } catch { return false; } };
+        const grant = path.join(dir, uid + ".json");
+        if (fs.existsSync(grant) || fs.lstatSync(grant, {throwIfNoEntry:false})) {
+            if (!regular(grant)) refuse("Home admission grant is unreadable.");
+            let g;
+            try { g = JSON.parse(fs.readFileSync(grant, "utf8")); } catch { refuse("Home admission grant is unreadable."); }
+            if (!g || g.schema_version !== 1 || g.uid !== Number(uid) ||
+                g.account !== path.basename(home) || g.home !== tfhome || !g.result) {
+                refuse("Home admission grant does not match this account.");
+            }
+            if (g.result.state !== "done") {
+                refuse("This home has not completed staged Taskfleet admission. Retry the printed command: " + (g.result.retry || ""), g.result.retry);
+            }
+            process.exit(0);
+        }
+        const modePath = path.join(dir, "mode");
+        let mode = "";
+        if (regular(modePath)) { try { mode = fs.readFileSync(modePath, "utf8").trim(); } catch {} }
+        if (mode === "open") process.exit(0);
+        refuse("This home has no installer admission decision while the site is closed.");
+    ' "$admission" "$HOME" "$(id -u)" "$root" || exit 1
+    if [ -f "$admission/$(id -u).json" ] && [ ! -L "$admission/$(id -u).json" ]; then
+        admitted=yes
+    fi
+fi
 # Taskfleet owns the proof, policy and recovery. Do not retry its staged gate
 # here: only the upgrade owner can supply an authenticated legacy writer.
 # Probe active empty-home policy on subsequent calls without taking its lock.
@@ -62,5 +96,10 @@ printf '%s\n' "$proof" | (unset NODE_OPTIONS NODE_PATH; "$base/../bin/node" -e '
          (admitted && p.schema_four_writer === "retained-predecessor" &&
           ["unqualified", "retained-predecessor"].includes(p.legacy_writer))) ? 0 : 1);
 ' "$admitted") 2>/dev/null || pending
+inhibited && pending
+# During a direct switch the installer publishes one root-owned decision per
+# bound home and a closed/open mode. Check it before asking Taskfleet: a
+# pending home reports its exact retry even when an older binary cannot read
+# the trial receipt. An account added while the site is closed has no decision.
 inhibited && pending
 exec "$router" "$@"

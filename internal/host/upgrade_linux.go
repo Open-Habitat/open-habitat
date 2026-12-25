@@ -34,6 +34,12 @@ type UpgradeRequest struct {
 	DryRun              bool
 	ApproveMaintenance  bool
 	ApproveInterruption bool
+	// Direct selects the trial-only direct release driver. The shipped build
+	// has no implementation and refuses it.
+	Direct      bool
+	MetadataDir string
+	AssetDir    string
+	SelectedAt  time.Time
 	// LeadTime is how long before the stop begins the daemons are told;
 	// zero is upgradenotice.DefaultLead. Immediate announces nothing, for
 	// emergencies. Neither grants an approval.
@@ -76,12 +82,15 @@ type UpgradeResult struct {
 	Announcement *UpgradeAnnouncement `json:"announcement,omitempty"`
 	// Recovery says why a recovery_required stop was refused, as the
 	// operation record keeps it.
-	Recovery        *UpgradeRecovery       `json:"recovery,omitempty"`
-	TaskfleetPolicy string                 `json:"taskfleet_policy,omitempty"`
-	TaskfleetHomes  []taskfleetHomeOutcome `json:"taskfleet_homes,omitempty"`
+	Recovery         *UpgradeRecovery       `json:"recovery,omitempty"`
+	TaskfleetPolicy  string                 `json:"taskfleet_policy,omitempty"`
+	TaskfleetHomes   []taskfleetHomeOutcome `json:"taskfleet_homes,omitempty"`
+	TaskfleetRetries map[string]string      `json:"taskfleet_retries,omitempty"`
 	// Warnings is what a completed upgrade leaves for the operator to do.
 	Warnings []Warning `json:"warnings,omitempty"`
 }
+
+var directUpgradeHook func(context.Context, UpgradeRequest) (UpgradeResult, error)
 
 func BuildUpgradePlan(ctx context.Context, sitePath string) (UpgradePlan, error) {
 	if os.Geteuid() != 0 {
@@ -212,6 +221,12 @@ func BuildUpgradePlan(ctx context.Context, sitePath string) (UpgradePlan, error)
 func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 	if os.Geteuid() != 0 {
 		return UpgradeResult{}, ErrTrust
+	}
+	if req.Direct {
+		if directUpgradeHook == nil {
+			return UpgradeResult{}, ErrUpgradeBlocked
+		}
+		return directUpgradeHook(ctx, req)
 	}
 	if !absolute(req.SitePath) {
 		return UpgradeResult{}, siteError("--site", "require canonical absolute non-root path")

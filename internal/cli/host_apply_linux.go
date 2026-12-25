@@ -28,6 +28,20 @@ type hostMaintenanceOptions struct {
 	approveDisruption   bool
 	leadTime            time.Duration
 	immediate           bool
+	direct              bool
+	metadataDir         string
+	assetDir            string
+	selectedAt          time.Time
+}
+
+// Set only in a newest_release_trial build.
+var directUpgradeAvailable bool
+
+func directHelpFlags(flags []string) []string {
+	if !directUpgradeAvailable {
+		return flags
+	}
+	return append(append([]string{}, flags...), "--direct", "--metadata-dir", "--asset-dir", "--selected-at")
 }
 
 func parseHostApply(args []string, jsonMode bool) (hostMaintenanceOptions, error) {
@@ -228,7 +242,7 @@ func runHostMaintenance(ctx context.Context, o hostMaintenanceOptions, w io.Writ
 		if execute == nil {
 			execute = host.Upgrade
 		}
-		r, e := execute(ctx, host.UpgradeRequest{SitePath: o.request.SitePath, ApprovedPlan: o.request.ApprovedPlan, DryRun: o.request.DryRun, ApproveMaintenance: o.approveDisruption, ApproveInterruption: o.approveInterruption, LeadTime: o.leadTime, Immediate: o.immediate, Progress: progress, Announced: announced})
+		r, e := execute(ctx, host.UpgradeRequest{SitePath: o.request.SitePath, ApprovedPlan: o.request.ApprovedPlan, DryRun: o.request.DryRun, ApproveMaintenance: o.approveDisruption, ApproveInterruption: o.approveInterruption, LeadTime: o.leadTime, Immediate: o.immediate, Direct: o.direct, MetadataDir: o.metadataDir, AssetDir: o.assetDir, SelectedAt: o.selectedAt, Progress: progress, Announced: announced})
 		return r, e
 	}
 	if o.prepare {
@@ -252,8 +266,47 @@ func parseHostUpgrade(args []string, jsonMode bool) (hostMaintenanceOptions, err
 	maintenance, interruption := false, false
 	var lead time.Duration
 	immediate := false
+	direct := false
+	metadataDir, assetDir := "", ""
+	var selectedAt time.Time
 	for i := 0; i < len(args); i++ {
 		k := args[i]
+		if k == "--direct" || k == "--metadata-dir" || k == "--asset-dir" || k == "--selected-at" {
+			if !directUpgradeAvailable {
+				return hostMaintenanceOptions{}, usage("unknown host upgrade flag; inspect host upgrade --help")
+			}
+			if seen[k] {
+				return hostMaintenanceOptions{}, usage("duplicate host upgrade trial flag")
+			}
+			seen[k] = true
+			switch k {
+			case "--direct":
+				direct = true
+			case "--metadata-dir":
+				i++
+				if i >= len(args) || !filepath.IsAbs(args[i]) || filepath.Clean(args[i]) != args[i] || args[i] == "/" {
+					return hostMaintenanceOptions{}, usage("--metadata-dir requires a canonical absolute directory")
+				}
+				metadataDir = args[i]
+			case "--asset-dir":
+				i++
+				if i >= len(args) || !filepath.IsAbs(args[i]) || filepath.Clean(args[i]) != args[i] || args[i] == "/" {
+					return hostMaintenanceOptions{}, usage("--asset-dir requires a canonical absolute directory")
+				}
+				assetDir = args[i]
+			case "--selected-at":
+				i++
+				if i >= len(args) {
+					return hostMaintenanceOptions{}, usage("--selected-at requires an RFC3339 UTC timestamp")
+				}
+				t, err := time.Parse(time.RFC3339, args[i])
+				if err != nil || t.Location() != time.UTC {
+					return hostMaintenanceOptions{}, usage("--selected-at requires an RFC3339 UTC timestamp")
+				}
+				selectedAt = t
+			}
+			continue
+		}
 		if k == "--lead-time" || k == "--immediate" {
 			if seen[k] {
 				return hostMaintenanceOptions{}, usage("duplicate host upgrade countdown flag")
@@ -309,6 +362,10 @@ func parseHostUpgrade(args []string, jsonMode bool) (hostMaintenanceOptions, err
 		return o, usage("--immediate starts the stop without a countdown; it cannot be combined with --lead-time")
 	}
 	o.leadTime, o.immediate = lead, immediate
+	o.direct, o.metadataDir, o.assetDir, o.selectedAt = direct, metadataDir, assetDir, selectedAt
+	if metadataDir != "" && selectedAt.IsZero() || metadataDir == "" && !selectedAt.IsZero() {
+		return o, usage("--metadata-dir and --selected-at are required together for an offline dated handoff")
+	}
 	if !o.request.DryRun && !maintenance {
 		return o, usage("host upgrade requires --approve-maintenance; busy/unobservable work additionally requires --approve-interruption")
 	}

@@ -257,8 +257,23 @@ func commandHelp(args []string) (any, error) {
 		if key == "doctor" {
 			commandFlags = doctorHelpFlags(commandFlags)
 		}
+		if key == "host upgrade" {
+			commandFlags = directHelpFlags(commandFlags)
+		}
 		for _, f := range commandFlags {
 			flag := helpFlag(f)
+			if key == "host upgrade" && directUpgradeAvailable {
+				switch f {
+				case "--direct":
+					flag["description"] = "Trial only: select, verify and install the newest stable release directly without naming a predecessor"
+				case "--metadata-dir":
+					flag["description"] = "Trial only: trusted directory of dated official release metadata for an offline handoff"
+				case "--asset-dir":
+					flag["description"] = "Trial only: verified asset tree with <tag>/<asset> paths; online GitHub download when omitted"
+				case "--selected-at":
+					flag["description"] = "Trial only: RFC3339 UTC observation time paired with --metadata-dir"
+				}
+			}
 			if key == "doctor" {
 				switch f {
 				case "--host":

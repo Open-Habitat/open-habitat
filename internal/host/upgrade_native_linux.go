@@ -98,6 +98,9 @@ type nativeUpgrade struct {
 	// acceptance, without teaching the named-source path a second release rule.
 	trialSource string
 	trialReady  func(context.Context) error
+	// afterClose runs once entry is fenced, before writers are stopped. The
+	// direct switch uses it to publish pending per-home launch decisions.
+	afterClose func(context.Context) error
 }
 
 // upgradeProofVersion 2 replaced the raw broker token, which the successor
@@ -211,6 +214,11 @@ func (n *nativeUpgrade) quiesce(ctx context.Context, l *Lock, o Operation) error
 	}
 	if e := n.n.closeEntries(ctx); e != nil {
 		return e
+	}
+	if n.afterClose != nil {
+		if e := n.afterClose(ctx); e != nil {
+			return e
+		}
 	}
 	// The HTTP marker is not drain: stop existing websocket/control consumers,
 	// the broker and root socket activation before any native snapshot/switch.

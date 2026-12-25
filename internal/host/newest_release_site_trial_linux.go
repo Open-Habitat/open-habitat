@@ -22,6 +22,7 @@ type trialSwitch struct {
 	SourceGeneration, TargetGeneration   string
 	SourceRuntime, TargetRuntime         string
 	Machine, WorkDigest, DoctorDigest    string
+	EffectsDigest                        string `json:",omitempty"`
 	Pins                                 trialPins
 	Selectors                            []trialSelector
 	Taskfleet                            *trialHomePlans `json:",omitempty"`
