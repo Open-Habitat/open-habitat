@@ -2,7 +2,7 @@
 created: 2026-12-25
 updated: 2026-12-25
 type: task
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: taskfleet:01map682jcs6nmhnrz2eknvkq3/trial
