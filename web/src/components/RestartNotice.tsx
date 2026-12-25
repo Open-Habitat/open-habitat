@@ -24,6 +24,8 @@ export type RestartNotice = {
   stopped?: RestStop;
   /** Habitat woke the agent itself because what it waited for ended. */
   woke?: "settled" | "cut_off" | "turn_cut";
+  /** The rest report says an automatic wake will come when the waited-for run ends. */
+  wakes_itself?: boolean;
   /** The turn Pi was working on never finished. */
   interrupted_turn?: boolean;
   /** The release that stopped the turn did not keep queued messages. */
@@ -67,16 +69,13 @@ function runWord(run: RestartNotice["runs"][number]) {
     : txt.runState[run.state];
 }
 
-/** Whether the daemon will wake this rest by itself when the waited-for
- * work ends, as shown by the report's `waited` flag. */
+/** Whether the rest report says the daemon will wake this rest by itself
+ * when the waited-for work ends. */
 export function automaticWakeExpected(
   stop: RestStop,
   notice?: RestartNotice,
 ): boolean {
-  return (
-    stop.cause !== "person" &&
-    !!notice?.still_running?.some((run) => run.waited)
-  );
+  return stop.cause !== "person" && notice?.wakes_itself === true;
 }
 
 /** The card's first sentence: Habitat's account of the stop. */

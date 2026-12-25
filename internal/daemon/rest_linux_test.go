@@ -239,6 +239,24 @@ func TestRacingWakesShareOnePi(t *testing.T) {
 
 // The card's report is read as the person, starts nothing, and names the runs
 // that settled and the stop; a conversation that does not rest has no stop.
+func TestRestReportSeparatesACutWaitFromAnAutomaticWake(t *testing.T) {
+	yes, no := true, false
+	working := []restRun{{ID: "01m531x6y92ggdqcmb1exzmn00", Title: "Work", Waited: &yes}}
+	if !restWakesItself(true, working, map[string]bool{"01m531x6y92ggdqcmb1exzmn00": true}) {
+		t.Fatal("an eligible waited run did not promise an automatic wake")
+	}
+	if restWakesItself(false, working, map[string]bool{"01m531x6y92ggdqcmb1exzmn00": true}) {
+		t.Fatal("an ineligible rest promised an automatic wake")
+	}
+	if restWakesItself(true, working, map[string]bool{}) {
+		t.Fatal("a person-stopped wait promised an automatic wake")
+	}
+	notWaited := []restRun{{ID: "01m531x6y92ggdqcmb1exzmn00", Title: "Work", Waited: &no}}
+	if restWakesItself(true, notWaited, map[string]bool{"01m531x6y92ggdqcmb1exzmn00": true}) {
+		t.Fatal("a run nobody waited for promised an automatic wake")
+	}
+}
+
 func TestRestReportReadsTaskfleetWithoutStarting(t *testing.T) {
 	h := newHeldHarness(t)
 	c, stop := h.daemon()

@@ -245,8 +245,13 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 		if entry.Kind == "" {
 			return true
 		}
+		// Content and activity reads find their one entry directly; holding
+		// an abort there would scan the whole history before returning it.
+		if contentKey != "" || activityCtx != nil {
+			return keepEntry(entry)
+		}
 		if pendingAbort != nil {
-			if !entry.aiRule && entry.Kind != "user" && entry.Kind != "assistant" && entry.Kind != "tool" {
+			if !entry.aiRule && !entry.aiRuleAbort && entry.Kind != "user" && entry.Kind != "assistant" && entry.Kind != "tool" {
 				heldBetween = append(heldBetween, entry)
 				return true
 			}
@@ -274,6 +279,11 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 				}
 			}
 			heldBetween = nil
+			if entry.aiRuleAbort {
+				e := entry
+				pendingAbort = &e
+				return true
+			}
 			return keepEntry(entry)
 		}
 		if entry.aiRuleAbort {
@@ -446,7 +456,6 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 		pending, pendingHistory, silentMark = nil, nil, silentNative{}
 		return true
 	})
-	flushPendingAbort()
 	for _, p := range pendingHistory {
 		if stopped || !keep(p) {
 			break
@@ -484,7 +493,6 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 	for i, j := 0, len(result.entries)-1; i < j; i, j = i+1, j-1 {
 		result.entries[i], result.entries[j] = result.entries[j], result.entries[i]
 	}
-	result.entries = dropAIRuleAborts(result.entries)
 	return result
 }
 

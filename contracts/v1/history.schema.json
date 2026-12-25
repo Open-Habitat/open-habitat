@@ -890,6 +890,10 @@
             "turn_cut"
           ]
         },
+        "wakes_itself": {
+          "description": "On a rest report: the daemon will wake this rest by itself when a waited-for run ends, under the same conditions as its automatic wake. Absent or false when no automatic wake will come and on a history catch-up.",
+          "type": "boolean"
+        },
         "queue_unsaved": {
           "description": "The release that stopped this turn did not keep messages that waited in the agent's queue, so one the person sent then may be missing. Only with interrupted_turn.",
           "type": "boolean"

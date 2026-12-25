@@ -23,6 +23,36 @@ func nativeBlocks(e nativeEntry) historyEntry {
 	return out
 }
 
+// noReplyContent says an assistant entry has no visible text, thinking
+// stream or tool call: Pi's synthetic abort after a rule refusal has this
+// shape, unlike a partial reply a person stopped.
+func noReplyContent(raw json.RawMessage) bool {
+	var plain string
+	if json.Unmarshal(raw, &plain) == nil {
+		return strings.TrimSpace(plain) == ""
+	}
+	var blocks []struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(raw, &blocks) != nil {
+		return false
+	}
+	for _, b := range blocks {
+		switch b.Type {
+		case "text", "thinking":
+			if strings.TrimSpace(b.Text) != "" {
+				return false
+			}
+		case "":
+			continue
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 	// Pi's usage ledger is part of the native tree, not the conversation.
 	if e.Type == "usage" {
@@ -312,7 +342,7 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 		if len(m.StopReason) <= 40 {
 			out.StopReason = piStopReason(m.StopReason, m.ErrorMessage)
 		}
-		out.aiRuleAbort = out.StopReason == "aborted"
+		out.aiRuleAbort = out.StopReason == "aborted" && noReplyContent(m.Content)
 		if out.StopReason == "error" && piConversationProvider(m.Provider) && modelAuthFailure(m.ErrorMessage) {
 			out.RefusedBy = m.Provider
 		}

@@ -337,15 +337,14 @@ func readNativeForward(path string, uid int, after string, limit int) (page nati
 		kept := 0
 		var filter ruleAbortFilter
 		return readNativeActive(path, uid, func(id string, project func() historyEntry) (historyEntry, bool) {
-			if !found && id != after {
-				return historyEntry{}, false
-			}
 			if !found {
 				e := project()
 				if e.Kind != "" {
 					filter.drop(e)
+					if id == after {
+						found = true
+					}
 				}
-				found = true
 				return historyEntry{}, false
 			}
 			if kept > limit {

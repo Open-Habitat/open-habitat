@@ -321,11 +321,12 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 				// A stop while a tool runs is saved as an error; it is the
 				// person's abort, not a failure.
 				stop := piStopReason(e.Message.StopReason, e.Message.ErrorMessage)
+				produced := messageProduced(e.Message.Content, e.Message.ErrorMessage, stop == "error" || stop == "aborted")
 				f.failed = stop == "error"
-				f.aborted = stop == "aborted"
+				f.aborted = stop == "aborted" && !produced
 				f.halted = stop == "error" || stop == "aborted"
 				f.answer = !f.open && stop != "error" && stop != "aborted"
-				if messageProduced(e.Message.Content, e.Message.ErrorMessage, stop == "error" || stop == "aborted") {
+				if produced {
 					f.produced = true
 				}
 				if piConversationProvider(e.Message.Provider) {

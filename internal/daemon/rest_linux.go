@@ -317,7 +317,13 @@ func (c *ConversationController) restReport(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	c.mu.Lock()
-	rest, _, resting := c.restOf(c.sessions[id])
+	s := c.sessions[id]
+	rest, _, resting := c.restOf(s)
+	stopCause, waitChecked := "", false
+	if s != nil {
+		stopCause, waitChecked = s.stopCause, s.waitChecked
+	}
+	restartWait := s == nil && c.restartWaits[id]
 	c.mu.Unlock()
 	report := map[string]any{"processes": []any{}, "runs": []restRun{}, "still_running": []restRun{}}
 	reply := map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "availability": "available", "report": report}
@@ -346,16 +352,17 @@ func (c *ConversationController) restReport(w http.ResponseWriter, r *http.Reque
 	report["interrupted_turn"] = scan.turnCut
 	// The same conditions under which wake_linux.go will wake this rest:
 	// the person's stop, an old rest or branch, and a recent automatic wake
-	// are not woken. Only then does a cut-off wait stand for an automatic
-	// wake; otherwise the card must not promise one.
+	// are not woken. The promise is its own report fact, so `waited` keeps
+	// saying a wait was cut off even when no automatic wake will follow.
 	now := c.wakeNow()
 	c.mu.Lock()
 	wokeAt, autoWoke := c.autoWoke[id]
 	c.mu.Unlock()
-	wakeEligible := rest.cause != "person" &&
+	wakeEligible := stopCause != "person" && !waitChecked && rest.cause != "person" &&
 		now.Sub(rest.at) <= wakeHorizon &&
 		now.Sub(scan.activityAt) <= wakeHorizon &&
-		(!autoWoke || now.Sub(wokeAt) >= wakeCooldown)
+		(!autoWoke || now.Sub(wokeAt) >= wakeCooldown) &&
+		(s != nil || restartWait)
 	// The companion's waited set: the waking waits among the newest twenty
 	// cut-off processes nobody was told about.
 	var unreported []branchProcess
@@ -364,12 +371,13 @@ func (c *ConversationController) restReport(w http.ResponseWriter, r *http.Reque
 			unreported = append(unreported, p)
 		}
 	}
-	waited := map[string]bool{}
-	if wakeEligible {
-		for _, p := range unreported[max(0, len(unreported)-20):] {
-			if p.Wakes && !p.PersonStopped {
-				for _, run := range taskfleetWaitOperands(p.Command) {
-					waited[run] = true
+	waited, autoWaited := map[string]bool{}, map[string]bool{}
+	for _, p := range unreported[max(0, len(unreported)-20):] {
+		if p.Wakes {
+			for _, run := range taskfleetWaitOperands(p.Command) {
+				waited[run] = true
+				if !p.PersonStopped {
+					autoWaited[run] = true
 				}
 			}
 		}
@@ -400,8 +408,23 @@ func (c *ConversationController) restReport(w http.ResponseWriter, r *http.Reque
 		availability = "partial"
 	}
 	report["runs"], report["still_running"] = settled, working
+	report["wakes_itself"] = restWakesItself(wakeEligible, working, autoWaited)
 	reply["availability"] = availability
 	historyJSON(w, reply)
+}
+
+// restWakesItself says an automatic wake will come for at least one of the
+// still-running runs the agent was waiting for through an eligible wait.
+func restWakesItself(wakeEligible bool, working []restRun, autoWaited map[string]bool) bool {
+	if !wakeEligible || len(autoWaited) == 0 {
+		return false
+	}
+	for _, run := range working {
+		if run.Waited != nil && *run.Waited {
+			return true
+		}
+	}
+	return false
 }
 
 // restEnv tells the started Pi's companion which rest it wakes from, so the

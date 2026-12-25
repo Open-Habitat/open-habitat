@@ -22,7 +22,10 @@ function check(run, args, options) {
       try {
         const reply = JSON.parse(stdout);
         resolve(typeof reply?.message === 'string' && reply.message ? reply : undefined);
-      } catch { resolve(null); }
+      } catch {
+        console.error('open-habitat: site rule check returned unreadable output');
+        resolve(null);
+      }
     });
   });
 }

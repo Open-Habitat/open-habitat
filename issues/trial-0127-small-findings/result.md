@@ -30,7 +30,8 @@ Sorted the seven findings from the v0.1.27 trial.
   Simplified Chinese and Traditional Chinese. A resting conversation whose
   cut-off wait is a still-running worker now says it wakes when the work ends,
   both in the rest card and in the composer placeholder, in every shipped
-  language, and only when the wake rule really will wake it. Updated the
+  language, and only when the wake rule really will wake it (`wakes_itself` in
+  the rest report). Updated the
   existing `run-takeover.spec.ts` expectations for the singular line. Locale
   source records and the generated UI reference were updated.
 
@@ -70,10 +71,10 @@ Sorted the seven findings from the v0.1.27 trial.
   editor an absolute home path for the document. Why: workspace links must stay
   workspace-relative for the editor, while the read-only viewer's home paths
   keep their existing form.
-- **Automatic wake wording keyed on the report's `waited` flag.** Choice:
-  change the rest card and placeholder only when a still-running run was
-  waited for and the stop was not the person's, and have the rest report clear
-  `waited` where the wake rule does not hold (old rest/branch, person stop,
-  recent automatic wake). Alternative: always say the agent may wake on its
-  own. Why: only an eligible waited cut-off run brings an automatic wake;
-  otherwise the person's message is the wake.
+- **Automatic wake wording keyed on reports `wakes_itself`.** Choice: keep
+  `waited` as the cut-off wait fact and add `wakes_itself` to the rest report
+  under the wake rule (not after an old rest/branch, person stop, recent
+  automatic wake or a person-stopped wait). Alternative: always say the agent
+  may wake on its own. Why: only an eligible waited cut-off run brings an
+  automatic wake, and `waited` still selects fresh runs for the report and
+  says *odotus katkesi* on the card.

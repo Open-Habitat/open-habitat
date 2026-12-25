@@ -32,18 +32,21 @@ failure path is the only route to that sentence.
   person's Finnish preference, matching the rest of the site-rule messages.
 - `history_blocks_linux.go`, `history_linux.go`, `history_window_linux.go`:
   the extension's `oh-ai-rule` refusal is marked, and Pi's empty aborted reply
-  immediately after it is left out of both full and tail history reads.
+  after it (also across another extension's message and forward, tail and
+  content page boundaries) is left out. A stopped reply with visible content
+  is kept and content reads do not scan past their target.
 - `process_interrupted_linux.go` / `schedule_runs_linux.go`: the refusal
   message is the turn's answer in the branch scan, marked `replyRefused`, and
   the synthetic aborted reply after it does not clear it. The snapshot names
   it as `last_reply` so the conversation rises to the person's turn, while a
   scheduled run refused this way stays failed/interrupted rather than done.
-- `rest_linux.go`: the rest report marks a cut-off wait with `waited` only
-  when `wake_linux.go` will actually wake it (not after a person stop, an old
-  rest or branch, or a recent automatic wake).
+- `history.schema.json` / `rest_linux.go`: the rest report keeps `waited` as
+  the cut-off wait fact and adds `wakes_itself` for whether `wake_linux.go`
+  will actually wake it (not after a person stop, an old rest or branch, or a
+  recent automatic wake); a person-stopped process wait is not a wake.
 - `ai-rule-extension.mjs` logs the error's code, signal and killed flag on a
-  failed attempt, so the next occurrence leaves evidence without exposing the
-  command line or paths.
+  failed attempt, and logs unreadable output, so the next occurrence leaves
+  evidence without exposing the command line or paths.
 - Added `[Unreleased]` changelog entry.
 
 ## Proof
@@ -53,16 +56,18 @@ failure path is the only route to that sentence.
   in Finnish, and the real pinned Pi saves `oh-ai-rule` followed by an empty
   aborted reply. The new retry/Finnish test was run against the previous
   extension and failed (`not ok 2`).
-- New `TestAIRuleRefusalIsNotAPersonStop` in
+- `TestAIRuleRefusalIsNotAPersonStop` and
+  `TestAIRuleAbortFilterAcrossPagesAndStops` in
   `internal/daemon/ai_rule_history_linux_test.go` passed: a refusal followed
   by another extension's message and then the abort is projected without the
-  abort in whole, tail and forward reads; a person-stopped empty reply on its
-  own remains; `scanBranch` names the refusal as the reply with no cut turn or
-  error; and `runOutcome` reports a refused scheduled run as failed/interrupted.
-  I saw the earlier version fail before the projection/scan changes, and the
-  added forward/tail cases exercise the filter across page boundaries.
+  abort in whole, tail and forward reads; a person-stopped reply remains and a
+  later stopped reply is not swallowed; `scanBranch` names the refusal as the
+  reply with no cut turn or error; and `runOutcome` reports a refused scheduled
+  run as failed/interrupted. The added forward/tail/content cases cover page
+  boundaries.
 - `TestAIRuleExtensionCarriesThePersonsLanguage` checks the Finnish and
-  English generated extension.
+  English generated extension; `TestRestReportSeparatesACutWaitFromAnAutomaticWake`
+  checks the wake eligibility fact.
 - Focused Go daemon tests (`GOFLAGS=-run=...` through
   `scripts/test-focused.sh --area go --go-package ./internal/daemon`) and
   `scripts/test-focused.sh --area contracts` passed.
@@ -102,6 +107,7 @@ failure path is the only route to that sentence.
   failure state. Why: the person must see that their turn did not run and why,
   and the existing reply-attention flow does that without a new rail state.
 - **Automatic-wake report matches the wake rule.** Choice: the rest report
-  clears `waited` under the same conditions as `wake_linux.go`. Alternative:
-  soften the card text always. Why: the card should not promise a wake the
-  daemon will not perform, and the existing wake rules are the authority.
+  keeps `waited` and adds `wakes_itself` under the same conditions as
+  `wake_linux.go`. Alternative: clear `waited` or soften the card text always.
+  Why: `waited` also names a cut wait and keeps its run fresh for the report;
+  `wakes_itself` carries only the promise the card makes.
