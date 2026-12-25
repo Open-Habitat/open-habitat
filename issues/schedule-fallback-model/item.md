@@ -35,3 +35,7 @@ The maintainer chose direction 1, Ajastuksessa: the fallback is chosen for each 
 ### 2026-12-25T04:56:46Z · @conductor
 
 The fallback is set on each schedule so that it can follow one policy that the person has stated in their own words to their agents. Habitat has no setting for the policy. The agent's guidance and the documentation encourage the person to define it exactly when a subscription's allowance may run out.
+
+### 2026-12-25T04:57:02Z · @conductor
+
+The policy also covers subscriptions that bill extra use past the allowance: there the provider refuses nothing and the fallback never starts. The person decides whether scheduled runs may use it, and turns it off or caps it at the provider if not.
