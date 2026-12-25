@@ -2,7 +2,7 @@
 created: 2026-12-25
 updated: 2026-12-25
 type: bug
-status: open
+status: testing
 priority: high
 provenance: other
 provenance_detail: Observed while running focused browser specs in this run
