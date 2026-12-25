@@ -33,6 +33,7 @@ test('the opening names stopped processes with command and directory as informat
   assert.doesNotMatch(handoffOpeningMessage({ ...offer, worker_run_ids: [] }).content, /stopped before this conversation/);
   const source = handoffStoppedMessage({ handoff_id: offer.handoff_id, stopped_processes: stopped });
   assert.equal(source.customType, 'oh-handoff-process-stop');
+  assert.equal(source.display, false, 'the handoff card speaks to the person; the record is for the agent');
   assert.match(source.content, /preview/);
   assert.match(source.content, /npm run dev/);
   assert.match(source.content, /\/home\/example\/src\/project/);

@@ -117,7 +117,7 @@ if os.path.exists(os.path.join(home,"background")):
                 continue
             if q.get("op")=="handoff_process_stopped":
                 open(os.path.join(home,"handoff-stopped-source.log"),"a").write(json.dumps(q)+"\n")
-                append(dict(type="custom_message",customType="oh-handoff-process-stop",display=True,
+                append(dict(type="custom_message",customType="oh-handoff-process-stop",display=False,
                     content="[Open Habitat] Synthetic source stop notice",details=dict(schema_version=1,handoff_id=q["handoff_id"],processes=q.get("stopped_processes",[]))))
                 conn.sendall((json.dumps(dict(ok=True,data=dict(written=True,told=True)))+"\n").encode()); conn.close()
                 continue

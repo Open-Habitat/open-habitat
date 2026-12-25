@@ -675,8 +675,10 @@ export function handoffOpeningMessage({ handoff_id, prompt, worker_run_ids, stop
 const handoffStoppedKey = stopped => createHash('sha256').update(JSON.stringify(stopped)).digest('hex').slice(0, 24);
 export function handoffStoppedMessage({ handoff_id, stopped_processes }) {
   const lines = stopped_processes.map(p => `- ${JSON.stringify(p.name)}: ${p.command ? JSON.stringify(p.command) : '(command unavailable)'}${p.directory ? ` in ${JSON.stringify(p.directory)}` : ''}`);
+  // The person already sees what stopped in the handoff card; this record is
+  // for the agent's next turn, so it is kept out of the visible history.
   return {
-    customType: 'oh-handoff-process-stop', display: true,
+    customType: 'oh-handoff-process-stop', display: false,
     content: '[Open Habitat] These background processes were stopped for the handoff and are no longer running. Habitat will not start them again:\n' + lines.join('\n') + '\nThe successor opening names them as stopped; if you continue here, restart what you still need.',
     details: { schema_version: 1, handoff_id, stop_key: handoffStoppedKey(stopped_processes), processes: stopped_processes },
   };

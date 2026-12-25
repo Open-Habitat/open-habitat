@@ -154,9 +154,9 @@ func (b *fakeBridge) handle(conn net.Conn) {
 				lines = append(lines, fmt.Sprintf("- %q: %q in %q", p.Name, p.Command, p.Directory))
 				items = append(items, map[string]any{"name": p.Name, "command": p.Command, "directory": p.Directory})
 			}
-			b.custom("[Open Habitat] These background processes were stopped for the handoff and are no longer running. Habitat will not start them again:\n"+strings.Join(lines, "\n"), map[string]any{
+			b.customDisplay("[Open Habitat] These background processes were stopped for the handoff and are no longer running. Habitat will not start them again:\n"+strings.Join(lines, "\n"), map[string]any{
 				"customType": "oh-handoff-process-stop", "handoff_id": q.Handoff, "processes": items,
-			})
+			}, false)
 		}
 		data = map[string]any{"written": true, "told": true}
 	case "shutdown":
@@ -311,8 +311,12 @@ func bridgeText(v map[string]any, key string) string {
 }
 
 func (b *fakeBridge) custom(content any, details map[string]any) string {
+	return b.customDisplay(content, details, true)
+}
+
+func (b *fakeBridge) customDisplay(content any, details map[string]any, display bool) string {
 	details["schema_version"] = 1
-	entry := map[string]any{"type": "custom_message", "customType": details["customType"], "display": true, "content": content, "details": stripType(details)}
+	entry := map[string]any{"type": "custom_message", "customType": details["customType"], "display": display, "content": content, "details": stripType(details)}
 	b.s.append(entry)
 	return bridgeText(entry, "id")
 }

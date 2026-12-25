@@ -859,7 +859,10 @@ for (const width of [1440, 390]) {
         const sourceHistory = await (
           await page.request.get(`/api/v1/agents/${source}/history`)
         ).text();
-        expect(sourceHistory).toContain("stopped for the handoff");
+        // The stopped list is in the handoff card; the agent-only record adds
+        // no English extension card to the person's history.
+        expect(sourceHistory).not.toContain("stopped for the handoff");
+        expect(sourceHistory).not.toContain("Extension message");
         await shot(page, `handoff-after-${width}-${lang}`);
       });
 
@@ -901,7 +904,8 @@ for (const width of [1440, 390]) {
           const history = await (
             await page.request.get(`/api/v1/agents/${source}/history`)
           ).text();
-          expect(history).toContain("stopped for the handoff");
+          expect(history).not.toContain("stopped for the handoff");
+          expect(history).not.toContain("Extension message");
           await shot(page, `handoff-failed-${width}-${lang}`);
         } finally {
           await page.request.get("/fixture/handoff-refuse?on=0");
