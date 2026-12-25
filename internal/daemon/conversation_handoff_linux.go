@@ -1061,8 +1061,19 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 	out := stopProcessesForArchive(context.Background(), s.rpc, stopProcesses, true)
 	unclaimStopped := func() bool {
 		rollbackCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-		defer cancel()
-		return c.unclaimHandoff(rollbackCtx, link)
+		unclaimed := c.unclaimHandoffWaiting(rollbackCtx, link)
+		cancel()
+		if unclaimed {
+			return true
+		}
+		// Nothing was dispatched, so a late rollback is always safe: the link
+		// match below protects a claim that changed meanwhile.
+		go func() {
+			retry, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+			defer cancel()
+			c.unclaimHandoffWaiting(retry, link)
+		}()
+		return false
 	}
 	switch out.kind {
 	case "refused":
@@ -1107,6 +1118,28 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 	stopped := out.stopped
 	if len(stopped) > 0 {
 		c.tellSourceStopped(s, key, stopped)
+	}
+	// A native turn can still start while processes stop, even though sends
+	// are fenced by the claim. Do not open a successor for a source that has
+	// moved on; the stoppage is reported with the refusal.
+	c.mu.Lock()
+	stale := !offer.current(s) || !handoffIdle(s)
+	c.mu.Unlock()
+	if stale {
+		unclaimed := unclaimStopped()
+		if s.rpc != nil {
+			s.rpc.releaseArchive()
+		}
+		unlockPreferences()
+		locked = false
+		if !unclaimed {
+			writeSnapshotProblem(w, 409, "handoff_start_failed", "The continuation did not start; the conversation was not archived.", handoffErrorDetails(stopped))
+			return
+		}
+		writeSnapshotProblem(w, 409, "handoff_stale", "The handoff could not be started; the conversation was not archived.", handoffErrorDetails(stopped))
+		return
+	}
+	if len(stopped) > 0 {
 		withStopped := link
 		withStopped.StoppedProcesses = stopped
 		if c.recordHandoffStopped(ctx, withStopped) {
@@ -1125,7 +1158,7 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 	if err == nil && !outcome.Delivered {
 		// An explicit refusal occurred before the companion submitted a turn.
 		// Retire the claim only if the write succeeds; otherwise never replay.
-		if unclaimStopped() {
+		if c.unclaimHandoff(ctx, link) {
 			sent = false
 			if s.rpc != nil {
 				s.rpc.releaseArchive()
@@ -1542,6 +1575,21 @@ func (c *ConversationController) unclaimHandoff(ctx context.Context, link handof
 		return false
 	}
 	defer cloneWriter.Unlock()
+	return c.unclaimHandoffUnderWriter(link)
+}
+
+// unclaimHandoffWaiting queues for the writer for the whole context instead
+// of the brief person-click wait, for rolling back a claim that was never
+// dispatched with no click left to retry.
+func (c *ConversationController) unclaimHandoffWaiting(ctx context.Context, link handoffLink) bool {
+	if cloneWriter.wait(ctx, "handoff_busy") != "" {
+		return false
+	}
+	defer cloneWriter.Unlock()
+	return c.unclaimHandoffUnderWriter(link)
+}
+
+func (c *ConversationController) unclaimHandoffUnderWriter(link handoffLink) bool {
 	visibilityWriter.Lock()
 	defer visibilityWriter.Unlock()
 	state, err := loadVisibility(c.home)
