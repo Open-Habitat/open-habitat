@@ -327,11 +327,13 @@ If it’s useful to you, give it a star on GitHub. For new versions, choose **Wa
   check them: open
   [简体中文](https://open-habitat.ai/translate/zh-CN.html),
   [繁體中文](https://open-habitat.ai/translate/zh-TW.html) or
-  [日本語](https://open-habitat.ai/translate/ja.html). The first parts matter
-  most, and ten minutes help.<br/>
-  <span lang="zh-CN">中文界面由AI起草，仍是Beta，欢迎母语读者[帮忙检查](https://open-habitat.ai/translate/zh-CN.html)：前面的部分最重要，花十分钟就很有帮助。</span><br/>
-  <span lang="zh-TW">中文介面由AI起草，仍是Beta，歡迎母語讀者[幫忙檢查](https://open-habitat.ai/translate/zh-TW.html)：前面的部分最重要，花十分鐘就很有幫助。</span><br/>
-  <span lang="ja">日本語の翻訳はAIが下書きしたもので、現在はBetaと表示しています。日本語を母語とする方の[確認](https://open-habitat.ai/translate/ja.html)を歓迎します。最初のほうが最も重要で、10分だけでも助かります。</span>
+  [日本語](https://open-habitat.ai/translate/ja.html). The page sends your
+  corrections by email to <jari.mustonen@iki.fi>; no account is needed, and
+  nothing you write is posted publicly. The first parts matter most, and ten
+  minutes help.<br/>
+  <span lang="zh-CN">中文界面由AI起草，仍是Beta，欢迎母语读者[帮忙检查](https://open-habitat.ai/translate/zh-CN.html)：页面会通过邮件把修改发到 jari.mustonen@iki.fi，不需要账号，内容也不会公开。前面的部分最重要，花十分钟就很有帮助。</span><br/>
+  <span lang="zh-TW">中文介面由AI起草，仍是Beta，歡迎母語讀者[幫忙檢查](https://open-habitat.ai/translate/zh-TW.html)：頁面會透過電子郵件把修改寄到 jari.mustonen@iki.fi，不需要帳號，內容也不會公開。前面的部分最重要，花十分鐘就很有幫助。</span><br/>
+  <span lang="ja">日本語の翻訳はAIが下書きしたもので、現在はBetaと表示しています。日本語を母語とする方の[確認](https://open-habitat.ai/translate/ja.html)を歓迎します。ページから jari.mustonen@iki.fi 宛てにメールで修正案を送れます。アカウントは不要で、内容が公開されることもありません。最初のほうが最も重要で、10分だけでも助かります。</span>
 - **Vulnerabilities:** GitHub's
   [private vulnerability reporting](https://github.com/Open-Habitat/open-habitat/security/advisories/new),
   never a public issue. [SECURITY.md](SECURITY.md) says what counts.

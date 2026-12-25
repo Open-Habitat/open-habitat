@@ -202,9 +202,17 @@ release has yet gets no page, and the script says so. Publishing the website
 after a release is what refreshes them (`OSS-RELEASE.md`).
 
 They keep the site's promises: one file each, nothing loaded or sent, no
-cookies. Corrections stay in the reader's own browser storage until they copy
-them. They carry `noindex`, because thousands of loose interface sentences
-are no use in a search result.
+cookies. Corrections stay in the reader's own browser storage until they send
+them by email or copy them. The address `jari.mustonen@iki.fi` is shown as
+text, and **Send by email** copies the corrections and opens a `mailto:`
+message whose subject names the language and release. When the whole encoded
+link would reach 1,900 characters, the body carries the release line and asks
+the reader to paste the text that is on the clipboard; the clipboard gets the
+full text either way. They carry `noindex`, because thousands of loose
+interface sentences are no use in a search result. `node
+scripts/check-translation-pages.mjs <pages-dir> <shots-dir> zh-CN zh-TW ja`
+checks a generated set in Chromium and WebKit at 390 px, including the mail
+link, clipboard, reload and phone width.
 
 ## Share image
 

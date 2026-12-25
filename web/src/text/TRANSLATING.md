@@ -96,9 +96,10 @@ website's pages <https://open-habitat.ai/translate/zh-CN.html>,
 <https://open-habitat.ai/translate/ja.html>. The README and `CONTRIBUTING.md`
 ask for readers of each Beta language. Wherever we ask, we say that
 AI drafted the translation and that it is marked Beta, that the first parts
-matter most and that ten minutes help. Corrections come back through the
-GitHub issue form "Review a translation", with the reader's language and
-region, because a word that is right in Taiwan may be wrong in Hong Kong.
+matter most and that ten minutes help. Corrections come back by email to
+<jari.mustonen@iki.fi>, with the reader's language and region, because a word
+that is right in Taiwan may be wrong in Hong Kong. A reader needs no account,
+and the corrections do not become public.
 
 **简体中文：** 这份译文由AI起草，目前标为Beta，欢迎母语读者帮忙检查。前面的部分最重要，花十分钟就很有帮助。
 
@@ -120,10 +121,14 @@ and deletions, then the rest. Each row has the place in the interface, the
 English, the translation and an empty field. A message that takes values is
 shown with made-up ones, once for each wording it can produce. Corrections
 stay in the reviewer's browser until **Copy corrections** puts them on the
-clipboard with their message keys, for the form or an ordinary message.
-Apply each one under its key, look for the same mistake elsewhere, and write
-the rule in `GLOSSARY.md` if there is one. The page is output, so it is not
-committed.
+clipboard with their message keys. **Send by email** copies the same text and
+opens a message to the address shown on the page, with a subject naming the
+language and release. A mail link carries the corrections only while the
+whole link stays under 1,900 characters, because mail programs cut longer
+ones; otherwise its body has the release line and asks the reader to paste
+the text that is already on the clipboard. Apply each of your corrections
+under its key, look for the same mistake elsewhere, and write the rule in
+`GLOSSARY.md` if there is one. The page is output, so it is not committed.
 
 `scripts/native-review-places.mjs` holds the reading order and the name of
 each module's place. A new module works without an entry but lands last under

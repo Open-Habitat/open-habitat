@@ -20,6 +20,10 @@ it carries. To upgrade, deliver the successor release and change only
 - **A worker chain as one row.** A Taskfleet worker that hands its work to a successor (`handed-over`) and that successor are shown as one worker row saying which worker is on the job; opened, it lists the earlier workers and the message each left before the active worker's transcript. A handed-over worker without a successor reads as waiting for one, and a chain's state, waits and open question come from its active worker. Continuing a conversation moves the whole chain, `open-habitat agent run update` takes it too, and archiving names a handed-over worker without a successor as unfinished work whose branch stays. Needs a Taskfleet that supports continuation.
 - Archiving a conversation with background processes now names each running process and asks before stopping it; agreeing stops exactly those instances, then the agent, and only then archives. The archive notice says what stopped and that restoring the conversation does not start them again. `open-habitat agent conversation update --archived true --stop-process ID:TOKEN` follows the same rule.
 
+### Changed
+
+- Translation review pages send corrections by email to `jari.mustonen@iki.fi` instead of a public GitHub form. **Send by email** copies the corrections and opens a message with a subject naming the language and release; when a long set does not fit the mail link, the message asks the reader to paste them from the clipboard, which has the full text either way.
+
 ### Fixed
 
 - Archiving a conversation leaves a named helper that is waiting between rounds untouched, so it returns with Restore. A helper in the middle of a round is named in the confirmation, and agreeing interrupts that round with Taskfleet while keeping the helper, its session, its worktree and uncommitted changes; the notice says the round stopped. One-off workers are still stopped as before.
