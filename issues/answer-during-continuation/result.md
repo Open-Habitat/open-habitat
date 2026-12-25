@@ -46,6 +46,7 @@
 - **Verifier (Claude Opus 5.6), call `6e54d955e5ed4c6f975070551f4efaf5`** checked those fixes and found four gaps, all fixed: the new card response guard wrongly ignored a response when a poll hid the same offer behind `undefined` (now only a different defined offer supersedes it, with a test for a pending start across a hidden poll); a successor exit deleted a late link even when recovery was temporarily declined (now it tries recovery first and keeps the entry); answers could be parked after the successor had already died (now parking refuses a dead successor and falls back to the source); and repeating a parked late answer was routed to the old agent (now late pending answers answer repeats as pending or refuse a duplicate key).
 - **Final finder (Claude Fable 5.2), call `b51588404743477bbd4d7c3da0a866cb`** found no must-fix and two should-fix candidates, both fixed: a failed stop-rollback attempt now retries the link removal in the background with a 10-minute cap (the dispatch-refusal path still keeps its deliberate claim on failure); and the source is rechecked for a native turn after the stop before the opening is dispatched, rolling back and reporting `handoff_stale` if the source moved on.
 - Two review invocations were cancelled by the caller before completing and contributed no findings; they are recorded as failed calls in the model-performance receipt.
+- Corpus receipt: `2026-12-25-llm-review-answer-during-continuation`.
 
 ## Checks not passed here
 
