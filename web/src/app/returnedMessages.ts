@@ -185,7 +185,13 @@ export function useReturnedMessages({
         // A kept or outbox message given back to the field brings the same
         // returned words back; reattach to them.
         if (rec.items.every((item) => now.includes(item.text)))
-          save({ ...rec, detached: false, draft: now, replaced: false });
+          save({
+            ...rec,
+            detached: false,
+            draft: now,
+            replaced: false,
+            ...(now !== rec.draft ? { edited: true } : {}),
+          });
         return;
       }
       if (now === rec.draft) return;
@@ -315,18 +321,35 @@ export function useReturnedMessages({
       const now = latest.current.draftNow();
       if (text !== undefined && now !== text) return;
       if (rec.items.every((item) => now.includes(item.text)))
-        save({ ...rec, detached: false, draft: now, replaced: false });
+        save({
+          ...rec,
+          detached: false,
+          draft: now,
+          replaced: false,
+          ...(now !== rec.draft ? { edited: true } : {}),
+        });
     },
     [save],
   );
   /** A kept or outbox message the person removed without sending takes the
    * daemon's hidden copies with it. */
-  const discardDetached = useCallback(() => {
-    const rec = recordRef.current;
-    if (!rec?.detached) return;
-    save(undefined);
-    void discardItems(rec.items);
-  }, [save, discardItems]);
+  const discardDetached = useCallback(
+    (replaces?: string[]) => {
+      const rec = recordRef.current;
+      if (!rec?.detached) return;
+      if (replaces) {
+        const mine = new Set(rec.items.map((item) => item.message_id));
+        if (
+          replaces.length !== mine.size ||
+          !replaces.every((id) => mine.has(id))
+        )
+          return;
+      }
+      save(undefined);
+      void discardItems(rec.items);
+    },
+    [save, discardItems],
+  );
   const active = state.key === key ? state.rec : recordRef.current;
   const hidden = new Set((active?.items ?? []).map((item) => item.message_id));
   return {

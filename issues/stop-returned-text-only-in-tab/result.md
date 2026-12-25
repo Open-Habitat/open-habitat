@@ -109,7 +109,9 @@ replaced. Detached records now refuse to hand out IDs again unless the text
 still contains their words, a second restore leaves a detached owner's copies
 alone, declined sends reattach their record, and reattaching clears the
 replaced mark so a later other-tab send retracts an untouched field. A fourth
-Claude check read the final amended diff.
+Claude check found no material finding; its two minor hardening notes (an
+edited field on reattach, and matching outbox cancel IDs to the detached
+record) were also closed.
 
 ## Limits
 

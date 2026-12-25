@@ -4898,7 +4898,8 @@ function BrowserConversationContent({
                                     id,
                                     o.command_id,
                                   );
-                                  if (gone?.replaces?.length) discardDetached();
+                                  if (gone?.replaces?.length)
+                                    discardDetached(gone.replaces);
                                 }}
                               />
                             ),
