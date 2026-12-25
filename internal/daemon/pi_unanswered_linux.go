@@ -139,9 +139,7 @@ func (c *ConversationController) reconcileClear(s *conversation, frame json.RawM
 		s.clearReturn = noteClear(s, append(append([]string{}, reply.Data.Steering...), reply.Data.FollowUp...), s.clearStop)
 		c.mu.Unlock()
 	}
-	select {
-	case s.rpc.frames <- frame:
-	default:
+	if !s.rpc.sendFrame(frame) {
 		// As the reader does: a dropped response must not read as success.
 		s.rpc.overflow.Store(true)
 		s.rpc.endInput("a clear_queue reply Habitat could not hand on")

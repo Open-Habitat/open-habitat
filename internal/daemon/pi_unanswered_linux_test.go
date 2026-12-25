@@ -16,6 +16,29 @@ import (
 // list when it starts in the conversation, and one the loop has already pulled
 // for its next turn is still listed, so a clear reports it and Pi delivers it
 // anyway. Steers starting with "!" drive the script and are never queued.
+// A clear reply still queued for the event drain after Pi's output ended must
+// not be sent to a closed correlated-response channel: that panics the daemon.
+func TestClearReplyAfterPiOutputClosedDoesNotPanic(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	p := &piRPC{frames: make(chan json.RawMessage, 8), in: w}
+	p.closeFrames()
+	s := &conversation{id: ownershipTestID, rpc: p}
+	c := &ConversationController{sessions: map[string]*conversation{s.id: s}}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			t.Fatalf("reconcileClear panicked after Pi output closed: %v", recovered)
+		}
+	}()
+	c.reconcileClear(s, json.RawMessage(`{"type":"response","command":"clear_queue","success":true,"data":{"steering":[],"followUp":[]}}`))
+	if !p.overflow.Load() || p.inputEndCause() == "" {
+		t.Fatalf("dropped clear reply was not reported uncertain: overflow=%v cause=%q", p.overflow.Load(), p.inputEndCause())
+	}
+}
+
 func TestStopClearReturnsDeliveredUnansweredOnce(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("requires nonroot")

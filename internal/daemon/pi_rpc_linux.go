@@ -109,6 +109,8 @@ type piRPC struct {
 	receiptWaitMu                                sync.Mutex    // never held across a pipe write
 	receiptWait                                  *piReceiptWait
 	frames                                       chan json.RawMessage // correlated responses only
+	framesMu                                     sync.RWMutex         // guards frames close against late replies
+	framesClosed                                 bool
 	events                                       chan json.RawMessage // bounded native events, consumed separately
 	overflow                                     atomic.Bool          // an event was lost: never report acceptance as certain
 	done                                         chan struct{}        // reader done, NOT process exit proof
@@ -472,11 +474,38 @@ func promptRequestTimeout(images []piAttachmentImage) time.Duration {
 	return min(15*time.Second+time.Duration(scale*scale*float64(time.Second)), maxPiRequestTimeout)
 }
 
+// closeFrames ends the correlated response channel exactly once, without racing
+// a response the event drain still holds after the native output has ended.
+func (p *piRPC) closeFrames() {
+	p.framesMu.Lock()
+	defer p.framesMu.Unlock()
+	if !p.framesClosed {
+		p.framesClosed = true
+		close(p.frames)
+	}
+}
+
+// sendFrame queues a correlated response, or reports that the channel can no
+// longer accept it. Caller must not send once the reader has ended.
+func (p *piRPC) sendFrame(frame json.RawMessage) bool {
+	p.framesMu.RLock()
+	defer p.framesMu.RUnlock()
+	if p.framesClosed {
+		return false
+	}
+	select {
+	case p.frames <- frame:
+		return true
+	default:
+		return false
+	}
+}
+
 // read never waits for inherited stdout EOF to reap Pi. Closing the read FD
 // breaks a blocked read even when a detached native tool retained its writer.
 func (p *piRPC) read() {
 	defer close(p.done)
-	defer close(p.frames)
+	defer p.closeFrames()
 	defer close(p.events)
 	reader := bufio.NewReaderSize(p.out, 64<<10)
 	for {
