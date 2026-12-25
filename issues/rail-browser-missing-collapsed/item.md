@@ -2,13 +2,15 @@
 created: 2026-12-25
 updated: 2026-12-25
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: found while preparing a prototype round
 source_ref: taskfleet:01map0hx7ka8j3khs91wn7e0f8/rail-button
 originating_run: 01map0hx7ka8j3khs91wn7e0f8
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Desktop rail: the server browser has no icon when collapsed and no button fill when expanded

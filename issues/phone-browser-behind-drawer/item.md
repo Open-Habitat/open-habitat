@@ -2,13 +2,15 @@
 created: 2026-12-25
 updated: 2026-12-25
 type: bug
-status: untriaged
+status: open
 priority: high
 provenance: other
 provenance_detail: found while preparing a prototype round
 source_ref: taskfleet:01map0hx7ka8j3khs91wn7e0f8/phone-drawer
 originating_run: 01map0hx7ka8j3khs91wn7e0f8
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Phone: the server browser opens behind the navigation drawer
