@@ -184,13 +184,17 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 	}
 	if e.Type == "custom_message" || e.Type == "compaction" || e.Type == "branch_summary" {
 		var top struct {
-			Display bool            `json:"display"`
-			Content json.RawMessage `json:"content"`
-			Summary string          `json:"summary"`
+			CustomType string          `json:"customType"`
+			Display    bool            `json:"display"`
+			Content    json.RawMessage `json:"content"`
+			Summary    string          `json:"summary"`
 		}
 		if json.Unmarshal(e.Raw, &top) != nil || e.Type == "custom_message" && !top.Display {
 			out.Kind, out.full = "", ""
 			return
+		}
+		if e.Type == "custom_message" && top.CustomType == "oh-ai-rule" {
+			out.aiRule = true
 		}
 		content := top.Content
 		if e.Type != "custom_message" {
@@ -229,6 +233,7 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 	}
 	var m struct {
 		Role         string          `json:"role"`
+		CustomType   string          `json:"customType"`
 		Content      json.RawMessage `json:"content"`
 		ToolCallID   string          `json:"toolCallId"`
 		ToolName     string          `json:"toolName"`
@@ -242,6 +247,9 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 	}
 	if json.Unmarshal(e.Message, &m) != nil {
 		return
+	}
+	if m.Role == "custom" && m.CustomType == "oh-ai-rule" {
+		out.aiRule = true
 	}
 	if m.Role == "system" {
 		// Pi 1.3.0 persists structured prompt sections as internal system
@@ -304,6 +312,7 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 		if len(m.StopReason) <= 40 {
 			out.StopReason = piStopReason(m.StopReason, m.ErrorMessage)
 		}
+		out.aiRuleAbort = out.StopReason == "aborted"
 		if out.StopReason == "error" && piConversationProvider(m.Provider) && modelAuthFailure(m.ErrorMessage) {
 			out.RefusedBy = m.Provider
 		}

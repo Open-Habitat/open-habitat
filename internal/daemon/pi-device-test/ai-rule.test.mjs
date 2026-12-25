@@ -10,6 +10,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { fileURLToPath } from 'node:url';
 import { routeRule } from '../ai-rule-extension.mjs';
 
@@ -27,6 +28,30 @@ test('a check that cannot run, or answers nonsense, refuses the run', async () =
   assert.equal((await routeRule(model, run(null, '{"message":"Paused."}'))).message, 'Paused.');
   assert.ok((await routeRule(model, run(new Error('ENOENT'), ''))).message);
   assert.ok((await routeRule(model, run(null, 'not json'))).message);
+});
+
+test('a single failed check is retried, and a Finnish person reads the refusal in Finnish', async () => {
+  const model = { provider: 'openai', id: 'example' };
+  let calls = 0;
+  const flaky = (_file, _args, _options, done) => {
+    calls++;
+    if (calls === 1) return done(new Error('EAGAIN'), '');
+    done(null, '{}');
+  };
+  assert.equal(await routeRule(model, flaky), undefined);
+  assert.equal(calls, 2, 'the failed check was tried again before refusing');
+  const source = (await readFile(resolve(here, '../ai-rule-extension.mjs'), 'utf8'))
+    .replace("'/* language */'", "'fi'");
+  const dir = await mkdtemp(join(tmpdir(), 'oh-air-fi-'));
+  try {
+    const file = join(dir, 'ai-rule-extension.mjs');
+    await writeFile(file, source);
+    const { routeRule: fiRule } = await import(pathToFileURL(file).href);
+    const fail = (_file, _args, _options, done) => done(new Error('EAGAIN'), '');
+    assert.match((await fiRule(model, fail)).message, /ei voinut tarkistaa sivuston sääntöjä/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test('a paused run asks no model, says why, and a started one finishes', async t => {

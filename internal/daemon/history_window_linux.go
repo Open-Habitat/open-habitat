@@ -412,6 +412,7 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 	for i, j := 0, len(result.entries)-1; i < j; i, j = i+1, j-1 {
 		result.entries[i], result.entries[j] = result.entries[j], result.entries[i]
 	}
+	result.entries = dropAIRuleAborts(result.entries)
 	return result
 }
 

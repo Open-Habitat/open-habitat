@@ -208,6 +208,8 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		catchUp      bool // Habitat's catch-up, which opens a woken run
 		message      bool // a conversation message, which ends (or not) a turn
 		open         bool // that message leaves its turn unfinished
+		ruleReply    bool // the rule extension's refusal message
+		aborted      bool // an assistant reply Pi saved as aborted
 		person       bool // that message is the person's (role user)
 		failed       bool // that message is a reply the provider failed
 		failure      *scheduleFailureFact
@@ -275,6 +277,12 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		if e.Type == "custom_message" && e.CustomType == participantMessageType {
 			f.message, f.open, f.person = true, true, true
 		}
+		if e.Type == "custom_message" && e.CustomType == "oh-ai-rule" && e.Display ||
+			e.Type == "message" && e.Message != nil && e.Message.Role == "custom" && e.Message.CustomType == "oh-ai-rule" && e.Message.Display {
+			// Habitat's rule refusal is what the person reads as this turn's
+			// answer; the empty aborted reply Pi appends for it is not.
+			f.message, f.open, f.ruleReply, f.answer = true, false, true, true
+		}
 		customType, details := e.CustomType, e.Details
 		if e.Type == "message" && e.Message != nil {
 			customType, details = e.Message.CustomType, e.Message.Details
@@ -312,6 +320,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 				// person's abort, not a failure.
 				stop := piStopReason(e.Message.StopReason, e.Message.ErrorMessage)
 				f.failed = stop == "error"
+				f.aborted = stop == "aborted"
 				f.halted = stop == "error" || stop == "aborted"
 				f.answer = !f.open && stop != "error" && stop != "aborted"
 				if messageProduced(e.Message.Content, e.Message.ErrorMessage, stop == "error" || stop == "aborted") {
@@ -460,6 +469,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 	var firstInputAt int64
 	initialTurnClosed := false
 	personInputs := 0
+	afterRule := false
 	for _, f := range facts {
 		if !active[f.id] {
 			continue
@@ -527,7 +537,15 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		if f.works {
 			scan.works[f.provider] = max(scan.works[f.provider], f.at)
 		}
-		if f.message {
+		if f.ruleReply {
+			afterRule = true
+		}
+		if f.message && afterRule && f.aborted && !f.ruleReply {
+			// Pi's empty aborted reply to the rule extension's refusal; the
+			// refusal above already ended the turn.
+			afterRule = false
+		} else if f.message {
+			afterRule = false
 			if f.person && !scan.turnCut {
 				scan.turnAt = f.at
 			}
@@ -556,6 +574,9 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 			scan.reply, scan.replyAt = "", 0
 			if f.answer {
 				scan.reply, scan.replyAt = f.id, f.at
+			}
+			if f.ruleReply {
+				afterRule = true
 			}
 		}
 		for _, key := range f.runs {

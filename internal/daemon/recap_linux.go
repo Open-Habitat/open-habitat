@@ -92,7 +92,7 @@ func (c *ConversationController) piArgs() ([]string, error) {
 			if err != nil {
 				return nil, err
 			}
-			rule, err := installAIRuleExtension(filepath.Dir(c.recapPath))
+			rule, err := installAIRuleExtension(filepath.Dir(c.recapPath), c.home)
 			if err != nil {
 				return nil, err
 			}
@@ -147,7 +147,7 @@ func (c *ConversationController) piArgs() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	rule, err := installAIRuleExtension(dir)
+	rule, err := installAIRuleExtension(dir, c.home)
 	if err != nil {
 		return nil, err
 	}

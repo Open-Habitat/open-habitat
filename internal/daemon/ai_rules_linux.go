@@ -529,22 +529,32 @@ var aiRuleExtension []byte
 // operatorRuleExtension is the same check for a multiplayer conversation.
 const operatorRuleExtension = "ai-rule-operator-extension.mjs"
 
-func aiRuleExtensionFor(host, key string) []byte {
-	return bytes.Replace(bytes.Replace(aiRuleExtension, []byte("/* host binary */"), []byte(host), 1), []byte("/* key owner */"), []byte(key), 1)
+func aiRuleExtensionFor(host, key string, finnish bool) []byte {
+	language := "en"
+	if finnish {
+		language = "fi"
+	}
+	out := bytes.Replace(aiRuleExtension, []byte("/* host binary */"), []byte(host), 1)
+	out = bytes.Replace(out, []byte("/* key owner */"), []byte(key), 1)
+	return bytes.Replace(out, []byte("/* language */"), []byte(language), 1)
 }
 
 const installedHost = "/opt/open-habitat/current/open-habitat"
 
 // installAIRuleExtension adds the check to the managed Pi of an installed
 // daemon. A development daemon has no root-owned host binary to ask.
-func installAIRuleExtension(dir string) ([]string, error) {
+func installAIRuleExtension(dir, home string) ([]string, error) {
 	executable, err := os.Executable()
 	if err != nil || !strings.HasPrefix(executable, "/opt/open-habitat/") {
 		return nil, nil
 	}
+	finnish := false
+	if p, err := readPreferences(home); err == nil {
+		finnish = p.Language == "fi"
+	}
 	path := filepath.Join(dir, "ai-rule-extension.mjs")
-	if err := os.WriteFile(filepath.Join(dir, operatorRuleExtension), aiRuleExtensionFor(installedHost, "operator"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, operatorRuleExtension), aiRuleExtensionFor(installedHost, "operator", finnish), 0600); err != nil {
 		return nil, err
 	}
-	return []string{"--extension", path}, os.WriteFile(path, aiRuleExtensionFor(installedHost, "person"), 0600)
+	return []string{"--extension", path}, os.WriteFile(path, aiRuleExtensionFor(installedHost, "person", finnish), 0600)
 }

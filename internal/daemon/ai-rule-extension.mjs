@@ -7,20 +7,35 @@ import { execFile } from 'node:child_process';
 const host = '/* host binary */';
 // "operator" in a multiplayer conversation, which runs on the installation's key.
 const key = '/* key owner */';
-const unread = 'Habitat could not check this site’s rules, so this turn was not run. Ask your administrator.';
+const language = '/* language */';
+const unread = language === 'fi'
+  ? 'Habitat ei voinut tarkistaa sivuston sääntöjä, joten tätä vuoroa ei ajettu. Pyydä apua ylläpitäjältä.'
+  : 'Habitat could not check this site’s rules, so this turn was not run. Ask your administrator.';
 
-export function routeRule(model, run = execFile) {
+function check(run, args, options) {
   return new Promise(resolve => {
-    run(host, ['pi-turn-rule', key, model.provider, model.id], {
-      cwd: '/', env: { HOME: process.env.HOME ?? '' }, encoding: 'utf8', timeout: 20000, maxBuffer: 16 * 1024,
-    }, (error, stdout) => {
-      if (error) return resolve({ message: unread });
+    run(host, args, options, (error, stdout) => {
+      if (error) return resolve(null);
       try {
         const reply = JSON.parse(stdout);
         resolve(typeof reply?.message === 'string' && reply.message ? reply : undefined);
-      } catch { resolve({ message: unread }); }
+      } catch { resolve(null); }
     });
   });
+}
+
+export async function routeRule(model, run = execFile) {
+  const args = ['pi-turn-rule', key, model.provider, model.id];
+  const options = {
+    cwd: '/', env: { HOME: process.env.HOME ?? '' }, encoding: 'utf8', timeout: 20000, maxBuffer: 16 * 1024,
+  };
+  // A loaded machine can fail one spawn or answer; a second attempt needs no
+  // model and costs nothing before a person is told their turn did not run.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const result = await check(run, args, options);
+    if (result !== null) return result;
+  }
+  return { message: unread };
 }
 
 export default function install(pi, rule = routeRule) {

@@ -154,6 +154,10 @@ type historyEntry struct {
 	turnMark     *turnModeMark
 	approvalMark *approvalMark
 	raw          json.RawMessage
+	// The rule extension's refusal and the empty aborted reply Pi appends
+	// when the extension stops the run before its first request.
+	aiRule      bool
+	aiRuleAbort bool
 }
 type historyBlock struct {
 	ProcessEvent *processEvent `json:"process_event,omitempty"`
@@ -595,8 +599,27 @@ func decodeNativeStream(r io.Reader, path string, keep retainEntry) (result nati
 			}
 			result.entries = filtered
 		}
+		result.entries = dropAIRuleAborts(result.entries)
 	}
 	return result
+}
+
+// dropAIRuleAborts removes the empty aborted reply Pi writes when the rule
+// extension stops a run before its first request. The refusal message just
+// before it is what the person sees; the abort is Pi's own bookkeeping and
+// must not read as a turn the person stopped.
+func dropAIRuleAborts(entries []historyEntry) []historyEntry {
+	kept := entries[:0]
+	afterRule := false
+	for _, e := range entries {
+		if afterRule && e.aiRuleAbort {
+			afterRule = false
+			continue
+		}
+		afterRule = e.aiRule
+		kept = append(kept, e)
+	}
+	return kept
 }
 func nativeTimestamp(raw string) string {
 	if raw == "" {
