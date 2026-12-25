@@ -43,3 +43,7 @@ The policy also covers subscriptions that bill extra use past the allowance: the
 ### 2026-12-25T04:59:39Z · @conductor
 
 Replaces the note on billed extra use: people know how their subscription is billed, so the guidance does not remind them as a rule. The agent can mention a model's billing when it matters to the choice at hand.
+
+### 2026-12-25T07:16:32Z · @jari
+
+(via conductor) 25.12.2026, after watching the three directions as a video: direction 1, the fallback is chosen on each schedule.
