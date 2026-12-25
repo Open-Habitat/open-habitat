@@ -1,0 +1,296 @@
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import AxeBuilder from "@axe-core/playwright";
+import type { Browser, Page, Request } from "@playwright/test";
+import { hostOrigin } from "../test-ports.mjs";
+import {
+  expectHeaderRow,
+  prepareHeaderAction,
+  pressHeaderRow,
+} from "./conversation-view";
+import { expect, test } from "./worker-host";
+
+test.use({
+  baseURL: hostOrigin,
+  ignoreHTTPSErrors: true,
+  reducedMotion: "reduce",
+});
+
+type Lang = "fi" | "en";
+
+const wording: Record<
+  Lang,
+  {
+    locale: string;
+    dialogTitle: string;
+    invited: string;
+    joined: string;
+    sharingLead: string;
+    sharingNotice: string;
+  }
+> = {
+  fi: {
+    locale: "fi-FI",
+    dialogTitle: "Arkistoidaanko keskustelu?",
+    invited: "Kutsuttu, ei vielä liittynyt",
+    joined: "Mukana",
+    sharingLead: "jakaminen päättyy",
+    sharingNotice: "Palautus ei tuo osallistujia tai kutsuja takaisin.",
+  },
+  en: {
+    locale: "en-US",
+    dialogTitle: "Archive this conversation?",
+    invited: "Invited, not joined yet",
+    joined: "In the conversation",
+    sharingLead: "Sharing ends",
+    sharingNotice: "Restore does not bring participants or invitations back.",
+  },
+};
+
+const isArchive = (request: Request) =>
+  request.method() === "POST" &&
+  new URL(request.url()).pathname === "/api/v1/workspaces" &&
+  request.postDataJSON()?.action === "conversation_archive";
+
+async function screenshot(page: Page, name: string, width: number, lang: Lang) {
+  const dir = process.env.OH_ARCHIVE_EVIDENCE;
+  if (!dir) return;
+  await mkdir(dir, { recursive: true });
+  await page.screenshot({
+    path: join(dir, `${name}-${width}-${lang}.png`),
+  });
+}
+
+async function signIn(page: Page, code: "42" | "43") {
+  await page.goto("/workspaces");
+  await page.getByTestId("github-sign-in").click();
+  await page
+    .getByRole("link")
+    .and(page.locator(`a[href*="code=${code}"]`))
+    .click();
+  await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
+  const session = await (await page.request.get("/auth/session")).json();
+  const response = await page.request.put("/api/v1/account/preferences", {
+    headers: {
+      Origin: new URL(page.url()).origin,
+      "X-Agent-Host-CSRF": session.csrf,
+    },
+    data: { experimental: { multiplayer: true } },
+  });
+  expect(response.ok()).toBe(true);
+}
+
+async function bobPage(browser: Browser, lang: Lang) {
+  const context = await browser.newContext({
+    baseURL: hostOrigin,
+    ignoreHTTPSErrors: true,
+    viewport: { width: 1280, height: 900 },
+    locale: wording[lang].locale,
+  });
+  const page = await context.newPage();
+  await signIn(page, "43");
+  return page;
+}
+
+async function openSharedConversation(page: Page) {
+  expect(
+    (await page.request.get("/fixture/scenario?value=ready")).status(),
+  ).toBe(204);
+  const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
+  const workspace = snapshot.workspaces.find(
+    (w: { name: string }) => w.name === "ordinary-dir",
+  );
+  await page.goto(`/workspaces/${workspace.workspace_id}`);
+  await page.getByTestId("start-multiplayer").click();
+  const start = page.getByTestId("invite-dialog");
+  await expect(start).toBeVisible();
+  await start.getByTestId("invite-dialog-close").click();
+  await page.getByTestId("message-input").fill("Fixture archive sharing");
+  await page.getByTestId("send").click();
+  await expect(page).toHaveURL(/conversation=pi:|\/agents\/pi:/, {
+    timeout: 20000,
+  });
+  await expect(page.locator(".ah-turn-reply").last()).toBeVisible({
+    timeout: 20000,
+  });
+  await expect(page.getByTestId("people-band")).toBeVisible();
+  const id = new URL(page.url()).searchParams.get("conversation");
+  if (!id) throw new Error("Missing conversation id");
+  await page.reload();
+  await expectHeaderRow(page, "archive", "enabled");
+  return id;
+}
+
+async function inviteBob(page: Page) {
+  await page.getByTestId("people-invite").click();
+  const dialog = page.getByTestId("invite-dialog");
+  const row = dialog
+    .getByTestId("invite-person")
+    .filter({ hasText: "Bob Example" });
+  await expect(row).toBeVisible();
+  await row.getByTestId("invite-person-add").click();
+  await expect(row.getByTestId("invite-person-add")).toHaveCount(0);
+  await dialog.getByTestId("invite-dialog-close").click();
+  await expect(
+    page.locator('.ah-mp-band [data-presence="invited"]'),
+  ).toHaveCount(1);
+}
+
+async function archiveState(page: Page, id: string) {
+  const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
+  return snapshot.agents.find(
+    (agent: { agent_id: string }) => agent.agent_id === id,
+  )?.archive;
+}
+
+for (const width of [1440, 390]) {
+  for (const lang of ["fi", "en"] as const) {
+    const text = wording[lang];
+    test.describe(`archive sharing at ${width} ${lang}`, () => {
+      test.use({ locale: text.locale });
+
+      test(`@archive one confirmation names sharing and a worker, then ends sharing and Restore keeps it ended (${width}, ${lang})`, async ({
+        page,
+        browser,
+      }) => {
+        test.setTimeout(180_000);
+        expect(
+          (await page.request.get("/fixture/conversations-reset")).status(),
+        ).toBe(204);
+        await page.request.get("/fixture/taskfleet?status=empty");
+        await signIn(page, "42");
+        const bob = await bobPage(browser, lang);
+        try {
+          const id = await openSharedConversation(page);
+          await inviteBob(page);
+          expect(
+            (
+              await page.request.get(
+                `/fixture/taskfleet?parent=${id.slice(3)}&workspace=ordinary-dir&status=running`,
+              )
+            ).status(),
+          ).toBe(204);
+          const archiveWrites: unknown[] = [];
+          page.on("request", (request) => {
+            if (isArchive(request)) archiveWrites.push(request.postDataJSON());
+          });
+          await page.setViewportSize({
+            width,
+            height: width === 390 ? 844 : 900,
+          });
+          await page.waitForTimeout(500);
+
+          // The pending invitation and the worker arrive in one question.
+          await prepareHeaderAction(page);
+          await pressHeaderRow(page, "archive");
+          const dialog = page.getByTestId("archive-confirmation");
+          await expect(dialog).toBeVisible();
+          await expect(dialog.getByRole("heading")).toHaveText(
+            text.dialogTitle,
+          );
+          await expect(dialog).toContainText(text.sharingLead);
+          await expect(dialog.getByTestId("archive-worker-row")).toHaveCount(1);
+          const invited = dialog.getByTestId("archive-participant-row");
+          await expect(invited).toHaveCount(1);
+          await expect(invited).toContainText("Bob Example");
+          await expect(invited).toContainText(text.invited);
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+          ).toBeLessThanOrEqual(width);
+          const axe = await new AxeBuilder({ page })
+            .include('[data-testid="archive-confirmation"]')
+            .analyze();
+          expect(axe.violations).toEqual([]);
+          await screenshot(page, "sharing-question", width, lang);
+
+          // Cancel leaves the invitation, the worker and the conversation.
+          await dialog.getByTestId("archive-process-cancel").click();
+          await expect(dialog).toHaveCount(0);
+          expect(await archiveState(page, id)).toBe("active");
+          expect(
+            archiveWrites.some(
+              (body) =>
+                (body as { stop_workers?: unknown }).stop_workers !==
+                  undefined ||
+                (body as { end_sharing?: unknown }).end_sharing !== undefined,
+            ),
+          ).toBe(false);
+          await bob.goto("/workspaces");
+          await expect(bob.getByTestId("shared-with-you-item")).toHaveAttribute(
+            "data-state",
+            "invited",
+          );
+
+          // Bob joins after the question was shown; the next question names
+          // him as joined in the same single confirmation.
+          await bob.getByTestId("shared-with-you-item").click();
+          await bob.getByTestId("shared-join").click();
+          await expect(bob.getByTestId("shared-conversation")).toBeVisible();
+          const shareId = (
+            await (await bob.request.get("/api/v1/shared")).json()
+          ).shares[0].share_id as string;
+          await page.bringToFront();
+          await prepareHeaderAction(page);
+          await pressHeaderRow(page, "archive");
+          await expect(dialog).toBeVisible();
+          const joined = dialog.getByTestId("archive-participant-row");
+          await expect(joined).toHaveCount(1);
+          await expect(joined).toContainText("Bob Example");
+          await expect(joined).toContainText(text.joined);
+          await expect(dialog.getByTestId("archive-worker-row")).toHaveCount(1);
+          await screenshot(page, "sharing-question-joined", width, lang);
+
+          const replyPromise = page.waitForResponse((response) =>
+            isArchive(response.request()),
+          );
+          await dialog.getByTestId("archive-process-confirm").click();
+          const reply = await replyPromise;
+          expect(reply.status()).toBe(200);
+          const body = await reply.json();
+          expect(body.stopped_workers).toHaveLength(1);
+          expect(body.sharing_ended).toEqual([
+            {
+              subject: "github:43",
+              display_name: "Bob Example",
+              state: "joined",
+            },
+          ]);
+          const agreed = archiveWrites.at(-1) as {
+            stop_workers?: { run_id: string; round: number }[];
+            end_sharing?: string[];
+          };
+          expect(agreed.stop_workers).toEqual([
+            { run_id: body.stopped_workers[0].run_id, round: 0 },
+          ]);
+          expect(agreed.end_sharing).toEqual(["github:43"]);
+          const notice = page.getByTestId("archive-notice");
+          await expect(notice).toBeVisible();
+          const detail = notice.getByTestId("archive-notice-detail");
+          await expect(detail).toContainText("ui-test-ok");
+          await expect(detail).toContainText("Bob Example");
+          await expect(detail).toContainText(text.sharingNotice);
+          expect(await archiveState(page, id)).toBe("archived");
+          expect(
+            (await bob.request.get(`/api/v1/shared/${shareId}/state`)).status(),
+          ).toBe(404);
+          await screenshot(page, "sharing-notice", width, lang);
+
+          // Restore brings back the conversation, never the sharing.
+          await notice.getByTestId("restore-notice").click();
+          await expect.poll(async () => archiveState(page, id)).toBe("active");
+          expect(
+            (await bob.request.get(`/api/v1/shared/${shareId}/state`)).status(),
+          ).toBe(404);
+          const members = await page.request.get(
+            `/api/v1/conversations/${id}/members`,
+          );
+          if (members.status() === 200) {
+            expect((await members.json()).members).toEqual([]);
+          }
+        } finally {
+          await bob.context().close();
+        }
+      });
+    });
+  }
+}
