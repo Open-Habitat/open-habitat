@@ -388,10 +388,13 @@ for line in sys.stdin:
 	}
 	deadline = time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
-		if got := h.prompts(); len(got) == 1 && got[0] == "Keep me" {
+		// The log is created before its line is flushed; read it without
+		// treating an empty moment as a malformed prompt.
+		if b, err := os.ReadFile(filepath.Join(home, "prompts.log")); err == nil && strings.TrimSpace(string(b)) == `"Keep me"` {
 			return
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	t.Fatalf("the pressed text did not reach Pi once: %q", h.prompts())
+	b, _ := os.ReadFile(filepath.Join(home, "prompts.log"))
+	t.Fatalf("the pressed text did not reach Pi once: %q", b)
 }
