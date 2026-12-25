@@ -779,6 +779,27 @@ describe("agent-scoped invalidations during a turn", () => {
       vi.useRealTimers();
     }
   });
+  it("reconciles stale windows from a stale snapshot during a burst without discharging it", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("EventSource", FakeSource);
+      const { journal, store, onSnapshotNeeded } = setup();
+      journal.start(snapshot(0));
+      journal.route(invalidation(1));
+      expect(onSnapshotNeeded).toHaveBeenCalledTimes(1);
+      // Arrives after a newer write: it still lets windows reconcile,
+      // but cannot discharge the newer invalidation.
+      journal.resume(snapshot(0));
+      expect(store.reconcileStale).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(onSnapshotNeeded).toHaveBeenCalledTimes(2);
+      journal.resume(snapshot(1));
+      expect(store.reconcileStale).toHaveBeenCalledTimes(2);
+      journal.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("does not delay a user-scoped invalidation or a workspace change", async () => {
     vi.useFakeTimers();
     try {

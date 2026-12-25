@@ -204,13 +204,16 @@ export class ConversationJournal {
       this.connect();
     }
     this.store.applySnapshot(snapshot);
-    // A stale snapshot taken before an invalidation cannot discharge it. One
-    // left only by agent hints waits its turn like the hints themselves.
+    // A stale snapshot taken before an invalidation cannot discharge it, but
+    // the windows can still reconcile with what it already shows. A window
+    // waiting for a retry must not starve behind writes that always outrun
+    // the next snapshot. One left only by agent hints waits its turn like the
+    // hints themselves.
+    if (this.invalidation || this.reconcileOwed) this.store.reconcileStale();
     if (next.instance === this.instance && next.sequence < this.invalidation)
       if (this.agentOnlyInvalidation) this.agentSnapshot();
       else this.snapshotNow();
     else {
-      if (this.invalidation || this.reconcileOwed) this.store.reconcileStale();
       this.reconcileOwed = false;
       this.invalidation = 0;
       this.agentOnlyInvalidation = false;
