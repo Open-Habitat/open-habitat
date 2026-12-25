@@ -179,10 +179,11 @@ func (f *sessionFileFacts) title(s nativeSession, uid int) (string, string) {
 // unchanged. The listing takes about 0.1 s on the test server and 0.9 s with
 // a thousand runs; the stat stamps of the records take milliseconds.
 type taskfleetRunFacts struct {
-	mu    sync.Mutex
-	stamp string
-	runs  []nativeSpinoff
-	valid bool
+	mu       sync.Mutex
+	stamp    string
+	runs     []nativeSpinoff
+	valid    bool
+	warnings bool
 	// until bounds a listing that holds unsettled runs: Taskfleet probes a
 	// supervisor's liveness at list time, and a killed supervisor changes no
 	// stamped file.
@@ -215,7 +216,7 @@ func (t *taskfleetRunFacts) list(ctx context.Context, home string) ([]nativeSpin
 		return runs, true
 	}
 	t.mu.Unlock()
-	runs, ok := listTaskfleetRuns(ctx, home)
+	runs, warnings, ok := listTaskfleetInventory(ctx, home)
 	if !ok {
 		return nil, false
 	}
@@ -228,7 +229,7 @@ func (t *taskfleetRunFacts) list(ctx context.Context, home string) ([]nativeSpin
 			}
 		}
 		t.mu.Lock()
-		t.stamp, t.runs, t.valid, t.until = stamp, runs, true, until
+		t.stamp, t.runs, t.valid, t.warnings, t.until = stamp, runs, true, warnings, until
 		t.mu.Unlock()
 	}
 	return runs, true
@@ -252,7 +253,7 @@ func (t *taskfleetRunFacts) cached(home string) ([]nativeSpinoff, bool) {
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if !t.valid || t.stamp != stamp {
+	if !t.valid || t.warnings || t.stamp != stamp {
 		return nil, false
 	}
 	runs := make([]nativeSpinoff, len(t.runs))

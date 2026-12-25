@@ -345,6 +345,11 @@ func (c *ConversationController) takeOverRuns(ctx context.Context, q agentConver
 	if c.archivingLocked(me) {
 		return nil, 409, "archive_in_progress"
 	}
+	for _, row := range results {
+		if row.Outcome == "taken_over" && row.Previous != "" && c.archivingLocked(strings.TrimPrefix(row.Previous, "pi:")) {
+			return nil, 409, "archive_in_progress"
+		}
+	}
 	if s := c.sessions[me]; s != nil && s.handoff != nil && s.handoff.starting {
 		return nil, 409, "handoff_in_progress"
 	}

@@ -705,11 +705,16 @@ func taskfleetBinary(home string) string {
 	return ""
 }
 
-func listTaskfleetRuns(ctx context.Context, home string) ([]nativeSpinoff, bool) {
-	runs, _, ok := readTaskfleetRunList(ctx, home)
+func listTaskfleetInventory(ctx context.Context, home string) (runs []nativeSpinoff, warnings, ok bool) {
+	runs, warnings, ok = readTaskfleetRunList(ctx, home)
 	if ok {
 		applyRunOwners(home, runs)
 	}
+	return runs, warnings, ok
+}
+
+func listTaskfleetRuns(ctx context.Context, home string) ([]nativeSpinoff, bool) {
+	runs, _, ok := listTaskfleetInventory(ctx, home)
 	return runs, ok
 }
 

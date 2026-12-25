@@ -226,6 +226,18 @@ func TestRunTakeoverMovesTheRunToTheCurrentConversation(t *testing.T) {
 	}
 }
 
+func TestRunTakeoverRefusesWhilePreviousOwnerIsArchiving(t *testing.T) {
+	c, home := takeoverFixture(t)
+	c.archiving = map[string]bool{takeoverOld: true}
+	w := postRuns(c, turnTestID, sectionGeneration, `{"runs":["`+takeoverWorker+`"]}`)
+	if w.Code != 409 || !strings.Contains(w.Body.String(), `"code":"archive_in_progress"`) {
+		t.Fatalf("takeover during source archive: %d %s", w.Code, w.Body.String())
+	}
+	if got := owner(t, c, home, takeoverWorker); got != takeoverOld {
+		t.Fatalf("takeover moved run while source archived: %q", got)
+	}
+}
+
 // One unknown run (not in the person's own inventory, which is all a run of
 // another person can be) or one the conversation cannot own refuses the
 // whole command, and a dry run stores nothing.

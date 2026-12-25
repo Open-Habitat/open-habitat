@@ -488,7 +488,7 @@ func conversationRefusal(code string) error {
 	case "no_native_history":
 		message = "the conversation has no native history (its Pi never started or failed to start), so there is nothing to archive or continue; read conversation show (state, start_problem, held_others), then remove it with conversation delete --empty-only"
 	case "process_stop_required", "worker_stop_required":
-		message = "the conversation has running processes or unfinished Taskfleet workers that need agreement; nothing was archived or stopped. Read processes with agent process list --conversation pi:UUID (id and process_token) and workers with taskfleet run list --creator-session pi:UUID --json (run_id, title and round), then repeat with --stop-process ID:TOKEN for each running process and --stop-worker RUN_ID:ROUND for each unfinished worker the person agrees to stop"
+		message = "the conversation has running processes or unfinished Taskfleet workers that need agreement; nothing was archived or stopped. The error details carry the exact workers (run_id, title and round; a named helper's round is current or next as shown in details) and processes (id and process_token); repeat with --stop-process ID:TOKEN for each exact running process and --stop-worker RUN_ID:ROUND for each exact unfinished worker the person agrees to stop"
 	case "archive_in_progress":
 		message = "another archive of this conversation is already running; nothing was changed. Read archive show and try again when it settles"
 	case "process_state_unknown":

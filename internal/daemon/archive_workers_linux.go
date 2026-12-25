@@ -5,6 +5,7 @@ package daemon
 import (
 	"context"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 )
@@ -101,6 +102,11 @@ func archiveWorkerUnfinished(r nativeSpinoff) bool {
 	switch r.Status {
 	case "pending", "running", "blocked":
 		return true
+	// Taskfleet records a cancel before stopping the worker. A failed stop
+	// leaves the run cancelled while its supervisor still lives; retrying the
+	// cancel must converge and prove it before an archive may pass over it.
+	case "cancelled":
+		return r.Supervisor.State == "alive"
 	}
 	return false
 }
@@ -133,10 +139,11 @@ func (c *ConversationController) readArchiveWorkers(ctx context.Context, id stri
 		runs, ok = c.facts.taskfleet.cached(home)
 	}
 	if !ok {
-		runs, ok = listTaskfleetRuns(ctx, home)
-	}
-	if !ok {
-		return archiveWorkersRead{}
+		var warnings bool
+		runs, warnings, ok = listTaskfleetInventory(ctx, home)
+		if !ok || warnings {
+			return archiveWorkersRead{}
+		}
 	}
 	// Apply only the record read above (creator fallback applies only to runs
 	// the readable record does not mention), not a second silent read.
@@ -256,7 +263,9 @@ func cancelArchiveWorker(ctx context.Context, home string, w archiveWorkerWire) 
 		return "failed"
 	}
 	if reply.Data.AlreadyCancelled {
-		return "finished"
+		// A repeat cancel converges a cancellation recorded before a failed
+		// stop; Taskfleet has now confirmed the worker's shutdown.
+		return "stopped"
 	}
 	// A structured cancellation may be recorded before the worker's verified
 	// shutdown; poll the settled state inside the same deadline.
@@ -291,13 +300,31 @@ func cancelArchiveWorker(ctx context.Context, home string, w archiveWorkerWire) 
 func stopArchiveWorkers(ctx context.Context, home string, live []archiveWorkerWire) (stopped, remaining []archiveWorkerWire) {
 	stopped = []archiveWorkerWire{}
 	remaining = []archiveWorkerWire{}
-	for _, w := range live {
-		switch cancelArchiveWorker(ctx, home, w) {
+	if len(live) == 0 {
+		return stopped, remaining
+	}
+	batch, cancel := context.WithTimeout(ctx, archiveWorkerCancelTimeout)
+	defer cancel()
+	outcomes := make([]string, len(live))
+	slots := make(chan struct{}, 8)
+	var wg sync.WaitGroup
+	for i, w := range live {
+		wg.Add(1)
+		go func(i int, w archiveWorkerWire) {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			outcomes[i] = cancelArchiveWorker(batch, home, w)
+		}(i, w)
+	}
+	wg.Wait()
+	for i, outcome := range outcomes {
+		switch outcome {
 		case "stopped":
-			stopped = append(stopped, w)
+			stopped = append(stopped, live[i])
 		case "finished":
 		default:
-			remaining = append(remaining, w)
+			remaining = append(remaining, live[i])
 		}
 	}
 	return stopped, remaining

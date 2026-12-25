@@ -403,12 +403,12 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 				}
 				liveWorkers = workers.live
 			}
+			checkedProcesses := false
 			if session != nil {
 				c.mu.Lock()
 				rpc := session.rpc
 				liveNow := liveChild(session)
 				c.mu.Unlock()
-				checkedProcesses := false
 				if liveNow && rpc != nil {
 					checkedProcesses = true
 					list, ok := listArchiveProcesses(context.Background(), rpc)
@@ -460,10 +460,10 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 						}
 					}
 				}
-				if !checkedProcesses && archiveWorkersNeedAgreement(liveWorkers, in.StopWorkers) {
-					writeArchiveRefusal(w, 409, "worker_stop_required", archiveFailureMessage("worker_stop_required"), map[string]any{"workers": liveWorkers})
-					return
-				}
+			}
+			if !checkedProcesses && archiveWorkersNeedAgreement(liveWorkers, in.StopWorkers) {
+				writeArchiveRefusal(w, 409, "worker_stop_required", archiveFailureMessage("worker_stop_required"), map[string]any{"workers": liveWorkers})
+				return
 			}
 			if !in.SkipWorkers && len(liveWorkers) > 0 {
 				stopped, remaining := stopArchiveWorkers(context.Background(), c.home, liveWorkers)

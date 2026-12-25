@@ -59,6 +59,16 @@ case "$1 $2" in
         printf '{"schema_version":1,"error":{"code":"worker_stop_failed","message":"synthetic worker stop failure"}}\n'
         exit 1
         ;;
+      cancelled_alive)
+        for f in "$d/show-$id.json" "$d/list.json"; do
+          sed 's/"status":"running"/"status":"cancelled"/g; s/"status":"pending"/"status":"cancelled"/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+        done
+        printf '{"schema_version":1,"error":{"code":"worker_stop_failed","message":"cancellation recorded, worker stop failed"}}\n'
+        exit 1
+        ;;
+      already_cancelled)
+        printf '{"schema_version":1,"data":{"run_id":"%s","cancelled_nodes":[],"nodes_already_terminal":["n-0001"],"already_cancelled":true}}\n' "$id"
+        ;;
       still_running)
         printf '{"schema_version":1,"data":{"run_id":"%s","cancelled_nodes":["n-0001"],"nodes_already_terminal":[],"already_cancelled":false}}\n' "$id"
         ;;
@@ -122,7 +132,7 @@ func archiveWorkerRunJSON(creator, title, status string) map[string]any {
 		"run_id": archiveWorkerRun, "kind": "spinoff", "title": title, "status": status,
 		"agent_owner": "taskfleet", "source_repo": "/synthetic/project", "source_branch": "main",
 		"created_by_session": map[string]string{"harness": "pi", "session_id": creator},
-		"supervisor":         map[string]string{"state": "running"},
+		"supervisor":         map[string]string{"state": "alive"},
 		"node_transcripts":   []any{},
 	}
 }
@@ -224,6 +234,84 @@ func TestArchiveAsksForWorkerEvenWhenPiIsStopped(t *testing.T) {
 	agreed := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
 	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"stopped_workers"`) || tf.status(archiveWorkerRun) != "cancelled" {
 		t.Fatalf("rested conversation worker archive: %d %s status=%s", agreed.Code, agreed.Body.String(), tf.status(archiveWorkerRun))
+	}
+}
+
+func TestArchiveRefusesWorkerWithoutAgreementWhenDaemonHasNoSession(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Istunto katosi")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	tf.setRuns([]map[string]any{archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")})
+	if w := h.post(func(w http.ResponseWriter, r *http.Request) { c.stop(w, r, id) }, ""); w.Code != 200 {
+		t.Fatalf("stop: %d %s", w.Code, w.Body.String())
+	}
+	h.eventually("Pi stopped", func() bool { return h.stopped(c, id) })
+	c.mu.Lock()
+	delete(c.sessions, id)
+	c.mu.Unlock()
+	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	code, details := archiveRefusal(t, refused.Body.String())
+	if refused.Code != 409 || code != "worker_stop_required" || len(archiveWorkerWires(t, details, "workers")) != 1 || strings.Contains(tf.calls(), "run cancel") {
+		t.Fatalf("no-session unagreed archive: %d %s calls=%s", refused.Code, refused.Body.String(), tf.calls())
+	}
+	agreed := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
+	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"stopped_workers"`) {
+		t.Fatalf("no-session agreed archive: %d %s", agreed.Code, agreed.Body.String())
+	}
+}
+
+func TestArchiveRefusesTaskfleetListWarnings(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Varoitus")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	warned := `{"schema_version":1,"data":{"runs":[]},"warnings":["synthetic warning"]}`
+	if err := os.WriteFile(filepath.Join(tf.dir, "list.json"), []byte(warned), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// Warm the daemon cache with the warned listing too: neither cached nor
+	// fresh warned state may read as an empty inventory.
+	if _, ok := c.facts.taskfleet.list(context.Background(), h.root); !ok {
+		t.Fatal("warned listing should still warm the display cache")
+	}
+	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	code, _ := archiveRefusal(t, refused.Body.String())
+	if refused.Code != 409 || code != "worker_state_unknown" || strings.Contains(tf.calls(), "run cancel") {
+		t.Fatalf("warned listing archive: %d %s calls=%s", refused.Code, refused.Body.String(), tf.calls())
+	}
+	skipped := h.archiveWorkerAttempt(c, id, nil, nil, true)
+	if skipped.Code != 200 || !strings.Contains(skipped.Body.String(), `"workers_skipped":true`) {
+		t.Fatalf("skip warned listing archive: %d %s", skipped.Code, skipped.Body.String())
+	}
+}
+
+func TestArchiveRetriesACancelledRunWhoseWorkerStopFailed(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Uusi yritys")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	tf.setRuns([]map[string]any{archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")})
+	tf.cancelAs(archiveWorkerRun, "cancelled_alive")
+	first := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
+	code, details := archiveRefusal(t, first.Body.String())
+	if first.Code != 409 || code != "archive_worker_stop_failed" || len(archiveWorkerWires(t, details, "remaining_workers")) != 1 || tf.status(archiveWorkerRun) != "cancelled" {
+		t.Fatalf("first failed stop: %d %s status=%s", first.Code, first.Body.String(), tf.status(archiveWorkerRun))
+	}
+	// Taskfleet recorded cancelled before its stop failed. The retry must ask
+	// again, not pass over the still-live supervisor silently.
+	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	code, details = archiveRefusal(t, refused.Body.String())
+	if refused.Code != 409 || code != "worker_stop_required" || len(archiveWorkerWires(t, details, "workers")) != 1 {
+		t.Fatalf("retry without agreement: %d %s", refused.Code, refused.Body.String())
+	}
+	tf.cancelAs(archiveWorkerRun, "already_cancelled")
+	second := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
+	if second.Code != 200 || !strings.Contains(second.Body.String(), `"stopped_workers"`) {
+		t.Fatalf("converging retry: %d %s", second.Code, second.Body.String())
 	}
 }
 
