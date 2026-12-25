@@ -87,6 +87,7 @@ import {
   patchPanel,
   readPanel,
 } from "./panelMemory";
+import { readUntilAnswered } from "./readRetry";
 import { ServerBrowserPanel } from "./ServerBrowser";
 import {
   leaveBrowserView,
@@ -509,24 +510,17 @@ export function ViewHost({
   // offers views at all; a conversation's chip reads its own views.
   const readViews = useCallback((signal?: AbortSignal) => {
     const seq = ++viewSeq.current;
-    return listViews(signal).then(
-      (list) => {
-        if (!signal?.aborted && seq === viewSeq.current)
-          setViewsAvailable(list !== null);
-        return list;
-      },
-      (error: unknown) => {
-        if (!signal?.aborted && seq === viewSeq.current)
-          setViewsAvailable((previous) => previous ?? false);
-        throw error;
-      },
-    );
+    return listViews(signal).then((list) => {
+      if (!signal?.aborted && seq === viewSeq.current)
+        setViewsAvailable(list !== null);
+      return list;
+    });
   }, []);
 
   useEffect(() => {
     if (!csrf) return;
     const abort = new AbortController();
-    void readViews(abort.signal)
+    void readUntilAnswered((signal) => readViews(signal), abort.signal)
       .then((list) => {
         if (list && !abort.signal.aborted)
           void refreshViewLinks(abort.signal).catch(() => {
@@ -534,7 +528,7 @@ export function ViewHost({
           });
       })
       .catch(() => {
-        // An unreadable list leaves view offers hidden: they need the origin.
+        // Aborted with the page or identity; a later read starts cleanly.
       });
     return () => abort.abort();
   }, [csrf, readViews]);

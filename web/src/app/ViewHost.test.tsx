@@ -55,21 +55,86 @@ afterEach(() => {
 
 describe("agent HTML view offers", () => {
   it("shows no offer where the installation has no view origin", async () => {
-    const fetch = vi
-      .fn()
-      .mockResolvedValue(new Response(null, { status: 204 }));
-    vi.stubGlobal("fetch", fetch);
-    const page = render(
-      <ViewHost csrf="csrf">
-        {entry(true)}
-        {entry(false)}
-      </ViewHost>,
-    );
-    await waitFor(() => expect(fetch).toHaveBeenCalled());
-    await act(async () => {});
-    expect(page.queryByTestId("view-offer")).toBeNull();
-    // An ordinary notice is unaffected.
-    expect(page.getByTestId("agent-notice")).toBeTruthy();
+    vi.useFakeTimers();
+    try {
+      const fetch = vi
+        .fn()
+        .mockResolvedValue(new Response(null, { status: 204 }));
+      vi.stubGlobal("fetch", fetch);
+      const page = render(
+        <ViewHost csrf="csrf">
+          {entry(true)}
+          {entry(false)}
+        </ViewHost>,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(page.queryByTestId("view-offer")).toBeNull();
+      // An ordinary notice is unaffected.
+      expect(page.getByTestId("agent-notice")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("recovers a failed first view read without a reload", async () => {
+    vi.useFakeTimers();
+    try {
+      let listed = 0;
+      const fetch = vi.fn(async (url: string) => {
+        if (url === "/api/v1/views") {
+          listed++;
+          return listed === 1
+            ? new Response(null, { status: 503 })
+            : json({ schema_version: 1, views: [view] });
+        }
+        return new Response(null, { status: 204 });
+      });
+      vi.stubGlobal("fetch", fetch);
+      const page = render(<ViewHost csrf="csrf">{entry(true)}</ViewHost>);
+      await act(async () => {});
+      expect(listed).toBe(1);
+      expect(page.queryByTestId("view-offer")).toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(listed).toBe(2);
+      expect(page.getByTestId("view-offer")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps retrying a failed view read but stops when the page goes", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetch = vi
+        .fn()
+        .mockResolvedValue(new Response(null, { status: 503 }));
+      vi.stubGlobal("fetch", fetch);
+      const page = render(<ViewHost csrf="csrf">{entry(true)}</ViewHost>);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(fetch).toHaveBeenCalledTimes(2);
+      page.unmount();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      expect(fetch).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("opens the panel in a sandboxed frame and a tab only through the app's own page", async () => {

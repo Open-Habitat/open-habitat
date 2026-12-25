@@ -21,6 +21,7 @@ import {
   slowConfirmationMs,
   writeOutcome,
 } from "./mutations";
+import { firstReadRetryMs, maxReadRetryMs } from "./readRetry";
 
 const txt = liveText(modelsText);
 
@@ -281,31 +282,62 @@ export function PiModelsProvider({
     const timer = window.setTimeout(() => setSlow(true), slowConfirmationMs);
     return () => window.clearTimeout(timer);
   }, [overlay]);
-  const refresh = useCallback(() => {
-    if (!enabled || pending.current) return;
-    const controller = new AbortController();
-    pending.current = controller;
-    const epoch = version.current;
-    void loadPiModels(controller.signal)
-      .then((value) => {
-        if (!active.current || controller.signal.aborted) return;
-        const command = unsettled.current;
-        if (command) {
-          update(value);
-          if (confirms(value, command.choice)) settle(command, "confirmed");
-          else settle(command, "refused", txt.notSaved);
-        } else if (epoch === version.current) {
-          setData(value);
-          setError(false);
-        }
-      })
-      .catch(() => {
-        if (active.current && !controller.signal.aborted) setError(true);
-      })
-      .finally(() => {
-        if (pending.current === controller) pending.current = undefined;
-      });
-  }, [enabled, settle, update]);
+  const retryTimer = useRef<number | undefined>(undefined);
+  const retryDelay = useRef(0);
+  const retryHidden = useRef(false);
+  const clearRetry = useCallback(() => {
+    if (retryTimer.current !== undefined)
+      window.clearTimeout(retryTimer.current);
+    retryTimer.current = undefined;
+    retryDelay.current = 0;
+    retryHidden.current = false;
+  }, []);
+  const readCatalog = useCallback(
+    (fresh: boolean) => {
+      if (!enabled || pending.current) return;
+      if (fresh) clearRetry();
+      const controller = new AbortController();
+      pending.current = controller;
+      const epoch = version.current;
+      void loadPiModels(controller.signal)
+        .then((value) => {
+          if (!active.current || controller.signal.aborted) return;
+          retryDelay.current = 0;
+          const command = unsettled.current;
+          if (command) {
+            update(value);
+            if (confirms(value, command.choice)) settle(command, "confirmed");
+            else settle(command, "refused", txt.notSaved);
+          } else if (epoch === version.current) {
+            setData(value);
+            setError(false);
+          }
+        })
+        .catch(() => {
+          if (!active.current || controller.signal.aborted) return;
+          setError(true);
+          retryDelay.current = Math.min(
+            retryDelay.current ? retryDelay.current * 2 : firstReadRetryMs,
+            maxReadRetryMs,
+          );
+          retryTimer.current = window.setTimeout(() => {
+            retryTimer.current = undefined;
+            if (document.hidden) {
+              retryHidden.current = true;
+              return;
+            }
+            readCatalogRef.current(false);
+          }, retryDelay.current);
+        })
+        .finally(() => {
+          if (pending.current === controller) pending.current = undefined;
+        });
+    },
+    [enabled, clearRetry, settle, update],
+  );
+  const readCatalogRef = useRef(readCatalog);
+  readCatalogRef.current = readCatalog;
+  const refresh = useCallback(() => readCatalogRef.current(true), []);
   reread.current = refresh;
   useEffect(() => {
     active.current = true;
@@ -318,10 +350,20 @@ export function PiModelsProvider({
       active.current = false;
       pending.current?.abort();
       pending.current = undefined;
+      clearRetry();
       writes.current?.abort();
       window.removeEventListener("focus", refresh);
     };
-  }, [refresh, enabled]);
+  }, [refresh, enabled, clearRetry]);
+  useEffect(() => {
+    const visible = () => {
+      if (document.hidden || !retryHidden.current) return;
+      retryHidden.current = false;
+      readCatalogRef.current(false);
+    };
+    document.addEventListener("visibilitychange", visible);
+    return () => document.removeEventListener("visibilitychange", visible);
+  }, []);
   const shown = useMemo(
     () =>
       data && overlay

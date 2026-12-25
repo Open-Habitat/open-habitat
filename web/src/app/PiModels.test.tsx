@@ -20,12 +20,13 @@ const response = (model: string) =>
     headers: { "Content-Type": "application/json" },
   });
 function Probe() {
-  const { data, refresh, update } = usePiModels();
+  const { data, error, refresh, update } = usePiModels();
   return (
     <>
       <output data-testid="catalog-model">
         {data?.default_model ?? "unloaded"}
       </output>
+      <output data-testid="catalog-error">{String(error)}</output>
       <button data-testid="catalog-refresh" type="button" onClick={refresh}>
         refresh
       </button>
@@ -200,6 +201,65 @@ it("never takes a catalog read begun before an uncertain write as its receipt", 
   await act(async () => reads[2](response("second")));
   await waitFor(() => expect(field("pending").textContent).toBe("false"));
   expect(field("outcome").textContent).toBe("second:confirmed ");
+});
+
+it("recovers a failed first catalog read quietly without a reload", async () => {
+  vi.useFakeTimers();
+  try {
+    const fetcher = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("unavailable", { status: 503 }))
+      .mockResolvedValueOnce(response("initial"));
+    render(
+      <PiModelsProvider enabled>
+        <Probe />
+      </PiModelsProvider>,
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("catalog-model").textContent).toBe("unloaded");
+    expect(screen.getByTestId("catalog-error").textContent).toBe("true");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    await act(async () => {});
+    expect(screen.getByTestId("catalog-model").textContent).toBe("initial");
+    expect(screen.getByTestId("catalog-error").textContent).toBe("false");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("stops retrying a failed catalog read when the page goes", async () => {
+  vi.useFakeTimers();
+  try {
+    const fetcher = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("unavailable", { status: 503 }));
+    const page = render(
+      <PiModelsProvider enabled>
+        <Probe />
+      </PiModelsProvider>,
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    page.unmount();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("does not expose unknown native ids as display names", async () => {

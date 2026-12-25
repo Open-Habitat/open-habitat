@@ -224,6 +224,7 @@ import {
 } from "./placeNavigation";
 import { OnboardingOffer, SharedBeforeOnboarding } from "./ReadingWithoutAI";
 import { opensWithoutAI } from "./readingRoute";
+import { readUntilAnswered } from "./readRetry";
 import { reconnectDiagnostic, reconnectFetch } from "./reconnectDiagnostic";
 import { WorkspaceNames } from "./ScheduleLines";
 import { SchedulesPage, SchedulesRail } from "./SchedulesPage";
@@ -611,6 +612,7 @@ export function App() {
     blocked: boolean;
     unavailable: boolean;
   }>();
+  const [defaultReadFailed, setDefaultReadFailed] = useState(false);
   const railStarting = useRef(new Set<string>());
   const [logoutPrompt, setLogoutPrompt] = useState(false);
   const [settingsFromMenu, setSettingsFromMenu] = useState(false);
@@ -748,6 +750,7 @@ export function App() {
     railStarting.current.clear();
     setCreatePending(new Set());
     setDefaultStart(undefined);
+    setDefaultReadFailed(false);
     setNewChoiceWorkspace(undefined);
     setRailStartError("");
     setCreationViews({});
@@ -2456,8 +2459,15 @@ export function App() {
       defaultObserved.current === defaultRefresh
     )
       return;
+    setDefaultReadFailed(false);
     const controller = new AbortController();
-    void loadPiModels(controller.signal)
+    void readUntilAnswered(
+      (signal) => loadPiModels(signal),
+      controller.signal,
+      (failures) => {
+        if (failures >= 3) setDefaultReadFailed(true);
+      },
+    )
       .then((models) => {
         if (controller.signal.aborted) return;
         const chosen = models.models.find(
@@ -2467,6 +2477,7 @@ export function App() {
               (models.default_provider ?? "openai-codex"),
         );
         defaultObserved.current = defaultRefresh;
+        setDefaultReadFailed(false);
         setDefaultStart({
           identity,
           blocked: !!refused(chosen),
@@ -2474,9 +2485,7 @@ export function App() {
         });
       })
       .catch(() => {
-        if (controller.signal.aborted) return;
-        defaultObserved.current = defaultRefresh;
-        setDefaultStart({ identity, blocked: false, unavailable: true });
+        // Aborted with the page or identity; a later read starts cleanly.
       });
     return () => controller.abort();
   }, [identity, phase, defaultRefresh, defaultStart]);
@@ -2520,7 +2529,8 @@ export function App() {
       sessionStorage.getItem(`nah:${identity}:uncertain:${workspaceId}`)
     )
       return "createUncertain";
-    if (defaultStart?.identity !== identity) return "loadingDefaultAgent";
+    if (defaultStart?.identity !== identity)
+      return defaultReadFailed ? "modelsUnconfirmed" : "loadingDefaultAgent";
     if (defaultStart?.unavailable) return "modelsUnconfirmed";
   };
   const createReason = (workspaceId: string) => {
@@ -3445,6 +3455,7 @@ export function App() {
           showDefaultRefusal={false}
           onChoice={() => {
             setDefaultStart(undefined);
+            setDefaultReadFailed(false);
             setDefaultRefresh((value) => value + 1);
           }}
         />
