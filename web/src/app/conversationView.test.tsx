@@ -19,6 +19,7 @@ import { creationKeys } from "./heldMessages";
 import type { HistoryPage } from "./history";
 import { readOutbox } from "./outbox";
 import type { Agent, Workspace } from "./snapshot";
+import { TransportReadFailure } from "./transportFailure";
 import { feedRows } from "./useReadingPosition";
 
 // The person's input while the conversation view becomes ready: what they
@@ -258,6 +259,29 @@ describe("the conversation view while it becomes ready", () => {
     expect(screen.getAllByTestId("creation-problem")).toHaveLength(1);
     expect(field().value).toBe("Keep this message");
     expect(sent).toEqual([]);
+  });
+
+  it("recovers a cold status read interrupted in transport without a retry card", async () => {
+    let deliver!: (value: Status) => void;
+    vi.mocked(conversations.status)
+      .mockRejectedValueOnce(new TransportReadFailure("interrupted"))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            deliver = resolve;
+          }),
+      );
+    render(view({ id: agent }));
+    await act(async () => {});
+    expect(screen.queryByTestId("creation-problem")).toBeNull();
+    expect(screen.getByTestId("conversation-loading")).toBeTruthy();
+    await waitFor(
+      () => expect(vi.mocked(conversations.status)).toHaveBeenCalledTimes(2),
+      { timeout: 2500 },
+    );
+    await act(async () => deliver(status()));
+    expect(frame().dataset.view).toBe("opened");
+    expect(screen.queryByTestId("creation-problem")).toBeNull();
   });
 
   it("keeps the field the person types in from creation to the opened conversation", async () => {

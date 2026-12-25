@@ -245,13 +245,50 @@ export function useConversation({
       // Cold status is needed to prove a missing history and control ownership.
       void (async () => {
         try {
-          const state = await status(id, controller.signal).then(
-            async (initial) =>
-              initial.state === "uncertain"
-                ? status(id, controller.signal, true)
-                : initial,
-          );
-          if (!alive.current || version !== generation.current) return;
+          let state: Status | undefined;
+          let delay = 1000;
+          for (;;) {
+            try {
+              state = await status(id, controller.signal).then(
+                async (initial) =>
+                  initial.state === "uncertain"
+                    ? status(id, controller.signal, true)
+                    : initial,
+              );
+              break;
+            } catch (error) {
+              if (!alive.current || version !== generation.current) return;
+              const transient =
+                error instanceof TransportReadFailure ||
+                ((error as Error).message === "unavailable" &&
+                  !controller.signal.aborted);
+              if (!transient) throw error;
+              // A new conversation opened while the host is busy is worth
+              // waiting for; the connection owner reports an outage, and this
+              // read recovers on its own instead of holding the field shut.
+              await new Promise<void>((resolve, reject) => {
+                if (controller.signal.aborted) {
+                  reject(new Error("aborted"));
+                  return;
+                }
+                const timer = window.setTimeout(() => {
+                  controller.signal.removeEventListener("abort", abort);
+                  resolve();
+                }, delay);
+                const abort = () => {
+                  window.clearTimeout(timer);
+                  reject(new Error("aborted"));
+                };
+                controller.signal.addEventListener("abort", abort, {
+                  once: true,
+                });
+              });
+              if (!alive.current || version !== generation.current) return;
+              delay = Math.min(delay * 2, 30000);
+            }
+          }
+          if (!state || !alive.current || version !== generation.current)
+            return;
           if (state.workspace_id !== workspace.workspace_id)
             throw new Error("invalid workspace");
           setCurrent(state);

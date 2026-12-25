@@ -330,6 +330,16 @@ export function HandoffCard({
   const [rule, setRule] = useState<AIRuleRefusal>();
   const last = useRef({ id, csrf, onStarted });
   last.current = { id, csrf, onStarted };
+  // A new offer is a new question: the previous card's refusal belongs to
+  // the offer it answered, not to the one now showing its working buttons.
+  const offerKey = offer?.idempotency_key;
+  useEffect(() => {
+    void offerKey;
+    setProblem(undefined);
+    setProblemStopped([]);
+    setRule(undefined);
+    setQuestion(undefined);
+  }, [offerKey]);
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
