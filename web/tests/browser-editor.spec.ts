@@ -91,6 +91,108 @@ async function openFile(page: Page, phone: boolean) {
     true,
   );
 }
+test("@browser-editor @cross-workspace-link @file-view a read-only Markdown preview resolves relative files and wraps source at a line", async ({
+  page,
+}) => {
+  await openFile(page, false);
+  const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
+  const other = snapshot.workspaces.find(
+    (w: { name: string }) => w.name === "ordinary-dir",
+  ).path;
+  const home = dirname(dirname(other));
+  const folder = join(home, "attachments");
+  await mkdir(folder, { recursive: true });
+  const longLine =
+    "Synteettinen pitkä rivi, joka kiertyy näkymän leveyden yli. ".repeat(8);
+  await writeFile(
+    join(folder, "notes.md"),
+    [
+      "# Otsikko",
+      "",
+      longLine,
+      "",
+      "- [x] done",
+      "",
+      "See [sibling](./sibling.md) and ![dot](dot.png).",
+    ].join("\n"),
+  );
+  await writeFile(join(folder, "sibling.md"), "Sisältö\n");
+  await writeFile(
+    join(folder, "dot.png"),
+    Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/l8fJ1wAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  );
+  await page
+    .getByTestId("message-input")
+    .fill("See `~/attachments/notes.md` and `~/attachments/notes.md:3`.");
+  await page.getByTestId("send").click();
+  const reply = page.locator('li[data-kind="assistant"]').last();
+  const linkTo = (text: string) =>
+    reply
+      .getByRole("link")
+      .and(page.locator(`a[href="#${encodeURIComponent(text)}"]`));
+  const viewer = page.getByTestId("editor-pane").getByTestId("file-viewer");
+  await expect(linkTo("~/attachments/notes.md")).toBeVisible({
+    timeout: 20000,
+  });
+  await linkTo("~/attachments/notes.md").click();
+  await expect(viewer).toHaveAttribute("data-path", "~/attachments/notes.md");
+  const preview = viewer.getByTestId("file-viewer-preview");
+  await expect(preview).toHaveAttribute("data-kind", "markdown");
+  await expect(preview.getByRole("heading", { name: "Otsikko" })).toBeVisible();
+  await expect(viewer.getByTestId("editor-preview-toggle")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const task = preview.getByRole("checkbox");
+  await expect(task).toBeChecked();
+  await expect(task).toBeDisabled();
+  await expect(preview.getByRole("img", { name: "dot" })).toBeVisible();
+
+  await preview.getByRole("link", { name: "sibling" }).click();
+  await expect(viewer).toHaveAttribute("data-path", "~/attachments/sibling.md");
+  await expect(viewer.getByTestId("file-viewer-preview")).toContainText(
+    "Sisältö",
+  );
+
+  await linkTo("~/attachments/notes.md:3").click();
+  await expect(viewer).toHaveAttribute("data-path", "~/attachments/notes.md");
+  const source = viewer.getByTestId("file-viewer-text");
+  await expect(source).toBeVisible();
+  await expect(viewer.getByTestId("file-viewer-preview")).toHaveCount(0);
+  const mark = source.locator("[data-marked]");
+  await expect(mark).toHaveAttribute("data-line", "3");
+  await expect(mark).toContainText("Synteettinen pitkä rivi");
+  const wrapped = await source.evaluate((el) => {
+    const marked = el.querySelector("[data-marked]") as HTMLElement;
+    const number = el.querySelectorAll(".ah-file-viewer-line-number")[2];
+    const lineHeight = Number.parseFloat(getComputedStyle(marked).lineHeight);
+    const markedBox = marked.getBoundingClientRect();
+    return {
+      height: markedBox.height,
+      lineHeight,
+      topDiff: Math.abs(
+        markedBox.top - (number?.getBoundingClientRect().top ?? 0),
+      ),
+      overflow: marked.scrollWidth - marked.clientWidth,
+    };
+  });
+  expect(wrapped.height).toBeGreaterThan(wrapped.lineHeight * 1.5);
+  expect(wrapped.topDiff).toBeLessThan(2);
+  expect(wrapped.overflow).toBeLessThanOrEqual(1);
+
+  await source.focus();
+  await page.keyboard.press("Control+Alt+KeyP");
+  const opened = viewer.getByTestId("file-viewer-preview");
+  await expect(opened).toBeVisible();
+  await expect(opened).toBeFocused();
+  await opened.press("Escape");
+  await expect(source).toBeVisible();
+  await expect(source).toBeFocused();
+});
+
 test("@browser-editor @dot-file-link hidden reply paths open existing files and remain browsable", async ({
   page,
 }) => {

@@ -192,6 +192,16 @@ describe("file links in rendered Markdown", () => {
     expect(open).not.toHaveBeenCalled();
   });
 
+  it("does not invent alt text for an image without a description", async () => {
+    const { container } = render(
+      <MarkdownRenderer text="![](https://example.test/badge.svg)" />,
+    );
+    await screen.findByText("", { selector: "span" });
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("span")?.textContent).toBe("");
+    expect(container.textContent).toBe("");
+  });
+
   it("keeps only attachment downloads and fragment links as local browser destinations", () => {
     const attachment =
       "/api/v1/attachments/11111111-1111-4111-8111-111111111111";

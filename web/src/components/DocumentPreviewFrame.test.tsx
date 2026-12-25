@@ -110,3 +110,20 @@ it("declines oversized content locally and never checks unrelated paths", async 
   await screen.findByTestId("markdown-frontmatter");
   expect(checkStartPage).not.toHaveBeenCalled();
 });
+
+it("does not check a workspace start page without a workspace", async () => {
+  vi.mocked(checkStartPage).mockResolvedValue({ valid: true, page });
+  render(
+    <Suspense fallback={null}>
+      <DocumentPreviewFrame
+        kind="markdown"
+        text={source}
+        path=".agents/start-page.md"
+      />
+    </Suspense>,
+  );
+  await screen.findByTestId("markdown-frontmatter");
+  expect(screen.queryByTestId("preview-check")).toBeNull();
+  expect(screen.queryByTestId("start-page-preview")).toBeNull();
+  expect(checkStartPage).not.toHaveBeenCalled();
+});

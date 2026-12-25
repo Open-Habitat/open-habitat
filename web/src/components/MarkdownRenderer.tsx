@@ -4,6 +4,7 @@ import {
   memo,
   type ReactNode,
   useContext,
+  useEffect,
   useState,
 } from "react";
 import ReactMarkdown, {
@@ -15,16 +16,19 @@ import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import { attachmentURL } from "../app/attachments";
 import { liveText, useLanguage } from "../i18n";
+import { imageViewerText } from "../text/imageViewer";
 import { markdownRendererText } from "../text/markdownRenderer";
 import { AttachmentPreview } from "./AttachmentPreview";
 import { ControlButton, ExternalLink, IconButton } from "./ControlElements";
 import {
   decodeDestination,
+  FileDocumentContext,
   FileLinkContext,
   FileLinkHome,
   type FileLinks,
   type FileRef,
   parseLinkRef,
+  resolveDocumentRef,
   webAddress,
 } from "./fileRefs";
 import { splitFrontmatter } from "./frontmatter";
@@ -38,6 +42,7 @@ import remarkBreaks from "./remarkBreaks";
 import remarkFileRefs from "./remarkFileRefs";
 
 const txt = liveText(markdownRendererText);
+const imageTxt = liveText(imageViewerText);
 const InsideLink = createContext(false);
 
 // Do not broaden this with the sanitizer's default schema: host content is untrusted.
@@ -198,6 +203,7 @@ function InlineCode({
   children?: ReactNode;
 }) {
   const links = useContext(FileLinkContext);
+  const doc = useContext(FileDocumentContext);
   const insideLink = useContext(InsideLink);
   const text = typeof children === "string" ? children : "";
   const web = !insideLink && !className ? webAddress(text) : null;
@@ -211,9 +217,11 @@ function InlineCode({
     );
   const ref =
     links && !className && text ? parseLinkRef(text, links.home) : null;
-  if (!links || !ref || (links.editor === false && !ref.home))
+  const resolved =
+    ref && doc && !ref.home ? resolveDocumentRef(text, doc.path) : ref;
+  if (!links || !resolved || (links.editor === false && !resolved.home))
     return <code className={className}>{children}</code>;
-  return <InlineFileLink links={links} fileRef={ref} text={text} />;
+  return <InlineFileLink links={links} fileRef={resolved} text={text} />;
 }
 
 function InlineFileLink({
@@ -257,9 +265,14 @@ function MarkdownLink({
   title?: string;
 }) {
   const links = useContext(FileLinkContext);
+  const doc = useContext(FileDocumentContext);
   // The destination arrives percent-encoded; the file's name is what it says.
   const name = href ? decodeDestination(href) : "";
-  const ref = name ? parseLinkRef(name, links?.home, true) : null;
+  const ref = name
+    ? doc
+      ? resolveDocumentRef(name, doc.path)
+      : parseLinkRef(name, links?.home, true)
+    : null;
   const label = (
     <FileLinkContext.Provider value={null}>
       <InsideLink.Provider value={true}>{children}</InsideLink.Provider>
@@ -339,6 +352,68 @@ function AttachmentImage({ src, alt }: { src: string; alt: string }) {
   );
 }
 
+/** A local image in a previewed file outside a workspace, loaded through the
+ * viewer's existing read-only image route. An attachment keeps its own
+ * dialog; nowhere else may an image fetch anything. */
+function DocumentImage({ src, alt }: { src: string; alt: string }) {
+  const doc = useContext(FileDocumentContext);
+  const [state, setState] = useState<
+    | { kind: "loading" }
+    | { kind: "ready"; url: string }
+    | { kind: "unavailable" }
+  >({ kind: "loading" });
+  const load = doc?.image;
+  useEffect(() => {
+    if (!load) {
+      setState({ kind: "unavailable" });
+      return;
+    }
+    const ref = resolveDocumentRef(decodeDestination(src), doc?.path ?? "");
+    if (!ref?.home) {
+      setState({ kind: "unavailable" });
+      return;
+    }
+    let url: string | undefined;
+    let active = true;
+    setState({ kind: "loading" });
+    load(ref.path).then(
+      (blob) => {
+        if (!active) return;
+        url = URL.createObjectURL(blob);
+        setState({ kind: "ready", url });
+      },
+      () => {
+        if (active) setState({ kind: "unavailable" });
+      },
+    );
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [load, src, doc?.path]);
+  if (state.kind === "ready")
+    return (
+      // biome-ignore lint/a11y/noNoninteractiveElementInteractions: load/error events, not user interactions.
+      <img
+        src={state.url}
+        alt={alt}
+        loading="lazy"
+        style={{ maxWidth: "100%", maxHeight: 240 }}
+        onError={() => setState({ kind: "unavailable" })}
+      />
+    );
+  if (state.kind === "loading" || !doc) return <span>{alt}</span>;
+  return (
+    <span
+      className="ah-markdown-image-unavailable"
+      data-testid="markdown-image-unavailable"
+      role="status"
+    >
+      {imageTxt.failed}
+    </span>
+  );
+}
+
 // The reply source, for telling a finished fence from one still streaming.
 const SourceContext = createContext("");
 
@@ -378,6 +453,8 @@ const components: Components = {
   img: ({ src, alt }) =>
     typeof src === "string" && attachmentURL.test(src) ? (
       <AttachmentImage src={src} alt={alt || txt.attachment} />
+    ) : typeof src === "string" && src ? (
+      <DocumentImage src={src} alt={alt ?? ""} />
     ) : (
       <span>{alt}</span>
     ),

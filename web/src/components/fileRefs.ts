@@ -136,6 +136,63 @@ export function parseLinkRef(
   return { ...inner, path: `${root}${inner.path}`, home: true };
 }
 
+/** Resolve a relative Markdown destination against a previewed file outside
+ * any workspace. A home or absolute destination keeps its own form; a
+ * relative one is joined to the document's folder and normalized, so `./`
+ * and `../` name the file the author meant without crossing above the root. */
+export function resolveDocumentRef(
+  text: string,
+  documentPath: string,
+): FileRef | null {
+  const trimmed = text.trim();
+  if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith("//"))
+    return null;
+  if (trimmed.startsWith("/") || trimmed.startsWith("~/"))
+    return parseLinkRef(trimmed, undefined, true);
+  let rootPrefix: string;
+  let basePath: string;
+  if (documentPath.startsWith("~/")) {
+    rootPrefix = "~/";
+    basePath = documentPath.slice(2);
+  } else if (documentPath.startsWith("/")) {
+    rootPrefix = "/";
+    basePath = documentPath.slice(1);
+  } else return null;
+  const base = basePath.split("/").slice(0, -1);
+  const normalized = trimmed.replace(
+    /#L([1-9][0-9]{0,6})(?:-L?([1-9][0-9]{0,6}))?$/,
+    (_, start, end) => `:${start}${end ? `-${end}` : ""}`,
+  );
+  const colon = normalized.indexOf(":");
+  const named = colon < 0 ? normalized : normalized.slice(0, colon);
+  const suffix = colon < 0 ? "" : normalized.slice(colon);
+  if (!named) return null;
+  const directory = named.endsWith("/");
+  const parts = [...base];
+  for (const part of named.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      if (!parts.length) return null;
+      parts.pop();
+      continue;
+    }
+    if (!segment.test(part)) return null;
+    parts.push(part);
+  }
+  if (!parts.length) return null;
+  const path = parts.join("/");
+  if (path.length > 1024) return null;
+  const inner = parse(
+    `${path}${directory ? "/" : ""}${suffix}`,
+    true,
+    true,
+    true,
+  );
+  return inner
+    ? { ...inner, path: `${rootPrefix}${inner.path}`, home: true }
+    : null;
+}
+
 /** A Markdown link destination as the name it stands for: the renderer
  * percent-encodes spaces and non-ASCII letters, and an author may have. */
 export function decodeDestination(url: string): string {
@@ -164,3 +221,12 @@ export const FileLinkContext = createContext<FileLinks | null>(null);
 /** The same home on its own: the Markdown parse depends on it, and a context
  * that changes with every opened link would re-parse every reply. */
 export const FileLinkHome = createContext<string | undefined>(undefined);
+
+/** The file whose rendered preview is on screen. Outside a workspace there is
+ * no workspace root for relative links or images, so preview resolution uses
+ * the document's own folder instead. */
+export interface FileDocument {
+  path: string;
+  image?: (path: string) => Promise<Blob>;
+}
+export const FileDocumentContext = createContext<FileDocument | null>(null);

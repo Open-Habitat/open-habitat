@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseFileRef, parseLinkRef } from "./fileRefs";
+import { parseFileRef, parseLinkRef, resolveDocumentRef } from "./fileRefs";
 
 describe("file names with spaces and letters of any script", () => {
   it.each([
@@ -91,5 +91,47 @@ describe("file names with spaces and letters of any script", () => {
     expect(parseLinkRef("/help", undefined, true)).toBeNull();
     expect(parseLinkRef("src/Makefile", undefined, true)).toBeNull();
     expect(parseLinkRef("~/src/web/a.ts and ~/src/web/b.ts")).toBeNull();
+  });
+});
+
+describe("relative links in a document outside a workspace", () => {
+  it.each([
+    [
+      "./sibling.md:3",
+      "~/notes/readme.md",
+      { path: "~/notes/sibling.md", line: 3, home: true },
+    ],
+    ["../top.md", "~/notes/readme.md", { path: "~/top.md", home: true }],
+    [
+      "./Makefile",
+      "/srv/notes/readme.md",
+      { path: "/srv/notes/Makefile", home: true },
+    ],
+    [
+      "../other/report.pdf#L4-L5",
+      "/srv/notes/readme.md",
+      { path: "/srv/other/report.pdf", line: 4, end: 5, home: true },
+    ],
+    ["./sub/", "/srv/notes/readme.md", { path: "/srv/notes/sub/", home: true }],
+    [
+      "/etc/app.conf",
+      "~/notes/readme.md",
+      { path: "/etc/app.conf", home: true },
+    ],
+    ["~/a.md", "/srv/notes/readme.md", { path: "~/a.md", home: true }],
+  ])("resolves %s against %s", (text, documentPath, expected) => {
+    expect(resolveDocumentRef(text, documentPath)).toEqual(expected);
+  });
+
+  it.each([
+    ["../outside.md", "~/notes.md"],
+    ["../../outside.md", "/etc/app.conf"],
+    ["https://example.test/a.png", "/srv/notes/readme.md"],
+    ["//host/share/a.md", "/srv/notes/readme.md"],
+    ["#section", "/srv/notes/readme.md"],
+    ["docs/a.md#section", "/srv/notes/readme.md"],
+    ["a/../b.md", "relative/readme.md"],
+  ])("leaves %s alone in %s", (text, documentPath) => {
+    expect(resolveDocumentRef(text, documentPath)).toBeNull();
   });
 });

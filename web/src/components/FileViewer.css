@@ -25,31 +25,74 @@
 }
 .ah-file-viewer-text {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
   min-height: 0;
+  padding-block: var(--ah-s2);
   overflow: auto;
   border: 1px solid var(--ah-line);
   border-radius: var(--ah-r-sm);
+  font: var(--ah-size-ui) / 1.5 var(--ah-mono);
 }
-.ah-file-viewer-text > pre {
+/* Each logical line contributes a number and its wrapping text to the shared
+   grid columns, so every number stays beside its line's first row. */
+.ah-file-viewer-line {
+  display: contents;
+}
+.ah-file-viewer-line-number {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding-inline: var(--ah-s3) var(--ah-s2);
+  background: var(--ah-surface);
+  color: var(--ah-muted);
+  text-align: end;
+  user-select: none;
+  white-space: pre;
+}
+.ah-file-viewer-line-text,
+.ah-file-viewer-text mark {
+  display: block;
+  min-width: 0;
+  min-height: 1.5em;
+  padding-inline-end: var(--ah-s3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+}
+.ah-file-viewer-text mark {
+  background: var(--ah-accent-soft);
+  color: inherit;
+}
+.ah-file-viewer-text-plain {
+  padding-block: 0;
+}
+.ah-file-viewer-text-plain > pre {
   margin: 0;
   padding-block: var(--ah-s2);
   font: var(--ah-size-ui) / 1.5 var(--ah-mono);
   white-space: pre;
 }
-.ah-file-viewer-text > pre:first-child {
+.ah-file-viewer-text-plain > pre:first-child {
   position: sticky;
   left: 0;
-  padding-inline: var(--ah-s2) var(--ah-s3);
+  padding-inline: var(--ah-s3) var(--ah-s2);
   background: var(--ah-surface);
   color: var(--ah-muted);
   text-align: end;
   user-select: none;
 }
-.ah-file-viewer-text mark {
+.ah-file-viewer-text-plain mark {
+  display: inline;
+  min-height: 0;
+  padding-inline-end: 0;
+  white-space: pre;
+  overflow-wrap: normal;
   background: var(--ah-accent-soft);
   color: inherit;
+}
+.ah-file-viewer-body > .ah-browser-preview {
+  min-height: 0;
 }
 .ah-file-viewer-folder {
   overflow: auto;

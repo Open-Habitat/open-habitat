@@ -24,13 +24,21 @@ export default function DocumentPreviewFrame({
   csrf?: string;
 }) {
   const t = useText(editorContentPreviewText);
-  const candidate = choosePreviewRenderer({ root: "workspace", path });
+  // Only a workspace editor has a workspace root: the read-only viewer
+  // outside one must not offer workspace-only renderers such as start pages.
+  const locator = useMemo(
+    () =>
+      workspace
+        ? ({ root: "workspace", path } as const)
+        : ({ root: "none", path } as const),
+    [workspace, path],
+  );
+  const candidate = choosePreviewRenderer(locator);
   const oversized =
     !!candidate && new TextEncoder().encode(text).byteLength > 32768;
   const input = useMemo(
-    () =>
-      oversized ? null : preparePreviewInput({ root: "workspace", path }, text),
-    [path, text, oversized],
+    () => (oversized ? null : preparePreviewInput(locator, text)),
+    [locator, text, oversized],
   );
   const [plain, setPlain] = useState(false);
   const [result, setResult] = useState<{

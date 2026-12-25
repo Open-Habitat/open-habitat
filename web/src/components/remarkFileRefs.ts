@@ -15,7 +15,11 @@ export default function remarkFileRefs(options?: { home?: string }) {
   const home = options?.home;
   return (tree: Root) => {
     function visit(node: Root | RootContent) {
-      if (node.type === "link" || node.type === "definition") {
+      if (
+        node.type === "link" ||
+        node.type === "definition" ||
+        node.type === "image"
+      ) {
         const web = webAddress(node.url);
         if (web) node.url = web;
         // A destination is one name, spaces and all, however it was encoded.
