@@ -115,11 +115,15 @@ var finnishInterfaceNames = []string{
 }
 
 // An English guide uses the English interface names; the launch part gives
-// the person's own names separately.
+// the person's own names separately. The handoff guide names the interface
+// words in every language because the person asks for the offer by them.
 func TestEnglishGuidesUseNoFinnishInterfaceNames(t *testing.T) {
 	for _, path := range guideFiles {
 		text := readGuide(t, path)
 		for _, name := range finnishInterfaceNames {
+			if path == "../daemon/handoff-context.md" && name == "Jatkumo" {
+				continue
+			}
 			if strings.Contains(text, name) {
 				t.Errorf("%s: Finnish interface name %q in an English guide", path, name)
 			}
@@ -368,6 +372,49 @@ func TestGuideSectionReferencesExist(t *testing.T) {
 		}
 		if !strings.Contains("\n"+helpText(out), "\nIf the reply is lost:\n") {
 			t.Fatal("skill names the command help heading If the reply is lost, but help lacks it")
+		}
+	}
+}
+
+// The handoff guide names the interface words a person may use to ask for a
+// continuation in every shipped language.
+func TestHandoffGuideNamesInterfaceWords(t *testing.T) {
+	text := collapsed(readGuide(t, "../daemon/handoff-context.md"))
+	for _, word := range []string{
+		"Conversation handoff", "Continue in a new conversation",
+		"Jatkumo", "Jatka uudessa keskustelussa",
+		"对话交接", "对话接续", "在新对话中继续",
+		"對話交接", "在新對話中繼續",
+		"会話の引き継ぎ", "新しい会話で続ける",
+	} {
+		if !strings.Contains(text, word) {
+			t.Errorf("handoff guide does not name %q", word)
+		}
+	}
+}
+
+// The schedule section tells what the person can do in the browser and whose
+// zone a schedule uses.
+func TestScheduleGuideTellsBrowserControlsAndPersonZone(t *testing.T) {
+	skill := collapsed(readGuide(t, "agent/SKILL.md"))
+	heading := "## Recurring work: a scheduled run"
+	start := strings.Index(skill, heading)
+	if start < 0 {
+		t.Fatal("agent skill has no Recurring work section")
+	}
+	section := skill[start:]
+	if end := strings.Index(section[len(heading):], " ## "); end >= 0 {
+		section = section[:len(heading)+end]
+	}
+	for _, want := range []string{
+		"Schedules page",
+		"pause",
+		"delete",
+		"not guessed from their language",
+		"say which zone you used",
+	} {
+		if !strings.Contains(section, want) {
+			t.Errorf("schedule guide lacks %q", want)
 		}
 	}
 }

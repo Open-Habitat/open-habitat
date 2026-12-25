@@ -10,7 +10,12 @@ one-sentence preview: the next step, completed work, useful paths and
 constraints, small and self-contained, without secrets and without a copy of
 the transcript.
 
-The offer is a card above the message field, not a new conversation. Only
+The offer is a card above the message field, not a new conversation. People
+may ask for it by the name their interface gives it: *Conversation handoff* or
+*Continue in a new conversation* in English, *Jatkumo* or *Jatka uudessa
+keskustelussa* in Finnish, *对话交接*, *对话接续* or *在新对话中继续* in
+Simplified Chinese, *對話交接* or *在新對話中繼續* in Traditional Chinese, and
+*会話の引き継ぎ* or *新しい会話で続ける* in Japanese. Only
 the person can start it; they can read the opening first or go on here, and
 if the command is refused you go on here too. The successor reads the
 opening as it stood when you offered it, and a new message or turn here
