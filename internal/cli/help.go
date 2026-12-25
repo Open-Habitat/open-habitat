@@ -164,9 +164,9 @@ var helpSpecs = []helpSpec{
 	{"gitea git-credential", "Git credential-helper protocol for tea's native Gitea PAT logins: Git appends get, store or erase; get prints username/password only to Git for one unique HTTPS host:port, base path and username match; store and erase keep nothing", "gitea git-credential get", []string{"--login"}},
 	{"gitlab git-credential", "Git credential-helper protocol for glab's native GitLab token logins: Git appends get, store or erase; get prints username/password only to Git for the one HTTPS host:port glab holds a token for, a project path below its base and its own username; store and erase keep nothing", "gitlab git-credential get", nil},
 	{"mcp-relay microsoft", "MCP stdio transport for one area of one connected Microsoft account, run by Pi from the account's area entry in mcp.json: copies Pi's stdio to the person's own daemon endpoint, which owns the one Microsoft process and serves only that area's tools; stdout is MCP, not JSON output", "mcp-relay microsoft --account person@example.test --area files", []string{"--account", "--area"}},
-	{"skill list", "List version-matched companion skills", "skill list --json", nil},
-	{"skill print", "Read a bundled skill without installing", "skill print agent --json", nil},
-	{"skill install", "Install operator or agent skill to native runtime layouts", "skill install agent --target ./skills-example --dry-run --json", []string{"--agent", "--target", "--dry-run", "--force"}},
+	{"skill list", "List version-matched skills and companions", "skill list --json", nil},
+	{"skill print", "Read a bundled skill or companion without installing", "skill print agent --json", nil},
+	{"skill install", "Install operator, agent or browser skill, with the agent's companions, to native runtime layouts", "skill install agent --target ./skills-example --dry-run --json", []string{"--agent", "--target", "--dry-run", "--force"}},
 	{"agent notice create", "Send an agent notice through the native conversation writer; persistence is explicit", "agent notice create --current --text Blocked --idempotency-key 00000000-0000-4000-8000-000000000001 --json", []string{"--conversation", "--current", "--text", "--text-file", "--idempotency-key", "--dry-run"}},
 	{"agent wake create", "Schedule a wake for your own conversation at --at with --note, so Habitat gives you a future turn when the person asks for a reminder or you need to follow up", "agent wake create --current --at 2026-11-19T09:00:00+02:00 --note Remind-to-remove-backup-2024 --idempotency-key 00000000-0000-4000-8000-000000000003 --json", []string{"--current", "--at", "--note", "--idempotency-key", "--dry-run"}},
 	{"agent wake list", "List your conversation's wakes in every status (--current) or every pending wake of the person (--all)", "agent wake list --current --json", []string{"--current", "--all", "--output"}},
@@ -174,7 +174,7 @@ var helpSpecs = []helpSpec{
 	{"agent wake delete", "Cancel a pending wake of your own conversation, for example when the conversation made it moot", "agent wake delete wk_0123456789abcdef --current --json", []string{"--current"}},
 	{"agent wake due", "Fire the person's wakes that are due; the person's own systemd timer runs this, and it fires nothing that is not due", "agent wake due --json", nil},
 	{"agent schedule create", "Make a recurring scheduled run for the person from the conversation where they asked for it", "agent schedule create --name README-tarkistus --prompt-file - --every weekly --days mon --time 06:00 --zone Europe/Helsinki --idempotency-key 00000000-0000-4000-8000-000000000004 --json", []string{"--current", "--name", "--prompt-file", "--every", "--days", "--day", "--time", "--zone", "--workspace", "--model", "--fallback-model", "--notify", "--idempotency-key", "--dry-run"}},
-	{"agent schedule list", "List the person's schedules as the Ajastukset page shows them: cadence in fields and words, next run, state, new, maker, last change and last run", "agent schedule list --json", []string{"--workspace", "--output"}},
+	{"agent schedule list", "List the person's schedules as the Schedules page shows them: cadence in fields and words, next run, state, new, maker, last change and last run", "agent schedule list --json", []string{"--workspace", "--output"}},
 	{"agent schedule show", "Show one schedule with its runs, newest first", "agent schedule show sch_0123456789abcdef --json", []string{"--current"}},
 	{"agent schedule update", "Change one of the person's schedules when they ask; the change records this conversation", "agent schedule update sch_0123456789abcdef --every weekly --days tue --time 06:00 --json", []string{"--current", "--name", "--prompt-file", "--every", "--days", "--day", "--time", "--zone", "--workspace", "--model", "--fallback-model", "--notify", "--state", "--dry-run"}},
 	{"agent schedule delete", "Delete one of the person's schedules when they ask; its runs stay as ordinary conversations", "agent schedule delete sch_0123456789abcdef --json", []string{"--current", "--dry-run"}},
@@ -338,7 +338,7 @@ func commandHelp(args []string) (any, error) {
 					"--workspace":       "ws_ ID of the workspace each run starts in; create defaults to this conversation's",
 					"--model":           "Available PROVIDER/MODEL from agent model list; omit on create to use the native default at run time, omit on update to keep the choice, or pass an empty value to reset it",
 					"--fallback-model":  "Optional PROVIDER/MODEL used when the schedule's own model cannot be used at the start; must differ from it; omit on update to keep it, or pass an empty value to clear it",
-					"--notify":          "always: every finished run rises to Sinun vuorosi (default); attention: Hiljaiset unless the run asks or fails",
+					"--notify":          "always: every finished run rises to Your turn (default); attention: Quiet unless the run asks or fails",
 					"--state":           "paused stops runs until active again",
 					"--idempotency-key": "UUID naming this schedule; repeating create with it after a lost reply returns the stored schedule, a different schedule is refused",
 					"--schedule":        "sch_ ID from schedule list",
@@ -494,8 +494,10 @@ func commandHelp(args []string) (any, error) {
 		arguments = append(arguments, map[string]any{"name": "pi:UUID", "required": false, "description": "Explicit live controller record; mutually exclusive with --current"})
 	case "gitea git-credential", "gitlab git-credential":
 		arguments = append(arguments, map[string]any{"name": "operation", "required": true, "possible_values": []string{"get", "store", "erase"}, "description": "Appended by Git; request attributes arrive on stdin"})
-	case "skill print", "skill install":
-		arguments = append(arguments, map[string]any{"name": "name", "required": true, "possible_values": []string{"operator", "agent", "browser"}})
+	case "skill print":
+		arguments = append(arguments, map[string]any{"name": "name", "required": true, "possible_values": skillPrintNames})
+	case "skill install":
+		arguments = append(arguments, map[string]any{"name": "name", "required": true, "possible_values": skillInstallNames})
 	case "admin role update", "admin storage update", "revoke subject":
 		arguments = append(arguments, map[string]any{"name": "subject", "required": true, "description": "A person's subject: a canonical positive decimal GitHub id, or local:<id> for a person who signs in locally"})
 	}

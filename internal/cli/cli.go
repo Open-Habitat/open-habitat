@@ -72,7 +72,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	if rest[0] == "--version" {
 		rest[0] = "version"
 	}
-	if !opts.json && len(rest) == 3 && rest[0] == "skill" && rest[1] == "print" && (rest[2] == "operator" || rest[2] == "agent" || rest[2] == "browser") {
+	if !opts.json && len(rest) == 3 && rest[0] == "skill" && rest[1] == "print" && isSkillPrintName(rest[2]) {
 		fmt.Fprint(stdout, skillContent(rest[2]))
 		return 0
 	}
@@ -607,6 +607,17 @@ func operatorSkillContent() string {
 	return strings.Replace(operatorSkill, "0.0.0-dev", version, 1)
 }
 
+var skillPrintNames = []string{"operator", "agent", "browser", "workers", "connections", "machines", "mac-notes-reminders"}
+var skillInstallNames = []string{"operator", "agent", "browser"}
+
+func containsSkillName(names []string, name string) bool {
+	return slices.Contains(names, name)
+}
+
+func isSkillPrintName(name string) bool { return containsSkillName(skillPrintNames, name) }
+
+func isSkillInstallName(name string) bool { return containsSkillName(skillInstallNames, name) }
+
 func skillCommand(args []string) (any, error) {
 	if len(args) == 0 {
 		return nil, usage("skill requires list, print, or install")
@@ -628,15 +639,25 @@ func skillCommand(args []string) (any, error) {
 					map[string]string{"agent": "codex", "path": ".codex/skills/<name>/...", "form": "agent-skill-tree"},
 				},
 			},
-			"skills": []any{map[string]any{"name": "operator", "description": "Operate and diagnose Open Habitat"}, map[string]any{"name": "agent", "description": "Read your own native agent environment and launch context"}, map[string]any{"name": "browser", "description": "Use the person's signed-in server browser"}},
+			"skills": []any{
+				map[string]any{"name": "operator", "description": "Operate and diagnose Open Habitat"},
+				map[string]any{"name": "agent", "description": "Read your own native agent environment and launch context"},
+				map[string]any{"name": "browser", "description": "Use the person's signed-in server browser"},
+				map[string]any{"name": "workers", "description": "Taskfleet workers and helpers in Open Habitat"},
+				map[string]any{"name": "connections", "description": "Outside APIs and connections in Open Habitat"},
+				map[string]any{"name": "machines", "description": "The account's keys and the person's own machines"},
+				map[string]any{"name": "mac-notes-reminders", "description": "Apple Notes and Reminders on the person's Mac"},
+			},
 		}), nil
 	case "print":
-		if len(args) != 2 || (args[1] != "operator" && args[1] != "agent" && args[1] != "browser") {
-			return nil, usage("expected skill print operator|agent|browser")
+		if len(args) != 2 || !isSkillPrintName(args[1]) {
+			return nil, usage("expected skill print " + strings.Join(skillPrintNames, "|"))
 		}
 		path := "internal/cli/" + args[1] + "/SKILL.md"
 		if args[1] == "browser" {
 			path = "internal/daemon/browser-skill/SKILL.md"
+		} else if slices.Contains([]string{"workers", "connections", "machines", "mac-notes-reminders"}, args[1]) {
+			path = "internal/cli/agent/" + args[1] + ".md"
 		}
 		return envelope(map[string]any{"name": args[1], "cli_version": version, "schema_version_skill": 1, "content": skillContent(args[1]), "path_in_repo": path}), nil
 	case "install":
@@ -646,8 +667,8 @@ func skillCommand(args []string) (any, error) {
 	}
 }
 func skillInstall(args []string) (any, error) {
-	if len(args) < 1 || (args[0] != "operator" && args[0] != "agent" && args[0] != "browser") {
-		return nil, usage("expected skill install operator|agent|browser --agent claude|pi|codex|all [--target PATH] [--dry-run] [--force]")
+	if len(args) < 1 || !isSkillInstallName(args[0]) {
+		return nil, usage("expected skill install " + strings.Join(skillInstallNames, "|") + " --agent claude|pi|codex|all [--target PATH] [--dry-run] [--force]")
 	}
 	agent := "all"
 	target := "."
@@ -675,31 +696,47 @@ func skillInstall(args []string) (any, error) {
 			return nil, usage(fmt.Sprintf("unknown skill install option %q", args[i]))
 		}
 	}
-	layouts := map[string]string{"claude": ".claude/skills/" + args[0] + "/SKILL.md", "pi": ".pi/agent/skills/" + args[0] + "/SKILL.md", "codex": ".codex/skills/" + args[0] + "/SKILL.md"}
+	layoutDirs := map[string]string{"claude": ".claude/skills/" + args[0], "pi": ".pi/agent/skills/" + args[0], "codex": ".codex/skills/" + args[0]}
 	selected := []string{}
 	if agent == "all" {
 		selected = []string{"claude", "pi", "codex"}
-	} else if _, ok := layouts[agent]; ok {
+	} else if _, ok := layoutDirs[agent]; ok {
 		selected = []string{agent}
 	} else {
 		return nil, usage(fmt.Sprintf("invalid --agent %q; expected claude, pi, codex, or all", agent))
 	}
-	would := []any{}
-	for _, a := range selected {
-		p := filepath.Join(target, layouts[a])
-		action := "create"
-		if _, err := os.Stat(p); err == nil {
-			action = "update"
-			if !force {
-				return nil, usage(fmt.Sprintf("refusing to overwrite existing skill %q without --force", p))
-			}
+	type installFile struct {
+		name, content, resource string
+	}
+	files := []installFile{{"SKILL.md", skillContent(args[0]), "skill"}}
+	if args[0] == "agent" {
+		for _, name := range []string{"workers", "connections", "machines", "mac-notes-reminders"} {
+			files = append(files, installFile{name + ".md", skillContent(name), "companion"})
 		}
-		would = append(would, map[string]any{"action": action, "resource": "skill", "path": p})
-		if !dry {
-			if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {
+	}
+	would := []any{}
+	type write struct{ path, content string }
+	writes := []write{}
+	for _, a := range selected {
+		for _, file := range files {
+			p := filepath.Join(target, layoutDirs[a], file.name)
+			action := "create"
+			if _, err := os.Stat(p); err == nil {
+				action = "update"
+				if !force {
+					return nil, usage(fmt.Sprintf("refusing to overwrite existing %s %q without --force", file.resource, p))
+				}
+			}
+			would = append(would, map[string]any{"action": action, "resource": file.resource, "path": p})
+			writes = append(writes, write{p, file.content})
+		}
+	}
+	if !dry {
+		for _, w := range writes {
+			if err := os.MkdirAll(filepath.Dir(w.path), 0755); err != nil {
 				return nil, system("io_create_skill", err.Error())
 			}
-			if err := os.WriteFile(p, []byte(skillContent(args[0])), 0644); err != nil {
+			if err := os.WriteFile(w.path, []byte(w.content), 0644); err != nil {
 				return nil, system("io_write_skill", err.Error())
 			}
 		}

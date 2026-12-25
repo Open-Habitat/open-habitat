@@ -20,7 +20,7 @@ import (
 func TestHandoffLaunchGuidance(t *testing.T) {
 	home := t.TempDir()
 	workspace := "ws_example123"
-	guidance := "open-habitat agent handoff create --current"
+	guidance := "open-habitat agent handoff create --help"
 	if strings.Contains(personalHandoffContext(home, workspace, false), guidance) {
 		t.Fatal("off by default")
 	}
@@ -28,7 +28,7 @@ func TestHandoffLaunchGuidance(t *testing.T) {
 		t.Fatal(err)
 	}
 	personal := personalHandoffContext(home, workspace, false)
-	if !strings.HasSuffix(personal, handoffContext) || !strings.Contains(personal, guidance) {
+	if !strings.HasSuffix(personal, handoffContext+interfaceContext(home)) || !strings.Contains(personal, guidance) {
 		t.Fatal("conditional launch is missing the shipped handoff instructions")
 	}
 	if strings.Contains(personalHandoffContext(home, "", false), guidance) || strings.Contains(personalHandoffContext(home, workspace, true), guidance) {

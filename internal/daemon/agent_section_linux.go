@@ -183,7 +183,7 @@ func (c *ConversationController) chooseSection(q agentConversationQuery, section
 			reply["warning"] = "running_unverified: Habitat could not check your live waits just now and no wake of yours is pending; do not tell the person the conversation moved"
 		} else {
 			reply["effective_section"] = "yours"
-			reply["warning"] = "running_not_held: no pending wake and no live wait that will wake you, so the conversation shows in Sinun vuorosi when your turn ends; do not tell the person it moved"
+			reply["warning"] = "running_not_held: no pending wake and no live wait that will wake you, so the conversation shows in Your turn when your turn ends; do not tell the person it moved"
 		}
 	} else {
 		reply["effective_section"] = section

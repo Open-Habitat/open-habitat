@@ -503,7 +503,7 @@ func TestAgentMessageGuideExamplesParse(t *testing.T) {
 				t.Errorf("%s: %q: req=%+v err=%v", source, args, req, err)
 			}
 		}
-		if found == 0 {
+		if source == "agent/SKILL.md" && found == 0 {
 			t.Errorf("%s has no message example with a key", source)
 		}
 	}

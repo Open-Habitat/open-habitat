@@ -22,14 +22,35 @@ var operatorSkill string
 //go:embed agent/SKILL.md
 var agentSkill string
 
+//go:embed agent/workers.md
+var agentWorkers string
+
+//go:embed agent/connections.md
+var agentConnections string
+
+//go:embed agent/machines.md
+var agentMachines string
+
+//go:embed agent/mac-notes-reminders.md
+var agentMacNotesReminders string
+
 func skillContent(name string) string {
-	if name == "browser" {
+	switch name {
+	case "browser":
 		return strings.Replace(daemon.BrowserSkill(), "0.0.0-dev", version, 1)
-	}
-	if name == "agent" {
+	case "agent":
 		return strings.Replace(agentSkill, "0.0.0-dev", version, 1)
+	case "workers":
+		return agentWorkers
+	case "connections":
+		return agentConnections
+	case "machines":
+		return agentMachines
+	case "mac-notes-reminders":
+		return agentMacNotesReminders
+	default:
+		return operatorSkillContent()
 	}
-	return operatorSkillContent()
 }
 func hasComponent(args []string) bool {
 	for _, a := range args {

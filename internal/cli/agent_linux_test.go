@@ -188,33 +188,40 @@ func TestVersionAliasJSONAndText(t *testing.T) {
 	}
 }
 
-// The agent skill keeps the idempotency key past its shell and names the one
-// persistence path each card command reports.
-func TestAgentSkillKeepsIdempotencyKeys(t *testing.T) {
+// The launch texts keep the idempotency key past its shell and name the
+// persistence fields the agent must read back.
+func TestAgentGuidesKeepIdempotencyKeys(t *testing.T) {
 	var raw, stderr bytes.Buffer
 	if code := Run([]string{"skill", "print", "agent"}, &raw, &stderr); code != 0 {
 		t.Fatal(code, stderr.String())
 	}
 	skill := strings.Join(strings.Fields(raw.String()), " ")
-	for _, want := range []string{`KEY=$(cat /proc/sys/kernel/random/uuid); echo "key $KEY"`, "passes that printed key", "`view list`, `file list`", "data.result.notice.persistence", "data.result.offer.persistence", `agent message create --conversation pi:UUID --delivery follow-up --idempotency-key "$KEY"`} {
-		if !strings.Contains(skill, want) {
-			t.Errorf("agent skill lacks %q", want)
+	host := strings.Join(strings.Fields(readGuide(t, "../daemon/host-context.md")), " ")
+	for _, want := range []string{`KEY=$(cat /proc/sys/kernel/random/uuid); echo "key $KEY"`, `--idempotency-key "$KEY"`} {
+		if !strings.Contains(skill, want) || !strings.Contains(host, want) {
+			t.Errorf("launch guides lack %q", want)
 		}
+	}
+	if !strings.Contains(skill, "With the printed key and the same content a repeat is safe") || !strings.Contains(host, "The same command with the printed key and the same content is safe to repeat") {
+		t.Error("launch guides do not say what to repeat after a lost reply")
+	}
+	if !strings.Contains(host, "data.result.notice.persistence") {
+		t.Error("environment guide does not name notice persistence")
 	}
 	if strings.Contains(skill, "--idempotency-key UUID") {
 		t.Error("agent skill example names the key inline")
 	}
 }
 
-// The agent skill says a waiting message can be quoted and that the result
-// must be printed whole for the browser and a later quote to find it.
-func TestAgentSkillAgentMessageQuoteGuidance(t *testing.T) {
+// The agent skill says the message result is printed whole and unfiltered so
+// the browser and a later quote find it, and that held is not a failure.
+func TestAgentSkillAgentMessageGuidance(t *testing.T) {
 	var raw, stderr bytes.Buffer
 	if code := Run([]string{"skill", "print", "agent"}, &raw, &stderr); code != 0 {
 		t.Fatal(code, stderr.String())
 	}
 	skill := strings.Join(strings.Fields(raw.String()), " ")
-	for _, want := range []string{"A waiting message (still pending, queued or held for Pi) can be quoted too.", "print the result whole and unfiltered (no `jq`, `head` or `grep`)", "a later `--quote` finds its `message_id` there"} {
+	for _, want := range []string{"Print the result whole and unfiltered (no `jq`, `head` or `grep`)", "a later `--quote` finds the message there", "`state: held` is not a failure"} {
 		if !strings.Contains(skill, want) {
 			t.Errorf("agent skill lacks %q", want)
 		}

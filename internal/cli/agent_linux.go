@@ -370,7 +370,7 @@ func agentResponseError(method, path string, status int, code string) error {
 		return &cliError{code: code, message: "another credential already occupies this provider route or its regional plan; remove it in Settings › AI before connecting the new plan", exit: 1}
 	}
 	if (path == daemon.AgentCredentialsPath || strings.HasPrefix(path, daemon.AgentCredentialsPath+"/")) && code == daemon.KeyKeptByProxyCode {
-		where := "Settings › AI (Asetukset › Tekoäly)"
+		where := "Settings › AI"
 		if origin := daemon.SiteOrigin(); origin != "" {
 			where += " at " + origin + "/settings/ai"
 		}

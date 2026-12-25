@@ -314,9 +314,18 @@ func TestWorkspaceOwnerTreatsChainMembersAsWaiting(t *testing.T) {
 }
 
 func TestHostGuideNamesHandedOverWorkers(t *testing.T) {
-	guide := launchContext(t.TempDir(), "ws_0123456789")
-	if !strings.Contains(guide, "handed-over") || !strings.Contains(guide, "taskfleet run create --continue-from <run-id>") || !strings.Contains(guide, "Taskfleet's own skill") {
-		t.Fatal("guide lacks the short handed-over guidance")
+	if !strings.Contains(hostContext, "open-habitat skill print workers") {
+		t.Fatal("guide does not point to the workers companion")
+	}
+	workers, err := os.ReadFile(filepath.Join("..", "cli", "agent", "workers.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Join(strings.Fields(string(workers)), " ")
+	for _, want := range []string{"handed-over", "taskfleet run create --continue-from <run-id>", "Taskfleet's installed skills"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("workers companion lacks handed-over guidance %q", want)
+		}
 	}
 }
 

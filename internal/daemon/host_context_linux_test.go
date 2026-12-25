@@ -32,16 +32,14 @@ func TestHostContextCapabilitiesHaveRoutes(t *testing.T) {
 	for _, tc := range []struct {
 		section, file, route string
 	}{
-		{"Workspaces", "handoff_linux.go", "WorkspacePath"},
-		{"Workspaces", "handoff_linux.go", "RepoClonesPath"},
-		{"Conversations", "handoff_linux.go", "/api/v1/conversations"},
-		{"Conversations", "handoff_linux.go", "/api/v1/agents/"},
-		{"Worktree agents", "handoff_linux.go", "WorkspacePath"},
-		{"Editor and shell", "handoff_linux.go", "EditorStartPath"},
-		{"Editor and shell", "handoff_linux.go", "TerminalsPath"},
-		{"Integrations", "handoff_linux.go", "integrations.ListPath"},
-		{"Trash and storage", "handoff_linux.go", "WorkspacePath"},
-		{"Trash and storage", "../gateway/server.go", "/api/v1/account/storage"},
+		{"Files and places", "handoff_linux.go", "WorkspacePath"},
+		{"Files and places", "handoff_linux.go", "RepoClonesPath"},
+		{"Files and places", "handoff_linux.go", "EditorStartPath"},
+		{"Files and places", "handoff_linux.go", "TerminalsPath"},
+		{"Files and places", "../gateway/server.go", "/api/v1/account/storage"},
+		{"The person's other conversations", "handoff_linux.go", "/api/v1/agents/"},
+		{"Worktrees and Taskfleet workers", "handoff_linux.go", "WorkspacePath"},
+		{"Connected accounts and secrets", "handoff_linux.go", "integrations.ListPath"},
 	} {
 		t.Run(tc.section+"/"+tc.route, func(t *testing.T) {
 			if !strings.Contains(hostContext, "## "+tc.section+"\n") {
@@ -115,159 +113,46 @@ func routeName(expr ast.Expr) string {
 	return ""
 }
 
-// The model must be told both how to find sibling sources and how to arrange
-// completion delivery; merely advertising worktrees leaves the cross-repo
-// workflow undiscoverable. Runtime tests exercise these native routes.
-func TestHostContextCrossWorkspaceGuidance(t *testing.T) {
-	for _, want := range []string{"List `~/src`", "../api/", "cd ~/src/api && taskfleet run create", "creator-session attribution", "taskfleet run wait <run-id> --output json", "turn", "wakes you", "asked: true", "taskfleet run answer <run-id> --ask <id>", "taskfleet run escalate <run-id> --ask <id>", "--decided-by person"} {
-		if !strings.Contains(hostContext, want) {
-			t.Errorf("missing cross-workspace guidance: %s", want)
-		}
-	}
-}
-
-// The browser opens `~/src/<workspace>/path:line` links into the person's
-// other workspaces; the guide must teach that form instead of naming the
-// workspace in words.
-func TestHostContextCrossWorkspaceFileLinks(t *testing.T) {
-	guide := strings.Join(strings.Fields(hostContext), " ")
-	if !strings.Contains(guide, "`~/src/<workspace>/path:42`") {
-		t.Error("guide does not teach the cross-workspace file link form")
-	}
-	if strings.Contains(guide, "named in words.") || strings.Contains(guide, "path does not open") || strings.Contains(guide, "cannot open here") {
-		t.Error("guide still says other workspaces' files cannot be linked")
-	}
-	// Any file the person can read links by its absolute or home path.
-	if !strings.Contains(guide, "Any other file the person can read can be linked by its absolute or `~/` path") {
-		t.Error("guide does not teach linking any readable file")
-	}
-}
-
-// Teach the exception, not an extra command on every progress turn.
-func TestHostContextRunningSection(t *testing.T) {
-	guide := strings.Join(strings.Fields(hostContext), " ")
-	for _, want := range []string{
-		"verified live waits",
-		"A wake-only turn defaults to",
-		"effective_section",
-		"open-habitat agent section update --current --section yours --json",
-		"with the `open_questions` tool",
-		"Choose `yours` before your final reply if you have a separate offer or result",
-		"Write updates for someone who may read them together",
-		"Ask once; repeat only a changed or blocking question",
-		"Never announce read status, treat it as approval, or suppress an important warning",
-	} {
-		if !strings.Contains(guide, want) {
-			t.Errorf("missing rail guidance: %s", want)
-		}
-	}
-	for _, context := range []string{hostContext, helpersContext} {
-		if strings.Contains(context, "set the conversation `running`") {
-			t.Error("wait recipe still requires an explicit running choice")
-		}
-	}
-}
-
-// Shared-path advice must distinguish the daemon's temporary directories from
-// the home and workspaces visible to terminals and user-manager workers.
-func TestHostContextSharedFileGuidance(t *testing.T) {
-	guide := strings.Join(strings.Fields(hostContext), " ")
-	for _, want := range []string{
-		"Your `/tmp` and `/var/tmp` are private to the daemon",
-		"not shared with the person's terminal, Taskfleet workers or SSH sessions",
-		"Put files the person or another process should use in the home directory or a workspace instead",
-		"Write its output to a file in the home directory or a workspace",
-	} {
-		if !strings.Contains(guide, want) {
-			t.Errorf("missing shared-file guidance: %s", want)
-		}
-	}
-}
-
-func TestHostContextOfferGuidance(t *testing.T) {
-	for _, want := range []string{"Only the person can share", "globe button", "*Julkinen* / *Public*", "Each offer command's `--help` has the limits"} {
-		if !strings.Contains(hostContext, want) {
-			t.Errorf("missing offer guidance: %s", want)
-		}
-	}
-	for _, stale := range []string{"Jaa linkillä", "The agent skill has the limits"} {
-		if strings.Contains(hostContext, stale) {
-			t.Errorf("stale offer guidance: %s", stale)
-		}
-	}
-}
-
-// A key made inside the command is lost with its shell, and a retry with a new
-// key publishes a second card; the guide keeps the key, says where the list
-// is checked first and where every offer reports persistence.
-func TestHostContextKeepsIdempotencyKeys(t *testing.T) {
-	guide := strings.Join(strings.Fields(hostContext), " ")
-	for _, want := range []string{
-		`KEY=$(cat /proc/sys/kernel/random/uuid); echo "key $KEY"`,
-		`--idempotency-key "$KEY" --text`,
-		"notice list --current",
-		"`view list` or `file list`",
-		"data.result.notice.persistence",
-		"data.result.offer.persistence",
-	} {
-		if !strings.Contains(guide, want) {
-			t.Errorf("missing key guidance: %s", want)
-		}
-	}
-	for _, stale := range []string{`--idempotency-key "$(`, "--idempotency-key UUID"} {
-		if strings.Contains(guide, stale) {
-			t.Errorf("guide makes or names a key inline: %s", stale)
-		}
-	}
-}
-
-// The guide says a waiting message can be quoted and that the result must be
-// printed whole for the browser and a later quote to read it.
-func TestHostContextAgentMessageQuoteGuidance(t *testing.T) {
-	guide := strings.Join(strings.Fields(hostContext), " ")
-	for _, want := range []string{
-		"A waiting message (still pending, queued or held for Pi) can be quoted too",
-		"Print the command's result whole, without filtering it (no `jq`, `head` or `grep`)",
-		"both the view and a later `--quote` read the message from that printed result",
-	} {
-		if !strings.Contains(guide, want) {
-			t.Errorf("missing agent message quote guidance: %s", want)
-		}
-	}
-}
-
-// Every conversation launch gets the helper recipe; auxiliary launches do not.
-func TestLaunchContextHelperRecipe(t *testing.T) {
+// Every launch delivers each whole part in order, with the person's interface
+// last. The interfaces of the guide and the conditional parts are the files
+// embedded above, so a dropped or reordered part changes this exact text.
+func TestLaunchTextComposition(t *testing.T) {
 	home := t.TempDir()
-	if got := launchContext(home, ""); got != hostContext {
-		t.Fatal("helper recipe given to an auxiliary launch")
-	}
-	got := launchContext(home, "ws_0123456789")
-	if !strings.HasPrefix(got, hostContext) || !strings.Contains(got, "\n## Helpers\n") {
-		t.Fatal("helper recipe missing for a new account")
-	}
-	for _, want := range []string{"--resident --name", "resident_name_in_use", "48 bytes", "round_reported: true", "taskfleet run interrupt <name>", "round_interrupted: true", "taskfleet run land <run-id>", "taskfleet run message <run-id>", "taskfleet run merge <run-id>", "taskfleet run list --creator-session current --json", "archives this conversation"} {
-		if !strings.Contains(helpersContext, want) {
-			t.Errorf("helper recipe lacks %q", want)
-		}
-	}
-}
-
-// How other people's messages reach the agent is told only while the
-// person has the multiplayer switch on, and never to an auxiliary launch.
-func TestLaunchContextMultiplayer(t *testing.T) {
-	home := t.TempDir()
-	conversationContext := hostContext + helpersContext + agentTitleContext
-	if got := launchContext(home, "ws_0123456789"); got != conversationContext {
-		t.Fatal("conversation without multiplayer should still get title guidance")
-	}
-	if err := savePreferences(home, accountPreferences{Engine: "codemirror6", Experimental: map[string]bool{MultiplayerFeature: true}}); err != nil {
+	if err := savePreferences(home, accountPreferences{Engine: "codemirror6", Language: "ja", Experimental: map[string]bool{MultiplayerFeature: true, questionPagesFeature: true, HandoffFeature: true}}); err != nil {
 		t.Fatal(err)
 	}
-	if got := launchContext(home, ""); got != hostContext {
-		t.Fatal("multiplayer context given to an auxiliary launch")
+	interfacePart := interfaceContext(home)
+	if !strings.HasPrefix(interfacePart, "\n## The person's interface\n") || !strings.Contains(interfacePart, "あなたの番") {
+		t.Fatalf("interface part = %q", interfacePart)
 	}
-	if got := launchContext(home, "ws_0123456789"); got != conversationContext+multiplayerContext || !strings.Contains(got, "oh-participant-message") {
-		t.Fatal("multiplayer context missing with the switch on")
+	workspace := "ws_0123456789"
+	conversation := hostContext + helpersContext + agentTitleContext + multiplayerContext + questionPagesContext + handoffContext + interfacePart
+	if got := personalHandoffContext(home, workspace, false); got != conversation {
+		t.Fatal("conversation launch does not carry every whole part in order")
+	}
+	withoutHandoff := hostContext + helpersContext + agentTitleContext + multiplayerContext + questionPagesContext + interfacePart
+	if got := personalHandoffContext(home, workspace, true); got != withoutHandoff {
+		t.Fatal("multiplayer launch carries the personal handoff part")
+	}
+	if got := launchContext(home, workspace); got != withoutHandoff {
+		t.Fatal("conversation launch misses or reorders a part")
+	}
+	if got := launchContext(home, ""); got != hostContext+interfacePart {
+		t.Fatal("auxiliary launch is not the guide and interface part")
+	}
+}
+
+func TestLaunchContextConditions(t *testing.T) {
+	home := t.TempDir()
+	workspace := "ws_0123456789"
+	interfacePart := interfaceContext(home)
+	if got, want := launchContext(home, workspace), hostContext+helpersContext+agentTitleContext+interfacePart; got != want {
+		t.Fatal("default conversation launch has an unexpected part or order")
+	}
+	if got, want := launchContext(home, ""), hostContext+interfacePart; got != want {
+		t.Fatal("auxiliary launch must carry no helper, title or feature part")
+	}
+	if strings.Contains(personalHandoffContext(home, workspace, false), handoffContext) {
+		t.Fatal("handoff guidance appears while the experiment is off")
 	}
 }

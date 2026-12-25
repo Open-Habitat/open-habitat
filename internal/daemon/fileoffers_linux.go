@@ -1095,7 +1095,7 @@ func (c *ConversationController) agentFileOffers(w http.ResponseWriter, r *http.
 			if plan.largest > limit {
 				fits = "at least one file exceeds the limit even on its own"
 			}
-			writeSnapshotProblem(w, 413, "file_offer_too_large", fmt.Sprintf("The offer is %d bytes; the site limit is %d bytes per offer. Nothing was copied. The site administrator controls the limit in Settings › Rules (Säännöt) where available, or through applied site rules. Tell the person both sizes: %s.", plan.bytes, limit, fits), details)
+			writeSnapshotProblem(w, 413, "file_offer_too_large", fmt.Sprintf("The offer is %d bytes; the site limit is %d bytes per offer. Nothing was copied. The site administrator controls the limit in Settings › Rules where available, or through applied site rules. Tell the person both sizes: %s.", plan.bytes, limit, fits), details)
 			return
 		}
 		if q := details.Storage; q != nil && (q.Free == 0 || uint64(plan.bytes) > q.Free) {

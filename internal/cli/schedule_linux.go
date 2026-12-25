@@ -239,7 +239,7 @@ func scheduleBody(verb string, values map[string]string) (map[string]any, error)
 	}
 	if notify, ok := values["--notify"]; ok {
 		if notify != "always" && notify != "attention" {
-			return nil, usage(fmt.Sprintf("invalid --notify %q; expected always (every finished run rises to Sinun vuorosi) or attention (Hiljaiset unless the run asks or fails)", notify))
+			return nil, usage(fmt.Sprintf("invalid --notify %q; expected always (every finished run rises to Your turn) or attention (Quiet unless the run asks or fails)", notify))
 		}
 		body["notify"] = notify
 	}
