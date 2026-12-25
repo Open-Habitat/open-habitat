@@ -448,6 +448,52 @@ func TestArchiveFinishedWorkerWhileQuestionOpenIsNotAnError(t *testing.T) {
 	}
 }
 
+func TestArchiveNamesAHandedOverWorkerWithoutSuccessorAndDoesNotFailItsCancel(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Luovutettu työ")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	handed := archiveWorkerRunJSON(id, "Kuvien pakkaus", "handed-over")
+	tf.setRuns([]map[string]any{handed})
+	tf.cancelAs(archiveWorkerRun, "already_terminal")
+
+	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	code, details := archiveRefusal(t, refused.Body.String())
+	workers := archiveWorkerWires(t, details, "workers")
+	if refused.Code != 409 || code != "worker_stop_required" || len(workers) != 1 || workers[0]["title"] != "Kuvien pakkaus" || workers[0]["run_id"] != archiveWorkerRun {
+		t.Fatalf("unagreed handed-over archive: %d %s", refused.Code, refused.Body.String())
+	}
+	if strings.Contains(tf.calls(), "run cancel") {
+		t.Fatalf("refused handed-over archive cancelled the worker: %s", tf.calls())
+	}
+	agreed := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
+	if agreed.Code != 200 || strings.Contains(agreed.Body.String(), "remaining_workers") {
+		t.Fatalf("agreed handed-over archive: %d %s", agreed.Code, agreed.Body.String())
+	}
+	if !strings.Contains(tf.calls(), "run cancel "+archiveWorkerRun) {
+		t.Fatalf("handed-over worker was not attempted to be cancelled: %s", tf.calls())
+	}
+	if h.live(c, id) {
+		t.Fatal("archived conversation kept its Pi")
+	}
+
+	// A handed-over worker whose successor continues the job is not unfinished
+	// itself, so it is neither named nor cancelled.
+	h2 := newHeldHarness(t)
+	c2, stop2 := h2.daemon()
+	defer stop2()
+	id2 := h2.idleConversation(c2, "Jatkettu työ")
+	tf2 := newFakeArchiveTaskfleet(t, h2.root)
+	continued := archiveWorkerRunJSON(id2, "Kuvien pakkaus", "handed-over")
+	continued["successor_run_id"] = archiveWorkerOther
+	tf2.setRuns([]map[string]any{continued})
+	w := h2.archiveWorkerAttempt(c2, id2, nil, nil, false)
+	if w.Code != 200 || strings.Contains(tf2.calls(), "run cancel") {
+		t.Fatalf("continued handed-over archive: %d %s calls=%s", w.Code, w.Body.String(), tf2.calls())
+	}
+}
+
 func TestArchiveRefusesUnreadableWorkerStateWithSkipWayPast(t *testing.T) {
 	h := newHeldHarness(t)
 	c, stop := h.daemon()

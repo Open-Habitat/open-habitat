@@ -93,8 +93,10 @@ func archiveWorkerWireOf(r nativeSpinoff) archiveWorkerWire {
 }
 
 // archiveWorkerUnfinished is any live Taskfleet run: working, waiting at its
-// prompt, asking its parent, or a named helper between rounds. A merged,
-// failed, done or cancelled run is finished and never touched.
+// prompt, asking its parent, or a named helper between rounds. A handed-over
+// worker with no successor is unfinished work waiting for one; it has no
+// process to stop, so its work stays in its branch. A merged, failed, done or
+// cancelled run is finished and never touched.
 func archiveWorkerUnfinished(r nativeSpinoff) bool {
 	if r.Landed {
 		return false
@@ -102,6 +104,8 @@ func archiveWorkerUnfinished(r nativeSpinoff) bool {
 	switch r.Status {
 	case "pending", "running", "blocked":
 		return true
+	case "handed-over":
+		return r.SuccessorRunID == ""
 	// Taskfleet records a cancel before stopping the worker. A failed stop
 	// leaves the run cancelled while its supervisor still lives; retrying the
 	// cancel must converge and prove it before an archive may pass over it.
@@ -246,8 +250,9 @@ func archiveWorkerShowStatus(ctx context.Context, home, runID string) (status, c
 
 // cancelArchiveWorker cancels one agreed worker and proves it settled. A worker
 // that finished or disappeared while the question was open is finished, not a
-// failed stop. A cancellation that did not settle leaves it for the caller's
-// refusal.
+// failed stop; a handed-over worker without a successor has no process to stop
+// and Taskfleet refuses its cancel as terminal, which leaves it finished too.
+// A cancellation that did not settle leaves it for the caller's refusal.
 func cancelArchiveWorker(ctx context.Context, home string, w archiveWorkerWire) string {
 	cctx, cancel := context.WithTimeout(ctx, archiveWorkerCancelTimeout)
 	defer cancel()
