@@ -49,16 +49,25 @@ frontend. The v0.1.25 daemon also lacked the queued-steer restart-mark fix
 
 ## Proof
 
-- `scripts/test-focused.sh --area go --go-package ./internal/daemon`:
-  `TestGuestStateNamesARestartCutTurn` failed before the fix (guest state had
-  no `rest` or `interrupted_turn`) and passes after it.
+- `scripts/test-focused.sh --area go --go-package ./internal/daemon` passed
+  the full package (race detector, 1015 s). `TestGuestStateNamesARestartCutTurn`
+  failed before the fix (guest state had no `rest` or `interrupted_turn`) and
+  passes after it.
 - `web/tests/multiplayer.spec.ts` — `@multiplayer an open participant page
   names the server restart that cut a turn` failed before the fix with
   `data-by="person"` and passes after it, both before and after reload.
-- `scripts/test-focused.sh --area web` passed: biome, typecheck, and all 331
-  test files / 2899 tests, including the new shared stopped-line test in
-  `HistoryView.test.tsx`.
+- `HistoryView.test.tsx` passed (49 tests), including the shared stopped-line
+  test. `scripts/test-focused.sh --area web` ran biome and typecheck clean;
+  its vitest pass had one unrelated 5 s timeout in
+  `SpinoffConversation.test.tsx` on this loaded host, and the same timeout
+  reproduced on the unmodified `main` checkout. All other 330 test files and
+  2901 tests passed.
 - `scripts/test-focused.sh --area contracts` passed.
+- Independent review: three Claude Fable 5.2 calls (one finder, two
+  verifiers; assessment receipt `2026-12-25-llm-review-participant-restart-cut`).
+  The first two found eight defects, all fixed and checked by the next call;
+  the final pass found no blocking defects and its two low findings were a
+  fixed memo dependency and the old-bundle limit recorded above.
 
 ## Limits
 
