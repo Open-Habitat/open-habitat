@@ -4,6 +4,7 @@ import { listComma, sentences } from "../i18n/facts";
 import { schedulesText } from "../text/schedules";
 import {
   type Cadence,
+  type FallbackReason,
   failedRunNeedingAttention,
   type Schedule,
   type ScheduleRun,
@@ -93,6 +94,38 @@ export function failureTitle(r: ScheduleRun): string {
   return r.reason && r.reason !== "missed" && r.reason !== "previous_running"
     ? txt.reason[r.reason]
     : txt.reason.turn_error;
+}
+
+/** Why a run took the fallback, as a sentence fragment. */
+export function fallbackCause(reason?: FallbackReason): string {
+  switch (reason) {
+    case "model_unavailable":
+      return txt.reason.model_unavailable;
+    case "schedule_model_required":
+      return txt.reason.schedule_model_required;
+    case "provider_usage_limit":
+      return txt.failure.provider_usage_limit;
+    case "provider_rate_limit":
+      return txt.failure.provider_rate_limit;
+    case "provider_access_denied":
+      return txt.failure.provider_access_denied;
+    default:
+      return txt.reason.turn_error;
+  }
+}
+
+/** Why the fallback itself failed, or the same start reason when it was
+ * checked before launch and no provider evidence exists. */
+export function fallbackFailureCause(r: ScheduleRun): string {
+  if (r.failure_evidence) return failureTitle(r);
+  if (r.reason && r.reason in txt.reason)
+    return txt.reason[r.reason as keyof typeof txt.reason];
+  return fallbackCause(r.fallback_reason);
+}
+
+/** A reason inside "model: reason" reads as a continuation of the sentence. */
+export function inlineCause(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
 export function failureTimeline(r: ScheduleRun, next?: string) {

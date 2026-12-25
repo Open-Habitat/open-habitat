@@ -140,6 +140,8 @@ export default locale("ja", schedulesText, {
     runAdvice:
       "「実行履歴」からこの実行の会話を開き、エラーの前にエージェントが何をしたか確認してください。",
     noRunAdvice: "次の実行の前に、スケジュールの設定を確認してください。",
+    bothAdvice:
+      "両方のモデルを利用できるか確認するか、スケジュールに別のモデルまたは予備モデルを選んでください。",
     advice: {
       workspace_missing:
         "スケジュールのワークスペースを利用できるか確認してください。",
@@ -179,6 +181,7 @@ export default locale("ja", schedulesText, {
     `${model} · ${quiet ? "休止中" : "あなたの番"}`,
   facts: {
     model: "モデル",
+    fallback: "予備モデル",
     notify: "実行が終わったとき",
     workspace: "ワークスペース",
     zone: "タイムゾーン",
@@ -188,6 +191,41 @@ export default locale("ja", schedulesText, {
   defaultModel: "既定のモデル",
   chooseModel: "このスケジュールのモデルを選択",
   changeModel: "このスケジュールのモデルを変更",
+  changeValue: "変更",
+  chooseValue: "選択",
+  rowAction: (action, label) => `${label}：${action}`,
+  chooseFallback: "このスケジュールの予備モデルを選択",
+  fallbackIntro: (model) =>
+    `${model}を利用できないとき、予備モデルが実行します。`,
+  saveFallback: "予備モデルを保存",
+  fallbackSaved: "予備モデルを保存しました。",
+  fallbackRemoved: "予備モデルを削除しました。",
+  noFallback: "予備モデルなし",
+  noFallbackDetail: "モデルを利用できない場合、実行は失敗します。",
+  ownModelConflict: "このスケジュールのモデル",
+  fallbackConflict: "このスケジュールの予備モデル",
+  meteredFull: (name, route) => `${name}、${route}、使用量に応じた課金`,
+  meteredRoute: (route) => `${route} · 使用量に応じた課金`,
+  meteredNote: (route) => `${route}：使用量に応じた課金です。`,
+  meteredOwn: "このスケジュールの実行は使用量に応じて請求されます。",
+  meteredFallback: "予備モデルの実行は使用量に応じて請求されます。",
+  sameSubscription: (route) =>
+    `スケジュールのモデルと同じ${route}です。サブスクリプションの使用枠が尽きると、予備モデルも使えない可能性があります。`,
+  fallbackOnRow: (fallback) => `予備：${fallback}`,
+  latestFallback: (fallback) => `最新の実行は予備モデル${fallback}で行いました`,
+  fallbackUsedTitle: (fallback) =>
+    `最新の実行は予備モデル${fallback}で行いました`,
+  fallbackUsedBody: (primary, cause) =>
+    `${primary}：${cause}。次の実行は、スケジュールのモデルを利用できる場合、再びそのモデルで行われます。`,
+  openRunAction: "実行を開く",
+  runFallback: (fallback) => `予備モデル：${fallback}`,
+  runFallbackReason: (primary, cause) => `${primary}：${cause}`,
+  runNeither: "どちらのモデルも利用できませんでした",
+  runNeitherFallback: (fallback, cause) => `予備モデル：${fallback}：${cause}`,
+  failureNeither: "実行できませんでした：どちらのモデルも利用できませんでした",
+  failureNeitherPrimary: (primary, cause) => `${primary}：${cause}`,
+  failureNeitherFallback: (fallback, cause) =>
+    `予備モデル：${fallback}：${cause}`,
   modelOnlyHere:
     "この選択はこのスケジュールだけに適用されます。会話のモデルは変わりません。",
   modelPaused:
@@ -239,6 +277,8 @@ export default locale("ja", schedulesText, {
     model_unavailable: "スケジュールのモデルまたは認証情報を利用できません。",
     model_interactive_only:
       "スケジュールのモデルはチャットのみに対応しています。",
+    fallback_model_conflict:
+      "予備モデルに、スケジュールのモデルと同じモデルは選べません。",
     other: "操作できませんでした。最新の状態を確認してください。",
   },
   habitat: "Open Habitat",

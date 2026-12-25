@@ -141,7 +141,14 @@ function RouteSection({
             </span>
           ) : null}
         </span>
-        {reason ? <span className="md-note">{reason}</span> : null}
+        {reason ? (
+          <span
+            className="md-note"
+            data-testid={`model-reason-${route.provider}-${m.id}`}
+          >
+            {reason}
+          </span>
+        ) : null}
       </label>
     );
   };

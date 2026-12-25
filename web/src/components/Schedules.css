@@ -130,6 +130,10 @@
   width: 13px;
   height: 13px;
 }
+.sc-row-model-line {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .sc-row-meta code,
 .sc-when-sub code,
 .sc-facts code {
@@ -194,6 +198,73 @@ section.sc-model-setting {
 .sc-model-setting h3,
 .sc-model-setting p {
   margin: 0;
+}
+.sc-models {
+  display: grid;
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+}
+.sc-models > * + * {
+  border-top: 1px solid var(--ah-line);
+}
+.sc-model-row {
+  display: grid;
+  grid-template-columns: 9.5em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--ah-s3);
+  padding: var(--ah-s2) var(--ah-s3);
+  font-size: var(--ah-size-ui);
+}
+.sc-model-label,
+.sc-model-value > span,
+.sc-model-value > small {
+  color: var(--ah-ink-2);
+}
+.sc-model-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sc-model-value > strong {
+  font-weight: 600;
+}
+.sc-model-value > span {
+  margin-left: 0.4em;
+}
+.sc-model-value > small {
+  display: block;
+  font-size: var(--ah-size-meta);
+}
+/* Inside the models box the chooser is part of it, not a second box. */
+.sc-models > section.sc-model-setting {
+  width: 100%;
+  border-width: 1px 0;
+  border-radius: 0;
+}
+.sc-models > section.sc-model-setting:last-child {
+  border-bottom: 0;
+}
+.sc-model-notes {
+  display: grid;
+  gap: var(--ah-s1, 4px);
+  width: 100%;
+  font-size: var(--ah-size-ui);
+  line-height: 1.45;
+}
+.sc-model-notes p {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .sc-model-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .sc-model-label {
+    grid-column: 1 / -1;
+    font-size: var(--ah-size-meta);
+  }
 }
 .sc-model-choice {
   width: 100%;
@@ -346,8 +417,13 @@ button.sc-run:focus-visible {
   color: var(--ah-ink-2);
   overflow-wrap: anywhere;
 }
-.sc-run-model {
+.sc-run-model,
+.sc-run-fallback {
   display: block;
+}
+.sc-run-fallback,
+.sc-row-fallback {
+  color: var(--ah-ink);
 }
 .sc-runs li[data-state="asks"] :is(.sc-run-icon, .sc-run-state) {
   color: var(--ah-accent-ink);
@@ -389,6 +465,10 @@ button.sc-run:focus-visible {
   margin: 0;
   font-size: inherit;
   font-weight: 600;
+}
+.sc-failure .sc-failure-both {
+  margin: 0;
+  padding-left: 1.2em;
 }
 .sc-failure .ah-service-failure-detail p:not(.sc-ack-note) {
   margin-block: 0;

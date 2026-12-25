@@ -158,6 +158,8 @@ const fi = {
     runAdvice:
       "Katso Ajot-kohdasta ajon keskustelu ja tarkista, mitä agentti ehti tehdä.",
     noRunAdvice: "Tarkista ajastuksen asetukset ennen seuraavaa ajoa.",
+    bothAdvice:
+      "Tarkista molempien mallien käytettävyys tai valitse ajastukselle toinen malli tai varamalli.",
     advice: {
       workspace_missing: "Tarkista, että ajastuksen työtila on käytettävissä.",
       model_unavailable:
@@ -198,6 +200,7 @@ const fi = {
     `${model} · ${quiet ? "Hiljaiset" : "Sinun vuorosi"}`,
   facts: {
     model: "Malli",
+    fallback: "Varamalli",
     notify: "Kun ajo valmistuu",
     workspace: "Työtila",
     zone: "Aikavyöhyke",
@@ -207,6 +210,46 @@ const fi = {
   defaultModel: "oletusmalli",
   chooseModel: "Valitse ajastukselle malli",
   changeModel: "Vaihda ajastuksen malli",
+  changeValue: "Vaihda",
+  chooseValue: "Valitse",
+  rowAction: (action: string, label: string) =>
+    `${action}: ${label.toLowerCase()}`,
+  chooseFallback: "Valitse ajastukselle varamalli",
+  fallbackIntro: (model: string) =>
+    `Varamalli tekee ajon, kun ${model} ei ole käytettävissä.`,
+  saveFallback: "Tallenna varamalli",
+  fallbackSaved: "Varamalli tallennettu.",
+  fallbackRemoved: "Varamalli poistettu.",
+  noFallback: "Ei varamallia",
+  noFallbackDetail: "Ajo epäonnistuu, jos mallia ei voi käyttää.",
+  ownModelConflict: "Ajastuksen oma malli",
+  fallbackConflict: "Ajastuksen varamalli",
+  meteredFull: (name: string, route: string) =>
+    `${name}, ${route}, maksu käytön mukaan`,
+  meteredRoute: (route: string) => `${route} · maksu käytön mukaan`,
+  meteredNote: (route: string) => `${route}: maksu käytön mukaan.`,
+  meteredOwn: "Ajastuksen ajot laskutetaan sinulta.",
+  meteredFallback: "Varamallin ajot laskutetaan sinulta.",
+  sameSubscription: (route: string) =>
+    `Sama ${route} kuin ajastuksen omalla mallilla. Jos tilauksen kiintiö loppuu, varamallikaan ei ehkä toimi.`,
+  fallbackOnRow: (fallback: string) => `varalla ${fallback}`,
+  latestFallback: (fallback: string) =>
+    `Viimeisin ajo varamallilla ${fallback}`,
+  fallbackUsedTitle: (fallback: string) =>
+    `Viimeisimmän ajon teki varamalli ${fallback}`,
+  fallbackUsedBody: (primary: string, cause: string) =>
+    `${primary}: ${cause}. Seuraava ajo alkaa taas omalla mallilla, jos se on käytettävissä.`,
+  openRunAction: "Avaa ajo",
+  runFallback: (fallback: string) => `Varamalli ${fallback}`,
+  runFallbackReason: (primary: string, cause: string) => `${primary}: ${cause}`,
+  runNeither: "Kumpaakaan mallia ei voinut käyttää",
+  runNeitherFallback: (fallback: string, cause: string) =>
+    `Varamalli ${fallback}: ${cause}`,
+  failureNeither: "Ajo jäi tekemättä: kumpaakaan mallia ei voitu käyttää",
+  failureNeitherPrimary: (primary: string, cause: string) =>
+    `${primary}: ${cause}`,
+  failureNeitherFallback: (fallback: string, cause: string) =>
+    `Varamalli ${fallback}: ${cause}`,
   modelOnlyHere:
     "Valinta koskee vain tätä ajastusta. Keskustelujen malli ei vaihdu.",
   modelPaused: "Jatka ajastusta erikseen. Väliin jääneitä ajoja ei tehdä.",
@@ -258,6 +301,8 @@ const fi = {
       "Oletusmallia ei saatu selville. Valitse ajastukselle oma malli.",
     model_unavailable: "Ajastuksen mallia tai sen tunnusta ei voi käyttää.",
     model_interactive_only: "Ajastuksen malli käy vain keskusteluihin.",
+    fallback_model_conflict:
+      "Varamalli ei voi olla sama kuin ajastuksen oma malli.",
     other: "Toiminto ei onnistunut. Lue tilanne uudelleen.",
   },
   // Habitat's lines in conversations. Read after the bold "Open Habitat".
@@ -428,6 +473,8 @@ export const schedulesText = catalog(
       runAdvice:
         "Open the run’s conversation under Runs to see what the agent did before the error.",
       noRunAdvice: "Check the schedule settings before the next run.",
+      bothAdvice:
+        "Check that both models are available, or choose another model or fallback for the schedule.",
       advice: {
         workspace_missing: "Check that the schedule’s workspace is available.",
         model_unavailable:
@@ -466,6 +513,7 @@ export const schedulesText = catalog(
       `${model} · ${quiet ? "Quiet" : "Your turn"}`,
     facts: {
       model: "Model",
+      fallback: "Fallback",
       notify: "When a run finishes",
       workspace: "Workspace",
       zone: "Time zone",
@@ -475,6 +523,40 @@ export const schedulesText = catalog(
     defaultModel: "default model",
     chooseModel: "Choose a model for this schedule",
     changeModel: "Change this schedule’s model",
+    changeValue: "Change",
+    chooseValue: "Choose",
+    rowAction: (action, label) => `${action}: ${label.toLowerCase()}`,
+    chooseFallback: "Choose a fallback model for this schedule",
+    fallbackIntro: (model) => `The fallback runs when ${model} is unavailable.`,
+    saveFallback: "Save fallback",
+    fallbackSaved: "Fallback model saved.",
+    fallbackRemoved: "Fallback model removed.",
+    noFallback: "No fallback",
+    noFallbackDetail: "The run fails if its model cannot be used.",
+    ownModelConflict: "This schedule’s own model",
+    fallbackConflict: "This schedule’s fallback",
+    meteredFull: (name, route) => `${name}, ${route}, pay per use`,
+    meteredRoute: (route) => `${route} · pay per use`,
+    meteredNote: (route) => `${route}: pay per use.`,
+    meteredOwn: "The schedule’s runs are billed to you.",
+    meteredFallback: "Fallback runs are billed to you.",
+    sameSubscription: (route) =>
+      `The same ${route} as the schedule’s own model. If the subscription’s quota runs out, the fallback may not work either.`,
+    fallbackOnRow: (fallback) => `fallback ${fallback}`,
+    latestFallback: (fallback) => `Latest run used the fallback ${fallback}`,
+    fallbackUsedTitle: (fallback) =>
+      `The latest run used the fallback ${fallback}`,
+    fallbackUsedBody: (primary, cause) =>
+      `${primary}: ${cause}. The next run uses the schedule’s own model again if it is available.`,
+    openRunAction: "Open run",
+    runFallback: (fallback) => `Fallback ${fallback}`,
+    runFallbackReason: (primary, cause) => `${primary}: ${cause}`,
+    runNeither: "Neither model could be used",
+    runNeitherFallback: (fallback, cause) => `Fallback ${fallback}: ${cause}`,
+    failureNeither: "The run was not made: neither model could be used",
+    failureNeitherPrimary: (primary, cause) => `${primary}: ${cause}`,
+    failureNeitherFallback: (fallback, cause) =>
+      `Fallback ${fallback}: ${cause}`,
     modelOnlyHere:
       "This choice is only for this schedule. It does not change your chat model.",
     modelPaused:
@@ -523,6 +605,8 @@ export const schedulesText = catalog(
       model_unavailable: "The schedule's model or credential is unavailable.",
       model_interactive_only:
         "The schedule's model is for interactive chat only.",
+      fallback_model_conflict:
+        "The fallback cannot be the schedule's own model.",
       other: "That did not work. Read the situation again.",
     },
     habitat: "Open Habitat",

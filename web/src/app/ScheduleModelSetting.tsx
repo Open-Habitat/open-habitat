@@ -18,6 +18,11 @@ import {
 } from "./modelPickerRoutes";
 import { usePiModels } from "./PiModels";
 import {
+  routeMetered,
+  scheduleModelName,
+  scheduleRouteName,
+} from "./scheduleModelText";
+import {
   type Schedule,
   type ScheduleModelChoice,
   scheduleDefault,
@@ -31,25 +36,31 @@ function explicit(model?: string): ListPick | undefined {
   return { provider: model.slice(0, slash), model: model.slice(slash + 1) };
 }
 
-/** A schedule choice, not a change to the conversation or account default. */
+const pairOf = (pick: ListPick) => `${pick.provider}/${pick.model}`;
+
+/** A schedule choice, not a change to the conversation or account default.
+ * The person changes either the schedule's own model or its fallback here. */
 export function ScheduleModelSetting({
   schedule,
+  kind = "model",
   busy,
   onClose,
   onSave,
 }: {
   schedule: Schedule;
+  kind?: "model" | "fallback";
   busy: boolean;
   onClose: () => void;
   onSave: (model: string) => void;
 }) {
   const t = useText(schedulesText);
+  const fallback = kind === "fallback";
   const { data, error, refresh } = usePiModels();
   const { server, retry } = useModelPickerServer();
   const claudeReady = useClaudeReady(data);
   const [draft, setDraft] = useState<ListPick | null>();
-  const picked =
-    draft === undefined ? explicit(schedule.model) : (draft ?? undefined);
+  const current = fallback ? schedule.fallback_model : schedule.model;
+  const picked = draft === undefined ? explicit(current) : (draft ?? undefined);
   const [inherited, setInherited] = useState<ScheduleModelChoice | null>();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -85,6 +96,20 @@ export function ScheduleModelSetting({
       canApplyListPick(findListModel(models, pick), ready)
     );
   };
+  const inheritedPair = inherited
+    ? `${inherited.provider}/${inherited.model}`
+    : undefined;
+  // The schedule's own model cannot also be its fallback, and a chosen
+  // fallback cannot become the schedule's own model.
+  const blockedPair = fallback
+    ? (schedule.model ?? inheritedPair)
+    : schedule.fallback_model;
+  const problem = (pick: ListPick) => {
+    if (chatOnly(pick.provider)) return t.chatOnly;
+    if (blockedPair && pairOf(pick) === blockedPair)
+      return fallback ? t.ownModelConflict : t.fallbackConflict;
+    return eligible(pick) ? "" : t.defaultUnavailable;
+  };
   const inheritedReason = !inherited
     ? inherited === undefined
       ? t.modelLoading
@@ -94,6 +119,11 @@ export function ScheduleModelSetting({
       : eligible(inherited)
         ? ""
         : t.defaultUnavailable;
+  const inheritedConflict =
+    !fallback &&
+    !!schedule.fallback_model &&
+    !!inherited &&
+    `${inherited.provider}/${inherited.model}` === schedule.fallback_model;
   const defaultLabel = inherited
     ? t.defaultWith(
         `${inherited.provider}/${inherited.model}`,
@@ -103,23 +133,43 @@ export function ScheduleModelSetting({
   const catalogReady =
     !!data && !!server && data.catalog_status !== "unavailable";
   const canSave =
-    catalogReady && (picked ? eligible(picked) : !inheritedReason);
+    catalogReady &&
+    (picked
+      ? !problem(picked)
+      : fallback
+        ? true
+        : !inheritedReason && !inheritedConflict);
+  const selectedMetered = !!picked && routeMetered(picked.provider, routes);
+  const selectedRoute = picked
+    ? scheduleRouteName(picked.provider, routes)
+    : "";
+  const ownPair = schedule.model ?? inheritedPair;
+  const ownProvider = ownPair?.split("/")[0];
+  const sameSubscription =
+    fallback &&
+    !!picked &&
+    !!ownProvider &&
+    picked.provider === ownProvider &&
+    !routeMetered(picked.provider, routes);
+  const intro = fallback
+    ? t.fallbackIntro(scheduleModelName(schedule.model, models))
+    : t.modelOnlyHere;
   return (
     <section
       className="sc-model-setting"
       data-testid="schedule-model-setting"
+      data-kind={kind}
       aria-busy={busy}
     >
       <h3 ref={heading} tabIndex={-1}>
-        {t.chooseModel}
+        {fallback ? t.chooseFallback : t.chooseModel}
       </h3>
-      <p className="sc-note">{t.modelOnlyHere}</p>
+      <p className="sc-note">{intro}</p>
       {catalogReady ? (
         <div className="sc-model-choice" data-testid="schedule-model-choice">
-          {picked && !eligible(picked) && (
+          {picked && problem(picked) && (
             <p className="md-note">
-              {picked.provider}/{picked.model} —{" "}
-              {chatOnly(picked.provider) ? t.chatOnly : t.defaultUnavailable}
+              {pairOf(picked)} — {problem(picked)}
             </p>
           )}
           <ModelListPicker
@@ -129,16 +179,34 @@ export function ScheduleModelSetting({
             selected={picked}
             busy={busy}
             onSelect={setDraft}
-            unavailable={(m) =>
-              chatOnly(routeOf(m.provider)) ? t.chatOnly : undefined
-            }
-            auto={{
-              label: defaultLabel,
-              detail: inheritedReason,
-              selected: !picked,
-              disabled: !!inheritedReason,
-              onSelect: () => setDraft(null),
+            unavailable={(m) => {
+              const provider = routeOf(m.provider);
+              if (chatOnly(provider)) return t.chatOnly;
+              const pair = `${provider}/${m.id}`;
+              return blockedPair && pair === blockedPair
+                ? fallback
+                  ? t.ownModelConflict
+                  : t.fallbackConflict
+                : undefined;
             }}
+            auto={
+              fallback
+                ? {
+                    label: t.noFallback,
+                    detail: "",
+                    selected: !picked,
+                    onSelect: () => setDraft(null),
+                  }
+                : {
+                    label: defaultLabel,
+                    detail:
+                      inheritedReason ||
+                      (inheritedConflict ? t.fallbackConflict : ""),
+                    selected: !picked,
+                    disabled: !!inheritedReason || inheritedConflict,
+                    onSelect: () => setDraft(null),
+                  }
+            }
             showLinks={false}
             nested
           />
@@ -150,6 +218,21 @@ export function ScheduleModelSetting({
       ) : (
         <p role="status">{t.modelLoading}</p>
       )}
+      {catalogReady && (selectedMetered || sameSubscription) ? (
+        <div className="sc-model-notes" aria-live="polite">
+          {selectedMetered ? (
+            <p data-testid="schedule-model-metered">
+              <strong>{t.meteredNote(selectedRoute)}</strong>{" "}
+              {fallback ? t.meteredFallback : t.meteredOwn}
+            </p>
+          ) : null}
+          {sameSubscription ? (
+            <p data-testid="schedule-model-same-plan">
+              {t.sameSubscription(selectedRoute)}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {catalogReady &&
       !models.some((m) =>
         eligible({ provider: routeOf(m.provider), model: m.id }),
@@ -167,11 +250,9 @@ export function ScheduleModelSetting({
           size="row"
           data-testid="schedule-model-save"
           isDisabled={busy || !canSave}
-          onPress={() =>
-            onSave(picked ? `${picked.provider}/${picked.model}` : "")
-          }
+          onPress={() => onSave(picked ? pairOf(picked) : "")}
         >
-          {t.saveModel}
+          {fallback ? t.saveFallback : t.saveModel}
         </ControlButton>
         <ControlButton
           size="row"

@@ -322,14 +322,14 @@ const fi = {
       try: "Avaa mallilista",
     },
     SR14: {
-      name: "Tallenna malli",
-      lead: "Tallentaa tämän ajastuksen mallin seuraavia ajoja varten.",
+      name: "Tallenna valinta",
+      lead: "Tallentaa valitun mallin tai varamallin tämän ajastuksen seuraavia ajoja varten.",
       know: "Keskeytetty ajastus pysyy keskeytettynä, kunnes painat Jatka.",
     },
     SR15: {
-      name: "Malli",
-      lead: "Valitse ajastukselle oma malli tai anna sen periä oletus.",
-      know: "Vain keskusteluihin käyviä malleja ei voi tallentaa ajastukselle.",
+      name: "Mallivalinta",
+      lead: "Valitse ajastukselle oma malli tai varamalli, tai jätä varamalli valitsematta.",
+      know: "Vain keskusteluihin käyviä malleja ei voi valita. Ajastuksen oma malli ei kelpaa varamalliksi.",
     },
     SR16: {
       name: "Sulje mallivalinta",
@@ -349,6 +349,12 @@ const fi = {
       name: "Kuittaa",
       lead: "Poistaa tämän ajon huomautuksen. Ajo näkyy edelleen Ajot-kohdassa epäonnistuneena.",
       know: "Kuittaus ei käynnistä uutta ajoa eikä muuta ajastusta.",
+    },
+    SR20: {
+      name: "Valitse ajastukselle varamalli",
+      lead: "Avaa mallilistan, josta varamalli tekee ajon, kun ajastuksen omaa mallia ei voi käyttää.",
+      know: "Voit poistaa varamallin valitsemalla Ei varamallia. Ajastuksen oma malli ei kelpaa varamalliksi.",
+      try: "Avaa mallilista",
     },
     WK01: {
       name: "Herätykset",
@@ -3700,14 +3706,14 @@ export const explainModeText = catalog(
         try: "Open model list",
       },
       SR14: {
-        name: "Save model",
-        lead: "Saves the selected model for future runs of this schedule.",
+        name: "Save choice",
+        lead: "Saves the selected model or fallback for future runs of this schedule.",
         know: "A paused schedule stays paused until you choose Resume.",
       },
       SR15: {
-        name: "Model",
-        lead: "Give this schedule its own model or let it inherit the default.",
-        know: "Models that are only for chat cannot be saved for a schedule.",
+        name: "Model choice",
+        lead: "Choose the schedule’s own model or its fallback, or leave the fallback unset.",
+        know: "Models that are only for chat cannot be chosen. The schedule’s own model cannot be its fallback.",
       },
       SR16: {
         name: "Close model picker",
@@ -3727,6 +3733,12 @@ export const explainModeText = catalog(
         name: "Acknowledge",
         lead: "Removes this run’s notice. The run is still listed as failed under Runs.",
         know: "Acknowledging does not start another run or change the schedule.",
+      },
+      SR20: {
+        name: "Choose a fallback model",
+        lead: "Opens a list of models that can run the schedule when its own model cannot be used.",
+        know: "Choose No fallback to clear it. The schedule’s own model cannot be its fallback.",
+        try: "Open model list",
       },
       WK01: {
         name: "Wakes",

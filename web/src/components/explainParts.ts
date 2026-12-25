@@ -119,6 +119,11 @@ export const parts: Record<CardId, Part> = {
   SR17: { kind: "nav", sel: '[data-testid="schedule-model-ai"]', opens: true },
   SR18: { kind: "info", sel: '[data-testid="schedule-run-failed"]' },
   SR19: { kind: "once", sel: '[data-testid="schedule-acknowledge"]' },
+  SR20: {
+    kind: "panel",
+    sel: '[data-testid="schedule-fallback-edit"]',
+    opens: true,
+  },
   WK01: { kind: "panel", sel: '[data-testid="wake-chip"]', opens: true },
   WK02: { kind: "info", sel: '[data-testid="wake-list"]' },
   WK03: { kind: "panel", sel: '[data-testid="wake-change"]', opens: true },

@@ -1,4 +1,11 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Callout } from "../components/Callout";
 import { ControlButton, LinkRow } from "../components/ControlElements";
 import { UserMessage } from "../components/Conversation";
@@ -13,10 +20,16 @@ import { formatNumber, useText } from "../i18n";
 import { factSeparator, fullStop, gapAfter } from "../i18n/facts";
 import { schedulesText } from "../text/schedules";
 import { agentTitle } from "./agentTitle";
+import { pickerRoutes, useModelPickerServer } from "./modelPickerRoutes";
 import { usePiModels } from "./PiModels";
 import { usePlaceNavigation, usePlaceSearchParams } from "./placeNavigation";
 import { ScheduleDeleteDialog } from "./ScheduleLines";
 import { ScheduleModelSetting } from "./ScheduleModelSetting";
+import {
+  routeMetered,
+  scheduleModelFullName,
+  scheduleModelRouteLine,
+} from "./scheduleModelText";
 import {
   failedRunNeedingAttention,
   needsYou,
@@ -36,8 +49,11 @@ import {
   duration,
   failureTimeline,
   failureTitle,
+  fallbackCause,
+  fallbackFailureCause,
   fullTime,
   health,
+  inlineCause,
   noRunsText,
   runStateLabel,
   runsSummary,
@@ -118,6 +134,7 @@ export function SchedulesPage({
   onOpenConversation: (agentId: string, workspaceId: string) => void;
 }) {
   const t = useText(schedulesText);
+  const models = useProvideScheduleModels();
   const navigatePlace = usePlaceNavigation();
   const [params, setParams] = usePlaceSearchParams();
   const state = useSchedules(true, 20_000);
@@ -154,84 +171,92 @@ export function SchedulesPage({
     list?.schedules.filter((s) => s.state === "active").length ?? 0;
   const attention = list?.schedules.filter(needsYou).length ?? 0;
   return (
-    <section className="sc-page" data-testid="schedules-page">
-      <PlaceHeader title={t.title} onClose={() => navigatePlace("/schedules")}>
-        {list?.enabled ? <p>{t.lead(active, attention)}</p> : null}
-      </PlaceHeader>
-      {said ? (
-        <p className="sc-said" role="status" data-testid="schedules-said">
-          {said}
-        </p>
-      ) : null}
-      {state.kind === "idle" || state.kind === "loading" ? (
-        <p role="status">{t.loading}</p>
-      ) : state.kind === "failed" ? (
-        <div role="alert">
-          <p>{t.loadFailed}</p>
-          <ControlButton size="row" onPress={() => void refreshSchedules()}>
-            {t.retry}
-          </ControlButton>
-        </div>
-      ) : (
-        <>
-          {list && !list.enabled && list.disabled_reason ? (
-            <p className="sc-off" role="note" data-testid="schedules-off">
-              {t.disabled[list.disabled_reason]}
-            </p>
-          ) : null}
-          {!list?.schedules.length ? (
-            list?.enabled ? (
-              <p className="sc-empty" data-testid="schedules-empty">
-                {t.empty}
+    <ScheduleModelsContext.Provider value={models}>
+      <section className="sc-page" data-testid="schedules-page">
+        <PlaceHeader
+          title={t.title}
+          onClose={() => navigatePlace("/schedules")}
+        >
+          {list?.enabled ? <p>{t.lead(active, attention)}</p> : null}
+        </PlaceHeader>
+        {said ? (
+          <p className="sc-said" role="status" data-testid="schedules-said">
+            {said}
+          </p>
+        ) : null}
+        {state.kind === "idle" || state.kind === "loading" ? (
+          <p role="status">{t.loading}</p>
+        ) : state.kind === "failed" ? (
+          <div role="alert">
+            <p>{t.loadFailed}</p>
+            <ControlButton size="row" onPress={() => void refreshSchedules()}>
+              {t.retry}
+            </ControlButton>
+          </div>
+        ) : (
+          <>
+            {list && !list.enabled && list.disabled_reason ? (
+              <p className="sc-off" role="note" data-testid="schedules-off">
+                {t.disabled[list.disabled_reason]}
               </p>
-            ) : null
-          ) : (
-            <div className="sc-layout" data-detail={chosenId ? "" : undefined}>
-              {!narrow || !chosenId ? (
-                <ul
-                  className="sc-list"
-                  data-testid="schedule-list"
-                  aria-label={t.list}
-                >
-                  {list.schedules.map((s) => (
-                    <ListRow
-                      key={s.id}
-                      s={s}
-                      current={chosen?.id === s.id}
-                      enabled={list.enabled}
-                      workspace={workspaceName(snapshot, s.workspace_id)}
-                      onOpen={() => select(s.id)}
-                    />
-                  ))}
-                </ul>
-              ) : null}
-              {chosenId && !chosen ? (
-                <p className="sc-empty" role="status">
-                  {t.notFound}
+            ) : null}
+            {!list?.schedules.length ? (
+              list?.enabled ? (
+                <p className="sc-empty" data-testid="schedules-empty">
+                  {t.empty}
                 </p>
-              ) : chosen && list && (!narrow || chosenId) ? (
-                <div className="sc-detail-pane">
-                  <Detail
-                    key={chosen.id}
-                    s={chosen}
-                    list={list}
-                    places={snapshot}
-                    csrf={csrf}
-                    identity={identity}
-                    pane={pane}
-                    narrow={narrow}
-                    onPane={(p) => select(chosen.id, p)}
-                    onBack={() => select()}
-                    onSaid={setSaid}
-                    onOpenConversation={onOpenConversation}
-                  />
-                </div>
-              ) : null}
-            </div>
-          )}
-        </>
-      )}
-    </section>
+              ) : null
+            ) : (
+              <div
+                className="sc-layout"
+                data-detail={chosenId ? "" : undefined}
+              >
+                {!narrow || !chosenId ? (
+                  <ul
+                    className="sc-list"
+                    data-testid="schedule-list"
+                    aria-label={t.list}
+                  >
+                    {list.schedules.map((s) => (
+                      <ListRow
+                        key={s.id}
+                        s={s}
+                        current={chosen?.id === s.id}
+                        enabled={list.enabled}
+                        workspace={workspaceName(snapshot, s.workspace_id)}
+                        onOpen={() => select(s.id)}
+                      />
+                    ))}
+                  </ul>
+                ) : null}
+                {chosenId && !chosen ? (
+                  <p className="sc-empty" role="status">
+                    {t.notFound}
+                  </p>
+                ) : chosen && list && (!narrow || chosenId) ? (
+                  <div className="sc-detail-pane">
+                    <Detail
+                      key={chosen.id}
+                      s={chosen}
+                      list={list}
+                      places={snapshot}
+                      csrf={csrf}
+                      identity={identity}
+                      pane={pane}
+                      narrow={narrow}
+                      onPane={(p) => select(chosen.id, p)}
+                      onBack={() => select()}
+                      onSaid={setSaid}
+                      onOpenConversation={onOpenConversation}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+    </ScheduleModelsContext.Provider>
   );
 }
 
@@ -271,14 +296,44 @@ function StateBadges({
   );
 }
 
-/** What a schedule's or run's own model is called, as the model pickers call
- * it; the id with its route stays in the element's title. A refusal or a
- * failed run names the id itself, because there the route is the reason. */
-function useModelName() {
+type ScheduleModelDisplay = {
+  name: (pair?: string) => string;
+  full: (pair?: string) => string;
+  routeLine: (pair?: string) => string;
+  metered: (pair?: string) => boolean;
+};
+const ScheduleModelsContext = createContext<ScheduleModelDisplay | null>(null);
+
+function useScheduleModelDisplay(): ScheduleModelDisplay {
+  const provided = useContext(ScheduleModelsContext);
   const t = useText(schedulesText);
   const { data } = usePiModels();
-  return (model?: string) =>
-    model ? chosenModelName(model, data?.models) : t.defaultModel;
+  if (provided) return provided;
+  return {
+    name: (pair) =>
+      pair ? chosenModelName(pair, data?.models) : t.defaultModel,
+    full: (pair) =>
+      pair ? chosenModelName(pair, data?.models) : t.defaultModel,
+    routeLine: () => "",
+    metered: () => false,
+  };
+}
+
+function useProvideScheduleModels(): ScheduleModelDisplay {
+  const t = useText(schedulesText);
+  const { data } = usePiModels();
+  const { server } = useModelPickerServer();
+  const models = data?.models ?? [];
+  const routes = server ? pickerRoutes(server) : [];
+  return {
+    name: (pair) => (pair ? chosenModelName(pair, models) : t.defaultModel),
+    full: (pair) => scheduleModelFullName(pair, models, routes),
+    routeLine: (pair) => scheduleModelRouteLine(pair, routes),
+    metered: (pair) => {
+      const provider = pair?.includes("/") ? pair.split("/")[0] : "";
+      return !!provider && routeMetered(provider, routes);
+    },
+  };
 }
 
 function ListRow({
@@ -295,7 +350,8 @@ function ListRow({
   onOpen: () => void;
 }) {
   const t = useText(schedulesText);
-  const modelName = useModelName();
+  const display = useScheduleModelDisplay();
+  const latest = s.runs?.[0] ?? s.last_run;
   return (
     <li>
       <button
@@ -317,10 +373,34 @@ function ListRow({
           <code>{workspace}</code>
         </span>
         <span className="sc-row-meta">
-          <span data-testid="schedule-model" title={s.model}>
-            {modelName(s.model)}
+          <span className="sc-row-model-line">
+            <span data-testid="schedule-model" title={s.model}>
+              {display.full(s.model)}
+            </span>
+            {s.fallback_model ? (
+              <>
+                <span aria-hidden="true"> · </span>
+                <span
+                  data-testid="schedule-fallback"
+                  data-metered={
+                    display.metered(s.fallback_model) ? "" : undefined
+                  }
+                  title={s.fallback_model}
+                >
+                  {t.fallbackOnRow(display.full(s.fallback_model))}
+                </span>
+              </>
+            ) : null}
           </span>
         </span>
+        {latest?.state === "done" && latest.fallback_model ? (
+          <span
+            className="sc-row-meta sc-row-fallback"
+            data-testid="schedule-row-fallback-used"
+          >
+            {t.latestFallback(display.full(latest.fallback_model))}
+          </span>
+        ) : null}
         <span className="sc-row-meta">
           {s.state === "active" && s.next_run_at && enabled
             ? `${t.nextRun} ${fullTime(s.next_run_at)}`
@@ -361,21 +441,30 @@ function Detail({
   onOpenConversation: (agentId: string, workspaceId: string) => void;
 }) {
   const t = useText(schedulesText);
-  const modelName = useModelName();
+  const display = useScheduleModelDisplay();
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [editingModel, setEditingModel] = useState(false);
+  const [editing, setEditing] = useState<"model" | "fallback">();
   const [acknowledged, setAcknowledged] = useState<number>();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const modelButton = useRef<HTMLButtonElement>(null);
+  const fallbackButton = useRef<HTMLButtonElement>(null);
   const closeModel = () => {
-    setEditingModel(false);
+    const kind = editing;
+    setEditing(undefined);
     // The trigger remains mounted and is the next useful control.
-    requestAnimationFrame(() => modelButton.current?.focus());
+    requestAnimationFrame(() =>
+      (kind === "fallback" ? fallbackButton : modelButton).current?.focus(),
+    );
   };
   const running = runningRun(s);
   const failure = failedRunNeedingAttention(s);
   const failedN = s.attention_run?.n;
+  const latest = s.runs?.[0] ?? s.last_run;
+  const latestFallback =
+    failure || latest?.state !== "done" || !latest.fallback_model
+      ? undefined
+      : latest;
   const workspace = workspaceName(places, s.workspace_id);
   const act = async (action: ScheduleAction) => {
     if (!csrf || busy) return;
@@ -397,7 +486,9 @@ function Detail({
     }
     if (outcome.kind === "ok") {
       if (typeof action === "object") {
-        onSaid(t.modelSaved);
+        if ("setFallbackModel" in action)
+          onSaid(action.setFallbackModel ? t.fallbackSaved : t.fallbackRemoved);
+        else onSaid(t.modelSaved);
         closeModel();
       }
       if (action === "pause") onSaid(t.paused(s.name));
@@ -433,7 +524,7 @@ function Detail({
           "model_unavailable",
         ].includes(outcome.code)
       )
-        setEditingModel(true);
+        setEditing("model");
     } else if (outcome.kind !== "login") onSaid(t.failed.other);
   };
   const change = () => {
@@ -458,7 +549,10 @@ function Detail({
       shortDay(s.created_by.at),
       s.changed_by ? shortDay(s.changed_by.at) : undefined,
     ),
-    settings: t.settingsSummary(modelName(s.model), s.notify === "attention"),
+    settings: t.settingsSummary(
+      display.name(s.model),
+      s.notify === "attention",
+    ),
   };
   return (
     <article
@@ -563,6 +657,19 @@ function Detail({
             failedN ? () => void act({ acknowledgeRun: failedN }) : undefined
           }
         />
+      ) : latestFallback ? (
+        <FallbackUsed
+          run={latestFallback}
+          onOpen={
+            latestFallback.agent_id
+              ? () =>
+                  onOpenConversation(
+                    latestFallback.agent_id as string,
+                    s.workspace_id,
+                  )
+              : undefined
+          }
+        />
       ) : null}
       <div className="sc-model-setting">
         {s.model_refusal ? (
@@ -575,26 +682,97 @@ function Detail({
             detail={t.modelPaused}
           />
         ) : null}
-        <ControlButton
-          ref={modelButton}
-          size="inline"
-          variant="quiet"
-          data-testid="schedule-model-edit"
-          aria-expanded={editingModel}
-          isDisabled={!csrf || busy}
-          onPress={() => (editingModel ? closeModel() : setEditingModel(true))}
-        >
-          {s.model ? t.changeModel : t.chooseModel}
-        </ControlButton>
-        {editingModel ? (
-          <ScheduleModelSetting
-            key={s.workspace_id}
-            schedule={s}
-            busy={busy}
-            onClose={closeModel}
-            onSave={(model) => void act({ setModel: model })}
-          />
-        ) : null}
+        <div className="sc-models" data-testid="schedule-models">
+          <div className="sc-model-row">
+            <span className="sc-model-label">{t.facts.model}</span>
+            <span
+              className="sc-model-value"
+              data-testid="schedule-model-value"
+              data-metered={display.metered(s.model) ? "" : undefined}
+            >
+              <strong title={s.model}>{display.name(s.model)}</strong>
+              {display.routeLine(s.model) ? (
+                <span>{display.routeLine(s.model)}</span>
+              ) : null}
+            </span>
+            <ControlButton
+              ref={modelButton}
+              size="row"
+              variant="secondary"
+              data-testid="schedule-model-edit"
+              data-explicit={s.model ? "" : undefined}
+              aria-expanded={editing === "model"}
+              aria-label={t.rowAction(t.changeValue, t.facts.model)}
+              isDisabled={!csrf || busy}
+              onPress={() =>
+                editing === "model" ? closeModel() : setEditing("model")
+              }
+            >
+              {t.changeValue}
+            </ControlButton>
+          </div>
+          {editing === "model" ? (
+            <ScheduleModelSetting
+              key={`${s.workspace_id}-model`}
+              kind="model"
+              schedule={s}
+              busy={busy}
+              onClose={closeModel}
+              onSave={(model) => void act({ setModel: model })}
+            />
+          ) : null}
+          <div className="sc-model-row" data-testid="schedule-fallback-row">
+            <span className="sc-model-label">{t.facts.fallback}</span>
+            <span
+              className="sc-model-value"
+              data-testid="schedule-fallback-value"
+              data-metered={display.metered(s.fallback_model) ? "" : undefined}
+            >
+              {s.fallback_model ? (
+                <>
+                  <strong title={s.fallback_model}>
+                    {display.name(s.fallback_model)}
+                  </strong>
+                  {display.routeLine(s.fallback_model) ? (
+                    <span>{display.routeLine(s.fallback_model)}</span>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <strong>{t.noFallback}</strong>
+                  <small>{t.noFallbackDetail}</small>
+                </>
+              )}
+            </span>
+            <ControlButton
+              ref={fallbackButton}
+              size="row"
+              variant="secondary"
+              data-testid="schedule-fallback-edit"
+              aria-expanded={editing === "fallback"}
+              aria-label={t.rowAction(
+                s.fallback_model ? t.changeValue : t.chooseValue,
+                t.facts.fallback,
+              )}
+              isDisabled={!csrf || busy}
+              onPress={() =>
+                editing === "fallback" ? closeModel() : setEditing("fallback")
+              }
+            >
+              {s.fallback_model ? t.changeValue : t.chooseValue}
+            </ControlButton>
+          </div>
+          {editing === "fallback" ? (
+            <ScheduleModelSetting
+              key={`${s.workspace_id}-fallback`}
+              kind="fallback"
+              schedule={s}
+              busy={busy}
+              onClose={closeModel}
+              onSave={(model) => void act({ setFallbackModel: model })}
+            />
+          ) : null}
+        </div>
       </div>
       <section className="sc-hero" aria-label={t.title}>
         <div
@@ -700,6 +878,47 @@ function Detail({
   );
 }
 
+function FallbackUsed({
+  run,
+  onOpen,
+}: {
+  run: ScheduleRun;
+  onOpen?: () => void;
+}) {
+  const t = useText(schedulesText);
+  const display = useScheduleModelDisplay();
+  const fallback = display.full(run.fallback_model);
+  const primary = display.full(run.model);
+  return (
+    <Callout
+      tone="neutral"
+      heading="h3"
+      role="note"
+      data-testid="schedule-fallback-used"
+      title={t.fallbackUsedTitle(fallback)}
+      action={
+        onOpen ? (
+          <ControlButton
+            size="row"
+            variant="secondary"
+            data-testid="schedule-fallback-open-run"
+            onPress={onOpen}
+          >
+            {t.openRunAction}
+          </ControlButton>
+        ) : undefined
+      }
+    >
+      <p>
+        {t.fallbackUsedBody(
+          primary,
+          inlineCause(fallbackCause(run.fallback_reason)),
+        )}
+      </p>
+    </Callout>
+  );
+}
+
 function FailureNotice({
   s,
   run,
@@ -714,14 +933,17 @@ function FailureNotice({
   onAcknowledge?: () => void;
 }) {
   const t = useText(schedulesText);
+  const display = useScheduleModelDisplay();
   const f = t.failure;
+  const both = !!run.fallback_model;
   const { events, order } = failureTimeline(
     run,
     enabled && s.state === "active" ? s.next_run_at : undefined,
   );
   const evidence = run.failure_evidence;
-  const advice =
-    evidence?.cause === "provider_usage_limit"
+  const advice = both
+    ? f.bothAdvice
+    : evidence?.cause === "provider_usage_limit"
       ? order === -1
         ? f.beforeReset
         : order === 1
@@ -735,7 +957,9 @@ function FailureNotice({
             (run.agent_id ? f.runAdvice : f.noRunAdvice);
   const headingId = `sc-failure-${s.id}`;
   const noteId = `${headingId}-note`;
-  const title = (
+  const title = both ? (
+    t.failureNeither
+  ) : (
     <>
       {evidence?.model && (
         <>
@@ -761,6 +985,22 @@ function FailureNotice({
   const detail = (
     <>
       {!run.ended_at && <p>{f.timeUnknown}</p>}
+      {both ? (
+        <ul className="sc-failure-both" data-testid="schedule-failure-both">
+          <li>
+            {t.failureNeitherPrimary(
+              display.full(run.model),
+              inlineCause(fallbackCause(run.fallback_reason)),
+            )}
+          </li>
+          <li>
+            {t.failureNeitherFallback(
+              display.full(run.fallback_model),
+              inlineCause(fallbackFailureCause(run)),
+            )}
+          </li>
+        </ul>
+      ) : null}
       {events.length ? (
         <ol className="sc-failure-timeline">
           {events.map(({ kind, at }) => (
@@ -821,7 +1061,7 @@ function RunsPane({
   onOpen: (r: ScheduleRun) => void;
 }) {
   const t = useText(schedulesText);
-  const modelName = useModelName();
+  const display = useScheduleModelDisplay();
   const runs = s.runs ?? [];
   if (!runs.length)
     return (
@@ -835,18 +1075,67 @@ function RunsPane({
     <div className="sc-pane" data-testid="schedule-runs">
       <ol className="sc-runs" data-testid="schedule-run-list">
         {runs.map((r, i) => {
+          const fallbackRun = !!r.fallback_model;
           const showModel =
-            r.model !== undefined && r.model !== (s.model ?? "");
+            !fallbackRun &&
+            r.model !== undefined &&
+            r.model !== (s.model ?? "");
           const modelId = `sc-run-model-${s.id}-${r.n}`;
-          const what: ReactNode = r.refusal
-            ? t.interactiveModel(
-                `${r.refusal.choice.provider}/${r.refusal.choice.model}`,
-              )
-            : r.state === "skipped"
-              ? `${r.reason ? t.reason[r.reason] : t.state.skipped}; ${r.catch_up_run ? t.catchUp(r.catch_up_run) : t.noConversation}`
-              : r.state === "failed"
-                ? `${failureTitle(r)}${duration(r) ? `${factSeparator()}${duration(r)}` : ""}`
-                : duration(r);
+          const what: ReactNode = r.refusal ? (
+            t.interactiveModel(
+              `${r.refusal.choice.provider}/${r.refusal.choice.model}`,
+            )
+          ) : r.state === "skipped" ? (
+            `${r.reason ? t.reason[r.reason] : t.state.skipped}; ${r.catch_up_run ? t.catchUp(r.catch_up_run) : t.noConversation}`
+          ) : fallbackRun ? (
+            r.state === "failed" ? (
+              <>
+                <span
+                  className="sc-run-fallback"
+                  data-testid="schedule-run-neither"
+                >
+                  {t.runNeither}
+                </span>
+                <span className="sc-run-model">
+                  {t.runFallbackReason(
+                    display.full(r.model),
+                    inlineCause(fallbackCause(r.fallback_reason)),
+                  )}
+                </span>
+                <span
+                  className="sc-run-model"
+                  data-testid="schedule-run-fallback-both"
+                >
+                  {t.runNeitherFallback(
+                    display.full(r.fallback_model),
+                    inlineCause(fallbackFailureCause(r)),
+                  )}
+                </span>
+              </>
+            ) : (
+              <>
+                <span
+                  className="sc-run-fallback"
+                  data-testid="schedule-run-fallback"
+                >
+                  {t.runFallback(display.full(r.fallback_model))}
+                </span>
+                <span
+                  className="sc-run-model"
+                  data-testid="schedule-run-fallback-reason"
+                >
+                  {t.runFallbackReason(
+                    display.full(r.model),
+                    inlineCause(fallbackCause(r.fallback_reason)),
+                  )}
+                </span>
+              </>
+            )
+          ) : r.state === "failed" ? (
+            `${failureTitle(r)}${duration(r) ? `${factSeparator()}${duration(r)}` : ""}`
+          ) : (
+            duration(r)
+          );
           const body = (
             <>
               <span className="sc-run-icon" aria-hidden="true">
@@ -873,7 +1162,7 @@ function RunsPane({
                     title={r.model || undefined}
                     data-testid="schedule-run-model"
                   >
-                    {modelName(r.model)}
+                    {display.name(r.model)}
                   </span>
                 ) : null}
               </span>
@@ -1006,12 +1295,18 @@ function SettingsPane({
   workspace: string;
 }) {
   const t = useText(schedulesText);
-  const modelName = useModelName();
+  const display = useScheduleModelDisplay();
   const facts: [string, ReactNode][] = [
     [
       t.facts.model,
       <span key="m" title={s.model}>
-        {modelName(s.model)}
+        {display.full(s.model)}
+      </span>,
+    ],
+    [
+      t.facts.fallback,
+      <span key="f" title={s.fallback_model}>
+        {s.fallback_model ? display.full(s.fallback_model) : t.noFallback}
       </span>,
     ],
     [

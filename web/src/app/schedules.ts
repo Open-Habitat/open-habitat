@@ -23,9 +23,18 @@ export type ScheduleModelRefusal = {
   choice: ScheduleModelChoice;
 };
 export type RunState = "running" | "done" | "asks" | "failed" | "skipped";
+export type FallbackReason =
+  | "model_unavailable"
+  | "schedule_model_required"
+  | "provider_usage_limit"
+  | "provider_rate_limit"
+  | "provider_access_denied";
 export type ScheduleRun = {
   /** Checked pair for this attempt; older records can be empty or absent. */
   model?: string;
+  /** The fallback pair used or tried for this run, not the current setting. */
+  fallback_model?: string;
+  fallback_reason?: FallbackReason;
   n?: number;
   due_at: string;
   started_at?: string;
@@ -81,6 +90,7 @@ export type Schedule = Cadence & {
   prompt: string;
   cadence_text: string;
   model?: string;
+  fallback_model?: string;
   notify: "always" | "attention";
   state: "active" | "paused" | "paused_after_failures";
   paused_by?: "person" | "agent" | "failures" | "workspace" | "model";
@@ -249,6 +259,7 @@ export type ScheduleAction =
   | "delete"
   | "seen"
   | { setModel: string }
+  | { setFallbackModel: string }
   | { acknowledgeRun: number };
 export type ActionOutcome =
   | { kind: "ok"; run?: ScheduleRun }
@@ -272,7 +283,12 @@ export async function scheduleAction(
         ? { action }
         : "setModel" in action
           ? { action: "set_model", model: action.setModel }
-          : { action: "acknowledge_run", run: action.acknowledgeRun },
+          : "setFallbackModel" in action
+            ? {
+                action: "set_fallback_model",
+                fallback_model: action.setFallbackModel,
+              }
+            : { action: "acknowledge_run", run: action.acknowledgeRun },
       csrf,
     );
   } catch {
@@ -280,11 +296,13 @@ export async function scheduleAction(
   }
   const conflict = response?.status === 409 ? response.clone() : undefined;
   const outcome = await writeOutcome(response);
-  if (
-    outcome.kind === "ok" &&
-    typeof action === "object" &&
-    "setModel" in action
-  ) {
+  const selection =
+    typeof action === "object" && "setModel" in action
+      ? ({ key: "model", value: action.setModel } as const)
+      : typeof action === "object" && "setFallbackModel" in action
+        ? ({ key: "fallback_model", value: action.setFallbackModel } as const)
+        : undefined;
+  if (outcome.kind === "ok" && selection) {
     const reply = await readJSON(outcome.response, 1 << 20).catch(() => null);
     writes++;
     if (
@@ -292,18 +310,22 @@ export async function scheduleAction(
       validate(reply) &&
       reply.kind === "schedule_changed" &&
       reply.schedule?.id === id &&
-      (reply.schedule.model ?? "") === action.setModel
+      (reply.schedule[selection.key] ?? "") === selection.value
     ) {
       // The write reply confirms the model before a separate list read can
       // arrive. Don't replace the list's attention/run facts with this reply.
       if (state.kind === "ready") {
-        const model = reply.schedule.model;
+        const next = reply.schedule[selection.key];
         set({
           ...state,
           list: {
             ...state.list,
             schedules: state.list.schedules.map((s) =>
-              s.id === id ? { ...s, model } : s,
+              s.id === id
+                ? selection.key === "model"
+                  ? { ...s, model: next }
+                  : { ...s, fallback_model: next }
+                : s,
             ),
           },
         });
