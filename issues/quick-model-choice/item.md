@@ -24,3 +24,9 @@ A prototype round on how a model and its thinking level are chosen easily and qu
 
 - [ ] The maintainer has chosen a direction from a prototype.
 - [ ] The two or three models a person uses are chosen with a level without scrolling, on a computer and on a phone.
+
+## Decisions
+
+### 2026-12-25T10:43:50Z · @jari
+
+(via conductor) 25.12.2026, on round 1: the table of all models is out ("plain silly"). A person should be able to set somewhere which models are offered at all, because today's list is horrible. Only the basic models show, with a choice like "more" or "all models" behind them. Riff on this once more.
