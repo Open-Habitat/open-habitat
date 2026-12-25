@@ -52,13 +52,24 @@ and proves the ended ones. Habitat now uses it for ordinary workers:
   worktrees remain as before.
 - The `archive_worker_children` refusal, its failure message, CLI wording,
   browser text in all languages and tests are removed. A named helper's
-  working round is still interrupted with `run interrupt`, and a helper
-  between rounds stays untouched.
+  working round is still interrupted with `run interrupt` and the helper stays;
+  the workers it started stop with it, and a failed interrupt names both. A
+  helper between rounds stays untouched.
+- A partial tree stop keeps asking: when a finished or already interrupted
+  worker still has a live descendant that is not an idle between-rounds
+  helper, the next archive attempt names the worker again and cancels its
+  tree, so a retry cannot pass silently past a named remaining worker.
 - Pinned real-binary proof: `TestArchiveStopsRealTaskfleetWorkerWithChild`
   launches a real shell worker with the released 0.36.0 binary, that worker
   creates a real child run from its worktree, and the archive refuses with the
   parent's `started_workers: 1`, then stops both and verifies both cancelled
   and both worker PIDs gone.
+- Independent Claude review for this change: finder `claude-fable-5-2` call
+  `75da7e6887b04b0d959f03b65ba66d26` and verifier `claude-opus-5-6` call
+  `aa3b1d7593f147e7868d29d74e9f63f2` found the helper/retry and wait-match gaps;
+  all were fixed, and receipt
+  `2026-12-25-llm-review-taskfleet-0360-archive-stops-workers` logged both
+  calls.
 
 ## What changed
 
@@ -73,7 +84,7 @@ and proves the ended ones. Habitat now uses it for ordinary workers:
   conversation's runs are never named or touched. A readable `run-owners.json`
   is read explicitly and never bypassed with creator fallback after a read
   error; unreadable workers state refuses with `worker_state_unknown` unless
-  `skip_workers` is set. A worker with live child runs refuses with
+  `skip_workers` is set. A worker with live child runs states its
   `started_workers` count and stops with them through `--with-children`. The
   combined process/worker preflight returns one refusal carrying both lists
   (`process_stop_required` if processes need agreement, otherwise
@@ -163,11 +174,10 @@ and proves the ended ones. Habitat now uses it for ordinary workers:
 
 ## Limits and decisions for later review
 
-- **Helper waiting between rounds is stopped.** This follows the slice brief
-  ("A helper waiting between rounds counts as unfinished: it is ended the
-  same way"). ADR 0052's table row says a helper between rounds stays
-  attributed and nothing runs on archive; that is a conflict with the brief,
-  recorded here rather than quietly rewritten in the ADR.
+- **Helper waiting between rounds stays.** The earlier 0.34 observation above
+  still shows what cancel did to a helper; the archive now leaves a named
+  helper waiting between rounds untouched, while a working helper's round is
+  interrupted and the workers it started stop with it.
 - **Round identity.** Agreement carries `run_id` and `round` (a working named
   helper's upcoming round is `rounds_reported + 1`; between rounds it is
   `rounds_reported`; ordinary workers 0). Alternative: run id alone. Chosen
@@ -178,8 +188,11 @@ and proves the ended ones. Habitat now uses it for ordinary workers:
   `parent_run_id`; `started_workers` counts all live descendants, including
   ones this conversation does not list itself. The archive stops through
   `run cancel --with-children` and refuses when any reply run is `not_stopped`,
-  naming those still running. Alternative: refuse as with 0.34.0, rejected
-  now that Taskfleet stops the tree and reports proof.
+  naming those still running. A working helper's direct live children are
+  tree-cancelled after its round is interrupted; a finished or interrupted
+  worker with a live non-idle descendant stays in the question on retry.
+  Alternative: refuse helper drivers as with 0.34.0, rejected now that the
+  tree stops them and reports proof.
 - **`skip_workers` is an explicit force.** The browser offers it only in the
   unreadable-state dialog; a process question afterwards carries the flag.
   The agent CLI has `--skip-workers`, usable for an explicit archive without
@@ -203,13 +216,11 @@ and proves the ended ones. Habitat now uses it for ordinary workers:
   still refuses when the owner record is unreadable. Alternative: always list
   Taskfleet; rejected for plain-archive latency.
 - **Failed-cancel retry gap if the supervisor is already gone.** A cancelled
-  run is treated as unfinished on retry while its supervisor is alive, so the
-  retry asks again and a repeat cancel converges. If the failed cancel's
-  supervisor had already exited (or a supervisor without Pi evidence exited
-  after a failed stop), the cancelled run may read as ended while its worker
-  survived; Habitat keeps no separate failed-stop memory across that case.
-  Low likelihood, noted by the verifier; the person already saw one
-  `archive_worker_stop_failed` refusal.
+  run is treated as unfinished on retry while its supervisor is alive, and a
+  finished worker with a live non-idle descendant stays in the question so the
+  tree is retried. If a failed cancel's supervisor had already exited and no
+  live descendant remains, Habitat keeps no separate failed-stop memory across
+  that case; the person already saw one `archive_worker_stop_failed` refusal.
 - **Taskfleet warnings refuse plain archives too.** A listing with warnings
   may hide any owned worker, so the archive refuses with `worker_state_unknown`
   and offers *Arkistoi silti*; one persistent warning about an old unrelated

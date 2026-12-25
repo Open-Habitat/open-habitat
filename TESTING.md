@@ -895,6 +895,11 @@ that successor reads preserve the previous router's record and supervisor identi
 check fresh and newly bound homes through the built guard and upgrade owner,
 including refusal to manage late legacy work without a retained writer. These
 fixtures do not start production host units or switch host selectors.
+With `OH_TEST_TASKFLEET_0360` naming the released 0.36.0 executable and
+`OH_TEST_TASKFLEET_SYSTEMD_STUB` a user-manager test stub that starts
+non-notify services in the background, the daemon package runs
+`TestArchiveStopsRealTaskfleetWorkerWithChild`: a real worker starts a linked
+child and archiving stops both through `run cancel --with-children`.
 
 `taskfleet-owner-native.spec.ts` is an opt-in disposable browser test, not a
 normal test-host dependency. Give `OH_NATIVE_TRIAL_PI` the independently

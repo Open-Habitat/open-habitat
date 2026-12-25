@@ -52,4 +52,33 @@ Taskfleet 0.36.0 is published at tag `v0.36.0`, commit `83b63b59752121a383efe0c7
 ## Limits (new replies)
 
 - The Pi-processes patch is proved through the pinned Pi test harness with synthetic commands and a fake Taskfleet wait process; no live Taskfleet worker was run. `run_closed` is proved at the owner decoder, not against a live cancelled creator; `merge_in_progress` is left to the archive branch.
-- The issue remains `in-progress` for the separate archive (`--with-children`) work landing beside this branch.
+- The separate archive (`--with-children`) work is recorded below on the same issue.
+
+## Archive stops a worker with its children (0.36.0)
+
+- `archiveWorkerWire` carries `started_workers`, the live workers below a worker at any depth (pending/running/blocked, or cancelled with a live supervisor). The contract, examples, CT-057, generated files and UI include it; the dialog tells how many a worker started and that they stop too.
+- Ordinary archive cancellations use `taskfleet run cancel <id> --with-children`. The tree reply is the proof: every run must be `stopped` or `already_ended` and proven ended, and any `not_stopped` run becomes a named remaining worker and fails the archive. Branches and worktrees stay. A conversation-owned child is listed once and stopped through its ordinary ancestor rather than cancelled twice. Named helper rounds still use `run interrupt`; the helper stays, its started workers stop with it, and a helper between rounds stays untouched.
+- A finished or interrupted worker with a live descendant that is not an idle between-rounds helper stays in the question on retry, so a partial tree stop cannot archive silently past a named remaining worker.
+- `archive_worker_children` and its failure message, CLI wording, browser texts in all languages and tests are removed. `issues/archive-stops-workers/result.md` records the update.
+
+### Proof for the archive work
+
+- Go daemon focused tests (`scripts/test-focused.sh --area go --go-package ./internal/daemon`, `umask 077`) passed, including the full package before merge. They cover the tree question, started counts, covered owned child once, partial stop refusal naming the child, retry after a partial stop, helper round children, idle helper below a finished worker, removal of the old refusal, and the real-binary test.
+- Real released binary proof: `TestArchiveStopsRealTaskfleetWorkerWithChild` with `OH_TEST_TASKFLEET_0360=<released 0.36.0 amd64>` and `OH_TEST_TASKFLEET_SYSTEMD_STUB=<scratch user-manager stub>` launched a real shell root worker that created a real linked child run; the archive refused naming the parent with `started_workers: 1`, then stopped both and verified both runs cancelled and both PIDs gone.
+- Contracts (`scripts/test-focused.sh --area contracts`) passed (146 schemas, 236 fixtures, 53 scenarios; all three extra locales report 0 untranslated and 0 changed since English; generated files clean).
+- Web fast checks passed (biome, tsc, 331 files, 2899 tests). Browser `archive-workers.spec.ts` passed 20 tests with `OH_BROWSER_WORKERS=2` at 1440/390 px in Finnish/English, including the counted-children question, agreement and notice; screenshots are under `~/.local/state/oh-conductor/shots/taskfleet-0360-pin/`.
+- Seen failing before the fixes: removing `--with-children` failed `TestArchiveCancelsAWorkerTogetherWithItsChildren`; the pre-fix helper/retry paths failed the new helper-child and partial-retry tests.
+- Independent Claude review: finder `claude-fable-5-2` call `75da7e6887b04b0d959f03b65ba66d26` found five confirmed defects and verifier `claude-opus-5-6` call `aa3b1d7593f147e7868d29d74e9f63f2` confirmed the fixes plus one new must-fix (helper partial-stop retry and idle-helper descendant). All were fixed, focused checks rerun, and receipt `2026-12-25-llm-review-taskfleet-0360-archive-stops-workers` logged and verified for both call IDs.
+
+### Decisions for later review (archive)
+
+- **`started_workers` counts live descendants at every depth.** Pending/running/blocked runs and cancelled runs with a live supervisor count because `--with-children` stops them; handed-over runs with no process do not. A worker the conversation also lists is not counted twice as a separate name or cancelled separately. Alternative: count only direct children, rejected because the tree stops all depths.
+- **A tree `not_stopped` run is named as remaining.** The refusal uses Taskfleet's reply list (title, run id, reason) instead of assuming the requested root covered everything; a top-level error or malformed reply leaves the requested worker named. No extra `run show` polling is needed because 0.36.0's tree reply proves each ended run. `merge_in_progress` arrives from worker cancel/tree cancellation, not the conversation End path; a plain refusal code maps to the worker remaining.
+- **Working helper children stop after the interrupt; an idle helper stays.** The question counts a working helper's started workers and the archive tree-cancels them after interrupting its round, so the dialog's sentence stays true while the helper itself, session and uncommitted changes remain. A finished worker with only an idle between-rounds helper below archives without touching it. Residual: a worker a helper creates between the question read and the interrupt is not discovered (Taskfleet closes only cancelled creators); low likelihood, noted by the verifier.
+- **`context_size` needs no Habitat field.** The UI keeps nothing new about size in this work; the daemon and web decoders accept the additive object and the real fixture guards tolerance.
+- **A helper working round still interrupts rather than tree-cancels.** Only an ordinary worker uses `--with-children`; a working helper's round is interrupted with `run interrupt`, its started workers stop, and a between-rounds helper stays.
+
+## Limits (archive)
+
+- Qualification is native amd64 with synthetic homes, two released binaries and a test user-manager stub; no installed host, arm64 hardware or live provider was used.
+- The real archive proof uses synthetic shell workers through Taskfleet's real direct launcher and the user-manager stub, not a live model worker; the fake Taskfleet and browser fixtures cover the rest. The issue is left in `testing` for a live check.
