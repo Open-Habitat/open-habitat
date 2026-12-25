@@ -52,6 +52,7 @@ import { useReadingLayoutSpace } from "./readingLayoutSpace";
 // is reachable from here; the workspace is a name, not a link.
 
 export const sharedPath = (share: string) => `/shared/${share}`;
+const journalInstance = (cursor: string) => cursor.split(":")[1] ?? "";
 
 const sharesPoll = 20000;
 
@@ -367,7 +368,8 @@ function SharedConversationView({
   );
   const [stopSent, setStopSent] = useState(false);
   const alive = useRef(true);
-  const streamCursor = useRef("");
+  const streamInstance = useRef("");
+  const streamWanted = useRef(false);
   const reading = useRef<Promise<void> | null>(null);
   const again = useRef(false);
   const feed = useRef<HTMLDivElement>(null);
@@ -391,12 +393,16 @@ function SharedConversationView({
         wasPaused.current = false;
         setOpening((n) => n + 1);
       }
+      const instance = journalInstance(next.journal_cursor);
       if (
-        streamCursor.current &&
         next.journal_cursor &&
-        streamCursor.current !== next.journal_cursor
+        (streamWanted.current ||
+          (streamInstance.current &&
+            instance &&
+            streamInstance.current !== instance))
       ) {
-        streamCursor.current = "";
+        streamWanted.current = false;
+        streamInstance.current = "";
         setOpening((n) => n + 1);
       }
       setState(next);
@@ -456,7 +462,11 @@ function SharedConversationView({
     // is the only follow-up when the daemon has no journal.
     const poll = globalThis.setInterval(reread, 15000);
     void read().then((first) => {
-      if (!alive.current || !first) return;
+      if (!alive.current) return;
+      if (!first) {
+        streamWanted.current = true;
+        return;
+      }
       // The running answer so far, taken with the cursor the stream starts
       // after, so it continues where this text ends.
       const tail = first.live_tail
@@ -465,8 +475,12 @@ function SharedConversationView({
         .map((f) => String(f.payload?.text ?? ""))
         .join("");
       if (tail && first.run.state === "running") setLive({ text: tail });
-      if (!first.journal_cursor) return;
-      streamCursor.current = first.journal_cursor;
+      if (!first.journal_cursor) {
+        streamWanted.current = true;
+        return;
+      }
+      streamWanted.current = false;
+      streamInstance.current = journalInstance(first.journal_cursor);
       source = new EventSource(guestEventsURL(share, first.journal_cursor));
       const onEvent = (message: Event) => {
         if (!(message instanceof MessageEvent)) return;
@@ -515,12 +529,12 @@ function SharedConversationView({
         source.addEventListener(kind, onEvent);
       // A network drop reconnects by itself with Last-Event-ID. A restart
       // gives the journal a new instance and refuses the old cursor, so a
-      // read that sees the new cursor reopens the stream below.
+      // read that sees the new instance reopens the stream below.
       source.onerror = () => soon();
     });
     return () => {
       alive.current = false;
-      streamCursor.current = "";
+      streamInstance.current = "";
       globalThis.clearInterval(poll);
       clearTimeout(timer);
       source?.close();

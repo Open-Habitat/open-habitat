@@ -368,10 +368,23 @@ export function showMissedEvents(liveMissed: boolean, current?: Status) {
   );
 }
 
-function renderReplacedBranch(entries: HistoryEntry[]) {
+function renderReplacedBranch(entries: HistoryEntry[], shared: boolean) {
   return (
     <ol className="ah-feed">
-      {timelineItems(entries).map((item) => (
+      {timelineItems(
+        entries,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        shared,
+      ).map((item) => (
         <li key={item.id} data-kind={item.kind}>
           {item.content}
         </li>
@@ -3285,6 +3298,9 @@ function BrowserConversationContent({
   const refreshRewind = useCallback(() => {
     if (id) void store.reconnect(id);
   }, [id, store]);
+  const sharedBySnapshot = !!archive?.people?.some(
+    (person) => person.state === "joined",
+  );
   const rewind = useRewind({
     id,
     csrf,
@@ -3298,7 +3314,7 @@ function BrowserConversationContent({
         restoreToDraft([text], value),
       ),
     onChanged: refreshRewind,
-    renderEntries: renderReplacedBranch,
+    renderEntries: (entries) => renderReplacedBranch(entries, sharedBySnapshot),
   });
   // A history window that can be compared with: a new conversation's, or
   // the latest page of one read without error.
@@ -3337,7 +3353,7 @@ function BrowserConversationContent({
         handoff.previous
           ? { workspace: workspace.workspace_id, previous: handoff.previous }
           : undefined,
-        !!archive?.people?.some((person) => person.state === "joined"),
+        sharedBySnapshot,
       ),
     [
       entries,
@@ -3351,8 +3367,8 @@ function BrowserConversationContent({
       presentTranscript,
       restartCut,
       rewind.target,
+      sharedBySnapshot,
       store,
-      archive?.people,
     ],
   );
   const { items: savedTimeline, lastDay } = useMemo(
