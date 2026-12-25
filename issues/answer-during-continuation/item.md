@@ -2,7 +2,7 @@
 created: 2026-12-25
 updated: 2026-12-25
 type: bug
-status: in-progress
+status: testing
 priority: high
 lane: unlaned
 preparation: ready
