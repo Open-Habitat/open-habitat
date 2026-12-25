@@ -9,17 +9,22 @@
   picker. Chat-only models stay greyed with their reason, a metered model says
   "pay per use" where it is chosen, on the rows and on the list row, and a
   fallback on the same subscription warns that the same quota may be gone.
-- The schedule list row names the fallback. A model's route and billing stay
-  together wherever a billed model is shown. A run done with the fallback says
-  so and why on the schedule page (a callout with Open run), on its run row,
-  and on the schedule list row when it is the latest run. A failed run where
-  neither model worked names both models and both reasons on the page notice
-  and in the run row; its advice now points at both models and the fallback
-  instead of only choosing another model.
+- The schedule list row names the fallback; the done-by-fallback note appears
+  there when it is the latest run. A model's route and billing stay together
+  wherever a billed model is shown. A run done with the fallback says so and
+  why on the schedule page (a callout with Open run) and on its run row. A
+  failed run where the model attempts were what failed names both models and
+  both reasons on the page notice and in the run row; its advice now points at
+  both models and the fallback instead of only choosing another model. A
+  fallback run stopped, interrupted or failed for a non-model reason keeps the
+  ordinary failure notice and advice, not the neither-model wording.
 - The runs pane no longer treats a fallback run's checked own model as the
-  model that did the work, and the settings facts include the fallback.
-  A run that stopped after producing text still fails as today with today's
-  text; the prototype's mid-run model switch is not built.
+  model that did the work; a failed fallback run attributes provider evidence to
+  the fallback only when the evidence names it, labels a reset with the model it
+  belongs to, and the run button describes its fallback text to assistive
+  technology. The settings facts include the fallback. A run that stopped after
+  producing text still fails as today with today's text; the prototype's
+  mid-run model switch is not built.
 - A schedule without a fallback, and one from a server without the new fields,
   keep working with an empty Fallback row. Explain mode has a card for the
   fallback row, and the existing save/choice cards now cover both rows.
@@ -36,10 +41,19 @@
   choosing a fallback from a failed run (own and chat-only disabled, metered
   notice, same-subscription hint, save), the schedule's rows and list row
   (including metered billing), and the morning with one run done by the
-  fallback and one where neither worked (both named on page, run row and list
-  row). It also proves clearing the fallback, the own-model/fallback conflict
-  in both pickers, and that a run that produced text before failing uses no
-  fallback and keeps today's failure text.
+  fallback and one where neither worked (both named on the page notice and run
+  row; the list row shows the done-by-fallback note as the prototype does).
+  It also proves clearing the fallback, the own-model/fallback conflict in both
+  pickers, that a run that produced text before failing uses no fallback, that
+  an unknown failure after the fallback took over keeps today's failure text,
+  that a failed model switch keeps the own model's quota evidence off the
+  fallback's line and labels the reset with the own model, the run row's
+  accessible description, and no horizontal overflow of the model rows or list
+  row at 390 px.
+- Unit tests in `web/src/app/scheduleWords.test.ts` cover the model-failure
+  predicate and evidence attribution, including the launch-time
+  `schedule_model_required` case that the browser fixture cannot steer
+  preflight.
 - Captures for every matrix case are written by `OH_FALLBACK_CAPTURES`; the
   three moments, the both-failed view and the prototype reference pictures
   are in the run's screenshot directory. Axe checks the model rows.
@@ -51,10 +65,16 @@
   in `web/src/app/schedules.ts` back to `set_model` made the focused 1440
   light Finnish browser case fail at the saved-fallback poll; restoring it
   made the spec pass.
+- Independent review of the branch diff with Claude Fable 5.2 found the
+  overbroad neither-model classification, the fallback/own evidence mix-up and
+  the missing accessible description, plus test gaps; all four were confirmed
+  locally and fixed in the follow-up commit, with the cases above added.
 - Focused checks run: web area (biome, typecheck and all Vitest files),
   `git diff --check`, `python3 scripts/generate-ui-reference.py --check`,
-  catalog review and the screenshot spec above. No Go package was changed;
-  the browser-host fixture is Go and was rebuilt by the browser runner.
+  catalog review, `schedule-fallback.spec.ts`, `scheduled-runs.spec.ts`,
+  `scheduled-wake.spec.ts` and `model-picker-one-list.spec.ts`. No Go package
+  was changed; the browser-host fixture is Go and was rebuilt by the browser
+  runner.
 
 ## Limits
 
@@ -92,7 +112,18 @@
   subscription quota; an API key has usage billing, not a subscription quota.
 - **The page shows both models' reasons only where the server records both.**
   Choice: a failed fallback run uses `fallback_reason` for the own model and
-  failure evidence (or the start reason) for the fallback; a done run shows the
-  own model's cause from `fallback_reason`. Alternative: invent a reset time or
-  infer a primary window that the server did not record. Why: the wire data
-  does not carry a primary provider reset window on a done run.
+  failure evidence for the fallback only when that evidence names the fallback
+  (or names no model); a switch failure says the fallback could not be used,
+  and a done run shows the own model's cause from `fallback_reason`.
+  Alternative: invent a reset time, infer a primary window, or attribute any
+  evidence on a fallback run to the fallback. Why: the wire data does not carry
+  a primary provider reset window on a done run, and the server keeps the own
+  model's evidence when the fallback switch or validation fails.
+- **Neither-model wording only for model-caused failures.** Choice: a failed
+  run keeps the neither-model notice only for `model_unavailable`,
+  `schedule_model_required`, or `turn_error` with provider evidence; a fallback
+  run stopped, interrupted or failing for a non-model reason uses the ordinary
+  notice and advice. Alternative: treat every failed run with `fallback_model`
+  as a two-model failure. Why: the server keeps the fallback record on runs a
+  person stopped or that failed after the fallback took over, and those are not
+  evidence that both models were unusable.

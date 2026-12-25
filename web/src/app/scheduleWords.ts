@@ -114,13 +114,34 @@ export function fallbackCause(reason?: FallbackReason): string {
   }
 }
 
-/** Why the fallback itself failed, or the same start reason when it was
- * checked before launch and no provider evidence exists. */
+/** Whether a failed fallback run failed because of the models themselves.
+ * A run stopped by a person, cut off, or failing to start after the fallback
+ * took over keeps the fallback record but is an ordinary run failure. */
+export function fallbackBothModelsFailed(r: ScheduleRun): boolean {
+  return (
+    !!r.fallback_model &&
+    (r.reason === "model_unavailable" ||
+      r.reason === "schedule_model_required" ||
+      (r.reason === "turn_error" && !!r.failure_evidence))
+  );
+}
+
+/** Why the fallback itself failed. Provider evidence belongs to the fallback
+ * only when it names the fallback or names no model; evidence naming the own
+ * model means the fallback was never used or could not be switched to. */
 export function fallbackFailureCause(r: ScheduleRun): string {
-  if (r.failure_evidence) return failureTitle(r);
+  const evidence = r.failure_evidence;
+  if (evidence && (!evidence.model || evidence.model === r.fallback_model))
+    return failureTitle(r);
+  if (
+    evidence ||
+    r.reason === "model_unavailable" ||
+    r.reason === "schedule_model_required"
+  )
+    return txt.fallbackUnusable;
   if (r.reason && r.reason in txt.reason)
     return txt.reason[r.reason as keyof typeof txt.reason];
-  return fallbackCause(r.fallback_reason);
+  return txt.reason.turn_error;
 }
 
 /** A reason inside "model: reason" reads as a continuation of the sentence. */

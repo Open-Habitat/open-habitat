@@ -139,6 +139,7 @@ const fi = {
       next: "Seuraava ajo",
       reset: "Kiintiön uusiutuminen",
     },
+    resetFor: (model: string) => `${model}: kiintiön uusiutuminen`,
     timeUnknown: "Epäonnistumisen aika ei ole tiedossa.",
     beforeReset:
       "Seuraava ajo on ennen kiintiön uusiutumista. Jos tarvitset seuraavan ajon, valitse malli, jolla on kiintiötä jäljellä.",
@@ -217,6 +218,7 @@ const fi = {
   fallbackRemoved: "Varamalli poistettu.",
   noFallback: "Ei varamallia",
   noFallbackDetail: "Ajo epäonnistuu, jos mallia ei voi käyttää.",
+  fallbackUnusable: "Mallia ei voitu käyttää",
   ownModelConflict: "Ajastuksen oma malli",
   fallbackConflict: "Ajastuksen varamalli",
   meteredFull: (name: string, route: string) =>
@@ -454,6 +456,7 @@ export const schedulesText = catalog(
         next: "Next run",
         reset: "Quota reset",
       },
+      resetFor: (model) => `${model}: quota reset`,
       timeUnknown: "The time of the failure is unknown.",
       beforeReset:
         "The next run is before the quota resets. If you need that run, choose a model with quota left.",
@@ -528,6 +531,7 @@ export const schedulesText = catalog(
     fallbackRemoved: "Fallback model removed.",
     noFallback: "No fallback",
     noFallbackDetail: "The run fails if its model cannot be used.",
+    fallbackUnusable: "The model could not be used",
     ownModelConflict: "This schedule’s own model",
     fallbackConflict: "This schedule’s fallback",
     meteredFull: (name, route) => `${name}, ${route}, pay per use`,

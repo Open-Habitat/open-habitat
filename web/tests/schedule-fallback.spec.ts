@@ -3,7 +3,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Schedule } from "../src/app/schedules";
 import { hostOrigin } from "../test-ports.mjs";
-import { expect, type Page, test } from "./worker-host";
+import { expect, type Locator, type Page, test } from "./worker-host";
 
 // A schedule's fallback model: choosing it from a failed run (Valinta), the
 // schedule's Model and Fallback rows and list row (Ajastus), and a morning
@@ -212,6 +212,14 @@ async function capture(
   });
 }
 
+async function expectNoOverflow(locator: Locator) {
+  const size = await locator.evaluate((element) => ({
+    scrollWidth: element.scrollWidth,
+    clientWidth: element.clientWidth,
+  }));
+  expect(size.scrollWidth).toBeLessThanOrEqual(size.clientWidth + 1);
+}
+
 const matrix = [
   { width: 1440, theme: "light", language: "fi" },
   { width: 1440, theme: "dark", language: "fi" },
@@ -319,6 +327,7 @@ for (const { width, theme, language } of matrix) {
         "data-metered",
         "",
       );
+      await expectNoOverflow(listRow);
     } else {
       const listRow = page.getByTestId(`schedule-open-${morning}`);
       await expect(listRow.getByTestId("schedule-fallback")).toHaveAttribute(
@@ -329,6 +338,7 @@ for (const { width, theme, language } of matrix) {
         "data-metered",
         "",
       );
+      await expectNoOverflow(listRow);
     }
     await page.goto(`${hostOrigin}/schedules?schedule=${morning}`);
     await expect(page.getByTestId("schedule-detail")).toHaveAttribute(
@@ -341,6 +351,7 @@ for (const { width, theme, language } of matrix) {
     await expect(page.getByTestId("schedule-model-value")).toContainText(
       "ChatGPT",
     );
+    await expectNoOverflow(page.getByTestId("schedule-models"));
     await capture(page, width, theme, language, "moment2");
 
     // 3. Aamulla: a run done with the fallback says so and why on the page,
@@ -367,6 +378,13 @@ for (const { width, theme, language } of matrix) {
     await expect(
       page.getByTestId("schedule-run-fallback-reason"),
     ).toContainText("GPT-6 Astra");
+    const describedBy = await page
+      .getByTestId(`schedule-run-${doneRun?.n}`)
+      .getAttribute("aria-describedby");
+    expect(describedBy).toBe(`sc-run-what-${morning}-${doneRun?.n}`);
+    await expect(page.locator(`[id="${describedBy}"]`)).toContainText(
+      "Sonnet 5.5",
+    );
     if (width >= 800)
       await expect(
         page
@@ -460,5 +478,57 @@ test("@schedule-fallback a run that stopped after output fails as before", async
   await expect(page.getByTestId("schedule-run-neither")).toHaveCount(0);
   await expect(page.getByTestId("schedule-run-1")).toContainText(
     "Mallipalvelun käyttökiintiö on käytetty loppuun",
+  );
+});
+
+test("@schedule-fallback an unknown failure after the fallback took over is not neither-model failure", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await withCatalog(page);
+  await signIn(page, "fi");
+  const [unknown, switchFail] = await agentMakesSchedules(page, [
+    {
+      ...base,
+      name: "Tuntematon virhe",
+      prompt: "Aloita työ. synthetic-schedule-fallback-unknown",
+      fallback_model: SAME_PLAN,
+    },
+    {
+      ...base,
+      name: "Vaihto ei onnistu",
+      prompt: "Aloita työ. synthetic-schedule-fallback-switch-fail",
+      fallback_model: SAME_PLAN,
+    },
+  ]);
+  const unknownRun = (await runNow(page, unknown)).runs?.find(
+    (r) => r.state === "failed",
+  );
+  expect(unknownRun?.fallback_model).toBe(SAME_PLAN);
+  expect(unknownRun?.reason).toBe("turn_error");
+  expect(unknownRun?.failure_evidence).toBeUndefined();
+  await page.goto(`${hostOrigin}/schedules?schedule=${unknown}&pane=runs`);
+  await expect(page.getByTestId("schedule-run-failed")).toBeVisible();
+  await expect(page.getByTestId("schedule-failure-both")).toHaveCount(0);
+  await expect(page.getByTestId("schedule-run-neither")).toHaveCount(0);
+  await expect(
+    page.getByTestId("schedule-run-failed").getByRole("heading"),
+  ).toContainText("Epäonnistumisen syy ei ole tiedossa");
+
+  const switchRun = (await runNow(page, switchFail)).runs?.find(
+    (r) => r.state === "failed",
+  );
+  expect(switchRun?.fallback_model).toBe(SAME_PLAN);
+  expect(switchRun?.failure_evidence?.model).toBe(OWN);
+  await page.goto(`${hostOrigin}/schedules?schedule=${switchFail}&pane=runs`);
+  const both = page.getByTestId("schedule-failure-both");
+  await expect(both.locator("li")).toHaveCount(2);
+  await expect(both.locator("li").nth(1)).toContainText(
+    "mallia ei voitu käyttää",
+  );
+  await expect(both.locator("li").nth(1)).not.toContainText("kiintiö");
+  await expect(page.locator('li[data-event="reset"] span')).toContainText(
+    "GPT-6 Astra",
   );
 });

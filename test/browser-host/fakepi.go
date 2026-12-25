@@ -290,6 +290,10 @@ func runFakePi(args []string) {
 		}
 		switch req.Type {
 		case "set_model":
+			if strings.HasSuffix(s.prompt, "synthetic-schedule-fallback-switch-fail") {
+				emit(map[string]any{"type": "response", "id": req.ID, "command": req.Type, "success": false, "error": "synthetic model switch refusal"})
+				continue
+			}
 			s.provider = req.Provider
 			s.model = req.ModelId
 			emit(map[string]any{"type": "response", "id": req.ID, "command": req.Type, "success": true})
@@ -455,6 +459,7 @@ func runFakePi(args []string) {
 				busy = true
 				s.beginRun()
 				s.refuseAbort = strings.Contains(req.Message, "ei pysähdy")
+				s.prompt = req.Message
 			}
 			run, idle := s.run, s.idle
 			mu.Unlock()
@@ -516,6 +521,7 @@ type fakeSession struct {
 	// memory and writes it with the session's first message.
 	unnamed                   []map[string]any
 	model, thinking, provider string
+	prompt                    string
 	// context is the context size the next reply records, as a model's
 	// usage would; compacted says the history was just summarized.
 	context   int
@@ -1024,7 +1030,24 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 	fallbackDone := strings.HasSuffix(prompt, "synthetic-schedule-fallback-done")
 	fallbackFail := strings.HasSuffix(prompt, "synthetic-schedule-fallback-fail")
 	fallbackMiddle := strings.HasSuffix(prompt, "synthetic-schedule-mid-output")
-	if (fallbackDone && s.model == "gpt-6-astra") || fallbackFail || fallbackMiddle {
+	fallbackUnknown := strings.HasSuffix(prompt, "synthetic-schedule-fallback-unknown")
+	fallbackSwitchFail := strings.HasSuffix(prompt, "synthetic-schedule-fallback-switch-fail")
+	if fallbackUnknown && s.model != "gpt-6-astra" {
+		provider, model := s.provider, s.model
+		if provider == "" {
+			provider = "openai-codex"
+		}
+		entry := message("assistant", []map[string]any{}, map[string]any{
+			"provider": provider, "model": model, "stopReason": "error", "errorMessage": "529 overloaded: synthetic-private-payload",
+		})
+		s.append(entry)
+		emit(map[string]any{"type": "message_end", "message": entry["message"]})
+		emit(map[string]any{"type": "turn_end", "message": entry["message"]})
+		emit(map[string]any{"type": "agent_end", "willRetry": false})
+		emit(map[string]any{"type": "agent_settled", "aborted": false})
+		return
+	}
+	if (fallbackDone && s.model == "gpt-6-astra") || fallbackFail || fallbackMiddle || fallbackUnknown || fallbackSwitchFail {
 		provider, model := s.provider, s.model
 		if provider == "" {
 			provider = "openai-codex"

@@ -49,6 +49,7 @@ import {
   duration,
   failureTimeline,
   failureTitle,
+  fallbackBothModelsFailed,
   fallbackCause,
   fallbackFailureCause,
   fullTime,
@@ -935,7 +936,7 @@ function FailureNotice({
   const t = useText(schedulesText);
   const display = useScheduleModelDisplay();
   const f = t.failure;
-  const both = !!run.fallback_model;
+  const both = fallbackBothModelsFailed(run);
   const { events, order } = failureTimeline(
     run,
     enabled && s.state === "active" ? s.next_run_at : undefined,
@@ -1006,7 +1007,11 @@ function FailureNotice({
           {events.map(({ kind, at }) => (
             <li key={kind} data-event={kind}>
               <time dateTime={at}>{fullTime(at)}</time>
-              <span>{f.event[kind]}</span>
+              <span>
+                {both && kind === "reset" && evidence?.model
+                  ? f.resetFor(display.full(evidence.model))
+                  : f.event[kind]}
+              </span>
             </li>
           ))}
         </ol>
@@ -1076,61 +1081,61 @@ function RunsPane({
       <ol className="sc-runs" data-testid="schedule-run-list">
         {runs.map((r, i) => {
           const fallbackRun = !!r.fallback_model;
+          const bothFailed = fallbackBothModelsFailed(r);
           const showModel =
             !fallbackRun &&
             r.model !== undefined &&
             r.model !== (s.model ?? "");
           const modelId = `sc-run-model-${s.id}-${r.n}`;
+          const whatId = `sc-run-what-${s.id}-${r.n ?? i}`;
           const what: ReactNode = r.refusal ? (
             t.interactiveModel(
               `${r.refusal.choice.provider}/${r.refusal.choice.model}`,
             )
           ) : r.state === "skipped" ? (
             `${r.reason ? t.reason[r.reason] : t.state.skipped}; ${r.catch_up_run ? t.catchUp(r.catch_up_run) : t.noConversation}`
-          ) : fallbackRun ? (
-            r.state === "failed" ? (
-              <>
-                <span
-                  className="sc-run-fallback"
-                  data-testid="schedule-run-neither"
-                >
-                  {t.runNeither}
-                </span>
-                <span className="sc-run-model">
-                  {t.runFallbackReason(
-                    display.full(r.model),
-                    inlineCause(fallbackCause(r.fallback_reason)),
-                  )}
-                </span>
-                <span
-                  className="sc-run-model"
-                  data-testid="schedule-run-fallback-both"
-                >
-                  {t.runNeitherFallback(
-                    display.full(r.fallback_model),
-                    inlineCause(fallbackFailureCause(r)),
-                  )}
-                </span>
-              </>
-            ) : (
-              <>
-                <span
-                  className="sc-run-fallback"
-                  data-testid="schedule-run-fallback"
-                >
-                  {t.runFallback(display.full(r.fallback_model))}
-                </span>
-                <span
-                  className="sc-run-model"
-                  data-testid="schedule-run-fallback-reason"
-                >
-                  {t.runFallbackReason(
-                    display.full(r.model),
-                    inlineCause(fallbackCause(r.fallback_reason)),
-                  )}
-                </span>
-              </>
-            )
+          ) : bothFailed ? (
+            <>
+              <span
+                className="sc-run-fallback"
+                data-testid="schedule-run-neither"
+              >
+                {t.runNeither}
+              </span>
+              <span className="sc-run-model">
+                {t.runFallbackReason(
+                  display.full(r.model),
+                  inlineCause(fallbackCause(r.fallback_reason)),
+                )}
+              </span>
+              <span
+                className="sc-run-model"
+                data-testid="schedule-run-fallback-both"
+              >
+                {t.runNeitherFallback(
+                  display.full(r.fallback_model),
+                  inlineCause(fallbackFailureCause(r)),
+                )}
+              </span>
+            </>
+          ) : fallbackRun && r.state !== "failed" ? (
+            <>
+              <span
+                className="sc-run-fallback"
+                data-testid="schedule-run-fallback"
+              >
+                {t.runFallback(display.full(r.fallback_model))}
+              </span>
+              <span
+                className="sc-run-model"
+                data-testid="schedule-run-fallback-reason"
+              >
+                {t.runFallbackReason(
+                  display.full(r.model),
+                  inlineCause(fallbackCause(r.fallback_reason)),
+                )}
+              </span>
+            </>
           ) : r.state === "failed" ? (
             `${failureTitle(r)}${duration(r) ? `${factSeparator()}${duration(r)}` : ""}`
           ) : (
@@ -1153,7 +1158,7 @@ function RunsPane({
                 {runStateLabel(r)}
                 {r.refusal && r.trigger === "person" ? ` · ${t.runNow}` : ""}
               </span>
-              <span className="sc-run-what">
+              <span className="sc-run-what" id={whatId}>
                 {what}
                 {showModel ? (
                   <span
@@ -1176,7 +1181,9 @@ function RunsPane({
                   type="button"
                   className="sc-run"
                   data-testid={`schedule-run-${r.n}`}
-                  aria-describedby={showModel ? modelId : undefined}
+                  aria-describedby={
+                    fallbackRun ? whatId : showModel ? modelId : undefined
+                  }
                   aria-label={t.openRun(
                     r.n ? t.runName(r.n) : t.state.skipped,
                     fullTime(r.started_at ?? r.due_at),

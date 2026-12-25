@@ -10,7 +10,11 @@ import {
   cadenceText,
   failureTimeline,
   failureTitle,
+  fallbackBothModelsFailed,
+  fallbackCause,
+  fallbackFailureCause,
   health,
+  inlineCause,
   runsSummary,
   wallClock,
 } from "./scheduleWords";
@@ -121,5 +125,70 @@ describe("a schedule in words", () => {
     } as const;
     expect(needsYou(blocked)).toBe(true);
     expect(failedRunNeedingAttention(blocked)).toBeUndefined();
+  });
+});
+
+describe("a fallback run's failure in words", () => {
+  afterEach(() => resetLanguageForTests());
+  const failed = (extra: Partial<ScheduleRun>): ScheduleRun => ({
+    n: 1,
+    state: "failed",
+    reason: "turn_error",
+    due_at: "2026-12-01T04:00:00Z",
+    ended_at: "2026-12-01T04:01:00Z",
+    model: "openai-codex/gpt-6-astra",
+    fallback_model: "anthropic/claude-sonnet-5-5",
+    ...extra,
+  });
+
+  it("shows both models only when the model attempts caused the failure", () => {
+    resetLanguageForTests("fi");
+    const both = failed({
+      fallback_reason: "provider_usage_limit",
+      failure_evidence: {
+        cause: "provider_usage_limit",
+        model: "anthropic/claude-sonnet-5-5",
+      },
+    });
+    expect(fallbackBothModelsFailed(both)).toBe(true);
+    expect(fallbackCause(both.fallback_reason)).toBe(
+      "Mallipalvelun käyttökiintiö on käytetty loppuun",
+    );
+    expect(fallbackFailureCause(both)).toBe(
+      "Mallipalvelun käyttökiintiö on käytetty loppuun",
+    );
+    const interrupted = failed({
+      reason: "interrupted",
+      fallback_reason: "provider_usage_limit",
+    });
+    expect(fallbackBothModelsFailed(interrupted)).toBe(false);
+    const cut = failed({
+      reason: "turn_error",
+      fallback_reason: "provider_usage_limit",
+    });
+    expect(fallbackBothModelsFailed(cut)).toBe(false);
+  });
+
+  it("keeps the own model's evidence out of the fallback's line", () => {
+    resetLanguageForTests("fi");
+    const failedSwitch = failed({
+      fallback_reason: "provider_usage_limit",
+      failure_evidence: {
+        cause: "provider_usage_limit",
+        model: "openai-codex/gpt-6-astra",
+        resets_at: "2026-12-01T09:00:00Z",
+      },
+    });
+    expect(fallbackBothModelsFailed(failedSwitch)).toBe(true);
+    expect(fallbackFailureCause(failedSwitch)).toBe("Mallia ei voitu käyttää");
+    const preflight = failed({
+      reason: "schedule_model_required",
+      fallback_reason: "schedule_model_required",
+    });
+    expect(fallbackBothModelsFailed(preflight)).toBe(true);
+    expect(fallbackFailureCause(preflight)).toBe("Mallia ei voitu käyttää");
+    expect(inlineCause(fallbackCause("provider_usage_limit"))).toBe(
+      "mallipalvelun käyttökiintiö on käytetty loppuun",
+    );
   });
 });

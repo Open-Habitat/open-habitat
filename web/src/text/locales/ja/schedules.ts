@@ -126,6 +126,7 @@ export default locale("ja", schedulesText, {
       next: "次の実行",
       reset: "使用枠のリセット",
     },
+    resetFor: (model) => `${model}：使用枠のリセット`,
     timeUnknown: "失敗した時刻は不明です。",
     beforeReset:
       "次の実行は使用枠のリセットより前です。その実行が必要な場合は、使用枠が残っているモデルを選んでください。",
@@ -202,6 +203,7 @@ export default locale("ja", schedulesText, {
   fallbackRemoved: "予備モデルを削除しました。",
   noFallback: "予備モデルなし",
   noFallbackDetail: "モデルを利用できない場合、実行は失敗します。",
+  fallbackUnusable: "モデルを利用できませんでした",
   ownModelConflict: "このスケジュールのモデル",
   fallbackConflict: "このスケジュールの予備モデル",
   meteredFull: (name, route) => `${name}、${route}、使用量に応じた課金`,

@@ -111,6 +111,7 @@ export default locale("zh-CN", schedulesText, {
       next: "下次运行",
       reset: "配额重置",
     },
+    resetFor: (model) => `${model}：配额重置`,
     timeUnknown: "失败时间未知。",
     beforeReset:
       "下次运行时配额尚未重置。如果需要该次运行，请选择仍有配额的模型。",
@@ -176,6 +177,7 @@ export default locale("zh-CN", schedulesText, {
   fallbackRemoved: "备用模型已移除。",
   noFallback: "无备用模型",
   noFallbackDetail: "如果无法使用模型，运行会失败。",
+  fallbackUnusable: "模型无法使用",
   ownModelConflict: "此计划使用的模型",
   fallbackConflict: "此计划的备用模型",
   meteredFull: (name, route) => `${name}，${route}，按使用量付费`,
