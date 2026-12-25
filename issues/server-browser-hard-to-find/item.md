@@ -26,3 +26,9 @@ Part of the prototype round described in @first-conversation-hard-to-find.
 
 - [ ] The maintainer has chosen a direction from a prototype.
 - [ ] A person who needs to sign in to a website finds the server browser, also on a phone.
+
+## Decisions
+
+### 2026-12-25T10:34:51Z · @jari
+
+(via conductor) 25.12.2026, on round 1: riff further from the recommendation (direction 1). But everything in the rail's upper left is in its way equally important, so the browser should not simply outrank the others. Also consider that a person can write to the agent "open the browser so that I see it" and it comes into view.
