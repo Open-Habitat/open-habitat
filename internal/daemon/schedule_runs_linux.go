@@ -1131,6 +1131,8 @@ func (c *ConversationController) runOutcomeWithFallback(agentID string, started,
 		return o
 	case hasOpenQuestion(scan.questions) && !scan.turnCut:
 		return scheduleOutcome{state: "asks", ended: at(scan.activityAt.UnixMilli())}
+	case scan.reply != "" && scan.replyRefused:
+		return scheduleOutcome{state: "failed", reason: "interrupted", ended: at(scan.replyAt)}
 	case scan.reply != "":
 		return scheduleOutcome{state: "done", ended: at(scan.replyAt)}
 	case now.Sub(started) > 2*time.Minute:

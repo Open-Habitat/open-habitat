@@ -111,6 +111,10 @@ test('a paused run asks no model, says why, and a started one finishes', async t
   const notice = branch().find(e => e.customType === 'oh-ai-rule');
   assert.equal(notice.content, 'Paused by the site.');
   assert.equal(notice.display, true);
+  const entries = branch();
+  const abort = entries.find(e => e.message?.role === 'assistant' && e.message.stopReason === 'aborted');
+  assert.ok(abort, 'Pi saved the aborted reply after the refusal');
+  assert.ok(entries.indexOf(abort) > entries.indexOf(notice), 'the aborted reply follows the refusal');
 
   await writeFile(rule, '{}');
   await prompt('Again');

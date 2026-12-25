@@ -209,7 +209,7 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 		}
 		return &pending[len(pending)-1]
 	}
-	keep := func(entry historyEntry) bool {
+	keepEntry := func(entry historyEntry) bool {
 		if entry.Kind == "" {
 			return true
 		}
@@ -234,6 +234,76 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 		if entry.Key != beforeKey && conversational(entry) {
 			counted++
 		}
+		return true
+	}
+	// The reverse scan sees newer entries first. Hold a possible rule abort
+	// until an older entry decides whether it follows the refusal, then keep
+	// entries in newest-first order so the final reverse is chronological.
+	var pendingAbort *historyEntry
+	var heldBetween []historyEntry
+	keep := func(entry historyEntry) bool {
+		if entry.Kind == "" {
+			return true
+		}
+		if pendingAbort != nil {
+			if !entry.aiRule && entry.Kind != "user" && entry.Kind != "assistant" && entry.Kind != "tool" {
+				heldBetween = append(heldBetween, entry)
+				return true
+			}
+			pending := *pendingAbort
+			pendingAbort = nil
+			if entry.aiRule {
+				// The abort belongs to the rule refusal and is dropped.
+				for _, e := range heldBetween {
+					if !keepEntry(e) {
+						heldBetween = nil
+						return false
+					}
+				}
+				heldBetween = nil
+				return keepEntry(entry)
+			}
+			if !keepEntry(pending) {
+				heldBetween = nil
+				return false
+			}
+			for _, e := range heldBetween {
+				if !keepEntry(e) {
+					heldBetween = nil
+					return false
+				}
+			}
+			heldBetween = nil
+			return keepEntry(entry)
+		}
+		if entry.aiRuleAbort {
+			e := entry
+			pendingAbort = &e
+			return true
+		}
+		return keepEntry(entry)
+	}
+	flushPendingAbort := func() bool {
+		if pendingAbort == nil {
+			return true
+		}
+		if stopped {
+			pendingAbort, heldBetween = nil, nil
+			return true
+		}
+		pending := *pendingAbort
+		pendingAbort = nil
+		if !keepEntry(pending) {
+			heldBetween = nil
+			return false
+		}
+		for _, e := range heldBetween {
+			if !keepEntry(e) {
+				heldBetween = nil
+				return false
+			}
+		}
+		heldBetween = nil
 		return true
 	}
 	var source io.ReaderAt = f
@@ -376,11 +446,13 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 		pending, pendingHistory, silentMark = nil, nil, silentNative{}
 		return true
 	})
+	flushPendingAbort()
 	for _, p := range pendingHistory {
 		if stopped || !keep(p) {
 			break
 		}
 	}
+	flushPendingAbort()
 	switch {
 	case errors.Is(err, errNativeLine):
 		return refuse("record_over_bound")

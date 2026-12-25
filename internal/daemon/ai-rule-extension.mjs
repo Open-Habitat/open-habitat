@@ -15,7 +15,10 @@ const unread = language === 'fi'
 function check(run, args, options) {
   return new Promise(resolve => {
     run(host, args, options, (error, stdout) => {
-      if (error) return resolve(null);
+      if (error) {
+        console.error(`open-habitat: site rule check failed (code=${error.code ?? ''} signal=${error.signal ?? ''} killed=${!!error.killed})`);
+        return resolve(null);
+      }
       try {
         const reply = JSON.parse(stdout);
         resolve(typeof reply?.message === 'string' && reply.message ? reply : undefined);

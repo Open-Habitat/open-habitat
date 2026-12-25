@@ -110,9 +110,11 @@ type branchScan struct {
 	// reply is the entry ID of the branch's last message when that message
 	// is the model's finished answer, so the turn ended and waits for the
 	// person; replyAt is its time, Unix ms. Empty after an error, an abort
-	// or unfinished work.
-	reply   string
-	replyAt int64
+	// or unfinished work. replyRefused says the answer is the rule
+	// extension's refusal, not model work done.
+	reply        string
+	replyAt      int64
+	replyRefused bool
 	// turnAt is when the person began the branch's latest turn, Unix ms: the
 	// time of the newest person message that follows a finished turn (or
 	// opens the branch). A steer into an open turn does not begin one, and an
@@ -463,6 +465,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		reply           string
 		replyAt, turnAt int64
 		turnError       bool
+		replyRefused    bool
 		activityAt      time.Time
 	}
 	var before beforeInput
@@ -488,7 +491,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 			scan.runFailure, scan.runFailureAt, scan.runInputAt = nil, 0, 0
 			scan.finalFailure, scan.finalFailureAt = nil, 0
 			scan.turnCut, scan.restartCut, restarted = false, false, false
-			scan.reply, scan.replyAt, scan.turnAt, scan.turnError = before.reply, before.replyAt, before.turnAt, before.turnError
+			scan.reply, scan.replyAt, scan.turnAt, scan.turnError, scan.replyRefused = before.reply, before.replyAt, before.turnAt, before.turnError, before.replyRefused
 			scan.activityAt = before.activityAt // the input stays visible, the silent reply and result do not
 		}
 		if !f.activityAt.IsZero() {
@@ -502,7 +505,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 			if personInputs > 1 {
 				scan.laterInput = true
 			}
-			before = beforeInput{scan.reply, scan.replyAt, scan.turnAt, scan.turnError, scan.activityAt}
+			before = beforeInput{scan.reply, scan.replyAt, scan.turnAt, scan.turnError, scan.replyRefused, scan.activityAt}
 			initialTurnClosed = initialTurnClosed || firstInputAt != 0 || f.at <= 0
 			if !initialTurnClosed {
 				firstInputAt = f.at
@@ -571,9 +574,9 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 			// turn can also start without another person message.
 			initialTurnClosed = initialTurnClosed || !f.open
 			scan.restartCut = cut
-			scan.reply, scan.replyAt = "", 0
+			scan.reply, scan.replyAt, scan.replyRefused = "", 0, false
 			if f.answer {
-				scan.reply, scan.replyAt = f.id, f.at
+				scan.reply, scan.replyAt, scan.replyRefused = f.id, f.at, f.ruleReply
 			}
 			if f.ruleReply {
 				afterRule = true

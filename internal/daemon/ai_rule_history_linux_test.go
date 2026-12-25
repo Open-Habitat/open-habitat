@@ -5,58 +5,89 @@ package daemon
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
 // The rule extension refuses before Pi's first request; Pi still saves an
-// empty aborted reply after the refusal message. The person sees only the
-// refusal, and the refused turn counts as the conversation's latest reply.
+// empty aborted reply after the refusal message (possibly after another
+// extension's message). The person sees only the refusal, the refused turn
+// counts as the conversation's latest reply, and a scheduled run is not done.
 func TestAIRuleRefusalIsNotAPersonStop(t *testing.T) {
-	root := t.TempDir()
+	home := t.TempDir()
 	id := "11111111-1111-4111-8111-111111111111"
+	dir := filepath.Join(home, ".pi", "agent", "sessions", "synthetic")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
 	lines := []string{
 		`{"type":"session","version":3,"id":"` + id + `","timestamp":"2026-12-25T10:00:00Z","cwd":"/tmp/synthetic"}`,
 		`{"type":"message","id":"stop1","parentId":null,"timestamp":"2026-12-25T10:00:01Z","message":{"role":"user","content":"First"}}`,
 		`{"type":"message","id":"stop2","parentId":"stop1","timestamp":"2026-12-25T10:00:02Z","message":{"role":"assistant","stopReason":"aborted","errorMessage":"This operation was aborted","content":[]}}`,
 		`{"type":"custom_message","id":"rule1","parentId":"stop2","timestamp":"2026-12-25T10:00:03Z","customType":"oh-ai-rule","display":true,"content":"Habitat ei voinut tarkistaa sivuston sääntöjä, joten tätä vuoroa ei ajettu. Pyydä apua ylläpitäjältä.","details":{}}`,
-		`{"type":"message","id":"abort1","parentId":"rule1","timestamp":"2026-12-25T10:00:04Z","message":{"role":"assistant","stopReason":"aborted","errorMessage":"This operation was aborted","content":[]}}`,
+		`{"type":"custom_message","id":"other1","parentId":"rule1","timestamp":"2026-12-25T10:00:04Z","customType":"other-extension","display":true,"content":"Another note","details":{}}`,
+		`{"type":"message","id":"abort1","parentId":"other1","timestamp":"2026-12-25T10:00:05Z","message":{"role":"assistant","stopReason":"aborted","errorMessage":"This operation was aborted","content":[]}}`,
 	}
-	path := filepath.Join(root, "session.jsonl")
-	if err := os.WriteFile(path, []byte(joinLines(lines)), 0600); err != nil {
+	text := strings.Join(lines, "\n") + "\n"
+	path := filepath.Join(dir, id+".jsonl")
+	if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 		t.Fatal(err)
 	}
 
-	whole := decodeNative([]byte(joinLines(lines)), path)
+	whole := decodeNative([]byte(text), path)
 	if whole.state != "readable" {
 		t.Fatalf("whole read: %+v", whole)
 	}
-	want := []string{"stop1", "stop2", "rule1"}
-	if got := entryKeys(whole.entries); len(got) != len(want) || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] || !whole.entries[2].aiRule {
-		t.Fatalf("rule abort was not dropped only after a rule refusal: %v", got)
+	want := []string{"stop1", "stop2", "rule1", "other1"}
+	if got := entryKeys(whole.entries); strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("whole read: %v, want %v", got, want)
 	}
-	tail := readNativeTail(path, os.Geteuid(), 10)
+	if !whole.entries[2].aiRule || whole.entries[1].aiRuleAbort == false {
+		t.Fatalf("projection marks: %+v", whole.entries)
+	}
+
+	// A tail whose oldest entry would be the abort still reads the refusal.
+	tail := readNativeTail(path, os.Geteuid(), 2)
 	if tail.state != "readable" {
-		t.Fatalf("tail read: %s %+v", tail.state, entryKeys(tail.entries))
+		t.Fatalf("tail read: %s", tail.state)
 	}
-	if got := entryKeys(tail.entries); len(got) != len(want) || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
+	if got := entryKeys(tail.entries); strings.Join(got, ",") != "rule1,other1" {
 		t.Fatalf("tail read: %v", got)
 	}
 
-	scan := scanBranch([]byte(joinLines(lines)))
-	if scan.turnCut || scan.turnError || scan.reply != "rule1" || scan.replyAt == 0 {
+	// Forward pages across and after the refusal never show the abort and
+	// still know that a newer entry follows.
+	forward, found := readNativeForward(path, os.Geteuid(), "rule1", 1)
+	if !found || len(forward.entries) != 1 || forward.entries[0].Key != "other1" {
+		t.Fatalf("forward after refusal: %v", entryKeys(forward.entries))
+	}
+	for i := range forward.entries {
+		if forward.entries[i].Key == "abort1" {
+			t.Fatalf("forward page showed the rule abort: %v", entryKeys(forward.entries))
+		}
+	}
+	fromStart, found := readNativeForward(path, os.Geteuid(), "", 3)
+	if !found {
+		t.Fatal("forward from start not found")
+	}
+	for i := range fromStart.entries {
+		if fromStart.entries[i].Key == "abort1" {
+			t.Fatalf("forward from start showed the rule abort: %v", entryKeys(fromStart.entries))
+		}
+	}
+
+	scan := scanBranch([]byte(text))
+	if scan.turnCut || scan.turnError || scan.reply != "rule1" || scan.replyAt == 0 || !scan.replyRefused {
 		t.Fatalf("rule refusal did not stand as the reply: %+v", scan)
 	}
-}
-
-func joinLines(lines []string) string {
-	s := ""
-	for i, line := range lines {
-		if i > 0 {
-			s += "\n"
-		}
-		s += line
+	c := &ConversationController{home: home, cfg: transport.Config{Home: home, UID: os.Geteuid()}, sessions: map[string]*conversation{}}
+	outcome := c.runOutcome("pi:"+id, time.Now().Add(-time.Minute), time.Now())
+	if outcome.state != "failed" || outcome.reason != "interrupted" || outcome.ended == "" {
+		t.Fatalf("refused scheduled run outcome: %+v", outcome)
 	}
-	return s + "\n"
 }
 
 func entryKeys(entries []historyEntry) []string {

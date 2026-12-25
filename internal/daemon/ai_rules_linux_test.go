@@ -53,6 +53,15 @@ func (r *ruleSwitch) read() (siterules.Snapshot, error) {
 	return siterules.Snapshot{}, nil
 }
 
+func TestAIRuleExtensionCarriesThePersonsLanguage(t *testing.T) {
+	if got := string(aiRuleExtensionFor("/host", "person", true)); !strings.Contains(got, "const language = 'fi';") {
+		t.Fatal("Finnish preference did not reach the rule extension")
+	}
+	if got := string(aiRuleExtensionFor("/host", "person", false)); !strings.Contains(got, "const language = 'en';") {
+		t.Fatal("default preference did not reach the rule extension")
+	}
+}
+
 func TestMicrosoftCeilingReadsAppliedRulesAtUse(t *testing.T) {
 	rules := &ruleSwitch{}
 	ceiling := siteRulesReader(rules.read).microsoftCeiling

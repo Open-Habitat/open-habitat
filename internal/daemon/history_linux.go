@@ -335,17 +335,28 @@ func readNativeForward(path string, uid int, after string, limit int) (page nati
 	page = settleNative(func() nativeSession {
 		found = after == ""
 		kept := 0
+		var filter ruleAbortFilter
 		return readNativeActive(path, uid, func(id string, project func() historyEntry) (historyEntry, bool) {
-			if found && kept > limit || !found && id != after {
+			if !found && id != after {
+				return historyEntry{}, false
+			}
+			if !found {
+				e := project()
+				if e.Kind != "" {
+					filter.drop(e)
+				}
+				found = true
+				return historyEntry{}, false
+			}
+			if kept > limit {
 				return historyEntry{}, false
 			}
 			e := project()
 			if e.Kind == "" {
 				return e, false
 			}
-			if !found {
-				found = true
-				return e, false
+			if filter.drop(e) {
+				return historyEntry{}, false
 			}
 			kept++
 			return e, true
@@ -604,19 +615,33 @@ func decodeNativeStream(r io.Reader, path string, keep retainEntry) (result nati
 	return result
 }
 
-// dropAIRuleAborts removes the empty aborted reply Pi writes when the rule
-// extension stops a run before its first request. The refusal message just
-// before it is what the person sees; the abort is Pi's own bookkeeping and
-// must not read as a turn the person stopped.
+// ruleAbortFilter recognises the empty aborted reply Pi writes when the rule
+// extension stops a run before its first request. The refusal message before
+// it is what the person sees; another extension's message may sit between the
+// two, but a real turn entry ends the refusal's scope, so a later person stop
+// is not dropped.
+type ruleAbortFilter struct{ after bool }
+
+func (f *ruleAbortFilter) drop(e historyEntry) bool {
+	switch {
+	case e.aiRule:
+		f.after = true
+	case f.after && e.aiRuleAbort:
+		f.after = false
+		return true
+	case e.Kind == "user" || e.Kind == "assistant" || e.Kind == "tool":
+		f.after = false
+	}
+	return false
+}
+
 func dropAIRuleAborts(entries []historyEntry) []historyEntry {
 	kept := entries[:0]
-	afterRule := false
+	var filter ruleAbortFilter
 	for _, e := range entries {
-		if afterRule && e.aiRuleAbort {
-			afterRule = false
+		if filter.drop(e) {
 			continue
 		}
-		afterRule = e.aiRule
 		kept = append(kept, e)
 	}
 	return kept

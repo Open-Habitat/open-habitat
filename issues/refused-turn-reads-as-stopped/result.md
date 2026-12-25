@@ -33,10 +33,17 @@ failure path is the only route to that sentence.
 - `history_blocks_linux.go`, `history_linux.go`, `history_window_linux.go`:
   the extension's `oh-ai-rule` refusal is marked, and Pi's empty aborted reply
   immediately after it is left out of both full and tail history reads.
-- `process_interrupted_linux.go`: the refusal message is the turn's answer in
-  the branch scan, and the synthetic aborted reply after it does not clear it,
-  so the snapshot names it as `last_reply` and the conversation rises to the
-  person's turn.
+- `process_interrupted_linux.go` / `schedule_runs_linux.go`: the refusal
+  message is the turn's answer in the branch scan, marked `replyRefused`, and
+  the synthetic aborted reply after it does not clear it. The snapshot names
+  it as `last_reply` so the conversation rises to the person's turn, while a
+  scheduled run refused this way stays failed/interrupted rather than done.
+- `rest_linux.go`: the rest report marks a cut-off wait with `waited` only
+  when `wake_linux.go` will actually wake it (not after a person stop, an old
+  rest or branch, or a recent automatic wake).
+- `ai-rule-extension.mjs` logs the error's code, signal and killed flag on a
+  failed attempt, so the next occurrence leaves evidence without exposing the
+  command line or paths.
 - Added `[Unreleased]` changelog entry.
 
 ## Proof
@@ -47,21 +54,27 @@ failure path is the only route to that sentence.
   aborted reply. The new retry/Finnish test was run against the previous
   extension and failed (`not ok 2`).
 - New `TestAIRuleRefusalIsNotAPersonStop` in
-  `internal/daemon/ai_rule_history_linux_test.go` passed: both history readers
-  drop only the aborted reply after the refusal (a person-stopped empty reply
-  on its own remains), and `scanBranch` names the refusal as the reply with no
-  cut turn or error. I saw it fail before the projection/scan changes (the
-  refusal was not the reply).
+  `internal/daemon/ai_rule_history_linux_test.go` passed: a refusal followed
+  by another extension's message and then the abort is projected without the
+  abort in whole, tail and forward reads; a person-stopped empty reply on its
+  own remains; `scanBranch` names the refusal as the reply with no cut turn or
+  error; and `runOutcome` reports a refused scheduled run as failed/interrupted.
+  I saw the earlier version fail before the projection/scan changes, and the
+  added forward/tail cases exercise the filter across page boundaries.
+- `TestAIRuleExtensionCarriesThePersonsLanguage` checks the Finnish and
+  English generated extension.
 - Focused Go daemon tests (`GOFLAGS=-run=...` through
-  `scripts/test-focused.sh --area go --go-package ./internal/daemon`, 55.8 s)
-  and `scripts/test-focused.sh --area contracts` passed.
+  `scripts/test-focused.sh --area go --go-package ./internal/daemon`) and
+  `scripts/test-focused.sh --area contracts` passed.
 - `scripts/test-focused.sh --area web` passed (biome, typecheck, 334 files,
   2942 tests).
 
 ## Limits
 
 - The exact one-in-150 trial timeout was not reproduced; the retry is tested
-  with a synthetic first-attempt failure.
+  with a synthetic first-attempt failure. A timeout failure can now take up
+  to 40 s before refusing, and the diagnostic log only records code, signal
+  and killed flag.
 - The unreadable-check fallback follows the existing site-rule message
   convention (Finnish or English); the other shipped interface translations
   were not added to these server-side rule messages here.
@@ -83,7 +96,12 @@ failure path is the only route to that sentence.
   Why: the pair already records the refusal and the abort; another stored entry
   would only duplicate it.
 - **Refusal is the turn's reply.** Choice: treat the visible refusal as the
-  branch's `last_reply` so the rail raises it to *Sinun vuorosi*. Alternative:
-  leave it as an ordinary quiet conversation or add a separate failure state.
-  Why: the person must see that their turn did not run and why, and the
-  existing reply-attention flow does that without a new rail state.
+  branch's `last_reply` so the rail raises it to *Sinun vuorosi*, while
+  `replyRefused` keeps a scheduled run from reading it as a finished answer.
+  Alternative: leave it as an ordinary quiet conversation or add a separate
+  failure state. Why: the person must see that their turn did not run and why,
+  and the existing reply-attention flow does that without a new rail state.
+- **Automatic-wake report matches the wake rule.** Choice: the rest report
+  clears `waited` under the same conditions as `wake_linux.go`. Alternative:
+  soften the card text always. Why: the card should not promise a wake the
+  daemon will not perform, and the existing wake rules are the authority.
