@@ -43,12 +43,12 @@
 
 - Daemon focused tests (through `scripts/test-focused.sh --area go
   --go-package ./internal/daemon` under `umask 077`): passed after rebase
-  (1012.3 s), including targeted new tests for joined/pending agreement, re-asking
+  (1006.3 s), including targeted new tests for joined/pending agreement, re-asking
   after a participant is added, combined process+worker+sharing, worker-state
   unknown with process+sharing, unreadable membership refusal, membership
   write-error and visibility-failure rollback, landed archive/restore wake
   rollback and the existing stop/commit failure path.
-- CLI focused package (`./internal/cli`): passed after rebase (52.5 s,
+- CLI focused package (`./internal/cli`): passed after rebase (51.3 s,
   including new parser and refusal-detail tests and help arity).
 - Contracts: `scripts/test-focused.sh --area contracts` passed (146 schemas,
   236 fixtures, 54 scenarios); generated files clean.
