@@ -74,3 +74,27 @@ func TestAgentSiteAPIListHelpExplainsRoutingAndRefusals(t *testing.T) {
 		}
 	}
 }
+
+func TestAgentSiteAPIListNon200IsUnavailable(t *testing.T) {
+	dir := t.TempDir()
+	sock := filepath.Join(dir, "discovery.sock")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	old := siteAPIClientSocket
+	siteAPIClientSocket = sock
+	t.Cleanup(func() { siteAPIClientSocket = old })
+	go func() {
+		srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		})}
+		_ = srv.Serve(ln)
+	}()
+	_, err = agentSiteAPICommand([]string{"list"})
+	ce, ok := err.(*cliError)
+	if !ok || ce.code != "site_api_unavailable" || ce.exit != 1 {
+		t.Fatalf("non-200 discovery status: %#v", err)
+	}
+}

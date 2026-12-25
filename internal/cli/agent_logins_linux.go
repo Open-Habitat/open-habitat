@@ -57,6 +57,20 @@ func agentLoginOperationError(data json.RawMessage) error {
 // All potentially credential-bearing inputs and errors on this surface are
 // protected, including malformed argv. Actions are chosen by the command, not
 // by input JSON. Headers never convey an agent's attempt ownership.
+// agentLoginJSONFields is the decoder's allowlist for each protected-JSON
+// command; the parser and the help tests both read it.
+var agentLoginJSONFields = map[string][]string{
+	"integration-login create": {"provider", "address", "level", "tenant_id"},
+	"integration-login update": {"attempt_id", "redirect_url", "folders"},
+	"integration-login delete": {"attempt_id"},
+	"claude-login update":      {"attempt_id", "code"},
+	"claude-login delete":      {"attempt_id"},
+	"google-login update":      {"attempt_id", "callback_url"},
+	"google-login delete":      {"attempt_id"},
+	"question answer":          {"request_id", "value"},
+	"question cancel":          {"request_id"},
+}
+
 func parseAgentLoginRequest(args []string, stdin io.Reader) (conversationRequest, error) {
 	req := conversationRequest{}
 	invalid := func() (conversationRequest, error) {
@@ -68,16 +82,16 @@ func parseAgentLoginRequest(args []string, stdin io.Reader) (conversationRequest
 	key := args[0] + " " + args[1]
 	input, target, attempt, dry := "", "", "", false
 	needsInput := false
-	allowedFields, action := "", ""
+	action := ""
 	switch key {
 	case "integration-login show":
 		req.method, req.path = "GET", daemon.AgentIntegrationLoginPath
 	case "integration-login create":
-		req.method, req.path, needsInput, allowedFields, action = "POST", daemon.AgentIntegrationLoginPath, true, " provider address level tenant_id ", "start"
+		req.method, req.path, needsInput, action = "POST", daemon.AgentIntegrationLoginPath, true, "start"
 	case "integration-login update":
-		req.method, req.path, needsInput, allowedFields = "PUT", daemon.AgentIntegrationLoginPath, true, " attempt_id redirect_url folders "
+		req.method, req.path, needsInput = "PUT", daemon.AgentIntegrationLoginPath, true
 	case "integration-login delete":
-		req.method, req.path, needsInput, allowedFields, action = "DELETE", daemon.AgentIntegrationLoginPath, true, " attempt_id ", "cancel"
+		req.method, req.path, needsInput, action = "DELETE", daemon.AgentIntegrationLoginPath, true, "cancel"
 	case "pi-login create":
 		req.method, req.path = "POST", daemon.AgentPiLoginPath
 	case "pi-login show":
@@ -89,21 +103,21 @@ func parseAgentLoginRequest(args []string, stdin io.Reader) (conversationRequest
 	case "claude-login show":
 		req.method, req.path = "GET", daemon.AgentClaudeLoginPath
 	case "claude-login update":
-		req.method, req.path, needsInput, allowedFields = "PUT", daemon.AgentClaudeLoginPath, true, " attempt_id code "
+		req.method, req.path, needsInput = "PUT", daemon.AgentClaudeLoginPath, true
 	case "claude-login delete":
-		req.method, req.path, needsInput, allowedFields = "DELETE", daemon.AgentClaudeLoginPath, true, " attempt_id "
+		req.method, req.path, needsInput = "DELETE", daemon.AgentClaudeLoginPath, true
 	case "google-login create":
 		req.method, req.path = "POST", daemon.AgentGoogleLoginPath
 	case "google-login show":
 		req.method, req.path = "GET", daemon.AgentGoogleLoginPath
 	case "google-login update":
-		req.method, req.path, needsInput, allowedFields = "PUT", daemon.AgentGoogleLoginPath, true, " attempt_id callback_url "
+		req.method, req.path, needsInput = "PUT", daemon.AgentGoogleLoginPath, true
 	case "google-login delete":
-		req.method, req.path, needsInput, allowedFields = "DELETE", daemon.AgentGoogleLoginPath, true, " attempt_id "
+		req.method, req.path, needsInput = "DELETE", daemon.AgentGoogleLoginPath, true
 	case "question answer":
-		req.method, needsInput, allowedFields, action = "POST", true, " request_id value ", "answer"
+		req.method, needsInput, action = "POST", true, "answer"
 	case "question cancel":
-		req.method, needsInput, allowedFields, action = "POST", true, " request_id ", "cancel"
+		req.method, needsInput, action = "POST", true, "cancel"
 	default:
 		return invalid()
 	}
@@ -171,6 +185,13 @@ func parseAgentLoginRequest(args []string, stdin io.Reader) (conversationRequest
 	fields, ok := protectedFields(raw)
 	if !ok {
 		return invalid()
+	}
+	allowedFields := ""
+	if needsInput {
+		allowedFields = " " + strings.Join(agentLoginJSONFields[key], " ") + " "
+		if len(agentLoginJSONFields[key]) == 0 {
+			return invalid()
+		}
 	}
 	for k := range fields {
 		if !strings.Contains(allowedFields, " "+k+" ") {

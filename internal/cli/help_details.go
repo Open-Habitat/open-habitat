@@ -23,6 +23,7 @@ var helpGroupDescriptions = map[string]string{
 // without writing. Every other command that accepts --dry-run refuses it with
 // dry_run_unsupported.
 var dryRunPreviewPaths = map[string]bool{
+	"doctor":                            true,
 	"host browser install":              true,
 	"host owner revoke":                 true,
 	"host sign-in-link":                 true,
@@ -202,7 +203,7 @@ var helpDetailsByPath = map[string]helpDetail{
 	},
 	"agent integration-login": {
 		Reply: []string{
-			"The interactive states are open_url (authorization_url and redirect_prefix; submit the loopback URL the person returns with update and redirect_url), device_code (verification_uri and user_code; give both to the person) and choose_folders (folders and quota; show them and send the person's choice with update and folders). failed and unavailable exit nonzero with a redacted view in error.result, sometimes with a consent_url for an administrator's consent.",
+			"The interactive states are open_url (authorization_url and redirect_prefix; submit the loopback URL the person returns with update and redirect_url), device_code (verification_uri and user_code; give both to the person) and choose_folders (folders, directory, free_bytes and quota_bytes; show them and send the person's choice with update and folders). failed and unavailable exit nonzero with a redacted view in error.result, sometimes with a consent_url for an administrator's consent.",
 		},
 	},
 	"agent integration-login create": {
@@ -210,7 +211,7 @@ var helpDetailsByPath = map[string]helpDetail{
 			"Protected JSON: provider; optional address to sign an existing account in again; optional account level (full, nosend, drafts, read or app_folder); for Microsoft optional tenant_id from integrations list, needed with an address connected in several organisations.",
 		},
 		Reply: []string{
-			"The attempt has three interactive states: open_url carries authorization_url (give it to the person, then submit the loopback URL they return with update and redirect_url); device_code carries verification_uri and user_code (give both to the person); choose_folders carries folders and quota (show them to the person and send their choice as attempt_id and folders with update). failed and unavailable exit nonzero with a redacted view in error.result, sometimes with a consent_url for an administrator's consent.",
+			"The attempt has three interactive states: open_url carries authorization_url (give it to the person, then submit the loopback URL they return with update and redirect_url); device_code carries verification_uri and user_code (give both to the person); choose_folders carries folders, directory, free_bytes and quota_bytes (show them to the person and send their choice as attempt_id and folders with update). failed and unavailable exit nonzero with a redacted view in error.result, sometimes with a consent_url for an administrator's consent.",
 		},
 		Lost: []string{
 			"A start is a new attempt; inspect integration-login show before starting another. An attempt missing after a daemon restart is not a failed login.",
@@ -221,7 +222,7 @@ var helpDetailsByPath = map[string]helpDetail{
 	},
 	"agent integration-login show": {
 		Reply: []string{
-			"Observes the own-UID attempt, never a browser lease. open_url fields are authorization_url and redirect_prefix; device_code fields are verification_uri, user_code and expires_at; choose_folders fields are folders, quota and directory. failed and unavailable exit nonzero with a redacted view in error.result, sometimes with a consent_url.",
+			"Observes the own-UID attempt, never a browser lease. open_url fields are authorization_url and redirect_prefix; device_code fields are verification_uri, user_code and expires_at; choose_folders fields are folders, directory, free_bytes and quota_bytes. failed and unavailable exit nonzero with a redacted view in error.result, sometimes with a consent_url.",
 		},
 		Lost: []string{
 			"Look at this show. A new start is a new attempt, and an attempt missing after a daemon restart is not a failed login.",

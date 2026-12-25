@@ -3,6 +3,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -11,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/open-habitat/open-habitat/internal/host"
 )
 
 func helpDataForTest(t *testing.T, path string) map[string]any {
@@ -63,6 +66,22 @@ func TestHelpDetailsAppearInTextAndJSON(t *testing.T) {
 					t.Errorf("JSON %s = %#v, want %#v", field, data[field], lines)
 				}
 			}
+			raw, err := json.Marshal(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var decoded struct {
+				Data map[string]json.RawMessage `json:"data"`
+			}
+			if err := json.Unmarshal(raw, &decoded); err != nil {
+				t.Fatal(err)
+			}
+			for _, field := range []string{"input", "reply", "if_reply_lost", "refusals"} {
+				var lines []string
+				if err := json.Unmarshal(decoded.Data[field], &lines); err != nil || lines == nil {
+					t.Errorf("encoded %s is not an array: %s (%v)", field, decoded.Data[field], err)
+				}
+			}
 			rendered := helpText(out)
 			exampleAt := strings.Index(rendered, "Example: ")
 			if exampleAt < 0 {
@@ -103,6 +122,46 @@ func TestHelpWrapText(t *testing.T) {
 	}
 }
 
+func TestHelpJSONDetailFieldsAreAlwaysArrays(t *testing.T) {
+	for _, path := range []string{"agent environment show", "agent file remove"} {
+		out, err := commandHelp(strings.Fields(path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.Marshal(out)
+		var decoded struct {
+			Data map[string]json.RawMessage `json:"data"`
+		}
+		if json.Unmarshal(raw, &decoded) != nil {
+			t.Fatal("invalid help JSON")
+		}
+		for _, field := range []string{"input", "reply", "if_reply_lost", "refusals"} {
+			var lines []string
+			if err := json.Unmarshal(decoded.Data[field], &lines); err != nil || lines == nil {
+				t.Errorf("%s: %s = %s, want an array", path, field, decoded.Data[field])
+			}
+		}
+	}
+}
+
+func TestDoctorTrialDryRunHelpSaysPreview(t *testing.T) {
+	old := doctorRepair
+	doctorRepair = func(context.Context, host.UpgradeRequest) (host.UpgradeResult, error) {
+		return host.UpgradeResult{}, nil
+	}
+	defer func() { doctorRepair = old }()
+	data := helpDataForTest(t, "doctor")
+	for _, raw := range data["flags"].([]any) {
+		flag := raw.(map[string]any)
+		if flag["long"] == "--dry-run" {
+			if desc := flag["description"].(string); !strings.Contains(desc, "Preview only") {
+				t.Fatalf("trial doctor --dry-run help = %q", desc)
+			}
+			return
+		}
+	}
+	t.Fatal("trial doctor help lacks --dry-run")
+}
 func TestHelpDryRunStatesAreStated(t *testing.T) {
 	for _, spec := range helpSpecs {
 		if !slices.Contains(spec.flags, "--dry-run") {
@@ -217,6 +276,16 @@ func TestJSONInputHelpNamesDecoderFields(t *testing.T) {
 					fields[field] = true
 				}
 			}
+			key := strings.TrimPrefix(tc.path, "agent ")
+			for _, field := range agentLoginJSONFields[key] {
+				fields[field] = true
+			}
+			for _, field := range integrationAccountJSONFields[key] {
+				fields[field] = true
+			}
+			if len(fields) == 0 {
+				t.Fatalf("no decoder fields for %s", tc.path)
+			}
 			text := helpAllText(helpDataForTest(t, tc.path))
 			for field := range fields {
 				if !hasWord(text, field) {
@@ -224,6 +293,20 @@ func TestJSONInputHelpNamesDecoderFields(t *testing.T) {
 				}
 			}
 		})
+	}
+	tested := map[string]bool{}
+	for _, tc := range cases {
+		tested[strings.TrimPrefix(tc.path, "agent ")] = true
+	}
+	for key := range agentLoginJSONFields {
+		if !tested[key] {
+			t.Errorf("decoder allowlist %q has no help test case", key)
+		}
+	}
+	for key := range integrationAccountJSONFields {
+		if !tested[key] {
+			t.Errorf("decoder allowlist %q has no help test case", key)
+		}
 	}
 	// Slack's session file is JSON too, decoded in agentSlackKey.
 	slackHelp := helpAllText(helpDataForTest(t, "agent slack-key list"))

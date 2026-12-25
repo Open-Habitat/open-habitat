@@ -500,7 +500,13 @@ func commandHelp(args []string) (any, error) {
 		arguments = append(arguments, map[string]any{"name": "subject", "required": true, "description": "A person's subject: a canonical positive decimal GitHub id, or local:<id> for a person who signs in locally"})
 	}
 	details := helpDetailFor(key)
-	return envelope(map[string]any{"name": "open-habitat", "command_path": append([]string{"open-habitat"}, path...), "description": description, "subcommands": subs, "flags": flags, "args": arguments, "examples": examples, "input": details.Input, "reply": details.Reply, "if_reply_lost": details.Lost, "refusals": details.Refusals, "exit_codes": map[string]string{"0": "success (including help/version)", "1": "caller or domain error", "2": "system or internal error", "130": "SIGINT", "143": "SIGTERM"}}), nil
+	stringsOrEmpty := func(v []string) []string {
+		if v == nil {
+			return []string{}
+		}
+		return v
+	}
+	return envelope(map[string]any{"name": "open-habitat", "command_path": append([]string{"open-habitat"}, path...), "description": description, "subcommands": subs, "flags": flags, "args": arguments, "examples": examples, "input": stringsOrEmpty(details.Input), "reply": stringsOrEmpty(details.Reply), "if_reply_lost": stringsOrEmpty(details.Lost), "refusals": stringsOrEmpty(details.Refusals), "exit_codes": map[string]string{"0": "success (including help/version)", "1": "caller or domain error", "2": "system or internal error", "130": "SIGINT", "143": "SIGTERM"}}), nil
 }
 func helpFlag(name string) map[string]any {
 	v := map[string]any{"long": name, "description": name, "default": nil, "env": nil, "possible_values": []string{}, "deprecated": false, "takes_value": true}

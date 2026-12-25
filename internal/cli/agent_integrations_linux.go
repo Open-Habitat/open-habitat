@@ -61,6 +61,14 @@ func agentIntegrationCommand(args []string) (any, error) {
 
 // Errors on this surface deliberately never interpolate argv, paths, JSON or
 // native errors: callers may accidentally put a secret in any of them.
+// integrationAccountJSONFields is the decoder's allowlist for password
+// account writes; the parser and the help tests both read it.
+var integrationAccountJSONFields = map[string][]string{
+	"integration-account create": {"provider", "address", "password", "server", "port", "security", "username", "smtp_server", "smtp_port", "smtp_security", "url"},
+	"integration-account update": {"provider", "address", "password"},
+	"integration-account delete": {"provider", "address", "tenant_id", "delete_directories"},
+}
+
 func parseIntegrationRequest(args []string, stdin io.Reader) (conversationRequest, error) {
 	req := conversationRequest{}
 	invalid := func() (conversationRequest, error) {
@@ -155,15 +163,16 @@ func parseIntegrationRequest(args []string, stdin io.Reader) (conversationReques
 	if !valid {
 		return invalid()
 	}
-	allowed := " provider address password "
 	action := "password"
 	if key == "integration-account create" {
 		action = "connect"
-		allowed += " server port security username smtp_server smtp_port smtp_security url "
 	}
 	if key == "integration-account delete" {
 		action = "remove"
-		allowed = " provider address tenant_id delete_directories "
+	}
+	allowed := " " + strings.Join(integrationAccountJSONFields[key], " ") + " "
+	if len(integrationAccountJSONFields[key]) == 0 {
+		return invalid()
 	}
 	for field := range fields {
 		if !strings.Contains(allowed, " "+field+" ") {

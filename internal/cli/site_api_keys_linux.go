@@ -111,12 +111,12 @@ func agentSiteAPICommand(args []string) (any, error) {
 		return nil, system("site_api_unavailable", "site API discovery response is unavailable; nothing was read")
 	}
 	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return nil, &cliError{code: "site_api_unavailable", message: "site API discovery refused or could not read the service list; nothing was read", exit: 1}
+	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, (1<<20)+1))
 	if err != nil || len(body) > 1<<20 || !json.Valid(body) {
 		return nil, system("invalid_agent_response", "site API discovery returned an invalid response")
-	}
-	if res.StatusCode != http.StatusOK {
-		return nil, &cliError{code: "site_api_unavailable", message: "site API discovery refused or could not read the service list; nothing was read", exit: 1}
 	}
 	var found ironproxy.SiteAPIDiscovery
 	if json.Unmarshal(body, &found) != nil || found.SchemaVersion != 1 || found.Services == nil {
