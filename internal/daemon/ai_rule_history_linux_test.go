@@ -167,6 +167,31 @@ func TestAIRuleAbortFilterAcrossPagesAndStops(t *testing.T) {
 	}
 }
 
+func TestThinkingOnlyRepliesStayOutOfTheFallbackGate(t *testing.T) {
+	lines := []string{
+		`{"type":"session","version":3,"id":"33333333-3333-4333-8333-333333333333","timestamp":"2026-12-25T10:00:00Z","cwd":"/tmp/synthetic"}`,
+		`{"type":"message","id":"u1","parentId":null,"timestamp":"2026-12-25T10:00:01Z","message":{"role":"user","content":"Do the work"}}`,
+		`{"type":"message","id":"e1","parentId":"u1","timestamp":"2026-12-25T10:00:02Z","message":{"role":"assistant","stopReason":"error","errorMessage":"overloaded","content":[{"type":"thinking","thinking":"still thinking"}]}}`,
+		`{"type":"custom_message","id":"rule1","parentId":"e1","timestamp":"2026-12-25T10:00:03Z","customType":"oh-ai-rule","display":true,"content":"Paused.","details":{}}`,
+		`{"type":"message","id":"abort1","parentId":"rule1","timestamp":"2026-12-25T10:00:04Z","message":{"role":"assistant","stopReason":"aborted","errorMessage":"This operation was aborted","content":[{"type":"thinking","thinking":"partial"}]}}`,
+	}
+	text := strings.Join(lines, "\n") + "\n"
+	scan := scanBranch([]byte(text))
+	if scan.producedOutput {
+		t.Fatal("a thinking-only failed reply counted as produced output and would block fallback")
+	}
+	whole := decodeNative([]byte(text), "/tmp/synthetic.jsonl")
+	for _, e := range whole.entries {
+		if e.Key == "abort1" {
+			if e.aiRuleAbort {
+				t.Fatal("a thinking-only stopped reply was marked as an empty rule abort")
+			}
+			return
+		}
+	}
+	t.Fatal("the thinking-only stopped reply was dropped")
+}
+
 func entryKeys(entries []historyEntry) []string {
 	out := make([]string, len(entries))
 	for i := range entries {

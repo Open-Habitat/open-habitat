@@ -177,15 +177,14 @@ func messageProduced(content json.RawMessage, errorMessage string, failed bool) 
 		return producedText(plain)
 	}
 	var blocks []struct {
-		Type     string `json:"type"`
-		Text     string `json:"text"`
-		Thinking string `json:"thinking"`
+		Type string `json:"type"`
+		Text string `json:"text"`
 	}
 	if json.Unmarshal(content, &blocks) != nil {
 		return false
 	}
 	for _, b := range blocks {
-		if b.Type == "text" && producedText(b.Text) || b.Type == "thinking" && producedText(b.Thinking) || b.Type == "toolCall" {
+		if b.Type == "text" && producedText(b.Text) || b.Type == "toolCall" {
 			return true
 		}
 	}
@@ -322,12 +321,11 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 				// A stop while a tool runs is saved as an error; it is the
 				// person's abort, not a failure.
 				stop := piStopReason(e.Message.StopReason, e.Message.ErrorMessage)
-				produced := messageProduced(e.Message.Content, e.Message.ErrorMessage, stop == "error" || stop == "aborted")
 				f.failed = stop == "error"
-				f.aborted = stop == "aborted" && !produced
+				f.aborted = stop == "aborted" && noReplyContent(e.Message.Content)
 				f.halted = stop == "error" || stop == "aborted"
 				f.answer = !f.open && stop != "error" && stop != "aborted"
-				if produced {
+				if messageProduced(e.Message.Content, e.Message.ErrorMessage, stop == "error" || stop == "aborted") {
 					f.produced = true
 				}
 				if piConversationProvider(e.Message.Provider) {

@@ -68,7 +68,9 @@ failure path is the only route to that sentence.
   boundaries and two settlements on one handle.
 - `TestAIRuleExtensionCarriesThePersonsLanguage` checks the Finnish and
   English generated extension; `TestRestReportSeparatesACutWaitFromAnAutomaticWake`
-  checks the wake eligibility fact.
+  checks the wake eligibility fact; `TestThinkingOnlyRepliesStayOutOfTheFallbackGate`
+  keeps a thinking-only failed reply empty for the fallback gate and keeps a
+  thinking-only stopped reply.
 - Focused Go daemon tests (`GOFLAGS=-run=...` through
   `scripts/test-focused.sh --area go --go-package ./internal/daemon`) and
   `scripts/test-focused.sh --area contracts` passed.
