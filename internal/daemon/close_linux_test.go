@@ -17,6 +17,37 @@ import (
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
+func TestCloseEmptyRefusalKeepsReapedStartFailedState(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("nonroot daemon only")
+	}
+	home := t.TempDir()
+	id := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	ws := "ws_aaaaaaaa"
+	owner, err := acquirePiOwnership(home, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := owner.markBrowser(ws, home); err != nil {
+		t.Fatal(err)
+	}
+	if err := owner.release(); err != nil {
+		t.Fatal(err)
+	}
+	other, err := acquirePiOwnership(home, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.release()
+	s := &conversation{id: id, workspace: ws, cwd: home, rpc: stoppedRPC(), owner: owner, state: "start_failed", dead: true, created: true, commands: map[string]bool{}}
+	c := &ConversationController{writerProc: t.TempDir(), cfg: transport.Config{UID: os.Geteuid(), Home: home}, home: home, sessions: map[string]*conversation{id: s}}
+	w := httptest.NewRecorder()
+	c.closeEmpty(w, httptest.NewRequest("POST", "http://unix/api/v1/conversations/"+id+"/close", nil), id)
+	if w.Code != 409 || c.sessions[id] != s || s.state != "start_failed" {
+		t.Fatalf("refused close changed a reaped start_failed handle: %d %s %q", w.Code, w.Body.String(), s.state)
+	}
+}
+
 func TestEmptyNativeFileRejectsUserInAnotherBranch(t *testing.T) {
 	id := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	home := t.TempDir()

@@ -140,11 +140,15 @@ func (c *ConversationController) closeEmptyInput(w http.ResponseWriter, ctx cont
 	c.mu.Unlock()
 	defer func() {
 		c.mu.Lock()
-		if c.sessions[id] == s && (s.state == "stopping" || s.state == "uncertain") {
-			if liveChild(s) {
-				s.state = prior
-			} else {
+		if c.sessions[id] == s {
+			if live && !liveChild(s) {
+				// This call stopped the live child: its reap proof wins over
+				// EOF or the restored state.
 				settleStoppedLocked(s)
+			} else if s.state == "stopping" {
+				// Nothing was reaped here: an already-reaped start_failed or
+				// stopped handle, or a live child that did not stop.
+				s.state = prior
 			}
 		}
 		c.mu.Unlock()

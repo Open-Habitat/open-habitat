@@ -93,7 +93,7 @@ func (c *ConversationController) releaseArchiveFence(id string, s *conversation,
 		return
 	}
 	if liveChild(s) {
-		if restore {
+		if restore && s.state == "stopping" {
 			s.state = prior
 		}
 		return
