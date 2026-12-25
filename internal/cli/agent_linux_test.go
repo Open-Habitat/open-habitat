@@ -73,6 +73,7 @@ func TestAgentHelpDescribesProcessLifetimeAndCommandSpecificIO(t *testing.T) {
 		{"agent attachment show", "--output", []string{"binary attachment bytes, not JSONL", "never overwrites"}, []string{"FILE.jsonl"}},
 		{"agent conversation create", "--provider", []string{"Optional", "requires --model", "inherit native defaults"}, []string{"Required"}},
 		{"agent conversation create", "--model", []string{"Optional", "inherit native defaults"}, []string{"Required"}},
+		{"agent conversation update", "", []string{"sharing_end_required", "details.participants", "--end-sharing SUBJECT", "pending invitations", "never brings back participants or invitations"}, nil},
 		{"agent model update", "--provider", []string{"Required"}, nil},
 		// A card's key is made once and kept; the reply-less retry looks first.
 		{"agent notice create", "--idempotency-key", []string{"before the command and print it", "passes that printed key", "agent notice list --current before retrying"}, nil},

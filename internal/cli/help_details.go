@@ -519,6 +519,7 @@ var helpDetailsByPath = map[string]helpDetail{
 		},
 		Refusals: []string{
 			"A refusal with process_stop_required names the running process-tool instances: read agent process list --conversation pi:UUID and repeat with one --stop-process ID:process_token for every exact instance to be stopped. Unfinished Taskfleet workers are named the same way with --stop-worker RUN_ID:ROUND, or left running with --skip-workers.",
+			"A refusal with sharing_end_required (or a combined process_stop_required or worker_stop_required refusal) names the people in details.participants: repeat with one --end-sharing SUBJECT for every exact person the person agrees to lose, including pending invitations, and anyone added after the list was shown is asked about again. Restoring starts none of this again and never brings back participants or invitations.",
 		},
 	},
 	"agent archive show": {
