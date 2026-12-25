@@ -225,6 +225,7 @@ A label alone does not establish that a control is available to this person.
 - [text/piOnboarding.ts](text--piOnboarding.ts.md)
 - [text/placeHeader.ts](text--placeHeader.ts.md)
 - [text/previewPane.ts](text--previewPane.ts.md)
+- [text/processArchive.ts](text--processArchive.ts.md)
 - [text/processTray.ts](text--processTray.ts.md)
 - [text/processes.ts](text--processes.ts.md)
 - [text/quietRail.ts](text--quietRail.ts.md)

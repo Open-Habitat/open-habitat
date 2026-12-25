@@ -27,6 +27,10 @@ const wording: Record<
     confirm: string;
     workerLead: string;
     stoppedBranch: string;
+    helperLead: string;
+    helperStopped: string;
+    helperKept: string;
+    helperStays: string;
     unknown: string;
     unknownLead: string;
     archiveAnyway: string;
@@ -40,6 +44,10 @@ const wording: Record<
     confirm: "Arkistoi ja pysäytä",
     workerLead: "keskeneräisiä workereita",
     stoppedBranch: "työ jää haaraansa",
+    helperLead: "avustaja keskellä kierrosta",
+    helperStopped: "Pysäytettiin avustajan kierros",
+    helperKept: "sessio ja commitoimattomat muutokset jäivät",
+    helperStays: "sessio ja commitoimattomat muutokset jäävät",
     unknown: "Avustajien tilaa ei saatu luettua",
     unknownLead:
       "Voit arkistoida silti, mutta silloin workereita ei pysäytetä.",
@@ -53,6 +61,10 @@ const wording: Record<
     confirm: "Archive and stop",
     workerLead: "unfinished workers",
     stoppedBranch: "work stays in their branch",
+    helperLead: "helper in the middle of a round",
+    helperStopped: "Stopped helper round",
+    helperKept: "session and uncommitted changes stayed",
+    helperStays: "session and uncommitted changes stay",
     unknown: "The workers' state could not be read",
     unknownLead: "You can archive anyway, but no workers will be stopped.",
     archiveAnyway: "Archive anyway",
@@ -215,6 +227,116 @@ for (const width of [1440, 390]) {
         await expect(page.getByTestId("archive-error")).toHaveCount(0);
         expect(await archiveState(page, id)).toBe("archived");
         await screenshot(page, "workers-notice", width, lang);
+      });
+
+      test(`@archive a working helper is named, its round interrupted, and its session kept (${width}, ${lang})`, async ({
+        page,
+      }) => {
+        test.setTimeout(120_000);
+        await page.request.get("/fixture/taskfleet?status=empty");
+        const archiveWrites: unknown[] = [];
+        page.on("request", (request) => {
+          if (isArchive(request)) archiveWrites.push(request.postDataJSON());
+        });
+        const { id, url } = await openConversation(page, "Anna kierros");
+        expect(
+          (
+            await page.request.get(
+              `/fixture/taskfleet?parent=${id.slice(3)}&workspace=ordinary-dir&status=running&resident=working&rounds=2`,
+            )
+          ).status(),
+        ).toBe(204);
+        await page.setViewportSize({
+          width,
+          height: width === 390 ? 844 : 900,
+        });
+        await page.waitForTimeout(500);
+        await pressArchive(page);
+        const dialog = page.getByTestId("archive-confirmation");
+        await expect(dialog).toBeVisible();
+        await expect(page).toHaveURL(url);
+        await expect(dialog).toContainText(text.helperLead);
+        await expect(dialog).toContainText(text.helperStays);
+        const workers = dialog.getByTestId("archive-worker-row");
+        await expect(workers).toHaveCount(1);
+        await expect(workers).toContainText("ui-test-ok");
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(width);
+        const axe = await new AxeBuilder({ page })
+          .include('[data-testid="archive-confirmation"]')
+          .analyze();
+        expect(axe.violations).toEqual([]);
+        await screenshot(page, "helpers-question", width, lang);
+
+        const reply = page.waitForResponse((response) =>
+          isArchive(response.request()),
+        );
+        await dialog.getByTestId("archive-process-confirm").click();
+        const archived = await reply;
+        expect(archived.status()).toBe(200);
+        const body = await archived.json();
+        expect(body.stopped_workers).toHaveLength(1);
+        expect(body.stopped_workers[0]).toMatchObject({
+          title: "ui-test-ok",
+          round: 3,
+        });
+        const agreed = archiveWrites.at(-1) as {
+          stop_workers?: { run_id: string; round: number }[];
+        };
+        expect(agreed.stop_workers).toEqual([
+          { run_id: body.stopped_workers[0].run_id, round: 3 },
+        ]);
+        const notice = page.getByTestId("archive-notice");
+        await expect(notice).toBeVisible();
+        const detail = notice.getByTestId("archive-notice-detail");
+        await expect(detail).toContainText(text.helperStopped);
+        await expect(detail).toContainText(text.helperKept);
+        await expect(detail).toContainText("ui-test-ok");
+        await expect(page.getByTestId("archive-error")).toHaveCount(0);
+        expect(await archiveState(page, id)).toBe("archived");
+        await screenshot(page, "helpers-notice", width, lang);
+      });
+
+      test(`@archive a helper between rounds is not asked about (${width}, ${lang})`, async ({
+        page,
+      }) => {
+        test.setTimeout(120_000);
+        await page.request.get("/fixture/taskfleet?status=empty");
+        const archiveWrites: unknown[] = [];
+        page.on("request", (request) => {
+          if (isArchive(request)) archiveWrites.push(request.postDataJSON());
+        });
+        const { id } = await openConversation(page, "Odota avustajaa");
+        expect(
+          (
+            await page.request.get(
+              `/fixture/taskfleet?parent=${id.slice(3)}&workspace=ordinary-dir&status=running&resident=waiting&rounds=2`,
+            )
+          ).status(),
+        ).toBe(204);
+        await page.setViewportSize({
+          width,
+          height: width === 390 ? 844 : 900,
+        });
+        await page.waitForTimeout(500);
+        const reply = page.waitForResponse((response) =>
+          isArchive(response.request()),
+        );
+        await pressArchive(page);
+        await expect(page.getByTestId("archive-confirmation")).toHaveCount(0);
+        const archived = await reply;
+        expect(archived.status()).toBe(200);
+        const body = await archived.json();
+        expect(body.stopped_workers).toBeUndefined();
+        expect(
+          archiveWrites.some(
+            (request) =>
+              (request as { stop_workers?: unknown }).stop_workers !==
+              undefined,
+          ),
+        ).toBe(false);
+        expect(await archiveState(page, id)).toBe("archived");
       });
 
       test(`@archive unreadable worker state offers Archive anyway without stopping (${width}, ${lang})`, async ({

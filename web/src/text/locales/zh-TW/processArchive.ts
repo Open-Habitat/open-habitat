@@ -31,9 +31,21 @@ export default locale("zh-TW", processArchiveText, {
     "此對話有尚未完成的代理。封存前會停止它們，其工作會保留在分支和工作樹中：",
   dialogLeadBoth:
     "此對話有正在執行的背景處理程序與尚未完成的代理。封存前會全部停止：",
+  dialogLeadHelpers:
+    "此對話有一個協助代理正在進行一輪工作。封存前會停止這一輪；協助代理、其工作階段和未提交的變更都會保留：",
+  dialogLeadProcessesAndHelpers:
+    "此對話有正在執行的背景處理程序，並有一個協助代理正在進行一輪工作。封存前會停止這些處理程序並中斷協助代理的這一輪；協助代理及其工作階段會保留：",
+  dialogLeadWorkersAndHelpers:
+    "此對話有尚未完成的工作代理，並有一個協助代理正在進行一輪工作。封存前會停止工作代理並中斷協助代理的這一輪；協助代理及其工作階段會保留：",
+  dialogLeadAll:
+    "此對話有正在執行的背景處理程序、尚未完成的工作代理和正在進行一輪工作的協助代理。封存前會停止這些處理程序和工作代理，並中斷協助代理的這一輪：",
   workerNote: "代理的工作會保留在分支和工作樹中。還原對話不會重新啟動它們。",
+  helperNote:
+    "協助代理、其工作階段和未提交的變更都會保留；其工作會保留在分支和工作樹中。還原對話不會開始新的一輪。",
   stoppedWorkers: (names: string) =>
     `已停止代理：${names}。其工作會保留在分支和工作樹中。還原對話不會重新啟動它們。`,
+  stoppedHelpers: (names: string) =>
+    `已停止協助代理的一輪：${names}。協助代理、其工作階段和未提交的變更都已保留；其工作會保留在分支和工作樹中。還原對話不會開始新的一輪。`,
   stoppedBoth: (processes: string, workers: string) =>
     `已停止處理程序：${processes}。已停止代理：${workers}；其工作會保留在分支和工作樹中。還原對話不會重新啟動已停止的處理程序或代理。`,
   workersSkipped: "未停止任何代理。",
@@ -44,8 +56,8 @@ export default locale("zh-TW", processArchiveText, {
     `代理啟動了會繼續執行的其他工作：${names}。對話未封存。`,
   workerStopFailed: (stopped: string, remaining: string) =>
     stopped && remaining
-      ? `已停止：${stopped}。未能停止代理：${remaining}。對話未封存。`
+      ? `已停止：${stopped}。未能停止：${remaining}。對話未封存。`
       : remaining
-        ? `未能停止代理：${remaining}。對話未封存。`
+        ? `未能停止：${remaining}。對話未封存。`
         : `已停止：${stopped}。對話未封存。`,
 });

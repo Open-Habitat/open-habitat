@@ -2101,7 +2101,7 @@ esac
 				// ask=open|escalated gives the running worker an open
 				// question to its parent (taskfleet node ask).
 				q := r.URL.Query()
-				if e := writeFakeTaskfleet(filepath.Join(tmp, "alice"), q.Get("parent"), q.Get("workspace"), q.Get("status"), q.Get("ask")); e != nil {
+				if e := writeFakeTaskfleet(filepath.Join(tmp, "alice"), q.Get("parent"), q.Get("workspace"), q.Get("status"), q.Get("ask"), q.Get("resident"), q.Get("rounds")); e != nil {
 					http.Error(w, "fixture failed", 400)
 					return
 				}
@@ -2546,7 +2546,7 @@ case "$1 $2" in
  "run show") if [ -f "$dir/runs/$3/show.json" ]; then cat "$dir/runs/$3/show.json"; else test -f "$dir/fixture-show.json" && cat "$dir/fixture-show.json" || exit 1; fi ;;
  "run cancel")
    id="$3"
-   if [ -f "$dir/fixture-cancel-fail" ]; then printf '%s\n' '{"schema_version":1,"error":{"code":"worker_stop_failed","message":"synthetic worker stop failure"}}'; exit 1; fi
+   if [ -f "$dir/fixture-cancel-fail" ]; then printf '%s\n' '{"schema_version":1,"error":{"code":"worker_stop_failed","message":"synthetic worker stop failure"}}' >&2; exit 1; fi
    for f in "$dir/fixture-show.json" "$dir/fixture-list.json" "$dir/runs/$id/manifest.json"; do
      if [ -f "$f" ]; then
        sed 's/"status":"running"/"status":"cancelled"/g; s/"status":"pending"/"status":"cancelled"/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
@@ -2554,11 +2554,21 @@ case "$1 $2" in
    done
    printf '{"schema_version":1,"data":{"run_id":"%s","cancelled_nodes":["n-0001"],"nodes_already_terminal":[],"already_cancelled":false}}\n' "$id"
    ;;
+ "run interrupt")
+   id="$3"
+   if [ -f "$dir/fixture-interrupt-fail" ]; then printf '%s\n' '{"schema_version":1,"error":{"code":"worker_still_running","message":"synthetic worker interrupt failure"}}' >&2; exit 1; fi
+   for f in "$dir/fixture-show.json" "$dir/fixture-list.json" "$dir/runs/$id/manifest.json"; do
+     if [ -f "$f" ]; then
+       sed 's/"round_state":"working"/"round_state":"waiting"/g; s/"worker_running":true/"worker_running":false/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+     fi
+   done
+   printf '{"schema_version":1,"data":{"run_id":"%s","node_id":"n-0001","resident_name":"ui-helper","harness":"pi","attempt":0,"outcome":"interrupted","round":1,"worker_state":"live","signals":["SIGTERM"],"next":"the worker is between rounds"}}\n' "$id"
+   ;;
  *) exit 1 ;;
 esac
 `
 
-func writeFakeTaskfleet(home, parent, workspace, status string, ask ...string) error {
+func writeFakeTaskfleet(home, parent, workspace, status string, extra ...string) error {
 	root := filepath.Join(home, ".taskfleet")
 	if status == "none" {
 		for _, name := range []string{"fixture-list.json", "fixture-show.json"} {
@@ -2586,11 +2596,34 @@ func writeFakeTaskfleet(home, parent, workspace, status string, ask ...string) e
 		"supervisor":         map[string]string{"state": "running"}, "node_transcripts": []any{},
 		"preserved_work": []any{}, "report": map[string]string{"summary": "Synteettinen spinoff."},
 	}
-	if len(ask) > 0 && ask[0] != "" {
-		if status != "running" || ask[0] != "open" && ask[0] != "escalated" {
+	ask, resident, rounds := "", "", ""
+	if len(extra) > 0 {
+		ask = extra[0]
+	}
+	if len(extra) > 1 {
+		resident = extra[1]
+	}
+	if len(extra) > 2 {
+		rounds = extra[2]
+	}
+	if ask != "" {
+		if status != "running" || ask != "open" && ask != "escalated" {
 			return fmt.Errorf("invalid taskfleet ask fixture")
 		}
-		run["open_ask"] = map[string]any{"ask_id": 1, "node_id": "n-0001", "state": ask[0], "question": "Pudotetaanko v1-rajapinta?\nOhje sallii kumman tahansa.", "options": []string{"pidä", "pudota"}, "default": "pidä"}
+		run["open_ask"] = map[string]any{"ask_id": 1, "node_id": "n-0001", "state": ask, "question": "Pudotetaanko v1-rajapinta?\nOhje sallii kumman tahansa.", "options": []string{"pidä", "pudota"}, "default": "pidä"}
+	}
+	if resident != "" {
+		if status != "running" || resident != "waiting" && resident != "working" {
+			return fmt.Errorf("invalid taskfleet resident fixture")
+		}
+		n := 1
+		if rounds != "" {
+			var err error
+			if n, err = strconv.Atoi(rounds); err != nil || n < 0 {
+				return fmt.Errorf("invalid taskfleet resident rounds")
+			}
+		}
+		run["resident"] = map[string]any{"name": "ui-helper", "round_state": resident, "rounds_reported": n, "worker_running": resident == "working"}
 	}
 	if status == "done" {
 		// Taskfleet records no end time; an ended run's manifest was last

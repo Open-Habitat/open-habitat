@@ -2011,7 +2011,7 @@ const fi = {
     H01: {
       name: "Keskustelun avustaja",
       lead: "Näyttää avustajan kierroksen tilan ja onko työ yhdistetty.",
-      know: "Haaramerkki kertoo keskeneräisestä tai varmistamattomasta työstä; valintamerkki yhdistetystä. Arkistointi ei lopeta avustajaa eikä yhdistä työtä.",
+      know: "Haaramerkki kertoo keskeneräisestä tai varmistamattomasta työstä; valintamerkki yhdistetystä. Arkistointi ei lopeta avustajaa eikä yhdistä työtä; keskeneräinen kierros keskeytetään, jos sen hyväksyt.",
     },
     H02: {
       name: "Näytä haara",
@@ -5386,7 +5386,7 @@ export const explainModeText = catalog(
       H01: {
         name: "Conversation's helper",
         lead: "Shows the helper's round state and whether its work has been landed.",
-        know: "A branch marks unfinished or unconfirmed work; a check marks landed work. Archiving neither stops the helper nor lands its work.",
+        know: "A branch marks unfinished or unconfirmed work; a check marks landed work. Archiving does not end the helper or land its work; a round in progress is interrupted if you agree.",
       },
       H02: {
         name: "Show branch",

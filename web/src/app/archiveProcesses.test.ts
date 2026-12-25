@@ -54,7 +54,9 @@ describe("archive process contract details", () => {
   });
 
   it("names stopped workers by title and says their work stays in the branch", () => {
-    const workers = replyFixture.stopped_workers as ArchiveWorkerInstance[];
+    const workers = (
+      replyFixture.stopped_workers as ArchiveWorkerInstance[]
+    ).map((worker) => ({ ...worker, round: 0 }));
     const notice = archiveStoppedNotice(
       replyFixture.stopped_processes as ArchiveProcessInstance[],
       workers,
@@ -62,7 +64,25 @@ describe("archive process contract details", () => {
     expect(notice).toContain("Kuvien pakkaus");
     expect(notice).toContain("preview (npm run dev)");
     expect(notice).toContain("työ jää haaraansa");
+    expect(notice).toContain(
+      "Palautus ei käynnistä pysäytettyjä prosesseja tai workereita uudelleen.",
+    );
     expect(workersSkippedNotice()).toContain("ei pysäyttänyt workereita");
+  });
+
+  it("words a stopped helper round as kept, with its session and uncommitted work", () => {
+    const workers = (
+      replyFixture.stopped_workers as ArchiveWorkerInstance[]
+    ).map((worker) => ({ ...worker, round: 3 }));
+    const notice = archiveStoppedNotice(
+      replyFixture.stopped_processes as ArchiveProcessInstance[],
+      workers,
+    );
+    expect(notice).toContain("Pysäytettiin avustajan kierros");
+    expect(notice).toContain("Kuvien pakkaus");
+    expect(notice).toContain("sessio ja commitoimattomat muutokset jäivät");
+    expect(notice).toContain("Palautus ei käynnistä uutta kierrosta");
+    expect(notice).not.toContain("Pysäytettiin workerit");
   });
 
   it("words unread worker state, children and failed worker stops", () => {

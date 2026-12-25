@@ -1023,8 +1023,17 @@ function ExplainLayer({
     };
   }, []);
 
-  // Re-measure on every render the tick or a change asked for.
-  const shown = target && !general ? find(target.id, target.el) : null;
+  // Re-measure on every render the tick or a change asked for. A pinned
+  // report (or its sent confirmation) holds its card and draft even when the
+  // part it explains scrolls away or re-renders out of view; a following card
+  // goes when its part goes.
+  const visible = target && !general ? find(target.id, target.el) : null;
+  const held = pinned || (!!done && done.id === target?.id);
+  const shown =
+    visible ??
+    (held && target && !general
+      ? { id: target.id, el: target.el, rect: target.rect }
+      : null);
   live.current.shown = shown;
   useLayoutEffect(() => {
     if (target && !shown) setTarget(null);
@@ -1166,9 +1175,10 @@ function ExplainLayer({
           {text.try ? t.card.clickHint(lower(text.try)) : t.card.clickOpens}
         </p>
       );
-    dim = hole(
-      shown.rect,
-      `ah-explain-hole${linger ? " ah-explain-linger" : ""}`,
+    dim = visible ? (
+      hole(visible.rect, `ah-explain-hole${linger ? " ah-explain-linger" : ""}`)
+    ) : (
+      <i className="ah-explain-dim" />
     );
     const f = t.feedback;
     const id = shown.id;

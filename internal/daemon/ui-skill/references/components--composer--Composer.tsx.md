@@ -919,6 +919,11 @@ export function Composer({
           draft.current = { ...current, value: next };
           if (item.focus) attachFocus.current = uploaded.reference;
           showSaved(uploaded.reference);
+          // Saving the attachment edits the draft after the picker, paste or
+          // drop event has gone. This is not an unsolicited footer closure.
+          field.current?.dispatchEvent(
+            new Event("ah:draft-edit", { bubbles: true }),
+          );
           current.onChange(next);
         }
         updatePending(pending.current.filter((entry) => entry.id !== item.id));
@@ -2085,7 +2090,7 @@ export function Composer({
       aria-busy={agentStopping || undefined}
       title={stopTarget.tip}
       // TooltipButton replaces its trigger for native disabled buttons.
-      // A recheck keeps this trigger mounted and has no click or key action.
+      // Keep the trigger mounted during a recheck, even when it cannot act.
       aria-disabled={!stopTarget.run || undefined}
       disabled={stopping === "pending" || stopping === "uncertain"}
       onClick={stopTarget.run}

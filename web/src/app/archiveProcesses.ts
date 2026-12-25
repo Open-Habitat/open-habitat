@@ -173,14 +173,22 @@ export function archiveStoppedNotice(
   workers: readonly ArchiveWorkerInstance[],
 ): string {
   const t = textNow(processArchiveText);
-  if (processes.length && workers.length)
-    return t.stoppedBoth(
-      archiveProcessNames(processes),
-      archiveWorkerNames(workers),
+  const ordinary = workers.filter((worker) => worker.round === 0);
+  const helpers = workers.filter((worker) => worker.round > 0);
+  const parts: string[] = [];
+  if (processes.length && ordinary.length)
+    parts.push(
+      t.stoppedBoth(
+        archiveProcessNames(processes),
+        archiveWorkerNames(ordinary),
+      ),
     );
-  if (workers.length) return t.stoppedWorkers(archiveWorkerNames(workers));
-  if (processes.length) return t.stopped(archiveProcessNames(processes));
-  return "";
+  else if (ordinary.length)
+    parts.push(t.stoppedWorkers(archiveWorkerNames(ordinary)));
+  else if (processes.length)
+    parts.push(t.stopped(archiveProcessNames(processes)));
+  if (helpers.length) parts.push(t.stoppedHelpers(archiveWorkerNames(helpers)));
+  return parts.join(" ");
 }
 
 export function workersSkippedNotice(): string {

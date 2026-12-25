@@ -29,16 +29,26 @@ export function ArchiveProcessDialog({
   const t = useText(processArchiveText);
   const handoff = mode === "handoff";
   const hasProcesses = processes.length > 0;
-  const hasWorkers = workers.length > 0;
+  const hasWorkers = workers.some((worker) => worker.round === 0);
+  const hasHelpers = workers.some((worker) => worker.round > 0);
+  const hasUnfinished = hasWorkers || hasHelpers;
   const lead = unreadableWorkers
     ? t.workersUnknown
     : handoff
       ? t.handoffLead
-      : hasProcesses && hasWorkers
-        ? t.dialogLeadBoth
-        : hasWorkers
-          ? t.dialogLeadWorkers
-          : t.dialogLead;
+      : hasProcesses && hasWorkers && hasHelpers
+        ? t.dialogLeadAll
+        : hasProcesses && hasWorkers
+          ? t.dialogLeadBoth
+          : hasProcesses && hasHelpers
+            ? t.dialogLeadProcessesAndHelpers
+            : hasWorkers && hasHelpers
+              ? t.dialogLeadWorkersAndHelpers
+              : hasHelpers
+                ? t.dialogLeadHelpers
+                : hasWorkers
+                  ? t.dialogLeadWorkers
+                  : t.dialogLead;
   return (
     <ModalOverlay
       isOpen
@@ -60,7 +70,7 @@ export function ArchiveProcessDialog({
           </Heading>
           <p>{lead}</p>
           {unreadableWorkers ? <p>{t.workersUnknownLead}</p> : null}
-          {!unreadableWorkers && (hasProcesses || hasWorkers) ? (
+          {!unreadableWorkers && (hasProcesses || hasUnfinished) ? (
             <ul className="ah-archive-process-list">
               {processes.map((process) => (
                 <li
@@ -84,11 +94,13 @@ export function ArchiveProcessDialog({
               ))}
             </ul>
           ) : null}
-          {!unreadableWorkers && (hasProcesses || hasWorkers) ? (
+          {!unreadableWorkers && (hasProcesses || hasUnfinished) ? (
             <p className="ah-archive-process-note">
               {hasProcesses ? t.commandNote : null}
-              {hasProcesses && hasWorkers ? " " : null}
+              {hasProcesses && hasUnfinished ? " " : null}
               {hasWorkers ? t.workerNote : null}
+              {hasWorkers && hasHelpers ? " " : null}
+              {hasHelpers ? t.helperNote : null}
             </p>
           ) : null}
           <div className="ah-dialog-actions">

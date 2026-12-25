@@ -38,9 +38,10 @@ const fi = {
   clarificationReplied: "Selvennys saapui",
   recommendationChanged: "Suositus muuttui.",
   recommendationWas: (prior: string) =>
-    `Suositus muuttui. Aiempi suositus: ${prior}.`,
+    `Suositus muuttui. Aiempi suositus: ${prior}`,
   withdrawn: "Agentti perui kysymyksen.",
   yourAnswer: "Vastauksesi",
+  ownerAnswers: "Vain keskustelun omistaja voi vastata",
   ownAnswer: "Oma vastaus",
   answerMeaning: "Vastaat. Avoin kysymys sulkeutuu.",
   sendAnswer: "Lähetä vastaus",
@@ -90,9 +91,10 @@ export const openQuestionsText = catalog(fi, {
   clarificationReplied: "Clarification received",
   recommendationChanged: "The recommendation changed.",
   recommendationWas: (prior) =>
-    `The recommendation changed. Previous recommendation: ${prior}.`,
+    `The recommendation changed. Previous recommendation: ${prior}`,
   withdrawn: "The agent withdrew the question.",
   yourAnswer: "Your answer",
+  ownerAnswers: "Only the conversation owner can answer",
   ownAnswer: "Answer in your own words",
   answerMeaning: "You’re answering. This closes the open question.",
   sendAnswer: "Send answer",

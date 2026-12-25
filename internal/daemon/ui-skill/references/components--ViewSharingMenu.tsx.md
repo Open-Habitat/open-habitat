@@ -6,6 +6,7 @@ Generated from web/src/components/ViewSharingMenu.tsx; do not edit.
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Dialog, DialogTrigger, Popover } from "react-aria-components";
 import type { ItemSharing, SharePerson } from "../app/internalShares";
+import { fold, wordHits } from "../app/searchText";
 import { useText } from "../i18n";
 import { sentences } from "../i18n/facts";
 import { internalSharesText } from "../text/internalShares";
@@ -21,13 +22,15 @@ const edge = 12;
 const chipLimit = 6;
 const recipientLimit = 64;
 
-const plain = (value: string) =>
-  value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-const words = (value: string) => plain(value).split(/[\s-]+/u);
+const words = (value: string) =>
+  fold(value)
+    .split(/[\s-]+/u)
+    .filter(Boolean);
 export function sharePersonMatches(person: SharePerson, query: string) {
-  const tokens = words(`${person.display_name} ${person.login ?? ""}`);
-  return words(query.trim()).every((part) =>
-    tokens.some((token) => token.startsWith(part)),
+  const text = `${person.display_name} ${person.login ?? ""}`;
+  // Unspaced scripts match anywhere in a word; Latin names only at its start.
+  return words(query).every(
+    (part) => wordHits(text, part, Infinity).length > 0,
   );
 }
 

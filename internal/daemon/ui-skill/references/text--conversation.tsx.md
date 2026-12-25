@@ -52,6 +52,17 @@ const fi = {
   outboxWaiting: "Odottaa lähetystä",
   outboxEdit: "Muokkaa",
   outboxCancel: "Peru lähetys",
+  // Sent, but the agent or Habitat stopped before it arrived.
+  undelivered: "Ei toimitettu",
+  undeliveredUnknown: "Ei tiedossa, menikö perille",
+  undeliveredWhy:
+    "Agentti pysähtyi ennen kuin tämä ehti perille. Mikään ei lähetä sitä puolestasi.",
+  undeliveredCheck:
+    "Agentti pysähtyi kesken lähetyksen. Katso keskustelusta, ehtikö se saada tämän, ennen kuin lähetät uudelleen.",
+  undeliveredSend: "Lähetä",
+  undeliveredRemove: "Poista",
+  undeliveredAnswerTo: (question: string) => `Vastaus kysymykseen: ${question}`,
+  undeliveredFrom: { agent: "Toinen agentti", schedule: "Ajastettu ajo" },
   heldFailed: (reason: string | undefined, count: number) =>
     `Agentti ei käynnistynyt. ${reason ? `${reason} ` : ""}${count > 1 ? "Viestit ovat" : "Viesti on"} tallessa.`,
   retry: "Yritä uudelleen",
@@ -178,6 +189,16 @@ export const conversationText = catalog(
     outboxWaiting: "Waiting to send",
     outboxEdit: "Edit",
     outboxCancel: "Cancel sending",
+    undelivered: "Not delivered",
+    undeliveredUnknown: "Delivery unknown",
+    undeliveredWhy:
+      "The agent stopped before this reached it. Nothing sends it for you.",
+    undeliveredCheck:
+      "The agent stopped while this was being sent. Check the conversation for whether it got this before you send it again.",
+    undeliveredSend: "Send",
+    undeliveredRemove: "Remove",
+    undeliveredAnswerTo: (question) => `Answer to: ${question}`,
+    undeliveredFrom: { agent: "Another agent", schedule: "Scheduled run" },
     heldFailed: (reason, count) =>
       `The agent did not start. ${reason ? `${reason} ` : ""}${count > 1 ? "The messages are" : "The message is"} safe.`,
     retry: "Try again",

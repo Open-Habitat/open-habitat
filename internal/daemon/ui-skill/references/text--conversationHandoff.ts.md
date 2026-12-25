@@ -17,6 +17,7 @@ export const conversationHandoffText = catalog(
     openingAuthor: "Edellisen keskustelun agentin aloitusviesti",
     next: "Avaa jatkokeskustelu",
     continued: (title: string) => `Työ jatkuu keskustelussa: ${title}`,
+    stopped: (names: string) => `Pysäytettiin: ${names}.`,
     opening:
       "Tarkistetaan, että aloitusviesti tallentui ennen edellisen keskustelun arkistointia.",
     sourceKept:
@@ -24,7 +25,7 @@ export const conversationHandoffText = catalog(
     sourceKeptHere:
       "Tämä keskustelu on avoinna. Aloitusviestiä ei lähetetä uudelleen.",
     handoff_start_failed:
-      "Jatko ei käynnistynyt. Tämä keskustelu ja luonnos ovat ennallaan. Voit yrittää uudelleen.",
+      "Jatko ei käynnistynyt. Luonnos on ennallaan. Voit yrittää uudelleen.",
     handoff_capacity:
       "Uudelle keskustelulle ei ole nyt tilaa. Pysäytä toinen keskustelu tai jatka tässä.",
     handoff_history_unavailable:
@@ -62,6 +63,7 @@ export const conversationHandoffText = catalog(
     openingAuthor: "Opening message from the previous conversation’s agent",
     next: "Open the continuation",
     continued: (title: string) => `Work continues in: ${title}`,
+    stopped: (names: string) => `Stopped: ${names}.`,
     opening:
       "Checking that the opening prompt was saved before archiving the previous conversation.",
     sourceKept:
@@ -69,7 +71,7 @@ export const conversationHandoffText = catalog(
     sourceKeptHere:
       "This conversation is still open. The opening prompt won't be sent again.",
     handoff_start_failed:
-      "The continuation didn't start. This conversation and your draft are unchanged. You can try again.",
+      "The continuation didn't start. Your draft is unchanged. You can try again.",
     handoff_capacity:
       "There is no room for another conversation right now. Stop a different conversation or continue here.",
     handoff_history_unavailable:

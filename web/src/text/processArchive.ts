@@ -14,15 +14,27 @@ const fi = {
     "Keskustelulla on keskeneräisiä workereita. Ne pysäytetään ennen arkistointia. Niiden työ jää haaraansa ja työpuuhunsa:",
   dialogLeadBoth:
     "Keskustelulla on käynnissä olevia taustaprosesseja ja keskeneräisiä workereita. Ne pysäytetään ennen arkistointia:",
+  dialogLeadHelpers:
+    "Keskustelulla on avustaja keskellä kierrosta. Kierros pysäytetään ennen arkistointia; avustaja, sen sessio ja commitoimattomat muutokset jäävät:",
+  dialogLeadProcessesAndHelpers:
+    "Keskustelulla on käynnissä olevia taustaprosesseja ja avustaja keskellä kierrosta. Taustaprosessit pysäytetään ja avustajan kierros keskeytetään ennen arkistointia; avustaja jää sessioineen:",
+  dialogLeadWorkersAndHelpers:
+    "Keskustelulla on keskeneräisiä workereita ja avustaja keskellä kierrosta. Workerit pysäytetään ja avustajan kierros keskeytetään ennen arkistointia; avustaja jää sessioineen:",
+  dialogLeadAll:
+    "Keskustelulla on käynnissä olevia taustaprosesseja, keskeneräisiä workereita ja avustaja keskellä kierrosta. Taustaprosessit ja workerit pysäytetään ja avustajan kierros keskeytetään ennen arkistointia:",
   commandNote: "Prosessien keskeneräinen työ ja lokit voivat kadota.",
   workerNote:
     "Workerien työ jää haaraansa ja työpuuhunsa. Palautus ei käynnistä niitä uudelleen.",
+  helperNote:
+    "Avustaja, sen sessio ja commitoimattomat muutokset jäävät; työ jää haaraansa ja työpuuhunsa. Palautus ei käynnistä uutta kierrosta.",
   cancel: "Peruuta",
   confirm: "Arkistoi ja pysäytä",
   stopped: (names: string) =>
     `Pysäytettiin: ${names}. Palautus ei käynnistä pysäytettyjä prosesseja uudelleen.`,
   stoppedWorkers: (names: string) =>
     `Pysäytettiin workerit: ${names}. Niiden työ jää haaraansa ja työpuuhunsa. Palautus ei käynnistä niitä uudelleen.`,
+  stoppedHelpers: (names: string) =>
+    `Pysäytettiin avustajan kierros: ${names}. Avustaja, sen sessio ja commitoimattomat muutokset jäivät; työ jää haaraansa ja työpuuhunsa. Palautus ei käynnistä uutta kierrosta.`,
   stoppedBoth: (processes: string, workers: string) =>
     `Pysäytettiin prosessit: ${processes}. Pysäytettiin workerit: ${workers}; niiden työ jää haaraansa ja työpuuhunsa. Palautus ei käynnistä pysäytettyjä prosesseja tai workereita uudelleen.`,
   workersSkipped: "Arkistointi ei pysäyttänyt workereita.",
@@ -35,9 +47,9 @@ const fi = {
     `Workerit ovat käynnistäneet muita ajoja, joita ei pysäytetä niiden mukana: ${names}. Keskustelua ei arkistoitu.`,
   workerStopFailed: (stopped: string, remaining: string) =>
     stopped && remaining
-      ? `Pysäytettiin: ${stopped}. Ei pysäytetty workereita: ${remaining}. Keskustelua ei arkistoitu.`
+      ? `Pysäytettiin: ${stopped}. Ei saatu pysäytettyä: ${remaining}. Keskustelua ei arkistoitu.`
       : remaining
-        ? `Ei pysäytetty workereita: ${remaining}. Keskustelua ei arkistoitu.`
+        ? `Ei saatu pysäytettyä: ${remaining}. Keskustelua ei arkistoitu.`
         : `Pysäytettiin: ${stopped}. Keskustelua ei arkistoitu.`,
   stopFailedBoth: (stopped: string, remaining: string) =>
     `Pysäytettiin: ${stopped}. Ei pysäytetty: ${remaining}. Keskustelua ei arkistoitu.`,
@@ -70,15 +82,27 @@ export const processArchiveText = catalog(fi, {
     "This conversation has unfinished workers. They will stop before it is archived, and their work stays in their branch and worktree:",
   dialogLeadBoth:
     "This conversation has background processes running and unfinished workers. They will all stop before it is archived:",
+  dialogLeadHelpers:
+    "This conversation has a helper in the middle of a round. The round will stop before it is archived; the helper, its session and uncommitted changes stay:",
+  dialogLeadProcessesAndHelpers:
+    "This conversation has background processes running and a helper in the middle of a round. The processes will stop and the helper's round will be interrupted before it is archived; the helper stays with its session:",
+  dialogLeadWorkersAndHelpers:
+    "This conversation has unfinished workers and a helper in the middle of a round. The workers will stop and the helper's round will be interrupted before it is archived; the helper stays with its session:",
+  dialogLeadAll:
+    "This conversation has background processes running, unfinished workers and a helper in the middle of a round. The processes and workers will stop and the helper's round will be interrupted before it is archived:",
   commandNote: "Unfinished work and logs from these processes can be lost.",
   workerNote:
     "Workers' work stays in their branch and worktree. Restore does not start them again.",
+  helperNote:
+    "The helper, its session and uncommitted changes stay; its work stays in its branch and worktree. Restore does not start a new round.",
   cancel: "Cancel",
   confirm: "Archive and stop",
   stopped: (names) =>
     `Stopped: ${names}. Restore does not start stopped processes again.`,
   stoppedWorkers: (names) =>
     `Stopped workers: ${names}. Their work stays in their branch and worktree. Restore does not start them again.`,
+  stoppedHelpers: (names) =>
+    `Stopped helper round: ${names}. The helper, its session and uncommitted changes stayed; its work stays in its branch and worktree. Restore does not start a new round.`,
   stoppedBoth: (processes, workers) =>
     `Stopped processes: ${processes}. Stopped workers: ${workers}; their work stays in their branch and worktree. Restore does not start stopped processes or workers again.`,
   workersSkipped: "No workers were stopped.",
@@ -90,9 +114,9 @@ export const processArchiveText = catalog(fi, {
     `Workers started other runs that would keep running: ${names}. The conversation was not archived.`,
   workerStopFailed: (stopped, remaining) =>
     stopped && remaining
-      ? `Stopped: ${stopped}. Could not stop workers: ${remaining}. The conversation was not archived.`
+      ? `Stopped: ${stopped}. Could not stop: ${remaining}. The conversation was not archived.`
       : remaining
-        ? `Could not stop workers: ${remaining}. The conversation was not archived.`
+        ? `Could not stop: ${remaining}. The conversation was not archived.`
         : `Stopped: ${stopped}. The conversation was not archived.`,
   stopFailedBoth: (stopped, remaining) =>
     `Stopped: ${stopped}. Could not stop: ${remaining}. The conversation was not archived.`,

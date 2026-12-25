@@ -15,7 +15,7 @@ const fi = {
         ? `Habitat päivitetään klo ${at}, alle minuutin kuluttua`
         : `Habitat päivitetään klo ${at}, noin ${minutes} minuutin kuluttua`,
     detail:
-      "Agentit pysähtyvät silloin hetkeksi ja jatkavat päivityksen jälkeen. Luonnoksesi säilyvät, ja voit lähettää viestejä edelleen.",
+      "Agentit pysähtyvät silloin hetkeksi ja jatkavat päivityksen jälkeen. Luonnoksesi säilyvät, ja lähettämäsi viestit, jotka vielä odottavat, toimitetaan päivityksen jälkeen.",
     short: (at: string) => `Päivitys klo ${at}`,
   },
   starting: {
@@ -49,7 +49,7 @@ export const upgradeNoticeText = catalog(
           ? `Habitat will be updated at ${at}, in less than a minute`
           : `Habitat will be updated at ${at}, in about ${minutes} minutes`,
       detail:
-        "Agents stop briefly then and continue after the update. Your drafts are kept, and you can still send messages.",
+        "Agents stop briefly then and continue after the update. Your drafts are kept, and messages you have sent that are still waiting are delivered after the update.",
       short: (at) => `Update at ${at}`,
     },
     starting: {

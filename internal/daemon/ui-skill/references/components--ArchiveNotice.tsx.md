@@ -39,6 +39,7 @@ export function ArchiveNotice({
   busy,
   hold = false,
   problem,
+  problemOnly,
   serviceFailure,
   onRestore,
   onClose,
@@ -63,6 +64,8 @@ export function ArchiveNotice({
   hold?: boolean;
   /** Something did not go as asked: the notice stays until closed. */
   problem?: string;
+  /** The problem already says the outcome in its own words. */
+  problemOnly?: boolean;
   /** Why the original operation could not finish; a later undo error is separate. */
   serviceFailure?: string;
   /** Absent when there is nothing to undo. */
@@ -184,25 +187,31 @@ export function ArchiveNotice({
           icon={problem ? undefined : icons[kind]}
           actions={actions}
         >
-          {message ?? t.archived}
-          {title ? (
+          {problem && problemOnly ? (
+            <span data-testid="archive-error">{problem}</span>
+          ) : (
             <>
-              {gapAfter(message ?? t.archived)}
-              <b>{title}</b>
+              {message ?? t.archived}
+              {title ? (
+                <>
+                  {gapAfter(message ?? t.archived)}
+                  <b>{title}</b>
+                </>
+              ) : null}
+              {detail ? (
+                <span data-testid="archive-notice-detail">
+                  {factSeparator()}
+                  {detail}
+                </span>
+              ) : null}
+              {problem ? (
+                <span data-testid="archive-error">
+                  {factSeparator()}
+                  {problem}
+                </span>
+              ) : null}
             </>
-          ) : null}
-          {detail ? (
-            <span data-testid="archive-notice-detail">
-              {factSeparator()}
-              {detail}
-            </span>
-          ) : null}
-          {problem ? (
-            <span data-testid="archive-error">
-              {factSeparator()}
-              {problem}
-            </span>
-          ) : null}
+          )}
         </WarningBanner>
       )}
     </section>

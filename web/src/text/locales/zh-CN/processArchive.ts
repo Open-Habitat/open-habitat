@@ -30,9 +30,21 @@ export default locale("zh-CN", processArchiveText, {
     "此对话有尚未完成的智能体。归档前将停止它们，其工作会保留在分支和工作树中：",
   dialogLeadBoth:
     "此对话有正在运行的后台进程和尚未完成的智能体。归档前将全部停止：",
+  dialogLeadHelpers:
+    "此对话有一个协助智能体正在进行一轮工作。归档前将停止这一轮；协助智能体、其会话和未提交的更改都会保留：",
+  dialogLeadProcessesAndHelpers:
+    "此对话有正在运行的后台进程，并有一个协助智能体正在进行一轮工作。归档前将停止这些进程并中断协助智能体的这一轮；协助智能体及其会话会保留：",
+  dialogLeadWorkersAndHelpers:
+    "此对话有尚未完成的工作智能体，并有一个协助智能体正在进行一轮工作。归档前将停止工作智能体并中断协助智能体的这一轮；协助智能体及其会话会保留：",
+  dialogLeadAll:
+    "此对话有正在运行的后台进程、尚未完成的工作智能体和正在进行一轮工作的协助智能体。归档前将停止这些进程和工作智能体，并中断协助智能体的这一轮：",
   workerNote: "智能体的工作会保留在分支和工作树中。恢复对话不会重新启动它们。",
+  helperNote:
+    "协助智能体、其会话和未提交的更改都会保留；其工作会保留在分支和工作树中。恢复对话不会开始新的一轮。",
   stoppedWorkers: (names: string) =>
     `已停止智能体：${names}。其工作会保留在分支和工作树中。恢复对话不会重新启动它们。`,
+  stoppedHelpers: (names: string) =>
+    `已停止协助智能体的一轮：${names}。协助智能体、其会话和未提交的更改都已保留；其工作会保留在分支和工作树中。恢复对话不会开始新的一轮。`,
   stoppedBoth: (processes: string, workers: string) =>
     `已停止进程：${processes}。已停止智能体：${workers}；其工作会保留在分支和工作树中。恢复对话不会重新启动已停止的进程或智能体。`,
   workersSkipped: "未停止任何智能体。",
@@ -43,8 +55,8 @@ export default locale("zh-CN", processArchiveText, {
     `智能体启动了会继续运行的其他任务：${names}。对话未归档。`,
   workerStopFailed: (stopped: string, remaining: string) =>
     stopped && remaining
-      ? `已停止：${stopped}。未能停止智能体：${remaining}。对话未归档。`
+      ? `已停止：${stopped}。未能停止：${remaining}。对话未归档。`
       : remaining
-        ? `未能停止智能体：${remaining}。对话未归档。`
+        ? `未能停止：${remaining}。对话未归档。`
         : `已停止：${stopped}。对话未归档。`,
 });
