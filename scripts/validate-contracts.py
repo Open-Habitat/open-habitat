@@ -677,15 +677,21 @@ must_reject("notice.schema.json", {**notice_offer, "notice": {**notice_offer["no
 must_reject("workspace-deletion.schema.json", {"action": "trash_restore", "entry": "../x"})
 must_reject("workspace-deletion.schema.json", {"action": "delete", "workspace_id": "ws_example123", "observation_token": "obs_example123", "disposal": "shred"})
 archive_request = json.loads((BASE / "examples" / "conversation-archive-request.json").read_text())
+stopped_worker = archive_request["stop_workers"][0]
 for change in (
     {"stop_processes": [{"id": "preview", "process_token": "pt_1"}]},
     {"stop_processes": [{"id": "proc_a11a", "process_token": "pt_1", "name": "guess"}]},
     {"stop_processes": [{"id": "proc_a11a", "process_token": "pt_1"}] * 2},
+    {"stop_workers": [{"run_id": "not-a-run", "round": 0}]},
+    {"stop_workers": [{**stopped_worker, "round": -1}]},
+    {"stop_workers": [stopped_worker, stopped_worker]},
+    {"skip_workers": True},
     {"archived": False},
     {"restore_wakes": True},
 ):
     must_reject("conversation-archive.schema.json", {**archive_request, **change})
-must_accept("conversation-archive.schema.json", {k: v for k, v in archive_request.items() if k != "stop_processes"})
+for omit in ("stop_processes", "stop_workers"):
+    must_accept("conversation-archive.schema.json", {k: v for k, v in archive_request.items() if k != omit})
 must_reject("workspace-deletion.schema.json", {"action": "trash_empty"})
 must_reject("editor.schema.json", {"workspace_id": "ws_example123", "path": "a.go", "folder": "/home/x"})
 must_reject("editor.schema.json", {"schema_version": 1, "token": "short", "origin": "https://code.example.invalid"})

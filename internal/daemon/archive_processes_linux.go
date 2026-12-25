@@ -225,46 +225,65 @@ type processStopOutcome struct {
 	remaining []archiveProcessWire
 }
 
-// stopProcessesForArchive lists the companion's exact instances, requires
-// agreement for every live work process, and stops all live instances
-// (work with SIGTERM, automatic waits with SIGKILL).
-func stopProcessesForArchive(ctx context.Context, rpc *piRPC, agreedList []archiveProcessStop, includeDirectory bool) processStopOutcome {
+// archiveProcessListing is the companion's live process-tool instances split
+// into work processes (which need agreement) and automatic Taskfleet waits.
+type archiveProcessListing struct {
+	live []processRecord
+	work []processRecord
+}
+
+func listArchiveProcesses(ctx context.Context, rpc *piRPC) (archiveProcessListing, bool) {
 	pctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	records, ok := rpc.archiveProcesses(pctx)
 	cancel()
 	if !ok {
-		return processStopOutcome{kind: "unknown"}
+		return archiveProcessListing{}, false
 	}
-	var liveRecords, work []processRecord
+	var list archiveProcessListing
 	for _, p := range records {
 		if !archiveProcessLive(p.Status) {
 			continue
 		}
-		liveRecords = append(liveRecords, p)
+		list.live = append(list.live, p)
 		if !p.taskfleetWait {
-			work = append(work, p)
+			list.work = append(list.work, p)
 		}
 	}
-	clean := func(list []archiveProcessWire) []archiveProcessWire {
-		if includeDirectory {
-			return list
-		}
-		out := append([]archiveProcessWire{}, list...)
-		for i := range out {
-			out[i].Directory = ""
-		}
-		return out
-	}
+	return list, true
+}
+
+func archiveProcessAgreementMissing(list archiveProcessListing, agreedList []archiveProcessStop) bool {
 	agreed := map[string]string{}
 	for _, a := range agreedList {
 		agreed[a.ID] = a.Token
 	}
-	for _, p := range work {
+	for _, p := range list.work {
 		if agreed[p.ID] != p.Token {
-			return processStopOutcome{kind: "refused", refused: clean(archiveRecordsWire(work))}
+			return true
 		}
 	}
-	if len(liveRecords) == 0 {
+	return false
+}
+
+func cleanedProcessWire(list []archiveProcessWire, includeDirectory bool) []archiveProcessWire {
+	if includeDirectory {
+		return list
+	}
+	out := append([]archiveProcessWire{}, list...)
+	for i := range out {
+		out[i].Directory = ""
+	}
+	return out
+}
+
+func stopListedProcessesForArchive(ctx context.Context, rpc *piRPC, agreedList []archiveProcessStop, list archiveProcessListing, includeDirectory bool) processStopOutcome {
+	clean := func(list []archiveProcessWire) []archiveProcessWire {
+		return cleanedProcessWire(list, includeDirectory)
+	}
+	if archiveProcessAgreementMissing(list, agreedList) {
+		return processStopOutcome{kind: "refused", refused: clean(archiveRecordsWire(list.work))}
+	}
+	if len(list.live) == 0 {
 		return processStopOutcome{kind: "stopped", stopped: []archiveProcessWire{}}
 	}
 	sctx, cancel := context.WithTimeout(ctx, 25*time.Second)
@@ -274,7 +293,7 @@ func stopProcessesForArchive(ctx context.Context, rpc *piRPC, agreedList []archi
 		return processStopOutcome{kind: "unknown"}
 	}
 	waitIDs := map[string]bool{}
-	for _, p := range liveRecords {
+	for _, p := range list.live {
 		if p.taskfleetWait {
 			waitIDs[p.ID] = true
 		}
@@ -311,4 +330,15 @@ func stopProcessesForArchive(ctx context.Context, rpc *piRPC, agreedList []archi
 	default:
 		return processStopOutcome{kind: "unknown"}
 	}
+}
+
+// stopProcessesForArchive lists the companion's exact instances, requires
+// agreement for every live work process, and stops all live instances
+// (work with SIGTERM, automatic waits with SIGKILL).
+func stopProcessesForArchive(ctx context.Context, rpc *piRPC, agreedList []archiveProcessStop, includeDirectory bool) processStopOutcome {
+	list, ok := listArchiveProcesses(ctx, rpc)
+	if !ok {
+		return processStopOutcome{kind: "unknown"}
+	}
+	return stopListedProcessesForArchive(ctx, rpc, agreedList, list, includeDirectory)
 }

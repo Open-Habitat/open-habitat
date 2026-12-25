@@ -1,0 +1,528 @@
+//go:build linux
+
+package daemon
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+const (
+	archiveWorkerRun   = "01m53wnktnxb4w2xgdd79a66de"
+	archiveWorkerOther = "01m521vczarx5bkx086n64t1t2"
+	archiveOtherConv   = "33333333-3333-4333-8333-333333333333"
+)
+
+type fakeArchiveTaskfleet struct {
+	t    *testing.T
+	home string
+	dir  string
+}
+
+func newFakeArchiveTaskfleet(t *testing.T, home string) *fakeArchiveTaskfleet {
+	t.Helper()
+	dir := filepath.Join(home, ".fake-tf")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(home, ".local", "bin")
+	if err := os.MkdirAll(bin, 0700); err != nil {
+		t.Fatal(err)
+	}
+	script := `#!/bin/sh
+d="$HOME/.fake-tf"
+printf '%s\n' "$1 $2 $3" >> "$d/calls"
+case "$1 $2" in
+  "run list") cat "$d/list.json" ;;
+  "run show") cat "$d/show-$3.json" ;;
+  "run cancel")
+    id="$3"
+    behavior=$(cat "$d/cancel-$id" 2>/dev/null || echo stop)
+    case "$behavior" in
+      stop)
+        sed 's/"status":"[a-z]*"/"status":"cancelled"/' "$d/show-$id.json" > "$d/tmp" && mv "$d/tmp" "$d/show-$id.json"
+        printf '{"schema_version":1,"data":{"run_id":"%s","cancelled_nodes":["n-0001"],"nodes_already_terminal":[],"already_cancelled":false}}\n' "$id"
+        ;;
+      already_terminal)
+        printf '{"schema_version":1,"error":{"code":"run_already_terminal","message":"run is done, cannot cancel","invalid_value":"done"}}\n'
+        exit 1
+        ;;
+      fail)
+        printf '{"schema_version":1,"error":{"code":"worker_stop_failed","message":"synthetic worker stop failure"}}\n'
+        exit 1
+        ;;
+      still_running)
+        printf '{"schema_version":1,"data":{"run_id":"%s","cancelled_nodes":["n-0001"],"nodes_already_terminal":[],"already_cancelled":false}}\n' "$id"
+        ;;
+      *) exit 1 ;;
+    esac
+    ;;
+  *) exit 1 ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(bin, "taskfleet"), []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeArchiveTaskfleet{t: t, home: home, dir: dir}
+	f.setRuns(nil)
+	return f
+}
+
+func (f *fakeArchiveTaskfleet) setRuns(runs []map[string]any) {
+	f.t.Helper()
+	if runs == nil {
+		runs = []map[string]any{}
+	}
+	b, _ := json.Marshal(map[string]any{"schema_version": 1, "data": map[string]any{"runs": runs}})
+	if err := os.WriteFile(filepath.Join(f.dir, "list.json"), b, 0600); err != nil {
+		f.t.Fatal(err)
+	}
+	for _, r := range runs {
+		id, _ := r["run_id"].(string)
+		show, _ := json.Marshal(map[string]any{"schema_version": 1, "data": r})
+		if err := os.WriteFile(filepath.Join(f.dir, "show-"+id+".json"), show, 0600); err != nil {
+			f.t.Fatal(err)
+		}
+	}
+}
+
+func (f *fakeArchiveTaskfleet) cancelAs(id, behavior string) {
+	f.t.Helper()
+	if err := os.WriteFile(filepath.Join(f.dir, "cancel-"+id), []byte(behavior), 0600); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func (f *fakeArchiveTaskfleet) calls() string {
+	b, _ := os.ReadFile(filepath.Join(f.dir, "calls"))
+	return string(b)
+}
+
+func (f *fakeArchiveTaskfleet) status(id string) string {
+	b, _ := os.ReadFile(filepath.Join(f.dir, "show-"+id+".json"))
+	var reply struct {
+		Data struct {
+			Status string `json:"status"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(b, &reply)
+	return reply.Data.Status
+}
+
+func archiveWorkerRunJSON(creator, title, status string) map[string]any {
+	return map[string]any{
+		"run_id": archiveWorkerRun, "kind": "spinoff", "title": title, "status": status,
+		"agent_owner": "taskfleet", "source_repo": "/synthetic/project", "source_branch": "main",
+		"created_by_session": map[string]string{"harness": "pi", "session_id": creator},
+		"supervisor":         map[string]string{"state": "running"},
+		"node_transcripts":   []any{},
+	}
+}
+
+func (h *heldHarness) idleConversation(c *ConversationController, text string) string {
+	h.t.Helper()
+	id := h.create(c)
+	h.converse(c, id, text, activityCommand(1))
+	h.quiescent(c, id)
+	return id
+}
+
+func (h *heldHarness) archiveWorkerAttempt(c *ConversationController, id string, stops []archiveProcessStop, workers []archiveWorkerStop, skip bool) *httptest.ResponseRecorder {
+	h.t.Helper()
+	sessions, err := nativeSessions(c.nativeCfg())
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	token := ""
+	for _, n := range sessions {
+		if n.id == id {
+			token = archiveObservation(n)
+		}
+	}
+	w := httptest.NewRecorder()
+	c.archiveInput(context.Background(), w, id, archiveRequest{
+		WorkspaceID: h.workspace, Archived: true, ObservationToken: token, PreviousArchive: "active",
+		StopProcesses: stops, StopWorkers: workers, SkipWorkers: skip,
+	})
+	return w
+}
+
+func archiveWorkerWires(t *testing.T, details map[string]any, field string) []map[string]any {
+	t.Helper()
+	raw, _ := details[field].([]any)
+	out := make([]map[string]any, 0, len(raw))
+	for _, item := range raw {
+		if m, ok := item.(map[string]any); ok {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func TestArchiveAsksForAndStopsAnOwnedWorkerByTitle(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Pakkasin kuvat")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	tf.setRuns([]map[string]any{archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")})
+
+	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	code, details := archiveRefusal(t, refused.Body.String())
+	workers := archiveWorkerWires(t, details, "workers")
+	if refused.Code != 409 || code != "worker_stop_required" || len(workers) != 1 || workers[0]["title"] != "Kuvien pakkaus" || workers[0]["run_id"] != archiveWorkerRun || workers[0]["round"] != float64(0) {
+		t.Fatalf("unagreed worker archive: %d %s", refused.Code, refused.Body.String())
+	}
+	if strings.Contains(fakeCalls(tf), "run cancel") {
+		t.Fatalf("refused archive cancelled the worker: %s", fakeCalls(tf))
+	}
+	if !h.live(c, id) {
+		t.Fatal("refused archive stopped Pi")
+	}
+
+	agreed := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
+	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"title":"Kuvien pakkaus"`) || !strings.Contains(agreed.Body.String(), `"stopped_workers"`) {
+		t.Fatalf("agreed worker archive: %d %s", agreed.Code, agreed.Body.String())
+	}
+	if !strings.Contains(fakeCalls(tf), "run cancel "+archiveWorkerRun) || tf.status(archiveWorkerRun) != "cancelled" {
+		t.Fatalf("worker was not cancelled and proved: calls=%s status=%s", fakeCalls(tf), tf.status(archiveWorkerRun))
+	}
+	if h.live(c, id) {
+		t.Fatal("archived conversation kept its Pi")
+	}
+}
+
+func fakeCalls(f *fakeArchiveTaskfleet) string { return f.calls() }
+
+func TestArchiveAsksForWorkerEvenWhenPiIsStopped(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Nukkuva keskustelu")
+	if w := h.post(func(w http.ResponseWriter, r *http.Request) { c.stop(w, r, id) }, ""); w.Code != 200 {
+		t.Fatalf("stop: %d %s", w.Code, w.Body.String())
+	}
+	h.eventually("Pi stopped", func() bool { return h.stopped(c, id) })
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	tf.setRuns([]map[string]any{archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")})
+	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	code, details := archiveRefusal(t, refused.Body.String())
+	if refused.Code != 409 || code != "worker_stop_required" || len(archiveWorkerWires(t, details, "workers")) != 1 {
+		t.Fatalf("rested conversation worker refusal: %d %s", refused.Code, refused.Body.String())
+	}
+	if strings.Contains(tf.calls(), "run cancel") {
+		t.Fatalf("refused archive cancelled worker: %s", tf.calls())
+	}
+	agreed := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
+	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"stopped_workers"`) || tf.status(archiveWorkerRun) != "cancelled" {
+		t.Fatalf("rested conversation worker archive: %d %s status=%s", agreed.Code, agreed.Body.String(), tf.status(archiveWorkerRun))
+	}
+}
+
+func TestArchiveAsksOnceForProcessesAndWorkersTogether(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Käynnistä ja palkkaa")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	tf.setRuns([]map[string]any{archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")})
+
+	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	code, details := archiveRefusal(t, refused.Body.String())
+	if refused.Code != 409 || code != "process_stop_required" || len(archiveProcessIDs(details, "processes")) != 1 || len(archiveWorkerWires(t, details, "workers")) != 1 {
+		t.Fatalf("combined refusal: %d %s", refused.Code, refused.Body.String())
+	}
+	// Agreeing to only processes asks again with the worker still named.
+	onlyProcess := h.archiveWorkerAttempt(c, id, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}}, nil, false)
+	code, details = archiveRefusal(t, onlyProcess.Body.String())
+	if onlyProcess.Code != 409 || code != "worker_stop_required" || len(archiveWorkerWires(t, details, "workers")) != 1 || len(archiveProcessIDs(details, "processes")) != 1 {
+		t.Fatalf("worker-second refusal kept one combined question: %d %s", onlyProcess.Code, onlyProcess.Body.String())
+	}
+	if !h.live(c, id) {
+		t.Fatal("refused combined archive stopped Pi")
+	}
+	// Agreeing to both stops both and archives once.
+	agreed := h.archiveWorkerAttempt(c, id, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}}, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
+	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"stopped_processes"`) || !strings.Contains(agreed.Body.String(), `"stopped_workers"`) {
+		t.Fatalf("agreed combined archive: %d %s", agreed.Code, agreed.Body.String())
+	}
+	if h.live(c, id) {
+		t.Fatal("combined archive kept Pi")
+	}
+}
+
+func TestArchiveStopsAHelperWaitingBetweenRoundsByRound(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Odota avustajaa")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	run := archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")
+	run["resident"] = map[string]any{"name": "kuvien-pakkaus", "round_state": "waiting", "rounds_reported": 2}
+	tf.setRuns([]map[string]any{run})
+
+	// The round they saw is part of the exact instance: an older round is asked again.
+	wrong := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 1}}, false)
+	code, details := archiveRefusal(t, wrong.Body.String())
+	workers := archiveWorkerWires(t, details, "workers")
+	if wrong.Code != 409 || code != "worker_stop_required" || len(workers) != 1 || workers[0]["round"] != float64(2) {
+		t.Fatalf("wrong helper round: %d %s", wrong.Code, wrong.Body.String())
+	}
+	agreed := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 2}}, false)
+	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"round":2`) {
+		t.Fatalf("waiting helper archive: %d %s", agreed.Code, agreed.Body.String())
+	}
+	if tf.status(archiveWorkerRun) != "cancelled" {
+		t.Fatalf("waiting helper not cancelled: %s", tf.status(archiveWorkerRun))
+	}
+
+	// A working helper is on its next round.
+	h2 := newHeldHarness(t)
+	c2, stop2 := h2.daemon()
+	defer stop2()
+	id2 := h2.idleConversation(c2, "Anna kierros")
+	tf2 := newFakeArchiveTaskfleet(t, h2.root)
+	run2 := archiveWorkerRunJSON(id2, "Kuvien pakkaus", "running")
+	run2["resident"] = map[string]any{"name": "kuvien-pakkaus", "round_state": "working", "rounds_reported": 2}
+	tf2.setRuns([]map[string]any{run2})
+	refused := h2.archiveWorkerAttempt(c2, id2, nil, nil, false)
+	_, details = archiveRefusal(t, refused.Body.String())
+	workers = archiveWorkerWires(t, details, "workers")
+	if len(workers) != 1 || workers[0]["round"] != float64(3) {
+		t.Fatalf("working helper round: %s", refused.Body.String())
+	}
+}
+
+func TestArchiveNeverStopsFinishedOrForeignKeyWorker(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Toisen worker")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	// A finished run and another conversation's live run are never named or touched.
+	done := archiveWorkerRunJSON(id, "Valmis", "done")
+	other := archiveWorkerRunJSON(archiveOtherConv, "Toisen työ", "running")
+	other["run_id"] = archiveWorkerOther
+	tf.setRuns([]map[string]any{done, other})
+	w := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	if w.Code != 200 || strings.Contains(w.Body.String(), "stopped_workers") {
+		t.Fatalf("finished/foreign archive: %d %s", w.Code, w.Body.String())
+	}
+	if strings.Contains(tf.calls(), "run cancel") {
+		t.Fatalf("finished or foreign worker was cancelled: %s", tf.calls())
+	}
+
+	// A readable takeover record that gives the run to another conversation
+	// wins over the creator fallback.
+	h2 := newHeldHarness(t)
+	c2, stop2 := h2.daemon()
+	defer stop2()
+	id2 := h2.idleConversation(c2, "Toisen omistama")
+	tf2 := newFakeArchiveTaskfleet(t, h2.root)
+	tf2.setRuns([]map[string]any{archiveWorkerRunJSON(id2, "Oma luomus", "running")})
+	owners := fmt.Sprintf(`{"schema_version":1,"runs":{%q:{"conversation":"pi:%s","at":"2026-12-24T10:00:00Z"}}}`, archiveWorkerRun, archiveOtherConv)
+	if err := os.MkdirAll(filepath.Join(h2.root, ".config", "open-habitat"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(runOwnersPath(h2.root), []byte(owners), 0600); err != nil {
+		t.Fatal(err)
+	}
+	w = h2.archiveWorkerAttempt(c2, id2, nil, nil, false)
+	if w.Code != 200 || strings.Contains(tf2.calls(), "run cancel") {
+		t.Fatalf("taken-over run was stopped: %d %s calls=%s", w.Code, w.Body.String(), tf2.calls())
+	}
+}
+
+func TestArchiveFinishedWorkerWhileQuestionOpenIsNotAnError(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Valmistuu kesken")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	tf.setRuns([]map[string]any{archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")})
+	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	if refused.Code != 409 {
+		t.Fatalf("expected question: %d %s", refused.Code, refused.Body.String())
+	}
+	tf.cancelAs(archiveWorkerRun, "already_terminal")
+	w := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
+	if w.Code != 200 || strings.Contains(w.Body.String(), "stopped_workers") {
+		t.Fatalf("finished-worker archive: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestArchiveRefusesUnreadableWorkerStateWithSkipWayPast(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Tila hukassa")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	// Installed Taskfleet whose run list cannot be read.
+	if err := os.Remove(filepath.Join(tf.dir, "list.json")); err != nil {
+		t.Fatal(err)
+	}
+	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	code, _ := archiveRefusal(t, refused.Body.String())
+	if refused.Code != 409 || code != "worker_state_unknown" {
+		t.Fatalf("unreadable state archive: %d %s", refused.Code, refused.Body.String())
+	}
+	if !h.live(c, id) {
+		t.Fatal("unreadable worker state stopped Pi")
+	}
+	skipped := h.archiveWorkerAttempt(c, id, nil, nil, true)
+	if skipped.Code != 200 || !strings.Contains(skipped.Body.String(), `"workers_skipped":true`) {
+		t.Fatalf("skip workers archive: %d %s", skipped.Code, skipped.Body.String())
+	}
+	if strings.Contains(tf.calls(), "run cancel") {
+		t.Fatalf("skip workers still cancelled: %s", tf.calls())
+	}
+
+	// An unreadable takeover record refuses and is never replaced by creator fallback.
+	h2 := newHeldHarness(t)
+	c2, stop2 := h2.daemon()
+	defer stop2()
+	id2 := h2.idleConversation(c2, "Omistus hukassa")
+	tf2 := newFakeArchiveTaskfleet(t, h2.root)
+	tf2.setRuns([]map[string]any{archiveWorkerRunJSON(id2, "Oma luomus", "running")})
+	dir := filepath.Join(h2.root, ".config", "open-habitat")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(runOwnersPath(h2.root), []byte("{broken"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	refused = h2.archiveWorkerAttempt(c2, id2, nil, nil, false)
+	code, _ = archiveRefusal(t, refused.Body.String())
+	if refused.Code != 409 || code != "worker_state_unknown" || strings.Contains(tf2.calls(), "run cancel") {
+		t.Fatalf("unreadable owners archive: %d %s calls=%s", refused.Code, refused.Body.String(), tf2.calls())
+	}
+	skipped = h2.archiveWorkerAttempt(c2, id2, nil, nil, true)
+	if skipped.Code != 200 || strings.Contains(tf2.calls(), "run cancel") {
+		t.Fatalf("skip after unreadable owners: %d %s calls=%s", skipped.Code, skipped.Body.String(), tf2.calls())
+	}
+}
+
+func TestArchiveRefusesADriverWhoseChildrenCancelWouldLeave(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Fan-out")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	driver := archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")
+	child := map[string]any{
+		"run_id": archiveWorkerOther, "kind": "spinoff", "title": "Osa 1", "status": "running",
+		"agent_owner": "taskfleet", "source_repo": "/synthetic/project", "source_branch": "main",
+		"created_by_run_id": archiveWorkerRun, "node_transcripts": []any{},
+	}
+	tf.setRuns([]map[string]any{driver, child})
+	w := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
+	code, details := archiveRefusal(t, w.Body.String())
+	workers := archiveWorkerWires(t, details, "workers")
+	if w.Code != 409 || code != "archive_worker_children" || len(workers) != 1 || workers[0]["title"] != "Kuvien pakkaus" {
+		t.Fatalf("driver refusal: %d %s", w.Code, w.Body.String())
+	}
+	if strings.Contains(tf.calls(), "run cancel") {
+		t.Fatalf("driver was cancelled despite children: %s", tf.calls())
+	}
+	if !h.live(c, id) {
+		t.Fatal("driver refusal stopped Pi")
+	}
+}
+
+func TestArchiveWorkerStopFailureNamesWhatStoppedAndRemains(t *testing.T) {
+	previous := archiveWorkerCancelTimeout
+	archiveWorkerCancelTimeout = 300 * time.Millisecond
+	defer func() { archiveWorkerCancelTimeout = previous }()
+	for _, behavior := range []string{"fail", "still_running"} {
+		t.Run(behavior, func(t *testing.T) {
+			h := newHeldHarness(t)
+			c, stop := h.daemon()
+			defer stop()
+			id := h.idleConversation(c, "Estä pysäytys")
+			tf := newFakeArchiveTaskfleet(t, h.root)
+			tf.setRuns([]map[string]any{archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")})
+			tf.cancelAs(archiveWorkerRun, behavior)
+			w := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
+			code, details := archiveRefusal(t, w.Body.String())
+			remaining := archiveWorkerWires(t, details, "remaining_workers")
+			if w.Code != 409 || code != "archive_worker_stop_failed" || len(remaining) != 1 || remaining[0]["title"] != "Kuvien pakkaus" {
+				t.Fatalf("worker stop failure: %d %s", w.Code, w.Body.String())
+			}
+			if !h.live(c, id) {
+				t.Fatal("failed worker stop stopped Pi")
+			}
+		})
+	}
+}
+
+func TestPlainArchiveUsesCachedTaskfleetWithoutAListing(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Tavallinen arkisto")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	if _, ok := c.facts.taskfleet.list(context.Background(), h.root); !ok {
+		t.Fatal("warm taskfleet cache")
+	}
+	before := strings.Count(tf.calls(), "run list")
+	started := time.Now()
+	w := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	elapsed := time.Since(started)
+	if w.Code != 200 {
+		t.Fatalf("plain archive with cached Taskfleet: %d %s", w.Code, w.Body.String())
+	}
+	if after := strings.Count(tf.calls(), "run list"); after != before {
+		t.Fatalf("plain archive waited for a Taskfleet listing: calls %q", tf.calls())
+	}
+	t.Logf("plain archive with cached Taskfleet and no workers took %s", elapsed)
+	if elapsed > 500*time.Millisecond {
+		t.Fatalf("plain archive with cached Taskfleet took %s", elapsed)
+	}
+}
+
+func TestPlainArchiveLatencyMeasurements(t *testing.T) {
+	measure := func(t *testing.T, withTaskfleet bool) time.Duration {
+		h := newHeldHarness(t)
+		c, stop := h.daemon()
+		defer stop()
+		id := h.idleConversation(c, "Mittaus")
+		if withTaskfleet {
+			tf := newFakeArchiveTaskfleet(t, h.root)
+			if _, ok := c.facts.taskfleet.list(context.Background(), h.root); !ok {
+				t.Fatal("warm taskfleet cache")
+			}
+			before := strings.Count(tf.calls(), "run list")
+			started := time.Now()
+			w := h.archiveWorkerAttempt(c, id, nil, nil, false)
+			elapsed := time.Since(started)
+			if w.Code != 200 || strings.Count(tf.calls(), "run list") != before {
+				t.Fatalf("cached Taskfleet archive failed or listed: %d %s %q", w.Code, w.Body.String(), tf.calls())
+			}
+			return elapsed
+		}
+		started := time.Now()
+		w := h.archiveWorkerAttempt(c, id, nil, nil, false)
+		elapsed := time.Since(started)
+		if w.Code != 200 {
+			t.Fatalf("plain archive: %d %s", w.Code, w.Body.String())
+		}
+		return elapsed
+	}
+	for i := 0; i < 5; i++ {
+		t.Run(fmt.Sprintf("without Taskfleet %d", i), func(t *testing.T) {
+			t.Logf("without Taskfleet: %s", measure(t, false))
+		})
+		t.Run(fmt.Sprintf("cached empty Taskfleet %d", i), func(t *testing.T) {
+			t.Logf("cached empty Taskfleet: %s", measure(t, true))
+		})
+	}
+}

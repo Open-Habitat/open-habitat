@@ -73,6 +73,18 @@ test('only this conversation\'s spinoffs that settled after its last entry, or t
   assert.equal(catchUpMessage([], { settled: [], rearm: result.rearm }), null, 'a restored wait alone is not news');
 });
 
+test('a worker stopped by an archive is named by title when the conversation starts again', async () => {
+  const since = Date.parse('2026-10-16T12:00:00Z');
+  const cancelled = run(ids.own, { status: 'cancelled', title: 'Kuvien pakkaus', manifest: { updated_at: '2026-10-16T12:30:00Z' } });
+  const read = async args => args[1] === 'list' ? { runs: [cancelled] } : cancelled;
+  const result = await readSpinoffs({ sessionId: 's1', cwd: '/w', since, waited: new Set(), reported: new Set(), read, owners: () => new Map() });
+  assert.deepEqual(result.settled.map(r => [r.title, r.state]), [['Kuvien pakkaus', 'cancelled']]);
+  const stopped = { cause: 'person', at: '2026-10-16T12:31:00Z' };
+  const message = catchUpMessage([], result, stopped);
+  assert.match(message.content, /"Kuvien pakkaus" cancelled/);
+  assert.equal(message.details.spinoffs[0].title, 'Kuvien pakkaus');
+});
+
 test('cache warming does not make an unseen worker failure old news', async () => {
   const reply = { type: 'message', timestamp: '2026-10-16T12:00:00Z', message: { role: 'assistant', stopReason: 'stop' } };
   const warming = { type: 'usage', kind: 'cache_warm', timestamp: '2026-10-16T12:45:00Z' };

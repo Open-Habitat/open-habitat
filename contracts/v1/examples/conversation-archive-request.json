@@ -11,5 +11,11 @@
       "id": "proc_a11a",
       "process_token": "pt_1780000000000"
     }
+  ],
+  "stop_workers": [
+    {
+      "run_id": "01m53wnktnxb4w2xgdd79a66de",
+      "round": 1
+    }
   ]
 }

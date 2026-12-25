@@ -66,6 +66,7 @@ type nativeSpinoff struct {
 		SessionID string `json:"session_id"`
 	} `json:"created_by_session"`
 	CreatorRun *string       `json:"created_by_run_id"`
+	ParentRun  *string       `json:"parent_run_id"`
 	Nodes      []spinoffNode `json:"node_transcripts"`
 	NodeCount  int           `json:"node_count"`
 	Attention  bool          `json:"attention_required"`
@@ -159,6 +160,13 @@ func taskfleetRead(ctx context.Context, home string, args []string, dest any) bo
 func taskfleetReply(ctx context.Context, home string, args []string, dest any) (ran, decoded bool) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
+	return taskfleetRunJSON(ctx, home, args, dest)
+}
+
+// taskfleetRunJSON runs one fixed Taskfleet command whose deadline the caller
+// chose. The exit status says whether Taskfleet succeeded; a failure envelope
+// may still decode for its error code.
+func taskfleetRunJSON(ctx context.Context, home string, args []string, dest any) (ran, decoded bool) {
 	cmd := taskfleetCommand(ctx, home, args)
 	if cmd == nil {
 		return false, false

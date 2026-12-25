@@ -11,5 +11,12 @@
       "process_token": "pt_1780000000000",
       "status": "running"
     }
+  ],
+  "stopped_workers": [
+    {
+      "run_id": "01m53wnktnxb4w2xgdd79a66de",
+      "title": "Kuvien pakkaus",
+      "round": 1
+    }
   ]
 }

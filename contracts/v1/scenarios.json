@@ -1030,5 +1030,17 @@
       "with agreement the daemon stops exactly those instances, reads that each ended, stops Pi and only then commits the archive annotation"
     ],
     "fixtures": ["examples/conversation-archive-request.json", "examples/conversation-archive-reply.json", "examples/conversation-archive-refusal.json"]
+  },
+  {
+    "id": "CT-057",
+    "covers": ["archive stops unfinished workers"],
+    "given": ["a conductor conversation owns an unfinished Taskfleet worker"],
+    "when": ["the browser archives without agreement, then agrees to stop the worker by run id and round, or chooses to archive without stopping workers when their state could not be read"],
+    "then": [
+      "the same confirmation names running processes and unfinished workers together; a finished worker is not an error and another conversation's worker is never named or stopped",
+      "with agreement the daemon cancels the owned unfinished workers, proves settled state and keeps their branch and worktree, then commits and names what stopped",
+      "when worker state cannot be read the archive is refused with a way to archive without stopping any worker, and a plain archive with no known workers waits for no Taskfleet listing"
+    ],
+    "fixtures": ["examples/conversation-archive-request.json", "examples/conversation-archive-reply.json", "examples/conversation-archive-refusal.json"]
   }
 ]

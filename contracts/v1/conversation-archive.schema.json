@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/conversation-archive.schema.json",
   "title": "Conversation archive",
-  "description": "POST /api/v1/workspaces action conversation_archive changes the person's archive annotation. An archive request may name the exact running process instances the person agreed to stop; anything else running is refused with the list, so the browser shows the confirmation from that list. A refusal's details carry processes, stopped_processes or remaining_processes.",
+  "description": "POST /api/v1/workspaces action conversation_archive changes the person's archive annotation. An archive request may name the exact running process instances and Taskfleet workers the person agreed to stop; anything else running is refused with the list, so the browser shows one confirmation from that list. skip_workers archives without stopping any worker when their state cannot be read. A refusal's details carry processes, workers, stopped_processes, stopped_workers, remaining_processes or remaining_workers.",
   "oneOf": [
     {
       "$ref": "#/$defs/request"
@@ -79,6 +79,51 @@
         }
       }
     },
+    "workerInstance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "title",
+        "round"
+      ],
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "pattern": "^[0-9a-hjkmnp-tv-z]{26}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "round": {
+          "description": "A named helper's round as shown to the person; zero for a worker without rounds.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        }
+      }
+    },
+    "stopWorker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "round"
+      ],
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "pattern": "^[0-9a-hjkmnp-tv-z]{26}$"
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        }
+      }
+    },
     "request": {
       "type": "object",
       "additionalProperties": false,
@@ -129,6 +174,19 @@
           "items": {
             "$ref": "#/$defs/stopProcess"
           }
+        },
+        "stop_workers": {
+          "description": "Exact unfinished Taskfleet workers the person agreed to stop, each by run id and round. Absent or empty means agreement to nothing.",
+          "type": "array",
+          "maxItems": 200,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/stopWorker"
+          }
+        },
+        "skip_workers": {
+          "description": "Archive without stopping any Taskfleet worker, including when their state could not be read. The reply says workers were skipped.",
+          "type": "boolean"
         }
       },
       "allOf": [
@@ -141,11 +199,29 @@
             }
           },
           "then": {
-            "not": {
-              "required": [
-                "stop_processes"
-              ]
-            }
+            "allOf": [
+              {
+                "not": {
+                  "required": [
+                    "stop_processes"
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "required": [
+                    "stop_workers"
+                  ]
+                }
+              },
+              {
+                "properties": {
+                  "skip_workers": {
+                    "const": false
+                  }
+                }
+              }
+            ]
           }
         },
         {
@@ -164,6 +240,25 @@
               "archived": {
                 "const": false
               }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "skip_workers": {
+                "const": true
+              }
+            },
+            "required": [
+              "skip_workers"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "stop_workers"
+              ]
             }
           }
         }
@@ -204,6 +299,18 @@
           "items": {
             "$ref": "#/$defs/processInstance"
           }
+        },
+        "stopped_workers": {
+          "description": "The Taskfleet workers this archive stopped, named by title.",
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/workerInstance"
+          }
+        },
+        "workers_skipped": {
+          "description": "True when the archive was told to archive without stopping any worker.",
+          "const": true
         }
       }
     },
@@ -220,6 +327,14 @@
             "$ref": "#/$defs/processInstance"
           }
         },
+        "workers": {
+          "description": "Unfinished Taskfleet workers that need agreement, started other live runs, or could not be read; the driver named when its children keep running.",
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/workerInstance"
+          }
+        },
         "stopped_processes": {
           "description": "Process-tool instances that stopped before the archive failed or refused.",
           "type": "array",
@@ -228,12 +343,28 @@
             "$ref": "#/$defs/processInstance"
           }
         },
+        "stopped_workers": {
+          "description": "Taskfleet workers that stopped before the archive failed or refused.",
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/workerInstance"
+          }
+        },
         "remaining_processes": {
           "description": "Process-tool instances that were still running when the stop failed.",
           "type": "array",
           "maxItems": 200,
           "items": {
             "$ref": "#/$defs/processInstance"
+          }
+        },
+        "remaining_workers": {
+          "description": "Taskfleet workers that were still running or could not be proven stopped when the stop failed.",
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/workerInstance"
           }
         }
       },
@@ -245,12 +376,27 @@
         },
         {
           "required": [
+            "workers"
+          ]
+        },
+        {
+          "required": [
             "stopped_processes"
           ]
         },
         {
           "required": [
+            "stopped_workers"
+          ]
+        },
+        {
+          "required": [
             "remaining_processes"
+          ]
+        },
+        {
+          "required": [
+            "remaining_workers"
           ]
         }
       ]

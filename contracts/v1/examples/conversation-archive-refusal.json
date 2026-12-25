@@ -9,5 +9,14 @@
     }
   ],
   "stopped_processes": [],
-  "remaining_processes": []
+  "remaining_processes": [],
+  "workers": [
+    {
+      "run_id": "01m53wnktnxb4w2xgdd79a66de",
+      "title": "Kuvien pakkaus",
+      "round": 1
+    }
+  ],
+  "stopped_workers": [],
+  "remaining_workers": []
 }

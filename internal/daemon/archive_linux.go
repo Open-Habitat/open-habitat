@@ -29,9 +29,15 @@ type archiveRequest struct {
 	RestoreWakes bool `json:"restore_wakes,omitempty"`
 	// StopProcesses names the exact process-tool instances the person agreed
 	// to stop before archiving.
-	StopProcesses  []archiveProcessStop `json:"stop_processes,omitempty"`
-	handoff        *handoffLink         // internal only, commits the link and archive together
-	recoverHandoff bool                 // internal recovery of an opening proven before a crash
+	StopProcesses []archiveProcessStop `json:"stop_processes,omitempty"`
+	// StopWorkers names the exact unfinished Taskfleet workers the person
+	// agreed to stop, each by run id and round.
+	StopWorkers []archiveWorkerStop `json:"stop_workers,omitempty"`
+	// SkipWorkers archives without stopping any worker when their state could
+	// not be read.
+	SkipWorkers    bool         `json:"skip_workers,omitempty"`
+	handoff        *handoffLink // internal only, commits the link and archive together
+	recoverHandoff bool         // internal recovery of an opening proven before a crash
 }
 
 // Archive changes presentation, not history content. A completed turn or stop
@@ -110,10 +116,16 @@ func archiveFailureMessage(code string) string {
 	switch code {
 	case "process_state_unknown":
 		return "The conversation's process state could not be read; the conversation was not archived."
-	case "process_stop_required":
-		return "The conversation has running processes that need agreement before archiving."
+	case "process_stop_required", "worker_stop_required":
+		return "The conversation has running work that needs agreement before archiving."
+	case "worker_state_unknown":
+		return "The workers' state could not be read; the conversation was not archived."
+	case "archive_worker_children":
+		return "A worker started other runs that would keep running; the conversation was not archived."
 	case "archive_process_stop_failed":
 		return "Some processes did not stop; the conversation was not archived."
+	case "archive_worker_stop_failed":
+		return "Some workers did not stop; the conversation was not archived."
 	case "archive_pi_stop_failed":
 		return "Pi's stop could not be confirmed; the conversation was not archived."
 	case "archive_commit_failed":
@@ -124,7 +136,7 @@ func archiveFailureMessage(code string) string {
 }
 
 func (c *ConversationController) archiveInput(ctx context.Context, w http.ResponseWriter, id string, in archiveRequest) {
-	if in.RestoreWakes && in.Archived || !in.Archived && len(in.StopProcesses) > 0 || !validArchiveStopProcesses(in.StopProcesses) {
+	if in.RestoreWakes && in.Archived || !in.Archived && (len(in.StopProcesses) > 0 || len(in.StopWorkers) > 0 || in.SkipWorkers) || !validArchiveStopProcesses(in.StopProcesses) || !validArchiveStopWorkers(in.StopWorkers) || in.SkipWorkers && len(in.StopWorkers) > 0 {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -214,6 +226,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	var session *conversation
 	var archiveFenced bool
 	stoppedProcesses := []archiveProcessWire{}
+	stoppedWorkers := []archiveWorkerWire{}
 	stoppedAnything := false
 	// Ordinary refusals are checked before closing the conversation and
 	// stopping anything: a stale or unreadable annotation must not kill work.
@@ -377,19 +390,60 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			permitHeld = false
 			releaseWriter()
 
+			var liveWorkers []archiveWorkerWire
+			if !in.SkipWorkers {
+				workers := c.readArchiveWorkers(ctx, id)
+				if !workers.known {
+					writeArchiveRefusal(w, 409, "worker_state_unknown", archiveFailureMessage("worker_state_unknown"), nil)
+					return
+				}
+				if len(workers.drivers) > 0 {
+					writeArchiveRefusal(w, 409, "archive_worker_children", archiveFailureMessage("archive_worker_children"), map[string]any{"workers": workers.drivers})
+					return
+				}
+				liveWorkers = workers.live
+			}
 			if session != nil {
 				c.mu.Lock()
 				rpc := session.rpc
 				liveNow := liveChild(session)
 				c.mu.Unlock()
+				checkedProcesses := false
 				if liveNow && rpc != nil {
-					out := stopProcessesForArchive(context.Background(), rpc, in.StopProcesses, false)
+					checkedProcesses = true
+					list, ok := listArchiveProcesses(context.Background(), rpc)
+					if !ok {
+						writeArchiveRefusal(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
+						return
+					}
+					processMissing := archiveProcessAgreementMissing(list, in.StopProcesses)
+					workerMissing := archiveWorkersNeedAgreement(liveWorkers, in.StopWorkers)
+					if processMissing || workerMissing {
+						details := map[string]any{}
+						if len(list.work) > 0 {
+							details["processes"] = cleanedProcessWire(archiveRecordsWire(list.work), false)
+						}
+						if len(liveWorkers) > 0 {
+							details["workers"] = liveWorkers
+						}
+						code := "worker_stop_required"
+						if processMissing {
+							code = "process_stop_required"
+						}
+						writeArchiveRefusal(w, 409, code, archiveFailureMessage(code), details)
+						return
+					}
+					out := stopListedProcessesForArchive(context.Background(), rpc, in.StopProcesses, list, false)
 					switch out.kind {
 					case "unknown":
 						writeArchiveRefusal(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
 						return
 					case "refused":
-						writeArchiveRefusal(w, 409, "process_stop_required", archiveFailureMessage("process_stop_required"), map[string]any{"processes": out.refused})
+						details := map[string]any{"processes": out.refused}
+						if len(liveWorkers) > 0 {
+							details["workers"] = liveWorkers
+						}
+						writeArchiveRefusal(w, 409, "process_stop_required", archiveFailureMessage("process_stop_required"), details)
 						return
 					case "failed":
 						for _, p := range out.stopped {
@@ -406,11 +460,28 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 						}
 					}
 				}
-				// Stop Pi only after its listed processes ended and wait until it
-				// is reaped; commit happens only after this proof.
+				if !checkedProcesses && archiveWorkersNeedAgreement(liveWorkers, in.StopWorkers) {
+					writeArchiveRefusal(w, 409, "worker_stop_required", archiveFailureMessage("worker_stop_required"), map[string]any{"workers": liveWorkers})
+					return
+				}
+			}
+			if !in.SkipWorkers && len(liveWorkers) > 0 {
+				stopped, remaining := stopArchiveWorkers(context.Background(), c.home, liveWorkers)
+				stoppedWorkers = append(stoppedWorkers, stopped...)
+				if len(stopped) > 0 {
+					stoppedAnything = true
+				}
+				if len(remaining) > 0 {
+					writeArchiveRefusal(w, 409, "archive_worker_stop_failed", archiveFailureMessage("archive_worker_stop_failed"), map[string]any{"stopped_processes": stoppedProcesses, "stopped_workers": stoppedWorkers, "remaining_workers": remaining})
+					return
+				}
+			}
+			if session != nil {
+				// Stop Pi only after its listed processes and workers ended and wait
+				// until it is reaped; commit happens only after this proof.
 				c.mu.Lock()
-				rpc = session.rpc
-				liveNow = liveChild(session)
+				rpc := session.rpc
+				liveNow := liveChild(session)
 				if liveNow && rpc != nil {
 					stopFor(session, "person")
 				}
@@ -428,9 +499,17 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 								}
 							}
 							c.mu.Unlock()
-							writeArchiveRefusal(w, 409, "archive_process_stop_failed", archiveFailureMessage("archive_process_stop_failed"), map[string]any{"stopped_processes": stoppedProcesses})
+							details := map[string]any{"stopped_processes": stoppedProcesses}
+							if len(stoppedWorkers) > 0 {
+								details["stopped_workers"] = stoppedWorkers
+							}
+							writeArchiveRefusal(w, 409, "archive_process_stop_failed", archiveFailureMessage("archive_process_stop_failed"), details)
 						} else {
-							writeArchiveRefusal(w, 409, "archive_pi_stop_failed", archiveFailureMessage("archive_pi_stop_failed"), map[string]any{"stopped_processes": stoppedProcesses})
+							details := map[string]any{"stopped_processes": stoppedProcesses}
+							if len(stoppedWorkers) > 0 {
+								details["stopped_workers"] = stoppedWorkers
+							}
+							writeArchiveRefusal(w, 409, "archive_pi_stop_failed", archiveFailureMessage("archive_pi_stop_failed"), details)
 						}
 						return
 					}
@@ -462,7 +541,11 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		}
 		if code != "" {
 			if stoppedAnything {
-				writeArchiveRefusal(w, 409, "archive_commit_failed", archiveFailureMessage("archive_commit_failed"), map[string]any{"stopped_processes": stoppedProcesses})
+				details := map[string]any{"stopped_processes": stoppedProcesses}
+				if len(stoppedWorkers) > 0 {
+					details["stopped_workers"] = stoppedWorkers
+				}
+				writeArchiveRefusal(w, 409, "archive_commit_failed", archiveFailureMessage("archive_commit_failed"), details)
 			} else {
 				snapshotError(w, 409, code)
 			}
@@ -476,7 +559,11 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 					_ = ws2.Close()
 				}
 				if stoppedAnything {
-					writeArchiveRefusal(w, 409, "archive_commit_failed", archiveFailureMessage("archive_commit_failed"), map[string]any{"stopped_processes": stoppedProcesses})
+					details := map[string]any{"stopped_processes": stoppedProcesses}
+					if len(stoppedWorkers) > 0 {
+						details["stopped_workers"] = stoppedWorkers
+					}
+					writeArchiveRefusal(w, 409, "archive_commit_failed", archiveFailureMessage("archive_commit_failed"), details)
 				} else {
 					snapshotError(w, 409, "control_uncertain")
 				}
@@ -487,7 +574,11 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	}
 	failCommit := func() {
 		if stoppedAnything {
-			writeArchiveRefusal(w, 409, "archive_commit_failed", archiveFailureMessage("archive_commit_failed"), map[string]any{"stopped_processes": stoppedProcesses})
+			details := map[string]any{"stopped_processes": stoppedProcesses}
+			if len(stoppedWorkers) > 0 {
+				details["stopped_workers"] = stoppedWorkers
+			}
+			writeArchiveRefusal(w, 409, "archive_commit_failed", archiveFailureMessage("archive_commit_failed"), details)
 			return
 		}
 		snapshotError(w, 503, "native_source_unavailable")
@@ -604,7 +695,11 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	}
 	if actual != in.PreviousArchive || (!in.Archived && actual != "archived") {
 		if stoppedAnything {
-			writeArchiveRefusal(w, 409, "archive_commit_failed", archiveFailureMessage("archive_commit_failed"), map[string]any{"stopped_processes": stoppedProcesses})
+			details := map[string]any{"stopped_processes": stoppedProcesses}
+			if len(stoppedWorkers) > 0 {
+				details["stopped_workers"] = stoppedWorkers
+			}
+			writeArchiveRefusal(w, 409, "archive_commit_failed", archiveFailureMessage("archive_commit_failed"), details)
 		} else {
 			snapshotError(w, 409, "archive_stale")
 		}
@@ -711,6 +806,12 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	}
 	if len(stoppedProcesses) > 0 {
 		reply["stopped_processes"] = stoppedProcesses
+	}
+	if len(stoppedWorkers) > 0 {
+		reply["stopped_workers"] = stoppedWorkers
+	}
+	if in.SkipWorkers {
+		reply["workers_skipped"] = true
 	}
 	if in.handoff != nil && in.Archived && session != nil && liveChild(session) {
 		// The handoff already stopped the source's processes; its idle Pi is

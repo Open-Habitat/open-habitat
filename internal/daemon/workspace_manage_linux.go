@@ -31,6 +31,8 @@ type workspaceRequest struct {
 	PreviousArchive      string               `json:"previous_archive,omitempty"`
 	RestoreWakes         bool                 `json:"restore_wakes,omitempty"`
 	StopProcesses        []archiveProcessStop `json:"stop_processes,omitempty"`
+	StopWorkers          []archiveWorkerStop  `json:"stop_workers,omitempty"`
+	SkipWorkers          bool                 `json:"skip_workers,omitempty"`
 	Name                 string               `json:"name,omitempty"`
 	WorkspaceID          string               `json:"workspace_id,omitempty"`
 	ObservationToken     string               `json:"observation_token,omitempty"`
@@ -250,17 +252,17 @@ func workspaceHandlerAt(cfg transport.Config, trusted func(*http.Request) bool, 
 			return
 		}
 		if in.Action == "conversation_archive" {
-			if controller == nil || in.Name != "" || in.UserObservationToken != "" || in.DisplayName != nil || in.Git != nil || in.Hidden != nil || in.Archived == nil || !strings.HasPrefix(in.AgentID, "pi:") || *in.Archived == false && len(in.StopProcesses) > 0 || !validArchiveStopProcesses(in.StopProcesses) {
+			if controller == nil || in.Name != "" || in.UserObservationToken != "" || in.DisplayName != nil || in.Git != nil || in.Hidden != nil || in.Archived == nil || !strings.HasPrefix(in.AgentID, "pi:") || *in.Archived == false && (len(in.StopProcesses) > 0 || len(in.StopWorkers) > 0 || in.SkipWorkers) || !validArchiveStopProcesses(in.StopProcesses) || !validArchiveStopWorkers(in.StopWorkers) || in.SkipWorkers && len(in.StopWorkers) > 0 {
 				snapshotError(w, 400, "invalid_request")
 				return
 			}
 			// The writer wait, process stop and Pi reap can each take seconds;
 			// keep the reply past the socket's 5 s and inside the gateway's 60 s.
 			extendReply(w, 45*time.Second)
-			controller.archiveInput(r.Context(), w, strings.TrimPrefix(in.AgentID, "pi:"), archiveRequest{WorkspaceID: in.WorkspaceID, Archived: *in.Archived, ObservationToken: in.ObservationToken, PreviousArchive: in.PreviousArchive, ClientCommandID: in.ClientCommandID, RestoreWakes: in.RestoreWakes, StopProcesses: in.StopProcesses})
+			controller.archiveInput(r.Context(), w, strings.TrimPrefix(in.AgentID, "pi:"), archiveRequest{WorkspaceID: in.WorkspaceID, Archived: *in.Archived, ObservationToken: in.ObservationToken, PreviousArchive: in.PreviousArchive, ClientCommandID: in.ClientCommandID, RestoreWakes: in.RestoreWakes, StopProcesses: in.StopProcesses, StopWorkers: in.StopWorkers, SkipWorkers: in.SkipWorkers})
 			return
 		}
-		if in.AgentID != "" || in.Archived != nil || in.PreviousArchive != "" || in.RestoreWakes || len(in.StopProcesses) > 0 {
+		if in.AgentID != "" || in.Archived != nil || in.PreviousArchive != "" || in.RestoreWakes || len(in.StopProcesses) > 0 || len(in.StopWorkers) > 0 || in.SkipWorkers {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}

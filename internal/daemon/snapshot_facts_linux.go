@@ -234,6 +234,32 @@ func (t *taskfleetRunFacts) list(ctx context.Context, home string) ([]nativeSpin
 	return runs, true
 }
 
+// cached returns the last successful listing while every Taskfleet input the
+// stamp covers is unchanged. Callers that have their own authoritative reason
+// to refuse a stale answer (archive checks the takeover record first) can use
+// it to avoid a listing when there is nothing of theirs to stop.
+func (t *taskfleetRunFacts) cached(home string) ([]nativeSpinoff, bool) {
+	if selectedTaskfleet() != "" {
+		return nil, false
+	}
+	binary := taskfleetBinary(home)
+	if binary == "" {
+		return nil, false
+	}
+	stamp, stamped := taskfleetStamp(home, binary)
+	if !stamped {
+		return nil, false
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if !t.valid || t.stamp != stamp {
+		return nil, false
+	}
+	runs := make([]nativeSpinoff, len(t.runs))
+	copy(runs, t.runs)
+	return runs, true
+}
+
 // taskfleetStamp covers what the workspace filter reads from a run: kind,
 // owner, source and node worktrees, which Taskfleet keeps in each run's
 // manifest.json and nodes/. Supervisor heartbeats, event logs and agent logs
