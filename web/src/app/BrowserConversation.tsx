@@ -3301,6 +3301,11 @@ function BrowserConversationContent({
   const sharedBySnapshot = !!archive?.people?.some(
     (person) => person.state === "joined",
   );
+  const renderReplaced = useCallback(
+    (entries: HistoryEntry[]) =>
+      renderReplacedBranch(entries, sharedBySnapshot),
+    [sharedBySnapshot],
+  );
   const rewind = useRewind({
     id,
     csrf,
@@ -3314,7 +3319,7 @@ function BrowserConversationContent({
         restoreToDraft([text], value),
       ),
     onChanged: refreshRewind,
-    renderEntries: (entries) => renderReplacedBranch(entries, sharedBySnapshot),
+    renderEntries: renderReplaced,
   });
   // A history window that can be compared with: a new conversation's, or
   // the latest page of one read without error.
