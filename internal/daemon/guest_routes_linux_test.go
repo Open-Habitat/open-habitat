@@ -176,6 +176,60 @@ func historyMatchesSchema(t *testing.T, body string) {
 	validateAgainstSchema(t, "history.schema.json", "historyPage", []byte(body))
 }
 
+// A participant's open page is told that the conversation rests after a
+// restart and that the turn was cut, as the owner's snapshot says, so it can
+// name the restart before the catch-up enters the history.
+func TestGuestStateNamesARestartCutTurn(t *testing.T) {
+	c, h, header := joinedGuest(t)
+	if _, ok := c.joinMember(memberConv, ville); !ok {
+		t.Fatal("join")
+	}
+	owners := filepath.Join(c.home, "pi-owners")
+	if err := os.Mkdir(owners, 0700); err != nil {
+		t.Fatal(err)
+	}
+	origin, _ := json.Marshal(browserOrigin{Workspace: "ws_12345678", Cwd: filepath.Join(c.home, "src", "project")})
+	if err := os.WriteFile(filepath.Join(owners, memberConv+".lock"), origin, 0600); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(c.home, ".pi", "agent", "sessions", "history-0.jsonl")
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.WriteString(strings.Join([]string{
+		`{"type":"custom","id":"rs1","parentId":"ap2","customType":"oh-restart-stop","data":{"schema_version":1,"queue":"kept"}}`,
+		`{"type":"message","id":"u3","parentId":"rs1","message":{"role":"user","content":"cut"}}`,
+		`{"type":"message","id":"a3","parentId":"u3","message":{"role":"assistant","stopReason":"aborted","content":[]}}`,
+	}, "\n") + "\n")
+	f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := "/guest/v1/conversations/" + memberConv + "/"
+	code, body := guestDo(t, h, "GET", base+"state", "", header)
+	if code != 200 {
+		t.Fatal("state", code, body)
+	}
+	var state struct {
+		Rest            *restStopView `json:"rest"`
+		InterruptedTurn bool          `json:"interrupted_turn"`
+	}
+	if json.Unmarshal([]byte(body), &state) != nil {
+		t.Fatal(body)
+	}
+	if state.Rest == nil || state.Rest.Cause != "restart" || state.Rest.At == "" || !state.InterruptedTurn {
+		t.Fatalf("state did not name the restart cut turn: %s", body)
+	}
+	validateAgainstSchema(t, "conversation-guest.schema.json", "", []byte(body))
+}
+
+type restStopView struct {
+	Cause string `json:"cause"`
+	At    string `json:"at"`
+	Awake bool   `json:"awake"`
+}
+
 // The facts follow the companion's rules: the owner's message settles the
 // newest waiting request, an older one waits until released, and the
 // release's per-call answers are read back.

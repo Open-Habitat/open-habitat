@@ -1034,6 +1034,41 @@ test("@multiplayer a rule that pauses the shared model is named to everyone, and
   }
 });
 
+test("@multiplayer an open participant page names the server restart that cut a turn", async ({
+  page: alice,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  await aliceConversation(alice);
+  const bob = await bobPage(browser);
+  try {
+    await inviteAndJoin(alice, bob);
+    await alice.getByTestId("message-input").fill("hidas työ");
+    await alice.getByTestId("send").click();
+    await expect(bob.getByTestId("shared-stop")).toBeVisible({
+      timeout: 20000,
+    });
+    expect((await alice.request.get("/fixture/daemon-restart")).status()).toBe(
+      204,
+    );
+    // The page that stayed open says the server restarted, not the reader.
+    const stopped = bob.getByTestId("turn-stopped");
+    await expect(stopped).toHaveAttribute("data-by", "restart", {
+      timeout: 20000,
+    });
+    await expect(stopped).toContainText("palvelimen uudelleenkäynnistyksessä");
+    // A reload agrees with the open page.
+    await bob.reload();
+    await expect(bob.getByTestId("turn-stopped")).toHaveAttribute(
+      "data-by",
+      "restart",
+      { timeout: 20000 },
+    );
+  } finally {
+    await bob.context().close();
+  }
+});
+
 for (const width of [1440, 390]) {
   test(`@invitation-first a participant without an AI account joins from onboarding (${width}px)`, async ({
     page: alice,

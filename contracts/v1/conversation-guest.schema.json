@@ -46,6 +46,14 @@
         }
       ]
     },
+    "rest": {
+      "description": "The conversation rests as the owner's snapshot says: its browser Pi is not running, or was woken by the owner's typing and has not yet been told anything. awake says the woken Pi is ready. Absent when the agent is running or has been told, and for a conversation not started from the browser.",
+      "$ref": "history.schema.json#/$defs/stop"
+    },
+    "interrupted_turn": {
+      "description": "The conversation rests (rest present, awake or not) and the turn its Pi was working on never finished, as the owner's snapshot reports it. Absent otherwise.",
+      "const": true
+    },
     "held": { "$ref": "#/$defs/held" },
     "members": {
       "description": "The joined people of the conversation, besides its owner.",

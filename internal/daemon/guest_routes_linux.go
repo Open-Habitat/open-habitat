@@ -245,8 +245,15 @@ func (c *ConversationController) guestState(w http.ResponseWriter, r *http.Reque
 		facts, cwd = read, source.cwd
 		title, _ = sessionTitle(c.titleParts(*source))
 	}
+	browserManaged := false
+	if source != nil {
+		if origin, err := peekBrowserOrigin(c.home, id); err == nil && origin.Cwd == source.cwd {
+			browserManaged = true
+		}
+	}
 	run := map[string]any{"state": "stopped", "aborting": false}
 	var question any
+	var rest map[string]any
 	c.mu.Lock()
 	c.memberMu.Lock()
 	// Native history was read without either lock. Recheck before copying
@@ -278,6 +285,12 @@ func (c *ConversationController) guestState(w http.ResponseWriter, r *http.Reque
 			question = map[string]any{"question_kind": s.questionKind}
 		}
 	}
+	if browserManaged {
+		if r, awake, resting := c.restOf(c.sessions[id]); resting {
+			rest = restView(r)
+			rest["awake"] = awake
+		}
+	}
 	c.mu.Unlock()
 	members := []map[string]any{}
 	for _, x := range conv.Members {
@@ -307,6 +320,14 @@ func (c *ConversationController) guestState(w http.ResponseWriter, r *http.Reque
 	}
 	if len(questions) != 0 {
 		response["open_questions"] = questions
+	}
+	if rest != nil {
+		response["rest"] = rest
+		if source != nil {
+			if scan, ok := scanBranchFile(source.path, c.cfg.UID); ok && scan.turnCut {
+				response["interrupted_turn"] = true
+			}
+		}
 	}
 	historyJSON(w, response)
 }

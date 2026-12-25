@@ -184,6 +184,8 @@ export type GuestState = {
   waiting_requests: WaitingRequest[];
   release: Release | null;
   pending_question: { question_kind: string } | null;
+  rest?: import("../components/RestartNotice").RestStop;
+  interrupted_turn?: true;
   held: GuestHeld[];
   members: { subject: string; display_name: string; role: Role }[];
   present: Present[];

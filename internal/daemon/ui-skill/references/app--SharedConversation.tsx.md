@@ -372,6 +372,7 @@ function SharedConversationView({
   );
   const [stopSent, setStopSent] = useState(false);
   const alive = useRef(true);
+  const reopenStream = useRef(false);
   const reading = useRef<Promise<void> | null>(null);
   const again = useRef(false);
   const feed = useRef<HTMLDivElement>(null);
@@ -393,6 +394,10 @@ function SharedConversationView({
       setProblem(undefined);
       if (wasPaused.current) {
         wasPaused.current = false;
+        setOpening((n) => n + 1);
+      }
+      if (reopenStream.current) {
+        reopenStream.current = false;
         setOpening((n) => n + 1);
       }
       setState(next);
@@ -508,9 +513,13 @@ function SharedConversationView({
       // queue invalidations or the settled history revision.
       for (const kind of conversationEventKinds)
         source.addEventListener(kind, onEvent);
-      // The browser reconnects by itself with the last cursor; a refusal
-      // (removed, archived) shows when the state is read again.
-      source.onerror = () => soon();
+      // A restart gives the journal a new instance and the old cursor is
+      // refused: read again and open a fresh stream at the new cursor.
+      source.onerror = () => {
+        source?.close();
+        reopenStream.current = true;
+        soon();
+      };
     });
     return () => {
       alive.current = false;
@@ -643,6 +652,8 @@ function SharedConversationView({
             : [],
         }
       : undefined;
+  const restartCut =
+    state.rest?.cause === "restart" && !!state.interrupted_turn;
   const items = timelineItems(
     shownEntries,
     undefined,
@@ -652,7 +663,7 @@ function SharedConversationView({
     undefined,
     liveInput,
     undefined,
-    undefined,
+    restartCut,
     undefined,
   );
   const mine = state.waiting_requests.filter(
