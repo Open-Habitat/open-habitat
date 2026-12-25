@@ -88,6 +88,9 @@ func TestInterfaceNamesFollowWeb(t *testing.T) {
 	if !strings.Contains(unknown, "not known") || !strings.Contains(unknown, english.yours) || !strings.Contains(unknown, english.running) || !strings.Contains(unknown, english.quiet) {
 		t.Errorf("unknown language part = %q", unknown)
 	}
+	if strings.Contains(unknown, "Use these names") {
+		t.Errorf("unknown language part tells the agent to use English names for the person: %q", unknown)
+	}
 }
 
 // The language is read at launch: a change takes effect at the next launch of
@@ -101,14 +104,14 @@ func TestLaunchReadsStoredInterfaceLanguage(t *testing.T) {
 	if err := savePreferences(home, accountPreferences{Engine: "codemirror6", Language: "fi"}); err != nil {
 		t.Fatal(err)
 	}
-	first := launchContext(home, workspace)
+	first := personalHandoffContext(home, workspace, false)
 	if !strings.Contains(first, "Sinun vuorosi") || !strings.Contains(first, "Käynnissä") || !strings.Contains(first, "Hiljaiset") {
 		t.Fatal("Finnish interface names missing from the next launch")
 	}
 	if err := savePreferences(home, accountPreferences{Engine: "codemirror6", Language: "ja"}); err != nil {
 		t.Fatal(err)
 	}
-	second := launchContext(home, workspace)
+	second := personalHandoffContext(home, workspace, false)
 	if !strings.Contains(second, "あなたの番") || !strings.Contains(second, "実行中") || !strings.Contains(second, "休止中") {
 		t.Fatal("changed language not used at the next launch")
 	}

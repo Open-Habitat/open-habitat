@@ -35,11 +35,9 @@ func interfaceContext(home string) string {
 
 func interfaceContextFor(language string) string {
 	names, known := interfaceNames[language]
-	lead := "The person's interface language is not known."
 	if !known {
 		names = interfaceNames["en-US"]
-	} else {
-		lead = "The person's interface language is " + names.language + "."
+		return "\n## The person's interface\n\nThe person's interface language is not known; the rail's sections are, in English, `yours` = *" + names.yours + "*, `running` = *" + names.running + "*, and `quiet` = *" + names.quiet + "*.\n"
 	}
-	return "\n## The person's interface\n\n" + lead + " The rail's sections are `yours` = *" + names.yours + "*, `running` = *" + names.running + "*, and `quiet` = *" + names.quiet + "*. Use these names when telling the person where something is.\n"
+	return "\n## The person's interface\n\nThe person's interface language is " + names.language + ". The rail's sections are `yours` = *" + names.yours + "*, `running` = *" + names.running + "*, and `quiet` = *" + names.quiet + "*. Use these names when telling the person where something is.\n"
 }

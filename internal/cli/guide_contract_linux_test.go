@@ -206,6 +206,15 @@ func TestGuidesNameExistingSkillPrints(t *testing.T) {
 	if !slices.Equal(listed, skillPrintNames) {
 		t.Errorf("skill print help names %v, want %v", listed, skillPrintNames)
 	}
+	var raw, stderr bytes.Buffer
+	if code := Run([]string{"skill", "print", "--help"}, &raw, &stderr); code != 0 {
+		t.Fatalf("skill print --help: %d %s", code, stderr.String())
+	}
+	for _, name := range skillPrintNames {
+		if !strings.Contains(raw.String(), name) {
+			t.Errorf("skill print --help text does not name %q", name)
+		}
+	}
 }
 
 // Installing the agent skill installs its four companions beside it in every
@@ -263,7 +272,7 @@ func TestGuidesNameExistingCommands(t *testing.T) {
 		}
 	}
 	word := regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
-	agentCmd := regexp.MustCompile(`open-habitat agent[ \t]+([a-z][a-z0-9-]*)(?:[ \t]+([a-z][a-z0-9-]*))?`)
+	agentCmd := regexp.MustCompile(`open-habitat\s+agent[ \t]+([a-z][a-z0-9-]*)(?:[ \t]+([a-z][a-z0-9-]*))?`)
 	skillCmd := regexp.MustCompile(`open-habitat skill print\s+([a-z][a-z0-9-]*)`)
 	checkPath := func(t *testing.T, path, where string) {
 		t.Helper()
@@ -294,7 +303,13 @@ func TestGuidesNameExistingCommands(t *testing.T) {
 				}
 			}
 			fields := strings.Fields(strings.TrimSpace(snippet))
-			if len(fields) > 0 && fields[0] == "agent" {
+			if len(fields) > 0 && fields[0] == "open-habitat" {
+				fields = fields[1:]
+				if len(fields) == 0 || fields[0] != "agent" {
+					continue
+				}
+				fields = fields[1:]
+			} else if len(fields) > 0 && fields[0] == "agent" {
 				fields = fields[1:]
 			}
 			if len(fields) == 0 || !word.MatchString(fields[0]) || !agentGroups[fields[0]] {
@@ -364,12 +379,12 @@ func TestWakeHelpNamesQuietAndYours(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := collapsed(helpText(out))
-	for _, want := range []string{"A reply to a wake alone goes to Quiet", "calls for `yours`"} {
+	for _, want := range []string{"A reply that leaves only a pending wake goes to Quiet", "calls for `yours`", "A reply with no pending wake left goes to Your turn"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("wake create help lacks %q", want)
 		}
 	}
-	if strings.Contains(text, "rises to the person's turn") || strings.Contains(text, "wake-only reply defaults") {
-		t.Error("wake create help states two different destinations for a wake reply")
+	if strings.Contains(text, "rises to the person's turn") || strings.Contains(text, "wake-only reply defaults") || strings.Contains(text, "reply to a wake alone") {
+		t.Error("wake create help gives the wrong destination for a wake reply")
 	}
 }

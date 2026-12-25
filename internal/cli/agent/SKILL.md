@@ -254,10 +254,11 @@ in the person's time zone, not the server's. There is no recurrence: the next
 wake is set when you wake, and recurring work for the person is a scheduled
 run.
 
-A turn that a wake started defaults to Quiet, where the person will not look
-for news. A result they need to read from it needs `section update --current
---section yours`, also when another wake is pending, and a new question goes
-to `open_questions`.
+A reply that leaves only a pending wake defaults to Quiet, where the person
+will not look for news. A result they need to read from it needs `section
+update --current --section yours`, also when another wake is pending, and a
+new question goes to `open_questions`. A reply with no pending wake left goes
+to Your turn like any reply.
 
 ## Recurring work: a scheduled run
 

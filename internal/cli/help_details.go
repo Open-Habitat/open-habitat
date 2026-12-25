@@ -603,7 +603,7 @@ var helpDetailsByPath = map[string]helpDetail{
 			"Provide --current, --at as RFC 3339 with an explicit offset or Z in the future, --note (1–1000 bytes saying what to do when woken; you receive it at the wake and the person sees it in the conversation, not on the rail row), and a fresh UUID --idempotency-key. At most 100 wakes are pending per person. --dry-run is refused with dry_run_unsupported.",
 		},
 		Reply: []string{
-			"At the time Habitat starts your Pi if it has stopped and gives you a turn with the note, saying also if the wake is late or the person moved it. A reply to a wake alone goes to Quiet; a result the person needs calls for `yours`, chosen with agent section update --current --section yours during that turn, and a new question goes to `open_questions`. Archiving the conversation cancels its wakes, and a handoff moves them to the successor. Waking while the daemon is stopped needs a working user manager.",
+			"At the time Habitat starts your Pi if it has stopped and gives you a turn with the note, saying also if the wake is late or the person moved it. A reply that leaves only a pending wake goes to Quiet; a result the person needs from such a turn calls for `yours`, chosen with agent section update --current --section yours during that turn, and a new question goes to `open_questions`. A reply with no pending wake left goes to Your turn like any reply. Archiving the conversation cancels its wakes, and a handoff moves them to the successor. Waking while the daemon is stopped needs a working user manager.",
 		},
 		Lost: []string{
 			"Look at agent wake list --current. The printed key returns the stored wake; another time or note under the same key is refused (idempotency_conflict).",

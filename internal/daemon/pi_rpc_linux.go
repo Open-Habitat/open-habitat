@@ -58,14 +58,9 @@ func personalHandoffContext(home string, launchWorkspace string, multiplayer boo
 	return text + interfaceContext(home)
 }
 
-// launchContext is the Open Habitat prompt section for a launch. Only a
-// conversation launch (create, resume, held) gets the helper recipe.
-func launchContext(home, launchWorkspace string) string {
-	return launchText(home, launchWorkspace) + interfaceContext(home)
-}
-
 // launchText is the guide and the conditional parts, before the person's
-// interface part that every launch ends with.
+// interface part that every launch ends with. Only a conversation launch
+// (create, resume, held) gets the helper recipe.
 func launchText(home, launchWorkspace string) string {
 	if launchWorkspace == "" {
 		return hostContext

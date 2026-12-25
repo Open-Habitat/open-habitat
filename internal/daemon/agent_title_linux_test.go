@@ -116,7 +116,7 @@ console.log(s.getSessionFile());`
 	const title = "Sample review"
 	c, s := launch()
 	firstGen := s.rpc.processGeneration
-	if !strings.Contains(launchContext(home, workspace), "title_given") || strings.Contains(launchContext(home, ""), "title set") {
+	if !strings.Contains(personalHandoffContext(home, workspace, false), "title_given") || strings.Contains(personalHandoffContext(home, "", false), "title set") {
 		t.Fatal("title guidance reached the wrong launches")
 	}
 	set(c, heldD, title, heldA, 409, "current_context_stale", "")

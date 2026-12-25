@@ -134,10 +134,10 @@ func TestLaunchTextComposition(t *testing.T) {
 	if got := personalHandoffContext(home, workspace, true); got != withoutHandoff {
 		t.Fatal("multiplayer launch carries the personal handoff part")
 	}
-	if got := launchContext(home, workspace); got != withoutHandoff {
+	if got := personalHandoffContext(home, workspace, true); got != withoutHandoff {
 		t.Fatal("conversation launch misses or reorders a part")
 	}
-	if got := launchContext(home, ""); got != hostContext+interfacePart {
+	if got := personalHandoffContext(home, "", false); got != hostContext+interfacePart {
 		t.Fatal("auxiliary launch is not the guide and interface part")
 	}
 }
@@ -146,10 +146,10 @@ func TestLaunchContextConditions(t *testing.T) {
 	home := t.TempDir()
 	workspace := "ws_0123456789"
 	interfacePart := interfaceContext(home)
-	if got, want := launchContext(home, workspace), hostContext+helpersContext+agentTitleContext+interfacePart; got != want {
+	if got, want := personalHandoffContext(home, workspace, false), hostContext+helpersContext+agentTitleContext+interfacePart; got != want {
 		t.Fatal("default conversation launch has an unexpected part or order")
 	}
-	if got, want := launchContext(home, ""), hostContext+interfacePart; got != want {
+	if got, want := personalHandoffContext(home, "", false), hostContext+interfacePart; got != want {
 		t.Fatal("auxiliary launch must carry no helper, title or feature part")
 	}
 	if strings.Contains(personalHandoffContext(home, workspace, false), handoffContext) {
