@@ -1620,6 +1620,14 @@ restart of a person's daemon. The daemon being stopped records the cut, and
 releases up to 0.1.24 end before they have done so: an upgrade from one of
 them leaves a cut turn resting until its person writes to it.
 
+A browser sends a message or a queued message as a keepalive request so one
+already on its way reaches the daemon when the tab closes; browsers bound all
+in-flight keepalive request bodies together to 64 KiB, so a message whose
+serialized request is above 60 KiB (leaving room for a Stop request) is an
+ordinary request and can be lost if the tab closes while it is in flight. Stop
+pressed while a message is still being written waits for that write and then
+clears the queue and stops the turn.
+
 Messages people have sent and that still wait, in an agent's queue or for an
 agent that is starting, are kept over the stop and follow the continued turn in
 their order, each once, about a minute after the successor's daemon starts. The
