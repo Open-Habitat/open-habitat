@@ -77,11 +77,11 @@
   name on an ordinary failed run that has a conversation, and billing without
   the live server route read (covered by a new `scheduleModelText.test.ts`).
 - Focused checks run: web area (biome, typecheck and all Vitest files),
-  `git diff --check`, `python3 scripts/generate-ui-reference.py --check`,
-  catalog review, `schedule-fallback.spec.ts`, `scheduled-runs.spec.ts`,
-  `scheduled-wake.spec.ts` and `model-picker-one-list.spec.ts`. No Go package
-  was changed; the browser-host fixture is Go and was rebuilt by the browser
-  runner.
+  `git diff --check`, catalog review, `schedule-fallback.spec.ts`,
+  `scheduled-runs.spec.ts`, `scheduled-wake.spec.ts` and
+  `model-picker-one-list.spec.ts`; the web area and the two schedule specs
+  were rerun after the final rebase onto main. No Go package was changed; the
+  browser-host fixture is Go and was rebuilt by the browser runner.
 
 ## Limits
 
@@ -101,6 +101,11 @@
   messages and updated sources; their wording has not had a native review pass.
   The prototype round remains untouched for the conductor to remove after the
   maintainer has seen the feature.
+- After the final rebase, `python3 scripts/generate-ui-reference.py --check`
+  reports pre-existing drift from main's file-viewer commit in
+  `components--BrowserEditor.tsx.md`, `components--FileViewer.tsx.md` and
+  `index.md`. This branch's schedule references were regenerated and match;
+  the unrelated drift is left untouched.
 
 ## Decisions for later review
 
