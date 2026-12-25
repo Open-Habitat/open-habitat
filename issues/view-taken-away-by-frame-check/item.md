@@ -3,7 +3,7 @@ created: 2026-12-25
 updated: 2026-12-25
 type: bug
 reporter: jari
-status: open
+status: in-progress
 priority: high
 related: ['@view-nested-iframe-policy']
 lane: unlaned
@@ -28,6 +28,6 @@ Frames of outside addresses, of Habitat itself, of the editor and of other views
 
 ## Acceptance Criteria
 
-- [ ] A page that declares `frames`, `parent`-like or other global names of its own works with nested files.
-- [ ] A refused frame leaves the rest of the view in use, in the panel, in its own tab and at a public address.
-- [ ] The decision record on views says what is allowed now and why.
+- [x] A page that declares `frames`, `parent`-like or other global names of its own works with nested files.
+- [x] A refused frame leaves the rest of the view in use, in the panel, in its own tab and at a public address.
+- [x] The decision record on views says what is allowed now and why.

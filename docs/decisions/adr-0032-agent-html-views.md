@@ -237,3 +237,24 @@ recipients see it from the same share at once, and the owner can go back.
   the same output with one press; the address stays the same.
 - Shares made before this keep their frozen promise until their owner switches
   them. Starting to follow is a default-off experiment of the sharer.
+
+## Amendment: a refused frame does not take the view away (2026-12-25, Jari)
+
+This replaces what the first amendment says of `data:` and `blob:` documents
+and of the panel's check. Taking the whole view away for one frame was too
+strict: it also threw away the person's own work in the view, and the check
+that did it could mistake a working frame for a refused one.
+
+- **A view is never taken away because of a frame.** The refused frame's
+  place stays empty, and where Habitat shows the view a line below it says
+  that a part could not be shown. A public address opens the view alone, so
+  there only the place is empty. A view that navigates itself away is still
+  replaced by a notice where the browser lets the app see it (Chromium),
+  since nothing of it is left.
+- **`data:` and `blob:` frames are allowed.** Generated pages use them, and
+  Chromium, Firefox and WebKit confine them exactly as a `srcdoc` frame of
+  the same page. WebKit also holds a `blob:` document to that page's
+  `frame-ancestors`, so a `blob:` frame of the view's entry page, which keeps
+  that directive, stays empty there.
+- **Still refused:** outside addresses, which would let a page send out what
+  it shows, Habitat, the editor and other views.

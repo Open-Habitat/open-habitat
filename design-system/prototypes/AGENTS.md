@@ -109,11 +109,11 @@ Habitatin näkymä on sellainen.
 
 Näkymä kehystää vain omia tiedostojaan. Puhelinlevyinen esikatselu tai muu
 upotettu sivu on kierroksen oma tiedosto `<iframe src="puhelin.html">`-
-kehyksessä tai `<iframe srcdoc=…>`-kehys; kehyksellä on oma leveytensä, joten
-mediakyselyt toimivat siinä sellaisinaan. Habitatin sivu, toinen näkymä,
-ulkoinen osoite tai `data:`/`blob:`-kehys estetään, ja Habitat korvaa silloin
-koko näkymän ilmoituksella. Näkymän aloitussivua ei voi kehystää itsensä
-sisään.
+kehyksessä tai `srcdoc`- tai `data:`-kehys (`blob:`-kehys voi jäädä
+Safarissa tyhjäksi); kehyksellä on oma leveytensä, joten mediakyselyt toimivat siinä
+sellaisinaan. Habitatin sivu, toinen näkymä tai ulkoinen osoite estetään: sen
+paikka jää tyhjäksi, ja muu näkymä toimii. Näkymän aloitussivua ei voi
+kehystää itsensä sisään.
 
 `stage.js`:n seuranta katkeaa vain lukijan omasta vierityksestä (rulla,
 kosketus, näppäimet, vierityspalkki). Sisällön kutistuminen laskee myös
