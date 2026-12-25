@@ -39,47 +39,123 @@ func newFakeArchiveTaskfleet(t *testing.T, home string) *fakeArchiveTaskfleet {
 	}
 	script := `#!/bin/sh
 d="$HOME/.fake-tf"
-printf '%s\n' "$1 $2 $3" >> "$d/calls"
+printf '%s\n' "$*" >> "$d/calls"
 case "$1 $2" in
   "run list") cat "$d/list.json" ;;
   "run show") cat "$d/show-$3.json" ;;
   "run cancel")
-    id="$3"
-    behavior=$(cat "$d/cancel-$id" 2>/dev/null || echo stop)
-    case "$behavior" in
-      stop)
-        sed 's/"status":"[a-z]*"/"status":"cancelled"/' "$d/show-$id.json" > "$d/tmp" && mv "$d/tmp" "$d/show-$id.json"
-        printf '{"schema_version":1,"data":{"run_id":"%s","cancelled_nodes":["n-0001"],"nodes_already_terminal":[],"already_cancelled":false}}\n' "$id"
-        ;;
-      already_terminal)
-        printf '{"schema_version":1,"error":{"code":"run_already_terminal","message":"run is done, cannot cancel","invalid_value":"done"}}\n' >&2
-        exit 1
-        ;;
-      fail)
-        printf '{"schema_version":1,"error":{"code":"worker_stop_failed","message":"synthetic worker stop failure"}}\n' >&2
-        exit 1
-        ;;
-      cancelled_alive)
-        for f in "$d/show-$id.json" "$d/list.json"; do
-          sed 's/"status":"running"/"status":"cancelled"/g; s/"status":"pending"/"status":"cancelled"/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
-        done
-        printf '{"schema_version":1,"error":{"code":"worker_stop_failed","message":"cancellation recorded, worker stop failed"}}\n' >&2
-        exit 1
-        ;;
-      already_cancelled)
-        printf '{"schema_version":1,"data":{"run_id":"%s","cancelled_nodes":[],"nodes_already_terminal":["n-0001"],"already_cancelled":true}}\n' "$id"
-        ;;
-      still_running)
-        printf '{"schema_version":1,"data":{"run_id":"%s","cancelled_nodes":["n-0001"],"nodes_already_terminal":[],"already_cancelled":false}}\n' "$id"
-        ;;
-      *) exit 1 ;;
-    esac
+    exec python3 - "$d" "$3" "$*" <<'PY'
+import json, pathlib, sys
+d = pathlib.Path(sys.argv[1])
+root = sys.argv[2]
+args = sys.argv[3]
+behavior_file = d / ("cancel-" + root)
+behavior = behavior_file.read_text().strip() if behavior_file.exists() else "stop"
+list_path = d / "list.json"
+try:
+    listed = json.loads(list_path.read_text())
+    runs = {r["run_id"]: r for r in listed["data"]["runs"]}
+except Exception:
+    runs = {}
+root_show = d / ("show-" + root + ".json")
+if root_show.exists():
+    runs[root] = json.loads(root_show.read_text())["data"]
+
+seen = set()
+order = []
+queue = [(root, 0)]
+while queue:
+    rid, depth = queue.pop(0)
+    if rid in seen or rid not in runs:
+        continue
+    seen.add(rid)
+    order.append((rid, depth))
+    kids = []
+    for cid, r in runs.items():
+        if cid in seen:
+            continue
+        if r.get("created_by_run_id") == rid or r.get("parent_run_id") == rid:
+            kids.append(cid)
+    for cid in sorted(kids):
+        queue.append((cid, depth + 1))
+
+def save():
+    for rid, r in runs.items():
+        show = d / ("show-" + rid + ".json")
+        if show.exists():
+            show.write_text(json.dumps({"schema_version": 1, "data": r}) + "\n")
+    listed = {"schema_version": 1, "data": {"runs": list(runs.values())}}
+    if list_path.parent.exists():
+        list_path.write_text(json.dumps(listed) + "\n")
+
+complete = True
+tree = []
+for rid, depth in order:
+    r = runs[rid]
+    status = r.get("status", "running")
+    outcome, proven, reason = "stopped", True, None
+    if behavior == "stop":
+        if status in ("done", "failed", "cancelled"):
+            outcome, proven = "already_ended", True
+        else:
+            r["status"] = "cancelled"
+            status = "cancelled"
+    elif behavior == "already_terminal":
+        r["status"] = "done"
+        status = "done"
+        outcome, proven = "already_ended", True
+    elif behavior == "fail":
+        complete = False
+        outcome, proven, reason = "not_stopped", False, "worker_stop_failed: synthetic worker stop failure"
+    elif behavior == "cancelled_alive":
+        r["status"] = "cancelled"
+        status = "cancelled"
+        complete = False
+        outcome, proven, reason = "not_stopped", False, "run or worker was not proven ended"
+    elif behavior == "already_cancelled":
+        outcome, proven = "stopped", True
+    elif behavior == "still_running":
+        complete = False
+        outcome, proven, reason = "not_stopped", False, "run or worker was not proven ended"
+    elif behavior == "child_not_stopped":
+        if rid == root:
+            r["status"] = "cancelled"
+            r["supervisor"] = {"state": "dead"}
+            status = "cancelled"
+        else:
+            complete = False
+            outcome, proven, reason = "not_stopped", False, "worker_stop_failed: synthetic child still running"
+    else:
+        sys.exit(2)
+    row = {
+        "run_id": rid,
+        "title": r.get("title", rid),
+        "depth": depth,
+        "parent_run_id": r.get("parent_run_id"),
+        "created_by_run_id": r.get("created_by_run_id"),
+        "status": status,
+        "outcome": outcome,
+        "proven_ended": proven,
+    }
+    if reason is not None:
+        row["reason"] = reason
+    tree.append(row)
+if behavior != "already_terminal":
+    save()
+print(json.dumps({"schema_version": 1, "data": {"run_id": root, "dry_run": False, "complete": complete, "runs": tree}}))
+if not complete:
+    sys.exit(1)
+PY
     ;;
   "run interrupt")
     id="$3"
     behavior=$(cat "$d/interrupt-$id" 2>/dev/null || echo stop)
     case "$behavior" in
       stop)
+        if grep -q '"round_state":"waiting"' "$d/show-$id.json" 2>/dev/null && grep -q '"worker_running":false' "$d/show-$id.json" 2>/dev/null; then
+          printf '{"schema_version":1,"data":{"run_id":"%s","node_id":"n-0001","resident_name":"helper","harness":"pi","attempt":0,"outcome":"between-rounds","round":1,"worker_state":"exited","signals":[],"next":"the worker is between rounds"}}\n' "$id"
+          exit 0
+        fi
         for f in "$d/show-$id.json" "$d/list.json"; do
           sed 's/"round_state":"working"/"round_state":"waiting"/g; s/"worker_running":true/"worker_running":false/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
         done
@@ -252,7 +328,7 @@ func TestArchiveAsksForAndStopsAnOwnedWorkerByTitle(t *testing.T) {
 	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
 	code, details := archiveRefusal(t, refused.Body.String())
 	workers := archiveWorkerWires(t, details, "workers")
-	if refused.Code != 409 || code != "worker_stop_required" || len(workers) != 1 || workers[0]["title"] != "Kuvien pakkaus" || workers[0]["run_id"] != archiveWorkerRun || workers[0]["round"] != float64(0) {
+	if refused.Code != 409 || code != "worker_stop_required" || len(workers) != 1 || workers[0]["title"] != "Kuvien pakkaus" || workers[0]["run_id"] != archiveWorkerRun || workers[0]["round"] != float64(0) || workers[0]["started_workers"] != float64(0) {
 		t.Fatalf("unagreed worker archive: %d %s", refused.Code, refused.Body.String())
 	}
 	if strings.Contains(fakeCalls(tf), "run cancel") {
@@ -266,7 +342,7 @@ func TestArchiveAsksForAndStopsAnOwnedWorkerByTitle(t *testing.T) {
 	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"title":"Kuvien pakkaus"`) || !strings.Contains(agreed.Body.String(), `"stopped_workers"`) {
 		t.Fatalf("agreed worker archive: %d %s", agreed.Code, agreed.Body.String())
 	}
-	if !strings.Contains(fakeCalls(tf), "run cancel "+archiveWorkerRun) || tf.status(archiveWorkerRun) != "cancelled" {
+	if !strings.Contains(fakeCalls(tf), "run cancel "+archiveWorkerRun+" --with-children") || tf.status(archiveWorkerRun) != "cancelled" {
 		t.Fatalf("worker was not cancelled and proved: calls=%s status=%s", fakeCalls(tf), tf.status(archiveWorkerRun))
 	}
 	if h.live(c, id) {
@@ -497,6 +573,114 @@ func TestArchiveInterruptsAWorkingHelperRound(t *testing.T) {
 	}
 	if tf.status(archiveWorkerRun) != "running" {
 		t.Fatalf("helper was not kept after its round stopped: calls=%s status=%s", calls, tf.status(archiveWorkerRun))
+	}
+	if h.live(c, id) {
+		t.Fatal("archived conversation kept its Pi")
+	}
+}
+
+func TestArchiveInterruptsAHelperRoundAndStopsItsStartedWorkers(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Avustajan lapsi")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	run := archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")
+	run["resident"] = map[string]any{"name": "kuvien-pakkaus", "round_state": "working", "rounds_reported": 2, "worker_running": true}
+	child := map[string]any{
+		"run_id": archiveWorkerOther, "kind": "spinoff", "title": "Avustajan osa", "status": "running",
+		"agent_owner": "taskfleet", "source_repo": "/synthetic/project", "source_branch": "main",
+		"created_by_run_id": archiveWorkerRun, "node_transcripts": []any{},
+	}
+	tf.setRuns([]map[string]any{run, child})
+
+	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	code, details := archiveRefusal(t, refused.Body.String())
+	workers := archiveWorkerWires(t, details, "workers")
+	if refused.Code != 409 || code != "worker_stop_required" || len(workers) != 1 || workers[0]["round"] != float64(3) || workers[0]["started_workers"] != float64(1) {
+		t.Fatalf("helper with child question: %d %s", refused.Code, refused.Body.String())
+	}
+	agreed := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 3}}, false)
+	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"title":"Avustajan osa"`) {
+		t.Fatalf("helper with child archive: %d %s", agreed.Code, agreed.Body.String())
+	}
+	calls := fakeCalls(tf)
+	if !strings.Contains(calls, "run interrupt "+archiveWorkerRun) || !strings.Contains(calls, "run cancel "+archiveWorkerOther+" --with-children") {
+		t.Fatalf("helper child was not stopped after interrupt: %s", calls)
+	}
+	if tf.status(archiveWorkerRun) != "running" || tf.status(archiveWorkerOther) != "cancelled" {
+		t.Fatalf("helper kept / child stopped: helper=%s child=%s", tf.status(archiveWorkerRun), tf.status(archiveWorkerOther))
+	}
+	if h.live(c, id) {
+		t.Fatal("archived conversation kept its Pi")
+	}
+}
+
+func TestArchiveRetriesAHelperWhoseChildDidNotStop(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Avustajan lapsi kesken")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	run := archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")
+	run["resident"] = map[string]any{"name": "kuvien-pakkaus", "round_state": "working", "rounds_reported": 2, "worker_running": true}
+	child := map[string]any{
+		"run_id": archiveWorkerOther, "kind": "spinoff", "title": "Avustajan osa", "status": "running",
+		"agent_owner": "taskfleet", "source_repo": "/synthetic/project", "source_branch": "main",
+		"created_by_run_id": archiveWorkerRun, "node_transcripts": []any{},
+	}
+	tf.setRuns([]map[string]any{run, child})
+	tf.cancelAs(archiveWorkerOther, "still_running")
+
+	first := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 3}}, false)
+	code, details := archiveRefusal(t, first.Body.String())
+	remaining := archiveWorkerWires(t, details, "remaining_workers")
+	if first.Code != 409 || code != "archive_worker_stop_failed" || len(remaining) != 1 || remaining[0]["title"] != "Avustajan osa" {
+		t.Fatalf("helper child not stopped: %d %s", first.Code, first.Body.String())
+	}
+	if tf.status(archiveWorkerRun) != "running" || tf.status(archiveWorkerOther) != "running" {
+		t.Fatalf("first attempt statuses: helper=%s child=%s", tf.status(archiveWorkerRun), tf.status(archiveWorkerOther))
+	}
+	retry := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	code, details = archiveRefusal(t, retry.Body.String())
+	workers := archiveWorkerWires(t, details, "workers")
+	if retry.Code != 409 || code != "worker_stop_required" || len(workers) != 1 || workers[0]["title"] != "Kuvien pakkaus" || workers[0]["started_workers"] != float64(1) {
+		t.Fatalf("retry after helper child stop: %d %s", retry.Code, retry.Body.String())
+	}
+	round := int(workers[0]["round"].(float64))
+	tf.cancelAs(archiveWorkerOther, "stop")
+	final := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: round}}, false)
+	if final.Code != 200 || !strings.Contains(final.Body.String(), "Avustajan osa") {
+		t.Fatalf("final helper child stop: %d %s", final.Code, final.Body.String())
+	}
+	if tf.status(archiveWorkerRun) != "running" || tf.status(archiveWorkerOther) != "cancelled" {
+		t.Fatalf("final statuses: helper=%s child=%s", tf.status(archiveWorkerRun), tf.status(archiveWorkerOther))
+	}
+	if h.live(c, id) {
+		t.Fatal("final helper child archive kept Pi")
+	}
+}
+
+func TestArchiveLeavesAnIdleHelperBelowAFinishedWorkerAlone(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Valmis juuri")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	root := archiveWorkerRunJSON(id, "Kuvien pakkaus", "done")
+	helper := map[string]any{
+		"run_id": archiveWorkerOther, "kind": "spinoff", "title": "Avustaja", "status": "running",
+		"agent_owner": "taskfleet", "source_repo": "/synthetic/project", "source_branch": "main",
+		"created_by_run_id": archiveWorkerRun, "node_transcripts": []any{},
+		"resident": map[string]any{"name": "avustaja", "round_state": "waiting", "rounds_reported": 1, "worker_running": false},
+	}
+	tf.setRuns([]map[string]any{root, helper})
+	w := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	if w.Code != 200 || strings.Contains(w.Body.String(), "stopped_workers") || strings.Contains(tf.calls(), "run cancel") || strings.Contains(tf.calls(), "run interrupt") {
+		t.Fatalf("idle helper below finished worker: %d %s calls=%s", w.Code, w.Body.String(), tf.calls())
+	}
+	if tf.status(archiveWorkerOther) != "running" {
+		t.Fatalf("idle helper changed status: %s", tf.status(archiveWorkerOther))
 	}
 	if h.live(c, id) {
 		t.Fatal("archived conversation kept its Pi")
@@ -773,7 +957,7 @@ func TestArchiveRefusesUnreadableWorkerStateWithSkipWayPast(t *testing.T) {
 	}
 }
 
-func TestArchiveRefusesADriverWhoseChildrenCancelWouldLeave(t *testing.T) {
+func TestArchiveCancelsAWorkerTogetherWithItsChildren(t *testing.T) {
 	h := newHeldHarness(t)
 	c, stop := h.daemon()
 	defer stop()
@@ -786,17 +970,114 @@ func TestArchiveRefusesADriverWhoseChildrenCancelWouldLeave(t *testing.T) {
 		"created_by_run_id": archiveWorkerRun, "node_transcripts": []any{},
 	}
 	tf.setRuns([]map[string]any{driver, child})
-	w := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
-	code, details := archiveRefusal(t, w.Body.String())
+
+	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	code, details := archiveRefusal(t, refused.Body.String())
 	workers := archiveWorkerWires(t, details, "workers")
-	if w.Code != 409 || code != "archive_worker_children" || len(workers) != 1 || workers[0]["title"] != "Kuvien pakkaus" {
-		t.Fatalf("driver refusal: %d %s", w.Code, w.Body.String())
+	if refused.Code != 409 || code != "worker_stop_required" || len(workers) != 1 || workers[0]["title"] != "Kuvien pakkaus" || workers[0]["started_workers"] != float64(1) {
+		t.Fatalf("driver question: %d %s", refused.Code, refused.Body.String())
 	}
 	if strings.Contains(tf.calls(), "run cancel") {
-		t.Fatalf("driver was cancelled despite children: %s", tf.calls())
+		t.Fatalf("refused archive cancelled the worker: %s", tf.calls())
 	}
 	if !h.live(c, id) {
-		t.Fatal("driver refusal stopped Pi")
+		t.Fatal("refused archive stopped Pi")
+	}
+
+	agreed := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
+	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"stopped_workers"`) || !strings.Contains(agreed.Body.String(), "Osa 1") {
+		t.Fatalf("agreed tree archive: %d %s", agreed.Code, agreed.Body.String())
+	}
+	calls := fakeCalls(tf)
+	if !strings.Contains(calls, "run cancel "+archiveWorkerRun+" --with-children") || tf.status(archiveWorkerRun) != "cancelled" || tf.status(archiveWorkerOther) != "cancelled" {
+		t.Fatalf("tree was not cancelled through its root: calls=%s root=%s child=%s", calls, tf.status(archiveWorkerRun), tf.status(archiveWorkerOther))
+	}
+	if h.live(c, id) {
+		t.Fatal("archived conversation kept its Pi")
+	}
+}
+
+func TestArchiveNamesTheChildThatDidNotStop(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Fan-out kesken")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	driver := archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")
+	child := map[string]any{
+		"run_id": archiveWorkerOther, "kind": "spinoff", "title": "Osa 1", "status": "running",
+		"agent_owner": "taskfleet", "source_repo": "/synthetic/project", "source_branch": "main",
+		"created_by_run_id": archiveWorkerRun, "node_transcripts": []any{},
+	}
+	tf.setRuns([]map[string]any{driver, child})
+	tf.cancelAs(archiveWorkerRun, "child_not_stopped")
+	w := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
+	code, details := archiveRefusal(t, w.Body.String())
+	remaining := archiveWorkerWires(t, details, "remaining_workers")
+	if w.Code != 409 || code != "archive_worker_stop_failed" || len(remaining) != 1 || remaining[0]["title"] != "Osa 1" || remaining[0]["run_id"] != archiveWorkerOther {
+		t.Fatalf("child not stopped: %d %s", w.Code, w.Body.String())
+	}
+	if !h.live(c, id) {
+		t.Fatal("failed tree stop stopped Pi")
+	}
+	// The root is now stopped with a dead supervisor, but its live child is
+	// still running. A retry must not archive silently past it.
+	retry := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
+	code, details = archiveRefusal(t, retry.Body.String())
+	remaining = archiveWorkerWires(t, details, "remaining_workers")
+	if retry.Code != 409 || code != "archive_worker_stop_failed" || len(remaining) != 1 || remaining[0]["title"] != "Osa 1" {
+		t.Fatalf("retry after partial tree stop: %d %s", retry.Code, retry.Body.String())
+	}
+	if !h.live(c, id) {
+		t.Fatal("retry refusal stopped Pi")
+	}
+	tf.cancelAs(archiveWorkerRun, "stop")
+	final := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
+	if final.Code != 200 || !strings.Contains(final.Body.String(), "Osa 1") || tf.status(archiveWorkerRun) != "cancelled" || tf.status(archiveWorkerOther) != "cancelled" {
+		t.Fatalf("final tree stop: %d %s root=%s child=%s", final.Code, final.Body.String(), tf.status(archiveWorkerRun), tf.status(archiveWorkerOther))
+	}
+	if h.live(c, id) {
+		t.Fatal("final tree archive kept Pi")
+	}
+}
+
+func TestArchiveListsAnOwnedChildOnceAndStopsItThroughItsParent(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Omistettu puu")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	root := archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")
+	child := map[string]any{
+		"run_id": archiveWorkerOther, "kind": "spinoff", "title": "Osa 1", "status": "running",
+		"agent_owner": "taskfleet", "source_repo": "/synthetic/project", "source_branch": "main",
+		"created_by_session": map[string]string{"harness": "pi", "session_id": id},
+		"parent_run_id":      archiveWorkerRun, "node_transcripts": []any{},
+	}
+	tf.setRuns([]map[string]any{root, child})
+	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	code, details := archiveRefusal(t, refused.Body.String())
+	workers := archiveWorkerWires(t, details, "workers")
+	if refused.Code != 409 || code != "worker_stop_required" || len(workers) != 2 {
+		t.Fatalf("owned tree question: %d %s", refused.Code, refused.Body.String())
+	}
+	counts := map[string]float64{}
+	for _, w := range workers {
+		counts[w["run_id"].(string)] = w["started_workers"].(float64)
+	}
+	if counts[archiveWorkerRun] != 1 || counts[archiveWorkerOther] != 0 {
+		t.Fatalf("started counts: %v", counts)
+	}
+	agreed := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}, {RunID: archiveWorkerOther, Round: 0}}, false)
+	if agreed.Code != 200 || strings.Count(agreed.Body.String(), `"title":"Osa 1"`) != 1 {
+		t.Fatalf("owned tree archive: %d %s", agreed.Code, agreed.Body.String())
+	}
+	calls := fakeCalls(tf)
+	if strings.Count(calls, "run cancel "+archiveWorkerRun+" --with-children") != 1 || strings.Contains(calls, "run cancel "+archiveWorkerOther) {
+		t.Fatalf("owned child was cancelled twice: %s", calls)
+	}
+	if tf.status(archiveWorkerRun) != "cancelled" || tf.status(archiveWorkerOther) != "cancelled" {
+		t.Fatalf("owned tree statuses: root=%s child=%s", tf.status(archiveWorkerRun), tf.status(archiveWorkerOther))
 	}
 }
 

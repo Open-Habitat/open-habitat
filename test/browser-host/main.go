@@ -2101,7 +2101,7 @@ esac
 				// ask=open|escalated gives the running worker an open
 				// question to its parent (taskfleet node ask).
 				q := r.URL.Query()
-				if e := writeFakeTaskfleet(filepath.Join(tmp, "alice"), q.Get("parent"), q.Get("workspace"), q.Get("status"), q.Get("ask"), q.Get("resident"), q.Get("rounds")); e != nil {
+				if e := writeFakeTaskfleet(filepath.Join(tmp, "alice"), q.Get("parent"), q.Get("workspace"), q.Get("status"), q.Get("ask"), q.Get("resident"), q.Get("rounds"), q.Get("children")); e != nil {
 					http.Error(w, "fixture failed", 400)
 					return
 				}
@@ -2537,6 +2537,7 @@ func seedBrowserHistory(path, cwd string, count int) error {
 }
 
 const fakeTaskfleetRunID = "01m53wnktnxb4w2xgdd79a66de"
+const fakeTaskfleetChildID = "01m53wnktnxb4w2xgdd79a66df"
 
 const fakeTaskfleet = `#!/bin/sh
 dir="$TASKFLEET_HOME"
@@ -2552,7 +2553,22 @@ case "$1 $2" in
        sed 's/"status":"running"/"status":"cancelled"/g; s/"status":"pending"/"status":"cancelled"/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
      fi
    done
-   printf '{"schema_version":1,"data":{"run_id":"%s","cancelled_nodes":["n-0001"],"nodes_already_terminal":[],"already_cancelled":false}}\n' "$id"
+   if [ -f "$dir/fixture-child-id" ]; then
+     cid=$(cat "$dir/fixture-child-id")
+     for f in "$dir/runs/$cid/manifest.json"; do
+       if [ -f "$f" ]; then
+         sed 's/"status":"running"/"status":"cancelled"/g; s/"status":"pending"/"status":"cancelled"/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+       fi
+     done
+   fi
+   case " $* " in
+     *" --with-children "*)
+       sed 's/"status":"running"/"status":"cancelled"/g; s/"status":"pending"/"status":"cancelled"/g' "$dir/fixture-cancel-tree.json"
+       ;;
+     *)
+       printf '{"schema_version":1,"data":{"run_id":"%s","cancelled_nodes":["n-0001"],"nodes_already_terminal":[],"already_cancelled":false,"live_children":[]}}\n' "$id"
+       ;;
+   esac
    ;;
  "run interrupt")
    id="$3"
@@ -2569,6 +2585,9 @@ esac
 `
 
 func writeFakeTaskfleet(home, parent, workspace, status string, extra ...string) error {
+	for len(extra) < 4 {
+		extra = append(extra, "")
+	}
 	root := filepath.Join(home, ".taskfleet")
 	if status == "none" {
 		for _, name := range []string{"fixture-list.json", "fixture-show.json"} {
@@ -2596,15 +2615,9 @@ func writeFakeTaskfleet(home, parent, workspace, status string, extra ...string)
 		"supervisor":         map[string]string{"state": "running"}, "node_transcripts": []any{},
 		"preserved_work": []any{}, "report": map[string]string{"summary": "Synteettinen spinoff."},
 	}
-	ask, resident, rounds := "", "", ""
-	if len(extra) > 0 {
-		ask = extra[0]
-	}
-	if len(extra) > 1 {
-		resident = extra[1]
-	}
-	if len(extra) > 2 {
-		rounds = extra[2]
+	ask, resident, rounds, children := extra[0], extra[1], extra[2], extra[3]
+	if children != "" && children != "1" {
+		return fmt.Errorf("invalid taskfleet children fixture")
 	}
 	if ask != "" {
 		if status != "running" || ask != "open" && ask != "escalated" {
@@ -2630,16 +2643,57 @@ func writeFakeTaskfleet(home, parent, workspace, status string, extra ...string)
 		// written when it ended.
 		run["manifest"] = map[string]string{"updated_at": time.Now().UTC().Format(time.RFC3339Nano)}
 	}
+	runs := []any{run}
+	treeRuns := []any{map[string]any{
+		"run_id": fakeTaskfleetRunID, "title": "ui-test-ok", "depth": 0,
+		"parent_run_id": nil, "created_by_run_id": nil, "status": "running",
+		"outcome": "stopped", "proven_ended": true,
+	}}
+	if children == "1" {
+		child := map[string]any{
+			"run_id": fakeTaskfleetChildID, "kind": "spinoff", "title": "ui-test-child", "status": "running",
+			"lifecycle": "headless", "agent_owner": "taskfleet", "source_branch": "main",
+			"source_repo": filepath.Join(home, "src", workspace), "created_at": "2026-10-16T16:05:37.321422491Z",
+			"created_by_session": map[string]string{"harness": "pi", "session_id": parent},
+			"parent_run_id":      fakeTaskfleetRunID,
+			"supervisor":         map[string]string{"state": "running"}, "node_transcripts": []any{},
+			"preserved_work": []any{}, "report": map[string]string{"summary": "Synteettinen lapsityöläinen."},
+		}
+		runs = append(runs, child)
+		treeRuns = append(treeRuns, map[string]any{
+			"run_id": fakeTaskfleetChildID, "title": "ui-test-child", "depth": 1,
+			"parent_run_id": fakeTaskfleetRunID, "created_by_run_id": nil,
+			"status": "running", "outcome": "stopped", "proven_ended": true,
+		})
+	}
 	dir := filepath.Join(root, "runs", fakeTaskfleetRunID)
 	if e := os.MkdirAll(dir, 0700); e != nil {
 		return e
 	}
-	for name, value := range map[string]any{
-		"fixture-list.json":                             map[string]any{"schema_version": 1, "data": map[string]any{"runs": []any{run}}},
+	files := map[string]any{
+		"fixture-list.json":                             map[string]any{"schema_version": 1, "data": map[string]any{"runs": runs}},
 		"fixture-show.json":                             map[string]any{"schema_version": 1, "data": run},
+		"fixture-cancel-tree.json":                      map[string]any{"schema_version": 1, "data": map[string]any{"run_id": fakeTaskfleetRunID, "dry_run": false, "complete": true, "runs": treeRuns}},
 		"runs/" + fakeTaskfleetRunID + "/manifest.json": run,
-	} {
-		b, _ := json.Marshal(value)
+	}
+	if children == "1" {
+		childDir := filepath.Join(root, "runs", fakeTaskfleetChildID)
+		if e := os.MkdirAll(childDir, 0700); e != nil {
+			return e
+		}
+		files["fixture-child-id"] = fakeTaskfleetChildID
+		files["runs/"+fakeTaskfleetChildID+"/show.json"] = map[string]any{"schema_version": 1, "data": runs[1]}
+		files["runs/"+fakeTaskfleetChildID+"/manifest.json"] = runs[1]
+	} else if e := os.Remove(filepath.Join(root, "fixture-child-id")); e != nil && !os.IsNotExist(e) {
+		return e
+	}
+	for name, value := range files {
+		var b []byte
+		if text, ok := value.(string); ok {
+			b = []byte(text)
+		} else {
+			b, _ = json.Marshal(value)
+		}
 		if e := os.WriteFile(filepath.Join(root, name), b, 0600); e != nil {
 			return e
 		}

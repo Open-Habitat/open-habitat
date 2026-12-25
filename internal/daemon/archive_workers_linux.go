@@ -22,13 +22,17 @@ type archiveWorkerStop struct {
 // internal: a named helper's working round stops with `run interrupt` rather
 // than `run cancel`, which would end the helper.
 type archiveWorkerWire struct {
-	RunID     string `json:"run_id"`
-	Title     string `json:"title"`
-	Round     int    `json:"round"`
-	interrupt bool
+	RunID          string `json:"run_id"`
+	Title          string `json:"title"`
+	Round          int    `json:"round"`
+	StartedWorkers int    `json:"started_workers"`
+	interrupt      bool
+	covered        bool
+	children       []archiveWorkerWire
 }
 
 const maxArchiveWorkerRound = 100000
+const maxArchiveWorkerStarted = 100000
 
 // Tests can shorten the waits for a worker's cancellation or interrupted
 // helper round to settle.
@@ -74,10 +78,10 @@ func cleanWorkerTitle(title, fallback string) string {
 // Ordinary workers have no rounds, so their identity is their run alone.
 func archiveWorkerRound(r nativeSpinoff) int {
 	v := r.resident()
-	// A cancelled helper whose supervisor still lives is retried with
-	// `run cancel`; it is not a round this archive interrupts, so the browser
-	// must not say the helper stayed.
-	if v == nil || r.Status == "cancelled" {
+	// A cancelled or ended helper whose supervisor still lives is handled as
+	// an ordinary worker, not a round this archive interrupts, so the browser
+	// must not present it as a working round that stays.
+	if v == nil || !archiveWorkerInterrupts(r) {
 		return 0
 	}
 	round := v.RoundsReported
@@ -93,12 +97,18 @@ func archiveWorkerRound(r nativeSpinoff) int {
 	return round
 }
 
-func archiveWorkerWireOf(r nativeSpinoff) archiveWorkerWire {
+func archiveWorkerWireOf(r nativeSpinoff, started int) archiveWorkerWire {
 	name := ""
 	if v := r.resident(); v != nil {
 		name = v.Name
 	}
-	return archiveWorkerWire{RunID: r.ID, Title: cleanWorkerTitle(r.Title, name), Round: archiveWorkerRound(r), interrupt: archiveWorkerInterrupts(r)}
+	if started < 0 {
+		started = 0
+	}
+	if started > maxArchiveWorkerStarted {
+		started = maxArchiveWorkerStarted
+	}
+	return archiveWorkerWire{RunID: r.ID, Title: cleanWorkerTitle(r.Title, name), Round: archiveWorkerRound(r), StartedWorkers: started, interrupt: archiveWorkerInterrupts(r)}
 }
 
 // archiveWorkerBetweenRounds is a named helper waiting between rounds with
@@ -124,7 +134,20 @@ func archiveWorkerInterrupts(r nativeSpinoff) bool {
 	return false
 }
 
-// archiveWorkerUnfinished is any live Taskfleet run: working, waiting at its
+// archiveWorkerAlive is a worker process that cancellation can still stop:
+// pending, running or blocked, or a cancelled run whose supervisor still
+// lives after a failed stop. Handed-over work has no process and Taskfleet
+// already sees it as ended.
+func archiveWorkerAlive(r nativeSpinoff) bool {
+	switch r.Status {
+	case "pending", "running", "blocked":
+		return true
+	case "cancelled":
+		return r.Supervisor.State == "alive"
+	}
+	return false
+}
+
 // archiveWorkerUnfinished is any live Taskfleet run: working, waiting at its
 // prompt, or asking its parent. A named helper waiting between rounds with
 // nothing running is left alone. A handed-over worker with no successor is
@@ -135,27 +158,67 @@ func archiveWorkerUnfinished(r nativeSpinoff) bool {
 	if r.Landed || archiveWorkerBetweenRounds(r) {
 		return false
 	}
-	switch r.Status {
-	case "pending", "running", "blocked":
+	if archiveWorkerAlive(r) {
 		return true
-	case "handed-over":
-		return r.SuccessorRunID == ""
-	// Taskfleet records a cancel before stopping the worker. A failed stop
-	// leaves the run cancelled while its supervisor still lives; retrying the
-	// cancel must converge and prove it before an archive may pass over it.
-	case "cancelled":
-		return r.Supervisor.State == "alive"
 	}
-	return false
+	return r.Status == "handed-over" && r.SuccessorRunID == ""
 }
 
-// archiveWorkersRead is the conversation's unfinished workers and any among
-// them that started other live runs. known=false means Taskfleet or its
-// ownership record could not be read, never that there are no workers.
+// archiveWorkersRead is the conversation's unfinished workers. known=false
+// means Taskfleet or its ownership record could not be read, never that there
+// are no workers.
 type archiveWorkersRead struct {
-	live    []archiveWorkerWire
-	drivers []archiveWorkerWire
-	known   bool
+	live  []archiveWorkerWire
+	known bool
+}
+
+func archiveWorkerLinked(r nativeSpinoff, parent string) bool {
+	return r.CreatorRun != nil && *r.CreatorRun == parent || r.ParentRun != nil && *r.ParentRun == parent
+}
+
+// archiveWorkerDescendants returns every run below id at any depth, following
+// both recorded creator and parent links once each.
+func archiveWorkerDescendants(runs []nativeSpinoff, id string) []nativeSpinoff {
+	seen := map[string]bool{id: true}
+	queue := []string{id}
+	var out []nativeSpinoff
+	for len(queue) > 0 {
+		parent := queue[0]
+		queue = queue[1:]
+		for _, r := range runs {
+			if seen[r.ID] || !archiveWorkerLinked(r, parent) {
+				continue
+			}
+			seen[r.ID] = true
+			out = append(out, r)
+			queue = append(queue, r.ID)
+		}
+	}
+	return out
+}
+
+// archiveWorkerStarted counts the live workers below a worker at any depth:
+// those are what `run cancel --with-children` stops with it.
+func archiveWorkerStarted(runs []nativeSpinoff, id string) int {
+	started := 0
+	for _, r := range archiveWorkerDescendants(runs, id) {
+		if archiveWorkerAlive(r) {
+			started++
+		}
+	}
+	return started
+}
+
+// archiveWorkerRunsBelow says whether a worker has any live descendant that
+// is not a named helper waiting between rounds. Those descend
+// `run cancel --with-children` stops; an idle helper stays untouched.
+func archiveWorkerRunsBelow(runs []nativeSpinoff, id string) bool {
+	for _, r := range archiveWorkerDescendants(runs, id) {
+		if archiveWorkerAlive(r) && !archiveWorkerBetweenRounds(r) {
+			return true
+		}
+	}
+	return false
 }
 
 // readArchiveWorkers reads the conversation's unfinished workers without a
@@ -194,7 +257,13 @@ func (c *ConversationController) readArchiveWorkers(ctx context.Context, id stri
 	parent := nativeSession{id: id, state: "readable"}
 	liveSet := map[string]bool{}
 	for _, r := range runs {
-		if belongsSpinoff(r, parent) && archiveWorkerUnfinished(r) {
+		if !belongsSpinoff(r, parent) {
+			continue
+		}
+		// A finished or interrupted worker may still have live descendants
+		// after a partial tree stop; keep asking about it until they are
+		// stopped too. An idle helper below it is left untouched.
+		if archiveWorkerUnfinished(r) || archiveWorkerRunsBelow(runs, r.ID) {
 			liveSet[r.ID] = true
 		}
 	}
@@ -202,29 +271,75 @@ func (c *ConversationController) readArchiveWorkers(ctx context.Context, id stri
 		return archiveWorkersRead{known: true}
 	}
 	live := make([]archiveWorkerWire, 0, len(liveSet))
+	byID := map[string]archiveWorkerWire{}
 	for _, r := range runs {
 		if liveSet[r.ID] {
-			live = append(live, archiveWorkerWireOf(r))
+			w := archiveWorkerWireOf(r, archiveWorkerStarted(runs, r.ID))
+			live = append(live, w)
+			byID[w.RunID] = w
 		}
 	}
-	driverSet := map[string]bool{}
-	for _, r := range runs {
-		if !archiveWorkerUnfinished(r) {
+	for i := range live {
+		if !live[i].interrupt {
 			continue
 		}
-		for _, parentRun := range []*string{r.CreatorRun, r.ParentRun} {
-			if parentRun != nil && liveSet[*parentRun] {
-				driverSet[*parentRun] = true
+		for _, r := range runs {
+			if liveSet[r.ID] || !archiveWorkerLinked(r, live[i].RunID) {
+				continue
+			}
+			if archiveWorkerAlive(r) || archiveWorkerStarted(runs, r.ID) > 0 {
+				live[i].children = append(live[i].children, archiveWorkerWireOf(r, archiveWorkerStarted(runs, r.ID)))
 			}
 		}
 	}
-	var drivers []archiveWorkerWire
-	for _, w := range live {
-		if driverSet[w.RunID] {
-			drivers = append(drivers, w)
+	// An ordinary worker whose ordinary ancestor is also live is already in
+	// that ancestor's cancellation tree. Keep it named once in the question,
+	// but do not cancel it a second time on its own.
+	for i := range live {
+		w := &live[i]
+		if w.interrupt {
+			continue
+		}
+		for _, ancestor := range archiveWorkerAncestors(runs, w.RunID) {
+			if a, ok := byID[ancestor]; ok && !a.interrupt {
+				w.covered = true
+				break
+			}
 		}
 	}
-	return archiveWorkersRead{live: live, drivers: drivers, known: true}
+	return archiveWorkersRead{live: live, known: true}
+}
+
+// archiveWorkerAncestors names the runs above id through recorded creator or
+// parent links.
+func archiveWorkerAncestors(runs []nativeSpinoff, id string) []string {
+	parents := map[string][]string{}
+	known := map[string]bool{}
+	for _, r := range runs {
+		known[r.ID] = true
+		if r.CreatorRun != nil && *r.CreatorRun != "" {
+			parents[r.ID] = append(parents[r.ID], *r.CreatorRun)
+		}
+		if r.ParentRun != nil && *r.ParentRun != "" && (r.CreatorRun == nil || *r.ParentRun != *r.CreatorRun) {
+			parents[r.ID] = append(parents[r.ID], *r.ParentRun)
+		}
+	}
+	seen := map[string]bool{id: true}
+	queue := []string{id}
+	var ancestors []string
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		for _, parent := range parents[cur] {
+			if seen[parent] || !known[parent] {
+				continue
+			}
+			seen[parent] = true
+			ancestors = append(ancestors, parent)
+			queue = append(queue, parent)
+		}
+	}
+	return ancestors
 }
 
 func archiveWorkersNeedAgreement(live []archiveWorkerWire, agreed []archiveWorkerStop) bool {
@@ -241,20 +356,136 @@ func archiveWorkersNeedAgreement(live []archiveWorkerWire, agreed []archiveWorke
 	return false
 }
 
-type archiveWorkerCancelReply struct {
+type archiveWorkerTreeRun struct {
+	RunID          string  `json:"run_id"`
+	Title          string  `json:"title"`
+	Depth          int     `json:"depth"`
+	ParentRunID    *string `json:"parent_run_id"`
+	CreatedByRunID *string `json:"created_by_run_id"`
+	Status         string  `json:"status"`
+	Outcome        string  `json:"outcome"`
+	ProvenEnded    bool    `json:"proven_ended"`
+	Reason         *string `json:"reason"`
+}
+
+type archiveWorkerTreeReply struct {
 	Schema int `json:"schema_version"`
 	Data   *struct {
-		RunID                 string   `json:"run_id"`
-		CancelledNodes        []string `json:"cancelled_nodes"`
-		AlreadyCancelled      bool     `json:"already_cancelled"`
-		Cancelled             *bool    `json:"cancelled"`
-		CancellationRequested *bool    `json:"cancellation_requested"`
+		RunID    string                 `json:"run_id"`
+		DryRun   bool                   `json:"dry_run"`
+		Complete bool                   `json:"complete"`
+		Runs     []archiveWorkerTreeRun `json:"runs"`
 	} `json:"data"`
 	Error *struct {
 		Code         string `json:"code"`
 		Message      string `json:"message"`
 		InvalidValue string `json:"invalid_value"`
 	} `json:"error"`
+}
+
+func archiveWorkerTreeStarted(runs []archiveWorkerTreeRun, id string) int {
+	children := map[string][]string{}
+	for _, r := range runs {
+		for _, p := range []*string{r.CreatedByRunID, r.ParentRunID} {
+			if p != nil && *p != "" {
+				children[*p] = append(children[*p], r.RunID)
+			}
+		}
+	}
+	seen := map[string]bool{id: true}
+	queue := []string{id}
+	started := 0
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		for _, child := range children[cur] {
+			if seen[child] {
+				continue
+			}
+			seen[child] = true
+			queue = append(queue, child)
+			for _, r := range runs {
+				if r.RunID == child && r.Outcome != "already_ended" {
+					started++
+					break
+				}
+			}
+		}
+	}
+	if started > maxArchiveWorkerStarted {
+		return maxArchiveWorkerStarted
+	}
+	return started
+}
+
+func archiveWorkerTreeWire(run archiveWorkerTreeRun, runs []archiveWorkerTreeRun, requested archiveWorkerWire) archiveWorkerWire {
+	if run.RunID == requested.RunID {
+		return requested
+	}
+	title := run.Title
+	if title == "" {
+		title = run.RunID
+	}
+	return archiveWorkerWire{
+		RunID:          run.RunID,
+		Title:          cleanWorkerTitle(title, run.RunID),
+		StartedWorkers: archiveWorkerTreeStarted(runs, run.RunID),
+	}
+}
+
+// cancelArchiveWorker cancels one agreed ordinary worker together with every
+// live worker below it, and reads the tree reply as the proof: each run it
+// names must be proven ended. Runs that did not stop are returned as
+// remaining so the archive refusal names those still running.
+func cancelArchiveWorker(ctx context.Context, home string, w archiveWorkerWire) (stopped, remaining []archiveWorkerWire) {
+	cctx, cancel := context.WithTimeout(ctx, archiveWorkerCancelTimeout)
+	defer cancel()
+	var reply archiveWorkerTreeReply
+	_, decoded := taskfleetRunJSON(cctx, home, []string{"run", "cancel", w.RunID, "--with-children", "--json"}, &reply)
+	if !decoded || reply.Schema != 1 {
+		return nil, []archiveWorkerWire{w}
+	}
+	if reply.Error != nil {
+		switch reply.Error.Code {
+		case "run_not_found":
+			return nil, nil
+		default:
+			return nil, []archiveWorkerWire{w}
+		}
+	}
+	if reply.Data == nil || reply.Data.RunID != w.RunID || reply.Data.DryRun || len(reply.Data.Runs) == 0 {
+		return nil, []archiveWorkerWire{w}
+	}
+	rootFound := false
+	for _, run := range reply.Data.Runs {
+		if !taskfleetIDPattern.MatchString(run.RunID) {
+			return nil, []archiveWorkerWire{w}
+		}
+		if run.RunID == w.RunID {
+			rootFound = true
+		}
+		switch run.Outcome {
+		case "stopped":
+			if run.ProvenEnded {
+				stopped = append(stopped, archiveWorkerTreeWire(run, reply.Data.Runs, w))
+			} else {
+				remaining = append(remaining, archiveWorkerTreeWire(run, reply.Data.Runs, w))
+			}
+		case "already_ended":
+			// Already finished before or during the walk; nothing to report.
+		case "not_stopped":
+			remaining = append(remaining, archiveWorkerTreeWire(run, reply.Data.Runs, w))
+		default:
+			return nil, []archiveWorkerWire{w}
+		}
+	}
+	if !rootFound {
+		return nil, []archiveWorkerWire{w}
+	}
+	if !reply.Data.Complete && len(remaining) == 0 {
+		remaining = []archiveWorkerWire{w}
+	}
+	return stopped, remaining
 }
 
 type archiveWorkerInterruptReply struct {
@@ -302,57 +533,6 @@ func archiveWorkerShowState(ctx context.Context, home, runID string) (status str
 func archiveWorkerShowStatus(ctx context.Context, home, runID string) (status, code string, ok bool) {
 	status, _, code, ok = archiveWorkerShowState(ctx, home, runID)
 	return status, code, ok
-}
-
-// cancelArchiveWorker cancels one agreed worker and proves it settled. A worker
-// that finished or disappeared while the question was open is finished, not a
-// failed stop; a handed-over worker without a successor has no process to stop
-// and Taskfleet refuses its cancel as terminal, which leaves it finished too.
-// A cancellation that did not settle leaves it for the caller's refusal.
-func cancelArchiveWorker(ctx context.Context, home string, w archiveWorkerWire) string {
-	cctx, cancel := context.WithTimeout(ctx, archiveWorkerCancelTimeout)
-	defer cancel()
-	var reply archiveWorkerCancelReply
-	ran, decoded := taskfleetRunJSON(cctx, home, []string{"run", "cancel", w.RunID, "--json"}, &reply)
-	if !ran {
-		if decoded && reply.Schema == 1 && reply.Error != nil && (reply.Error.Code == "run_already_terminal" || reply.Error.Code == "run_not_found") {
-			return "finished"
-		}
-		return "failed"
-	}
-	if !decoded || reply.Schema != 1 || reply.Data == nil {
-		return "failed"
-	}
-	if reply.Data.AlreadyCancelled {
-		// A repeat cancel converges a cancellation recorded before a failed
-		// stop; Taskfleet has now confirmed the worker's shutdown.
-		return "stopped"
-	}
-	// A structured cancellation may be recorded before the worker's verified
-	// shutdown; poll the settled state inside the same deadline.
-	for {
-		status, code, ok := archiveWorkerShowStatus(cctx, home, w.RunID)
-		if !ok {
-			if code == "run_not_found" {
-				return "stopped"
-			}
-		} else {
-			switch status {
-			case "cancelled":
-				return "stopped"
-			case "done", "failed":
-				return "finished"
-			}
-		}
-		if cctx.Err() != nil {
-			return "failed"
-		}
-		select {
-		case <-cctx.Done():
-			return "failed"
-		case <-time.After(50 * time.Millisecond):
-		}
-	}
 }
 
 // interruptArchiveWorker interrupts one agreed named helper's round and
@@ -429,9 +609,10 @@ func interruptArchiveWorker(ctx context.Context, home string, w archiveWorkerWir
 }
 
 // stopArchiveWorkers stops the live workers the request agreed to: it cancels
-// ordinary workers and interrupts a named helper's working round. It reports
-// what stopped and what could not be proven stopped. Workers that finished
-// meanwhile are omitted from both lists.
+// ordinary workers with their children and interrupts a named helper's
+// working round. It reports what stopped and what could not be proven
+// stopped. Workers that finished meanwhile are omitted from both lists; a
+// worker is named at most once even when a tree reply repeats it.
 func stopArchiveWorkers(ctx context.Context, home string, live []archiveWorkerWire) (stopped, remaining []archiveWorkerWire) {
 	stopped = []archiveWorkerWire{}
 	remaining = []archiveWorkerWire{}
@@ -444,31 +625,67 @@ func stopArchiveWorkers(ctx context.Context, home string, live []archiveWorkerWi
 	}
 	batch, cancel := context.WithTimeout(ctx, batchTimeout)
 	defer cancel()
-	outcomes := make([]string, len(live))
+	type outcome struct {
+		stopped, remaining []archiveWorkerWire
+	}
+	tasks := make([]archiveWorkerWire, 0, len(live))
+	for _, w := range live {
+		if w.covered && !w.interrupt {
+			continue
+		}
+		tasks = append(tasks, w)
+	}
+	outcomes := make([]outcome, len(tasks))
 	slots := make(chan struct{}, 8)
 	var wg sync.WaitGroup
-	for i, w := range live {
+	for i, w := range tasks {
 		wg.Add(1)
 		go func(i int, w archiveWorkerWire) {
 			defer wg.Done()
 			slots <- struct{}{}
 			defer func() { <-slots }()
 			if w.interrupt {
-				outcomes[i] = interruptArchiveWorker(batch, home, w)
+				switch interruptArchiveWorker(batch, home, w) {
+				case "stopped":
+					outcomes[i].stopped = []archiveWorkerWire{w}
+				case "finished":
+				default:
+					outcomes[i].remaining = append([]archiveWorkerWire{w}, w.children...)
+					return
+				}
+				// The question names the workers this helper started too;
+				// interrupting its round keeps the helper but stops them.
+				for _, child := range w.children {
+					stopped, remaining := cancelArchiveWorker(batch, home, child)
+					outcomes[i].stopped = append(outcomes[i].stopped, stopped...)
+					outcomes[i].remaining = append(outcomes[i].remaining, remaining...)
+				}
 			} else {
-				outcomes[i] = cancelArchiveWorker(batch, home, w)
+				outcomes[i].stopped, outcomes[i].remaining = cancelArchiveWorker(batch, home, w)
 			}
 		}(i, w)
 	}
 	wg.Wait()
-	for i, outcome := range outcomes {
-		switch outcome {
-		case "stopped":
-			stopped = append(stopped, live[i])
-		case "finished":
-		default:
-			remaining = append(remaining, live[i])
+	seenStopped := map[string]bool{}
+	seenRemaining := map[string]bool{}
+	var remain []archiveWorkerWire
+	for _, o := range outcomes {
+		for _, w := range o.remaining {
+			if !seenRemaining[w.RunID] {
+				seenRemaining[w.RunID] = true
+				remain = append(remain, w)
+			}
 		}
 	}
+	for _, o := range outcomes {
+		for _, w := range o.stopped {
+			if seenRemaining[w.RunID] || seenStopped[w.RunID] {
+				continue
+			}
+			seenStopped[w.RunID] = true
+			stopped = append(stopped, w)
+		}
+	}
+	remaining = append(remaining, remain...)
 	return stopped, remaining
 }

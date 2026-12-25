@@ -488,15 +488,13 @@ func conversationRefusal(code string) error {
 	case "no_native_history":
 		message = "the conversation has no native history (its Pi never started or failed to start), so there is nothing to archive or continue; read conversation show (state, start_problem, held_others), then remove it with conversation delete --empty-only"
 	case "process_stop_required", "worker_stop_required":
-		message = "the conversation has running processes, unfinished Taskfleet workers or a named helper working on a round that need agreement; nothing was archived or stopped. The error details carry the exact workers (run_id, title and round; a named helper's round is current or next as shown in details) and processes (id and process_token); repeat with --stop-process ID:TOKEN for each exact running process and --stop-worker RUN_ID:ROUND for each exact unfinished worker the person agrees to stop or each working helper round they agree to interrupt; an interrupted helper stays with its session and uncommitted changes"
+		message = "the conversation has running processes, unfinished Taskfleet workers or a named helper working on a round that need agreement; nothing was archived or stopped. The error details carry the exact workers (run_id, title, round and started_workers, the live workers below it that stop with it; a named helper's round is current or next as shown in details) and processes (id and process_token); repeat with --stop-process ID:TOKEN for each exact running process and --stop-worker RUN_ID:ROUND for each exact unfinished worker the person agrees to stop or each working helper round they agree to interrupt; agreeing stops the worker together with the workers it started, and an interrupted helper stays with its session and uncommitted changes"
 	case "archive_in_progress":
 		message = "another archive of this conversation is already running; nothing was changed. Read archive show and try again when it settles"
 	case "process_state_unknown":
 		message = "the conversation's process state could not be read, so nothing was archived; try again shortly, or inspect agent process list --conversation pi:UUID"
 	case "worker_state_unknown":
 		message = "the conversation's Taskfleet worker state could not be read, so nothing was archived or stopped; try again shortly, or repeat with --skip-workers to archive without stopping any worker or interrupting any helper round"
-	case "archive_worker_children":
-		message = "a worker started other runs that would keep running after it is cancelled, so nothing was archived or stopped; inspect taskfleet run list and settle those runs first"
 	case "archive_process_stop_failed":
 		message = "not every agreed process stopped; the conversation stays active and what stopped stays stopped. Inspect agent process list --conversation pi:UUID before trying again"
 	case "archive_worker_stop_failed":

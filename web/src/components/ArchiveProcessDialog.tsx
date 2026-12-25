@@ -4,6 +4,7 @@ import type {
   ArchiveWorkerInstance,
 } from "../app/archiveProcesses";
 import { useText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { processArchiveText } from "../text/processArchive";
 import { ControlButton } from "./ControlElements";
 import "./ArchiveProcessDialog.css";
@@ -90,6 +91,12 @@ export function ArchiveProcessDialog({
                   data-testid="archive-worker-row"
                 >
                   <strong>{worker.title}</strong>
+                  {worker.started_workers > 0 ? (
+                    <span>
+                      {factSeparator()}
+                      {t.workerStarted(worker.started_workers)}
+                    </span>
+                  ) : null}
                 </li>
               ))}
             </ul>

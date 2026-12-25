@@ -120,8 +120,6 @@ func archiveFailureMessage(code string) string {
 		return "The conversation has running work that needs agreement before archiving."
 	case "worker_state_unknown":
 		return "The workers' state could not be read; the conversation was not archived."
-	case "archive_worker_children":
-		return "A worker started other runs that would keep running; the conversation was not archived."
 	case "archive_process_stop_failed":
 		return "Some processes did not stop; the conversation was not archived."
 	case "archive_worker_stop_failed":
@@ -395,10 +393,6 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 				workers := c.readArchiveWorkers(ctx, id)
 				if !workers.known {
 					writeArchiveRefusal(w, 409, "worker_state_unknown", archiveFailureMessage("worker_state_unknown"), nil)
-					return
-				}
-				if len(workers.drivers) > 0 {
-					writeArchiveRefusal(w, 409, "archive_worker_children", archiveFailureMessage("archive_worker_children"), map[string]any{"workers": workers.drivers})
 					return
 				}
 				liveWorkers = workers.live

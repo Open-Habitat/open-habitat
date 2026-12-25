@@ -16,7 +16,8 @@
     {
       "run_id": "01m53wnktnxb4w2xgdd79a66de",
       "title": "Kuvien pakkaus",
-      "round": 1
+      "round": 1,
+      "started_workers": 0
     }
   ]
 }

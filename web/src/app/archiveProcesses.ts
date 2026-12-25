@@ -15,11 +15,13 @@ export type ArchiveProcessInstance = {
 
 export type ArchiveProcessStop = { id: string; process_token: string };
 
-/** One unfinished Taskfleet worker, named by its title and round. */
+/** One unfinished Taskfleet worker, named by its title and round, and the
+ * live workers it started below it that stop with it. */
 export type ArchiveWorkerInstance = {
   run_id: string;
   title: string;
   round: number;
+  started_workers: number;
 };
 
 export type ArchiveWorkerStop = { run_id: string; round: number };
@@ -208,12 +210,6 @@ export function archiveProcessRefusal(
   if (code === "process_stop_required" || code === "worker_stop_required")
     return undefined;
   const parsed = readArchiveRefusalDetails(details);
-  if (code === "archive_worker_children") {
-    const workers = parsed?.workers ?? [];
-    return workers.length
-      ? t.workerChildren(archiveWorkerNames(workers))
-      : undefined;
-  }
   if (code === "archive_worker_stop_failed") {
     const stopped = stoppedNames(
       parsed?.stopped_processes ?? [],

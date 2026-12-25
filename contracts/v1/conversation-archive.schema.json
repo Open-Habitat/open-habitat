@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/conversation-archive.schema.json",
   "title": "Conversation archive",
-  "description": "POST /api/v1/workspaces action conversation_archive changes the person's archive annotation. An archive request may name the exact running process instances and Taskfleet workers the person agreed to stop, or a named helper's working round they agreed to interrupt; anything else running is refused with the list, so the browser shows one confirmation from that list. A helper between rounds is left alone. skip_workers archives without stopping any worker or interrupting any helper round when their state cannot be read. A refusal's details carry processes, workers, stopped_processes, stopped_workers, remaining_processes or remaining_workers.",
+  "description": "POST /api/v1/workspaces action conversation_archive changes the person's archive annotation. An archive request may name the exact running process instances and Taskfleet workers the person agreed to stop, or a named helper's working round they agreed to interrupt; anything else running is refused with the list, so the browser shows one confirmation from that list. A worker names how many live workers it started below it; agreeing stops the worker together with all of them, and a worker the conversation also lists itself is named once. A helper between rounds is left alone. skip_workers archives without stopping any worker or interrupting any helper round when their state cannot be read. A refusal's details carry processes, workers, stopped_processes, stopped_workers, remaining_processes or remaining_workers.",
   "oneOf": [
     {
       "$ref": "#/$defs/request"
@@ -85,7 +85,8 @@
       "required": [
         "run_id",
         "title",
-        "round"
+        "round",
+        "started_workers"
       ],
       "properties": {
         "run_id": {
@@ -99,6 +100,12 @@
         },
         "round": {
           "description": "A named helper's round as shown to the person; zero for a worker without rounds.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "started_workers": {
+          "description": "Number of live workers started below this worker at any depth, which stopping this worker together with its children also stops; zero when it started none.",
           "type": "integer",
           "minimum": 0,
           "maximum": 100000
@@ -301,7 +308,7 @@
           }
         },
         "stopped_workers": {
-          "description": "The Taskfleet workers this archive stopped and the named helper rounds it interrupted, named by title; a helper round has a positive round and keeps its helper.",
+          "description": "The Taskfleet workers and the workers below them this archive stopped, and the named helper rounds it interrupted, named by title; a helper round has a positive round and keeps its helper.",
           "type": "array",
           "maxItems": 200,
           "items": {
@@ -328,7 +335,7 @@
           }
         },
         "workers": {
-          "description": "Unfinished Taskfleet workers and working named helper rounds that need agreement, started other live runs, or could not be read; the driver named when its children keep running.",
+          "description": "Unfinished Taskfleet workers and working named helper rounds that need agreement or could not be read; each carries its started_workers count.",
           "type": "array",
           "maxItems": 200,
           "items": {

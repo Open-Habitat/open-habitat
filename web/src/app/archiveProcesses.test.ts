@@ -85,14 +85,11 @@ describe("archive process contract details", () => {
     expect(notice).not.toContain("Pysäytettiin workerit");
   });
 
-  it("words unread worker state, children and failed worker stops", () => {
+  it("words unread worker state and failed worker stops", () => {
     expect(archiveProcessRefusal("worker_state_unknown", undefined)).toBe(
       "Avustajien tilaa ei saatu luettua. Keskustelua ei arkistoitu.",
     );
     const worker = replyFixture.stopped_workers[0];
-    expect(
-      archiveProcessRefusal("archive_worker_children", { workers: [worker] }),
-    ).toContain("Kuvien pakkaus");
     const failed = archiveProcessRefusal("archive_worker_stop_failed", {
       stopped_processes: [],
       stopped_workers: [],

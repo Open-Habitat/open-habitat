@@ -27,6 +27,7 @@ const wording: Record<
     confirm: string;
     workerLead: string;
     stoppedBranch: string;
+    workerStarted: string;
     helperLead: string;
     helperStopped: string;
     helperKept: string;
@@ -44,6 +45,7 @@ const wording: Record<
     confirm: "Arkistoi ja pysäytä",
     workerLead: "keskeneräisiä workereita",
     stoppedBranch: "työ jää haaraansa",
+    workerStarted: "käynnisti 1 muun workerin, joka pysäytetään mukana",
     helperLead: "avustaja keskellä kierrosta",
     helperStopped: "Pysäytettiin avustajan kierros",
     helperKept: "sessio ja commitoimattomat muutokset jäivät",
@@ -61,6 +63,7 @@ const wording: Record<
     confirm: "Archive and stop",
     workerLead: "unfinished workers",
     stoppedBranch: "work stays in their branch",
+    workerStarted: "started 1 other worker, which stops too",
     helperLead: "helper in the middle of a round",
     helperStopped: "Stopped helper round",
     helperKept: "session and uncommitted changes stayed",
@@ -227,6 +230,73 @@ for (const width of [1440, 390]) {
         await expect(page.getByTestId("archive-error")).toHaveCount(0);
         expect(await archiveState(page, id)).toBe("archived");
         await screenshot(page, "workers-notice", width, lang);
+      });
+
+      test(`@archive a worker's started children are counted, named once and stopped with it (${width}, ${lang})`, async ({
+        page,
+      }) => {
+        test.setTimeout(120_000);
+        await page.request.get("/fixture/taskfleet?status=empty");
+        const archiveWrites: unknown[] = [];
+        page.on("request", (request) => {
+          if (isArchive(request)) archiveWrites.push(request.postDataJSON());
+        });
+        const { id, url } = await openConversation(page, "Palkkaa lapsi");
+        expect(
+          (
+            await page.request.get(
+              `/fixture/taskfleet?parent=${id.slice(3)}&workspace=ordinary-dir&status=running&children=1`,
+            )
+          ).status(),
+        ).toBe(204);
+        await page.setViewportSize({
+          width,
+          height: width === 390 ? 844 : 900,
+        });
+        await page.waitForTimeout(500);
+        await pressArchive(page);
+        const dialog = page.getByTestId("archive-confirmation");
+        await expect(dialog).toBeVisible();
+        await expect(page).toHaveURL(url);
+        const workers = dialog.getByTestId("archive-worker-row");
+        await expect(workers).toHaveCount(2);
+        await expect(workers.filter({ hasText: "ui-test-ok" })).toContainText(
+          text.workerStarted,
+        );
+        await expect(
+          workers.filter({ hasText: "ui-test-child" }),
+        ).toContainText("ui-test-child");
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(width);
+        const axe = await new AxeBuilder({ page })
+          .include('[data-testid="archive-confirmation"]')
+          .analyze();
+        expect(axe.violations).toEqual([]);
+        await screenshot(page, "workers-children-question", width, lang);
+
+        const reply = page.waitForResponse((response) =>
+          isArchive(response.request()),
+        );
+        await dialog.getByTestId("archive-process-confirm").click();
+        const archived = await reply;
+        expect(archived.status()).toBe(200);
+        const body = await archived.json();
+        expect(body.stopped_workers).toHaveLength(2);
+        expect(
+          body.stopped_workers.map((w: { title: string }) => w.title).sort(),
+        ).toEqual(["ui-test-child", "ui-test-ok"]);
+        const agreed = archiveWrites.at(-1) as {
+          stop_workers?: { run_id: string; round: number }[];
+        };
+        expect(agreed.stop_workers).toHaveLength(2);
+        const notice = page.getByTestId("archive-notice");
+        await expect(notice).toBeVisible();
+        const detail = notice.getByTestId("archive-notice-detail");
+        await expect(detail).toContainText("ui-test-ok");
+        await expect(detail).toContainText("ui-test-child");
+        expect(await archiveState(page, id)).toBe("archived");
+        await screenshot(page, "workers-children-notice", width, lang);
       });
 
       test(`@archive a working helper is named, its round interrupted, and its session kept (${width}, ${lang})`, async ({

@@ -51,8 +51,7 @@ export default locale("zh-CN", processArchiveText, {
   workersUnknown: "无法读取智能体的状态。对话未归档。",
   workersUnknownLead: "你仍然可以归档，但不会停止任何智能体。",
   archiveAnyway: "仍然归档",
-  workerChildren: (names: string) =>
-    `智能体启动了会继续运行的其他任务：${names}。对话未归档。`,
+  workerStarted: (n: number) => `还启动了 ${n} 个智能体，它们也会停止`,
   workerStopFailed: (stopped: string, remaining: string) =>
     stopped && remaining
       ? `已停止：${stopped}。未能停止：${remaining}。对话未归档。`

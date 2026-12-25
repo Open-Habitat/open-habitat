@@ -43,8 +43,10 @@ const fi = {
   workersUnknownLead:
     "Voit arkistoida silti, mutta silloin workereita ei pysäytetä.",
   archiveAnyway: "Arkistoi silti",
-  workerChildren: (names: string) =>
-    `Workerit ovat käynnistäneet muita ajoja, joita ei pysäytetä niiden mukana: ${names}. Keskustelua ei arkistoitu.`,
+  workerStarted: (n: number) =>
+    n === 1
+      ? "käynnisti 1 muun workerin, joka pysäytetään mukana"
+      : `käynnisti ${n} muuta workeria, jotka pysäytetään mukana`,
   workerStopFailed: (stopped: string, remaining: string) =>
     stopped && remaining
       ? `Pysäytettiin: ${stopped}. Ei saatu pysäytettyä: ${remaining}. Keskustelua ei arkistoitu.`
@@ -110,8 +112,10 @@ export const processArchiveText = catalog(fi, {
     "The workers' state could not be read. The conversation was not archived.",
   workersUnknownLead: "You can archive anyway, but no workers will be stopped.",
   archiveAnyway: "Archive anyway",
-  workerChildren: (names) =>
-    `Workers started other runs that would keep running: ${names}. The conversation was not archived.`,
+  workerStarted: (n) =>
+    n === 1
+      ? "started 1 other worker, which stops too"
+      : `started ${n} other workers, which stop too`,
   workerStopFailed: (stopped, remaining) =>
     stopped && remaining
       ? `Stopped: ${stopped}. Could not stop: ${remaining}. The conversation was not archived.`

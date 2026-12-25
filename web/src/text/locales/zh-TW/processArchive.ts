@@ -52,8 +52,7 @@ export default locale("zh-TW", processArchiveText, {
   workersUnknown: "無法讀取代理的狀態。對話未封存。",
   workersUnknownLead: "你仍然可以封存，但不會停止任何代理。",
   archiveAnyway: "仍然封存",
-  workerChildren: (names: string) =>
-    `代理啟動了會繼續執行的其他工作：${names}。對話未封存。`,
+  workerStarted: (n: number) => `還啟動了 ${n} 個代理，它們也會停止`,
   workerStopFailed: (stopped: string, remaining: string) =>
     stopped && remaining
       ? `已停止：${stopped}。未能停止：${remaining}。對話未封存。`

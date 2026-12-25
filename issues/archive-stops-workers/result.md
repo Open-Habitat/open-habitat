@@ -35,6 +35,31 @@ pinned 0.34.0 does neither. The cancel JSON could also carry an explicit
 stopped-ended proof instead of leaving callers to infer it from exit status
 and a follow-up `run show`.
 
+## Later change: the pinned 0.36.0 tree cancellation
+
+Taskfleet 0.36.0 answers that need with `run cancel --with-children`: the reply
+names every run in the tree by title and outcome (`stopped`, `already_ended` or
+`not_stopped` with a reason), exits non-zero while any run is `not_stopped`,
+and proves the ended ones. Habitat now uses it for ordinary workers:
+
+- The question carries `started_workers`: the number of live workers below
+  each worker at any depth, because those are what stop with it. A worker the
+  conversation also lists itself is named once in the list and is stopped
+  through its ordinary ancestor rather than cancelled twice.
+- Agreeing cancels an ordinary worker with `--with-children`; the tree reply
+  is the proof. When Taskfleet reports any `not_stopped` run the archive does
+  not go through and the refusal names those still running. Branches and
+  worktrees remain as before.
+- The `archive_worker_children` refusal, its failure message, CLI wording,
+  browser text in all languages and tests are removed. A named helper's
+  working round is still interrupted with `run interrupt`, and a helper
+  between rounds stays untouched.
+- Pinned real-binary proof: `TestArchiveStopsRealTaskfleetWorkerWithChild`
+  launches a real shell worker with the released 0.36.0 binary, that worker
+  creates a real child run from its worktree, and the archive refuses with the
+  parent's `started_workers: 1`, then stops both and verifies both cancelled
+  and both worker PIDs gone.
+
 ## What changed
 
 - **Contracts.** `conversation-archive.schema.json` adds worker instances
@@ -49,12 +74,13 @@ and a follow-up `run show`.
   is read explicitly and never bypassed with creator fallback after a read
   error; unreadable workers state refuses with `worker_state_unknown` unless
   `skip_workers` is set. A worker with live child runs refuses with
-  `archive_worker_children` naming the driver. The combined process/worker
-  preflight returns one refusal carrying both lists
+  `started_workers` count and stops with them through `--with-children`. The
+  combined process/worker preflight returns one refusal carrying both lists
   (`process_stop_required` if processes need agreement, otherwise
   `worker_stop_required`), so the existing dialog asks once. Agreeing stops
-  processes, then cancels each agreed worker with `taskfleet run cancel`,
-  verifies the settled state, and only then stops Pi and commits. A worker
+  processes, then cancels each agreed ordinary worker with `taskfleet run
+  cancel --with-children` and reads every run in the reply as proof, and only
+  then stops Pi and commits. A worker
   that finished meanwhile is omitted and is not an error; a stop that cannot
   be proven returns `archive_worker_stop_failed` with stopped and remaining
   lists and leaves the conversation active. The reply records stopped workers
@@ -147,26 +173,31 @@ and a follow-up `run show`.
   `rounds_reported`; ordinary workers 0). Alternative: run id alone. Chosen
   so a helper resumed into a new round after the question is asked about
   again rather than stopped on stale consent.
-- **Driver refusal and Taskfleet need.** A live child relation is any
-  non-terminal run whose `created_by_run_id` or `parent_run_id` names the
-  worker. The archive refuses naming the driver and never walks/cancels
-  descendants, because pinned cancel leaves them running.
+- **Worker tree stop (0.36.0).** A live child relation is any non-terminal
+  run below the worker at any depth by `created_by_run_id` or
+  `parent_run_id`; `started_workers` counts all live descendants, including
+  ones this conversation does not list itself. The archive stops through
+  `run cancel --with-children` and refuses when any reply run is `not_stopped`,
+  naming those still running. Alternative: refuse as with 0.34.0, rejected
+  now that Taskfleet stops the tree and reports proof.
 - **`skip_workers` is an explicit force.** The browser offers it only in the
   unreadable-state dialog; a process question afterwards carries the flag.
   The agent CLI has `--skip-workers`, usable for an explicit archive without
   worker stop. Alternative: restrict the flag to unknown state only. Chosen
   as the same way past for both callers and matches "archives without
   stopping any worker and says so".
-- **Cancel proof is exit + re-read.** Taskfleet's cancel JSON lacks a stopped
-  proof field; Habitat requires exit 0 and a terminal `run show`, polling
-  briefly for structured cancellation. Alternative: trust exit 0 alone; not
-  enough to say "stopped" was shown, not assumed. Cancel failure after
-  processes stopped leaves processes stopped and refuses with what stopped.
-- **Merge in flight.** Observed cancel during an active merge succeeds and
-  clears `pending_merge` via the terminal report; it does not wait for the
-  merge driver. If the source ref had already moved before cancel, Habitat
-  does not revert it. No extra pending-merge refusal was added because
-  Habitat does not read that field and Taskfleet cancel does not refuse it.
+- **Cancel proof is the tree reply.** Taskfleet's 0.36.0 tree reply carries
+  each run's outcome and `proven_ended`; Habitat requires every run it lists
+  to be `stopped` or `already_ended` and proven ended, and names any
+  `not_stopped` run in the refusal. A top-level error or malformed reply
+  leaves the requested worker remaining. Alternative: trust exit 0 alone; not
+  enough to say "stopped" was shown, not assumed.
+- **Merge in flight.** Taskfleet 0.36.0 refuses cancel with
+  `merge_in_progress` while a merge transaction is pending; the tree reply
+  reports it as `not_stopped` with that reason, and a plain refusal code maps
+  to the worker remaining. Taskfleet 0.34.0's observed behaviour (cancel during
+  an active merge succeeded) is historical. If a source ref already moved,
+  Habitat does not revert it.
 - **Fast path trusts stamped cache, not browser counts.** The cache stamp
   covers run owners, manifests, nodes and the Taskfleet binary; plain archive
   still refuses when the owner record is unreadable. Alternative: always list

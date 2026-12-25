@@ -59,8 +59,8 @@ export default locale("ja", processArchiveText, {
   workersUnknownLead:
     "このままアーカイブできますが、ワーカーは停止されません。",
   archiveAnyway: "このままアーカイブ",
-  workerChildren: (names: string) =>
-    `ワーカーが開始した別の実行が残ります：${names}。会話はアーカイブされていません。`,
+  workerStarted: (n: number) =>
+    `他にワーカーを${n}件開始しました。これらも停止します`,
   workerStopFailed: (stopped: string, remaining: string) =>
     stopped && remaining
       ? `停止しました：${stopped}。停止できませんでした：${remaining}。会話はアーカイブされていません。`
