@@ -1,9 +1,9 @@
 ---
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-25
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: obsolete
 priority: normal
 labels:
 - runtime-pin
@@ -14,6 +14,8 @@ source_ref: runtime-pin:@aliou/pi-processes@0.14.1
 lane: runtime-pins
 lane_seq: 106
 preparation: pending
+closed: 2026-12-25
+closed_by: runtime-pin-watch
 ---
 
 # Runtime pin: @aliou/pi-processes 0.14.1 is available (pinned 0.10.9)
@@ -38,3 +40,9 @@ else stays here for the conductor.
 ### 2026-12-21T11:46:22Z · @runtime-pin-watch
 
 Research verdict: needs-work; this release stays for the conductor.
+
+## Resolution
+
+### 2026-12-25T16:46:11Z · @runtime-pin-watch
+
+Runtime pin watch: superseded.
