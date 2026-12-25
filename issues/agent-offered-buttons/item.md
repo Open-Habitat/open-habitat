@@ -7,7 +7,7 @@ status: open
 priority: normal
 related: ['@explain-mode-unnoticed', '@server-browser-hard-to-find']
 lane: unlaned
-preparation: ready
+preparation: pending
 provenance: chat
 source_ref: chat:2026-12-25/agent-offered-buttons
 ---
@@ -28,7 +28,7 @@ It is an idea to prototype, not a decision to build.
 
 ## Next action
 
-A prototype round.
+The maintainer chooses from round 1; see `result.md`.
 
 ## Acceptance Criteria
 
