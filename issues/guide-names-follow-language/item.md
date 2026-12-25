@@ -3,11 +3,12 @@ created: 2026-12-25
 updated: 2026-12-25
 type: bug
 reporter: jari
-status: in-progress
+status: fixed
 priority: normal
 preparation: ready
 provenance: chat
 source_ref: chat:2026-12-25/guide-names-follow-language
+closed: 2026-12-25
 ---
 
 # Agents name the rail's sections in Finnish whatever the person's language
@@ -25,5 +26,5 @@ It is built together with the rewritten guides, not before them.
 
 ## Acceptance Criteria
 
-- [ ] For each shipped language the launch text names the sections as the interface does.
-- [ ] No Finnish interface names remain in the shipped English guides, apart from words the agent has to recognise in what a person says.
+- [x] For each shipped language the launch text names the sections as the interface does.
+- [x] No Finnish interface names remain in the shipped English guides, apart from words the agent has to recognise in what a person says.
