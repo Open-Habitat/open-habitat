@@ -123,6 +123,11 @@ test("@github-first the route shows every step, Google included, and marks progr
       .getByRole("checkbox")
       .and(page.getByTestId("repository-fixture/first"))
       .check();
+    // Hold the clone so the route's fetching note cannot finish before the
+    // assertion on a loaded host.
+    expect((await page.request.get("/fixture/clone?mode=hold")).ok()).toBe(
+      true,
+    );
     await button(page, "repository-proceed").click();
     await expect(heading(page, "integration-onboarding-title")).toBeFocused();
     await expectRoute(page, {
@@ -157,6 +162,7 @@ test("@github-first the route shows every step, Google included, and marks progr
       page.getByTestId("onboarding-card").getByTestId("onboarding-clones"),
     ).toHaveCount(0);
   } finally {
+    await page.request.get("/fixture/clone?mode=normal");
     await page.request.get("/fixture/scenario?value=ready");
   }
 });
