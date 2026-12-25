@@ -43,6 +43,8 @@ export type LocalHeld = {
   choice?: { provider?: string; model: string; thinking?: string };
   /** The agent message or offer it answers (reply-to-message). */
   reply_to?: ReplyTo;
+  /** Undelivered records this held message sends in their place. */
+  replaces?: string[];
 };
 
 export type WaitingView = {
@@ -248,6 +250,9 @@ export function useHeldMessages({
             token,
             next.choice,
             next.reply_to,
+            undefined,
+            undefined,
+            next.replaces,
           );
           ownSends.current.get(next.command_id)?.("accepted");
         } catch (error) {
@@ -258,19 +263,24 @@ export function useHeldMessages({
             return;
           }
           if (error instanceof NotAdmitted) {
-            // A definite refusal: nothing was held. The text goes back.
+            // A definite refusal: nothing was held. The text goes back,
+            // unless another tab already sent or removed the returned text.
             update(forKey, (old) =>
               old.filter((l) => l.command_id !== next.command_id),
             );
             if (forKey === latest.current.key) {
-              giveBack([next.text]);
-              setNotice(
-                error.code === "capability_off"
-                  ? refusalReason(error.code, 409, error.rule)
-                  : messageContentRefused(error.code)
-                    ? refusalReason(error.code, 400)
-                    : txt.notSent,
-              );
+              if (error.code === "replaces_gone") {
+                setNotice("");
+              } else {
+                giveBack([next.text]);
+                setNotice(
+                  error.code === "capability_off"
+                    ? refusalReason(error.code, 409, error.rule)
+                    : messageContentRefused(error.code)
+                      ? refusalReason(error.code, 400)
+                      : txt.notSent,
+                );
+              }
             }
           }
           // Otherwise the outcome is unknown; the receipt decides it.
@@ -290,6 +300,7 @@ export function useHeldMessages({
       keepDraft = false,
       commandId?: string,
       replyTo?: ReplyTo,
+      replaces?: string[],
     ) => {
       if (!text.trim()) return;
       const entry: LocalHeld = {
@@ -301,6 +312,7 @@ export function useHeldMessages({
           .map((e) => e.entry_key),
         ...(choice && !readHeld(key).length ? { choice } : {}),
         ...(replyTo ? { reply_to: replyTo } : {}),
+        ...(replaces?.length ? { replaces } : {}),
       };
       if (onSendOutcome) {
         onSendOutcome("pending");

@@ -347,6 +347,7 @@ export function useConversationActions({
     report: boolean,
     replyTo?: ReplyTo,
     replyDisplay?: ReplyDisplayHint,
+    replaces?: string[],
   ) => {
     try {
       ownWrites.begin(command);
@@ -371,6 +372,7 @@ export function useConversationActions({
             replyTo,
             undefined,
             replyDisplay,
+            replaces,
           ),
         command,
         agent,
@@ -388,8 +390,14 @@ export function useConversationActions({
         sessionStorage.removeItem(sendKey);
         sessionStorage.removeItem(uncertainKey);
         sessionStorage.removeItem(resentKey);
-        setSendObservation({ text, state: "rejected", command });
-        setReceipt(messageRefusal(error, "send"));
+        if (error.code === "replaces_gone") {
+          // Another tab sent or removed the returned text this send replaced.
+          setSendObservation({ text, state: "rejected", command, gone: true });
+          setReceipt("");
+        } else {
+          setSendObservation({ text, state: "rejected", command });
+          setReceipt(messageRefusal(error, "send"));
+        }
         void refresh();
       } else if (alive.current && sessionStorage.getItem(sendKey) === command) {
         // A status read while the reply was on its way may have settled the
@@ -458,6 +466,7 @@ export function useConversationActions({
     // Another editor can hand off its draft once the ordinary send path owns
     // the text, without waiting for a receipt that may never reach this view.
     onHandoff?: () => void,
+    replaces?: string[],
   ): Promise<boolean> => {
     if (
       busy ||
@@ -493,6 +502,7 @@ export function useConversationActions({
       true,
       replyTo,
       replyDisplay,
+      replaces,
     );
     return true;
   };
@@ -502,6 +512,7 @@ export function useConversationActions({
     keepDraft = false,
     replyTo?: ReplyTo,
     commandId?: string,
+    replaces?: string[],
   ) => {
     if (
       busy ||
@@ -546,7 +557,8 @@ export function useConversationActions({
       onSendOutcome?.("pending");
       const agent = current.agent_id;
       await retrying(
-        () => queueMessage(agent, text, command, token, kind, replyTo),
+        () =>
+          queueMessage(agent, text, command, token, kind, replyTo, replaces),
         command,
         agent,
       );
@@ -561,10 +573,17 @@ export function useConversationActions({
         sessionStorage.removeItem(sendKey);
         sessionStorage.removeItem(uncertainKey);
         sessionStorage.removeItem(submittedKey);
-        setSendObservation({ text, state: "rejected", command });
-        if (alive.current) {
-          setReceipt(messageRefusal(error, "queue"));
+        if (error.code === "replaces_gone") {
+          setSendObservation({ text, state: "rejected", command, gone: true });
+          onQueued("clear");
+          setReceipt("");
           void refresh();
+        } else {
+          setSendObservation({ text, state: "rejected", command });
+          if (alive.current) {
+            setReceipt(messageRefusal(error, "queue"));
+            void refresh();
+          }
         }
       } else if (
         alive.current &&
@@ -712,6 +731,10 @@ export function useConversationActions({
           id: current.agent_id,
           revision: current.queue.revision,
         });
+      if (removed.stop === "rejected") {
+        if (target) setReceipt(heldText.stopNotDone);
+        phase = "rejected";
+      }
     } catch (error) {
       if ((error as Error).message === "identity_lost") onLogin();
       else if (alive.current) {
@@ -723,6 +746,7 @@ export function useConversationActions({
           phase = "rejected";
         } else if (error instanceof NotAdmitted) {
           setReceipt(sent ? txt.clearUncertain : txt.sessionUnconfirmed);
+          phase = "rejected";
         } else {
           if (target) setReceipt(heldText.stopUncertain);
           phase = "uncertain";

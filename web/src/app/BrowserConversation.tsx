@@ -860,7 +860,6 @@ function BrowserConversationContent({
     draftSource,
     draftNow,
     changeDraft,
-    refresh: () => refresh(),
     onLogin,
   });
   // What the daemon holds or shows as not delivered is drawn from there, not
@@ -1404,7 +1403,7 @@ function BrowserConversationContent({
     onHandoff?: () => void,
   ) => {
     held.setNotice("");
-    return prepareReturnedSend(text, async () => {
+    return prepareReturnedSend(text, keepDraft, async (replaces) => {
       const sent = await submitDirect(
         text,
         keepDraft,
@@ -1412,6 +1411,7 @@ function BrowserConversationContent({
         replyTo,
         replyDisplay,
         onHandoff,
+        replaces,
       );
       // A held message's lasting outcome notice is over once another send goes.
       if (sent) {
@@ -1430,8 +1430,16 @@ function BrowserConversationContent({
   ) => {
     held.setNotice("");
     const value = text ?? draftNow();
-    return prepareReturnedSend(value, async () => {
-      await submitQueueDirect(kind, value, keepDraft, replyTo, commandId);
+    const keep = keepDraft ?? false;
+    return prepareReturnedSend(value, keep, async (replaces) => {
+      await submitQueueDirect(
+        kind,
+        value,
+        keepDraft,
+        replyTo,
+        commandId,
+        replaces,
+      );
       return true;
     }).then(() => undefined);
   };
@@ -1440,8 +1448,9 @@ function BrowserConversationContent({
     // A notice about an earlier send's outcome is over once a new one goes,
     // as a direct send's progress replaces it.
     setReceipt("");
-    void prepareReturnedSend(text, () => {
-      held.submit(text, ...rest);
+    const keepDraft = rest[1] ?? false;
+    void prepareReturnedSend(text, keepDraft, (replaces) => {
+      held.submit(text, rest[0], rest[1], rest[2], rest[3], replaces);
       return true;
     });
   };

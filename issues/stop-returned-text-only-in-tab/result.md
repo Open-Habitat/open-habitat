@@ -8,58 +8,86 @@ field it fills, and Stop clears the queue and stops the turn in one request.
 
 - `internal/daemon/conversation_linux.go`: `POST …/clear_queue` accepts an
   optional `stop: true` alongside `unanswered: true`. After Pi confirms the
-  clear, the same request starts the turn abort under the same command ID.
-  Returned person texts stay in the conversation's `.unsent` record as
-  undelivered (`taken`, certain) instead of being dropped, and the reply names
-  them in an optional `returned` list (id and text). The existing `abort`
-  endpoint and explicit queue restore stay as they were.
+  clear, the same request starts the turn abort under the same command ID and
+  reports `stop: pending` or `rejected` in the reply. Returned person texts
+  stay in the conversation's `.unsent` record as undelivered instead of being
+  dropped, and the reply names them in an optional `returned` list (id and
+  text). Texts that history already has are marked delivery unknown; queued
+  texts history lacks are certain.
 - `internal/daemon/held_linux.go` and `unsent_linux.go`: taking back waiting
-  messages (`cancel_held`) now leaves the person's texts as undelivered under
-  their command IDs too; a sent or removed message clears the record through
-  the existing `POST …/undelivered` send/discard endpoint. Closing an empty
-  conversation still works when only returned (taken) texts remain, and drops
-  their record with the conversation.
+  messages (`cancel_held`) leaves the person's texts as undelivered under their
+  command IDs too. Closing an empty conversation still works when only taken
+  texts remain, and drops their record with the conversation.
+- `admitMessage` accepts an optional `replaces` list (`pi-message.schema.json`),
+  the one optional contract field this adds. A send naming returned texts is
+  refused with 409 `replaces_gone` and writes nothing if another tab has
+  already sent or removed any of them; otherwise the new message is admitted
+  and the old undelivered records leave the `.unsent` file in the same write.
 - `web/src/app/ConversationActions.tsx` and `conversations.ts`: Stop sends one
   `clear_queue` request with `unanswered`, `stop` and `stop_target`, with
   `keepalive: true`, and starts it synchronously on the press when nothing is
   in flight. `cancel_held` also uses `keepalive`. A lost reply is recovered
-  from the daemon's undelivered list.
-- `web/src/app/returnedMessages.ts` and its hooks: a returned message owns one
-  daemon copy. The tab that got the reply shows it in the field and hides its
-  card while untouched; after a reload the same tab keeps the field once; a new
-  tab shows the one undelivered card. Sending an untouched single message uses
-  the daemon's `undelivered` send action (one send even from two tabs), editing
-  or deleting resolves the daemon copy, and another tab's send or removal
-  retracts an untouched field. Ordinary drafts remain in `sessionStorage` as
-  before.
+  from the daemon's undelivered list. A refused Stop settles as rejected so
+  Stop works again.
+- `web/src/app/returnedMessages.ts` and its hooks: returned messages stay tied
+  to the daemon's undelivered copies. The tab that got the reply shows them in
+  the field and hides their cards while the field holds them; the same tab
+  keeps the field across a reload, a new tab shows one undelivered card, and
+  another tab's send or removal retracts an untouched field. Sending the
+  field's text travels through the ordinary send path with `replaces` (so
+  model choice, reply quote, queue mode and send drawing are unchanged).
+  Text added around them keeps the daemon copy; returned words removed from
+  the field or sent resolve it. An ordinary draft remains in `sessionStorage`.
 - `CHANGELOG.md` and `docs/operations.md` describe the behaviour.
 
 ## Proof
 
 - `internal/daemon/pi_unanswered_linux_test.go`:
   `TestStopRequestClearsAbortsAndKeepsReturnedTexts` drives one
-  `clear_queue` request with `stop: true`, sees the abort written to Pi, the
-  returned text kept as undelivered with its original ID, nothing sent by
-  itself, and one send after the person's press (a second press 404s).
-- `internal/daemon/unsent_linux_test.go`: a taken-back message stays
-  undelivered across a daemon restart without reaching Pi, then is discarded
-  and its file removed; a Stop clear keeps a restored waiting message as
-  undelivered. The existing held, close and cancellation tests pass.
-- Browser (`web/tests/queued-send.spec.ts`, all 25 cases pass, the three new
-  ones prove the issue):
+  `clear_queue` request with `stop: true`, sees `stop: pending`, the abort
+  written to Pi, the returned text kept as undelivered with its original ID,
+  nothing sent by itself, and one send after the person's press (a second
+  press 404s).
+- `internal/daemon/unsent_linux_test.go`:
+  `TestASendReplacesUndeliveredTextsAtomically` proves a replacing send drops
+  the old record in one write and a gone target refuses without writing the
+  new message; a taken-back message stays undelivered across a daemon restart
+  without reaching Pi, then is discarded; a Stop clear keeps a restored
+  waiting message as undelivered. Affected held, close and cancellation tests
+  pass under the focused Go runner with the race detector.
+- Browser (`web/tests/queued-send.spec.ts`, all cases pass; the new ones):
   - Stop returned text survives a closed tab: same tab reload keeps the field
     once; a new tab shows one not-delivered copy; two open tabs see one copy,
     sending in one removes it from both and native history has it once; after
     reload it does not return.
+  - Sending Stop returned text from the field replaces the daemon copy once:
+    the editor clears, the other tab's card disappears, status has no
+    undelivered message and native history has it once.
   - Removing a Stop returned message leaves it gone after reload, in the field
     and in native history.
   - Closing the tab at the Stop press stops the turn and leaves the returned
     text as the one undelivered message; nothing reached Pi.
+- `web/src/app/returnedMessages.test.tsx` proves a send keeping the draft
+  (an editor note) does not carry `replaces`, while sending the field's text
+  names the returned IDs.
 - `web/tests/browser-conversation.spec.ts` late-steering restore and refused or
   unknown Stop, and `web/tests/lab-composer-area.spec.ts` Esc Stop and
-  `lab-composer-stack-gaps.spec.ts` restore-queue cases pass.
-- Focused Go tests over the affected daemon tests pass; web typecheck, Biome
-  and the fast web suite were run.
+  `lab-composer-stack-gaps.spec.ts` restore-queue cases pass. Web typecheck,
+  Biome, fast web tests and contract generation/validation pass.
+
+## Independent review
+
+An independent Claude review of the first final diff found seven page-side
+defects and several minor daemon points: a send keeping the draft discarded
+the daemon copy, the copy was discarded before the replacing send, the exact
+send shortcut bypassed ordinary send semantics and could silently fail, a
+refused Stop left Stop pending, multi-message sends lacked send-once
+protection, programmatic edits discarded the copy, and an unanswered returned
+message was marked certain. They were fixed with the `replaces` replacement,
+the ordinary send path, keep-draft handling, `replaces_gone` handling and
+edit retention described above; the reviewer's note about `Settled` keeping
+text was removed and the retention consequences are recorded under Limits.
+A second Claude check read the amended diff.
 
 ## Limits
 
@@ -68,18 +96,24 @@ field it fills, and Stop clears the queue and stops the turn in one request.
   between the request and the recovery read, the next page shows the kept text
   as an undelivered card rather than restoring it straight to the field; the
   text is still not lost.
-- The daemon keeps returned texts in the same bounded `.unsent` file; a very
-  old returned message stays until the person sends or removes it or closes the
-  conversation.
+- A returned message stays in the bounded `.unsent` file until the person
+  sends or removes it or closes the conversation. Like other undelivered
+  messages, it pins the conversation record (the daemon keeps at most 129
+  records) and marks the conversation as not delivered in the rail while the
+  daemon copy exists, even in the tab that holds the text in its field.
+- The page's per-tab tie to returned IDs is in `sessionStorage`; if the tab
+  closes after editing around the returned text, the edited wording is an
+  ordinary draft and may be lost, while the sent words remain as the daemon's
+  not-delivered card.
 
 ## Decisions for later review
 
 - **Reuse the undelivered record rather than add a browser-persistent draft.**
   Alternative: move the draft to `localStorage` or another stored record. The
   daemon already owns multi-tab truth, crash/upgrade retention and send-once
-  semantics, and reusing it needs no new stored record and no contract change
-  beyond an optional response field. A browser store would need its own
-  cross-tab claim and could show two sendable copies.
+  semantics, and reusing it needs no new stored record and only the optional
+  `replaces` contract field. A browser store would need its own cross-tab claim
+  and could show two sendable copies.
 - **One Stop request carrying clear and abort.** Alternative: send both
   requests from the page. Awaiting the clear left the abort unsent when the tab
   closed, and firing both exposed the daemon's mutually exclusive clear/abort
@@ -89,7 +123,14 @@ field it fills, and Stop clears the queue and stops the turn in one request.
   Keeping the returned text in the field preserves the existing Stop
   behaviour; the daemon copy is the durable fallback and the single owner
   across tabs.
-- **Editing or deleting the field resolves the daemon copy.** Alternative:
-  keep the original text as undelivered after an edit. Discarding it means the
-  original sent text does not return after the person has changed or deleted
-  it; an edited draft then behaves like any ordinary draft in the tab.
+- **Send through the ordinary send path with `replaces`.** Alternative: send
+  through the existing undelivered send action. That action sends the stored
+  text without the draft's model choice, reply quote or queue kind; the
+  optional `replaces` field keeps the ordinary send semantics and still makes
+  replacement one daemon write. A gone target clears the field and does not
+  resend.
+- **Keep returned words when the field changes around them, drop them when
+  the words themselves are removed.** Alternative: discard the daemon copy on
+  any field change, or never discard it. Dropping only words no longer in the
+  field keeps programmatic appends (rewind, notes, dictation) from losing sent
+  text without bringing back text the person deleted.

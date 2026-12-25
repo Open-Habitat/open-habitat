@@ -355,8 +355,9 @@ for line in sys.stdin:
 			Steering []string `json:"steering"`
 		} `json:"removed_queue"`
 		Returned []returnedMessage `json:"returned"`
+		Stop     string            `json:"stop"`
 	}
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &reply) != nil || !reflect.DeepEqual(reply.Removed.Steering, []string{"Keep me"}) || len(reply.Returned) != 1 || reply.Returned[0].MessageID != steerID || reply.Returned[0].Text != "Keep me" {
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &reply) != nil || !reflect.DeepEqual(reply.Removed.Steering, []string{"Keep me"}) || len(reply.Returned) != 1 || reply.Returned[0].MessageID != steerID || reply.Returned[0].Text != "Keep me" || reply.Stop != "pending" {
 		t.Fatalf("stop clear: %d %s", w.Code, w.Body.String())
 	}
 	deadline = time.Now().Add(3 * time.Second)

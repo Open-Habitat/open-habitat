@@ -89,6 +89,16 @@
     "quote": {
       "type": "string",
       "format": "uuid"
+    },
+    "replaces": {
+      "description": "Optional undelivered message IDs that this message sends in their place, such as texts Stop or a queue restore returned to the field. All must still be undelivered; the new message is admitted and they leave the record in the same write. If any is gone, the send is refused with 409 replaces_gone and nothing is written.",
+      "type": "array",
+      "maxItems": 128,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
     }
   },
   "additionalProperties": false

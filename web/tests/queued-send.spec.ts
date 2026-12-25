@@ -1137,6 +1137,44 @@ test("@queued-send Stop returned text survives a closed tab and is sent once", a
   await expect(editor(next)).toHaveValue("");
 });
 
+test("@queued-send sending Stop returned text from the field replaces the daemon copy once", async ({
+  context,
+}) => {
+  test.setTimeout(120000);
+  const tab = await context.newPage();
+  const id = await workingTurn(tab);
+  const text = "kentästä uudelleen lähetetty";
+  await steer(tab, text);
+  await expect(
+    tab.getByTestId("composer-queue").getByRole("listitem"),
+  ).toHaveCount(1);
+  await stopAgent(tab).click();
+  await expect(editor(tab)).toHaveValue(text);
+  await expect
+    .poll(async () => (await status(tab, id)).undelivered?.length)
+    .toBe(1);
+  const other = await context.newPage();
+  await other.goto(tab.url());
+  await expect(other.getByTestId("undelivered-message")).toHaveCount(1, {
+    timeout: 20000,
+  });
+  await tab.getByTestId("send").and(tab.locator('[data-mode="send"]')).click();
+  await expect(editor(tab)).toHaveValue("");
+  await expect(tab.getByTestId("undelivered-message")).toHaveCount(0);
+  await expect(other.getByTestId("undelivered-message")).toHaveCount(0, {
+    timeout: 20000,
+  });
+  await expect
+    .poll(async () => (await status(tab, id)).undelivered?.length ?? 0)
+    .toBe(0);
+  await expect
+    .poll(
+      async () =>
+        (await nativeUserTexts(tab, id)).filter((t) => t === text).length,
+    )
+    .toBe(1);
+});
+
 test("@queued-send removing a Stop returned message keeps it gone", async ({
   context,
 }) => {

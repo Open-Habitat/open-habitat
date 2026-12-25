@@ -1281,10 +1281,19 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 			Path     string `json:"path,omitempty"`
 			Clarify  bool   `json:"clarify,omitempty"`
 		} `json:"reply_to,omitempty"`
-		From  *agentFrom `json:"from,omitempty"`
-		Quote string     `json:"quote,omitempty"`
+		From     *agentFrom `json:"from,omitempty"`
+		Quote    string     `json:"quote,omitempty"`
+		Replaces []string   `json:"replaces,omitempty"`
 	}
-	if decodeControl(r, &body, 66000) != nil || body.Message == "" || len(body.Message) > 65536 || !sessionIDPattern.MatchString(body.CommandID) {
+	replacesValid := len(body.Replaces) <= 128 && (agent == nil || len(body.Replaces) == 0)
+	seenReplaces := map[string]bool{}
+	for _, rid := range body.Replaces {
+		if !sessionIDPattern.MatchString(rid) || seenReplaces[rid] {
+			replacesValid = false
+		}
+		seenReplaces[rid] = true
+	}
+	if decodeControl(r, &body, 66000) != nil || body.Message == "" || len(body.Message) > 65536 || !sessionIDPattern.MatchString(body.CommandID) || !replacesValid {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -1613,7 +1622,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 			snapshotError(w, 409, "control_uncertain")
 			return
 		}
-		c.holdLocked(w, s, body.Message, body.CommandID, body.FirstChoice, questionSource != "", agentDelivery(agent))
+		c.holdLocked(w, s, body.Message, body.CommandID, body.FirstChoice, questionSource != "", agentDelivery(agent), body.Replaces)
 		return
 	}
 	// A participant's message or a release still waits for this live Pi:
@@ -1625,16 +1634,20 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 			snapshotError(w, 409, "control_uncertain")
 			return
 		}
-		c.holdBehindGuestLocked(w, s, body.Message, body.CommandID, questionSource != "", agentDelivery(agent))
+		c.holdBehindGuestLocked(w, s, body.Message, body.CommandID, questionSource != "", agentDelivery(agent), body.Replaces)
 		return
 	}
 	// Messages from before a restart are on their way into Pi's queue again:
 	// a newer one does not overtake them.
 	if kind != "send" && (len(s.held) > 0 && s.held[0].kind != "") && (s.state == "accepted" || s.state == "pending") && archiveState == "active" && !c.closed && !s.aborting && len(s.commands) < maxConversationCommands && len(s.held) < maxHeldMessages {
 		h := heldMessage{id: body.CommandID, text: body.Message, seq: s.nextHeldSeq(), questionReply: questionSource != "", kind: kind, alone: true}
-		if c.keepUnsentLocked(s, unsentMessage{ID: h.id, Kind: kind, Text: h.text, Seq: h.seq, QuestionReply: h.questionReply, Delivery: agentDelivery(agent)}, nil) != nil {
+		if err := c.keepAdmittedUnsentLocked(s, unsentMessage{ID: h.id, Kind: kind, Text: h.text, Seq: h.seq, QuestionReply: h.questionReply, Delivery: agentDelivery(agent)}, nil, body.Replaces); err != nil {
 			c.mu.Unlock()
-			snapshotError(w, 503, "native_source_unavailable")
+			if errors.Is(err, errReplacesGone) {
+				snapshotError(w, 409, "replaces_gone")
+			} else {
+				snapshotError(w, 503, "native_source_unavailable")
+			}
 			return
 		}
 		s.commands[h.id] = true
@@ -1699,9 +1712,13 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		}
 	}
 	kept := unsentMessage{ID: body.CommandID, Kind: kind, Text: body.Message, Seq: s.nextHeldSeq(), QuestionReply: questionSource != "", Delivery: agentDelivery(agent), Choice: body.FirstChoice}
-	if c.keepUnsentLocked(s, kept, &message, ids[:len(ids)-1]...) != nil {
+	if err := c.keepAdmittedUnsentLocked(s, kept, &message, body.Replaces, ids[:len(ids)-1]...); err != nil {
 		c.mu.Unlock()
-		snapshotError(w, 503, "native_source_unavailable")
+		if errors.Is(err, errReplacesGone) {
+			snapshotError(w, 409, "replaces_gone")
+		} else {
+			snapshotError(w, 503, "native_source_unavailable")
+		}
 		return
 	}
 	if kind == "send" {
@@ -2346,10 +2363,15 @@ func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Reque
 			converted := map[string]bool{}
 			changed := false
 			for _, group := range []struct {
-				raw  []string
-				kind string
-			}{{unanswered, "send"}, {reply.Steering, "steer"}, {reply.FollowUp, "follow_up"}} {
-				refs, ok := c.keepReturnedLocked(s, group.raw, group.kind)
+				raw     []string
+				kind    string
+				problem string
+			}{
+				{unanswered, "send", unsentUnknown},
+				{reply.Steering, "steer", unsentUndelivered},
+				{reply.FollowUp, "follow_up", unsentUndelivered},
+			} {
+				refs, ok := c.keepReturnedLocked(s, group.raw, group.kind, group.problem)
 				if ok {
 					changed = true
 				}
@@ -2388,8 +2410,9 @@ func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Reque
 			}
 		}
 	}
+	stopStarted := false
 	if body.Stop && !c.closed && (body.Target == nil || body.Target.matchesTurn(c, s)) && (accepted || err == nil) {
-		c.startAbortLocked(s, body.CommandID)
+		stopStarted = c.startAbortLocked(s, body.CommandID)
 	}
 	s.clearStop, s.clearReturn = false, nil
 	// A correlated clear receipt remains valid even if Pi exits or a stop races
@@ -2417,6 +2440,13 @@ func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Reque
 	}
 	if len(returned) > 0 {
 		result["returned"] = returned
+	}
+	if body.Stop {
+		if stopStarted {
+			result["stop"] = "pending"
+		} else {
+			result["stop"] = "rejected"
+		}
 	}
 	historyJSON(w, result)
 }

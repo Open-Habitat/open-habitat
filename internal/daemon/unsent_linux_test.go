@@ -5,6 +5,7 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"os/exec"
@@ -515,5 +516,32 @@ func TestUndeliveredStatusMatchesItsContract(t *testing.T) {
 	cmd.Stdin = strings.NewReader(mustJSON(list))
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("schema: %s: %v", out, err)
+	}
+}
+
+// A send that replaces returned texts takes their place in the same record
+// write; if another tab already sent or removed one, it writes nothing.
+func TestASendReplacesUndeliveredTextsAtomically(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	s := &conversation{id: heldA, rpc: stoppedRPC(), state: "idle", commands: map[string]bool{}}
+	c.sessions[heldA] = s
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := c.keepUnsentLocked(s, unsentMessage{ID: heldB, Kind: "steer", Text: "Old", At: stamp(time.Now()), Problem: unsentUndelivered, Taken: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.keepAdmittedUnsentLocked(s, unsentMessage{ID: heldC, Kind: "send", Text: "New", At: stamp(time.Now())}, nil, []string{heldB}); err != nil {
+		t.Fatalf("replace: %v", err)
+	}
+	if s.unsent.find(heldB) != nil || s.unsent.find(heldC) == nil {
+		t.Fatalf("replace kept the old or lost the new: %+v", s.unsent.Messages)
+	}
+	if err := c.keepAdmittedUnsentLocked(s, unsentMessage{ID: heldD, Kind: "send", Text: "Again", At: stamp(time.Now())}, nil, []string{heldB}); !errors.Is(err, errReplacesGone) {
+		t.Fatalf("replacing a gone message: %v", err)
+	}
+	if s.unsent.find(heldD) != nil {
+		t.Fatalf("a refused replace wrote the new message: %+v", s.unsent.Messages)
 	}
 }

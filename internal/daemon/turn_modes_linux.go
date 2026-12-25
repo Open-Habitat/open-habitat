@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"image"
 	"net/http"
 	"os"
@@ -306,7 +307,7 @@ func (c *ConversationController) enqueueGuest(id string, item guestHeld) (int, s
 // holdBehindGuestLocked holds the owner's send behind a participant's
 // message or release that still waits for a live Pi, and lets the shared
 // order deliver both. Caller holds c.mu; it is released here.
-func (c *ConversationController) holdBehindGuestLocked(w http.ResponseWriter, s *conversation, message, commandID string, questionReply bool, delivery string) {
+func (c *ConversationController) holdBehindGuestLocked(w http.ResponseWriter, s *conversation, message, commandID string, questionReply bool, delivery string, replaces []string) {
 	size := len(message)
 	for _, h := range s.held {
 		size += len(h.text) + 2
@@ -317,9 +318,13 @@ func (c *ConversationController) holdBehindGuestLocked(w http.ResponseWriter, s 
 		return
 	}
 	h := heldMessage{id: commandID, text: message, seq: s.nextHeldSeq(), questionReply: questionReply}
-	if c.keepUnsentLocked(s, unsentMessage{ID: h.id, Kind: "send", Text: h.text, Seq: h.seq, QuestionReply: questionReply, Delivery: delivery}, nil) != nil {
+	if err := c.keepAdmittedUnsentLocked(s, unsentMessage{ID: h.id, Kind: "send", Text: h.text, Seq: h.seq, QuestionReply: questionReply, Delivery: delivery}, nil, replaces); err != nil {
 		c.mu.Unlock()
-		snapshotError(w, 503, "native_source_unavailable")
+		if errors.Is(err, errReplacesGone) {
+			snapshotError(w, 409, "replaces_gone")
+		} else {
+			snapshotError(w, 503, "native_source_unavailable")
+		}
 		return
 	}
 	s.commands[commandID] = true

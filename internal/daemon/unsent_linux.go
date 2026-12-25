@@ -259,11 +259,36 @@ func (c *ConversationController) saveUnsentLocked(s *conversation) (err error) {
 // written. sent is the native text when it goes to Pi at once, together with
 // the held messages named by with.
 func (c *ConversationController) keepUnsentLocked(s *conversation, m unsentMessage, sent *string, with ...string) error {
+	return c.keepAdmittedUnsentLocked(s, m, sent, nil, with...)
+}
+
+// errReplacesGone refuses a send that named an undelivered text another tab
+// (or the person) has already sent or removed.
+var errReplacesGone = errors.New("replaced message is gone")
+
+// keepAdmittedUnsentLocked is keepUnsentLocked for a send that replaces
+// undelivered texts: all of them must still be undelivered, and the new
+// message takes their place in the same record write.
+func (c *ConversationController) keepAdmittedUnsentLocked(s *conversation, m unsentMessage, sent *string, replaces []string, with ...string) error {
 	if c.home == "" {
+		if len(replaces) > 0 {
+			for _, id := range replaces {
+				if r := s.unsent.find(id); r == nil || r.Problem == "" {
+					return errReplacesGone
+				}
+			}
+		}
 		return nil
 	}
 	if s.unsent == nil {
 		s.unsent = &unsentRecord{}
+	}
+	if len(replaces) > 0 {
+		for _, id := range replaces {
+			if r := s.unsent.find(id); r == nil || r.Problem == "" {
+				return errReplacesGone
+			}
+		}
 	}
 	if s.created {
 		s.unsent.Launch, s.unsent.Scheduled = s.launchChoice, s.scheduledModel
@@ -280,12 +305,30 @@ func (c *ConversationController) keepUnsentLocked(s *conversation, m unsentMessa
 	} else {
 		s.unsent.Messages = append(s.unsent.Messages, m)
 	}
+	if len(replaces) > 0 {
+		gone := map[string]bool{}
+		for _, id := range replaces {
+			gone[id] = true
+		}
+		kept := s.unsent.Messages[:0:0]
+		for _, x := range s.unsent.Messages {
+			if !gone[x.ID] {
+				kept = append(kept, x)
+			}
+		}
+		s.unsent.Messages = kept
+	}
 	if sent != nil {
 		c.stampSentLocked(s, append(with, m.ID), *sent)
 	}
 	if err := c.saveUnsentLocked(s); err != nil {
 		s.unsent = &before
 		return err
+	}
+	for _, id := range replaces {
+		if s.receipts[id] == "kept" {
+			s.receipts[id] = "cancelled"
+		}
 	}
 	return nil
 }
@@ -710,7 +753,7 @@ func (c *ConversationController) applyDeliveriesLocked(s *conversation, found ma
 		if r := s.receipts[m.ID]; r == "uncertain" || r == "kept" {
 			c.receipt(s, m.ID, "accepted")
 		}
-		s.unsent.Settled = append(s.unsent.Settled, unsentMessage{ID: m.ID, Kind: m.Kind, Text: m.Text, At: m.At, Sent: m.Sent})
+		s.unsent.Settled = append(s.unsent.Settled, unsentMessage{ID: m.ID, Kind: m.Kind, At: m.At, Sent: m.Sent})
 	}
 	if len(kept) == len(s.unsent.Messages) {
 		return false
@@ -1026,7 +1069,7 @@ type returnedMessage struct {
 // undelivered messages, under their original command IDs where the record
 // still names them. The page puts the texts in the field, and the daemon
 // keeps them so closing the tab loses nothing. Caller holds c.mu.
-func (c *ConversationController) keepReturnedLocked(s *conversation, raw []string, kind string) (out []returnedMessage, changed bool) {
+func (c *ConversationController) keepReturnedLocked(s *conversation, raw []string, kind, problem string) (out []returnedMessage, changed bool) {
 	if c.home == "" || len(raw) == 0 {
 		return nil, false
 	}
@@ -1058,7 +1101,7 @@ func (c *ConversationController) keepReturnedLocked(s *conversation, raw []strin
 		}
 		if found != nil {
 			used[found.ID] = true
-			found.Problem, found.Sent, found.Taken, found.restored = unsentUndelivered, nil, true, false
+			found.Problem, found.Sent, found.Taken, found.restored = problem, nil, true, false
 			found.acked, found.begun = false, false
 			if found.Text == "" {
 				found.Text = display
@@ -1072,12 +1115,9 @@ func (c *ConversationController) keepReturnedLocked(s *conversation, raw []strin
 			if used[m.ID] || m.Guest != nil {
 				continue
 			}
-			if m.Sent != nil && m.Sent.matches(text) || m.Text != "" && (m.Text == text || writtenText(c.home, m.Text) == display) {
+			if m.Sent != nil && m.Sent.matches(text) {
 				used[m.ID] = true
-				kept := unsentMessage{ID: m.ID, Kind: m.Kind, Text: m.Text, At: m.At, Seq: m.Seq, QuestionReply: m.QuestionReply, Alone: m.Alone, Question: m.Question, Delivery: m.Delivery, Problem: unsentUndelivered, Taken: true}
-				if kept.Text == "" {
-					kept.Text = display
-				}
+				kept := unsentMessage{ID: m.ID, Kind: m.Kind, Text: display, At: m.At, Seq: m.Seq, QuestionReply: m.QuestionReply, Alone: m.Alone, Question: m.Question, Delivery: m.Delivery, Problem: unsentUnknown, Taken: true}
 				s.unsent.Settled = append(s.unsent.Settled[:i:i], s.unsent.Settled[i+1:]...)
 				s.unsent.Messages = append(s.unsent.Messages, kept)
 				out = append(out, returnedMessage{MessageID: kept.ID, Text: writtenText(c.home, kept.Text)})
@@ -1093,7 +1133,7 @@ func (c *ConversationController) keepReturnedLocked(s *conversation, raw []strin
 		if !ok {
 			continue
 		}
-		kept := unsentMessage{ID: id, Kind: kind, Text: display, At: stamp(time.Now()), Problem: unsentUndelivered, Taken: true}
+		kept := unsentMessage{ID: id, Kind: kind, Text: display, At: stamp(time.Now()), Problem: problem, Taken: true}
 		s.unsent.Messages = append(s.unsent.Messages, kept)
 		s.commands[id] = true
 		c.receipt(s, id, "kept")

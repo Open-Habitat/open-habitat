@@ -49,8 +49,9 @@ function readRecord(key: string): ReturnedRecord | undefined {
 }
 
 /** Ties returned-to-field texts to the daemon's undelivered messages. The
- * daemon owns each text, so another tab's send or removal retracts an
- * untouched field, and editing or sending resolves the daemon's copy. */
+ * daemon owns each text, so sending replaces its copy in the same write,
+ * another tab's send or removal retracts an untouched field, and deleting the
+ * text resolves the daemon's copy. */
 export function useReturnedMessages({
   identity,
   id,
@@ -59,7 +60,6 @@ export function useReturnedMessages({
   draftSource,
   draftNow,
   changeDraft,
-  refresh,
   onLogin,
 }: {
   identity: string;
@@ -69,7 +69,6 @@ export function useReturnedMessages({
   draftSource: ConversationDraft;
   draftNow: () => string;
   changeDraft: (value: string) => void;
-  refresh: () => Promise<void>;
   onLogin: () => void;
 }) {
   const key = id ? `nah:${identity}:returned:${id}` : "";
@@ -87,15 +86,11 @@ export function useReturnedMessages({
     recordRef.current = rec;
     setState({ key, rec });
   }
-  const latest = useRef({
-    id,
-    csrf,
-    draftNow,
-    changeDraft,
-    refresh,
-    onLogin,
-  });
-  latest.current = { id, csrf, draftNow, changeDraft, refresh, onLogin };
+  // True while the send path clears the field for a send that carries the
+  // record's IDs as replaces; the daemon removes the old copy atomically.
+  const sending = useRef(false);
+  const latest = useRef({ id, csrf, draftNow, changeDraft, onLogin });
+  latest.current = { id, csrf, draftNow, changeDraft, onLogin };
   const save = useCallback(
     (rec?: ReturnedRecord) => {
       recordRef.current = rec;
@@ -160,15 +155,29 @@ export function useReturnedMessages({
     },
     [key, save, discardItems],
   );
-  // A person's edit or deletion takes the text out of the daemon's keeping:
-  // what was sent is no longer what the field holds.
+  // Text the person adds or removes around the returned words changes the
+  // draft they will send; only returned words no longer in the field leave
+  // the daemon's keeping, so an edit elsewhere does not lose the sent text.
   useEffect(() => {
     if (!key) return;
     const check = () => {
+      if (sending.current) return;
       const rec = recordRef.current;
-      if (!rec || latest.current.draftNow() === rec.draft) return;
-      save(undefined);
-      void discardItems(rec.items);
+      if (!rec) return;
+      const now = latest.current.draftNow();
+      if (now === rec.draft) return;
+      const kept: ReturnedItem[] = [];
+      const dropped: ReturnedItem[] = [];
+      for (const item of rec.items) {
+        if (now.includes(item.text)) kept.push(item);
+        else dropped.push(item);
+      }
+      if (dropped.length) void discardItems(dropped);
+      if (!kept.length) {
+        save(undefined);
+        return;
+      }
+      save({ ...rec, items: kept, draft: now });
     };
     return draftSource.subscribe(check);
   }, [key, draftSource, save, discardItems]);
@@ -210,49 +219,34 @@ export function useReturnedMessages({
     }
     if (changed) save({ ...rec, items: nextItems, seen: nextSeen });
   }, [undelivered, currentAgent, id, save]);
+  /** Sends the field's text through the ordinary send path. When it carries
+   * exactly the field's returned messages, their IDs travel as `replaces`, so
+   * the daemon admits the new message and drops its old copies in one write.
+   * A send that keeps the draft (an editor note) leaves them untouched. */
   const prepareSend = useCallback(
     async (
       text: string,
-      proceed: () => boolean | Promise<boolean>,
+      keepDraft: boolean,
+      proceed: (replaces?: string[]) => boolean | Promise<boolean>,
     ): Promise<boolean> => {
       const rec = recordRef.current;
-      if (!rec || !latest.current.id || !latest.current.csrf) return proceed();
-      const {
-        id: agent,
-        csrf: token,
-        draftNow: field,
-        changeDraft: set,
-        refresh: again,
-        onLogin: login,
-      } = latest.current;
-      const exact =
-        text === rec.draft &&
-        rec.before === "" &&
-        rec.items.length === 1 &&
-        rec.items[0].text === text;
-      if (exact) {
-        let sent: boolean;
-        try {
-          sent = await resolveUndelivered(
-            agent,
-            rec.items[0].message_id,
-            "send",
-            token,
-          );
-        } catch (error) {
-          if ((error as Error).message === "identity_lost") login();
-          return false;
-        }
-        save(undefined);
-        if (field() === text) set(sent ? "" : rec.before);
-        void again();
-        return true;
+      if (
+        !rec ||
+        keepDraft ||
+        !latest.current.id ||
+        !latest.current.csrf ||
+        text !== latest.current.draftNow()
+      )
+        return proceed();
+      const replaces = [...new Set(rec.items.map((item) => item.message_id))];
+      sending.current = true;
+      try {
+        return await proceed(replaces);
+      } finally {
+        sending.current = false;
       }
-      save(undefined);
-      await discardItems(rec.items);
-      return proceed();
     },
-    [save, discardItems],
+    [],
   );
   const active = state.key === key ? state.rec : recordRef.current;
   const hidden = new Set((active?.items ?? []).map((item) => item.message_id));

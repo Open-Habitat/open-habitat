@@ -39,6 +39,9 @@ export type SendObservationValue = {
   supersedes?: string;
   /** What it answers, so a resend carries it too. */
   replyTo?: ReplyTo;
+  /** Another tab (or the person there) already sent or removed the
+   * undelivered text this send replaced; do not put it back in the field. */
+  gone?: boolean;
 };
 
 /** Where the outstanding send's reply target is kept beside its text, so a
@@ -441,6 +444,7 @@ export function useSentMessages({
     setState((old) =>
       old.own?.command === command ? { ...old, own: undefined } : old,
     );
+    if (sendObservation.gone) return;
     if (recovery()?.command === command) return;
     const field = draftNow();
     if (field.includes(text)) remember({ command });

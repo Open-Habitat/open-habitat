@@ -1017,11 +1017,16 @@ export async function send(
   replyTo?: ReplyTo,
   signal?: AbortSignal,
   replyDisplay?: ReplyDisplayHint,
+  replaces?: string[],
 ): Promise<"pending" | "held"> {
   if (
     !message ||
     new TextEncoder().encode(message).length > messageByteLimit ||
-    !uuid.test(commandId)
+    !uuid.test(commandId) ||
+    (replaces !== undefined &&
+      (replaces.length > 128 ||
+        new Set(replaces).size !== replaces.length ||
+        !replaces.every((r) => uuid.test(r))))
   )
     throw new Error("invalid message");
   const v = await request(
@@ -1033,6 +1038,7 @@ export async function send(
       ...(choice ? { first_choice: choice } : {}),
       ...(replyDisplay ? { reply_display_hint: replyDisplay } : {}),
       ...(replyTo ? { reply_to: replyTo } : {}),
+      ...(replaces?.length ? { replaces } : {}),
     },
     csrf,
   );
@@ -1312,11 +1318,16 @@ export async function queueMessage(
   csrf: string,
   kind: "steer" | "follow_up",
   replyTo?: ReplyTo,
+  replaces?: string[],
 ) {
   if (
     !message ||
     new TextEncoder().encode(message).length > 65536 ||
-    !uuid.test(commandId)
+    !uuid.test(commandId) ||
+    (replaces !== undefined &&
+      (replaces.length > 128 ||
+        new Set(replaces).size !== replaces.length ||
+        !replaces.every((r) => uuid.test(r))))
   )
     throw new Error("invalid message");
   const v = await request(
@@ -1326,6 +1337,7 @@ export async function queueMessage(
       message,
       command_id: commandId,
       ...(replyTo ? { reply_to: replyTo } : {}),
+      ...(replaces?.length ? { replaces } : {}),
     },
     csrf,
   );
@@ -1355,6 +1367,7 @@ export async function clearQueue(
   follow_up: string[];
   unanswered: string[];
   returned?: ReturnedMessage[];
+  stop?: "pending" | "rejected";
 }> {
   if (!uuid.test(commandId)) throw new Error("invalid command");
   const v = await request(
@@ -1382,6 +1395,7 @@ export async function clearQueue(
   const q = v.removed_queue;
   const unanswered = stop ? v.unanswered : [];
   const returned = v.returned;
+  const stopped = v.stop;
   if (
     !Array.isArray(q.steering) ||
     !Array.isArray(q.follow_up) ||
@@ -1392,6 +1406,9 @@ export async function clearQueue(
       (t: unknown) =>
         typeof t === "string" && new TextEncoder().encode(t).length <= 65536,
     ) ||
+    (stopped !== undefined &&
+      stopped !== "pending" &&
+      stopped !== "rejected") ||
     (returned !== undefined &&
       (!Array.isArray(returned) ||
         returned.length > 128 ||
@@ -1410,6 +1427,7 @@ export async function clearQueue(
     follow_up: q.follow_up as string[],
     unanswered: unanswered as string[],
     ...(returned ? { returned: returned as ReturnedMessage[] } : {}),
+    ...(stopped ? { stop: stopped as "pending" | "rejected" } : {}),
   };
 }
 

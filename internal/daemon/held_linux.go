@@ -141,7 +141,7 @@ func (c *ConversationController) heldFailed(s *conversation) {
 
 // holdLocked admits one message into the held queue and starts Pi when nothing
 // is starting it yet. Caller holds c.mu; holdLocked releases it.
-func (c *ConversationController) holdLocked(w http.ResponseWriter, s *conversation, message, commandID string, choice *piStartupChoice, questionReply bool, delivery string) {
+func (c *ConversationController) holdLocked(w http.ResponseWriter, s *conversation, message, commandID string, choice *piStartupChoice, questionReply bool, delivery string, replaces []string) {
 	size := len(message)
 	for _, h := range s.held {
 		size += len(h.text) + 2
@@ -164,9 +164,13 @@ func (c *ConversationController) holdLocked(w http.ResponseWriter, s *conversati
 		return
 	}
 	h := heldMessage{id: commandID, text: message, seq: s.nextHeldSeq(), questionReply: questionReply}
-	if c.keepUnsentLocked(s, unsentMessage{ID: h.id, Kind: "send", Text: h.text, Seq: h.seq, QuestionReply: questionReply, Delivery: delivery, Choice: choice}, nil) != nil {
+	if err := c.keepAdmittedUnsentLocked(s, unsentMessage{ID: h.id, Kind: "send", Text: h.text, Seq: h.seq, QuestionReply: questionReply, Delivery: delivery, Choice: choice}, nil, replaces); err != nil {
 		c.mu.Unlock()
-		snapshotError(w, 503, "native_source_unavailable")
+		if errors.Is(err, errReplacesGone) {
+			snapshotError(w, 409, "replaces_gone")
+		} else {
+			snapshotError(w, 503, "native_source_unavailable")
+		}
 		return
 	}
 	s.commands[commandID] = true
