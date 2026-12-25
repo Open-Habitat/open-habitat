@@ -212,10 +212,9 @@ test("@scheduled-runs the place counts a new schedule, and the person pauses, re
   );
 });
 
-test("@scheduled-runs a chat-only default pauses a run and a schedule-only model repairs it", async ({
-  page,
-}, testInfo) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+/** Signs in, creates a schedule whose inherited workspace default is
+ * chat-only, and turns Explain mode on for its model controls. */
+async function chatOnlySchedule(page: Page) {
   await signIn(page);
   const { model: _model, ...inherited } = schedule;
   const id = await agentMakes(page, inherited);
@@ -245,6 +244,14 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
     data: { experimental: { "explain-mode": true } },
   });
   expect(explainPrefs.ok(), await explainPrefs.text()).toBe(true);
+  return { id, workspace, original, session };
+}
+
+test("@scheduled-runs a chat-only default pauses a run and a schedule-only model repairs it", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { id, workspace, original } = await chatOnlySchedule(page);
   // Use the host's provider registry, as Settings and new conversation do.
   // The synthetic catalog doesn't repeat route metadata.
   await page.goto(`/schedules?schedule=${id}`);
@@ -353,6 +360,36 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
     await page.request.get("/api/v1/account/preferences")
   ).json();
   expect(prefs.workspace_models[workspace]).toMatchObject(original);
+});
+
+test("@scheduled-runs a schedule-only choice runs and a later inherited default repairs too", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { id, workspace, session } = await chatOnlySchedule(page);
+  const headers = await scheduleWriteHeaders(page);
+  const set = await page.request.post(`/api/v1/schedules/${id}`, {
+    headers,
+    data: { action: "set_model", model: "openai-codex/gpt-6-astra" },
+  });
+  expect(set.ok(), await set.text()).toBe(true);
+  const read = scheduleReader(page, id);
+  const scheduleState = await read();
+  if (scheduleState.state !== "active") {
+    const resumed = await page.request.post(`/api/v1/schedules/${id}`, {
+      headers,
+      data: { action: "resume" },
+    });
+    expect(resumed.ok(), await resumed.text()).toBe(true);
+  }
+  await page.goto(`/schedules?schedule=${id}`);
+  const picker = page.getByTestId("schedule-model-choice");
+  const useDefault = picker
+    .getByRole("radio")
+    .and(picker.getByTestId("model-automatic"));
+  const card = page.getByTestId("explain-card");
+  const edit = page.getByTestId("schedule-model-edit");
+  const close = page.getByTestId("schedule-model-close");
   const runWith = async (n: number, model: string) => {
     await page.goto(`/schedules?schedule=${id}&pane=runs`);
     await page.getByTestId("schedule-run-now").click();
@@ -366,7 +403,7 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
       model,
     );
   };
-  await runWith(2, "openai-codex/gpt-6-astra");
+  await runWith(1, "openai-codex/gpt-6-astra");
 
   const inheritedModel = {
     provider: "openai-codex",
@@ -388,7 +425,7 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
   await expect(useDefault).toBeEnabled();
   await close.click();
   expect((await scheduleReader(page, id)()).model).toBeUndefined();
-  await runWith(3, "openai-codex/gpt-6-luna");
+  await runWith(2, "openai-codex/gpt-6-luna");
   await page.goto(`/schedules?schedule=${id}`);
 
   const english = await page.request.put("/api/v1/account/preferences", {
