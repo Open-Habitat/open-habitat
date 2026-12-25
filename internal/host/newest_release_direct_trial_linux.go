@@ -134,17 +134,21 @@ func trialPrepareStored(s trialSwitch, sitePath string) (trialPrepared, error) {
 		return p, ErrRecovery
 	}
 	p.targetSite, err = ParseSite(p.targetRaw)
-	if err != nil || p.targetSite.Release != s.Pins.Target || generationPath(p.targetSite) != s.TargetGeneration {
+	if err != nil || p.targetSite.Release != s.Pins.Target || filepath.Base(s.TargetGeneration) != p.targetSite.Release.ManifestSHA256 {
 		return p, ErrRecovery
 	}
 	p.sourceRaw, err = trustedBytesAs(filepath.Join(s.SourceGeneration, "site.json"), MaxSiteBytes, 0)
 	if err != nil {
 		return p, ErrRecovery
 	}
-	p.sourceSite, err = ParseSite(p.sourceRaw)
-	if err != nil || p.sourceSite.Release != s.Pins.Source || generationPath(p.sourceSite) != s.SourceGeneration {
+	sourceSnapshot, err := ParseSite(p.sourceRaw)
+	if err != nil || sourceSnapshot.Release != s.Pins.Source || filepath.Base(s.SourceGeneration) != sourceSnapshot.Release.ManifestSHA256 {
 		return p, ErrRecovery
 	}
+	// The live declaration at preview is the target declaration with only the
+	// release replaced; the source generation's copy is a staging-time snapshot.
+	p.sourceSite = p.targetSite
+	p.sourceSite.Release = s.Pins.Source
 	p.sourceR, err = authenticateReleaseFile(s.SourceGeneration, p.pins.Source)
 	if err != nil {
 		return p, err
@@ -212,11 +216,18 @@ func DirectUpgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, erro
 		return UpgradeResult{}, err
 	}
 	var stored trialSwitch
+	var storedOp Operation
 	var found bool
 	if req.ApprovedPlan != "" {
-		stored, _, found, err = trialLooseSwitch(req.ApprovedPlan)
+		stored, storedOp, found, err = trialLooseSwitch(req.ApprovedPlan)
 		if err != nil {
 			return UpgradeResult{}, err
+		}
+		if found && storedOp.Status == "completed" && storedOp.Reason == "precondition_changed" {
+			r := UpgradeResult{DryRun: req.DryRun, Outcome: "replan_required", Operation: &storedOp,
+				Plan: UpgradePlan{Protocol: "host.upgrade.v1", PlanID: stored.Plan, Predecessor: stored.Pins.Source, Target: stored.Pins.Target,
+					OwnerBinary: filepath.Join(stored.TargetGeneration, "open-habitat")}}
+			return r, ErrStalePlan
 		}
 	}
 	if activeExists && active.Status == "running" && (active.Kind != "upgrade" || active.PlanID != req.ApprovedPlan || !found) {

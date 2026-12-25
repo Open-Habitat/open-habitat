@@ -294,8 +294,8 @@ func retryHistoricalTrialHomes(ctx context.Context, req UpgradeRequest, d upgrad
 		if !d.isOwner() {
 			return r, true, ErrUpgradeOwner
 		}
-		if n, err := trialSwitchEndpoints(s, l.owner); err != nil || n != len(s.Selectors)+1 {
-			return r, true, errors.Join(ErrRecovery, err)
+		if err := trialCompletedEndpoints(s, l.owner); err != nil {
+			return r, true, err
 		}
 		if err := verifyTrialGenerations(s, l.owner); err != nil {
 			return r, true, err

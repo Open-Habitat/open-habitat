@@ -219,6 +219,35 @@ func validateTrialStart(s trialSwitch, owner uint32) error {
 // again under exclusion. A resume with a matching owner needs no fresh draft.
 // A different running operation or ambiguous evidence takes precedence over
 // any new release selection.
+// A completed switch may be repeated after a later host apply changed site
+// settings unrelated to the release and immutable identity. Its selectors
+// must already name the exact target endpoints.
+func trialCompletedEndpoints(s trialSwitch, owner uint32) error {
+	rawTarget, err := trustedBytesAs(filepath.Join(s.TargetGeneration, "site.json"), MaxSiteBytes, owner)
+	if err != nil {
+		return ErrRecovery
+	}
+	targetSite, err := ParseSite(rawTarget)
+	if err != nil || targetSite.Release != s.Pins.Target || filepath.Base(s.TargetGeneration) != targetSite.Release.ManifestSHA256 {
+		return ErrRecovery
+	}
+	rawLive, err := trustedBytesAs(s.Site, MaxSiteBytes, owner)
+	if err != nil {
+		return ErrRecovery
+	}
+	live, err := ParseSite(rawLive)
+	if err != nil || live.Release != s.Pins.Target || !upgradeDeclarationSame(live, targetSite) {
+		return ErrRecovery
+	}
+	for _, c := range s.Selectors {
+		have, err := selectorTarget(c.Path, owner)
+		if err != nil || c.Before != c.After && have != c.After {
+			return ErrRecovery
+		}
+	}
+	return nil
+}
+
 func bindTrialSwitch(ctx context.Context, journal, approval, sitePath, machine string, work []upgradeUser, doctor DoctorReport, draft *trialSwitch, owner uint32, run trialUserCommand) (string, error) {
 	checkHomes := func(s trialSwitch) error {
 		if s.WorkDigest != trialWorkDigest(work) {
@@ -255,7 +284,11 @@ func bindTrialSwitch(ctx context.Context, journal, approval, sitePath, machine s
 						return "", err
 					}
 				}
-				if _, err := trialSwitchEndpoints(s, owner); err != nil {
+				if o.Status == "completed" {
+					if err := trialCompletedEndpoints(s, owner); err != nil {
+						return "", err
+					}
+				} else if _, err := trialSwitchEndpoints(s, owner); err != nil {
 					return "", err
 				}
 				if err := verifyTrialGenerations(s, owner); err != nil {
