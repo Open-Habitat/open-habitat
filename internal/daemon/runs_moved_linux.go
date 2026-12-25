@@ -1,0 +1,468 @@
+//go:build linux
+
+package daemon
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"io"
+	"os"
+	"strings"
+	"syscall"
+	"time"
+	"unicode"
+)
+
+// process-extension.mjs appends this in the old conversation when another
+// conversation takes its Taskfleet runs over. Its content is the agent's, in
+// English; the person reads Habitat's line built from the details.
+const runsMovedMessageType = "oh-runs-moved"
+
+// runsMoved is history.schema.json#/$defs/runsMoved.
+type runsMovedFact struct {
+	To      string         `json:"to"`
+	ToTitle string         `json:"to_title,omitempty"`
+	Runs    []runsMovedRun `json:"runs"`
+}
+
+type runsMovedRun struct {
+	RunID string `json:"run_id"`
+	Title string `json:"title,omitempty"`
+}
+
+type runsMovedStopped struct {
+	ID        string `json:"id"`
+	StartTime int64  `json:"startTime"`
+}
+
+func cleanLineTitle(title string) string {
+	title = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, title)
+	return prefixBytes(strings.TrimSpace(title), 200)
+}
+
+func nativeRunsMoved(e nativeEntry) (historyEntry, bool) {
+	raw := e.Raw
+	if e.Type == "message" {
+		raw = e.Message
+	} else if e.Type != "custom_message" {
+		return historyEntry{}, false
+	}
+	var m struct {
+		Role       string `json:"role"`
+		CustomType string `json:"customType"`
+		Display    bool   `json:"display"`
+		Details    struct {
+			To      string `json:"to"`
+			ToTitle string `json:"to_title"`
+			Runs    []struct {
+				RunID string `json:"run_id"`
+				Title string `json:"title"`
+			} `json:"runs"`
+		} `json:"details"`
+	}
+	if json.Unmarshal(raw, &m) != nil || m.CustomType != runsMovedMessageType || e.Type == "message" && m.Role != "custom" {
+		return historyEntry{}, false
+	}
+	out := historyEntry{Key: e.ID, Timestamp: nativeTimestamp(e.Timestamp)}
+	if !m.Display || !strings.HasPrefix(m.Details.To, "pi:") || !sessionIDPattern.MatchString(strings.TrimPrefix(m.Details.To, "pi:")) {
+		return out, true
+	}
+	line := runsMovedFact{To: m.Details.To, ToTitle: cleanLineTitle(m.Details.ToTitle), Runs: []runsMovedRun{}}
+	for _, r := range m.Details.Runs {
+		if len(line.Runs) >= 20 || !taskfleetIDPattern.MatchString(r.RunID) {
+			continue
+		}
+		line.Runs = append(line.Runs, runsMovedRun{RunID: r.RunID, Title: cleanLineTitle(r.Title)})
+	}
+	if len(line.Runs) == 0 {
+		return out, true
+	}
+	out.Kind = "unknown"
+	out.Content = historyContent{MediaType: "text/plain", Text: "", Complete: true}
+	out.RunsMoved = &line
+	return out, true
+}
+
+func runsMovedJSONString(s string) string {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(s)
+	return strings.TrimSuffix(b.String(), "\n")
+}
+
+func runsMovedContent(to string, runs []runsMovedRun) string {
+	names := make([]string, 0, len(runs))
+	for _, r := range runs {
+		if r.Title != "" {
+			names = append(names, r.RunID+" "+runsMovedJSONString(r.Title))
+		} else {
+			names = append(names, r.RunID)
+		}
+	}
+	return "[Open Habitat] These Taskfleet runs moved to another conversation (" + to + ") and are no longer yours: " + strings.Join(names, ", ") + ". Do not wait for them, answer them or land them."
+}
+
+func runsMovedDetails(lineID, to, toTitle string, runs []runsMovedRun, stopped []runsMovedStopped) map[string]any {
+	items := make([]map[string]any, 0, len(runs))
+	for _, r := range runs {
+		item := map[string]any{"run_id": r.RunID}
+		if r.Title != "" {
+			item["title"] = r.Title
+		}
+		items = append(items, item)
+	}
+	details := map[string]any{"schema_version": 1, "id": lineID, "to": to, "runs": items}
+	if toTitle != "" {
+		details["to_title"] = toTitle
+	}
+	if len(stopped) > 0 {
+		stops := make([]map[string]any, 0, len(stopped))
+		for _, p := range stopped {
+			stops = append(stops, map[string]any{"id": p.ID, "startTime": p.StartTime})
+		}
+		details["stopped_processes"] = stops
+	}
+	return details
+}
+
+// nativeBranchLeaf returns the active leaf of a stable, complete session file;
+// an empty leaf means a file with only its header.
+func nativeBranchLeaf(path string, uid int) (string, bool) {
+	native := readNativeHeader(path, uid)
+	if native.id == "" || native.state != "readable" {
+		return "", false
+	}
+	parents := map[string]*string{}
+	leaf := ""
+	invalid, complete := false, false
+	_, stable := readNativeStream(path, uid, func(r io.Reader) {
+		tail, err := eachNativeLine(r, func(line []byte) bool {
+			var rec struct {
+				ID       string  `json:"id"`
+				Type     string  `json:"type"`
+				ParentID *string `json:"parentId"`
+			}
+			if json.Unmarshal(line, &rec) != nil {
+				invalid = true
+				return false
+			}
+			if rec.Type != "session" && entryIDPattern.MatchString(rec.ID) {
+				leaf = rec.ID
+				parents[rec.ID] = rec.ParentID
+			}
+			return true
+		})
+		complete = err == nil && len(tail) == 0 && !invalid
+	})
+	if !stable || !complete {
+		return "", false
+	}
+	active := map[string]bool{}
+	for node := leaf; node != ""; {
+		if active[node] {
+			return "", false
+		}
+		active[node] = true
+		parent, found := parents[node]
+		if !found {
+			return "", false
+		}
+		if parent == nil {
+			break
+		}
+		node = *parent
+	}
+	return leaf, true
+}
+
+func appendNativeRunsMoved(path string, uid int, leaf, lineID, to, toTitle string, runs []runsMovedRun, stopped []runsMovedStopped) bool {
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	if uid >= 0 {
+		if owner, ok := fileOwner(info); !ok || owner != uid {
+			return false
+		}
+	}
+	parent := any(nil)
+	if leaf != "" {
+		parent = leaf
+	}
+	record := map[string]any{
+		"type": "custom_message", "id": lineID, "parentId": parent,
+		"timestamp":  time.Now().UTC().Format(time.RFC3339Nano),
+		"customType": runsMovedMessageType, "display": true,
+		"content": runsMovedContent(to, runs),
+		"details": runsMovedDetails(lineID, to, toTitle, runs, stopped),
+	}
+	line, err := json.Marshal(record)
+	if err != nil {
+		return false
+	}
+	line = append(line, '\n')
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|syscall.O_NOFOLLOW, 0)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	opened, err := f.Stat()
+	if err != nil || !os.SameFile(info, opened) {
+		return false
+	}
+	_, err = f.Write(line)
+	return err == nil
+}
+
+func runsMovedLineID() string {
+	var raw [8]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return ""
+	}
+	return hex.EncodeToString(raw[:])
+}
+
+func waitOperandOwner(op string, preRuns []nativeSpinoff, ownerAfter map[string]string, oldBare string) (string, bool) {
+	if taskfleetIDPattern.MatchString(op) {
+		owner, ok := ownerAfter[op]
+		return owner, ok
+	}
+	ids := resolveWaitOperands([]string{op}, preRuns, oldBare)
+	if len(ids) != 1 {
+		return "", false
+	}
+	owner, ok := ownerAfter[ids[0]]
+	return owner, ok
+}
+
+// waitOperandsAllMoved says all named runs of an automatic wait are known and
+// no longer belong to oldBare; stays is true when at least one still does.
+func waitOperandsAllMoved(command string, preRuns []nativeSpinoff, ownerAfter map[string]string, oldBare string) (allMoved, stays, known bool) {
+	ops := taskfleetWaitOperands(command)
+	if len(ops) == 0 {
+		return false, false, false
+	}
+	known, allMoved = true, true
+	for _, op := range ops {
+		owner, ok := waitOperandOwner(op, preRuns, ownerAfter, oldBare)
+		if !ok {
+			known = false
+			continue
+		}
+		if owner == oldBare {
+			stays = true
+			allMoved = false
+		}
+	}
+	return allMoved && known && !stays, stays, known
+}
+
+func movedBranchWaits(path string, uid int, preRuns []nativeSpinoff, ownerAfter map[string]string, oldBare string) []runsMovedStopped {
+	if path == "" {
+		return nil
+	}
+	scan, ok := scanBranchFile(path, uid)
+	if !ok {
+		return nil
+	}
+	var stops []runsMovedStopped
+	for _, p := range scan.open {
+		allMoved, stays, known := waitOperandsAllMoved(p.Command, preRuns, ownerAfter, oldBare)
+		if known && allMoved && !stays {
+			stops = append(stops, runsMovedStopped{ID: p.ID, StartTime: p.Start})
+		}
+	}
+	return stops
+}
+
+func (c *ConversationController) nativePathForRunOwner(id string) string {
+	return c.nativePathForQuestion(id)
+}
+
+func (c *ConversationController) appendRunsMovedLine(oldBare, lineID, destAgent string, runs []runsMovedRun, toTitle string, stopped []runsMovedStopped) bool {
+	path := c.nativePathForRunOwner(oldBare)
+	if path == "" || lineID == "" {
+		return false
+	}
+	owner, err := acquirePiOwnership(c.home, oldBare)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = owner.release() }()
+	native := readNativeHeader(path, c.cfg.UID)
+	if native.id != oldBare || native.state != "readable" {
+		return false
+	}
+	if c.piWriter(path, native.cwd) != "not_observed" {
+		return false
+	}
+	leaf, ok := nativeBranchLeaf(path, c.cfg.UID)
+	if !ok {
+		return false
+	}
+	return appendNativeRunsMoved(path, c.cfg.UID, leaf, lineID, destAgent, toTitle, runs, stopped)
+}
+
+func (c *ConversationController) runsMovedDestinationTitle(id string) string {
+	c.mu.Lock()
+	s := c.sessions[id]
+	title := ""
+	if s != nil {
+		switch {
+		case s.givenName != "":
+			title = s.givenName
+		case s.pendingName != "":
+			title = s.pendingName
+		case s.firstText != "":
+			title = s.firstText
+		}
+	}
+	c.mu.Unlock()
+	if title != "" {
+		return cleanLineTitle(title)
+	}
+	if path := c.nativePathForRunOwner(id); path != "" {
+		native := readNativeHeader(path, c.cfg.UID)
+		if native.id == id && native.state == "readable" {
+			prompt, name := firstPrompt(native, c.cfg.UID), nativeNameDisplay(native, c.cfg.UID)
+			if display, _ := sessionTitle(prompt, name); display != "" {
+				return cleanLineTitle(display)
+			}
+		}
+	}
+	return ""
+}
+
+type oldWaitCleanup struct {
+	ConversationID string `json:"conversation_id"`
+	Outcome        string `json:"outcome"`
+}
+
+// cleanupOldWaits stops the old conversations' automatic waits whose runs all
+// moved, and leaves each old conversation a line naming the runs and where
+// they went. A failure here never undoes the takeover; it is reported in the
+// reply's old_waits.
+func (c *ConversationController) cleanupOldWaits(preRuns []nativeSpinoff, destAgent string, results []runTakeover) []oldWaitCleanup {
+	ownerAfter := map[string]string{}
+	for _, r := range preRuns {
+		ownerAfter[r.ID] = r.ownerSession()
+	}
+	destBare := strings.TrimPrefix(destAgent, "pi:")
+	movedByOld := map[string][]runsMovedRun{}
+	order := []string{}
+	for _, row := range results {
+		if row.Outcome != "taken_over" {
+			continue
+		}
+		ownerAfter[row.RunID] = destBare
+		old := strings.TrimPrefix(row.Previous, "pi:")
+		if old == "" || row.Previous == "" {
+			continue
+		}
+		if _, seen := movedByOld[old]; !seen {
+			order = append(order, old)
+		}
+		movedByOld[old] = append(movedByOld[old], runsMovedRun{RunID: row.RunID, Title: cleanLineTitle(row.Title)})
+	}
+	if len(order) == 0 {
+		return nil
+	}
+	destTitle := c.runsMovedDestinationTitle(destBare)
+	cleanups := make([]oldWaitCleanup, 0, len(order))
+	for _, old := range order {
+		oldBare := old
+		oldAgent := "pi:" + oldBare
+		runs := movedByOld[old]
+		lineID := runsMovedLineID()
+		outcome := "none"
+		stopped := []runsMovedStopped{}
+		rpc, generation := c.liveQuestionSession(oldBare)
+		if rpc != nil {
+			listCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			records, ok := rpc.archiveProcesses(listCtx)
+			cancel()
+			if !ok {
+				outcome = "unknown"
+			} else {
+				var targets []archiveProcessStop
+				unknown, failed := false, false
+				for _, p := range records {
+					if !archiveProcessLive(p.Status) || !p.taskfleetWait {
+						continue
+					}
+					allMoved, stays, known := waitOperandsAllMoved(p.rawCommand, preRuns, ownerAfter, oldBare)
+					if !known {
+						unknown = true
+						continue
+					}
+					if stays || !allMoved {
+						continue
+					}
+					targets = append(targets, archiveProcessStop{ID: p.ID, Token: p.Token})
+				}
+				if len(targets) > 0 {
+					stopCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+					reply, err := rpc.archiveStopWaits(stopCtx, targets)
+					cancel()
+					if err != nil || reply.Result == "refused" {
+						failed = true
+					} else {
+						for _, p := range reply.Stopped {
+							stopped = append(stopped, runsMovedStopped{ID: p.ID, StartTime: p.StartTime})
+						}
+						switch reply.Result {
+						case "failed":
+							failed = true
+						case "stopped":
+							if len(stopped) > 0 {
+								outcome = "stopped"
+							}
+						}
+					}
+				}
+				switch {
+				case failed:
+					outcome = "failed"
+				case unknown:
+					outcome = "unknown"
+				}
+			}
+			// Leave the line through the live companion, which records it for
+			// the agent's next turn without starting one.
+			tellCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			var reply struct {
+				Written bool `json:"written"`
+			}
+			err := rpc.processRequest(tellCtx, map[string]any{
+				"op": "runs_moved", "session_id": oldBare, "generation": generation,
+				"id": lineID, "to": destAgent, "to_title": destTitle, "runs": runs, "stopped_processes": stopped,
+			}, &reply)
+			cancel()
+			if err != nil || !reply.Written {
+				// The companion went away between the list and the line; write
+				// natively only if no live child holds the conversation now.
+				c.mu.Lock()
+				s := c.sessions[oldBare]
+				live := s != nil && !s.dead && liveChild(s)
+				c.mu.Unlock()
+				if !live {
+					c.appendRunsMovedLine(oldBare, lineID, destAgent, runs, destTitle, stopped)
+				}
+			}
+		} else {
+			branchStops := movedBranchWaits(c.nativePathForRunOwner(oldBare), c.cfg.UID, preRuns, ownerAfter, oldBare)
+			c.appendRunsMovedLine(oldBare, lineID, destAgent, runs, destTitle, branchStops)
+		}
+		cleanups = append(cleanups, oldWaitCleanup{ConversationID: oldAgent, Outcome: outcome})
+	}
+	return cleanups
+}

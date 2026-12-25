@@ -17,7 +17,21 @@
       "maxItems": 20,
       "items": { "$ref": "#/$defs/run" }
     },
-    "event_cursor": { "$ref": "common.schema.json#/$defs/cursor" }
+    "event_cursor": { "$ref": "common.schema.json#/$defs/cursor" },
+    "old_waits": {
+      "description": "What Habitat did about each previous conversation's automatic taskfleet run wait processes, per conversation that lost at least one taken_over run: stopped (all waits whose runs all moved were stopped), none (no wait needed stopping, including mixed waits left for a run that stayed), failed (a matching wait did not stop) or unknown (the old conversation's waits or their runs could not be read). The takeover applied in every case.",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["conversation_id", "outcome"],
+        "properties": {
+          "conversation_id": { "$ref": "common.schema.json#/$defs/agentId" },
+          "outcome": { "enum": ["stopped", "none", "failed", "unknown"] }
+        }
+      }
+    }
   },
   "$defs": {
     "runId": {

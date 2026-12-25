@@ -291,15 +291,22 @@ func (c *ConversationController) takeOverRuns(ctx context.Context, q agentConver
 	// The record is read again and the outcomes decided under the lock, so
 	// two takeovers of overlapping runs end as one of them after the other.
 	runOwnersLock.Lock()
-	defer runOwnersLock.Unlock()
+	locked := true
+	defer func() {
+		if locked {
+			runOwnersLock.Unlock()
+		}
+	}()
 	owners, err := readRunOwners(c.home)
 	if err != nil {
 		return nil, 503, "native_source_unavailable"
 	}
 	byID := map[string]nativeSpinoff{}
+	preRuns := make([]nativeSpinoff, 0, len(runs))
 	for _, r := range runs {
 		r.adoptedBy = strings.TrimPrefix(owners.Runs[r.ID].Conversation, "pi:")
 		byID[r.ID] = r
+		preRuns = append(preRuns, r)
 	}
 	chainNotAdoptable := map[string]bool{}
 	byChain := map[string]spinoffChain{}
@@ -375,35 +382,50 @@ func (c *ConversationController) takeOverRuns(ctx context.Context, q agentConver
 	// Order the write against handoff admission and archive as well as
 	// other takeovers. The source must not gain a worker after its final
 	// inventory check or before its archived launch stops.
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.staleLaunchLocked(q) {
-		return nil, 409, "current_context_stale"
-	}
-	if c.archivingLocked(me) {
-		return nil, 409, "archive_in_progress"
-	}
-	for _, row := range results {
-		if row.Outcome == "taken_over" && row.Previous != "" && c.archivingLocked(strings.TrimPrefix(row.Previous, "pi:")) {
-			return nil, 409, "archive_in_progress"
+	apply := func() (int, string) {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.staleLaunchLocked(q) {
+			return 409, "current_context_stale"
 		}
+		if c.archivingLocked(me) {
+			return 409, "archive_in_progress"
+		}
+		for _, row := range results {
+			if row.Outcome == "taken_over" && row.Previous != "" && c.archivingLocked(strings.TrimPrefix(row.Previous, "pi:")) {
+				return 409, "archive_in_progress"
+			}
+		}
+		if s := c.sessions[me]; s != nil && s.handoff != nil && s.handoff.starting {
+			return 409, "handoff_in_progress"
+		}
+		state, err := loadVisibility(c.home)
+		switch archiveFact(state, err, q.id) {
+		case "archived":
+			return 409, "conversation_archived"
+		case "unknown":
+			return 503, "native_source_unavailable"
+		}
+		if status, code := recordRunOwners(c.home, owners, q.id, results, byID, time.Now()); status != 0 {
+			return status, code
+		}
+		reply["applied"] = true
+		return 0, ""
 	}
-	if s := c.sessions[me]; s != nil && s.handoff != nil && s.handoff.starting {
-		return nil, 409, "handoff_in_progress"
-	}
-	state, err := loadVisibility(c.home)
-	switch archiveFact(state, err, q.id) {
-	case "archived":
-		return nil, 409, "conversation_archived"
-	case "unknown":
-		return nil, 503, "native_source_unavailable"
-	}
-	if status, code := recordRunOwners(c.home, owners, q.id, results, byID, time.Now()); status != 0 {
+	if status, code := apply(); status != 0 {
 		return nil, status, code
 	}
-	reply["applied"] = true
+	runOwnersLock.Unlock()
+	locked = false
+	// The runs now belong to the taking conversation. Stop the old
+	// conversations' waits whose runs all moved and leave their lines; a
+	// failure here is reported but never undoes the takeover.
+	if cleanups := c.cleanupOldWaits(preRuns, q.id, results); len(cleanups) > 0 {
+		reply["old_waits"] = cleanups
+	}
 	if c.journal != nil {
-		// Both conversations' worker lists and rail counts change.
+		// Both conversations' worker lists and rail counts change, and the
+		// old conversation's stopped wait leaves its Running state.
 		cursor := c.journal.appendInvalidation(q.id)
 		told := map[string]bool{q.id: true}
 		for _, row := range results {

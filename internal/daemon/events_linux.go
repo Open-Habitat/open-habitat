@@ -810,6 +810,9 @@ func nativeEntryPayload(entry historyEntry) map[string]any {
 	if entry.ScheduledWake != nil {
 		payload["scheduled_wake"] = entry.ScheduledWake
 	}
+	if entry.RunsMoved != nil {
+		payload["runs_moved"] = entry.RunsMoved
+	}
 	if entry.UpgradeNotice != nil {
 		payload["upgrade_notice"] = entry.UpgradeNotice
 	}

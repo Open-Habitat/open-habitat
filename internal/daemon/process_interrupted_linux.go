@@ -190,6 +190,8 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		start        *branchProcess
 		ended        string
 		reloadStops  []nativeProcess
+		movedStops   []runsMovedStopped
+		movedRuns    []string
 		reported     []string
 		runs         []string
 		replaceStart string
@@ -369,6 +371,24 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 			}
 			if json.Unmarshal(e.Data, &d) == nil && d.Schema == 1 {
 				f.reloadStops = d.Processes
+			}
+		case e.Type == "custom_message" && customType == runsMovedMessageType:
+			var d struct {
+				Schema  int                `json:"schema_version"`
+				Runs    []runsMovedRun     `json:"runs"`
+				Stopped []runsMovedStopped `json:"stopped_processes"`
+			}
+			if json.Unmarshal(details, &d) == nil {
+				for _, p := range d.Stopped {
+					if processIDPattern.MatchString(p.ID) && p.StartTime > 0 {
+						f.movedStops = append(f.movedStops, p)
+					}
+				}
+				for _, r := range d.Runs {
+					if taskfleetIDPattern.MatchString(r.RunID) {
+						f.movedRuns = append(f.movedRuns, r.RunID)
+					}
+				}
 			}
 		case e.Type == "custom_message" && customType == catchUpMessageType:
 			f.catchUp = true
@@ -551,6 +571,33 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		for _, stopped := range f.reloadStops {
 			if p := open[stopped.ID]; p != nil && p.Start == stopped.Start {
 				delete(open, stopped.ID)
+			}
+		}
+		for _, stopped := range f.movedStops {
+			if p := open[stopped.ID]; p != nil && p.Start == stopped.StartTime {
+				delete(open, stopped.ID)
+			}
+		}
+		if len(f.movedRuns) > 0 {
+			moved := map[string]bool{}
+			for _, id := range f.movedRuns {
+				moved[id] = true
+			}
+			for id, p := range open {
+				ops := taskfleetWaitOperands(p.Command)
+				if len(ops) == 0 {
+					continue
+				}
+				allMoved := true
+				for _, op := range ops {
+					if !taskfleetIDPattern.MatchString(op) || !moved[op] {
+						allMoved = false
+						break
+					}
+				}
+				if allMoved {
+					delete(open, id)
+				}
 			}
 		}
 		for _, key := range f.reported {

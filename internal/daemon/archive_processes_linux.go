@@ -177,12 +177,23 @@ func (p *piRPC) archiveProcesses(ctx context.Context) ([]processRecord, bool) {
 			Wakes:         r.Wakes,
 			RunIDs:        r.RunIDs,
 			taskfleetWait: len(taskfleetWaitOperands(r.Command)) > 0,
+			rawCommand:    r.Command,
 		})
 	}
 	return records, true
 }
 
 func (p *piRPC) archiveStop(ctx context.Context, agreed []archiveProcessStop) (archiveStopReply, error) {
+	return p.archiveStopRequest(ctx, agreed, false)
+}
+
+// archiveStopWaits stops exact automatic wait instances in the companion
+// without the archive fence and without touching work processes.
+func (p *piRPC) archiveStopWaits(ctx context.Context, agreed []archiveProcessStop) (archiveStopReply, error) {
+	return p.archiveStopRequest(ctx, agreed, true)
+}
+
+func (p *piRPC) archiveStopRequest(ctx context.Context, agreed []archiveProcessStop, waitsOnly bool) (archiveStopReply, error) {
 	var reply archiveStopReply
 	// The companion's own archive_stop items carry the start token as
 	// `token`; the browser contract calls it `process_token`.
@@ -196,7 +207,11 @@ func (p *piRPC) archiveStop(ctx context.Context, agreed []archiveProcessStop) (a
 			Token string `json:"token"`
 		}{ID: a.ID, Token: a.Token})
 	}
-	if err := p.processRequest(ctx, map[string]any{"op": "archive_stop", "processes": processes}, &reply); err != nil {
+	request := map[string]any{"op": "archive_stop", "processes": processes}
+	if waitsOnly {
+		request["waits_only"] = true
+	}
+	if err := p.processRequest(ctx, request, &reply); err != nil {
 		return reply, err
 	}
 	if reply.Result != "stopped" && reply.Result != "refused" && reply.Result != "failed" {

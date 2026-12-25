@@ -374,6 +374,14 @@ run ended only through a wait started with the process tool. And a worker's
 question comes to you: Habitat does not show it to the person. Read
 `open-habitat skill print workers` before `taskfleet run create`.
 
+Another conversation can take your runs over with `open-habitat agent run
+update`. Habitat then stops an automatic `taskfleet run wait` in this
+conversation when every run it names moved, and leaves a line here naming the
+moved runs and where they went; a wait that also names a run that stayed keeps
+running. From your next turn those runs are no longer yours: do not wait for
+them, answer them or land them. If a wait could not be stopped or its runs
+could not be read, the takeover still applies and its result says so.
+
 ## The server browser
 
 In the server browser you act as the person on their own accounts: a

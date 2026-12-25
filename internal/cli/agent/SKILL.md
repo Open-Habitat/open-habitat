@@ -344,11 +344,22 @@ things about workers are commands here.
 **Taking over another conversation's workers** (`run update --current --run
 RUN_ID`). When you continue someone else's work by hand, from a TODO file or a
 pasted prompt that names run IDs, taking those runs over makes them yours:
-they show in your conversation and leave the one that had them. Taskfleet does
-not change, so you start your own `taskfleet run wait` for them and answer
-their questions. The old conversation's agent can still run `taskfleet`
-against them, so if it is still running it needs to hear that you took them
-over.
+they show in your conversation and leave the one that had them; a run in a
+continuation chain takes its whole chain with it. Repeat `--run` for each id
+(full ids, at most 20; all or nothing, with `--dry-run` showing outcomes).
+Taskfleet does not change, so you start your own `taskfleet run wait` for
+them and answer their questions. Habitat stops an automatic `taskfleet run
+wait` in the old conversation when every run it names moved, and leaves a
+line there naming the moved runs and where they went; a wait that also names
+a run that stayed is left running. The old agent learns at its next turn that
+it no longer waits for, answers or lands them (this starts no turn by
+itself); Taskfleet does not enforce ownership beyond that. If the old
+conversation's waits could not be stopped or their runs could not be read, or
+its line could not be written, the takeover still applies and `old_waits` in
+the result says so (including `line_written`). A repeat reports `unchanged`.
+The error names a run not in the person's inventory (`run_not_found`) or not
+adoptable (`run_not_adoptable`, a fan-out unit follows its driver, a
+caller-owned run its caller).
 
 **Handing the conversation on** (conversation handoff, experimental).
 `handoff create` offers the person a fresh conversation in the same workspace

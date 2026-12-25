@@ -78,19 +78,23 @@ QUEUE=dict(steering=[],followUp=[])
 def queue_update(): out(dict(type="queue_update",**QUEUE))
 if os.path.exists(os.path.join(home,"background")):
     import socket,threading
-    proc_state={"child":None,"stopped":False}
+    proc_state={"child":None,"stopped":False,"stopped_waits":set()}
     def background_records():
+        forpath=os.path.join(home,"background-for")
+        if os.path.exists(forpath) and open(forpath).read().strip()!=sid: return []
         statepath=os.path.join(home,"background-state")
         state=open(statepath).read() if os.path.exists(statepath) else "running"
         if state=="unknown": return None
         if state=="finished" or proc_state["stopped"]: return []
         command="make"
-        if os.path.exists(os.path.join(home,"background-wait")):
+        if os.path.exists(os.path.join(home,"background-wait-command")):
+            command=open(os.path.join(home,"background-wait-command")).read().strip()
+        elif os.path.exists(os.path.join(home,"background-wait")):
             command="taskfleet run wait 01m53wnktnxb4w2xgdd79a66de --output json"
         records=[dict(id="proc_1a2b",name="kääntäjä",command=command,cwd=cwd,status="running",startTime=1)]
         if os.path.exists(os.path.join(home,"background-extra")):
             records.append(dict(id="proc_2b3c",name="testit",command="npm test",cwd=cwd,status="running",startTime=2))
-        return records
+        return [p for p in records if p["id"] not in proc_state["stopped_waits"]]
     if os.path.exists(os.path.join(home,"background-real")):
         proc_state["child"]=subprocess.Popen(["/bin/sleep","300"])
         open(os.path.join(home,"background-child.pid"),"w").write(str(proc_state["child"].pid))
@@ -102,6 +106,17 @@ if os.path.exists(os.path.join(home,"background")):
     def bridge():
         while True:
             conn,_=srv.accept(); q=json.loads(conn.makefile().readline() or "{}")
+            if q.get("op")=="list" and os.path.exists(os.path.join(home,"background-wake-now")):
+                os.remove(os.path.join(home,"background-wake-now"))
+                waits=[p for p in (background_records() or []) if str(p["command"]).startswith("taskfleet run wait")]
+                if waits:
+                    for p in waits: proc_state["stopped_waits"].add(p["id"])
+                    out(dict(type="agent_start"))
+                    append(dict(type="custom_message",customType="ad-process:notification",display=True,content="wait ended",details=dict(kind="success",processId=waits[0]["id"],processName=waits[0]["name"],command=waits[0]["command"],summary="wait ended")))
+                    ms=int(time.time()*1000)
+                    append(dict(type="message",message=dict(role="assistant",content=[dict(type="text",text="herätty odotuksesta")],timestamp=ms,stopReason="stop")))
+                    out(dict(type="message_end",message=dict(role="assistant",stopReason="stop")))
+                    out(dict(type="agent_end")); out(dict(type="agent_settled"))
             if q.get("op")=="schedule_change":
                 if not os.path.exists(os.path.join(home,"schedule-history-fail")):
                     append(dict(type="custom",customType="oh-schedule-change",data=q["change"]))
@@ -117,6 +132,17 @@ if os.path.exists(os.path.join(home,"background")):
                 out(dict(type="agent_start"))
                 append(dict(type="custom_message",customType="oh-resume-catch-up",display=True,content="woken",details=dict(schema_version=1,woke=q["reason"],processes=[],spinoffs=[])))
                 out(dict(type="agent_end")); out(dict(type="agent_settled"))
+                continue
+            if q.get("op")=="runs_moved":
+                open(os.path.join(home,"runs-moved.log"),"a").write(json.dumps(q)+"\n")
+                names=[r["run_id"]+(" "+json.dumps(r["title"]) if r.get("title") else "") for r in q.get("runs",[])]
+                details=dict(schema_version=1,id=q["id"],to=q["to"],runs=q.get("runs",[]))
+                if q.get("to_title"): details["to_title"]=q["to_title"]
+                if q.get("stopped_processes"): details["stopped_processes"]=q["stopped_processes"]
+                append(dict(type="custom_message",customType="oh-runs-moved",display=True,
+                    content="[Open Habitat] These Taskfleet runs moved to another conversation ("+q["to"]+") and are no longer yours: "+", ".join(names)+". Do not wait for them, answer them or land them.",
+                    details=details))
+                conn.sendall((json.dumps(dict(ok=True,data=dict(written=True)))+"\n").encode()); conn.close()
                 continue
             if q.get("op")=="handoff_process_stopped":
                 open(os.path.join(home,"handoff-stopped-source.log"),"a").write(json.dumps(q)+"\n")
@@ -244,6 +270,16 @@ if os.path.exists(os.path.join(home,"background")):
                     except Exception: pass
                 proc_state["stopped"]=True
                 conn.sendall((json.dumps(dict(ok=True,data=dict(result="stopped")))+"\n").encode()); conn.close()
+                continue
+            if q.get("op")=="archive_stop" and q.get("waits_only") is True:
+                recs=background_records() or []
+                agreed={x["id"]:x["token"] for x in q.get("processes",[])}
+                targets=[p for p in recs if agreed.get(p["id"])=="pt_"+str(p["startTime"]) and str(p["command"]).startswith("taskfleet run wait")]
+                if os.path.exists(os.path.join(home,"background-wait-fail")):
+                    conn.sendall((json.dumps(dict(ok=True,data=dict(result="failed",stopped=[],remaining=[brief(p) for p in targets])))+"\n").encode()); conn.close()
+                    continue
+                for p in targets: proc_state["stopped_waits"].add(p["id"])
+                conn.sendall((json.dumps(dict(ok=True,data=dict(result="stopped",stopped=[brief(p) for p in targets])))+"\n").encode()); conn.close()
                 continue
             if q.get("op")=="archive_stop":
                 recs=background_records() or []

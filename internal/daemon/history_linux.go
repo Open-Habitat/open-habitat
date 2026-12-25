@@ -101,6 +101,7 @@ type historyEntry struct {
 	Skill         *recordedSkill     `json:"skill,omitempty"`
 	ReplyTo       *replyRef          `json:"reply_to,omitempty"`
 	QuestionMoved *questionMovedFact `json:"question_moved,omitempty"`
+	RunsMoved     *runsMovedFact     `json:"runs_moved,omitempty"`
 	// An agent's message from another of the person's conversations, and
 	// one this conversation's agent sent (agent_message_linux.go).
 	AgentMessage     *agentMessageFact `json:"agent_message,omitempty"`

@@ -40,6 +40,9 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 	if line, ok := nativeWakeLine(e); ok {
 		return line
 	}
+	if line, ok := nativeRunsMoved(e); ok {
+		return line
+	}
 	if line, ok := nativeUpgradeNotice(e); ok {
 		return line
 	}
