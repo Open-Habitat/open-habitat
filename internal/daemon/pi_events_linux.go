@@ -571,6 +571,7 @@ func (c *ConversationController) drain(s *conversation) {
 			s.runInitial = false
 		}
 		settled := frame.Type == "agent_settled"
+		queueChanged := frame.Type == "queue_update"
 		turn := s.turnGeneration
 		if settled {
 			// Settlement retires the Stop target even if a queue write is
@@ -599,7 +600,9 @@ func (c *ConversationController) drain(s *conversation) {
 			c.leaveQueuedLocked(s)
 		}
 		// Messages held while a native run was active go out once it settles.
-		drain := settled && !s.aborting && len(s.held)+len(s.guestHeld)+len(c.strandedLocked(s)) > 0 && s.state == "idle"
+		// A queue update can be the first place a late follow-up appears when
+		// Pi settles before the write's acknowledgement reaches the daemon.
+		drain := (settled || queueChanged) && !s.aborting && len(s.held)+len(s.guestHeld)+len(c.strandedLocked(s)) > 0 && s.state == "idle"
 		lines := settled && !s.aborting && !drain && s.state == "idle"
 		c.mu.Unlock()
 		if drain {

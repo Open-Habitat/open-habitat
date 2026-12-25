@@ -150,11 +150,16 @@ func TestAgentMessageToAnIdleAndABusyConversation(t *testing.T) {
 		return code == 200 && strings.Contains(out, `"outcome":"accepted"`)
 	})
 	h.eventually("turn ended", func() bool { _, v := h.status(c, id); return v.State == "idle" })
+	h.eventually("the follow-up kept by Pi's queue runs as its own turn", func() bool {
+		got := h.agentTexts()
+		_, v := h.status(c, id)
+		return len(got) == 2 && got[1] == "Jonoon" && v.State == "idle"
+	})
 	if code, out := h.agentSend(c, id, "send", "Kesken", stoppedC); code != 200 || !strings.Contains(out, `"state":"pending"`) {
 		t.Fatalf("the refused key again after the turn: %d %s", code, out)
 	}
 	h.eventually("the retried send delivered", func() bool { return h.receipt(c, id, stoppedC) == "accepted" })
-	if got := h.agentTexts(); len(got) != 2 || got[0] != "Lepäävälle" || got[1] != "Kesken" {
+	if got := h.agentTexts(); len(got) != 3 || got[0] != "Lepäävälle" || got[1] != "Jonoon" || got[2] != "Kesken" {
 		t.Fatalf("Pi's prompts %q", got)
 	}
 }

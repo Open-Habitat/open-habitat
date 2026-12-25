@@ -562,14 +562,16 @@ func TestAnAnswerCutOffByARestartIsKept(t *testing.T) {
 
 // A restored steer or follow-up that reaches Pi as the turn settles would stay
 // in its queue until a later prompt, and go behind it. It is taken out again and
-// goes first, once.
+// goes first, once. A live follow-up left in the same queue is still the
+// browser's queued message rather than a stranded restored one.
 func TestARestoredSteerStrandedAtSettlementStillGoesFirst(t *testing.T) {
 	for _, kind := range []string{"steer", "follow_up"} {
-		t.Run(kind, func(t *testing.T) { strandedAtSettlement(t, kind) })
+		t.Run(kind, func(t *testing.T) { strandedAtSettlement(t, kind, true) })
 	}
+	t.Run("live_follow_up", func(t *testing.T) { strandedAtSettlement(t, "follow_up", false) })
 }
 
-func strandedAtSettlement(t *testing.T, kind string) {
+func strandedAtSettlement(t *testing.T, kind string, restored bool) {
 	q := newQueueHost(t)
 	c, stop := q.daemon()
 	defer stop()
@@ -584,10 +586,17 @@ func strandedAtSettlement(t *testing.T, kind string) {
 	_ = c.keepUnsentLocked(s, unsentMessage{ID: heldC, Kind: "follow_up", Text: "Then this"}, nil)
 	s.commands[heldB], s.commands[heldC] = true, true
 	c.markSentLocked(s, []string{heldB}, "Goes first")
-	s.unsent.find(heldB).restored = true
+	s.unsent.find(heldB).restored = restored
 	c.mu.Unlock()
 	if reply, err := s.rpc.requestQueue(kind, "Goes first", 5*time.Second); err != nil || !reply.Accepted {
 		t.Fatal(reply, err)
+	}
+	if !restored {
+		q.eventuallyWithin(5*time.Second, "queued follow-up observed", func() bool {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			return len(s.queueFollowUp) == 1 && s.queueFollowUp[0] == "Goes first"
+		})
 	}
 	c.mu.Lock()
 	s.unsent.find(heldB).acked = true

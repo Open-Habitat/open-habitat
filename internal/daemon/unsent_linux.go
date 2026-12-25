@@ -1420,21 +1420,36 @@ func (c *ConversationController) feedQueue(s *conversation) {
 	}
 }
 
-// strandedLocked names restored messages Pi acknowledged for its queue and
-// still has with no turn to take them: a steer or follow-up that arrives as
-// the turn settles stays there until some later prompt, which would then
-// overtake it. Caller holds c.mu.
+// strandedLocked names messages Pi acknowledged for its queue and still has
+// with no turn to take them: a steer or follow-up that arrives as the turn
+// settles stays there until some later prompt, which would then overtake it.
+// Restored messages have no page holding their text, so both kinds come back
+// here; a live follow-up is still the page's queued message and is only taken
+// when Pi's own queue still lists it, while a live steer is left for the
+// composer to show as undelivered. Caller holds c.mu.
 func (c *ConversationController) strandedLocked(s *conversation) []string {
 	if s.unsent.empty() || c.closed || s.dead || s.state != "idle" || s.runActive || s.runAborted || s.aborting || s.waking || s.compacting || s.reloading || s.rewinding || s.rpc.overflow.Load() {
 		return nil
 	}
 	var out []string
 	for _, m := range s.unsent.Messages {
-		if m.restored && m.acked && m.Sent != nil && m.Problem == "" && (m.Kind == "steer" || m.Kind == "follow_up") {
+		if !m.acked || m.Sent == nil || m.Problem != "" || (m.Kind != "steer" && m.Kind != "follow_up") {
+			continue
+		}
+		if m.restored || m.Kind == "follow_up" && queuedWrite(s.queueFollowUp, m.Sent) {
 			out = append(out, m.ID)
 		}
 	}
 	return out
+}
+
+func queuedWrite(texts []string, w *unsentWrite) bool {
+	for _, text := range texts {
+		if w.matches(text) {
+			return true
+		}
+	}
+	return false
 }
 
 // takeStranded takes such messages out of Pi's queue again, to go first as
