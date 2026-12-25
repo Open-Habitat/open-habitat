@@ -3,7 +3,7 @@ created: 2026-12-25
 updated: 2026-12-25
 type: bug
 reporter: jari
-status: in-progress
+status: testing
 priority: high
 related: ['@view-nested-iframe-policy']
 lane: unlaned
