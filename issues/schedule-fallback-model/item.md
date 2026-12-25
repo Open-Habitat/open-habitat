@@ -3,13 +3,13 @@ created: 2026-12-25
 updated: 2026-12-25
 type: feature
 reporter: jari
-status: in-progress
+status: open
 priority: normal
 provenance: chat
 source_ref: conductor-2026-12-25/schedule-fallback
 lane: schedule-fallback
 lane_seq: 10
-preparation: ready
+preparation: pending
 ---
 
 # A scheduled run has a fallback model
@@ -22,5 +22,5 @@ First action: a prototype round with three directions. Two earlier rounds, `desi
 
 ## Acceptance Criteria
 
-- [ ] Prototype round with three working directions and a recommendation
+- [x] Prototype round with three working directions and a recommendation
 - [ ] The maintainer chooses a direction
