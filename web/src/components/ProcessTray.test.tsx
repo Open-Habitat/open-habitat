@@ -166,7 +166,7 @@ it("shows typed completions without raw command previews and does not join recyc
 
 it("reads an exit code as an ended process, not a crash; a failed start stays red", () => {
   const event: ProcessEvent = {
-    kind: "success",
+    kind: "crash",
     process_id: "proc_example",
     process_name: "odota",
     command_preview: "",
@@ -178,9 +178,14 @@ it("reads an exit code as an ended process, not a crash; a failed start stays re
   };
   const ui = view(
     <>
-      <ProcessCompletion event={event} />
+      <ProcessCompletion event={{ ...event, kind: "success" }} />
       <ProcessCompletion
-        event={{ ...event, process_name: "koko", exit_code: 5 }}
+        event={{
+          ...event,
+          kind: "success",
+          process_name: "koko",
+          exit_code: 5,
+        }}
       />
       <ProcessCompletion
         event={{ ...event, process_name: "muu", exit_code: 3, run_ids: [] }}
@@ -196,6 +201,10 @@ it("reads an exit code as an ended process, not a crash; a failed start stays re
   expect(wait.textContent).toContain("välitarkistus");
   expect(contextSize.dataset.tone).toBe("neutral");
   expect(contextSize.textContent).toContain("kontekstikoko");
+  fireEvent.click(within(contextSize).getByTestId("process-completion-toggle"));
+  expect(contextSize.textContent).toContain(
+    "Taskfleet ilmoitti workerin kontekstin koosta.",
+  );
   expect(other.dataset.tone).toBe("neutral");
   expect(broken.dataset.tone).toBe("err");
   ui.unmount();

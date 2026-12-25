@@ -9,15 +9,15 @@ import (
 	"testing"
 )
 
-// The owner CLI only names the refusals a caller can act on. Taskfleet 0.36
-// refuses a cancel during a pending merge and a create under a cancelled
-// creator; both reach these callers as typed refusals, not "unavailable".
+// Taskfleet 0.36 refuses a create with run_closed when Taskfleet infers the
+// creator from a workspace inside a cancelled run's worktree. It reaches the
+// owner CLI create as a named refusal, not "unavailable". merge_in_progress
+// belongs to worker cancel (the archive path), not conversation controls.
 func TestTaskfleetOwnerNamedRefusals(t *testing.T) {
 	home := t.TempDir()
 	guard := filepath.Join(home, "guard")
 	script := `#!/bin/sh
 case "$2" in
-cancel) code=merge_in_progress ;;
 create) code=run_closed ;;
 *) code=invented ;;
 esac
@@ -32,7 +32,6 @@ exit 1
 		args []string
 		want error
 	}{
-		{[]string{"cancel", "01m53wnktnxb4w2xgdd79a66de"}, taskfleetOwnerRefusal("merge_in_progress")},
 		{[]string{"create", "--kind=conversation"}, taskfleetOwnerRefusal("run_closed")},
 		{[]string{"show", "01m53wnktnxb4w2xgdd79a66de"}, errTaskfleetOwnerUnavailable},
 	} {
@@ -40,8 +39,5 @@ exit 1
 		if !errors.Is(err, tc.want) && err != tc.want {
 			t.Fatalf("%v: got %v, want %v", tc.args, err, tc.want)
 		}
-	}
-	if !definitiveTaskfleetOwnerRefusal(taskfleetOwnerRefusal("merge_in_progress")) {
-		t.Fatal("merge_in_progress is a definitive refusal of End")
 	}
 }

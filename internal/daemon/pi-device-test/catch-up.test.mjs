@@ -4,7 +4,7 @@ import net from 'node:net';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import companion, { branchFacts, readSpinoffs, readRunOwners, catchUpMessage, stopFact } from '../process-extension.mjs';
+import companion, { branchFacts, readSpinoffs, readRunOwners, catchUpMessage, stopFact, waitOperands } from '../process-extension.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 
 const start = (id, startTime, command = 'sleep 9', notify = { onSuccess: 'turn', onFailure: 'turn' }) =>
@@ -332,11 +332,13 @@ test('a wait notice is not a cut-off wait and its live worker is still working',
       customType: 'ad-process:notification',
       details: { processId: 'proc_aaaa', kind: 'success', exitCode, summary: 'Process "odota" returned a Taskfleet notice; the worker goes on.' },
     };
-    assert.deepEqual(branchFacts([start('proc_aaaa', 1, command), note]).open, [], `exit ${exitCode} is not a cut-off wait`);
+    const facts = branchFacts([start('proc_aaaa', 1, command), note]);
+    assert.deepEqual(facts.open, [], `exit ${exitCode} is not a cut-off wait`);
+    const waited = new Set(facts.open.filter(p => p.wakes).flatMap(p => waitOperands(p.command)));
     const live = run(runId, { status: 'running' });
     const read = async args => args[1] === 'list' ? { runs: [live] } : live;
-    const result = await readSpinoffs({ sessionId: 's1', cwd: '/w', since: 0, waited: new Set([runId]), reported: new Set(), read });
+    const result = await readSpinoffs({ sessionId: 's1', cwd: '/w', since: 0, waited, reported: new Set(), read });
     assert.deepEqual(result.settled, [], `exit ${exitCode} did not finish the worker`);
-    assert.deepEqual(result.rearm.map(r => r.run_id), [runId], `exit ${exitCode} kept the live worker running`);
+    assert.deepEqual(result.rearm, [], `exit ${exitCode} did not rearm a cut-off wait`);
   }
 });

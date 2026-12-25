@@ -305,37 +305,72 @@ test('Pi RPC keeps a stale skill catalog; full reload discovers and invokes the 
 // the default notify settings and under onFailure-only wake.
 test('a Taskfleet wait check-in or context-size notice wakes and says the worker goes on', async t => {
   const run = '01m531x6y92ggdqcmb1exzmn10';
-  for (const [exitCode, outcome, notify] of [
-    [4, 'check-in', undefined],
-    [5, 'context-size notice', undefined],
-    [4, 'check-in', { onSuccess: 'ignore', onFailure: 'turn' }],
-    [5, 'context-size notice', { onSuccess: 'ignore', onFailure: 'turn' }],
+  for (const [exitCode, outcome, notify, attention, wakes] of [
+    [4, 'check-in', undefined, 'turn', true],
+    [5, 'context-size notice', undefined, 'turn', true],
+    [4, 'check-in', { onSuccess: 'ignore', onFailure: 'turn' }, 'turn', true],
+    [5, 'context-size notice', { onSuccess: 'ignore', onFailure: 'turn' }, 'turn', true],
+    [4, 'check-in', { onSuccess: 'ignore', onFailure: 'context' }, 'context', false],
   ]) {
     const f = await fixture(t);
     const pi = await launch(t, f, { processes: true });
-    const release = join(f.root, `release-${exitCode}`);
-    const args = { action: 'start', name: 'odota', command: `for i in $(seq 1 250); do [ -e '${release}' ] && break; sleep 0.02; done; : taskfleet run wait ${run} --output json; exit ${exitCode}` };
+    const release = join(f.root, `release-${exitCode}-${attention}`);
+    const binary = join(f.root, 'taskfleet');
+    await writeFile(binary, `#!/bin/sh\nfor i in $(seq 1 250); do [ -e '${release}' ] && break; sleep 0.02; done\nexit ${exitCode}\n`, { mode: 0o700 });
+    const args = { action: 'start', name: 'odota', command: `${binary} run wait ${run} --output json` };
     if (notify) args.notify = notify;
     f.provider.queue.push({ calls: [{ name: 'process', args }] }, { text: 'Waiting.' });
     const settled = pi.settledCount();
     assert.equal((await pi.rpc({ type: 'prompt', message: 'Wait for the synthetic worker.' })).success, true);
     await pi.waitSettled(settled);
     const beforeWake = pi.settledCount();
-    f.provider.queue.push({ text: 'Noted.' });
+    const requestsBefore = f.provider.requests.length;
+    if (wakes) f.provider.queue.push({ text: 'Noted.' });
     await writeFile(release, 'go');
-    const wakeRequest = () => f.provider.requests.find(r => JSON.stringify(r.messages).includes('worker goes on'));
-    await pi.until(() => wakeRequest() !== undefined, 'wake after the wait notice');
-    const text = JSON.stringify(wakeRequest().messages);
-    assert.ok(text.includes(`returned a Taskfleet ${outcome}`), text);
-    assert.ok(text.includes('the worker goes on.'), text);
-    assert.ok(!text.includes('failed with exit code'), text);
-    const note = branchOf(f, pi.sessionId).findLast(e => e.customType === 'ad-process:notification');
-    assert.equal(note?.details?.kind, 'success');
-    assert.equal(note?.details?.attention, 'turn');
-    assert.ok(note?.details?.summary?.includes(`returned a Taskfleet ${outcome}`), note?.details?.summary);
-    assert.ok(note?.details?.summary?.endsWith('the worker goes on.'), note?.details?.summary);
-    await pi.waitSettled(beforeWake);
+    const note = () => branchOf(f, pi.sessionId).findLast(e => e.customType === 'ad-process:notification');
+    if (wakes) {
+      const wakeRequest = () => f.provider.requests.find(r => JSON.stringify(r.messages).includes('worker goes on'));
+      await pi.until(() => wakeRequest() !== undefined, 'wake after the wait notice');
+      const text = JSON.stringify(wakeRequest().messages);
+      assert.ok(text.includes(`returned a Taskfleet ${outcome}`), text);
+      assert.ok(text.includes('the worker goes on.'), text);
+      assert.ok(!text.includes('failed with exit code'), text);
+      await pi.waitSettled(beforeWake);
+    } else {
+      await new Promise(resolve => setTimeout(resolve, 200));
+      assert.equal(f.provider.requests.length, requestsBefore, 'a context notice did not wake a turn by itself');
+      f.provider.queue.push({ text: 'Continue.' });
+      assert.equal((await pi.rpc({ type: 'prompt', message: 'Continue.' })).success, true);
+      await pi.waitSettled(beforeWake);
+    }
+    const delivered = note();
+    assert.equal(delivered?.details?.kind, 'success');
+    assert.equal(delivered?.details?.attention, attention);
+    assert.ok(delivered?.details?.summary?.includes(`returned a Taskfleet ${outcome}`), delivered?.details?.summary);
+    assert.ok(delivered?.details?.summary?.endsWith('the worker goes on.'), delivered?.details?.summary);
   }
+});
+
+test('a chained command containing taskfleet run wait is not a wait notice', async t => {
+  const f = await fixture(t);
+  const pi = await launch(t, f, { processes: true });
+  const release = join(f.root, 'release');
+  const run = '01m531x6y92ggdqcmb1exzmn10';
+  const args = { action: 'start', name: 'muu', command: `for i in $(seq 1 250); do [ -e '${release}' ] && break; sleep 0.02; done; : taskfleet run wait ${run} --output json; exit 4` };
+  f.provider.queue.push({ calls: [{ name: 'process', args }] }, { text: 'Waiting.' });
+  const settled = pi.settledCount();
+  assert.equal((await pi.rpc({ type: 'prompt', message: 'Run the synthetic command.' })).success, true);
+  await pi.waitSettled(settled);
+  const beforeWake = pi.settledCount();
+  f.provider.queue.push({ text: 'Noted.' });
+  await writeFile(release, 'go');
+  const wakeRequest = () => f.provider.requests.find(r => JSON.stringify(r.messages).includes('failed with exit code 4'));
+  await pi.until(() => wakeRequest() !== undefined, 'wake after the failed command');
+  const text = JSON.stringify(wakeRequest().messages);
+  assert.ok(!text.includes('the worker goes on'), text);
+  await pi.waitSettled(beforeWake);
+  const note = branchOf(f, pi.sessionId).findLast(e => e.customType === 'ad-process:notification');
+  assert.equal(note?.details?.kind, 'crash');
 });
 
 test('Pi 1.9 ends a solitary shared no_reply call without another request', async t => {

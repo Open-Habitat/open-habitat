@@ -47,7 +47,7 @@
   {
     "path": "@aliou/pi-processes/extensions/processes/notifications/classify.ts",
     "old": "export function classifyProcessEnd(info: ProcessInfo): ProcessNotificationKind {\n  if (info.status === \"killed\") return \"killed\";\n  if (info.success === true) return \"success\";\n",
-    "new": "// A Taskfleet `run wait` returns 4 on a check-in and 5 on an unreported\n// context-size notice while the worker goes on; neither is a crash.\nexport function isTaskfleetWaitNotice(info: ProcessInfo): boolean {\n  return (info.exitCode === 4 || info.exitCode === 5) &&\n    /(?:^|\\s)(?:\\S*\\/)?taskfleet\\s+run\\s+wait(?:\\s|$)/.test(info.command ?? \"\");\n}\n\nexport function classifyProcessEnd(info: ProcessInfo): ProcessNotificationKind {\n  if (info.status === \"killed\") return \"killed\";\n  if (info.success === true) return \"success\";\n  if (isTaskfleetWaitNotice(info)) return \"success\";\n"
+    "new": "// A Taskfleet `run wait` returns 4 on a check-in and 5 on an unreported\n// context-size notice while the worker goes on; neither is a crash. Match the\n// daemon's wait command shape so an unrelated chained command is not one.\nexport function isTaskfleetWaitNotice(info: ProcessInfo): boolean {\n  return (info.exitCode === 4 || info.exitCode === 5) &&\n    /^(?:cd[ \\t]+\\S+[ \\t]+&&[ \\t]+)?(?:\\/\\S*\\/)?taskfleet[ \\t]+run[ \\t]+wait(?:[ \\t]+[^\\s|&;<>()$`\\\\\"']+)+$/.test(info.command ?? \"\");\n}\n\nexport function classifyProcessEnd(info: ProcessInfo): ProcessNotificationKind {\n  if (info.status === \"killed\") return \"killed\";\n  if (info.success === true) return \"success\";\n  if (isTaskfleetWaitNotice(info)) return \"success\";\n"
   },
   {
     "path": "@aliou/pi-processes/extensions/processes/notifications/service.ts",
@@ -57,7 +57,7 @@
   {
     "path": "@aliou/pi-processes/extensions/processes/notifications/service.ts",
     "old": "    const config = registry.get(info.id);\n    const attention = resolveAttention(kind, config);\n",
-    "new": "    const config = registry.get(info.id);\n    // A wait notice is not a failure, but a caller that only wakes on failure\n    // asked to be woken when its wait ends too.\n    const attention = isTaskfleetWaitNotice(info) && config?.onFailure === \"turn\"\n      ? \"turn\"\n      : resolveAttention(kind, config);\n"
+    "new": "    const config = registry.get(info.id);\n    // A wait notice is not a failure: deliver it at the stronger of the\n    // success and failure settings, so an onFailure-only wake still wakes.\n    const rank = { ignore: 0, context: 1, turn: 2 };\n    const success = config?.onSuccess ?? DEFAULT_ATTENTION.onSuccess;\n    const failure = config?.onFailure ?? DEFAULT_ATTENTION.onFailure;\n    const attention = isTaskfleetWaitNotice(info)\n      ? (rank[success] >= rank[failure] ? success : failure)\n      : resolveAttention(kind, config);\n"
   },
   {
     "path": "@aliou/pi-processes/extensions/processes/notifications/service.ts",

@@ -383,7 +383,7 @@ func definitiveTaskfleetOwnerRefusal(err error) bool {
 	switch err {
 	case taskfleetOwnerRefusal("conversation_target_stale"), taskfleetOwnerRefusal("conversation_policy_denied"),
 		taskfleetOwnerRefusal("dialog_closed"), taskfleetOwnerRefusal("conversation_not_busy"), taskfleetOwnerRefusal("delivery_queue_full"),
-		taskfleetOwnerRefusal("delivery_unavailable"), taskfleetOwnerRefusal("merge_in_progress"):
+		taskfleetOwnerRefusal("delivery_unavailable"):
 		return true
 	default:
 		return false

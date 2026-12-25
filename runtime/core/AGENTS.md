@@ -42,6 +42,9 @@ keyless third-party search is turned on by default: it would send queries to a
 company nobody chose, under one rate limit shared by the whole installation. The bridge change is
 a source patch that must apply exactly once, so a bridge pin bump either
 carries it forward or drops it on purpose once upstream offers the setting.
+The same carried patch list patches `@aliou/pi-processes` so a Taskfleet wait
+check-in or context-size exit reads as a success notice that wakes and says
+the worker goes on; a process package pin bump re-applies it or fails loudly.
 Provider-side search and the bridge's built-in tools bypass Pi's `tool_call`
 hook, so they must stay off in text-only and per-call-approval turns. Any new
 extension or provider operation outside Pi's dispatch must honour the
