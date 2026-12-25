@@ -829,27 +829,35 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		undoWakes = undo
 	}
 	if archiveSaveVisibility(c.home, state) != nil {
+		observed, readErr := loadVisibility(c.home)
 		if in.handoff == nil {
-			// A failed directory sync does not always undo the rename. Restore
-			// sharing only while the conversation is provably still active.
-			observed, readErr := loadVisibility(c.home)
+			wanted := "active"
+			if in.Archived {
+				wanted = "archived"
+			}
+			fact := archiveFact(observed, readErr, key)
+			if fact != wanted {
+				// The rename did not land: undo what was written before it when
+				// the state still reads as it was. A landed rename keeps the
+				// committed state and falls through to its success reply.
+				if fact == actual {
+					undoWakes()
+					_ = c.restoreConversationSharing(key, endedSharing)
+				}
+				failCommit()
+				return
+			}
+		} else {
+			// A failed directory sync does not undo a rename. Roll back only
+			// when the source is provably still active; an unreadable annotation
+			// must not strand wakes on a possibly archived source.
 			if archiveFact(observed, readErr, key) == "active" {
 				undoWakes()
-				_ = c.restoreConversationSharing(key, endedSharing)
 			}
-			failCommit()
-			return
-		}
-		// A failed directory sync does not undo a rename. Roll back only
-		// when the source is provably still active; an unreadable annotation
-		// must not strand wakes on a possibly archived source.
-		observed, readErr := loadVisibility(c.home)
-		if archiveFact(observed, readErr, key) == "active" {
-			undoWakes()
-		}
-		if readErr != nil || !handoffAnnotation(observed, id).Archived {
-			snapshotError(w, 503, "native_source_unavailable")
-			return
+			if readErr != nil || !handoffAnnotation(observed, id).Archived {
+				snapshotError(w, 503, "native_source_unavailable")
+				return
+			}
 		}
 	}
 	if in.Archived {

@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -177,6 +178,71 @@ func mustTime(t *testing.T, s string) time.Time {
 		t.Fatal(err)
 	}
 	return v
+}
+
+// A restore whose visibility write did not land keeps the wakes cancelled:
+// the archived conversation stays archived and the undo waits for a retry.
+func TestRestoreWakesRollbackWhenCommitDoesNotLand(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	h.setFile("background-state", "finished")
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.converse(c, id, "Muistuta", heldA)
+	at := future(48 * time.Hour)
+	if _, status, code := c.createWake(agentConversationQuery{id: "pi:" + id, current: true}, at, "muistuta", ""); status != 0 {
+		t.Fatalf("create: %d %s", status, code)
+	}
+	h.quiescent(c, id)
+	change := func(archived, wakes bool) *httptest.ResponseRecorder {
+		t.Helper()
+		sessions, _ := nativeSessions(c.nativeCfg())
+		token := ""
+		for _, n := range sessions {
+			if n.id == id {
+				token = archiveObservation(n)
+			}
+		}
+		previous := "active"
+		if !archived {
+			previous = "archived"
+		}
+		w := httptest.NewRecorder()
+		c.archiveInput(context.Background(), w, id, archiveRequest{WorkspaceID: h.workspace, Archived: archived, ObservationToken: token, PreviousArchive: previous, RestoreWakes: wakes})
+		return w
+	}
+	archive := change(true, false)
+	if archive.Code != 200 {
+		t.Fatalf("archive: %d %s", archive.Code, archive.Body.String())
+	}
+	h.eventually("archived Pi stopped", func() bool { return h.stopped(c, id) })
+	cancelled := h.storedWakes()[0]
+	if cancelled.Status != "cancelled" || cancelled.CancelReason != "archived" || cancelled.ArchivedAt == "" {
+		t.Fatalf("archived wake: %+v", cancelled)
+	}
+	previous := archiveSaveVisibility
+	archiveSaveVisibility = func(string, workspaceVisibility) error { return errors.New("synthetic commit failure") }
+	defer func() { archiveSaveVisibility = previous }()
+	failed := change(false, true)
+	if failed.Code == 200 {
+		t.Fatalf("failed restore succeeded: %s", failed.Body.String())
+	}
+	if wake := h.storedWakes()[0]; wake.Status != "cancelled" || wake.CancelReason != "archived" || wake.ArchivedAt != cancelled.ArchivedAt {
+		t.Fatalf("failed restore changed the wake: %+v", wake)
+	}
+	visibility, err := loadVisibility(h.root)
+	if err != nil || archiveFact(visibility, nil, "pi:"+id) != "archived" {
+		t.Fatalf("failed restore changed the archive: %v %v", visibility, err)
+	}
+	archiveSaveVisibility = previous
+	retried := change(false, true)
+	if retried.Code != 200 {
+		t.Fatalf("retry restore: %d %s", retried.Code, retried.Body.String())
+	}
+	if wake := h.storedWakes()[0]; wake.Status != "pending" {
+		t.Fatalf("retried restore wake: %+v", wake)
+	}
 }
 
 // The daemon keeps one user timer on the next pending wake, restarts it when

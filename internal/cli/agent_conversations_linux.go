@@ -513,7 +513,7 @@ func conversationRefusal(code string) error {
 	case "process_state_unknown":
 		message = "the conversation's process state could not be read, so nothing was archived; try again shortly, or inspect agent process list --conversation pi:UUID"
 	case "worker_state_unknown":
-		message = "the conversation's Taskfleet worker state could not be read, so nothing was archived or stopped; try again shortly, or repeat with --skip-workers to archive without stopping any worker or interrupting any helper round"
+		message = "the conversation's Taskfleet worker state could not be read, so nothing was archived or stopped; the error details name any running processes (id and process_token) and people whose sharing ends (subject). Try again shortly, or repeat with --skip-workers together with --stop-process ID:TOKEN and --end-sharing SUBJECT for every one of those named, to archive without stopping any worker or interrupting any helper round"
 	case "archive_process_stop_failed":
 		message = "not every agreed process stopped; the conversation stays active and what stopped stays stopped. Inspect agent process list --conversation pi:UUID before trying again"
 	case "archive_worker_stop_failed":

@@ -434,8 +434,8 @@ func TestArchiveCommitFailureKeepsSharingEndedWhenArchiveLanded(t *testing.T) {
 	}
 	defer func() { archiveSaveVisibility = previous }()
 	code, _, raw := membershipArchiveAttempt(t, c, memberConv, true, []string{ville.Subject})
-	if code == 200 {
-		t.Fatalf("directory sync failure reported success: %s", raw)
+	if code != 200 {
+		t.Fatalf("landed archive after directory sync failure: %d %s", code, raw)
 	}
 	archiveSaveVisibility = previous
 	visibility, err := loadVisibility(c.home)
