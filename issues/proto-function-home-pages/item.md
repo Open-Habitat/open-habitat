@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-updated: 2026-12-22
+updated: 2026-12-25
 type: task
 status: deferred
 priority: normal
@@ -46,3 +46,7 @@ for a later implementation item.
 ### 2026-12-22T12:29:13Z · @conductor
 
 Jari 22.12.2026: deferred. Nobody has yet worked out who the function home pages are for and why; reopen only when a real user need names that.
+
+### 2026-12-25T07:03:40Z · @conductor
+
+A users' meeting on 22.12.2026 named two needs. A new person wants to look around at their own pace. An organisation wants quick access to its own documentation, for example a readable list of its repositories and what each is for. The second works today: the introduction of a workspace's start page (.agents/start-page.md) is Markdown and shows a link to an outside address. Whether that place is enough, or the home page needs links of the organisation's own, is for the maintainer; the first-look round (first-conversation-hard-to-find) covers part of the first. Still deferred.

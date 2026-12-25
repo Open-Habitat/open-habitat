@@ -1,0 +1,28 @@
+---
+created: 2026-12-25
+updated: 2026-12-25
+type: improvement
+reporter: jari
+status: open
+priority: normal
+related: ['@first-conversation-hard-to-find']
+lane: unlaned
+preparation: ready
+provenance: chat
+source_ref: chat:2026-12-22/users-meeting
+---
+
+# People do not learn that Explain mode exists
+
+A regular user at a pilot installation did not know that Explain mode (*Selitä*) exists until it was shown to them (users' meeting, 22.12.2026). They think such hidden features should be brought out when the product is introduced.
+
+The maintainer does not want a forced tour at first sign-in: a person comes to do something else and skips it. Things should be there to explore when the person wants to.
+
+## Next action
+
+Part of the prototype round described in @first-conversation-hard-to-find.
+
+## Acceptance Criteria
+
+- [ ] The maintainer has chosen a direction from a prototype.
+- [ ] A person comes across Explain mode in ordinary use, without a tour or a dialog they have to close.

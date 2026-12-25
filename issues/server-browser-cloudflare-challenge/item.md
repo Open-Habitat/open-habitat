@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-updated: 2026-12-24
+updated: 2026-12-25
 type: bug
 reporter: conductor
 status: open
@@ -30,3 +30,7 @@ The [same-egress trial table](research.md) shows that Lumme issued the check eve
 ### 2026-12-24T03:20:31Z · @audit
 
 ac5238cf7 and ed898d884 distinguish a challenge being issued from a failed human response. The failure itself was not reproduced. Compare manual outcomes in ordinary and managed browsers on the same egress and request the site operator's diagnosis before attributing the failure to launch settings.
+
+### 2026-12-25T07:03:40Z · @conductor
+
+22.12.2026: another person met a sign-in the server browser could not get through; the service was not named. Routing the browser through the person's own computer is researched in browser-through-own-computer.
