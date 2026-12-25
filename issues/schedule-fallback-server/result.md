@@ -60,16 +60,21 @@ spending limit was built.
   round-trip and orphan sidecar entries are ignored/pruned; CLI validation
   and body handling; create/update/browser set/clear and all model/site
   refusals; setting or clearing a fallback and resuming with an unusable
-  fallback now validate only what changed; preflight fallback when the own
-  model or credential is gone and both models failing; provider refusal after
-  Pi-side retries (including the fake Pi writing two refused attempts)
-  switching the same conversation and resending the identical instruction
-  with one run and one conversation; fallback not taking over after partial
-  text on an errored reply or a tool call; person stop during retry wait, a
-  turned-off scheduled-runs switch, and a site rule forbidding the own model
-  all stopping the fallback; an untried fallback after a restart leaving no
-  live conversation not recorded; site rule forbidding the own model skipping
-  at launch; fallback becoming forbidden later not stopping the schedule.
+  fallback now validate only what changed; resuming with an inherited model
+  equal to the fallback is allowed unless selection fields change; preflight
+  fallback when the own model or credential is gone and both models failing;
+  provider refusal after Pi-side retries (including the fake Pi writing two
+  refused attempts) switching the same conversation and resending the
+  identical instruction with one run and one conversation; Claude's limit
+  notice in failed content, with the prefixed error message, counts as
+  produced nothing while real partial text still counts as output; Gemini's
+  raw and prefixed 429/RESOURCE_EXHAUSTED envelope yields rate-limit evidence;
+  person stop during retry wait, a turned-off scheduled-runs switch, and a
+  site rule forbidding the own model all stopping the fallback; an untried
+  fallback after a restart leaving no live conversation not recorded; site
+  rule forbidding the own model skipping at launch; fallback becoming
+  forbidden later not stopping the schedule. Schedule GET routes that settle
+  runs extend their write deadline to 45 s.
 - Real pinned Pi binary test (`TestPiRPCNativeFallbackOnRefusedEmptyTurn`):
   a local synthetic provider refuses the initial model with HTTP 429 after
   Pi's retry, the final branch has no text/tool and `provider_rate_limit`

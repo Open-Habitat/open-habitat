@@ -460,7 +460,7 @@ func TestScheduleFallbackValidationOnlyChecksWhatChanges(t *testing.T) {
 	c, stop := h.daemon()
 	defer stop()
 	var mu sync.Mutex
-	available := map[string]bool{"openai-codex/primary": true, "openai-codex/backup": true}
+	available := map[string]bool{"openai-codex/primary": true, "openai-codex/backup": true, "openai-codex/schedule-fixture": true}
 	c.FixtureSetCatalogModel(func(provider, id, thinking string) (string, bool, error) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -502,6 +502,26 @@ func TestScheduleFallbackValidationOnlyChecksWhatChanges(t *testing.T) {
 	mu.Unlock()
 	if _, status, code := c.personSchedule(context.Background(), schID, "resume"); status != 0 {
 		t.Fatalf("resume with unusable fallback: %d %s", status, code)
+	}
+	// Resuming a schedule whose inherited model now equals its fallback is
+	// allowed: only a selection change checks that conflict.
+	mu.Lock()
+	available[backup] = true
+	mu.Unlock()
+	code, out = h.agentSchedule(c, "POST", "", cur, scheduleBodyJSON("Inherited", map[string]any{"every": "daily", "on": nil, "time": "06:00", "zone": "UTC", "fallback_model": backup}))
+	if code != 200 {
+		t.Fatalf("create inherited fallback: %d %v", code, out)
+	}
+	inheritedID := out["schedule"].(map[string]any)["id"].(string)
+	choice := piStartupChoice{Provider: "openai-codex", Model: "backup", Thinking: "off"}
+	if _, err := applyPreferences(h.root, preferencesWrite{WorkspaceModel: &workspaceModelChange{id: h.workspace, choice: &choice}}); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := h.agentSchedule(c, "PATCH", "/"+inheritedID, "", `{"state":"paused"}`); code != 200 {
+		t.Fatalf("pause inherited: %d %v", code, out)
+	}
+	if code, out := h.agentSchedule(c, "PATCH", "/"+inheritedID, "", `{"state":"active"}`); code != 200 {
+		t.Fatalf("resume inherited model equal fallback: %d %v", code, out)
 	}
 }
 
@@ -661,5 +681,44 @@ func TestScheduleFallbackRespectsGateAndOwnModelRuleAtRetry(t *testing.T) {
 	r := stored.Runs[0]
 	if r.State != "failed" || r.FallbackModel != nil || len(h.prompts()) != basePrompts+1 {
 		t.Fatalf("own-model rule went round with fallback: %+v", r)
+	}
+}
+
+func TestScheduleFallbackScanHandlesProviderErrorText(t *testing.T) {
+	const at = "2026-12-25T06:00:00Z"
+	line := func(id, parent, role, stop string, content json.RawMessage, message map[string]any) string {
+		m := map[string]any{"role": role, "provider": "claude-bridge", "model": "claude-example", "content": content}
+		for k, v := range message {
+			m[k] = v
+		}
+		b, _ := json.Marshal(map[string]any{"type": "message", "id": id, "parentId": parent, "timestamp": at, "message": m})
+		return string(b)
+	}
+	claudeNotice := "You've hit your limit · resets 6:30pm"
+	claudeError := "Claude quota exceeded — rate limit (five_hour) — resets 2030-01-01T00:00:00Z: " + claudeNotice
+	header := `{"type":"session","version":3,"id":"11111111-1111-4111-8111-111111111111","cwd":"/synthetic"}`
+	user := line("aabbcc00", "", "user", "", json.RawMessage(`"Do the work"`), nil)
+	noticeText, _ := json.Marshal([]map[string]string{{"type": "text", "text": claudeNotice}})
+	notice := line("aabbcc01", "aabbcc00", "assistant", "error", noticeText, map[string]any{"stopReason": "error", "errorMessage": claudeError})
+	scan := scanBranchStream(strings.NewReader(strings.Join([]string{header, user, notice}, "\n")+"\n"), true)
+	if !scan.turnError || scan.producedOutput || scan.finalFailure == nil || scan.finalFailure.Cause != "provider_usage_limit" {
+		t.Fatalf("Claude notice counted as output: turnError=%v produced=%v failure=%+v", scan.turnError, scan.producedOutput, scan.finalFailure)
+	}
+	partialText, _ := json.Marshal([]map[string]string{{"type": "text", "text": "I have started the work"}})
+	partial := line("aabbcc02", "aabbcc00", "assistant", "error", partialText, map[string]any{"stopReason": "error", "errorMessage": claudeError})
+	scan = scanBranchStream(strings.NewReader(strings.Join([]string{header, user, partial}, "\n")+"\n"), true)
+	if !scan.turnError || !scan.producedOutput {
+		t.Fatalf("partial text on failed reply was not output: turnError=%v produced=%v", scan.turnError, scan.producedOutput)
+	}
+}
+
+func TestScheduleFallbackRecognizesGeminiRateLimitEnvelope(t *testing.T) {
+	at := time.Date(2026, 12, 25, 6, 0, 0, 0, time.UTC)
+	const envelope = `{"error":{"code":429,"message":"synthetic","status":"RESOURCE_EXHAUSTED"}}`
+	for _, text := range []string{envelope, "got status: RESOURCE_EXHAUSTED. " + envelope} {
+		fact := scheduleFailureFromProvider("google", "gemini-example", text, at)
+		if fact == nil || fact.Cause != "provider_rate_limit" || fact.Model != "google/gemini-example" {
+			t.Fatalf("Gemini rate limit not recognized for %q: %+v", text, fact)
+		}
 	}
 }

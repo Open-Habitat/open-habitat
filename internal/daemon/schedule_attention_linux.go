@@ -90,7 +90,7 @@ func scheduleFailureFromProvider(provider, model, text string, at time.Time) *sc
 		}
 	}
 	switch {
-	case status == "429" || providerLimitNotice(text):
+	case status == "429" || providerLimitNotice(text) || providerRateLimitEnvelope(text):
 		fact.Cause = "provider_rate_limit"
 	case modelAuthFailure(text):
 		fact.Cause = "provider_access_denied"
@@ -98,6 +98,31 @@ func scheduleFailureFromProvider(provider, model, text string, at time.Time) *sc
 		return nil
 	}
 	return fact
+}
+
+// providerRateLimitEnvelope recognizes providers such as Gemini whose raw
+// failed-reply text is a JSON error envelope, optionally behind Pi's
+// "got status: STATUS. " prefix, rather than a leading HTTP status number.
+func providerRateLimitEnvelope(text string) bool {
+	body := strings.TrimSpace(text)
+	if strings.HasPrefix(body, "got status: ") {
+		if _, rest, ok := strings.Cut(body, ". "); ok {
+			body = strings.TrimSpace(rest)
+		}
+	}
+	if !strings.HasPrefix(body, "{") {
+		return false
+	}
+	var reply struct {
+		Error struct {
+			Code   int    `json:"code"`
+			Status string `json:"status"`
+		} `json:"error"`
+	}
+	if json.Unmarshal([]byte(body), &reply) != nil {
+		return false
+	}
+	return reply.Error.Code == 429 || strings.EqualFold(reply.Error.Status, "RESOURCE_EXHAUSTED")
 }
 
 func (c *ConversationController) acknowledgeScheduleRun(id string, n int) (map[string]any, int, string) {

@@ -155,13 +155,15 @@ func conversationActivity(typ, role string, display bool) bool {
 }
 
 // messageProduced says an assistant message contains visible text or a tool
-// call. On a failed reply, text equal to the provider error notice is not
-// something the agent produced; streamed text before the error still is.
+// call. On a failed reply, provider error notices (a whole limit notice, the
+// error message's own text, or its colon-separated tail) are not something
+// the agent produced; streamed text before the error still is.
 func messageProduced(content json.RawMessage, errorMessage string, failed bool) bool {
 	errorText := strings.TrimSpace(errorMessage)
 	producedText := func(text string) bool {
 		text = strings.TrimSpace(text)
-		return text != "" && (!failed || errorText == "" || text != errorText)
+		notice := text == errorText || errorText != "" && strings.HasSuffix(errorText, ": "+text) || providerLimitNotice(text)
+		return text != "" && (!failed || !notice)
 	}
 	var plain string
 	if json.Unmarshal(content, &plain) == nil {

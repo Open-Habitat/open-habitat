@@ -340,7 +340,8 @@ func (c *ConversationController) validateScheduleUpdate(ctx context.Context, s s
 		if code != "" {
 			return map[string]any{"refusal": refusal}, scheduleModelStatus(code), code
 		}
-		if s.FallbackModel != "" && primary.Provider != "" && s.FallbackModel == primary.pair() {
+		changedSelection := in.Model != nil || in.FallbackModel != nil || in.WorkspaceID != nil
+		if changedSelection && s.FallbackModel != "" && primary.Provider != "" && s.FallbackModel == primary.pair() {
 			return nil, 400, "fallback_model_conflict"
 		}
 	}
@@ -1187,8 +1188,10 @@ func (c *ConversationController) agentSchedules(w http.ResponseWriter, r *http.R
 	status, code := 0, ""
 	switch {
 	case r.Method == http.MethodGet && id == "":
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(45 * time.Second))
 		reply, status, code = c.listSchedules(workspace, 0, false)
 	case r.Method == http.MethodGet:
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(45 * time.Second))
 		reply, status, code = c.showSchedule(id)
 	case r.Method == http.MethodPost && id == "":
 		if !q.current {
@@ -1326,6 +1329,7 @@ func (c *ConversationController) agentScheduleRuns(w http.ResponseWriter, r *htt
 	}
 	switch r.Method {
 	case http.MethodGet:
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(45 * time.Second))
 		c.settleRuns()
 		value, err := readSchedules(c.home)
 		if err != nil {
@@ -1391,6 +1395,7 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 				snapshotError(w, 400, "invalid_request")
 				return
 			}
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(45 * time.Second))
 			w.Header().Add("Vary", scheduleAttentionHeader)
 			reply, status, code := c.listSchedules("", maxScheduleRuns, r.Header.Get(scheduleAttentionHeader) == "1")
 			if status != 0 {
