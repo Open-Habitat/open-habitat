@@ -16,8 +16,9 @@ import {
 import { useText } from "../i18n";
 import { browserEditorText } from "../text/browserEditor";
 import type { EditorPlaceApi } from "./CodeMirrorEditor";
-import { ControlButton, controlStyles } from "./ControlElements";
+import { ControlButton } from "./ControlElements";
 import { EditorContentPreview, loadFilePreview } from "./EditorContentPreview";
+import { EditorViewToggle, previewKey } from "./EditorViewToggle";
 import type { EditorChange, EditorMergeApi, MergeSource } from "./editorMerge";
 import {
   type FileView,
@@ -37,15 +38,6 @@ const CodeMirror = lazy(() => import("./CodeMirrorEditor"));
 const apple = () => /Mac|iPhone|iPad/.test(navigator.platform);
 // Cmd on Apple keyboards, where Ctrl+E is CodeMirror's end of line.
 const mod = (e: KeyboardEvent) => (apple() ? e.metaKey : e.ctrlKey);
-// Matched by `code`, so a layout or Option never changes the key. Ctrl/⌘+Alt+P
-// rather than Ctrl/⌘+E, which browsers keep for themselves (a sidebar, the
-// address bar's search) before the page sees it; Shift+V is VS Code's. AltGr
-// arrives as Ctrl+Alt on Windows and is left alone.
-const previewKey = (e: KeyboardEvent) =>
-  mod(e) &&
-  (e.altKey
-    ? !e.shiftKey && e.code === "KeyP" && !e.getModifierState("AltGraph")
-    : e.shiftKey && e.code === "KeyV");
 const saveKey = (e: KeyboardEvent) =>
   mod(e) && !e.altKey && !e.shiftKey && e.code === "KeyS";
 /** Mounted with the preview's content, once a lazy renderer has loaded. */
@@ -379,39 +371,7 @@ export function BrowserEditor(p: BrowserEditorProps) {
           {action}
         </span>
         {view ? (
-          // One choice of two: the text or the file's own preview.
-          <fieldset
-            aria-label={t.view}
-            className={`${controlStyles.segmented} ah-browser-views`}
-            data-testid="editor-view"
-          >
-            <ControlButton
-              data-testid="editor-text-toggle"
-              size="row"
-              variant="quiet"
-              presentation="segment"
-              aria-label={t.text}
-              aria-pressed={!shown}
-              aria-keyshortcuts={shown ? "Escape" : undefined}
-              title={shown ? t.backToText : t.text}
-              onPress={() => show(false)}
-            >
-              <Icon name="pencil" />
-            </ControlButton>
-            <ControlButton
-              data-testid="editor-preview-toggle"
-              size="row"
-              variant="quiet"
-              presentation="segment"
-              aria-label={t.views[view.kind]}
-              aria-pressed={shown}
-              aria-keyshortcuts="Control+Alt+P Meta+Alt+P Control+Shift+V Meta+Shift+V"
-              title={`${t.views[view.kind]} · ${apple() ? "⌥⌘P" : "Ctrl+Alt+P"}`}
-              onPress={() => show(true)}
-            >
-              <Icon name={view.icon} />
-            </ControlButton>
-          </fieldset>
+          <EditorViewToggle view={view} shown={shown} onShow={show} />
         ) : null}
         {replacing ? (
           <ControlButton

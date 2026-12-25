@@ -378,6 +378,82 @@ export function ViewHost({
   const browserShown =
     !!browser.sheet && !!csrf && browser.key === `${identity}\u0000${csrf}`;
   const browserDrives = browserShown && browser.status?.control === "person";
+  // On a phone the browser covers the page like a sheet. A same-URL history
+  // entry lets the phone's Back dismiss it, returning to the page beneath,
+  // and closing it drops that entry again.
+  const [phone, setPhone] = useState(
+    () => window.matchMedia?.("(max-width: 800px)").matches ?? false,
+  );
+  useEffect(() => {
+    const query = window.matchMedia?.("(max-width: 800px)");
+    if (!query) return;
+    const change = () => setPhone(query.matches);
+    query.addEventListener("change", change);
+    return () => query.removeEventListener("change", change);
+  }, []);
+  const phoneBrowserOpen = browserShown && phone;
+  const browserHistory = useRef<{ id: string } | undefined>(undefined);
+  const browserHistorySeq = useRef(0);
+  const browserHistoryClosing = useRef<string | undefined>(undefined);
+  const browserHistoryWanted = useRef(false);
+  const pushBrowserHistory = useCallback(() => {
+    const id = `browser-${++browserHistorySeq.current}`;
+    browserHistory.current = { id };
+    window.history.pushState(
+      { ...window.history.state, ahBrowserPanel: id },
+      "",
+    );
+  }, []);
+  useEffect(() => {
+    if (phoneBrowserOpen) {
+      if (browserHistory.current) return;
+      if (browserHistoryClosing.current) {
+        browserHistoryWanted.current = true;
+        return;
+      }
+      pushBrowserHistory();
+      return;
+    }
+    browserHistoryWanted.current = false;
+    const entry = browserHistory.current;
+    if (!entry) return;
+    browserHistory.current = undefined;
+    if (window.history.state?.ahBrowserPanel === entry.id) {
+      browserHistoryClosing.current = entry.id;
+      window.history.back();
+    }
+  }, [phoneBrowserOpen, pushBrowserHistory]);
+  useEffect(() => {
+    const pop = (event: PopStateEvent) => {
+      const closing = browserHistoryClosing.current;
+      if (closing) {
+        browserHistoryClosing.current = undefined;
+        if (event.state?.ahBrowserPanel !== closing) {
+          if (browserHistoryWanted.current && readServerBrowser().sheet)
+            pushBrowserHistory();
+          browserHistoryWanted.current = false;
+          return;
+        }
+      }
+      const entry = browserHistory.current;
+      if (!entry || event.state?.ahBrowserPanel === entry.id) return;
+      browserHistory.current = undefined;
+      if (!readServerBrowser().sheet) return;
+      void leaveBrowserView().then((ok) => {
+        if (ok || !readServerBrowser().sheet) return;
+        // Give-back failed: keep the panel open and Back can try again.
+        if (window.history.state?.ahBrowserPanel === undefined) {
+          browserHistory.current = entry;
+          window.history.pushState(
+            { ...window.history.state, ahBrowserPanel: entry.id },
+            "",
+          );
+        }
+      });
+    };
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, [pushBrowserHistory]);
   // A live browser must remain reachable, including its give-back controls.
   const panelHidden = concealed || (contextInFront && !browserShown);
   const mintSeq = useRef(0);

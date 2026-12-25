@@ -42,6 +42,7 @@ A label alone does not establish that a control is available to this person.
 - [components/ContextPage.tsx](components--ContextPage.tsx.md)
 - [components/ConversationAssets.tsx](components--ConversationAssets.tsx.md)
 - [components/ExplainMode.tsx](components--ExplainMode.tsx.md)
+- [components/FileViewer.tsx](components--FileViewer.tsx.md)
 - [components/GeneralFeedback.tsx](components--GeneralFeedback.tsx.md)
 - [components/GuidePanel.tsx](components--GuidePanel.tsx.md)
 - [components/HeaderLayout.tsx](components--HeaderLayout.tsx.md)

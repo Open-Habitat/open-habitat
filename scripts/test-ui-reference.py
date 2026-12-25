@@ -36,7 +36,7 @@ def copy_with_sourced(names, scripts):
 
 
 class ReferenceTest(unittest.TestCase):
-    def test_fast_entrypoints_allow_reference_drift(self):
+    def test_focused_web_checks_report_reference_drift(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             scripts = root / "scripts"
@@ -65,9 +65,8 @@ class ReferenceTest(unittest.TestCase):
                     self.assertIn("npm-reached", result.stdout)
                     (src / "settingsIndex.ts").write_text("export const changed = true;")
                     result = subprocess.run(command, env=env, capture_output=True, text=True)
-                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                    self.assertIn("npm-reached", result.stdout)
-                    self.assertNotIn("UI reference", result.stdout + result.stderr)
+                    self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn("UI reference stale", result.stdout + result.stderr)
                     self.assertNotIn("changed", (root / generator.OUTPUT / "app--settingsIndex.ts.md").read_text())
                     generator.sync(root)
                     (src / "settingsIndex.ts").write_text("export {};")
