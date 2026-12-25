@@ -1828,9 +1828,11 @@ export default function (pi) {
         const where = q ? 'the conversation and question page' : 'the conversation only';
         return result(`The response is already visible in ${where}. Do not repeat it in your assistant message.`);
       }
+      const openOnly = ['text', 'options', 'details', 'recommended', 'ready', 'offers'];
       const unused = ['clarification_id', 'reply', 'withdrawal',
-        ...(!questionPages || action !== 'open' ? ['details', 'recommended', 'ready', 'offers'] : []),
-        ...(action !== 'open' ? ['text', 'options'] : []), ...(action === 'list' ? ['entry_key'] : [])];
+        ...(action === 'open' && !questionPages ? ['details', 'recommended', 'ready', 'offers'] : []),
+        ...(action !== 'open' && action !== 'close' ? openOnly : []),
+        ...(action === 'list' ? ['entry_key'] : [])];
       const wrong = unused.find(key => args[key] !== undefined);
       if (wrong) return invalid(wrong, `leave it out for ${action}`);
       if (action === 'list') return result(JSON.stringify(open.map(visibleQuestion)));

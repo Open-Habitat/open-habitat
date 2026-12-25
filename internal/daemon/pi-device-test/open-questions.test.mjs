@@ -29,7 +29,7 @@ test('owner tool records one question per ask and closes it by native key', asyn
     Object.assign(branch[0].data, { details: 'Previously available.', recommended: 0 });
     assert.deepEqual(JSON.parse(await run({ action: 'list' })), [opened]);
     assert.deepEqual(JSON.parse(await run(args)), opened);
-    await run({ action: 'close', entry_key: opened.entry_key });
+    await run({ action: 'close', entry_key: opened.entry_key, details: 'Answered in text.', text: 'ignored', options: ['ignored'] });
     assert.deepEqual(JSON.parse(await run({ action: 'list' })), []);
     process.env.OPEN_HABITAT_CONVERSATION_ID = 'pi:other';
     assert.match(await run(args), /belong to the owner/);
@@ -112,6 +112,10 @@ test('question pages preserve legacy question keys while recording bounded optio
     ask(3);
     assert.match(await clarify(3, { recommended: 0 }), /conversation only.*Do not repeat/);
     assert.equal(branch.at(-1).data.recommended, undefined);
+    const extra = JSON.parse(await run({ action: 'open', text: 'Close with open-only fields?' }));
+    assert.match(await run({ action: 'close', entry_key: extra.entry_key, details: 'Answered.', recommended: 0,
+      ready: [prepared], offers: [view], text: 'ignored', options: ['ignored'] }), /no longer open/);
+    assert.equal(openOwnerQuestions(branch).some(q => q.entry_key === extra.entry_key), false);
   } finally {
     if (previous === undefined) delete globalThis[key]; else globalThis[key] = previous;
     if (savedID === undefined) delete process.env.OPEN_HABITAT_CONVERSATION_ID; else process.env.OPEN_HABITAT_CONVERSATION_ID = savedID;
