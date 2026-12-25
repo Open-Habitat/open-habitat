@@ -93,7 +93,7 @@ import {
   type ReplyControl,
   type ReplyOffer,
 } from "../components/ReplyQuote";
-import { RestCard } from "../components/RestartNotice";
+import { automaticWakeExpected, RestCard } from "../components/RestartNotice";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { SpinoffContext } from "../components/Spinoffs";
 import { goalRequest } from "../components/StartHere";
@@ -3895,8 +3895,8 @@ function BrowserConversationContent({
         },
         idlePlaceholder:
           restCard && rest.wake !== "awake"
-            ? archive?.rest?.cause !== "person" &&
-              rest.report?.report.still_running?.some((run) => run.waited)
+            ? archive?.rest &&
+              automaticWakeExpected(archive.rest, rest.report?.report)
               ? txt.wakeWaitPlaceholder
               : txt.wakePlaceholder
             : undefined,

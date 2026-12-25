@@ -112,12 +112,12 @@ test("@run-takeover a run taken over shows in the new conversation's worker list
 const takeoverCopy = {
   fi: {
     locale: "fi-FI",
-    moved: "siirsi työntekijät ui-test-ok",
+    moved: "siirsi workerin ui-test-ok",
     destinationPrefix: "keskusteluun",
   },
   en: {
     locale: "en-US",
-    moved: "moved the workers ui-test-ok",
+    moved: "moved the worker ui-test-ok",
     destinationPrefix: "to the conversation",
   },
 } as const;

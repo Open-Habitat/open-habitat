@@ -67,6 +67,18 @@ function runWord(run: RestartNotice["runs"][number]) {
     : txt.runState[run.state];
 }
 
+/** Whether the daemon will wake this rest by itself when the waited-for
+ * work ends, as shown by the report's `waited` flag. */
+export function automaticWakeExpected(
+  stop: RestStop,
+  notice?: RestartNotice,
+): boolean {
+  return (
+    stop.cause !== "person" &&
+    !!notice?.still_running?.some((run) => run.waited)
+  );
+}
+
 /** The card's first sentence: Habitat's account of the stop. */
 export function stopSentence(
   stop: RestStop,
@@ -222,9 +234,7 @@ export function RestCard({
             <Icon name="moon" />
             {wake === "refused" && refusal
               ? txt.refusedBecause(refusal)
-              : wake === "asleep" &&
-                  stop.cause !== "person" &&
-                  notice?.still_running?.some((run) => run.waited)
+              : wake === "asleep" && automaticWakeExpected(stop, notice)
                 ? txt.wake.asleepWaits
                 : txt.wake[wake]}
           </>

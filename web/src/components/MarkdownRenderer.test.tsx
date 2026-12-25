@@ -208,7 +208,9 @@ describe("file links in rendered Markdown", () => {
           value={{ path: "docs/notes/readme.md", image }}
         >
           <MarkdownRenderer
-            text={"See [parent](../top.md).\n\n![Chart](../img/chart.png)"}
+            text={
+              "See [parent](../top.md) and `scripts/check.sh`.\n\n![Chart](../img/chart.png)"
+            }
             document
           />
         </FileDocumentContext.Provider>
@@ -217,6 +219,11 @@ describe("file links in rendered Markdown", () => {
     fireEvent.click(screen.getByRole("link", { name: "parent" }));
     expect(open).toHaveBeenCalledWith(
       { path: "docs/top.md" },
+      expect.any(String),
+    );
+    fireEvent.click(screen.getByRole("link", { name: "scripts/check.sh" }));
+    expect(open).toHaveBeenCalledWith(
+      { path: "scripts/check.sh" },
       expect.any(String),
     );
     const chart = await screen.findByRole("img", { name: "Chart" });

@@ -17,8 +17,9 @@ Sorted the seven findings from the v0.1.27 trial.
   `resolveDocumentRef` returned null for any path not `~/` or absolute.
   `fileRefs.ts` now resolves relative destinations against a workspace path
   without crossing above its root; `BrowserEditor` supplies the file document
-  context and reads images through `readEditorImage`, so relative links open in
-  the editor and images load from the workspace. Added
+  context and reads images through `readEditorImage`, so relative Markdown
+  links open in the editor and images load from the workspace. Backtick inline
+  code stays workspace-root-relative as before. Added
   `BrowserEditor.test.tsx` and extended `MarkdownRenderer.test.tsx` and
   `fileRefs.test.ts`; I ran them against the previous three source files and
   saw 6 tests fail, then they passed after the fix.
@@ -29,7 +30,9 @@ Sorted the seven findings from the v0.1.27 trial.
   Simplified Chinese and Traditional Chinese. A resting conversation whose
   cut-off wait is a still-running worker now says it wakes when the work ends,
   both in the rest card and in the composer placeholder, in every shipped
-  language. Locale source records and the generated UI reference were updated.
+  language, and only when the wake rule really will wake it. Updated the
+  existing `run-takeover.spec.ts` expectations for the singular line. Locale
+  source records and the generated UI reference were updated.
 
 ## Left, and why
 
@@ -69,6 +72,8 @@ Sorted the seven findings from the v0.1.27 trial.
   keep their existing form.
 - **Automatic wake wording keyed on the report's `waited` flag.** Choice:
   change the rest card and placeholder only when a still-running run was
-  waited for and the stop was not the person's. Alternative: always say the
-  agent may wake on its own. Why: only a waited cut-off run brings an automatic
-  wake; otherwise the person's message is the wake.
+  waited for and the stop was not the person's, and have the rest report clear
+  `waited` where the wake rule does not hold (old rest/branch, person stop,
+  recent automatic wake). Alternative: always say the agent may wake on its
+  own. Why: only an eligible waited cut-off run brings an automatic wake;
+  otherwise the person's message is the wake.

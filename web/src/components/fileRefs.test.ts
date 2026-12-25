@@ -132,9 +132,10 @@ describe("relative links in a document outside a workspace", () => {
   });
 
   it.each([
-    ["../../outside.md", "~/notes.md"],
+    ["../outside.md", "~/notes.md"],
     ["../../outside.md", "/etc/app.conf"],
-    ["../../../outside.md", "docs/readme.md"],
+    ["../../outside.md", "docs/readme.md"],
+    ["../../../outside.md", "docs/notes/readme.md"],
     ["https://example.test/a.png", "/srv/notes/readme.md"],
     ["//host/share/a.md", "/srv/notes/readme.md"],
     ["#section", "/srv/notes/readme.md"],

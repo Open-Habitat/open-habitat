@@ -344,6 +344,18 @@ func (c *ConversationController) restReport(w http.ResponseWriter, r *http.Reque
 	}
 	report["processes"] = processes
 	report["interrupted_turn"] = scan.turnCut
+	// The same conditions under which wake_linux.go will wake this rest:
+	// the person's stop, an old rest or branch, and a recent automatic wake
+	// are not woken. Only then does a cut-off wait stand for an automatic
+	// wake; otherwise the card must not promise one.
+	now := c.wakeNow()
+	c.mu.Lock()
+	wokeAt, autoWoke := c.autoWoke[id]
+	c.mu.Unlock()
+	wakeEligible := rest.cause != "person" &&
+		now.Sub(rest.at) <= wakeHorizon &&
+		now.Sub(scan.activityAt) <= wakeHorizon &&
+		(!autoWoke || now.Sub(wokeAt) >= wakeCooldown)
 	// The companion's waited set: the waking waits among the newest twenty
 	// cut-off processes nobody was told about.
 	var unreported []branchProcess
@@ -353,10 +365,12 @@ func (c *ConversationController) restReport(w http.ResponseWriter, r *http.Reque
 		}
 	}
 	waited := map[string]bool{}
-	for _, p := range unreported[max(0, len(unreported)-20):] {
-		if p.Wakes {
-			for _, run := range taskfleetWaitOperands(p.Command) {
-				waited[run] = true
+	if wakeEligible {
+		for _, p := range unreported[max(0, len(unreported)-20):] {
+			if p.Wakes && !p.PersonStopped {
+				for _, run := range taskfleetWaitOperands(p.Command) {
+					waited[run] = true
+				}
 			}
 		}
 	}

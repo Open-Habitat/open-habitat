@@ -217,8 +217,14 @@ function InlineCode({
     );
   const ref =
     links && !className && text ? parseLinkRef(text, links.home) : null;
+  // Workspace documents name files from the workspace root in backticks,
+  // unlike Markdown link destinations, which resolve beside the document.
+  const workspaceDoc =
+    !!doc && !doc.path.startsWith("/") && !doc.path.startsWith("~/");
   const resolved =
-    ref && doc && !ref.home ? resolveDocumentRef(text, doc.path) : ref;
+    ref && doc && !ref.home && !workspaceDoc
+      ? resolveDocumentRef(text, doc.path)
+      : ref;
   if (!links || !resolved || (links.editor === false && !resolved.home))
     return <code className={className}>{children}</code>;
   return <InlineFileLink links={links} fileRef={resolved} text={text} />;
