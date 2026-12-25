@@ -12,8 +12,8 @@ export default locale("zh-TW", processArchiveText, {
   participantJoined: "已加入對話",
   participantInvited: "已邀請，尚未加入",
   sharingNote: "還原對話不會恢復參與者或邀請。",
-  commandNote:
-    "處理程序尚未完成的工作和記錄檔可能會遺失。還原對話不會重新啟動已停止的處理程序。",
+  commandNote: "處理程序尚未完成的工作和記錄檔可能會遺失。",
+  processRestoreNote: "還原對話不會重新啟動已停止的處理程序。",
   cancel: "取消",
   confirm: "封存並停止",
   confirmSharing: "封存並結束分享",

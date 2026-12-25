@@ -755,12 +755,16 @@ const handoffProcessCopy = {
     heading: "Jatketaanko uudessa keskustelussa?",
     confirm: "Jatka ja pysäytä",
     startFailed: "Jatko ei käynnistynyt",
+    commandNote: "Prosessien keskeneräinen työ ja lokit voivat kadota.",
+    restoreNote: "Palautus ei käynnistä pysäytettyjä prosesseja uudelleen.",
   },
   en: {
     locale: "en-US",
     heading: "Continue in a new conversation?",
     confirm: "Continue and stop",
     startFailed: "The continuation didn't start",
+    commandNote: "Unfinished work and logs from these processes can be lost.",
+    restoreNote: "Restore does not start stopped processes again.",
   },
 } as const;
 
@@ -816,6 +820,8 @@ for (const width of [1440, 390]) {
         await expect(rows.nth(0)).toContainText("npm run dev");
         await expect(rows.nth(1)).toContainText("tests");
         await expect(rows.nth(1)).toContainText("npm test -- --watch");
+        await expect(dialog).toContainText(text.commandNote);
+        await expect(dialog).not.toContainText(text.restoreNote);
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBeLessThanOrEqual(width);

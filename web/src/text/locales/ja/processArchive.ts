@@ -14,8 +14,8 @@ export default locale("ja", processArchiveText, {
   participantJoined: "参加中",
   participantInvited: "招待済み、未参加",
   sharingNote: "復元しても参加者や招待は戻りません。",
-  commandNote:
-    "プロセスの進行中の作業とログは失われることがあります。復元しても、停止したプロセスは再起動しません。",
+  commandNote: "プロセスの進行中の作業とログは失われることがあります。",
+  processRestoreNote: "復元しても、停止したプロセスは再起動しません。",
   cancel: "キャンセル",
   confirm: "アーカイブして停止",
   confirmSharing: "アーカイブして共有を終了",

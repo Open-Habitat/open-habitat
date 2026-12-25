@@ -12,8 +12,8 @@ export default locale("zh-CN", processArchiveText, {
   participantJoined: "已加入对话",
   participantInvited: "已受邀，尚未加入",
   sharingNote: "恢复对话不会恢复参与者或邀请。",
-  commandNote:
-    "进程未完成的工作和日志可能会丢失。恢复对话不会重新启动已停止的进程。",
+  commandNote: "进程未完成的工作和日志可能会丢失。",
+  processRestoreNote: "恢复对话不会重新启动已停止的进程。",
   cancel: "取消",
   confirm: "归档并停止",
   confirmSharing: "归档并结束共享",

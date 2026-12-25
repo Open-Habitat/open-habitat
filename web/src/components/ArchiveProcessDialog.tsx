@@ -58,7 +58,10 @@ export function ArchiveProcessDialog({
                     : t.dialogLead
         : undefined;
   const notes: string[] = [];
-  if (hasProcesses) notes.push(t.commandNote);
+  if (hasProcesses) {
+    notes.push(t.commandNote);
+    if (!handoff) notes.push(t.processRestoreNote);
+  }
   if (!unreadableWorkers && hasWorkers && hasHelpers)
     notes.push(t.workerHelperNote);
   else if (!unreadableWorkers && hasWorkers) notes.push(t.workerNote);

@@ -32,8 +32,9 @@ const fi = {
     "Keskustelulla on keskeneräisiä workereita ja avustaja keskellä kierrosta. Workerit pysäytetään ja avustajan kierros keskeytetään ennen arkistointia:",
   dialogLeadAll:
     "Keskustelulla on käynnissä olevia taustaprosesseja, keskeneräisiä workereita ja avustaja keskellä kierrosta. Taustaprosessit ja workerit pysäytetään ja avustajan kierros keskeytetään ennen arkistointia:",
-  commandNote:
-    "Prosessien keskeneräinen työ ja lokit voivat kadota. Palautus ei käynnistä pysäytettyjä prosesseja uudelleen.",
+  commandNote: "Prosessien keskeneräinen työ ja lokit voivat kadota.",
+  processRestoreNote:
+    "Palautus ei käynnistä pysäytettyjä prosesseja uudelleen.",
   workerNote:
     "Workerien työ jää haaraansa ja työpuuhunsa. Palautus ei käynnistä niitä uudelleen.",
   helperNote:
@@ -113,8 +114,8 @@ export const processArchiveText = catalog(fi, {
     "This conversation has unfinished workers and a helper in the middle of a round. The workers will stop and the helper's round will be interrupted before it is archived:",
   dialogLeadAll:
     "This conversation has background processes running, unfinished workers and a helper in the middle of a round. The processes and workers will stop and the helper's round will be interrupted before it is archived:",
-  commandNote:
-    "Unfinished work and logs from these processes can be lost. Restore does not start stopped processes again.",
+  commandNote: "Unfinished work and logs from these processes can be lost.",
+  processRestoreNote: "Restore does not start stopped processes again.",
   workerNote:
     "Workers' work stays in their branch and worktree. Restore does not start them again.",
   helperNote:
