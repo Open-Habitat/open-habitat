@@ -1572,6 +1572,12 @@ export function prepareSavedTimeline(
   }
   entries = reconciled ?? entries;
   const cutByRestart = restartCutReplies(entries, restartCut);
+  // A shared conversation's stopped line names nobody, since the page cannot
+  // know which of its people pressed Stop. The membership line or a
+  // participant's message marks it shared in history.
+  const sharedConversation = entries.some(
+    (entry) => entry.participant_message || entry.conversation_line,
+  );
   const {
     order: nativeOrder,
     calls,
@@ -1856,6 +1862,7 @@ export function prepareSavedTimeline(
                   by: cutByRestart.has(group[group.length - 1].entry_key)
                     ? "restart"
                     : undefined,
+                  shared: sharedConversation,
                 }
               : undefined
           }

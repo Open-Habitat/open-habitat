@@ -15,6 +15,7 @@ export default locale("ja", agentTurnText, {
   agentWorking: "エージェントが作業中",
   workerWorking: "ワーカーが作業中",
   stopped: "自分で停止しました",
+  stoppedNeutral: "ターンが停止されました",
   stoppedRestart: "サーバーの再起動で中断しました",
   seconds: (s) => `${s}秒`,
   minutesSeconds: (m, s) => `${m}分${s}秒`,

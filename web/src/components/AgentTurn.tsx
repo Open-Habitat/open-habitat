@@ -23,6 +23,7 @@ import { MessageTime } from "./ConversationTimes";
 import { minutesLabel, turnMinutes } from "./conversationTimes";
 import { LiveWorkLine } from "./LiveWorkLine";
 import { Markdown } from "./Markdown";
+import { SharedViewer } from "./Multiplayer";
 import { ReplyCornerButton } from "./ReplyQuote";
 import { StatusMark } from "./Status";
 
@@ -350,12 +351,17 @@ function StageReply({
 function StoppedRow({
   at,
   by,
+  shared,
   took,
 }: {
   at?: number;
   by?: "restart";
+  shared?: boolean;
   took?: string;
 }) {
+  const viewer = useContext(SharedViewer);
+  let label = viewer || shared ? txt.stoppedNeutral : txt.stopped;
+  if (by === "restart") label = txt.stoppedRestart;
   if (at !== undefined)
     return (
       <div
@@ -364,8 +370,8 @@ function StoppedRow({
         className="ah-turn-stopped"
       >
         <span className="ah-turn-stopped-text">
-          {by === "restart" ? txt.stoppedRestart : txt.stopped}
-          {gapAfter(by === "restart" ? txt.stoppedRestart : txt.stopped)}
+          {label}
+          {gapAfter(label)}
           <MessageTime at={at} took={took} />
         </span>
       </div>
@@ -376,9 +382,7 @@ function StoppedRow({
       data-by={by ?? "person"}
       className="ah-turn-stopped"
     >
-      <span className="ah-turn-stopped-text">
-        {by === "restart" ? txt.stoppedRestart : txt.stopped}
-      </span>
+      <span className="ah-turn-stopped-text">{label}</span>
     </div>
   );
 }
@@ -407,8 +411,9 @@ export function AgentTurn({
   /** When native history saved the message that started the turn. */
   startedAt?: number;
   /** Pi recorded the turn's end as an abort, saved at `at` when known;
-   * `by` says a server restart, not the person, cut it. */
-  stopped?: { at?: number; by?: "restart" };
+   * `by` says a server restart, not the person, cut it; `shared` marks a
+   * shared conversation, whose page names nobody as the stopper. */
+  stopped?: { at?: number; by?: "restart"; shared?: boolean };
   failed?: boolean;
   /** What the failed reply says instead of the provider's own words, in one
    * short row (an AI sign-in the provider refused). */
@@ -625,7 +630,12 @@ export function AgentTurn({
       {!working ? changes?.(!hasWorked) : null}
       {browser}
       {stopped && !working ? (
-        <StoppedRow at={stopped.at} by={stopped.by} took={took} />
+        <StoppedRow
+          at={stopped.at}
+          by={stopped.by}
+          shared={stopped.shared}
+          took={took}
+        />
       ) : null}
     </section>
   );

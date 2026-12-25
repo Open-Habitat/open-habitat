@@ -15,6 +15,7 @@ export default locale("zh-CN", agentTurnText, {
   agentWorking: "智能体正在工作",
   workerWorking: "工作智能体正在工作",
   stopped: "你已将其停止",
+  stoppedNeutral: "回合已停止",
   stoppedRestart: "因服务器重启而中断",
   seconds: (s) => `${s}秒`,
   minutesSeconds: (m, s) => `${m}分${s}秒`,

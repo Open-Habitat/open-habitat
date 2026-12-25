@@ -15,6 +15,7 @@ export default locale("zh-TW", agentTurnText, {
   agentWorking: "代理工作中",
   workerWorking: "工作代理執行任務中",
   stopped: "你已停止",
+  stoppedNeutral: "回合已停止",
   stoppedRestart: "因伺服器重新啟動而中斷",
   seconds: (s) => `${s}秒`,
   minutesSeconds: (m, s) => `${m}分${s}秒`,

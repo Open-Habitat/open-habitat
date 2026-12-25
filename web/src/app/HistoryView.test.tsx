@@ -9,6 +9,7 @@ import { afterEach, expect, it, vi } from "vitest";
 // Load the real Markdown renderer before the tests start, not during a
 // link assertion's wait for the lazy view to finish rendering.
 import "../components/MarkdownRenderer";
+import { SharedViewer } from "../components/Multiplayer";
 import {
   Entry,
   prepareSavedTimeline,
@@ -1675,6 +1676,62 @@ it("says a server restart, not the person, ended a turn the restart cut", () => 
       ]),
     ),
   ).toEqual(["restart"]);
+});
+
+it("stops naming a reader in a shared conversation's stopped line", () => {
+  const aborted = (key: string): HistoryEntry => ({
+    ...entry,
+    entry_key: key,
+    kind: "assistant",
+    stop_reason: "aborted",
+    content: { media_type: "text/plain", text: "", complete: true },
+    blocks: [],
+  });
+  const memberLine: HistoryEntry = {
+    ...entry,
+    entry_key: "l1",
+    kind: "unknown",
+    conversation_line: {
+      line_id: "00000000-0000-4000-8000-000000000001",
+      kind: "membership",
+      event: "joined",
+      subject: "github:1002",
+      display_name: "Bob Example",
+    },
+    content: { media_type: "text/plain", text: "", complete: true },
+  };
+  const alice = {
+    subject: "github:1002",
+    owner: "Alice Example",
+    share: "s0000000000000000000000000",
+    agentId: "pi:11111111-1111-4111-8111-111111111111",
+    revision: "rev",
+  };
+  const stopText = (entries: HistoryEntry[], viewer?: typeof alice) => {
+    const content = timelineItems(entries).map((item) => (
+      <div key={item.id}>{item.content}</div>
+    ));
+    const view = render(
+      viewer ? (
+        <SharedViewer.Provider value={viewer}>{content}</SharedViewer.Provider>
+      ) : (
+        <div>{content}</div>
+      ),
+    );
+    return view.container.querySelector('[data-testid="turn-stopped"]')
+      ?.textContent;
+  };
+  const own = [{ ...entry, entry_key: "u1" }, aborted("a1")];
+  const shared = [{ ...entry, entry_key: "u1" }, memberLine, aborted("a1")];
+  // A conversation that is not shared keeps its own words.
+  expect(stopText(own)).toContain("Keskeytit");
+  // The owner's page of a shared conversation names nobody, since anyone
+  // in it may have stopped the turn; so does a participant's page, also
+  // when the loaded history has no membership line.
+  expect(stopText(shared)).toContain("Vuoro pysäytettiin");
+  expect(stopText(shared)).not.toContain("Keskeytit");
+  expect(stopText(own, alice)).toContain("Vuoro pysäytettiin");
+  expect(stopText(own, alice)).not.toContain("Keskeytit");
 });
 
 // conversation-times: a day separator where a turn begins on a new day, never
