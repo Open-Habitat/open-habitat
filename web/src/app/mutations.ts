@@ -325,7 +325,12 @@ export function aiRule(details: unknown): AIRuleRefusal | undefined {
     return undefined;
   return {
     reason,
-    model: modelPair(`${provider}/${model}`),
+    model:
+      typeof provider === "string" &&
+      typeof model === "string" &&
+      model.length > 0
+        ? modelPair(`${provider}/${model}`)
+        : undefined,
     alternative: modelPair(alternative),
     ...(shared === true ? { shared } : {}),
   };

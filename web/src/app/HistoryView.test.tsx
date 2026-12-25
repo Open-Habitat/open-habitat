@@ -5,11 +5,13 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 // Load the real Markdown renderer before the tests start, not during a
 // link assertion's wait for the lazy view to finish rendering.
 import "../components/MarkdownRenderer";
 import { SharedViewer } from "../components/Multiplayer";
+import { loadLanguage, resetLanguageForTests } from "../i18n";
+import { refusalsText } from "../text/refusals";
 import {
   Entry,
   prepareSavedTimeline,
@@ -1884,4 +1886,99 @@ it("shows a participant's picture without a press and keeps it as the conversati
   rerender(view("rev-3"));
   expect(screen.getByRole("img")).toBe(picture);
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+beforeAll(async () => {
+  for (const tag of ["zh-CN", "zh-TW", "ja"] as const) await loadLanguage(tag);
+});
+
+it("words a recognised rule refusal in every shipped language and keeps stored text as fallback", () => {
+  const causes = [
+    {
+      rule: {
+        provider: "anthropic",
+        model: "claude-example",
+        reason: "provider" as const,
+        alternative: "openai-codex/gpt-example",
+      },
+      expected: (tag: typeof refusalsText.fi) =>
+        tag.rule.model("anthropic/claude-example"),
+    },
+    {
+      rule: {
+        provider: "openai-codex",
+        model: "gpt-example",
+        reason: "own_key" as const,
+      },
+      expected: (tag: typeof refusalsText.fi) => tag.rule.ownKey,
+    },
+    {
+      rule: { provider: "openai-codex", reason: "unavailable" as const },
+      expected: (tag: typeof refusalsText.fi) => tag.rule.unread,
+    },
+    {
+      rule: {
+        provider: "anthropic",
+        model: "claude-example",
+        reason: "provider" as const,
+        shared: true,
+      },
+      expected: (tag: typeof refusalsText.fi) => tag.rule.shared,
+    },
+  ];
+  try {
+    for (const language of [
+      "fi",
+      "en-US",
+      "en-GB",
+      "zh-CN",
+      "zh-TW",
+      "ja",
+    ] as const) {
+      resetLanguageForTests(language);
+      const words = refusalsText[language];
+      const { container, unmount } = render(
+        <>
+          {causes.map((cause, index) => (
+            <Entry
+              key={`${cause.rule.provider}-${cause.rule.reason}-${cause.rule.shared ? "shared" : "plain"}`}
+              entry={{
+                ...entry,
+                kind: "unknown",
+                entry_key: `rule-refusal-${index}`,
+                content: {
+                  ...entry.content,
+                  text: `STORED CAUSE ${index}`,
+                  complete: true,
+                },
+                blocks: [{ type: "text", text: `STORED CAUSE ${index}` }],
+                ai_rule: cause.rule,
+              }}
+            />
+          ))}
+          <Entry
+            entry={{
+              ...entry,
+              kind: "unknown",
+              entry_key: "extension",
+              content: {
+                ...entry.content,
+                text: "STORED FALLBACK",
+                complete: true,
+              },
+              blocks: [{ type: "text", text: "STORED FALLBACK" }],
+            }}
+          />
+        </>,
+      );
+      for (const [index, cause] of causes.entries()) {
+        expect(container.textContent).toContain(cause.expected(words));
+        expect(container.textContent).not.toContain(`STORED CAUSE ${index}`);
+      }
+      expect(container.textContent).toContain("STORED FALLBACK");
+      unmount();
+    }
+  } finally {
+    resetLanguageForTests("fi");
+  }
 });

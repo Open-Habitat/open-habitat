@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -198,4 +199,65 @@ func entryKeys(entries []historyEntry) []string {
 		out[i] = entries[i].Key
 	}
 	return out
+}
+
+// The browser words the refusal from the extension's typed details in the
+// page's language. Only the rule extension's own message carries that fact: a
+// person's identical text or another extension's message never becomes one.
+func TestAIRuleRefusalCarriesTypedCauseToBrowser(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+		want *aiRuleRefusal
+	}{
+		{"provider",
+			`{"type":"custom_message","id":"r1","customType":"oh-ai-rule","display":true,"content":"Paused.","details":{"provider":"claude-bridge","model":"claude-example","reason":"provider","alternative":"openai-codex/gpt-example"}}`,
+			&aiRuleRefusal{Provider: "claude-bridge", Model: "claude-example", Reason: "provider", Alternative: "openai-codex/gpt-example"}},
+		{"own key",
+			`{"type":"custom_message","id":"r2","customType":"oh-ai-rule","display":true,"content":"Paused.","details":{"provider":"openai-codex","model":"gpt-example","reason":"own_key"}}`,
+			&aiRuleRefusal{Provider: "openai-codex", Model: "gpt-example", Reason: "own_key"}},
+		{"unavailable",
+			`{"type":"custom_message","id":"r3","customType":"oh-ai-rule","display":true,"content":"Paused.","details":{"provider":"openai-codex","reason":"unavailable"}}`,
+			&aiRuleRefusal{Provider: "openai-codex", Reason: "unavailable"}},
+		{"shared custom message",
+			`{"type":"message","id":"r4","message":{"role":"custom","customType":"oh-ai-rule","display":true,"content":"Paused.","details":{"provider":"anthropic","model":"claude-example","reason":"provider","shared":true}}}`,
+			&aiRuleRefusal{Provider: "anthropic", Model: "claude-example", Reason: "provider", Shared: true}},
+		{"missing details leave the stored sentence",
+			`{"type":"custom_message","id":"r5","customType":"oh-ai-rule","display":true,"content":"Paused.","details":{}}`,
+			nil},
+		{"malformed cause leaves the stored sentence",
+			`{"type":"custom_message","id":"r6","customType":"oh-ai-rule","display":true,"content":"Paused.","details":{"provider":"openai-codex","model":"gpt-example","reason":"future"}}`,
+			nil},
+		{"another extension never carries it",
+			`{"type":"custom_message","id":"r7","customType":"other-extension","display":true,"content":"A site rule has paused openai-codex/gpt-example.","details":{"provider":"openai-codex","model":"gpt-example","reason":"provider"}}`,
+			nil},
+		{"a person's text never carries it",
+			`{"type":"message","id":"r8","message":{"role":"user","content":"A site rule has paused openai-codex/gpt-example."}}`,
+			nil},
+	}
+	for _, c := range cases {
+		var e nativeEntry
+		if err := json.Unmarshal([]byte(c.raw), &e); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		e.Raw = json.RawMessage(c.raw)
+		out := nativeBlocks(e)
+		if c.want == nil {
+			if out.AIRule != nil {
+				t.Fatalf("%s: unexpected rule fact %+v", c.name, out.AIRule)
+			}
+			wire, _ := json.Marshal(nativeEntryPayload(out))
+			if strings.Contains(string(wire), `"ai_rule"`) {
+				t.Fatalf("%s: wire carries a rule fact: %s", c.name, wire)
+			}
+			continue
+		}
+		if out.AIRule == nil || *out.AIRule != *c.want {
+			t.Fatalf("%s: rule fact %+v, want %+v", c.name, out.AIRule, c.want)
+		}
+		wire, _ := json.Marshal(nativeEntryPayload(out))
+		if !strings.Contains(string(wire), `"ai_rule":{"provider":"`+c.want.Provider+`"`) {
+			t.Fatalf("%s: wire lacks the typed rule fact: %s", c.name, wire)
+		}
+	}
 }

@@ -32,6 +32,29 @@ function frame(
 const parse = (n: number, kind: string, payload: Record<string, unknown>) =>
   parseConversationEvent(frame(n, kind, payload));
 describe("published conversation stream", () => {
+  it("carries a rule refusal's typed cause into the live history entry", () => {
+    const rule = {
+      provider: "anthropic",
+      model: "claude-example",
+      reason: "provider",
+      alternative: "openai-codex/gpt-example",
+    };
+    const result = applyTurnEvent(
+      initialTurn(cursor(0)),
+      parse(1, "history.entry", {
+        entry_key: "native-1",
+        entry_kind: "unknown",
+        content: {
+          media_type: "text/plain",
+          text: "A site rule has paused anthropic/claude-example.",
+          complete: true,
+        },
+        ai_rule: rule,
+      }),
+      agent,
+    );
+    expect(result.entry?.ai_rule).toEqual(rule);
+  });
   it("carries the native keys a proven retry supersedes to an already open window", () => {
     const result = applyTurnEvent(
       initialTurn(cursor(0)),

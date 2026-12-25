@@ -112,6 +112,15 @@ export interface HistoryEntry {
   failure_cause?: BashFailure;
   tool_outcomes?: ToolOutcome[];
   stop_reason?: string;
+  /** On the rule extension's refusal: the typed cause the browser words in
+   * the page's language. Absent leaves the stored extension sentence. */
+  ai_rule?: {
+    provider: string;
+    model?: string;
+    reason: "provider" | "own_key" | "unavailable";
+    alternative?: string;
+    shared?: boolean;
+  };
   /** On a failed reply: the AI provider that refused the sign-in. */
   refused_by?: AIProvider;
   /** On a failed reply: why, when the host could name it. */

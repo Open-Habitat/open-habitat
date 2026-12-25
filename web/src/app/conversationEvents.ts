@@ -283,6 +283,7 @@ export function applyTurnEvent(
       failure_cause: payload.failure_cause as BashFailure | undefined,
       tool_outcomes: payload.tool_outcomes as HistoryEntry["tool_outcomes"],
       stop_reason: payload.stop_reason as string | undefined,
+      ai_rule: payload.ai_rule as HistoryEntry["ai_rule"],
       refused_by: payload.refused_by as HistoryEntry["refused_by"],
       turn_failure: payload.turn_failure as HistoryEntry["turn_failure"],
       provider_limit: payload.provider_limit as HistoryEntry["provider_limit"],

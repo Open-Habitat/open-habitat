@@ -10,9 +10,39 @@ import (
 	"github.com/open-habitat/open-habitat/internal/agentblock"
 	"github.com/open-habitat/open-habitat/internal/anthropickey"
 	"github.com/open-habitat/open-habitat/internal/scheduleblock"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 var historyModelProvider = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
+var aiRuleModel = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$`)
+var aiRuleAlternative = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}/[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$`)
+
+// aiRuleFactOf keeps only a complete typed refusal from the extension's own
+// details. Malformed or foreign details give no fact, so the entry falls back
+// to its stored sentence instead of guessing a cause.
+func aiRuleFactOf(details json.RawMessage) *aiRuleRefusal {
+	if len(details) == 0 {
+		return nil
+	}
+	var d struct {
+		Provider    string `json:"provider"`
+		Model       string `json:"model"`
+		Reason      string `json:"reason"`
+		Alternative string `json:"alternative"`
+		Shared      bool   `json:"shared"`
+	}
+	if json.Unmarshal(details, &d) != nil || !historyModelProvider.MatchString(d.Provider) ||
+		d.Model != "" && !aiRuleModel.MatchString(d.Model) ||
+		d.Alternative != "" && !aiRuleAlternative.MatchString(d.Alternative) {
+		return nil
+	}
+	switch d.Reason {
+	case siterules.RouteOff, siterules.OwnKeyOff, siterules.RulesUnknown:
+	default:
+		return nil
+	}
+	return &aiRuleRefusal{Provider: d.Provider, Model: d.Model, Reason: d.Reason, Alternative: d.Alternative, Shared: d.Shared}
+}
 
 // A bounded, explicitly selected projection of native message structure. Raw
 // provider metadata and extension details never enter the browser contract.
@@ -222,6 +252,7 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 			CustomType string          `json:"customType"`
 			Display    bool            `json:"display"`
 			Content    json.RawMessage `json:"content"`
+			Details    json.RawMessage `json:"details"`
 			Summary    string          `json:"summary"`
 		}
 		if json.Unmarshal(e.Raw, &top) != nil || e.Type == "custom_message" && !top.Display {
@@ -230,6 +261,7 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 		}
 		if e.Type == "custom_message" && top.CustomType == "oh-ai-rule" {
 			out.aiRule = true
+			out.AIRule = aiRuleFactOf(top.Details)
 		}
 		content := top.Content
 		if e.Type != "custom_message" {
@@ -270,6 +302,7 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 		Role         string          `json:"role"`
 		CustomType   string          `json:"customType"`
 		Content      json.RawMessage `json:"content"`
+		Details      json.RawMessage `json:"details"`
 		ToolCallID   string          `json:"toolCallId"`
 		ToolName     string          `json:"toolName"`
 		IsError      bool            `json:"isError"`
@@ -285,6 +318,7 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 	}
 	if m.Role == "custom" && m.CustomType == "oh-ai-rule" {
 		out.aiRule = true
+		out.AIRule = aiRuleFactOf(m.Details)
 	}
 	if m.Role == "system" {
 		// Pi 1.3.0 persists structured prompt sections as internal system

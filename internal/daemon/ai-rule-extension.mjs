@@ -41,7 +41,7 @@ export async function routeRule(model, run = execFile) {
     const result = await check(run, args, options);
     if (result !== null) return result;
   }
-  return { message: unread };
+  return { message: unread, refusal: { provider: model.provider, model: model.id, reason: 'unavailable' } };
 }
 
 export default function install(pi, rule = routeRule) {

@@ -840,6 +840,9 @@ func nativeEntryPayload(entry historyEntry) map[string]any {
 	if entry.TurnFailure != "" {
 		payload["turn_failure"] = entry.TurnFailure
 	}
+	if entry.AIRule != nil {
+		payload["ai_rule"] = entry.AIRule
+	}
 	if entry.ProviderLimit != nil {
 		payload["provider_limit"] = entry.ProviderLimit
 	}

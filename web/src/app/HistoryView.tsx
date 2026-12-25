@@ -100,7 +100,7 @@ import {
 } from "./history";
 import { historyWork } from "./historyWork";
 import { collapsedImageBytes, collapsedImageCount } from "./largeContent";
-import { startProblemReason } from "./mutations";
+import { aiRule, refusalReason, startProblemReason } from "./mutations";
 import { nameRefused } from "./namingRefusal";
 import { useNewConversationAsk } from "./newConversationAsk";
 import { sshTarget } from "./ownMachines";
@@ -1036,6 +1036,17 @@ export function Entry({
     return (
       <RunsMovedMarker fact={entry.runs_moved} workspaceId={workspaceId} />
     );
+  }
+  if (entry.ai_rule) {
+    const rule = aiRule(entry.ai_rule);
+    if (rule)
+      return (
+        <ServiceFailureRow
+          status="blocked"
+          data-testid="ai-rule-refusal"
+          message={refusalReason("capability_off", 409, rule)}
+        />
+      );
   }
   if (entry.notice) return <NoticeEntry notice={entry.notice} />;
   if (entry.restart)

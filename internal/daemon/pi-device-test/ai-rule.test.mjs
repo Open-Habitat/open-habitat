@@ -26,8 +26,13 @@ test('a check that cannot run, or answers nonsense, refuses the run', async () =
   };
   assert.equal(await routeRule(model, run(null, '{}')), undefined);
   assert.equal((await routeRule(model, run(null, '{"message":"Paused."}'))).message, 'Paused.');
-  assert.ok((await routeRule(model, run(new Error('ENOENT'), ''))).message);
-  assert.ok((await routeRule(model, run(null, 'not json'))).message);
+  for (const failed of [
+    await routeRule(model, run(new Error('ENOENT'), '')),
+    await routeRule(model, run(null, 'not json')),
+  ]) {
+    assert.ok(failed.message);
+    assert.deepEqual(failed.refusal, { provider: 'openai', model: 'example', reason: 'unavailable' });
+  }
 });
 
 test('a single failed check is retried, and a Finnish person reads the refusal in Finnish', async () => {
