@@ -3894,7 +3894,12 @@ function BrowserConversationContent({
           typed(value);
         },
         idlePlaceholder:
-          restCard && rest.wake !== "awake" ? txt.wakePlaceholder : undefined,
+          restCard && rest.wake !== "awake"
+            ? archive?.rest?.cause !== "person" &&
+              rest.report?.report.still_running?.some((run) => run.waited)
+              ? txt.wakeWaitPlaceholder
+              : txt.wakePlaceholder
+            : undefined,
         onActivity: recapHold.note,
         activity:
           !notStarted && (current?.run_active ?? current?.state === "accepted")

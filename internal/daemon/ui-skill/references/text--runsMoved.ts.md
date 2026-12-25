@@ -9,7 +9,8 @@ import { catalog } from "../i18n";
 // Taskfleet runs over (components/RunsMoved.tsx).
 const fi = {
   habitat: "Open Habitat",
-  moved: (names: string) => `siirsi työntekijät ${names}`,
+  moved: (names: string, count: number) =>
+    `siirsi ${count === 1 ? "workerin" : "workerit"} ${names}`,
   destination: (title?: string) =>
     title ? `keskusteluun ${title}` : "toiseen keskusteluun",
 };
@@ -18,12 +19,14 @@ export const runsMovedText = catalog(
   fi,
   {
     habitat: "Open Habitat",
-    moved: (names) => `moved the workers ${names}`,
+    moved: (names, count) =>
+      `moved the ${count === 1 ? "worker" : "workers"} ${names}`,
     destination: (title) =>
       title ? `to the conversation ${title}` : "to another conversation",
   },
   {
-    moved: (names) => `moved the workers ${names}`,
+    moved: (names, count) =>
+      `moved the ${count === 1 ? "worker" : "workers"} ${names}`,
     destination: (title) =>
       title ? `to the conversation ${title}` : "to another conversation",
   },

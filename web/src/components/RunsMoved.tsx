@@ -21,7 +21,7 @@ export function RunsMovedMarker({
   return (
     <aside className="ah-pi-extension" role="note" data-testid="runs-moved">
       <span>{t.habitat} </span>
-      <span>{t.moved(names)} </span>
+      <span>{t.moved(names, fact.runs.length)} </span>
       {workspaceId ? (
         <a href={`/workspaces/${workspaceId}?conversation=${fact.to}`}>
           {destination}

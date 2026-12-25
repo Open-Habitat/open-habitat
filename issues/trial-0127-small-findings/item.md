@@ -2,7 +2,7 @@
 created: 2026-12-25
 updated: 2026-12-25
 type: bug
-status: open
+status: testing
 priority: normal
 lane: unlaned
 preparation: ready

@@ -52,6 +52,8 @@ const fi = {
       "Kirjoita, niin agentti herää. Se saa tämän saman selostuksen viestisi mukana.",
     waking: "Agentti käynnistyy…",
     awake: "Agentti on hereillä. Lähetä, niin se vastaa.",
+    asleepWaits:
+      "Agentti herää, kun odotettu työ päättyy. Voit myös kirjoittaa.",
     refused:
       "Agenttia ei voitu käynnistää nyt. Se käynnistyy, kun lähetät viestin.",
   },
@@ -115,6 +117,8 @@ export const restartNoticeText = catalog(
         "Write, and the agent wakes up. It gets this same account with your message.",
       waking: "The agent is starting…",
       awake: "The agent is awake. Send, and it answers.",
+      asleepWaits:
+        "The agent wakes when the waited-for work ends. You can also write.",
       refused:
         "The agent could not be started now. It starts when you send a message.",
     },

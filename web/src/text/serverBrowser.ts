@@ -34,7 +34,7 @@ const fi = {
       stopped: "Oma selain, ei auki. Avaa painamalla.",
       unavailable: "Oma selain ei ole käytettävissä. Katso syy painamalla.",
       starting: "Oma selain käynnistyy",
-      idle: (windows: string) => `Oma selain, ${windows}, agentti ei käytä`,
+      idle: (windows: string) => `Oma selain, ${windows}, agentti ohjaa`,
       agent: (windows: string) => `Oma selain, agentti käyttää, ${windows}`,
       ask: (conversation: string) =>
         `Oma selain odottaa sinua, keskustelu ${conversation}`,
@@ -239,7 +239,7 @@ export const serverBrowserText = catalog(fi, {
       unavailable: "Your browser is unavailable. Press to find out why.",
       starting: "Your browser is starting",
       idle: (windows: string) =>
-        `Your browser, ${windows}, the agent is not using it`,
+        `Your browser, ${windows}, the agent is in control`,
       agent: (windows: string) =>
         `Your browser, the agent is using it, ${windows}`,
       ask: (conversation: string) =>

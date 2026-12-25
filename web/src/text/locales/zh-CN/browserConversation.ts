@@ -113,6 +113,7 @@ export default locale("zh-CN", browserConversationText, {
       ? "因此，也无法确定智能体是否收到了你的上一条消息。它不会自动重新发送，其文本在输入框中。"
       : "因此，也无法确定智能体是否收到了你的上一条消息。它不会自动重新发送。",
   wakePlaceholder: "输入内容以唤醒智能体…",
+  wakeWaitPlaceholder: "等待的工作结束后，智能体会醒来…",
   undeliveredKept: "目前无法处理。消息仍然保留。",
   keptNotSent: (reason) => `消息未发送：${reason}文本已放回输入框。`,
   outboxFirst:

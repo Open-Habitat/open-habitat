@@ -29,8 +29,7 @@ export default locale("ja", serverBrowserText, {
       stopped: "自分のブラウザ、未起動。押すと開きます。",
       unavailable: "自分のブラウザは使えません。押すと理由を確認できます。",
       starting: "自分のブラウザを起動しています",
-      idle: (windows) =>
-        `自分のブラウザ、${windows}、エージェントは使っていません`,
+      idle: (windows) => `自分のブラウザ、${windows}、エージェントが操作中`,
       agent: (windows) => `自分のブラウザ、エージェントが使用中、${windows}`,
       ask: (conversation) =>
         `自分のブラウザが対応を待っています、会話「${conversation}」`,

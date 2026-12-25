@@ -139,6 +139,7 @@ const fi = {
       ? "Siksi ei myöskään tiedetä, saiko agentti viimeisen viestisi. Sitä ei lähetetä uudelleen automaattisesti, ja teksti on kirjoituskentässä."
       : "Siksi ei myöskään tiedetä, saiko agentti viimeisen viestisi. Sitä ei lähetetä uudelleen automaattisesti.",
   wakePlaceholder: "Kirjoita, niin agentti herää…",
+  wakeWaitPlaceholder: "Agentti herää, kun odotettu työ päättyy…",
   undeliveredKept: "Viestiä ei voitu käsitellä juuri nyt. Se on tallessa.",
   keptNotSent: (reason: string) =>
     `Viestiä ei lähetetty: ${reason} Teksti on taas kentässä.`,
@@ -269,6 +270,7 @@ export const browserConversationText = catalog(fi, {
       ? "So it is also not known whether the agent got your last message. It is not resent automatically, and its text is in the field."
       : "So it is also not known whether the agent got your last message. It is not resent automatically.",
   wakePlaceholder: "Type to wake the agent…",
+  wakeWaitPlaceholder: "The agent wakes when the waited-for work ends…",
   undeliveredKept: "That did not work just now. The message is safe.",
   keptNotSent: (reason) =>
     `The message was not sent: ${reason} The text is back in the field.`,

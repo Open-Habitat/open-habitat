@@ -30,7 +30,7 @@ export default locale("zh-TW", serverBrowserText, {
       stopped: "你的瀏覽器，已關閉。按一下即可開啟。",
       unavailable: "你的瀏覽器目前無法使用。按一下查看原因。",
       starting: "你的瀏覽器正在啟動",
-      idle: (windows: string) => `你的瀏覽器，${windows}，代理沒有在使用`,
+      idle: (windows: string) => `你的瀏覽器，${windows}，由代理控制`,
       agent: (windows: string) => `你的瀏覽器，代理正在使用，${windows}`,
       ask: (conversation: string) =>
         `你的瀏覽器正在等待你回應，對話${conversation}`,

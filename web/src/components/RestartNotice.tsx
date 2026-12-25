@@ -222,7 +222,11 @@ export function RestCard({
             <Icon name="moon" />
             {wake === "refused" && refusal
               ? txt.refusedBecause(refusal)
-              : txt.wake[wake]}
+              : wake === "asleep" &&
+                  stop.cause !== "person" &&
+                  notice?.still_running?.some((run) => run.waited)
+                ? txt.wake.asleepWaits
+                : txt.wake[wake]}
           </>
         )}
       </p>

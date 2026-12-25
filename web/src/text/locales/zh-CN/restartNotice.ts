@@ -34,6 +34,7 @@ export default locale("zh-CN", restartNoticeText, {
     asleep: "写消息即可唤醒智能体。它会随你的消息收到同样的说明。",
     waking: "智能体正在启动…",
     awake: "智能体已唤醒。发送消息后，它就会回复。",
+    asleepWaits: "等待的工作结束后，智能体会醒来。你也可以直接写消息。",
     refused: "目前未能启动智能体。你发送消息时，它会启动。",
   },
   refusedBecause: (why) => `未能启动智能体。${why}`,

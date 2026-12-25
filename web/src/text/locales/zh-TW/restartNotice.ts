@@ -34,6 +34,7 @@ export default locale("zh-TW", restartNoticeText, {
     asleep: "傳送訊息就能喚醒代理。它會連同你的訊息一起收到這份說明。",
     waking: "代理正在啟動…",
     awake: "代理已喚醒。傳送訊息，它就會回覆。",
+    asleepWaits: "等待的工作結束後，代理會醒來。你也可以直接傳送訊息。",
     refused: "目前無法啟動代理。你傳送訊息時，它就會啟動。",
   },
   refusedBecause: (why) => `無法啟動代理。${why}`,
