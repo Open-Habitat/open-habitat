@@ -1,0 +1,125 @@
+/* Review strip: one line per direction and the shared moments. */
+.vm-bar {
+  display: grid;
+  gap: var(--ah-s2);
+  padding: var(--ah-s3) var(--ah-s6);
+  border-bottom: 1px solid var(--ah-line);
+  background: var(--ah-surface-2);
+  color: var(--ah-ink);
+  font: var(--ah-size-ui) / 1.45 var(--ah-font);
+}
+.vm-bar p {
+  margin: 0;
+}
+.vm-moment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s2) var(--ah-s4);
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.vm-page {
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-bottom: 110px;
+  min-height: 0;
+}
+.vm-page h1 {
+  margin: 0 0 var(--ah-s1);
+  font-size: var(--ah-size-h1);
+}
+.vm-models,
+.vm-common {
+  display: grid;
+  min-width: 0;
+  justify-items: stretch;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+}
+.vm-line {
+  display: grid;
+  grid-template-columns: 9.5em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--ah-s3);
+  padding: var(--ah-s2) var(--ah-s3);
+  font-size: var(--ah-size-ui);
+}
+.vm-models > * + .vm-line {
+  border-top: 1px solid var(--ah-line);
+}
+.vm-label,
+.vm-value span,
+.vm-value small {
+  color: var(--ah-ink-2);
+}
+.vm-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vm-value strong {
+  font-weight: 600;
+}
+.vm-value small {
+  display: block;
+  font-size: var(--ah-size-meta);
+}
+.vm-models > button {
+  justify-self: start;
+  margin: 0 var(--ah-s3) var(--ah-s2);
+}
+/* Inside the models box the chooser is a part of it, not a second box. */
+:is(.vm-models, .vm-common) > section.sc-model-setting {
+  border-width: 1px 0;
+  border-radius: 0;
+}
+:is(.vm-models, .vm-common) > section.sc-model-setting:last-child {
+  border-bottom: 0;
+}
+.vm-chooser h3:focus {
+  outline: none;
+}
+.vm-notes {
+  display: grid;
+  gap: var(--ah-s1);
+  font-size: var(--ah-size-ui);
+  line-height: 1.45;
+}
+.vm-notes:empty {
+  display: none;
+}
+.vm-used,
+.vm-by {
+  color: var(--ah-ink);
+}
+.vm-both {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.vm-conversation {
+  display: grid;
+  gap: var(--ah-s3);
+  max-width: 760px;
+}
+.vm-conversation h2 {
+  margin: 0;
+  font-size: var(--ah-size-h2);
+}
+@media (max-width: 800px) {
+  .vm-bar {
+    padding: var(--ah-s3) var(--ah-s4);
+  }
+  .vm-page {
+    padding-bottom: 110px;
+  }
+}
+@media (max-width: 600px) {
+  .vm-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .vm-label {
+    grid-column: 1 / -1;
+    font-size: var(--ah-size-meta);
+  }
+}
