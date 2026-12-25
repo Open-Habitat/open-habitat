@@ -89,7 +89,18 @@ func ensureTrialAdmissionDir() error {
 	if err := ensurePolicyDir(trialAdmissionDir, 0); err != nil {
 		return err
 	}
-	return os.Chmod(trialAdmissionDir, 0711)
+	if err := os.Chmod(trialAdmissionDir, 0711); err != nil {
+		return err
+	}
+	// A preview may create the directory before any switch window exists.
+	// Until the fence publishes "closed", absence of a grant must not block
+	// ordinary managed launches.
+	if _, err := os.Lstat(filepath.Join(trialAdmissionDir, "mode")); errors.Is(err, os.ErrNotExist) {
+		return publishTrialAdmissionMode(trialAdmissionDir, "open")
+	} else if err != nil {
+		return err
+	}
+	return nil
 }
 
 func (p trialHomePlans) publishPendingGrants(s trialSwitch, owner uint32) error {
@@ -171,8 +182,13 @@ func trialReadMetadataDirAs(dir string, asOf time.Time, owner uint32) ([]trialPu
 		return nil, err
 	}
 	defer unix.Close(fd)
-	f := os.NewFile(uintptr(fd), dir)
+	scan, err := unix.Dup(fd)
+	if err != nil {
+		return nil, err
+	}
+	f := os.NewFile(uintptr(scan), dir)
 	names, err := f.Readdirnames(-1)
+	f.Close()
 	if err != nil {
 		return nil, err
 	}
@@ -241,7 +257,27 @@ func trialStageSpace(targetR AuthenticatedRelease, packageSize int64) []Check {
 		}
 		return Check{code, "pass", "staging_space_observed"}
 	}
-	return []Check{check("upgrade.staging_space", installPrefix), check("upgrade.journal_space", filepath.Dir(operationDir))}
+	spool := trialSpoolRoot()
+	if spool == "" {
+		spool = "/"
+	}
+	var spoolRequired int64 = 128 << 20
+	for _, a := range targetR.manifest.Artifacts {
+		if a.Size > spoolRequired {
+			spoolRequired = a.Size
+		}
+	}
+	if packageSize > spoolRequired {
+		spoolRequired = packageSize
+	}
+	spoolCheck := func() Check {
+		var st unix.Statfs_t
+		if unix.Statfs(spool, &st) != nil || st.Bsize <= 0 || st.Bavail < uint64(spoolRequired)/uint64(st.Bsize)+1 || st.Files != 0 && st.Ffree < 64 {
+			return Check{"upgrade.spool_space", "fail", "staging_space_unavailable"}
+		}
+		return Check{"upgrade.spool_space", "pass", "staging_space_observed"}
+	}
+	return []Check{check("upgrade.staging_space", installPrefix), check("upgrade.journal_space", filepath.Dir(operationDir)), spoolCheck()}
 }
 
 func trialPrerequisiteChecks(ctx context.Context, s Site, r AuthenticatedRelease) ([]Check, []Action) {
@@ -299,6 +335,19 @@ func trialStageTarget(ctx context.Context, targetSite Site, siteRaw []byte, targ
 		raw, err := trustedBytesAs(filepath.Join(gen, "release.json"), MaxReleaseManifestBytes, 0)
 		if err != nil || trialDigest(raw) != pins.Target.ManifestSHA256 {
 			return nil, ErrReleaseTarget
+		}
+		stagedSite, err := trustedBytesAs(filepath.Join(gen, "site.json"), MaxSiteBytes, 0)
+		if err != nil || !bytes.Equal(stagedSite, siteRaw) {
+			return nil, ErrRecovery
+		}
+		ps, err := nativePreparePolicies(ctx, targetSite)
+		if err != nil {
+			return nil, err
+		}
+		wantUnits, _ := json.Marshal(append(ps, applyUnitPolicies(targetSite)...))
+		gotUnits, err := trustedBytesAs(filepath.Join(gen, "unit-policies.json"), MaxReleaseManifestBytes, 0)
+		if err != nil || !bytes.Equal(gotUnits, wantUnits) {
+			return nil, ErrRecovery
 		}
 		rt, err := generationRuntime(gen, "core")
 		if err != nil {
@@ -763,6 +812,56 @@ func trialSurveyHomePlans(ctx context.Context, sourceSite Site, targetSite Site,
 	return p, findings, nil
 }
 
+// Publish only the authenticated retained writer links the target guard and
+// legacy shim need. Existing links are verified by the plan; never repoint an
+// older existing link to different bytes.
+func trialPublishRetentionLinks(s trialSwitch) error {
+	if s.Taskfleet == nil {
+		return nil
+	}
+	pick := func(versions ...string) string {
+		for _, version := range versions {
+			for _, a := range s.Taskfleet.Artifacts {
+				if a.Version != version || a.Path == taskfleetLegacyLink || a.Path == taskfleetFourLink {
+					continue
+				}
+				return a.Path
+			}
+		}
+		return ""
+	}
+	legacy := pick("0.28.1", "0.28.0")
+	four := pick("0.29.1")
+	for path, target := range map[string]string{taskfleetLegacyLink: legacy, taskfleetFourLink: four} {
+		if target == "" {
+			continue
+		}
+		if st, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+			if err := publishLink(path, target); err != nil {
+				return err
+			}
+		} else if err != nil {
+			return err
+		} else if st.Mode()&os.ModeSymlink == 0 {
+			return ErrTrust
+		}
+	}
+	return nil
+}
+
+const trialAdmissionMarkerScript = `set -eu
+umask 077
+d=$TASKFLEET_HOME/formats/5
+f=$d/.habitat-admitted
+[ -d "$d" ] && [ ! -L "$d" ] || exit 41
+if [ -f "$f" ] && [ ! -L "$f" ] && [ -O "$f" ]; then exit 0; fi
+t=$(mktemp "$d/.habitat-admitted.XXXXXX")
+chmod 0600 "$t"
+sync -f "$t" 2>/dev/null || sync
+mv -f "$t" "$f"
+sync -f "$d" 2>/dev/null || sync
+`
+
 func targetRuntimePath(runtimeDir, member string) string {
 	return filepath.Join(runtimeDir, strings.TrimPrefix(member, "runtime/"))
 }
@@ -789,19 +888,7 @@ func trialRealHomeChecks(sourceSite Site, targetSite Site, targetR Authenticated
 			// The old callback marker is still the guard's proof that retained
 			// predecessor writers were admitted. Publish it as the bound user,
 			// never as root.
-			script := `set -eu
-umask 077
-d=$TASKFLEET_HOME/formats/5
-f=$d/.habitat-admitted
-[ -d "$d" ] && [ ! -L "$d" ] || exit 41
-if [ -f "$f" ] && [ ! -L "$f" ] && [ -O "$f" ]; then exit 0; fi
-t=$(mktemp "$d/.habitat-admitted.XXXXXX")
-chmod 0600 "$t"
-sync -f "$t" 2>/dev/null || sync
-mv -f "$t" "$f"
-sync -f "$d" 2>/dev/null || sync
-`
-			_, _, err := trialBoundUserCommand(ctx, upgradeUser{Name: h.Name, UID: h.UID, GID: h.GID}, "/bin/sh", "-c", "export TASKFLEET_HOME=$HOME/.taskfleet; "+script, "taskfleet-admission-marker")
+			_, _, err := trialBoundUserCommand(ctx, upgradeUser{Name: h.Name, UID: h.UID, GID: h.GID}, "/bin/sh", "-c", "export TASKFLEET_HOME=$HOME/.taskfleet; "+trialAdmissionMarkerScript, "taskfleet-admission-marker")
 			if err != nil {
 				return ErrTaskfleetCutover
 			}
@@ -828,7 +915,7 @@ sync -f "$d" 2>/dev/null || sync
 				}
 				b, err := trialReadHome(filepath.Join(trialAdmissionDir, fmt.Sprintf("%d.json", h.UID)), 0)
 				var g trialLaunchGrant
-				if err != nil || strictJSON(b) != nil || json.Unmarshal(b, &g) != nil || g.Schema != 1 || g.Account != h.Name || g.UID != h.UID || g.Home != h.Home || g.Identity != h.Identity || g.Operation != s.Operation || g.Plan != s.Plan {
+				if err != nil || strictJSON(b) != nil || json.Unmarshal(b, &g) != nil || g.Schema != 1 || g.Account != h.Name || g.UID != h.UID || g.Home != h.Home || g.Identity != h.Identity || g.Operation != s.Operation || g.Plan != s.Plan || g.TargetSHA != s.Pins.TargetBinary || g.Router != targetRuntimePath(targetRuntime, s.Pins.Writer.Path) || g.Result.State != "done" && g.Result.State != "pending" || g.Result.Account != h.Name {
 					return ErrTaskfleetCutover
 				}
 			}

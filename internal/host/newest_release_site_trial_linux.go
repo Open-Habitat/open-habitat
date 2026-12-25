@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"golang.org/x/sys/unix"
 )
@@ -23,6 +24,7 @@ type trialSwitch struct {
 	SourceRuntime, TargetRuntime         string
 	Machine, WorkDigest, DoctorDigest    string
 	EffectsDigest                        string `json:",omitempty"`
+	JournalSalt                          string `json:",omitempty"`
 	Pins                                 trialPins
 	Selectors                            []trialSelector
 	Taskfleet                            *trialHomePlans `json:",omitempty"`
@@ -41,7 +43,13 @@ func (s trialSwitch) approvalID() string {
 }
 
 func trialWorkDigest(work []upgradeUser) string {
-	b, _ := json.Marshal(work)
+	// The daemon's announcement receipt changes because the operator told
+	// people; consent is for the work counts, not that advisory receipt.
+	normalized := slices.Clone(work)
+	for i := range normalized {
+		normalized[i].Notice = nil
+	}
+	b, _ := json.Marshal(normalized)
 	return trialDigest(b)
 }
 

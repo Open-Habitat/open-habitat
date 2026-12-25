@@ -147,7 +147,7 @@ func trialReadHome(path string, owner uint32) ([]byte, error) {
 // instruction to call the native binary without its installer checks.
 func trialHomeRetry(s trialSwitch) string {
 	q := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
-	return q(filepath.Join(s.TargetGeneration, "open-habitat")) + " host upgrade --site " + q(s.Site) +
+	return q(filepath.Join(s.TargetGeneration, "open-habitat")) + " host upgrade --direct --site " + q(s.Site) +
 		" --approved-plan " + q(s.Plan) + " --approve-maintenance --output=jsonl"
 }
 

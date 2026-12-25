@@ -89,6 +89,9 @@ func TestTrialNativeUpgradeHome(t *testing.T) {
 	if target == "" || assets == "" || stub == "" || os.Geteuid() == 0 {
 		t.Skip("requires OH_TEST_TASKFLEET_0360 naming the released 0.36.0 executable, authenticated released writers and a user-manager test stub, as a non-root UID")
 	}
+	if probe, err := exec.Command(target, "version", "--json").Output(); err != nil || !qualifiedTaskfleetProbe(probe, "0.36.0") {
+		t.Fatalf("OH_TEST_TASKFLEET_0360 is not the released 0.36.0 executable: %v %s", err, probe)
+	}
 	journal, uid := operationFixture(t)
 	base := filepath.Dir(journal)
 	dir := filepath.Join(base, "plans")

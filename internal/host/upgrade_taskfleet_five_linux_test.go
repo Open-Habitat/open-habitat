@@ -24,9 +24,6 @@ import (
 func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 	old, owner := os.Getenv("OH_TEST_TASKFLEET_0291"), os.Getenv("OH_TEST_TASKFLEET_OWNER")
 	next := os.Getenv("OH_TEST_TASKFLEET_0360")
-	if next == "" {
-		next = os.Getenv("OH_TEST_TASKFLEET_SUCCESSOR")
-	}
 	previousRouter := os.Getenv("OH_TEST_TASKFLEET_0340")
 	if old == "" || next == "" || owner == "" || os.Geteuid() == 0 {
 		t.Skip("requires released 0.29.1 and 0.36.0 routers and the built product, as a non-root fixture UID")

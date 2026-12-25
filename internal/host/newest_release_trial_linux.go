@@ -124,8 +124,18 @@ type trialOpenAsset func(context.Context, trialAssetRef) (io.ReadCloser, error)
 // Authenticate bytes before parsing, unpacking or invoking anything from them.
 // The caller of trialSpool gets an unlinked, seekable copy of the exact bytes
 // checked here, not the name of a mirror-controlled file to reopen.
+func trialSpoolRoot() string {
+	if os.Getenv("TMPDIR") != "" {
+		return os.TempDir()
+	}
+	if st, err := os.Stat("/var/tmp"); err == nil && st.IsDir() {
+		return "/var/tmp"
+	}
+	return ""
+}
+
 func trialSpool(ctx context.Context, open trialOpenAsset, ref trialAssetRef) (_ *os.File, err error) {
-	f, err := os.CreateTemp("", "oh-trial-asset-")
+	f, err := os.CreateTemp(trialSpoolRoot(), "oh-trial-asset-")
 	if err != nil {
 		return nil, err
 	}

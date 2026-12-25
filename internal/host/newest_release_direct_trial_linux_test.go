@@ -10,6 +10,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -175,17 +176,41 @@ func TestTrialDirectDeterministicPlanBinding(t *testing.T) {
 			t.Fatal("change did not affect approval")
 		}
 	}
-	site := Site{Storage: Storage{HomeUUID: "00000000-0000-4000-8000-000000000000"}}
-	prep := trialPrepared{sourceRaw: []byte("a"), targetRaw: []byte("b"), sourceGen: base.SourceGeneration, targetGen: base.TargetGeneration, sourceCore: base.SourceRuntime, targetCore: base.TargetRuntime}
-	one := trialDeterministicNonce(site, site, base.Pins, base.Selectors, nil, DoctorReport{}, prep)
-	two := trialDeterministicNonce(site, site, base.Pins, base.Selectors, nil, DoctorReport{}, prep)
-	if one != two || len(one) != 32 || !digestRE.MatchString(one+one) {
-		t.Fatalf("nonce = %q %q", one, two)
+	makePlan := func() trialSwitch {
+		s := base
+		s.Taskfleet = &trialHomePlans{Dir: "/admission", Target: trialHomeArtifact{Path: "/target/taskfleet", SHA: strings.Repeat("a", 64), Version: "0.36.0"},
+			Artifacts: []trialHomeArtifact{{Path: "/old/taskfleet", SHA: strings.Repeat("b", 64), Version: "0.28.1"}},
+			Homes:     []trialBoundHome{{Name: "person", UID: 12345, GID: 12345, Home: "/home/person/.taskfleet", Identity: "identity"}}}
+		trialSetNonce(&s)
+		return s
 	}
-	changedPins := base.Pins
-	changedPins.TargetBinary = strings.Repeat("e", 64)
-	if trialDeterministicNonce(site, site, changedPins, base.Selectors, nil, DoctorReport{}, prep) == one {
-		t.Fatal("nonce ignored a changed target pin")
+	one, two := makePlan(), makePlan()
+	if got := trialPlanApproval("", "", one.Plan); got != one.Plan {
+		t.Fatalf("dry-run preview used approval %q instead of the draft plan %q", got, one.Plan)
+	}
+	if got := trialPlanApproval(strings.Repeat("c", 64), "", one.Plan); got != strings.Repeat("c", 64) {
+		t.Fatalf("live run ignored its explicit approval: %q", got)
+	}
+	if one.Plan == "" || one.Plan != two.Plan || one.Taskfleet.Nonce == "" || len(one.Taskfleet.Nonce) != 32 {
+		t.Fatalf("nonce/plan = %q %q / %+v", one.Plan, two.Plan, one.Taskfleet.Nonce)
+	}
+	// Artifacts, sources and the journal salt are part of the approval, not
+	// only pins and selectors.
+	for _, change := range []func(*trialSwitch){
+		func(s *trialSwitch) { s.Taskfleet.Artifacts[0].Path = "/other/taskfleet" },
+		func(s *trialSwitch) {
+			s.Taskfleet.Homes[0].Source = new(string)
+			*s.Taskfleet.Homes[0].Source = "/old/taskfleet"
+		},
+		func(s *trialSwitch) { s.JournalSalt = "after-an-earlier-closed-plan" },
+		func(s *trialSwitch) { s.Taskfleet = nil },
+	} {
+		changed := makePlan()
+		change(&changed)
+		trialSetNonce(&changed)
+		if changed.Plan == one.Plan {
+			t.Fatal("changed home plan or journal salt did not change the approval")
+		}
 	}
 }
 
@@ -219,6 +244,39 @@ func TestTrialDirectLayoutProbeAndMarker(t *testing.T) {
 	}
 }
 
+func TestTrialDirectAdmissionMarkerScript(t *testing.T) {
+	home := t.TempDir()
+	root := filepath.Join(home, ".taskfleet")
+	format := filepath.Join(root, "formats", "5")
+	mustSelector(t, os.MkdirAll(format, 0700))
+	run := func() error {
+		cmd := exec.CommandContext(t.Context(), "/bin/sh", "-c", "export TASKFLEET_HOME=$HOME/.taskfleet; "+trialAdmissionMarkerScript)
+		cmd.Env = []string{"HOME=" + home, "PATH=/usr/bin:/bin", "TMPDIR=" + t.TempDir()}
+		return cmd.Run()
+	}
+	mustSelector(t, run())
+	st, err := os.Lstat(filepath.Join(format, ".habitat-admitted"))
+	mustSelector(t, err)
+	if !st.Mode().IsRegular() || st.Mode().Perm() != 0600 || st.Size() != 0 {
+		t.Fatalf("marker = %v size %d", st.Mode(), st.Size())
+	}
+	if err := run(); err != nil {
+		t.Fatalf("idempotent marker repeat: %v", err)
+	}
+	// A symlink is replaced atomically, never followed into its target.
+	mustSelector(t, os.Remove(filepath.Join(format, ".habitat-admitted")))
+	outside := filepath.Join(home, "outside")
+	mustSelector(t, os.WriteFile(outside, []byte("untouched"), 0600))
+	mustSelector(t, os.Symlink(outside, filepath.Join(format, ".habitat-admitted")))
+	mustSelector(t, run())
+	if b, err := os.ReadFile(outside); err != nil || string(b) != "untouched" {
+		t.Fatalf("marker script followed a symlink: %q %v", b, err)
+	}
+	if st, err := os.Lstat(filepath.Join(format, ".habitat-admitted")); err != nil || !st.Mode().IsRegular() || st.Mode()&os.ModeSymlink != 0 {
+		t.Fatalf("marker was not replaced by a regular file: %v %v", st, err)
+	}
+}
+
 func execCommand(t *testing.T, home, script string) func() (string, error) {
 	t.Helper()
 	return func() (string, error) {
@@ -226,5 +284,91 @@ func execCommand(t *testing.T, home, script string) func() (string, error) {
 		cmd.Env = []string{"HOME=" + home, "PATH=/usr/bin:/bin", "TMPDIR=" + t.TempDir()}
 		b, err := cmd.Output()
 		return string(b), err
+	}
+}
+
+func TestTrialDirectManagedLauncherAdmission(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is required for the managed launcher fixture")
+	}
+	raw, err := os.ReadFile("../../runtime/core/taskfleet/bin/taskfleet")
+	mustSelector(t, err)
+	base := t.TempDir()
+	admission := filepath.Join(base, "admission")
+	mustSelector(t, os.Mkdir(admission, 0711))
+	script := strings.ReplaceAll(string(raw), "/var/lib/open-habitat-taskfleet-admission", admission)
+	layout := filepath.Join(base, "runtime")
+	binDir := filepath.Join(layout, "taskfleet", "bin")
+	mustSelector(t, os.MkdirAll(binDir, 0700))
+	mustSelector(t, os.MkdirAll(filepath.Join(layout, "bin"), 0700))
+	mustSelector(t, os.WriteFile(filepath.Join(binDir, "taskfleet"), []byte(script), 0700))
+	mustSelector(t, os.Symlink(node, filepath.Join(layout, "bin", "node")))
+	router := filepath.Join(layout, "taskfleet", "taskfleet")
+	called := filepath.Join(base, "called")
+	freshPolicy := `{"schema_version":1,"data":{"state_transition":{"contract_version":1,"policy":"isolated-5","new_run_store":"formats/5/records","empty_home_init_platforms":["linux"],"active_policy":{"policy":"isolated-5","new_run_store":"formats/5/records","schema_four_writer":"absent","legacy_writer":"unqualified"}}}}`
+	retainedPolicy := `{"schema_version":1,"data":{"state_transition":{"contract_version":1,"policy":"isolated-5","new_run_store":"formats/5/records","empty_home_init_platforms":["linux"],"active_policy":{"policy":"isolated-5","new_run_store":"formats/5/records","schema_four_writer":"retained-predecessor","legacy_writer":"retained-predecessor"}}}}`
+	routerScript := "#!/bin/sh\nprintf x >> " + called + "\nprintf '%s\\n' \"$(cat \"$HOME/policy\")\"\n"
+	mustSelector(t, os.WriteFile(router, []byte(routerScript), 0700))
+	home := filepath.Join(base, "home")
+	mustSelector(t, os.Mkdir(home, 0700))
+	mustSelector(t, os.WriteFile(filepath.Join(home, "policy"), []byte(freshPolicy), 0600))
+	tfhome := filepath.Join(home, ".taskfleet")
+	mustSelector(t, os.MkdirAll(filepath.Join(tfhome, "formats", "5"), 0700))
+	mustSelector(t, os.WriteFile(filepath.Join(tfhome, "formats", "5", "policy.json"), []byte("{}"), 0600))
+	run := func() (string, error) {
+		_ = os.Remove(called)
+		cmd := exec.CommandContext(t.Context(), filepath.Join(binDir, "taskfleet"), "version", "--json")
+		cmd.Env = []string{"HOME=" + home, "PATH=/usr/bin:/bin", "TMPDIR=" + base}
+		var stderr bytes.Buffer
+		cmd.Stderr = &stderr
+		_, err := cmd.Output()
+		calls, _ := os.ReadFile(called)
+		return string(calls) + "|" + stderr.String(), err
+	}
+	grant := func(uid int, state, retry string) []byte {
+		g := trialLaunchGrant{Schema: 1, Account: filepath.Base(home), UID: uint32(uid), Home: tfhome, Identity: "identity",
+			Operation: strings.Repeat("a", 32), Plan: strings.Repeat("b", 64), TargetSHA: strings.Repeat("c", 64), Router: router,
+			Result: trialHomeResult{Account: filepath.Base(home), State: state, Retry: retry}}
+		b, err := json.Marshal(g)
+		mustSelector(t, err)
+		return b
+	}
+	uid := os.Getuid()
+	grantPath := filepath.Join(admission, fmt.Sprintf("%d.json", uid))
+	// No directory yet: ordinary behavior, router is called.
+	mustSelector(t, os.RemoveAll(admission))
+	if out, err := run(); err != nil || !strings.HasPrefix(out, "x") {
+		t.Fatalf("ordinary launcher: %q %v", out, err)
+	}
+	mustSelector(t, os.Mkdir(admission, 0711))
+	// A preview-created directory with open mode must not block launches.
+	mustSelector(t, os.WriteFile(filepath.Join(admission, "mode"), []byte("open\n"), 0644))
+	if out, err := run(); err != nil || !strings.HasPrefix(out, "x") {
+		t.Fatalf("open preview launcher: %q %v", out, err)
+	}
+	// Closed window without a decision refuses an unknown account before router.
+	mustSelector(t, os.WriteFile(filepath.Join(admission, "mode"), []byte("closed\n"), 0644))
+	if out, err := run(); err == nil || !strings.Contains(out, "taskfleet_home_admission_pending") || !strings.HasPrefix(out, "|") {
+		t.Fatalf("closed unknown account: %q %v", out, err)
+	}
+	// Pending grant reports the exact retry without touching Taskfleet.
+	mustSelector(t, os.WriteFile(grantPath, grant(uid, "pending", "owner retry command"), 0640))
+	if out, err := run(); err == nil || !strings.Contains(out, "owner retry command") || !strings.Contains(out, "taskfleet_home_admission_pending") || !strings.HasPrefix(out, "|") {
+		t.Fatalf("pending grant: %q %v", out, err)
+	}
+	// Done grant allows retained-predecessor homes even without the old
+	// installer marker, while the policy check still requires an admitted home.
+	mustSelector(t, os.WriteFile(filepath.Join(home, "policy"), []byte(retainedPolicy), 0600))
+	mustSelector(t, os.WriteFile(grantPath, grant(uid, "done", ""), 0640))
+	if out, err := run(); err != nil || !strings.HasPrefix(out, "x") || !strings.HasSuffix(out, "|") {
+		t.Fatalf("done grant: %q %v", out, err)
+	}
+	// A grant for a different router refuses instead of admitting another release.
+	bad := grant(uid, "done", "")
+	bad = bytes.Replace(bad, []byte(router), []byte("/other/router"), 1)
+	mustSelector(t, os.WriteFile(grantPath, bad, 0640))
+	if out, err := run(); err == nil || strings.Contains(out, "|x") {
+		t.Fatalf("foreign router grant: %q %v", out, err)
 	}
 }

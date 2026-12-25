@@ -363,6 +363,9 @@ func parseHostUpgrade(args []string, jsonMode bool) (hostMaintenanceOptions, err
 	}
 	o.leadTime, o.immediate = lead, immediate
 	o.direct, o.metadataDir, o.assetDir, o.selectedAt = direct, metadataDir, assetDir, selectedAt
+	if !direct && (metadataDir != "" || assetDir != "" || !selectedAt.IsZero()) {
+		return o, usage("--metadata-dir, --asset-dir and --selected-at require --direct")
+	}
 	if metadataDir != "" && selectedAt.IsZero() || metadataDir == "" && !selectedAt.IsZero() {
 		return o, usage("--metadata-dir and --selected-at are required together for an offline dated handoff")
 	}

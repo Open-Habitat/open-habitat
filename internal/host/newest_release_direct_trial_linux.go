@@ -88,7 +88,13 @@ func trialLooseSwitch(plan string) (trialSwitch, Operation, bool, error) {
 	}
 	// A later host operation may have replaced active.json. The switch receipt
 	// still belongs to this exact approval and is the only resume evidence.
-	names, err := os.NewFile(uintptr(fd), "journal").Readdirnames(-1)
+	scan, err := unix.Dup(fd)
+	if err != nil {
+		return trialSwitch{}, Operation{}, false, err
+	}
+	file := os.NewFile(uintptr(scan), "journal")
+	names, err := file.Readdirnames(-1)
+	file.Close()
 	if err != nil {
 		return trialSwitch{}, Operation{}, false, err
 	}
@@ -98,8 +104,11 @@ func trialLooseSwitch(plan string) (trialSwitch, Operation, bool, error) {
 		}
 		b, err := readPrivateAt(fd, name, 0)
 		var s trialSwitch
-		if err != nil || strictJSON(b) != nil || json.Unmarshal(b, &s) != nil || s.Plan != plan || s.Plan != s.approvalID() {
+		if err != nil || strictJSON(b) != nil || json.Unmarshal(b, &s) != nil || s.Plan != s.approvalID() {
 			return trialSwitch{}, Operation{}, false, ErrRecovery
+		}
+		if s.Plan != plan {
+			continue
 		}
 		o, exists, err := trialHistoricalReceipt(lock, s)
 		if err != nil || !exists {
@@ -112,18 +121,21 @@ func trialLooseSwitch(plan string) (trialSwitch, Operation, bool, error) {
 
 func trialPrepareStored(s trialSwitch, sitePath string) (trialPrepared, error) {
 	var p trialPrepared
+	var err error
 	p.sitePath = sitePath
 	p.pins = s.Pins
 	p.sourceGen = s.SourceGeneration
 	p.targetGen = s.TargetGeneration
-	p.targetRaw, _ = trustedBytesAs(filepath.Join(s.TargetGeneration, "site.json"), MaxSiteBytes, 0)
-	var err error
+	p.targetRaw, err = trustedBytesAs(filepath.Join(s.TargetGeneration, "site.json"), MaxSiteBytes, 0)
+	if err != nil || trialDigest(p.targetRaw) != s.After {
+		return p, ErrRecovery
+	}
 	p.targetSite, err = ParseSite(p.targetRaw)
 	if err != nil || p.targetSite.Release != s.Pins.Target || generationPath(p.targetSite) != s.TargetGeneration {
 		return p, ErrRecovery
 	}
 	p.sourceRaw, err = trustedBytesAs(filepath.Join(s.SourceGeneration, "site.json"), MaxSiteBytes, 0)
-	if err != nil {
+	if err != nil || trialDigest(p.sourceRaw) != s.Before {
 		return p, ErrRecovery
 	}
 	p.sourceSite, err = ParseSite(p.sourceRaw)
@@ -270,7 +282,12 @@ func DirectUpgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, erro
 		if d == nil || d.Operation == "" {
 			work, doctor = prepared.work, prepared.doctor
 		}
-		binding, err := bindTrialSwitch(ctx, operationDir, req.ApprovedPlan, path, d.Machine, work, doctor, d, 0, trialBoundUserCommand)
+		machine, err := hostIdentity(productionSources())
+		if err != nil {
+			return UpgradePlan{}, err
+		}
+		approval := trialPlanApproval(req.ApprovedPlan, d.Operation, d.Plan)
+		binding, err := bindTrialSwitch(ctx, operationDir, approval, path, machine, work, doctor, d, 0, trialBoundUserCommand)
 		if err != nil {
 			return UpgradePlan{}, err
 		}
@@ -292,8 +309,12 @@ func DirectUpgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, erro
 		if d == nil {
 			return "", ErrStalePlan
 		}
+		machine, err := hostIdentity(productionSources())
+		if err != nil {
+			return "", err
+		}
 		if d.Operation != "" {
-			_, err := bindTrialSwitch(ctx, operationDir, req.ApprovedPlan, path, d.Machine, nil, DoctorReport{}, d, 0, trialBoundUserCommand)
+			_, err := bindTrialSwitch(ctx, operationDir, req.ApprovedPlan, path, machine, nil, DoctorReport{}, d, 0, trialBoundUserCommand)
 			if err != nil {
 				return "", err
 			}
@@ -307,7 +328,7 @@ func DirectUpgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, erro
 		if err != nil {
 			return "", err
 		}
-		return bindTrialSwitch(ctx, operationDir, req.ApprovedPlan, path, d.Machine, work, doctor, d, 0, trialBoundUserCommand)
+		return bindTrialSwitch(ctx, operationDir, req.ApprovedPlan, path, machine, work, doctor, d, 0, trialBoundUserCommand)
 	}
 	isOwner := func() bool {
 		exe, err := os.Executable()
@@ -503,7 +524,19 @@ func trialPrepareFresh(ctx context.Context, req UpgradeRequest, sourceSite Site,
 		if err != nil {
 			return prep, nil, err
 		}
-		handoff, err = trialOfflineHandoff(ctx, catalog, now, "v"+sourceSite.Release.Version, arch, open)
+		// Use the newest publication timestamp present in the official list
+		// as the dated selection. It is stable across preview and live
+		// invocations until the published list actually changes.
+		asOf := time.Time{}
+		for _, p := range catalog {
+			if !p.Draft && !p.Prerelease && trialStable.MatchString(p.Tag) && p.PublishedAt.After(asOf) && !p.PublishedAt.After(now) {
+				asOf = p.PublishedAt
+			}
+		}
+		if asOf.IsZero() {
+			return prep, nil, errTrialPublication
+		}
+		handoff, err = trialOfflineHandoff(ctx, catalog, asOf, "v"+sourceSite.Release.Version, arch, open)
 		if err != nil {
 			return prep, nil, err
 		}
@@ -580,7 +613,12 @@ func trialPrepareFresh(ctx context.Context, req UpgradeRequest, sourceSite Site,
 	if !approvable {
 		return prep, nil, &trialBlockedPlan{UpgradePlan{Protocol: "host.upgrade.v1", Predecessor: pins.Source, Target: pins.Target, Checks: append(spaceChecks, prereqChecks...), Actions: actions, Approvable: false}}
 	}
+	lock, err := openOperationLock(ctx, operationDir, 0, time.Now)
+	if err != nil {
+		return prep, nil, err
+	}
 	timings, err := trialStageTarget(ctx, targetSite, targetRaw, targetR, pins, open, func() int64 { return time.Now().UnixMilli() })
+	lock.Close()
 	if err != nil {
 		return prep, nil, err
 	}
@@ -613,10 +651,11 @@ func trialPrepareFresh(ctx context.Context, req UpgradeRequest, sourceSite Site,
 	if err != nil {
 		return prep, nil, err
 	}
-	if plans != nil && plans.Nonce == "" {
-		plans.Nonce = trialDeterministicNonce(sourceSite, targetSite, pins, selectors, work, doctor, prep)
-	}
 	machine, err := hostIdentity(productionSources())
+	if err != nil {
+		return prep, nil, err
+	}
+	salt, err := trialJournalSalt()
 	if err != nil {
 		return prep, nil, err
 	}
@@ -625,14 +664,10 @@ func trialPrepareFresh(ctx context.Context, req UpgradeRequest, sourceSite Site,
 		SourceGeneration: prep.sourceGen, TargetGeneration: prep.targetGen,
 		SourceRuntime: prep.sourceCore, TargetRuntime: prep.targetCore,
 		Machine: machine, WorkDigest: trialWorkDigest(work), DoctorDigest: doctorDigest(doctor),
-		EffectsDigest: trialEffectsDigest(sourceSite, req.SitePath),
-		Pins:          pins, Selectors: selectors, Taskfleet: plans,
+		EffectsDigest: trialEffectsDigest(sourceSite, req.SitePath), JournalSalt: salt,
+		Pins: pins, Selectors: selectors, Taskfleet: plans,
 	}
-	sw.Plan = sw.approvalID()
-	if plans != nil {
-		// approvalID covers the nonce, so recompute after it is fixed.
-		sw.Plan = sw.approvalID()
-	}
+	trialSetNonce(&sw)
 	findings := append([]Finding{}, doctor.Findings...)
 	findings = append(findings, homeFindings...)
 	allChecks := append(spaceChecks, prereqChecks...)
@@ -662,12 +697,46 @@ func trialPrepareFresh(ctx context.Context, req UpgradeRequest, sourceSite Site,
 	return prep, &sw, nil
 }
 
-func trialDeterministicNonce(sourceSite Site, targetSite Site, pins trialPins, selectors []trialSelector, work []upgradeUser, doctor DoctorReport, prep trialPrepared) string {
-	empty := trialSwitch{Before: trialDigest(prep.sourceRaw), After: trialDigest(prep.targetRaw), SourceGeneration: prep.sourceGen, TargetGeneration: prep.targetGen,
-		SourceRuntime: prep.sourceCore, TargetRuntime: prep.targetCore, WorkDigest: trialWorkDigest(work), DoctorDigest: doctorDigest(doctor),
-		EffectsDigest: trialEffectsDigest(sourceSite, ""), Pins: pins, Selectors: selectors}
-	b, _ := json.Marshal(empty)
-	return trialDigest(b)[:32]
+func trialPlanApproval(requested, operation, draft string) string {
+	if requested != "" {
+		return requested
+	}
+	if operation == "" {
+		return draft
+	}
+	return draft
+}
+
+func trialSetNonce(sw *trialSwitch) {
+	if sw.Taskfleet != nil && sw.Taskfleet.Nonce == "" {
+		sw.Taskfleet.Nonce = ""
+		b, _ := json.Marshal(sw)
+		sw.Taskfleet.Nonce = trialDigest(b)[:32]
+	}
+	sw.Plan = sw.approvalID()
+}
+
+func trialJournalSalt() (string, error) {
+	fd, err := openDir(operationDir, 0, true)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	defer unix.Close(fd)
+	scan, err := unix.Dup(fd)
+	if err != nil {
+		return "", err
+	}
+	file := os.NewFile(uintptr(scan), "journal")
+	names, err := file.Readdirnames(-1)
+	file.Close()
+	if err != nil {
+		return "", err
+	}
+	slices.Sort(names)
+	return trialDigest([]byte(strings.Join(names, "\n"))), nil
 }
 
 func trialAlreadyCurrent(ctx context.Context, req UpgradeRequest, prep trialPrepared, handoff trialHandoff, arch string, open trialOpenAsset) (trialPrepared, *trialSwitch, error) {
@@ -810,6 +879,9 @@ func trialActivate(ctx context.Context, l *Lock, o Operation, n *nativeUpgrade, 
 	}
 	stop := func(string) error { return ctx.Err() }
 	if err := publishTrialSwitch(l, o, closed, doctor, stop); err != nil {
+		return err
+	}
+	if err := trialPublishRetentionLinks(s); err != nil {
 		return err
 	}
 	ps, err := nativePreparePolicies(ctx, prep.targetSite)

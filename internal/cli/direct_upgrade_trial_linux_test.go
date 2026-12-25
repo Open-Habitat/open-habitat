@@ -35,6 +35,9 @@ func TestDirectUpgradeTrialFlagsAndHelp(t *testing.T) {
 			t.Fatal("invalid direct handoff flag accepted", bad)
 		}
 	}
+	if _, err := parseHostUpgrade([]string{"--site", "/etc/open-habitat/site.json", "--dry-run", "--metadata-dir", "/root/meta", "--selected-at", at}, true); err == nil {
+		t.Fatal("offline handoff flags accepted without --direct")
+	}
 	// Direct live still requires the same explicit approvals, and --direct
 	// cannot bypass a stale/missing plan.
 	live := []string{"--direct", "--site", "/etc/open-habitat/site.json", "--approved-plan", strings.Repeat("a", 64), "--output=jsonl"}
