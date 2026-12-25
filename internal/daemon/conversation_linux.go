@@ -564,6 +564,23 @@ func (c *ConversationController) shutdown() {
 	list := make([]*conversation, 0, len(c.sessions))
 	personal := make(map[*conversation]bool)
 	for _, s := range c.sessions {
+		if s.handoff != nil && len(s.handoff.pendingAnswers) > 0 {
+			target := c.sessions[s.handoff.to]
+			if target == nil {
+				target = s
+			}
+			for _, answer := range s.handoff.pendingAnswers {
+				m := undeliveredHandoffUnsent(answer)
+				if c.keepUnsentLocked(target, m, nil) == nil {
+					if target.commands == nil {
+						target.commands = map[string]bool{}
+					}
+					target.commands[m.ID] = true
+					target.setReceipt(m.ID, "kept")
+				}
+			}
+			s.handoff.pendingAnswers = nil
+		}
 		// So is a queue that outlived a stopped turn: Pi keeps it for the
 		// person's next message, and a restart is not one.
 		personal[s] = s.stopCause == "person" || s.aborting ||

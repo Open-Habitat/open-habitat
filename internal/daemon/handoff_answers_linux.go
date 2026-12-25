@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/replyblock"
 )
 
 // A source can still be open while its handoff proves the successor's
@@ -18,6 +20,7 @@ type handoffPendingAnswer struct {
 	CommandID string `json:"command_id"`
 	Message   string `json:"message"`
 	EntryKey  string `json:"entry_key"`
+	Excerpt   string `json:"excerpt,omitempty"`
 	Path      string `json:"path,omitempty"`
 	Clarify   bool   `json:"clarify,omitempty"`
 }
@@ -36,6 +39,11 @@ func (c *ConversationController) handoffAnswerRoute(w http.ResponseWriter, id *s
 			return true
 		}
 		for _, pending := range s.handoff.pendingAnswers {
+			if pending.CommandID == commandID {
+				c.mu.Unlock()
+				historyJSON(w, map[string]any{"schema_version": 1, "command_id": commandID, "state": "pending"})
+				return true
+			}
 			if pending.EntryKey == key {
 				c.mu.Unlock()
 				snapshotError(w, 409, "reply_target_gone")
@@ -47,7 +55,11 @@ func (c *ConversationController) handoffAnswerRoute(w http.ResponseWriter, id *s
 		if path == "" {
 			path = c.nativePathForQuestion(source)
 		}
-		if path != "" && openQuestionExcerpt(path, c.cfg.UID, key) != "" {
+		excerpt := ""
+		if path != "" {
+			excerpt = openQuestionExcerpt(path, c.cfg.UID, key)
+		}
+		if path != "" && excerpt != "" {
 			c.mu.Lock()
 			s = c.sessions[source]
 			if s != nil && !s.dead && s.handoff != nil && s.handoff.claimed {
@@ -58,9 +70,14 @@ func (c *ConversationController) handoffAnswerRoute(w http.ResponseWriter, id *s
 						found = true
 						break
 					}
+					if pending.EntryKey == key {
+						c.mu.Unlock()
+						snapshotError(w, 409, "reply_target_gone")
+						return true
+					}
 				}
 				if !found {
-					o.pendingAnswers = append(o.pendingAnswers, handoffPendingAnswer{CommandID: commandID, Message: message, EntryKey: key})
+					o.pendingAnswers = append(o.pendingAnswers, handoffPendingAnswer{CommandID: commandID, Message: message, EntryKey: key, Excerpt: excerpt})
 				}
 				c.mu.Unlock()
 				historyJSON(w, map[string]any{"schema_version": 1, "command_id": commandID, "state": "pending"})
@@ -126,6 +143,14 @@ func (c *ConversationController) handoffAnswerKind(target string) string {
 	return "send"
 }
 
+func undeliveredHandoffUnsent(answer handoffPendingAnswer) unsentMessage {
+	text := answer.Message
+	if answer.Excerpt != "" {
+		text = replyblock.Build(answer.EntryKey, answer.Excerpt, answer.Message)
+	}
+	return unsentMessage{ID: answer.CommandID, Kind: "send", Text: text, At: stamp(time.Now()), QuestionReply: answer.Excerpt != "", Problem: unsentUndelivered}
+}
+
 func (c *ConversationController) recordUndeliveredHandoffAnswer(answer handoffPendingAnswer, targets ...string) bool {
 	for _, id := range targets {
 		if id == "" {
@@ -134,8 +159,11 @@ func (c *ConversationController) recordUndeliveredHandoffAnswer(answer handoffPe
 		c.mu.Lock()
 		s := c.sessions[id]
 		if c.home != "" && s != nil {
-			m := unsentMessage{ID: answer.CommandID, Kind: "send", Text: answer.Message, At: stamp(time.Now()), Problem: unsentUndelivered}
+			m := undeliveredHandoffUnsent(answer)
 			if c.keepUnsentLocked(s, m, nil) == nil {
+				if s.commands == nil {
+					s.commands = map[string]bool{}
+				}
 				s.commands[m.ID] = true
 				s.setReceipt(m.ID, "kept")
 				c.invalidateLocked(s)

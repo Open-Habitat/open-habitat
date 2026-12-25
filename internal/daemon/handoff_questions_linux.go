@@ -379,12 +379,18 @@ func (c *ConversationController) moveHandoffQuestions(from, to string, link hand
 			return false
 		}
 		destCount := len(destOpen)
+		missing := 0
+		for _, wire := range wires {
+			if !moved[wire.EntryKey] {
+				missing++
+			}
+		}
+		if destCount+missing > maxOpenQuestions {
+			return false
+		}
 		for _, wire := range wires {
 			if moved[wire.EntryKey] {
 				continue
-			}
-			if destCount >= maxOpenQuestions {
-				return false
 			}
 			if !appendMovedQuestion(destPath, c.cfg.UID, leaf, wire, from, link.Key) {
 				return false

@@ -2179,10 +2179,11 @@ export default function (pi) {
             entry.data.moved_from === q.from && entry.data.handoff_id === q.handoff_id) present.add(questionEntryKey(entry));
       }
       let openCount = openOwnerQuestions(branch).length;
+      const missing = questions.filter(question => !present.has(question.entry_key)).length;
+      if (openCount + missing > maxOpenQuestions) return { written: false, keys: [], reason: 'too_many_open_questions' };
       const keys = [];
       for (const question of questions) {
         if (present.has(question.entry_key)) { keys.push(question.entry_key); continue; }
-        if (openCount >= maxOpenQuestions) return { written: false, keys, reason: 'too_many_open_questions' };
         const data = { schema_version: 1, action: 'open', entry_key: question.entry_key, moved_from: q.from, handoff_id: q.handoff_id,
           text: question.text, options: question.options ?? [] };
         if (question.opened_at !== undefined) data.opened_at = question.opened_at;

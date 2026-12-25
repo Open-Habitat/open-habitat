@@ -294,6 +294,9 @@ func TestHandoffAnswerReachesSuccessorOnceAcrossTheSwitch(t *testing.T) {
 	if w := answer(from, firstCommand, questionKey, "Tuesday, just before the switch."); w.Code != 200 || !strings.Contains(w.Body.String(), `"state":"pending"`) {
 		t.Fatalf("answer before switch was not held for successor: %d %s", w.Code, w.Body.String())
 	}
+	if w := answer(from, firstCommand, questionKey, "Tuesday, just before the switch."); w.Code != 200 || !strings.Contains(w.Body.String(), `"state":"pending"`) {
+		t.Fatalf("resending a held answer was not observed as pending: %d %s", w.Code, w.Body.String())
+	}
 	h.setFile("handoff-proof-hold", "")
 	h.eventually("source archived with question moved", func() bool {
 		state, err := loadVisibility(h.root)

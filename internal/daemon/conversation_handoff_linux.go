@@ -56,6 +56,7 @@ type handoffAttempt struct {
 	generation        uint64
 	commands          int
 	starting, claimed bool
+	to                string
 	began             time.Time // existing wake delivery and transfer use this fence
 	pendingAnswers    []handoffPendingAnswer
 }
@@ -1146,6 +1147,7 @@ func (c *ConversationController) claimHandoff(ctx context.Context, source, dest 
 		return "native_source_unavailable"
 	}
 	o.claimed = true
+	o.to = dest.id
 	dest.waking = true
 	// The previous agent already provided a title. Do not spend a separate
 	// inference call to title this opening or its first person-authored reply.
