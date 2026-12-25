@@ -182,6 +182,7 @@ for (const width of [1440, 390]) {
     await send.click();
     await expect(review).toHaveCount(0);
     const message = page
+      .locator('.ah-feed > li[data-kind="user"]')
       .getByTestId("message")
       .filter({ hasText: "Katselmoinnin kommentit" });
     await expect(message).toHaveCount(1);
