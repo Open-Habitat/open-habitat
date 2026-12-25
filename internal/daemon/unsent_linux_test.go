@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/guestmessage"
+	"github.com/open-habitat/open-habitat/internal/replyblock"
 	"github.com/open-habitat/open-habitat/internal/testpython"
 )
 
@@ -413,6 +414,69 @@ func TestStopTakesBackRestoredMessagesNotYetQueued(t *testing.T) {
 	}
 	if got := h.undelivered(c, id); len(got) != 1 || got[0].Text != "Palautettu" || !got[0].Certain {
 		t.Fatalf("undelivered: %+v", got)
+	}
+}
+
+// An answer Stop takes back keeps the question it answers: the returned copy
+// names it, the stored copy still carries it for a later tab, and the
+// conversation shows what was asked beside the not-delivered text.
+func TestReturnedAnswerKeepsItsQuestion(t *testing.T) {
+	h := newHeldHarness(t)
+	c := &ConversationController{home: h.root}
+	text := replyblock.Build("q1", "Which colour?", "Musta")
+	for _, settled := range []bool{false, true} {
+		m := unsentMessage{ID: heldB, Kind: "steer", Text: text, At: stamp(time.Now()), QuestionReply: true, Sent: newUnsentWrite(text, false, 0)}
+		s := &conversation{id: heldA, commands: map[string]bool{heldB: true}, unsent: &unsentRecord{Messages: []unsentMessage{m}}}
+		c.mu.Lock()
+		if settled && !c.applyDeliveriesLocked(s, map[string]bool{m.Sent.Batch: true}) {
+			t.Fatal("the delivered answer did not settle")
+		}
+		out, changed := c.keepReturnedLocked(s, []string{text}, "steer", unsentUndelivered)
+		c.mu.Unlock()
+		if !changed || len(out) != 1 || out[0].Text != "Musta" {
+			t.Fatalf("settled=%v: returned %+v changed %v", settled, out, changed)
+		}
+		var wire struct {
+			ReplyTo *struct {
+				EntryKey string `json:"entry_key"`
+				Excerpt  string `json:"excerpt"`
+				Question bool   `json:"question"`
+			} `json:"reply_to"`
+		}
+		if b, err := json.Marshal(out[0]); err != nil || json.Unmarshal(b, &wire) != nil {
+			t.Fatalf("settled=%v: returned wire %v", settled, err)
+		}
+		r := wire.ReplyTo
+		if r == nil || r.EntryKey != "q1" || r.Excerpt != "Which colour?" || !r.Question {
+			t.Fatalf("settled=%v: reply target %+v", settled, r)
+		}
+		stored := s.unsent.find(out[0].MessageID)
+		if stored == nil || stored.Text != text {
+			t.Fatalf("settled=%v: stored copy lost the reply block: %+v", settled, stored)
+		}
+		view := s.undeliveredView(c.home)
+		if len(view) != 1 || view[0]["question"] != "Which colour?" || view[0]["text"] != "Musta" {
+			t.Fatalf("settled=%v: undelivered view %v", settled, view)
+		}
+	}
+	offer := replyblock.Build("o1", `View you offered: "Sample view" (view_id vk3qzm7d2xw4a6b5c7e2f3g4h5j)`, "Open it")
+	offerConv := &conversation{id: heldA, commands: map[string]bool{heldB: true}, unsent: &unsentRecord{Messages: []unsentMessage{{ID: heldB, Kind: "send", Text: offer, At: stamp(time.Now()), Sent: newUnsentWrite(offer, false, 0)}}}}
+	c.mu.Lock()
+	offerOut, _ := c.keepReturnedLocked(offerConv, []string{offer}, "send", unsentUndelivered)
+	c.mu.Unlock()
+	if len(offerOut) != 1 {
+		t.Fatalf("offer returned %+v", offerOut)
+	}
+	var offerWire struct {
+		ReplyTo *struct {
+			EntryKey string `json:"entry_key"`
+		} `json:"reply_to"`
+	}
+	if b, _ := json.Marshal(offerOut[0]); json.Unmarshal(b, &offerWire) != nil || offerWire.ReplyTo != nil {
+		t.Fatalf("an offer reply came back as a message excerpt: %s", b)
+	}
+	if stored := offerConv.unsent.find(heldB); stored == nil || stored.Text != offer {
+		t.Fatalf("offer stored copy %+v", stored)
 	}
 }
 

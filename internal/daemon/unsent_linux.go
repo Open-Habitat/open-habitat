@@ -22,6 +22,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/agentblock"
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/guestmessage"
+	"github.com/open-habitat/open-habitat/internal/replyblock"
 	"github.com/open-habitat/open-habitat/internal/scheduleblock"
 )
 
@@ -753,7 +754,7 @@ func (c *ConversationController) applyDeliveriesLocked(s *conversation, found ma
 		if r := s.receipts[m.ID]; r == "uncertain" || r == "kept" {
 			c.receipt(s, m.ID, "accepted")
 		}
-		s.unsent.Settled = append(s.unsent.Settled, unsentMessage{ID: m.ID, Kind: m.Kind, At: m.At, Sent: m.Sent})
+		s.unsent.Settled = append(s.unsent.Settled, unsentMessage{ID: m.ID, Kind: m.Kind, At: m.At, Sent: m.Sent, QuestionReply: m.QuestionReply})
 	}
 	if len(kept) == len(s.unsent.Messages) {
 		return false
@@ -1060,9 +1061,38 @@ func (s *conversation) setReceipt(id, outcome string) {
 
 // returnedMessage names a person's text Stop or a queue restore took back.
 // The daemon keeps it as not delivered until the person sends or removes it.
+// reply_to is the question or message the text answers, read from the block
+// already in its stored text, so the field can show and send the tie again.
 type returnedMessage struct {
-	MessageID string `json:"message_id"`
-	Text      string `json:"text"`
+	MessageID string         `json:"message_id"`
+	Text      string         `json:"text"`
+	ReplyTo   *returnedReply `json:"reply_to,omitempty"`
+}
+
+type returnedReply struct {
+	EntryKey string `json:"entry_key"`
+	Excerpt  string `json:"excerpt"`
+	Question bool   `json:"question,omitempty"`
+}
+
+func returnedReplyOf(text string, question bool) *returnedReply {
+	key, excerpt, _, ok := replyblock.Parse(text)
+	if !ok || strings.TrimSpace(excerpt) == "" {
+		return nil
+	}
+	// An offer reply's body is the host's English offer line, not a message
+	// excerpt; the field cannot show or address it without the offer details.
+	if _, offer := replyblock.ParseOffer(excerpt); offer {
+		return nil
+	}
+	return &returnedReply{EntryKey: key, Excerpt: excerpt, Question: question}
+}
+
+func returnedReplyOfMessage(m *unsentMessage) *returnedReply {
+	if m == nil {
+		return nil
+	}
+	return returnedReplyOf(m.Text, m.QuestionReply)
 }
 
 // keepReturnedLocked turns texts the daemon returned to the person into
@@ -1106,7 +1136,7 @@ func (c *ConversationController) keepReturnedLocked(s *conversation, raw []strin
 			if found.Text == "" {
 				found.Text = display
 			}
-			out = append(out, returnedMessage{MessageID: found.ID, Text: writtenText(c.home, found.Text)})
+			out = append(out, returnedMessage{MessageID: found.ID, Text: writtenText(c.home, found.Text), ReplyTo: returnedReplyOfMessage(found)})
 			changed = true
 			continue
 		}
@@ -1117,10 +1147,18 @@ func (c *ConversationController) keepReturnedLocked(s *conversation, raw []strin
 			}
 			if m.Sent != nil && m.Sent.matches(text) {
 				used[m.ID] = true
-				kept := unsentMessage{ID: m.ID, Kind: m.Kind, Text: display, At: m.At, Seq: m.Seq, QuestionReply: m.QuestionReply, Alone: m.Alone, Question: m.Question, Delivery: m.Delivery, Problem: unsentUnknown, Taken: true}
+				reply := returnedReplyOf(text, m.QuestionReply)
+				if reply == nil {
+					reply = returnedReplyOf(m.Text, m.QuestionReply)
+				}
+				stored := display
+				if reply != nil {
+					stored = replyblock.Build(reply.EntryKey, reply.Excerpt, display)
+				}
+				kept := unsentMessage{ID: m.ID, Kind: m.Kind, Text: stored, At: m.At, Seq: m.Seq, QuestionReply: m.QuestionReply, Alone: m.Alone, Question: m.Question, Delivery: m.Delivery, Problem: unsentUnknown, Taken: true}
 				s.unsent.Settled = append(s.unsent.Settled[:i:i], s.unsent.Settled[i+1:]...)
 				s.unsent.Messages = append(s.unsent.Messages, kept)
-				out = append(out, returnedMessage{MessageID: kept.ID, Text: writtenText(c.home, kept.Text)})
+				out = append(out, returnedMessage{MessageID: kept.ID, Text: writtenText(c.home, kept.Text), ReplyTo: reply})
 				changed = true
 				found = &kept
 				break
@@ -1133,12 +1171,17 @@ func (c *ConversationController) keepReturnedLocked(s *conversation, raw []strin
 		if !ok {
 			continue
 		}
-		kept := unsentMessage{ID: id, Kind: kind, Text: display, At: stamp(time.Now()), Problem: problem, Taken: true}
+		reply := returnedReplyOf(text, false)
+		stored := display
+		if reply != nil {
+			stored = replyblock.Build(reply.EntryKey, reply.Excerpt, display)
+		}
+		kept := unsentMessage{ID: id, Kind: kind, Text: stored, At: stamp(time.Now()), Problem: problem, Taken: true}
 		s.unsent.Messages = append(s.unsent.Messages, kept)
 		s.commands[id] = true
 		c.receipt(s, id, "kept")
 		used[id] = true
-		out = append(out, returnedMessage{MessageID: id, Text: display})
+		out = append(out, returnedMessage{MessageID: id, Text: display, ReplyTo: reply})
 		changed = true
 	}
 	return out, changed
@@ -1219,6 +1262,12 @@ func (s *conversation) undeliveredView(home string) []map[string]any {
 			view["kind"] = "command"
 		case "answer":
 			view["kind"], view["question"], view["text"] = "answer", m.Question, m.Text
+		default:
+			if m.QuestionReply {
+				if reply := returnedReplyOfMessage(&m); reply != nil {
+					view["question"] = reply.Excerpt
+				}
+			}
 		}
 		if _, rest, ok := agentblock.Parse(m.Text); ok {
 			view["source"], view["text"] = "agent", rest

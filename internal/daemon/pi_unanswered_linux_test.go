@@ -268,6 +268,102 @@ func TestClearAndLateDeliveryInEitherOrder(t *testing.T) {
 	}
 }
 
+// Stop arriving while a queued message is still waiting for Pi's answer
+// waits for that write and then clears and aborts, rather than refusing with
+// control_uncertain and leaving the turn running.
+func TestStopWaitsForAQueuedMessageOnItsWay(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("requires nonroot")
+	}
+	home := t.TempDir()
+	script := filepath.Join(home, "pi")
+	code := `#!/usr/bin/env python3
+import json,os,sys,time
+q=[]
+home=os.environ["HOME"]
+def out(v): print(json.dumps(v),flush=True)
+for line in sys.stdin:
+ r=json.loads(line)
+ t=r["type"]
+ if t in ("steer","follow_up"):
+  q.append(r["message"]); out(dict(type="queue_update",steering=q,followUp=[]))
+  time.sleep(0.3)
+  out(dict(type="response",id=r["id"],command=t,success=True))
+ elif t=="clear_queue":
+  result=dict(steering=q,followUp=[]); q=[]
+  out(dict(type="queue_update",steering=[],followUp=[]))
+  out(dict(type="response",id=r["id"],command=t,success=True,data=result))
+ elif t=="abort":
+  open(os.path.join(home,"abort.log"),"a").write("abort\n")
+  out(dict(type="agent_end",aborted=True)); out(dict(type="agent_settled",aborted=True))
+  out(dict(type="response",id=r["id"],command=t,success=True))
+ else:
+  out(dict(type="response",id=r["id"],command=t,success=True))
+`
+	if err := os.WriteFile(script, []byte(code), 0700); err != nil {
+		t.Fatal(err)
+	}
+	p, err := launchPiRPC(script, home, home, "", []string{"PATH=/usr/bin:/bin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.close()
+	id := ownershipTestID
+	s := &conversation{id: id, rpc: p, state: "accepted", runActive: true, commands: map[string]bool{}, unsent: &unsentRecord{}, events: []json.RawMessage{}}
+	c := &ConversationController{home: home, sessions: map[string]*conversation{id: s}}
+	go c.drain(s)
+	steerID := "12345678-1234-4123-8123-000000000011"
+	body := fmt.Sprintf(`{"message":"Musta","command_id":%q}`, steerID)
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "http://unix/steer", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	c.sendKind(w, req, id, "steer")
+	if w.Code != 200 {
+		t.Fatalf("steer: %d %s", w.Code, w.Body.String())
+	}
+	c.mu.Lock()
+	pending := s.state == "pending"
+	c.mu.Unlock()
+	if !pending {
+		c.mu.Lock()
+		t.Fatalf("steer did not leave its write pending: state=%s", s.state)
+		c.mu.Unlock()
+	}
+	clearID := "12345678-1234-4123-8123-000000000012"
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest("POST", "http://unix/clear_queue", strings.NewReader(fmt.Sprintf(`{"command_id":%q,"unanswered":true,"stop":true}`, clearID)))
+		req.Header.Set("Content-Type", "application/json")
+		c.clearQueue(w, req, id)
+		done <- w
+	}()
+	select {
+	case w := <-done:
+		t.Fatalf("Stop did not wait for the queued write: %d %s", w.Code, w.Body.String())
+	case <-time.After(100 * time.Millisecond):
+	}
+	w = <-done
+	var reply struct {
+		Removed struct {
+			Steering []string `json:"steering"`
+		} `json:"removed_queue"`
+		Returned []returnedMessage `json:"returned"`
+		Stop     string            `json:"stop"`
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &reply) != nil || !reflect.DeepEqual(reply.Removed.Steering, []string{"Musta"}) || len(reply.Returned) != 1 || reply.Returned[0].Text != "Musta" || reply.Stop != "pending" {
+		t.Fatalf("stop clear: %d %s", w.Code, w.Body.String())
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if b, err := os.ReadFile(filepath.Join(home, "abort.log")); err == nil && string(b) == "abort\n" {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("the delayed Stop did not abort the turn")
+}
+
 // A single Stop request clears the queue and aborts the turn. A tab that
 // closes at the press therefore neither loses the queued text nor leaves the
 // turn running, and the text stays as an undelivered message until the person

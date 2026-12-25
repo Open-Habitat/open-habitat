@@ -224,6 +224,7 @@ type conversation struct {
 	rpc                                  *piRPC
 	owner                                *piOwnership
 	state                                string // idle, pending, accepted, rejected, uncertain, stopping
+	pendingKind                          string // the native write while state is pending; steer/follow_up can precede a Stop
 	ack                                  string // last command: pending, accepted, rejected, uncertain
 	runInitial                           bool
 	runActive                            bool
@@ -1748,6 +1749,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 func (c *ConversationController) beginPrompt(s *conversation, kind string, ids []string) {
 	s.recapOnly, s.autoWake = false, false
 	s.state = "pending"
+	s.pendingKind = kind
 	s.lastUsed = time.Now()
 	s.ack = "pending"
 	if kind == "send" {
@@ -1823,6 +1825,7 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	s.pendingKind = ""
 	c.unsentOutcomeLocked(s, ids, accepted, reply.Handled, err)
 	if err == nil && !accepted {
 		for key, write := range s.questionWrites {
@@ -2273,6 +2276,22 @@ func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Reque
 		snapshotError(w, 404, "resource_not_found")
 		return
 	}
+	// A message's native write can still be waiting for Pi to accept it
+	// when Stop arrives from the same page, another tab, or a closing tab.
+	// Let that write settle under its own state, then clear and stop rather
+	// than refusing the Stop and leaving the turn running.
+	deadline := time.Now().Add(16 * time.Second)
+	for body.Stop && s.state == "pending" && (s.pendingKind == "send" || s.pendingKind == "steer" || s.pendingKind == "follow_up") && !c.closed && !s.aborting && !s.commands[body.CommandID] && time.Now().Before(deadline) {
+		c.mu.Unlock()
+		time.Sleep(5 * time.Millisecond)
+		c.mu.Lock()
+		s = c.sessions[id]
+		if s == nil {
+			c.mu.Unlock()
+			snapshotError(w, 404, "resource_not_found")
+			return
+		}
+	}
 	if c.closed || s.aborting || s.state == "pending" || s.state == "uncertain" || s.state == "stopping" || s.rpc.overflow.Load() || s.commands[body.CommandID] || len(s.commands) >= maxConversationCommands {
 		c.mu.Unlock()
 		snapshotError(w, 409, "control_uncertain")
@@ -2291,6 +2310,7 @@ func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Reque
 	s.commands[body.CommandID] = true
 	oldState := s.state
 	s.state = "pending"
+	s.pendingKind = ""
 	s.ack = "pending"
 	s.command = body.CommandID
 	s.clearStop, s.clearReturn = body.Unanswered, nil
