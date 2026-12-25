@@ -574,9 +574,13 @@ var helpDetailsByPath = map[string]helpDetail{
 		},
 		Reply: []string{
 			"The runs then show at the bottom of this conversation as its own, as if it had started them, and leave the conversation that had them; the workers are not told and nothing changes in Taskfleet, so start your own taskfleet run wait for them and answer their questions. taskfleet run list --creator-session current lists native creators, not Habitat takeovers. All or nothing: an unknown run id, or a fan-out unit or caller-owned run, changes none; repeating reports unchanged. --dry-run answers for the named IDs: unchanged means you already own it; taken_over with applied: false means it would move, not that it moved. If the move is not confirmed, recheck once before saying that it did not happen and explaining how to take over the affected active runs (the same command without --dry-run). You start fresh waits and answer questions for the work you own.",
+			"Habitat stops an automatic taskfleet run wait in the old conversation when every run it names moved, and leaves a line there naming the moved runs and where they went; a wait that also names a run that stayed is left running. The old agent learns at its next turn that it no longer waits for, answers or lands them (this starts no turn by itself); Taskfleet does not enforce ownership beyond that. If the old conversation's waits could not be stopped or their runs could not be read, or its line could not be written, the takeover still applies and old_waits in the result says so (including line_written).",
 		},
 		Lost: []string{
 			"Repeat the same command; it is safe and reports unchanged for runs you already own.",
+		},
+		Refusals: []string{
+			"run_not_found names a run not in the person's inventory; run_not_adoptable names a run that is not adoptable (a fan-out unit follows its driver, a caller-owned run its caller).",
 		},
 	},
 	"agent handoff create": {

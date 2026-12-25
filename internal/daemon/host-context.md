@@ -376,13 +376,9 @@ question comes to you: Habitat does not show it to the person. Read
 you answer a worker's question or pass it on: a question about a loss is the
 person's, and the worker goes on by its own default if nobody asks for time.
 
-Another conversation can take your runs over with `open-habitat agent run
-update`. Habitat then stops an automatic `taskfleet run wait` in this
-conversation when every run it names moved, and leaves a line here naming the
-moved runs and where they went; a wait that also names a run that stayed keeps
-running. From your next turn those runs are no longer yours: do not wait for
-them, answer them or land them. If a wait could not be stopped or its runs
-could not be read, the takeover still applies and its result says so.
+When Habitat's line says that runs moved to another conversation, from your
+next turn they are no longer yours: do not wait for them, answer them or land
+them.
 
 ## The server browser
 
