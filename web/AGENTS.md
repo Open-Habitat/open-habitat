@@ -155,8 +155,8 @@ The shipped `open-habitat-ui` agent skill derives its references from these
 catalogs, the settings index/routes and keyboard-handler sources. Release
 packaging regenerates them in private build sources so the shipped guide always
 matches the UI without changing the approved checkout. Checked-in references
-support direct Go development builds; refresh them with
-`python3 scripts/generate-ui-reference.py` when testing that guide locally.
+support direct Go development builds, and focused web checks fail when they are
+stale; refresh them with `python3 scripts/generate-ui-reference.py`.
 Edit the browser sources, not the generated copies.
 
 The explain mode (the ? view) shows a card for the part of the screen the

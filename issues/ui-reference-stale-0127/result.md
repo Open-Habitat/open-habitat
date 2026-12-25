@@ -12,7 +12,8 @@
   instead of letting a worker carry drift into a direct Go build.
 - `scripts/test-ui-reference.py` now expects both `test-web-fast.sh` and
   `scripts/test-focused.sh --area web` to fail when a source file changes
-  without regenerating the reference. `TESTING.md` states the new rule.
+  without regenerating the reference. `TESTING.md` and `web/AGENTS.md` state
+  the new rule.
 
 ## Proof
 
@@ -22,8 +23,9 @@
   exits 0.
 - `python3 scripts/test-ui-reference.py`: 3 tests passed, including the new
   stale-reference failure for both web entry points.
-- `scripts/test-focused.sh --area web`: passed after the rebase (biome, tsc,
-  333 files / 2936 tests).
+- `scripts/test-focused.sh --area web`: passed after the rebase and after the
+  final dialog text split (biome, tsc, UI reference check, 333 files / 2936
+  tests).
 
 ## Limits and decisions for later review
 
