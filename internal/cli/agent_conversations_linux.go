@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/open-habitat/open-habitat/internal/daemon"
+	"github.com/open-habitat/open-habitat/internal/subject"
 	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
@@ -133,7 +134,7 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		allowed = "--conversation --empty-only --dry-run"
 	case "conversation update":
 		action = "archive"
-		allowed = "--conversation --workspace --title --archived --observation-token --previous-archive --stop-process --stop-worker --skip-workers --dry-run"
+		allowed = "--conversation --workspace --title --archived --observation-token --previous-archive --stop-process --stop-worker --end-sharing --skip-workers --dry-run"
 	case "archive show":
 		req.method = "GET"
 		action = "archive"
@@ -173,13 +174,13 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		return req, usage(fmt.Sprintf("unknown agent command %q; inspect agent --help", key))
 	}
 	values := map[string]string{}
-	var stopProcesses, stopWorkers []string
+	var stopProcesses, stopWorkers, endSharing []string
 	for i := 2; i < len(args); i++ {
 		flag := args[i]
 		if !strings.Contains(" "+allowed+" ", " "+flag+" ") {
 			return req, usage(fmt.Sprintf("unknown flag %q for %s", flag, key))
 		}
-		if flag != "--stop-process" && flag != "--stop-worker" {
+		if flag != "--stop-process" && flag != "--stop-worker" && flag != "--end-sharing" {
 			if _, ok := values[flag]; ok {
 				return req, usage("duplicate " + flag)
 			}
@@ -190,7 +191,7 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 			continue
 		}
 		i++
-		if i == len(args) || (flag == "--archived" || flag == "--title" || flag == "--provider" || flag == "--model" || flag == "--thinking" || flag == "--stop-process" || flag == "--stop-worker") && strings.HasPrefix(args[i], "--") {
+		if i == len(args) || (flag == "--archived" || flag == "--title" || flag == "--provider" || flag == "--model" || flag == "--thinking" || flag == "--stop-process" || flag == "--stop-worker" || flag == "--end-sharing") && strings.HasPrefix(args[i], "--") {
 			return req, usage("missing value for " + flag)
 		}
 		if args[i] == "" || strings.TrimSpace(args[i]) != args[i] {
@@ -202,6 +203,10 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		}
 		if flag == "--stop-worker" {
 			stopWorkers = append(stopWorkers, args[i])
+			continue
+		}
+		if flag == "--end-sharing" {
+			endSharing = append(endSharing, args[i])
 			continue
 		}
 		values[flag] = args[i]
@@ -408,9 +413,9 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		body["archived"] = archived == "true"
 		body["previous_archive"] = previous
 		body["observation_token"] = token
-		if len(stopProcesses) > 0 || len(stopWorkers) > 0 || values["--skip-workers"] != "" {
+		if len(stopProcesses) > 0 || len(stopWorkers) > 0 || len(endSharing) > 0 || values["--skip-workers"] != "" {
 			if archived != "true" {
-				return req, usage("--stop-process, --stop-worker and --skip-workers are only for archiving")
+				return req, usage("--stop-process, --stop-worker, --end-sharing and --skip-workers are only for archiving")
 			}
 		}
 		if len(stopWorkers) > 0 && values["--skip-workers"] != "" {
@@ -445,6 +450,19 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 				stops = append(stops, map[string]any{"run_id": raw[:26], "round": round})
 			}
 			body["stop_workers"] = stops
+		}
+		if len(endSharing) > 0 {
+			seen := map[string]bool{}
+			for _, subj := range endSharing {
+				if !subject.ValidQualified(subj) || seen[subj] {
+					return req, usage("--end-sharing requires a qualified subject such as github:1001 from the archive refusal details, once per person")
+				}
+				seen[subj] = true
+			}
+			if len(seen) > 16 {
+				return req, usage("--end-sharing accepts at most 16 people")
+			}
+			body["end_sharing"] = endSharing
 		}
 		if values["--skip-workers"] != "" {
 			body["skip_workers"] = true
@@ -487,8 +505,8 @@ func conversationRefusal(code string) error {
 		message = "the conversation's Pi is working or starting; nothing was changed. Read conversation show and try again once it is idle or stopped"
 	case "no_native_history":
 		message = "the conversation has no native history (its Pi never started or failed to start), so there is nothing to archive or continue; read conversation show (state, start_problem, held_others), then remove it with conversation delete --empty-only"
-	case "process_stop_required", "worker_stop_required":
-		message = "the conversation has running processes, unfinished Taskfleet workers or a named helper working on a round that need agreement; nothing was archived or stopped. The error details carry the exact workers (run_id, title, round and started_workers, the live workers below it that stop with it; a named helper's round is current or next as shown in details) and processes (id and process_token); repeat with --stop-process ID:TOKEN for each exact running process and --stop-worker RUN_ID:ROUND for each exact unfinished worker the person agrees to stop or each working helper round they agree to interrupt; agreeing stops the worker together with the workers it started, and an interrupted helper stays with its session and uncommitted changes"
+	case "process_stop_required", "worker_stop_required", "sharing_end_required":
+		message = "the conversation has running processes, unfinished Taskfleet workers or a named helper working on a round, or shared participants or invitations, that need agreement; nothing was archived or stopped. The error details carry the exact workers (run_id, title, round and started_workers, the live workers below it that stop with it; a named helper's round is current or next as shown in details), processes (id and process_token) and participants (subject, display_name and whether joined or invited); repeat with --stop-process ID:TOKEN for each exact running process, --stop-worker RUN_ID:ROUND for each exact unfinished worker the person agrees to stop or each working helper round they agree to interrupt, and --end-sharing SUBJECT for each exact person whose access or invitation the person agrees to end; agreeing stops the worker together with the workers it started, an interrupted helper stays with its session and uncommitted changes, and restoring never brings back participants or invitations"
 	case "archive_in_progress":
 		message = "another archive of this conversation is already running; nothing was changed. Read archive show and try again when it settles"
 	case "process_state_unknown":

@@ -287,6 +287,11 @@ func (h *heldHarness) idleConversation(c *ConversationController, text string) s
 
 func (h *heldHarness) archiveWorkerAttempt(c *ConversationController, id string, stops []archiveProcessStop, workers []archiveWorkerStop, skip bool) *httptest.ResponseRecorder {
 	h.t.Helper()
+	return h.archiveAllAttempt(c, id, stops, workers, nil, skip)
+}
+
+func (h *heldHarness) archiveAllAttempt(c *ConversationController, id string, stops []archiveProcessStop, workers []archiveWorkerStop, sharing []string, skip bool) *httptest.ResponseRecorder {
+	h.t.Helper()
 	sessions, err := nativeSessions(c.nativeCfg())
 	if err != nil {
 		h.t.Fatal(err)
@@ -300,7 +305,7 @@ func (h *heldHarness) archiveWorkerAttempt(c *ConversationController, id string,
 	w := httptest.NewRecorder()
 	c.archiveInput(context.Background(), w, id, archiveRequest{
 		WorkspaceID: h.workspace, Archived: true, ObservationToken: token, PreviousArchive: "active",
-		StopProcesses: stops, StopWorkers: workers, SkipWorkers: skip,
+		StopProcesses: stops, StopWorkers: workers, EndSharing: sharing, SkipWorkers: skip,
 	})
 	return w
 }
@@ -481,7 +486,7 @@ func TestArchiveCancelsACancelledHelperWithLiveSupervisorAsAWorker(t *testing.T)
 	}
 }
 
-func TestArchiveAsksOnceForProcessesAndWorkersTogether(t *testing.T) {
+func TestArchiveAsksOnceForProcessesWorkersAndSharingTogether(t *testing.T) {
 	h := newHeldHarness(t)
 	h.setFile("background", "1")
 	c, stop := h.daemon()
@@ -489,28 +494,53 @@ func TestArchiveAsksOnceForProcessesAndWorkersTogether(t *testing.T) {
 	id := h.idleConversation(c, "Käynnistä ja palkkaa")
 	tf := newFakeArchiveTaskfleet(t, h.root)
 	tf.setRuns([]map[string]any{archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")})
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	record := emptyMembership()
+	record.Generation = 1
+	record.Conversations["pi:"+id] = &membershipSettings{
+		Cwd: filepath.Join(h.root, "src", "project"),
+		Members: []memberRecord{{
+			Subject: "github:1001", DisplayName: "Example Participant", Role: roleParticipant,
+			State: stateInvited, Generation: 1, InvitedAt: now, UpdatedAt: now,
+		}},
+	}
+	if err := saveMembership(h.root, record); err != nil {
+		t.Fatal(err)
+	}
 
 	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
 	code, details := archiveRefusal(t, refused.Body.String())
-	if refused.Code != 409 || code != "process_stop_required" || len(archiveProcessIDs(details, "processes")) != 1 || len(archiveWorkerWires(t, details, "workers")) != 1 {
+	if refused.Code != 409 || code != "process_stop_required" || len(archiveProcessIDs(details, "processes")) != 1 ||
+		len(archiveWorkerWires(t, details, "workers")) != 1 || len(archiveWorkerWires(t, details, "participants")) != 1 {
 		t.Fatalf("combined refusal: %d %s", refused.Code, refused.Body.String())
 	}
-	// Agreeing to only processes asks again with the worker still named.
-	onlyProcess := h.archiveWorkerAttempt(c, id, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}}, nil, false)
+	// Agreeing to only processes asks again with the worker and person named.
+	onlyProcess := h.archiveAllAttempt(c, id, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}}, nil, nil, false)
 	code, details = archiveRefusal(t, onlyProcess.Body.String())
-	if onlyProcess.Code != 409 || code != "worker_stop_required" || len(archiveWorkerWires(t, details, "workers")) != 1 || len(archiveProcessIDs(details, "processes")) != 1 {
+	if onlyProcess.Code != 409 || code != "worker_stop_required" || len(archiveWorkerWires(t, details, "workers")) != 1 ||
+		len(archiveProcessIDs(details, "processes")) != 1 || len(archiveWorkerWires(t, details, "participants")) != 1 {
 		t.Fatalf("worker-second refusal kept one combined question: %d %s", onlyProcess.Code, onlyProcess.Body.String())
+	}
+	// Agreeing to processes and workers still asks about the person.
+	noSharing := h.archiveAllAttempt(c, id, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}}, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, nil, false)
+	code, details = archiveRefusal(t, noSharing.Body.String())
+	if noSharing.Code != 409 || code != "sharing_end_required" || len(archiveWorkerWires(t, details, "participants")) != 1 {
+		t.Fatalf("sharing-last refusal: %d %s", noSharing.Code, noSharing.Body.String())
 	}
 	if !h.live(c, id) {
 		t.Fatal("refused combined archive stopped Pi")
 	}
-	// Agreeing to both stops both and archives once.
-	agreed := h.archiveWorkerAttempt(c, id, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}}, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
-	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"stopped_processes"`) || !strings.Contains(agreed.Body.String(), `"stopped_workers"`) {
+	// Agreeing to all three stops everything, ends sharing and archives once.
+	agreed := h.archiveAllAttempt(c, id, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}}, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, []string{"github:1001"}, false)
+	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"stopped_processes"`) ||
+		!strings.Contains(agreed.Body.String(), `"stopped_workers"`) || !strings.Contains(agreed.Body.String(), `"sharing_ended"`) {
 		t.Fatalf("agreed combined archive: %d %s", agreed.Code, agreed.Body.String())
 	}
 	if h.live(c, id) {
 		t.Fatal("combined archive kept Pi")
+	}
+	if record, err := loadMembership(h.root); err != nil || record.Conversations["pi:"+id] != nil {
+		t.Fatalf("combined archive kept sharing: %v %v", record.Conversations, err)
 	}
 }
 

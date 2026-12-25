@@ -686,6 +686,8 @@ for change in (
     {"stop_workers": [{"run_id": "not-a-run", "round": 0}]},
     {"stop_workers": [{**stopped_worker, "round": -1}]},
     {"stop_workers": [stopped_worker, stopped_worker]},
+    {"end_sharing": ["bad-subject"]},
+    {"end_sharing": ["github:1001", "github:1001"]},
     {"skip_workers": True},
     {"archived": False},
     {"restore_wakes": True},

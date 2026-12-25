@@ -19,5 +19,12 @@
       "round": 1,
       "started_workers": 0
     }
+  ],
+  "sharing_ended": [
+    {
+      "subject": "github:1001",
+      "display_name": "Example Participant",
+      "state": "joined"
+    }
   ]
 }

@@ -322,7 +322,13 @@ key and the same text answers what happened and sends nothing twice.
 the conversation's process-tool processes, each by the person's agreement;
 unfinished workers are stopped the same way or left running, and a `taskfleet
 run wait` stops without asking. It also cancels the conversation's wakes.
-Restoring starts none of this again.
+In a shared conversation it ends participation and pending invitations too: a
+refusal with `sharing_end_required` (or a combined `process_stop_required` /
+`worker_stop_required` refusal) names the people in `details.participants`;
+repeat with one `--end-sharing SUBJECT` for every exact person the person
+agrees to lose, including pending invitations, and anyone added after the
+list was shown is asked about again. Restoring starts none of this again and
+never brings back participants or invitations.
 
 **A pending question** in another conversation can be answered or dismissed
 from here once the person gave or delegated the answer.

@@ -1042,5 +1042,17 @@
       "when Taskfleet reports that some worker did not stop, the archive fails and names those still running; when worker state cannot be read the archive is refused with a way to archive without stopping any worker, and a plain archive with no known workers waits for no Taskfleet listing"
     ],
     "fixtures": ["examples/conversation-archive-request.json", "examples/conversation-archive-reply.json", "examples/conversation-archive-refusal.json"]
+  },
+  {
+    "id": "CT-058",
+    "covers": ["archive ends sharing with agreement"],
+    "given": ["an owner's conversation with a participant or a pending invitation"],
+    "when": ["the owner archives without agreement, then agrees to end sharing with the exact people the question named"],
+    "then": [
+      "the same confirmation names running processes, unfinished workers and the people whose access or invitation ends; an invitation and a joined participant are both named, and anyone added after the list was shown is asked about again",
+      "without agreement nothing is archived or removed; with agreement the daemon ends the membership record before committing and the reply names who lost access or invitation",
+      "the notice says sharing ended and that Restore does not bring the participants or invitations back, and Restore leaves the conversation shared with nobody"
+    ],
+    "fixtures": ["examples/conversation-archive-request.json", "examples/conversation-archive-reply.json", "examples/conversation-archive-refusal.json"]
   }
 ]

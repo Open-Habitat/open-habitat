@@ -65,6 +65,9 @@ func TestArchiveRequestDecodesContractProcessToken(t *testing.T) {
 	if len(in.StopProcesses) != 1 || in.StopProcesses[0].ID != "proc_a11a" || in.StopProcesses[0].Token != "pt_1780000000000" {
 		t.Fatalf("decoded stop processes: %+v", in.StopProcesses)
 	}
+	if len(in.EndSharing) != 1 || in.EndSharing[0] != "github:1001" {
+		t.Fatalf("decoded end sharing: %+v", in.EndSharing)
+	}
 }
 
 func TestArchiveStopsRealChildProcessOnlyAfterAgreement(t *testing.T) {

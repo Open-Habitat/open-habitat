@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/conversation-archive.schema.json",
   "title": "Conversation archive",
-  "description": "POST /api/v1/workspaces action conversation_archive changes the person's archive annotation. An archive request may name the exact running process instances and Taskfleet workers the person agreed to stop, or a named helper's working round they agreed to interrupt; anything else running is refused with the list, so the browser shows one confirmation from that list. A worker names how many live workers it started below it; agreeing stops the worker together with all of them, and a worker the conversation also lists itself is named once. A helper between rounds is left alone. skip_workers archives without stopping any worker or interrupting any helper round when their state cannot be read. A refusal's details carry processes, workers, stopped_processes, stopped_workers, remaining_processes or remaining_workers.",
+  "description": "POST /api/v1/workspaces action conversation_archive changes the person's archive annotation. An archive request may name the exact running process instances and Taskfleet workers the person agreed to stop, or a named helper's working round they agreed to interrupt, and the exact people whose access or pending invitation it agreed to end; anything else running or anyone else in the shared conversation is refused with the list, so the browser shows one confirmation from that list. A worker names how many live workers it started below it; agreeing stops the worker together with all of them, and a worker the conversation also lists itself is named once. A helper between rounds is left alone. skip_workers archives without stopping any worker or interrupting any helper round when their state cannot be read. A refusal's details carry processes, workers, participants, stopped_processes, stopped_workers, remaining_processes, or remaining_workers; the reply carries sharing_ended when sharing ended.",
   "oneOf": [
     {
       "$ref": "#/$defs/request"
@@ -131,6 +131,32 @@
         }
       }
     },
+    "participant": {
+      "description": "A person whose access or pending invitation ends with the archive. state uses the product's own distinction: joined is in the conversation, invited has not joined yet.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subject",
+        "display_name",
+        "state"
+      ],
+      "properties": {
+        "subject": {
+          "$ref": "common.schema.json#/$defs/qualifiedSubject"
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "state": {
+          "enum": [
+            "invited",
+            "joined"
+          ]
+        }
+      }
+    },
     "request": {
       "type": "object",
       "additionalProperties": false,
@@ -191,6 +217,15 @@
             "$ref": "#/$defs/stopWorker"
           }
         },
+        "end_sharing": {
+          "description": "Exact people whose access or pending invitation the person agreed to end, each by qualified subject. Absent or empty means agreement to nothing; anyone added after the list was shown is asked about again.",
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/qualifiedSubject"
+          }
+        },
         "skip_workers": {
           "description": "Archive without stopping any Taskfleet worker or interrupting any helper round, including when their state could not be read. The reply says workers were skipped.",
           "type": "boolean"
@@ -218,6 +253,13 @@
                 "not": {
                   "required": [
                     "stop_workers"
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "required": [
+                    "end_sharing"
                   ]
                 }
               },
@@ -315,6 +357,14 @@
             "$ref": "#/$defs/workerInstance"
           }
         },
+        "sharing_ended": {
+          "description": "The people whose access or pending invitation ended before the archive committed.",
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "$ref": "#/$defs/participant"
+          }
+        },
         "workers_skipped": {
           "description": "True when the archive was told to archive without stopping any worker.",
           "const": true
@@ -340,6 +390,14 @@
           "maxItems": 200,
           "items": {
             "$ref": "#/$defs/workerInstance"
+          }
+        },
+        "participants": {
+          "description": "People whose access or pending invitation needs agreement before the archive ends the conversation's sharing.",
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "$ref": "#/$defs/participant"
           }
         },
         "stopped_processes": {
@@ -384,6 +442,11 @@
         {
           "required": [
             "workers"
+          ]
+        },
+        {
+          "required": [
+            "participants"
           ]
         },
         {

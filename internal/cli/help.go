@@ -87,7 +87,7 @@ var helpSpecs = []helpSpec{
 	{"agent conversation resume", "Resume after the existing native ownership and one-writer proof", "agent conversation resume --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation", "--dry-run"}},
 	{"agent conversation stop", "Stop the daemon-owned Pi and its managed background processes (process tool)", "agent conversation stop --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation", "--dry-run"}},
 	{"agent conversation delete", "Close only a fresh empty daemon-owned conversation, also one whose Pi never started", "agent conversation delete --conversation pi:00000000-0000-4000-8000-000000000001 --empty-only --json", []string{"--conversation", "--empty-only", "--dry-run"}},
-	{"agent conversation update", "Set a title or change archive annotation using an explicit fresh observation", "agent conversation update --conversation pi:00000000-0000-4000-8000-000000000001 --workspace ws_example123 --title Report --json", []string{"--conversation", "--workspace", "--title", "--archived", "--previous-archive", "--observation-token", "--stop-process", "--stop-worker", "--skip-workers", "--dry-run"}},
+	{"agent conversation update", "Set a title or change archive annotation using an explicit fresh observation", "agent conversation update --conversation pi:00000000-0000-4000-8000-000000000001 --workspace ws_example123 --title Report --json", []string{"--conversation", "--workspace", "--title", "--archived", "--previous-archive", "--observation-token", "--stop-process", "--stop-worker", "--end-sharing", "--skip-workers", "--dry-run"}},
 	{"agent archive show", "Read the native archive state and freshness token", "agent archive show --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation"}},
 	{"agent continuation show", "Read native continuation eligibility without starting Pi", "agent continuation show --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation"}},
 	{"agent message create", "Send, steer or follow up on an explicit own conversation", "agent message create --conversation pi:00000000-0000-4000-8000-000000000001 --idempotency-key 00000000-0000-4000-8000-000000000002 --text-file - --json", []string{"--conversation", "--idempotency-key", "--text-file", "--delivery", "--quote", "--dry-run"}},
@@ -409,6 +409,9 @@ func commandHelp(args []string) (any, error) {
 			}
 			if f == "--stop-worker" && key == "agent conversation update" {
 				flag["description"] = "Repeatable exact unfinished Taskfleet worker the person agreed to stop or working round of a named helper they agreed to interrupt, as RUN_ID:ROUND from taskfleet run list (the round shown for a named helper, 0 for an ordinary worker); archive is refused with worker_stop_required until every unfinished worker and working helper round is named; a helper between rounds is never named or touched"
+			}
+			if f == "--end-sharing" && key == "agent conversation update" {
+				flag["description"] = "Repeatable exact person whose access or pending invitation the person agreed to end, as a qualified subject such as github:1001 from the archive refusal details; archive is refused with sharing_end_required or another stop_required code carrying participants until every person in the shared conversation is named; restoring never brings them back"
 			}
 			if f == "--skip-workers" && key == "agent conversation update" {
 				flag["description"] = "Archive without stopping any Taskfleet worker or interrupting any helper round, including when their state could not be read; the archive reply says workers_skipped, and Restore does not start them"

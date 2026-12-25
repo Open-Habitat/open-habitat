@@ -19,5 +19,12 @@
     }
   ],
   "stopped_workers": [],
-  "remaining_workers": []
+  "remaining_workers": [],
+  "participants": [
+    {
+      "subject": "github:1001",
+      "display_name": "Example Participant",
+      "state": "invited"
+    }
+  ]
 }

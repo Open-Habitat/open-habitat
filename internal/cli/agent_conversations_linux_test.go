@@ -260,6 +260,38 @@ func TestAgentArchiveStopWorkerRequest(t *testing.T) {
 	}
 }
 
+func TestAgentArchiveEndSharingRequest(t *testing.T) {
+	const id = "00000000-0000-4000-8000-000000000001"
+	const workspace = "ws_example123"
+	base := []string{"conversation", "update", "--workspace", workspace, "--conversation", "pi:" + id, "--archived", "true", "--previous-archive", "active", "--observation-token", "obs_example"}
+	req, err := parseConversationRequest(append(append([]string{}, base...), "--end-sharing", "github:1001", "--end-sharing", "github:1002"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		EndSharing []string `json:"end_sharing"`
+	}
+	if err := json.Unmarshal(req.body, &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.EndSharing) != 2 || body.EndSharing[0] != "github:1001" || body.EndSharing[1] != "github:1002" {
+		t.Fatalf("end_sharing wire shape: %s", req.body)
+	}
+	for _, extra := range [][]string{
+		{"--end-sharing", "1001"},
+		{"--end-sharing", "github:0"},
+		{"--end-sharing", "github:1001", "--end-sharing", "github:1001"},
+	} {
+		if _, err := parseConversationRequest(append(append([]string{}, base...), extra...)); err == nil {
+			t.Fatalf("accepted end sharing arguments %q", extra)
+		}
+	}
+	restore := []string{"conversation", "update", "--workspace", workspace, "--conversation", "pi:" + id, "--archived", "false", "--previous-archive", "archived", "--observation-token", "obs_example", "--end-sharing", "github:1001"}
+	if _, err := parseConversationRequest(restore); err == nil {
+		t.Fatal("accepted --end-sharing on a restore")
+	}
+}
+
 func TestAgentArchiveRefusalCarriesDetails(t *testing.T) {
 	const id = "00000000-0000-4000-8000-000000000001"
 	body := []byte(`{"schema_version":1,"error":{"code":"archive_process_stop_failed","message":"synthetic","details":{"stopped_processes":[{"id":"proc_a11a","name":"preview","command_preview":"npm run dev","process_token":"pt_1","status":"running"}],"remaining_processes":[]}}}`)
@@ -272,6 +304,11 @@ func TestAgentArchiveRefusalCarriesDetails(t *testing.T) {
 	_, err = agentJSONReply("POST", daemon.AgentConversationsPath+"/"+id+"/archive", 409, "", body)
 	if !errors.As(err, &cli) || cli.code != "worker_state_unknown" || !strings.Contains(cli.message, "--skip-workers") {
 		t.Fatalf("worker refusal message: %#v", err)
+	}
+	body = []byte(`{"schema_version":1,"error":{"code":"sharing_end_required","message":"synthetic","details":{"participants":[{"subject":"github:1001","display_name":"Example Participant","state":"joined"}]}}}`)
+	_, err = agentJSONReply("POST", daemon.AgentConversationsPath+"/"+id+"/archive", 409, "", body)
+	if !errors.As(err, &cli) || cli.code != "sharing_end_required" || !strings.Contains(string(cli.details), `"github:1001"`) || !strings.Contains(cli.message, "--end-sharing") {
+		t.Fatalf("sharing refusal: %#v", err)
 	}
 }
 

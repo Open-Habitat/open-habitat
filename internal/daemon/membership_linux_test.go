@@ -37,6 +37,37 @@ func membershipFixture(t *testing.T) (*ConversationController, func(id string, a
 	return c, archive
 }
 
+// membershipArchiveAttempt archives the fixture conversation with an exact
+// sharing agreement, returning the status, decoded reply and raw body.
+func membershipArchiveAttempt(t *testing.T, c *ConversationController, id string, archived bool, endSharing []string) (int, map[string]any, string) {
+	t.Helper()
+	previous := "active"
+	if !archived {
+		previous = "archived"
+	}
+	sessions, err := nativeSessions(c.nativeCfg())
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := ""
+	for _, n := range sessions {
+		if n.id == id {
+			token = archiveObservation(n)
+		}
+	}
+	body, _ := json.Marshal(map[string]any{
+		"workspace_id": "ws_12345678", "archived": archived, "previous_archive": previous,
+		"observation_token": token, "end_sharing": endSharing,
+	})
+	req := httptest.NewRequest("POST", "http://unix/archive", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	c.archive(w, req, id)
+	var reply map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &reply)
+	return w.Code, reply, w.Body.String()
+}
+
 func TestGuestOriginResolutionRunsOutsideMembershipLock(t *testing.T) {
 	c, _ := membershipFixture(t)
 	memberCall(t, c, "POST", control("invite", ville.Subject, ville.DisplayName))
@@ -314,8 +345,31 @@ func TestArchiveEndsMembershipsForGood(t *testing.T) {
 		t.Fatal("stream refused")
 	}
 	defer release()
-	if code, why := archive(memberConv, true); code != 200 {
-		t.Fatalf("archive: %d %s", code, why)
+	// Without agreement the archive names the participant and changes nothing.
+	code, reply, raw := membershipArchiveAttempt(t, c, memberConv, true, nil)
+	refusalCode, details := archiveRefusal(t, raw)
+	participants := archiveWorkerWires(t, details, "participants")
+	if code != 409 || refusalCode != "sharing_end_required" || len(participants) != 1 ||
+		participants[0]["subject"] != ville.Subject || participants[0]["display_name"] != "Example Participant" || participants[0]["state"] != "joined" {
+		t.Fatalf("unagreed shared archive: %d %s", code, raw)
+	}
+	if ctx.Err() != nil {
+		t.Fatal("refused archive closed a participant's stream")
+	}
+	if _, ok := c.authorizeGuest(memberConv, ville, false); !ok {
+		t.Fatal("refused archive removed the participant")
+	}
+	if visibility, err := loadVisibility(c.home); err != nil || archiveFact(visibility, nil, "pi:"+memberConv) != "active" {
+		t.Fatalf("refused archive wrote state: %v %v", visibility, err)
+	}
+	// Agreeing to the person the question named ends sharing and commits.
+	code, reply, raw = membershipArchiveAttempt(t, c, memberConv, true, []string{ville.Subject})
+	if code != 200 {
+		t.Fatalf("archive: %d %s", code, raw)
+	}
+	ended, _ := reply["sharing_ended"].([]any)
+	if len(ended) != 1 {
+		t.Fatalf("archive reply sharing_ended: %v", reply)
 	}
 	if ctx.Err() == nil {
 		t.Fatal("archiving left a participant's stream open")
@@ -335,6 +389,63 @@ func TestArchiveEndsMembershipsForGood(t *testing.T) {
 	}
 	if _, body, _ := memberCall(t, c, "GET", nil); len(body.Members) != 0 {
 		t.Fatalf("members after restore: %v", body.Members)
+	}
+}
+
+func TestArchiveAsksForAPendingInvitationToo(t *testing.T) {
+	c, archive := membershipFixture(t)
+	memberCall(t, c, "POST", control("invite", ville.Subject, "Example Participant"))
+	code, _, raw := membershipArchiveAttempt(t, c, memberConv, true, nil)
+	refusalCode, details := archiveRefusal(t, raw)
+	participants := archiveWorkerWires(t, details, "participants")
+	if code != 409 || refusalCode != "sharing_end_required" || len(participants) != 1 || participants[0]["state"] != "invited" {
+		t.Fatalf("pending invitation refusal: %d %s", code, raw)
+	}
+	if _, body, _ := memberCall(t, c, "GET", nil); len(body.Members) != 1 {
+		t.Fatalf("refused archive removed the invitation: %v", body.Members)
+	}
+	code, reply, raw := membershipArchiveAttempt(t, c, memberConv, true, []string{ville.Subject})
+	if code != 200 || reply["sharing_ended"] == nil {
+		t.Fatalf("agreed pending invitation archive: %d %s", code, raw)
+	}
+	if _, body, _ := memberCall(t, c, "GET", nil); len(body.Members) != 0 {
+		t.Fatalf("archive kept the invitation: %v", body.Members)
+	}
+	if code, why := archive(memberConv, false); code != 200 {
+		t.Fatalf("restore: %d %s", code, why)
+	}
+	if _, body, _ := memberCall(t, c, "GET", nil); len(body.Members) != 0 {
+		t.Fatalf("restore brought the invitation back: %v", body.Members)
+	}
+}
+
+func TestArchiveAsksAgainForAParticipantAddedAfterTheQuestion(t *testing.T) {
+	c, archive := membershipFixture(t)
+	memberCall(t, c, "POST", control("invite", ville.Subject, "Example Participant"))
+	code, _, raw := membershipArchiveAttempt(t, c, memberConv, true, nil)
+	if refusalCode, _ := archiveRefusal(t, raw); code != 409 || refusalCode != "sharing_end_required" {
+		t.Fatalf("first question: %d %s", code, raw)
+	}
+	memberCall(t, c, "POST", control("invite", "github:1002", "Second Example"))
+	// The agreement names only the first person the question showed.
+	code, _, raw = membershipArchiveAttempt(t, c, memberConv, true, []string{ville.Subject})
+	refusalCode, details := archiveRefusal(t, raw)
+	participants := archiveWorkerWires(t, details, "participants")
+	if code != 409 || refusalCode != "sharing_end_required" || len(participants) != 2 {
+		t.Fatalf("added person not asked about: %d %s", code, raw)
+	}
+	if _, body, _ := memberCall(t, c, "GET", nil); len(body.Members) != 2 {
+		t.Fatalf("refused archive changed members: %v", body.Members)
+	}
+	code, reply, raw := membershipArchiveAttempt(t, c, memberConv, true, []string{ville.Subject, "github:1002"})
+	if code != 200 || reply["sharing_ended"] == nil {
+		t.Fatalf("agreed both people: %d %s", code, raw)
+	}
+	if code, why := archive(memberConv, false); code != 200 {
+		t.Fatalf("restore: %d %s", code, why)
+	}
+	if _, body, _ := memberCall(t, c, "GET", nil); len(body.Members) != 0 {
+		t.Fatalf("restore brought people back: %v", body.Members)
 	}
 }
 
@@ -446,15 +557,15 @@ func TestMembershipTellsRunningPi(t *testing.T) {
 // An archive whose memberships cannot be ended does not commit, so a later
 // restore cannot bring them back.
 func TestArchiveRefusedWhenMembershipsCannotEnd(t *testing.T) {
-	c, archive := membershipFixture(t)
+	c, _ := membershipFixture(t)
 	memberCall(t, c, "POST", control("invite", ville.Subject, "Example Participant"))
 	if _, ok := c.joinMember(memberConv, ville); !ok {
 		t.Fatal("join failed")
 	}
 	writeMembership = func(string, string, []byte) error { return os.ErrPermission }
 	defer func() { writeMembership = writeStateFile }()
-	if code, _ := archive(memberConv, true); code == 200 {
-		t.Fatal("archive committed although its memberships could not end")
+	if code, _, raw := membershipArchiveAttempt(t, c, memberConv, true, []string{ville.Subject}); code == 200 {
+		t.Fatalf("archive committed although its memberships could not end: %s", raw)
 	}
 	writeMembership = writeStateFile
 	visibility, err := loadVisibility(c.home)

@@ -33,6 +33,9 @@ type archiveRequest struct {
 	// StopWorkers names the exact unfinished Taskfleet workers the person
 	// agreed to stop, each by run id and round.
 	StopWorkers []archiveWorkerStop `json:"stop_workers,omitempty"`
+	// EndSharing names the exact people whose access or invitation the person
+	// agreed to end by archiving a shared conversation.
+	EndSharing []string `json:"end_sharing,omitempty"`
 	// SkipWorkers archives without stopping any worker when their state could
 	// not be read.
 	SkipWorkers    bool         `json:"skip_workers,omitempty"`
@@ -118,6 +121,8 @@ func archiveFailureMessage(code string) string {
 		return "The conversation's process state could not be read; the conversation was not archived."
 	case "process_stop_required", "worker_stop_required":
 		return "The conversation has running work that needs agreement before archiving."
+	case "sharing_end_required":
+		return "Ending the conversation's sharing needs agreement before archiving."
 	case "worker_state_unknown":
 		return "The workers' state could not be read; the conversation was not archived."
 	case "archive_process_stop_failed":
@@ -134,7 +139,7 @@ func archiveFailureMessage(code string) string {
 }
 
 func (c *ConversationController) archiveInput(ctx context.Context, w http.ResponseWriter, id string, in archiveRequest) {
-	if in.RestoreWakes && in.Archived || !in.Archived && (len(in.StopProcesses) > 0 || len(in.StopWorkers) > 0 || in.SkipWorkers) || !validArchiveStopProcesses(in.StopProcesses) || !validArchiveStopWorkers(in.StopWorkers) || in.SkipWorkers && len(in.StopWorkers) > 0 {
+	if in.RestoreWakes && in.Archived || !in.Archived && (len(in.StopProcesses) > 0 || len(in.StopWorkers) > 0 || len(in.EndSharing) > 0 || in.SkipWorkers) || !validArchiveStopProcesses(in.StopProcesses) || !validArchiveStopWorkers(in.StopWorkers) || !validArchiveEndSharing(in.EndSharing) || in.SkipWorkers && len(in.StopWorkers) > 0 {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -225,6 +230,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	var archiveFenced bool
 	stoppedProcesses := []archiveProcessWire{}
 	stoppedWorkers := []archiveWorkerWire{}
+	sharingEnded := []archiveParticipantWire{}
 	stoppedAnything := false
 	// Ordinary refusals are checked before closing the conversation and
 	// stopping anything: a stale or unreadable annotation must not kill work.
@@ -397,6 +403,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 				}
 				liveWorkers = workers.live
 			}
+			participants := c.readArchiveParticipants("pi:" + id)
 			checkedProcesses := false
 			if session != nil {
 				c.mu.Lock()
@@ -412,7 +419,8 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 					}
 					processMissing := archiveProcessAgreementMissing(list, in.StopProcesses)
 					workerMissing := archiveWorkersNeedAgreement(liveWorkers, in.StopWorkers)
-					if processMissing || workerMissing {
+					sharingMissing := archiveSharingAgreementMissing(participants, in.EndSharing)
+					if processMissing || workerMissing || sharingMissing {
 						details := map[string]any{}
 						if len(list.work) > 0 {
 							details["processes"] = cleanedProcessWire(archiveRecordsWire(list.work), false)
@@ -420,9 +428,14 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 						if len(liveWorkers) > 0 {
 							details["workers"] = liveWorkers
 						}
-						code := "worker_stop_required"
+						if len(participants) > 0 {
+							details["participants"] = participants
+						}
+						code := "sharing_end_required"
 						if processMissing {
 							code = "process_stop_required"
+						} else if workerMissing {
+							code = "worker_stop_required"
 						}
 						writeArchiveRefusal(w, 409, code, archiveFailureMessage(code), details)
 						return
@@ -436,6 +449,9 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 						details := map[string]any{"processes": out.refused}
 						if len(liveWorkers) > 0 {
 							details["workers"] = liveWorkers
+						}
+						if len(participants) > 0 {
+							details["participants"] = participants
 						}
 						writeArchiveRefusal(w, 409, "process_stop_required", archiveFailureMessage("process_stop_required"), details)
 						return
@@ -455,8 +471,19 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 					}
 				}
 			}
-			if !checkedProcesses && archiveWorkersNeedAgreement(liveWorkers, in.StopWorkers) {
-				writeArchiveRefusal(w, 409, "worker_stop_required", archiveFailureMessage("worker_stop_required"), map[string]any{"workers": liveWorkers})
+			if !checkedProcesses && (archiveWorkersNeedAgreement(liveWorkers, in.StopWorkers) || archiveSharingAgreementMissing(participants, in.EndSharing)) {
+				details := map[string]any{}
+				if len(liveWorkers) > 0 {
+					details["workers"] = liveWorkers
+				}
+				if len(participants) > 0 {
+					details["participants"] = participants
+				}
+				code := "sharing_end_required"
+				if archiveWorkersNeedAgreement(liveWorkers, in.StopWorkers) {
+					code = "worker_stop_required"
+				}
+				writeArchiveRefusal(w, 409, code, archiveFailureMessage(code), details)
 				return
 			}
 			if !in.SkipWorkers && len(liveWorkers) > 0 {
@@ -731,10 +758,23 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	// Its participants' memberships end before the archive commits, so a
 	// restore cannot bring them back (ADR 0038 section 7). A record that
 	// cannot be written refuses the archive; memberships it already ended
-	// stay ended.
-	if in.handoff == nil && in.Archived && c.endConversationMemberships(key) != nil {
-		failCommit()
-		return
+	// stay ended. Ending sharing rechecks the agreement under memberMu, so a
+	// person added after the question was shown is asked about again.
+	if in.handoff == nil && in.Archived {
+		ended, agreed, err := c.endConversationSharing(key, in.EndSharing)
+		if !agreed {
+			if stoppedAnything {
+				failCommit()
+			} else {
+				writeArchiveRefusal(w, 409, "sharing_end_required", archiveFailureMessage("sharing_end_required"), map[string]any{"participants": ended})
+			}
+			return
+		}
+		if err != nil {
+			failCommit()
+			return
+		}
+		sharingEnded = ended
 	}
 	undoWakes := func() {}
 	if in.handoff != nil {
@@ -803,6 +843,9 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	}
 	if len(stoppedWorkers) > 0 {
 		reply["stopped_workers"] = stoppedWorkers
+	}
+	if len(sharingEnded) > 0 {
+		reply["sharing_ended"] = sharingEnded
 	}
 	if in.SkipWorkers {
 		reply["workers_skipped"] = true

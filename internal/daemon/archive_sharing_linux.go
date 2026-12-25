@@ -1,0 +1,109 @@
+//go:build linux
+
+package daemon
+
+import "strings"
+
+// archiveParticipantWire is one person affected by ending a conversation's
+// sharing, in the archive question, refusal, reply and contract. state keeps
+// the product's own distinction between a joined participant and a pending
+// invitation.
+type archiveParticipantWire struct {
+	Subject     string `json:"subject"`
+	DisplayName string `json:"display_name"`
+	State       string `json:"state"`
+}
+
+func validArchiveEndSharing(list []string) bool {
+	if len(list) > maxMembersPerConversation {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, subj := range list {
+		if !validMemberSubject(subj) || seen[subj] {
+			return false
+		}
+		seen[subj] = true
+	}
+	return true
+}
+
+func archiveParticipantsOf(conv *membershipSettings) []archiveParticipantWire {
+	out := []archiveParticipantWire{}
+	if conv == nil {
+		return out
+	}
+	for _, x := range conv.Members {
+		out = append(out, archiveParticipantWire{Subject: x.Subject, DisplayName: x.DisplayName, State: x.State})
+	}
+	return out
+}
+
+// readArchiveParticipants reads the people whose access or invitation an
+// archive would end. A record that cannot be read admits nobody, so it names
+// nobody here, as ending memberships treats it. It takes only memberMu, like
+// the other membership reads.
+func (c *ConversationController) readArchiveParticipants(key string) []archiveParticipantWire {
+	c.memberMu.Lock()
+	defer c.memberMu.Unlock()
+	record, err := loadMembership(c.home)
+	if err != nil {
+		return []archiveParticipantWire{}
+	}
+	return archiveParticipantsOf(record.Conversations[key])
+}
+
+// archiveSharingAgreementMissing says whether someone is in the record who was
+// not in the exact list the person saw. An agreement covers only that list.
+func archiveSharingAgreementMissing(list []archiveParticipantWire, agreed []string) bool {
+	ok := map[string]bool{}
+	for _, subj := range agreed {
+		ok[subj] = true
+	}
+	for _, p := range list {
+		if !ok[p.Subject] {
+			return true
+		}
+	}
+	return false
+}
+
+// endConversationSharing ends a conversation's membership record for an
+// archive. Under memberMu it rechecks that the record still names only people
+// the person agreed to end sharing with, so somebody added after the question
+// was shown is asked about again instead of being removed by stale agreement.
+// It returns the people that were ended and whether the agreement still
+// covered them.
+func (c *ConversationController) endConversationSharing(key string, agreed []string) ([]archiveParticipantWire, bool, error) {
+	c.memberMu.Lock()
+	defer c.memberMu.Unlock()
+	record, err := loadMembership(c.home)
+	if err != nil {
+		// A record that cannot be read admits nobody; as in endMemberships,
+		// the affected guest streams cannot be told apart, so every one ends.
+		for k, streams := range c.memberStreams {
+			for s := range streams {
+				s.cancel()
+			}
+			delete(c.memberStreams, k)
+		}
+		return []archiveParticipantWire{}, true, nil
+	}
+	conv := record.Conversations[key]
+	ended := archiveParticipantsOf(conv)
+	if archiveSharingAgreementMissing(ended, agreed) {
+		return ended, false, nil
+	}
+	if conv != nil {
+		delete(record.Conversations, key)
+		c.endGuestStreamsLocked(key, "")
+		c.dropPresence(strings.TrimPrefix(key, "pi:"), "")
+		if err := saveMembership(c.home, record); err != nil {
+			return ended, true, err
+		}
+		c.publishMembers(key, nil)
+		return ended, true, nil
+	}
+	c.endGuestStreamsLocked(key, "")
+	return ended, true, nil
+}

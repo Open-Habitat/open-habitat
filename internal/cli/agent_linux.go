@@ -270,7 +270,7 @@ func agentJSONReply(method, path string, status int, retryAfter string, body []b
 		err := agentResponseError(method, path, status, wire.Error.Code)
 		if e, ok := err.(*cliError); ok {
 			switch wire.Error.Code {
-			case "process_stop_required", "worker_stop_required", "worker_state_unknown", "process_state_unknown", "archive_process_stop_failed", "archive_worker_stop_failed", "archive_pi_stop_failed", "archive_commit_failed":
+			case "process_stop_required", "worker_stop_required", "sharing_end_required", "worker_state_unknown", "process_state_unknown", "archive_process_stop_failed", "archive_worker_stop_failed", "archive_pi_stop_failed", "archive_commit_failed":
 				e.details = wire.Error.Details
 			}
 		}
