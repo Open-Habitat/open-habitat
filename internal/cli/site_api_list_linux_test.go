@@ -68,7 +68,7 @@ func TestAgentSiteAPIListReadsDiscoverySocket(t *testing.T) {
 
 func TestAgentSiteAPIListHelpExplainsRoutingAndRefusals(t *testing.T) {
 	help := helpAllText(helpDataForTest(t, "agent site-api list"))
-	for _, want := range []string{"proxy_url", "ca_file", "hosts", "header", "prefix", "placeholder", "X-Open-Habitat-Refusal", "site-api-daily-limit", "site-api-credential", "site-api-paused", "site-api-answer-not-relayed", "not a key"} {
+	for _, want := range []string{"proxy_url", "ca_file", "hosts", "header", "prefix", "placeholder", "X-Open-Habitat-Refusal", "site-api-daily-limit", "site-api-credential", "site-api-paused", "site-api-answer-not-relayed", "site-api-removed", "site-api-unavailable", "earlier answer", "not a key"} {
 		if !strings.Contains(help, want) {
 			t.Errorf("site-api help missing %q", want)
 		}
