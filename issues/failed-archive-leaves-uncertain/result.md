@@ -57,6 +57,13 @@
   parallel agent-guide rewrite; filed as `achingly-new-watch`. Its process
   dialog assertion was updated to say the handoff note has no Restore sentence,
   but could not be run through that fixture.
+- **Independent review (Claude, per brief, OpenAI unavailable).** Finder
+  `claude-fable-5-2` call `1c9c56def7f64e30a6c56895cfc5c9fd` found the
+  closeEmpty `start_failed` regression, the wider live-`uncertain` overwrite,
+  the handoff dialog's Restore sentence and the stale `web/AGENTS.md` line.
+  Verifier `claude-fable-5-2` call `b59979ff6393459a97ce3616ee051722` checked
+  the fixes and returned no findings. Assessment receipt:
+  `2026-12-25-llm-review-last-small-things-v0127`.
 - Screenshots of the dialog copy (only people, only helper, everything
   together at 1440 and 390 px, Finnish and English) are under
   `~/.local/state/oh-conductor/shots/archive-dialog-text/`.
