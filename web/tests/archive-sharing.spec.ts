@@ -26,7 +26,13 @@ const wording: Record<
     invited: string;
     joined: string;
     sharingLead: string;
+    sharingNote: string;
     sharingNotice: string;
+    allLead: string;
+    restoreProcesses: string;
+    workStays: string;
+    restoreWorkersAndHelper: string;
+    helperStays: string;
   }
 > = {
   fi: {
@@ -35,7 +41,16 @@ const wording: Record<
     invited: "Kutsuttu, ei vielä liittynyt",
     joined: "Mukana",
     sharingLead: "jakaminen päättyy",
+    sharingNote: "Palautus ei tuo osallistujia tai kutsuja takaisin.",
     sharingNotice: "Palautus ei tuo osallistujia tai kutsuja takaisin.",
+    allLead:
+      "taustaprosesseja, keskeneräisiä workereita ja avustaja keskellä kierrosta",
+    restoreProcesses:
+      "Palautus ei käynnistä pysäytettyjä prosesseja uudelleen.",
+    workStays: "työ jää haaraansa",
+    restoreWorkersAndHelper:
+      "Palautus ei käynnistä workereita uudelleen eikä aloita uutta avustajan kierrosta.",
+    helperStays: "Avustaja, sen sessio ja commitoimattomat muutokset jäävät",
   },
   en: {
     locale: "en-US",
@@ -43,7 +58,15 @@ const wording: Record<
     invited: "Invited, not joined yet",
     joined: "In the conversation",
     sharingLead: "Sharing ends",
+    sharingNote: "Restore does not bring participants or invitations back.",
     sharingNotice: "Restore does not bring participants or invitations back.",
+    allLead:
+      "background processes running, unfinished workers and a helper in the middle of a round",
+    restoreProcesses: "Restore does not start stopped processes again.",
+    workStays: "work stays in their branch",
+    restoreWorkersAndHelper:
+      "Restore does not start workers again or start a new helper round.",
+    helperStays: "The helper, its session and uncommitted changes stay",
   },
 };
 
@@ -293,6 +316,118 @@ for (const width of [1440, 390]) {
         } finally {
           await bob.context().close();
         }
+      });
+
+      test(`@archive only people asks once and keeps the restore fact in the note (${width}, ${lang})`, async ({
+        page,
+      }) => {
+        test.setTimeout(120_000);
+        expect(
+          (await page.request.get("/fixture/conversations-reset")).status(),
+        ).toBe(204);
+        await page.request.get("/fixture/taskfleet?status=empty");
+        await signIn(page, "42");
+        await openSharedConversation(page);
+        await inviteBob(page);
+        const archiveWrites: unknown[] = [];
+        page.on("request", (request) => {
+          if (isArchive(request)) archiveWrites.push(request.postDataJSON());
+        });
+        await page.setViewportSize({
+          width,
+          height: width === 390 ? 844 : 900,
+        });
+        await prepareHeaderAction(page);
+        await pressHeaderRow(page, "archive");
+        const dialog = page.getByTestId("archive-confirmation");
+        await expect(dialog).toBeVisible();
+        await expect(dialog.getByRole("heading")).toHaveText(text.dialogTitle);
+        await expect(dialog).toContainText(text.sharingLead);
+        await expect(dialog).toContainText(text.sharingNote);
+        const peopleText = (await dialog.textContent()) ?? "";
+        expect(peopleText.split(text.sharingLead)).toHaveLength(2);
+        expect(peopleText.split(text.sharingNote)).toHaveLength(2);
+        await expect(dialog.getByTestId("archive-process-row")).toHaveCount(0);
+        await expect(dialog.getByTestId("archive-worker-row")).toHaveCount(0);
+        const participant = dialog.getByTestId("archive-participant-row");
+        await expect(participant).toHaveCount(1);
+        await expect(participant).toContainText("Bob Example");
+        await expect(participant).toContainText(text.invited);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(width);
+        const axe = await new AxeBuilder({ page })
+          .include('[data-testid="archive-confirmation"]')
+          .analyze();
+        expect(axe.violations).toEqual([]);
+        await screenshot(page, "only-people", width, lang);
+        await dialog.getByTestId("archive-process-cancel").click();
+        await expect(dialog).toHaveCount(0);
+        expect(archiveWrites).toHaveLength(0);
+      });
+
+      test(`@archive everything together says each fact once and fits (${width}, ${lang})`, async ({
+        page,
+      }) => {
+        test.setTimeout(180_000);
+        expect(
+          (await page.request.get("/fixture/conversations-reset")).status(),
+        ).toBe(204);
+        await page.request.get("/fixture/taskfleet?status=empty");
+        await signIn(page, "42");
+        const id = await openSharedConversation(
+          page,
+          "fixture archive processes",
+        );
+        expect(
+          (
+            await page.request.get(
+              `/fixture/taskfleet?parent=${id.slice(3)}&workspace=ordinary-dir&status=running&resident=working&rounds=2&children=1`,
+            )
+          ).status(),
+        ).toBe(204);
+        await inviteBob(page);
+        await page.setViewportSize({
+          width,
+          height: width === 390 ? 844 : 900,
+        });
+        await page.waitForTimeout(500);
+        await prepareHeaderAction(page);
+        await pressHeaderRow(page, "archive");
+        const dialog = page.getByTestId("archive-confirmation");
+        await expect(dialog).toBeVisible();
+        await expect(dialog.getByRole("heading")).toHaveText(text.dialogTitle);
+        await expect(dialog).toContainText(text.allLead);
+        await expect(dialog).toContainText(text.sharingLead);
+        await expect(dialog.getByTestId("archive-process-row")).toHaveCount(2);
+        await expect(dialog.getByTestId("archive-worker-row")).toHaveCount(2);
+        const workerRows = dialog.getByTestId("archive-worker-row");
+        await expect(
+          workerRows.filter({ hasText: "ui-test-child" }),
+        ).toHaveCount(1);
+        await expect(workerRows.filter({ hasText: "ui-test-ok" })).toHaveCount(
+          1,
+        );
+        const participant = dialog.getByTestId("archive-participant-row");
+        await expect(participant).toHaveCount(1);
+        await expect(participant).toContainText("Bob Example");
+        const allText = (await dialog.textContent()) ?? "";
+        expect(allText.split(text.restoreProcesses)).toHaveLength(2);
+        expect(allText.split(text.workStays)).toHaveLength(2);
+        expect(allText.split(text.restoreWorkersAndHelper)).toHaveLength(2);
+        expect(allText.split(text.helperStays)).toHaveLength(2);
+        expect(allText.split(text.sharingNote)).toHaveLength(2);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(width);
+        const axe = await new AxeBuilder({ page })
+          .include('[data-testid="archive-confirmation"]')
+          .analyze();
+        expect(axe.violations).toEqual([]);
+        await screenshot(page, "everything", width, lang);
+        await dialog.getByTestId("archive-process-cancel").click();
+        await expect(dialog).toHaveCount(0);
+        expect(await archiveState(page, id)).toBe("active");
       });
     });
   }

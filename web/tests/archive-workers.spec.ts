@@ -32,6 +32,7 @@ const wording: Record<
     helperStopped: string;
     helperKept: string;
     helperStays: string;
+    helperRestore: string;
     unknown: string;
     unknownLead: string;
     archiveAnyway: string;
@@ -50,6 +51,7 @@ const wording: Record<
     helperStopped: "Pysäytettiin avustajan kierros",
     helperKept: "sessio ja commitoimattomat muutokset jäivät",
     helperStays: "sessio ja commitoimattomat muutokset jäävät",
+    helperRestore: "Palautus ei käynnistä uutta kierrosta.",
     unknown: "Avustajien tilaa ei saatu luettua",
     unknownLead:
       "Voit arkistoida silti, mutta silloin workereita ei pysäytetä.",
@@ -68,6 +70,7 @@ const wording: Record<
     helperStopped: "Stopped helper round",
     helperKept: "session and uncommitted changes stayed",
     helperStays: "session and uncommitted changes stay",
+    helperRestore: "Restore does not start a new round.",
     unknown: "The workers' state could not be read",
     unknownLead: "You can archive anyway, but no workers will be stopped.",
     archiveAnyway: "Archive anyway",
@@ -327,6 +330,14 @@ for (const width of [1440, 390]) {
         await expect(page).toHaveURL(url);
         await expect(dialog).toContainText(text.helperLead);
         await expect(dialog).toContainText(text.helperStays);
+        await expect(dialog).toContainText(text.helperRestore);
+        await expect(dialog.getByTestId("archive-process-row")).toHaveCount(0);
+        await expect(dialog.getByTestId("archive-participant-row")).toHaveCount(
+          0,
+        );
+        const helperText = (await dialog.textContent()) ?? "";
+        expect(helperText.split(text.helperStays)).toHaveLength(2);
+        expect(helperText.split(text.helperRestore)).toHaveLength(2);
         const workers = dialog.getByTestId("archive-worker-row");
         await expect(workers).toHaveCount(1);
         await expect(workers).toContainText("ui-test-ok");
@@ -337,7 +348,7 @@ for (const width of [1440, 390]) {
           .include('[data-testid="archive-confirmation"]')
           .analyze();
         expect(axe.violations).toEqual([]);
-        await screenshot(page, "helpers-question", width, lang);
+        await screenshot(page, "only-helper", width, lang);
 
         const reply = page.waitForResponse((response) =>
           isArchive(response.request()),

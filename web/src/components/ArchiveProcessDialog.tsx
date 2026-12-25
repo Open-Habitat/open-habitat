@@ -57,6 +57,13 @@ export function ArchiveProcessDialog({
                     ? t.dialogLeadWorkers
                     : t.dialogLead
         : undefined;
+  const notes: string[] = [];
+  if (hasProcesses) notes.push(t.commandNote);
+  if (!unreadableWorkers && hasWorkers && hasHelpers)
+    notes.push(t.workerHelperNote);
+  else if (!unreadableWorkers && hasWorkers) notes.push(t.workerNote);
+  else if (!unreadableWorkers && hasHelpers) notes.push(t.helperNote);
+  if (hasParticipants) notes.push(t.sharingNote);
   return (
     <ModalOverlay
       isOpen
@@ -130,26 +137,8 @@ export function ArchiveProcessDialog({
               ))}
             </ul>
           ) : null}
-          {hasProcesses ||
-          (!unreadableWorkers && hasUnfinished) ||
-          hasParticipants ? (
-            <p className="ah-archive-process-note">
-              {hasProcesses ? t.commandNote : null}
-              {hasProcesses &&
-              ((!unreadableWorkers && (hasWorkers || hasHelpers)) ||
-                hasParticipants)
-                ? " "
-                : null}
-              {!unreadableWorkers && hasWorkers ? t.workerNote : null}
-              {!unreadableWorkers && hasWorkers && hasHelpers ? " " : null}
-              {!unreadableWorkers && hasHelpers ? t.helperNote : null}
-              {hasParticipants &&
-              (hasProcesses ||
-                (!unreadableWorkers && (hasWorkers || hasHelpers)))
-                ? " "
-                : null}
-              {hasParticipants ? t.sharingNote : null}
-            </p>
+          {notes.length ? (
+            <p className="ah-archive-process-note">{notes.join(" ")}</p>
           ) : null}
           <div className="ah-dialog-actions">
             <ControlButton
