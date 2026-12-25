@@ -39,3 +39,7 @@ The fallback is set on each schedule so that it can follow one policy that the p
 ### 2026-12-25T04:57:02Z · @conductor
 
 The policy also covers subscriptions that bill extra use past the allowance: there the provider refuses nothing and the fallback never starts. The person decides whether scheduled runs may use it, and turns it off or caps it at the provider if not.
+
+### 2026-12-25T04:59:39Z · @conductor
+
+Replaces the note on billed extra use: people know how their subscription is billed, so the guidance does not remind them as a rule. The agent can mention a model's billing when it matters to the choice at hand.
