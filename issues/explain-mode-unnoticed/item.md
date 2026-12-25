@@ -26,3 +26,9 @@ Part of the prototype round described in @first-conversation-hard-to-find.
 
 - [ ] The maintainer has chosen a direction from a prototype.
 - [ ] A person comes across Explain mode in ordinary use, without a tour or a dialog they have to close.
+
+## Decisions
+
+### 2026-12-25T10:39:35Z · @jari
+
+(via conductor) 25.12.2026, on round 1: direction 2, Ihmetellessä. It is good because it extends what an ordinary pop-up does. Next: riff on the delays of its opening, on its closing and on the step into Explain mode; and could a person get into Explain mode by asking the agent, and how would that work?
