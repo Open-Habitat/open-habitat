@@ -1707,10 +1707,25 @@ it("stops naming a reader in a shared conversation's stopped line", () => {
     agentId: "pi:11111111-1111-4111-8111-111111111111",
     revision: "rev",
   };
-  const stopText = (entries: HistoryEntry[], viewer?: typeof alice) => {
-    const content = timelineItems(entries).map((item) => (
-      <div key={item.id}>{item.content}</div>
-    ));
+  const stopText = (
+    entries: HistoryEntry[],
+    viewer?: typeof alice,
+    sharedBySnapshot?: boolean,
+  ) => {
+    const content = timelineItems(
+      entries,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      sharedBySnapshot,
+    ).map((item) => <div key={item.id}>{item.content}</div>);
     const view = render(
       viewer ? (
         <SharedViewer.Provider value={viewer}>{content}</SharedViewer.Provider>
@@ -1730,6 +1745,9 @@ it("stops naming a reader in a shared conversation's stopped line", () => {
   // when the loaded history has no membership line.
   expect(stopText(shared)).toContain("Vuoro pysäytettiin");
   expect(stopText(shared)).not.toContain("Keskeytit");
+  // The snapshot's joined people mark it shared even when the loaded tail
+  // has neither a membership line nor a participant message.
+  expect(stopText(own, undefined, true)).toContain("Vuoro pysäytettiin");
   expect(stopText(own, alice)).toContain("Vuoro pysäytettiin");
   expect(stopText(own, alice)).not.toContain("Keskeytit");
 });

@@ -286,7 +286,7 @@ func (c *ConversationController) guestState(w http.ResponseWriter, r *http.Reque
 		}
 	}
 	if browserManaged {
-		if r, awake, resting := c.restOf(c.sessions[id]); resting {
+		if r, awake, resting := c.restOf(c.sessions[id]); resting && r.cause == "restart" {
 			rest = restView(r)
 			rest["awake"] = awake
 		}
@@ -323,10 +323,8 @@ func (c *ConversationController) guestState(w http.ResponseWriter, r *http.Reque
 	}
 	if rest != nil {
 		response["rest"] = rest
-		if source != nil {
-			if scan, ok := scanBranchFile(source.path, c.cfg.UID); ok && scan.turnCut {
-				response["interrupted_turn"] = true
-			}
+		if source != nil && c.turnCut(source.path) {
+			response["interrupted_turn"] = true
 		}
 	}
 	historyJSON(w, response)

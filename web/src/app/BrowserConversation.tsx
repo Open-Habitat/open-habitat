@@ -3337,6 +3337,7 @@ function BrowserConversationContent({
         handoff.previous
           ? { workspace: workspace.workspace_id, previous: handoff.previous }
           : undefined,
+        !!archive?.people?.some((person) => person.state === "joined"),
       ),
     [
       entries,
@@ -3351,6 +3352,7 @@ function BrowserConversationContent({
       restartCut,
       rewind.target,
       store,
+      archive?.people,
     ],
   );
   const { items: savedTimeline, lastDay } = useMemo(

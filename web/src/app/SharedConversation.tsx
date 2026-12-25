@@ -367,7 +367,7 @@ function SharedConversationView({
   );
   const [stopSent, setStopSent] = useState(false);
   const alive = useRef(true);
-  const reopenStream = useRef(false);
+  const streamCursor = useRef("");
   const reading = useRef<Promise<void> | null>(null);
   const again = useRef(false);
   const feed = useRef<HTMLDivElement>(null);
@@ -391,8 +391,12 @@ function SharedConversationView({
         wasPaused.current = false;
         setOpening((n) => n + 1);
       }
-      if (reopenStream.current) {
-        reopenStream.current = false;
+      if (
+        streamCursor.current &&
+        next.journal_cursor &&
+        streamCursor.current !== next.journal_cursor
+      ) {
+        streamCursor.current = "";
         setOpening((n) => n + 1);
       }
       setState(next);
@@ -462,6 +466,7 @@ function SharedConversationView({
         .join("");
       if (tail && first.run.state === "running") setLive({ text: tail });
       if (!first.journal_cursor) return;
+      streamCursor.current = first.journal_cursor;
       source = new EventSource(guestEventsURL(share, first.journal_cursor));
       const onEvent = (message: Event) => {
         if (!(message instanceof MessageEvent)) return;
@@ -508,16 +513,14 @@ function SharedConversationView({
       // queue invalidations or the settled history revision.
       for (const kind of conversationEventKinds)
         source.addEventListener(kind, onEvent);
-      // A restart gives the journal a new instance and the old cursor is
-      // refused: read again and open a fresh stream at the new cursor.
-      source.onerror = () => {
-        source?.close();
-        reopenStream.current = true;
-        soon();
-      };
+      // A network drop reconnects by itself with Last-Event-ID. A restart
+      // gives the journal a new instance and refuses the old cursor, so a
+      // read that sees the new cursor reopens the stream below.
+      source.onerror = () => soon();
     });
     return () => {
       alive.current = false;
+      streamCursor.current = "";
       globalThis.clearInterval(poll);
       clearTimeout(timer);
       source?.close();

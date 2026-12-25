@@ -1525,6 +1525,8 @@ export function savedTimeline(
   /** Whether the last commit drew this turn as the running turn. */
   wasRunning?: (id: string) => boolean,
   handoffFrom?: { workspace: string; previous: string },
+  /** The conversation is shared with other people (snapshot fact). */
+  sharedConversation?: boolean,
 ) {
   return prepareSavedTimeline(
     entries,
@@ -1536,6 +1538,7 @@ export function savedTimeline(
     dimFrom,
     restartCut,
     handoffFrom,
+    sharedConversation,
   ).withLiveTail(live, wasRunning);
 }
 
@@ -1551,6 +1554,8 @@ export function prepareSavedTimeline(
   dimFrom?: string,
   restartCut?: boolean,
   handoffFrom?: { workspace: string; previous: string },
+  /** The conversation is shared with other people (snapshot fact). */
+  sharedConversation?: boolean,
 ) {
   // An older page can arrive before recovery, and the resolving reply can
   // arrive separately through the journal. Reconcile only the named attempts.
@@ -1573,11 +1578,14 @@ export function prepareSavedTimeline(
   entries = reconciled ?? entries;
   const cutByRestart = restartCutReplies(entries, restartCut);
   // A shared conversation's stopped line names nobody, since the page cannot
-  // know which of its people pressed Stop. The membership line or a
-  // participant's message marks it shared in history.
-  const sharedConversation = entries.some(
-    (entry) => entry.participant_message || entry.conversation_line,
-  );
+  // know which of its people pressed Stop. The snapshot's joined people say
+  // so even when the loaded history has no membership line or participant
+  // message, and either history entry marks it shared too.
+  const shared =
+    sharedConversation ||
+    entries.some(
+      (entry) => entry.participant_message || entry.conversation_line,
+    );
   const {
     order: nativeOrder,
     calls,
@@ -1862,7 +1870,7 @@ export function prepareSavedTimeline(
                   by: cutByRestart.has(group[group.length - 1].entry_key)
                     ? "restart"
                     : undefined,
-                  shared: sharedConversation,
+                  shared,
                 }
               : undefined
           }
@@ -2594,6 +2602,7 @@ function HistoryViewContent({
     handoff.previous
       ? { workspace: workspaceId, previous: handoff.previous }
       : undefined,
+    !!agent.people?.some((person) => person.state === "joined"),
   );
   const sinceAway = useNewSinceAway({
     scope:
