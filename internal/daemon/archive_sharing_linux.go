@@ -43,14 +43,14 @@ func archiveParticipantsOf(conv *membershipSettings) []archiveParticipantWire {
 // archive would end. A record that cannot be read admits nobody, so it names
 // nobody here, as ending memberships treats it. It takes only memberMu, like
 // the other membership reads.
-func (c *ConversationController) readArchiveParticipants(key string) []archiveParticipantWire {
+func (c *ConversationController) readArchiveParticipants(key string) ([]archiveParticipantWire, bool) {
 	c.memberMu.Lock()
 	defer c.memberMu.Unlock()
 	record, err := loadMembership(c.home)
 	if err != nil {
-		return []archiveParticipantWire{}
+		return []archiveParticipantWire{}, false
 	}
-	return archiveParticipantsOf(record.Conversations[key])
+	return archiveParticipantsOf(record.Conversations[key]), true
 }
 
 // archiveSharingAgreementMissing says whether someone is in the record who was
@@ -72,38 +72,55 @@ func archiveSharingAgreementMissing(list []archiveParticipantWire, agreed []stri
 // archive. Under memberMu it rechecks that the record still names only people
 // the person agreed to end sharing with, so somebody added after the question
 // was shown is asked about again instead of being removed by stale agreement.
-// It returns the people that were ended and whether the agreement still
-// covered them.
-func (c *ConversationController) endConversationSharing(key string, agreed []string) ([]archiveParticipantWire, bool, error) {
+// It returns the people that were ended, the removed record so a later failed
+// archive can put sharing back, and whether the agreement still covered them.
+func (c *ConversationController) endConversationSharing(key string, agreed []string) ([]archiveParticipantWire, *membershipSettings, bool, error) {
 	c.memberMu.Lock()
 	defer c.memberMu.Unlock()
 	record, err := loadMembership(c.home)
 	if err != nil {
-		// A record that cannot be read admits nobody; as in endMemberships,
-		// the affected guest streams cannot be told apart, so every one ends.
-		for k, streams := range c.memberStreams {
-			for s := range streams {
-				s.cancel()
-			}
-			delete(c.memberStreams, k)
-		}
-		return []archiveParticipantWire{}, true, nil
+		return []archiveParticipantWire{}, nil, false, err
 	}
 	conv := record.Conversations[key]
 	ended := archiveParticipantsOf(conv)
 	if archiveSharingAgreementMissing(ended, agreed) {
-		return ended, false, nil
+		return ended, nil, false, nil
 	}
 	if conv != nil {
 		delete(record.Conversations, key)
 		c.endGuestStreamsLocked(key, "")
 		c.dropPresence(strings.TrimPrefix(key, "pi:"), "")
 		if err := saveMembership(c.home, record); err != nil {
-			return ended, true, err
+			return ended, nil, true, err
 		}
 		c.publishMembers(key, nil)
-		return ended, true, nil
+		return ended, conv, true, nil
 	}
 	c.endGuestStreamsLocked(key, "")
-	return ended, true, nil
+	return ended, nil, true, nil
+}
+
+// restoreConversationSharing puts back a membership record whose end was
+// written before a later archive step failed, so an active conversation keeps
+// its participants and invitations. A failed archive already says so as a
+// plain error; a rollback failure is rare and the caller still refuses.
+func (c *ConversationController) restoreConversationSharing(key string, conv *membershipSettings) error {
+	if conv == nil {
+		return nil
+	}
+	c.memberMu.Lock()
+	defer c.memberMu.Unlock()
+	record, err := loadMembership(c.home)
+	if err != nil {
+		return err
+	}
+	if record.Conversations[key] != nil {
+		return nil
+	}
+	record.Conversations[key] = conv
+	if err := saveMembership(c.home, record); err != nil {
+		return err
+	}
+	c.publishMembers(key, conv)
+	return nil
 }

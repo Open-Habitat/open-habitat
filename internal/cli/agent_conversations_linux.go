@@ -218,7 +218,8 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		}
 		body["name"] = title
 		if key == "conversation update" {
-			if values["--archived"] != "" || values["--previous-archive"] != "" || values["--observation-token"] != "" {
+			if values["--archived"] != "" || values["--previous-archive"] != "" || values["--observation-token"] != "" ||
+				len(stopProcesses)+len(stopWorkers)+len(endSharing) > 0 || values["--skip-workers"] != "" {
 				return req, usage("--title cannot be combined with archive options; run separate updates")
 			}
 			action = "name"

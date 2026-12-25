@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http/httptest"
@@ -389,6 +390,53 @@ func TestArchiveEndsMembershipsForGood(t *testing.T) {
 	}
 	if _, body, _ := memberCall(t, c, "GET", nil); len(body.Members) != 0 {
 		t.Fatalf("members after restore: %v", body.Members)
+	}
+}
+
+func TestArchiveCommitFailureRestoresSharing(t *testing.T) {
+	c, _ := membershipFixture(t)
+	memberCall(t, c, "POST", control("invite", ville.Subject, "Example Participant"))
+	if _, ok := c.joinMember(memberConv, ville); !ok {
+		t.Fatal("join failed")
+	}
+	previous := archiveSaveVisibility
+	archiveSaveVisibility = func(string, workspaceVisibility) error { return errors.New("synthetic commit failure") }
+	defer func() { archiveSaveVisibility = previous }()
+	code, _, raw := membershipArchiveAttempt(t, c, memberConv, true, []string{ville.Subject})
+	if code == 200 {
+		t.Fatalf("commit failure archived sharing: %s", raw)
+	}
+	archiveSaveVisibility = previous
+	if _, ok := c.authorizeGuest(memberConv, ville, true); !ok {
+		t.Fatal("failed archive left sharing ended")
+	}
+	if _, body, _ := memberCall(t, c, "GET", nil); len(body.Members) != 1 {
+		t.Fatalf("failed archive lost the member record: %v", body.Members)
+	}
+	visibility, err := loadVisibility(c.home)
+	if err != nil || archiveFact(visibility, nil, "pi:"+memberConv) != "active" {
+		t.Fatalf("failed archive wrote state: %v %v", visibility, err)
+	}
+}
+
+func TestArchiveRefusesUnreadableMembershipRecord(t *testing.T) {
+	c, _ := membershipFixture(t)
+	memberCall(t, c, "POST", control("invite", ville.Subject, "Example Participant"))
+	path := filepath.Join(c.home, ".local", "state", "open-habitat", membershipFile)
+	damaged := []byte(`{"schema_version":1,"generation":1,"conversations":`)
+	if err := os.WriteFile(path, damaged, 0600); err != nil {
+		t.Fatal(err)
+	}
+	code, reply, raw := membershipArchiveAttempt(t, c, memberConv, true, nil)
+	if code != 503 || reply["error"].(map[string]any)["code"] != "native_source_unavailable" {
+		t.Fatalf("unreadable record archive: %d %s", code, raw)
+	}
+	if after, _ := os.ReadFile(path); !bytes.Equal(after, damaged) {
+		t.Fatal("unreadable record archive rewrote the record")
+	}
+	visibility, err := loadVisibility(c.home)
+	if err != nil || archiveFact(visibility, nil, "pi:"+memberConv) != "active" {
+		t.Fatalf("unreadable record archive committed: %v %v", visibility, err)
 	}
 }
 

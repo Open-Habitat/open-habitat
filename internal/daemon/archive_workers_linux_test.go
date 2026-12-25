@@ -987,6 +987,54 @@ func TestArchiveRefusesUnreadableWorkerStateWithSkipWayPast(t *testing.T) {
 	}
 }
 
+func TestArchiveWorkerStateUnknownNamesSharingInTheSameQuestion(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Tuntematon tila ja jakaminen")
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	record := emptyMembership()
+	record.Generation = 1
+	record.Conversations["pi:"+id] = &membershipSettings{
+		Cwd: filepath.Join(h.root, "src", "project"),
+		Members: []memberRecord{{
+			Subject: "github:1001", DisplayName: "Example Participant", Role: roleParticipant,
+			State: stateInvited, Generation: 1, InvitedAt: now, UpdatedAt: now,
+		}},
+	}
+	if err := saveMembership(h.root, record); err != nil {
+		t.Fatal(err)
+	}
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	if err := os.Remove(filepath.Join(tf.dir, "list.json")); err != nil {
+		t.Fatal(err)
+	}
+	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	code, details := archiveRefusal(t, refused.Body.String())
+	participants := archiveWorkerWires(t, details, "participants")
+	if refused.Code != 409 || code != "worker_state_unknown" || len(participants) != 1 || participants[0]["subject"] != "github:1001" {
+		t.Fatalf("unreadable worker state with sharing: %d %s", refused.Code, refused.Body.String())
+	}
+	if !h.live(c, id) {
+		t.Fatal("unreadable worker state stopped Pi")
+	}
+	// Archive anyway still asks about and ends sharing once in the same step.
+	still := h.archiveAllAttempt(c, id, nil, nil, nil, true)
+	if still.Code != 409 {
+		t.Fatalf("skip without sharing agreement: %d %s", still.Code, still.Body.String())
+	}
+	if code, _ := archiveRefusal(t, still.Body.String()); code != "sharing_end_required" {
+		t.Fatalf("skip without sharing agreement code: %d %s", still.Code, still.Body.String())
+	}
+	agreed := h.archiveAllAttempt(c, id, nil, nil, []string{"github:1001"}, true)
+	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"sharing_ended"`) || !strings.Contains(agreed.Body.String(), `"workers_skipped":true`) {
+		t.Fatalf("skip with sharing agreement: %d %s", agreed.Code, agreed.Body.String())
+	}
+	if h.live(c, id) {
+		t.Fatal("archive kept Pi")
+	}
+}
+
 func TestArchiveCancelsAWorkerTogetherWithItsChildren(t *testing.T) {
 	h := newHeldHarness(t)
 	c, stop := h.daemon()

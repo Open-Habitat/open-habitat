@@ -78,9 +78,7 @@ export function ArchiveProcessDialog({
           </Heading>
           {lead ? <p>{lead}</p> : null}
           {unreadableWorkers ? <p>{t.workersUnknownLead}</p> : null}
-          {hasParticipants ? <p>{t.sharingLead}</p> : null}
-          {!unreadableWorkers &&
-          (hasProcesses || hasUnfinished || hasParticipants) ? (
+          {!unreadableWorkers && (hasProcesses || hasUnfinished) ? (
             <ul className="ah-archive-process-list">
               {processes.map((process) => (
                 <li
@@ -108,6 +106,11 @@ export function ArchiveProcessDialog({
                   ) : null}
                 </li>
               ))}
+            </ul>
+          ) : null}
+          {hasParticipants ? <p>{t.sharingLead}</p> : null}
+          {hasParticipants ? (
+            <ul className="ah-archive-process-list">
               {participants.map((participant) => (
                 <li
                   key={participant.subject}
@@ -124,15 +127,21 @@ export function ArchiveProcessDialog({
               ))}
             </ul>
           ) : null}
-          {!unreadableWorkers &&
-          (hasProcesses || hasUnfinished || hasParticipants) ? (
+          {(!unreadableWorkers && (hasProcesses || hasUnfinished)) ||
+          hasParticipants ? (
             <p className="ah-archive-process-note">
-              {hasProcesses ? t.commandNote : null}
-              {hasProcesses && (hasUnfinished || hasParticipants) ? " " : null}
-              {hasWorkers ? t.workerNote : null}
-              {hasWorkers && (hasHelpers || hasParticipants) ? " " : null}
-              {hasHelpers ? t.helperNote : null}
-              {hasHelpers && hasParticipants ? " " : null}
+              {!unreadableWorkers && hasProcesses ? t.commandNote : null}
+              {!unreadableWorkers && hasProcesses && (hasWorkers || hasHelpers)
+                ? " "
+                : null}
+              {!unreadableWorkers && hasWorkers ? t.workerNote : null}
+              {!unreadableWorkers && hasWorkers && hasHelpers ? " " : null}
+              {!unreadableWorkers && hasHelpers ? t.helperNote : null}
+              {!unreadableWorkers &&
+              hasParticipants &&
+              (hasProcesses || hasWorkers || hasHelpers)
+                ? " "
+                : null}
               {hasParticipants ? t.sharingNote : null}
             </p>
           ) : null}

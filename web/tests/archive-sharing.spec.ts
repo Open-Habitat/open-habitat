@@ -294,3 +294,58 @@ for (const width of [1440, 390]) {
     });
   }
 }
+
+test("@archive unreadable worker state and a pending invitation share one confirmation", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect(
+    (await page.request.get("/fixture/conversations-reset")).status(),
+  ).toBe(204);
+  await page.request.get("/fixture/taskfleet?status=none");
+  await signIn(page, "42");
+  const bob = await bobPage(browser, "en");
+  try {
+    await openSharedConversation(page);
+    await inviteBob(page);
+    await prepareHeaderAction(page);
+    await pressHeaderRow(page, "archive");
+    const dialog = page.getByTestId("archive-confirmation");
+    await expect(dialog).toBeVisible();
+    const participant = dialog.getByTestId("archive-participant-row");
+    await expect(participant).toHaveCount(1);
+    await expect(participant).toContainText("Bob Example");
+    await expect(dialog.getByTestId("archive-process-confirm")).toHaveText(
+      "Arkistoi silti",
+    );
+    const archiveWrites: { skip_workers?: boolean; end_sharing?: string[] }[] =
+      [];
+    page.on("request", (request) => {
+      if (isArchive(request))
+        archiveWrites.push(
+          request.postDataJSON() as {
+            skip_workers?: boolean;
+            end_sharing?: string[];
+          },
+        );
+    });
+    const replyPromise = page.waitForResponse((response) =>
+      isArchive(response.request()),
+    );
+    await dialog.getByTestId("archive-process-confirm").click();
+    const reply = await replyPromise;
+    expect(reply.status()).toBe(200);
+    const body = await reply.json();
+    expect(body.workers_skipped).toBe(true);
+    expect(body.sharing_ended).toHaveLength(1);
+    expect(archiveWrites.at(-1)).toMatchObject({
+      skip_workers: true,
+      end_sharing: ["github:43"],
+    });
+    await expect(page.getByTestId("archive-notice")).toBeVisible();
+  } finally {
+    await bob.context().close();
+  }
+});

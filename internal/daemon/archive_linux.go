@@ -231,6 +231,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	stoppedProcesses := []archiveProcessWire{}
 	stoppedWorkers := []archiveWorkerWire{}
 	sharingEnded := []archiveParticipantWire{}
+	var endedSharing *membershipSettings
 	stoppedAnything := false
 	// Ordinary refusals are checked before closing the conversation and
 	// stopping anything: a stale or unreadable annotation must not kill work.
@@ -394,16 +395,28 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			permitHeld = false
 			releaseWriter()
 
+			participants, participantsOK := c.readArchiveParticipants("pi:" + id)
+			if !participantsOK {
+				snapshotError(w, 503, "native_source_unavailable")
+				return
+			}
 			var liveWorkers []archiveWorkerWire
 			if !in.SkipWorkers {
 				workers := c.readArchiveWorkers(ctx, id)
 				if !workers.known {
-					writeArchiveRefusal(w, 409, "worker_state_unknown", archiveFailureMessage("worker_state_unknown"), nil)
+					details := map[string]any{}
+					if len(participants) > 0 {
+						details["participants"] = participants
+					}
+					if len(details) > 0 {
+						writeArchiveRefusal(w, 409, "worker_state_unknown", archiveFailureMessage("worker_state_unknown"), details)
+					} else {
+						writeArchiveRefusal(w, 409, "worker_state_unknown", archiveFailureMessage("worker_state_unknown"), nil)
+					}
 					return
 				}
 				liveWorkers = workers.live
 			}
-			participants := c.readArchiveParticipants("pi:" + id)
 			checkedProcesses := false
 			if session != nil {
 				c.mu.Lock()
@@ -761,7 +774,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	// stay ended. Ending sharing rechecks the agreement under memberMu, so a
 	// person added after the question was shown is asked about again.
 	if in.handoff == nil && in.Archived {
-		ended, agreed, err := c.endConversationSharing(key, in.EndSharing)
+		ended, snapshot, agreed, err := c.endConversationSharing(key, in.EndSharing)
 		if !agreed {
 			if stoppedAnything {
 				failCommit()
@@ -775,6 +788,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			return
 		}
 		sharingEnded = ended
+		endedSharing = snapshot
 	}
 	undoWakes := func() {}
 	if in.handoff != nil {
@@ -785,6 +799,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		}
 	} else if in.Archived {
 		if err := c.archiveCancelsWakes(key, archivedAt); err != nil && !errors.Is(err, errWakesUnreadable) {
+			_ = c.restoreConversationSharing(key, endedSharing)
 			failCommit()
 			return
 		}
@@ -800,6 +815,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	if archiveSaveVisibility(c.home, state) != nil {
 		if in.handoff == nil {
 			undoWakes()
+			_ = c.restoreConversationSharing(key, endedSharing)
 			failCommit()
 			return
 		}

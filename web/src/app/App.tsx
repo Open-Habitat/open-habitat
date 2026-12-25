@@ -2236,9 +2236,7 @@ export function App() {
             ? {
                 ...notice,
                 reading: false,
-                ...(notice.stoppedWorkers?.length ||
-                notice.sharingEnded?.length ||
-                notice.workersSkipped
+                ...(notice.stoppedWorkers?.length || notice.workersSkipped
                   ? {}
                   : { detail }),
               }
@@ -2289,7 +2287,7 @@ export function App() {
                 : {}),
               ...(sharingEnded.length ? { sharingEnded } : {}),
               ...(skipped ? { workersSkipped: true } : {}),
-              ...(stoppedWorkers.length || sharingEnded.length || skipped
+              ...(stoppedWorkers.length || skipped
                 ? {
                     detail: notice.wakeDetail,
                     reading: false,
@@ -2344,7 +2342,8 @@ export function App() {
       result.outcome === "refused" &&
       (result.code === "process_stop_required" ||
         result.code === "worker_stop_required" ||
-        result.code === "sharing_end_required")
+        result.code === "sharing_end_required" ||
+        result.code === "worker_state_unknown")
         ? readArchiveRefusalDetails(result.details)
         : undefined;
     const questionProcesses = details?.processes ?? [];
@@ -4824,11 +4823,7 @@ export function App() {
                             question.unreadableWorkers
                               ? true
                               : (question.skipWorkers ?? false),
-                            question.unreadableWorkers
-                              ? undefined
-                              : question.participants.map(
-                                  ({ subject }) => subject,
-                                ),
+                            question.participants.map(({ subject }) => subject),
                           );
                         }}
                       />

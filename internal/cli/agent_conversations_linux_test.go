@@ -290,6 +290,10 @@ func TestAgentArchiveEndSharingRequest(t *testing.T) {
 	if _, err := parseConversationRequest(restore); err == nil {
 		t.Fatal("accepted --end-sharing on a restore")
 	}
+	withTitle := append(append([]string{}, base[:6]...), "--title", "Planning", "--end-sharing", "github:1001")
+	if _, err := parseConversationRequest(withTitle); err == nil {
+		t.Fatal("accepted --end-sharing with --title")
+	}
 }
 
 func TestAgentArchiveRefusalCarriesDetails(t *testing.T) {
