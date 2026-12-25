@@ -31,3 +31,7 @@ First action: a prototype round with three directions. Two earlier rounds, `desi
 ### 2026-12-25T04:54:38Z · @conductor
 
 The maintainer chose direction 1, Ajastuksessa: the fallback is chosen for each schedule, under its own model; no shared fallback. An allowance that runs out in the middle of a run is deliberately out of scope: that run fails as today.
+
+### 2026-12-25T04:56:46Z · @conductor
+
+The fallback is set on each schedule so that it can follow one policy that the person has stated in their own words to their agents. Habitat has no setting for the policy. The agent's guidance and the documentation encourage the person to define it exactly when a subscription's allowance may run out.
