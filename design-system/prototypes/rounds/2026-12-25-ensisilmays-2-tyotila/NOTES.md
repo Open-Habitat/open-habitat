@@ -130,7 +130,10 @@ plussan joka sivulla ja kentän etusivulla ja työtilan sivulla.
 Kenttä siirtää etusivulla ensimmäisiä keskusteluja alemmas (mitattu ylhäältä
 ensimmäiseen työtilaan, neljä työtilaa ja viesti kirjoitettuna):
 
-MITAT
+| | Ilman kenttää | 1 Koti | 2 Lukee viestin | 3 Näet paikan |
+| --- | --- | --- | --- | --- |
+| 1280 px | 130 px | 272 px | 272 px | 274 px |
+| 390 px | 140 px | 286 px | 292 px | 334 px |
 
 ## Suositus
 

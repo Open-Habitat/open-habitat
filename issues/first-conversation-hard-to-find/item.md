@@ -3,7 +3,7 @@ created: 2026-12-25
 updated: 2026-12-25
 type: bug
 reporter: jari
-status: in-progress
+status: open
 priority: high
 related: ['@server-browser-hard-to-find', '@explain-mode-unnoticed']
 lane: unlaned
@@ -20,7 +20,7 @@ The maintainer's idea is a large, clear plus for a new conversation. It is an id
 
 ## Next action
 
-The maintainer chooses a direction from round 1, which also covers @server-browser-hard-to-find and @explain-mode-unnoticed. The directions, their costs and the decisions to make are in `result.md` and the round's `NOTES.md`.
+The maintainer chooses from round 2 how the right workspace is found, and whether the plus, the field or both start a conversation. The directions, their costs and the questions are in `result.md` and the notes of `design-system/prototypes/rounds/2026-12-25-ensisilmays-2-tyotila`. @server-browser-hard-to-find and @explain-mode-unnoticed have rounds of their own.
 
 ## Acceptance Criteria
 
