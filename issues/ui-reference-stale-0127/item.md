@@ -2,12 +2,14 @@
 created: 2026-12-25
 updated: 2026-12-25
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 source_ref: taskfleet:01map1cmertdz3gt1d8dec0jqn/unrelated-defect:ui-reference-stale
 originating_run: 01map1cmertdz3gt1d8dec0jqn
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Bundled UI reference is stale after recent browser changes

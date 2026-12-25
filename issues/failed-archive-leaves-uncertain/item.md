@@ -2,13 +2,15 @@
 created: 2026-12-25
 updated: 2026-12-25
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Observed in a full daemon test run during archive-names-sharing-end
 source_ref: taskfleet:01map098xj78ver81yapj7550c/observed-defect:archive-stop-uncertain-race
 originating_run: 01map098xj78ver81yapj7550c
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Archiving can leave a reaped Pi marked uncertain after a failed commit
