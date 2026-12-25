@@ -55,6 +55,38 @@ func TestSpinoffChainsFollowLinksToTheActiveWorker(t *testing.T) {
 	}
 }
 
+func TestSpinoffChainsIgnoreARefusedContinuationAttempt(t *testing.T) {
+	const p, refused, s = "01m521vczarx5bkx086n64t1t2", "01m521vczarx5bkx086n64t1t3", "01m521vczarx5bkx086n64t1t4"
+	runs := []nativeSpinoff{
+		{ID: p, Status: "handed-over", SuccessorRunID: s, CreatedAt: "2026-12-25T01:00:00Z"},
+		{ID: refused, Status: "failed", PredecessorRunID: p, CreatedAt: "2026-12-25T02:00:00Z"},
+		{ID: s, Status: "running", PredecessorRunID: p, CreatedAt: "2026-12-25T03:00:00Z"},
+	}
+	chains := spinoffChains(runs)
+	if len(chains) != 2 {
+		t.Fatalf("chains = %d", len(chains))
+	}
+	var confirmed, lone spinoffChain
+	for _, chain := range chains {
+		if len(chain.Members) == 2 {
+			confirmed = chain
+		} else if chain.Members[0].ID == refused {
+			lone = chain
+		}
+	}
+	if got := []string{confirmed.Members[0].ID, confirmed.Members[1].ID}; strings.Join(got, ",") != strings.Join([]string{p, s}, ",") || confirmed.Active.ID != s {
+		t.Fatalf("confirmed chain = %+v", confirmed)
+	}
+	if lone.Active.ID != refused {
+		t.Fatalf("refused attempt was not its own chain: %+v", lone)
+	}
+	// One-sided claims never join a chain.
+	unconfirmed := nativeSpinoff{ID: "01m521vczarx5bkx086n64t1t5", Status: "running", PredecessorRunID: p, CreatedAt: "2026-12-25T04:00:00Z"}
+	if chain, ok := spinoffChainFor([]nativeSpinoff{runs[0], runs[2], unconfirmed}, unconfirmed.ID); !ok || len(chain.Members) != 1 {
+		t.Fatalf("unconfirmed predecessor claim joined a chain: %+v", chain)
+	}
+}
+
 func TestWorkingSpinoffsCountsAChainOnceAndHandedOverAsWaiting(t *testing.T) {
 	home := t.TempDir()
 	file, err := os.Open(home)
@@ -266,15 +298,18 @@ func TestWorkspaceOwnerTreatsChainMembersAsWaiting(t *testing.T) {
 	const a, b = "01m521vczarx5bkx086n64t1t2", "01m521vczarx5bkx086n64t1t3"
 	handed := nativeSpinoff{ID: a, Title: "Chain", Status: "handed-over", SuccessorRunID: b}
 	successor := nativeSpinoff{ID: b, Title: "Chain", Status: "running", PredecessorRunID: a}
-	if owner := runOwner(handed, nil, true); owner.Role != "worker" || owner.State != "waiting" {
+	if owner := runOwner(handed, nil, true, false); owner.Role != "worker" || owner.State != "waiting" {
 		t.Fatalf("predecessor owner %+v", owner)
 	}
-	if owner := runOwner(successor, nil, false); owner.Role != "worker" || owner.State != "working" {
+	if owner := runOwner(successor, nil, false, false); owner.Role != "worker" || owner.State != "working" {
 		t.Fatalf("active owner %+v", owner)
 	}
-	waiting := runOwner(handed, nil, false)
+	waiting := runOwner(handed, nil, false, false)
 	if waiting.Role != "worker" || waiting.State != "waiting" {
 		t.Fatalf("handed-over without successor owner %+v", waiting)
+	}
+	if owner := runOwner(handed, nil, true, true); owner.Role != "ended" || owner.State != "ended" {
+		t.Fatalf("ended chain predecessor owner %+v", owner)
 	}
 }
 
@@ -386,6 +421,29 @@ func TestWorktreeRunsShowsChainMembersWithoutAlarm(t *testing.T) {
 	}
 	if owners[0] == nil || owners[0].State != "waiting" || owners[1] == nil || owners[1].State != "working" {
 		t.Fatalf("chain worktree owners: old=%+v new=%+v", owners[0], owners[1])
+	}
+}
+
+func TestWorktreeRunsFreesChainCopiesOnceTheActiveWorkerEnds(t *testing.T) {
+	const a, b = "01m521vczarx5bkx086n64t1t2", "01m521vczarx5bkx086n64t1t3"
+	home := t.TempDir()
+	creator := map[string]string{"harness": "pi", "session_id": spinoffParent}
+	rows := []map[string]any{
+		{"run_id": a, "kind": "spinoff", "title": "Chain job", "status": "handed-over", "created_at": "2026-12-25T01:00:00Z", "source_repo": "/invented/repo", "successor_run_id": b, "worktree_path": "/invented/worktrees/old", "created_by_session": creator, "node_transcripts": []any{}},
+		{"run_id": b, "kind": "spinoff", "title": "Chain job", "status": "done", "created_at": "2026-12-25T02:00:00Z", "source_repo": "/invented/repo", "predecessor_run_id": a, "worktree_path": "/invented/worktrees/new", "created_by_session": creator, "node_transcripts": []any{}},
+	}
+	list, _ := json.Marshal(map[string]any{"schema_version": 1, "data": map[string]any{"runs": rows}})
+	chainTaskfleetScript(t, home, string(list), nil)
+	t.Setenv("PATH", filepath.Dir(filepath.Join(home, ".local", "bin", "taskfleet")))
+	obs := []worktreeObs{{path: "/invented/worktrees/old"}, {path: "/invented/worktrees/new"}}
+	blockers, owners, ok := worktreeRuns(context.Background(), home, "/invented/repo", obs)
+	if !ok || len(blockers) != 0 {
+		t.Fatalf("worktreeRuns ok=%v blockers=%v", ok, blockers)
+	}
+	for i, owner := range owners {
+		if owner == nil || owner.Role != "ended" || owner.State != "ended" {
+			t.Fatalf("ended chain worktree %d owner: %+v", i, owner)
+		}
 	}
 }
 

@@ -39,20 +39,19 @@ export function workerChains(runs: Spinoff[]): WorkerChain[] {
     adj.get(a)?.add(b);
     adj.get(b)?.add(a);
   };
+  // Taskfleet writes predecessor_run_id when a continuation create starts,
+  // including a refused attempt that never became a worker, while the
+  // predecessor's successor_run_id is linked only to the real successor.
+  // Accept a link only when both runs name each other.
   for (const run of runs) {
     if (!byId.has(run.run_id)) continue;
     const pred = run.predecessor_run_id;
-    if (pred && pred !== run.run_id && byId.has(pred)) {
-      connect(pred, run.run_id);
-      if (!next.has(pred)) next.set(pred, run.run_id);
-      if (!prev.has(run.run_id)) prev.set(run.run_id, pred);
-    }
-    const succ = run.successor_run_id;
-    if (succ && succ !== run.run_id && byId.has(succ)) {
-      connect(run.run_id, succ);
-      next.set(run.run_id, succ);
-      if (!prev.has(succ)) prev.set(succ, run.run_id);
-    }
+    if (!pred || pred === run.run_id) continue;
+    const predecessor = byId.get(pred);
+    if (!predecessor || predecessor.successor_run_id !== run.run_id) continue;
+    connect(pred, run.run_id);
+    if (!next.has(pred)) next.set(pred, run.run_id);
+    if (!prev.has(run.run_id)) prev.set(run.run_id, pred);
   }
   const seen = new Set<string>();
   const chains: WorkerChain[] = [];

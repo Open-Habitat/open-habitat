@@ -697,11 +697,13 @@ func worktreeRuns(ctx context.Context, home, wsPath string, obs []worktreeObs) (
 	}
 	endedAt := map[int]string{}
 	var repositoryRuns map[string]bool
-	activeInChain, chained := map[string]bool{}, map[string]bool{}
+	activeInChain, chained, chainEnded := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, c := range spinoffChains(runs) {
+		ended := c.Active.Status == "done" || c.Active.Status == "cancelled" || c.Active.Status == "failed"
 		for _, m := range c.Members {
 			chained[m.ID] = true
 			activeInChain[m.ID] = m.ID == c.Active.ID
+			chainEnded[m.ID] = ended
 		}
 	}
 	for _, r := range runs {
@@ -711,8 +713,9 @@ func worktreeRuns(ctx context.Context, home, wsPath string, obs []worktreeObs) (
 		ended := r.Status == "done" || r.Status == "cancelled" || r.Status == "failed"
 		inactive := chained[r.ID] && !activeInChain[r.ID]
 		if inactive {
-			// An earlier worker's copy is kept for its successor, not ended.
-			ended = false
+			// An earlier worker's copy is kept for its successor while the
+			// chain is unfinished, and can be removed once the active worker ends.
+			ended = chainEnded[r.ID]
 		}
 		paths := []string{r.WorktreePath}
 		for _, n := range r.Nodes {
@@ -758,9 +761,9 @@ func worktreeRuns(ctx context.Context, home, wsPath string, obs []worktreeObs) (
 				}
 				if !ended {
 					out[i] = deletionBlocker{Kind: "taskfleet_run", RunID: r.ID}
-					owners[i] = runOwner(r, &obs[i], inactive)
+					owners[i] = runOwner(r, &obs[i], inactive, chainEnded[r.ID])
 				} else if _, live := out[i]; !live && (owners[i] == nil || r.CreatedAt > endedAt[i]) {
-					owners[i], endedAt[i] = runOwner(r, &obs[i], inactive), r.CreatedAt
+					owners[i], endedAt[i] = runOwner(r, &obs[i], inactive, chainEnded[r.ID]), r.CreatedAt
 				}
 			}
 		}
@@ -788,13 +791,17 @@ type worktreeOwner struct {
 	ReleasesAt string `json:"releases_at,omitempty"`
 }
 
-func runOwner(r nativeSpinoff, o *worktreeObs, inactive bool) *worktreeOwner {
+func runOwner(r nativeSpinoff, o *worktreeObs, inactive, chainEnded bool) *worktreeOwner {
 	w := &worktreeOwner{RunID: r.ID, Role: "worker", Title: prefixBytes(r.Title, 200)}
 	if owner := r.ownerSession(); r.CreatorRun == nil && sessionIDPattern.MatchString(owner) {
 		w.ConversationID = "pi:" + owner
 	}
 	v := r.resident()
 	if inactive {
+		if chainEnded {
+			w.Role, w.State = "ended", "ended"
+			return w
+		}
 		// A later worker continues this job; the kept copy waits for it and
 		// is no alarm.
 		if v != nil {

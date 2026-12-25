@@ -73,6 +73,17 @@ test('only this conversation\'s spinoffs that settled after its last entry, or t
   assert.equal(catchUpMessage([], { settled: [], rearm: result.rearm }), null, 'a restored wait alone is not news');
 });
 
+test('a refused continuation attempt does not become the chain\'s active worker', async () => {
+  const since = Date.parse('2026-10-16T12:00:00Z');
+  const p = run(ids.own, { status: 'handed-over', successor_run_id: ids.told, manifest: { updated_at: '2026-10-16T12:10:00Z' } });
+  const refused = run(ids.old, { status: 'failed', predecessor_run_id: ids.own, manifest: { updated_at: '2026-10-16T12:20:00Z' } });
+  const s = run(ids.told, { status: 'done', predecessor_run_id: ids.own, manifest: { updated_at: '2026-10-16T12:30:00Z' } });
+  const runs = [p, refused, s];
+  const read = async args => args[1] === 'list' ? { runs } : runs.find(r => r.run_id === args[2]);
+  const result = await readSpinoffs({ sessionId: 's1', cwd: '/w', since, waited: new Set(), reported: new Set(), read, owners: () => new Map() });
+  assert.ok(result.settled.some(r => r.run_id === ids.told), 'the confirmed successor is the active worker');
+});
+
 test('a worker stopped by an archive is named by title when the conversation starts again', async () => {
   const since = Date.parse('2026-10-16T12:00:00Z');
   const cancelled = run(ids.own, { status: 'cancelled', title: 'Kuvien pakkaus', manifest: { updated_at: '2026-10-16T12:30:00Z' } });

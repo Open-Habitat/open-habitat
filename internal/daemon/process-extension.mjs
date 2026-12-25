@@ -380,18 +380,19 @@ function activeSpinoffRuns(runs) {
     if (!adj.has(a)) adj.set(a, new Set()); if (!adj.has(b)) adj.set(b, new Set());
     adj.get(a).add(b); adj.get(b).add(a);
   };
+  // Taskfleet writes predecessor_run_id when a continuation create starts,
+  // including a refused attempt that never became a worker, while the
+  // predecessor's successor_run_id is linked only to the real successor.
+  // Accept a link only when both runs name each other.
   for (const r of runs) {
     if (!byId.has(r?.run_id)) continue;
-    if (r.predecessor_run_id && r.predecessor_run_id !== r.run_id && byId.has(r.predecessor_run_id)) {
-      connect(r.predecessor_run_id, r.run_id);
-      if (!next.has(r.predecessor_run_id)) next.set(r.predecessor_run_id, r.run_id);
-      if (!prev.has(r.run_id)) prev.set(r.run_id, r.predecessor_run_id);
-    }
-    if (r.successor_run_id && r.successor_run_id !== r.run_id && byId.has(r.successor_run_id)) {
-      connect(r.run_id, r.successor_run_id);
-      next.set(r.run_id, r.successor_run_id);
-      if (!prev.has(r.successor_run_id)) prev.set(r.successor_run_id, r.run_id);
-    }
+    const pred = r.predecessor_run_id;
+    if (!pred || pred === r.run_id) continue;
+    const predecessor = byId.get(pred);
+    if (!predecessor || predecessor.successor_run_id !== r.run_id) continue;
+    connect(pred, r.run_id);
+    if (!next.has(pred)) next.set(pred, r.run_id);
+    if (!prev.has(r.run_id)) prev.set(r.run_id, pred);
   }
   const byCreated = (a, b) => String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')) || a.run_id.localeCompare(b.run_id);
   const seen = new Set(), active = [];

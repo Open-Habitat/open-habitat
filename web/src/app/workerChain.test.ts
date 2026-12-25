@@ -52,6 +52,45 @@ describe("worker chains", () => {
     expect(workerChains([missing])[0].active).toBe(missing);
   });
 
+  it("keeps a refused continuation attempt separate from the confirmed chain", () => {
+    const predecessor = run({
+      run_id: "p",
+      state: "handed_over",
+      status: "handed-over",
+      successor_run_id: "s",
+      created_at: "2026-12-25T01:00:00Z",
+    });
+    const refused = run({
+      run_id: "r",
+      state: "failed",
+      predecessor_run_id: "p",
+      created_at: "2026-12-25T02:00:00Z",
+    });
+    const successor = run({
+      run_id: "s",
+      state: "working",
+      predecessor_run_id: "p",
+      created_at: "2026-12-25T03:00:00Z",
+    });
+    const chains = workerChains([predecessor, refused, successor]);
+    const chain = chains.find((c) =>
+      c.members.some((member) => member.run_id === "s"),
+    );
+    expect(chain?.members.map((member) => member.run_id)).toEqual(["p", "s"]);
+    expect(chain?.active.run_id).toBe("s");
+    expect(
+      chains
+        .find((c) => c.members.some((member) => member.run_id === "r"))
+        ?.members.map((member) => member.run_id),
+    ).toEqual(["r"]);
+    const unconfirmed = run({ run_id: "u", predecessor_run_id: "p" });
+    expect(
+      workerChains([predecessor, unconfirmed])
+        .find((c) => c.members.some((member) => member.run_id === "u"))
+        ?.members.map((member) => member.run_id),
+    ).toEqual(["u"]);
+  });
+
   it("handles a handed-over worker with no successor as the row's active worker", () => {
     const handed = run({
       run_id: "h",

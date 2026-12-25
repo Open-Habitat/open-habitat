@@ -57,29 +57,24 @@ func spinoffChains(runs []nativeSpinoff) []spinoffChain {
 		adj[a] = append(adj[a], b)
 		adj[b] = append(adj[b], a)
 	}
+	// Taskfleet writes predecessor_run_id when a continuation create starts,
+	// including a refused attempt that never became a worker, while the
+	// predecessor's successor_run_id is linked only to the real successor.
+	// Accept a link only when both runs name each other.
 	for _, r := range runs {
 		if _, ok := byID[r.ID]; !ok {
 			continue
 		}
-		if r.PredecessorRunID != "" {
-			if _, ok := byID[r.PredecessorRunID]; ok && r.PredecessorRunID != r.ID {
-				connect(r.PredecessorRunID, r.ID)
-				if _, exists := next[r.PredecessorRunID]; !exists {
-					next[r.PredecessorRunID] = r.ID
-				}
-				if _, exists := prev[r.ID]; !exists {
-					prev[r.ID] = r.PredecessorRunID
-				}
-			}
+		pred, ok := byID[r.PredecessorRunID]
+		if !ok || r.PredecessorRunID == r.ID || runs[pred].SuccessorRunID != r.ID {
+			continue
 		}
-		if r.SuccessorRunID != "" {
-			if _, ok := byID[r.SuccessorRunID]; ok && r.SuccessorRunID != r.ID {
-				connect(r.ID, r.SuccessorRunID)
-				next[r.ID] = r.SuccessorRunID
-				if _, exists := prev[r.SuccessorRunID]; !exists {
-					prev[r.SuccessorRunID] = r.ID
-				}
-			}
+		connect(r.PredecessorRunID, r.ID)
+		if _, exists := next[r.PredecessorRunID]; !exists {
+			next[r.PredecessorRunID] = r.ID
+		}
+		if _, exists := prev[r.ID]; !exists {
+			prev[r.ID] = r.PredecessorRunID
 		}
 	}
 	seen := map[string]bool{}
