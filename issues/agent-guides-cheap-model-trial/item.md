@@ -2,12 +2,13 @@
 created: 2026-12-25
 updated: 2026-12-25
 type: task
-status: open
+status: done
 priority: normal
 provenance: chat
 source_ref: taskfleet:01map682jcs6nmhnrz2eknvkq3/trial
 originating_run: 01map682jcs6nmhnrz2eknvkq3
 originating_run_kind: spinoff
+closed: 2026-12-25
 ---
 
 # Cheap-model trial: do models follow the rewritten agent guides?
