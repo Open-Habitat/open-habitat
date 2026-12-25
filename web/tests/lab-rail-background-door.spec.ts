@@ -52,8 +52,9 @@ async function open(page: Page, door: boolean, world: World = { sleep: true }) {
       })
     ).ok(),
   ).toBe(true);
-  // After the browser's first read, so the reply is news to it.
-  const at = new Date(Date.now() + 1000).toISOString();
+  // Well after the browser's first read, so a loaded reload still captures
+  // it as news to it.
+  const at = new Date(Date.now() + 60_000).toISOString();
   await page.route("**/api/v1/snapshot", async (route) => {
     const response = await route.fetch();
     const body = await response.json();
