@@ -15,18 +15,25 @@ maintainer, so there is no default-off switch.
   a handed-over worker without a successor reads as waiting and keeps the
   conversation counted. Older Taskfleet replies and unknown status words keep
   today's behaviour.
+- A continuation link is accepted only when both runs name each other:
+  Taskfleet writes `predecessor_run_id` on a refused create attempt too, while
+  `successor_run_id` on the predecessor points only to the real successor. A
+  refused attempt stays its own run instead of hiding the active worker.
 - Conversation handoff moves the whole chain, including a handed-over worker
   with no successor, and the opening names the run ids. `agent run update`
   expands a requested run to its whole chain.
 - Archiving names a handed-over worker without a successor as unfinished work;
   it has no process to stop, so archive tolerates Taskfleet refusing the cancel
   as already terminal while a handed-over worker with a successor is untouched.
+  Once the active worker of a chain ends, earlier workers' kept worktrees are
+  removable and read as ended rather than waiting.
 - Browser: one Workers-panel row per chain saying which worker is on the job
   (for example `2. workeri`), with the active worker's state, wait, attention
   and time. Opened, the earlier workers and the message each left appear
   before the active worker's transcript; the active worker is listed only when
-  it left a message. The pill, archive traces, helper archive reads, workspace
-  worktree owner and process/wait labels use the same chain facts.
+  it left a message. The pill, archive traces, helper archive reads, rest
+  catch-up cards and history, workspace worktree owner and process/wait labels
+  use the same chain facts.
 - The short agent guidance for `handed-over` and `taskfleet run create
   --continue-from` lives in the host worker section; the separate context file
   and the `worker-chain-row` experiment catalog, Settings card, index row and
@@ -47,15 +54,30 @@ maintainer, so there is no default-off switch.
 - Tests for the three-worker bound were seen to fail with the bound reverted:
   row-limit chain expansion, long-chain skip, and process wait follow-up all
   failed against the old unbounded loops, and pass with the bound.
-- Post-rebase full daemon package with race detector passed:
-  `scripts/test-focused.sh --area go --go-package ./internal/daemon`
-  (1026.7s before the archive rebase; final post-rebase run recorded below).
-- `internal/cli` focused Go tests passed. Contracts generation and validation
-  passed. Web check, typecheck and full unit suite passed (331 files, 2896
-  tests). Browser specs touching workers, archive and processes passed:
-  `worker-chain`, `worker-panel`, `worker-view`, `spinoffs`, `process-tray`,
-  `archive-workers`, `archive-processes`, `helper-archive`, `named-workers`,
-  `worker-badges` (38 tests).
+- Independent review by Claude Fable 5.2 (`llm-review` finder call
+  `55711976137f48bba47d888481ec50d2`, receipt
+  `2026-12-25-llm-review-worker-chain-one-row`) found three defects, all
+  confirmed locally and fixed with regression tests that were seen to fail
+  before the fix:
+  1. `handed_over` was missing from the rest/history schema, native restart
+     reader and rest card, making a resting conversation's whole card
+     unreadable when its worker handed over without a successor.
+  2. A refused continuation attempt's predecessor claim made it the chain's
+     active worker, hiding the real successor from `agent run update`, handoff,
+     catch-up and waits.
+  3. Earlier workers' worktrees stayed blockers reading as waiting after the
+     chain's active worker had ended.
+- Final post-rebase and post-review checks passed:
+  - Full `internal/daemon` package with race detector:
+    `scripts/test-focused.sh --area go --go-package ./internal/daemon`
+    (1017.0s).
+  - `internal/cli` focused Go tests (52.9s).
+  - Contracts generation and validation clean; 146 schemas and fixtures valid.
+  - Web check, typecheck and full unit suite (331 files, 2897 tests).
+  - Browser specs touching workers, archive and processes: `worker-chain`,
+    `worker-panel`, `worker-view`, `spinoffs`, `process-tray`,
+    `archive-workers`, `archive-processes`, `helper-archive`,
+    `named-workers`, `worker-badges` (38 tests).
 - Screenshots are under
   `~/.local/state/oh-conductor/shots/worker-chain-one-row/` (closed and opened
   row, fi/en, 1440/390), refreshed after moving earlier messages before the
@@ -89,3 +111,6 @@ maintainer, so there is no default-off switch.
 - **Bound at three workers.** A chain longer than three is rare; a plain bound
   avoids concurrent `run show` machinery and keeps the read inside its
   deadline and row limit.
+- **Links need both runs' agreement.** Rejecting half-written or refused
+  predecessor claims keeps a refused create attempt from becoming the chain's
+  active worker.

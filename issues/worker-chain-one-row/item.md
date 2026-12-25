@@ -2,7 +2,7 @@
 created: 2026-12-25
 updated: 2026-12-25
 type: feature
-status: in-progress
+status: testing
 priority: normal
 preparation: ready
 lane: worker-handoff
@@ -15,8 +15,8 @@ Taskfleet's next release can hand a worker's unfinished job to a successor (`run
 
 Agreed with the maintainer on 24 December: a handed-over worker is not a failure, and the chain is one row.
 
-- [ ] One row per chain: the job's name and which worker is on it ("2. workeri"). Opened, it lists each worker and the message it left.
-- [ ] A handed-over worker without a successor says that its work waits for one. It never reads as failed, done or unmerged.
-- [ ] The row's state, waits and open question are those of the worker that is active now.
-- [ ] A handoff of the conversation moves a handed-over worker that has no successor, together with the running ones, and names it to the new agent. Archiving treats it as unfinished work.
-- [ ] An older Taskfleet without these fields shows as today.
+- [x] One row per chain: the job's name and which worker is on it ("2. workeri"). Opened, it lists each worker and the message it left.
+- [x] A handed-over worker without a successor says that its work waits for one. It never reads as failed, done or unmerged.
+- [x] The row's state, waits and open question are those of the worker that is active now.
+- [x] A handoff of the conversation moves a handed-over worker that has no successor, together with the running ones, and names it to the new agent. Archiving treats it as unfinished work.
+- [x] An older Taskfleet without these fields shows as today.
