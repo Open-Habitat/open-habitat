@@ -573,22 +573,12 @@ for (const width of [1440, 390]) {
       await input(page).fill("fixture taskfleet wait");
       await page.getByTestId("send").click();
       await expect(page.getByText("Fixture progress reply")).toBeVisible();
-      await page.getByTestId("background-processes").click();
-      await page
-        .getByTestId("process-open")
-        .and(page.locator('[data-process-id="proc_a11a"]'))
-        .click();
-      await page
-        .getByTestId("process-dialog")
-        .getByTestId(/^(stop-process|process-stop)$/)
-        .filter({ visible: true })
-        .click();
-      await page.getByTestId("process-close").click();
-      await expect(page.getByTestId("process-dialog")).toHaveCount(0);
-      // Closing the process window returns to its floating background panel.
+      // A Taskfleet wait belongs to its worker row, not the process pill.
+      await page.getByTestId("background-spinoffs").click();
+      await page.getByTestId("stop-wait").click();
+      await expect(page.getByText("Fixture wake reply")).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(page.getByTestId("ended-runs")).toHaveCount(0);
-      await expect(page.getByText("Fixture wake reply")).toBeVisible();
     }
     await send(page, "fixture jatkumo");
     const list = async (id: string) => {
