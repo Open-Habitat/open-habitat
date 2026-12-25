@@ -231,42 +231,94 @@ func runsMovedLineID() string {
 	return hex.EncodeToString(raw[:])
 }
 
-func waitOperandOwner(op string, preRuns []nativeSpinoff, ownerAfter map[string]string, oldBare string) (string, bool) {
+func resolveWaitOperandID(op string, preRuns []nativeSpinoff, oldBare string) (string, bool) {
 	if taskfleetIDPattern.MatchString(op) {
-		owner, ok := ownerAfter[op]
-		return owner, ok
+		return op, true
 	}
 	ids := resolveWaitOperands([]string{op}, preRuns, oldBare)
 	if len(ids) != 1 {
 		return "", false
 	}
-	owner, ok := ownerAfter[ids[0]]
-	return owner, ok
+	return ids[0], true
 }
 
-// waitOperandsAllMoved says all named runs of an automatic wait are known and
-// no longer belong to oldBare; stays is true when at least one still does.
-func waitOperandsAllMoved(command string, preRuns []nativeSpinoff, ownerAfter map[string]string, oldBare string) (allMoved, stays, known bool) {
+// oldWaitOwnership is the evidence that a run left oldBare: before and after
+// ownership, whether a takeover record moved it from oldBare, whether oldBare
+// created it, and which runs this takeover took from oldBare.
+type oldWaitOwnership struct {
+	ownerBefore map[string]string
+	ownerAfter  map[string]string
+	previous    map[string]string
+	creator     map[string]string
+	touched     map[string]bool
+}
+
+func ownerSessionMap(runs []nativeSpinoff) map[string]string {
+	out := make(map[string]string, len(runs))
+	for _, r := range runs {
+		out[r.ID] = r.ownerSession()
+	}
+	return out
+}
+
+func runsWithOwners(preRuns []nativeSpinoff, owners runOwners) []nativeSpinoff {
+	out := make([]nativeSpinoff, len(preRuns))
+	copy(out, preRuns)
+	for i := range out {
+		out[i].adoptedBy = ""
+		if o, ok := owners.Runs[out[i].ID]; ok {
+			out[i].adoptedBy = strings.TrimPrefix(o.Conversation, "pi:")
+		}
+	}
+	return out
+}
+
+func (e oldWaitOwnership) known(id string) bool {
+	_, ok := e.ownerAfter[id]
+	return ok
+}
+
+func (e oldWaitOwnership) leftOld(id, oldBare string) bool {
+	after, ok := e.ownerAfter[id]
+	if !ok || after == oldBare {
+		return false
+	}
+	if e.ownerBefore[id] == oldBare {
+		return true
+	}
+	if e.previous[id] == oldBare {
+		return true
+	}
+	return e.creator[id] == oldBare
+}
+
+// waitOperandsMoved decides an automatic wait: all named runs are known and
+// left oldBare, and at least one came from this takeover. A run that never
+// belonged to oldBare keeps the wait alive, like one that stayed.
+func waitOperandsMoved(command string, preRuns []nativeSpinoff, e oldWaitOwnership, oldBare string) (allLeft, stays, known, touched bool) {
 	ops := taskfleetWaitOperands(command)
 	if len(ops) == 0 {
-		return false, false, false
+		return false, false, false, false
 	}
-	known, allMoved = true, true
+	known, allLeft = true, true
 	for _, op := range ops {
-		owner, ok := waitOperandOwner(op, preRuns, ownerAfter, oldBare)
-		if !ok {
+		id, ok := resolveWaitOperandID(op, preRuns, oldBare)
+		if !ok || !e.known(id) {
 			known = false
 			continue
 		}
-		if owner == oldBare {
+		if !e.leftOld(id, oldBare) {
 			stays = true
-			allMoved = false
+			allLeft = false
+		}
+		if e.touched[id] {
+			touched = true
 		}
 	}
-	return allMoved && known && !stays, stays, known
+	return allLeft && known && !stays, stays, known, touched
 }
 
-func movedBranchWaits(path string, uid int, preRuns []nativeSpinoff, ownerAfter map[string]string, oldBare string) []runsMovedStopped {
+func movedBranchWaits(path string, uid int, preRuns []nativeSpinoff, e oldWaitOwnership, oldBare string) []runsMovedStopped {
 	if path == "" {
 		return nil
 	}
@@ -276,8 +328,8 @@ func movedBranchWaits(path string, uid int, preRuns []nativeSpinoff, ownerAfter 
 	}
 	var stops []runsMovedStopped
 	for _, p := range scan.open {
-		allMoved, stays, known := waitOperandsAllMoved(p.Command, preRuns, ownerAfter, oldBare)
-		if known && allMoved && !stays {
+		allLeft, stays, known, touched := waitOperandsMoved(p.Command, preRuns, e, oldBare)
+		if known && allLeft && !stays && touched {
 			stops = append(stops, runsMovedStopped{ID: p.ID, StartTime: p.Start})
 		}
 	}
@@ -345,124 +397,214 @@ func (c *ConversationController) runsMovedDestinationTitle(id string) string {
 type oldWaitCleanup struct {
 	ConversationID string `json:"conversation_id"`
 	Outcome        string `json:"outcome"`
+	LineWritten    bool   `json:"line_written"`
+}
+
+const takeoverCleanupBudget = 6 * time.Second
+
+func runsMovedChunks(runs []runsMovedRun) [][]runsMovedRun {
+	var chunks [][]runsMovedRun
+	for len(runs) > 0 {
+		n := min(20, len(runs))
+		chunks = append(chunks, runs[:n])
+		runs = runs[n:]
+	}
+	return chunks
+}
+
+func cleanupContext(deadline time.Time, limit time.Duration) (context.Context, context.CancelFunc) {
+	at := time.Now().Add(limit)
+	if deadline.Before(at) {
+		at = deadline
+	}
+	return context.WithDeadline(context.Background(), at)
+}
+
+// writeRunsMovedLines leaves the line in chunks of at most 20 runs (a
+// continuation chain can carry more than the command named), using the live
+// companion or a native append when no Pi holds the conversation.
+func (c *ConversationController) writeRunsMovedLines(deadline time.Time, rpc *piRPC, generation, oldBare, destAgent, destTitle string, runs []runsMovedRun, stopped []runsMovedStopped) bool {
+	chunks := runsMovedChunks(runs)
+	if len(chunks) == 0 {
+		return false
+	}
+	allWritten := true
+	for i, chunk := range chunks {
+		lineID := runsMovedLineID()
+		if lineID == "" {
+			allWritten = false
+			continue
+		}
+		var stops []runsMovedStopped
+		if i == 0 {
+			stops = stopped
+		}
+		wrote := false
+		if rpc != nil {
+			ctx, cancel := cleanupContext(deadline, 2*time.Second)
+			var reply struct {
+				Written bool `json:"written"`
+			}
+			err := rpc.processRequest(ctx, map[string]any{
+				"op": "runs_moved", "session_id": oldBare, "generation": generation,
+				"id": lineID, "to": destAgent, "to_title": destTitle, "runs": chunk, "stopped_processes": stops,
+			}, &reply)
+			cancel()
+			wrote = err == nil && reply.Written
+		}
+		if !wrote {
+			c.mu.Lock()
+			s := c.sessions[oldBare]
+			live := s != nil && !s.dead && liveChild(s)
+			c.mu.Unlock()
+			if !live {
+				wrote = c.appendRunsMovedLine(oldBare, lineID, destAgent, chunk, destTitle, stops)
+			}
+		}
+		if !wrote {
+			allWritten = false
+		}
+	}
+	return allWritten
 }
 
 // cleanupOldWaits stops the old conversations' automatic waits whose runs all
 // moved, and leaves each old conversation a line naming the runs and where
 // they went. A failure here never undoes the takeover; it is reported in the
 // reply's old_waits.
-func (c *ConversationController) cleanupOldWaits(preRuns []nativeSpinoff, destAgent string, results []runTakeover) []oldWaitCleanup {
-	ownerAfter := map[string]string{}
-	for _, r := range preRuns {
-		ownerAfter[r.ID] = r.ownerSession()
-	}
+func (c *ConversationController) cleanupOldWaits(preRuns []nativeSpinoff, preOwners map[string]runOwnerRecord, destAgent string, results []runTakeover) []oldWaitCleanup {
 	destBare := strings.TrimPrefix(destAgent, "pi:")
+	ownerBefore := ownerSessionMap(preRuns)
+	previous := make(map[string]string, len(preOwners))
+	for id, rec := range preOwners {
+		previous[id] = strings.TrimPrefix(rec.Previous, "pi:")
+	}
+	creator := make(map[string]string, len(preRuns))
+	for _, r := range preRuns {
+		creator[r.ID] = creatorSession(r)
+	}
 	movedByOld := map[string][]runsMovedRun{}
+	touchedByOld := map[string]map[string]bool{}
 	order := []string{}
 	for _, row := range results {
 		if row.Outcome != "taken_over" {
 			continue
 		}
-		ownerAfter[row.RunID] = destBare
 		old := strings.TrimPrefix(row.Previous, "pi:")
 		if old == "" || row.Previous == "" {
 			continue
 		}
 		if _, seen := movedByOld[old]; !seen {
 			order = append(order, old)
+			touchedByOld[old] = map[string]bool{}
 		}
 		movedByOld[old] = append(movedByOld[old], runsMovedRun{RunID: row.RunID, Title: cleanLineTitle(row.Title)})
+		touchedByOld[old][row.RunID] = true
 	}
 	if len(order) == 0 {
 		return nil
 	}
 	destTitle := c.runsMovedDestinationTitle(destBare)
+	deadline := time.Now().Add(takeoverCleanupBudget)
 	cleanups := make([]oldWaitCleanup, 0, len(order))
 	for _, old := range order {
 		oldBare := old
 		oldAgent := "pi:" + oldBare
 		runs := movedByOld[old]
-		lineID := runsMovedLineID()
+		if !time.Now().Before(deadline) {
+			cleanups = append(cleanups, oldWaitCleanup{ConversationID: oldAgent, Outcome: "unknown"})
+			continue
+		}
 		outcome := "none"
 		stopped := []runsMovedStopped{}
+		ownersNow, ownerErr := readRunOwners(c.home)
+		evidence := oldWaitOwnership{
+			ownerBefore: ownerBefore,
+			ownerAfter:  ownerBefore,
+			previous:    previous,
+			creator:     creator,
+			touched:     touchedByOld[old],
+		}
+		if ownerErr == nil {
+			evidence.ownerAfter = ownerSessionMap(runsWithOwners(preRuns, ownersNow))
+		} else {
+			outcome = "unknown"
+		}
 		rpc, generation := c.liveQuestionSession(oldBare)
 		if rpc != nil {
-			listCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			records, ok := rpc.archiveProcesses(listCtx)
-			cancel()
-			if !ok {
-				outcome = "unknown"
-			} else {
-				var targets []archiveProcessStop
-				unknown, failed := false, false
-				for _, p := range records {
-					if !archiveProcessLive(p.Status) || !p.taskfleetWait {
-						continue
-					}
-					allMoved, stays, known := waitOperandsAllMoved(p.rawCommand, preRuns, ownerAfter, oldBare)
-					if !known {
-						unknown = true
-						continue
-					}
-					if stays || !allMoved {
-						continue
-					}
-					targets = append(targets, archiveProcessStop{ID: p.ID, Token: p.Token})
-				}
-				if len(targets) > 0 {
-					stopCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-					reply, err := rpc.archiveStopWaits(stopCtx, targets)
-					cancel()
-					if err != nil || reply.Result == "refused" {
-						failed = true
-					} else {
-						for _, p := range reply.Stopped {
-							stopped = append(stopped, runsMovedStopped{ID: p.ID, StartTime: p.StartTime})
+			if ownerErr == nil {
+				listCtx, cancel := cleanupContext(deadline, 2*time.Second)
+				records, ok := rpc.archiveProcesses(listCtx)
+				cancel()
+				if !ok {
+					outcome = "unknown"
+				} else {
+					var targets []archiveProcessStop
+					unknown, failed := false, false
+					for _, p := range records {
+						if !archiveProcessLive(p.Status) {
+							continue
 						}
-						switch reply.Result {
-						case "failed":
-							failed = true
-						case "stopped":
-							if len(stopped) > 0 {
-								outcome = "stopped"
+						if p.taskfleetWait {
+							allLeft, stays, known, touched := waitOperandsMoved(p.rawCommand, preRuns, evidence, oldBare)
+							if !known {
+								unknown = true
+								continue
+							}
+							if stays || !allLeft || !touched {
+								continue
+							}
+							targets = append(targets, archiveProcessStop{ID: p.ID, Token: p.Token})
+							continue
+						}
+						// A shell-expanded wait is not killed: the shell may do
+						// more after it. Naming a moved run still has to be said.
+						for _, id := range p.RunIDs {
+							if !evidence.known(id) || evidence.touched[id] || evidence.leftOld(id, oldBare) {
+								unknown = true
 							}
 						}
 					}
-				}
-				switch {
-				case failed:
-					outcome = "failed"
-				case unknown:
-					outcome = "unknown"
-				}
-			}
-			// Leave the line through the live companion, which records it for
-			// the agent's next turn without starting one.
-			tellCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			var reply struct {
-				Written bool `json:"written"`
-			}
-			err := rpc.processRequest(tellCtx, map[string]any{
-				"op": "runs_moved", "session_id": oldBare, "generation": generation,
-				"id": lineID, "to": destAgent, "to_title": destTitle, "runs": runs, "stopped_processes": stopped,
-			}, &reply)
-			cancel()
-			if err != nil || !reply.Written {
-				// The companion went away between the list and the line; write
-				// natively only if no live child holds the conversation now.
-				c.mu.Lock()
-				s := c.sessions[oldBare]
-				live := s != nil && !s.dead && liveChild(s)
-				c.mu.Unlock()
-				if !live {
-					c.appendRunsMovedLine(oldBare, lineID, destAgent, runs, destTitle, stopped)
+					if len(targets) > 0 {
+						stopCtx, cancel := cleanupContext(deadline, 3*time.Second)
+						reply, err := rpc.archiveStopWaits(stopCtx, targets)
+						cancel()
+						if err != nil || reply.Result == "refused" {
+							failed = true
+						} else {
+							for _, p := range reply.Stopped {
+								stopped = append(stopped, runsMovedStopped{ID: p.ID, StartTime: p.StartTime})
+							}
+							switch reply.Result {
+							case "failed":
+								failed = true
+							case "stopped":
+								if len(stopped) > 0 {
+									outcome = "stopped"
+								}
+							}
+						}
+					}
+					switch {
+					case failed:
+						outcome = "failed"
+					case unknown:
+						outcome = "unknown"
+					}
 				}
 			}
-		} else {
-			branchStops := movedBranchWaits(c.nativePathForRunOwner(oldBare), c.cfg.UID, preRuns, ownerAfter, oldBare)
-			c.appendRunsMovedLine(oldBare, lineID, destAgent, runs, destTitle, branchStops)
+		} else if ownerErr == nil {
+			branchStops := movedBranchWaits(c.nativePathForRunOwner(oldBare), c.cfg.UID, preRuns, evidence, oldBare)
+			stopped = append(stopped, branchStops...)
 		}
-		cleanups = append(cleanups, oldWaitCleanup{ConversationID: oldAgent, Outcome: outcome})
+		// Leave the line through the live companion, which records it for the
+		// agent's next turn without starting one, or natively when no live Pi
+		// holds the conversation.
+		lineWritten := c.writeRunsMovedLines(deadline, rpc, generation, oldBare, destAgent, destTitle, runs, stopped)
+		if !lineWritten && outcome == "none" {
+			outcome = "unknown"
+		}
+		cleanups = append(cleanups, oldWaitCleanup{ConversationID: oldAgent, Outcome: outcome, LineWritten: lineWritten})
 	}
 	return cleanups
 }

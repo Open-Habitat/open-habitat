@@ -245,9 +245,10 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 		// kept only for a content read, which serves the image itself.
 		record, slim := slimNativeLine(line)
 		var e struct {
-			ID      string `json:"id"`
-			Type    string `json:"type"`
-			Display bool   `json:"display"`
+			ID         string `json:"id"`
+			Type       string `json:"type"`
+			CustomType string `json:"customType"`
+			Display    bool   `json:"display"`
 			// Present, even as null, it makes a tree entry: a leaf at the
 			// root (Palaa tähän before the first message) is a chain of one.
 			ParentID json.RawMessage `json:"parentId"`
@@ -332,7 +333,7 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 					role, display = msg.Role, msg.Display
 				}
 			}
-			if at := nativeTimestamp(full.Timestamp); at != "" && conversationActivity(e.Type, role, display) {
+			if at := nativeTimestamp(full.Timestamp); at != "" && conversationActivity(e.Type, role, e.CustomType, display) {
 				entry = historyEntry{Kind: "activity", Key: e.ID, Timestamp: at}
 			}
 		} else if result.boundaryFound && (contentKey == "" || e.ID == contentKey) {

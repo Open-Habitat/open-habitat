@@ -92,6 +92,10 @@ if os.path.exists(os.path.join(home,"background")):
         elif os.path.exists(os.path.join(home,"background-wait")):
             command="taskfleet run wait 01m53wnktnxb4w2xgdd79a66de --output json"
         records=[dict(id="proc_1a2b",name="kääntäjä",command=command,cwd=cwd,status="running",startTime=1)]
+        if os.path.exists(os.path.join(home,"background-wait-run-ids")):
+            ids=open(os.path.join(home,"background-wait-run-ids")).read().split()
+            for p in records:
+                p["run_ids"]=ids; p["run_ids_known"]=True
         if os.path.exists(os.path.join(home,"background-extra")):
             records.append(dict(id="proc_2b3c",name="testit",command="npm test",cwd=cwd,status="running",startTime=2))
         return [p for p in records if p["id"] not in proc_state["stopped_waits"]]

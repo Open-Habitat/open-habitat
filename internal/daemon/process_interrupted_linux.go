@@ -148,8 +148,13 @@ func scanBranchFileWithRunEvidence(path string, uid int, runEvidence bool) (bran
 }
 
 // Native bookkeeping stays in the ancestry without speaking for the turn.
-// Match the companion's branchFacts and the reverse activity reader.
-func conversationActivity(typ, role string, display bool) bool {
+// Match the companion's branchFacts and the reverse activity reader. The
+// moved-runs line is bookkeeping: it must not hide a kept worker's result
+// from the rest card or catch-up.
+func conversationActivity(typ, role, customType string, display bool) bool {
+	if typ == "custom_message" && customType == runsMovedMessageType {
+		return false
+	}
 	return typ == "message" && role != "" && role != "system" && (role != "custom" || display) ||
 		typ == "custom_message" && display
 }
@@ -270,13 +275,17 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		if e.Type == "custom_message" && e.CustomType == participantMessageType {
 			f.message, f.open, f.person = true, true, true
 		}
+		customType, details := e.CustomType, e.Details
+		if e.Type == "message" && e.Message != nil {
+			customType, details = e.Message.CustomType, e.Message.Details
+		}
 		if t, err := time.Parse(time.RFC3339Nano, e.Timestamp); err == nil {
 			f.at = t.UnixMilli()
 			role, display := "", e.Display
 			if e.Type == "message" && e.Message != nil {
 				role, display = e.Message.Role, e.Message.Display
 			}
-			if conversationActivity(e.Type, role, display) {
+			if conversationActivity(e.Type, role, customType, display) {
 				f.activityAt = t
 			}
 		}
@@ -285,9 +294,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		}
 		parents[e.ID] = f.parent
 		leaf = e.ID
-		customType, details := e.CustomType, e.Details
 		if e.Type == "message" && e.Message != nil {
-			customType, details = e.Message.CustomType, e.Message.Details
 			// Only the turn's own messages decide; the person's `!command`
 			// and Habitat's custom messages are not the agent's answer.
 			switch e.Message.Role {

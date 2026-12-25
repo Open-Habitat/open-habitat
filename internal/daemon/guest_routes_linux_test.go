@@ -339,6 +339,14 @@ func TestGuestFrameAllowlist(t *testing.T) {
 	if !guestHidden(historyEntry{Kind: "unknown", ScheduleChange: &scheduleChangeFact{Action: "created"}}) {
 		t.Fatal("guest page retained the schedule-only entry")
 	}
+	if !guestHidden(historyEntry{Kind: "unknown", RunsMoved: &runsMovedFact{To: "pi:" + memberConv}}) {
+		t.Fatal("guest page retained the owner's moved runs line")
+	}
+	runsMovedRaw := json.RawMessage(`{"type":"custom_message","id":"m1","customType":"oh-runs-moved","display":true,"content":"[Open Habitat] moved","details":{"schema_version":1,"id":"m1","to":"pi:` + memberConv + `","runs":[{"run_id":"01m53wnktnxb4w2xgdd79a66de","title":"Worker"}]}}`)
+	if _, ok := nativeBlockChunk(runsMovedRaw, 0, 0, 100); ok {
+		t.Fatal("guest block read exposed the owner's moved runs message")
+	}
+	j.appendEvent("history.entry", agent, map[string]any{"entry_key": "moved-line", "entry_kind": "unknown", "runs_moved": map[string]any{"to": "pi:" + memberConv, "runs": []any{map[string]any{"run_id": "01m53wnktnxb4w2xgdd79a66de"}}}})
 	j.appendEvent("process.changed", agent, map[string]any{"owner_generation": "g"})
 	j.appendEvent("bash.output", agent, map[string]any{"text": "owner shell"})
 	j.appendEvent("some.future.kind", agent, map[string]any{"secret": "s"})

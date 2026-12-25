@@ -688,7 +688,7 @@ func guestFrame(agent string, b []byte) []byte {
 		if hidden, _ := payload["exclude_from_context"].(bool); hidden {
 			return nil
 		}
-		if payload["schedule_change"] != nil {
+		if payload["schedule_change"] != nil || payload["runs_moved"] != nil {
 			return nil
 		}
 		// Usage warnings were owner-only live extension notifications; the

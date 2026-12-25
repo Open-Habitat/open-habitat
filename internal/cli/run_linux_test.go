@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/open-habitat/open-habitat/internal/daemon"
 )
 
 // The takeover command refuses before reaching the socket anything the
@@ -42,6 +45,9 @@ func TestRunUpdateArgumentsRefuseBeforeSocket(t *testing.T) {
 	// A valid request outside a daemon launch is no current context.
 	if _, err := agentRunCommand([]string{"update", "--current", "--run", id}); err == nil || err.(*cliError).code != "current_context_unavailable" {
 		t.Fatalf("outside launch: %v", err)
+	}
+	if budget := agentRequestTimeout(daemon.AgentRunsPath); budget < 20*time.Second {
+		t.Fatalf("run takeover timeout %v does not cover listing and cleanup", budget)
 	}
 }
 

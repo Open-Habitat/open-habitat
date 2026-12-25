@@ -766,7 +766,7 @@ func historyHandlerWithBudget(cfg transport.Config, trusted func(*http.Request) 
 // of the agent's context and so out of the conversation, and schedule-only
 // lines about the owner's private schedules.
 func guestHidden(e historyEntry) bool {
-	return e.ExcludeFromContext || e.ScheduleChange != nil || e.ProviderLimit != nil && e.ProviderLimit.Warning != nil
+	return e.ExcludeFromContext || e.ScheduleChange != nil || e.RunsMoved != nil || e.ProviderLimit != nil && e.ProviderLimit.Warning != nil
 }
 
 // historyHandlerFor serves the history page and block reads. guest serves a

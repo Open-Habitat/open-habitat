@@ -226,7 +226,8 @@ export function branchFacts(branch) {
     if (silentMarks.has(entry?.id)) turnCut = restartCut = restartStop = false;
     // Same cutoff as the daemon's rest card; ledger writes keep the native
     // ancestry but don't make old work seen or hide a later worker report.
-    if (!silentOutput.has(entry?.id) && ((entry?.type === 'message' && m?.role && m.role !== 'system' && (m.role !== 'custom' || m.display === true)) ||
+    if (!silentOutput.has(entry?.id) && custom?.customType !== runsMovedType &&
+        ((entry?.type === 'message' && m?.role && m.role !== 'system' && (m.role !== 'custom' || m.display === true)) ||
         (entry?.type === 'custom_message' && entry.display === true))) {
       activityAt = Date.parse(entry.timestamp ?? '') || activityAt;
     }
@@ -2268,8 +2269,11 @@ export default function (pi) {
       };
       if (inBranch()) return { written: true, reason: 'already_written' };
       // No turn is started: idle Pi stores it for the next turn, a streaming
-      // one appends it after the current turn ends.
+      // one appends it after the current turn ends. An idle write is checked
+      // in the branch, as the other line writers do.
+      const idle = context.isIdle?.() !== false;
       pi.sendMessage(runsMovedMessage(q), { triggerTurn: false });
+      if (idle && !inBranch()) return { written: false, reason: 'native_write_failed' };
       return { written: true };
     }
     if (q.op === 'handoff_process_stopped') {

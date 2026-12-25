@@ -379,6 +379,10 @@ func (c *ConversationController) takeOverRuns(ctx context.Context, q agentConver
 		reply["applied"] = true
 		return reply, 0, ""
 	}
+	preOwners := make(map[string]runOwnerRecord, len(owners.Runs))
+	for id, rec := range owners.Runs {
+		preOwners[id] = rec
+	}
 	// Order the write against handoff admission and archive as well as
 	// other takeovers. The source must not gain a worker after its final
 	// inventory check or before its archived launch stops.
@@ -420,7 +424,7 @@ func (c *ConversationController) takeOverRuns(ctx context.Context, q agentConver
 	// The runs now belong to the taking conversation. Stop the old
 	// conversations' waits whose runs all moved and leave their lines; a
 	// failure here is reported but never undoes the takeover.
-	if cleanups := c.cleanupOldWaits(preRuns, q.id, results); len(cleanups) > 0 {
+	if cleanups := c.cleanupOldWaits(preRuns, preOwners, q.id, results); len(cleanups) > 0 {
 		reply["old_waits"] = cleanups
 	}
 	if c.journal != nil {

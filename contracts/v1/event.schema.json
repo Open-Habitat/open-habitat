@@ -233,6 +233,9 @@
               "conversation_line": {
                 "$ref": "history.schema.json#/$defs/conversationLine"
               },
+              "runs_moved": {
+                "$ref": "history.schema.json#/$defs/runsMoved"
+              },
               "blocks": {
                 "type": "array",
                 "maxItems": 128,

@@ -48,6 +48,73 @@ func TestRunsMovedHistoryAndBranchClearing(t *testing.T) {
 	if len(scan.open) != 1 || scan.open[0].ID != "proc_aaaa" {
 		t.Fatalf("mixed wait cleared: %+v", scan.open)
 	}
+	// The line is bookkeeping, not conversation activity.
+	user := `{"type":"message","id":"u1","parentId":null,"timestamp":"2026-12-25T09:00:00Z","message":{"role":"user","content":"hi"}}` + "\n"
+	scan = scanBranch([]byte(header + user + line))
+	if scan.activityAt.Format(time.RFC3339) != "2026-12-25T09:00:00Z" {
+		t.Fatalf("moved line advanced activity to %s", scan.activityAt.Format(time.RFC3339))
+	}
+}
+
+func TestWaitDecisionRequiresRunToHaveLeftOld(t *testing.T) {
+	const old = "11111111-1111-4111-8111-111111111111"
+	const dest = "22222222-2222-4222-8222-222222222222"
+	const other = "33333333-3333-4333-8333-333333333333"
+	const a = "01m521vczarx5bkx086n64t1t2"    // taken from old in this takeover
+	const b = "01m53wnktnxb4w2xgdd79a66de"    // stays in old
+	const c = "01m53wnktnxb4w2xgdd79a66df"    // another conversation's run
+	const u = "01m53wnktnxb4w2xgdd79a66dg"    // unowned run
+	const prev = "01m53wnktnxb4w2xgdd79a66dh" // moved from old earlier
+	creator := func(id string, who *string) nativeSpinoff {
+		r := nativeSpinoff{ID: id, Kind: "spinoff", Status: "running", SourceRepo: "/w", AgentOwner: "taskfleet"}
+		if who != nil {
+			r.Creator = &struct {
+				Harness   string `json:"harness"`
+				SessionID string `json:"session_id"`
+			}{"pi", *who}
+		}
+		return r
+	}
+	oldS, otherS := old, other
+	preRuns := []nativeSpinoff{creator(a, &oldS), creator(b, &oldS), creator(c, &otherS), creator(u, nil), creator(prev, &otherS)}
+	e := oldWaitOwnership{
+		ownerBefore: map[string]string{a: old, b: old, c: other, u: "", prev: other},
+		ownerAfter:  map[string]string{a: dest, b: old, c: other, u: "", prev: other},
+		previous:    map[string]string{prev: old},
+		creator:     map[string]string{a: old, b: old, c: other, u: "", prev: other},
+		touched:     map[string]bool{a: true},
+	}
+	for _, tc := range []struct {
+		name    string
+		command string
+		stop    bool
+	}{
+		{"moved run", "taskfleet run wait " + a, true},
+		{"mixed moved and kept", "taskfleet run wait " + a + " " + b, false},
+		{"foreign run", "taskfleet run wait " + c, false},
+		{"unowned run", "taskfleet run wait " + u, false},
+		{"moved and foreign", "taskfleet run wait " + a + " " + c, false},
+		{"previously moved plus this takeover", "taskfleet run wait " + prev + " " + a, true},
+		{"previously moved alone", "taskfleet run wait " + prev, false},
+		{"unknown run", "taskfleet run wait " + "01m53wnktnxb4w2xgdd79a66dj", false},
+	} {
+		allLeft, stays, known, touched := waitOperandsMoved(tc.command, preRuns, e, old)
+		got := known && allLeft && !stays && touched
+		if got != tc.stop {
+			t.Errorf("%s: stop=%v (allLeft=%v stays=%v known=%v touched=%v), want %v", tc.name, got, allLeft, stays, known, touched, tc.stop)
+		}
+	}
+}
+
+func TestRunsMovedChunksAtTwenty(t *testing.T) {
+	runs := make([]runsMovedRun, 21)
+	for i := range runs {
+		runs[i] = runsMovedRun{RunID: "01m53wnktnxb4w2xgdd79a66d" + string(rune('a'+i%26))}
+	}
+	chunks := runsMovedChunks(runs)
+	if len(chunks) != 2 || len(chunks[0]) != 20 || len(chunks[1]) != 1 || chunks[1][0].RunID != runs[20].RunID {
+		t.Fatalf("chunks: %d %+v", len(chunks), chunks)
+	}
 }
 
 func heldTakeOver(t *testing.T, c *ConversationController, dest string, ids ...string) (map[string]any, []oldWaitCleanup) {
@@ -181,7 +248,7 @@ func TestTakeoverStopsMovedWaitLeavesLineAndDoesNotWakeOld(t *testing.T) {
 
 	promptsBefore := len(h.prompts())
 	_, cleanups := heldTakeOver(t, c, dest, moved)
-	if len(cleanups) != 1 || cleanups[0].ConversationID != "pi:"+old || cleanups[0].Outcome != "stopped" {
+	if len(cleanups) != 1 || cleanups[0].ConversationID != "pi:"+old || cleanups[0].Outcome != "stopped" || !cleanups[0].LineWritten {
 		t.Fatalf("old_waits: %+v", cleanups)
 	}
 	rpc, _ := c.liveQuestionSession(old)
@@ -236,7 +303,7 @@ func TestTakeoverLeavesMixedWaitAndItStillWakesOld(t *testing.T) {
 	h.quiescent(c, dest)
 
 	_, cleanups := heldTakeOver(t, c, dest, moved)
-	if len(cleanups) != 1 || cleanups[0].Outcome != "none" {
+	if len(cleanups) != 1 || cleanups[0].Outcome != "none" || !cleanups[0].LineWritten {
 		t.Fatalf("old_waits: %+v", cleanups)
 	}
 	rpc, _ := c.liveQuestionSession(old)
@@ -285,7 +352,7 @@ func TestTakeoverReportsWaitStopFailureAndStillApplies(t *testing.T) {
 	h.quiescent(c, dest)
 
 	_, cleanups := heldTakeOver(t, c, dest, moved)
-	if len(cleanups) != 1 || cleanups[0].ConversationID != "pi:"+old || cleanups[0].Outcome != "failed" {
+	if len(cleanups) != 1 || cleanups[0].ConversationID != "pi:"+old || cleanups[0].Outcome != "failed" || !cleanups[0].LineWritten {
 		t.Fatalf("old_waits: %+v", cleanups)
 	}
 	if got, _ := ownerOfRun(t, c, moved); got != dest {
@@ -338,6 +405,9 @@ func TestTakeoverReportsUnknownWaitRunsAndUnreadableWaits(t *testing.T) {
 		{"wait inventory unreadable", "taskfleet run wait " + moved + " --output json", func(h *heldHarness, old string) {
 			h.setFile("background-state", "unknown")
 		}},
+		{"shell-expanded wait naming moved run", `taskfleet run wait "$ID" --output json`, func(h *heldHarness, old string) {
+			h.setFile("background-wait-run-ids", moved)
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHeldHarness(t)
@@ -357,7 +427,7 @@ func TestTakeoverReportsUnknownWaitRunsAndUnreadableWaits(t *testing.T) {
 				tc.setup(h, old)
 			}
 			_, cleanups := heldTakeOver(t, c, dest, moved)
-			if len(cleanups) != 1 || cleanups[0].ConversationID != "pi:"+old || cleanups[0].Outcome != "unknown" {
+			if len(cleanups) != 1 || cleanups[0].ConversationID != "pi:"+old || cleanups[0].Outcome != "unknown" || !cleanups[0].LineWritten {
 				t.Fatalf("old_waits: %+v", cleanups)
 			}
 			if got, _ := ownerOfRun(t, c, moved); got != dest {
@@ -365,6 +435,40 @@ func TestTakeoverReportsUnknownWaitRunsAndUnreadableWaits(t *testing.T) {
 			}
 			requireRunsMovedLine(t, c, old, moved, dest)
 		})
+	}
+}
+
+func TestTakeoverReportsLineWriteFailure(t *testing.T) {
+	h := newHeldHarness(t)
+	const moved = "01m53wnktnxb4w2xgdd79a66de"
+	h.setFile("background", "1")
+	h.setFile("background-state", "finished")
+	c, stop := h.daemon()
+	defer stop()
+	old := h.create(c)
+	h.converse(c, old, "Alku", activityCommand(1))
+	h.quiescent(c, old)
+	if w := h.post(func(w http.ResponseWriter, r *http.Request) { c.stop(w, r, old) }, ""); w.Code != 200 {
+		t.Fatalf("stop old: %d %s", w.Code, w.Body.String())
+	}
+	h.eventually("old Pi stopped", func() bool { return h.stopped(c, old) })
+	path := c.nativePathForQuestion(old)
+	if path == "" {
+		t.Fatal("old history missing")
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	h.taskfleet(old, map[string]string{moved: "running"})
+	dest := h.create(c)
+	h.converse(c, dest, "Jatka", activityCommand(2))
+	h.quiescent(c, dest)
+	_, cleanups := heldTakeOver(t, c, dest, moved)
+	if len(cleanups) != 1 || cleanups[0].ConversationID != "pi:"+old || cleanups[0].Outcome != "unknown" || cleanups[0].LineWritten {
+		t.Fatalf("old_waits: %+v", cleanups)
+	}
+	if got, _ := ownerOfRun(t, c, moved); got != dest {
+		t.Fatalf("takeover did not apply: %q", got)
 	}
 }
 
@@ -387,7 +491,7 @@ func TestTakeoverWritesLineNativelyWhenOldPiIsStopped(t *testing.T) {
 	h.converse(c, dest, "Jatka", activityCommand(2))
 	h.quiescent(c, dest)
 	_, cleanups := heldTakeOver(t, c, dest, moved)
-	if len(cleanups) != 1 || cleanups[0].Outcome != "none" {
+	if len(cleanups) != 1 || cleanups[0].Outcome != "none" || !cleanups[0].LineWritten {
 		t.Fatalf("old_waits: %+v", cleanups)
 	}
 	requireRunsMovedLine(t, c, old, moved, dest)

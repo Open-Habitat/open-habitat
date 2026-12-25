@@ -291,6 +291,9 @@ func agentRequestTimeout(path string) time.Duration {
 	if path == daemon.AgentFileOffersPath {
 		timeout = daemon.MaxFileOfferDuration + 35*time.Second // The copy, then what became of a following share.
 	}
+	if path == daemon.AgentRunsPath {
+		timeout = 20 * time.Second // Taskfleet listing plus the old conversations' wait cleanup, which has a shared bounded deadline.
+	}
 	if path == daemon.AgentCredentialsPath || strings.HasPrefix(path, daemon.AgentCredentialsPath+"/") {
 		timeout = 16 * time.Second
 	}

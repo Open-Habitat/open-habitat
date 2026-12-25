@@ -14,7 +14,7 @@
     "runs": {
       "type": "array",
       "minItems": 1,
-      "maxItems": 20,
+      "maxItems": 512,
       "items": { "$ref": "#/$defs/run" }
     },
     "event_cursor": { "$ref": "common.schema.json#/$defs/cursor" },
@@ -25,10 +25,11 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["conversation_id", "outcome"],
+        "required": ["conversation_id", "outcome", "line_written"],
         "properties": {
           "conversation_id": { "$ref": "common.schema.json#/$defs/agentId" },
-          "outcome": { "enum": ["stopped", "none", "failed", "unknown"] }
+          "outcome": { "enum": ["stopped", "none", "failed", "unknown"] },
+          "line_written": { "description": "Whether Habitat's line naming the moved runs was written into the old conversation's history.", "type": "boolean" }
         }
       }
     }

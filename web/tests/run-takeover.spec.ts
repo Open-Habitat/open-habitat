@@ -212,7 +212,6 @@ for (const width of [1440, 390])
               .getByTestId("rail-running")
               .getByTestId(`agent-item-${old}`),
           ).toHaveCount(0, { timeout: 20000 });
-        await oldPage.reload();
         const line = oldPage.getByTestId("runs-moved");
         await expect(line).toBeVisible({ timeout: 20000 });
         await expect(line).toContainText(copy.moved);

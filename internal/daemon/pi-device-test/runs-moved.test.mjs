@@ -53,6 +53,7 @@ test('runs_moved writes a non-triggering custom message once', async t => {
     appendEntry() { assert.fail('line must be a model-visible custom message'); },
     sendMessage(message, options) {
       sent.push([message, options]);
+      if (message.details?.id === 'nobranch') return;
       branch.push({ type: 'custom_message', customType: message.customType, display: message.display, content: message.content, details: message.details });
     },
   };
@@ -79,6 +80,8 @@ test('runs_moved writes a non-triggering custom message once', async t => {
   const again = await request(path, q);
   assert.deepEqual(again, { ok: true, data: { written: true, reason: 'already_written' } });
   assert.equal(sent.length, 1);
+  const failed = await request(path, { ...q, id: 'nobranch' });
+  assert.deepEqual(failed, { ok: true, data: { written: false, reason: 'native_write_failed' } });
 });
 
 test('branchFacts clears only waits named by stopped_processes', () => {
@@ -109,6 +112,11 @@ test('branchFacts clears only waits named by stopped_processes', () => {
     line({ to: 'pi:22222222-2222-4222-8222-222222222222', runs: [{ run_id: moved }] }),
   ]);
   assert.deepEqual(second.open.map(p => p.id), ['proc_aaaa'], 'a line without stopped_processes does not assume an unknown process ended');
+  const facts = branchFacts([
+    { type: 'message', id: 'u1', timestamp: '2026-12-25T09:00:00Z', message: { role: 'user', content: 'hi' } },
+    { ...line({ to: 'pi:22222222-2222-4222-8222-222222222222', runs: [{ run_id: moved }] }), timestamp: '2026-12-25T10:00:00Z' },
+  ]);
+  assert.equal(Date.parse('2026-12-25T09:00:00Z'), facts.activityAt, 'the moved-runs line does not count as conversation activity');
 });
 
 test('archive_stop waits_only stops just the agreed waits and leaves work and other waits alone', async t => {
