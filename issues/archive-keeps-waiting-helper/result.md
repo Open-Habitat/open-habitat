@@ -107,6 +107,9 @@ helper run, keep an uncommitted file, and exit on `SIGTERM`.
   `helper-archive`, `helper-archive-read-failure` and the pre-fix
   `archive-workers` cases. Screenshots 1440/390 px fi/en are under
   `~/.local/state/oh-conductor/shots/archive-keeps-waiting-helper/`.
+- **After rebasing onto main** (including the landed worker-chain changes), the
+  daemon package passed again (1007.6 s), as did the CLI package, contracts,
+  web static/unit and the 16 `archive-workers` browser tests.
 - **Independent review (Claude Fable 5.2, per brief because OpenAI allowance is
   exhausted).** Four sequential `review-quality.py call --role verifier` calls:
   `9178d7a8a59d40aaad91ed4f12f98833`, `958e416613f54a639ae682320cca11fa`,
