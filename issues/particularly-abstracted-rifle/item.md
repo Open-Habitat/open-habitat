@@ -2,7 +2,7 @@
 created: 2026-12-25
 updated: 2026-12-25
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: found while preparing a prototype round

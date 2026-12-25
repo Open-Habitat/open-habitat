@@ -26,3 +26,9 @@ The maintainer chooses a direction from round 1, which also covers @server-brows
 
 - [ ] The maintainer has chosen a direction from a prototype.
 - [ ] A person who has never seen the product can start a conversation without being told where, and does not take a new workspace for it.
+
+## Comments
+
+### 2026-12-25T07:55:32Z · @conductor
+
+icon-wish-looks-like-message-field belongs to the same first look: settle it with the chosen direction.
