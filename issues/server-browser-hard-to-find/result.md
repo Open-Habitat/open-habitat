@@ -1,42 +1,46 @@
-# Palvelimen selaimen löytyminen: kierros 1 odottaa valintaa
+# Palvelimen selaimen löytyminen: kierros 2 odottaa valintaa
 
-Kierros: `design-system/prototypes/rounds/2026-12-25-palvelinselaimen-loytyminen-1/`
-(rakennus ja koko perustelu sen `NOTES.md`:ssä).
-Akseli: mikä vie ihmisen palvelimen selaimen luo.
-
-## Mikä sen piilottaa nyt
-
-- Kymmenellä keskustelulla sivupalkissa on enää hiiren osoitin ilman nimeä.
-- Se on ainoa paikka, jolla ei ole painikkeen pohjaa.
-- Kapeassa sivupalkissa ja editorin rinnalla sitä ei ole lainkaan.
-- Puhelimessa selain aukeaa valikon alle, joten painallus ei näytä tekevän mitään.
-- Haku ei löydä sitä, ja nimi *Oma selain* voi tarkoittaa myös omaa selainta.
+Kierros: `design-system/prototypes/rounds/2026-12-25-palvelimen-selain-ja-paikat-2/`
+(mitat, perustelut ja rakennus sen `NOTES.md`:ssä).
+Akseli: miten kaikki sivupalkin paikat pitävät nimensä, kun palkki on täynnä.
+Kierros 1 (`2026-12-25-palvelinselaimen-loytyminen-1`) nosti selaimen muiden
+yli, eikä se ollut oikea suunta.
 
 ## Suunnat
 
-1. **Sivupalkki** (suositus): oma rivi, jossa nimi *Palvelimen selain*,
-   ikkunan kuva ja tila näkyvät aina. Vie tietokoneella 49 pikseliä listoilta,
-   puhelimessa ei mitään.
-2. **Keskustelu**: Selain-painike yläpalkissa. Tuo yhteisen selaimen jokaiseen
-   keskusteluun ja kaventaa otsikkoa puhelimessa.
-3. **Tarve**: painike agentin vastauksessa ja kentän yllä. Auttaa vain
-   kirjautumisessa, ja kentän rivi kysyy joskus turhaan.
+1. **Kaksi riviä**: kaikki kuusi nimeä kahdella matalalla rivillä. Vie 30 px,
+   tavallisena aamuna kaksi keskustelua kymmenestä. Kapeassa palkissa nimet
+   katoavat.
+2. **Oma reuna** (suositus): paikat omassa kaistassaan luetteloiden vieressä.
+   Nimet näkyvät aina, myös kapeassa palkissa, eikä yhtään riviä katoa.
+   Luetteloiden leveys putoaa 356 pikselistä 284:ään.
+3. **Omat valinnat**: valitut paikat nimineen, loput *Muut paikat* -painikkeen
+   takana. Ei vie rivejä, mutta paikat eivät ole tasavertaisia.
 
-Suosittelen suuntaa 1 ja sen lisäksi suunnan 3 vastauskorttia omana työnään.
+Puhelimen valikko on kaikissa sama, ja luettelot alkavat samasta kohdasta kuin
+nyt. *Iso plus* näyttää suunnat yhdessä kierroksen `2026-12-25-ensisilmays-1`
+plussan kanssa.
+
+## Agentilta pyytäminen
+
+*Avaa selain näkyviin*: agentti vastaa, ja selain aukeaa viereen, jos ihminen
+katsoo yhä keskustelua. Muuten mikään ei aukea, ja vastauksessa on *Näytä*.
 
 ## Mitä näkymä olettaa hostilta
 
-Suunnat 1 ja 2 käyttävät nykyistä selaimen tilaa. Suunnan 3 vastauskortti
-vaatii uuden: agentin pyyntö ja sivuston osoite myös selaimen ollessa kiinni,
-sekä selaimen avaaminen suoraan siihen osoitteeseen.
+Paikat käyttävät nykyisiä tietoja. Suunta 3 tarvitsee tallennetun valinnan.
+Pyytäminen tarvitsee agentille yhden komennon (esimerkiksi
+`agent browser show`), kortin tiedon keskusteluun ja selaimeen säännön siitä,
+milloin kortti aukeaa itsestään.
 
 ## Päätettävää
 
 1. Mikä suunta?
-2. Vaihtuuko nimi *Oma selain* nimeksi *Palvelimen selain*?
-3. Saako osoitinkuvakkeen vaihtaa selainikkunaan? Osoitin on aiempi päätös.
-4. Tehdäänkö suunnan 3 vastauskortti?
+2. Jos 2: saako luetteloiden leveys pudota 284 pikseliin?
+3. Vaihtuvatko nimi *Oma selain* ja osoittimen kuva kaikkialla?
+4. Saako agentti tuoda selaimen näkyviin näillä ehdoilla?
+5. Riittääkö muille paikoille kortti, joka ei aukea itsestään?
 
-Suunnasta riippumattomat virheet ovat saapuvissa:
-@nearly-like-mailbox (puhelimen valikko) ja @exorbitantly-oceanic-oatmeal
-(kapea sivupalkki ja puuttuva pohja).
+Suunnasta riippumattomat virheet kierrokselta 1 on kirjattu erikseen:
+@phone-browser-behind-drawer, @rail-browser-missing-collapsed ja
+@rail-browser-tile-looks-disabled.
