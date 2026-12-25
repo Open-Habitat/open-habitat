@@ -151,8 +151,11 @@ type ConversationController struct {
 	scheduleStarting   map[string]bool
 	scheduleStart      func(schedule, scheduleRun) (string, string)
 	runOutcomeOf       func(string) (string, string, string)
-	restartWaits       map[string]bool
-	restartScanned     bool
+	// scheduleSettle serializes settling run outcomes and starting a
+	// fallback, so two readers cannot both resend the same instruction.
+	scheduleSettle sync.Mutex
+	restartWaits   map[string]bool
+	restartScanned bool
 	// maxLive overrides the live-child limit; zero uses the default
 	// (liveLimit). Protected by mu.
 	maxLive int

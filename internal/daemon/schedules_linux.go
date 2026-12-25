@@ -55,6 +55,10 @@ const (
 	maxScheduleRuns    = 60
 	maxSchedulePrompt  = 8000
 	maxSchedulesFile   = 4 << 20
+	// The optional fallback values live beside the schedule file in a file an
+	// older Habitat does not read, so it keeps loading a newer schedules.json.
+	scheduleFallbacksFileName = "schedule-fallbacks.json"
+	maxScheduleFallbacksFile  = 1 << 20
 	// A run that falls while Habitat could not start it is made up for once,
 	// late, when that is within this window; older misses are only recorded.
 	scheduleCatchUp = 24 * time.Hour
@@ -99,6 +103,9 @@ type scheduleRun struct {
 	// native default or omit the field entirely.
 	Model   *string               `json:"model,omitempty"`
 	Refusal *scheduleModelRefusal `json:"refusal,omitempty"`
+	// The fallback pair used or tried for this run and why it took over.
+	FallbackModel  *string `json:"-"`
+	FallbackReason string  `json:"-"`
 	// Trigger: schedule (its time came), person (Aja nyt) or agent.
 	Trigger string `json:"trigger,omitempty"`
 	// CatchUp names the late run that was made instead of a skipped one.
@@ -109,17 +116,18 @@ type scheduleRun struct {
 }
 
 type schedule struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	WorkspaceID string   `json:"workspace_id"`
-	Prompt      string   `json:"prompt"`
-	Every       string   `json:"every"`
-	On          []string `json:"on,omitempty"`
-	Day         int      `json:"day,omitempty"`
-	Time        string   `json:"time"`
-	Zone        string   `json:"zone"`
-	Model       string   `json:"model,omitempty"`
-	Notify      string   `json:"notify"`
+	ID            string   `json:"id"`
+	Name          string   `json:"name"`
+	WorkspaceID   string   `json:"workspace_id"`
+	Prompt        string   `json:"prompt"`
+	Every         string   `json:"every"`
+	On            []string `json:"on,omitempty"`
+	Day           int      `json:"day,omitempty"`
+	Time          string   `json:"time"`
+	Zone          string   `json:"zone"`
+	Model         string   `json:"model,omitempty"`
+	FallbackModel string   `json:"-"`
+	Notify        string   `json:"notify"`
 	// active, paused or paused_after_failures.
 	State string `json:"state"`
 	// PausedBy: person, agent, failures, workspace or model.
@@ -143,6 +151,31 @@ type schedule struct {
 type schedulesFile struct {
 	SchemaVersion int        `json:"schema_version"`
 	Schedules     []schedule `json:"schedules"`
+}
+
+type scheduleFallbacksFile struct {
+	SchemaVersion int                      `json:"schema_version"`
+	Schedules     []scheduleFallbackRecord `json:"schedules"`
+}
+
+type scheduleFallbackRecord struct {
+	ScheduleID string                `json:"schedule_id"`
+	Model      string                `json:"fallback_model,omitempty"`
+	Runs       []scheduleRunFallback `json:"runs,omitempty"`
+}
+
+type scheduleRunFallback struct {
+	N      int    `json:"n"`
+	Model  string `json:"fallback_model"`
+	Reason string `json:"fallback_reason"`
+}
+
+func validFallbackReason(reason string) bool {
+	switch reason {
+	case "model_unavailable", "schedule_model_required", "provider_usage_limit", "provider_rate_limit", "provider_access_denied":
+		return true
+	}
+	return false
 }
 
 // schedulesLock serializes every read-change-replace of the file.
@@ -295,6 +328,11 @@ func (r scheduleRun) valid() bool {
 	if r.Model != nil && (*r.Model != "" && !scheduleModel.MatchString(*r.Model) || r.State == "skipped") {
 		return false
 	}
+	if r.FallbackModel != nil || r.FallbackReason != "" {
+		if r.FallbackModel == nil || !scheduleModel.MatchString(*r.FallbackModel) || !validFallbackReason(r.FallbackReason) || r.State == "skipped" {
+			return false
+		}
+	}
 	if (r.Reason == ScheduleModelInteractiveOnly) != (r.Refusal != nil) || r.Refusal != nil &&
 		(!r.Refusal.valid() || r.State != "failed" || r.AgentID != "" || r.Model == nil || *r.Model != r.Refusal.Choice.pair()) {
 		return false
@@ -333,7 +371,7 @@ func (c scheduleChange) valid() bool {
 }
 
 func (s schedule) valid() bool {
-	if !scheduleIDPattern.MatchString(s.ID) || !validScheduleName(s.Name) || !idPattern.MatchString(s.WorkspaceID) || !validSchedulePrompt(s.Prompt) || !s.cadence().valid() || s.Model != "" && !scheduleModel.MatchString(s.Model) || s.RunCount < 0 || len(s.Runs) > maxScheduleRuns+maxSkippedRecords+1 {
+	if !scheduleIDPattern.MatchString(s.ID) || !validScheduleName(s.Name) || !idPattern.MatchString(s.WorkspaceID) || !validSchedulePrompt(s.Prompt) || !s.cadence().valid() || s.Model != "" && !scheduleModel.MatchString(s.Model) || s.FallbackModel != "" && !scheduleModel.MatchString(s.FallbackModel) || s.RunCount < 0 || len(s.Runs) > maxScheduleRuns+maxSkippedRecords+1 {
 		return false
 	}
 	if s.Notify != "always" && s.Notify != "attention" {
@@ -398,6 +436,25 @@ func readSchedules(home string) (schedulesFile, error) {
 	if dec.Decode(&value) != nil || dec.Decode(new(any)) != io.EOF || value.SchemaVersion != 1 || len(value.Schedules) > maxStoredSchedules {
 		return result, errors.New("invalid schedules file")
 	}
+	fallbacks, err := readScheduleFallbacks(dir)
+	if err != nil {
+		return result, err
+	}
+	for i := range value.Schedules {
+		s := &value.Schedules[i]
+		if rec, ok := fallbacks[s.ID]; ok {
+			s.FallbackModel = rec.Model
+			for j := range s.Runs {
+				for _, r := range rec.Runs {
+					if s.Runs[j].N == r.N {
+						s.Runs[j].FallbackModel = new(r.Model)
+						s.Runs[j].FallbackReason = r.Reason
+						break
+					}
+				}
+			}
+		}
+	}
 	seen := map[string]bool{}
 	for _, s := range value.Schedules {
 		if !s.valid() || seen[s.ID] {
@@ -409,6 +466,42 @@ func readSchedules(home string) (schedulesFile, error) {
 		value.Schedules = []schedule{}
 	}
 	return value, nil
+}
+
+// readScheduleFallbacks reads the newer optional values kept outside
+// schedules.json so an older Habitat still loads the schedules themselves.
+func readScheduleFallbacks(dir *os.File) (map[string]scheduleFallbackRecord, error) {
+	out := map[string]scheduleFallbackRecord{}
+	b, err := readOwnedFile(dir, scheduleFallbacksFileName, maxScheduleFallbacksFile)
+	if errors.Is(err, os.ErrNotExist) {
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var value scheduleFallbacksFile
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&value) != nil || dec.Decode(new(any)) != io.EOF || value.SchemaVersion != 1 || len(value.Schedules) > maxStoredSchedules {
+		return nil, errors.New("invalid schedule fallbacks file")
+	}
+	for _, rec := range value.Schedules {
+		if !scheduleIDPattern.MatchString(rec.ScheduleID) || rec.Model != "" && !scheduleModel.MatchString(rec.Model) {
+			return nil, errors.New("invalid schedule fallbacks file")
+		}
+		if _, dup := out[rec.ScheduleID]; dup {
+			return nil, errors.New("invalid schedule fallbacks file")
+		}
+		seen := map[int]bool{}
+		for _, r := range rec.Runs {
+			if r.N < 1 || seen[r.N] || !scheduleModel.MatchString(r.Model) || !validFallbackReason(r.Reason) {
+				return nil, errors.New("invalid schedule fallbacks file")
+			}
+			seen[r.N] = true
+		}
+		out[rec.ScheduleID] = rec
+	}
+	return out, nil
 }
 
 // saveSchedules trims each schedule's runs and replaces the file atomically.
@@ -423,18 +516,43 @@ func saveSchedules(home string, value schedulesFile) error {
 		}
 	}
 	value.SchemaVersion = 1
-	var b bytes.Buffer
+	fallbacks := scheduleFallbacksFile{SchemaVersion: 1, Schedules: []scheduleFallbackRecord{}}
+	for _, s := range value.Schedules {
+		rec := scheduleFallbackRecord{ScheduleID: s.ID, Model: s.FallbackModel}
+		for _, r := range s.Runs {
+			if r.FallbackModel == nil && r.FallbackReason == "" {
+				continue
+			}
+			if r.FallbackModel == nil || !scheduleModel.MatchString(*r.FallbackModel) || !validFallbackReason(r.FallbackReason) {
+				return errors.New("invalid run fallback")
+			}
+			rec.Runs = append(rec.Runs, scheduleRunFallback{N: r.N, Model: *r.FallbackModel, Reason: r.FallbackReason})
+		}
+		if rec.Model != "" || len(rec.Runs) > 0 {
+			fallbacks.Schedules = append(fallbacks.Schedules, rec)
+		}
+	}
+	var b, fb bytes.Buffer
 	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(value)
 	if b.Len() > maxSchedulesFile {
 		return errors.New("schedules exceed readable bound")
 	}
+	enc = json.NewEncoder(&fb)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(fallbacks)
+	if fb.Len() > maxScheduleFallbacksFile {
+		return errors.New("schedule fallbacks exceed readable bound")
+	}
 	dir, err := personalDir(home, true, ".local", "state", "open-habitat")
 	if err != nil {
 		return err
 	}
 	defer dir.Close()
+	if err := writePersonalFile(dir, scheduleFallbacksFileName, fb.Bytes()); err != nil {
+		return err
+	}
 	return writePersonalFile(dir, "schedules.json", b.Bytes())
 }
 
@@ -570,6 +688,12 @@ func runView(r scheduleRun) map[string]any {
 	if r.Model != nil {
 		v["model"] = *r.Model
 	}
+	if r.FallbackModel != nil {
+		v["fallback_model"] = *r.FallbackModel
+		if r.FallbackReason != "" {
+			v["fallback_reason"] = r.FallbackReason
+		}
+	}
 	if r.Refusal != nil {
 		v["refusal"] = r.Refusal
 	}
@@ -623,6 +747,9 @@ func scheduleView(s schedule) map[string]any {
 	}
 	if s.Model != "" {
 		v["model"] = s.Model
+	}
+	if s.FallbackModel != "" {
+		v["fallback_model"] = s.FallbackModel
 	}
 	if s.State != "active" {
 		v["paused_by"] = s.PausedBy

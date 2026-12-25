@@ -133,6 +133,22 @@ func (c *ConversationController) checkScheduleModel(ctx context.Context, workspa
 	return choice, "", nil
 }
 
+// checkScheduleFallback validates the schedule's optional fallback the same
+// way as its own model, and refuses it when it is the same pair.
+func (c *ConversationController) checkScheduleFallback(ctx context.Context, workspace, primaryPair, fallback string) (scheduleModelChoice, string, *scheduleModelRefusal) {
+	if fallback == "" || !scheduleModel.MatchString(fallback) {
+		return scheduleModelChoice{}, "model_unavailable", nil
+	}
+	choice, code, refusal := c.checkScheduleModel(ctx, workspace, fallback)
+	if code != "" {
+		return choice, code, refusal
+	}
+	if primaryPair != "" && choice.pair() == primaryPair {
+		return choice, "fallback_model_conflict", nil
+	}
+	return choice, "", nil
+}
+
 func scheduleModelStatus(code string) int {
 	switch code {
 	case "":
@@ -143,6 +159,8 @@ func scheduleModelStatus(code string) int {
 		return http.StatusNotFound
 	case ScheduleModelInteractiveOnly, siterules.CapabilityOff:
 		return http.StatusConflict
+	case "fallback_model_conflict":
+		return http.StatusBadRequest
 	default:
 		return http.StatusBadRequest
 	}

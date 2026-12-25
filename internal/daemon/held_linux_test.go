@@ -38,6 +38,9 @@ sid=None; existing=None
 for i,a in enumerate(args[:-1]):
     if a=="--session-id": sid=args[i+1]
     if a=="--session": existing=args[i+1]; sid=os.path.basename(existing)[:-6].split("_")[-1]
+current_provider=args[args.index("--provider")+1] if "--provider" in args else "openai-codex"
+current_model=args[args.index("--model")+1] if "--model" in args else "fake"
+current_thinking=args[args.index("--thinking")+1] if "--thinking" in args else "off"
 COMMANDS=[dict(name="skill:git-commit",description="Commit the work",source="skill",sourceInfo=dict(path=home+"/.pi/agent/skills/git-commit/SKILL.md",source="auto",scope="user")),dict(name="fix-tests",description="Fix failing tests",source="prompt",sourceInfo=dict(path=os.getcwd()+"/.pi/prompts/fix-tests.md",source="auto",scope="project")),dict(name="mcp",description="Manage MCP servers",source="extension",sourceInfo=dict(path="builtin:mcp",source="builtin",scope="user")),dict(name="oh-conversation-recap",description="recap",source="extension",sourceInfo=dict(path="/x",source="cli",scope="temporary")),dict(name="../bad name",description="x",source="skill",sourceInfo=dict())]
 open(os.path.join(home,"trust.log"),"a").write(("approve " if "--approve" in args else "default ")+os.getcwd()+"\n")
 if "--no-session" in args:
@@ -220,12 +223,16 @@ for line in sys.stdin:
     if r["type"]=="get_state":
         p=os.path.join(home,"start-delay")
         if os.path.exists(p): time.sleep(float(open(p).read()))
-        provider=args[args.index("--provider")+1] if "--provider" in args else "openai-codex"
-        model=args[args.index("--model")+1] if "--model" in args else "fake"
-        thinking=args[args.index("--thinking")+1] if "--thinking" in args else "off"
+        provider,model,thinking=current_provider,current_model,current_thinking
         if "--model" in args and os.path.exists(os.path.join(home,"ready-model-fallback")):
             provider,model="openai-codex","fake"
         out(dict(type="response",id=r["id"],command="get_state",success=True,data=dict(model=dict(provider=provider,id=model),thinkingLevel=thinking)))
+    elif r["type"]=="set_model":
+        current_provider,current_model=r["provider"],r["modelId"]
+        out(dict(type="response",id=r["id"],command="set_model",success=True,data=dict(provider=current_provider,id=current_model)))
+    elif r["type"]=="set_thinking_level":
+        current_thinking=r["level"]
+        out(dict(type="response",id=r["id"],command="set_thinking_level",success=True))
     elif r["type"]=="prompt":
         if os.path.exists(os.path.join(home,"prompt-reject")):
             out(dict(type="response",id=r["id"],command="prompt",success=False)); continue
@@ -238,7 +245,14 @@ for line in sys.stdin:
         while os.path.exists(os.path.join(home,"prompt-hold")): time.sleep(.02)
         ms=int(time.time()*1000)
         append(dict(type="message",message=dict(role="user",content=r["message"],timestamp=ms)))
-        append(dict(type="message",message=dict(role="assistant",content=[dict(type="text",text="ok")],timestamp=ms,stopReason="stop")))
+        refuse=os.path.join(home,"prompt-refuse-model")
+        refused=os.path.exists(refuse) and open(refuse).read().strip()==current_provider+"/"+current_model
+        if refused:
+            if os.path.exists(os.path.join(home,"prompt-refuse-output")):
+                append(dict(type="message",message=dict(role="assistant",provider=current_provider,model=current_model,content=[dict(type="text",text="working")],timestamp=ms,stopReason="toolUse")))
+            append(dict(type="message",message=dict(role="assistant",provider=current_provider,model=current_model,content=[],timestamp=ms,stopReason="error",errorMessage="You have hit your ChatGPT usage limit. Try again in ~45 min.")))
+        else:
+            append(dict(type="message",message=dict(role="assistant",provider=current_provider,model=current_model,content=[dict(type="text",text="ok")],timestamp=ms,stopReason="stop")))
         for kind in ("steering","followUp"):
             while QUEUE[kind]:
                 text=QUEUE[kind].pop(0); queue_update()

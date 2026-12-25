@@ -38,6 +38,7 @@ func TestScheduleArgumentsRefuseBeforeSocket(t *testing.T) {
 		{"create", "--name", "x", "--prompt-file", empty, "--every", "daily", "--time", "06:00", "--zone", "UTC"},
 		with("--notify", "sometimes"),
 		with("--model", "no-slash"),
+		with("--fallback-model", "no-slash"),
 		with("--idempotency-key", "key"),
 		{"update", id},
 		{"update", "sch_nothex", "--name", "x"},
@@ -52,6 +53,14 @@ func TestScheduleArgumentsRefuseBeforeSocket(t *testing.T) {
 		} else if e, ok := err.(*cliError); !ok || e.exit != 1 || strings.TrimSpace(e.message) == "" {
 			t.Fatalf("%q: %v", args, err)
 		}
+	}
+	body, err := scheduleBody("update", map[string]string{"--fallback-model": "openai-codex/backup"})
+	if err != nil || body["fallback_model"] != "openai-codex/backup" {
+		t.Fatalf("fallback body: %v %v", body, err)
+	}
+	body, err = scheduleBody("update", map[string]string{"--fallback-model": ""})
+	if err != nil || body["fallback_model"] != "" {
+		t.Fatalf("clear fallback body: %v %v", body, err)
 	}
 	for _, args := range [][]string{
 		{},

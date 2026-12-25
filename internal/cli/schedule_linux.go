@@ -36,10 +36,10 @@ func agentScheduleCommand(args []string) (any, error) {
 	verb, rest := args[0], args[1:]
 	cadence := []string{"--every", "--days", "--day", "--time", "--zone"}
 	allowed := map[string][]string{
-		"create": append([]string{"--name", "--prompt-file", "--workspace", "--model", "--notify", "--idempotency-key"}, cadence...),
+		"create": append([]string{"--name", "--prompt-file", "--workspace", "--model", "--fallback-model", "--notify", "--idempotency-key"}, cadence...),
 		"list":   {"--workspace", "--output"},
 		"show":   {},
-		"update": append([]string{"--name", "--prompt-file", "--workspace", "--model", "--notify", "--state"}, cadence...),
+		"update": append([]string{"--name", "--prompt-file", "--workspace", "--model", "--fallback-model", "--notify", "--state"}, cadence...),
 		"delete": {},
 		"due":    {},
 	}
@@ -231,6 +231,12 @@ func scheduleBody(verb string, values map[string]string) (map[string]any, error)
 		}
 		body["model"] = model
 	}
+	if fallback, ok := values["--fallback-model"]; ok {
+		if fallback != "" && !scheduleModel.MatchString(fallback) {
+			return nil, usage(fmt.Sprintf("invalid --fallback-model %q; expected PROVIDER/MODEL from model list, or an empty value to clear it", fallback))
+		}
+		body["fallback_model"] = fallback
+	}
 	if notify, ok := values["--notify"]; ok {
 		if notify != "always" && notify != "attention" {
 			return nil, usage(fmt.Sprintf("invalid --notify %q; expected always (every finished run rises to Sinun vuorosi) or attention (Hiljaiset unless the run asks or fails)", notify))
@@ -372,6 +378,7 @@ func scheduleError(code string) error {
 		"schedule_not_found":       "no schedule with this id; inspect schedule list",
 		"workspace_not_found":      "no usable workspace with this id; inspect workspace list",
 		"model_unavailable":        "the selected model or its credential is unavailable; inspect model list and ask the person before choosing another account",
+		"fallback_model_conflict":  "the fallback model must be different from the schedule's own model; choose another or clear the fallback",
 		"schedule_model_required":  "Pi has no unambiguous default in this workspace; choose an explicit --model PROVIDER/MODEL for this schedule",
 		"run_in_progress":          "the schedule's previous run is still going; nothing was started; it can be followed in its conversation",
 		"not_a_scheduled_run":      "this conversation is not a run of any schedule; use --schedule sch_… from schedule list",

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"io"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -92,6 +93,17 @@ type branchScan struct {
 	runFailure   *scheduleFailureFact
 	runFailureAt int64
 	runInputAt   int64
+	// finalFailure is the newest failed assistant reply on the active branch,
+	// cleared by a later reply or input. It is what a schedule's fallback
+	// decides on after Pi's own retries have ended.
+	finalFailure   *scheduleFailureFact
+	finalFailureAt int64
+	// laterInput says a second person message followed the first: the
+	// fallback resend is a new turn in the same conversation.
+	laterInput bool
+	// producedOutput says an assistant reply on the branch produced visible
+	// text or called a tool; a failed assistant notice does not count.
+	producedOutput bool
 	// reply is the entry ID of the branch's last message when that message
 	// is the model's finished answer, so the turn ended and waits for the
 	// person; replyAt is its time, Unix ms. Empty after an error, an abort
@@ -139,6 +151,29 @@ func conversationActivity(typ, role string, display bool) bool {
 		typ == "custom_message" && display
 }
 
+// messageProduced says a completed assistant message contains visible text or
+// a tool call. Provider error notices, often stored as synthetic text on a
+// failed reply, are not something the agent produced.
+func messageProduced(content json.RawMessage) bool {
+	var plain string
+	if json.Unmarshal(content, &plain) == nil {
+		return strings.TrimSpace(plain) != ""
+	}
+	var blocks []struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(content, &blocks) != nil {
+		return false
+	}
+	for _, b := range blocks {
+		if b.Type == "text" && strings.TrimSpace(b.Text) != "" || b.Type == "toolCall" {
+			return true
+		}
+	}
+	return false
+}
+
 func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 	type fact struct {
 		id, parent   string
@@ -164,6 +199,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		provider     string
 		refused      bool // the provider refused the sign-in
 		works        bool // the provider answered (an answer or a tool call)
+		produced     bool // the agent produced text or called a tool
 		silent       silentNative
 		question     *questionChange
 	}
@@ -189,6 +225,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 				StopReason   string          `json:"stopReason"`
 				ErrorMessage string          `json:"errorMessage"`
 				CustomType   string          `json:"customType"`
+				Content      json.RawMessage `json:"content"`
 				Details      json.RawMessage `json:"details"`
 			} `json:"message"`
 		}
@@ -245,6 +282,11 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 			case "user", "toolResult":
 				f.message, f.open = true, true
 				f.person = e.Message.Role == "user"
+				if e.Message.Role == "toolResult" {
+					f.produced = true
+				}
+			case "bashExecution":
+				f.produced = true
 			case "assistant":
 				f.message, f.open = true, e.Message.StopReason == "toolUse"
 				// A stop while a tool runs is saved as an error; it is the
@@ -253,6 +295,9 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 				f.failed = stop == "error"
 				f.halted = stop == "error" || stop == "aborted"
 				f.answer = !f.open && stop != "error" && stop != "aborted"
+				if stop != "error" && stop != "aborted" && messageProduced(e.Message.Content) {
+					f.produced = true
+				}
 				if piConversationProvider(e.Message.Provider) {
 					f.provider = e.Message.Provider
 					f.refused = f.failed && modelAuthFailure(e.Message.ErrorMessage)
@@ -377,9 +422,13 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 	var before beforeInput
 	var firstInputAt int64
 	initialTurnClosed := false
+	personInputs := 0
 	for _, f := range facts {
 		if !active[f.id] {
 			continue
+		}
+		if f.produced {
+			scan.producedOutput = true
 		}
 		if f.question != nil {
 			scan.questions = applyQuestionChange(scan.questions, *f.question)
@@ -398,6 +447,10 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 			scan.activityAt = f.activityAt
 		}
 		if f.message && f.person {
+			personInputs++
+			if personInputs > 1 {
+				scan.laterInput = true
+			}
 			before = beforeInput{scan.reply, scan.replyAt, scan.turnAt, scan.turnError, scan.activityAt}
 			initialTurnClosed = initialTurnClosed || firstInputAt != 0 || f.at <= 0
 			if !initialTurnClosed {
@@ -449,6 +502,10 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 			scan.runFailure, scan.runFailureAt, scan.runInputAt = nil, 0, 0
 			if !initialTurnClosed && firstInputAt > 0 && f.at >= firstInputAt && scan.turnError {
 				scan.runFailure, scan.runFailureAt, scan.runInputAt = f.failure, f.at, firstInputAt
+			}
+			scan.finalFailure, scan.finalFailureAt = nil, 0
+			if scan.turnError && f.failed && f.failure != nil {
+				scan.finalFailure, scan.finalFailureAt = f.failure, f.at
 			}
 			// A later assistant message is not proof of a retry: a new
 			// turn can also start without another person message.

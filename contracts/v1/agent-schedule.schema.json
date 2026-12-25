@@ -102,7 +102,7 @@
       }
     },
     "run": {
-      "description": "One run. n is the run's number; a skipped run has none, no conversation, a reason (missed: Habitat could not start it on time, previous_running: the previous run still went, capability_off: a site rule pauses the model, site_disabled: scheduled runs were paused before the reserved run could start, site_rules_unavailable: the scheduled-run limit could not be checked; the schedule stays active) and catch_up_run naming the late run made instead. state running while its conversation's turn goes on, asks while it waits on the person's answer, failed (reason start_failed, turn_error, interrupted, workspace_missing, model_unavailable, capacity, start_unavailable) or done when the model's answer ends the turn. late_seconds when it started more than two minutes after due_at. trigger person for the person's Aja nyt, agent for schedule-run create.",
+      "description": "One run. n is the run's number; a skipped run has none, no conversation, a reason (missed: Habitat could not start it on time, previous_running: the previous run still went, capability_off: a site rule pauses the model, site_disabled: scheduled runs were paused before the reserved run could start, site_rules_unavailable: the scheduled-run limit could not be checked; the schedule stays active) and catch_up_run naming the late run made instead. state running while its conversation's turn goes on, asks while it waits on the person's answer, failed (reason start_failed, turn_error, interrupted, workspace_missing, model_unavailable, capacity, start_unavailable) or done when the model's answer ends the turn. late_seconds when it started more than two minutes after due_at. trigger person for the person's Aja nyt, agent for schedule-run create. fallback_model and fallback_reason are present together when the run used or tried the schedule's fallback: model_unavailable or schedule_model_required when the schedule's own model could not be used before launch, or an evidence cause (provider_usage_limit, provider_rate_limit, provider_access_denied) when the provider refused the first empty turn and the same conversation continued with the fallback.",
       "type": "object",
       "additionalProperties": false,
       "required": ["due_at", "state"],
@@ -121,6 +121,14 @@
           "description": "The pair resolved for this attempt, including a refused attempt, not the current setting. Empty or absent if no pair was recorded.",
           "oneOf": [{ "$ref": "#/$defs/modelId" }, { "const": "" }]
         },
+        "fallback_model": {
+          "description": "The fallback pair used or tried when the schedule's own model could not be used at the start, not the current setting.",
+          "$ref": "#/$defs/modelId"
+        },
+        "fallback_reason": {
+          "description": "Why the fallback was used or tried.",
+          "enum": ["model_unavailable", "schedule_model_required", "provider_usage_limit", "provider_rate_limit", "provider_access_denied"]
+        },
         "catch_up_run": { "type": "integer", "minimum": 1 },
         "late_seconds": { "type": "integer", "minimum": 1 }
       },
@@ -130,6 +138,9 @@
       "allOf": [{
         "if": { "required": ["failure_evidence"] },
         "then": { "required": ["reason"], "properties": { "state": { "const": "failed" }, "reason": { "const": "turn_error" } } }
+      }, {
+        "if": { "anyOf": [{ "required": ["fallback_model"] }, { "required": ["fallback_reason"] }] },
+        "then": { "required": ["fallback_model", "fallback_reason"] }
       }]
     },
     "failureEvidence": {
@@ -162,6 +173,7 @@
         "zone": { "type": "string", "minLength": 1, "maxLength": 64 },
         "cadence_text": { "type": "string", "minLength": 1, "maxLength": 200 },
         "model": { "$ref": "#/$defs/modelId", "description": "Explicit model for future runs; absent means the workspace preference or native default at launch." },
+        "fallback_model": { "$ref": "#/$defs/modelId", "description": "Optional model used when the schedule's own model cannot be used at the start: missing, sign-in ended, or the provider refuses the first empty turn. Must differ from the schedule's own model." },
         "notify": { "enum": ["always", "attention"] },
         "state": { "enum": ["active", "paused", "paused_after_failures"] },
         "paused_by": { "enum": ["person", "agent", "failures", "workspace", "model"] },
@@ -196,12 +208,14 @@
       "additionalProperties": false,
       "required": ["action"],
       "properties": {
-        "action": { "enum": ["run_now", "pause", "resume", "delete", "seen", "set_model", "acknowledge_run"] },
+        "action": { "enum": ["run_now", "pause", "resume", "delete", "seen", "set_model", "set_fallback_model", "acknowledge_run"] },
         "model": { "oneOf": [{ "$ref": "#/$defs/modelId" }, { "const": "" }], "description": "Set this schedule's own pair, or use the empty string to inherit. Does not resume the schedule." },
+        "fallback_model": { "oneOf": [{ "$ref": "#/$defs/modelId" }, { "const": "" }], "description": "Set this schedule's fallback pair, or use the empty string to clear it. Does not resume the schedule." },
         "run": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
       },
       "allOf": [
         { "if": { "properties": { "action": { "const": "set_model" } } }, "then": { "required": ["model"] }, "else": { "not": { "required": ["model"] } } },
+        { "if": { "properties": { "action": { "const": "set_fallback_model" } } }, "then": { "required": ["fallback_model"] }, "else": { "not": { "required": ["fallback_model"] } } },
         { "if": { "properties": { "action": { "const": "acknowledge_run" } } }, "then": { "required": ["run"] }, "else": { "not": { "required": ["run"] } } }
       ]
     }

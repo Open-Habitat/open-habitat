@@ -1,0 +1,168 @@
+//go:build linux
+
+package daemon
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/open-habitat/open-habitat/internal/scheduleblock"
+)
+
+// scheduleRunPrompt builds the instruction a scheduled run starts with.
+func scheduleRunPrompt(s schedule, run scheduleRun, previous *scheduleRun) (string, bool) {
+	block := scheduleblock.Run{ScheduleID: s.ID, Name: s.Name, N: run.N, DueAt: parseStamp(run.DueAt), StartedAt: parseStamp(run.StartedAt), Trigger: run.Trigger, Quiet: s.Notify == "attention"}
+	if previous != nil && previous.AgentID != "" {
+		state := previous.State
+		if state == "skipped" {
+			state = "failed"
+		}
+		block.Previous = &scheduleblock.Previous{AgentID: previous.AgentID, State: state, DueAt: parseStamp(previous.DueAt)}
+	}
+	if !block.Valid() {
+		return "", false
+	}
+	return scheduleblock.Build(block, s.Prompt), true
+}
+
+// previousRunBefore is the newest earlier run with a conversation.
+func (c *ConversationController) previousRunBefore(s schedule, n int) *scheduleRun {
+	for i := len(s.Runs) - 1; i >= 0; i-- {
+		if s.Runs[i].N != n {
+			continue
+		}
+		for j := i - 1; j >= 0; j-- {
+			if r := s.Runs[j]; r.AgentID != "" && r.State != "skipped" {
+				copy := r
+				return &copy
+			}
+		}
+		return nil
+	}
+	return nil
+}
+
+// switchModelForRetry changes the model of an existing conversation through
+// Pi's native setter, before the instruction is sent again. Pi validates the
+// route's auth again here and records the model change in its session.
+func switchModelForRetry(s *conversation, choice scheduleModelChoice) error {
+	wire, _ := json.Marshal(&piStartupChoice{Provider: choice.Provider, Model: choice.Model, Thinking: choice.thinking, Source: "explicit"})
+	accepted, err := s.rpc.request("set_model", string(wire), 10*time.Second)
+	if err != nil || !accepted {
+		return errors.New("model switch failed")
+	}
+	if choice.thinking != "" {
+		accepted, err = s.rpc.request("set_thinking_level", choice.thinking, 10*time.Second)
+		if err != nil || !accepted {
+			return errors.New("thinking switch failed")
+		}
+	}
+	return nil
+}
+
+// retryScheduleRunWithFallback switches an empty failed run's conversation to
+// the schedule's fallback and sends the same instruction again. It persists
+// the fallback choice before sending so a restart never tries a second time.
+func (c *ConversationController) retryScheduleRunWithFallback(s schedule, r scheduleRun, o scheduleOutcome) (bool, string, string, scheduleOutcome) {
+	primaryPair := ""
+	if r.Model != nil {
+		primaryPair = *r.Model
+	}
+	configured := s.FallbackModel
+	reason := o.evidence.Cause
+	if configured == "" || o.evidence == nil || !o.empty {
+		return false, "", "", o
+	}
+	choice, code, _ := c.checkScheduleFallback(context.Background(), s.WorkspaceID, primaryPair, configured)
+	if code == "fallback_model_conflict" {
+		return false, "", "", o
+	}
+	if code != "" {
+		return false, configured, reason, o
+	}
+	message, ok := scheduleRunPrompt(s, r, c.previousRunBefore(s, r.N))
+	if !ok {
+		return false, configured, reason, o
+	}
+	persisted := false
+	err := changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
+		for i := range value.Schedules {
+			if value.Schedules[i].ID != s.ID {
+				continue
+			}
+			for j := range value.Schedules[i].Runs {
+				run := &value.Schedules[i].Runs[j]
+				if run.N != r.N || run.State != "running" {
+					continue
+				}
+				run.FallbackModel = new(choice.pair())
+				run.FallbackReason = reason
+				persisted = true
+				return true, nil
+			}
+		}
+		return false, nil
+	})
+	if err != nil || !persisted {
+		return false, configured, reason, o
+	}
+	if err := c.retryScheduleConversation(r.AgentID, choice, message); err != nil {
+		return false, choice.pair(), reason, o
+	}
+	return true, "", "", o
+}
+
+// retryScheduleConversation changes the live conversation's model and admits
+// the instruction again. Pi may have retried the first request by itself; the
+// caller reaches this only after the turn has finally failed and is empty.
+func (c *ConversationController) retryScheduleConversation(agentID string, choice scheduleModelChoice, message string) error {
+	id := strings.TrimPrefix(agentID, "pi:")
+	c.mu.Lock()
+	s := c.sessions[id]
+	if s == nil || s.dead || s.rpc == nil || s.rpc.closing.Load() || s.rpc.overflow.Load() || s.rpc.inputEndCause() != "" ||
+		s.state != "idle" || s.runActive || s.aborting || s.recapping || s.questionID != "" ||
+		len(s.held) > 0 || len(s.guestHeld) > 0 || c.archivingLocked(id) || c.closed {
+		c.mu.Unlock()
+		return errors.New("conversation not ready")
+	}
+	s.state = "pending"
+	c.mu.Unlock()
+	restore := func() {
+		c.mu.Lock()
+		if c.sessions[id] == s && s.state == "pending" {
+			s.state = "idle"
+		}
+		c.mu.Unlock()
+	}
+	if err := switchModelForRetry(s, choice); err != nil {
+		restore()
+		return err
+	}
+	c.mu.Lock()
+	if c.sessions[id] != s || s.dead || s.state != "pending" {
+		c.mu.Unlock()
+		return errors.New("conversation changed")
+	}
+	s.state = "idle"
+	s.startupChoice = &piStartupChoice{Provider: choice.Provider, Model: choice.Model, Thinking: choice.thinking, Source: "explicit"}
+	s.launchChoice = s.startupChoice
+	if c.journal != nil {
+		c.journal.appendInvalidation("pi:" + id)
+	}
+	c.mu.Unlock()
+	command, ok := uuid()
+	if !ok {
+		return errors.New("command id unavailable")
+	}
+	status, _ := c.internalCall(context.Background(), func(w http.ResponseWriter, r *http.Request) {
+		c.sendKind(w, r, id, "send")
+	}, map[string]any{"message": message, "command_id": command})
+	if status != 200 {
+		return errors.New("prompt not admitted")
+	}
+	return nil
+}

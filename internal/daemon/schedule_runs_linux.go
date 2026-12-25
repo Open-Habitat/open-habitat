@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
-	"github.com/open-habitat/open-habitat/internal/scheduleblock"
 	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
@@ -39,6 +38,7 @@ type scheduleInput struct {
 	Time           *string   `json:"time"`
 	Zone           *string   `json:"zone"`
 	Model          *string   `json:"model"`
+	FallbackModel  *string   `json:"fallback_model"`
 	Notify         *string   `json:"notify"`
 	State          *string   `json:"state"`
 	IdempotencyKey string    `json:"idempotency_key"`
@@ -90,6 +90,9 @@ func (c *ConversationController) createSchedule(ctx context.Context, q agentConv
 	if in.Model != nil {
 		s.Model = *in.Model
 	}
+	if in.FallbackModel != nil {
+		s.FallbackModel = *in.FallbackModel
+	}
 	if in.Notify != nil {
 		s.Notify = *in.Notify
 	}
@@ -100,7 +103,12 @@ func (c *ConversationController) createSchedule(ctx context.Context, q agentConv
 	if !c.workspaceUsable(s.WorkspaceID) {
 		return nil, 404, "workspace_not_found"
 	}
-	_, modelCode, refusal := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model)
+	primary, modelCode, refusal := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model)
+	if modelCode == "" && s.FallbackModel != "" {
+		if _, fallbackCode, fallbackRefusal := c.checkScheduleFallback(ctx, s.WorkspaceID, primary.pair(), s.FallbackModel); fallbackCode != "" {
+			modelCode, refusal = fallbackCode, fallbackRefusal
+		}
+	}
 	modelStatus := scheduleModelStatus(modelCode)
 	var made schedule
 	replayed := false
@@ -109,7 +117,7 @@ func (c *ConversationController) createSchedule(ctx context.Context, q agentConv
 		if s.IdempotencyKey != "" {
 			for _, old := range value.Schedules {
 				if old.IdempotencyKey == s.IdempotencyKey {
-					if old.Name != s.Name || old.Prompt != s.Prompt || old.WorkspaceID != s.WorkspaceID || old.Every != s.Every || old.Time != s.Time || old.Zone != s.Zone || old.Day != s.Day || strings.Join(old.On, ",") != strings.Join(s.On, ",") || old.Model != s.Model || old.Notify != s.Notify {
+					if old.Name != s.Name || old.Prompt != s.Prompt || old.WorkspaceID != s.WorkspaceID || old.Every != s.Every || old.Time != s.Time || old.Zone != s.Zone || old.Day != s.Day || strings.Join(old.On, ",") != strings.Join(s.On, ",") || old.Model != s.Model || old.FallbackModel != s.FallbackModel || old.Notify != s.Notify {
 						status, code = 409, "idempotency_conflict"
 						return false, nil
 					}
@@ -168,13 +176,16 @@ func (c *ConversationController) updateSchedule(ctx context.Context, agentID, id
 	}
 	c.scheduleEdit.Lock()
 	defer c.scheduleEdit.Unlock()
-	if in.Model != nil || in.WorkspaceID != nil || in.State != nil && *in.State == "active" {
+	if in.Model != nil || in.FallbackModel != nil || in.WorkspaceID != nil || in.State != nil && *in.State == "active" {
 		old, code := c.scheduleForSelection(id)
 		if code != "" {
 			return nil, scheduleModelStatus(code), code
 		}
 		if in.Model != nil {
 			old.Model = *in.Model
+		}
+		if in.FallbackModel != nil {
+			old.FallbackModel = *in.FallbackModel
 		}
 		if in.WorkspaceID != nil {
 			old.WorkspaceID = *in.WorkspaceID
@@ -227,6 +238,9 @@ func (c *ConversationController) updateSchedule(ctx context.Context, agentID, id
 			}
 			if in.Model != nil {
 				next.Model = *in.Model
+			}
+			if in.FallbackModel != nil {
+				next.FallbackModel = *in.FallbackModel
 			}
 			if in.Notify != nil {
 				next.Notify = *in.Notify
@@ -302,8 +316,17 @@ func (c *ConversationController) validateScheduleSelection(ctx context.Context, 
 	if !c.workspaceUsable(s.WorkspaceID) {
 		return nil, 404, "workspace_not_found"
 	}
-	_, code, refusal := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model)
-	return map[string]any{"refusal": refusal}, scheduleModelStatus(code), code
+	primary, code, refusal := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model)
+	if code != "" {
+		return map[string]any{"refusal": refusal}, scheduleModelStatus(code), code
+	}
+	if s.FallbackModel != "" {
+		_, fallbackCode, fallbackRefusal := c.checkScheduleFallback(ctx, s.WorkspaceID, primary.pair(), s.FallbackModel)
+		if fallbackCode != "" {
+			return map[string]any{"refusal": fallbackRefusal}, scheduleModelStatus(fallbackCode), fallbackCode
+		}
+	}
+	return map[string]any{"refusal": refusal}, 0, ""
 }
 
 // deleteSchedule removes a schedule; its runs stay as ordinary
@@ -704,6 +727,7 @@ func (c *ConversationController) recordRunStart(plan plannedRun, agentID, proble
 					continue
 				}
 				r.Model, r.Refusal = run.Model, run.Refusal
+				r.FallbackModel, r.FallbackReason = run.FallbackModel, run.FallbackReason
 				saved = true
 				if skippedBySiteRule(problem) {
 					// A rule stopped this reservation, not the schedule. It
@@ -781,6 +805,26 @@ func (c *ConversationController) startRun(ctx context.Context, s schedule, run *
 	if ok, reason, _ := c.scheduleGate(); !ok {
 		return "", reason
 	}
+	if problem == "model_unavailable" || problem == "schedule_model_required" {
+		primaryPair := ""
+		if run.Model != nil {
+			primaryPair = *run.Model
+		}
+		if s.FallbackModel != "" {
+			fallback, fallbackProblem, _ := c.checkScheduleFallback(ctx, s.WorkspaceID, primaryPair, s.FallbackModel)
+			if fallbackProblem != "fallback_model_conflict" {
+				run.FallbackModel = new(s.FallbackModel)
+				run.FallbackReason = problem
+			}
+			if fallbackProblem == "" {
+				reason := problem
+				choice, problem, refusal = fallback, "", nil
+				run.Refusal = nil
+				run.FallbackModel = new(fallback.pair())
+				run.FallbackReason = reason
+			}
+		}
+	}
 	if problem != "" {
 		if problem == "native_source_unavailable" {
 			problem = "start_unavailable"
@@ -817,15 +861,8 @@ func (c *ConversationController) startRun(ctx context.Context, s schedule, run *
 	if json.Unmarshal(reply, &created) != nil || !strings.HasPrefix(created.AgentID, "pi:") {
 		return "", "start_unavailable"
 	}
-	block := scheduleblock.Run{ScheduleID: s.ID, Name: s.Name, N: run.N, DueAt: parseStamp(run.DueAt), StartedAt: parseStamp(run.StartedAt), Trigger: run.Trigger, Quiet: s.Notify == "attention"}
-	if previous != nil && previous.AgentID != "" {
-		state := previous.State
-		if state == "skipped" {
-			state = "failed"
-		}
-		block.Previous = &scheduleblock.Previous{AgentID: previous.AgentID, State: state, DueAt: parseStamp(previous.DueAt)}
-	}
-	if !block.Valid() {
+	message, ok := scheduleRunPrompt(s, *run, previous)
+	if !ok {
 		return created.AgentID, "start_unavailable"
 	}
 	command, ok := uuid()
@@ -833,7 +870,7 @@ func (c *ConversationController) startRun(ctx context.Context, s schedule, run *
 		return created.AgentID, "start_unavailable"
 	}
 	id := strings.TrimPrefix(created.AgentID, "pi:")
-	status, _ = c.internalCall(ctx, func(w http.ResponseWriter, r *http.Request) { c.sendKind(w, r, id, "send") }, map[string]any{"message": scheduleblock.Build(block, s.Prompt), "command_id": command})
+	status, _ = c.internalCall(ctx, func(w http.ResponseWriter, r *http.Request) { c.sendKind(w, r, id, "send") }, map[string]any{"message": message, "command_id": command})
 	if status != 200 {
 		return created.AgentID, "start_unavailable"
 	}
@@ -888,16 +925,24 @@ func (c *ConversationController) runTitle(s schedule, due time.Time) string {
 // was cut off, done when the model's answer ends the turn. A run that has
 // ended counts toward pausing the schedule after failures, and a done run of
 // a schedule that notifies only when needed is placed in Hiljaiset.
+type scheduleSettlement struct {
+	outcome        scheduleOutcome
+	fallbackModel  string
+	fallbackReason string
+}
+
 func (c *ConversationController) settleRuns() {
 	if c.home == "" {
 		return
 	}
+	c.scheduleSettle.Lock()
+	defer c.scheduleSettle.Unlock()
 	value, err := readSchedules(c.home)
 	if err != nil {
 		return
 	}
 	now := c.wakeNow()
-	found := map[string]scheduleOutcome{}
+	found := map[string]scheduleSettlement{}
 	for _, s := range value.Schedules {
 		for _, r := range s.Runs {
 			if r.State != "running" {
@@ -908,13 +953,25 @@ func (c *ConversationController) settleRuns() {
 				// Reserved but never recorded: this daemon stopped while
 				// starting it, unless it is starting it still.
 				if !c.isStarting(key) && now.Sub(parseStamp(r.StartedAt)) > 2*time.Minute {
-					found[key] = scheduleOutcome{state: "failed", reason: "interrupted"}
+					found[key] = scheduleSettlement{outcome: scheduleOutcome{state: "failed", reason: "interrupted"}}
 				}
 				continue
 			}
-			if o := c.runOutcome(r.AgentID, parseStamp(r.StartedAt), now); o.state != "running" {
-				found[key] = o
+			o := c.runOutcomeWithFallback(r.AgentID, parseStamp(r.StartedAt), now, r.FallbackReason != "")
+			if o.state == "running" {
+				continue
 			}
+			if o.state == "failed" && o.reason == "turn_error" && r.FallbackReason == "" && s.FallbackModel != "" && o.evidence != nil && o.empty {
+				retry, fbModel, fbReason, fallbackOutcome := c.retryScheduleRunWithFallback(s, r, o)
+				if retry {
+					continue
+				}
+				if fbModel != "" {
+					found[key] = scheduleSettlement{outcome: fallbackOutcome, fallbackModel: fbModel, fallbackReason: fbReason}
+					continue
+				}
+			}
+			found[key] = scheduleSettlement{outcome: o}
 		}
 	}
 	if len(found) == 0 {
@@ -927,11 +984,16 @@ func (c *ConversationController) settleRuns() {
 			s := &value.Schedules[i]
 			for j := range s.Runs {
 				r := &s.Runs[j]
-				o, ok := found[runKey(s.ID, r.N)]
+				st, ok := found[runKey(s.ID, r.N)]
 				if !ok || r.State != "running" {
 					continue
 				}
+				o := st.outcome
 				r.State, r.Reason, r.EndedAt, r.Evidence = o.state, o.reason, o.ended, o.evidence
+				if st.fallbackModel != "" {
+					r.FallbackModel = new(st.fallbackModel)
+					r.FallbackReason = st.fallbackReason
+				}
 				changed = true
 				if o.state == "done" && s.Notify == "attention" && r.AgentID != "" {
 					quiet = append(quiet, r.AgentID)
@@ -954,10 +1016,16 @@ func (c *ConversationController) settleRuns() {
 type scheduleOutcome struct {
 	state, reason, ended string
 	evidence             *scheduleFailureFact
+	// empty says the first turn produced no visible text and called no tool.
+	empty bool
 }
 
 // runOutcome reads one run's state from its conversation.
 func (c *ConversationController) runOutcome(agentID string, started, now time.Time) scheduleOutcome {
+	return c.runOutcomeWithFallback(agentID, started, now, false)
+}
+
+func (c *ConversationController) runOutcomeWithFallback(agentID string, started, now time.Time, fallbackUsed bool) scheduleOutcome {
 	if c.runOutcomeOf != nil {
 		state, reason, ended := c.runOutcomeOf(agentID)
 		return scheduleOutcome{state: state, reason: reason, ended: ended}
@@ -1012,9 +1080,13 @@ func (c *ConversationController) runOutcome(agentID string, started, now time.Ti
 	}
 	switch {
 	case scan.turnError:
-		o := scheduleOutcome{state: "failed", reason: "turn_error"}
-		if !started.IsZero() && scan.runInputAt >= started.UnixMilli() && scan.runFailureAt > 0 {
-			o.ended, o.evidence = at(scan.runFailureAt), scan.runFailure
+		o := scheduleOutcome{state: "failed", reason: "turn_error", empty: !scan.producedOutput}
+		failure, failureAt, inputAt := scan.runFailure, scan.runFailureAt, scan.runInputAt
+		if fallbackUsed || !scan.laterInput {
+			failure, failureAt = scan.finalFailure, scan.finalFailureAt
+		}
+		if !started.IsZero() && (fallbackUsed || inputAt >= started.UnixMilli()) && failure != nil && failureAt > 0 {
+			o.ended, o.evidence = at(failureAt), failure
 		}
 		return o
 	case hasOpenQuestion(scan.questions) && !scan.turnCut:
@@ -1314,11 +1386,12 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 			return
 		}
 		var body struct {
-			Action string          `json:"action"`
-			Model  json.RawMessage `json:"model"`
-			Run    json.RawMessage `json:"run"`
+			Action        string          `json:"action"`
+			Model         json.RawMessage `json:"model"`
+			FallbackModel json.RawMessage `json:"fallback_model"`
+			Run           json.RawMessage `json:"run"`
 		}
-		if decodeControl(r, &body, 512) != nil || body.Action != "set_model" && body.Model != nil || body.Action != "acknowledge_run" && body.Run != nil {
+		if decodeControl(r, &body, 512) != nil || body.Action != "set_model" && body.Model != nil || body.Action != "set_fallback_model" && body.FallbackModel != nil || body.Action != "acknowledge_run" && body.Run != nil {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
@@ -1350,6 +1423,14 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 			}
 			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30 * time.Second))
 			reply, status, code = c.updateSchedule(r.Context(), "", id, scheduleInput{Model: model})
+		case "set_fallback_model":
+			var fallback *string
+			if json.Unmarshal(body.FallbackModel, &fallback) != nil || fallback == nil || *fallback != "" && !scheduleModel.MatchString(*fallback) {
+				snapshotError(w, 400, "invalid_request")
+				return
+			}
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30 * time.Second))
+			reply, status, code = c.updateSchedule(r.Context(), "", id, scheduleInput{FallbackModel: fallback})
 		case "delete":
 			reply, status, code = c.deleteSchedule(id, "person")
 		default:
