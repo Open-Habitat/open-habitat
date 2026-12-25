@@ -1,0 +1,40 @@
+# Result: an answer during a continuation reaches the agent that continues
+
+## What changed
+
+- **Answers stay with the switch from the first click.** An answer to a source open question is held on the handoff attempt while the successor is still starting as well as after the claim, and is delivered to the successor once after the questions move (or back to the source if the switch is refused). Answers already held when the 45-second opening check ends late stay with the remembered late link and reach the successor when its opening arrives; if the late link is abandoned they fall back to the source.
+- **Nothing is stopped before the last refusal.** The durable handoff claim is written before the agreed background processes are stopped. A refusal at the claim (a stale offer, disabled experiment, busy source or unavailable successor) leaves every process running. A stop refusal or failure rolls the claim back and reports it as before; the stopped-process detail is added to the claimed link after stopping, so a failed detail write does not refuse a continuation that already went on.
+- **A new card starts clean.** `HandoffCard` clears the previous offer's refusal, stopped-process note, rule refusal and process question when the offer key changes, so a new continuation card shows working buttons without the old error.
+- **A new conversation recovers its first read.** Opening a conversation whose first status read fails in transport (or returns a temporary unavailable HTTP reply) retries quietly with backoff instead of showing "the conversation's status could not be confirmed" and holding the field shut until a manual retry. Protocol, identity and not-found failures still settle as before.
+
+## Proof
+
+- Go tests, run with `scripts/test-focused.sh --area go --go-package ./internal/daemon` under `umask 077`:
+  - `TestHandoffHoldsAnswerWhileSuccessorStarts`: answer sent while the new Pi is still starting is held, the continuation proceeds, and the successor's history contains the answer once while the source contains none. **Seen failing before the fix:** start returned 409 `handoff_stale` because the old agent had taken the answer and retired the offer.
+  - `TestHandoffRefusalBeforeClaimStopsNoProcess`: with an agreed running process, disabling the experiment while the successor starts makes the claim refuse `handoff_unavailable`; the process is still running and no link remains. **Seen failing before the fix:** the response named `stopped_processes` and the background process had been stopped.
+  - `TestHandoffLateOpeningCarriesHeldAnswerToSuccessor`: an answer held during a held opening check survives its 45-second deadline, and when the opening arrives late the successor receives it once after the questions move. **Seen failing before the fix:** the source took the answer at the deadline, retired the offer, and the late opening never finished the handoff.
+  - Existing handoff, open-question and answer tests (`TestHandoff*`, `TestMovedQuestion*`, `TestOpenQuestion*`, `TestPendingHandoff*`, `TestDetachedHandoff*`, `TestProductionNativeHandoff*`, `TestRunTakeoverCannotRefillRetiringHandoffSource`) pass.
+- Web tests, `npx vitest run src/app/ConversationHandoff.test.tsx src/app/conversationView.test.tsx`: 13 pass.
+  - `clears a refused offer's message when a new offer shows working buttons`: **seen failing before the fix**, the stale text stayed beside the new offer's enabled buttons.
+  - `recovers a cold status read interrupted in transport without a retry card`: **seen failing before the fix**, the retry card appeared immediately and no second status read occurred.
+- `npm run typecheck --prefix web` and `npm run check --prefix web` pass.
+
+## Limits and decisions for later review
+
+- **Answer held from attempt start.** Choice: hold answers to a source open question while `starting` is true as well as when `claimed`, and keep answers already held when the proof deadline passes with a remembered late link. Alternative: only hold after claim, or let the old agent take answers during the uncertain window. Why: the person answered before the switch was decided, and the promised outcome is that it reaches the successor once or falls back visibly if the switch does not go on. A hard crash or daemon stop still loses an in-memory held answer during the brief window, as noted in the earlier question-move result.
+- **Late-link held answers live in memory only.** Choice: attach them to the existing in-memory late handoff entry and flush on late completion, source fallback on abandonment. Alternative: write them as undelivered to the successor at the deadline. Why: no new stored data; late proof normally arrives from the successor's own event, and the existing late-opening path already lives in memory. An answer arriving after the deadline while a late link is still waiting goes to the old agent as before; the person sees it there, rather than being held pending indefinitely.
+- **Claim before stop.** Choice: write the durable claim before stopping processes, roll it back if stopping refuses or fails, then record the stopped list after it succeeded. Alternative: stop before claim as before. Why: the claim holds the last checks that can refuse a continuation, so a refused continuation stops nothing; a failed stopped-detail write is non-fatal because the claim already lets the opening go on.
+- **Cold open retries.** Choice: retry transport failures and temporary `unavailable` HTTP replies with 1/2/4…30-second backoff without showing the warning; other failures still show one retry card. Alternative: show the card immediately and rely on the person pressing Retry. Why: the connection owner already reports outages, and a new conversation must not keep the field shut after a momentary failed first read.
+
+## Decisions for later review
+
+- Hold answers on the handoff attempt from `starting`, including across a late opening proof.
+- Attach held answers to the in-memory late handoff entry and flush them to the successor on late completion, or to the source if abandoned.
+- Claim the handoff before stopping agreed processes, rolling the claim back on any stop refusal or failure.
+- Keep stopped-process detail in a best-effort second link write after the claim.
+- Clear the handoff card's refusal when the offer key changes.
+- Retry a conversation's failed cold status read quietly on transport or temporary HTTP failures.
+
+## Not reproduced directly
+
+- The trial's "new conversation could not confirm its state" failure was not triggered live on a host here. The stuck state it describes (first status read fails, the retry card stays, sending is refused until **Yritä uudelleen**) was reproduced with a single interrupted transport read and is fixed by the quiet retry above. If the live failure came from a malformed status reply rather than a transport interruption, that path still shows the retry card.
