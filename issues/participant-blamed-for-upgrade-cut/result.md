@@ -50,9 +50,10 @@ frontend. The v0.1.25 daemon also lacked the queued-steer restart-mark fix
 ## Proof
 
 - `scripts/test-focused.sh --area go --go-package ./internal/daemon` passed
-  the full package after the final rebase (race detector, 1021 s).
-  `TestGuestStateNamesARestartCutTurn` failed before the fix (guest state had
-  no `rest` or `interrupted_turn`) and passes after it.
+  the full package (race detector, 1021 s). `TestGuestStateNamesARestartCutTurn`
+  failed before the fix (guest state had no `rest` or `interrupted_turn`) and
+  passes after it; after the final rebase onto main the focused guest-state
+  test, contracts, web checks and the browser case passed again.
 - `web/tests/multiplayer.spec.ts` — `@multiplayer an open participant page
   names the server restart that cut a turn` failed before the fix with
   `data-by="person"` and passes after it, both before and after reload.
