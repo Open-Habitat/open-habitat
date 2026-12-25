@@ -1,12 +1,15 @@
 ---
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 type: feature
 reporter: jari
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: chat:open-habitat-dev/2026-12-24/handoff-questions
+lane: conversation-owns-what-runs
+lane_seq: 40
+preparation: ready
 ---
 
 # A conversation handoff carries the agent's open questions along

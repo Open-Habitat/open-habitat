@@ -1,8 +1,8 @@
 ---
 created: 2026-12-22
-updated: 2026-12-22
+updated: 2026-12-25
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01maekykggjw1vfxt3enxrcjd0/review-finding:sha1:f304b2830c732f7b2190dfb960c8d2eb410d21cb
@@ -17,6 +17,9 @@ assessment_outcome: SPIN_OFF
 review_confidence: high on code path; medium on frequency
 review_severity: medium
 review_target: Jatkumo continuation diff against feceb1073
+lane: conversation-owns-what-runs
+lane_seq: 41
+preparation: ready
 ---
 
 # A late Pi opening can leave the Jatkumo source and workers behind
