@@ -3,7 +3,7 @@ created: 2026-12-25
 updated: 2026-12-25
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@schedule-fallback-model']
 preparation: ready
