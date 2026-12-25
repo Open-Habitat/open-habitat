@@ -1,0 +1,122 @@
+/* Review page. No width queries of its own: the phone picture rewrites them. */
+.pl-review { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--ah-sunken); color: var(--ah-ink); font-family: var(--ah-font); }
+.pl-bar { flex: none; display: grid; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--ah-line); background: var(--ah-surface); }
+.pl-bar p { margin: 0; line-height: 1.35; }
+.pl-what { font-size: 14px; font-weight: 600; }
+.pl-say { font-size: 13px; }
+.pl-count { color: var(--ah-ink-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.pl-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.pl-ctl > span { display: flex; flex-wrap: wrap; gap: 4px; }
+.pl-ctl button { min-height: 30px; padding: 0 10px; border: 1px solid var(--ah-control-line); border-radius: 8px; background: var(--ah-surface); color: var(--ah-ink); font: 600 12.5px/1 var(--ah-font); cursor: pointer; }
+.pl-ctl button[aria-pressed="true"] { background: var(--ah-ink); border-color: var(--ah-ink); color: var(--ah-surface); }
+.pl-ctl button:focus-visible { outline: 2px solid var(--ah-focus); outline-offset: 2px; }
+.pl-review[data-small] .pl-bar { padding: 6px 8px; gap: 4px; }
+.pl-review[data-small] .pl-what, .pl-review[data-small] .pl-say { font-size: 12.5px; }
+.pl-review[data-small] .pl-ctl button { padding: 0 7px; font-size: 12px; }
+/* The windows have their true heights, so a short screen scrolls the stage.
+   Room below for the picker, so that it covers nothing of the product. */
+.pl-stage { flex: 1; min-height: 0; overflow: auto; display: flex; justify-content: center; align-items: flex-start; }
+.pl-stage[data-phone] { padding-top: 10px; }
+.pl-fit { box-sizing: content-box; flex: 1; min-width: 0; height: var(--pl-h, 100%); padding-bottom: 72px; }
+.pl-stage:not([data-fixed]) .pl-fit { box-sizing: border-box; min-height: 480px; }
+/* The transform keeps the product's fixed parts (the drawer) inside. */
+.pl-app { position: relative; box-sizing: border-box; height: 100%; overflow: hidden; transform: translateZ(0); background: var(--ah-bg); border-bottom: 1px solid var(--ah-line); }
+.pl-stage[data-phone] .pl-fit { flex: none; width: 390px; max-height: 844px; }
+.pl-stage[data-phone] .pl-app { border: 1px solid var(--ah-control-line); border-radius: 22px; }
+.pl-app .ah-app-shell { --ah-visible-height: 100% !important; --ah-visible-top: 0px !important; position: absolute; inset: 0; height: 100% !important; min-height: 0 !important; max-height: none !important; width: 100%; }
+.pl-else { display: grid; justify-items: start; gap: 12px; padding: 32px; }
+.pl-else h1, .pl-else p { margin: 0; }
+.proto-picker-item { white-space: nowrap; }
+
+/* ---------- The places, common to 1–3 ---------- */
+/* The production places stay in the tree, as the rail's own rule reads them,
+   but take no room. */
+.pl-app[data-own] .ah-rail-head > .ah-places, .pl-app[data-own] .ah-places-measure { display: none; }
+.pl-app[data-own] .ah-rail-collapsed .ah-rail-head > .ah-rail-home-row { display: none; }
+.pl-chip { position: relative; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; margin: 0; padding: 0 7px; border: 1px solid var(--ah-line-soft); border-radius: var(--ah-r-md); background: var(--ah-surface); color: var(--ah-ink); font: 600 var(--ah-size-meta)/1.15 var(--ah-font); text-decoration: none; white-space: nowrap; cursor: pointer; }
+.pl-chip:hover, .pl-menu li > :is(a, button):hover { background: linear-gradient(var(--ah-control-hover), var(--ah-control-hover)), var(--ah-surface); }
+.pl-chip:active { background: linear-gradient(var(--ah-control-press), var(--ah-control-press)), var(--ah-surface); }
+.pl-chip[aria-current="page"], .pl-chip[data-on] { box-shadow: inset 0 0 0 1px var(--ah-current-line); border-color: var(--ah-current-line); }
+:is(.pl-chip, .pl-menu a, .pl-menu button, .pl-plus, .pl-url, .pl-tile, .pl-form button):focus-visible { outline: var(--ah-focus-width) solid var(--ah-focus); outline-offset: 1px; z-index: 1; }
+.pl-mark { position: relative; flex: none; display: grid; place-items: center; color: var(--ah-ink-2); }
+.pl-mark svg { width: 16px; height: 16px; }
+.pl-mark i { position: absolute; right: -3px; bottom: -2px; width: 7px; height: 7px; border-radius: 50%; background: var(--ah-ok); box-shadow: 0 0 0 2px var(--ah-surface); }
+.pl-mark i[data-kind="person"] { background: var(--ah-ink); }
+.pl-icons { display: grid; justify-items: center; gap: 4px; }
+.pl-icons .pl-chip { width: 34px; height: 34px; padding: 0; }
+.pl-icons .pl-mark svg { width: 18px; height: 18px; }
+
+/* 1: two rows by natural width; the lines end together. */
+.pl-flow { display: flex; flex-wrap: wrap; gap: 4px; }
+.pl-flow > .pl-chip { flex: 1 1 auto; height: var(--pl-chip-h, 30px); padding: 0 4px; gap: 4px; }
+.pl-flow .pl-mark svg { width: 15px; height: 15px; }
+
+/* 2: a strip of its own; the lists beside it keep the whole height. */
+.pl-app[data-dir="2"]:not([data-phone]) { --ah-rail-compact-width: 80px; }
+.pl-app[data-dir="2"]:not([data-phone]) .ah-shell-body:has(.ah-rail-adaptive) { --ah-rail-width: 364px; }
+.pl-app[data-dir="2"]:not([data-phone]) .ah-rail-adaptive { position: relative; padding-inline-start: 80px; }
+.pl-app[data-dir="2"]:not([data-phone]) .ah-rail-adaptive .ah-rail-head { position: static; }
+.pl-app[data-dir="2"]:not([data-phone]) .ah-rail-adaptive .pl-strip { position: absolute; inset-block: 0; inset-inline-start: 0; width: 80px; padding-top: 53px; border-inline-end: 1px solid var(--ah-line); }
+.pl-app[data-dir="2"]:not([data-phone]) .ah-rail-adaptive .ah-rail-title > [data-testid="close-navigation"] { position: absolute; z-index: 1; top: 10px; inset-inline-start: 24px; margin: 0; }
+.pl-app[data-dir="2"]:not([data-phone]) .ah-rail-title { min-height: 32px; }
+.pl-strip { box-sizing: border-box; display: grid; align-content: start; justify-items: stretch; gap: 2px; padding: 0 4px; }
+.pl-strip .pl-chip { flex-direction: column; gap: 3px; min-height: 48px; padding: 5px 0; border-color: transparent; background: none; white-space: normal; text-align: center; }
+.pl-strip .pl-chip:hover { background: var(--ah-control-hover); }
+.pl-strip .pl-chip:is([aria-current="page"], [data-on]) { background: var(--ah-surface); border-color: var(--ah-current-line); }
+.pl-strip .pl-mark svg { width: 19px; height: 19px; }
+
+/* 3: the person's own, and one named door to the rest. */
+.pl-own { display: flex; flex-wrap: wrap; gap: 4px; }
+.pl-own > .pl-chip { flex: 1 1 auto; height: 34px; padding: 0 5px; }
+.pl-more svg { width: 14px; height: 14px; }
+.pl-more b { font-weight: 600; color: var(--ah-muted); }
+.pl-menu { position: absolute; z-index: 40; box-sizing: border-box; width: 324px; padding: 6px; border: 1px solid var(--ah-line-strong); border-radius: var(--ah-r-md); background: var(--ah-surface); box-shadow: 0 10px 28px rgb(0 0 0 / .18); font-family: var(--ah-font); }
+.pl-menu h3 { margin: 6px 8px 2px; font-size: var(--ah-size-meta); font-weight: 600; color: var(--ah-muted); }
+.pl-menu ul { margin: 0; padding: 0; list-style: none; }
+.pl-menu li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; }
+.pl-menu li > :is(a, button) { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 4px 8px; border: 0; border-radius: 7px; background: none; color: var(--ah-ink); font: 600 13.5px/1.25 var(--ah-font); text-align: start; text-decoration: none; cursor: pointer; }
+.pl-menu li small { display: block; color: var(--ah-muted); font-size: var(--ah-size-meta); font-weight: 400; }
+.pl-menu li > .pl-pin { min-height: 30px; padding: 0 9px; border: 1px solid var(--ah-control-line); font-size: var(--ah-size-meta); }
+
+/* The other round's large plus, as a switch: a row of its own. */
+.pl-plus { display: flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; width: 100%; min-height: 44px; border: 0; border-radius: var(--ah-r-md); background: var(--ah-accent); color: var(--ah-on-accent); font: 650 var(--ah-size-ui)/1.2 var(--ah-font); cursor: pointer; }
+.pl-plus svg { width: 21px; height: 21px; stroke-width: 2.4; }
+.ah-rail-head > .pl-plus { order: -1; }
+.ah-rail-head > .ah-rail-title { order: -2; }
+.ah-rail-collapsed .pl-plus { width: 40px; min-height: 40px; justify-self: center; }
+.ah-rail-collapsed .pl-plus span { display: none; }
+.pl-plus[data-corner] { position: absolute; z-index: 3; top: 6px; right: 10px; width: 44px; }
+.pl-app[data-phone][data-plus] .ah-agent-header { padding-right: 62px; }
+
+/* What the agent opened, in its reply */
+.pl-show { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; box-sizing: border-box; width: fit-content; max-width: 100%; min-height: 44px; margin-top: 8px; padding: 5px 6px 5px 12px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-surface); font-size: 13.5px; }
+.pl-show b { font-weight: 600; }
+.pl-show > span:not(.pl-mark) { color: var(--ah-muted); padding-inline-end: 8px; }
+.pl-app[data-phone] .pl-show { width: 100%; }
+.pl-app[data-phone] .pl-show b { flex: 1; }
+
+/* The drawn remote page: a light Chrome window in every theme, as a picture. */
+.pl-chrome { position: absolute; inset: 0; display: flex; flex-direction: column; background: #fff; color: #222; font: 14px/1.4 system-ui, sans-serif; }
+.pl-tabs { padding: 6px 8px 0; background: #dee3ea; }
+.pl-tabs span { display: inline-block; padding: 5px 16px; border-radius: 8px 8px 0 0; background: #fff; font-size: 12px; }
+.pl-url { margin: 6px 8px; padding: 6px 14px; border: 0; border-radius: 16px; background: #eceff3; color: #444; font: inherit; font-size: 13px; text-align: left; cursor: text; }
+.pl-web { flex: 1; min-height: 0; overflow: auto; display: grid; place-items: start center; padding: 28px 16px 60px; border-top: 1px solid #dfe3e8; }
+.pl-tile { display: grid; justify-items: center; gap: 6px; border: 0; background: none; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
+.pl-tile b { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: #e7ecf4; font-size: 18px; }
+.pl-form { display: grid; gap: 6px; width: min(100%, 260px); }
+.pl-form h3 { margin: 0 0 8px; font-size: 19px; color: #222; }
+.pl-form p { display: flex; justify-content: space-between; margin: 0; padding: 8px 0; border-bottom: 1px solid #e2e6ea; }
+
+/* The account button as drawn by the product (its component needs the app). */
+.pl-account { display: flex; align-items: center; box-sizing: border-box; width: 100%; min-height: 32px; padding: 3px 12px; border: 1px solid var(--ah-control-line); border-radius: var(--ah-r-md); background: var(--ah-surface); color: var(--ah-ink); font: 600 13px/1.2 var(--ah-font); gap: 8px; }
+.pl-app[data-phone] .pl-account { min-height: 44px; }
+.pl-account span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ah-accent-soft); font-size: 12px; font-weight: 700; }
+.pl-account b { flex: 1; text-align: start; font-weight: 600; }
+.ah-rail-collapsed .pl-account { width: 32px; padding: 0; justify-content: center; margin-inline: auto; }
+.pl-toast { position: absolute; z-index: 60; left: 50%; bottom: 90px; transform: translateX(-50%); padding: 9px 14px; border-radius: 9px; background: var(--ah-ink); color: var(--ah-surface); font-size: 13px; white-space: nowrap; }
+/* The strip stays put when the rail is made narrow. */
+.pl-app[data-dir="2"]:not([data-phone]) .ah-rail-collapsed .ah-rail-title { position: relative; }
+.pl-app[data-dir="2"]:not([data-phone]) .ah-rail-collapsed .ah-rail-title > span:has(.ah-status) { position: absolute; top: 12px; inset-inline-end: 8px; }
+/* The panel's own title takes the same picture in 1–3. */
+.pl-app:not([data-dir="4"]) .sb-bar-title svg { background: currentColor; mask: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4.5' width='18' height='15' rx='2.5'/%3E%3Cpath d='M3 9.5h18M6.2 7h.01M9 7h.01'/%3E%3C/svg%3E"); }
+.pl-app:not([data-dir="4"]) .sb-bar-title svg * { display: none; }
