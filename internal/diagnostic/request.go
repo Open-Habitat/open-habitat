@@ -18,6 +18,10 @@ import (
 // identity, routing or authorization from it.
 const RequestIDHeader = "X-Agent-Host-Request-Id"
 
+// ErrorCodeHeader carries a daemon error reply's fixed code to the gateway's
+// request record. The gateway does not forward it to the browser.
+const ErrorCodeHeader = "X-Agent-Host-Error-Code"
+
 // A read faster than SlowRead is routine and not logged; a request at or above
 // Slow is logged as a warning with slow=true, whatever its method.
 const (
@@ -64,23 +68,45 @@ func init() {
 		recap presence question abort eligibility receipt stop continue cancel_held close processes
 		clear-finished output spinoffs history entries blocks content integrations accounts login
 		terminal terminals editor workspace open file-offers inline download zip
-		passkey passkeys sign-in verify begin finish add rename revoke setup describe name`) {
+		passkey passkeys sign-in verify begin finish add rename revoke setup describe name
+		abort_bash access active-device agent agent-instructions ai-key ai-settings antigravity attachments breakdown
+		browser cancel cancel-removal capacity check claude clear client clones commands compact config connect
+		context control delete disconnect-all due duration end environment experimental fetch file file_preview
+		file_tree files first-route forget gitea github-disconnect gitlab guest handoff icon image internal
+		invite invites key key-check keys language limits link list load-failure logins members messaging
+		microsoft microsoft-pin move notices oidc output-offers output-versions own-machines
+		page-reader-policy people permission play presence preview private prompt recap-settings reconcile
+		redeem release reload remove remove-person reply repository request requests restore resume role runs
+		schedule-runs schedules search search-key section secrets sentinel set settings shared site
+		site-api-keys site-api-usage site-key site-rules site-text slack speech speech-key spinoff-work
+		start_page stat state subscription-usage suggestions taskfleet-pi teams tenants test text thumbnail
+		title tokens turn undelivered updates view view-addresses view-publications view-shares views
+		wake wakes web-search window work workspace-operations
+		confirm conversation copies dismiss health join lookup mint pairing preferences read report
+		repositories save seed select sessions signal version whatsapp`) {
 		routeWords[w] = true
 	}
 }
 
 // Route maps a URL path to a template of fixed words and {id} placeholders.
-// Paths outside /api/ and /auth/ are the static UI and become "ui".
+// Paths outside the API, auth, agent, guest and internal namespaces are the
+// static UI and become "ui".
 func Route(path string) string {
 	if path == "/healthz" || path == "/readyz" {
 		return path
 	}
-	if !strings.HasPrefix(path, "/api/") && !strings.HasPrefix(path, "/auth/") {
+	if !strings.HasPrefix(path, "/api/") && !strings.HasPrefix(path, "/auth/") &&
+		!strings.HasPrefix(path, "/agent/") && !strings.HasPrefix(path, "/guest/") &&
+		!strings.HasPrefix(path, "/internal/") {
 		return "ui"
 	}
 	parts := strings.Split(strings.TrimPrefix(path, "/"), "/")
+	// A file offer's tail is the offered file's own path: names, not route words.
+	if len(parts) > 5 && parts[0] == "api" && parts[1] == "v1" && parts[2] == "file-offers" {
+		parts = append(parts[:5], "{path}")
+	}
 	for i, p := range parts {
-		if !routeWords[p] {
+		if p != "{path}" && !routeWords[p] {
 			parts[i] = "{id}"
 		}
 	}
@@ -91,11 +117,13 @@ func Route(path string) string {
 }
 
 type record struct {
-	mu     sync.Mutex
-	id     string
-	user   string
-	reason string
-	phases []any
+	mu           sync.Mutex
+	id           string
+	user         string
+	reason       string
+	explicit     bool
+	excessScopes []string
+	phases       []any
 }
 
 type recordKey struct{}
@@ -135,7 +163,8 @@ type RequestOptions struct {
 }
 
 // Requests writes one http_request record for each request that changes
-// state, fails with a 5xx, or is slow. Fast reads are routine and omitted.
+// state, fails with a 5xx, is refused with a fixed Habitat error code, or is
+// slow. Other fast reads are routine and omitted.
 // Streams are judged by the time to their response header, not their length.
 // Records carry the method, route template, status, durations, request ID and
 // user; never the query, headers, cookies or bodies.
@@ -146,7 +175,7 @@ func Requests(log *slog.Logger, opts RequestOptions, next http.Handler) http.Han
 		if opts.ID != nil {
 			rec.id = opts.ID(r)
 		}
-		rw := &statusWriter{ResponseWriter: w, start: start}
+		rw := &statusWriter{ResponseWriter: w, start: start, rec: rec}
 		next.ServeHTTP(rw, r.WithContext(context.WithValue(r.Context(), recordKey{}, rec)))
 		total := now().Sub(start)
 		status, header := rw.status, rw.header
@@ -158,8 +187,12 @@ func Requests(log *slog.Logger, opts RequestOptions, next http.Handler) http.Han
 		if rw.streamed {
 			judged = header
 		}
+		rec.mu.Lock()
+		reasoned := rec.reason != ""
+		rec.mu.Unlock()
+		refusal := status >= 400 && status < 500 && reasoned
 		read := r.Method == http.MethodGet || r.Method == http.MethodHead
-		if read && judged < SlowRead && (status < 500 || r.Context().Err() != nil) {
+		if read && judged < SlowRead && !refusal && (status < 500 || r.Context().Err() != nil) {
 			return
 		}
 		level := slog.LevelInfo
@@ -201,6 +234,9 @@ func Requests(log *slog.Logger, opts RequestOptions, next http.Handler) http.Han
 		if rec.reason != "" {
 			attrs = append(attrs, slog.String("reason", rec.reason))
 		}
+		if len(rec.excessScopes) > 0 {
+			attrs = append(attrs, slog.Any("excess_scopes", rec.excessScopes))
+		}
 		if len(rec.phases) > 0 {
 			attrs = append(attrs, slog.Group("phases_ms", rec.phases...))
 		}
@@ -223,6 +259,7 @@ func method(m string) string {
 // keeps Flush and Unwrap so streams and http.ResponseController still work.
 type statusWriter struct {
 	http.ResponseWriter
+	rec      *record
 	start    time.Time
 	status   int
 	header   time.Duration
@@ -274,14 +311,107 @@ func Reason(ctx context.Context, code string) {
 	if r, ok := ctx.Value(recordKey{}).(*record); ok && validReason(code) {
 		r.mu.Lock()
 		r.reason = code
+		r.explicit = true
 		r.mu.Unlock()
 	}
+}
+
+// Refusal records the fixed error code, and any safe bounded facts, of the
+// error reply a handler is about to write. It follows response writer
+// wrappers through Unwrap so the request record receives the code directly
+// instead of the logger parsing the reply body. A more specific Reason wins.
+func Refusal(w http.ResponseWriter, code string, details map[string]any) string {
+	for w != nil {
+		if r, ok := w.(interface {
+			recordRefusal(string, map[string]any) string
+		}); ok {
+			return r.recordRefusal(code, details)
+		}
+		u, ok := w.(interface{ Unwrap() http.ResponseWriter })
+		if !ok {
+			return ""
+		}
+		w = u.Unwrap()
+	}
+	return ""
+}
+
+func (w *statusWriter) recordRefusal(code string, details map[string]any) string {
+	if w.rec == nil || !validReason(code) {
+		return ""
+	}
+	scopes := safeExcessScopes(details)
+	w.rec.mu.Lock()
+	defer w.rec.mu.Unlock()
+	if !w.rec.explicit {
+		w.rec.reason = code
+	}
+	if len(scopes) > 0 {
+		w.rec.excessScopes = scopes
+	}
+	return w.rec.reason
+}
+
+// ValidErrorCode reports whether code has the closed identifier shape allowed
+// in a log record.
+func ValidErrorCode(code string) bool { return validReason(code) }
+
+// safeExcessScopes keeps only the Slack scope names already bounded for the
+// browser's Settings reply; anything else is dropped.
+func safeExcessScopes(details map[string]any) []string {
+	var raw []string
+	switch v := details["excess_scopes"].(type) {
+	case []string:
+		raw = v
+	case []any:
+		for _, item := range v {
+			if s, ok := item.(string); ok {
+				raw = append(raw, s)
+			}
+		}
+	default:
+		return nil
+	}
+	var out []string
+	for _, scope := range raw {
+		if len(out) == 8 {
+			break
+		}
+		if !validFact(scope) {
+			continue
+		}
+		seen := false
+		for _, have := range out {
+			if have == scope {
+				seen = true
+				break
+			}
+		}
+		if !seen {
+			out = append(out, scope)
+		}
+	}
+	return out
+}
+
+// validFact keeps a logged fact a short lowercase identifier or scope name,
+// never a token or a person's text.
+func validFact(s string) bool {
+	if len(s) < 1 || len(s) > 64 || s[0] < 'a' || s[0] > 'z' || strings.Contains(s, "xoxp-") {
+		return false
+	}
+	for _, c := range s {
+		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '.' || c == ':' || c == '-') {
+			return false
+		}
+	}
+	return true
 }
 
 // validReason keeps reason a fixed vocabulary word: lowercase letters, digits
 // and underscores, never content.
 func validReason(code string) bool {
-	if code == "" || len(code) > 64 {
+	if len(code) < 1 || len(code) > 64 || code[0] < 'a' || code[0] > 'z' {
 		return false
 	}
 	for _, c := range code {

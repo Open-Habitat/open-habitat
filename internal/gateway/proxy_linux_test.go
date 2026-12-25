@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/diagnostic"
 )
 
 func proxyFixture(t *testing.T, handler http.Handler) (http.Handler, *Auth) {
@@ -273,5 +275,53 @@ func TestProxyJoinsGatewayAndDaemonRecords(t *testing.T) {
 	}
 	if id == "" || id == "BrowserChosenIdX" || event["request_id"] != id || event["event"] != "http_request" || event["user"] != "alice" || event["route"] != "/api/v1/workspaces" || event["status"] != float64(204) {
 		t.Fatalf("forwarded %q, gateway record %s", id, log.String())
+	}
+}
+
+// The daemon's refusal code reaches the gateway's request record with the
+// same value as the daemon's own line, never forwarded to the browser.
+func TestProxyLogsDaemonRefusalCode(t *testing.T) {
+	const code = "native_history_cut"
+	for _, tc := range []struct {
+		name, header, bodyCode string
+	}{
+		{"header", code, code},
+		{"hostile body code", "", "xoxp-SYNTHETIC-TOKEN"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, a := proxyFixture(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if tc.header != "" {
+					w.Header().Set(diagnostic.ErrorCodeHeader, tc.header)
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusConflict)
+				_, _ = io.WriteString(w, `{"schema_version":1,"error":{"code":"`+tc.bodyCode+`","message":"Request could not be completed"}}`)
+			}))
+			var log bytes.Buffer
+			a.log = CallbackLogger(&log)
+			h = NewWithAuth("", a)
+			method, path, body, route := "GET", "/api/v1/snapshot", "", "/api/v1/snapshot"
+			if tc.name == "hostile body code" {
+				method, path, body, route = "POST", conversationBase, `{"workspace_id":"ws_12345678"}`, conversationBase
+			}
+			w := proxyCall(h, method, path, body)
+			if w.Code != http.StatusConflict || w.Header().Get(diagnostic.ErrorCodeHeader) != "" {
+				t.Fatalf("status=%d header=%q", w.Code, w.Header().Get(diagnostic.ErrorCodeHeader))
+			}
+			var rec map[string]any
+			if err := json.Unmarshal(log.Bytes(), &rec); err != nil {
+				t.Fatalf("record: %v %q", err, log.String())
+			}
+			want := code
+			if tc.name == "hostile body code" {
+				want = ""
+			}
+			if got, _ := rec["reason"].(string); rec["event"] != "http_request" || got != want || rec["route"] != route {
+				t.Fatalf("record: %s", log.String())
+			}
+			if strings.Contains(log.String(), "xoxp") {
+				t.Fatalf("hostile code logged: %s", log.String())
+			}
+		})
 	}
 }

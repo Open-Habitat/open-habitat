@@ -86,3 +86,67 @@ func TestSlowSnapshotRecordsPhases(t *testing.T) {
 		t.Fatalf("github phase not attributed: %s", buf.String())
 	}
 }
+
+// A daemon refusal puts its fixed code on the request record and on the
+// internal reply header the gateway joins to its own record.
+func TestRequestLogRecordsDaemonRefusalCode(t *testing.T) {
+	var buf bytes.Buffer
+	h := RequestLog(diagnostic.New(&buf, "daemon"), func(*http.Request) bool { return true }, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		snapshotError(w, http.StatusConflict, "native_history_cut")
+	}))
+	r := httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:12345678-1234-4123-8123-123456789abc/history", nil)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	var rec map[string]any
+	if w.Code != http.StatusConflict || w.Header().Get(diagnostic.ErrorCodeHeader) != "native_history_cut" || json.Unmarshal(buf.Bytes(), &rec) != nil {
+		t.Fatalf("status=%d header=%q record=%s", w.Code, w.Header().Get(diagnostic.ErrorCodeHeader), buf.String())
+	}
+	if rec["event"] != "http_request" || rec["reason"] != "native_history_cut" || rec["route"] != "/api/v1/agents/{id}/history" {
+		t.Fatalf("daemon refusal record: %s", buf.String())
+	}
+	if lines := strings.Count(strings.TrimSpace(buf.String()), "\n"); lines != 0 {
+		t.Fatalf("want one request line: %s", buf.String())
+	}
+}
+
+// A more specific named refusal travels to the gateway with the same reason
+// the daemon record holds, rather than the shared wire code.
+func TestRequestLogSharesSpecificDaemonReason(t *testing.T) {
+	var buf bytes.Buffer
+	h := RequestLog(diagnostic.New(&buf, "daemon"), func(*http.Request) bool { return true }, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		diagnostic.Reason(r.Context(), "quota_cut_record")
+		snapshotError(w, http.StatusServiceUnavailable, "native_history_cut")
+	}))
+	r := httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:12345678-1234-4123-8123-123456789abc/history", nil)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	var rec map[string]any
+	if w.Code != http.StatusServiceUnavailable || json.Unmarshal(buf.Bytes(), &rec) != nil || rec["reason"] != "quota_cut_record" || w.Header().Get(diagnostic.ErrorCodeHeader) != "quota_cut_record" {
+		t.Fatalf("status=%d header=%q record=%s", w.Code, w.Header().Get(diagnostic.ErrorCodeHeader), buf.String())
+	}
+}
+
+// A refusal written into the agent route's buffered reply still carries its
+// code to the daemon's request record once the reply reaches the client.
+func TestRequestLogRecordsAgentReplyRefusal(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	var buf bytes.Buffer
+	const id = "12345678-1234-4123-8123-123456789abc"
+	handler := RequestLog(diagnostic.New(&buf, "daemon"), func(*http.Request) bool { return true }, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c.sendAgentMessage(w, r, id, "send")
+	}))
+	r := httptest.NewRequest("POST", "http://unix/api/v1/conversations/"+id+"/send", strings.NewReader(`{"message":"hello","command_id":"bbbbbbbb-0000-4000-8000-0000000000a1"}`))
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, r)
+	var rec map[string]any
+	if w.Code < 400 || json.Unmarshal(buf.Bytes(), &rec) != nil {
+		t.Fatalf("status=%d record=%s", w.Code, buf.String())
+	}
+	code := w.Header().Get(diagnostic.ErrorCodeHeader)
+	if code == "" || rec["reason"] != code {
+		t.Fatalf("header=%q record=%s", code, buf.String())
+	}
+}

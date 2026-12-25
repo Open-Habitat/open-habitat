@@ -13,8 +13,23 @@ import (
 
 func TestRouteKeepsOnlyFixedWords(t *testing.T) {
 	for path, want := range map[string]string{
-		"/api/v1/snapshot": "/api/v1/snapshot",
-		"/api/v1/conversations/7e85a75e-e6d5-432c-bdf0-d7e4afa640b1/send":                     "/api/v1/conversations/{id}/send",
+		"/api/v1/snapshot":                   "/api/v1/snapshot",
+		"/api/v1/slack":                      "/api/v1/slack",
+		"/api/v1/workspaces/files":           "/api/v1/workspaces/files",
+		"/api/v1/integrations/gitlab/tokens": "/api/v1/integrations/gitlab/tokens",
+		"/api/v1/file-offers/f0123456789abcdef0123456789/inline/private/invites/test/a.pdf": "/api/v1/file-offers/{id}/inline/{path}",
+		"/api/v1/file-offers/f0123456789abcdef0123456789/files/config/secrets/keys":         "/api/v1/file-offers/{id}/files/{path}",
+		"/api/v1/account/preferences":                                     "/api/v1/account/preferences",
+		"/auth/passkey/confirm/begin":                                     "/auth/passkey/confirm/begin",
+		"/auth/sessions":                                                  "/auth/sessions",
+		"/api/v1/shared/s0123456789abcdefghijklmnopq/join":                "/api/v1/shared/{id}/join",
+		"/api/v1/view-shares/s0123456789abcdefghijklmnopq/dismiss":        "/api/v1/view-shares/{id}/dismiss",
+		"/api/v1/server/site-api-keys/report":                             "/api/v1/server/site-api-keys/report",
+		"/api/v1/server/access/lookup":                                    "/api/v1/server/access/lookup",
+		"/api/v1/account/messaging/signal/pairing":                        "/api/v1/account/messaging/signal/pairing",
+		"/agent/v1/conversation":                                          "/agent/v1/conversation",
+		"/agent/v1/repositories":                                          "/agent/v1/repositories",
+		"/api/v1/conversations/7e85a75e-e6d5-432c-bdf0-d7e4afa640b1/send": "/api/v1/conversations/{id}/send",
 		"/api/v1/conversations/7e85a75e-e6d5-432c-bdf0-d7e4afa640b1/processes/proc_ab12/stop": "/api/v1/conversations/{id}/processes/{id}/stop",
 		"/api/v1/agents/pi:7e85a75e-e6d5-432c-bdf0-d7e4afa640b1/entries/first/blocks/0":       "/api/v1/agents/{id}/entries/{id}/blocks/{id}",
 		"/api/v1/synthetic-content-marker":                                                    "/api/v1/{id}",
@@ -157,3 +172,64 @@ func TestRequestsDoesNotBlameHostForClientCancel(t *testing.T) {
 		}
 	}
 }
+
+// A refusal carries its fixed code (and Slack's bounded scopes) into the one
+// request record; an upstream failure without a code leaves reason unset, and
+// a value without the fixed code shape never reaches the log.
+func TestRequestsCarriesRefusalCodeAndSafeFacts(t *testing.T) {
+	target := "https://host.test/api/v1/slack"
+	got := serve(t, "GET", target, func(w http.ResponseWriter, _ *http.Request) {
+		Refusal(w, "slack_excess_scopes", map[string]any{"excess_scopes": []string{
+			"chat:write", "files:write", "xoxp-SYNTHETIC-TOKEN", "bad scope", strings.Repeat("a", 65),
+		}})
+		w.WriteHeader(http.StatusUnprocessableEntity)
+	})
+	if len(got) != 1 {
+		t.Fatalf("refusal records: %v", got)
+	}
+	if got[0]["reason"] != "slack_excess_scopes" || got[0]["route"] != "/api/v1/slack" || got[0]["status"] != float64(422) {
+		t.Fatalf("refusal record: %v", got[0])
+	}
+	scopes, _ := got[0]["excess_scopes"].([]any)
+	if len(scopes) != 2 || scopes[0] != "chat:write" || scopes[1] != "files:write" {
+		t.Fatalf("safe scopes: %v", got[0]["excess_scopes"])
+	}
+	if raw, _ := json.Marshal(got); strings.Contains(string(raw), "xoxp") || strings.Contains(string(raw), "hidden") {
+		t.Fatalf("token or unsafe scope in record: %s", raw)
+	}
+
+	// A more specific check named by Reason keeps its reason.
+	got = serve(t, "POST", target, func(w http.ResponseWriter, r *http.Request) {
+		Reason(r.Context(), "broken_record")
+		Refusal(w, "native_history_cut", nil)
+		w.WriteHeader(http.StatusServiceUnavailable)
+	})
+	if len(got) != 1 || got[0]["reason"] != "broken_record" {
+		t.Fatalf("specific reason: %v", got)
+	}
+
+	// An upstream failure with no Habitat error reply logs without a reason.
+	got = serve(t, "POST", target, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+	})
+	if len(got) != 1 || got[0]["outcome"] != "failed" || got[0]["reason"] != nil {
+		t.Fatalf("upstream failure: %v", got)
+	}
+
+	// A hostile code never reaches the log, even through a wrapped writer.
+	got = serve(t, "POST", target, func(w http.ResponseWriter, _ *http.Request) {
+		Refusal(&responseWrapper{ResponseWriter: w}, "xoxp-SYNTHETIC-TOKEN", nil)
+		Refusal(w, "Inv@lid Code", nil)
+		w.WriteHeader(http.StatusForbidden)
+	})
+	if len(got) != 1 || got[0]["reason"] != nil {
+		t.Fatalf("hostile code: %v", got)
+	}
+	if raw, _ := json.Marshal(got); strings.Contains(string(raw), "xoxp") || strings.Contains(string(raw), "Inv@lid") {
+		t.Fatalf("hostile code reached record: %s", raw)
+	}
+}
+
+type responseWrapper struct{ http.ResponseWriter }
+
+func (w *responseWrapper) Unwrap() http.ResponseWriter { return w.ResponseWriter }

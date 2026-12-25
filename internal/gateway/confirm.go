@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
@@ -160,6 +161,7 @@ func confirmationRequired(w http.ResponseWriter, s session, path string) {
 	} else if s.identity.Provider == subject.ProviderLocal {
 		method = "passkey"
 	}
+	diagnostic.Refusal(w, "reauthentication_required", nil)
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusForbidden)

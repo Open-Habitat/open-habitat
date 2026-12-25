@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/integrationapps"
 	"github.com/open-habitat/open-habitat/internal/siterules"
 )
@@ -771,6 +772,13 @@ func failCapabilityOff(w http.ResponseWriter) {
 }
 
 func failWith(w http.ResponseWriter, status int, code, message string) {
+	reason := diagnostic.Refusal(w, code, nil)
+	if reason == "" && diagnostic.ValidErrorCode(code) {
+		reason = code
+	}
+	if reason != "" {
+		w.Header().Set(diagnostic.ErrorCodeHeader, reason)
+	}
 	b, _ := json.Marshal(map[string]any{"schema_version": 1, "error": map[string]any{"code": code, "message": message, "retryable": false, "correlation_id": "req_00000000"}})
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")

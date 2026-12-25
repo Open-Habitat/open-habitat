@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/open-habitat/open-habitat/internal/agentblock"
+	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/scheduleblock"
 )
 
@@ -712,6 +713,9 @@ func (c *ConversationController) sendAgentMessage(w http.ResponseWriter, r *http
 	}
 	for k, v := range rec.header {
 		w.Header()[k] = v
+	}
+	if status >= 400 {
+		diagnostic.Refusal(w, rec.header.Get(diagnostic.ErrorCodeHeader), nil)
 	}
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(status)

@@ -81,3 +81,5 @@ func (s *savedStatus) WriteHeader(code int) {
 	s.code = code
 	s.ResponseWriter.WriteHeader(code)
 }
+
+func (s *savedStatus) Unwrap() http.ResponseWriter { return s.ResponseWriter }

@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
 )
 
@@ -485,9 +486,11 @@ func (a *Auth) editorRelay(w http.ResponseWriter, r *http.Request, e editorSessi
 		},
 		FlushInterval: -1,
 		ModifyResponse: func(res *http.Response) error {
-			// The editor origin's cookies are the gateway's alone.
+			// The editor origin's cookies are the gateway's alone; the
+			// daemon's internal error-code header is not wire output either.
 			res.Header.Del("Set-Cookie")
 			res.Header.Del("X-Frame-Options")
+			res.Header.Del(diagnostic.ErrorCodeHeader)
 			return nil
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {

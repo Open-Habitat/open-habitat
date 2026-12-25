@@ -53,6 +53,13 @@ func snapshotError(w http.ResponseWriter, status int, code string) {
 }
 
 func writeSnapshotProblem(w http.ResponseWriter, status int, code, message string, details any) {
+	reason := diagnostic.Refusal(w, code, nil)
+	if reason == "" && diagnostic.ValidErrorCode(code) {
+		reason = code
+	}
+	if reason != "" {
+		w.Header().Set(diagnostic.ErrorCodeHeader, reason)
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	problem := map[string]any{"code": code, "message": message, "retryable": false, "correlation_id": "req_00000000"}

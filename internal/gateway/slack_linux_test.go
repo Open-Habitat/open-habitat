@@ -16,6 +16,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/slackread"
 )
 
@@ -96,7 +97,10 @@ func TestSlackSettingsSyntheticJourney(t *testing.T) {
 		r.Header.Set("X-Agent-Host-CSRF", csrf)
 		r.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
-		x.auth.slackRouteWith(w, r, transport)
+		logged := diagnostic.Requests(x.auth.log, diagnostic.RequestOptions{ID: func(*http.Request) string { return diagnostic.NewRequestID() }}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			x.auth.slackRouteWith(w, r, transport)
+		}))
+		logged.ServeHTTP(w, r)
 		reply := w.Body.String()
 		if strings.Contains(reply, "xoxp-") || strings.Contains(reply, "ohp_") || w.Code != want || w.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("unsafe or unexpected %s response: %d (want %d)", method, w.Code, want)
@@ -113,6 +117,20 @@ func TestSlackSettingsSyntheticJourney(t *testing.T) {
 	if reply := call(alice, aliceCSRF, "POST", `{"action":"verify","token":"`+excess+`"}`, 422); !strings.Contains(reply, "slack_excess_scopes") ||
 		!strings.Contains(reply, `"excess_scopes":["chat:write","files:write"]`) || strings.Contains(reply, "hidden") {
 		t.Fatal("wrong scope refusal")
+	}
+	var refused map[string]any
+	for _, line := range strings.Split(strings.TrimSpace(logs.String()), "\n") {
+		var record map[string]any
+		if json.Unmarshal([]byte(line), &record) == nil && record["event"] == "http_request" && record["status"] == float64(422) {
+			refused = record
+		}
+	}
+	if refused["reason"] != "slack_excess_scopes" || refused["route"] != slackread.SettingsPath {
+		t.Fatalf("scope refusal record: %v", refused)
+	}
+	scopes, _ := refused["excess_scopes"].([]any)
+	if len(scopes) != 2 || scopes[0] != "chat:write" || scopes[1] != "files:write" {
+		t.Fatalf("scope refusal facts: %v", refused)
 	}
 	if verify := call(alice, aliceCSRF, "POST", verify, 200); !strings.Contains(verify, `"verified":{"team_id":"TDEMO","user_id":"UDEMO"}`) {
 		t.Fatal("verification did not identify workspace and user")

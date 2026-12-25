@@ -337,6 +337,9 @@ func (a *Auth) proxy(w http.ResponseWriter, r *http.Request, s session, stream b
 			return
 		}
 	}
+	if res.StatusCode >= 400 {
+		diagnostic.Refusal(w, res.Header.Get(diagnostic.ErrorCodeHeader), nil)
+	}
 	for _, name := range []string{"Content-Disposition", "X-Content-Type-Options"} {
 		if value := res.Header.Get(name); value != "" {
 			w.Header().Set(name, value)
