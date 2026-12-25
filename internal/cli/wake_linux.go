@@ -122,8 +122,8 @@ func agentWakeCommand(args []string) (any, error) {
 		return nil, usage("wake update needs --at, --note or both")
 	}
 	output := values["--output"]
-	if output != "" && (strings.TrimSpace(output) != output || !strings.HasSuffix(output, ".jsonl")) {
-		return nil, usage(fmt.Sprintf("invalid --output %q; expected a nonempty .jsonl path", output))
+	if output != "" && (strings.TrimSpace(output) != output || (output != "-" && !strings.HasSuffix(output, ".jsonl"))) {
+		return nil, usage(fmt.Sprintf("invalid --output %q; expected a nonempty .jsonl path or -", output))
 	}
 	path := daemon.AgentWakesPath
 	if id != "" {

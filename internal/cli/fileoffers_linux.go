@@ -76,8 +76,8 @@ func runAgentFileCommand(args []string, exchange func(string, string, []byte) (j
 	switch op {
 	case "list":
 		output, provided := values["--output"]
-		if provided && (output == "" || !strings.HasSuffix(output, ".jsonl") || strings.TrimSpace(output) != output) {
-			return nil, usage("--output requires a new FILE.jsonl path")
+		if provided && (output == "" || (output != "-" && !strings.HasSuffix(output, ".jsonl")) || strings.TrimSpace(output) != output) {
+			return nil, usage("--output requires a new FILE.jsonl path or -")
 		}
 		data, err := exchange("GET", daemon.AgentFileOffersPath, nil)
 		if err != nil {

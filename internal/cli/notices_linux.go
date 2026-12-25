@@ -14,6 +14,10 @@ import (
 )
 
 func agentNoticeCommand(args []string) (any, error) {
+	return runAgentNoticeCommand(args, exchangeAgentBody)
+}
+
+func runAgentNoticeCommand(args []string, exchange func(string, string, []byte) (json.RawMessage, error)) (any, error) {
 	if len(args) == 0 || (args[0] != "create" && args[0] != "list") {
 		return nil, usage("expected agent notice create|list; inspect --help")
 	}
@@ -95,10 +99,10 @@ func agentNoticeCommand(args []string) (any, error) {
 		method = "POST"
 	}
 	output := values["--output"]
-	if _, provided := values["--output"]; provided && (output == "" || !strings.HasSuffix(output, ".jsonl") || strings.TrimSpace(output) != output) {
-		return nil, usage("--output requires a new FILE.jsonl path")
+	if _, provided := values["--output"]; provided && (output == "" || (output != "-" && !strings.HasSuffix(output, ".jsonl")) || strings.TrimSpace(output) != output) {
+		return nil, usage("--output requires a new FILE.jsonl path or -")
 	}
-	data, err := exchangeAgentBody(method, path, body)
+	data, err := exchange(method, path, body)
 	if err != nil {
 		return nil, err
 	}
@@ -136,6 +140,8 @@ func writeNoticeOutput(path string, data json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	out.(map[string]any)["data"].(map[string]any)["has_more"] = wire.HasMore
+	if path != "-" {
+		out.(map[string]any)["data"].(map[string]any)["has_more"] = wire.HasMore
+	}
 	return out, nil
 }
