@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -17,6 +18,7 @@ import (
 )
 
 var worktreeCLIName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
+var archiveWorkerFlag = regexp.MustCompile(`^[0-9a-hjkmnp-tv-z]{26}:([0-9]{1,6})$`)
 
 type conversationRequest struct {
 	method, path, output string
@@ -131,7 +133,7 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		allowed = "--conversation --empty-only --dry-run"
 	case "conversation update":
 		action = "archive"
-		allowed = "--conversation --workspace --title --archived --observation-token --previous-archive --stop-process --dry-run"
+		allowed = "--conversation --workspace --title --archived --observation-token --previous-archive --stop-process --stop-worker --skip-workers --dry-run"
 	case "archive show":
 		req.method = "GET"
 		action = "archive"
@@ -171,24 +173,24 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		return req, usage(fmt.Sprintf("unknown agent command %q; inspect agent --help", key))
 	}
 	values := map[string]string{}
-	var stopProcesses []string
+	var stopProcesses, stopWorkers []string
 	for i := 2; i < len(args); i++ {
 		flag := args[i]
 		if !strings.Contains(" "+allowed+" ", " "+flag+" ") {
 			return req, usage(fmt.Sprintf("unknown flag %q for %s", flag, key))
 		}
-		if flag != "--stop-process" {
+		if flag != "--stop-process" && flag != "--stop-worker" {
 			if _, ok := values[flag]; ok {
 				return req, usage("duplicate " + flag)
 			}
 		}
 		switch flag {
-		case "--dry-run", "--empty-only", "--held", "--current":
+		case "--dry-run", "--empty-only", "--held", "--current", "--skip-workers":
 			values[flag] = "true"
 			continue
 		}
 		i++
-		if i == len(args) || (flag == "--archived" || flag == "--title" || flag == "--provider" || flag == "--model" || flag == "--thinking" || flag == "--stop-process") && strings.HasPrefix(args[i], "--") {
+		if i == len(args) || (flag == "--archived" || flag == "--title" || flag == "--provider" || flag == "--model" || flag == "--thinking" || flag == "--stop-process" || flag == "--stop-worker") && strings.HasPrefix(args[i], "--") {
 			return req, usage("missing value for " + flag)
 		}
 		if args[i] == "" || strings.TrimSpace(args[i]) != args[i] {
@@ -196,6 +198,10 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		}
 		if flag == "--stop-process" {
 			stopProcesses = append(stopProcesses, args[i])
+			continue
+		}
+		if flag == "--stop-worker" {
+			stopWorkers = append(stopWorkers, args[i])
 			continue
 		}
 		values[flag] = args[i]
@@ -402,10 +408,15 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		body["archived"] = archived == "true"
 		body["previous_archive"] = previous
 		body["observation_token"] = token
-		if len(stopProcesses) > 0 {
+		if len(stopProcesses) > 0 || len(stopWorkers) > 0 || values["--skip-workers"] != "" {
 			if archived != "true" {
-				return req, usage("--stop-process is only for archiving")
+				return req, usage("--stop-process, --stop-worker and --skip-workers are only for archiving")
 			}
+		}
+		if len(stopWorkers) > 0 && values["--skip-workers"] != "" {
+			return req, usage("--stop-worker cannot be combined with --skip-workers")
+		}
+		if len(stopProcesses) > 0 {
 			stops := make([]map[string]string, 0, len(stopProcesses))
 			seen := map[string]bool{}
 			for _, raw := range stopProcesses {
@@ -417,6 +428,26 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 				stops = append(stops, map[string]string{"id": id, "process_token": tok})
 			}
 			body["stop_processes"] = stops
+		}
+		if len(stopWorkers) > 0 {
+			stops := make([]map[string]any, 0, len(stopWorkers))
+			seen := map[string]bool{}
+			for _, raw := range stopWorkers {
+				m := archiveWorkerFlag.FindStringSubmatch(raw)
+				if m == nil || seen[raw[:26]] {
+					return req, usage("--stop-worker requires RUN_ID:ROUND from taskfleet run list, once per worker")
+				}
+				round, err := strconv.Atoi(m[1])
+				if err != nil || round > 100000 {
+					return req, usage("--stop-worker ROUND must be 0..100000")
+				}
+				seen[raw[:26]] = true
+				stops = append(stops, map[string]any{"run_id": raw[:26], "round": round})
+			}
+			body["stop_workers"] = stops
+		}
+		if values["--skip-workers"] != "" {
+			body["skip_workers"] = true
 		}
 	}
 	if values["--dry-run"] != "" {
@@ -456,18 +487,24 @@ func conversationRefusal(code string) error {
 		message = "the conversation's Pi is working or starting; nothing was changed. Read conversation show and try again once it is idle or stopped"
 	case "no_native_history":
 		message = "the conversation has no native history (its Pi never started or failed to start), so there is nothing to archive or continue; read conversation show (state, start_problem, held_others), then remove it with conversation delete --empty-only"
-	case "process_stop_required":
-		message = "the conversation has running process-tool instances that need agreement; nothing was archived or stopped. Read them with agent process list --conversation pi:UUID (each row's id and process_token), then repeat with --stop-process ID:TOKEN for every exact instance the person agrees to stop"
+	case "process_stop_required", "worker_stop_required":
+		message = "the conversation has running processes or unfinished Taskfleet workers that need agreement; nothing was archived or stopped. Read processes with agent process list --conversation pi:UUID (id and process_token) and workers with taskfleet run list --creator-session pi:UUID --json (run_id, title and round), then repeat with --stop-process ID:TOKEN for each running process and --stop-worker RUN_ID:ROUND for each unfinished worker the person agrees to stop"
 	case "archive_in_progress":
 		message = "another archive of this conversation is already running; nothing was changed. Read archive show and try again when it settles"
 	case "process_state_unknown":
 		message = "the conversation's process state could not be read, so nothing was archived; try again shortly, or inspect agent process list --conversation pi:UUID"
+	case "worker_state_unknown":
+		message = "the conversation's Taskfleet worker state could not be read, so nothing was archived or stopped; try again shortly, or repeat with --skip-workers to archive without stopping any worker"
+	case "archive_worker_children":
+		message = "a worker started other runs that would keep running after it is cancelled, so nothing was archived or stopped; inspect taskfleet run list and settle those runs first"
 	case "archive_process_stop_failed":
 		message = "not every agreed process stopped; the conversation stays active and what stopped stays stopped. Inspect agent process list --conversation pi:UUID before trying again"
+	case "archive_worker_stop_failed":
+		message = "not every agreed worker stopped; the conversation stays active and what stopped stays stopped. Inspect taskfleet run list before trying again"
 	case "archive_pi_stop_failed":
-		message = "the agreed processes stopped, but Pi's end could not be confirmed; the conversation stays active. Inspect conversation show before trying again"
+		message = "the agreed processes and workers stopped, but Pi's end could not be confirmed; the conversation stays active. Inspect conversation show before trying again"
 	case "archive_commit_failed":
-		message = "the agreed processes and Pi stopped, but the archive could not be saved; the conversation stays active. Inspect conversation show before trying again"
+		message = "the agreed processes, workers and Pi stopped, but the archive could not be saved; the conversation stays active. Inspect conversation show before trying again"
 	case "workspace_unavailable", "workspace_moved":
 		message = "the conversation's workspace is gone, moved or busy being deleted, so Pi was not started; read workspace list, or remove a conversation without history with conversation delete --empty-only"
 	default:

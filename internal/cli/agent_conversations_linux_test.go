@@ -207,6 +207,59 @@ func TestAgentArchiveStopProcessRequest(t *testing.T) {
 	}
 }
 
+func TestAgentArchiveStopWorkerRequest(t *testing.T) {
+	const id = "00000000-0000-4000-8000-000000000001"
+	const workspace = "ws_example123"
+	const run = "01m53wnktnxb4w2xgdd79a66de"
+	base := []string{"conversation", "update", "--workspace", workspace, "--conversation", "pi:" + id, "--archived", "true", "--previous-archive", "active", "--observation-token", "obs_example"}
+	req, err := parseConversationRequest(append(append([]string{}, base...), "--stop-worker", run+":2", "--skip-workers"))
+	if err == nil {
+		t.Fatalf("accepted --stop-worker with --skip-workers: %s", req.body)
+	}
+	req, err = parseConversationRequest(append(append([]string{}, base...), "--stop-worker", run+":2"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		StopWorkers []map[string]any `json:"stop_workers"`
+	}
+	if err := json.Unmarshal(req.body, &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.StopWorkers) != 1 || body.StopWorkers[0]["run_id"] != run || body.StopWorkers[0]["round"] != float64(2) || len(body.StopWorkers[0]) != 2 {
+		t.Fatalf("stop_workers wire shape: %s", req.body)
+	}
+	req, err = parseConversationRequest(append(append([]string{}, base...), "--skip-workers"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var skip struct {
+		SkipWorkers bool `json:"skip_workers"`
+	}
+	if json.Unmarshal(req.body, &skip) != nil || !skip.SkipWorkers {
+		t.Fatalf("skip_workers wire shape: %s", req.body)
+	}
+	for _, extra := range [][]string{
+		{"--stop-worker", run},
+		{"--stop-worker", run + ":x"},
+		{"--stop-worker", run + ":100001"},
+		{"--stop-worker", run + ":1", "--stop-worker", run + ":2"},
+		{"--stop-worker", "bad:1"},
+	} {
+		if _, err := parseConversationRequest(append(append([]string{}, base...), extra...)); err == nil {
+			t.Fatalf("accepted stop worker arguments %q", extra)
+		}
+	}
+	restore := []string{"conversation", "update", "--workspace", workspace, "--conversation", "pi:" + id, "--archived", "false", "--previous-archive", "archived", "--observation-token", "obs_example", "--stop-worker", run + ":0"}
+	if _, err := parseConversationRequest(restore); err == nil {
+		t.Fatal("accepted --stop-worker on a restore")
+	}
+	restore = append(restore[:len(restore)-2], "--skip-workers", "--observation-token", "obs_example", "--previous-archive", "archived")
+	if _, err := parseConversationRequest(restore); err == nil {
+		t.Fatal("accepted --skip-workers on a restore")
+	}
+}
+
 func TestAgentArchiveRefusalCarriesDetails(t *testing.T) {
 	const id = "00000000-0000-4000-8000-000000000001"
 	body := []byte(`{"schema_version":1,"error":{"code":"archive_process_stop_failed","message":"synthetic","details":{"stopped_processes":[{"id":"proc_a11a","name":"preview","command_preview":"npm run dev","process_token":"pt_1","status":"running"}],"remaining_processes":[]}}}`)
@@ -214,6 +267,11 @@ func TestAgentArchiveRefusalCarriesDetails(t *testing.T) {
 	var cli *cliError
 	if !errors.As(err, &cli) || cli.code != "archive_process_stop_failed" || !strings.Contains(string(cli.details), `"preview"`) {
 		t.Fatalf("archive refusal details: %#v", err)
+	}
+	body = []byte(`{"schema_version":1,"error":{"code":"worker_state_unknown","message":"synthetic"}}`)
+	_, err = agentJSONReply("POST", daemon.AgentConversationsPath+"/"+id+"/archive", 409, "", body)
+	if !errors.As(err, &cli) || cli.code != "worker_state_unknown" || !strings.Contains(cli.message, "--skip-workers") {
+		t.Fatalf("worker refusal message: %#v", err)
 	}
 }
 
