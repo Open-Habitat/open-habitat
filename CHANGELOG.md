@@ -23,6 +23,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Changed
 
 - Translation review pages send corrections by email to `jari.mustonen@iki.fi` instead of a public GitHub form. **Send by email** copies the corrections and opens a message with a subject naming the language and release; when a long set does not fit the mail link, the message asks the reader to paste them from the clipboard, which has the full text either way.
+- Habitat bundles Taskfleet 0.36.0. Upgrades from 0.34.0 keep the same run stores and leave existing runs with their original launchers.
 
 ### Fixed
 

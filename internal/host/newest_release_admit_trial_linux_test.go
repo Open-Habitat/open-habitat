@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -108,11 +109,14 @@ func TestTrialNativeUpgradeHome(t *testing.T) {
 	alias.Path = filepath.Join(link, filepath.Base(alias.Path))
 	p.Artifacts = append(p.Artifacts, alias)
 	cases := []struct {
-		name, store string
-		source      *trialHomeArtifact
+		name, store       string
+		source            *trialHomeArtifact
+		live, helperWaits bool
 	}{
-		{"fresh", "", nil}, {"legacy", "runs", &alias}, {"empty-four", "", &p.Artifacts[1]},
-		{"earlier-five", "formats/5/records", &p.Artifacts[2]}, {"previous-five", "formats/5/records", &p.Artifacts[3]},
+		{"fresh", "", nil, false, false}, {"legacy", "runs", &alias, false, false}, {"empty-four", "", &p.Artifacts[1], false, false},
+		{"earlier-five", "formats/5/records", &p.Artifacts[2], false, false}, {"previous-five", "formats/5/records", &p.Artifacts[3], false, false},
+		{"live-five", "formats/5/records", &p.Artifacts[3], true, false},
+		{"helper-waiting-five", "formats/5/records", &p.Artifacts[3], false, true},
 	}
 	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -154,17 +158,68 @@ func TestTrialNativeUpgradeHome(t *testing.T) {
 			}
 			var oldEventsPath string
 			var oldEvents []byte
+			var liveID, helperID string
+			var helperPID float64
 			if tc.source != nil && tc.name != "legacy" {
 				data(tc.source.Path, "run", "init-isolated")
 			}
-			if tc.store != "" {
-				repo := filepath.Join(account, "source")
+			repo := filepath.Join(account, "source")
+			gitFixture := func() {
 				for _, args := range [][]string{{"init", "-qb", "main", repo}, {"-C", repo, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--allow-empty", "-qm", "base"}} {
 					b, stderr, err := invoke(ctx, "/usr/bin/git", args...)
 					if err != nil {
 						t.Fatalf("fixture git: %v: %s %s", err, b, stderr)
 					}
 				}
+			}
+			stopRun := func(id string) {
+				if id == "" {
+					return
+				}
+				cleanupCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+				defer cancel()
+				_ = exec.CommandContext(cleanupCtx, p.Target.Path, "run", "cancel", id, "--json").Run()
+			}
+			if tc.live || tc.helperWaits {
+				gitFixture()
+				worker := filepath.Join(account, "agent")
+				reportFile := filepath.Join(account, "worker-report.json")
+				mustSelector(t, os.WriteFile(reportFile, []byte(`{"success":true,"summary":"old worker finished"}`), 0600))
+				script := fmt.Sprintf("#!/bin/sh\nwhile [ ! -f \"$PWD/finish\" ]; do [ ! -f \"$PWD/exit\" ] || exit 0; /bin/sleep .1; done\n%q node report \"$TASKFLEET_RUN_ID\" n-0001 --from-file %q --json > \"$PWD/report.log\" 2>&1 || exit 1\nexit 0\n", tc.source.Path, reportFile)
+				mustSelector(t, os.WriteFile(worker, []byte(script), 0700))
+				mustSelector(t, os.WriteFile(filepath.Join(h.Home, "config.toml"), []byte(fmt.Sprintf("[profiles.fixture]\ndescription='fixture'\ncapability='fast'\nresidency='local'\nagents=[{harness='pi',command=[%q],telemetry='worker-v1'}]\n[profile]\ndefault='fixture'\n", worker)), 0600))
+				createArgs := []string{"run", "create", "--kind", "spinoff", "--headless", "--worker-launch", "direct", "--source-repo", repo, "--source-branch", "main", "--title", "Existing work", "--task", "Fixture"}
+				if tc.helperWaits {
+					resident := data(tc.source.Path, append(createArgs, "--resident", "--name", "helper")...)
+					helperID = resident["run_id"].(string)
+					defer stopRun(helperID)
+					data(tc.source.Path, "node", "round-report", helperID, "--summary", "waiting for another round")
+					mustSelector(t, os.WriteFile(filepath.Join(resident["worktree_path"].(string), "exit"), nil, 0600))
+					deadline := time.Now().Add(8 * time.Second)
+					for {
+						r := data(tc.source.Path, "run", "show", helperID)["resident"].(map[string]any)
+						if r["round_state"] == "waiting" && r["worker_running"] == false {
+							break
+						}
+						if time.Now().After(deadline) {
+							t.Fatalf("helper did not settle: %+v", r)
+						}
+						time.Sleep(50 * time.Millisecond)
+					}
+					helperPID = data(tc.source.Path, "run", "show", helperID)["supervisor"].(map[string]any)["pid"].(float64)
+				} else {
+					liveID = data(tc.source.Path, createArgs...)["run_id"].(string)
+					defer stopRun(liveID)
+					deadline := time.Now().Add(8 * time.Second)
+					for data(tc.source.Path, "run", "show", liveID)["supervisor"].(map[string]any)["state"] != "alive" {
+						if time.Now().After(deadline) {
+							t.Fatal("live worker supervisor did not start")
+						}
+						time.Sleep(50 * time.Millisecond)
+					}
+				}
+			} else if tc.store != "" {
+				gitFixture()
 				old := data(tc.source.Path, "run", "create", "--kind", "spinoff", "--agent-owner", "caller", "--source-repo", repo, "--source-branch", "main", "--title", "Existing work", "--task", "Fixture", "--idempotency-key", "original-work")
 				id := old["run_id"].(string)
 				run := filepath.Join(h.Home, tc.store, id)
@@ -246,6 +301,29 @@ func TestTrialNativeUpgradeHome(t *testing.T) {
 				current, err := os.ReadFile(oldEventsPath)
 				if err != nil || !bytes.Equal(current, oldEvents) {
 					t.Fatal("existing event bytes or location changed")
+				}
+			}
+			if tc.helperWaits {
+				show := data(p.Target.Path, "run", "show", helperID)
+				resident := show["resident"].(map[string]any)
+				if (show["status"] != "pending" && show["status"] != "running") || resident["name"] != "helper" || resident["round_state"] != "waiting" || resident["worker_running"] != false || show["supervisor"].(map[string]any)["pid"] != helperPID {
+					t.Fatalf("waiting helper changed across admission: %+v", show)
+				}
+			}
+			if tc.live {
+				show := data(p.Target.Path, "run", "show", liveID)
+				mustSelector(t, os.WriteFile(filepath.Join(show["worktree_path"].(string), "finish"), nil, 0600))
+				deadline := time.Now().Add(15 * time.Second)
+				for {
+					current := data(p.Target.Path, "run", "show", liveID)
+					report, _ := current["report"].(map[string]any)
+					if current["status"] == "done" && report["summary"] == "old worker finished" {
+						break
+					}
+					if time.Now().After(deadline) {
+						t.Fatalf("old worker did not end normally with its report: %+v", current)
+					}
+					time.Sleep(50 * time.Millisecond)
 				}
 			}
 			_, err = p.launch(ctx, s, uid, h, check)

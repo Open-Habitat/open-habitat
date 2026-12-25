@@ -884,10 +884,11 @@ v0.1.21-shaped fixture too, set `OH_TEST_TASKFLEET_0281`,
 router and guard, and a built `open-habitat` from this checkout. For the
 v0.1.22 edge, supply `OH_TEST_TASKFLEET_0291` from that release's core and
 `OH_TEST_TASKFLEET_SUCCESSOR` and `OH_TEST_TASKFLEET_WORKMUX` from the rebuilt
-core. Set `OH_TEST_TASKFLEET_0320` to the released 0.32.0 router to test
+core. Set `OH_TEST_TASKFLEET_0340` to the released 0.34.0 router to test
 that the router-only preflight accepts ready homes and refuses incomplete
 admission without changing it. Both edges exercise fresh, quiescent, live and
-waiting-resident homes, including a resident with no supervisor. The staged edge
+waiting-resident homes, including a resident with no supervisor, and let a
+live worker started by the predecessor finish and report. The staged edge
 also exercises interrupted callback recovery. The router-only fixture checks
 that successor reads preserve the previous router's record and supervisor identity. Set
 `OH_CORE_ARTIFACT_DIR` and `OH_TEST_TASKFLEET_0281` to also

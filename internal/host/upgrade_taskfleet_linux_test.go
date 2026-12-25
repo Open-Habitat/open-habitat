@@ -49,7 +49,7 @@ func TestTaskfleetUpgradeEdge(t *testing.T) {
 	four.manifest.Artifacts = []ReleaseArtifact{artifact("0.29.1", isolatedTaskfleetFile, oldSHA)}
 	five := TaskfleetCutover{1, "isolated-5", "staged-per-home-v2", oldSHA, newSHA}
 	next := successor(&five)
-	for _, version := range []string{"0.30.0", "0.31.0", "0.32.0", "0.33.0", bundledTaskfleet} {
+	for _, version := range []string{"0.30.0", "0.31.0", "0.32.0", "0.33.0", "0.34.0", "0.35.0", bundledTaskfleet} {
 		next.manifest.Artifacts = []ReleaseArtifact{artifact(version, isolatedTaskfleetFile, newSHA)}
 		if got, e := taskfleetEdge(four, next); e != nil || got == nil || *got != five {
 			t.Fatalf("isolated-5 edge to %s: %+v %v", version, got, e)
@@ -92,9 +92,9 @@ func TestTaskfleetUpgradeEdge(t *testing.T) {
 		t.Fatalf("0.31.0 router upgrade: %+v %v", got, e)
 	}
 
-	fiveNew.manifest.Artifacts = []ReleaseArtifact{artifact(bundledTaskfleet, isolatedTaskfleetFile, newSHA)}
+	fiveNew.manifest.Artifacts = []ReleaseArtifact{artifact("0.34.0", isolatedTaskfleetFile, newSHA)}
 	if _, e := taskfleetEdge(fiveOld, fiveNew); e == nil {
-		t.Fatal("accepted unqualified direct router-only edge from 0.31.0")
+		t.Fatal("accepted unqualified direct router-only edge from 0.31.0 to 0.34.0")
 	}
 	fiveOld.manifest.Artifacts = []ReleaseArtifact{artifact("0.32.0", isolatedTaskfleetFile, oldSHA)}
 	if got, e := taskfleetEdge(fiveOld, fiveNew); e != nil || got == nil || *got != routerOnly {
@@ -102,7 +102,24 @@ func TestTaskfleetUpgradeEdge(t *testing.T) {
 	}
 	fiveOld.manifest.Artifacts = []ReleaseArtifact{artifact("0.33.0", isolatedTaskfleetFile, oldSHA)}
 	if _, e := taskfleetEdge(fiveOld, fiveNew); e == nil {
-		t.Fatal("accepted an unqualified 0.33.0 predecessor")
+		t.Fatal("accepted an unqualified 0.33.0 predecessor for 0.34.0")
+	}
+
+	fiveNew.manifest.Artifacts = []ReleaseArtifact{artifact(bundledTaskfleet, isolatedTaskfleetFile, newSHA)}
+	if _, e := taskfleetEdge(fiveOld, fiveNew); e == nil {
+		t.Fatal("accepted direct router-only edge from 0.33.0 to the bundled release")
+	}
+	fiveOld.manifest.Artifacts = []ReleaseArtifact{artifact("0.32.0", isolatedTaskfleetFile, oldSHA)}
+	if _, e := taskfleetEdge(fiveOld, fiveNew); e == nil {
+		t.Fatal("accepted direct router-only edge from 0.32.0 to the bundled release")
+	}
+	fiveOld.manifest.Artifacts = []ReleaseArtifact{artifact("0.35.0", isolatedTaskfleetFile, oldSHA)}
+	if _, e := taskfleetEdge(fiveOld, fiveNew); e == nil {
+		t.Fatal("accepted the unshipped 0.35.0 predecessor")
+	}
+	fiveOld.manifest.Artifacts = []ReleaseArtifact{artifact("0.34.0", isolatedTaskfleetFile, oldSHA)}
+	if got, e := taskfleetEdge(fiveOld, fiveNew); e != nil || got == nil || *got != routerOnly {
+		t.Fatalf("0.34.0 router upgrade: %+v %v", got, e)
 	}
 
 	// A carried core must preserve the older launchers' authenticated digest.
@@ -135,8 +152,19 @@ func TestTaskfleetUpgradeReleasedProbes(t *testing.T) {
 		return string(b)
 	}
 	old, next := read("0.28.1"), read("0.29.1")
+	bundledProbe := read(bundledTaskfleet)
+	readFixture := func(name string) string {
+		t.Helper()
+		b, err := os.ReadFile("testdata/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
 	for _, tc := range []struct{ version, body string }{
-		{"0.28.1", old}, {"0.29.1", next}, {"0.31.0", read("0.31.0")}, {"0.32.0", read("0.32.0")}, {bundledTaskfleet, read(bundledTaskfleet)},
+		{"0.28.1", old}, {"0.29.1", next}, {"0.31.0", read("0.31.0")}, {"0.32.0", read("0.32.0")}, {"0.34.0", read("0.34.0")},
+		{bundledTaskfleet, bundledProbe}, {bundledTaskfleet, readFixture("taskfleet-0.36.0-version-admitted.json")},
+		{bundledTaskfleet, readFixture("taskfleet-0.36.0-version-retained.json")},
 	} {
 		if !qualifiedTaskfleetProbe([]byte(tc.body), tc.version) {
 			t.Errorf("rejected released Taskfleet %s probe", tc.version)
@@ -348,10 +376,10 @@ func TestTaskfleetUpgradeReleasedGates(t *testing.T) {
 		}
 		return b
 	}
-	stage := func(t *testing.T, init, gate []byte, ownerErr error, wantCommands string, wantActive bool) {
+	stagePolicy := func(t *testing.T, policy string, init, gate []byte, ownerErr error, wantCommands string, wantActive bool) {
 		t.Helper()
 		var commands []string
-		got := stageTaskfleetHome(t.Context(), taskfleetUpgradePlan{Cutover: TaskfleetCutover{Policy: "isolated-4"}, Owner: "/staged/product"}, upgradeUser{Name: "fixture"},
+		got := stageTaskfleetHome(t.Context(), taskfleetUpgradePlan{Cutover: TaskfleetCutover{Policy: policy}, Owner: "/staged/product"}, upgradeUser{Name: "fixture"},
 			func(_ context.Context, _ upgradeUser, _ string, args ...string) ([]byte, []byte, error) {
 				commands = append(commands, args[2])
 				switch args[2] {
@@ -380,11 +408,43 @@ func TestTaskfleetUpgradeReleasedGates(t *testing.T) {
 			t.Fatalf("outcome %+v, calls %q; want %+v, calls %q", got, calls, want, wantCommands)
 		}
 	}
+	stage := func(t *testing.T, init, gate []byte, ownerErr error, wantCommands string, wantActive bool) {
+		t.Helper()
+		stagePolicy(t, "isolated-4", init, gate, ownerErr, wantCommands, wantActive)
+	}
 	const initOnly = "taskfleet-init-gate"
 	const throughGate = initOnly + " taskfleet-home-gate"
 	const throughOwner = throughGate + " taskfleet-home-readback"
 	stage(t, read("init-fresh"), nil, nil, initOnly, true)
 	stage(t, read("init-retained"), []byte("already_activated\n"), nil, throughOwner, true)
+	read36 := func(name string) []byte {
+		t.Helper()
+		b, err := os.ReadFile("testdata/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	stagePolicy(t, "isolated-5", read36("taskfleet-0.36.0-init-fresh.json"), nil, nil, initOnly, true)
+	var calls []string
+	got := stageTaskfleetHome(t.Context(), taskfleetUpgradePlan{Cutover: TaskfleetCutover{Policy: "isolated-5"}, Owner: "/staged/product"}, upgradeUser{Name: "fixture"},
+		func(_ context.Context, _ upgradeUser, _ string, args ...string) ([]byte, []byte, error) {
+			calls = append(calls, args[2])
+			switch args[2] {
+			case "taskfleet-init-gate":
+				return nil, read36("taskfleet-0.36.0-init-predecessor-required.json"), ErrNativeApply
+			case "taskfleet-home-gate":
+				return read36("taskfleet-0.36.0-upgrade-quiescent.json"), nil, nil
+			case "taskfleet-home-readback":
+				return nil, nil, nil
+			default:
+				t.Fatalf("unexpected command: %v", args)
+				return nil, nil, ErrNativeApply
+			}
+		})
+	if got != (taskfleetHomeOutcome{"fixture", "activated", ""}) || strings.Join(calls, " ") != throughOwner {
+		t.Fatalf("0.36 staged gate: outcome %+v, calls %q", got, calls)
+	}
 	for _, name := range []string{"quiescent", "live", "recovery", "waiting-resident"} {
 		t.Run(name, func(t *testing.T) {
 			reply := read("upgrade-" + name)

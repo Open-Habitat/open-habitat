@@ -1,0 +1,1 @@
+{"schema_version":1,"error":{"code":"upgrade_predecessor_required","message":"isolated schema 4 is active; use the staged upgrade-lock with retained 0.29.1"}}

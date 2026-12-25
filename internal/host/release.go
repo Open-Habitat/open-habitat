@@ -65,10 +65,10 @@ type TaskfleetCutover struct {
 const legacyTaskfleetFile = "runtime/agent-bin/taskfleet"
 const isolatedTaskfleetFile = "runtime/taskfleet/taskfleet"
 
-const bundledTaskfleet = "0.34.0"
+const bundledTaskfleet = "0.36.0"
 
 func schemaFiveTaskfleet(version string) bool {
-	return version == "0.30.0" || version == "0.31.0" || version == "0.32.0" || version == "0.33.0" || version == bundledTaskfleet
+	return version == "0.30.0" || version == "0.31.0" || version == "0.32.0" || version == "0.33.0" || version == "0.34.0" || version == "0.35.0" || version == bundledTaskfleet
 }
 
 func taskfleetRouterOnlyPredecessor(successor string) string {
@@ -80,6 +80,9 @@ func taskfleetRouterOnlyPredecessor(successor string) string {
 	case "0.33.0", "0.34.0":
 		// 0.33.0 was not shipped as a Habitat predecessor.
 		return "0.32.0"
+	case "0.36.0":
+		// 0.35.0 was not shipped as a Habitat predecessor.
+		return "0.34.0"
 	}
 	return ""
 }

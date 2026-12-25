@@ -3,7 +3,6 @@
 package host
 
 import (
-	"bytes"
 	"errors"
 	"os"
 	"os/exec"
@@ -12,25 +11,27 @@ import (
 )
 
 func TestNewestReleaseTrialPriorHomeReadback(t *testing.T) {
-	v4, err := os.ReadFile("testdata/taskfleet-0.29.1-version.json")
-	mustSelector(t, err)
-	v3, err := os.ReadFile("testdata/taskfleet-0.28.1-version.json")
-	mustSelector(t, err)
-	reply := func(writer string) []byte {
-		return bytes.Replace(v4, []byte(`"active_policy": null`), []byte(`"active_policy": {"policy":"isolated-4","new_run_store":"formats/4/records","legacy_writer":"`+writer+`"}`), 1)
+	read := func(name string) []byte {
+		t.Helper()
+		b, err := os.ReadFile("testdata/" + name)
+		mustSelector(t, err)
+		return b
 	}
-	retained, unqualified := reply("retained-predecessor"), reply("unqualified")
+	v3 := read("taskfleet-0.28.1-version.json")
+	fresh := read("taskfleet-0.36.0-version.json")
+	admitted := read("taskfleet-0.36.0-version-admitted.json")
+	retained := read("taskfleet-0.36.0-version-retained.json")
 	for _, tc := range []struct {
 		name, state, version, format string
 		body                         []byte
 		ready                        bool
 	}{
-		{"admitted retained", "admitted", "0.29.1", "4", retained, true},
-		{"pending retained", "unmarked", "0.29.1", "4", retained, false},
-		{"native empty partition", "unmarked", "0.29.1", "4", unqualified, true},
-		{"null policy", "admitted", "0.29.1", "4", v4, false},
-		{"wrong format", "admitted", "0.29.1", "5", retained, false},
-		{"wrong version", "admitted", "0.32.0", "4", retained, false},
+		{"admitted retained", "admitted", "0.36.0", "5", retained, true},
+		{"pending retained", "unmarked", "0.36.0", "5", retained, false},
+		{"native empty partition", "unmarked", "0.36.0", "5", admitted, true},
+		{"null policy", "admitted", "0.36.0", "5", fresh, false},
+		{"wrong format", "admitted", "0.36.0", "4", retained, false},
+		{"wrong version", "admitted", "0.32.0", "5", retained, false},
 		{"unpartitioned", "unmarked", "0.28.1", "3", v3, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
