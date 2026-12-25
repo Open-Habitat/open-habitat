@@ -607,13 +607,22 @@ for (const width of [1440, 390]) {
           };
         });
       // Let the existing live-tail hold clear on opening, independently of
-      // the two reads. The regression is a shift of an already settled reply.
+      // the two reads, and take the baseline only after the end has stayed
+      // still longer than the hold's own release window. A late row repaint can
+      // start another hold after the first check; reading the baseline during it
+      // would mistake the hold's release for a shift from the delayed actions.
+      let quietSince = 0;
       await expect
         .poll(async () => {
           const { gap, hold } = await geometry();
-          return Math.max(gap, hold);
+          if (gap >= 2 || hold >= 2) {
+            quietSince = 0;
+            return false;
+          }
+          quietSince ||= Date.now();
+          return Date.now() - quietSince >= 500;
         })
-        .toBeLessThan(2);
+        .toBe(true);
       const before = await geometry();
       const stable = async () => {
         await expect
