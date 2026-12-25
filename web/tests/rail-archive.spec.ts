@@ -72,8 +72,11 @@ test("rail titles have no field outline at rest, selected, hovered or focused", 
       for (const state of ["rest", "hover", "focus"]) {
         if (state === "hover") await row.hover();
         if (state === "focus") {
-          await page.keyboard.press("Tab");
+          // Move focus to the link with the keyboard so focus-visible matches.
           await link.focus();
+          await page.keyboard.press("Tab");
+          await page.keyboard.press("Shift+Tab");
+          await expect(link).toBeFocused();
           await expect(row.locator(".ah-now-row")).toHaveCSS(
             "outline-style",
             "solid",
