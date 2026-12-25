@@ -323,7 +323,7 @@ func displayWaiting(waiting []waitingProcess) []waitingProcess {
 			ended := map[string]bool{}
 			for _, run := range wait.Spinoff {
 				switch run.Status {
-				case "done", "failed", "cancelled":
+				case "done", "failed", "cancelled", "handed-over":
 					ended[run.RunID] = true
 				default:
 					runs = append(runs, run)
@@ -364,7 +364,7 @@ func ownsLiveWakeWait(waiting []waitingProcess, turnAt, replyAt int64) bool {
 			switch run.State {
 			case "working":
 				live = true
-			case "merged", "unmerged":
+			case "merged", "unmerged", "handed_over":
 				// These already ended; other operands can still be live.
 			default:
 				return false

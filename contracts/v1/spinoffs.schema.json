@@ -155,16 +155,42 @@
             "maxLength": 64
           },
           "state": {
-            "description": "working: Taskfleet runs the worker and its agent is at work. idle: Taskfleet still runs it, but the worker's own Pi session says its turn ended and it waits at its prompt for a person (an interactive run waiting for review, or a worker that stopped without finishing). waiting_parent: it waits for the conversation that started it: it asked its parent a question in Taskfleet, an interactive run Taskfleet says needs attention, or a named worker between rounds (resident).",
+            "description": "working: Taskfleet runs the worker and its agent is at work. idle: Taskfleet still runs it, but the worker's own Pi session says its turn ended and it waits at its prompt for a person (an interactive run waiting for review, or a worker that stopped without finishing). waiting_parent: it waits for the conversation that started it: it asked its parent a question in Taskfleet, an interactive run Taskfleet says needs attention, or a named worker between rounds (resident). handed_over: a handed-over worker without a successor waits for one.",
             "enum": [
               "working",
               "idle",
               "waiting_parent",
+              "handed_over",
               "merged",
               "unmerged",
               "failed",
               "unknown"
             ]
+          },
+          "status": {
+            "description": "Taskfleet's effective status word; absent on an older Taskfleet.",
+            "type": "string",
+            "maxLength": 64
+          },
+          "predecessor_run_id": {
+            "description": "The worker run this run succeeds, when it was created as a successor.",
+            "type": "string",
+            "pattern": "^[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "successor_run_id": {
+            "description": "The predecessor's one successor, once linked.",
+            "type": "string",
+            "pattern": "^[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "landed_method": {
+            "description": "How Taskfleet decided that the work landed, when run show supplied it.",
+            "type": "string",
+            "maxLength": 64
+          },
+          "handoff_message": {
+            "description": "The handoff message the worker left for its successor, when it handed work over.",
+            "type": "string",
+            "maxLength": 16000
           },
           "summary": {
             "type": "string",

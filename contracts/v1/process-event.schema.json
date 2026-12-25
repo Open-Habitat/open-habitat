@@ -120,7 +120,8 @@
               "running",
               "done",
               "failed",
-              "cancelled"
+              "cancelled",
+              "handed-over"
             ]
           },
           "landed": {
@@ -138,6 +139,7 @@
             "enum": [
               "working",
               "waiting_parent",
+              "handed_over",
               "merged",
               "unmerged",
               "failed",
@@ -146,6 +148,21 @@
           },
           "preserved": {
             "type": "boolean"
+          },
+          "predecessor_run_id": {
+            "description": "The worker run this run succeeds, when it was created as a successor.",
+            "type": "string",
+            "pattern": "^[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "successor_run_id": {
+            "description": "The predecessor's one successor, once linked.",
+            "type": "string",
+            "pattern": "^[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "landed_method": {
+            "description": "How Taskfleet decided that the work landed, when run show supplied it.",
+            "type": "string",
+            "maxLength": 64
           }
         }
       }

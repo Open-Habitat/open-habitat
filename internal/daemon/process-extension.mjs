@@ -316,6 +316,7 @@ function spinoffState(r) {
   if (openRound(r)) return 'round_reported';
   if (betweenRounds(r)) return null;
   if (r.attention_required || r.awaiting_input) return 'awaiting';
+  if (r.status === 'handed-over') return 'handed_over';
   return { done: 'not_merged', failed: 'failed', cancelled: 'cancelled' }[r.status] ?? null;
 }
 // Habitat's record of the runs a conversation took over (open-habitat agent
@@ -361,6 +362,66 @@ async function conversationRunInventory(sessionId, cwd, read, owners, budget) {
   }
   return { mine, belongs, details, missed };
 }
+// Group continuation chains and return each chain's active worker (the last
+// worker on the job). A run without a known link is its own chain.
+function activeSpinoffRuns(runs) {
+  const byId = new Map();
+  let duplicate = false;
+  for (const r of runs) {
+    if (runPattern.test(r?.run_id ?? '')) {
+      if (byId.has(r.run_id)) duplicate = true;
+      else byId.set(r.run_id, r);
+    }
+  }
+  if (duplicate) return [...runs];
+  const adj = new Map(), next = new Map(), prev = new Map();
+  const connect = (a, b) => {
+    if (!a || !b || a === b || !byId.has(a) || !byId.has(b)) return;
+    if (!adj.has(a)) adj.set(a, new Set()); if (!adj.has(b)) adj.set(b, new Set());
+    adj.get(a).add(b); adj.get(b).add(a);
+  };
+  for (const r of runs) {
+    if (!byId.has(r?.run_id)) continue;
+    if (r.predecessor_run_id && r.predecessor_run_id !== r.run_id && byId.has(r.predecessor_run_id)) {
+      connect(r.predecessor_run_id, r.run_id);
+      if (!next.has(r.predecessor_run_id)) next.set(r.predecessor_run_id, r.run_id);
+      if (!prev.has(r.run_id)) prev.set(r.run_id, r.predecessor_run_id);
+    }
+    if (r.successor_run_id && r.successor_run_id !== r.run_id && byId.has(r.successor_run_id)) {
+      connect(r.run_id, r.successor_run_id);
+      next.set(r.run_id, r.successor_run_id);
+      if (!prev.has(r.successor_run_id)) prev.set(r.successor_run_id, r.run_id);
+    }
+  }
+  const byCreated = (a, b) => String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')) || a.run_id.localeCompare(b.run_id);
+  const seen = new Set(), active = [];
+  for (const r of runs) {
+    if (!byId.has(r?.run_id) || seen.has(r.run_id)) continue;
+    const comp = [], stack = [r.run_id]; seen.add(r.run_id);
+    while (stack.length) {
+      const id = stack.pop(); comp.push(id);
+      for (const n of [...(adj.get(id) ?? [])].sort()) if (!seen.has(n)) { seen.add(n); stack.push(n); }
+    }
+    const inComp = new Set(comp);
+    const roots = comp.filter(id => !prev.has(id) || !inComp.has(prev.get(id))).sort((a, b) => byCreated(byId.get(a), byId.get(b)));
+    const visited = new Set(), members = [];
+    const walk = root => {
+      for (let id = root; id && inComp.has(id) && !visited.has(id); id = next.get(id)) {
+        visited.add(id); members.push(byId.get(id));
+      }
+    };
+    for (const root of roots) walk(root);
+    if (members.length < comp.length) {
+      for (const id of comp.filter(x => !visited.has(x)).sort((a, b) => byCreated(byId.get(a), byId.get(b)))) {
+        walk(id);
+        if (!visited.has(id)) { visited.add(id); members.push(byId.get(id)); }
+      }
+    }
+    if (members.length) active.push(members[members.length - 1]);
+  }
+  active.sort(byCreated);
+  return active;
+}
 // Still working on its own: a default `run wait` would not have returned yet.
 const liveRun = r => ['pending', 'running'].includes(r.status) && !r.attention_required && !r.awaiting_input && !r.stalled && !betweenRounds(r);
 // Only the user's own Taskfleet records: runs this conversation created that
@@ -371,7 +432,8 @@ export async function readSpinoffs({ sessionId, cwd, since, waited, reported, re
   const result = { settled: [], rearm: [], available: true };
   const inventory = await conversationRunInventory(sessionId, cwd, read, owners(), 2500);
   if (!inventory) return unread;
-  const { mine, belongs, details, missed } = inventory, live = liveRun;
+  const { mine: allMine, belongs, details, missed } = inventory, live = liveRun;
+  const mine = activeSpinoffRuns(allMine);
   result.available = !missed;
   // A named worker's wait names it; the wait is for its run (the daemon's
   // resolveWaitOperands): the one live own resident of that name.
@@ -419,7 +481,7 @@ function runReport(d, state, round = 0) {
   const reason = typeof d.report?.reason === 'string' ? d.report.reason : '';
   if (reason && reason !== summary) summary = summary ? `${summary}\n\n${reason}` : reason;
   if (summary) out.summary = summary.slice(0, 2000);
-  if (['done', 'failed', 'cancelled'].includes(d.status) && Number.isFinite(Date.parse(d.manifest?.updated_at ?? ''))) out.ended_at = d.manifest.updated_at;
+  if (['done', 'failed', 'cancelled', 'handed-over'].includes(d.status) && Number.isFinite(Date.parse(d.manifest?.updated_at ?? ''))) out.ended_at = d.manifest.updated_at;
   if (state !== 'merged') {
     const kept = (Array.isArray(d.preserved_work) ? d.preserved_work : []).find(p => typeof p?.branch === 'string' && p.branch && p.branch_present);
     if (kept) out.branch = kept.branch.slice(0, 300);
@@ -445,7 +507,7 @@ export function stopFact(env = process.env) {
 }
 // Each state is Taskfleet's own report; a stall is Taskfleet's liveness
 // verdict, which a live worker can contradict, so it is not restated as fact.
-const stateText = { round_reported: 'reported a round and waits for your next message', merged: 'finished and merged', not_merged: 'finished, not merged', failed: 'failed', cancelled: 'cancelled', awaiting: 'is waiting for you (needs attention)', stalled: 'is reported stalled by Taskfleet (check `taskfleet run show` before relying on that)' };
+const stateText = { round_reported: 'reported a round and waits for your next message', merged: 'finished and merged', not_merged: 'finished, not merged', handed_over: 'handed its work to a successor (not a failure)', failed: 'failed', cancelled: 'cancelled', awaiting: 'is waiting for you (needs attention)', stalled: 'is reported stalled by Taskfleet (check `taskfleet run show` before relying on that)' };
 // Why Habitat woke a stopped conversation on its own (the daemon's
 // wake_linux.go waitOutcome): what it was waiting for has ended.
 const wokeBecause = {
@@ -769,7 +831,7 @@ export async function uncoveredRuns({ sessionId, cwd, waits, read = taskfleet, o
     for (const id of ids) covered.add(id);
   }
   // An escalated ask waits for the person, even when awaiting_input is false.
-  return inventory.mine.filter(r => liveRun(r) && r.open_ask?.state !== 'escalated' && !covered.has(r.run_id))
+  return activeSpinoffRuns(inventory.mine).filter(r => liveRun(r) && r.open_ask?.state !== 'escalated' && !covered.has(r.run_id))
     .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
     .map(r => ({ run_id: r.run_id, title: String(r.title ?? '').slice(0, 200) }));
 }

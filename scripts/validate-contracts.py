@@ -127,6 +127,7 @@ checks = {
     "process-stop.json": "process-control.schema.json",
     "process-event.json": "process-event.schema.json",
     "spinoffs.json": "spinoffs.schema.json",
+    "spinoffs-chain.json": "spinoffs.schema.json",
     "spinoff-work.json": "spinoff-work.schema.json",
     "rest.json": "rest.schema.json",
     "snapshot.json": "snapshot.schema.json",

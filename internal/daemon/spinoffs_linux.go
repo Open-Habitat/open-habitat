@@ -61,7 +61,11 @@ type nativeSpinoff struct {
 	Lifecycle  string `json:"lifecycle"`
 	SourceRepo string `json:"source_repo"`
 	CreatedAt  string `json:"created_at"`
-	Creator    *struct {
+	// Optional continuation links (Taskfleet 0.30 and later). An older
+	// Taskfleet omits them, which leaves each run its own chain.
+	PredecessorRunID string `json:"predecessor_run_id"`
+	SuccessorRunID   string `json:"successor_run_id"`
+	Creator          *struct {
 		Harness   string `json:"harness"`
 		SessionID string `json:"session_id"`
 	} `json:"created_by_session"`
@@ -73,9 +77,13 @@ type nativeSpinoff struct {
 	Stalled    bool          `json:"stalled"`
 	Landed     bool          `json:"landed"`
 	Report     struct {
-		Summary string `json:"summary"`
-		Reason  string `json:"reason"`
+		Summary        string `json:"summary"`
+		Reason         string `json:"reason"`
+		Outcome        string `json:"outcome"`
+		HandoffMessage string `json:"handoff_message"`
 	} `json:"report"`
+	// How Taskfleet decided that this run's work landed (run show only).
+	LandedMethod        string                   `json:"landed_method"`
 	Harness             string                   `json:"harness"`
 	AwaitingInput       bool                     `json:"awaiting_input"`
 	Resident            *taskfleetResident       `json:"resident"`
@@ -111,6 +119,11 @@ type nativeSpinoff struct {
 }
 type spinoffRow struct {
 	Harness       string `json:"harness"`
+	Status        string `json:"status,omitempty"`
+	PredecessorID string `json:"predecessor_run_id,omitempty"`
+	SuccessorID   string `json:"successor_run_id,omitempty"`
+	LandedMethod  string `json:"landed_method,omitempty"`
+	Handoff       string `json:"handoff_message,omitempty"`
 	Profile       string `json:"profile,omitempty"`
 	Model         string `json:"model,omitempty"`
 	AwaitingInput bool   `json:"awaiting_input"`
@@ -229,10 +242,22 @@ func spinoffState(r nativeSpinoff) string {
 		return "working"
 	case "failed":
 		return "failed"
+	case "handed-over":
+		return "handed_over"
 	case "done", "cancelled":
 		return "unmerged"
 	}
 	return "unknown"
+}
+
+// spinoffStateFor keeps the feature off showing exactly what it did before a
+// handed-over status existed. The old switch did not know the word.
+func spinoffStateFor(chain bool, r nativeSpinoff) string {
+	state := spinoffState(r)
+	if state == "handed_over" && !chain {
+		return "unknown"
+	}
+	return state
 }
 
 // A run belongs to the conversation responsible for it: the one that took
@@ -357,6 +382,17 @@ func spinoffFromList(r nativeSpinoff) bool {
 	return r.Status == "pending" || r.Status == "running"
 }
 
+func workerReportSummary(detail nativeSpinoff) string {
+	summary := detail.Report.Summary
+	if reason := detail.Report.Reason; reason != "" && reason != summary {
+		if summary != "" {
+			summary += "\n\n"
+		}
+		summary += reason
+	}
+	return summary
+}
+
 func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Config, sessions []nativeSession) bool {
 	path := req.URL.EscapedPath()
 	if !strings.HasPrefix(path, "/api/v1/agents/") || !strings.HasSuffix(path, "/spinoffs") {
@@ -375,11 +411,15 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 	}
 	ctx, cancel := context.WithTimeout(req.Context(), 5*time.Second)
 	defer cancel()
+	chainEnabled := workerChainOn(cfg.Home)
 	rows := []spinoffRow{}
 	var modelRefusals []workerRunRefusals
 	var handledFailures []spinoffRow
 	var discardedRunIDs []string
 	views := []spinoffView{}
+	details := map[string]spinoffDetail{}
+	var selectedChain map[string]bool
+	selectedActive := ""
 	var live []int // live rows, by index in rows, to enrich with a profile
 	// A live worker's own session says whether it is at work.
 	home, _ := os.Open(cfg.Home)
@@ -411,6 +451,15 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 		// older binary's un-attributable inventory as proof that no children exist.
 		sort.Slice(runs, func(i, j int) bool { return runs[i].CreatedAt > runs[j].CreatedAt })
 		const rowLimit = 20
+		if chainEnabled && runID != "" {
+			if selected, ok := spinoffChainFor(runs, runID); ok {
+				selectedChain = map[string]bool{}
+				for _, member := range selected.Members {
+					selectedChain[member.ID] = true
+				}
+				selectedActive = selected.Active.ID
+			}
+		}
 		// A refused create has no worker row. Keep the facts next to the
 		// inventory, with an independent bound and the same conversation scope.
 		for _, r := range runs {
@@ -430,7 +479,10 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 			if r.Nodes == nil {
 				availability = "partial"
 			}
-			if !belongsSpinoff(r, *parent) || runID != "" && r.ID != runID {
+			if !belongsSpinoff(r, *parent) {
+				continue
+			}
+			if runID != "" && !(chainEnabled && selectedChain != nil && selectedChain[r.ID]) && r.ID != runID {
 				continue
 			}
 			if len(rows) >= rowLimit {
@@ -438,8 +490,13 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 				break
 			}
 			row := spinoffRow{ID: r.ID, Title: prefixBytes(r.Title, 200), CreatedAt: nativeTimestamp(r.CreatedAt), State: "unknown", Harness: workerHarness(r.Harness), AwaitingInput: r.AwaitingInput, OtherRepo: otherRepository(r.SourceRepo, parent.cwd), Resident: residentRow(r), Model: workerLaunchedModel(r.Model)}
+			if chainEnabled {
+				row.Status = r.Status
+				row.PredecessorID = r.PredecessorRunID
+				row.SuccessorID = r.SuccessorRunID
+			}
 			if runID == "" && spinoffFromList(r) {
-				row.State, row.AwaitingInput = liveWorkerState(home, cfg.UID, r, now)
+				row.State, row.AwaitingInput = liveWorkerStateFor(home, cfg.UID, r, now, chainEnabled)
 				row.SourceBranch = prefixBytes(r.SourceBranch, 200)
 				live = append(live, len(rows))
 				rows = append(rows, row)
@@ -466,6 +523,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 				next.Wait()
 			}
 			if detail, shown := observed.run, observed.ok; shown {
+				details[r.ID] = observed
 				kept, branch, worktree := preservedWork(detail)
 				handledFailure := failedWorkGone(detail)
 				if runID == "" && !kept && !handledFailure {
@@ -481,7 +539,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 					}
 					continue
 				}
-				row.State, row.AwaitingInput = liveWorkerState(home, cfg.UID, detail, now)
+				row.State, row.AwaitingInput = liveWorkerStateFor(home, cfg.UID, detail, now, chainEnabled)
 				row.Resident = residentRow(detail)
 				row.Model = workerLaunchedModel(detail.Manifest.Model)
 				row.Harness = workerHarness(detail.Harness)
@@ -489,9 +547,16 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 				row.Worktree = prefixBytes(detail.WorktreePath, 1024)
 				row.Profile = prefixBytes(detail.Manifest.Selection.Profile, 64)
 				row.OtherRepo = otherRepository(detail.SourceRepo, parent.cwd)
+				if chainEnabled {
+					row.Status = detail.Status
+					row.PredecessorID = detail.PredecessorRunID
+					row.SuccessorID = detail.SuccessorRunID
+					row.LandedMethod = detail.LandedMethod
+					row.Handoff = prefixBytes(detail.Report.HandoffMessage, 16000)
+				}
 				// Taskfleet records no end time; an ended run's manifest was
 				// last written when it ended.
-				if s := detail.Status; s == "done" || s == "failed" || s == "cancelled" {
+				if s := detail.Status; s == "done" || s == "failed" || s == "cancelled" || s == "handed-over" {
 					row.EndedAt = nativeTimestamp(detail.Manifest.UpdatedAt)
 				}
 				row.Preserved = kept
@@ -512,15 +577,12 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 					}
 					continue
 				}
-				if runID == r.ID {
-					summary := detail.Report.Summary
-					if reason := detail.Report.Reason; reason != "" && reason != summary {
-						if summary != "" {
-							summary += "\n\n"
-						}
-						summary += reason
-					}
-					row.Summary = prefixBytes(summary, 16000)
+				if chainEnabled {
+					row.Summary = prefixBytes(workerReportSummary(detail), 16000)
+				}
+				selected := runID == r.ID || chainEnabled && runID != "" && selectedActive == r.ID
+				if selected {
+					row.Summary = prefixBytes(workerReportSummary(detail), 16000)
 					discovery := Discover(cfg)
 					if token := workerTerminal(detail); token != "" {
 						if space := workerTerminalWorkspaceIn(cfg, discovery, detail.WorktreePath); space != "" {
@@ -542,6 +604,95 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 			}
 
 			rows = append(rows, row)
+		}
+		if chainEnabled {
+			// One chain is one row in the panel, but opening it lists every
+			// worker and the message it left. Keep every member of a visible
+			// chain in the read even when the old list would have folded it
+			// away as ended work.
+			present := map[string]bool{}
+			for _, row := range rows {
+				present[row.ID] = true
+			}
+			for _, row := range handledFailures {
+				present[row.ID] = true
+			}
+			for _, group := range spinoffChains(runs) {
+				visible := false
+				for _, member := range group.Members {
+					if present[member.ID] {
+						visible = true
+						break
+					}
+				}
+				if !visible {
+					continue
+				}
+				for _, member := range group.Members {
+					if present[member.ID] || !belongsSpinoff(member, *parent) {
+						continue
+					}
+					observed, found := details[member.ID]
+					if !found && !spinoffFromList(member) && ctx.Err() == nil {
+						observed.run, observed.ok = showSpinoff(ctx, cfg.Home, member.ID, *parent)
+						details[member.ID] = observed
+						found = true
+					}
+					if found && observed.ok {
+						detail := observed.run
+						kept, branch, worktree := preservedWork(detail)
+						row := spinoffRow{
+							ID: member.ID, Title: prefixBytes(detail.Title, 200), CreatedAt: nativeTimestamp(detail.CreatedAt),
+							State: "unknown", Harness: workerHarness(detail.Harness), AwaitingInput: detail.AwaitingInput,
+							OtherRepo: otherRepository(detail.SourceRepo, parent.cwd), Resident: residentRow(detail),
+							Model: workerLaunchedModel(detail.Manifest.Model), Status: detail.Status,
+							PredecessorID: detail.PredecessorRunID, SuccessorID: detail.SuccessorRunID,
+							LandedMethod: detail.LandedMethod, Handoff: prefixBytes(detail.Report.HandoffMessage, 16000),
+							Profile:      prefixBytes(detail.Manifest.Selection.Profile, 64),
+							SourceBranch: prefixBytes(detail.SourceBranch, 200),
+							Worktree:     prefixBytes(detail.WorktreePath, 1024),
+							Preserved:    kept, Branch: prefixBytes(branch, 300),
+							Summary: prefixBytes(workerReportSummary(detail), 16000),
+						}
+						row.State, row.AwaitingInput = liveWorkerStateFor(home, cfg.UID, detail, now, true)
+						if s := detail.Status; s == "done" || s == "failed" || s == "cancelled" || s == "handed-over" {
+							row.EndedAt = nativeTimestamp(detail.Manifest.UpdatedAt)
+						}
+						row.Worktree = prefixBytes(worktree, 1024)
+						if failedWorkGone(detail) {
+							row.State, row.AwaitingInput = "failed", false
+							row.Branch, row.Worktree = "", ""
+						}
+						rows = append(rows, row)
+						present[member.ID] = true
+						continue
+					}
+					if spinoffFromList(member) {
+						row := spinoffRow{
+							ID: member.ID, Title: prefixBytes(member.Title, 200), CreatedAt: nativeTimestamp(member.CreatedAt),
+							State: "unknown", Harness: workerHarness(member.Harness), AwaitingInput: member.AwaitingInput,
+							OtherRepo: otherRepository(member.SourceRepo, parent.cwd), Resident: residentRow(member),
+							Model: workerLaunchedModel(member.Model), Status: member.Status,
+							PredecessorID: member.PredecessorRunID, SuccessorID: member.SuccessorRunID,
+							SourceBranch: prefixBytes(member.SourceBranch, 200),
+						}
+						row.State, row.AwaitingInput = liveWorkerStateFor(home, cfg.UID, member, now, true)
+						rows = append(rows, row)
+						present[member.ID] = true
+						continue
+					}
+					availability = "partial"
+				}
+			}
+			if len(discardedRunIDs) > 0 {
+				kept := discardedRunIDs[:0]
+				for _, id := range discardedRunIDs {
+					if !present[id] {
+						kept = append(kept, id)
+					}
+				}
+				discardedRunIDs = kept
+			}
 		}
 	}
 	if ctx.Err() != nil {
@@ -825,10 +976,23 @@ func groupAdoptableRuns(runs []nativeSpinoff) map[string][]nativeSpinoff {
 }
 
 // workingSpinoffs counts already attributed runs at work and those whose Pi
-// waits at its prompt, even after a daemon restart.
+// waits at its prompt, even after a daemon restart. With the chain experiment
+// on, a chain is one piece of work and only its active worker counts.
 func workingSpinoffs(home *os.File, uid int, owned []nativeSpinoff, now time.Time) (working, idle int) {
-	for _, r := range owned {
-		state, _ := liveWorkerState(home, uid, r, now)
+	chain := false
+	if home != nil {
+		chain = workerChainOn(home.Name())
+	}
+	considered := owned
+	if chain {
+		chains := spinoffChains(owned)
+		considered = make([]nativeSpinoff, 0, len(chains))
+		for _, c := range chains {
+			considered = append(considered, c.Active)
+		}
+	}
+	for _, r := range considered {
+		state, _ := liveWorkerStateFor(home, uid, r, now, chain)
 		// A worker asking its parent still has its work under way: the
 		// conversation's agent owes it an answer, so it is not at rest.
 		if state == "waiting_parent" && askingParent(r) {
@@ -837,7 +1001,7 @@ func workingSpinoffs(home *os.File, uid int, owned []nativeSpinoff, now time.Tim
 		switch state {
 		case "working":
 			working++
-		case "idle":
+		case "idle", "handed_over":
 			idle++
 		}
 	}
@@ -864,8 +1028,17 @@ func workerFailedUnseen(ctx context.Context, home string, uid int, owned []nativ
 	}
 	var dir *os.File
 	routed := selectedTaskfleet() != ""
-	for _, r := range owned {
-		if spinoffState(r) != "failed" {
+	chain := workerChainOn(home)
+	considered := owned
+	if chain {
+		chains := spinoffChains(owned)
+		considered = make([]nativeSpinoff, 0, len(chains))
+		for _, c := range chains {
+			considered = append(considered, c.Active)
+		}
+	}
+	for _, r := range considered {
+		if spinoffStateFor(chain, r) != "failed" {
 			continue
 		}
 		if routed {

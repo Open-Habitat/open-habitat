@@ -129,6 +129,9 @@ func catchUpState(r nativeSpinoff) string {
 	case r.Attention || r.AwaitingInput:
 		return "awaiting"
 	}
+	if r.Status == "handed-over" {
+		return "handed_over"
+	}
 	return map[string]string{"done": "not_merged", "failed": "failed", "cancelled": "cancelled"}[r.Status]
 }
 
@@ -152,6 +155,8 @@ func unreportedRuns(ctx context.Context, parent nativeSession, since int64, wait
 		return settled, working, "unavailable"
 	}
 	availability = "available"
+	// A chain is one piece of work: only its active worker's state is news.
+	runs = activeSpinoffs(runs)
 	// A named worker's wait names it; the wait is for its run.
 	if len(waited) > 0 {
 		names := []string{}
@@ -236,7 +241,7 @@ func unreportedRuns(ctx context.Context, parent nativeSession, since int64, wait
 			run.Summary = prefixBytes(v.LastRound.Summary, 2000)
 			run.Name = v.Name
 		}
-		if s := d.Status; s == "done" || s == "failed" || s == "cancelled" {
+		if s := d.Status; s == "done" || s == "failed" || s == "cancelled" || s == "handed-over" {
 			run.EndedAt = nativeTimestamp(d.Manifest.UpdatedAt)
 		}
 		if state != "merged" {

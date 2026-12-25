@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "parent_id": "pi:22222222-2222-4222-8222-222222222222",
+  "availability": "available",
+  "runs": [
+    {
+      "run_id": "01k00000000000000000000103",
+      "title": "Fixture chain",
+      "created_at": "2026-12-25T00:49:45.708418383Z",
+      "state": "working",
+      "status": "pending",
+      "summary": "",
+      "preserved": false,
+      "branch": "",
+      "worktree": "/invented/worktrees/run-three",
+      "source_branch": "main",
+      "harness": "pi",
+      "awaiting_input": false,
+      "predecessor_run_id": "01k00000000000000000000102"
+    },
+    {
+      "run_id": "01k00000000000000000000102",
+      "title": "Fixture chain",
+      "created_at": "2026-12-25T00:49:43.602140123Z",
+      "state": "failed",
+      "status": "failed",
+      "summary": "Node n-0001 worker killed by signal 9; supervisor terminalized the run failed (branch preserved).",
+      "preserved": true,
+      "branch": "wt/09fncrtzb1-fixture-chain",
+      "worktree": "/invented/worktrees/run-two",
+      "source_branch": "main",
+      "harness": "pi",
+      "awaiting_input": false,
+      "predecessor_run_id": "01k00000000000000000000101",
+      "successor_run_id": "01k00000000000000000000103",
+      "landed_method": "unverified",
+      "ended_at": "2026-12-25T00:49:44.061776811Z"
+    },
+    {
+      "run_id": "01k00000000000000000000101",
+      "title": "Fixture chain",
+      "created_at": "2026-12-25T00:49:41.434964466Z",
+      "state": "handed_over",
+      "status": "handed-over",
+      "summary": "half the change is committed; tests remain",
+      "handoff_message": "Done: first half. Next: finish and test.",
+      "preserved": true,
+      "branch": "wt/h14vahnx6b-fixture-chain",
+      "worktree": "/invented/worktrees/run-one",
+      "source_branch": "main",
+      "harness": "pi",
+      "awaiting_input": false,
+      "successor_run_id": "01k00000000000000000000102",
+      "landed_method": "git-verified",
+      "ended_at": "2026-12-25T00:49:43.000000000Z"
+    }
+  ],
+  "transcripts": []
+}

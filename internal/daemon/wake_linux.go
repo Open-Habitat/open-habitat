@@ -299,11 +299,17 @@ func waitOutcome(waits []branchProcess, runs map[string]nativeSpinoff, id string
 		own, settled := 0, 0
 		for _, run := range ids {
 			r, ok := runs[run]
-			if !ok || !belongsSpinoff(r, nativeSession{id: id}) {
+			if !ok {
+				continue
+			}
+			if chain, found := spinoffChainFor(all, run); found {
+				r = chain.Active
+			}
+			if !belongsSpinoff(r, nativeSession{id: id}) {
 				continue
 			}
 			own++
-			if terminal && (r.Status == "done" || r.Status == "failed" || r.Status == "cancelled") || !terminal && !catchUpLive(r) {
+			if terminal && (r.Status == "done" || r.Status == "failed" || r.Status == "cancelled" || r.Status == "handed-over") || !terminal && !catchUpLive(r) {
 				settled++
 			}
 		}

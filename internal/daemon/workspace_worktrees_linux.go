@@ -697,11 +697,26 @@ func worktreeRuns(ctx context.Context, home, wsPath string, obs []worktreeObs) (
 	}
 	endedAt := map[int]string{}
 	var repositoryRuns map[string]bool
+	chainEnabled := workerChainOn(home)
+	activeInChain, chained := map[string]bool{}, map[string]bool{}
+	if chainEnabled {
+		for _, c := range spinoffChains(runs) {
+			for _, m := range c.Members {
+				chained[m.ID] = true
+				activeInChain[m.ID] = m.ID == c.Active.ID
+			}
+		}
+	}
 	for _, r := range runs {
 		if !taskfleetIDPattern.MatchString(r.ID) {
 			return nil, nil, false
 		}
 		ended := r.Status == "done" || r.Status == "cancelled" || r.Status == "failed"
+		inactive := chainEnabled && chained[r.ID] && !activeInChain[r.ID]
+		if inactive {
+			// An earlier worker's copy is kept for its successor, not ended.
+			ended = false
+		}
 		paths := []string{r.WorktreePath}
 		for _, n := range r.Nodes {
 			paths = append(paths, n.Worktree)
@@ -746,9 +761,9 @@ func worktreeRuns(ctx context.Context, home, wsPath string, obs []worktreeObs) (
 				}
 				if !ended {
 					out[i] = deletionBlocker{Kind: "taskfleet_run", RunID: r.ID}
-					owners[i] = runOwner(r, &obs[i])
+					owners[i] = runOwnerChain(r, &obs[i], chainEnabled, inactive)
 				} else if _, live := out[i]; !live && (owners[i] == nil || r.CreatedAt > endedAt[i]) {
-					owners[i], endedAt[i] = runOwner(r, &obs[i]), r.CreatedAt
+					owners[i], endedAt[i] = runOwnerChain(r, &obs[i], chainEnabled, inactive), r.CreatedAt
 				}
 			}
 		}
@@ -777,25 +792,45 @@ type worktreeOwner struct {
 }
 
 func runOwner(r nativeSpinoff, o *worktreeObs) *worktreeOwner {
+	return runOwnerChain(r, o, false, false)
+}
+
+func runOwnerChain(r nativeSpinoff, o *worktreeObs, chain, inactive bool) *worktreeOwner {
 	w := &worktreeOwner{RunID: r.ID, Role: "worker", Title: prefixBytes(r.Title, 200)}
 	if owner := r.ownerSession(); r.CreatorRun == nil && sessionIDPattern.MatchString(owner) {
 		w.ConversationID = "pi:" + owner
+	}
+	v := r.resident()
+	if chain && inactive {
+		// A later worker continues this job; the kept copy waits for it and
+		// is no alarm.
+		if v != nil {
+			w.Role, w.Name = "helper", v.Name
+		}
+		w.State = "waiting"
+		return w
+	}
+	if chain && r.Status == "handed-over" {
+		if v != nil {
+			w.Role, w.Name = "helper", v.Name
+		}
+		w.State = "waiting"
+		return w
 	}
 	switch r.Status {
 	case "done", "cancelled", "failed":
 		w.Role, w.State = "ended", "ended"
 		return w
 	}
-	v := r.resident()
 	if v != nil {
 		w.Role, w.Name = "helper", v.Name
 	}
-	switch state := spinoffState(r); {
+	switch state := spinoffStateFor(chain, r); {
 	// A worker asking its parent is still in the middle of its task: it is
 	// not ready to be landed or discarded.
 	case state == "working", state == "waiting_parent" && askingParent(r):
 		w.State = "working"
-	case state == "waiting_parent":
+	case state == "waiting_parent", state == "handed_over":
 		w.State = "waiting"
 	default:
 		w.State = "attention"

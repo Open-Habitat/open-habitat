@@ -15,13 +15,16 @@ import (
 )
 
 type processSpinoff struct {
-	State     string  `json:"state,omitempty"`
-	Preserved bool    `json:"preserved"`
-	RunID     string  `json:"run_id"`
-	Title     string  `json:"title"`
-	Status    string  `json:"status"`
-	Landed    bool    `json:"landed"`
-	Commit    *string `json:"commit"`
+	State            string  `json:"state,omitempty"`
+	Preserved        bool    `json:"preserved"`
+	RunID            string  `json:"run_id"`
+	Title            string  `json:"title"`
+	Status           string  `json:"status"`
+	Landed           bool    `json:"landed"`
+	Commit           *string `json:"commit"`
+	PredecessorRunID string  `json:"predecessor_run_id,omitempty"`
+	SuccessorRunID   string  `json:"successor_run_id,omitempty"`
+	LandedMethod     string  `json:"landed_method,omitempty"`
 }
 type processReadBuffer struct{ bytes.Buffer }
 
@@ -117,51 +120,78 @@ func readProcessSpinoffs(ctx context.Context, home string, env []string, ids []s
 
 // showProcessSpinoff projects one run's row and says whether it is settled.
 func showProcessSpinoff(ctx context.Context, binary, home string, env []string, id string, parent nativeSession) (processSpinoff, bool, bool) {
-	child, cancel := context.WithTimeout(ctx, 350*time.Millisecond)
-	defer cancel()
-	cmd := exec.CommandContext(child, binary, "run", "show", id, "--output", "json")
-	cmd.Env = append(append([]string{}, env...), "HOME="+home, "TASKFLEET_HOME="+filepath.Join(home, ".taskfleet"))
-	cmd.Dir = home
-	cmd.WaitDelay = 100 * time.Millisecond
-	var output processReadBuffer
-	cmd.Stdout = &output
-	if cmd.Run() != nil {
+	read := func(runID string) (nativeSpinoff, bool) {
+		child, cancel := context.WithTimeout(ctx, 350*time.Millisecond)
+		defer cancel()
+		cmd := exec.CommandContext(child, binary, "run", "show", runID, "--output", "json")
+		cmd.Env = append(append([]string{}, env...), "HOME="+home, "TASKFLEET_HOME="+filepath.Join(home, ".taskfleet"))
+		cmd.Dir = home
+		cmd.WaitDelay = 100 * time.Millisecond
+		var output processReadBuffer
+		cmd.Stdout = &output
+		if cmd.Run() != nil {
+			return nativeSpinoff{}, false
+		}
+		var reply struct {
+			Schema int           `json:"schema_version"`
+			Data   nativeSpinoff `json:"data"`
+		}
+		if json.Unmarshal(output.Bytes(), &reply) != nil || reply.Schema != 1 || reply.Data.ID != runID {
+			return nativeSpinoff{}, false
+		}
+		one := []nativeSpinoff{reply.Data}
+		applyRunOwners(home, one)
+		if !belongsSpinoff(one[0], parent) {
+			return nativeSpinoff{}, false
+		}
+		return one[0], true
+	}
+	d, ok := read(id)
+	if !ok {
 		return processSpinoff{}, false, false
 	}
-	var reply struct {
-		Schema int           `json:"schema_version"`
-		Data   nativeSpinoff `json:"data"`
-	}
-	if json.Unmarshal(output.Bytes(), &reply) != nil || reply.Schema != 1 || reply.Data.ID != id {
-		return processSpinoff{}, false, false
-	}
-	one := []nativeSpinoff{reply.Data}
-	applyRunOwners(home, one)
-	if reply.Data = one[0]; !belongsSpinoff(reply.Data, parent) {
-		return processSpinoff{}, false, false
-	}
-	d := reply.Data
 	switch d.Status {
-	case "pending", "running", "done", "failed", "cancelled":
+	case "pending", "running", "done", "failed", "cancelled", "handed-over":
 	default:
 		return processSpinoff{}, false, false
+	}
+	chain := workerChainOn(home)
+	active := d
+	if chain {
+		// A chain's row shows its active worker's state. Follow the one
+		// successor Taskfleet records, bounded so a malformed link cannot
+		// make a page read unbounded.
+		seen := map[string]bool{d.ID: true}
+		for depth := 0; depth < 8 && taskfleetIDPattern.MatchString(active.SuccessorRunID) && !seen[active.SuccessorRunID]; depth++ {
+			next, ok := read(active.SuccessorRunID)
+			if !ok {
+				break
+			}
+			seen[next.ID] = true
+			active = next
+		}
 	}
 	// worker_oid is pre-rebase, not a verified integrated commit.
 	var commit *string
 	preserved := false
-	for _, p := range d.Preserved {
+	for _, p := range active.Preserved {
 		preserved = preserved || p.BranchPresent || p.WorktreePresent
 	}
-	state := spinoffState(d)
-	if state == "failed" && !preserved && !failedWorkGone(d) {
+	state := spinoffStateFor(chain, active)
+	if state == "failed" && !preserved && !failedWorkGone(active) {
 		state = "unknown"
 	}
-	title := strings.TrimSpace(d.Title)
-	if resident := d.resident(); title == "" && resident != nil {
+	title := strings.TrimSpace(active.Title)
+	if resident := active.resident(); title == "" && resident != nil {
 		title = resident.Name
 	}
-	return processSpinoff{state, preserved, id, prefixBytes(title, 200), d.Status, d.Landed, commit}, settledSpinoff(d), true
+	out := processSpinoff{state, preserved, id, prefixBytes(title, 200), d.Status, active.Landed, commit, "", "", ""}
+	if chain {
+		out.PredecessorRunID, out.SuccessorRunID, out.LandedMethod = active.PredecessorRunID, active.SuccessorRunID, active.LandedMethod
+	}
+	return out, settledSpinoff(d), true
 }
+
 func processRunHome(p *piRPC) (string, []string) {
 	if p.cmd == nil {
 		return "", nil

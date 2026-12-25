@@ -50,6 +50,9 @@ var handoffContext string
 //go:embed question-pages-context.md
 var questionPagesContext string
 
+//go:embed worker-chain-context.md
+var workerChainContext string
+
 func personalHandoffContext(home string, launchWorkspace string, multiplayer bool) string {
 	text := launchContext(home, launchWorkspace)
 	if launchWorkspace != "" && !multiplayer && handoffEnabled(home) {
@@ -70,6 +73,9 @@ func launchContext(home, launchWorkspace string) string {
 	}
 	if experimentOn(home, questionPagesFeature) {
 		text += questionPagesContext
+	}
+	if workerChainOn(home) {
+		text += workerChainContext
 	}
 	return text
 }

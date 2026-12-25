@@ -502,7 +502,8 @@ or pasted prompt that names run IDs, take those runs over so they are yours:
 
 They then show in your conversation's worker list, count in your rail and
 reach you after a restart exactly as runs you started, and they leave the
-conversation that had them. Repeat `--run` for each id (full ids, at most 20).
+conversation that had them. A run that belongs to a Taskfleet continuation
+chain takes its whole chain with it. Repeat `--run` for each id (full ids, at most 20).
 Nothing is asked of the person and the workers are not told; Taskfleet itself
 does not change, so start your own `taskfleet run wait` for them and answer
 their questions yourself. The old conversation's agent can still run
@@ -511,7 +512,10 @@ them over. A repeat reports `unchanged`. It is all or nothing: a run that is
 not in the person's inventory (`run_not_found`), or a fan-out unit or
 caller-owned run (`run_not_adoptable`, a unit follows its driver), changes
 none, and the error names them. `--dry-run` shows the outcomes without
-taking anything.
+taking anything. A worker may also end with status `handed-over` when it hands
+its work to a successor; that is not a failure. If it has no successor,
+Taskfleet's own skill covers creating one with
+`taskfleet run create --continue-from <run-id>`.
 
 ## Workspaces, clones, worktrees and Trash
 

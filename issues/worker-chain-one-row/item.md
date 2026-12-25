@@ -2,7 +2,7 @@
 created: 2026-12-25
 updated: 2026-12-25
 type: feature
-status: open
+status: in-progress
 priority: normal
 preparation: ready
 lane: worker-handoff

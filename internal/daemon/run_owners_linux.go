@@ -301,16 +301,57 @@ func (c *ConversationController) takeOverRuns(ctx context.Context, q agentConver
 		r.adoptedBy = strings.TrimPrefix(owners.Runs[r.ID].Conversation, "pi:")
 		byID[r.ID] = r
 	}
+	processIDs := append([]string{}, ids...)
+	chainNotAdoptable := map[string]bool{}
+	if workerChainOn(c.home) {
+		byChain := map[string]spinoffChain{}
+		for _, group := range spinoffChains(runs) {
+			for _, member := range group.Members {
+				byChain[member.ID] = group
+			}
+		}
+		processIDs = nil
+		seen := map[string]bool{}
+		for _, id := range ids {
+			r, found := byID[id]
+			if !found || !adoptableRun(r) {
+				processIDs = append(processIDs, id)
+				continue
+			}
+			members := []nativeSpinoff{r}
+			if group, ok := byChain[id]; ok {
+				members = group.Members
+			}
+			bad := false
+			for _, member := range members {
+				if !adoptableRun(member) {
+					bad = true
+					break
+				}
+			}
+			if bad {
+				chainNotAdoptable[id] = true
+				processIDs = append(processIDs, id)
+				continue
+			}
+			for _, member := range members {
+				if !seen[member.ID] {
+					seen[member.ID] = true
+					processIDs = append(processIDs, member.ID)
+				}
+			}
+		}
+	}
 	me := strings.TrimPrefix(q.id, "pi:")
-	results := make([]runTakeover, 0, len(ids))
+	results := make([]runTakeover, 0, len(processIDs))
 	refused := false
-	for _, id := range ids {
+	for _, id := range processIDs {
 		r, found := byID[id]
 		row := runTakeover{RunID: id}
 		switch {
 		case !found:
 			row.Outcome, refused = "not_found", true
-		case !adoptableRun(r):
+		case chainNotAdoptable[id] || !adoptableRun(r):
 			row.Title, row.Outcome, refused = prefixBytes(r.Title, 200), "not_adoptable", true
 		case r.ownerSession() == me:
 			row.Title, row.Outcome = prefixBytes(r.Title, 200), "unchanged"
@@ -436,16 +477,35 @@ func (c *ConversationController) handoffWorkers(ctx context.Context, link handof
 	}
 	var workers []nativeSpinoff
 	seen := map[string]bool{}
-	for _, run := range runs {
-		if seen[run.ID] || !belongsSpinoff(run, nativeSession{id: link.From}) {
-			continue
+	if workerChainOn(c.home) {
+		for _, group := range spinoffChains(runs) {
+			active := group.Active
+			if !belongsSpinoff(active, nativeSession{id: link.From}) {
+				continue
+			}
+			switch spinoffState(active) {
+			case "merged", "failed", "unmerged":
+				continue
+			}
+			for _, run := range group.Members {
+				if !seen[run.ID] && belongsSpinoff(run, nativeSession{id: link.From}) {
+					seen[run.ID] = true
+					workers = append(workers, run)
+				}
+			}
 		}
-		switch spinoffState(run) {
-		case "merged", "failed", "unmerged":
-			continue
+	} else {
+		for _, run := range runs {
+			if seen[run.ID] || !belongsSpinoff(run, nativeSession{id: link.From}) {
+				continue
+			}
+			switch spinoffState(run) {
+			case "merged", "failed", "unmerged":
+				continue
+			}
+			seen[run.ID] = true
+			workers = append(workers, run)
 		}
-		seen[run.ID] = true
-		workers = append(workers, run)
 	}
 	if len(workers) > 0 {
 		if _, _, code := handoffRunOwners(c.home, link, workers); code != "" {

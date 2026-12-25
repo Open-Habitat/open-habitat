@@ -469,6 +469,93 @@
    "rearm": [
     "01m531x6y92ggdqcmb1exzmn23"
    ]
+  },
+  {
+   "name": "a chain's crashed middle is not news while its successor works",
+   "session": "s1",
+   "since": "2026-10-16T12:00:00Z",
+   "waited": [],
+   "reported": [],
+   "runs": [
+    {
+     "run_id": "01m531x6y92ggdqcmb1exzmn30",
+     "kind": "spinoff",
+     "status": "failed",
+     "title": "chain middle",
+     "created_at": "2026-10-16T10:00:00Z",
+     "source_repo": "/w",
+     "agent_owner": "taskfleet",
+     "created_by_session": {
+      "harness": "pi",
+      "session_id": "s1"
+     },
+     "created_by_run_id": null,
+     "successor_run_id": "01m531x6y92ggdqcmb1exzmn31",
+     "manifest": {
+      "updated_at": "2026-10-16T12:30:00Z"
+     }
+    },
+    {
+     "run_id": "01m531x6y92ggdqcmb1exzmn31",
+     "kind": "spinoff",
+     "status": "running",
+     "title": "chain successor",
+     "created_at": "2026-10-16T12:20:00Z",
+     "source_repo": "/w",
+     "agent_owner": "taskfleet",
+     "created_by_session": {
+      "harness": "pi",
+      "session_id": "s1"
+     },
+     "created_by_run_id": null,
+     "predecessor_run_id": "01m531x6y92ggdqcmb1exzmn30",
+     "manifest": {
+      "updated_at": "2026-10-16T12:20:00Z"
+     }
+    }
+   ],
+   "settled": [],
+   "rearm": []
+  },
+  {
+   "name": "a handed-over worker without a successor is reported as waiting, not failed",
+   "session": "s1",
+   "since": "2026-10-16T12:00:00Z",
+   "waited": [],
+   "reported": [],
+   "runs": [
+    {
+     "run_id": "01m531x6y92ggdqcmb1exzmn32",
+     "kind": "spinoff",
+     "status": "handed-over",
+     "title": "handed over",
+     "created_at": "2026-10-16T10:00:00Z",
+     "source_repo": "/w",
+     "agent_owner": "taskfleet",
+     "created_by_session": {
+      "harness": "pi",
+      "session_id": "s1"
+     },
+     "created_by_run_id": null,
+     "report": {
+      "outcome": "handed-over",
+      "success": true,
+      "summary": "half done"
+     },
+     "manifest": {
+      "updated_at": "2026-10-16T12:30:00Z"
+     }
+    }
+   ],
+   "settled": [
+    {
+     "run_id": "01m531x6y92ggdqcmb1exzmn32",
+     "state": "handed_over",
+     "summary": "half done",
+     "ended_at": "2026-10-16T12:30:00Z"
+    }
+   ],
+   "rearm": []
   }
  ]
 }

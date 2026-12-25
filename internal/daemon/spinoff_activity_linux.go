@@ -136,7 +136,15 @@ func safeRelative(p string) bool {
 // calls working whose Pi waits at its prompt is idle, and one held before its
 // first turn also waits for input at its terminal.
 func liveWorkerState(home *os.File, uid int, r nativeSpinoff, now time.Time) (state string, awaitingInput bool) {
-	state = spinoffState(r)
+	chain := false
+	if home != nil {
+		chain = workerChainOn(home.Name())
+	}
+	return liveWorkerStateFor(home, uid, r, now, chain)
+}
+
+func liveWorkerStateFor(home *os.File, uid int, r nativeSpinoff, now time.Time, chain bool) (state string, awaitingInput bool) {
+	state = spinoffStateFor(chain, r)
 	if state != "working" {
 		return state, r.AwaitingInput
 	}
