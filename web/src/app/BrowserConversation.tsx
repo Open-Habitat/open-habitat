@@ -853,6 +853,7 @@ function BrowserConversationContent({
     hidden: hiddenReturned,
     prepareSend: prepareReturnedSend,
     detachReturned,
+    restoreDetached,
     discardDetached,
   } = useReturnedMessages({
     identity,
@@ -2050,8 +2051,10 @@ function BrowserConversationContent({
         detached?.replaces,
         detached?.replacesOnly,
       )
-    )
+    ) {
+      restoreDetached(text);
       return false;
+    }
     changeDraft("");
     return true;
   };

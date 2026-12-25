@@ -116,3 +116,39 @@ it("retracts an untouched field when another tab acts, but not an edited one", (
   expect(draft.get()).toBe("returned plus my note");
   expect(result.current.hidden.has(a)).toBe(false);
 });
+
+it("does not attach a detached record's IDs to a later message", async () => {
+  const draft = source("returned");
+  const { result } = renderHook(() =>
+    useReturnedMessages({
+      identity: "person",
+      id: "pi:one",
+      csrf: "csrf",
+      current: undefined,
+      draftSource: draft,
+      draftNow: () => draft.get(),
+      changeDraft: draft.change,
+      onLogin: () => {},
+    }),
+  );
+  act(() =>
+    result.current.restoreReturned(
+      [{ message_id: a, text: "returned" }],
+      (value) => value || "returned",
+    ),
+  );
+  let replaces: string[] | undefined = ["sentinel"];
+  act(() => {
+    replaces = result.current.detachReturned("returned")?.replaces;
+  });
+  expect(replaces).toEqual([a]);
+  act(() => draft.change("second"));
+  let later: string[] | undefined = ["sentinel"];
+  await act(async () => {
+    await result.current.prepareSend("second", false, async (ids) => {
+      later = ids;
+      return true;
+    });
+  });
+  expect(later).toBeUndefined();
+});

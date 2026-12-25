@@ -72,8 +72,9 @@ field it fills, and Stop clears the queue and stops the turn in one request.
 - `web/src/app/returnedMessages.test.tsx` proves a send keeping the draft
   (an editor note) does not carry `replaces`, sending the field's text names
   the returned IDs and whether they are the whole text, an untouched field is
-  retracted when another tab acts, and an edited field is not; the outbox test
-  proves a queued message keeps its `replaces` fields.
+  retracted when another tab acts, an edited field is not, and a later message
+  sent while a record is detached gets no stale IDs; the outbox test proves a
+  queued message keeps its `replaces` fields.
 - `web/tests/browser-conversation.spec.ts` late-steering restore and refused or
   unknown Stop, and `web/tests/lab-composer-area.spec.ts` Esc Stop and
   `lab-composer-stack-gaps.spec.ts` restore-queue cases pass. Web typecheck,
@@ -99,7 +100,16 @@ or outbox sends still discarded the copy before sending. Validation now runs
 on the decoded body, edited fields are kept, a gone replacement gives mixed
 text back with the ordinary refusal notice, and kept/outbox messages carry
 `replaces` and `replaces_only` with their detached record until sent or
-discarded. A third Claude check read the final amended diff.
+discarded.
+
+A third Claude check found the detached record still handed its IDs to later
+messages, a second restore could discard a detached owner's copies, and a
+declined send or reattached refusal could keep the record detached or
+replaced. Detached records now refuse to hand out IDs again unless the text
+still contains their words, a second restore leaves a detached owner's copies
+alone, declined sends reattach their record, and reattaching clears the
+replaced mark so a later other-tab send retracts an untouched field. A fourth
+Claude check read the final amended diff.
 
 ## Limits
 

@@ -160,7 +160,7 @@ export function useReturnedMessages({
           ...(previous.replaced ? { replaced: true } : {}),
         };
       } else {
-        if (previous) void discardItems(previous.items);
+        if (previous && !previous.detached) void discardItems(previous.items);
         const byId = new Map(items.map((item) => [item.message_id, item]));
         next = { items: [...byId.values()], before, draft: "", seen: [] };
       }
@@ -185,7 +185,7 @@ export function useReturnedMessages({
         // A kept or outbox message given back to the field brings the same
         // returned words back; reattach to them.
         if (rec.items.every((item) => now.includes(item.text)))
-          save({ ...rec, detached: false, draft: now });
+          save({ ...rec, detached: false, draft: now, replaced: false });
         return;
       }
       if (now === rec.draft) return;
@@ -262,10 +262,12 @@ export function useReturnedMessages({
       const rec = recordRef.current;
       if (
         !rec ||
+        rec.detached ||
         keepDraft ||
         !latest.current.id ||
         !latest.current.csrf ||
-        text !== latest.current.draftNow()
+        text !== latest.current.draftNow() ||
+        !rec.items.every((item) => text.includes(item.text))
       )
         return proceed();
       const replaces = [...new Set(rec.items.map((item) => item.message_id))];
@@ -276,6 +278,9 @@ export function useReturnedMessages({
         return await proceed(replaces, only);
       } finally {
         sending.current = false;
+        const current = recordRef.current;
+        if (current?.detached && latest.current.draftNow() === text)
+          save({ ...current, detached: false, draft: text, replaced: false });
       }
     },
     [save],
@@ -287,11 +292,30 @@ export function useReturnedMessages({
       text: string,
     ): { replaces: string[]; replacesOnly: boolean } | undefined => {
       const rec = recordRef.current;
-      if (!rec || text !== latest.current.draftNow()) return undefined;
+      if (
+        !rec ||
+        rec.detached ||
+        text !== latest.current.draftNow() ||
+        !rec.items.every((item) => text.includes(item.text))
+      )
+        return undefined;
       const replaces = [...new Set(rec.items.map((item) => item.message_id))];
       const replacesOnly = returnedOnly(rec, text);
       save({ ...rec, detached: true, replaced: true });
       return { replaces, replacesOnly };
+    },
+    [save],
+  );
+  /** Puts back a detached record's tie when its send path declined before
+   * taking the field's text. */
+  const restoreDetached = useCallback(
+    (text?: string) => {
+      const rec = recordRef.current;
+      if (!rec?.detached) return;
+      const now = latest.current.draftNow();
+      if (text !== undefined && now !== text) return;
+      if (rec.items.every((item) => now.includes(item.text)))
+        save({ ...rec, detached: false, draft: now, replaced: false });
     },
     [save],
   );
@@ -310,6 +334,7 @@ export function useReturnedMessages({
     hidden,
     prepareSend,
     detachReturned,
+    restoreDetached,
     discardDetached,
   };
 }
