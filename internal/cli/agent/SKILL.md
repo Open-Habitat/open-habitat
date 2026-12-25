@@ -212,6 +212,22 @@ each run inherits the default at launch. On update, omit `--model` to keep
 the choice or pass `--model ''` to return to the default. Changing the
 schedule never changes past runs or the account's default.
 
+Before creating a schedule or changing its model, look for the person's
+fallback policy in their own instructions and set the fallback by it with
+`--fallback-model PROVIDER/MODEL`. A fallback must differ from the schedule's
+own model and support scheduled runs; on update, omit `--fallback-model` to
+keep it or pass `--fallback-model ''` to clear it. If there is no policy and
+the schedule's model comes from a subscription whose allowance can run out,
+say so briefly and encourage the person to choose which model takes over from
+which, whether it may be one billed by use, and which work should rather fail
+than run on another model; offer to write the answer into their own
+instructions so it is asked once, and to go through existing schedules by it.
+Do not choose a fallback silently, do not hold up creating the schedule for
+the answer, and do not ask again when the person has declined. You can remind
+them of a model's billing when that matters to the choice at hand. A fallback
+is used only at the start: a run that stops in the middle, after the agent has
+said or done something, fails as before.
+
     open-habitat agent schedule create --name README-tarkistus --prompt-file prompt.md --every weekly --days mon --time 06:00 --zone Europe/Helsinki --idempotency-key "$KEY" --json
 
 It runs from this conversation and records it as the maker; the workspace

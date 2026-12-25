@@ -176,6 +176,27 @@ or turn off the automatic recap in the settings. The recap is shown near the
 message field, and new messages mark an old recap as out of date. It is
 stored in Pi's history, not in a separate browser notebook.
 
+## Scheduled runs
+
+A person can ask an agent for a scheduled run, and each due time starts a new
+conversation in the workspace whose first message is the agent's prompt. A run
+spends the person's own model allowance. A schedule may store one fallback
+model: when the schedule's own model is missing, its sign-in has ended, or the
+provider refuses the first empty turn because of an allowance, a rate limit or
+denied access, the run continues in the same conversation with the fallback
+and records both models and the reason. A run that stops in the middle, after
+the agent has said or done something, fails instead of switching.
+
+When schedules run on a subscription, its allowance can run out overnight.
+Decide a fallback policy and tell it to your agent, for example:
+
+> Morning checks use my Claude subscription; if its allowance runs out, use
+> OpenAI, and an API-key model is fine if it is billed by use. Code reviews
+> should fail rather than run on another model.
+
+A subscription that goes on past its allowance as billed extra use does not
+refuse the request, so the run goes on without the fallback.
+
 ## Reading content and agent state
 
 History and the live conversation show the same content with the same

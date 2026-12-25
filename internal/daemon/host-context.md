@@ -166,7 +166,11 @@ promising a reminder. The agent skill has `wake list`, `update` and `delete`.
 Recurring work the person asks for ("every Monday morning, check …") is a
 scheduled run, not a chain of wakes: each run is a new conversation that
 starts with your prompt. Read the agent skill's *A scheduled run* before
-`open-habitat agent schedule create`, and make one only when they ask.
+`open-habitat agent schedule create`, and make one only when they ask. Before
+creating a schedule or changing its model, follow the person's fallback policy
+in their instructions with `--fallback-model`; if none exists and the model
+comes from a subscription that can run out, ask once what they want and offer
+to write it down without holding up the schedule.
 
 A notice is a note that appears in the conversation now and that the person
 can dismiss. It is what "leave a reminder or notice here" asks for; a reply is
