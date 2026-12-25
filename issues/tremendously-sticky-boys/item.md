@@ -9,6 +9,8 @@ provenance_detail: found while auditing the v0.1.27 changelog
 source_ref: taskfleet:01maqjmva25befzb6r6ffj3vvh/changelog-audit:schedule-help-browser-controls
 originating_run: 01maqjmva25befzb6r6ffj3vvh
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Schedule help says the browser can only run, pause, resume and delete
