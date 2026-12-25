@@ -32,3 +32,9 @@ The maintainer chooses a direction from round 1, which also covers @server-brows
 ### 2026-12-25T07:55:32Z · @conductor
 
 icon-wish-looks-like-message-field belongs to the same first look: settle it with the chosen direction.
+
+## Decisions
+
+### 2026-12-25T10:40:58Z · @jari
+
+(via conductor) 25.12.2026, on round 1: it is between the plus (direction 1) and the message field (direction 2). The problem is which workspace the conversation goes to; riff on that.
