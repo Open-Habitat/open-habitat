@@ -10,9 +10,11 @@ import {
   Suspense,
   useDeferredValue,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
+import { readEditorImage } from "../app/editorFiles";
 import { useText } from "../i18n";
 import { browserEditorText } from "../text/browserEditor";
 import type { EditorPlaceApi } from "./CodeMirrorEditor";
@@ -28,7 +30,7 @@ import {
   initialPreview,
   lineToHeight,
 } from "./editorPreview";
-import type { FileRef } from "./fileRefs";
+import { FileDocumentContext, type FileRef } from "./fileRefs";
 import { Icon } from "./Icon";
 import { BlobImageViewer } from "./ImageViewer";
 import "./BrowserEditor.css";
@@ -344,6 +346,15 @@ export function BrowserEditor(p: BrowserEditorProps) {
       if (!saveDisabled) p.onSave();
     },
   };
+  const workspace = p.workspace;
+  const documentPath = p.document?.path;
+  const fileDocument = useMemo(() => {
+    if (!workspace || !documentPath) return null;
+    return {
+      path: documentPath,
+      image: (imagePath: string) => readEditorImage(workspace, imagePath),
+    };
+  }, [workspace, documentPath]);
   return (
     <div
       ref={root}
@@ -462,13 +473,15 @@ export function BrowserEditor(p: BrowserEditorProps) {
                 >
                   <Suspense fallback={<p role="status">{t.loadingPreview}</p>}>
                     <Mounted then={arrive}>
-                      <EditorContentPreview
-                        workspace={p.workspace}
-                        csrf={p.csrf}
-                        kind={view.kind}
-                        text={rendered}
-                        path={p.document.path}
-                      />
+                      <FileDocumentContext.Provider value={fileDocument}>
+                        <EditorContentPreview
+                          workspace={p.workspace}
+                          csrf={p.csrf}
+                          kind={view.kind}
+                          text={rendered}
+                          path={p.document.path}
+                        />
+                      </FileDocumentContext.Provider>
                     </Mounted>
                   </Suspense>
                 </section>

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FileLinkContext, FileLinkHome } from "./fileRefs";
+import { FileDocumentContext, FileLinkContext, FileLinkHome } from "./fileRefs";
 import MarkdownRenderer from "./MarkdownRenderer";
 
 afterEach(cleanup);
@@ -190,6 +190,38 @@ describe("file links in rendered Markdown", () => {
       "https://example.com/src/main.ts#L42",
     );
     expect(open).not.toHaveBeenCalled();
+  });
+
+  it("resolves relative links and images against the previewed workspace file", async () => {
+    const open = vi.fn();
+    const image = vi.fn(
+      async (_path: string) =>
+        new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], {
+          type: "image/png",
+        }),
+    );
+    URL.createObjectURL = vi.fn(() => "blob:workspace-chart");
+    URL.revokeObjectURL = vi.fn();
+    render(
+      <FileLinkContext.Provider value={{ open }}>
+        <FileDocumentContext.Provider
+          value={{ path: "docs/notes/readme.md", image }}
+        >
+          <MarkdownRenderer
+            text={"See [parent](../top.md).\n\n![Chart](../img/chart.png)"}
+            document
+          />
+        </FileDocumentContext.Provider>
+      </FileLinkContext.Provider>,
+    );
+    fireEvent.click(screen.getByRole("link", { name: "parent" }));
+    expect(open).toHaveBeenCalledWith(
+      { path: "docs/top.md" },
+      expect.any(String),
+    );
+    const chart = await screen.findByRole("img", { name: "Chart" });
+    expect(chart.getAttribute("src")).toBe("blob:workspace-chart");
+    expect(image).toHaveBeenCalledWith("docs/img/chart.png");
   });
 
   it("does not invent alt text for an image without a description", async () => {

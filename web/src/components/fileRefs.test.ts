@@ -119,18 +119,26 @@ describe("relative links in a document outside a workspace", () => {
       { path: "/etc/app.conf", home: true },
     ],
     ["~/a.md", "/srv/notes/readme.md", { path: "~/a.md", home: true }],
+    [
+      "../../media/chart.png",
+      "docs/guide/readme.md",
+      { path: "media/chart.png" },
+    ],
+    ["./sibling.md:3", "docs/readme.md", { path: "docs/sibling.md", line: 3 }],
+    ["../top.md", "docs/readme.md", { path: "top.md" }],
+    ["a/../b.md", "docs/readme.md", { path: "docs/b.md" }],
   ])("resolves %s against %s", (text, documentPath, expected) => {
     expect(resolveDocumentRef(text, documentPath)).toEqual(expected);
   });
 
   it.each([
-    ["../outside.md", "~/notes.md"],
+    ["../../outside.md", "~/notes.md"],
     ["../../outside.md", "/etc/app.conf"],
+    ["../../../outside.md", "docs/readme.md"],
     ["https://example.test/a.png", "/srv/notes/readme.md"],
     ["//host/share/a.md", "/srv/notes/readme.md"],
     ["#section", "/srv/notes/readme.md"],
     ["docs/a.md#section", "/srv/notes/readme.md"],
-    ["a/../b.md", "relative/readme.md"],
   ])("leaves %s alone in %s", (text, documentPath) => {
     expect(resolveDocumentRef(text, documentPath)).toBeNull();
   });

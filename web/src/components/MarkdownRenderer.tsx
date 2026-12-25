@@ -352,9 +352,9 @@ function AttachmentImage({ src, alt }: { src: string; alt: string }) {
   );
 }
 
-/** A local image in a previewed file outside a workspace, loaded through the
- * viewer's existing read-only image route. An attachment keeps its own
- * dialog; nowhere else may an image fetch anything. */
+/** A local image in a previewed file, loaded through the editor's or the
+ * read-only viewer's existing image route. An attachment keeps its own dialog;
+ * nowhere else may an image fetch anything. */
 function DocumentImage({ src, alt }: { src: string; alt: string }) {
   const doc = useContext(FileDocumentContext);
   const [state, setState] = useState<
@@ -369,7 +369,7 @@ function DocumentImage({ src, alt }: { src: string; alt: string }) {
       return;
     }
     const ref = resolveDocumentRef(decodeDestination(src), doc?.path ?? "");
-    if (!ref?.home) {
+    if (!ref) {
       setState({ kind: "unavailable" });
       return;
     }

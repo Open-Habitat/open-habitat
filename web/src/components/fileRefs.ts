@@ -136,10 +136,11 @@ export function parseLinkRef(
   return { ...inner, path: `${root}${inner.path}`, home: true };
 }
 
-/** Resolve a relative Markdown destination against a previewed file outside
- * any workspace. A home or absolute destination keeps its own form; a
- * relative one is joined to the document's folder and normalized, so `./`
- * and `../` name the file the author meant without crossing above the root. */
+/** Resolve a relative Markdown destination against the previewed file: a
+ * workspace file's path is workspace-relative, and a read-only viewer's is a
+ * home or absolute path. A home or absolute destination keeps its own form; a
+ * relative one is joined to the document's folder and normalized, so `./` and
+ * `../` name the file the author meant without crossing above the root. */
 export function resolveDocumentRef(
   text: string,
   documentPath: string,
@@ -157,7 +158,10 @@ export function resolveDocumentRef(
   } else if (documentPath.startsWith("/")) {
     rootPrefix = "/";
     basePath = documentPath.slice(1);
-  } else return null;
+  } else {
+    rootPrefix = "";
+    basePath = documentPath;
+  }
   const base = basePath.split("/").slice(0, -1);
   const normalized = trimmed.replace(
     /#L([1-9][0-9]{0,6})(?:-L?([1-9][0-9]{0,6}))?$/,
@@ -189,7 +193,11 @@ export function resolveDocumentRef(
     true,
   );
   return inner
-    ? { ...inner, path: `${rootPrefix}${inner.path}`, home: true }
+    ? {
+        ...inner,
+        path: `${rootPrefix}${inner.path}`,
+        ...(rootPrefix ? { home: true } : {}),
+      }
     : null;
 }
 
