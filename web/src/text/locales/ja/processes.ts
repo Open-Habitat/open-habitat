@@ -28,6 +28,7 @@ export default locale("ja", processesText, {
     waitTimeout: "待機がタイムアウト",
     runFailed: "ワーカーの実行が失敗",
     checkIn: "途中確認",
+    contextSize: "コンテキストサイズ通知",
     ended: "終了",
   },
   status: {

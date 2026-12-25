@@ -305,12 +305,13 @@ export function exitReading(p: {
   if (p.exit_code === null) return { tone: "err", label: txt.exit.failed };
   if (p.run_ids.length) {
     // `taskfleet run wait`: 2 timeout, 3 a settled run failed
-    // (--fail-on-error), 4 check-in snapshot. The run's own failure shows on
-    // the worker; the wait did what it was asked.
+    // (--fail-on-error), 4 check-in snapshot, 5 context-size notice. The
+    // run's own failure shows on the worker; the wait did what it was asked.
     const wait = {
       2: txt.exit.waitTimeout,
       3: txt.exit.runFailed,
       4: txt.exit.checkIn,
+      5: txt.exit.contextSize,
     }[p.exit_code];
     if (wait) return { tone: "neutral", label: wait };
   }

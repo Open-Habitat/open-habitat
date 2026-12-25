@@ -79,6 +79,22 @@ describe("background strip facts", () => {
     // The other process does not wake the agent: nothing waited on.
     expect(f.proc.waited).toBe(false);
   });
+  it("keeps a worker working after its wait ends with a check-in or context-size notice", () => {
+    for (const exit_code of [4, 5]) {
+      const ended = proc({
+        ...wait,
+        status: "exited",
+        exit_code,
+        ended_at: 2,
+      });
+      const f = facts([run({})], [ended]);
+      expect(f.spin.ended).toEqual([]);
+      expect(f.spin.working).toBe(1);
+      expect(f.spin.marks.map((i) => [i.run.state, i.waited])).toEqual([
+        ["working", false],
+      ]);
+    }
+  });
   it("marks a working spinoff nobody waits on, waited ones first", () => {
     const other = run({ run_id: "01m53wnje1f3ybcw17qsx2sysd", title: "B" });
     const f = facts([other, run({})], [wait]);

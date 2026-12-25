@@ -48,6 +48,8 @@ export default locale("zh-CN", processTrayText, {
   waitFailed: "因有运行失败，等待已结束。",
   checkIn:
     "Taskfleet在约定时间后返回了状态快照。工作智能体仍在工作，智能体可以继续等待。",
+  contextSize:
+    "Taskfleet通知了工作智能体的上下文大小。工作智能体仍在工作，智能体可以继续等待。",
   codeUnknown:
     "Habitat不知道此代码对该命令意味着什么。智能体通常会在下一条消息中说明。",
   openInventory: "打开当前进程",

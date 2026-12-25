@@ -28,6 +28,7 @@ export default locale("zh-TW", processesText, {
     waitTimeout: "等待逾時",
     runFailed: "執行失敗",
     checkIn: "中途回報",
+    contextSize: "上下文大小通知",
     ended: "已結束",
   },
   status: {

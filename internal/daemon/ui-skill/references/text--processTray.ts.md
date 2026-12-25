@@ -65,6 +65,8 @@ const fi = {
   waitFailed: "Odotusehto päättyi epäonnistuneeseen ajoon.",
   checkIn:
     "Taskfleet palautti tilannekuvan sovitun ajan jälkeen. Workerit työskentelevät yhä, ja agentti voi jatkaa odotusta.",
+  contextSize:
+    "Taskfleet ilmoitti workerin kontekstin koosta. Workerit työskentelevät yhä, ja agentti voi jatkaa odotusta.",
   codeUnknown:
     "Habitat ei tiedä, mitä koodi tälle komennolle tarkoittaa. Agentti kertoo sen yleensä seuraavassa viestissään.",
   openInventory: "Avaa nykyiset prosessit",
@@ -136,6 +138,8 @@ export const processTrayText = catalog(fi, {
   waitFailed: "The wait ended on a failed run.",
   checkIn:
     "Taskfleet returned a snapshot after the agreed time. The workers are still working, and the agent can keep waiting.",
+  contextSize:
+    "Taskfleet reported the worker's context size. The workers are still working, and the agent can keep waiting.",
   codeUnknown:
     "Habitat does not know what the code means for this command. The agent usually explains it in its next message.",
   openInventory: "Open current processes",

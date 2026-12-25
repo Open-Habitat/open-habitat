@@ -166,7 +166,7 @@ it("shows typed completions without raw command previews and does not join recyc
 
 it("reads an exit code as an ended process, not a crash; a failed start stays red", () => {
   const event: ProcessEvent = {
-    kind: "crash",
+    kind: "success",
     process_id: "proc_example",
     process_name: "odota",
     command_preview: "",
@@ -180,6 +180,9 @@ it("reads an exit code as an ended process, not a crash; a failed start stays re
     <>
       <ProcessCompletion event={event} />
       <ProcessCompletion
+        event={{ ...event, process_name: "koko", exit_code: 5 }}
+      />
+      <ProcessCompletion
         event={{ ...event, process_name: "muu", exit_code: 3, run_ids: [] }}
       />
       <ProcessCompletion
@@ -187,8 +190,12 @@ it("reads an exit code as an ended process, not a crash; a failed start stays re
       />
     </>,
   );
-  const [wait, other, broken] = screen.getAllByTestId("process-completion");
+  const [wait, contextSize, other, broken] =
+    screen.getAllByTestId("process-completion");
   expect(wait.dataset.tone).toBe("neutral");
+  expect(wait.textContent).toContain("välitarkistus");
+  expect(contextSize.dataset.tone).toBe("neutral");
+  expect(contextSize.textContent).toContain("kontekstikoko");
   expect(other.dataset.tone).toBe("neutral");
   expect(broken.dataset.tone).toBe("err");
   ui.unmount();

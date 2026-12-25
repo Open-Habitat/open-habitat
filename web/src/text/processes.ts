@@ -30,6 +30,7 @@ const fi = {
     waitTimeout: "odotus aikakatkaistiin",
     runFailed: "ajo epäonnistui",
     checkIn: "välitarkistus",
+    contextSize: "kontekstikoko",
     ended: "päättyi",
   },
   status: {
@@ -69,6 +70,7 @@ export const processesText = catalog(
       waitTimeout: "wait timed out",
       runFailed: "run failed",
       checkIn: "check-in",
+      contextSize: "context-size notice",
       ended: "ended",
     },
     status: {

@@ -704,6 +704,8 @@ export function ProcessCompletion({ event }: { event: ProcessEvent }) {
             <p>{txt.waitFailed}</p>
           ) : event.run_ids.length && event.exit_code === 4 ? (
             <p>{txt.checkIn}</p>
+          ) : event.run_ids.length && event.exit_code === 5 ? (
+            <p>{txt.contextSize}</p>
           ) : reading.tone === "neutral" && event.exit_code ? (
             <p>{txt.codeUnknown}</p>
           ) : null}

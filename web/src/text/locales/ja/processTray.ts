@@ -58,6 +58,8 @@ export default locale("ja", processTrayText, {
   waitFailed: "ワーカーの実行が失敗したため、待機が終わりました。",
   checkIn:
     "決めておいた時間が過ぎたため、Taskfleetが途中の状態を返しました。ワーカーはまだ作業中で、エージェントは引き続き待機できます。",
+  contextSize:
+    "Taskfleetがワーカーのコンテキストサイズを通知しました。ワーカーはまだ作業中で、エージェントは引き続き待機できます。",
   codeUnknown:
     "このコマンドでこのコードが何を意味するか、Habitatにはわかりません。ふつうはエージェントが次のメッセージで説明します。",
   openInventory: "現在のプロセスを開く",

@@ -49,6 +49,8 @@ export default locale("zh-TW", processTrayText, {
   waitFailed: "有一項執行失敗，因此等待已結束。",
   checkIn:
     "Taskfleet在約定的時間後傳回目前的狀態。工作代理還在工作，代理可以繼續等待。",
+  contextSize:
+    "Taskfleet通知了工作代理的上下文大小。工作代理還在工作，代理可以繼續等待。",
   codeUnknown:
     "Habitat不知道這個代碼對這項指令代表什麼。代理通常會在下一則訊息中說明。",
   openInventory: "開啟目前的處理程序",

@@ -128,12 +128,14 @@ describe("native process boundary", () => {
     // A recognised Taskfleet wait names its own codes; the same code from
     // another command is just a code.
     const wait = ["01m531x6y92ggdqcmb1exzmnya"];
-    for (const exit_code of [2, 3, 4]) {
+    for (const exit_code of [2, 3, 4, 5]) {
       expect(end({ exit_code, run_ids: wait }).tone).toBe("neutral");
       expect(end({ exit_code, run_ids: wait }).label).not.toBe(
         end({ exit_code }).label,
       );
     }
+    expect(end({ exit_code: 4, run_ids: wait }).label).toBe("välitarkistus");
+    expect(end({ exit_code: 5, run_ids: wait }).label).toBe("kontekstikoko");
     expect(end({ exit_code: 1, run_ids: wait }).label).toBe(
       end({ exit_code: 1 }).label,
     );
