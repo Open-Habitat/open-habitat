@@ -1,14 +1,16 @@
 ---
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 type: bug
-status: untriaged
+status: open
 priority: low
 provenance: other
 provenance_detail: trial of the installed product
 source_ref: taskfleet:01mam2vmyztefnprd3y6zta4sr/trial-finding:participant-blamed-for-upgrade-cut
 originating_run: 01mam8gm9a5jsmfm9t8yvt5w7q
 originating_run_kind: spinoff
+lane: participant-interrupt-reason
+lane_seq: 10
 ---
 
 # A participant's open page says they interrupted a turn that an upgrade cut
