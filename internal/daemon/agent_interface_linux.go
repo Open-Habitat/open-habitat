@@ -54,7 +54,7 @@ func interfaceContextFor(language string) string {
 			}
 			b.WriteString("\n- " + n.language + ": `yours` = *" + n.yours + "*, `running` = *" + n.running + "*, and `quiet` = *" + n.quiet + "*")
 		}
-		b.WriteString("\n\nUse the names of the language the person writes in.\n")
+		b.WriteString("\n\nUse the names of the language the person writes in, and the English ones when that language is not listed.\n")
 		return b.String()
 	}
 	return "\n## The person's interface\n\nThe person's interface language is " + names.language + ". The rail's sections are `yours` = *" + names.yours + "*, `running` = *" + names.running + "*, and `quiet` = *" + names.quiet + "*. Use these names when telling the person where something is.\n"

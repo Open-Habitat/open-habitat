@@ -121,7 +121,7 @@ func TestEnglishGuidesUseNoFinnishInterfaceNames(t *testing.T) {
 	for _, path := range guideFiles {
 		text := readGuide(t, path)
 		for _, name := range finnishInterfaceNames {
-			if path == "../daemon/handoff-context.md" && name == "Jatkumo" {
+			if (path == "../daemon/handoff-context.md" || path == "agent/SKILL.md") && name == "Jatkumo" {
 				continue
 			}
 			if strings.Contains(text, name) {
@@ -389,6 +389,22 @@ func TestHandoffGuideNamesInterfaceWords(t *testing.T) {
 	} {
 		if !strings.Contains(text, word) {
 			t.Errorf("handoff guide does not name %q", word)
+		}
+	}
+	for _, path := range []string{
+		"conversationHandoff.ts",
+		"locales/zh-CN/conversationHandoff.ts",
+		"locales/zh-TW/conversationHandoff.ts",
+		"locales/ja/conversationHandoff.ts",
+	} {
+		data, err := os.ReadFile(filepath.Join("..", "..", "web", "src", "text", path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range regexp.MustCompile(`(?m)^\s+start:\s*"([^"]*)"`).FindAllStringSubmatch(string(data), -1) {
+			if !strings.Contains(text, m[1]) {
+				t.Errorf("handoff guide lacks %q from %s", m[1], path)
+			}
 		}
 	}
 }

@@ -84,7 +84,7 @@ func TestInterfaceNamesFollowWeb(t *testing.T) {
 		}
 	}
 	unknown := interfaceContextFor("")
-	if !strings.Contains(unknown, "not known") || !strings.Contains(unknown, "Use the names of the language the person writes in.") {
+	if !strings.Contains(unknown, "not known") || !strings.Contains(unknown, "Use the names of the language the person writes in, and the English ones when that language is not listed.") {
 		t.Errorf("unknown language part = %q", unknown)
 	}
 	for tag, names := range interfaceNames {
