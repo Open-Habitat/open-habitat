@@ -7,10 +7,14 @@ import (
 )
 
 func (c *ConversationController) rememberLateHandoff(link handoffLink) {
-	if link.To == "" || c.closed || !handoffEnabled(c.home) {
+	if link.To == "" || !handoffEnabled(c.home) {
 		return
 	}
 	c.mu.Lock()
+	if c.closed {
+		c.mu.Unlock()
+		return
+	}
 	if c.lateHandoffs == nil {
 		c.lateHandoffs = map[string]handoffLink{}
 	}

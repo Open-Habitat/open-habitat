@@ -908,6 +908,7 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 	defer func() {
 		if !async {
 			c.handoffFinished(s, offer, "")
+			c.flushHandoffAnswers(offer, id, "")
 		}
 	}()
 	if path == "" {
@@ -1190,10 +1191,17 @@ var handoffProofTimeout = 45 * time.Second
 
 func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoffAttempt, link handoffLink, native nativeSession, began time.Time, workers []nativeSpinoff) {
 	archived := false
+	late := false
 	answersTarget := link.From
 	defer func() {
 		c.handoffFinished(s, o, link.To)
-		c.flushHandoffAnswers(o, answersTarget)
+		if late {
+			c.recoverLateHandoff(link.To)
+			if state, err := loadVisibility(c.home); err == nil && handoffAnnotation(state, link.From).Archived {
+				answersTarget = link.To
+			}
+		}
+		c.flushHandoffAnswers(o, answersTarget, link.From)
 	}()
 	// The opening's turn either began (agent_start cleared this) or will not
 	// be awaited any longer: an undelivered dispatch must not stay working.
@@ -1233,9 +1241,9 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 				if c.handoffWork(ctx, s, began) == "" && c.transferHandoffMove(s, dest, o, link, workers) {
 					transferred = true
 					c.forgetLateHandoff(link.To)
-					if c.moveHandoffQuestions(link.From, link.To, link) {
+					if c.moveHandoffQuestionsWithRetry(link.From, link.To, link) {
 						answersTarget = link.To
-						c.flushHandoffAnswers(o, answersTarget)
+						c.flushHandoffAnswers(o, answersTarget, link.From)
 					}
 					// Check again after transfer: a worker not in the opening
 					// (for example one adopted since dispatch) must not be hidden.
@@ -1252,6 +1260,7 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 		}
 		select {
 		case <-ctx.Done():
+			late = true
 			c.rememberLateHandoff(link)
 			return
 		case <-ticker.C:
@@ -1366,7 +1375,7 @@ func (c *ConversationController) recoverHandoff(ctx context.Context, link handof
 	c.mu.Lock()
 	source := c.sessions[link.From]
 	live := source != nil && liveChild(source)
-	idle := !live || source.handoff == nil && handoffIdle(source)
+	idle := !live || source.handoff == nil && !source.handoffTurnUnknown && handoffIdle(source)
 	c.mu.Unlock()
 	if !idle {
 		return
@@ -1392,7 +1401,7 @@ func (c *ConversationController) recoverHandoff(ctx context.Context, link handof
 	valid := err == nil && handoffAnnotation(state, link.From).same(link) &&
 		archiveFact(state, nil, "pi:"+link.To) == "active" && archiveFact(state, nil, "pi:"+link.From) == "active" &&
 		link.ContinuedTitle == "" && handoffEnabled(c.home) && handoffPersonal(c.home, link.From) && handoffPersonal(c.home, link.To) &&
-		(!sourceLive || c.sessions[link.From].handoff == nil && handoffIdle(c.sessions[link.From]))
+		(!sourceLive || c.sessions[link.From].handoff == nil && !c.sessions[link.From].handoffTurnUnknown && handoffIdle(c.sessions[link.From]))
 	if valid {
 		stored, readErr := readHandoffOffers(state, link.From)
 		valid = readErr == nil && stored.Offer != nil && stored.Offer.Key == link.Key
@@ -1411,7 +1420,7 @@ func (c *ConversationController) recoverHandoff(ctx context.Context, link handof
 	}
 	c.handoffChanged(link.From)
 	c.handoffChanged(link.To)
-	c.moveHandoffQuestions(link.From, link.To, link)
+	c.moveHandoffQuestionsWithRetry(link.From, link.To, link)
 	origin, err := peekBrowserOrigin(c.home, link.From)
 	if err != nil {
 		c.markRecoveryKept(link)

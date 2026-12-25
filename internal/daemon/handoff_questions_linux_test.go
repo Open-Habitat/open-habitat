@@ -330,3 +330,35 @@ func TestHandoffAnswerReachesSuccessorOnceAcrossTheSwitch(t *testing.T) {
 		t.Fatalf("source received an answer meant for successor: %s", sourceBytes)
 	}
 }
+
+func TestPendingHandoffAnswerFallsBackToSourceWhenSuccessorRefuses(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	h.setFile("background-state", "finished")
+	c, stop := h.daemon()
+	defer stop()
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+		t.Fatal(err)
+	}
+	from, _ := heldSettledSource(t, h, c, "Fixture: open questions")
+	sourcePath := c.nativePathForQuestion(from)
+	open, ok := openQuestionsAt(sourcePath, c.cfg.UID)
+	if !ok || len(open) == 0 {
+		t.Fatalf("source questions: %v %+v", ok, open)
+	}
+	o := &handoffAttempt{pendingAnswers: []handoffPendingAnswer{{
+		CommandID: "aaaaaaaa-0000-4000-8000-0000000000b1",
+		Message:   "Answer after a failed start.", EntryKey: open[0].EntryKey,
+	}}}
+	c.flushHandoffAnswers(o, "99999999-9999-4999-8999-999999999999", from)
+	h.eventually("fallback answer reached source", func() bool {
+		b, err := os.ReadFile(sourcePath)
+		return err == nil && strings.Contains(string(b), "Answer after a failed start.")
+	})
+	c.mu.Lock()
+	left := len(o.pendingAnswers)
+	c.mu.Unlock()
+	if left != 0 {
+		t.Fatalf("pending answers not drained after fallback: %d", left)
+	}
+}

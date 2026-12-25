@@ -1328,7 +1328,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
-		if agent == nil && c.handoffAnswerRoute(w, &id, body.CommandID, body.Message, body.ReplyTo.EntryKey, body.ReplyTo.Path, body.ReplyTo.Clarify, kind) {
+		if agent == nil && c.handoffAnswerRoute(w, &id, &kind, body.CommandID, body.Message, body.ReplyTo.EntryKey, body.ReplyTo.Path, body.ReplyTo.Clarify) {
 			return
 		}
 		// Read before taking the lock. Refuse a missing target only after

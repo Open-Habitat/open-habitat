@@ -21,14 +21,14 @@ type handoffPendingAnswer struct {
 	Clarify   bool   `json:"clarify,omitempty"`
 }
 
-func (c *ConversationController) handoffAnswerRoute(w http.ResponseWriter, id *string, commandID, message, key, path string, clarify bool, kind string) bool {
-	if path != "" || clarify || kind != "send" {
+func (c *ConversationController) handoffAnswerRoute(w http.ResponseWriter, id *string, kind *string, commandID, message, key, path string, clarify bool) bool {
+	if path != "" || clarify {
 		return false
 	}
 	source := *id
 	c.mu.Lock()
 	s := c.sessions[source]
-	if s != nil && !s.dead && s.handoff != nil && (s.handoff.starting || s.handoff.claimed) {
+	if s != nil && !s.dead && s.handoff != nil && s.handoff.claimed {
 		if _, exists := pendingReplies(c.home, s)[key]; exists {
 			c.mu.Unlock()
 			snapshotError(w, 409, "reply_target_gone")
@@ -42,7 +42,7 @@ func (c *ConversationController) handoffAnswerRoute(w http.ResponseWriter, id *s
 		if path != "" && openQuestionExcerpt(path, c.cfg.UID, key) != "" {
 			c.mu.Lock()
 			s = c.sessions[source]
-			if s != nil && !s.dead && s.handoff != nil && (s.handoff.starting || s.handoff.claimed) {
+			if s != nil && !s.dead && s.handoff != nil && s.handoff.claimed {
 				o := s.handoff
 				found := false
 				for _, pending := range o.pendingAnswers {
@@ -83,18 +83,33 @@ func (c *ConversationController) handoffAnswerRoute(w http.ResponseWriter, id *s
 		return false
 	}
 	*id = link.To
+	c.mu.Lock()
+	target := c.sessions[link.To]
+	running := target != nil && liveChild(target) && (target.runActive || target.state == "accepted" || target.state == "pending")
+	c.mu.Unlock()
+	if running {
+		*kind = "follow_up"
+	} else {
+		*kind = "send"
+	}
 	return false
 }
 
-func (c *ConversationController) flushHandoffAnswers(o *handoffAttempt, target string) {
+func (c *ConversationController) handoffAnswerKind(target string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s := c.sessions[target]
+	if s != nil && liveChild(s) && (s.runActive || s.state == "accepted" || s.state == "pending") {
+		return "follow_up"
+	}
+	return "send"
+}
+
+func (c *ConversationController) flushHandoffAnswers(o *handoffAttempt, target, fallback string) {
 	if o == nil || target == "" {
 		return
 	}
-	c.mu.Lock()
-	list := o.pendingAnswers
-	o.pendingAnswers = nil
-	c.mu.Unlock()
-	for _, answer := range list {
+	deliver := func(answer handoffPendingAnswer, to string) bool {
 		reply := map[string]any{"entry_key": answer.EntryKey}
 		if answer.Path != "" {
 			reply["path"] = answer.Path
@@ -102,16 +117,41 @@ func (c *ConversationController) flushHandoffAnswers(o *handoffAttempt, target s
 		if answer.Clarify {
 			reply["clarify"] = true
 		}
-		body, err := json.Marshal(map[string]any{"message": answer.Message, "command_id": answer.CommandID, "reply_to": reply})
-		if err != nil {
-			continue
+		var encoded bytes.Buffer
+		encoder := json.NewEncoder(&encoded)
+		encoder.SetEscapeHTML(false)
+		if encoder.Encode(map[string]any{"message": answer.Message, "command_id": answer.CommandID, "reply_to": reply}) != nil {
+			return false
 		}
+		body := bytes.TrimSuffix(encoded.Bytes(), []byte("\n"))
 		req, err := http.NewRequestWithContext(context.Background(), "POST", "/", bytes.NewReader(body))
 		if err != nil {
-			continue
+			return false
 		}
 		req.Header.Set("Content-Type", "application/json")
 		req.ContentLength = int64(len(body))
-		c.admitMessage(new(handoffResponse), req, target, "follow_up", true, nil)
+		res := new(handoffResponse)
+		c.admitMessage(res, req, to, c.handoffAnswerKind(to), true, nil)
+		return res.code == http.StatusOK
+	}
+	for {
+		c.mu.Lock()
+		if len(o.pendingAnswers) == 0 {
+			c.mu.Unlock()
+			return
+		}
+		answer := o.pendingAnswers[0]
+		o.pendingAnswers = o.pendingAnswers[1:]
+		c.mu.Unlock()
+		if deliver(answer, target) {
+			continue
+		}
+		if fallback != "" && fallback != target && deliver(answer, fallback) {
+			continue
+		}
+		c.mu.Lock()
+		o.pendingAnswers = append([]handoffPendingAnswer{answer}, o.pendingAnswers...)
+		c.mu.Unlock()
+		return
 	}
 }

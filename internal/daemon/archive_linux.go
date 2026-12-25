@@ -654,7 +654,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			// stored link and the proved opening are the authority. A live
 			// source is recovered only while idle and holding no new attempt.
 			if live := c.sessions[id]; live != nil && liveChild(live) {
-				valid = valid && live.handoff == nil && handoffIdle(live)
+				valid = valid && live.handoff == nil && !live.handoffTurnUnknown && handoffIdle(live)
 			}
 			began = link.beganTime()
 			if began.IsZero() {

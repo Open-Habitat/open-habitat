@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"sort"
 	"syscall"
 	"time"
 )
@@ -149,11 +150,14 @@ func nativeQuestionTrail(path string, uid int, from, handoffID string) (leaf str
 		return "", moved, false
 	}
 	invalid, complete := false, false
+	parents := map[string]*string{}
+	movedKeys := map[string]string{}
 	_, stable := readNativeStream(path, uid, func(r io.Reader) {
 		tail, err := eachNativeLine(r, func(line []byte) bool {
 			var rec struct {
 				ID         string          `json:"id"`
 				Type       string          `json:"type"`
+				ParentID   *string         `json:"parentId"`
 				CustomType string          `json:"customType"`
 				Data       json.RawMessage `json:"data"`
 			}
@@ -163,6 +167,7 @@ func nativeQuestionTrail(path string, uid int, from, handoffID string) (leaf str
 			}
 			if rec.Type != "session" && entryIDPattern.MatchString(rec.ID) {
 				leaf = rec.ID
+				parents[rec.ID] = rec.ParentID
 			}
 			if rec.Type == "custom" && rec.CustomType == openQuestionType {
 				var data struct {
@@ -177,7 +182,7 @@ func nativeQuestionTrail(path string, uid int, from, handoffID string) (leaf str
 						key = data.EntryKey
 					}
 					if entryIDPattern.MatchString(key) {
-						moved[key] = true
+						movedKeys[rec.ID] = key
 					}
 				}
 			}
@@ -186,8 +191,27 @@ func nativeQuestionTrail(path string, uid int, from, handoffID string) (leaf str
 		complete = err == nil && len(tail) == 0 && !invalid
 	})
 	if !stable || !complete {
-		clear(moved)
 		return "", moved, false
+	}
+	active := map[string]bool{}
+	for node := leaf; node != ""; {
+		if active[node] {
+			return "", moved, false
+		}
+		active[node] = true
+		parent, found := parents[node]
+		if !found {
+			return "", moved, false
+		}
+		if parent == nil {
+			break
+		}
+		node = *parent
+	}
+	for id, key := range movedKeys {
+		if active[id] {
+			moved[key] = true
+		}
 	}
 	return leaf, moved, true
 }
@@ -277,6 +301,39 @@ func (c *ConversationController) moveHandoffQuestions(from, to string, link hand
 	if sourcePath == "" || destPath == "" || sourcePath == destPath {
 		return false
 	}
+	sourceRPC, sourceGeneration := c.liveQuestionSession(from)
+	destRPC, destGeneration := c.liveQuestionSession(to)
+	// A side without a live daemon child is written under its Pi ownership
+	// fence and only when no other writer is observed, as archive does.
+	type questionFence struct{ id, path string }
+	var fences []questionFence
+	if sourceRPC == nil {
+		fences = append(fences, questionFence{from, sourcePath})
+	}
+	if destRPC == nil {
+		fences = append(fences, questionFence{to, destPath})
+	}
+	sort.Slice(fences, func(i, j int) bool { return fences[i].id < fences[j].id })
+	var owners []*piOwnership
+	defer func() {
+		for _, owner := range owners {
+			_ = owner.release()
+		}
+	}()
+	for _, fence := range fences {
+		owner, err := acquirePiOwnership(c.home, fence.id)
+		if err != nil {
+			return false
+		}
+		owners = append(owners, owner)
+		native := readNativeHeader(fence.path, c.cfg.UID)
+		if native.id != fence.id || native.state != "readable" {
+			return false
+		}
+		if c.piWriter(fence.path, native.cwd) != "not_observed" {
+			return false
+		}
+	}
 	open, ok := openQuestionsAt(sourcePath, c.cfg.UID)
 	if !ok {
 		return false
@@ -286,19 +343,20 @@ func (c *ConversationController) moveHandoffQuestions(from, to string, link hand
 	}
 	wires := handoffQuestionWires(open)
 	keys := make([]string, 0, len(wires))
+	written := map[string]bool{}
 	for _, wire := range wires {
 		keys = append(keys, wire.EntryKey)
+		written[wire.EntryKey] = true
 	}
 	// Write every open question to the successor first. A retry skips records
 	// already there, by moved_from and handoff_id.
-	destRPC, destGeneration := c.liveQuestionSession(to)
 	if destRPC != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		written, _ := destRPC.handoffQuestionsOpen(ctx, to, destGeneration, link.Key, from, wires)
+		ok, _ := destRPC.handoffQuestionsOpen(ctx, to, destGeneration, link.Key, from, wires)
 		cancel()
-		if !written {
-			_, moved, ok := nativeQuestionTrail(destPath, c.cfg.UID, from, link.Key)
-			if !ok {
+		if !ok {
+			_, moved, trailOK := nativeQuestionTrail(destPath, c.cfg.UID, from, link.Key)
+			if !trailOK {
 				return false
 			}
 			for _, key := range keys {
@@ -329,25 +387,27 @@ func (c *ConversationController) moveHandoffQuestions(from, to string, link hand
 	if _, moved, ok := nativeQuestionTrail(destPath, c.cfg.UID, from, link.Key); !ok || len(moved) == 0 {
 		return false
 	}
-	// Only then close the source questions, naming the successor so the old
-	// conversation shows where they went.
+	// Only then close the source questions written to the successor, naming
+	// the destination so the old conversation shows where they went.
 	stillOpen, ok := openQuestionsAt(sourcePath, c.cfg.UID)
 	if !ok {
 		return false
 	}
 	remaining := make([]string, 0, len(stillOpen))
 	for _, q := range stillOpen {
-		remaining = append(remaining, q.EntryKey)
+		if written[q.EntryKey] {
+			remaining = append(remaining, q.EntryKey)
+		}
 	}
 	if len(remaining) == 0 {
-		return true
+		after, ok := openQuestionsAt(sourcePath, c.cfg.UID)
+		return ok && len(after) == 0
 	}
-	sourceRPC, sourceGeneration := c.liveQuestionSession(from)
 	if sourceRPC != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		written := sourceRPC.handoffQuestionsClose(ctx, from, sourceGeneration, link.Key, to, remaining)
+		writtenOK := sourceRPC.handoffQuestionsClose(ctx, from, sourceGeneration, link.Key, to, remaining)
 		cancel()
-		if !written {
+		if !writtenOK {
 			return false
 		}
 	} else {
@@ -366,8 +426,17 @@ func (c *ConversationController) moveHandoffQuestions(from, to string, link hand
 		}
 	}
 	after, ok := openQuestionsAt(sourcePath, c.cfg.UID)
-	if !ok {
-		return false
+	return ok && len(after) == 0
+}
+
+func (c *ConversationController) moveHandoffQuestionsWithRetry(from, to string, link handoffLink) bool {
+	for attempt := 0; attempt < 3; attempt++ {
+		if c.moveHandoffQuestions(from, to, link) {
+			return true
+		}
+		if attempt < 2 {
+			time.Sleep(50 * time.Millisecond)
+		}
 	}
-	return len(after) == 0
+	return false
 }
