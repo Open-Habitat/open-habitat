@@ -75,7 +75,13 @@ failure path is the only route to that sentence.
   `scripts/test-focused.sh --area go --go-package ./internal/daemon`) and
   `scripts/test-focused.sh --area contracts` passed.
 - `scripts/test-focused.sh --area web` passed (biome, typecheck, 334 files,
-  2942 tests).
+  2943 tests); `scripts/test-focused.sh --area contracts` passed.
+
+- Independent review: four Claude Fable 5.2 calls (finder, two verifiers and
+  a spot-check; assessment receipt
+  `2026-12-25-llm-review-rule-refusal-and-trial-findings`). Each pass found
+  real defects in the previous revision; all were fixed and covered by tests,
+  and the final changes were spot-checked clean.
 
 ## Limits
 

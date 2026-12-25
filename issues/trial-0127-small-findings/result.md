@@ -63,6 +63,16 @@ Sorted the seven findings from the v0.1.27 trial.
 - Focused Go daemon tests and `scripts/test-focused.sh --area contracts`
   passed; full suites run on main after landing.
 
+- Independent review: covered by the same Claude Fable 5.2 review
+  (assessment receipt
+  `2026-12-25-llm-review-rule-refusal-and-trial-findings`); it found the
+  rest-report and wording defects, which were fixed. The `@run-takeover`
+  browser cases (1440 and 390 px, Finnish and English) passed after the moved
+  wording change; a later rerun that would have written screenshots under
+  `~/.local/state/oh-conductor/shots/trial-0127-small-findings/` timed out
+  waiting for another worktree's whole browser suite lock, so no screenshot
+  files were written.
+
 ## Decisions for later review
 
 - **Workspace-relative document resolution.** Choice: extend
