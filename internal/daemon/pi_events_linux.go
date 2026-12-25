@@ -656,8 +656,13 @@ func (c *ConversationController) drain(s *conversation) {
 			c.journal.appendInvalidation("pi:" + s.id)
 		}
 	}
+	piDrainSettled(s)
 	c.mu.Unlock()
 }
+
+// piDrainSettled runs while the exit reader still holds c.mu after recording
+// the child's final state. Tests use it to force the reader's ordering.
+var piDrainSettled = func(*conversation) {}
 
 type editorQuestionView struct {
 	Prefill   string `json:"prefill"`

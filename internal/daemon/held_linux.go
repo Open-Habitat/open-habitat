@@ -55,6 +55,15 @@ func stoppedState(s *conversation) string {
 	}
 }
 
+// settleStoppedLocked records the outcome of a deliberate stop after its close
+// finished. EOF can mark the handle uncertain before the child is reaped; the
+// reap proof wins then, but a new start is never overwritten. Caller holds c.mu.
+func settleStoppedLocked(s *conversation) {
+	if s.state == "stopping" || s.state == "uncertain" {
+		s.state = stoppedState(s)
+	}
+}
+
 // stoppedRPC stands in for a child that has not been launched in this daemon
 // incarnation. It is already reaped, so every control path treats it as ended.
 func stoppedRPC() *piRPC {
@@ -466,9 +475,7 @@ type heldBatch struct {
 func (c *ConversationController) closeUnneeded(s *conversation) {
 	_ = s.rpc.close()
 	c.mu.Lock()
-	if s.state == "stopping" {
-		s.state = stoppedState(s)
-	}
+	settleStoppedLocked(s)
 	if c.journal != nil {
 		c.journal.appendInvalidation("pi:" + s.id)
 	}

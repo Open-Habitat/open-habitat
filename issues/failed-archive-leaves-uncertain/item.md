@@ -2,7 +2,7 @@
 created: 2026-12-25
 updated: 2026-12-25
 type: bug
-status: open
+status: in-progress
 priority: normal
 provenance: other
 provenance_detail: Observed in a full daemon test run during archive-names-sharing-end

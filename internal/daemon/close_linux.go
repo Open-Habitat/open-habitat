@@ -140,8 +140,12 @@ func (c *ConversationController) closeEmptyInput(w http.ResponseWriter, ctx cont
 	c.mu.Unlock()
 	defer func() {
 		c.mu.Lock()
-		if c.sessions[id] == s && s.state == "stopping" {
-			s.state = prior
+		if c.sessions[id] == s && (s.state == "stopping" || s.state == "uncertain") {
+			if liveChild(s) {
+				s.state = prior
+			} else {
+				settleStoppedLocked(s)
+			}
 		}
 		c.mu.Unlock()
 	}()

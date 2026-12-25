@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -290,6 +291,116 @@ func TestArchiveStopAndCommitFailureKeepsConversationActive(t *testing.T) {
 	archiveSaveVisibility = previous
 	h.setFile("background", "")
 	h.setFile("background-real", "")
+	if w := h.send(c, id, "Jatka arkistoimatta", activityCommand(2)); w.Code != 200 {
+		t.Fatalf("send after failed commit: %d %s", w.Code, w.Body.String())
+	}
+	h.eventually("resumed turn settles", func() bool {
+		_, v := h.status(c, id)
+		return v.State == "idle" && h.receipt(c, id, activityCommand(2)) == "accepted"
+	})
+}
+
+// The exit reader can finish during archive's stopping state and mark the
+// handle uncertain. Archive already proved the child reaped, so that proof,
+// not the reader's EOF, decides the state left by a failed commit.
+func TestArchiveFailedCommitWithExitReaderRaceLeavesStopped(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.converse(c, id, "Käynnistä palvelin", activityCommand(1))
+	h.quiescent(c, id)
+
+	previousSave := archiveSaveVisibility
+	archiveSaveVisibility = func(string, workspaceVisibility) error { return errors.New("synthetic commit failure") }
+	defer func() { archiveSaveVisibility = previousSave }()
+
+	proven := make(chan struct{})
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	releaseArchive := func() { releaseOnce.Do(func() { close(release) }) }
+	defer releaseArchive()
+	previousProven := archivePiStopProven
+	archivePiStopProven = func() {
+		close(proven)
+		<-release
+	}
+	defer func() { archivePiStopProven = previousProven }()
+
+	watchBlocked := make(chan struct{})
+	releaseWatch := make(chan struct{})
+	var watchOnce sync.Once
+	releaseWatchNow := func() { watchOnce.Do(func() { close(releaseWatch) }) }
+	defer releaseWatchNow()
+	previousWatch := piWatchReaped
+	piWatchReaped = func(s *conversation) {
+		if s.id == id {
+			close(watchBlocked)
+			<-releaseWatch
+		}
+	}
+	defer func() { piWatchReaped = previousWatch }()
+
+	settled := make(chan struct{})
+	var settledOnce sync.Once
+	previousDrain := piDrainSettled
+	piDrainSettled = func(s *conversation) {
+		if s.id == id {
+			settledOnce.Do(func() { close(settled) })
+		}
+	}
+	defer func() { piDrainSettled = previousDrain }()
+
+	result := make(chan *httptest.ResponseRecorder, 1)
+	go func() { result <- h.archiveAttempt(c, id, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}}) }()
+	select {
+	case <-proven:
+	case <-time.After(30 * time.Second):
+		t.Fatal("archive did not prove Pi stopped")
+	}
+	select {
+	case <-watchBlocked:
+	case <-time.After(30 * time.Second):
+		t.Fatal("exit watcher did not see the reap")
+	}
+	// Archive and the exit watcher are paused. Let the output reader finish
+	// its final switch first, so it sees the stopping state and marks the
+	// handle uncertain, as it can during a failed archive.
+	select {
+	case <-settled:
+	case <-time.After(30 * time.Second):
+		t.Fatal("exit reader did not settle")
+	}
+	c.mu.Lock()
+	stateBefore := ""
+	if s := c.sessions[id]; s != nil {
+		stateBefore = s.state
+	}
+	c.mu.Unlock()
+	if stateBefore != "uncertain" {
+		t.Fatalf("exit reader state before archive settled: %q, want uncertain", stateBefore)
+	}
+	releaseArchive()
+	w := <-result
+	code, _ := archiveRefusal(t, w.Body.String())
+	if w.Code != 409 || code != "archive_commit_failed" {
+		t.Fatalf("commit failure: %d %s", w.Code, w.Body.String())
+	}
+	archiveSaveVisibility = previousSave
+	archivePiStopProven = previousProven
+	piDrainSettled = previousDrain
+	c.mu.Lock()
+	stateAfter := ""
+	if s := c.sessions[id]; s != nil {
+		stateAfter = s.state
+	}
+	c.mu.Unlock()
+	if stateAfter != "stopped" {
+		t.Fatalf("failed archive left state %q, want stopped", stateAfter)
+	}
+	releaseWatchNow()
+	piWatchReaped = previousWatch
 	if w := h.send(c, id, "Jatka arkistoimatta", activityCommand(2)); w.Code != 200 {
 		t.Fatalf("send after failed commit: %d %s", w.Code, w.Body.String())
 	}

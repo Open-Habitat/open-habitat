@@ -16,6 +16,10 @@ import (
 // prove a stop is not undone by a failure between stopping and committing.
 var archiveSaveVisibility = saveVisibility
 
+// archivePiStopProven runs after archive proved Pi reaped, before it records
+// the stopped state. Tests use it to force the exit reader's ordering.
+var archivePiStopProven = func() {}
+
 // archive changes only the mapped user's presentation annotation, never Pi history.
 // The shared workspace writer serializes all updates of user-state.json.
 type archiveRequest struct {
@@ -85,7 +89,7 @@ func (c *ConversationController) releaseArchiveFence(id string, s *conversation,
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.setArchivingLocked(id, false)
-	if s == nil || c.sessions[id] != s || s.state != "stopping" {
+	if s == nil || c.sessions[id] != s || (s.state != "stopping" && s.state != "uncertain") {
 		return
 	}
 	if liveChild(s) {
@@ -563,9 +567,10 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 					}
 					restoreOnRelease = false
 					stoppedAnything = true
+					archivePiStopProven()
 					c.mu.Lock()
-					if c.sessions[id] == session && session.state == "stopping" && !liveChild(session) {
-						session.state = "stopped"
+					if c.sessions[id] == session {
+						settleStoppedLocked(session)
 					}
 					c.mu.Unlock()
 				} else {

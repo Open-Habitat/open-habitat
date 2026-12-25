@@ -674,6 +674,21 @@ func TestGracefulIdleStopReapWinsOverEOF(t *testing.T) {
 	}
 }
 
+// A canceled lazy start uses the same reap proof: EOF may have marked the
+// handle uncertain while close finished, and a reaped child must be stopped.
+func TestCloseUnneededReapWinsOverEOF(t *testing.T) {
+	for _, state := range []string{"stopping", "uncertain"} {
+		t.Run(state, func(t *testing.T) {
+			s := &conversation{id: "test", state: state, rpc: stoppedRPC()}
+			c := &ConversationController{sessions: map[string]*conversation{s.id: s}}
+			c.closeUnneeded(s)
+			if s.state != "stopped" {
+				t.Fatalf("after reaping: %s, want stopped", s.state)
+			}
+		})
+	}
+}
+
 // An idle UI state can still be publishing native history or making a recap.
 // Wait for the shared definition, not just the UI, before advancing fake time.
 func (h *heldHarness) quiescent(c *ConversationController, id string) {

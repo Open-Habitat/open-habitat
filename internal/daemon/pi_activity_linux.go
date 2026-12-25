@@ -283,11 +283,7 @@ func (c *ConversationController) closeStopping(marked []*conversation) {
 			defer wg.Done()
 			_ = s.rpc.close()
 			c.mu.Lock()
-			// EOF can mark the handle uncertain before the exit watcher runs.
-			// The reap proof from close wins, but never overwrite a new start.
-			if s.state == "stopping" || s.state == "uncertain" {
-				s.state = stoppedState(s)
-			}
+			settleStoppedLocked(s)
 			if c.journal != nil {
 				c.journal.appendInvalidation("pi:" + s.id)
 			}

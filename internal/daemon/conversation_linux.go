@@ -1170,8 +1170,13 @@ func (c *ConversationController) createWorktree(ctx context.Context, w http.Resp
 	return place, 0, ""
 }
 
+// piWatchReaped runs after the direct child is reaped, before the exit
+// watcher records its state. Tests use it to force the reader's ordering.
+var piWatchReaped = func(*conversation) {}
+
 func (c *ConversationController) watch(s *conversation) {
 	<-s.rpc.exited
+	piWatchReaped(s)
 	// Pi is reaped: a cause recorded after this, such as the reader seeing
 	// the close below, cannot have ended it.
 	inputCause := s.rpc.inputEndCause()
@@ -2511,7 +2516,7 @@ func (c *ConversationController) stop(w http.ResponseWriter, r *http.Request, id
 		go func() {
 			_ = s.rpc.close()
 			c.mu.Lock()
-			s.state = stoppedState(s)
+			settleStoppedLocked(s)
 			if c.journal != nil {
 				c.journal.appendInvalidation("pi:" + id)
 			}
