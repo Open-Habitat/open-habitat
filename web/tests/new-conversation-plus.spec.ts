@@ -372,6 +372,24 @@ test("@shell-review a second collision keeps every put-aside draft", async ({
   expect(seen).toEqual([beta, alpha, gamma]);
 });
 
+test("@shell-review reloading an unfinished new conversation keeps its composer", async ({
+  page,
+}) => {
+  await signIn(page);
+  const { one } = await quickChoices(page);
+  await page.reload();
+  await page.getByTestId("new-conversation-plus").click();
+  const field = page.getByTestId("message-input");
+  const text = "Keskeneräinen viesti ennen latausta";
+  await field.fill(text);
+  await page.reload();
+  await expect(page).toHaveURL(
+    new RegExp(`/workspaces/${one.workspace_id}\\?conversation=new$`),
+  );
+  await expect(page.getByTestId("place")).toBeVisible();
+  await expect(page.getByTestId("message-input")).toHaveValue(text);
+});
+
 test("@shell-review the plus starts another empty conversation after this tab made one", async ({
   page,
 }) => {

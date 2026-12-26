@@ -4665,6 +4665,14 @@ export function App() {
               const uncertainCreation = sessionStorage.getItem(
                 `nah:${identity}:uncertain:${ws}`,
               );
+              // The new shell's empty new conversation is a route, not a
+              // creation attempt; a reload reconstructs its idle composer.
+              const idleDeferredNew =
+                route === "new" &&
+                newShellEnabled &&
+                !creationViews[ws] &&
+                !createPending.has(ws) &&
+                !uncertainCreation;
               if (creationRoute && creationViews[ws]?.rechecked)
                 return (
                   <Redirect
@@ -4678,6 +4686,7 @@ export function App() {
               // is no conversation to wait for here.
               if (
                 route === "new" &&
+                !newShellEnabled &&
                 !creationViews[ws] &&
                 !createPending.has(ws) &&
                 !uncertainCreation
@@ -4722,7 +4731,7 @@ export function App() {
                 const deferredNew =
                   route === "new" &&
                   newShellEnabled &&
-                  !!creationViews[ws]?.deferred &&
+                  (!!creationViews[ws]?.deferred || idleDeferredNew) &&
                   !creationViews[ws]?.session &&
                   !createPending.has(ws);
                 // A worktree agent waits for its first message before
@@ -4793,7 +4802,7 @@ export function App() {
                       : undefined,
                   problem:
                     creationViews[ws]?.problem ??
-                    (creationViews[ws] || firstMessage
+                    (creationViews[ws] || firstMessage || deferredNew
                       ? undefined
                       : t.app.creationUnconfirmed),
                 };
@@ -4802,7 +4811,8 @@ export function App() {
                 newShellEnabled &&
                 route === "new" &&
                 !id &&
-                !!creationViews[selected.workspace_id]?.deferred &&
+                (!!creationViews[selected.workspace_id]?.deferred ||
+                  idleDeferredNew) &&
                 !createPending.has(selected.workspace_id) &&
                 !creationViews[selected.workspace_id]?.session &&
                 !creationViews[selected.workspace_id]?.problem;
