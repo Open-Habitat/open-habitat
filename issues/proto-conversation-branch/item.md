@@ -1,12 +1,12 @@
 ---
 created: 2026-12-12
-updated: 2026-12-22
+updated: 2026-12-26
 type: feature
 reporter: jari
 status: open
 priority: normal
 related: ['@pi-feature-parity']
-preparation: pending
+preparation: ready
 provenance: chat
 source_ref: chat:2026-12-12/pi-parity-packages
 lane: unlaned
@@ -29,6 +29,10 @@ The round's brief: one feature, "try another way": continue as a new conversatio
 ### 2026-12-12T20:20:17Z · @jari
 
 (via conductor) 12.12.2026: laned. Next action: Jari chooses the direction from round 1 (recommended 1 Viestistä), then implementation.
+
+### 2026-12-26T05:19:56Z · @conductor
+
+Maintainer 26.12.2026: round 2 (sivukysymys-1), direction 1 Sivuvastaus is chosen: one question, one answer above the field, gone when closed. It starts from a visible 'Kysy sivussa' button above the field while the agent works and from the command '/sivu' (the conductor's proposal, which the question named as the recommendation; he did not object). It reads files and changes nothing, and the running turn is not touched. Round 1's Viestistä is not decided. Next action: implementation after v0.1.27, first finding out how a side answer is produced without a second conversation in the history.
 
 ## Comments
 
