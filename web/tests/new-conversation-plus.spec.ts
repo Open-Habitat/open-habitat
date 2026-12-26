@@ -340,6 +340,38 @@ test("@shell-review changing place keeps the destination's unfinished draft a pr
   await expect(field).toHaveValue(incoming);
 });
 
+test("@shell-review a second collision keeps every put-aside draft", async ({
+  page,
+}) => {
+  await signIn(page);
+  const { one, two, three } = await quickChoices(page);
+  await page.reload();
+  const field = page.getByTestId("message-input");
+  const beta = "Toisen työtilan vanha viesti";
+  await page.goto(`/workspaces/${two.workspace_id}`);
+  await page.getByTestId("conversation-start").click();
+  await field.fill(beta);
+  await page.goto(`/workspaces/${one.workspace_id}`);
+  await page.getByTestId("conversation-start").click();
+  const alpha = "Työtilan ensimmäiseen kirjoitettu viesti";
+  await field.fill(alpha);
+  await page.getByTestId(`place-${two.workspace_id}`).click();
+  await expect(field).toHaveValue(alpha);
+  await page.goto(`/workspaces/${three.workspace_id}`);
+  await page.getByTestId("conversation-start").click();
+  const gamma = "Kolmannen työtilan viesti";
+  await field.fill(gamma);
+  await page.getByTestId(`place-${two.workspace_id}`).click();
+  await expect(field).toHaveValue(gamma);
+  const restore = page.getByTestId("ncp-restore-kept");
+  const seen: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    await restore.click();
+    seen.push(await field.inputValue());
+  }
+  expect(seen).toEqual([beta, alpha, gamma]);
+});
+
 test("@shell-review the plus starts another empty conversation after this tab made one", async ({
   page,
 }) => {

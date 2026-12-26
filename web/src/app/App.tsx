@@ -331,10 +331,34 @@ const CatalogPreview =
 function Redirect({ held, ...props }: NavigateProps & { held: boolean }) {
   return held ? null : <Navigate {...props} />;
 }
-/** A destination workspace's earlier unfinished draft, kept aside when the
- * text carried from another workspace takes its place. */
+/** Destination workspaces' earlier unfinished drafts, kept aside when the
+ * text carried from another workspace takes their place. */
 const keptDraftKey = (identity: string, workspaceId: string) =>
   `nah:${identity}:draft:new:${workspaceId}:kept`;
+const readKeptDrafts = (identity: string, workspaceId: string): string[] => {
+  const raw = sessionStorage.getItem(keptDraftKey(identity, workspaceId));
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed))
+      return parsed.filter(
+        (value): value is string =>
+          typeof value === "string" && !!value.trim(),
+      );
+  } catch {
+    /* The earlier single-draft format was plain text. */
+  }
+  return raw.trim() ? [raw] : [];
+};
+const writeKeptDrafts = (
+  identity: string,
+  workspaceId: string,
+  drafts: string[],
+) => {
+  const key = keptDraftKey(identity, workspaceId);
+  if (drafts.length) sessionStorage.setItem(key, JSON.stringify(drafts));
+  else sessionStorage.removeItem(key);
+};
 /** The path of the view the person is in; Settings lies over a view. */
 const viewUnderSettings = (
   route: Pick<Location, "pathname">,
@@ -675,7 +699,9 @@ export function App() {
     "usual",
   );
   const [resumedWs, setResumedWs] = useState<string>();
-  const [keptDrafts, setKeptDrafts] = useState<Record<string, string>>({});
+  const [keptDrafts, setKeptDrafts] = useState<Record<string, string[]>>(
+    {},
+  );
   const [defaultRefresh, setDefaultRefresh] = useState(0);
   const [createPending, setCreatePending] = useState<Set<string>>(new Set());
   const [defaultStart, setDefaultStart] = useState<{
@@ -2880,8 +2906,9 @@ export function App() {
         previous?.trim() &&
         previous !== options.text
       ) {
-        sessionStorage.setItem(keptDraftKey(identity, target), previous);
-        setKeptDrafts((old) => ({ ...old, [target]: previous }));
+        const kept = [...readKeptDrafts(identity, target), previous];
+        writeKeptDrafts(identity, target, kept);
+        setKeptDrafts((old) => ({ ...old, [target]: kept }));
       }
       sessionStorage.setItem(key, options.text);
       if (options.from && options.from !== target)
@@ -4839,37 +4866,29 @@ export function App() {
                               resumed={resumedWs === selected.workspace_id}
                               kept={
                                 identity
-                                  ? (() => {
-                                      const value =
-                                        keptDrafts[selected.workspace_id] ??
-                                        sessionStorage.getItem(
-                                          keptDraftKey(
-                                            identity,
-                                            selected.workspace_id,
-                                          ),
-                                        );
-                                      return value?.trim() ? value : undefined;
-                                    })()
+                                  ? (
+                                      keptDrafts[selected.workspace_id] ??
+                                      readKeptDrafts(
+                                        identity,
+                                        selected.workspace_id,
+                                      )
+                                    )[0]
                                   : undefined
                               }
                               onRestoreKept={(currentText) => {
                                 if (!identity) return;
                                 const ws = selected.workspace_id;
-                                const keptKey = keptDraftKey(identity, ws);
-                                if (currentText.trim()) {
-                                  sessionStorage.setItem(keptKey, currentText);
-                                  setKeptDrafts((old) => ({
-                                    ...old,
-                                    [ws]: currentText,
-                                  }));
-                                } else {
-                                  sessionStorage.removeItem(keptKey);
-                                  setKeptDrafts((old) => {
-                                    const next = { ...old };
-                                    delete next[ws];
-                                    return next;
-                                  });
-                                }
+                                const rest = readKeptDrafts(identity, ws).slice(
+                                  1,
+                                );
+                                if (currentText.trim()) rest.push(currentText);
+                                writeKeptDrafts(identity, ws, rest);
+                                setKeptDrafts((old) => {
+                                  const next = { ...old };
+                                  if (rest.length) next[ws] = rest;
+                                  else delete next[ws];
+                                  return next;
+                                });
                               }}
                               keyHint={altKey("N")}
                               onChoose={(target, text) =>
