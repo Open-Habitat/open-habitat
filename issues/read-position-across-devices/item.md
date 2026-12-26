@@ -3,7 +3,7 @@ created: 2026-12-26
 updated: 2026-12-26
 type: improvement
 reporter: jari
-status: open
+status: in-progress
 priority: normal
 related: ['@new-since-away', '@proto-new-since-away', '@agent-knows-read-state']
 preparation: ready
