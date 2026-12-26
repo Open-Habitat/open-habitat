@@ -4,10 +4,15 @@ import { ControlButton } from "../components/ControlElements";
 import { modelSummary } from "../components/ModelChip";
 import { ModelGlyph } from "../components/ModelGlyph";
 import { modelDisplayName } from "../components/modelPresentation";
+import { QuickModelPanel } from "../components/QuickModelPicker";
 import { useText } from "../i18n";
 import { workspaceModelText } from "../text/workspaceModel";
-import { chooseWorkspaceModel } from "./accountPreferences";
+import {
+  chooseWorkspaceModel,
+  useExperimentalFeature,
+} from "./accountPreferences";
 import { PiModelList } from "./PiModelList";
+import { useQuickModelList } from "./quickModelList";
 import type { useWorkspaceModel } from "./useWorkspaceModel";
 
 export function WorkspaceModelTile({
@@ -15,15 +20,19 @@ export function WorkspaceModelTile({
   identity,
   csrf,
   selection,
+  onEdit,
 }: {
   workspace: string;
   identity?: string;
   csrf?: string;
+  onEdit?: () => void;
   /** What the workspace starts with, read once by the page for the tile and
    * the New conversation button. */
   selection: ReturnType<typeof useWorkspaceModel>;
 }) {
   const t = useText(workspaceModelText);
+  const quick = useQuickModelList();
+  const quickEnabled = useExperimentalFeature("quick-model-choice");
   const { prefs, choice, model: qualified, thinking, models } = selection;
   const model = qualified && modelDisplayName(qualified, models);
   const summary =
@@ -79,20 +88,54 @@ export function WorkspaceModelTile({
           data-testid="workspace-model-dialog"
         >
           {open && saveError}
-          <PiModelList
-            csrf={save ? csrf : undefined}
-            current={choice && `${choice.provider}/${choice.model}`}
-            currentThinking={choice?.thinking}
-            commitOnClose={commitOnClose}
-            onClose={() => changeOpen(false)}
-            onChoice={(value) =>
-              save?.({
-                provider: value.provider ?? "openai-codex",
-                model: value.model,
-                thinking: value.thinking ?? "off",
-              })
-            }
-          />
+          {quickEnabled ? (
+            <QuickModelPanel
+              quick={quick}
+              value={
+                qualified
+                  ? {
+                      provider: choice?.provider ?? qualified.split("/")[0],
+                      model:
+                        choice?.model ??
+                        qualified.split("/").slice(1).join("/"),
+                      thinking: thinking ?? "off",
+                    }
+                  : undefined
+              }
+              onEdit={onEdit}
+              onClose={() => setOpen(false)}
+              onPick={(value) =>
+                save?.({
+                  provider: value.provider,
+                  model: value.model,
+                  thinking: value.thinking ?? "off",
+                })
+              }
+              auto={
+                choice ? null : (
+                  <p className="qm-note" data-testid="workspace-model-personal">
+                    {t.personal}
+                  </p>
+                )
+              }
+              showEnd={false}
+            />
+          ) : (
+            <PiModelList
+              csrf={save ? csrf : undefined}
+              current={choice && `${choice.provider}/${choice.model}`}
+              currentThinking={choice?.thinking}
+              commitOnClose={commitOnClose}
+              onClose={() => changeOpen(false)}
+              onChoice={(value) =>
+                save?.({
+                  provider: value.provider ?? "openai-codex",
+                  model: value.model,
+                  thinking: value.thinking ?? "off",
+                })
+              }
+            />
+          )}
           {choice && (
             <ControlButton
               variant="quiet"

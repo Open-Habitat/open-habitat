@@ -392,6 +392,9 @@ export function WorkspacePage({
             identity={identity}
             csrf={csrf}
             selection={startChoice}
+            onEdit={() =>
+              navigate(`${settingsHref("tekoaly")}?from=view#models`)
+            }
           />
         }
         headingPath={
