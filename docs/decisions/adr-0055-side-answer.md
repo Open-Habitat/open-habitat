@@ -22,6 +22,42 @@ Claude Code session and imports the copied history into it; it does not reuse
 or write the original Pi session's bridge state or transcript. The live Claude
 subscription path is not exercised by the automated test.
 
+## Amendment: the answer reads only the recent part
+
+The first version copied the whole active branch, up to 32 MiB. A new native
+session has no prompt cache, so a quick question in a conversation of several
+hundred thousand tokens made the side run pay for all of that history again
+and could not finish within the wait. The copy is now the recent part only:
+
+- It starts from what the session's own latest compaction left (its summary
+  and the entries from `firstKeptEntryId`), and from the end backwards takes
+  whole turns up to about 30,000 tokens, estimated from text as Pi estimates
+  tokens (about four characters each). The number lives in one constant,
+  `sideAnswerHistoryTokens`. A kept turn always starts with its person message
+  or other turn beginning; a kept tool call always keeps its result.
+- The person's messages and the agent's finished answers matter most: old
+  thinking and tool output are dropped first, then older whole turns. The
+  newest turn's conversation text is kept even if it alone crosses the bound.
+- The copied session carries no stored system prompt messages, and the
+  compaction's stored `systemMessage` is removed. The side Pi is launched with
+  `--no-context-files` and empty `--system-prompt`/`--append-system-prompt`
+  values, so personal and project `AGENTS.md`/`CLAUDE.md`, `SYSTEM.md` and
+  `APPEND_SYSTEM.md` instructions are not loaded. What remains is the pinned
+  Pi's own prompt, its four read-only tool declarations and the workspace
+  path: measured at about 1,300 estimated tokens, where the old copy's stored
+  system prompt and project instructions were about 7,200.
+- When anything was left out, the prompt tells the side run that the older
+  part is missing and that it can read files in the workspace. The result
+  carries `limited: true` and the card shows one short line in every shipped
+  language that the answer is based on the latest part of the conversation.
+
+The reason is cost and latency: in a synthetic ~500,000-token session with
+big tool outputs, the provider request fell from about 534,000 estimated
+tokens to about 16,700 (and from 2.14 MB to 67 KB), while time to the first
+word against an immediate fake provider was about 0.43–0.60 s before and
+0.37–0.48 s after across two runs. The bound is about what was sent, not a
+guarantee for how long a model thinks.
+
 ## Limits and lifetime
 
 - One side answer at a time per conversation. The copy lives in
@@ -31,8 +67,12 @@ subscription path is not exercised by the automated test.
   closed, when the request is aborted (the browser goes away or sends the next
   message), and on daemon restart, which sweeps leftover directories.
 - A question is at most 4,000 characters, an answer is returned at most 16
-  KiB, the copied history at most 32 MiB, and one side answer waits at most 60
-  seconds.
+  KiB, the recent history is bounded to about 30,000 estimated tokens of whole
+  turns after the latest compaction (with the 32 MiB file bound kept as a
+  safety limit), and one side answer waits at most 3 minutes. The wait was
+  raised from 60 seconds because a high thinking level on a slow model can
+  take longer than a minute even with the small history; the person can close
+  the card at any time, which aborts the run and removes the copy.
 - It uses the conversation's model and thinking level and spends the person's
   own allowance beside the original. Nothing about the question or answer is
   stored in the conversation, the snapshot or a separate store; the browser

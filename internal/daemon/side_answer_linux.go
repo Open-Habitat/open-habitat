@@ -34,10 +34,17 @@ const (
 	sideAnswerQuestionMaxRunes = 4000
 	sideAnswerAnswerLimit      = 16000
 	sideAnswerCopyLimit        = 32 << 20
-	sideAnswerWait             = 60 * time.Second
+	// sideAnswerHistoryTokens bounds the copied conversation from the end
+	// backwards, estimated from text as Pi estimates it (about four characters
+	// per token). The number lives here so the bound and the measurement share
+	// one place.
+	sideAnswerHistoryTokens = 30000
+	sideAnswerWait          = 3 * time.Minute
 )
 
 const sideAnswerPromptPrefix = "Answer this side question about the work so far. You can read files in the workspace, but you cannot change anything. This is not a new conversation and nothing you say is added to it.\n\n"
+
+const sideAnswerOmittedNote = "The older part of this conversation was left out; only its latest part is here. Read files in the workspace if you need details that are missing.\n\n"
 
 var sideAnswerDirName = regexp.MustCompile(`^side-[0-9a-fA-F-]{36}$`)
 
@@ -183,7 +190,7 @@ func (c *ConversationController) sideAnswer(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	answer, status, code := c.runSideAnswer(r.Context(), sideDir, copyPath, cwd, question, provider, model, thinking, mp)
+	answer, status, code := c.runSideAnswer(r.Context(), sideDir, copyPath, cwd, question, provider, model, thinking, meta.limited, mp)
 	if status != 0 {
 		if r.Context().Err() != nil {
 			return // the browser went away; it needs no reply
@@ -191,26 +198,452 @@ func (c *ConversationController) sideAnswer(w http.ResponseWriter, r *http.Reque
 		snapshotError(w, status, code)
 		return
 	}
-	historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "answer": answer})
+	historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "answer": answer, "limited": meta.limited})
 }
 
 var errSideCopyLarge = errors.New("side answer copy over bound")
 
 type sideCopyMeta struct {
 	provider, model, thinking string
+	limited                   bool
 }
 
 type sideLineFact struct {
-	id          string
-	parent      *string
-	start, end  int64
-	finished    bool
-	typ         string
-	provider    string
-	modelID     string
-	level       string
-	msgProvider string
-	msgModel    string
+	id            string
+	parent        *string
+	start, end    int64
+	finished      bool
+	typ           string
+	provider      string
+	modelID       string
+	level         string
+	msgProvider   string
+	msgModel      string
+	role          string
+	summary       string
+	firstKeptID   string
+	context       bool
+	turnStart     bool
+	lightKeep     bool
+	extra         bool
+	fullTokens    int
+	lightTokens   int
+	toolCalls     []string
+	toolResultFor string
+	targetID      string
+}
+
+type sideSessionLine struct {
+	ID               string          `json:"id"`
+	Type             string          `json:"type"`
+	ParentID         *string         `json:"parentId"`
+	Provider         string          `json:"provider"`
+	ModelID          string          `json:"modelId"`
+	ThinkingLevel    string          `json:"thinkingLevel"`
+	Summary          string          `json:"summary"`
+	FirstKeptEntryID string          `json:"firstKeptEntryId"`
+	TargetID         string          `json:"targetId"`
+	Content          json.RawMessage `json:"content"`
+	Message          *struct {
+		Role               string          `json:"role"`
+		Provider           string          `json:"provider"`
+		Model              string          `json:"model"`
+		StopReason         string          `json:"stopReason"`
+		ToolCallID         string          `json:"toolCallId"`
+		Content            json.RawMessage `json:"content"`
+		Command            string          `json:"command"`
+		Output             string          `json:"output"`
+		ExcludeFromContext bool            `json:"excludeFromContext"`
+	} `json:"message"`
+}
+
+type sideBlock struct {
+	Type      string          `json:"type"`
+	Text      string          `json:"text"`
+	Thinking  string          `json:"thinking"`
+	ID        string          `json:"id"`
+	Name      string          `json:"name"`
+	Arguments json.RawMessage `json:"arguments"`
+}
+
+// sideTextTokens is the one estimate for the history bound. Pi estimates a
+// token as about four characters of text; using runes keeps non-ASCII text
+// from being over-counted.
+func sideTextTokens(text string) int {
+	if text == "" {
+		return 0
+	}
+	return (utf8.RuneCountInString(text) + 3) / 4
+}
+
+func sideCharsTokens(chars int) int {
+	if chars <= 0 {
+		return 0
+	}
+	return (chars + 3) / 4
+}
+
+func sideContentChars(raw json.RawMessage) int {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return 0
+	}
+	if trimmed[0] == '"' {
+		var text string
+		if json.Unmarshal(raw, &text) == nil {
+			return utf8.RuneCountInString(text)
+		}
+		return 0
+	}
+	var blocks []sideBlock
+	if json.Unmarshal(raw, &blocks) != nil {
+		return 0
+	}
+	chars := 0
+	for _, block := range blocks {
+		switch block.Type {
+		case "text":
+			chars += utf8.RuneCountInString(block.Text)
+		case "image":
+			chars += 4800
+		default:
+			if block.Text != "" {
+				chars += utf8.RuneCountInString(block.Text)
+			}
+		}
+	}
+	return chars
+}
+
+func sideAssistantCost(raw json.RawMessage) (full, light int, extra bool, calls []string) {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return 0, 0, false, nil
+	}
+	if trimmed[0] == '"' {
+		var text string
+		if json.Unmarshal(raw, &text) == nil {
+			tokens := sideTextTokens(text)
+			return tokens, tokens, false, nil
+		}
+		return 0, 0, false, nil
+	}
+	var blocks []sideBlock
+	if json.Unmarshal(raw, &blocks) != nil {
+		return 0, 0, false, nil
+	}
+	fullChars, lightChars := 0, 0
+	for _, block := range blocks {
+		switch block.Type {
+		case "text":
+			chars := utf8.RuneCountInString(block.Text)
+			fullChars += chars
+			lightChars += chars
+		case "thinking":
+			fullChars += utf8.RuneCountInString(block.Thinking)
+			extra = true
+		case "toolCall":
+			fullChars += utf8.RuneCountInString(block.Name) + utf8.RuneCountInString(string(block.Arguments))
+			if block.ID != "" {
+				calls = append(calls, block.ID)
+			}
+			extra = true
+		case "image":
+			fullChars += 4800
+			extra = true
+		default:
+			fullChars += utf8.RuneCountInString(block.Text)
+			extra = true
+		}
+	}
+	return sideCharsTokens(fullChars), sideCharsTokens(lightChars), extra, calls
+}
+
+func classifySideLine(fact *sideLineFact, line *sideSessionLine) {
+	fact.typ = line.Type
+	switch line.Type {
+	case "message":
+		if line.Message == nil {
+			return
+		}
+		fact.role = line.Message.Role
+		switch fact.role {
+		case "system":
+			return // the side run builds its own small system prompt
+		case "assistant":
+			full, light, extra, calls := sideAssistantCost(line.Message.Content)
+			fact.context = true
+			fact.fullTokens = full
+			fact.lightTokens = light
+			fact.lightKeep = light > 0
+			fact.extra = extra
+			fact.toolCalls = calls
+		case "toolResult":
+			fact.context = true
+			fact.fullTokens = sideCharsTokens(sideContentChars(line.Message.Content))
+			fact.extra = true
+			fact.toolResultFor = line.Message.ToolCallID
+		case "bashExecution":
+			if line.Message.ExcludeFromContext {
+				return
+			}
+			chars := utf8.RuneCountInString(line.Message.Command) + utf8.RuneCountInString(line.Message.Output)
+			tokens := sideCharsTokens(chars)
+			fact.context = true
+			fact.turnStart = true
+			fact.fullTokens = tokens
+			fact.lightTokens = tokens
+			fact.lightKeep = true
+		default: // user, custom, and any other person-facing message
+			tokens := sideCharsTokens(sideContentChars(line.Message.Content))
+			fact.context = true
+			fact.turnStart = true
+			fact.fullTokens = tokens
+			fact.lightTokens = tokens
+			fact.lightKeep = true
+		}
+	case "custom_message":
+		tokens := sideCharsTokens(sideContentChars(line.Content))
+		fact.context = true
+		fact.turnStart = true
+		fact.fullTokens = tokens
+		fact.lightTokens = tokens
+		fact.lightKeep = true
+	case "branch_summary":
+		tokens := sideTextTokens(line.Summary)
+		fact.context = true
+		fact.turnStart = true
+		fact.fullTokens = tokens
+		fact.lightTokens = tokens
+		fact.lightKeep = true
+	case "compaction":
+		fact.summary = line.Summary
+		fact.firstKeptID = line.FirstKeptEntryID
+	case "context_edit":
+		fact.targetID = line.TargetID
+	}
+}
+
+type sideEntryPlan struct {
+	fact       sideLineFact
+	light      bool
+	stripCalls bool
+	keepCalls  map[string]bool
+}
+
+type sideSelection struct {
+	compaction *sideLineFact
+	entries    []sideEntryPlan
+	limited    bool
+}
+
+type sideTurn struct {
+	idxs  []int
+	full  int
+	light int
+	extra bool
+}
+
+// planSideAnswerSelection keeps the context the latest compaction left and
+// then takes whole turns from its end within sideAnswerHistoryTokens. It
+// keeps person messages and assistant text first by omitting old thinking and
+// tool output before dropping older turns; a turn's beginning and every kept
+// tool call with its result stay together.
+func planSideAnswerSelection(prefix []sideLineFact) sideSelection {
+	var sel sideSelection
+	compIdx := -1
+	for i := len(prefix) - 1; i >= 0; i-- {
+		if prefix[i].typ == "compaction" {
+			compIdx = i
+			break
+		}
+	}
+	summaryTokens := 0
+	var retained []int
+	if compIdx >= 0 {
+		comp := prefix[compIdx]
+		sel.compaction = &comp
+		summaryTokens = sideTextTokens(comp.summary)
+		found := false
+		for i := 0; i < compIdx; i++ {
+			if prefix[i].id == comp.firstKeptID {
+				found = true
+			}
+			if found && !(prefix[i].typ == "message" && prefix[i].role == "system") {
+				retained = append(retained, i)
+			}
+		}
+		for i := compIdx + 1; i < len(prefix); i++ {
+			if prefix[i].typ == "message" && prefix[i].role == "system" {
+				continue
+			}
+			retained = append(retained, i)
+		}
+	} else {
+		for i := range prefix {
+			if prefix[i].typ == "message" && prefix[i].role == "system" {
+				continue
+			}
+			retained = append(retained, i)
+		}
+	}
+	var contextIdx []int
+	var contextEdits []int
+	for _, idx := range retained {
+		if prefix[idx].context {
+			contextIdx = append(contextIdx, idx)
+		} else if prefix[idx].typ == "context_edit" && prefix[idx].targetID != "" {
+			contextEdits = append(contextEdits, idx)
+		}
+	}
+	limited := false
+	start := 0
+	for start < len(contextIdx) && !prefix[contextIdx[start]].turnStart {
+		start++
+		limited = true
+	}
+	contextIdx = contextIdx[start:]
+	var turns []sideTurn
+	for _, idx := range contextIdx {
+		f := prefix[idx]
+		if f.turnStart || len(turns) == 0 {
+			turns = append(turns, sideTurn{})
+		}
+		t := &turns[len(turns)-1]
+		t.idxs = append(t.idxs, idx)
+		t.full += f.fullTokens
+		t.light += f.lightTokens
+		if f.extra {
+			t.extra = true
+		}
+	}
+
+	budget := sideAnswerHistoryTokens - summaryTokens
+	if budget < 0 {
+		budget = 0
+	}
+	modes := make([]bool, len(turns)) // true means light: no old tool output or thinking
+	selectedFrom := 0
+	if len(turns) > 0 {
+		totalFull := 0
+		for _, t := range turns {
+			totalFull += t.full
+		}
+		if totalFull > budget {
+			used := 0
+			selectedFrom = len(turns)
+			for i := len(turns) - 1; i >= 0; i-- {
+				if selectedFrom == len(turns) || used+turns[i].light <= budget {
+					selectedFrom = i
+					used += turns[i].light
+				} else {
+					break
+				}
+			}
+			if selectedFrom > 0 {
+				limited = true
+			}
+			remaining := budget - used
+			restoring := true
+			for i := len(turns) - 1; i >= selectedFrom; i-- {
+				if !restoring {
+					modes[i] = true
+					continue
+				}
+				inc := turns[i].full - turns[i].light
+				if inc <= remaining {
+					modes[i] = false
+					remaining -= inc
+				} else {
+					modes[i] = true
+					restoring = false
+				}
+			}
+			for i := selectedFrom; i < len(turns); i++ {
+				if modes[i] && turns[i].extra {
+					limited = true
+				}
+				if modes[i] && !turns[i].extra {
+					modes[i] = false
+				}
+			}
+		}
+	}
+	selected := map[string]bool{}
+	for i := selectedFrom; i < len(turns); i++ {
+		light := modes[i]
+		for _, idx := range turns[i].idxs {
+			f := prefix[idx]
+			if light {
+				if !f.lightKeep {
+					continue
+				}
+				sel.entries = append(sel.entries, sideEntryPlan{fact: f, light: true})
+			} else {
+				sel.entries = append(sel.entries, sideEntryPlan{fact: f, light: false})
+			}
+			selected[f.id] = true
+		}
+	}
+	// Preserve context edits whose target was kept; Pi applies the same
+	// replacement or omission when it projects the copied session, so failed
+	// retry attempts and redactions stay as the original conversation saw them.
+	for _, idx := range contextEdits {
+		f := prefix[idx]
+		if selected[f.targetID] {
+			sel.entries = append(sel.entries, sideEntryPlan{fact: f})
+		}
+	}
+	sel.limited = limited
+	sel.sanitizeCalls()
+	return sel
+}
+
+// sanitizeCalls guarantees that no kept tool call lacks its result and no
+// orphan result remains, even if the source session was interrupted mid-tool.
+func (sel *sideSelection) sanitizeCalls() {
+	resultIDs := map[string]bool{}
+	for _, e := range sel.entries {
+		if !e.light && e.fact.typ == "message" && e.fact.role == "toolResult" && e.fact.toolResultFor != "" {
+			resultIDs[e.fact.toolResultFor] = true
+		}
+	}
+	validCalls := map[string]bool{}
+	for _, e := range sel.entries {
+		if !e.light && e.fact.typ == "message" && e.fact.role == "assistant" {
+			for _, id := range e.fact.toolCalls {
+				if id != "" && resultIDs[id] {
+					validCalls[id] = true
+				}
+			}
+		}
+	}
+	out := make([]sideEntryPlan, 0, len(sel.entries))
+	for _, e := range sel.entries {
+		if !e.light && e.fact.typ == "message" {
+			switch e.fact.role {
+			case "assistant":
+				missing := false
+				for _, id := range e.fact.toolCalls {
+					if id == "" || !validCalls[id] {
+						missing = true
+					}
+				}
+				if missing {
+					e.stripCalls = true
+					e.keepCalls = validCalls
+					sel.limited = true
+				}
+			case "toolResult":
+				if e.fact.toolResultFor == "" || !validCalls[e.fact.toolResultFor] {
+					sel.limited = true
+					continue
+				}
+			}
+		}
+		out = append(out, e)
+	}
+	sel.entries = out
 }
 
 func createSideAnswerDir(home, name string) (string, error) {
@@ -341,7 +774,6 @@ func writeSideAnswerCopy(srcPath, destPath, newID, cwd string, uid int) (sideCop
 	byID := map[string]int{}
 	headerSeen := false
 	var headerCwd string
-	var copyBytes int64 = int64(len(headerLine))
 	seen := map[string]bool{}
 	invalid := false
 	scan := func(line []byte, start, end int64) bool {
@@ -356,20 +788,7 @@ func writeSideAnswerCopy(srcPath, destPath, newID, cwd string, uid int) (sideCop
 			return true
 		}
 		record, _ := slimNativeLine(line)
-		var tree struct {
-			ID            string  `json:"id"`
-			Type          string  `json:"type"`
-			ParentID      *string `json:"parentId"`
-			Provider      string  `json:"provider"`
-			ModelID       string  `json:"modelId"`
-			ThinkingLevel string  `json:"thinkingLevel"`
-			Message       *struct {
-				Role       string `json:"role"`
-				Provider   string `json:"provider"`
-				Model      string `json:"model"`
-				StopReason string `json:"stopReason"`
-			} `json:"message"`
-		}
+		var tree sideSessionLine
 		if json.Unmarshal(record, &tree) != nil || !entryIDPattern.MatchString(tree.ID) || seen[tree.ID] {
 			invalid = true
 			return false
@@ -382,6 +801,7 @@ func writeSideAnswerCopy(srcPath, destPath, newID, cwd string, uid int) (sideCop
 				fact.finished = true
 			}
 		}
+		classifySideLine(&fact, &tree)
 		byID[fact.id] = len(lines)
 		lines = append(lines, fact)
 		return true
@@ -451,31 +871,194 @@ func writeSideAnswerCopy(srcPath, destPath, newID, cwd string, uid int) (sideCop
 	if cut >= 0 {
 		for _, idx := range active[:cut+1] {
 			prefix = append(prefix, lines[idx])
-			copyBytes += lines[idx].end - lines[idx].start
 		}
 	}
-	if copyBytes > sideAnswerCopyLimit {
-		return meta, errSideCopyLarge
-	}
+	sel := planSideAnswerSelection(prefix)
+	meta.limited = sel.limited
+
 	dest, err := os.OpenFile(destPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY|syscall.O_NOFOLLOW, 0600)
 	if err != nil {
 		return meta, err
 	}
+	copiedBytes := int64(len(headerLine))
 	if _, err := dest.Write(headerLine); err != nil {
 		dest.Close()
 		return meta, err
 	}
-	for _, l := range prefix {
-		n := l.end - l.start
-		if _, err := io.Copy(dest, io.NewSectionReader(src, l.start, n)); err != nil {
+	parentID := ""
+	if sel.compaction != nil {
+		raw, err := readSideLineAt(src, *sel.compaction)
+		if err != nil {
 			dest.Close()
 			return meta, err
 		}
+		out, err := rewriteSideCompaction(raw, sel.compaction.id, parentID)
+		if err != nil {
+			dest.Close()
+			return meta, err
+		}
+		if copiedBytes+int64(len(out))+1 > sideAnswerCopyLimit {
+			dest.Close()
+			return meta, errSideCopyLarge
+		}
+		if _, err := dest.Write(out); err != nil {
+			dest.Close()
+			return meta, err
+		}
+		if _, err := dest.Write([]byte{'\n'}); err != nil {
+			dest.Close()
+			return meta, err
+		}
+		copiedBytes += int64(len(out)) + 1
+		parentID = sel.compaction.id
+	}
+	for _, e := range sel.entries {
+		raw, err := readSideLineAt(src, e.fact)
+		if err != nil {
+			dest.Close()
+			return meta, err
+		}
+		out, kept, err := rewriteSideEntry(raw, e, parentID)
+		if err != nil {
+			dest.Close()
+			return meta, err
+		}
+		if !kept {
+			continue
+		}
+		if copiedBytes+int64(len(out))+1 > sideAnswerCopyLimit {
+			dest.Close()
+			return meta, errSideCopyLarge
+		}
+		if _, err := dest.Write(out); err != nil {
+			dest.Close()
+			return meta, err
+		}
+		if _, err := dest.Write([]byte{'\n'}); err != nil {
+			dest.Close()
+			return meta, err
+		}
+		copiedBytes += int64(len(out)) + 1
+		parentID = e.fact.id
 	}
 	if err := dest.Close(); err != nil {
 		return meta, err
 	}
 	return meta, nil
+}
+
+func readSideLineAt(src *os.File, fact sideLineFact) ([]byte, error) {
+	n := fact.end - fact.start
+	if n <= 0 {
+		return nil, errors.New("side answer source range invalid")
+	}
+	buf := make([]byte, n)
+	if _, err := src.ReadAt(buf, fact.start); err != nil {
+		return nil, err
+	}
+	if len(buf) > 0 && buf[len(buf)-1] == '\n' {
+		buf = buf[:len(buf)-1]
+	}
+	if len(buf) > 0 && buf[len(buf)-1] == '\r' {
+		buf = buf[:len(buf)-1]
+	}
+	return buf, nil
+}
+
+func sideRawParent(parent string) json.RawMessage {
+	if parent == "" {
+		return json.RawMessage("null")
+	}
+	b, _ := json.Marshal(parent)
+	return b
+}
+
+func rewriteSideCompaction(raw []byte, id, parentID string) ([]byte, error) {
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &obj); err != nil {
+		return nil, err
+	}
+	keep := map[string]json.RawMessage{}
+	for _, key := range []string{"type", "id", "timestamp", "summary", "tokensBefore"} {
+		if value, ok := obj[key]; ok {
+			keep[key] = value
+		}
+	}
+	keep["type"] = json.RawMessage(`"compaction"`)
+	keep["id"] = sideRawParent(id)
+	keep["parentId"] = sideRawParent(parentID)
+	// The compaction is the root of the copied path, so firstKeptEntryId
+	// pointing at itself keeps Pi from looking for an entry that was trimmed.
+	keep["firstKeptEntryId"] = sideRawParent(id)
+	return json.Marshal(keep)
+}
+
+func rewriteSideEntry(raw []byte, entry sideEntryPlan, parentID string) ([]byte, bool, error) {
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &obj); err != nil {
+		return nil, false, err
+	}
+	obj["parentId"] = sideRawParent(parentID)
+	rewriteContent := entry.light || entry.stripCalls
+	if !rewriteContent || entry.fact.typ != "message" || entry.fact.role != "assistant" {
+		out, err := json.Marshal(obj)
+		return out, true, err
+	}
+	var msg map[string]json.RawMessage
+	if err := json.Unmarshal(obj["message"], &msg); err != nil {
+		return nil, false, err
+	}
+	content, ok := msg["content"]
+	if !ok {
+		return nil, false, nil
+	}
+	trimmed := strings.TrimSpace(string(content))
+	if !strings.HasPrefix(trimmed, "[") {
+		if entry.light && strings.HasPrefix(trimmed, `"`) {
+			out, err := json.Marshal(obj)
+			return out, true, err
+		}
+		return nil, false, nil
+	}
+	var blocks []json.RawMessage
+	if err := json.Unmarshal(content, &blocks); err != nil {
+		return nil, false, err
+	}
+	kept := make([]json.RawMessage, 0, len(blocks))
+	for _, block := range blocks {
+		var parsed struct {
+			Type string `json:"type"`
+			ID   string `json:"id"`
+		}
+		if json.Unmarshal(block, &parsed) != nil {
+			continue
+		}
+		if entry.light {
+			if parsed.Type == "text" {
+				kept = append(kept, block)
+			}
+			continue
+		}
+		if parsed.Type == "toolCall" && (parsed.ID == "" || !entry.keepCalls[parsed.ID]) {
+			continue
+		}
+		kept = append(kept, block)
+	}
+	if len(kept) == 0 {
+		return nil, false, nil
+	}
+	contentJSON, err := json.Marshal(kept)
+	if err != nil {
+		return nil, false, err
+	}
+	msg["content"] = contentJSON
+	messageJSON, err := json.Marshal(msg)
+	if err != nil {
+		return nil, false, err
+	}
+	obj["message"] = messageJSON
+	out, err := json.Marshal(obj)
+	return out, true, err
 }
 
 // scanSideLines reads newline-terminated records with their byte ranges; an
@@ -522,7 +1105,7 @@ func scanSideLines(r io.Reader, visit func(line []byte, start, end int64) bool) 
 
 func (c *ConversationController) sideAnswerArgs(sideDir, copyPath, cwd, provider, model, thinking string, mp multiplayerLaunch) ([]string, []string, error) {
 	cli := filepath.Join(filepath.Dir(c.runtime.Entry), "bundle", "cli.js")
-	args := []string{cli, "--no-extensions", "--no-mcp", "--no-skills", "--no-prompt-templates", "--no-themes", "--tools", "read,grep,find,ls", "--no-approve"}
+	args := []string{cli, "--no-extensions", "--no-mcp", "--no-skills", "--no-prompt-templates", "--no-themes", "--no-context-files", "--system-prompt", "", "--append-system-prompt", "", "--tools", "read,grep,find,ls", "--no-approve"}
 	env := []string{agentPath(c.home), "USER=" + c.cfg.Username, "HOME=" + c.home, "SHELL=" + terminalShell, "PI_SKIP_VERSION_CHECK=1"}
 	if mp.model != "" {
 		if c.fixture {
@@ -608,7 +1191,7 @@ func launchSideAnswerPi(node string, args, env []string, cwd, sideDir string) (*
 	return p, nil
 }
 
-func (c *ConversationController) runSideAnswer(ctx context.Context, sideDir, copyPath, cwd, question, provider, model, thinking string, mp multiplayerLaunch) (string, int, string) {
+func (c *ConversationController) runSideAnswer(ctx context.Context, sideDir, copyPath, cwd, question, provider, model, thinking string, limited bool, mp multiplayerLaunch) (string, int, string) {
 	args, env, err := c.sideAnswerArgs(sideDir, copyPath, cwd, provider, model, thinking, mp)
 	if err != nil {
 		return "", 503, "side_answer_failed"
@@ -686,7 +1269,7 @@ func (c *ConversationController) runSideAnswer(ctx context.Context, sideDir, cop
 		}
 	}()
 
-	prompt := sideAnswerPromptPrefix + question
+	prompt := sideAnswerPrompt(question, limited)
 	accepted, err := p.request("prompt", prompt, 20*time.Second)
 	if err != nil || !accepted {
 		if ctx.Err() != nil {
@@ -725,6 +1308,14 @@ func (c *ConversationController) runSideAnswer(ctx context.Context, sideDir, cop
 		answer = strings.TrimSpace(answer[:cut]) + "…"
 	}
 	return answer, 0, ""
+}
+
+func sideAnswerPrompt(question string, limited bool) string {
+	prompt := sideAnswerPromptPrefix
+	if limited {
+		prompt += sideAnswerOmittedNote
+	}
+	return prompt + question
 }
 
 // lastSideAnswer reads the newest assistant reply appended to our own copy.

@@ -45,6 +45,15 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(cwd, "facts.md"), []byte("The project codename is Blueberry.\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(home, ".pi", "agent", "AGENTS.md"), []byte("PERSONAL-INSTRUCTION-FIXTURE\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cwd, "AGENTS.md"), []byte("PROJECT-INSTRUCTION-FIXTURE\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".pi", "agent", "APPEND_SYSTEM.md"), []byte("PERSONAL-APPEND-FIXTURE\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
 
 	var mu sync.Mutex
 	secondStarted := make(chan struct{}, 1)
@@ -52,6 +61,7 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 	var released bool
 	var sideTools [][]string
 	var sideSawFirst, sideSawSecond bool
+	var sideSawPersonalInstructions, sideSawProjectInstructions, sideSawAppendInstructions bool
 	var sideToolResults []string
 	sideCalls := 0
 	originalCalls := 0
@@ -107,6 +117,9 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 			sideTools = append(sideTools, names)
 			sideSawFirst = strings.Contains(text, "First answer says hello")
 			sideSawSecond = strings.Contains(text, "Second question while busy")
+			sideSawPersonalInstructions = strings.Contains(text, "PERSONAL-INSTRUCTION-FIXTURE")
+			sideSawProjectInstructions = strings.Contains(text, "PROJECT-INSTRUCTION-FIXTURE")
+			sideSawAppendInstructions = strings.Contains(text, "PERSONAL-APPEND-FIXTURE")
 			for _, m := range body.Messages {
 				if m.Role == "tool" {
 					var s string
@@ -270,6 +283,7 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 	mu.Lock()
 	tools := append([][]string{}, sideTools...)
 	sawFirst, sawSecond := sideSawFirst, sideSawSecond
+	sawPersonal, sawProject, sawAppend := sideSawPersonalInstructions, sideSawProjectInstructions, sideSawAppendInstructions
 	results := append([]string{}, sideToolResults...)
 	mu.Unlock()
 	if len(tools) < 1 || strings.Join(tools[0], ",") != "read,grep,find,ls" {
@@ -277,6 +291,9 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 	}
 	if !sawFirst || sawSecond {
 		t.Fatalf("side context: saw first=%v, saw running=%v", sawFirst, sawSecond)
+	}
+	if sawPersonal || sawProject || sawAppend {
+		t.Fatalf("side context included project instructions: personal=%v project=%v append=%v", sawPersonal, sawProject, sawAppend)
 	}
 	joined := strings.Join(results, "\n")
 	for _, want := range []string{"Blueberry", "Tool write not found", "Tool bash not found"} {

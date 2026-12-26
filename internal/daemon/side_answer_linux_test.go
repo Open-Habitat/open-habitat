@@ -76,7 +76,7 @@ func TestWriteSideAnswerCopyKeepsLastFinishedAnswer(t *testing.T) {
 		}
 		entries = append(entries, e)
 	}
-	if len(entries) != 5 || entries[0]["id"] != "22222222-2222-4222-8222-222222222222" || entries[4]["id"] != "a1" {
+	if len(entries) != 3 || entries[0]["id"] != "22222222-2222-4222-8222-222222222222" || entries[2]["id"] != "a1" {
 		t.Fatalf("copy entries: %+v", entries)
 	}
 	if _, ok := entries[0]["parentSession"]; ok {
@@ -152,12 +152,12 @@ printf '{"type":"agent_settled","aborted":false}\n'
 	delete(c.sideBusy, id)
 	c.mu.Unlock()
 	w := request("What is the codename?", false)
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"answer":"Synthetic side answer."`) {
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"answer":"Synthetic side answer."`) || !strings.Contains(w.Body.String(), `"limited":false`) {
 		t.Fatalf("side answer: %d %s", w.Code, w.Body.String())
 	}
 	args, _ := os.ReadFile(filepath.Join(capture, "args"))
 	argText := string(args)
-	if !strings.Contains(argText, "--tools\nread,grep,find,ls\n") || !strings.Contains(argText, "--no-mcp") || !strings.Contains(argText, "--no-extensions") {
+	if !strings.Contains(argText, "--tools\nread,grep,find,ls\n") || !strings.Contains(argText, "--no-mcp") || !strings.Contains(argText, "--no-extensions") || !strings.Contains(argText, "--no-context-files") || !strings.Contains(argText, "--system-prompt\n\n--append-system-prompt\n\n") {
 		t.Fatalf("side args: %q", argText)
 	}
 	env, _ := os.ReadFile(filepath.Join(capture, "env"))

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/side-answer.schema.json",
   "title": "One side answer beside a running turn (experimental)",
-  "description": "POST /api/v1/conversations/{id}/side-answer asks one question in a separate, read-only Pi run on a temporary copy of the conversation's session up to its last finished answer. The original session and running turn are untouched, and nothing is stored in the conversation. Behind the experimental feature `side-answer`; with it off or paused the route answers resource_not_found. Owner only; the guest and shared views have no route. Refusals: 400 invalid_request (question empty, over 4,000 characters or malformed body); 404 resource_not_found (feature off, unknown conversation or no live Pi); 409 side_answer_busy (one at a time per conversation); 409 side_answer_too_large (copied history over 32 MiB); 503 side_answer_failed (launch or model failure); 504 side_answer_timeout (over 60 seconds).",
+  "description": "POST /api/v1/conversations/{id}/side-answer asks one question in a separate, read-only Pi run on a temporary copy of the conversation's latest part up to its last finished answer. The copy keeps the context of the latest compaction and at most 30,000 estimated tokens of whole turns from the end, without project instructions. The original session and running turn are untouched, and nothing is stored in the conversation. Behind the experimental feature `side-answer`; with it off or paused the route answers resource_not_found. Owner only; the guest and shared views have no route. Refusals: 400 invalid_request (question empty, over 4,000 characters or malformed body); 404 resource_not_found (feature off, unknown conversation or no live Pi); 409 side_answer_busy (one at a time per conversation); 409 side_answer_too_large (copied history over 32 MiB); 503 side_answer_failed (launch or model failure); 504 side_answer_timeout (over 3 minutes).",
   "oneOf": [
     { "$ref": "#/$defs/request" },
     { "$ref": "#/$defs/result" }
@@ -24,7 +24,7 @@
     "result": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema_version", "agent_id", "answer"],
+      "required": ["schema_version", "agent_id", "answer", "limited"],
       "properties": {
         "schema_version": { "$ref": "common.schema.json#/$defs/schemaVersion" },
         "agent_id": { "$ref": "common.schema.json#/$defs/agentId" },
@@ -33,6 +33,10 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 16000
+        },
+        "limited": {
+          "description": "Whether older thinking, tool output or turns were left out so only the latest part of the conversation was sent.",
+          "type": "boolean"
         }
       }
     }
