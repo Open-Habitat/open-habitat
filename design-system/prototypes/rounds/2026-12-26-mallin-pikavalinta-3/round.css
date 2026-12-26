@@ -1,0 +1,971 @@
+html,
+body {
+  margin: 0;
+  background: var(--ah-bg);
+  color: var(--ah-ink);
+}
+
+/* ---------- review strip and stage ---------- */
+.mo-bar {
+  display: grid;
+  gap: var(--ah-s2);
+  padding: var(--ah-s2) var(--ah-s5) var(--ah-s3);
+  border-bottom: 1px solid var(--ah-line);
+  background: var(--ah-surface-2);
+  font: var(--ah-size-ui) / 1.45 var(--ah-font);
+}
+.mo-bar p {
+  margin: 0;
+}
+.mo-moments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mo-moment {
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid var(--ah-control-line);
+  border-radius: var(--ah-r-pill);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  font: var(--ah-size-meta) / 1.3 var(--ah-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mo-moment[aria-pressed="true"] {
+  border-color: var(--ah-accent);
+  background: var(--ah-accent);
+  color: var(--ah-on-accent);
+}
+.mo-bar .mo-task {
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.mo-count {
+  color: var(--ah-accent-ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mo-app {
+  position: relative;
+  height: calc(100dvh - var(--mo-bar, 110px) - 68px);
+}
+.mo-app .ah-app-shell:has(.ah-rail) {
+  position: absolute;
+  inset: 0;
+  height: auto;
+}
+/* Parked above the app, it would lie over the review strip. */
+.mo-app .ah-skip {
+  display: none;
+}
+.mo-empty {
+  margin: auto;
+  padding: var(--ah-s6) var(--ah-s4);
+  color: var(--ah-muted);
+  font-size: var(--ah-size-ui);
+  text-align: center;
+}
+.sc-page h1 {
+  margin: 0;
+  font-size: var(--ah-size-h1);
+}
+.sc-models {
+  position: relative;
+}
+
+/* ---------- shared words ---------- */
+.mo-dim {
+  color: var(--ah-muted);
+  font-weight: 400;
+}
+.mo-sub {
+  display: block;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+  font-weight: 400;
+  line-height: 1.4;
+}
+.mo-sub b {
+  color: var(--ah-ink);
+  font-weight: 600;
+}
+.mo-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.mo-right {
+  margin-left: auto;
+}
+.mo-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-control-gap);
+}
+.mo-route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin: 0;
+  font: 600 var(--ah-size-meta) / 1.3 var(--ah-font);
+}
+.mo-note {
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.mo-start {
+  margin: 0;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+  line-height: 1.45;
+}
+
+/* ---------- the picker's panel ---------- */
+.mo-pick {
+  display: inline-flex;
+  min-width: 0;
+}
+.mo-chip {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ah-r-pill);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.mo-change {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--ah-control-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  font: 600 var(--ah-size-ui) / 1.3 var(--ah-font);
+  cursor: pointer;
+}
+/* The composer clips long drafts; its open panel escapes that. */
+.ah-composer:has(.mo-pick[data-open]) {
+  position: relative;
+  overflow: visible;
+  z-index: 12;
+}
+.mo-panel {
+  position: absolute;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 372px;
+  border: 1px solid var(--ah-line-strong);
+  border-radius: var(--ah-r-lg);
+  background: var(--ah-surface);
+  box-shadow: var(--ah-shadow-dialog);
+  color: var(--ah-ink);
+  font: var(--ah-size-ui) / 1.4 var(--ah-font);
+  text-align: left;
+  overflow: hidden;
+}
+.mo-panel[data-face="edit"] {
+  width: 460px;
+}
+.mo-panel[data-up] {
+  right: 0;
+  bottom: calc(100% + 8px);
+}
+.mo-panel:not([data-up]) {
+  top: calc(100% + 6px);
+  right: 0;
+}
+.mo-scroll {
+  position: relative;
+  min-height: 0;
+  padding: 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.mo-panel button {
+  scroll-margin: 12px;
+}
+.mo-intro {
+  margin: 0;
+  padding: 10px 16px 0;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.mo-panel.mo-panel .mo-row,
+.mo-page .mo-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 6px 12px 6px 10px;
+  border: 0;
+  border-radius: var(--ah-r-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mo-panel .mo-row > svg,
+.mo-page .mo-row > svg {
+  flex: none;
+}
+.mo-panel.mo-panel .mo-row:hover:not(:disabled),
+.mo-page .mo-row:hover:not(:disabled) {
+  background: var(--ah-hover);
+}
+.mo-panel.mo-panel .mo-row[data-current] {
+  background: var(--ah-accent-soft);
+}
+.mo-panel.mo-panel .mo-row:disabled,
+.mo-page .mo-row:disabled {
+  color: var(--ah-disabled-fg);
+  cursor: not-allowed;
+}
+.mo-row:disabled .mo-sub {
+  color: inherit;
+}
+.mo-row:disabled > svg {
+  opacity: 0.5;
+}
+.mo-panel.mo-panel :is(.mo-row, .mo-item-main):focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: var(--ah-focus-inset);
+}
+.mo-rule {
+  margin: 6px 10px;
+  border: 0;
+  border-top: 1px solid var(--ah-line-soft);
+}
+.mo-tell {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 8px 16px;
+  border-top: 1px solid var(--ah-line-soft);
+  font-size: var(--ah-size-meta);
+}
+.mo-now {
+  flex: none;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--ah-line-soft);
+}
+.mo-now h3 {
+  margin: 0 0 6px;
+  font: 600 var(--ah-size-meta) / 1.3 var(--ah-font);
+}
+.mo-now h3 .mo-dim {
+  margin-left: 4px;
+}
+.mo-level {
+  display: grid;
+  gap: 6px;
+}
+.mo-level > fieldset {
+  display: flex;
+  max-width: 460px;
+}
+.mo-level > fieldset > button {
+  flex: 1 1 0;
+}
+.mo-level-line {
+  margin: 0;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+  line-height: 1.4;
+}
+.mo-level-line b {
+  color: var(--ah-ink);
+  font-weight: 600;
+}
+.mo-end {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  gap: var(--ah-control-gap);
+  padding: 8px 10px;
+  border-top: 1px solid var(--ah-line);
+}
+.mo-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--ah-line-soft);
+}
+.mo-top h2 {
+  margin: 0;
+  font: 600 var(--ah-size-ui) / 1.3 var(--ah-font);
+}
+.mo-panel .mo-route {
+  padding: 12px 10px 4px;
+}
+.mo-older {
+  margin: 6px 10px 8px;
+}
+.mo-said {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.mo-panel .mo-said:not(:empty) {
+  padding: 8px 10px 8px 16px;
+  border-top: 1px solid var(--ah-line);
+}
+
+/* ---------- a row of the list being edited (1 and 2) ---------- */
+.mo-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  border-radius: var(--ah-r-md);
+}
+.mo-item[data-unfolded] {
+  background: var(--ah-sunken);
+}
+.mo-item[data-current] {
+  background: var(--ah-accent-soft);
+}
+[data-drag] {
+  background: var(--ah-surface);
+  box-shadow: var(--ah-shadow-dialog);
+}
+.mo-handle.mo-handle {
+  color: var(--ah-muted);
+  cursor: grab;
+  touch-action: none;
+}
+[data-drag] .mo-handle {
+  cursor: grabbing;
+}
+.mo-item-main.mo-item-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 50px;
+  padding: 6px 8px 6px 4px;
+  border: 0;
+  border-radius: var(--ah-r-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mo-item-main > svg {
+  flex: none;
+}
+@media (hover: hover) {
+  .mo-item-main.mo-item-main:hover,
+  .mo-cat-main:hover {
+    background: var(--ah-hover);
+  }
+}
+/* The level reads as the thing a press here changes. */
+.mo-item-main .mo-sub .mo-lv {
+  display: inline-block;
+  margin-right: 5px;
+  padding: 0 6px;
+  border-radius: var(--ah-r-sm);
+  background: var(--ah-control);
+}
+.mo-item-main .mo-name:has(.mo-lv) {
+  line-height: 1.45;
+}
+[data-testid^="drop:"]:not(:hover):not(.ah-button-text) {
+  color: var(--ah-muted);
+}
+.mo-item > :is(.mo-unfold, .mo-detail, .mo-news),
+.mo-cat > .mo-detail {
+  grid-column: 1 / -1;
+}
+.mo-edit > .mo-start {
+  padding: 6px 10px 8px;
+}
+.mo-unfold {
+  display: grid;
+  gap: 10px;
+  padding: 2px 14px 14px 68px;
+}
+.mo-unfold p {
+  margin: 0;
+  font-size: var(--ah-size-meta);
+}
+.mo-unfold .ah-radio-group {
+  gap: 0;
+  margin: 0 0 0 -8px;
+}
+.mo-unfold .ah-radio-group .ah-field-label {
+  margin: 2px 8px 2px;
+  font-size: var(--ah-size-meta);
+}
+.mo-unfold .ah-radio-group label {
+  gap: 10px;
+  align-items: baseline;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+.mo-unfold .ah-radio-group label:hover {
+  background: var(--ah-hover);
+}
+.mo-unfold .ah-radio-group label > span:last-child {
+  display: grid;
+  grid-template-columns: 62px 1fr;
+  align-items: baseline;
+}
+.mo-unfold .ah-radio-group label small {
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.mo-unfold .ah-radio-dot {
+  flex: 0 0 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border-width: 1.5px;
+  align-self: start;
+  margin-top: 3px;
+}
+.mo-unfold .ah-radio-group label[data-selected] .ah-radio-dot {
+  box-shadow: inset 0 0 0 2.5px var(--ah-surface);
+}
+.mo-more-head {
+  margin: 14px 10px 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--ah-line);
+  font: 600 var(--ah-size-ui) / 1.3 var(--ah-font);
+}
+.mo-news {
+  display: grid;
+  gap: 8px;
+  margin: 0 8px 10px 40px;
+  padding: 10px 12px;
+  border: 1px solid var(--ah-accent-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+}
+.mo-news p {
+  margin: 0;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.mo-news b {
+  color: var(--ah-ink);
+}
+
+/* ---------- a page of its own (2 and 3) ---------- */
+.mo-page {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: var(--ah-s5) var(--ah-s6) var(--ah-s8);
+  overflow: auto;
+  font: var(--ah-size-ui) / 1.45 var(--ah-font);
+}
+.mo-page > * {
+  max-width: 720px;
+  margin-inline: auto;
+}
+.mo-page[data-wide] > * {
+  max-width: 1080px;
+}
+.mo-page h2 {
+  margin: 0;
+  font: 600 15px / 1.3 var(--ah-font);
+}
+.mo-page-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 4px var(--ah-s4);
+  margin-bottom: var(--ah-s5);
+}
+.mo-page-head h1 {
+  margin: 0;
+  font-size: var(--ah-size-h1);
+  line-height: 1.25;
+}
+.mo-page-head h1:focus {
+  outline: none;
+}
+.mo-page-head p {
+  grid-column: 1 / -1;
+  max-width: 62ch;
+  margin: 0;
+  color: var(--ah-ink-2);
+}
+.mo-page-head .mo-crumb {
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.mo-page > .mo-start {
+  margin-bottom: var(--ah-s4);
+}
+/* What just happened stays in sight wherever the page is scrolled. */
+.mo-page > .mo-said:not(:empty) {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: var(--ah-s4);
+  padding: 8px 10px 8px 16px;
+  border: 1px solid var(--ah-line-strong);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  box-shadow: var(--ah-shadow-dialog);
+}
+
+main:has(> .mo-page) {
+  padding: 0;
+}
+
+/* ---------- 2: the bench ---------- */
+.mo-bench {
+  display: grid;
+  grid-template-columns: minmax(290px, 350px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--ah-s5);
+}
+.mo-bench > .mo-side {
+  position: sticky;
+  top: var(--ah-s3);
+  /* A long list scrolls in its own card, so the chosen model stays in sight. */
+  max-height: calc(100dvh - var(--mo-bar, 110px) - 68px - 122px);
+}
+.mo-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ah-s3);
+}
+.mo-bench .mo-own {
+  display: flex;
+  flex-direction: column;
+  min-height: 170px;
+}
+.mo-bench .mo-own-rows {
+  min-height: 0;
+  overflow: auto;
+}
+.mo-bench .mo-about {
+  flex: none;
+}
+.mo-about .mo-news {
+  margin: 0;
+}
+.mo-own {
+  padding: 6px;
+}
+.mo-own-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 8px 10px;
+}
+.mo-own-head .mo-dim {
+  font-size: var(--ah-size-meta);
+}
+.mo-own > .mo-start {
+  padding: 0 10px 8px;
+}
+.mo-about h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 6px;
+  font: 600 15px / 1.3 var(--ah-font);
+}
+.mo-detail {
+  display: grid;
+  gap: 8px;
+}
+.mo-detail p {
+  margin: 0;
+  font-size: var(--ah-size-meta);
+}
+.mo-detail h4 {
+  margin: 6px 0 -2px;
+  font: 600 var(--ah-size-meta) / 1.3 var(--ah-font);
+}
+.mo-detail > .mo-acts {
+  margin-top: 4px;
+}
+.mo-detail > .mo-acts > :last-child:not(:first-child) {
+  margin-left: auto;
+}
+:is(.mo-item, .mo-cat) > .mo-detail {
+  padding: 2px 12px 14px;
+}
+.mo-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-size: var(--ah-size-meta);
+}
+.mo-fact {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 7px;
+  font-size: var(--ah-size-meta);
+  font-weight: 400;
+}
+.mo-fact-kind {
+  color: var(--ah-muted);
+}
+.mo-bars {
+  display: inline-flex;
+  gap: 2px;
+}
+.mo-bars i {
+  width: 9px;
+  height: 5px;
+  border-radius: 1px;
+  background: var(--ah-line);
+}
+.mo-bars i[data-on] {
+  background: var(--ah-ink-2);
+}
+.mo-catalog > h2 {
+  margin-top: 14px;
+}
+.mo-cat-head > .mo-route {
+  color: var(--ah-ink);
+}
+.mo-cat-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px 74px;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 6px;
+  /* The row's own inset, its button and that button's margin. */
+  padding-right: 54px;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.mo-catalog > section {
+  margin-top: var(--ah-s4);
+}
+.mo-catalog .mo-older {
+  margin: 8px 0 0;
+}
+.mo-cat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-right: 10px;
+}
+.mo-cat[data-current] {
+  background: var(--ah-accent-soft);
+}
+.mo-cat-main {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 74px 74px;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 12px 8px 14px;
+  border: 0;
+  border-radius: var(--ah-r-lg);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mo-cat[data-off] .mo-cat-main {
+  color: var(--ah-disabled-fg);
+}
+.mo-cat[data-off] .mo-sub {
+  color: inherit;
+}
+:is(.mo-cat-main, .mo-cand) .mo-fact {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  line-height: 1.2;
+}
+.mo-cat-main .mo-unknown {
+  grid-column: 3 / -1;
+}
+:is(.mo-cat-main, .mo-item-main, .mo-cand):focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: var(--ah-focus-inset);
+}
+.mo-tabs {
+  display: flex;
+  margin-bottom: var(--ah-s3);
+}
+.mo-tabs > button {
+  flex: 1;
+}
+
+/* ---------- 3: by what the work is ---------- */
+.mo-uses {
+  display: grid;
+  gap: var(--ah-s4);
+}
+.mo-use {
+  position: relative;
+}
+.mo-use > header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 16px 4px 8px;
+}
+.mo-slot {
+  display: grid;
+  gap: 10px;
+  padding: 12px 16px 14px 46px;
+}
+.mo-slot + .mo-slot {
+  border-top: 1px solid var(--ah-line-soft);
+}
+.mo-slot > p {
+  margin: 0;
+}
+.mo-slot > .mo-level {
+  grid-template-columns: 330px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 14px;
+}
+.mo-use > header > h2 {
+  flex: 1;
+}
+.mo-slot-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mo-slot-head > svg {
+  flex: none;
+}
+.mo-slot-head .mo-acts {
+  flex: none;
+  flex-wrap: nowrap;
+}
+.mo-slot > .mo-news {
+  margin: 0;
+}
+.mo-use > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 0 16px 14px 46px;
+}
+.mo-cands {
+  padding: 6px;
+}
+.mo-cands > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mo-cands h3 {
+  margin: 0;
+  padding: 4px 10px;
+  font: 600 var(--ah-size-meta) / 1.3 var(--ah-font);
+}
+.mo-cands .mo-cands-rest {
+  padding-top: 12px;
+}
+.mo-page .mo-cand {
+  min-height: 56px;
+}
+.mo-cand .mo-fact {
+  flex: 0 0 84px;
+}
+.mo-foot {
+  margin-top: var(--ah-s4);
+  font-size: var(--ah-size-meta);
+}
+
+/* ---------- phone ---------- */
+[data-phone] .mo-panel.mo-panel {
+  position: fixed;
+  top: auto;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+  width: auto;
+  max-width: none;
+  max-height: calc(100% - 16px);
+}
+[data-phone] .mo-unfold {
+  padding-left: 16px;
+}
+[data-phone] .mo-news {
+  margin-left: 8px;
+}
+.mo-phones {
+  display: flex;
+  justify-content: center;
+  gap: 48px;
+  height: 100%;
+  overflow: auto;
+}
+.mo-phone-fig {
+  margin: 0;
+  padding: 10px 0;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+  text-align: center;
+}
+.mo-frame {
+  /* Fixed children belong to this phone, not to the window. */
+  transform: translateZ(0);
+  display: flex;
+  flex-direction: column;
+  width: 390px;
+  /* What a 390 x 844 phone leaves inside its browser. */
+  height: min(664px, calc(100dvh - var(--mo-bar, 110px) - 116px));
+  margin-top: 6px;
+  box-sizing: border-box;
+  border: 1px solid var(--ah-line-strong);
+  border-radius: 28px;
+  background: var(--ah-bg);
+  color: var(--ah-ink);
+  text-align: left;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.mo-frame-end {
+  margin-top: auto;
+  padding: 8px;
+}
+.mo-frame .ah-crow-lbl {
+  display: none;
+}
+@container (max-width: 480px) {
+  .mo-page {
+    padding: var(--ah-s4) var(--ah-s4) var(--ah-s6);
+  }
+  .mo-cat-main {
+    grid-template-columns: 20px minmax(0, 1fr);
+  }
+  .mo-cat-main > .mo-fact {
+    display: none;
+  }
+  .mo-slot > .mo-level {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mo-cat-head > .mo-route {
+  color: var(--ah-ink);
+}
+.mo-cat-head {
+    display: block;
+  }
+  .mo-cat-head > span {
+    display: none;
+  }
+  .mo-slot,
+  .mo-use > footer {
+    padding-left: 16px;
+  }
+  /* A card is taller than the phone; the arrow moves it instead. */
+  .mo-use > header {
+    padding-left: 16px;
+  }
+  .mo-use > header > .mo-handle {
+    display: none;
+  }
+  .mo-slot-head {
+    flex-wrap: wrap;
+  }
+  .mo-slot-head .mo-name {
+    flex-basis: calc(100% - 40px);
+  }
+  .mo-slot-head .mo-acts {
+    margin-left: 36px;
+  }
+  .mo-page .mo-cand {
+    flex-wrap: wrap;
+  }
+  .mo-cand .mo-name {
+    flex-basis: calc(100% - 40px);
+  }
+  .mo-cand .mo-fact {
+    flex: 0 1 auto;
+    display: inline-flex;
+    margin-left: 32px;
+  }
+  .mo-cand .mo-fact ~ .mo-fact {
+    margin-left: 4px;
+  }
+}
+@media (max-width: 760px) {
+  .mo-bar {
+    padding: var(--ah-s2) var(--ah-s3);
+    font-size: var(--ah-size-meta);
+  }
+  .mo-moments {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-block: 2px;
+  }
+  /* The sheet stays under the review strip and above the floating picker. */
+  .mo-app {
+    transform: translateZ(0);
+    container-type: inline-size;
+  }
+  .mo-app[data-at="phone"] {
+    height: auto;
+  }
+  .mo-phone-fig {
+    width: 100%;
+    padding: 0;
+  }
+  .mo-phone-fig figcaption {
+    display: none;
+  }
+  /* The device itself is the phone here. */
+  .mo-frame {
+    transform: none;
+    width: 100%;
+    height: calc(100dvh - var(--mo-bar, 110px) - 68px);
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mo-panel {
+    animation: mo-in 120ms ease-out;
+  }
+  @keyframes mo-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-order] {
+    transition: none !important;
+  }
+}
