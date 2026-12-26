@@ -168,6 +168,31 @@ const fi = {
       lead: "Herättää lepotilassa olevan Pi:n tai palauttaa yhteyden jo käynnissä olevaan Pi:hin.",
       know: "Sama keskustelu jatkuu. Aiemman viestin lähetys ei toistu.",
     },
+    NC01: {
+      name: "Uusi keskustelu",
+      lead: "Avaa tyhjän kentän, johon voit kirjoittaa ensimmäisen viestin.",
+      know: "Keskustelua eikä agenttia aloiteta ennen kuin kirjoitat ja lähetät. Teksti jää luonnokseksi, ja plus löytää sen.",
+    },
+    NC02: {
+      name: "Työtilan valinta",
+      lead: "Näyttää, mihin työtilaan viesti menee, ja miten se ehdotettiin.",
+      know: "Viisi nappia ovat omat valintasi. Muut näyttää kaikki työtilat. Työtilan vaihtaminen säilyttää tekstin ja liitteet.",
+    },
+    NC03: {
+      name: "Omien nappien muokkaus",
+      lead: "Järjestää, lisää ja poistaa työtiloja pikavalintojen napeista.",
+      know: "Ensimmäinen on oletus, kun mikään työtila ei ole auki. Kumoa palauttaa edellisen listan.",
+    },
+    NC04: {
+      name: "Työtilan tarjous",
+      lead: "Kysyy, lisätäänkö yleistynyt työtila pikavalintoihin.",
+      know: "Vastaus muistetaan, eikä samaa työtilaa ehdoteta uudelleen.",
+    },
+    NC05: {
+      name: "Työtila #-merkillä",
+      lead: "Valitsee työtilan viestin alusta.",
+      know: "Toimii vain ensimmäisen viestin alussa. Muualla # on tavallista tekstiä.",
+    },
     SA01: {
       name: "Palveluavaimet",
       lead: "Anna agenteille pääsy yhteisiin palveluihin näyttämättä niille avaimia.",
@@ -3566,6 +3591,31 @@ export const explainModeText = catalog(
         name: "Resume conversation or reconnect to Pi",
         lead: "Wakes a resting Pi or reconnects to a Pi that's still running.",
         know: "You stay in the same conversation. No previous message is sent again.",
+      },
+      NC01: {
+        name: "New conversation",
+        lead: "Opens an empty field where you can write the first message.",
+        know: "No conversation or agent starts before you write and send. The text stays as a draft that the plus finds.",
+      },
+      NC02: {
+        name: "Workspace choice",
+        lead: "Shows which workspace the message goes to and why it was suggested.",
+        know: "The five buttons are your own choices. Others shows every workspace. Changing it keeps your text and attachments.",
+      },
+      NC03: {
+        name: "Edit your buttons",
+        lead: "Orders, adds and removes workspaces from the quick buttons.",
+        know: "The first is the default when no workspace is open. Undo brings back the previous list.",
+      },
+      NC04: {
+        name: "Workspace offer",
+        lead: "Asks whether to add a workspace that has become common to the quick buttons.",
+        know: "The answer is remembered and the same workspace is not offered again.",
+      },
+      NC05: {
+        name: "Workspace with #",
+        lead: "Chooses the workspace at the start of the message.",
+        know: "Works only at the start of the first message. Elsewhere # is ordinary text.",
       },
       SA01: {
         name: "Site API keys",

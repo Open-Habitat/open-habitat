@@ -12,11 +12,13 @@ card explains is in components/explainParts.ts. Keyboard handling is included
 with its surrounding component so focus, platform and state restrictions remain visible.
 A label alone does not establish that a control is available to this person.
 
+- [app/App.tsx](app--App.tsx.md)
 - [app/BrowserShell.tsx](app--BrowserShell.tsx.md)
 - [app/BrowserViewer.tsx](app--BrowserViewer.tsx.md)
 - [app/ConversationModelChip.tsx](app--ConversationModelChip.tsx.md)
 - [app/EditorPath.tsx](app--EditorPath.tsx.md)
 - [app/HistoryView.tsx](app--HistoryView.tsx.md)
+- [app/NewConversationTools.tsx](app--NewConversationTools.tsx.md)
 - [app/ScheduleModelSetting.tsx](app--ScheduleModelSetting.tsx.md)
 - [app/SharedConversation.tsx](app--SharedConversation.tsx.md)
 - [app/SoundSettings.tsx](app--SoundSettings.tsx.md)
@@ -208,6 +210,7 @@ A label alone does not establish that a control is available to this person.
 - [text/multiplayer.ts](text--multiplayer.ts.md)
 - [text/naming.ts](text--naming.ts.md)
 - [text/navigation.ts](text--navigation.ts.md)
+- [text/newConversation.ts](text--newConversation.ts.md)
 - [text/newConversationAsk.ts](text--newConversationAsk.ts.md)
 - [text/newConversationModelDialog.ts](text--newConversationModelDialog.ts.md)
 - [text/newShell.ts](text--newShell.ts.md)

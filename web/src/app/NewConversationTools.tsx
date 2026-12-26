@@ -307,6 +307,7 @@ export function NewConversationTools({
   );
   const chooseRef = useRef(chooseToken);
   chooseRef.current = chooseToken;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: listeners follow the mounted field and its place.
   useEffect(() => {
     const host = root.current?.closest(".ah-composer");
     const textarea = host?.querySelector<HTMLTextAreaElement>("textarea");

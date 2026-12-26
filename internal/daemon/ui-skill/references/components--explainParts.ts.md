@@ -38,6 +38,29 @@ export const parts: Record<CardId, Part> = {
   TP06: { kind: "once", sel: '[data-testid="taskfleet-pi-reconcile"]' },
   TP07: { kind: "once", sel: '[data-testid="taskfleet-pi-reopen"]' },
   TP08: { kind: "once", sel: '[data-testid="taskfleet-pi-recover"]' },
+  NC01: {
+    kind: "once",
+    sel: '[data-testid="new-conversation-plus"], [data-testid="new-conversation-plus-phone"]',
+  },
+  NC02: {
+    kind: "panel",
+    sel: '[data-testid="place"]',
+    opens: true,
+  },
+  NC03: {
+    kind: "panel",
+    sel: '[data-testid="place-edit"]',
+    opens: true,
+  },
+  NC04: {
+    kind: "panel",
+    sel: '[data-testid="place-offer"]',
+  },
+  NC05: {
+    kind: "list",
+    sel: '[data-testid="hash-list"]',
+    opens: true,
+  },
   SA01: {
     kind: "panel",
     sel: '[data-testid="site-api-keys"], [data-testid="experimental-site-api-keys"]',
