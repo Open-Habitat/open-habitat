@@ -27,7 +27,11 @@ import {
 } from "./readState";
 import { isReadingIntro } from "./useReadingPosition";
 import { useViewOfferAvailability } from "./ViewHost";
-import { subscribeWindowUse, windowUsedWithin } from "./windowUse";
+import {
+  subscribeWindowUse,
+  type WindowUse,
+  windowUsedWithin,
+} from "./windowUse";
 
 export {
   advanceProgress,
@@ -525,17 +529,34 @@ export function useNewSinceAway({
         } else started.current.delete(identity);
       }
       if (readVersions.length) {
+        const before = store.readPosition(id);
         store.activateReadPosition(id, entries);
         for (const version of readVersions)
           localRead.current.add(versionKey(version));
         store.reportRowsRead(id, allRows, readVersions, entries);
+        // A checkpoint that moves over several rows read them in this
+        // window too; none of those is another window's reading.
+        const after = store.readPosition(id);
+        if (before && after) {
+          for (const row of allRows) {
+            if (rowRead(entries, after, row) && !rowRead(entries, before, row))
+              localRead.current.add(versionKey(versionOf(row)));
+          }
+        }
       } else if (using) {
         store.activateReadPosition(id, entries);
       }
       if (replyRead) store.noteReplyRead(id, replyRead, entries);
       if (retry < Infinity) timer = window.setTimeout(check, retry + 15);
     };
-    const onUse = () => {
+    const onUse = (use: WindowUse) => {
+      // A press on the server name leads to arrival; it opens the
+      // conversation rather than being a use of the one it opens.
+      if (
+        use.target instanceof Element &&
+        use.target.closest('a[href="/"], [data-testid="server-home"]')
+      )
+        return;
       if (held.current.size && Date.now() > putBackAt.current)
         held.current.clear();
       interrupted = false;
