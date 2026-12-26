@@ -115,6 +115,9 @@ checks = {
     "conversation-guest.json": "conversation-guest.schema.json",
     "turn-mark.json": "turn-mark.schema.json",
     "turn-mark-not-now.json": "turn-mark.schema.json",
+    "read-position-result.json": "read-position.schema.json",
+    "read-position-stale.json": "read-position.schema.json",
+    "read-position-list.json": "read-position.schema.json",
     "agent-section.json": "agent-section.schema.json",
     "agent-runs.json": "agent-runs.schema.json",
     "agent-wake.json": "agent-wake.schema.json",
@@ -587,6 +590,13 @@ for bad in ({"schedule_id": "sch_0123456789abcdef", "name": "x", "run": 0, "due_
 schedule_change = Draft202012Validator({"$ref": schemas["history.schema.json"]["$id"] + "#/$defs/scheduleChange"}, registry=registry)
 schedule_change.validate({"action": "created", "schedule_id": "sch_0123456789abcdef", "name": "README check", "workspace_id": "ws_example123", "every": "weekly", "on": ["mon"], "time": "06:00", "zone": "Europe/Helsinki", "next_run_at": "2026-12-07T04:00:00Z"})
 assert not schedule_change.is_valid({"action": "renamed", "schedule_id": "sch_0123456789abcdef", "name": "x", "workspace_id": "ws_example123", "every": "daily", "time": "06:00", "zone": "UTC"})
+# A read position is the person's own reading: writes are complete positions guarded by counters, reset is explicit, and only native entry keys are stored.
+read_write = Draft202012Validator({"$ref": schemas["read-position.schema.json"]["$id"] + "#/$defs/write"}, registry=registry)
+for good in ({"base_rev": 0, "base_put_back": 0}, {"base_rev": 3, "base_put_back": 0, "checkpoint": "entry_0007", "seen": [["row_a", "row_a_end"]], "reply_seen": "entry_0007"}, {"base_rev": 3, "base_put_back": 1, "reset": True, "checkpoint": "entry_0006"}):
+    read_write.validate(good)
+for bad in ({"base_rev": 0}, {"base_rev": -1, "base_put_back": 0}, {"base_rev": 0, "base_put_back": 0, "reset": False}, {"base_rev": 0, "base_put_back": 0, "checkpoint": ""}, {"base_rev": 0, "base_put_back": 0, "checkpoint": "../x"}, {"base_rev": 0, "base_put_back": 0, "seen": [["only_one"]]}, {"base_rev": 0, "base_put_back": 0, "seen": [["row_a", "row_a_end"]] * 201}, {"base_rev": 0, "base_put_back": 0, "other": 1}):
+    assert not read_write.is_valid(bad), f"read-position write accepted {bad!r}"
+
 turn_request = Draft202012Validator({"$ref": schemas["turn-mark.schema.json"]["$id"] + "#/$defs/request"}, registry=registry)
 for good in ({"mark": "raised"}, {"mark": "not_now"}, {"mark": "not_now", "reply_id": "a1b2c3d4"}):
     turn_request.validate(good)

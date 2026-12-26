@@ -123,6 +123,8 @@ export const mutationClasses = {
   "account.first_route": "confirmed",
   // Which of the person's tabs they are using; only the sound reads it.
   "account.active_device": "confirmed",
+  // What the person has read; the daemon stores the position it is told.
+  "account.read_position": "confirmed",
   // The person's own instructions file: a compare-and-swap the daemon answers.
   "account.agent_instructions": "confirmed",
   "account.keys": "confirmed",

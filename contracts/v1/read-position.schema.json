@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/read-position.schema.json",
+  "title": "What a person has read in their conversations",
+  "description": "GET /api/v1/account/read-positions returns the person's bounded list of stored read positions; PUT /api/v1/account/read-positions/<conversation> writes one complete position based on the counters it read. The person's own daemon keeps the file and only stores what the browser reports; it never guesses that a message was read from time passing. A missing file or record reads as nothing chosen: rev 0, put_back 0 and no fields. Reading merges forward in the browser; only an explicit reset (Palauta lukemattomaksi) increments put_back and moves it back.",
+  "$defs": {
+    "entryKey": {
+      "description": "A native history entry key, as the history page names it.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "seenRow": {
+      "description": "One row read after a gap: the row's start entry key and through entry key, in native order. A message left unread between read ones stays unread.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "prefixItems": [
+        { "$ref": "#/$defs/entryKey" },
+        { "$ref": "#/$defs/entryKey" }
+      ],
+      "items": false
+    },
+    "position": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rev", "put_back"],
+      "properties": {
+        "rev": {
+          "description": "The record's version. Zero means there is no record yet; every accepted change increments it.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "put_back": {
+          "description": "How many explicit Palauta lukemattomaksi moves this record has taken. A report based on an older counter is refused and dropped by its window.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "checkpoint": {
+          "description": "Every history entry through this entry key is read. Absent means nothing has been chosen.",
+          "$ref": "#/$defs/entryKey"
+        },
+        "seen": {
+          "description": "Up to 200 rows read after a gap in native order. Absent or empty means none. Beyond 200 the browser folds the oldest gaps into checkpoint before sending.",
+          "type": "array",
+          "maxItems": 200,
+          "items": { "$ref": "#/$defs/seenRow" }
+        },
+        "reply_seen": {
+          "description": "The newest finished reply the person has seen for the rail's reply mark. Absent means none chosen.",
+          "$ref": "#/$defs/entryKey"
+        }
+      }
+    },
+    "write": {
+      "description": "PUT /api/v1/account/read-positions/<conversation>. The body is the complete desired position for the conversation. Omitted optional fields mean not chosen. base_rev and base_put_back must equal the stored counters or the write changes nothing and returns the stored position with applied false. reset is only true for an explicit Palauta lukemattomaksi, which increments put_back.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base_rev", "base_put_back"],
+      "properties": {
+        "base_rev": { "type": "integer", "minimum": 0 },
+        "base_put_back": { "type": "integer", "minimum": 0 },
+        "reset": { "const": true },
+        "checkpoint": { "$ref": "#/$defs/entryKey" },
+        "seen": {
+          "type": "array",
+          "maxItems": 200,
+          "items": { "$ref": "#/$defs/seenRow" }
+        },
+        "reply_seen": { "$ref": "#/$defs/entryKey" }
+      }
+    },
+    "result": {
+      "description": "The reply to PUT /api/v1/account/read-positions/<conversation>. applied is true when this write became the stored position or the position already equalled it; false when the counters were stale, in which case read_position is the stored one to merge against.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "conversation_id", "applied", "read_position"],
+      "properties": {
+        "schema_version": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+        "conversation_id": { "$ref": "common.schema.json#/$defs/uuid" },
+        "applied": { "type": "boolean" },
+        "read_position": { "$ref": "#/$defs/position" },
+        "event_cursor": {
+          "description": "The read.changed event's cursor when this write stored a new position.",
+          "$ref": "common.schema.json#/$defs/cursor"
+        }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["conversation_id", "read_position"],
+      "properties": {
+        "conversation_id": { "$ref": "common.schema.json#/$defs/uuid" },
+        "read_position": { "$ref": "#/$defs/position" }
+      }
+    },
+    "list": {
+      "description": "GET /api/v1/account/read-positions. A missing file or a conversation without a record is absent from positions and reads as nothing chosen. At most 512 conversations are kept.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "positions"],
+      "properties": {
+        "schema_version": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+        "positions": {
+          "type": "array",
+          "maxItems": 512,
+          "items": { "$ref": "#/$defs/entry" }
+        }
+      }
+    }
+  },
+  "oneOf": [
+    { "$ref": "#/$defs/result" },
+    { "$ref": "#/$defs/list" }
+  ]
+}

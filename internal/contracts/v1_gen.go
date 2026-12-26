@@ -3,7 +3,7 @@ package contracts
 
 import "encoding/json"
 
-const V1SchemaFingerprint = "b2352b643683a431c18d2b262a9d1c2c80a64c55da6ba804a6986df7bb1e38ef"
+const V1SchemaFingerprint = "c0676e28ee7c8e8dd822694d17c6382ed89bf772810b178533d35d43c9d4ab4d"
 
 var V1SchemaFiles = []string{
 	"account-keys.schema.json",
@@ -101,6 +101,7 @@ var V1SchemaFiles = []string{
 	"process-control.schema.json",
 	"process-event.schema.json",
 	"process.schema.json",
+	"read-position.schema.json",
 	"recap-settings.schema.json",
 	"recap.schema.json",
 	"reload.schema.json",
@@ -262,6 +263,7 @@ type PiStatus = json.RawMessage
 type ProcessControl = json.RawMessage
 type ProcessEvent = json.RawMessage
 type Process = json.RawMessage
+type ReadPosition = json.RawMessage
 type RecapSettings = json.RawMessage
 type Recap = json.RawMessage
 type Reload = json.RawMessage

@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "conversation_id": "2f1a7c3e-0d4b-4e5f-9a6b-7c8d9e0f1a2b",
+  "applied": false,
+  "read_position": {
+    "rev": 5,
+    "put_back": 1,
+    "checkpoint": "entry_0007"
+  }
+}

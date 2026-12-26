@@ -68,7 +68,8 @@
         "process.notification",
         "notice.created",
         "presence.changed",
-        "members.changed"
+        "members.changed",
+        "read.changed"
       ]
     },
     "resource": {
@@ -1234,6 +1235,32 @@
             "required": [
               "agent_id"
             ]
+          }
+        }
+      }
+    }
+,
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "read.changed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "description": "The conversation's stored read position after an accepted change. The owner's own stream only; another person's reading never travels here.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["read_position"],
+            "properties": {
+              "read_position": { "$ref": "read-position.schema.json#/$defs/position" }
+            }
+          },
+          "resource": {
+            "required": ["agent_id"]
           }
         }
       }
