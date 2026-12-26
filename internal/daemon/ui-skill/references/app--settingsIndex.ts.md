@@ -234,6 +234,21 @@ export const settingsSections = [
         desc: "Uusien keskustelujen malli ja ajattelun taso.",
       },
       {
+        id: "models",
+        label: "Mallit",
+        kw: [
+          "mallit",
+          "models",
+          "oma lista",
+          "my list",
+          "malli",
+          "model",
+          "pikavalinta",
+        ],
+        desc: "Oma lista malleista ja niiden oletustasot.",
+        requiresExperiment: "quick-model-choice",
+      },
+      {
         id: "agent-work",
         label: "Agentin työ",
         kw: [
@@ -759,6 +774,19 @@ export const settingsSections = [
     intro:
       "Keskeneräisiä ominaisuuksia, joita voit kokeilla jo nyt. Valinnat koskevat kaikkia laitteitasi.",
     rows: [
+      {
+        id: "quick-model-choice",
+        label: "Pikavalinta",
+        kw: [
+          "malli",
+          "mallit",
+          "model",
+          "mallin valinta",
+          "pikavalinta",
+          "quick",
+        ],
+        desc: "Valitse malli ja sen ajattelutaso nopeasti ilman pitkää listaa.",
+      },
       {
         id: "subscription-usage",
         label: "Tilauksen käyttö",

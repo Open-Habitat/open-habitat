@@ -5,6 +5,7 @@ Generated from internal/experimental/catalog.json; do not edit.
 ```json
 {
   "features": [
+    { "id": "quick-model-choice", "landed": true },
     { "id": "multiplayer", "landed": true },
     { "id": "workspace-header-c2a", "landed": true },
     { "id": "conversation-handoff", "landed": true },
@@ -27,6 +28,14 @@ Generated from internal/experimental/catalog.json; do not edit.
   ],
   "fi": {
     "features": {
+      "quick-model-choice": {
+        "name": "Mallin pikavalinta",
+        "desc": "Valitse malli ja sen ajattelutaso nopeasti ilman pitkää listaa.",
+        "where": "Viestikentässä, uuden keskustelun mallissa, työtilan oletuksessa, ajastuksissa ja Asetukset › Tekoäly › Mallit -sivulla.",
+        "shows": "Oma lista tasoineen, kaikki mallit yhdellä painalluksella ja uuden version vaihto Kumoa-painikkeella.",
+        "needs": "Ei muuta. Pois kytkeminen palauttaa entiset mallivalitsimet eikä muuta Pi:n asetuksia.",
+        "caption": "Pikavalinta"
+      },
       "line-review": {
         "name": "Muutosten katselmointi",
         "desc": "Kommentoi muuttuneiden tiedostojen rivejä ja lähetä kaikki kohdat agentille yhdessä viestissä.",
@@ -206,6 +215,14 @@ Generated from internal/experimental/catalog.json; do not edit.
   },
   "en": {
     "features": {
+      "quick-model-choice": {
+        "name": "Quick model choice",
+        "desc": "Choose a model and its thinking level quickly, without a long list.",
+        "where": "In the message field, a new conversation's model, a workspace's default, schedules and the Settings › AI › Models page.",
+        "shows": "Your own list with its levels, all models in one press, and a new version with one press and Undo.",
+        "needs": "Nothing else. Turning it off restores the previous model choices and does not change Pi's settings.",
+        "caption": "Quick choice"
+      },
       "line-review": {
         "name": "Review changes",
         "desc": "Comment on lines in changed files and send all the comments to the agent in one message.",

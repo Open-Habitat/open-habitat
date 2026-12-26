@@ -5,6 +5,7 @@ Generated from web/src/app/ScheduleModelSetting.tsx; do not edit.
 ```tsx
 import { useEffect, useRef, useState } from "react";
 import { ControlButton } from "../components/ControlElements";
+import { Icon } from "../components/Icon";
 import { isImeKey } from "../components/ime";
 import {
   canApplyListPick,
@@ -13,9 +14,11 @@ import {
   ModelListPicker,
 } from "../components/ModelListPicker";
 import { routeOf } from "../components/modelRoutes";
+import { QuickModelPanel } from "../components/QuickModelPicker";
 import { useText } from "../i18n";
 import { gapAfter } from "../i18n/facts";
 import { schedulesText } from "../text/schedules";
+import { useExperimentalFeature } from "./accountPreferences";
 import {
   ModelCatalogFailure,
   ModelPickerSettingsError,
@@ -23,6 +26,7 @@ import {
   useModelPickerServer,
 } from "./modelPickerRoutes";
 import { usePiModels } from "./PiModels";
+import { useQuickModelList } from "./quickModelList";
 import {
   routeMetered,
   scheduleModelName,
@@ -58,9 +62,11 @@ export function ScheduleModelSetting({
   busy: boolean;
   inherited: ScheduleModelChoice | null | undefined;
   onClose: (refocus?: boolean) => void;
-  onSave: (model: string) => Promise<SaveChoiceOutcome>;
+  onSave: (model: string, thinking?: string) => Promise<SaveChoiceOutcome>;
 }) {
   const t = useText(schedulesText);
+  const quick = useQuickModelList();
+  const quickEnabled = useExperimentalFeature("quick-model-choice");
   const fallback = kind === "fallback";
   const { data, error, refresh } = usePiModels();
   const { server, retry } = useModelPickerServer();
@@ -170,12 +176,12 @@ export function ScheduleModelSetting({
   const intro = fallback
     ? t.fallbackIntro(scheduleModelName(schedule.model, models))
     : t.modelOnlyHere;
-  const choose = (pair: string) => {
+  const choose = (pair: string, thinking?: string) => {
     if (working || savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
     setSaveError(undefined);
-    void onSave(pair)
+    void onSave(pair, thinking)
       .then((outcome) => {
         savingRef.current = false;
         setSaving(false);
@@ -214,47 +220,111 @@ export function ScheduleModelSetting({
               {pairOf(picked)} — {problem(picked)}
             </p>
           )}
-          <ModelListPicker
-            models={models}
-            routes={routes}
-            ready={ready}
-            selected={picked}
-            busy={working}
-            onSelect={setDraft}
-            onActivate={(pick) => choose(pairOf(pick))}
-            unavailable={(m) => {
-              const provider = routeOf(m.provider);
-              if (chatOnly(provider)) return t.chatOnly;
-              const pair = `${provider}/${m.id}`;
-              return blockedPair && pair === blockedPair
-                ? fallback
-                  ? t.ownModelConflict
-                  : t.fallbackConflict
-                : undefined;
-            }}
-            auto={
-              fallback
-                ? {
-                    label: t.noFallback,
-                    detail: "",
-                    selected: !picked,
-                    onSelect: () => setDraft(null),
-                    onActivate: () => choose(""),
-                  }
-                : {
-                    label: defaultLabel,
-                    detail:
-                      inheritedReason ||
-                      (inheritedConflict ? t.fallbackConflict : ""),
-                    selected: !picked,
-                    disabled: !!inheritedReason || inheritedConflict,
-                    onSelect: () => setDraft(null),
-                    onActivate: () => choose(""),
-                  }
-            }
-            showLinks={false}
-            nested
-          />
+          {quickEnabled ? (
+            <QuickModelPanel
+              quick={quick}
+              value={
+                picked
+                  ? {
+                      provider: picked.provider,
+                      model: picked.model,
+                      thinking: fallback
+                        ? schedule.fallback_thinking
+                        : schedule.thinking,
+                    }
+                  : undefined
+              }
+              onPick={(pick) => choose(pairOf(pick), pick.thinking)}
+              unavailable={(provider, model) => {
+                if (chatOnly(provider)) return t.chatOnly;
+                const pair = `${provider}/${model}`;
+                if (blockedPair && pair === blockedPair)
+                  return fallback ? t.ownModelConflict : t.fallbackConflict;
+                const pick = { provider, model };
+                return eligible(pick) ? undefined : t.defaultUnavailable;
+              }}
+              auto={
+                fallback ? (
+                  <button
+                    type="button"
+                    className="qm-row"
+                    data-testid="schedule-fallback-none"
+                    aria-pressed={!picked}
+                    onClick={() => choose("")}
+                  >
+                    <span className="qm-name">
+                      <span>{t.noFallback}</span>
+                    </span>
+                    {!picked ? <Icon name="check" /> : null}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="qm-row"
+                    data-testid="schedule-model-default"
+                    aria-pressed={!picked}
+                    disabled={!!inheritedReason || inheritedConflict}
+                    onClick={() => choose("")}
+                  >
+                    <span className="qm-name">
+                      <span>{defaultLabel}</span>
+                      {inheritedReason ||
+                      (inheritedConflict ? t.fallbackConflict : "") ? (
+                        <span className="qm-sub">
+                          {inheritedReason ||
+                            (inheritedConflict ? t.fallbackConflict : "")}
+                        </span>
+                      ) : null}
+                    </span>
+                    {!picked ? <Icon name="check" /> : null}
+                  </button>
+                )
+              }
+              showEnd={false}
+            />
+          ) : (
+            <ModelListPicker
+              models={models}
+              routes={routes}
+              ready={ready}
+              selected={picked}
+              busy={working}
+              onSelect={setDraft}
+              onActivate={(pick) => choose(pairOf(pick))}
+              unavailable={(m) => {
+                const provider = routeOf(m.provider);
+                if (chatOnly(provider)) return t.chatOnly;
+                const pair = `${provider}/${m.id}`;
+                return blockedPair && pair === blockedPair
+                  ? fallback
+                    ? t.ownModelConflict
+                    : t.fallbackConflict
+                  : undefined;
+              }}
+              auto={
+                fallback
+                  ? {
+                      label: t.noFallback,
+                      detail: "",
+                      selected: !picked,
+                      onSelect: () => setDraft(null),
+                      onActivate: () => choose(""),
+                    }
+                  : {
+                      label: defaultLabel,
+                      detail:
+                        inheritedReason ||
+                        (inheritedConflict ? t.fallbackConflict : ""),
+                      selected: !picked,
+                      disabled: !!inheritedReason || inheritedConflict,
+                      onSelect: () => setDraft(null),
+                      onActivate: () => choose(""),
+                    }
+              }
+              showLinks={false}
+              nested
+            />
+          )}
         </div>
       ) : server === null ? (
         <ModelPickerSettingsError retry={retry} />

@@ -32,6 +32,7 @@ import { OwnMachines } from "../app/OwnMachines";
 import { ServerBrowserSettingsNotice } from "../app/ServerBrowser";
 import { SoundSummary } from "../app/SoundStatus";
 import { modelsText } from "../text/models";
+import { quickModelChoiceText } from "../text/quickModelChoice";
 import { serverSettingsText } from "../text/serverSettings";
 import { subscriptionUsageText } from "../text/subscriptionUsage";
 import { SubscriptionUsage, useUsageMenu } from "./SubscriptionUsage";
@@ -62,6 +63,7 @@ import { PasskeySettings } from "../app/PasskeySettings";
 import { PersonalStorage } from "../app/PersonalStorage";
 import { usePiModels } from "../app/PiModels";
 import type { AccountProfile } from "../app/pi";
+import { useQuickModelList } from "../app/quickModelList";
 import { RecapSettingsSection } from "../app/RecapSettings";
 import { RiskyFeatures } from "../app/RiskyFeatures";
 import { ServerAdministration } from "../app/ServerAdministration";
@@ -84,7 +86,7 @@ import {
 } from "../app/settingsIndex";
 import { settingsHref } from "../app/settingsRoute";
 import type { Workspace } from "../app/snapshot";
-import { textNow, useLanguage, useText } from "../i18n";
+import { liveText, textNow, useLanguage, useText } from "../i18n";
 import { accountText } from "../text/account";
 import { attentionSoundText } from "../text/attentionSound";
 import { getThemeChoice, setThemeChoice, type ThemeChoice } from "../theme";
@@ -101,6 +103,7 @@ import { MessagingSettings } from "./MessagingSettings";
 import { MicrosoftProtected } from "./MicrosoftProtected";
 import { Menu } from "./Overlays";
 import { Button } from "./Primitives";
+import { QuickModelsPage } from "./QuickModelPicker";
 import {
   SettingsSearchField,
   SettingsSearchResults,
@@ -108,6 +111,8 @@ import {
 } from "./SettingsSearch";
 import { StatusBell } from "./StatusBell";
 import { useAccountSheet } from "./useAccountSheet";
+
+const quickText = liveText(quickModelChoiceText);
 
 // Gitea and GitLab are code hosts: Koodipalvelut shows them beside GitHub.
 const codeHosts: ProviderId[] = ["gitea", "gitlab"];
@@ -606,6 +611,8 @@ export function AccountSettings({
   const usageDisabled =
     preferences.loaded && !usagePreferenceReadFailed && !usageShown;
   const rulesEnabled = useExperimentalFeature("site-rules");
+  const quickEnabled = useExperimentalFeature("quick-model-choice");
+  const quick = useQuickModelList();
   const microsoftProtectedEnabled = useExperimentalFeature(
     "microsoft-protected",
   );
@@ -1150,9 +1157,41 @@ export function AccountSettings({
           <RiskyFeatures identity={editorIdentity} csrf={csrf} />
         )}
         {section === "omatkoneet" && <OwnMachines csrf={csrf} />}
+        {section === "tekoaly" && quickEnabled && row === "models" ? (
+          <QuickModelsPage
+            quick={quick}
+            onDone={() => {
+              const fromView =
+                new URLSearchParams(window.location.search).get("from") ===
+                "view";
+              if (fromView) onClose();
+              else go("tekoaly");
+            }}
+          />
+        ) : null}
         {section === "tekoaly" && (
           <div className="s-stack">
             <p className="s-intro">{t.aiIntro}</p>
+            {quickEnabled ? (
+              <Surface pad="none" divided className="s-card">
+                <div className="s-row" data-settings-row="models" tabIndex={-1}>
+                  <div className="s-lbl">
+                    <strong>{quickText.title}</strong>
+                    <span className="s-desc">{quickText.listRowDesc}</span>
+                  </div>
+                  <div className="s-val">
+                    <ControlButton
+                      size="row"
+                      variant="secondary"
+                      data-testid="quick-models-open"
+                      onPress={() => go("tekoaly", "models")}
+                    >
+                      {quickText.edit}
+                    </ControlButton>
+                  </div>
+                </div>
+              </Surface>
+            ) : null}
             <Surface pad="none" divided className="s-card">
               <DefaultModelRow
                 provider={piModels?.default_provider}
