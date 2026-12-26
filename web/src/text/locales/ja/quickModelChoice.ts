@@ -73,6 +73,6 @@ export default locale("ja", quickModelChoiceText, {
   saving: "保存しています…",
   clear: "自分の既定を使う",
   empty: "リストにはまだモデルがありません。",
-  unrepresented: "Pi のリストには、ここに表示されないパターンもあります。",
+  unrepresented: "Piのリストには、ここに表示されないパターンもあります。",
   personal: "自分の既定",
 });
