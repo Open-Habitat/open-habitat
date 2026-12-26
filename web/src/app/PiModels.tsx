@@ -13,6 +13,7 @@ import type { ModelChoice, PiProvider } from "../components/ModelPicker";
 import type { RegisteredModelRoute } from "../components/modelRoutes";
 import { liveText } from "../i18n";
 import { modelsText } from "../text/models";
+import { useExperimentalFeature } from "./accountPreferences";
 import { LazyAjv } from "./lazyAjv";
 import {
   type AIRuleRefusal,
@@ -21,6 +22,7 @@ import {
   slowConfirmationMs,
   writeOutcome,
 } from "./mutations";
+import { QuickModelListProvider } from "./quickModelList";
 import { firstReadRetryMs, maxReadRetryMs } from "./readRetry";
 
 const txt = liveText(modelsText);
@@ -160,6 +162,7 @@ export function PiModelsProvider({
   children: ReactNode;
   enabled: boolean;
 }) {
+  const quickModels = useExperimentalFeature("quick-model-choice");
   const [data, setData] = useState<Models>();
   const [error, setError] = useState(false);
   const active = useRef(true);
@@ -390,7 +393,9 @@ export function PiModelsProvider({
         defaultRefusal: refusal,
       }}
     >
-      {children}
+      <QuickModelListProvider enabled={enabled && quickModels} models={shown}>
+        {children}
+      </QuickModelListProvider>
     </Context.Provider>
   );
 }

@@ -1,0 +1,290 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { type ReactNode, useState } from "react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { ModelList } from "../app/modelList";
+import type { Models } from "../app/PiModels";
+import {
+  QuickModelListProvider,
+  useQuickModelList,
+} from "../app/quickModelList";
+import {
+  type QuickChoice,
+  QuickModelPicker,
+  QuickModelsPage,
+} from "./QuickModelPicker";
+
+const json = (body: unknown) =>
+  new Response(JSON.stringify(body), {
+    headers: { "Content-Type": "application/json" },
+  });
+
+const server = {
+  schema_version: 1,
+  region: "global",
+  world: "both",
+  routes: [
+    {
+      provider: "openai-codex",
+      service: "chatgpt",
+      payment: "subscription",
+      region: "world",
+      us_service: true,
+    },
+  ],
+};
+
+const catalog: Models = {
+  schema_version: 1,
+  default_provider: "openai-codex",
+  default_model: "gpt-6-sol",
+  default_thinking: "medium",
+  models: [
+    {
+      provider: "openai-codex",
+      id: "gpt-6-sol",
+      name: "GPT-6 Sol",
+      thinking_levels: ["off", "medium", "high"],
+    },
+    {
+      provider: "openai-codex",
+      id: "gpt-6-luna",
+      name: "GPT-6 Luna",
+      thinking_levels: ["off", "medium"],
+    },
+    {
+      provider: "openai-codex",
+      id: "gpt-6-terra",
+      name: "GPT-6 Terra",
+      thinking_levels: ["off", "medium", "high"],
+    },
+  ],
+};
+
+const entry = (
+  model: string,
+  thinking: "off" | "medium" | "high" = "medium",
+  update?: ModelList["entries"][number]["update"],
+) => ({
+  provider: "openai-codex",
+  model,
+  thinking,
+  used_by: { schedules: [], workspaces: [] },
+  ...(update ? { update } : {}),
+});
+
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+function setup(start: ModelList) {
+  let list: ModelList = structuredClone(start);
+  const puts: {
+    entries: { provider: string; model: string; thinking: string }[];
+  }[] = [];
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith("/api/v1/server/ai-settings")) return json(server);
+    if (url.endsWith("/api/v1/pi/model-list")) {
+      if (init?.method === "PUT") {
+        const body = JSON.parse(String(init.body)) as (typeof puts)[number];
+        puts.push(body);
+        const previous = new Map(
+          list.entries.map((e) => [`${e.provider}/${e.model}`, e]),
+        );
+        list = {
+          ...list,
+          chosen: true,
+          entries: body.entries.map((e) => ({
+            ...e,
+            used_by: previous.get(`${e.provider}/${e.model}`)?.used_by ?? {
+              schedules: [],
+              workspaces: [],
+            },
+          })) as ModelList["entries"],
+        };
+        return json(list);
+      }
+      return json(list);
+    }
+    throw Error(`unexpected fetch ${url}`);
+  });
+  vi.stubGlobal("fetch", fetch);
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QuickModelListProvider enabled csrf="csrf" models={catalog}>
+      {children}
+    </QuickModelListProvider>
+  );
+  return { render: (ui: ReactNode) => render(ui, { wrapper }), puts };
+}
+
+function PickerHarness({ onPick }: { onPick: (c: QuickChoice) => void }) {
+  const quick = useQuickModelList();
+  const [value, setValue] = useState<QuickChoice>({
+    provider: "openai-codex",
+    model: "gpt-6-sol",
+    thinking: "medium",
+  });
+  return (
+    <QuickModelPicker
+      quick={quick}
+      value={value}
+      onPick={(choice) => {
+        setValue(choice);
+        onPick(choice);
+      }}
+      onEdit={() => {}}
+    />
+  );
+}
+
+it("picks a listed model and its own level without scrolling", async () => {
+  const h = setup({
+    schema_version: 1,
+    chosen: true,
+    entries: [entry("gpt-6-sol", "high"), entry("gpt-6-luna", "medium")],
+    kept_old: [],
+  });
+  const onPick = vi.fn();
+  h.render(<PickerHarness onPick={onPick} />);
+  fireEvent.click(await screen.findByTestId("composer-model-picker"));
+  const panel = await screen.findByTestId("quick-model-panel");
+  // The chosen model has its own level control right in the panel.
+  fireEvent.click(within(panel).getByTestId("segment-high"));
+  await waitFor(() =>
+    expect(onPick).toHaveBeenCalledWith({
+      provider: "openai-codex",
+      model: "gpt-6-sol",
+      thinking: "high",
+    }),
+  );
+  // The panel closed on choosing.
+  expect(screen.queryByTestId("quick-model-panel")).toBeNull();
+
+  fireEvent.click(screen.getByTestId("composer-model-picker"));
+  const again = await screen.findByTestId("quick-model-panel");
+  expect(
+    within(again).getByTestId("quick-pick-openai-codex-gpt-6-luna"),
+  ).toBeTruthy();
+  fireEvent.click(
+    within(again).getByTestId("quick-pick-openai-codex-gpt-6-luna"),
+  );
+  await waitFor(() =>
+    expect(onPick).toHaveBeenLastCalledWith({
+      provider: "openai-codex",
+      model: "gpt-6-luna",
+      thinking: "medium",
+    }),
+  );
+});
+
+it("edits the own list on the Models page: level, add, reorder, remove and undo", async () => {
+  const h = setup({
+    schema_version: 1,
+    chosen: true,
+    entries: [entry("gpt-6-sol", "medium"), entry("gpt-6-luna", "medium")],
+    kept_old: [],
+  });
+  function PageHarness() {
+    const quick = useQuickModelList();
+    return <QuickModelsPage quick={quick} onDone={() => {}} />;
+  }
+  h.render(<PageHarness />);
+  await waitFor(() =>
+    expect(
+      screen.getByTestId("quick-open-openai-codex-gpt-6-sol"),
+    ).toBeTruthy(),
+  );
+  // Open the row and choose another level for its default.
+  fireEvent.click(screen.getByTestId("quick-open-openai-codex-gpt-6-sol"));
+  const level = await screen.findByTestId("quick-level-openai-codex-gpt-6-sol");
+  fireEvent.click(within(level).getByTestId("segment-high"));
+  await waitFor(() => expect(h.puts.at(-1)?.entries[0].thinking).toBe("high"));
+
+  // Add Terra from the all-models list.
+  fireEvent.click(screen.getByTestId("quick-add-openai-codex-gpt-6-terra"));
+  await waitFor(() =>
+    expect(
+      screen.getByTestId("quick-open-openai-codex-gpt-6-terra"),
+    ).toBeTruthy(),
+  );
+
+  // Reorder with the handle and its arrows.
+  fireEvent.click(screen.getByTestId("quick-handle-openai-codex-gpt-6-sol"));
+  fireEvent.click(screen.getByTestId("quick-down-openai-codex-gpt-6-sol"));
+  await waitFor(() =>
+    expect(h.puts.at(-1)?.entries.map((e) => e.model)).toEqual([
+      "gpt-6-luna",
+      "gpt-6-sol",
+      "gpt-6-terra",
+    ]),
+  );
+
+  // Remove Luna and undo.
+  fireEvent.click(screen.getByTestId("quick-drop-openai-codex-gpt-6-luna"));
+  await waitFor(() =>
+    expect(
+      screen.queryByTestId("quick-open-openai-codex-gpt-6-luna"),
+    ).toBeNull(),
+  );
+  const said = screen.getByTestId("quick-said");
+  expect(said.textContent).toContain("GPT-6 Luna");
+  fireEvent.click(screen.getByTestId("quick-undo"));
+  await waitFor(() =>
+    expect(
+      screen.getByTestId("quick-open-openai-codex-gpt-6-luna"),
+    ).toBeTruthy(),
+  );
+});
+
+it("offers a new version in the picker in one row, and undoes the swap", async () => {
+  const h = setup({
+    schema_version: 1,
+    chosen: true,
+    entries: [
+      entry("gpt-6-sol", "high", {
+        provider: "openai-codex",
+        model: "gpt-6-terra",
+        name: "GPT-6 Terra",
+      }),
+    ],
+    kept_old: [],
+  });
+  const onPick = vi.fn();
+  h.render(<PickerHarness onPick={onPick} />);
+  fireEvent.click(await screen.findByTestId("composer-model-picker"));
+  const panel = await screen.findByTestId("quick-model-panel");
+  fireEvent.click(
+    await within(panel).findByTestId("quick-news-swap-openai-codex-gpt-6-sol"),
+  );
+  await waitFor(() =>
+    expect(h.puts.at(-1)?.entries).toEqual([
+      { provider: "openai-codex", model: "gpt-6-terra", thinking: "high" },
+    ]),
+  );
+  const undo = await within(panel).findByTestId("quick-undo");
+  fireEvent.click(undo);
+  await waitFor(() =>
+    expect(h.puts.at(-1)?.entries).toEqual([
+      { provider: "openai-codex", model: "gpt-6-sol", thinking: "high" },
+    ]),
+  );
+});

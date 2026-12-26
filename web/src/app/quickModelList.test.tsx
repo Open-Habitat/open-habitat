@@ -1,0 +1,270 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, expect, it, vi } from "vitest";
+import type { ModelList } from "./modelList";
+import type { Models } from "./PiModels";
+import { QuickModelListProvider, useQuickModelList } from "./quickModelList";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const json = (body: unknown) =>
+  new Response(JSON.stringify(body), {
+    headers: { "Content-Type": "application/json" },
+  });
+
+const server = {
+  schema_version: 1,
+  region: "global",
+  world: "both",
+  routes: [
+    {
+      provider: "openai-codex",
+      service: "chatgpt",
+      payment: "subscription",
+      region: "world",
+      us_service: true,
+    },
+  ],
+};
+
+const catalog: Models = {
+  schema_version: 1,
+  default_provider: "openai-codex",
+  default_model: "gpt-6-sol",
+  default_thinking: "medium",
+  models: [
+    {
+      provider: "openai-codex",
+      id: "gpt-6-sol",
+      name: "GPT-6 Sol",
+      thinking_levels: ["off", "medium", "high"],
+    },
+    {
+      provider: "openai-codex",
+      id: "gpt-6-luna",
+      name: "GPT-6 Luna",
+      thinking_levels: ["off", "medium"],
+    },
+    {
+      provider: "openai-codex",
+      id: "gpt-6-terra",
+      name: "GPT-6 Terra",
+      thinking_levels: ["off", "medium", "high"],
+    },
+  ],
+};
+
+const entry = (
+  model: string,
+  thinking: "off" | "medium" | "high" = "medium",
+  update?: ModelList["entries"][number]["update"],
+) => ({
+  provider: "openai-codex",
+  model,
+  thinking,
+  used_by: { schedules: [], workspaces: [] },
+  ...(update ? { update } : {}),
+});
+
+const initial: ModelList = {
+  schema_version: 1,
+  chosen: true,
+  entries: [entry("gpt-6-sol", "high")],
+  kept_old: [],
+};
+
+function setup(start: ModelList = initial) {
+  let list: ModelList = structuredClone(start);
+  const puts: unknown[] = [];
+  const posts: unknown[] = [];
+  const getOrder: string[] = [];
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith("/api/v1/server/ai-settings")) return json(server);
+    if (url.endsWith("/api/v1/pi/model-list")) {
+      if (init?.method === "POST") {
+        const body = JSON.parse(String(init.body)) as {
+          action: string;
+          provider: string;
+          model: string;
+        };
+        posts.push(body);
+        getOrder.push("POST");
+        if (body.action === "keep_old") {
+          list = {
+            ...list,
+            kept_old: [`${body.provider}/${body.model}`],
+            entries: list.entries.map((e) =>
+              e.provider === body.provider && e.model === body.model
+                ? { ...e, update: undefined }
+                : e,
+            ),
+          };
+        } else {
+          list = { ...list, kept_old: [] };
+        }
+        return json(list);
+      }
+      if (init?.method === "PUT") {
+        const body = JSON.parse(String(init.body)) as {
+          entries: { provider: string; model: string }[];
+        };
+        puts.push(body);
+        getOrder.push("PUT");
+        const previous = new Map(
+          list.entries.map((e) => [`${e.provider}/${e.model}`, e]),
+        );
+        list = {
+          ...list,
+          chosen: true,
+          entries: body.entries.map((e) => ({
+            ...e,
+            thinking: (
+              e as { thinking: ModelList["entries"][number]["thinking"] }
+            ).thinking,
+            used_by: previous.get(`${e.provider}/${e.model}`)?.used_by ?? {
+              schedules: [],
+              workspaces: [],
+            },
+          })),
+        };
+        return json(list);
+      }
+      getOrder.push("GET");
+      return json(list);
+    }
+    if (url.endsWith("/api/v1/pi/claude-login")) return json({});
+    throw Error(`unexpected fetch ${url}`);
+  });
+  vi.stubGlobal("fetch", fetch);
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QuickModelListProvider enabled csrf="csrf" models={catalog}>
+      {children}
+    </QuickModelListProvider>
+  );
+  return {
+    render: () => renderHook(() => useQuickModelList(), { wrapper }),
+    puts,
+    posts,
+    getOrder,
+    current: () => list,
+    setList: (next: ModelList) => {
+      list = structuredClone(next);
+    },
+  };
+}
+
+it("reads the list again before every edit and writes the whole fresh copy", async () => {
+  const h = setup();
+  const { result } = h.render();
+  await waitFor(() => expect(result.current.list).toBeDefined());
+  expect(result.current.list?.entries).toHaveLength(1);
+
+  // Another computer added Luna after this tab last read the list.
+  h.setList({
+    ...initial,
+    entries: [entry("gpt-6-sol", "high"), entry("gpt-6-luna", "medium")],
+  });
+  await act(async () => {
+    await result.current.add("openai-codex", "gpt-6-terra", "high");
+  });
+  expect(h.puts).toHaveLength(1);
+  expect(
+    (h.puts[0] as { entries: { model: string; thinking: string }[] }).entries,
+  ).toEqual([
+    { provider: "openai-codex", model: "gpt-6-sol", thinking: "high" },
+    { provider: "openai-codex", model: "gpt-6-luna", thinking: "medium" },
+    { provider: "openai-codex", model: "gpt-6-terra", thinking: "high" },
+  ]);
+  const lastGet = h.getOrder.lastIndexOf("GET");
+  expect(lastGet).toBeGreaterThanOrEqual(0);
+  expect(h.getOrder.indexOf("PUT")).toBeGreaterThan(lastGet);
+});
+
+it("swaps a new version in place keeping its level and place, and undo restores it", async () => {
+  const h = setup({
+    ...initial,
+    entries: [
+      entry("gpt-6-sol", "high", {
+        provider: "openai-codex",
+        model: "gpt-6-terra",
+        name: "GPT-6 Terra",
+      }),
+      entry("gpt-6-luna", "medium"),
+    ],
+  });
+  const { result } = h.render();
+  await waitFor(() => expect(result.current.list).toBeDefined());
+  await act(async () => {
+    await result.current.swap("openai-codex", "gpt-6-sol", {
+      provider: "openai-codex",
+      model: "gpt-6-terra",
+      name: "GPT-6 Terra",
+    });
+  });
+  expect(
+    (h.puts[0] as { entries: { model: string; thinking: string }[] }).entries,
+  ).toEqual([
+    { provider: "openai-codex", model: "gpt-6-terra", thinking: "high" },
+    { provider: "openai-codex", model: "gpt-6-luna", thinking: "medium" },
+  ]);
+  await act(async () => {
+    await result.current.notice?.undo?.();
+  });
+  expect(
+    (h.puts[1] as { entries: { model: string; thinking: string }[] }).entries,
+  ).toEqual([
+    { provider: "openai-codex", model: "gpt-6-sol", thinking: "high" },
+    { provider: "openai-codex", model: "gpt-6-luna", thinking: "medium" },
+  ]);
+});
+
+it("keeps an old version in the account preferences and undoes by forgetting it", async () => {
+  const h = setup({
+    ...initial,
+    entries: [
+      entry("gpt-6-sol", "high", {
+        provider: "openai-codex",
+        model: "gpt-6-terra",
+        name: "GPT-6 Terra",
+      }),
+    ],
+  });
+  const { result } = h.render();
+  await waitFor(() => expect(result.current.list).toBeDefined());
+  await act(async () => {
+    await result.current.keepOld("openai-codex", "gpt-6-sol");
+  });
+  expect(h.posts).toEqual([
+    {
+      action: "keep_old",
+      provider: "openai-codex",
+      model: "gpt-6-sol",
+    },
+  ]);
+  expect(result.current.list?.entries[0].update).toBeUndefined();
+  await act(async () => {
+    await result.current.notice?.undo?.();
+  });
+  expect(h.posts[1]).toEqual({
+    action: "forget_old",
+    provider: "openai-codex",
+    model: "gpt-6-sol",
+  });
+});
+
+it("refuses to remove the last model without writing", async () => {
+  const h = setup();
+  const { result } = h.render();
+  await waitFor(() => expect(result.current.list).toBeDefined());
+  let removed = true;
+  await act(async () => {
+    removed = await result.current.remove("openai-codex", "gpt-6-sol");
+  });
+  expect(removed).toBe(false);
+  expect(h.puts).toHaveLength(0);
+  expect(result.current.notice?.text).toBeTruthy();
+});

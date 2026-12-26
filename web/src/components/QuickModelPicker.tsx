@@ -1,0 +1,1242 @@
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import type { ModelListEntry, ModelListUpdate } from "../app/modelList";
+import {
+  quickEntryName,
+  quickFacts,
+  quickGoodFor,
+  quickModelNearest,
+  quickThinkingName,
+  type useQuickModelList,
+} from "../app/quickModelList";
+import { liveText } from "../i18n";
+import { modelListPickerText } from "../text/modelListPicker";
+import { quickModelChoiceText } from "../text/quickModelChoice";
+import { routePresentation } from "./aiRoutePresentation";
+import { ChatOnlyMark } from "./ChatOnlyMark";
+import {
+  ControlButton,
+  controlClassName,
+  IconButton,
+  Segmented,
+} from "./ControlElements";
+import { Icon } from "./Icon";
+import { ModelChip } from "./ModelChip";
+import { ModelGlyph } from "./ModelGlyph";
+import type { ModelChoice } from "./ModelPicker";
+import { legacyRoute, type ModelRoute } from "./modelRoutes";
+import { Surface } from "./Surface";
+import "./QuickModelPicker.css";
+
+const txt = liveText(quickModelChoiceText);
+const routeWords = liveText(modelListPickerText);
+
+export type QuickModelSource = ReturnType<typeof useQuickModelList>;
+export type QuickChoice = {
+  provider: string;
+  model: string;
+  thinking?: string;
+};
+
+const pairOf = (provider: string, model: string) => `${provider}/${model}`;
+
+function routeName(route: ModelRoute, short = false) {
+  const legacy = legacyRoute(route.provider);
+  if (legacy && (!route.registered || route.group === "subscription"))
+    return (short ? routeWords.short : routeWords.short)[legacy.provider];
+  return route.registered
+    ? routePresentation(route.registered)[0]
+    : route.provider;
+}
+
+const Hidden = ({ children }: { children: ReactNode }) => (
+  <span className="ah-visually-hidden">{children}</span>
+);
+
+function Bars({ kind, n, word }: { kind: string; n?: number; word: string }) {
+  return (
+    <span className="qm-fact">
+      <Hidden>{`, ${kind} ${word}`}</Hidden>
+      {n ? (
+        <span className="qm-bars" aria-hidden="true">
+          {[1, 2, 3, 4].map((i) => (
+            <i key={i} data-on={i <= n || undefined} />
+          ))}
+        </span>
+      ) : (
+        <span aria-hidden="true">–</span>
+      )}
+    </span>
+  );
+}
+
+function Facts({
+  provider,
+  model,
+  quick,
+}: {
+  provider: string;
+  model: string;
+  quick: QuickModelSource;
+}) {
+  const payment = quick.metered(provider);
+  const facts = quickFacts(model, payment, quick.models);
+  return (
+    <span className="qm-facts" data-testid={`quick-facts-${provider}-${model}`}>
+      {facts.map((f) => (
+        <Bars key={f.kind} {...f} />
+      ))}
+    </span>
+  );
+}
+
+function QuickLevel({
+  quick,
+  provider,
+  model,
+  level,
+  note,
+  onChange,
+}: {
+  quick: QuickModelSource;
+  provider: string;
+  model: string;
+  level: string;
+  note?: string;
+  onChange: (level: string) => void;
+}) {
+  const entry = quick.entry(provider, model);
+  const levels = quick.levelsOf(provider, model, entry);
+  if (levels.length < 2) return null;
+  const about = txt.levels[level as keyof typeof txt.levels];
+  return (
+    <div
+      className="qm-level"
+      data-testid={`quick-level-${provider}-${model}`}
+      data-level={pairOf(provider, model)}
+    >
+      <h3>{txt.level}</h3>
+      <Segmented
+        label={`${txt.level}, ${quickEntryName(provider, model, quick.models)}`}
+        size="inline"
+        value={level}
+        onChange={onChange}
+        options={levels.map((id) => ({
+          id,
+          label: quickThinkingName(id),
+          title: txt.levels[id as keyof typeof txt.levels],
+        }))}
+      />
+      <p aria-live="polite">
+        {about}
+        {note ? <b>{` ${note}`}</b> : null}
+      </p>
+    </div>
+  );
+}
+
+function News({
+  quick,
+  entry,
+  onSwap,
+}: {
+  quick: QuickModelSource;
+  entry: ModelListEntry;
+  onSwap: (update: ModelListUpdate) => void;
+}) {
+  const update = entry.update;
+  if (!update) return null;
+  const name = quickEntryName(
+    entry.provider,
+    entry.model,
+    quick.models,
+    update,
+    true,
+  );
+  return (
+    <div
+      className="qm-news"
+      data-testid={`quick-news-${entry.provider}-${entry.model}`}
+    >
+      <span>{txt.fresh(name)}</span>
+      <ControlButton
+        size="inline"
+        variant="primary"
+        data-testid={`quick-news-swap-${entry.provider}-${entry.model}`}
+        isDisabled={quick.busy}
+        onPress={() => onSwap(update)}
+      >
+        {txt.swap}
+      </ControlButton>
+      <ControlButton
+        size="inline"
+        variant="quiet"
+        data-testid={`quick-news-keep-${entry.provider}-${entry.model}`}
+        isDisabled={quick.busy}
+        onPress={() => void quick.keepOld(entry.provider, entry.model)}
+      >
+        {txt.keepOld}
+      </ControlButton>
+    </div>
+  );
+}
+
+function Said({ quick }: { quick: QuickModelSource }) {
+  const notice = quick.notice;
+  return (
+    <p className="qm-said" role="status" data-testid="quick-said">
+      {notice ? (
+        <>
+          <span>{notice.text}</span>
+          {notice.undo ? (
+            <ControlButton
+              size="inline"
+              data-testid="quick-undo"
+              isDisabled={quick.busy}
+              onPress={() => void notice.undo?.()}
+            >
+              {txt.undo}
+            </ControlButton>
+          ) : null}
+        </>
+      ) : null}
+    </p>
+  );
+}
+
+function RowLabel({
+  quick,
+  provider,
+  model,
+  level,
+  lead,
+  update,
+}: {
+  quick: QuickModelSource;
+  provider: string;
+  model: string;
+  level?: string;
+  lead?: string;
+  update?: ModelListUpdate;
+}) {
+  const reason = quick.unavailable(provider, model);
+  const entry = quick.entry(provider, model);
+  const levels = quick.levelsOf(provider, model, entry);
+  const shownLevel = levels.length > 1 && level && !reason;
+  const payment = quick.metered(provider);
+  const sub = [
+    reason ?? lead,
+    shownLevel ? quickThinkingName(level) : undefined,
+    !reason && payment ? txt.perUse : undefined,
+  ].filter(Boolean);
+  return (
+    <>
+      <ModelGlyph
+        model={pairOf(provider, model)}
+        models={quick.models}
+        thinking={level}
+        size={20}
+      />
+      <span className="qm-name">
+        <span>{quickEntryName(provider, model, quick.models, update)}</span>
+        {sub.length ? <span className="qm-sub">{sub.join(" · ")}</span> : null}
+        {reason ? <Hidden>{`, ${reason}`}</Hidden> : null}
+      </span>
+      {quick.chatOnly(provider) ? <ChatOnlyMark /> : null}
+    </>
+  );
+}
+
+/** The panel over the message field and the inline panel of the workspace
+ * and schedule choices. One row is a model; a press takes it. */
+export function QuickModelPanel({
+  quick,
+  value,
+  onPick,
+  onEdit,
+  onClose,
+  unavailable,
+  auto,
+  className,
+  initialFace = "short",
+  showEnd = true,
+}: {
+  quick: QuickModelSource;
+  value?: QuickChoice;
+  onPick: (choice: QuickChoice) => void;
+  onEdit?: () => void;
+  onClose?: () => void;
+  unavailable?: (provider: string, model: string) => string | undefined;
+  auto?: ReactNode;
+  className?: string;
+  initialFace?: "short" | "all";
+  showEnd?: boolean;
+}) {
+  const [face, setFace] = useState<"short" | "all">(initialFace);
+  const [older, setOlder] = useState<string[]>([]);
+  const panel = useRef<HTMLDivElement>(null);
+  const was = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    const before = was.current;
+    was.current = face;
+    const el = panel.current?.querySelector<HTMLElement>(
+      face === "all"
+        ? '[data-testid="quick-back"]'
+        : before === "all"
+          ? '[data-testid="quick-all"]'
+          : "[data-current]",
+    );
+    el?.focus({ preventScroll: true });
+  }, [face]);
+  const take = (choice: QuickChoice) => {
+    onPick(choice);
+    onClose?.();
+  };
+  const blocked = (provider: string, model: string) =>
+    unavailable?.(provider, model) ?? quick.unavailable(provider, model);
+  const levelsFor = (provider: string, model: string, entry?: ModelListEntry) =>
+    quick.levelsOf(provider, model, entry);
+  const valueEntry = value && quick.entry(value.provider, value.model);
+  const valueLevels = value
+    ? levelsFor(value.provider, value.model, valueEntry)
+    : [];
+  const valueOther =
+    !!valueEntry &&
+    !!value &&
+    value.thinking !== undefined &&
+    value.thinking !== valueEntry.thinking;
+  const newsEntries = quick.list?.entries.filter((entry) => entry.update) ?? [];
+
+  if (!quick.list && quick.loading)
+    return (
+      <div className={`qm-panel ${className ?? ""}`} ref={panel}>
+        <p className="qm-note">{txt.loading}</p>
+      </div>
+    );
+  if (!quick.list && quick.error)
+    return (
+      <div className={`qm-panel ${className ?? ""}`} ref={panel}>
+        <p className="qm-note" role="alert">
+          {quick.error}
+        </p>
+        <ControlButton size="row" onPress={quick.refresh}>
+          {txt.undo}
+        </ControlButton>
+      </div>
+    );
+  const entries = quick.list?.entries ?? [];
+  const outside =
+    !!value &&
+    !entries.some(
+      (e) => e.provider === value.provider && e.model === value.model,
+    );
+  const row = (entry: ModelListEntry, lead?: string) => {
+    const key = pairOf(entry.provider, entry.model);
+    const now =
+      value?.provider === entry.provider && value?.model === entry.model;
+    const reason = blocked(entry.provider, entry.model);
+    return (
+      <button
+        key={key}
+        type="button"
+        className="qm-row"
+        data-testid={`quick-pick-${entry.provider}-${entry.model}`}
+        data-current={now || undefined}
+        aria-pressed={now}
+        disabled={!!reason}
+        onClick={() =>
+          take({
+            provider: entry.provider,
+            model: entry.model,
+            thinking: entry.thinking,
+          })
+        }
+      >
+        <RowLabel
+          quick={quick}
+          provider={entry.provider}
+          model={entry.model}
+          level={now && value?.thinking ? value.thinking : entry.thinking}
+          lead={lead}
+          update={entry.update}
+        />
+        {now ? <Icon name="check" /> : null}
+      </button>
+    );
+  };
+
+  const short = (
+    <>
+      <div className="qm-scroll" data-scroll="">
+        {auto}
+        {quick.list?.chosen === false && entries.length === 0 ? (
+          <p className="qm-note">{txt.empty}</p>
+        ) : null}
+        {outside && value ? (
+          <>
+            <button
+              type="button"
+              className="qm-row"
+              data-testid={`quick-pick-${value.provider}-${value.model}`}
+              data-current
+              disabled={!!blocked(value.provider, value.model)}
+              onClick={() =>
+                take({
+                  provider: value.provider,
+                  model: value.model,
+                  thinking: value.thinking ?? "off",
+                })
+              }
+            >
+              <RowLabel
+                quick={quick}
+                provider={value.provider}
+                model={value.model}
+                level={value.thinking}
+                lead={txt.outside}
+              />
+              <Icon name="check" />
+            </button>
+            <hr />
+          </>
+        ) : null}
+        {entries.map((entry) => row(entry))}
+      </div>
+      {newsEntries.map((entry) => (
+        <div className="qm-foot" key={pairOf(entry.provider, entry.model)}>
+          <News
+            quick={quick}
+            entry={entry}
+            onSwap={(update) =>
+              void quick.swap(entry.provider, entry.model, update)
+            }
+          />
+        </div>
+      ))}
+      <Said quick={quick} />
+      {value && valueLevels && valueLevels.length > 1 ? (
+        <div className="qm-foot">
+          <QuickLevel
+            quick={quick}
+            provider={value.provider}
+            model={value.model}
+            level={value.thinking ?? valueEntry?.thinking ?? "medium"}
+            note={valueOther ? txt.onlyHere : undefined}
+            onChange={(level) =>
+              take({ ...value, provider: value.provider, thinking: level })
+            }
+          />
+        </div>
+      ) : null}
+      {showEnd ? (
+        <div className="qm-end">
+          <ControlButton
+            size="row"
+            variant="quiet"
+            data-testid="quick-all"
+            onPress={() => setFace("all")}
+          >
+            {txt.all}
+          </ControlButton>
+          {onEdit ? (
+            <IconButton
+              size="row"
+              variant="quiet"
+              data-testid="quick-edit"
+              aria-label={txt.edit}
+              onPress={() => {
+                onClose?.();
+                onEdit();
+              }}
+            >
+              <Icon name="pencil" />
+            </IconButton>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+
+  const everything = (
+    <>
+      <header className="qm-top">
+        <IconButton
+          size="row"
+          variant="quiet"
+          data-testid="quick-back"
+          aria-label={txt.back}
+          onPress={() => setFace("short")}
+        >
+          <Icon name="back" />
+        </IconButton>
+        <h2>{txt.all}</h2>
+      </header>
+      <div className="qm-scroll" data-scroll="">
+        {quick.routes.map((route) => {
+          const own = quick.models.filter(
+            (m) => (m.provider ?? "openai-codex") === route.provider,
+          );
+          if (!own.length) return null;
+          const provider = route.provider;
+          const paused = !quick.ready(provider) || route.unavailable;
+          const listed = (m: ModelChoice) =>
+            entries.some((e) => e.provider === provider && e.model === m.id);
+          const old = own.filter((m) => m.older && !listed(m));
+          const open = older.includes(provider);
+          return (
+            <section key={provider}>
+              <header className="qm-sect">
+                <h3 className="qm-supplier">
+                  <ModelGlyph
+                    model={`${provider}/${own[0].id}`}
+                    models={quick.models}
+                    size={18}
+                  />
+                  <span>
+                    {routeName(route)}
+                    {paused ? (
+                      <span className="qm-sub">{txt.paused}</span>
+                    ) : null}
+                  </span>
+                </h3>
+              </header>
+              {paused
+                ? null
+                : own
+                    .filter((m) => !m.older || listed(m) || open)
+                    .map((m) => {
+                      const reason = blocked(provider, m.id);
+                      const now =
+                        value?.provider === provider && value?.model === m.id;
+                      const entry = quick.entry(provider, m.id);
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          className="qm-row"
+                          data-testid={`quick-pick-${provider}-${m.id}`}
+                          data-current={now || undefined}
+                          aria-pressed={now}
+                          disabled={!!reason}
+                          onClick={() =>
+                            take({
+                              provider,
+                              model: m.id,
+                              thinking:
+                                entry?.thinking ??
+                                quickModelNearest(
+                                  levelsFor(provider, m.id, entry),
+                                ),
+                            })
+                          }
+                        >
+                          <ModelGlyph
+                            model={`${provider}/${m.id}`}
+                            models={quick.models}
+                            thinking={now ? value?.thinking : entry?.thinking}
+                            size={20}
+                          />
+                          <span className="qm-name">
+                            <span>
+                              {quickEntryName(provider, m.id, quick.models)}
+                            </span>
+                            <span className="qm-sub">
+                              {reason ?? quickGoodFor(m.id) ?? txt.unknown}
+                            </span>
+                          </span>
+                          {now ? <Icon name="check" /> : null}
+                        </button>
+                      );
+                    })}
+              {old.length && !open && !paused ? (
+                <button
+                  type="button"
+                  className="qm-older"
+                  data-testid={`quick-older-${provider}`}
+                  onClick={() => setOlder([...older, provider])}
+                >
+                  {txt.older(old.length)}
+                  <Icon name="down" />
+                </button>
+              ) : null}
+            </section>
+          );
+        })}
+      </div>
+      <Said quick={quick} />
+    </>
+  );
+
+  return (
+    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Escape closes the open picker panel while focus stays on its controls.
+    <div
+      className={`qm-panel ${className ?? ""}`}
+      ref={panel}
+      role="dialog"
+      aria-label={txt.title}
+      data-face={face}
+      data-testid="quick-model-panel"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          if (face === "all") setFace("short");
+          else onClose?.();
+        }
+      }}
+    >
+      {face === "short" ? short : everything}
+    </div>
+  );
+}
+
+/** The chip and its panel, over the message field and a new conversation. */
+export function QuickModelPicker({
+  quick,
+  value,
+  onPick,
+  onEdit,
+  onClose,
+  testId = "composer-model-picker",
+  ariaLabel,
+  unavailable,
+  className,
+  disabled,
+}: {
+  quick: QuickModelSource;
+  value?: QuickChoice;
+  onPick: (choice: QuickChoice) => void;
+  onEdit?: () => void;
+  onClose?: () => void;
+  testId?: string;
+  ariaLabel?: string;
+  unavailable?: (provider: string, model: string) => string | undefined;
+  className?: string;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      const element = box.current;
+      if (element && !event.composedPath().includes(element)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
+  }, [open]);
+  const close = (focus = false) => {
+    setOpen(false);
+    onClose?.();
+    if (focus) button.current?.focus();
+  };
+  const qualified = value ? pairOf(value.provider, value.model) : undefined;
+  const name = value
+    ? quickEntryName(value.provider, value.model, quick.models)
+    : txt.loading;
+  const label = ariaLabel ?? `${txt.title}: ${name}`;
+  return (
+    <div
+      className={`qm-pick ${className ?? ""}`}
+      ref={box}
+      data-open={open || undefined}
+    >
+      <button
+        ref={button}
+        type="button"
+        className={`qm-chip ${controlClassName({ size: "inline", presentation: "pill" })}`}
+        data-testid={testId}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => {
+          if (open) close(true);
+          else setOpen(true);
+        }}
+      >
+        <ModelChip
+          model={qualified}
+          thinking={value?.thinking}
+          models={[...quick.models]}
+          className="md-pill"
+        />
+      </button>
+      {open ? (
+        <div className="qm-pop" data-testid="quick-model-pop">
+          <QuickModelPanel
+            quick={quick}
+            value={value}
+            onPick={onPick}
+            onEdit={onEdit}
+            onClose={() => close(true)}
+            unavailable={unavailable}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Settings › AI › Models: one's own list beside every model, with the level
+ * of each, a new version in one row, and Undo. */
+export function QuickModelsPage({
+  quick,
+  onDone,
+}: {
+  quick: QuickModelSource;
+  onDone: () => void;
+}) {
+  const page = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLHeadingElement>(null);
+  const rows = useRef<HTMLOListElement>(null);
+  const [narrow, setNarrow] = useState<boolean>();
+  const [at, setAt] = useState<string>();
+  const [tab, setTab] = useState<"own" | "all">("own");
+  const [older, setOlder] = useState<string[]>([]);
+  const [arrowsAt, setArrowsAt] = useState<string>();
+  const [dragging, setDragging] = useState<number>();
+  const [told, setTold] = useState("");
+  const dragRef = useRef<
+    | {
+        from: number;
+        to: number;
+        dy: number;
+        h: number;
+      }
+    | undefined
+  >(undefined);
+  useEffect(() => top.current?.focus({ preventScroll: true }), []);
+  useLayoutEffect(() => {
+    const element = page.current;
+    if (!element) return;
+    const size = () => setNarrow(element.clientWidth < 586);
+    size();
+    const observer = new ResizeObserver(size);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const entries = quick.list?.entries ?? [];
+  const names = entries.map((e) => pairOf(e.provider, e.model));
+  const was = useRef(names);
+  useLayoutEffect(() => {
+    const index = at ? was.current.indexOf(at) : -1;
+    if (index >= 0 && at && !names.includes(at)) {
+      if (names.length === was.current.length) setAt(names[index]);
+      else setAt(narrow ? undefined : names[Math.min(index, names.length - 1)]);
+    }
+    was.current = names;
+  });
+  const suppliedLevel = at
+    ? (() => {
+        const slash = at.indexOf("/");
+        return entries.find(
+          (e) =>
+            e.provider === at.slice(0, slash) &&
+            e.model === at.slice(slash + 1),
+        );
+      })()
+    : undefined;
+  const put = (from: number, to: number) => {
+    if (to < 0 || to >= entries.length || to === from) return;
+    const moved = entries[from];
+    setTold(
+      txt.at(
+        quickEntryName(moved.provider, moved.model, quick.models),
+        to + 1,
+        entries.length,
+      ),
+    );
+    void quick.move(from, to);
+  };
+  const handle = (entry: ModelListEntry, index: number) => {
+    const key = pairOf(entry.provider, entry.model);
+    const name = quickEntryName(entry.provider, entry.model, quick.models);
+    return (
+      <button
+        type="button"
+        className="qm-handle"
+        data-testid={`quick-handle-${entry.provider}-${entry.model}`}
+        data-handle={key}
+        disabled={entries.length < 2}
+        aria-expanded={arrowsAt === key}
+        aria-label={txt.move(name, index + 1, entries.length)}
+        onPointerDown={(event) => {
+          if (event.button || entries.length < 2) return;
+          const list =
+            rows.current?.querySelectorAll<HTMLElement>("[data-item]");
+          if (!list) return;
+          const rects = [...list].map((r) => r.getBoundingClientRect());
+          const y = event.clientY;
+          let last:
+            | { from: number; to: number; dy: number; h: number }
+            | undefined;
+          const move = (m: PointerEvent) => {
+            if (!last && Math.abs(m.clientY - y) < 4) return;
+            m.preventDefault();
+            const dy = m.clientY - y;
+            const mid = rects[index].top + rects[index].height / 2 + dy;
+            last = {
+              from: index,
+              dy,
+              h: rects[index].height,
+              to: rects.filter(
+                (r, i) => i !== index && r.top + r.height / 2 < mid,
+              ).length,
+            };
+            dragRef.current = last;
+            setDragging(index);
+          };
+          const finish = (drop: boolean) => () => {
+            document.removeEventListener("pointermove", move);
+            document.removeEventListener("pointerup", up);
+            document.removeEventListener("pointercancel", cancel);
+            setDragging(undefined);
+            dragRef.current = undefined;
+            if (drop && last) put(index, last.to);
+          };
+          const up = finish(true);
+          const cancel = finish(false);
+          document.addEventListener("pointermove", move, { passive: false });
+          document.addEventListener("pointerup", up);
+          document.addEventListener("pointercancel", cancel);
+        }}
+        onClick={() => setArrowsAt(arrowsAt === key ? undefined : key)}
+        onKeyDown={(event) => {
+          const to = {
+            ArrowUp: index - 1,
+            ArrowDown: index + 1,
+            Home: 0,
+            End: entries.length - 1,
+          }[event.key];
+          if (to === undefined) return;
+          event.preventDefault();
+          event.stopPropagation();
+          put(index, to);
+        }}
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 16 16"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          {[4, 8, 12].flatMap((y) =>
+            [6, 10].map((x) => (
+              <circle key={`${x}${y}`} cx={x} cy={y} r="1.2" />
+            )),
+          )}
+        </svg>
+      </button>
+    );
+  };
+  const rowStyle = (index: number): CSSProperties | undefined => {
+    const drag = dragRef.current;
+    if (!drag || dragging === undefined) return undefined;
+    if (index === drag.from)
+      return { transform: `translateY(${drag.dy}px)`, zIndex: 2 };
+    const by =
+      index > drag.from && index <= drag.to
+        ? -drag.h
+        : index < drag.from && index >= drag.to
+          ? drag.h
+          : 0;
+    return {
+      transform: `translateY(${by}px)`,
+      transition: "transform 140ms ease-out",
+    };
+  };
+  const shouldNarrow = narrow === true;
+  const levelFor = (entry: ModelListEntry) => {
+    const levels = quick.levelsOf(entry.provider, entry.model, entry);
+    if (levels.length < 2) return null;
+    return (
+      <QuickLevel
+        quick={quick}
+        provider={entry.provider}
+        model={entry.model}
+        level={entry.thinking}
+        onChange={(level) =>
+          void quick.setLevel(entry.provider, entry.model, level)
+        }
+      />
+    );
+  };
+  const own = (
+    <section
+      className="qm-side"
+      aria-label={txt.own}
+      data-testid="quick-models-own"
+    >
+      {!shouldNarrow ? <h2>{txt.own}</h2> : null}
+      <Surface pad="none" className="qm-own">
+        <ol ref={rows} aria-label={txt.own} className="qm-rows">
+          {entries.map((entry, index) => {
+            const key = pairOf(entry.provider, entry.model);
+            const here = at === key;
+            const arrows = arrowsAt === key;
+            const levels = quick.levelsOf(entry.provider, entry.model, entry);
+            const name = quickEntryName(
+              entry.provider,
+              entry.model,
+              quick.models,
+            );
+            const reason = quick.unavailable(entry.provider, entry.model);
+            const sub = [
+              reason,
+              levels.length > 1 ? quickThinkingName(entry.thinking) : undefined,
+              !reason && quick.metered(entry.provider) ? txt.perUse : undefined,
+            ].filter(Boolean);
+            return (
+              <li
+                key={key}
+                className="qm-item"
+                data-item={key}
+                data-current={here || undefined}
+                data-drag={dragging === index || undefined}
+                style={rowStyle(index)}
+              >
+                {handle(entry, index)}
+                <button
+                  type="button"
+                  className="qm-main"
+                  data-testid={`quick-open-${entry.provider}-${entry.model}`}
+                  data-open-row={key}
+                  data-off={!!reason || undefined}
+                  aria-pressed={here}
+                  onClick={() =>
+                    setAt(shouldNarrow && at === key ? undefined : key)
+                  }
+                >
+                  <ModelGlyph
+                    model={key}
+                    models={quick.models}
+                    thinking={entry.thinking}
+                    size={20}
+                  />
+                  <span className="qm-name">
+                    <span>{name}</span>
+                    {sub.length ? (
+                      <span className="qm-sub">{sub.join(" · ")}</span>
+                    ) : null}
+                  </span>
+                  {entry.update ? (
+                    <span className="qm-mark" title={txt.isNew}>
+                      <Icon name="spark" />
+                      <Hidden>{`, ${txt.isNew}`}</Hidden>
+                    </span>
+                  ) : null}
+                </button>
+                {arrows ? (
+                  <span className="qm-arrows">
+                    <IconButton
+                      size="row"
+                      variant="quiet"
+                      data-testid={`quick-up-${entry.provider}-${entry.model}`}
+                      aria-label={txt.up(name)}
+                      isDisabled={index === 0}
+                      onPress={() => put(index, index - 1)}
+                    >
+                      <Icon name="arrowUp" />
+                    </IconButton>
+                    <IconButton
+                      size="row"
+                      variant="quiet"
+                      data-testid={`quick-down-${entry.provider}-${entry.model}`}
+                      aria-label={txt.down(name)}
+                      isDisabled={index === entries.length - 1}
+                      onPress={() => put(index, index + 1)}
+                    >
+                      <Icon name="arrowDown" />
+                    </IconButton>
+                  </span>
+                ) : (
+                  <IconButton
+                    size="row"
+                    variant="quiet"
+                    className="qm-drop"
+                    data-testid={`quick-drop-${entry.provider}-${entry.model}`}
+                    aria-label={txt.dropName(name)}
+                    isDisabled={quick.busy}
+                    onPress={() =>
+                      void quick.remove(entry.provider, entry.model)
+                    }
+                  >
+                    <Icon name="cross" />
+                  </IconButton>
+                )}
+                {entry.update ? (
+                  <div className="qm-under">
+                    <News
+                      quick={quick}
+                      entry={entry}
+                      onSwap={(update) =>
+                        void quick.swap(entry.provider, entry.model, update)
+                      }
+                    />
+                  </div>
+                ) : null}
+                {shouldNarrow && here ? (
+                  <div className="qm-under">{levelFor(entry)}</div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+        {entries.length === 0 ? <p className="qm-note">{txt.empty}</p> : null}
+        <p className="ah-visually-hidden" role="status">
+          {told}
+        </p>
+      </Surface>
+      {!shouldNarrow && at && suppliedLevel && levelFor(suppliedLevel) ? (
+        <Surface
+          as="section"
+          level="sunken"
+          className="qm-about"
+          aria-label={quickEntryName(
+            suppliedLevel.provider,
+            suppliedLevel.model,
+            quick.models,
+          )}
+        >
+          <h2>
+            <ModelGlyph
+              model={pairOf(suppliedLevel.provider, suppliedLevel.model)}
+              models={quick.models}
+              thinking={suppliedLevel.thinking}
+              size={20}
+            />
+            {quickEntryName(
+              suppliedLevel.provider,
+              suppliedLevel.model,
+              quick.models,
+            )}
+          </h2>
+          {levelFor(suppliedLevel)}
+        </Surface>
+      ) : null}
+    </section>
+  );
+  let saidCost = "";
+  const everything = (
+    <section
+      className="qm-all"
+      aria-label={txt.all}
+      data-testid="quick-models-all"
+    >
+      {!shouldNarrow ? <h2>{txt.all}</h2> : null}
+      <Surface pad="none" className="qm-table">
+        {quick.routes.map((route) => {
+          const provider = route.provider;
+          const ownModels = quick.models.filter(
+            (m) => (m.provider ?? "openai-codex") === provider,
+          );
+          if (!ownModels.length) return null;
+          const paused = !quick.ready(provider) || route.unavailable;
+          const listed = (m: ModelChoice) =>
+            entries.some((e) => e.provider === provider && e.model === m.id);
+          const old = ownModels.filter((m) => m.older && !listed(m));
+          const open = older.includes(provider);
+          const cost = quick.metered(provider) ? txt.price : txt.use;
+          const heads = !paused && cost !== saidCost;
+          if (heads) saidCost = cost;
+          return (
+            <section key={provider}>
+              <header className="qm-sect">
+                <h3 className="qm-supplier">
+                  <ModelGlyph
+                    model={`${provider}/${ownModels[0].id}`}
+                    models={quick.models}
+                    size={18}
+                  />
+                  <span>
+                    {routeName(route)}
+                    {paused ? (
+                      <span className="qm-sub">{txt.paused}</span>
+                    ) : null}
+                  </span>
+                </h3>
+                {heads ? (
+                  <>
+                    <span aria-hidden="true" className="qm-col">
+                      {txt.speed}
+                    </span>
+                    <span aria-hidden="true" className="qm-col">
+                      {cost}
+                    </span>
+                  </>
+                ) : null}
+              </header>
+              {paused
+                ? null
+                : ownModels
+                    .filter((m) => !m.older || listed(m) || open)
+                    .map((m) => {
+                      const key = pairOf(provider, m.id);
+                      const reason = quick.unavailable(provider, m.id);
+                      const on = listed(m);
+                      const here = at === key;
+                      return (
+                        <div
+                          key={m.id}
+                          className="qm-line"
+                          data-current={here && on ? "" : undefined}
+                          data-off={!!reason || undefined}
+                        >
+                          <div className="qm-text">
+                            <span className="qm-name">
+                              <span>
+                                {quickEntryName(provider, m.id, quick.models)}
+                              </span>
+                              {!reason && quickGoodFor(m.id) ? (
+                                <span className="qm-sub">
+                                  {quickGoodFor(m.id)}
+                                </span>
+                              ) : null}
+                              {reason ? <Hidden>{`, ${reason}`}</Hidden> : null}
+                            </span>
+                            {!reason ? (
+                              <span className="qm-for">
+                                {quickGoodFor(m.id) ?? ""}
+                              </span>
+                            ) : (
+                              <span className="qm-for">{reason}</span>
+                            )}
+                            {!reason ? (
+                              <Facts
+                                provider={provider}
+                                model={m.id}
+                                quick={quick}
+                              />
+                            ) : null}
+                          </div>
+                          {on ? (
+                            <span className="qm-tick" title={txt.listed}>
+                              <Icon name="check" />
+                              <Hidden>{`, ${txt.listed}`}</Hidden>
+                            </span>
+                          ) : reason ? (
+                            <span />
+                          ) : (
+                            <IconButton
+                              size="row"
+                              variant="quiet"
+                              data-testid={`quick-add-${provider}-${m.id}`}
+                              aria-label={txt.addName(
+                                quickEntryName(provider, m.id, quick.models),
+                              )}
+                              isDisabled={quick.busy}
+                              onPress={() => {
+                                const entry = quick.entry(provider, m.id);
+                                void quick
+                                  .add(
+                                    provider,
+                                    m.id,
+                                    quickModelNearest(
+                                      quick.levelsOf(provider, m.id, entry),
+                                    ),
+                                  )
+                                  .then(() => setAt(key));
+                              }}
+                            >
+                              <Icon name="plus" />
+                            </IconButton>
+                          )}
+                        </div>
+                      );
+                    })}
+              {old.length && !open && !paused ? (
+                <button
+                  type="button"
+                  className="qm-older"
+                  data-testid={`quick-older-${provider}`}
+                  onClick={() => setOlder([...older, provider])}
+                >
+                  {txt.older(old.length)}
+                  <Icon name="down" />
+                </button>
+              ) : null}
+            </section>
+          );
+        })}
+      </Surface>
+    </section>
+  );
+  return (
+    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Escape leaves the Models page or closes the reorder arrows.
+    // biome-ignore lint/a11y/noStaticElementInteractions: the page is a focusable surface whose Escape returns to the view it came from.
+    <div
+      ref={page}
+      className="qm-page"
+      data-testid="quick-models-page"
+      data-narrow={shouldNarrow || undefined}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          if (arrowsAt) setArrowsAt(undefined);
+          else onDone();
+        }
+      }}
+    >
+      <header className="qm-head">
+        <IconButton
+          size="row"
+          variant="quiet"
+          data-testid="quick-models-back"
+          aria-label={txt.back}
+          onPress={onDone}
+        >
+          <Icon name="back" />
+        </IconButton>
+        <h1 ref={top} tabIndex={-1}>
+          {txt.title}
+        </h1>
+      </header>
+      {quick.error ? (
+        <p className="qm-note qm-error" role="alert">
+          {quick.error}
+        </p>
+      ) : null}
+      {!quick.list && quick.loading ? (
+        <p className="qm-note" role="status">
+          {txt.loading}
+        </p>
+      ) : narrow === undefined ? null : shouldNarrow ? (
+        <>
+          <Segmented
+            className="qm-tabs"
+            label={txt.title}
+            size="row"
+            value={tab}
+            onChange={(value) => {
+              setTab(value);
+              setAt(undefined);
+            }}
+            options={[
+              { id: "own", label: txt.ownTab(entries.length) },
+              { id: "all", label: txt.all },
+            ]}
+          />
+          {tab === "own" ? own : everything}
+        </>
+      ) : (
+        <div className="qm-bench">
+          {own}
+          {everything}
+        </div>
+      )}
+      <Said quick={quick} />
+      {quick.busy ? (
+        <p className="qm-note" role="status">
+          {txt.saving}
+        </p>
+      ) : null}
+    </div>
+  );
+}

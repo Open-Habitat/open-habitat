@@ -1,0 +1,474 @@
+.qm-pick {
+  position: relative;
+  display: inline-block;
+}
+.qm-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.qm-chip:focus-visible {
+  outline: 2px solid var(--ah-focus, var(--ah-accent));
+  outline-offset: 2px;
+}
+.qm-pop {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 40;
+}
+.qm-panel {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 328px;
+  max-height: min(70dvh, 620px);
+  border: 1px solid var(--ah-line-strong);
+  border-radius: var(--ah-r-lg);
+  background: var(--ah-surface);
+  box-shadow: var(--ah-shadow-dialog);
+  color: var(--ah-ink);
+  font: var(--ah-size-ui) / 1.4 var(--ah-font);
+  overflow: hidden;
+}
+.qm-note {
+  margin: 0;
+  padding: 10px 14px;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.qm-error {
+  color: var(--ah-danger, var(--ah-bad));
+}
+.qm-scroll {
+  min-height: 0;
+  padding: 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.qm-scroll hr {
+  margin: 6px 10px;
+  border: 0;
+  border-top: 1px solid var(--ah-line-soft);
+}
+.qm-row,
+.qm-main,
+.qm-text,
+.qm-older {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--ah-r-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.qm-row {
+  width: 100%;
+  min-height: 46px;
+  padding: 4px 10px;
+}
+.qm-row[data-current],
+.qm-item[data-current],
+.qm-line[data-current] {
+  background: var(--ah-accent-soft);
+}
+.qm-row:disabled {
+  color: var(--ah-disabled-fg, var(--ah-ink-2));
+}
+.qm-row:not(:disabled),
+.qm-main,
+.qm-older,
+button.qm-text {
+  cursor: pointer;
+}
+.qm-row:hover:not(:disabled),
+.qm-main:hover,
+.qm-older:hover {
+  background: var(--ah-hover);
+}
+.qm-row > svg,
+.qm-main > svg,
+.qm-supplier > svg {
+  flex: none;
+}
+.qm-row:focus-visible,
+.qm-main:focus-visible,
+.qm-older:focus-visible,
+.qm-handle:focus-visible,
+.qm-line button:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: var(--ah-focus-inset);
+}
+.qm-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+}
+.qm-sub {
+  display: block;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+  font-weight: 400;
+}
+.qm-foot {
+  flex: none;
+  padding: 10px 14px;
+  border-top: 1px solid var(--ah-line-soft);
+}
+.qm-foot:has(.qm-level) {
+  padding-bottom: 6px;
+}
+.qm-end {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-top: 1px solid var(--ah-line);
+}
+.qm-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ah-line-soft);
+}
+.qm-top h2,
+.qm-page h2,
+.qm-panel h3 {
+  margin: 0;
+  font: 600 var(--ah-size-ui) / 1.3 var(--ah-font);
+}
+.qm-said {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 0 14px;
+  font-size: var(--ah-size-meta);
+}
+.qm-said:empty {
+  display: none;
+}
+.qm-panel > .qm-said:not(:empty) {
+  padding: 10px 14px;
+  border-top: 1px solid var(--ah-line-soft);
+}
+.qm-news {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--ah-size-meta);
+  font-weight: 600;
+}
+.qm-news > span {
+  margin-right: 2px;
+}
+.qm-level {
+  display: grid;
+  gap: 6px;
+}
+.qm-level h3 {
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.qm-level > fieldset {
+  display: flex;
+  max-width: 420px;
+}
+.qm-level > fieldset > button {
+  flex: 1 1 auto;
+  padding-inline: 4px;
+}
+.qm-level > p {
+  margin: 0;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.qm-level > p b {
+  color: var(--ah-ink);
+  font-weight: 600;
+}
+.qm-sect {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 10px;
+  gap: 10px;
+}
+.qm-supplier {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.qm-supplier > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+.qm-older {
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 10px 4px 38px;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.qm-older svg {
+  width: 14px;
+  height: 14px;
+}
+.qm-facts {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.qm-fact {
+  display: inline-flex;
+  align-items: center;
+}
+.qm-bars {
+  display: inline-flex;
+  gap: 2px;
+}
+.qm-bars i {
+  width: 9px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--ah-line);
+}
+.qm-bars i[data-on] {
+  background: var(--ah-ink-2);
+}
+.qm-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--ah-accent-ink, var(--ah-accent));
+}
+.qm-mark svg {
+  width: 16px;
+  height: 16px;
+}
+.qm-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  align-items: center;
+  border-radius: var(--ah-r-md);
+}
+.qm-text {
+  min-height: 38px;
+  padding: 4px 6px 4px 38px;
+}
+.qm-line .qm-name {
+  flex: 1 1 34%;
+}
+.qm-line .qm-for,
+.qm-col {
+  flex: none;
+  width: 58px;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.qm-tick {
+  display: inline-flex;
+  justify-content: center;
+  justify-self: center;
+  color: var(--ah-ink-2);
+}
+.qm-tick svg {
+  width: 16px;
+  height: 16px;
+}
+.qm-line > button:last-child:not(.qm-text) {
+  justify-self: center;
+}
+
+/* The page (Settings › AI › Models). */
+.qm-page {
+  container: qm-page / inline-size;
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--ah-s4) 0 var(--ah-s8);
+  font: var(--ah-size-ui) / 1.4 var(--ah-font);
+}
+.qm-page > * {
+  max-width: 1000px;
+}
+.qm-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--ah-s4);
+}
+/* biome-ignore lint/style/noDescendingSpecificity: the back button sits in the page header, apart from the level fieldset. */
+.qm-head > button {
+  margin-left: -6px;
+}
+.qm-head h1 {
+  margin: 0;
+  font-size: var(--ah-size-h1, 1.5rem);
+  line-height: 1.25;
+}
+.qm-head h1:focus {
+  outline: none;
+}
+.qm-tabs {
+  display: flex;
+  margin-bottom: var(--ah-s3);
+}
+/* biome-ignore lint/style/noDescendingSpecificity: the tabs are page-level buttons, apart from the level fieldset. */
+.qm-tabs > button {
+  flex: 1;
+}
+.qm-bench {
+  display: grid;
+  grid-template-columns: minmax(268px, 39%) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--ah-s4);
+}
+.qm-bench > .qm-side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 160px);
+}
+.qm-own {
+  display: flex;
+  flex-direction: column;
+  min-height: 150px;
+  overflow: hidden;
+  padding: 4px;
+}
+.qm-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.qm-bench .qm-rows {
+  min-height: 0;
+  overflow: auto;
+}
+.qm-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  border-radius: var(--ah-r-md);
+}
+.qm-item[data-drag] {
+  background: var(--ah-surface);
+  box-shadow: var(--ah-shadow-dialog);
+}
+.qm-handle {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ah-r-md);
+  background: none;
+  color: var(--ah-muted);
+  cursor: grab;
+  touch-action: none;
+}
+.qm-handle:disabled {
+  visibility: hidden;
+}
+.qm-main {
+  min-height: 48px;
+  padding: 4px 6px;
+}
+.qm-main[data-off] .qm-name {
+  color: var(--ah-disabled-fg, var(--ah-ink-2));
+}
+.qm-drop {
+  color: var(--ah-muted);
+}
+.qm-arrows {
+  display: flex;
+}
+.qm-under {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  padding: 2px 12px 12px 34px;
+}
+.qm-about {
+  flex: none;
+  margin-top: var(--ah-s3);
+}
+.qm-about h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: var(--ah-s2);
+}
+.qm-table {
+  overflow: hidden;
+}
+.qm-table > section {
+  padding: 4px;
+}
+.qm-table > section + section {
+  border-top: 1px solid var(--ah-line);
+}
+.qm-page > .qm-said:not(:empty) {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  width: fit-content;
+  margin: var(--ah-s4) auto 0;
+  padding: 8px 10px 8px 16px;
+  border: 1px solid var(--ah-line-strong);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  box-shadow: var(--ah-shadow-dialog);
+}
+@media (max-width: 760px) {
+  .qm-pop {
+    position: fixed;
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+  }
+  .qm-pop .qm-panel {
+    width: auto;
+    max-height: calc(100dvh - 16px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .qm-panel {
+    animation: qm-in 120ms ease-out;
+  }
+  .qm-drop,
+  .qm-handle {
+    transition: opacity 120ms ease-out;
+  }
+}
+@keyframes qm-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
