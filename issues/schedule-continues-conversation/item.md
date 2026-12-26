@@ -6,7 +6,7 @@ reporter: jari
 status: open
 priority: normal
 related: ['@scheduled-agent-runs', '@handoff-moves-open-questions']
-preparation: ready
+preparation: pending
 lane: schedule-continues
 ---
 

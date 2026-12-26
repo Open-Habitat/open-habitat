@@ -1,6 +1,48 @@
-# Result: prototype round 1
+# Result: prototype round 2, a full conversation
 
 Waiting for the maintainer's choice. The round is
+`design-system/prototypes/rounds/2026-12-26-ajastus-jatkaa-2/`; its `NOTES.md`
+(in Finnish) has the rules, the numbers, the steps of both rounds in one list
+and how to open each moment.
+
+**Axis:** what happens to the conversation when it fills.
+
+1. **Vaihtuu**: the morning's run goes on in a new conversation, unasked.
+2. **Ehdottaa**: the agent proposes it on two mornings with the list of what
+   would come along; unanswered, it changes by itself on the third.
+3. **Tiivistyy** (recommended): the conversation stays, and its older mornings
+   become a note that can be read and corrected.
+
+## Findings that shape the choice
+
+- A full conversation in the middle of the person's work or of a run needs
+  compaction in place in every direction. Directions 1 and 2 are therefore a
+  second mechanism on top of 3.
+- Without tool output, what fills a conversation is mostly the tool calls, not
+  what was said (34 scheduled runs, sizes only). The limit comes after about
+  10 light or 6 heavy mornings; with old calls left out too, about 30 and 18.
+  In direction 3, which keeps three days, 7 and 2-3, or 28 and 15.
+- The limit of 100,000 stays, for price. Half the window goes: in a small
+  window it is less than an empty conversation. Instead the next run must fit,
+  measured from the smaller of the schedule's model and its fallback.
+- The context ring shows about 10 % when the limit is reached in a large
+  window, so it warns nobody.
+- Untested: that our own note also applies to Pi's automatic compaction in the
+  middle of a run. The probe only ran a requested one.
+
+## For the maintainer to decide
+
+1. The direction.
+2. Whether old runs' tool calls may be left out of the agent's memory too, not
+   only their output. Recommended.
+3. Whether the note is first for schedules only. Recommended.
+
+Direction 3 makes round 1's second question below unnecessary: Habitat would
+not start a handoff by itself.
+
+# Round 1 (chosen: Jatkaa, 26.12.2026)
+
+The round is
 `design-system/prototypes/rounds/2026-12-26-ajastus-jatkaa-1/`; its `NOTES.md`
 (in Finnish) has the rules, the costs, the code findings and the steps.
 
