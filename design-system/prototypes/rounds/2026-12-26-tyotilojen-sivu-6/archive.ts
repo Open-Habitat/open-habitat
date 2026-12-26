@@ -112,7 +112,7 @@ const WRITTEN = `
 112|kesäpäivät|Kesäpäivien loppulaskelma|Ylijäämää jäi 64 €.|Loppulaskelma
 `;
 const slug = (t: string) => t.toLocaleLowerCase("fi").replace(/ä/g, "a").replace(/ö/g, "o").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const when = (d: number, n: number) => dayStart(NOW) - d * DAY + (d === 0 ? 8 * 3_600_000 + n * 9 * 60_000 : 9 * 3_600_000 + ((n * 47) % 600) * 60_000);
+const when = (d: number, n: number) => dayStart(NOW) - d * DAY + (d === 0 ? 8 * 3_600_000 + (n % 8) * 9 * 60_000 : 9 * 3_600_000 + ((n * 47) % 600) * 60_000);
 const written: Old[] = WRITTEN.trim().split("\n").map((line, n) => {
   const [days, ws, title, gist, out, flags = ""] = line.split("|");
   const [d, u] = days.split("/").map(Number);

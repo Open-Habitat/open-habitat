@@ -47,13 +47,13 @@ const OpenLine = ({ api, row, when, hit, noWs }: { api: Api; row: Row; when?: st
   <Line api={api} id={row.id} testid={`open-${row.id}`} mark={<Mark row={row} />} title={row.title} said={stateWord(row)} gist={gistOf(row)} ws={noWs ? null : place(api, row.ws)} when={when} state={row.state} wait={row.state === "yours"} hit={hit} />
 );
 /** Scrolls the page alone, not the window around it. */
-const toTop = (api: Api, el: Element | null | undefined, room = 0) => { const box = scroller(api.phone); if (el && box) box.scrollTop += (el.getBoundingClientRect().top - box.getBoundingClientRect().top) * (box.offsetHeight / box.getBoundingClientRect().height) - room; };
+const toTop = (el: Element | null | undefined, room = 0) => { const box = scroller(); if (el && box) box.scrollTop += (el.getBoundingClientRect().top - box.getBoundingClientRect().top) * (box.offsetHeight / box.getBoundingClientRect().height) - room; };
 /** An archived one: the title, the workspace, what came of it. One taken back
  * on this visit keeps its place until the page is opened anew. */
 function OldLine({ api, old, when, hit, noWs, mark }: { api: Api; old: Old; when?: string; hit?: Hit; noWs?: boolean; mark?: boolean }) {
   const back = api.st.view.back.some((o) => o.id === old.id);
   const to = old.to ? api.st.rows.find((r) => r.id === old.to)?.title : undefined;
-  const first = back ? <b>Palautettu, taas avoimissa</b> : old.left ? <em>{old.left}</em> : old.by === "agent" ? <i>Agentti arkistoi</i> : null;
+  const first = back ? <strong>Palautettu, taas avoimissa</strong> : old.left ? <em>{old.left}</em> : old.by === "agent" ? <i>Agentti arkistoi</i> : null;
   return <Line api={api} id={old.id} testid={`old-${old.id}`} state="old" said={back ? "palautettu" : "arkistoitu"} title={old.title} ws={noWs ? null : place(api, old.ws)} when={when} hit={hit} fresh={old.at > NOW}
     mark={back ? <HabitatMark state="done" size={16} /> : mark ? <Icon name="archive" /> : null}
     gist={to ? <>Jatkuu keskustelussa <b>{to}</b></> : <>{first}{old.gist}{old.out ? <span className="ln-out"><Icon name="file" />{old.out}</span> : null}</>} />;
@@ -75,7 +75,7 @@ function Days({ api, items, counts, mixed, hits }: { api: Api; items: Item[]; co
   const more = useRef(add); more.current = add;
   useEffect(() => {
     if (!end.current) return;
-    const see = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) more.current(); }, { root: scroller(api.phone), rootMargin: "400px" });
+    const see = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) more.current(); }, { root: scroller(), rootMargin: "400px" });
     see.observe(end.current);
     return () => see.disconnect();
   }, [left, view.more]);
@@ -112,10 +112,10 @@ function useSearch(api: Api) {
     return { ids: groups.map((g) => g.conversation.agentId), hits };
   }, [q, rows, old]);
 }
-function Search({ api, label }: { api: Api; label: string }) {
+function Search({ api, label, onType }: { api: Api; label: string; onType?: () => void }) {
   const { q } = api.st.view;
-  const set = (t: string) => { api.look({ q: t, more: STEP }); };
-  return <div className="pl-find ol-find"><Icon name="search" /><input data-testid="page-find" type="text" autoComplete="off" aria-label={label} placeholder={label} value={q} onChange={(e) => set(e.target.value)} onKeyDown={(e) => {
+  const set = (t: string) => { api.look({ q: t, more: STEP }); onType?.(); };
+  return <div className="pl-find ol-find"><Icon name="search" /><input data-testid="page-find" type="text" autoComplete="off" aria-label={label} placeholder={api.phone ? "Hae" : label} value={q} onChange={(e) => set(e.target.value)} onKeyDown={(e) => {
     if (e.key === "Escape" && q) { e.preventDefault(); set(""); }
     if (e.key === "Enter") document.querySelector<HTMLElement>("[data-results] .ln > button")?.click();
     if (e.key === "ArrowDown") { e.preventDefault(); document.querySelector<HTMLElement>("[data-results] .ln > button")?.focus(); }
@@ -159,13 +159,12 @@ function Waits({ api, resume }: { api: Api; resume?: boolean }) {
   const [taken, setTaken] = useState(() => st.rows.filter((r) => r.state === "yours").sort(urgent).map((r) => r.id));
   const now = st.rows.filter((r) => r.state === "yours").sort(urgent).map((r) => r.id);
   const fresh = now.filter((id) => !taken.includes(id));
-  const mine = (w: string) => !st.view.ws || w === st.view.ws;
   const lines = taken.map((id) => {
     const row = st.rows.find((r) => r.id === id), old = st.old.find((o) => o.id === id);
-    if (row && mine(row.ws)) return <OpenLine key={id} api={api} row={row} when={ago(row)} />;
-    return old && mine(old.ws) ? <Line key={id} api={api} id={id} testid={`open-${id}`} mark={<Icon name="archive" />} title={old.title} said="arkistoitu" gist="Arkistoitu" ws={old.ws} state="old" off /> : null;
+    if (row) return <OpenLine key={id} api={api} row={row} when={ago(row)} />;
+    return old ? <Line key={id} api={api} id={id} testid={`open-${id}`} mark={<Icon name="archive" />} title={old.title} said="arkistoitu" gist="Arkistoitu" ws={old.ws} state="old" off /> : null;
   }).filter(Boolean);
-  const failed = st.spaces.filter((w) => fails(w) && mine(w));
+  const failed = st.spaces.filter((w) => fails(w));
   const again = !lines.length && resume ? st.rows.filter((r) => r.state === "quiet" && r.next && !r.recapIs).sort((a, b) => a.min - b.min).slice(0, 3) : [];
   return <>
     <div className="wa-new" role="status">{fresh.length ? <button type="button" data-testid="show-fresh" onClick={() => setTaken([...new Set([...fresh, ...taken])])}><Icon name="up" />{fresh.length === 1 ? "1 uusi odottaa" : `${fresh.length} uutta odottaa`}<b>Näytä</b></button> : null}</div>
@@ -217,7 +216,7 @@ function Archive({ api, found }: { api: Api; found: ReturnType<typeof useSearch>
  * was opened has the focus. */
 function useReturn(api: Api) {
   useLayoutEffect(() => {
-    const { last, top } = api.st.view, box = scroller(api.phone);
+    const { last, top } = api.st.view, box = scroller();
     if (!last || !box) return;
     document.querySelector<HTMLElement>(`.pl-app [data-matter="${CSS.escape(last)}"] > button`)?.focus({ preventScroll: true });
     box.scrollTop = top;
@@ -230,7 +229,7 @@ export function Below({ api }: { api: Api }) {
   const { st, phone } = api;
   const found = useSearch(api);
   const old = useRef<HTMLElement>(null);
-  const jump = () => { toTop(api, old.current); if (!phone) old.current?.querySelector("input")?.focus({ preventScroll: true }); };
+  const jump = () => { toTop(old.current); if (!phone) old.current?.querySelector("input")?.focus({ preventScroll: true }); };
   useReturn(api);
   // From a workspace's own page: straight to its archive.
   useLayoutEffect(() => { if (st.view.side === "old") { jump(); api.look({ side: "open" }); } }, []);
@@ -242,7 +241,7 @@ export function Below({ api }: { api: Api }) {
       <Waits api={api} resume />
       <Spaces api={api} />
       <section className="ol" ref={old} data-weekly={st.view.ws ?? ""} data-empty={!st.old.length || undefined} onKeyDown={lineKeys}>
-        <div className="ol-head"><h2>Arkisto{st.old.length ? <span>{size(api)}</span> : null}</h2>{st.old.length ? <><Search api={api} label="Hae arkistosta ja avoimista" /><Pick api={api} /></> : null}</div>
+        <div className="ol-head"><h2>Arkisto{st.old.length ? <span>{size(api)}</span> : null}</h2>{st.old.length ? <><Search api={api} label="Hae keskusteluista" /><Pick api={api} /></> : null}</div>
         <Broken api={api} />
         <Archive api={api} found={found} />
       </section>
@@ -260,7 +259,7 @@ export function Sides({ api }: { api: Api }) {
   const turn = (side: "open" | "old") => {
     if (side === st.view.side) return;
     api.look({ side, last: undefined, top: 0, more: STEP });
-    scroller(phone)?.scrollTo(0, 0);
+    scroller()?.scrollTo(0, 0);
     if (side === "old" && !phone) requestAnimationFrame(() => document.querySelector<HTMLElement>('.pl-app [data-testid="page-find"]')?.focus({ preventScroll: true }));
   };
   const items = archived(api), shown = inWs(api, items);
@@ -268,7 +267,7 @@ export function Sides({ api }: { api: Api }) {
   const to = (name: string) => {
     const at = shown.findIndex((i) => stretch(i.t) === name);
     api.look({ more: Math.max(st.view.more, at + STEP) });
-    requestAnimationFrame(() => requestAnimationFrame(() => toTop(api, document.querySelector(`.pl-app [data-stretch="${name}"]`), 92)));
+    requestAnimationFrame(() => requestAnimationFrame(() => toTop(document.querySelector(`.pl-app [data-stretch="${name}"]`), 92)));
   };
   if (!st.spaces.length) return <div className="pl-page" data-testid="spaces-page"><header><div><h1>Työtilat</h1></div></header><Nothing api={api} /></div>;
   const tab = (side: "open" | "old", name: string, n?: string) => <button type="button" data-testid={`side-${side}`} aria-pressed={st.view.side === side} onClick={() => turn(side)}>{name}{n ? <span>{n}</span> : null}</button>;
@@ -276,7 +275,7 @@ export function Sides({ api }: { api: Api }) {
     <div className="pl-page wa sd" data-testid="spaces-page">
       <header><div className="sd-top"><h1>Työtilat</h1><span className="sd-tabs" role="group" aria-label="Puoli">{tab("open", "Avoimet", `${st.rows.length}`)}{tab("old", "Arkisto", st.old.length ? size(api) : undefined)}</span></div>{old ? null : <Add api={api} />}</header>
       {old ? <section className="ol" data-weekly={st.view.ws ?? ""} data-empty={!st.old.length || undefined} onKeyDown={lineKeys}>
-        {st.old.length ? <div className="ol-head"><Search api={api} label="Hae arkistosta ja avoimista" /><Pick api={api} />
+        {st.old.length ? <div className="ol-head"><Search api={api} label="Hae keskusteluista" /><Pick api={api} />
           {found || stretches.length < 3 ? null : <div className="sd-months" role="group" aria-label="Siirry aikaan">{stretches.map((s) => <button key={s} type="button" data-testid={`to-${s}`} onClick={() => to(s)}>{s.replace(" viikolla", " vko").replace("Tällä", "Tämä").replace("Viime", "Viime")}</button>)}</div>}</div> : null}
         <Broken api={api} />
         <div className="sd-cols">
@@ -295,31 +294,36 @@ export function Timeline({ api }: { api: Api }) {
   const { ws, only } = st.view;
   const found = useSearch(api);
   const [away, setAway] = useState(!!ws && !st.spaces.includes(ws));
+  const line = useRef<HTMLElement>(null);
+  // Words and the switch bring the line to the top, so that what waits does
+  // not stand between the question and its answer.
+  const up = () => toTop(line.current);
   useReturn(api);
+  useLayoutEffect(() => { if (st.view.side === "old") { up(); api.look({ side: "open" }); } }, []);
   if (!st.spaces.length) return <div className="pl-page" data-testid="spaces-page"><header><div><h1>Työtilat</h1></div></header><Nothing api={api} /></div>;
   const back = new Set(st.view.back.map((o) => o.id));
   const all: Item[] = [
     ...st.rows.filter((r) => !back.has(r.id)).map((row) => ({ id: row.id, t: NOW - row.min * 60_000, ws: row.ws, row })),
     ...[...st.old, ...st.view.back].map((old) => ({ id: old.id, t: Math.min(old.used, NOW), ws: old.ws, old })),
   ].sort((a, b) => b.t - a.t);
-  // What waits is on top already; a search or the archive alone replaces it.
-  const top = !found && !only;
-  const items = inWs(api, all).filter((i) => (found ? found.hits.has(i.id) : only ? !!i.old : i.row?.state !== "yours"));
+  // What waits is on top already, so the timeline leaves it out, unless one
+  // asks for a word or a workspace.
+  const items = inWs(api, all).filter((i) => (found ? found.hits.has(i.id) : only ? !!i.old : ws || i.row?.state !== "yours"));
   const others = spread(api).filter((x) => x.note);
   const hidden = [...new Set([...st.hidden, ...others.map((x) => x.w)])];
   const chip = (w: string) => <button key={w} type="button" className="tl-chip" data-space="" data-testid={`chip-${w}`} aria-pressed={ws === w} onClick={() => choose(api, ws === w ? null : w)}>{place(api, w)}</button>;
   return (
     <div className="pl-page wa tl" data-testid="spaces-page" data-weekly={only ? ws ?? "" : undefined}>
       <header><div><h1>Työtilat</h1><p>{numbers(api)}</p></div><Add api={api} /></header>
-      <div className="tl-ws" role="group" aria-label="Rajaa työtilaan">{[...st.spaces].sort(byName).map(chip)}
-        {hidden.length ? away ? hidden.map(chip) : <button type="button" className="tl-chip" data-quiet="" data-testid="chips-hidden" onClick={() => setAway(true)}>+ {hidden.length} piilossa</button> : null}</div>
-      {ws ? <div className="tl-one"><b>{ws}</b><span>{inWs(api, all).length === 1 ? "1 keskustelu" : `${inWs(api, all).length} keskustelua`}</span>
-        {st.spaces.includes(ws) ? <><ControlButton size="row" variant="secondary" data-testid={`start-${ws}`} onPress={() => api.go(newPath(ws))}><Icon name="plus" />Uusi keskustelu</ControlButton><ControlButton size="row" variant="quiet" data-testid={`space-${ws}`} onPress={() => api.go(wsPath(ws))}>Avaa työtilan sivu</ControlButton></>
-          : st.hidden.includes(ws) ? <ControlButton size="row" variant="secondary" data-testid={`restore-${ws}`} onPress={() => { api.set({ hidden: st.hidden.filter((x) => x !== ws), spaces: [...st.spaces, ws] }); api.say(`${ws} on taas näkyvissä.`); }}>Palauta työtila</ControlButton> : null}</div> : null}
       {st.clone ? <Clone /> : null}
-      {top ? <Waits key={ws ?? ""} api={api} /> : null}
-      <section className="ol" onKeyDown={lineKeys}>
-        <div className="ol-head"><Search api={api} label="Hae otsikoista ja viesteistä" />{st.old.length ? <button type="button" className="tl-only" role="switch" aria-checked={only} data-testid="only-old" onClick={() => api.look({ only: !only, more: STEP })}><i aria-hidden="true" />Vain arkistoidut</button> : null}</div>
+      <Waits api={api} />
+      <section className="ol" ref={line} onKeyDown={lineKeys}>
+        <div className="ol-head"><Search api={api} label="Hae keskusteluista" onType={up} />{st.old.length ? <button type="button" className="tl-only" role="switch" aria-checked={only} data-testid="only-old" onClick={() => { api.look({ only: !only, more: STEP }); up(); }}><i aria-hidden="true" />Vain arkistoidut</button> : null}</div>
+        <div className="tl-ws" role="group" aria-label="Rajaa työtilaan">{[...st.spaces].sort(byName).map(chip)}
+          {hidden.length ? away ? hidden.map(chip) : <button type="button" className="tl-chip" data-quiet="" data-testid="chips-hidden" onClick={() => setAway(true)}>+ {hidden.length} piilossa</button> : null}</div>
+        {ws ? <div className="tl-one"><b>{ws}</b><span>{inWs(api, all).length === 1 ? "1 keskustelu" : `${inWs(api, all).length} keskustelua`}</span>
+          {st.spaces.includes(ws) ? <><ControlButton size="row" variant="secondary" data-testid={`start-${ws}`} onPress={() => api.go(newPath(ws))}><Icon name="plus" />Uusi keskustelu</ControlButton><ControlButton size="row" variant="quiet" data-testid={`space-${ws}`} onPress={() => api.go(wsPath(ws))}>Avaa työtilan sivu</ControlButton></>
+            : st.hidden.includes(ws) ? <ControlButton size="row" variant="secondary" data-testid={`restore-${ws}`} onPress={() => { api.set({ hidden: st.hidden.filter((x) => x !== ws), spaces: [...st.spaces, ws] }); api.say(`${ws} on taas näkyvissä.`); }}>Palauta työtila</ControlButton> : null}</div> : null}
         <Broken api={api} />
         <div data-results="">{items.length ? <Days api={api} items={items} mixed counts={only && !found} hits={found?.hits} /> : found ? <Miss api={api} /> : <p className="pl-empty">Ei muita keskusteluja.</p>}</div>
       </section>

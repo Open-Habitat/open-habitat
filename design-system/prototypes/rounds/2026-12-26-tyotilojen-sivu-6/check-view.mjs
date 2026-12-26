@@ -71,7 +71,7 @@ if (act === 'keys' && (width === 1280 || small)) for (const t of await frame.eva
   await show({at: 'day'});
   const steps = await frame.evaluate(([x, k]) => window.round.tasks[x].steps[k], [t, v]);
   if (small && v === 4) continue; // round 5 checked it
-  if (small && steps.some((s) => typeof s === 'string' && /^(place|agent)-/.test(s))) continue; // in the drawer
+  if (small && steps.some((s) => typeof s === 'string' && /^(place|agent|header)-/.test(s))) continue; // in the drawer or the header's menu
   for (const s of steps) assert.ok(await frame.evaluate((x) => window.round.take(x), s), `${v} task ${t}: ${JSON.stringify(s)}`);
   await f.locator(await frame.evaluate((x) => window.round.tasks[x].ends, t)).first().waitFor();
   await page.waitForTimeout(60);
@@ -141,6 +141,13 @@ if (act === 'keys' && width === 1280 && v < 4) {
   if (v === 3) await id('chip-kirjanpito').click();
   await id('space-kirjanpito').click(); await id('ws-archive').click();
   await f.locator('[data-weekly="kirjanpito"]').waitFor();
+}
+// The archive comes to the top of the page with one press, also on a phone.
+if (act === 'keys' && v < 4) for (const at of ['day', 'ten']) {
+  await show({at});
+  await frame.evaluate((x) => window.round.take(x), {1: 'to-old', 2: 'side-old', 3: 'only-old'}[v]);
+  const y = await frame.evaluate(() => Math.round(document.querySelector('.pl-app .ol').getBoundingClientRect().top - document.querySelector('.pl-app .pl-scroll').getBoundingClientRect().top));
+  assert.ok(y < 110, `the archive's head is at ${y} px`);
 }
 // Every control, each from a fresh start.
 let pressed = 0;

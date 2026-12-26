@@ -51,12 +51,12 @@ export type Api = {
   hide: (ws: string) => void;
   output: (title: string) => void;
 };
-export const scroller = (phone: boolean) => document.querySelector<HTMLElement>(phone ? ".pl-app main" : ".pl-app .pl-scroll");
+export const scroller = () => document.querySelector<HTMLElement>(".pl-app .pl-scroll");
 
 export const byName = (a: string, b: string) => a.localeCompare(b, "fi");
 export const wsPath = (ws: string) => `/w/${encodeURIComponent(ws)}`;
 export const newPath = (ws: string) => `/new/${encodeURIComponent(ws)}`;
-export const wsIn = (path: string, st: St) => (path.startsWith("/c/") ? st.rows.find((r) => path === `/c/${r.id}`)?.ws : path.startsWith("/w/") || path.startsWith("/new/") ? decodeURIComponent(path.split("/")[2]) : undefined);
+export const wsIn = (path: string, st: St) => (path.startsWith("/c/") ? [...st.rows, ...st.old].find((r) => path === `/c/${r.id}`)?.ws : path.startsWith("/w/") || path.startsWith("/new/") ? decodeURIComponent(path.split("/")[2]) : undefined);
 export const countOf = (st: St, ws: string, state: Row["state"]) => st.rows.filter((r) => r.ws === ws && r.state === state).length;
 /** Questions first, since the agent stands still for them; then the newest. */
 export const urgent = (a: Row, b: Row) => Number(!!b.ask) - Number(!!a.ask) || a.min - b.min;

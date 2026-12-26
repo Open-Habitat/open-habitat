@@ -336,11 +336,11 @@ function App({ moment, w, dir, phone }: { dir: Dir; phone: boolean; moment: Mome
     dir, phone, moment, st, set, say, nav,
     go: (path) => {
       // Työtilat pressed on the page itself: a fresh start from its top.
-      if (path === "/spaces" && pathname === "/spaces") { setSt((s) => ({ ...s, view: view0, refreshed: s.refreshed + 1 })); scroller(phone)?.scrollTo(0, 0); }
+      if (path === "/spaces" && pathname === "/spaces") { setSt((s) => ({ ...s, view: view0, refreshed: s.refreshed + 1 })); scroller()?.scrollTo(0, 0); }
       set({ panel: null }); nav(path); if (phone) shut();
     },
     look: (p) => setSt((s) => ({ ...s, view: { ...s.view, ...p } })),
-    open: (id) => { const top = scroller(phone)?.scrollTop ?? 0; setSt((s) => ({ ...s, view: { ...s.view, last: id, top } })); api.go(`/c/${id}`); },
+    open: (id) => { const top = scroller()?.scrollTop ?? 0; setSt((s) => ({ ...s, view: { ...s.view, last: id, top } })); api.go(`/c/${id}`); },
     browser: () => { set({ panel: "browser" }); if (phone) shut(); },
     answer: (id, text) => change(id, { state: "running", answered: text, ask: undefined, min: 0, doing: "Jatkaa vastauksestasi" }, { answered: id }),
     // Reading a reply takes it off the person's turn, as today; a question
@@ -372,6 +372,7 @@ function App({ moment, w, dir, phone }: { dir: Dir; phone: boolean; moment: Mome
     <UNSAFE_PortalProvider getContainer={() => root.current}><div className="pl-app" ref={root} style={size} data-dir={dir} data-edge={!phone || undefined} data-phone={phone || undefined} data-answered={m.answered} data-archived={m.archived} data-hid={m.hid} data-read={m.read || undefined} data-out={m.out} data-restored={m.restored} data-at={pathname} data-yours={yours || undefined}>
       <AppShell mobileTitle={[...st.rows, ...st.old].find((r) => pathname === `/c/${r.id}`)?.title ?? (pathname === "/spaces" ? "Työtilat" : wsIn(pathname, st))} navigationBadge={yours} rail={<Rail api={api} path={pathname} />} main={<Main api={api} draft={draft} setDraft={setDraft} />} />
       <Finder api={api} />
+      {phone ? <div className="hb-corner"><Plus id="plus-corner" look="square" here={pathname.startsWith("/new/")} onPress={() => api.go(newPath(wsIn(pathname, st) ?? st.spaces[0] ?? "muistiinpanot"))} /></div> : null}
       {note ? <div className="pl-toast" data-low={!talk || undefined} role="status">{note.text}{note.undo ? <button type="button" onClick={note.undo}>Kumoa</button> : null}</div> : null}
     </div></UNSAFE_PortalProvider>
   );
@@ -385,6 +386,8 @@ const frame = () => new Promise<void>((r) => { let done = false; const end = () 
 async function take(step: Step): Promise<boolean> {
   if (typeof step === "object" && "event" in step) { happen(step.event); await frame(); return true; }
   if (step === "phone-spaces") { document.querySelector<HTMLElement>('.pl-app [data-testid="navigation-open"]')?.click(); await frame(); step = "place-spaces"; }
+  // On a phone the search is behind the drawer.
+  if (step === "place-search" && !document.querySelector('.pl-app [data-testid="place-search"]')) { openSearch(); await frame(); return true; }
   const id = typeof step === "string" ? step : step.into;
   for (let i = 0; i < 40; i++) {
     const own = document.querySelector<HTMLElement>(`.pl-app [data-testid="${id}"]`);
