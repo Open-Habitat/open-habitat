@@ -9894,6 +9894,7 @@
   "status.ts#statusText.rail.backgroundService": "cd54453f92d421dc",
   "status.ts#statusText.rail.workerWorking": "6448fcd42badffe1",
   "status.ts#statusText.rail.workerWaiting": "cb4fd6e56a7d4425",
+  "status.ts#statusText.rail.waitingWake": "6e3fe8268e85aebc",
   "status.ts#statusText.rail.closing": "0692974a68398e98",
   "status.ts#statusText.rail.historyUnreadable": "bde5c883eed0e074",
   "status.ts#statusText.rail.historyUnknown": "3911347f1de3f980",
