@@ -54,12 +54,13 @@ async function main() {
     }
     const scheduleProvider = unresolved ? null : settings.getDefaultProvider() ?? null;
     const scheduleModel = unresolved ? null : settings.getDefaultModel() ?? null;
+    const scheduleThinking = scheduleProvider && scheduleModel
+      ? (settings.getModelThinkingLevel(scheduleProvider, scheduleModel) ?? settings.getDefaultThinkingLevel()) : undefined;
     process.stdout.write(JSON.stringify({ schema_version: 1, models: [],
       default_source: unresolved ? null : defaultSource,
       default_provider: scheduleProvider,
       default_model: scheduleModel,
-      default_thinking: scheduleProvider && scheduleModel
-        ? (settings.getModelThinkingLevel(scheduleProvider, scheduleModel) ?? settings.getDefaultThinkingLevel() ?? 'medium') : undefined }) + '\n');
+      default_thinking: scheduleThinking }) + '\n');
     return;
   }
   // Load Pi's native provider configuration and cached catalog, without refreshing

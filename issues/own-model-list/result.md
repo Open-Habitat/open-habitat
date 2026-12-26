@@ -34,7 +34,8 @@ Pi settings is preserved and Pi's own concurrent changes are not lost. The
 first write also writes the starting list; nothing is written before it.
 
 - Limits: 1–200 entries, no duplicate pair, at most 64 KiB body, one change
-  per request.
+  per request; the reply is bounded by 200 entries, 120 schedules and 32
+  workspaces and the browser reads up to 4 MiB.
 - Errors: `400 invalid_request` (empty/malformed/duplicate list or bad level),
   `503 native_unavailable` (Pi settings unreadable/unwritable).
 - Reply: the same `GET` shape, as read back from Pi.
@@ -44,8 +45,9 @@ first write also writes the starting list; nothing is written before it.
 Body: `{"action":"keep_old","provider":"…","model":"…"}` or
 `{"action":"forget_old","provider":"…","model":"…"}`. Stores/removes the
 answer in the account preferences (`model_updates_kept`), so another device
-no longer receives that `update`. Limits: at most 64 kept pairs. Reply: the
-same `GET` shape.
+no longer receives that `update`. Limits: at most 64 kept pairs; errors:
+`400 invalid_request`, `409 model_updates_full`, `503 preferences_unavailable`
+or `native_unavailable`. Reply: the same `GET` shape.
 
 ### Schedules and their own thinking level
 

@@ -183,7 +183,9 @@ type scheduleThinkingFile struct {
 
 type scheduleThinkingRecord struct {
 	ScheduleID       string `json:"schedule_id"`
+	Model            string `json:"model,omitempty"`
 	Thinking         string `json:"thinking,omitempty"`
+	FallbackModel    string `json:"fallback_model,omitempty"`
 	FallbackThinking string `json:"fallback_thinking,omitempty"`
 }
 
@@ -476,8 +478,12 @@ func readSchedules(home string) (schedulesFile, error) {
 			}
 		}
 		if rec, ok := thinking[s.ID]; ok {
-			s.Thinking = rec.Thinking
-			s.FallbackThinking = rec.FallbackThinking
+			if s.Model != "" && (rec.Model == "" || rec.Model == s.Model) {
+				s.Thinking = rec.Thinking
+			}
+			if s.FallbackModel != "" && (rec.FallbackModel == "" || rec.FallbackModel == s.FallbackModel) {
+				s.FallbackThinking = rec.FallbackThinking
+			}
 		}
 	}
 	seen := map[string]bool{}
@@ -547,7 +553,7 @@ func readScheduleThinking(dir *os.File) (map[string]scheduleThinkingRecord, erro
 		return nil, errors.New("invalid schedule thinking file")
 	}
 	for _, rec := range value.Schedules {
-		if !scheduleIDPattern.MatchString(rec.ScheduleID) || rec.Thinking != "" && !validThinking(rec.Thinking) || rec.FallbackThinking != "" && !validThinking(rec.FallbackThinking) {
+		if !scheduleIDPattern.MatchString(rec.ScheduleID) || rec.Model != "" && !scheduleModel.MatchString(rec.Model) || rec.Thinking != "" && !validThinking(rec.Thinking) || rec.FallbackModel != "" && !scheduleModel.MatchString(rec.FallbackModel) || rec.FallbackThinking != "" && !validThinking(rec.FallbackThinking) {
 			return nil, errors.New("invalid schedule thinking file")
 		}
 		if _, dup := out[rec.ScheduleID]; dup {
@@ -587,7 +593,7 @@ func saveSchedules(home string, value schedulesFile) error {
 			fallbacks.Schedules = append(fallbacks.Schedules, rec)
 		}
 		if s.Thinking != "" || s.FallbackThinking != "" {
-			thinking.Schedules = append(thinking.Schedules, scheduleThinkingRecord{ScheduleID: s.ID, Thinking: s.Thinking, FallbackThinking: s.FallbackThinking})
+			thinking.Schedules = append(thinking.Schedules, scheduleThinkingRecord{ScheduleID: s.ID, Model: s.Model, Thinking: s.Thinking, FallbackModel: s.FallbackModel, FallbackThinking: s.FallbackThinking})
 		}
 	}
 	var b, fb, tb bytes.Buffer

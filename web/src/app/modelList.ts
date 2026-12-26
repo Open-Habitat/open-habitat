@@ -1,7 +1,7 @@
 import common from "../../../contracts/v1/common.schema.json";
 import schema from "../../../contracts/v1/pi-model-list.schema.json";
 import { LazyAjv } from "./lazyAjv";
-import { jsonWrite, writeOutcome, type WriteOutcome } from "./mutations";
+import { jsonWrite, type WriteOutcome, writeOutcome } from "./mutations";
 import { readJSON } from "./readJSON";
 
 /** The person's own model list (contracts/v1/pi-model-list.schema.json):
@@ -61,7 +61,7 @@ const validate = new LazyAjv({ strict: false, addFormats: true })
   .addSchema(common)
   .compile<ModelList>(schema);
 const url = "/api/v1/pi/model-list";
-const maxReply = 128 * 1024;
+const maxReply = 4 * 1024 * 1024;
 
 async function readList(response: Response): Promise<ModelList> {
   if (
@@ -74,9 +74,7 @@ async function readList(response: Response): Promise<ModelList> {
   return value;
 }
 
-export async function loadModelList(
-  signal?: AbortSignal,
-): Promise<ModelList> {
+export async function loadModelList(signal?: AbortSignal): Promise<ModelList> {
   return readList(
     await fetch(url, {
       credentials: "same-origin",

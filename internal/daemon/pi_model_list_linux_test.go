@@ -232,6 +232,12 @@ func TestPiModelListKeepOldAndUses(t *testing.T) {
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &forgotten) != nil || forgotten.Entries[0].Update == nil || len(forgotten.KeptOld) != 0 {
 		t.Fatalf("forget old: %d %s", w.Code, w.Body)
 	}
+	// Taking the newer version replaces it in place and keeps the level.
+	w = modelListRequest(t, handler, http.MethodPut, `{"entries":[{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"high"}]}`)
+	var taken modelListResponse
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &taken) != nil || len(taken.Entries) != 1 || taken.Entries[0].Model != "gpt-99.2-sol" || taken.Entries[0].Thinking != "high" || taken.Entries[0].Update != nil {
+		t.Fatalf("taking newer version: %d %s", w.Code, w.Body)
+	}
 	// A missing old preferences file reads as nothing kept.
 	if err := os.Remove(filepath.Join(home, ".config", "open-habitat", "preferences.json")); err != nil {
 		t.Fatal(err)
