@@ -19,8 +19,8 @@ test("@a11y unread replies wait in Sinun vuorosi, open by keyboard, and leave it
     .getByTestId("rail-yours")
     .getByRole("link")
     .and(page.getByTestId("agent-link"));
-  // The replies are written on another machine: a tab of this browser that
-  // shows a reply as it ends has seen it for the whole browser.
+  // The replies are written on another device and left unseen there, so
+  // they are news here.
   const elsewhere = await browser.newContext({ ignoreHTTPSErrors: true });
   const writer = await elsewhere.newPage();
   await writer.goto(`${hostOrigin}/workspaces`);
@@ -46,6 +46,8 @@ test("@a11y unread replies wait in Sinun vuorosi, open by keyboard, and leave it
       .and(writer.locator('[data-mode="send"]'))
       .click();
     await expect(writer.getByTestId("message-input")).toBeEnabled();
+    // Leave before the reply can dwell on screen: it is news for the reader.
+    await writer.goto(`${hostOrigin}/workspaces`);
     await expect(yours).toHaveCount(urls.length, { timeout: 25000 });
   }
   await elsewhere.close();

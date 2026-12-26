@@ -33,7 +33,10 @@ async function positionOf(page: Page, agent = long) {
   const list = (await (
     await page.request.get("/api/v1/account/read-positions")
   ).json()) as {
-    positions: { conversation_id: string; read_position: Record<string, unknown> }[];
+    positions: {
+      conversation_id: string;
+      read_position: Record<string, unknown>;
+    }[];
   };
   return list.positions.find((entry) => entry.conversation_id === id)
     ?.read_position;
@@ -385,7 +388,9 @@ test("@since-away keeps a return batch reachable when older history groups orpha
   await signIn(page);
   await seed("regroup-before");
   await page.goto(`/agents/${long}`);
-  await expect(page.locator(".ah-conversation-stream")).toBeVisible();
+  await expect(
+    page.locator(".ah-feed [data-away-entry]").first(),
+  ).toBeAttached();
   await touch(page);
   await expect
     .poll(async () => (await progress())?.checkpoint)
@@ -763,6 +768,10 @@ test("@since-away writing is not reading: typing and sending keep the unseen mar
   const agent = new URL(page.url()).searchParams.get("conversation");
   if (!agent) throw new Error("missing conversation");
   await setPosition(page, agent, { checkpoint: first as string });
+  await page.evaluate(() => {
+    for (const key of Object.keys(sessionStorage))
+      if (key.startsWith("nah:read-end:")) sessionStorage.removeItem(key);
+  });
   await page.clock.install();
   await page.reload();
   const divider = page.getByTestId("new-since-away-divider");

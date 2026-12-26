@@ -213,7 +213,10 @@ async function positionOf(page: Page, agent: string) {
   const list = (await (
     await page.request.get("/api/v1/account/read-positions")
   ).json()) as {
-    positions: { conversation_id: string; read_position: Record<string, unknown> }[];
+    positions: {
+      conversation_id: string;
+      read_position: Record<string, unknown>;
+    }[];
   };
   return list.positions.find((entry) => entry.conversation_id === id)
     ?.read_position;
@@ -264,25 +267,23 @@ test("@since-away a view offered while away starts the unread batch", async ({
     checkpoint,
     reply_seen: checkpoint,
   });
-  await page.addInitScript(
-    () => {
-      let jumpAtEnd = false;
-      const sample = () => {
-        const stream = document.querySelector(".ah-conversation-stream");
-        if (
-          stream &&
-          stream.scrollHeight - stream.scrollTop - stream.clientHeight < 2 &&
-          document.querySelector('[data-testid="jump-new-since-away"]')
-        )
-          jumpAtEnd = true;
-      };
-      new MutationObserver(sample).observe(document, {
-        childList: true,
-        subtree: true,
-      });
-      Object.assign(window, { jumpAtEnd: () => jumpAtEnd });
-    },
-  );
+  await page.addInitScript(() => {
+    let jumpAtEnd = false;
+    const sample = () => {
+      const stream = document.querySelector(".ah-conversation-stream");
+      if (
+        stream &&
+        stream.scrollHeight - stream.scrollTop - stream.clientHeight < 2 &&
+        document.querySelector('[data-testid="jump-new-since-away"]')
+      )
+        jumpAtEnd = true;
+    };
+    new MutationObserver(sample).observe(document, {
+      childList: true,
+      subtree: true,
+    });
+    Object.assign(window, { jumpAtEnd: () => jumpAtEnd });
+  });
   await page.reload();
   const card = page
     .getByTestId("view-offer")

@@ -14,26 +14,30 @@ test.use({
 });
 
 async function seed(page: Page, mode = "search") {
-  expect((await page.request.get(`/fixture/history?mode=${mode}`)).status()).toBe(
-    204,
-  );
+  expect(
+    (await page.request.get(`/fixture/history?mode=${mode}`)).status(),
+  ).toBe(204);
 }
 async function signIn(page: Page) {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
-  await page
-    .getByRole("link")
-    .and(page.locator('a[href*="code=42"]'))
-    .click();
+  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await expect(page.getByTestId("workspace-navigation")).toBeVisible();
 }
 async function positions(page: Page) {
   const response = await page.request.get("/api/v1/account/read-positions");
   if (!response.ok())
-    throw new Error(`read positions ${response.status()}: ${await response.text()}`);
-  return ((await response.json()) as {
-    positions: { conversation_id: string; read_position: Record<string, unknown> }[];
-  }).positions;
+    throw new Error(
+      `read positions ${response.status()}: ${await response.text()}`,
+    );
+  return (
+    (await response.json()) as {
+      positions: {
+        conversation_id: string;
+        read_position: Record<string, unknown>;
+      }[];
+    }
+  ).positions;
 }
 async function positionOf(page: Page) {
   return (await positions(page)).find(
@@ -120,9 +124,9 @@ test("@read-position a window stays put and one button goes to what was read els
       if (!count) break;
       const row = unread(laptop).first();
       await row.evaluate((el) => el.scrollIntoView({ block: "end" }));
-      await expect.poll(() => unread(laptop).count(), { timeout: 4000 }).toBeLessThan(
-        count,
-      );
+      await expect
+        .poll(() => unread(laptop).count(), { timeout: 4000 })
+        .toBeLessThan(count);
     }
     await expect(unread(laptop)).toHaveCount(0);
     await expect
@@ -180,8 +184,10 @@ test("@read-position a window nobody used reads nothing until its next use", asy
     await expect
       .poll(async () => {
         const position = await positionOf(idle);
-        return (position?.checkpoint !== "search159-reply") ||
-          ((position?.seen as unknown[] | undefined)?.length ?? 0) > 0;
+        return (
+          position?.checkpoint !== "search159-reply" ||
+          ((position?.seen as unknown[] | undefined)?.length ?? 0) > 0
+        );
       })
       .toBe(true);
   } finally {
@@ -302,9 +308,7 @@ test("@read-position put back makes a message and newer ones unread everywhere",
     const dots = laptop.getByTestId("message-mark-unread");
     await expect(dots.last()).toBeVisible();
     await dots.last().click();
-    await expect
-      .poll(async () => (await positionOf(laptop))?.put_back)
-      .toBe(1);
+    await expect.poll(async () => (await positionOf(laptop))?.put_back).toBe(1);
     const target = page.locator('[data-away-entry="search159-reply"]');
     await expect(target).toHaveAttribute("data-away-unread", "");
     await expect(
