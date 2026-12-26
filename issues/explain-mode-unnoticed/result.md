@@ -3,9 +3,9 @@
 Four rounds so far, all under `design-system/prototypes/rounds/`. Round 1
 (`2026-12-25-selitan-loytyminen-1`) chose *Ihmetellessä*; round 2
 (`2026-12-25-selitan-loytyminen-2`) chose *Kasvaa* with its proposed times;
-round 3 (`2026-12-26-selitan-loytyminen-3`) chose *Kiinnitetty*. Round 4 is
-ready and waits for the maintainer's choice:
-`2026-12-26-selitan-loytyminen-4`. Its `NOTES.md` has the placement rules, the
+round 3 (`2026-12-26-selitan-loytyminen-3`) chose *Kiinnitetty*. Round 4
+(`2026-12-26-selitan-loytyminen-4`) chose *Nosto*, to be seen on every
+component in a video before it is implemented. Its `NOTES.md` has the placement rules, the
 costs, what the implementation of all four rounds needs and the open questions.
 
 One component, `PinnedNote`, holds on all 37 kinds of place tried. The axis is

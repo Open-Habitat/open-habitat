@@ -20,7 +20,7 @@ The maintainer does not want a forced tour at first sign-in: a person comes to d
 
 ## Next action
 
-Part of the prototype round described in @first-conversation-hard-to-find.
+A video of the chosen look, *Nosto*, on every one of the 37 kinds of place in `design-system/prototypes/rounds/2026-12-26-selitan-loytyminen-4`. The maintainer watches it before the look is implemented; the round's `NOTES.md` lists what the implementation of rounds 1 to 4 needs.
 
 ## Acceptance Criteria
 
@@ -40,3 +40,7 @@ Part of the prototype round described in @first-conversation-hard-to-find.
 ### 2026-12-26T12:57:01Z · @jari
 
 26.12.2026, round 3: **Kiinnitetty** is good. He asks whether this makes a new component with the pointing in it, and whether to riff on how it looks with all the different components. Separately, and only as ideas for now: how a new user could be supported more in this way.
+
+### 2026-12-26T15:34:51Z · @jari
+
+26.12.2026, round 4: **Nosto** is the best look (the recommendation was *Viiva*); we could try it. Before that, a video in which every single component is shown with it.
