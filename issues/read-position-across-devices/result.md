@@ -294,7 +294,7 @@ Server half; the browser half is below.
   `browser-conversation.spec.ts` cases (expanded-output latest action and the
   two latest-pill unread cases). All pass in focused Playwright runs.
 - `./scripts/test-focused.sh --area web` (whole web unit/component suite:
-  345 files, 3039 tests) and `npm run typecheck --prefix web`,
+  345 files, 3041 tests) and `npm run typecheck --prefix web`,
   `npx biome check --error-on-warnings`, and
   `python3 scripts/generate-ui-reference.py --check` pass.
 - Observed failures before the corresponding fixes: `rail-unread.spec.ts`
