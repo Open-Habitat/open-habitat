@@ -197,9 +197,9 @@ async function main() {
     // Patterns the list cannot show stay in enabledModels at the slot they
     // held among the listed entries.
     const preserve = input.preserve ?? [];
-    if (!Array.isArray(preserve) || preserve.length > 200) throw Error('input');
+    if (!Array.isArray(preserve)) throw Error('input');
     for (const item of preserve) {
-      if (!item || typeof item.pattern !== 'string' || !item.pattern || item.pattern.length > 512 || !Number.isInteger(item.before) || item.before < 0 || item.before > 200) throw Error('input');
+      if (!item || typeof item.pattern !== 'string' || !item.pattern || item.pattern.length > 512 || !Number.isSafeInteger(item.before) || item.before < 0) throw Error('input');
     }
     const nextPatterns = [];
     const preservedBefore = Array.from({ length: desiredPatterns.length + 1 }, () => []);
