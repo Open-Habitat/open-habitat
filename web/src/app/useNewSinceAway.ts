@@ -133,6 +133,7 @@ export function useNewSinceAway({
   const lastPutBack = useRef(0);
   const putBackAt = useRef(0);
   const putBackShown = useRef(false);
+  const openedEmpty = useRef(false);
   const [dividerSeen, setDividerSeen] = useState(false);
   const [placed, setPlaced] = useState(false);
   const [belowCount, setBelowCount] = useState(0);
@@ -251,6 +252,7 @@ export function useNewSinceAway({
     localRead.current.clear();
     lastPutBack.current = id ? (store.readPosition(id)?.put_back ?? 0) : 0;
     putBackAt.current = 0;
+    openedEmpty.current = false;
   }, [id, scope, store]);
 
   useLayoutEffect(() => {
@@ -267,7 +269,10 @@ export function useNewSinceAway({
     store.ensureReadPosition(id, entries);
     const current = store.readPosition(id);
     if (!current) return;
-    if (!tail) return;
+    if (!tail) {
+      openedEmpty.current = true;
+      return;
+    }
     const pending = candidates(
       entries,
       current,
@@ -286,8 +291,9 @@ export function useNewSinceAway({
       : -1;
     // A window opened empty has no return batch; rows that arrive while it is
     // open are followed by the ordinary new-reply control, not the divider.
-    const batchRows =
-      current.checkpoint === undefined && current.put_back === 0 ? [] : pending;
+    // A populated conversation with no checkpoint is all unread, not empty.
+    const batchRows = openedEmpty.current ? [] : pending;
+    openedEmpty.current = false;
     const fresh = batchRows.find(({ index }) => index > endIndex);
     setPlaced(false);
     setDividerSeen(false);
