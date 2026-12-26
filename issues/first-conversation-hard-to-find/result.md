@@ -246,3 +246,50 @@ Rakennettu sivu: `~/.local/state/oh-conductor/proto/without-front-page-1/offline
 
 Oikealla puhelimella ei ole kokeiltu, eikä kukaan tuotetta ennen näkemätön ole
 kokeillut versioita.
+
+# Kierros 5: kuka valitsee napit ja oletuksen
+
+Kierros odottaa valintaa. Kierroksesta 4 on valittu *Vakiopaikat* ja `#` viestin
+alussa. Hinnat, säännöt ja kierrosten 3–5 toteutus yhtenä listana:
+`design-system/prototypes/rounds/2026-12-26-ensisilmays-5-pikavalinnat/NOTES.md`.
+
+Akseli on, missä ihminen sanoo sanansa. Alussa napit ovat aina eniten käytetyt.
+
+1. **Napeista** (suositus): jokaisella napilla on valikko: pidä tässä, oletus,
+   vaihda, ota pois. Käyttö täyttää ne, joita ei pidetä.
+2. **Omassa listassa:** *Muokkaa* avaa listan. Ensimmäinen on oletus, eikä mikään
+   muutu ilman ihmistä.
+3. **Työtilasta:** työtilan sivulla ovat *Pikavalinnoissa* ja *Oletus*.
+
+Oletus on kaikissa ehdotus silloin, kun mikään työtila ei ole auki. `#` toimii
+vain viestin alussa.
+
+## Napit: mitä näkymä olettaa
+
+- Käyttöpäivät neljältä viikolta luetaan keskustelujen ajoista.
+- Valinta on ihmisen asetus palvelimella, tilin nykyisissä asetuksissa.
+- Työtila tunnistetaan tunnisteesta. Näyttönimen vaihto säilyttää valinnan,
+  kansion nimen muuttaminen levyllä ei.
+
+## Napit: kysymykset ylläpitäjälle
+
+1. Suunta: 1, 2 vai 3? Suositus: 1.
+2. Koskeeko oletus vain sitä, kun mikään työtila ei ole auki? Suositus: kyllä.
+3. Saako käyttö vaihtaa napin, jota ei pidetä, kysymättä, kun siitä kerrotaan?
+   Suositus: kyllä.
+
+Rakennettu sivu: `~/.local/state/oh-conductor/proto/start-workspace-5/offline.html`.
+
+## Napit: tarkistus
+
+- Yhteisen `check-round.mjs`:n tarkistus vaaleana ja tummana, 1440 ja 390 px.
+  Se ajettiin seitsemässä rinnakkaisessa osassa, jotka yhdessä kattavat
+  klikkauslistat.
+- Eristetty kehys ja Habitatin sisältökäytäntö: jokainen hetki 760, 900, 1280 ja
+  390 px leveänä. Muutokset, `#`, näppäimet, vetäminen hiirellä, kumoaminen ja
+  lähetys ajettiin läpi vaaleana ja tummana.
+- Kahdeksan tilan painikkeet painettiin yksi kerrallaan 1280 px vaaleana ja
+  neljän 390 px tummana, yhteensä noin 1 700 painallusta ilman virheitä.
+
+Oikealla puhelimella, sormella vetämällä tai ruudunlukijalla ei ole kokeiltu,
+eikä kukaan tuotetta ennen näkemätön ole kokeillut suuntia.

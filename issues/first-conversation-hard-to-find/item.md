@@ -20,7 +20,12 @@ The maintainer's idea is a large, clear plus for a new conversation. It is an id
 
 ## Next action
 
-The maintainer chooses what one comes to when there is no front page, from `design-system/prototypes/rounds/2026-12-26-ilman-etusivua-1` (built page `without-front-page-1`). It puts together what is chosen: the plus, the usual workspaces (Vakiopaikat, with `#`), the strip and the page of workspaces. The versions, their costs and the questions are in `result.md` and the round's notes. How the usual workspaces are chosen, and what the page of workspaces contains, have rounds of their own.
+Two rounds wait for the maintainer's choice; their questions are in `result.md` and each round's notes.
+
+- What one comes to when there is no front page: `design-system/prototypes/rounds/2026-12-26-ilman-etusivua-1` (built page `without-front-page-1`). It puts together what is chosen: the plus, the usual workspaces (Vakiopaikat, with `#`), the strip and the page of workspaces.
+- How a person decides which workspaces are the five buttons and which one is the default: `design-system/prototypes/rounds/2026-12-26-ensisilmays-5-pikavalinnat` (built page `start-workspace-5`). Its notes also hold what the implementation needs from rounds 3 to 5 as one list.
+
+What the page of workspaces contains has a round of its own.
 
 ## Acceptance Criteria
 
