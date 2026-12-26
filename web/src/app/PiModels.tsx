@@ -15,6 +15,7 @@ import { liveText } from "../i18n";
 import { modelsText } from "../text/models";
 import { useExperimentalFeature } from "./accountPreferences";
 import { LazyAjv } from "./lazyAjv";
+import type { ModelList } from "./modelList";
 import {
   type AIRuleRefusal,
   refusalReason as hostRefusal,
@@ -164,6 +165,8 @@ export function PiModelsProvider({
 }) {
   const quickModels = useExperimentalFeature("quick-model-choice");
   const [data, setData] = useState<Models>();
+  const dataRef = useRef<Models | undefined>(undefined);
+  dataRef.current = data;
   const [error, setError] = useState(false);
   const active = useRef(true);
   const pending = useRef<AbortController | undefined>(undefined);
@@ -380,6 +383,22 @@ export function PiModelsProvider({
         : data,
     [data, overlay],
   );
+  const syncListDefault = useCallback(
+    (list: ModelList) => {
+      const current = dataRef.current;
+      if (current) {
+        const entry = list.entries.find(
+          (e) =>
+            e.provider === current.default_provider &&
+            e.model === current.default_model,
+        );
+        if (entry && entry.thinking !== current.default_thinking)
+          update({ ...current, default_thinking: entry.thinking });
+      }
+      refresh();
+    },
+    [update, refresh],
+  );
   return (
     <Context.Provider
       value={{
@@ -393,7 +412,11 @@ export function PiModelsProvider({
         defaultRefusal: refusal,
       }}
     >
-      <QuickModelListProvider enabled={enabled && quickModels} models={shown}>
+      <QuickModelListProvider
+        enabled={enabled && quickModels}
+        models={shown}
+        onListChanged={syncListDefault}
+      >
         {children}
       </QuickModelListProvider>
     </Context.Provider>

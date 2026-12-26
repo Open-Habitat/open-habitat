@@ -7,7 +7,9 @@ import {
 } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import { AccountPreferencesProvider } from "./accountPreferences";
 import { PiModelsProvider, usePiModels } from "./PiModels";
+import { useQuickModelList } from "./quickModelList";
 
 const catalog = (model: string) => ({
   schema_version: 1 as const,
@@ -297,4 +299,172 @@ it("does not poll the native catalog in an idle tab but rereads on focus and exp
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("updates the shared default thinking level as soon as a list level write is confirmed", async () => {
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { "Content-Type": "application/json" },
+    });
+  const preferences = {
+    schema_version: 1 as const,
+    web_identity_id: "wid_quick_sync",
+    engine: "codemirror6" as const,
+    language: "system" as const,
+    quiet_sort: "newest" as const,
+    quiet_workspace: null,
+    yours_workspace: null,
+    running_workspace: null,
+    github_workflow: false,
+    sound: {
+      enabled: true,
+      default: "kalimba",
+      length: "short",
+      in_view: "quiet",
+      night: true,
+      workspaces: {},
+    },
+    experimental: { "quick-model-choice": true },
+    risky: {},
+  };
+  const server = {
+    schema_version: 1,
+    region: "global",
+    world: "both",
+    routes: [
+      {
+        provider: "openai-codex",
+        service: "chatgpt",
+        payment: "subscription",
+        region: "world",
+        us_service: true,
+      },
+    ],
+  };
+  const model = {
+    provider: "openai-codex",
+    id: "gpt-6-sol",
+    name: "GPT-6 Sol",
+    thinking_levels: ["off", "medium", "high"],
+  };
+  const catalogReply = (thinking: string) => ({
+    schema_version: 1 as const,
+    default_provider: "openai-codex" as const,
+    default_model: "gpt-6-sol",
+    default_thinking: thinking,
+    models: [model],
+  });
+  let list = {
+    schema_version: 1 as const,
+    chosen: true,
+    revision: "0".repeat(64),
+    entries: [
+      {
+        provider: "openai-codex",
+        model: "gpt-6-sol",
+        thinking: "medium",
+        used_by: { schedules: [], workspaces: [] },
+      },
+    ],
+    kept_old: [],
+  };
+  let catalogReads = 0;
+  let releaseSecondCatalog: ((value: Response) => void) | undefined;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = String(input);
+    if (url.endsWith("/api/v1/account/preferences")) return json(preferences);
+    if (url.endsWith("/api/v1/server/ai-settings")) return json(server);
+    if (url.endsWith("/api/v1/pi/claude-login")) return json({});
+    if (url.endsWith("/api/v1/pi/model-list")) {
+      if (init?.method === "PUT") {
+        const body = JSON.parse(String(init.body)) as {
+          revision: string;
+          entries: typeof list.entries;
+        };
+        if (body.revision !== list.revision)
+          return json(
+            {
+              schema_version: 1,
+              error: {
+                code: "model_list_stale",
+                message: "stale",
+                retryable: false,
+                correlation_id: "req_00000000",
+              },
+            },
+            409,
+          );
+        list = {
+          ...list,
+          revision: (1).toString(16).padStart(64, "0"),
+          entries: body.entries.map((e) => ({
+            ...e,
+            thinking: e.thinking as "medium" | "high",
+            used_by: { schedules: [], workspaces: [] },
+          })),
+        };
+        return json(list);
+      }
+      return json(list);
+    }
+    if (url.endsWith("/api/v1/pi/models")) {
+      catalogReads++;
+      if (catalogReads === 1) return json(catalogReply("medium"));
+      return new Promise<Response>((resolve) => {
+        releaseSecondCatalog = resolve;
+      });
+    }
+    throw Error(`unexpected fetch ${url}`);
+  });
+  function ListProbe() {
+    const { data } = usePiModels();
+    const quick = useQuickModelList();
+    return (
+      <>
+        <output data-testid="shared-default-thinking">
+          {data?.default_thinking ?? ""}
+        </output>
+        <output data-testid="quick-list-count">
+          {quick.list?.entries.length ?? 0}
+        </output>
+        <button
+          data-testid="change-list-level"
+          type="button"
+          onClick={() =>
+            void quick.setLevel("openai-codex", "gpt-6-sol", "high")
+          }
+        >
+          change
+        </button>
+      </>
+    );
+  }
+  render(
+    <AccountPreferencesProvider identity="wid_quick_sync" csrf="csrf">
+      <PiModelsProvider enabled>
+        <ListProbe />
+      </PiModelsProvider>
+    </AccountPreferencesProvider>,
+  );
+  await waitFor(() =>
+    expect(screen.getByTestId("shared-default-thinking").textContent).toBe(
+      "medium",
+    ),
+  );
+  await waitFor(() =>
+    expect(screen.getByTestId("quick-list-count").textContent).toBe("1"),
+  );
+  fireEvent.click(screen.getByTestId("change-list-level"));
+  await waitFor(() =>
+    expect(screen.getByTestId("shared-default-thinking").textContent).toBe(
+      "high",
+    ),
+  );
+  await waitFor(() => expect(catalogReads).toBe(2));
+  expect(releaseSecondCatalog).toBeDefined();
+  expect(screen.getByTestId("shared-default-thinking").textContent).toBe(
+    "high",
+  );
+  await act(async () => releaseSecondCatalog?.(json(catalogReply("high"))));
 });

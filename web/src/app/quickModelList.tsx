@@ -189,11 +189,13 @@ export function QuickModelListProvider({
   models: data,
   enabled,
   csrf: givenCsrf,
+  onListChanged,
 }: {
   children: ReactNode;
   models?: Models;
   enabled: boolean;
   csrf?: string;
+  onListChanged?: (list: ModelList) => void;
 }) {
   const session = useSession();
   const csrf = givenCsrf ?? session.csrf;
@@ -375,10 +377,11 @@ export function QuickModelListProvider({
           return false;
         }
         setList(outcome.list);
+        onListChanged?.(outcome.list);
         setNotice(undefined);
         return true;
       }),
-    [withWrite],
+    [withWrite, onListChanged],
   );
 
   /** Read the list anew, apply one change to that fresh copy, and write it
@@ -428,7 +431,8 @@ export function QuickModelListProvider({
           }
           if (outcome.kind === "ok") {
             setList(outcome.list);
-                const made = after?.(previous, fresh, outcome.list);
+            onListChanged?.(outcome.list);
+            const made = after?.(previous, fresh, outcome.list);
             if (built.text || made)
               setNotice({
                 text: built.text ?? made?.text ?? "",
@@ -469,7 +473,7 @@ export function QuickModelListProvider({
           return false;
         }
       }),
-    [withWrite, restore],
+    [withWrite, restore, onListChanged],
   );
 
   const setLevel = useCallback(
