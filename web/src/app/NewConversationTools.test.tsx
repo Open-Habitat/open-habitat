@@ -36,11 +36,15 @@ function Harness({
   saveList,
   answerOffer,
   workspaceId = "ws_talous",
+  quickChoices = choices,
+  why = "home",
 }: {
   onChoose: (id: string, text: string) => void;
   saveList: (list: string[] | null) => Promise<boolean>;
   answerOffer: (id: string, answer: "add" | "no") => Promise<boolean>;
   workspaceId?: string;
+  quickChoices?: WorkspaceQuickChoices;
+  why?: "here" | "home" | "usual";
 }) {
   const draft = useConversationDraft("person", workspaceId);
   return (
@@ -49,9 +53,9 @@ function Harness({
         identity="person"
         draft={draft}
         workspaceId={workspaceId}
-        why="home"
+        why={why}
         workspaces={workspaces}
-        choices={choices}
+        choices={quickChoices}
         loading={false}
         saving={false}
         resumed={false}
@@ -103,7 +107,10 @@ describe("the new conversation place", () => {
     }
     render(<Capture />);
     expect(screen.getByTestId("place").textContent).toContain("Talous");
-    expect(screen.getByTestId("place").textContent).toContain("Oletuksesi");
+    expect(screen.getByTestId("place").textContent).toContain(
+      "Oletus Talous, kun mikään työtila ei ole auki",
+    );
+    expect(screen.getByTestId("place").textContent).not.toContain("Oletuksesi");
     expect(
       screen.getByTestId("place-ws_talous").getAttribute("aria-pressed"),
     ).toBe("true");
@@ -115,6 +122,53 @@ describe("the new conversation place", () => {
     expect(onChoose).toHaveBeenLastCalledWith(
       "ws_koti",
       `Paljonko sähkö maksoi? ${bill}`,
+    );
+  });
+
+  it("says one reason and shows by-use before the person has a list", () => {
+    render(
+      <Harness
+        onChoose={vi.fn()}
+        saveList={vi.fn().mockResolvedValue(true)}
+        answerOffer={vi.fn().mockResolvedValue(true)}
+        why="here"
+        quickChoices={{ ...choices, list: null }}
+      />,
+    );
+    const place = screen.getByTestId("place");
+    expect(place.textContent).toContain("Olit juuri täällä");
+    expect(place.textContent).toContain("Napit käytön mukaan");
+    expect(place.textContent).not.toContain("Oletus Talous");
+    expect(place.querySelector(".ncp-why p")?.textContent).toBe(
+      "Olit juuri täällä",
+    );
+  });
+
+  it("shows the default reason when no list is saved and hides the duplicate line when one is", () => {
+    const { unmount } = render(
+      <Harness
+        onChoose={vi.fn()}
+        saveList={vi.fn().mockResolvedValue(true)}
+        answerOffer={vi.fn().mockResolvedValue(true)}
+        quickChoices={{ ...choices, list: null }}
+      />,
+    );
+    expect(screen.getByTestId("place").textContent).toContain("Oletuksesi");
+    expect(screen.getByTestId("place").textContent).toContain(
+      "Napit käytön mukaan",
+    );
+    unmount();
+    render(
+      <Harness
+        onChoose={vi.fn()}
+        saveList={vi.fn().mockResolvedValue(true)}
+        answerOffer={vi.fn().mockResolvedValue(true)}
+      />,
+    );
+    const place = screen.getByTestId("place");
+    expect(place.querySelector(".ncp-why p")?.textContent).toBe("");
+    expect(place.textContent).toContain(
+      "Oletus Talous, kun mikään työtila ei ole auki",
     );
   });
 

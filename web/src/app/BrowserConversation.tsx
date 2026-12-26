@@ -105,6 +105,7 @@ import { formatDate, liveText, textNow, useLanguage, useText } from "../i18n";
 import { factSeparator, sentences } from "../i18n/facts";
 import { browserConversationText } from "../text/browserConversation";
 import { heldMessagesText } from "../text/heldMessages";
+import { newConversationText } from "../text/newConversation";
 import { openQuestionsText } from "../text/openQuestions";
 import { permissionQuestionText } from "../text/permissionQuestion";
 import { scheduledWakeText } from "../text/scheduledWake";
@@ -522,6 +523,8 @@ function BrowserConversationContent({
   onOpenLinkSetting,
   onRestoreWorkspace,
   newShellPlace,
+  newShellPlaceShown = false,
+  newShellBack,
 }: {
   /** Opens Settings on the conversation links row, over this view. */
   onOpenLinkSetting?: () => void;
@@ -531,6 +534,10 @@ function BrowserConversationContent({
   creation?: Creation;
   /** The new shell's workspace place and # list, beside a new conversation's field. */
   newShellPlace?: (draft: ConversationDraft) => ReactNode;
+  /** The place is on screen, so the start page and explanation offer give way. */
+  newShellPlaceShown?: boolean;
+  /** Where a new conversation opened from another conversation returns. */
+  newShellBack?: { href: string; name: string };
   /** Names the view instead of the conversation ID; see BrowserConversation. */
   viewKey?: string;
   /** The walk to the next conversation waiting for the person (experimental). */
@@ -772,6 +779,7 @@ function BrowserConversationContent({
     ? preferences.workspaceModels[workspace.workspace_id]
     : undefined;
   const modelText = useText(workspaceModelText);
+  const newShellText = useText(newConversationText);
   const selectedModel =
     (modelChoice
       ? `${modelChoice.provider ?? "openai-codex"}/${modelChoice.model}`
@@ -3946,6 +3954,9 @@ function BrowserConversationContent({
           ),
         goals,
         preparedPlaceholder,
+        idlePlaceholder: newShellPlaceShown
+          ? newShellText.writeTo(workspace.display_name ?? workspace.name)
+          : undefined,
         sources: composerSources,
         onChange: changeDraft,
         activity: "idle",
@@ -4703,6 +4714,22 @@ function BrowserConversationContent({
               }
             }}
           >
+            {creating && !id && newShellBack ? (
+              <section
+                className="ncp-here"
+                data-testid="new-shell-back"
+                data-full={newShellPlaceShown || undefined}
+              >
+                <button
+                  type="button"
+                  className="ncp-back"
+                  onClick={() => navigate(newShellBack.href)}
+                >
+                  <Icon name="back" />
+                  <span>{newShellText.back(newShellBack.name)}</span>
+                </button>
+              </section>
+            ) : null}
             {handoffIntro &&
             !ownMessage &&
             !outbox.length &&
@@ -4796,6 +4823,7 @@ function BrowserConversationContent({
                                   composer.onSendNow?.(text);
                                   return true;
                                 }}
+                                hideStartPage={newShellPlaceShown}
                               />
                             )}
                           </DraftValue>

@@ -145,6 +145,24 @@ test("@new-conversation-plus opens an empty field, carries the text when the pla
   await expect(page.getByTestId("place")).toContainText(
     one.display_name ?? one.name,
   );
+  await expect(page.getByTestId("place")).not.toContainText("Oletuksesi");
+  await expect(page.getByTestId("place")).toContainText(
+    `Oletus ${one.display_name ?? one.name}, kun mikään työtila ei ole auki`,
+  );
+  await expect(page.getByTestId("message-input")).toHaveAttribute(
+    "placeholder",
+    `Kirjoita agentille, ${one.display_name ?? one.name}`,
+  );
+  await expect(page.getByTestId("explain-strip")).toHaveCount(0);
+  await expect(page.getByTestId("start-here")).toHaveCount(0);
+  // The empty conversation is not a row or a number before the first send.
+  await expect(page.getByTestId("rail-yours")).not.toContainText(
+    "Uusi keskustelu",
+  );
+  await expect(page.getByTestId("rail-yours-count")).toHaveCount(0);
+  await expect(page.locator(".ah-workspace-list .ah-rail-count")).toHaveCount(
+    0,
+  );
   await expect(page.getByTestId("message-input")).toBeEnabled();
   expect(creates).toBe(0);
   const text = "Paljonko sähkö maksoi marraskuussa?";
@@ -203,8 +221,19 @@ test("@new-conversation-plus # chooses a workspace only at the start and edits t
   await expect(page.getByTestId(`place-${two.workspace_id}`)).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByTestId(`place-${one.workspace_id}`)).toBeFocused();
+  const five = await page.locator(".ncp-five").boundingBox();
+  const place = await page.getByTestId("place").boundingBox();
   await page.getByTestId("place-more").click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  const more = await page.getByRole("dialog").boundingBox();
+  expect(more).not.toBeNull();
+  expect(five).not.toBeNull();
+  expect(place).not.toBeNull();
+  // The list opens where the buttons are, not across the window's middle.
+  expect(Math.abs((more?.x ?? 0) - (place?.x ?? 0))).toBeLessThanOrEqual(1);
+  expect((more?.y ?? 0) + (more?.height ?? 0)).toBeLessThanOrEqual(
+    (five?.y ?? 0) + 1,
+  );
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL(
@@ -268,6 +297,55 @@ test("@new-conversation-plus is reachable and usable on a phone's upper corner",
   );
   await expect(page.getByTestId("place")).toBeVisible();
   await expect(page.getByTestId("message-input")).toBeEnabled();
+  await expect(page.getByTestId("navigation-badge")).toHaveCount(0);
   const box = await page.getByTestId("place").boundingBox();
   expect(box?.width ?? 0).toBeGreaterThan(300);
+  await page.getByTestId("place-edit").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.waitForTimeout(150);
+  const edit = await page.getByRole("dialog").boundingBox();
+  expect(Math.round(edit?.x ?? 0)).toBe(8);
+  expect(Math.round((edit?.x ?? 0) + (edit?.width ?? 0))).toBe(382);
+  expect(Math.round((edit?.y ?? 0) + (edit?.height ?? 0))).toBe(836);
+});
+
+test("@new-conversation-plus returns to the conversation it came from", async ({
+  page,
+}) => {
+  await signIn(page);
+  await quickChoices(page);
+  const snapshot = (await (
+    await page.request.get("/api/v1/snapshot")
+  ).json()) as {
+    workspaces: { workspace_id: string }[];
+    agents: {
+      agent_id: string;
+      workspace_id: string;
+      title: { display: string; source: string };
+    }[];
+  };
+  const agent = snapshot.agents.find((a) =>
+    snapshot.workspaces.some((w) => w.workspace_id === a.workspace_id),
+  );
+  expect(agent).toBeTruthy();
+  if (!agent) return;
+  await page.reload();
+  await page.goto(
+    `/workspaces/${agent.workspace_id}?conversation=${agent.agent_id}`,
+  );
+  await expect(page.getByTestId("conversation-stream")).toBeVisible();
+  await page.getByTestId("new-conversation-plus").click();
+  const back = page.getByTestId("new-shell-back");
+  await expect(back).toBeVisible();
+  const title =
+    agent.title.source === "new_conversation"
+      ? "Uusi keskustelu"
+      : agent.title.display;
+  await expect(back).toContainText(`Palaa: ${title}`);
+  await back.getByRole("button").click();
+  await expect(page).toHaveURL(
+    new RegExp(
+      `(/workspaces/${agent.workspace_id}\\?conversation=${agent.agent_id}|/agents/${agent.agent_id})$`,
+    ),
+  );
 });

@@ -168,6 +168,7 @@ export function CreationEmpty({
   onChange,
   onPage,
   onSend,
+  hideStartPage = false,
 }: {
   workspace: Workspace;
   creation: Creation;
@@ -182,6 +183,9 @@ export function CreationEmpty({
   onPage: (page: StartPage | null) => void;
   onGiveBack: () => void;
   onSend: (text: string) => boolean;
+  /** The new shell's place already says what this conversation is about:
+   * Aloita tästä and the explanation offer give way to it. */
+  hideStartPage?: boolean;
 }) {
   const { worktree } = creation;
   return (
@@ -189,25 +193,27 @@ export function CreationEmpty({
       {worktree && !waiting.length ? (
         <WorktreeIntro workspace={workspace} {...worktree} />
       ) : null}
-      <StartPageRead
-        workspaceId={workspace.workspace_id}
-        draft={draft}
-        onChange={onChange}
-        onPage={onPage}
-        onStarted={(goal, title, prepared, immediate) => {
-          prepareField(guide, {
-            text: prepared.text,
-            start: prepared.selectionStart,
-            end: prepared.selectionEnd,
-          });
-          setGuide(guide, {
-            goal,
-            page: title,
-            open: guideOpensItself(),
-          });
-          return immediate && onSend(prepared.text);
-        }}
-      />
+      {hideStartPage ? null : (
+        <StartPageRead
+          workspaceId={workspace.workspace_id}
+          draft={draft}
+          onChange={onChange}
+          onPage={onPage}
+          onStarted={(goal, title, prepared, immediate) => {
+            prepareField(guide, {
+              text: prepared.text,
+              start: prepared.selectionStart,
+              end: prepared.selectionEnd,
+            });
+            setGuide(guide, {
+              goal,
+              page: title,
+              open: guideOpensItself(),
+            });
+            return immediate && onSend(prepared.text);
+          }}
+        />
+      )}
     </>
   );
 }

@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   type KeyboardEvent,
   type PointerEvent as Press,
   useCallback,
@@ -216,10 +217,71 @@ export function NewConversationTools({
   const [localList, setLocalList] = useState<string[]>([]);
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDialogElement>(null);
+  const placeRef = useRef<HTMLDivElement>(null);
+  const fiveRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<CSSProperties>();
 
   useEffect(() => {
     setLocalList(editList(choices, visible));
   }, [choices, visible]);
+
+  // The list opens where its buttons are: beside the place above the five
+  // buttons on a wide screen (above them when there is room), and as a bottom
+  // sheet on a phone, like the product's other sheets.
+  useLayoutEffect(() => {
+    if (!dialog) {
+      setBox(undefined);
+      return;
+    }
+    const measure = () => {
+      const anchor = fiveRef.current;
+      const place = placeRef.current;
+      if (!anchor || !place) return;
+      const a = anchor.getBoundingClientRect();
+      const whole = place.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      let next: CSSProperties;
+      if (vw <= 800) {
+        next = {
+          left: 8,
+          width: vw - 16,
+          bottom: 8,
+          maxHeight: vh - 16,
+        };
+      } else {
+        const width = Math.min(560, whole.width);
+        const left = Math.max(8, Math.min(whole.left, vw - width - 8));
+        const above = a.top - 14;
+        const below = vh - a.bottom - 14;
+        next =
+          above > 330 || above > below
+            ? {
+                left,
+                width,
+                bottom: vh - a.top + 6,
+                maxHeight: Math.min(above, 450),
+              }
+            : {
+                left,
+                width,
+                top: a.bottom + 6,
+                maxHeight: Math.min(below, 450),
+              };
+      }
+      setBox((old) =>
+        JSON.stringify(old) === JSON.stringify(next) ? old : next,
+      );
+    };
+    measure();
+    const timer = window.setInterval(measure, 100);
+    window.addEventListener("resize", measure);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("resize", measure);
+    };
+  }, [dialog]);
+  const dialogStyle: CSSProperties = box ?? {};
 
   const changeList = async (next: string[], message: string) => {
     const previous = choices?.list ?? null;
@@ -452,9 +514,9 @@ export function NewConversationTools({
     }
   };
 
-  const iconOf = (id: string) =>
+  const iconOf = (id: string, size: "s" | "m" | "l" = "m") =>
     icons?.get(id) ? (
-      <WorkspaceIcon icon={icons.get(id) as WorkspaceIconModel} size="m" />
+      <WorkspaceIcon icon={icons.get(id) as WorkspaceIconModel} size={size} />
     ) : (
       <Icon name="folder" />
     );
@@ -511,13 +573,14 @@ export function NewConversationTools({
       ) : null}
       {!one ? (
         <div
+          ref={placeRef}
           className="ncp-place"
           data-testid="place"
           data-workspace={workspaceId}
         >
           <p className="ncp-lead">{t.lead}</p>
           <div className="ncp-name" key={workspaceId}>
-            {iconOf(workspaceId)}
+            {iconOf(workspaceId, "l")}
             <h2>{current.name}</h2>
           </div>
           <div className="ncp-why">
@@ -528,6 +591,7 @@ export function NewConversationTools({
                   <ControlButton
                     size="inline"
                     variant="quiet"
+                    className="ncp-link"
                     data-testid="ncp-undo-place"
                     onPress={() => onChoose(fromId, text)}
                   >
@@ -537,7 +601,13 @@ export function NewConversationTools({
               </>
             ) : (
               <p role="status">
-                {why === "here" ? t.here : why === "home" ? t.home : t.usual}
+                {why === "here"
+                  ? t.here
+                  : why === "usual"
+                    ? t.usual
+                    : choices?.list && quick[0]
+                      ? ""
+                      : t.home}
               </p>
             )}
             <span className="ncp-key">{t.keys(keyHint)}</span>
@@ -548,7 +618,8 @@ export function NewConversationTools({
               <div className="ncp-offer-actions">
                 <ControlButton
                   size="inline"
-                  variant="primary"
+                  variant="quiet"
+                  className="ncp-link"
                   data-testid="place-offer-add"
                   isDisabled={saving || !listHasRoom}
                   title={!listHasRoom ? t.full : undefined}
@@ -561,7 +632,8 @@ export function NewConversationTools({
                 </ControlButton>
                 <ControlButton
                   size="inline"
-                  variant="secondary"
+                  variant="quiet"
+                  className="ncp-link"
                   data-testid="place-offer-no"
                   isDisabled={saving}
                   aria-label={
@@ -580,6 +652,7 @@ export function NewConversationTools({
           {/* biome-ignore lint/a11y/useSemanticElements: a group of buttons, not a form fieldset. */}
           {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: arrow keys and digits move among the buttons. */}
           <div
+            ref={fiveRef}
             className="ncp-five"
             role="group"
             aria-label={t.places}
@@ -635,7 +708,7 @@ export function NewConversationTools({
                 }}
               >
                 <span className="ncp-mark" aria-hidden="true">
-                  {iconOf(id)}
+                  {iconOf(id, "s")}
                   <b>{i + 1}</b>
                 </span>
                 <span className="ncp-btn-name">{nameOf(id)}</span>
@@ -664,6 +737,7 @@ export function NewConversationTools({
               <ControlButton
                 size="inline"
                 variant="quiet"
+                className="ncp-link"
                 data-testid="place-edit"
                 aria-haspopup="dialog"
                 onPress={() => {
@@ -709,9 +783,7 @@ export function NewConversationTools({
               <small>
                 {w.id === workspaceId
                   ? t.selectedNow
-                  : choices?.usage[w.id]?.days_used
-                    ? t.usedDays(choices.usage[w.id].days_used as number)
-                    : t.lastUsed(choices?.usage[w.id]?.last_used_days)}
+                  : t.lastUsed(choices?.usage[w.id]?.last_used_days)}
               </small>
             </button>
           ))}
@@ -732,6 +804,7 @@ export function NewConversationTools({
             open
             ref={panel}
             className="ncp-dialog"
+            style={dialogStyle}
             aria-label={t.places}
             onKeyDown={keysDialog}
           >
@@ -804,7 +877,8 @@ export function NewConversationTools({
             <dialog
               open
               ref={panel}
-              className="ncp-dialog ncp-edit"
+              className="ncp-dialog ncp-add"
+              style={dialogStyle}
               aria-labelledby="ncp-add-title"
               onKeyDown={keysDialog}
             >
@@ -841,6 +915,7 @@ export function NewConversationTools({
               open
               ref={panel}
               className="ncp-dialog ncp-edit"
+              style={dialogStyle}
               aria-labelledby="ncp-edit-title"
               onKeyDown={keysDialog}
             >
@@ -883,9 +958,7 @@ export function NewConversationTools({
                       <small>
                         {byId.get(id)?.gone || byId.get(id)?.hidden
                           ? awayLabel(id)
-                          : choices?.usage[id]?.days_used
-                            ? t.usedDays(choices.usage[id].days_used as number)
-                            : t.lastUsed(choices?.usage[id]?.last_used_days)}
+                          : t.lastUsed(choices?.usage[id]?.last_used_days)}
                       </small>
                       {i === 0 ? (
                         <b className="ncp-badge">{t.defaultBadge}</b>
@@ -952,6 +1025,7 @@ export function NewConversationTools({
                 <ControlButton
                   size="inline"
                   variant="secondary"
+                  className="ncp-edit-btn"
                   data-testid="place-add"
                   isDisabled={!listHasRoom || saving}
                   title={!listHasRoom ? t.full : undefined}
@@ -963,6 +1037,7 @@ export function NewConversationTools({
                 <ControlButton
                   size="inline"
                   variant="secondary"
+                  className="ncp-edit-btn"
                   data-testid="place-restore"
                   isDisabled={!choices?.list || saving}
                   onPress={() => void resetList()}

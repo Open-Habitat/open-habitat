@@ -9,6 +9,8 @@ export default locale("zh-TW", newConversationText, {
   resume: "這則訊息沒有寫完。",
   startBlank: "從頭開始",
   lead: "新對話的工作區",
+  writeTo: (name) => `${name}：傳訊息給代理…`,
+  back: (name) => `返回：${name}`,
   here: "你剛才在這裡",
   home: "你的預設工作區",
   usual: "你最常使用",

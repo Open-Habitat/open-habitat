@@ -628,6 +628,10 @@ export function App() {
     to: string;
     from: string;
   }>();
+  const [newPlaceBack, setNewPlaceBack] = useState<{
+    href: string;
+    name: string;
+  }>();
   const [newPlaceWhy, setNewPlaceWhy] = useState<"here" | "home" | "usual">(
     "usual",
   );
@@ -1977,6 +1981,9 @@ export function App() {
   const railCreations = Object.entries(creationViews).flatMap(
     ([workspaceId, view]) => {
       if (view.rechecked) return [];
+      // The new shell's empty field is not a conversation yet: nothing is
+      // created and nothing waits for the person before the first message.
+      if (view.deferred && !view.session) return [];
       if (
         view.session &&
         (!daemonSessions.some((s) => s.agent_id === view.session?.agent_id) ||
@@ -2696,6 +2703,25 @@ export function App() {
       focusNewField();
       return;
     }
+    if (
+      !options?.from &&
+      !["new", "new-worktree"].includes(conversationRoute ?? "")
+    ) {
+      const originId =
+        conversationRoute &&
+        !["new", "new-worktree"].includes(conversationRoute)
+          ? conversationRoute
+          : selectedAgentId;
+      const origin = originId ? conversationAgent(originId) : undefined;
+      setNewPlaceBack(
+        originId && origin
+          ? {
+              href: `${location.pathname}${location.search}`,
+              name: agentTitle(origin.title),
+            }
+          : undefined,
+      );
+    }
     const placeVisible = placeWorkspaces.filter((w) => !w.hidden && !w.gone);
     let target = workspaceId;
     let why: "here" | "home" | "usual" = "usual";
@@ -3239,6 +3265,7 @@ export function App() {
       sessionStorage.removeItem(key);
     if (identity) forgetPendingCreation(identity, ws);
     setNewPlaceFrom(undefined);
+    setNewPlaceBack(undefined);
     setResumedWs((old) => (old === ws ? undefined : old));
     if (identity && creationViews[ws].route === "new-worktree")
       writeDraftModelChoice(draftModelKey(identity, ws, "new-worktree"));
@@ -4477,6 +4504,17 @@ export function App() {
                       : t.app.creationUnconfirmed),
                 };
               }
+              const newShellDeferred =
+                newShellEnabled &&
+                route === "new" &&
+                !id &&
+                !!creationViews[selected.workspace_id]?.deferred &&
+                !createPending.has(selected.workspace_id) &&
+                !creationViews[selected.workspace_id]?.session &&
+                !creationViews[selected.workspace_id]?.problem;
+              const newShellPlaceShown =
+                newShellDeferred &&
+                placeWorkspaces.filter((w) => !w.hidden && !w.gone).length > 1;
               return (
                 <>
                   {creationRoute ? (
@@ -4503,15 +4541,10 @@ export function App() {
                   <BrowserConversation
                     viewKey={viewKey}
                     creation={creation}
+                    newShellPlaceShown={newShellPlaceShown}
+                    newShellBack={newShellDeferred ? newPlaceBack : undefined}
                     newShellPlace={
-                      newShellEnabled &&
-                      selected &&
-                      route === "new" &&
-                      !id &&
-                      creationViews[selected.workspace_id]?.deferred &&
-                      !createPending.has(selected.workspace_id) &&
-                      !creationViews[selected.workspace_id]?.session &&
-                      !creationViews[selected.workspace_id]?.problem
+                      newShellDeferred
                         ? (draft) => (
                             <NewConversationTools
                               identity={identity ?? ""}

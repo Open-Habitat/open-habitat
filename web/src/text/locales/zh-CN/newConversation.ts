@@ -9,6 +9,8 @@ export default locale("zh-CN", newConversationText, {
   resume: "这条消息没有写完。",
   startBlank: "从头开始",
   lead: "新对话的工作区",
+  writeTo: (name) => `${name}：给智能体写消息…`,
+  back: (name) => `返回：${name}`,
   here: "你刚才在这里",
   home: "你的默认工作区",
   usual: "你使用得最多",

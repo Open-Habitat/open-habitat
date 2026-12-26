@@ -9,6 +9,8 @@ export default locale("ja", newConversationText, {
   resume: "このメッセージは途中で終わりました。",
   startBlank: "空から始める",
   lead: "新しい会話のワークスペース",
+  writeTo: (name) => `${name}のエージェントへのメッセージ…`,
+  back: (name) => `戻る：${name}`,
   here: "さっきここにいました",
   home: "既定のワークスペース",
   usual: "いちばんよく使います",
