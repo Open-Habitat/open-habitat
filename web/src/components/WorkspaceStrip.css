@@ -239,8 +239,10 @@
 }
 
 /* The model list is taller than most windows; React Aria caps the pop-up to
-   the space available, so the pop-up itself has to scroll. */
+   the space available, so the panel itself shrinks and scrolls inside. */
 .ah-popover.ws-model-popover {
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
 }
 
@@ -257,6 +259,16 @@
 .ws-dialog:focus,
 .ws-dialog:focus-visible {
   outline: 0;
+}
+.ws-model-popover .ws-dialog {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.ws-model-popover .qm-panel {
+  flex: 0 1 auto;
+  min-height: 0;
 }
 .ws-picker {
   display: grid;

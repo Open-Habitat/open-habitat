@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useOverlayPosition } from "react-aria";
 import type { ModelListEntry, ModelListUpdate } from "../app/modelList";
 import {
   quickEntryName,
@@ -26,6 +27,7 @@ import {
   IconButton,
   Segmented,
 } from "./ControlElements";
+import { useConversationPane } from "./ConversationFrame";
 import { Icon } from "./Icon";
 import { ModelChip } from "./ModelChip";
 import { ModelGlyph } from "./ModelGlyph";
@@ -45,6 +47,25 @@ export type QuickChoice = {
 };
 
 const pairOf = (provider: string, model: string) => `${provider}/${model}`;
+
+function useBelowWidth(width: number) {
+  const query = `(max-width: ${width}px)`;
+  const [below, setBelow] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia(query).matches,
+  );
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia(query);
+    const update = () => setBelow(media.matches);
+    media.addEventListener("change", update);
+    update();
+    return () => media.removeEventListener("change", update);
+  }, [query]);
+  return below;
+}
 
 function routeName(route: ModelRoute, short = false) {
   const legacy = legacyRoute(route.provider);
@@ -268,6 +289,11 @@ export function QuickModelPanel({
   showEnd = true,
   maxHeight,
   levelNote = txt.onlyHere,
+  routes: routeList,
+  showLevel = true,
+  before,
+  after,
+  closeOnPick = true,
 }: {
   quick: QuickModelSource;
   value?: QuickChoice;
@@ -281,6 +307,12 @@ export function QuickModelPanel({
   showEnd?: boolean;
   maxHeight?: number;
   levelNote?: string;
+  /** The routes the all-models face offers (default: the provider's routes). */
+  routes?: readonly ModelRoute[];
+  showLevel?: boolean;
+  before?: ReactNode;
+  after?: ReactNode;
+  closeOnPick?: boolean;
 }) {
   const [face, setFace] = useState<"short" | "all">(initialFace);
   const [older, setOlder] = useState<string[]>([]);
@@ -300,7 +332,7 @@ export function QuickModelPanel({
   }, [face]);
   const take = (choice: QuickChoice) => {
     onPick(choice);
-    onClose?.();
+    if (closeOnPick) onClose?.();
   };
   const blocked = (provider: string, model: string) =>
     unavailable?.(provider, model) ?? quick.unavailable(provider, model);
@@ -434,7 +466,8 @@ export function QuickModelPanel({
         </div>
       ))}
       <Said quick={quick} />
-      {value && valueLevels && valueLevels.length > 1 ? (
+      {before ? <div className="qm-before">{before}</div> : null}
+      {showLevel && value && valueLevels && valueLevels.length > 1 ? (
         <div className="qm-foot">
           <QuickLevel
             quick={quick}
@@ -492,7 +525,7 @@ export function QuickModelPanel({
         <h2>{txt.all}</h2>
       </header>
       <div className="qm-scroll" data-scroll="">
-        {quick.routes.map((route) => {
+        {(routeList ?? quick.routes).map((route) => {
           const own = quick.models.filter(
             (m) => (m.provider ?? "openai-codex") === route.provider,
           );
@@ -584,6 +617,7 @@ export function QuickModelPanel({
         })}
       </div>
       <Said quick={quick} />
+      {before ? <div className="qm-before">{before}</div> : null}
     </>
   );
 
@@ -598,14 +632,18 @@ export function QuickModelPanel({
       data-testid="quick-model-panel"
       style={maxHeight ? { maxHeight } : undefined}
       onKeyDown={(event) => {
-        if (event.key === "Escape") {
+        if (event.key !== "Escape") return;
+        if (face === "all") {
           event.stopPropagation();
-          if (face === "all") setFace("short");
-          else onClose?.();
+          setFace("short");
+        } else if (onClose) {
+          event.stopPropagation();
+          onClose();
         }
       }}
     >
       {face === "short" ? short : everything}
+      {after ? <div className="qm-after">{after}</div> : null}
     </div>
   );
 }
@@ -635,12 +673,20 @@ export function QuickModelPicker({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [room, setRoom] = useState<{
-    placement: "up" | "down";
-    maxHeight: number;
-  }>();
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  const phone = useBelowWidth(760);
+  const { boundaryElement, containerPadding, maxWidth } = useConversationPane();
+  const { overlayProps, updatePosition } = useOverlayPosition({
+    isOpen: open && !phone,
+    targetRef: button,
+    overlayRef: pop,
+    boundaryElement,
+    containerPadding,
+    placement: "top start",
+    offset: 8,
+  });
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
@@ -651,34 +697,12 @@ export function QuickModelPicker({
     return () => document.removeEventListener("pointerdown", outside, true);
   }, [open]);
   useLayoutEffect(() => {
-    if (!open) {
-      setRoom(undefined);
-      return;
-    }
-    const place = () => {
-      const phone =
-        typeof window.matchMedia === "function"
-          ? window.matchMedia("(max-width: 760px)").matches
-          : window.innerWidth <= 760;
-      if (phone) {
-        setRoom(undefined);
-        return;
-      }
-      const rect = button.current?.getBoundingClientRect();
-      if (!rect) return;
-      const above = rect.top - 16;
-      const below = window.innerHeight - rect.bottom - 16;
-      const placement = above >= Math.min(420, below) ? "up" : "down";
-      const space = placement === "up" ? above : below;
-      setRoom({
-        placement,
-        maxHeight: Math.max(220, Math.min(620, space)),
-      });
-    };
-    place();
-    window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
-  }, [open]);
+    // A rail or editor resize moves the anchor without resizing the window.
+    if (open && !phone && maxWidth !== undefined) updatePosition();
+  }, [open, phone, updatePosition, maxWidth]);
+  const overlayMax = overlayProps.style?.maxHeight;
+  const panelMax =
+    typeof overlayMax === "number" ? Math.min(620, overlayMax) : undefined;
   const close = (focus = false) => {
     setOpen(false);
     onClose?.();
@@ -700,6 +724,8 @@ export function QuickModelPicker({
         type="button"
         className={`qm-chip ${controlClassName({ size: "inline", presentation: "pill" })}`}
         data-testid={testId}
+        data-model={qualified}
+        data-thinking={value?.thinking}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={label}
@@ -707,6 +733,12 @@ export function QuickModelPicker({
         onClick={() => {
           if (open) close(true);
           else setOpen(true);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && open) {
+            event.stopPropagation();
+            close(true);
+          }
         }}
       >
         <ModelChip
@@ -719,8 +751,14 @@ export function QuickModelPicker({
       {open ? (
         <div
           className="qm-pop"
-          data-placement={room?.placement}
+          ref={pop}
+          data-phone={phone || undefined}
           data-testid="quick-model-pop"
+          style={
+            phone
+              ? undefined
+              : { ...overlayProps.style, position: "fixed", maxWidth }
+          }
         >
           <QuickModelPanel
             quick={quick}
@@ -729,7 +767,7 @@ export function QuickModelPicker({
             onEdit={onEdit}
             onClose={() => close(true)}
             unavailable={unavailable}
-            maxHeight={room?.maxHeight}
+            maxHeight={phone ? undefined : panelMax}
           />
         </div>
       ) : null}
