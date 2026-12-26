@@ -1010,6 +1010,22 @@ func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.
 				return
 			}
 		}
+		if choice == nil {
+			if c.fixture {
+				choice = fixtureStartupChoice(c.home)
+			} else {
+				var err error
+				choice, err = c.defaultStartupChoice(ctx)
+				if errors.Is(err, errModelUnavailable) {
+					snapshotError(w, 409, "model_unavailable")
+					return
+				}
+				if err != nil {
+					snapshotError(w, 503, "native_source_unavailable")
+					return
+				}
+			}
+		}
 		body.Model = ""
 		if choice != nil {
 			body.Provider, body.Model, body.Thinking, source = choice.Provider, choice.Model, choice.Thinking, choice.Source
