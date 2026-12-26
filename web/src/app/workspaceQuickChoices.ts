@@ -1,5 +1,5 @@
-import schema from "../../../contracts/v1/workspace-quick-choices.schema.json";
 import common from "../../../contracts/v1/common.schema.json";
+import schema from "../../../contracts/v1/workspace-quick-choices.schema.json";
 import { LazyAjv } from "./lazyAjv";
 import { jsonWrite } from "./mutations";
 
