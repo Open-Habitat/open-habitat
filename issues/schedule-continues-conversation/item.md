@@ -1,0 +1,33 @@
+---
+created: 2026-12-26
+updated: 2026-12-26
+type: feature
+reporter: jari
+status: open
+priority: normal
+related: ['@scheduled-agent-runs', '@handoff-moves-open-questions']
+preparation: ready
+lane: schedule-continues
+---
+
+# A scheduled run can continue in the previous run's conversation
+
+## Description
+
+A person on a pilot installation has a daily assistant run: every morning it goes through mail and open matters and reports. After four days away there are four conversations in the rail. Each has its own report and its own questions, partly about the same matters, and answering one does not tell the others. The person asks that when the previous conversation is still open, the next run would continue in it.
+
+The maintainer, 26.12.2026, asked to work out: how continuing in the same conversation works, how it is set, under which circumstances it happens, how the conversation is chosen, and what happens to the growing context. He raised two ideas without choosing: an assistant that is an endless loop and offers the Jatkumo card now and then, or one that carries out the Jatkumo by itself.
+
+Today every run is a new conversation. That was chosen on 29.11.2026 (`scheduled-agent-runs`, `design.md`) for bounded context and cost, and it stays right for runs that stand alone. This issue adds a choice; it does not replace that default.
+
+## Working proposal, not decided
+
+- A schedule can continue its previous run's conversation. The person asks the agent for it, as with the rest of a schedule, and the schedule's page shows it.
+- The rule needs no choosing: the conversation is the schedule's latest one, if it is still open. Archiving it means "dealt with", and the next run starts a fresh one.
+- The run comes in as a dated message marked as the schedule's. The agent updates what is still open instead of reporting it again.
+- When the conversation has grown large, the schedule moves to a new one by itself at the start of a run, never in the middle, carrying the open matters and questions; the old one is archived with a link.
+
+## Acceptance Criteria
+
+- [ ] A prototype round shows the week with several missed days, and the maintainer has chosen a direction.
+- [ ] The choice covers how it is set, which conversation is continued, a busy or archived conversation, and the growing context.
