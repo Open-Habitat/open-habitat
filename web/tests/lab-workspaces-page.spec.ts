@@ -54,7 +54,7 @@ function addWorkspaces(body: Body) {
  * archived ones, plus the lab's own archived conversation. */
 async function rewrite(
   route: Route,
-  opts: { partial?: boolean; withArchive?: boolean } = {},
+  opts: { partial?: boolean; withArchive?: boolean; keep?: string[] } = {},
 ) {
   expect(route.request().headers()["x-open-habitat-reply-line"]).toBe("1");
   const response = await route.fetch();
@@ -167,6 +167,12 @@ async function rewrite(
     }
   }
 
+  // A conversation the person restored is active in the host snapshot; keep
+  // it so the returning page marks its row and keeps its place.
+  for (const id of opts.keep ?? []) {
+    const agent = body.agents.find((a) => a.agent_id === id);
+    if (agent && !agents.some((a) => a.agent_id === id)) agents.push(agent);
+  }
   const sources = opts.partial
     ? body.sources.map((source) =>
         source.source === "pi_history"
@@ -507,7 +513,18 @@ test.describe("@new-shell", () => {
     await expect(input).toBeVisible();
     await expect(input).toBeEnabled();
     // The host snapshot reflects the restore; the page keeps its own view.
+    const host = (await (
+      await page.request.get("/api/v1/snapshot")
+    ).json()) as Body;
+    expect(host.agents.find((a) => a.agent_id === archivedId)?.archive).toBe(
+      "active",
+    );
+    // Keep the synthetic archive and the conversation the host now reports
+    // restored, so the returning page has both its rows and the restored one.
     await page.unroute("**/api/v1/snapshot");
+    await page.route("**/api/v1/snapshot", (route) =>
+      rewrite(route, { keep: [archivedId] }),
+    );
     await page.goBack();
     await expect(page.getByTestId("workspaces-page")).toBeVisible();
     await expect(page.getByTestId("workspaces-archive-workspace")).toHaveValue(
