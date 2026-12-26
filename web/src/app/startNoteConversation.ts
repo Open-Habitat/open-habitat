@@ -12,8 +12,12 @@ export class NoteStartError extends Error {
 
 /** A deliberate Start sends an ordinary user message, not a privileged
  * instruction. The deterministic directory name and existing creation marker
- * keep retries from multiplying workspaces or uncertain conversations. */
-export function noteStarter() {
+ * keep retries from multiplying workspaces or uncertain conversations. The
+ * new shell's first message uses its own workspace name and recovery mark. */
+export function noteStarter(options?: {
+  workspaceName?: string;
+  recovery?: string;
+}) {
   let busy = false;
   return async ({
     identity,
@@ -31,7 +35,7 @@ export function noteStarter() {
     if (busy || !current()) return false;
     busy = true;
     let stage: "workspace" | "conversation" | "send" = "workspace";
-    const recoveryKey = `nah:${identity}:note-start`;
+    const recoveryKey = `nah:${identity}:${options?.recovery ?? "note-start"}`;
     try {
       const saved = sessionStorage.getItem(recoveryKey);
       if (saved) {
@@ -101,7 +105,7 @@ export function noteStarter() {
             "/api/v1/workspaces",
             {
               action: "create",
-              name: "personal",
+              name: options?.workspaceName ?? "personal",
               git: false,
               user_observation_token: snapshot.user_observation_token,
             },

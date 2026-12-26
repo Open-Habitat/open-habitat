@@ -232,3 +232,20 @@ it.each(["snapshot", "creation", "send"])(
     await expect(noteStarter()(args())).rejects.toThrow("identity_lost");
   },
 );
+
+it("a first message can create muistiinpanot with its own recovery mark", async () => {
+  const start = noteStarter({
+    workspaceName: "muistiinpanot",
+    recovery: "first-message",
+  });
+  const input = args();
+  expect(await start(input)).toBe(true);
+  expect(jsonWrite).toHaveBeenCalledWith(
+    "workspace.create",
+    "/api/v1/workspaces",
+    expect.objectContaining({ name: "muistiinpanot", git: false }),
+    "csrf",
+    expect.anything(),
+  );
+  expect(sessionStorage.getItem("nah:alice:note-start")).toBeNull();
+});
