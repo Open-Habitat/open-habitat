@@ -288,4 +288,64 @@ describe("the new conversation place", () => {
     fireEvent.keyDown(field, { key: "Enter" });
     expect(onChoose).toHaveBeenLastCalledWith("ws_koti", "Paljonko?");
   });
+
+  it("keeps a dismissed # workspace as text through the space after its whole name", () => {
+    const onChoose = vi.fn();
+    const saveList = vi.fn().mockResolvedValue(true);
+    const answerOffer = vi.fn().mockResolvedValue(true);
+    let draftSource: ReturnType<typeof useConversationDraft> | undefined;
+    function Capture() {
+      const draft = useConversationDraft("person", "ws_talous");
+      draftSource = draft;
+      return (
+        <div className="ah-composer">
+          <NewConversationTools
+            identity="person"
+            draft={draft}
+            workspaceId="ws_talous"
+            why="home"
+            workspaces={workspaces}
+            choices={choices}
+            loading={false}
+            saving={false}
+            resumed={false}
+            keyHint="Alt+N"
+            onChoose={onChoose}
+            onStartBlank={() => {}}
+            saveList={saveList}
+            answerOffer={answerOffer}
+          />
+          <textarea data-testid="message-input" />
+        </div>
+      );
+    }
+    render(<Capture />);
+    const field = screen.getByTestId("message-input") as HTMLTextAreaElement;
+    field.focus();
+    act(() => {
+      draftSource?.change("#ko");
+      field.value = "#ko";
+      field.setSelectionRange(3, 3);
+      fireEvent.input(field);
+    });
+    expect(screen.getByTestId("hash-list")).toBeTruthy();
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(screen.queryByTestId("hash-list")).toBeNull();
+    act(() => {
+      draftSource?.change("#kotisivu");
+      field.value = "#kotisivu";
+      field.setSelectionRange(9, 9);
+      fireEvent.input(field);
+    });
+    // Escape dismissed that prefix, so continuing the name keeps it hidden.
+    expect(screen.queryByTestId("hash-list")).toBeNull();
+    act(() => {
+      draftSource?.change("#kotisivu ");
+      field.value = "#kotisivu ";
+      field.setSelectionRange(10, 10);
+      fireEvent.input(field);
+    });
+    expect(onChoose).not.toHaveBeenCalled();
+    expect(draftSource?.get()).toBe("#kotisivu ");
+  });
 });
