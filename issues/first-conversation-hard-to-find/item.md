@@ -7,7 +7,7 @@ status: open
 priority: high
 related: ['@server-browser-hard-to-find', '@explain-mode-unnoticed']
 lane: unlaned
-preparation: pending
+preparation: ready
 provenance: chat
 source_ref: chat:2026-12-22/users-meeting
 ---
@@ -42,3 +42,7 @@ icon-wish-looks-like-message-field belongs to the same first look: settle it wit
 ### 2026-12-26T05:19:03Z · @jari
 
 (via conductor) 26.12.2026, on round 2: split this into two separate threads, each with its own prototypes. In one there is a text field on the front page where one can write a message. In the other, separate thread is the plus button on the left. When both have been thought about separately, we see how they can be combined.
+
+### 2026-12-26T06:57:14Z · @jari
+
+26.12.2026, round 3 of the plus: go on with direction 1, **Heti kirjoittamaan**. Next to riff on: changing the workspace before the first message. The choice above the field is good in principle, but a person can have twenty workspaces, of which about five are in ordinary use and one is what they usually work on.
