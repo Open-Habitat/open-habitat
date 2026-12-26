@@ -7,7 +7,7 @@ status: open
 priority: normal
 related: ['@first-conversation-hard-to-find']
 lane: unlaned
-preparation: pending
+preparation: ready
 provenance: chat
 source_ref: chat:2026-12-22/users-meeting
 ---
@@ -40,3 +40,7 @@ The maintainer chooses a version of the strip from round 3. The versions, their 
 ### 2026-12-26T05:20:31Z · @conductor
 
 Maintainer 26.12.2026: an agent may bring the server browser into view beside the conversation when the person asks for it. On the conditions the question named (round 2's): by itself only if the person still looks at the same conversation; otherwise the reply has a Näytä button. It is a new capability of the agent, one command shared with showing an explained control (explain-mode-unnoticed), and needs its decision record before implementation. Next action: that record and the implementation after v0.1.27; the strip of places goes on in round 3.
+
+### 2026-12-26T06:47:59Z · @jari
+
+26.12.2026, round 3 of the strip: **Kevyt** is the right one. The strip holds only the places, names on one line. Next to riff on: the workspaces as a place of their own in the strip, a button like the others.
