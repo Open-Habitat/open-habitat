@@ -265,4 +265,38 @@ describe("read position write reconciliation", () => {
     ).toEqual(["a1", "a2"]);
     store.dispose();
   });
+
+  it("does not acknowledge a reply merely by opening its conversation", async () => {
+    const store = await seeded({
+      rev: 1,
+      put_back: 0,
+      checkpoint: "a0",
+      reply_seen: "a0",
+    });
+    store.receiveReadChanged(id, {
+      read_position: {
+        rev: 1,
+        put_back: 0,
+        checkpoint: "a0",
+        reply_seen: "a0",
+      },
+    });
+    store.applySnapshot({
+      identity: { web_identity_id: "person" },
+      event_cursor: "ev1:11111111-1111-4111-8111-111111111111:1",
+      captured_at: "2026-01-01T10:00:00Z",
+      agents: [
+        {
+          agent_id: id,
+          history: "readable",
+          last_reply: { id: "a2", at: "2026-01-01T10:02:00Z" },
+        },
+      ],
+    } as never);
+    markWindowUsed();
+    store.setVisible(id);
+    expect(store.readPosition(id)?.reply_seen).toBe("a0");
+    expect(store.readMetadata().attention.get(id)).toBe("new");
+    store.dispose();
+  });
 })

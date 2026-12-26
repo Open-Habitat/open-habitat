@@ -1951,11 +1951,12 @@ describe("finished turns the person has not seen", () => {
   };
   const attention = (store: ConversationStore) =>
     store.readMetadata().attention.get(agent);
-  const show = (store: ConversationStore) => {
+  const show = (store: ConversationStore, reply?: string) => {
     markWindowUsed();
     if (!store.readPosition(agent))
       store.receiveReadChanged(agent, { read_position: position() });
     store.setVisible(agent);
+    if (reply) store.noteReplyRead(agent, reply);
   };
   const settled = (reply: string, sequence: number) =>
     ({
@@ -1978,7 +1979,7 @@ describe("finished turns the person has not seen", () => {
       // The tab missed the turn's event: only the snapshot tells it.
       store.applySnapshot(observation({ id: reply, minute: 11 + n }));
       expect(attention(store)).toBe("new");
-      show(store);
+      show(store, reply);
       expect(attention(store)).toBe("seen");
       store.setVisible(undefined);
       store.applySnapshot(observation({ id: reply, minute: 11 + n }));
@@ -1999,7 +2000,7 @@ describe("finished turns the person has not seen", () => {
     store.applySnapshot(observation());
     store.routeEvent(settled("r1", 2));
     expect(attention(store)).toBe("new");
-    show(store);
+    show(store, "r1");
     store.setVisible(undefined);
     store.applySnapshot(observation({ id: "r1", minute: 11 }));
     expect(attention(store)).toBe("seen");
@@ -2049,7 +2050,7 @@ describe("finished turns the person has not seen", () => {
       store.applySnapshot(observation({ id: "old", minute: 11 }, 103));
       expect(attention(store)).toBe("new");
       // A seen one stays seen.
-      show(store);
+      show(store, "old");
       store.setVisible(undefined);
       silence(104);
       store.applySnapshot(observation({ id: "old", minute: 11 }, 105));
@@ -2114,7 +2115,7 @@ describe("finished turns the person has not seen", () => {
     other.applySnapshot(observation({ id: "r1", minute: 11 }));
     expect(attention(other)).toBe("new");
     shown.applySnapshot(observation({ id: "r1", minute: 11 }));
-    show(shown);
+    show(shown, "r1");
     expect(attention(shown)).toBe("seen");
     const saved = shown.readPosition(agent);
     if (!saved) throw new Error("missing read position");

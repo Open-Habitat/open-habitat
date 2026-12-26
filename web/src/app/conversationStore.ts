@@ -45,7 +45,6 @@ import {
   type UnreadRow,
 } from "./readState";
 import type { Agent, Snapshot } from "./snapshot";
-import { windowUsedWithin } from "./windowUse";
 
 /** A reading position as native identity, not pixels: the first visible
  * row, its offset from the top of the view, and the newest entry the reader
@@ -358,13 +357,7 @@ export class ConversationStore {
     this.setReplySeen(id, replyId);
   };
   markSeen = (id: string) => {
-    const key = this.attentionKeys.get(id);
-    if (key?.startsWith("reply:")) {
-      // A reply becomes read when its message is read in a window the person
-      // used, never merely because the conversation is on screen.
-      if (windowUsedWithin()) this.setReplySeen(id, key.slice(6));
-      return;
-    }
+    if (this.attentionKeys.get(id)?.startsWith("reply:")) return;
     if (
       !this.metadata.attention.has(id) ||
       this.metadata.attention.get(id) === "seen"
