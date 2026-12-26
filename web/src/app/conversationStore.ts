@@ -717,9 +717,7 @@ export class ConversationStore {
       ? {
           rev: confirmed.rev + 1,
           putBack: confirmed.put_back + 1,
-          ...(confirmed.generation
-            ? { generation: confirmed.generation }
-            : {}),
+          ...(confirmed.generation ? { generation: confirmed.generation } : {}),
         }
       : undefined;
     this.readWriteLast.set(id, Date.now());

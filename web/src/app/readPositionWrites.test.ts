@@ -185,10 +185,7 @@ describe("read position write reconciliation", () => {
     expect(store.readPosition(id)?.checkpoint).toBe("u1");
 
     deferred[0].resolve(
-      result(
-        { rev: 2, put_back: 1, checkpoint: "a1", reply_seen: "a1" },
-        true,
-      ),
+      result({ rev: 2, put_back: 1, checkpoint: "a1", reply_seen: "a1" }, true),
     );
     await flush();
     expect(deferred).toHaveLength(2);
@@ -200,10 +197,7 @@ describe("read position write reconciliation", () => {
       reply_seen: "a0",
     });
     deferred[1].resolve(
-      result(
-        { rev: 3, put_back: 2, checkpoint: "u1", reply_seen: "a0" },
-        true,
-      ),
+      result({ rev: 3, put_back: 2, checkpoint: "u1", reply_seen: "a0" }, true),
     );
     await flush();
     expect(store.readPosition(id)).toMatchObject({
@@ -245,10 +239,7 @@ describe("read position write reconciliation", () => {
       reply_seen: "a0",
     });
     deferred[0].resolve(
-      result(
-        { rev: 2, put_back: 1, checkpoint: "a1", reply_seen: "a1" },
-        true,
-      ),
+      result({ rev: 2, put_back: 1, checkpoint: "a1", reply_seen: "a1" }, true),
     );
     await flush();
     expect(deferred).toHaveLength(1);
@@ -288,23 +279,13 @@ describe("read position write reconciliation", () => {
     expect(store.readPosition(id)?.checkpoint).toBe("a0");
 
     const rows = unreadForPosition(entries, { checkpoint: "a0" }, timeline);
-    store.reportRowsRead(
-      id,
-      rows,
-      [["u1", "u1"]],
-      entries,
-    );
+    store.reportRowsRead(id, rows, [["u1", "u1"]], entries);
     await vi.advanceTimersByTimeAsync(0);
     expect(writeReadPosition).toHaveBeenCalledTimes(1);
     expect(store.readPosition(id)?.checkpoint).toBe("u1");
 
     const later = unreadForPosition(entries, { checkpoint: "u1" }, timeline);
-    store.reportRowsRead(
-      id,
-      later,
-      [["a1", "a1"]],
-      entries,
-    );
+    store.reportRowsRead(id, later, [["a1", "a1"]], entries);
     expect(writeReadPosition).toHaveBeenCalledTimes(1);
     store.activateReadPosition(id, entries);
     expect(writeReadPosition).toHaveBeenCalledTimes(1);
