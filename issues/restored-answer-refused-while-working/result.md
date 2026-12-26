@@ -69,7 +69,7 @@ the agent works.
   copy after the hold was released. Fixed by deferring that release until the
   next assistant activity or settlement, keeping the hold when the old copy is
   delivered, with the new Go test above. The review found no other defect in
-  this change.
+  this change. Corpus receipt `2026-12-26-llm-review-three-browser-defects`.
 
 ## Decisions for later review
 

@@ -40,10 +40,9 @@ the page recovers when the read answers.
   `failed-first-read.spec.ts` passed (5 cases, including the paused-clock Retry
   wake); `@account-settings direct settings subpage URL cannot bypass initial
   Pi gate` passed.
-- Vitest (`npx vitest run src/app/App.test.tsx src/app/HistoryView.test.tsx`
-  from `web/`): 54 passed. An earlier full focused web run passed biome and
-  typecheck and 2918 tests; its only failure was a `HistoryView.test.tsx`
-  setup hook timeout that passed when rerun alone.
+- Focused web after the final rebase (`scripts/test-focused.sh --area web`):
+  the generated UI reference check, biome, typecheck and 340 files / 3015 tests
+  passed.
 
 ## Limits
 
@@ -69,7 +68,8 @@ the page recovers when the read answers.
   invalid), reading shared routes before the retry gate, and having manual or
   automatic refresh abort the waiting status read; the paused-clock Retry test
   and existing unknown-status account test cover the first and third, and the
-  shared-route ordering is covered by code review.
+  shared-route ordering is covered by code review. Corpus receipt
+  `2026-12-26-llm-review-three-browser-defects`.
 
 ## Decisions for later review
 

@@ -92,7 +92,8 @@ when the membership end did not go through the browser archive route.
   probes ran serially under a background context. Fixed with the internal
   definite-ended header, the ambiguous-refusal test, the daemon test, and
   concurrent per-owner probes under the request context. The review found no
-  defect in the waiting-helper change.
+  defect in the waiting-helper change. Corpus receipt
+  `2026-12-26-llm-review-three-browser-defects`.
 
 ## Decisions for later review
 
