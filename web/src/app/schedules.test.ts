@@ -209,3 +209,36 @@ it("takes the refused model from structured details and refreshes the paused row
     }),
   ).toBe(false);
 });
+
+it("sends the schedule thinking level and the opt-in header, and keeps the header on reads", async () => {
+  const changed = {
+    ...schedule(false),
+    model: "openai-codex/gpt-6-sol",
+    thinking: "high",
+  };
+  const fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    expect(init?.headers).toMatchObject({
+      "X-Open-Habitat-Schedule-Thinking": "1",
+    });
+    if (init?.method !== "POST") return list([changed]);
+    expect(JSON.parse(String(init.body))).toEqual({
+      action: "set_model",
+      model: "openai-codex/gpt-6-sol",
+      thinking: "high",
+    });
+    return json({
+      schema_version: 1,
+      kind: "schedule_changed",
+      action: "updated",
+      schedule: changed,
+    });
+  });
+  vi.stubGlobal("fetch", fetch);
+  expect(
+    await scheduleAction("csrf", id, {
+      setModel: "openai-codex/gpt-6-sol",
+      thinking: "high",
+    }),
+  ).toEqual({ kind: "ok" });
+  await vi.waitFor(() => expect(fetch.mock.calls.length).toBeGreaterThan(1));
+});

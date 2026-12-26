@@ -11,7 +11,10 @@ import { ControlButton, LinkRow } from "../components/ControlElements";
 import { UserMessage } from "../components/Conversation";
 import { Icon } from "../components/Icon";
 import { Markdown } from "../components/Markdown";
-import { chosenModelName } from "../components/modelPresentation";
+import {
+  chosenModelName,
+  thinkingDisplayName,
+} from "../components/modelPresentation";
 import { Menu } from "../components/Overlays";
 import { PlaceHeader } from "../components/PlaceHeader";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
@@ -117,6 +120,9 @@ export function SchedulesRail({
     </div>
   );
 }
+
+const withThinking = (name: string, thinking?: string) =>
+  thinking ? `${name} · ${thinkingDisplayName(thinking)}` : name;
 
 const workspaceName = (places: Places, id: string) => {
   const w = places.workspaces.find((x) => x.workspace_id === id);
@@ -385,7 +391,7 @@ function ListRow({
         <span className="sc-row-meta">
           <span className="sc-row-model-line">
             <span data-testid="schedule-model" title={s.model}>
-              {display.full(s.model)}
+              {withThinking(display.full(s.model), s.thinking)}
             </span>
             {s.fallback_model ? (
               <>
@@ -397,7 +403,12 @@ function ListRow({
                   }
                   title={s.fallback_model}
                 >
-                  {t.fallbackOnRow(display.full(s.fallback_model))}
+                  {t.fallbackOnRow(
+                    withThinking(
+                      display.full(s.fallback_model),
+                      s.fallback_thinking,
+                    ),
+                  )}
                 </span>
               </>
             ) : null}
@@ -723,6 +734,11 @@ function Detail({
               data-metered={display.metered(s.model) ? "" : undefined}
             >
               <strong title={s.model}>{display.name(s.model)}</strong>
+              {s.thinking ? (
+                <span data-testid="schedule-model-thinking">
+                  {thinkingDisplayName(s.thinking)}
+                </span>
+              ) : null}
               {display.routeLine(s.model) ? (
                 <span>{display.routeLine(s.model)}</span>
               ) : null}
@@ -751,7 +767,9 @@ function Detail({
               busy={busy}
               inherited={inherited}
               onClose={closeModel}
-              onSave={(model) => act({ setModel: model })}
+              onSave={(model, thinking) =>
+                act({ setModel: model, ...(thinking ? { thinking } : {}) })
+              }
             />
           ) : null}
           <div className="sc-model-row" data-testid="schedule-fallback-row">
@@ -766,6 +784,11 @@ function Detail({
                   <strong title={s.fallback_model}>
                     {display.name(s.fallback_model)}
                   </strong>
+                  {s.fallback_thinking ? (
+                    <span data-testid="schedule-fallback-thinking">
+                      {thinkingDisplayName(s.fallback_thinking)}
+                    </span>
+                  ) : null}
                   {display.routeLine(s.fallback_model) ? (
                     <span>{display.routeLine(s.fallback_model)}</span>
                   ) : null}
@@ -808,7 +831,12 @@ function Detail({
               busy={busy}
               inherited={inherited}
               onClose={closeModel}
-              onSave={(model) => act({ setFallbackModel: model })}
+              onSave={(model, thinking) =>
+                act({
+                  setFallbackModel: model,
+                  ...(thinking ? { fallbackThinking: thinking } : {}),
+                })
+              }
             />
           ) : null}
         </div>
