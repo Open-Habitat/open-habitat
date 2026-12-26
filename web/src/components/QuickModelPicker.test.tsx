@@ -69,7 +69,7 @@ const catalog: Models = {
 
 const entry = (
   model: string,
-  thinking: "off" | "medium" | "high" = "medium",
+  thinking: "off" | "low" | "medium" | "high" = "medium",
   update?: ModelList["entries"][number]["update"],
 ) => ({
   provider: "openai-codex",
@@ -154,12 +154,18 @@ function setup(start: ModelList) {
   return { render: (ui: ReactNode) => render(ui, { wrapper }), puts };
 }
 
-function PickerHarness({ onPick }: { onPick: (c: QuickChoice) => void }) {
+function PickerHarness({
+  onPick,
+  initialThinking = "medium",
+}: {
+  onPick: (c: QuickChoice) => void;
+  initialThinking?: string;
+}) {
   const quick = useQuickModelList();
   const [value, setValue] = useState<QuickChoice>({
     provider: "openai-codex",
     model: "gpt-6-sol",
-    thinking: "medium",
+    thinking: initialThinking,
   });
   return (
     <QuickModelPicker
@@ -312,6 +318,29 @@ it("offers a new version in the picker in one row, and undoes the swap", async (
     expect(h.puts.at(-1)?.entries).toEqual([
       { provider: "openai-codex", model: "gpt-6-sol", thinking: "high" },
     ]),
+  );
+});
+
+it("picks the selected row's displayed level rather than its list default", async () => {
+  const h = setup({
+    schema_version: 1,
+    chosen: true,
+    revision: "0".repeat(64),
+    entries: [entry("gpt-6-sol", "low")],
+    kept_old: [],
+  });
+  const onPick = vi.fn();
+  h.render(<PickerHarness onPick={onPick} initialThinking="high" />);
+  fireEvent.click(await screen.findByTestId("composer-model-picker"));
+  fireEvent.click(
+    await screen.findByTestId("quick-pick-openai-codex-gpt-6-sol"),
+  );
+  await waitFor(() =>
+    expect(onPick).toHaveBeenCalledWith({
+      provider: "openai-codex",
+      model: "gpt-6-sol",
+      thinking: "high",
+    }),
   );
 });
 

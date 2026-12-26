@@ -382,6 +382,7 @@ export function QuickModelPanel({
     const now =
       value?.provider === entry.provider && value?.model === entry.model;
     const reason = blocked(entry.provider, entry.model);
+    const level = now && value?.thinking ? value.thinking : entry.thinking;
     return (
       <button
         key={key}
@@ -395,7 +396,7 @@ export function QuickModelPanel({
           take({
             provider: entry.provider,
             model: entry.model,
-            thinking: entry.thinking,
+            thinking: level,
           })
         }
       >
@@ -403,7 +404,7 @@ export function QuickModelPanel({
           quick={quick}
           provider={entry.provider}
           model={entry.model}
-          level={now && value?.thinking ? value.thinking : entry.thinking}
+          level={level}
           lead={lead}
           update={entry.update}
         />
@@ -567,6 +568,13 @@ export function QuickModelPanel({
                       const now =
                         value?.provider === provider && value?.model === m.id;
                       const entry = quick.entry(provider, m.id);
+                      const level =
+                        now && value?.thinking
+                          ? value.thinking
+                          : (entry?.thinking ??
+                            quickModelNearest(
+                              levelsFor(provider, m.id, entry),
+                            ));
                       return (
                         <button
                           key={m.id}
@@ -580,18 +588,14 @@ export function QuickModelPanel({
                             take({
                               provider,
                               model: m.id,
-                              thinking:
-                                entry?.thinking ??
-                                quickModelNearest(
-                                  levelsFor(provider, m.id, entry),
-                                ),
+                              thinking: level,
                             })
                           }
                         >
                           <ModelGlyph
                             model={`${provider}/${m.id}`}
                             models={quick.models}
-                            thinking={now ? value?.thinking : entry?.thinking}
+                            thinking={now ? level : entry?.thinking}
                             size={20}
                           />
                           <span className="qm-name">
