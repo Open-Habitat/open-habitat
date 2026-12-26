@@ -28,6 +28,15 @@ existing pickers and pages are unchanged.
 - Added texts in Finnish, English, Japanese, Simplified and Traditional
   Chinese, the Explain cards (`QM01`-`QM04`), the experimental feature card,
   and settings search rows. Refreshed the generated agent UI reference.
+- Reviewed the picker and Models page against the chosen prototype in a
+  temporary harness using the production components and tokens: 1440, 900 and
+  390 px, light and dark, Finnish and English, with long model names and
+  twenty listed models, and with keyboard focus/open/close paths. Fixed the
+  differences found: panel placement and height, table column alignment,
+  narrow all-models rows, initial selected row/level card, level row fit,
+  keeping the current level on swap, and the conversation-only level note.
+  Screenshots are under
+  `~/.local/state/oh-conductor/shots/quick-model-choice/`.
 
 ## Proof
 
@@ -55,9 +64,10 @@ Ran and passed:
 
 ## Limits
 
-- Browser/Playwright specs for the new switch were not added or run; layout
-  and axe checks at 1440 and 390 px, Finnish and English, were not captured as
-  screenshots in this run.
+- Committed browser/Playwright specs for the new switch were not added; the
+  layout check above was a temporary harness against the production
+  components, not the full host page, and no axe audit was run with the switch
+  on.
 - The quick picker replaces the named surfaces (message field, new
   conversation, workspace default, schedules, Models page). Continuation,
   recovery and recap pickers still use the existing selectors; the problem
@@ -92,6 +102,11 @@ Ran and passed:
 - **Feature text search label**: the experimental row is labelled "Pikavalinta"
   in Finnish so searching "malli" keeps existing default/recap ordering; its
   synonyms still include "malli" and "mallit".
+- **Visual check without a live host**: a temporary local harness mounted the
+  production provider, picker and Models page with synthetic catalog/routes
+  data, rather than a synthetic Open Habitat host, so the screenshots prove
+  layout, tokens, contrast and keyboard behaviour but not the daemon route.
+  The temporary harness was removed before commit.
 
 ## First places for a reviewer
 
