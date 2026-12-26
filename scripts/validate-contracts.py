@@ -199,6 +199,7 @@ checks = {
     "agent-pi-attempt.json": "pi-attempt.schema.json",
     "pi-models.json": "pi-models.schema.json",
     "pi-models-registered-routes.json": "pi-models.schema.json",
+    "pi-model-list.json": "pi-model-list.schema.json",
     "pi-credentials-registered-routes.json": "pi-credentials.schema.json",
     "experimental-features.json": "experimental-features.schema.json",
     "experimental-feature-update.json": "experimental-features.schema.json",
@@ -1040,6 +1041,18 @@ bad_place = json.loads((BASE / "examples" / "snapshot.json").read_text())
 bad_place["workspaces"][0]["worktrees"][0]["path"] = "relative/place"
 must_reject("snapshot.schema.json", bad_place)
 must_reject("pi-model-update.schema.json", {"model":"example","thinking":"unlimited"})
+
+model_list = json.loads((BASE / "examples/pi-model-list.json").read_text())
+list_write = Draft202012Validator({"$ref": schemas["pi-model-list.schema.json"]["$id"] + "#/$defs/list_write"}, registry=registry)
+action_write = Draft202012Validator({"$ref": schemas["pi-model-list.schema.json"]["$id"] + "#/$defs/action_write"}, registry=registry)
+list_write.validate({"entries": [{"provider": "openai-codex", "model": "gpt-6.1-sol", "thinking": "high"}]})
+action_write.validate({"action": "keep_old", "provider": "claude-bridge", "model": "claude-opus-5-5"})
+for bad in ({"entries": []}, {"entries": [{"provider": "openai-codex", "model": "gpt-6.1-sol", "thinking": "extreme"}]}, {"entries": [{"provider": "OpenAI", "model": "x", "thinking": "high"}]}):
+    assert not list_write.is_valid(bad), f"pi-model-list write accepted {bad!r}"
+for bad in ({"action": "forget", "provider": "openai-codex", "model": "x"}, {"action": "keep_old", "provider": "openai-codex"}, {"action": "keep_old", "provider": "openai-codex", "model": "x", "thinking": "high"}):
+    assert not action_write.is_valid(bad), f"pi-model-list action accepted {bad!r}"
+for change in ({"chosen": "yes"}, {"entries": [{"provider": "openai-codex", "model": "x", "thinking": "high"}]}, {"kept_old": ["no-slash"]}, {"entries": [{**model_list["entries"][0], "update": {"provider": "claude-bridge", "model": "x", "name": "X", "extra": True}}]}):
+    must_reject("pi-model-list.schema.json", {**model_list, **change})
 
 must_reject("pi-startup-choice.schema.json", {"model":"example","thinking":"unlimited"})
 

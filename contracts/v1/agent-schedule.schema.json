@@ -88,7 +88,8 @@
       "properties": {
         "provider": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,39}$" },
         "model": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$" },
-        "source": { "enum": ["explicit", "workspace_default", "pi_native"] }
+        "source": { "enum": ["explicit", "workspace_default", "pi_native"] },
+        "thinking": { "enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"], "description": "Present with the X-Open-Habitat-Schedule-Thinking: 1 header; a model's own default level otherwise." }
       }
     },
     "modelRefusal": {
@@ -173,7 +174,9 @@
         "zone": { "type": "string", "minLength": 1, "maxLength": 64 },
         "cadence_text": { "type": "string", "minLength": 1, "maxLength": 200 },
         "model": { "$ref": "#/$defs/modelId", "description": "Explicit model for future runs; absent means the workspace preference or native default at launch." },
+        "thinking": { "enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"], "description": "The schedule's own thinking level for its model, present with the X-Open-Habitat-Schedule-Thinking: 1 header. It survives a change of the model's default level." },
         "fallback_model": { "$ref": "#/$defs/modelId", "description": "Optional model used when the schedule's own model cannot be used at the start: missing, sign-in ended, or the provider refuses the first empty turn. Must differ from the schedule's own model." },
+        "fallback_thinking": { "enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"], "description": "The fallback's own thinking level, present with the X-Open-Habitat-Schedule-Thinking: 1 header." },
         "notify": { "enum": ["always", "attention"] },
         "state": { "enum": ["active", "paused", "paused_after_failures"] },
         "paused_by": { "enum": ["person", "agent", "failures", "workspace", "model"] },
@@ -210,12 +213,16 @@
       "properties": {
         "action": { "enum": ["run_now", "pause", "resume", "delete", "seen", "set_model", "set_fallback_model", "acknowledge_run"] },
         "model": { "oneOf": [{ "$ref": "#/$defs/modelId" }, { "const": "" }], "description": "Set this schedule's own pair, or use the empty string to inherit. Does not resume the schedule." },
+        "thinking": { "enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"], "description": "With set_model and the X-Open-Habitat-Schedule-Thinking: 1 header: the schedule's own thinking level. Absent clears it." },
         "fallback_model": { "oneOf": [{ "$ref": "#/$defs/modelId" }, { "const": "" }], "description": "Set this schedule's fallback pair, or use the empty string to clear it. Does not resume the schedule." },
+        "fallback_thinking": { "enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"], "description": "With set_fallback_model and the X-Open-Habitat-Schedule-Thinking: 1 header: the fallback's own thinking level. Absent clears it." },
         "run": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
       },
       "allOf": [
         { "if": { "properties": { "action": { "const": "set_model" } } }, "then": { "required": ["model"] }, "else": { "not": { "required": ["model"] } } },
+        { "if": { "properties": { "action": { "const": "set_model" } } }, "then": true, "else": { "not": { "required": ["thinking"] } } },
         { "if": { "properties": { "action": { "const": "set_fallback_model" } } }, "then": { "required": ["fallback_model"] }, "else": { "not": { "required": ["fallback_model"] } } },
+        { "if": { "properties": { "action": { "const": "set_fallback_model" } } }, "then": true, "else": { "not": { "required": ["fallback_thinking"] } } },
         { "if": { "properties": { "action": { "const": "acknowledge_run" } } }, "then": { "required": ["run"] }, "else": { "not": { "required": ["run"] } } }
       ]
     }

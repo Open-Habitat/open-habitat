@@ -16,6 +16,7 @@ export type ScheduleModelChoice = {
   provider: string;
   model: string;
   source: "explicit" | "workspace_default" | "pi_native";
+  thinking?: string;
 };
 export type ScheduleModelRefusal = {
   code: "model_interactive_only";
@@ -90,7 +91,9 @@ export type Schedule = Cadence & {
   prompt: string;
   cadence_text: string;
   model?: string;
+  thinking?: string;
   fallback_model?: string;
+  fallback_thinking?: string;
   notify: "always" | "attention";
   state: "active" | "paused" | "paused_after_failures";
   paused_by?: "person" | "agent" | "failures" | "workspace" | "model";
@@ -125,6 +128,8 @@ const validate = new LazyAjv({ strict: false, addFormats: true })
   .addSchema(common)
   .compile<Reply>(schema);
 const url = "/api/v1/schedules";
+const thinkingHeader = "X-Open-Habitat-Schedule-Thinking";
+const thinkingHeaders = { [thinkingHeader]: "1" };
 
 export type SchedulesState =
   | { kind: "idle" }
@@ -159,7 +164,10 @@ export function refreshSchedules(): Promise<void> {
       const response = await fetch(url, {
         credentials: "same-origin",
         cache: "no-store",
-        headers: { "X-Open-Habitat-Schedule-Attention": "1" },
+        headers: {
+          "X-Open-Habitat-Schedule-Attention": "1",
+          ...thinkingHeaders,
+        },
       });
       if (response.status === 401) {
         if (mine === generation) set({ kind: "failed", code: "login" });
@@ -258,8 +266,8 @@ export type ScheduleAction =
   | "resume"
   | "delete"
   | "seen"
-  | { setModel: string }
-  | { setFallbackModel: string }
+  | { setModel: string; thinking?: string }
+  | { setFallbackModel: string; fallbackThinking?: string }
   | { acknowledgeRun: number };
 export type ActionOutcome =
   | { kind: "ok"; run?: ScheduleRun }
@@ -282,14 +290,22 @@ export async function scheduleAction(
       typeof action === "string"
         ? { action }
         : "setModel" in action
-          ? { action: "set_model", model: action.setModel }
+          ? {
+              action: "set_model",
+              model: action.setModel,
+              ...(action.thinking ? { thinking: action.thinking } : {}),
+            }
           : "setFallbackModel" in action
             ? {
                 action: "set_fallback_model",
                 fallback_model: action.setFallbackModel,
+                ...(action.fallbackThinking
+                  ? { fallback_thinking: action.fallbackThinking }
+                  : {}),
               }
             : { action: "acknowledge_run", run: action.acknowledgeRun },
       csrf,
+      { headers: thinkingHeaders },
     );
   } catch {
     response = undefined;
@@ -377,6 +393,7 @@ export async function scheduleDefault(
   const response = await fetch(`${url}/${id}`, {
     credentials: "same-origin",
     cache: "no-store",
+    headers: thinkingHeaders,
     signal,
   });
   if (!response.ok) return undefined;
