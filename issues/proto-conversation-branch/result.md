@@ -102,9 +102,18 @@ answer. The first four are blockers removed at their cause:
   writes and require each to succeed. Screenshots remain under
   `~/.local/state/oh-conductor/shots/proto-conversation-branch/` from the
   previous visual pass; this change only disables the field's command/file
-  buttons while asking aside.
-- Focused Go tests (`TestSideAnswer*` with `-race`) and the new node policy
-  test pass; web static, typecheck and unit checks pass.
+  buttons while asking aside. The full daemon package was not run here; only
+  the focused side-answer tests and the new policy test were run.
+- Focused Go tests (`TestSideAnswer*` with `-race`, through
+  `scripts/test-focused.sh --area go --go-package ./internal/daemon`) and the
+  new node policy test pass; contracts validate.
+- Web static (`biome check`) and typecheck pass. The full Vitest suite passed
+  3058 tests before the last test-only change (the Playwright spec); after it,
+  the touched Composer file passes 79 tests. A later whole-suite run under
+  concurrent taskfleet load had four unrelated timeouts/failures
+  (`HistoryView.test.tsx` beforeAll timeout, `FileViewer` markdown async,
+  `useReadingPosition` stream wait, `finnishScan` timeout); they are not in
+  files this change touches and are disclosed as such.
 
 ### Decisions for later review (review fixes)
 
