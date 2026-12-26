@@ -54,3 +54,7 @@ icon-wish-looks-like-message-field belongs to the same first look: settle it wit
 ### 2026-12-26T12:49:22Z · @jari
 
 26.12.2026: with a page of workspaces chosen, the front page is really the same thing as a new conversation. He asks whether a separate front page, or its button, is needed at all. Not decided; to be seen in a round that puts the plus, the page of workspaces and the arrival together. Round 3 of the front page's field (thread A) is therefore not chosen from as it stands.
+
+### 2026-12-26T12:52:58Z · @jari
+
+26.12.2026, on the front page: with a *Uusi keskustelu* button there, the front page can in a way be that, and hardly needs to be anything else. The two cases he sees are archiving, after which one lands somewhere, and starting up; both could go to a new conversation. So the leaning is version 1 of the round without a front page (*Uusi keskustelu* as the arrival), still to be seen in the prototype. For the worker making it: show archiving and starting up in version 1 exactly so, and say what speaks against it.
