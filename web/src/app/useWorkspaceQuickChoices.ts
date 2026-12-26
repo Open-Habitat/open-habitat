@@ -11,7 +11,10 @@ export type QuickChoicesState = {
   loading: boolean;
   saving: boolean;
   error?: string;
+  loaded: boolean;
 };
+
+type State = QuickChoicesState & { loadedFor?: string };
 
 /** Reads the daemon's quick choices once per identity and keeps the last
  * confirmed reply. A failed save keeps the previous list; the caller says so. */
@@ -21,9 +24,10 @@ export function useWorkspaceQuickChoices(
   enabled: boolean,
   loadOn: string,
 ) {
-  const [state, setState] = useState<QuickChoicesState>({
+  const [state, setState] = useState<State>({
     loading: false,
     saving: false,
+    loaded: false,
   });
   const identityRef = useRef(identity);
   identityRef.current = identity;
@@ -34,17 +38,30 @@ export function useWorkspaceQuickChoices(
     const controller = new AbortController();
     const owner = identity;
     const gen = ++generation.current;
-    setState((old) => ({ ...old, loading: true, error: undefined }));
+    setState((old) => ({
+      ...old,
+      loading: true,
+      loaded: false,
+      error: undefined,
+    }));
     void loadWorkspaceQuickChoices(controller.signal)
       .then((choices) => {
         if (identityRef.current !== owner || generation.current !== gen) return;
-        setState({ choices, loading: false, saving: false });
+        setState({
+          choices,
+          loading: false,
+          saving: false,
+          loaded: true,
+          loadedFor: owner,
+        });
       })
       .catch(() => {
         if (identityRef.current !== owner || generation.current !== gen) return;
         setState((old) => ({
           ...old,
           loading: false,
+          loaded: true,
+          loadedFor: owner,
           error: old.error ?? "load",
         }));
       });
@@ -56,22 +73,36 @@ export function useWorkspaceQuickChoices(
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload when the visible workspaces change.
   useEffect(() => {
     if (!enabled || !identity) {
-      setState({ loading: false, saving: false });
+      setState({ loading: false, saving: false, loaded: false });
       return;
     }
     const controller = new AbortController();
     const gen = ++generation.current;
-    setState((old) => ({ ...old, loading: true, error: undefined }));
+    const owner = identity;
+    setState((old) => ({
+      ...old,
+      loading: true,
+      loaded: false,
+      error: undefined,
+    }));
     void loadWorkspaceQuickChoices(controller.signal)
       .then((choices) => {
         if (generation.current !== gen) return;
-        setState({ choices, loading: false, saving: false });
+        setState({
+          choices,
+          loading: false,
+          saving: false,
+          loaded: true,
+          loadedFor: owner,
+        });
       })
       .catch(() => {
         if (generation.current !== gen) return;
         setState((old) => ({
           ...old,
           loading: false,
+          loaded: true,
+          loadedFor: owner,
           error: old.error ?? "load",
         }));
       });
@@ -86,7 +117,13 @@ export function useWorkspaceQuickChoices(
       try {
         const next = await writeWorkspaceQuickChoices(csrf, change);
         if (generation.current !== gen) return true;
-        setState({ choices: next, loading: false, saving: false });
+        setState({
+          choices: next,
+          loading: false,
+          saving: false,
+          loaded: true,
+          loadedFor: identity,
+        });
         return true;
       } catch (error) {
         if (generation.current !== gen) return false;
@@ -112,5 +149,12 @@ export function useWorkspaceQuickChoices(
     [write],
   );
 
-  return { ...state, reload, saveList, answerOffer };
+  const { loadedFor, ...rest } = state;
+  return {
+    ...rest,
+    loaded: !!identity && rest.loaded && loadedFor === identity,
+    reload,
+    saveList,
+    answerOffer,
+  };
 }

@@ -156,6 +156,57 @@ async function archiveAndWait(page: Page) {
 }
 
 test.describe("@new-shell", () => {
+  test("@arrival-default arrival opens the saved default workspace after quick choices load", async ({
+    page,
+  }) => {
+    test.setTimeout(120000);
+    await openNewShell(page);
+    const body = await snapshot(page);
+    const visible = body.workspaces.filter(
+      (w) => w.visibility === "visible" && !w.name.startsWith("."),
+    );
+    expect(visible.length).toBeGreaterThanOrEqual(2);
+    const [first, saved] = visible;
+    expect(saved.workspace_id).not.toBe(first.workspace_id);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let requested = false;
+    await page.route(
+      "**/api/v1/account/workspace-quick-choices",
+      async (route) => {
+        requested = true;
+        await gate;
+        await route.fulfill({
+          json: {
+            schema_version: 1,
+            list: [saved.workspace_id],
+            answered: [],
+            quick: [saved.workspace_id],
+            default: saved.workspace_id,
+            offer: null,
+            usage: {},
+          },
+        });
+      },
+    );
+    const snapshotted = page.waitForResponse(
+      (r) =>
+        r.request().method() === "GET" &&
+        new URL(r.url()).pathname === "/api/v1/snapshot",
+    );
+    await page.goto("/");
+    await snapshotted;
+    await expect.poll(() => requested).toBe(true);
+    // The snapshot is ready while the quick-choice read is still open.
+    await page.waitForTimeout(300);
+    release();
+    await expect(page).toHaveURL(
+      new RegExp(`/workspaces/${saved.workspace_id}\\?conversation=new$`),
+    );
+  });
+
   test("arrival opens the last conversation, a new tab finds it, another computer starts new", async ({
     page,
     browser,

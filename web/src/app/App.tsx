@@ -2913,17 +2913,11 @@ export function App() {
       recoveredArrival.current = false;
       return;
     }
-    if (
-      !newShellEnabled ||
-      !confirmedPreferences.loaded ||
-      !quickChoices.loaded
-    )
-      return;
+    if (!newShellEnabled || !confirmedPreferences.loaded) return;
     if (!snapshot || (phase !== "authenticated" && phase !== "stale")) return;
     if (aiGap || recoveredArrival.current) return;
     const key = identity ?? "";
     if (arrivalResolved.current === key) return;
-    arrivalResolved.current = key;
     const target = arrivalFor(
       key,
       {
@@ -2934,11 +2928,16 @@ export function App() {
       window.localStorage,
     );
     if (target.kind === "conversation") {
+      arrivalResolved.current = key;
       markArrivalOpened(target.entry.id);
       markArrivalOpen();
       navigate(target.entry.href, { replace: true });
       return;
     }
+    // Choosing the workspace of an automatic new conversation needs the
+    // person's saved default, so wait for that read (or its failure) first.
+    if (!quickChoices.loaded) return;
+    arrivalResolved.current = key;
     openArrivalNewRef.current();
   }, [
     route.pathname,
