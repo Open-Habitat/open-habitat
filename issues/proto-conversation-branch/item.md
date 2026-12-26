@@ -3,7 +3,7 @@ created: 2026-12-12
 updated: 2026-12-26
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@pi-feature-parity']
 preparation: ready

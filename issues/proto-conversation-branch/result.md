@@ -1,3 +1,112 @@
+# Toteutus: Sivuvastaus (26.12.2026)
+
+Chosen direction 1, *Sivuvastaus*, of round 2 is implemented in three commits:
+the decision record (`docs/decisions/adr-0055-side-answer.md`), the daemon and
+contract (temporary copy, read-only Pi run, `POST /api/v1/conversations/{id}/side-answer`),
+and the browser (button above the field, `/sivu` / `/aside`, answer card,
+experiment switch and Explain cards). The switch is off by default; with it off
+nothing changes and the route is absent.
+
+## What changed
+
+- The daemon copies the conversation's active session branch, read-only, up to
+  the last finished assistant answer into a private temporary directory
+  (`~/.local/state/open-habitat/side-answers/side-<uuid>/`, 0700), and launches
+  a separate pinned Pi on the copy using the conversation's model and level.
+  The copy is never discovered as a conversation and never touches the
+  original session or running Pi.
+- The side run's allowlist is Pi's built-in `read`, `grep`, `find`, `ls`; it
+  has no bash, MCP, project extensions/skills, Habitat companion tools or
+  Taskfleet, and receives none of the original conversation's Habitat
+  environment or process socket. Its provider infrastructure (Claude bridge and
+  key-proxy route) is loaded only to reach the model.
+- Limits: one run per conversation (409 `side_answer_busy`), 60 seconds
+  (504 `side_answer_timeout`), 4,000-character question (400), 16 KiB returned
+  answer, 32 MiB copied history (409 `side_answer_too_large`). The copy is
+  removed on finish/failure, on closing or aborting the request (browser away
+  or next message), and on daemon restart.
+- The browser adds *Kysy sivussa* above the field while the turn runs,
+  `/sivu` in Finnish and `/aside` in English (both accepted as aliases), the
+  hint inside the field, the waiting/answer/failure card with
+  *Vie viestikenttään*, close and reopen until the next message, and keeps
+  the answer visible when the original finishes or asks its own question at
+  1440 and 390 px. The shared-conversation participant view has no control and
+  the guest socket has no route; the owner's shared conversation uses its
+  existing shared inference route.
+- Settings › Experimental has a `side-answer` switch; Explain cards cover the
+  button, card, close, carry, retry, reopen, cancel and command in Finnish,
+  English, Japanese, Simplified and Traditional Chinese, and state that it
+  uses the conversation's model/level and the person's allowance beside the
+  original. `CHANGELOG.md` [Unreleased] records the experiment.
+
+## Proof
+
+- **Experiment against pinned Pi 1.11.0** (`TestSideAnswerNativeWhileOriginalRuns`):
+  original in its second turn blocked at the provider; copy up to the first
+  finished answer; side run answered while the original's session file SHA-256
+  and the original process start time/cmdline stayed unchanged and the
+  provider call stayed pending. The side provider request listed exactly
+  `read,grep,find,ls`; `read` returned the fixture file, while `write` and
+  `bash` came back `Tool write not found` / `Tool bash not found` and created
+  no files. Discovery still showed only the original session, and the copy was
+  removed.
+- **Claude bridge, from its code**: a copied session has a new Pi session id
+  and no persisted bridge state, so the bridge's first call creates a fresh
+  Claude Code session and imports the copied history into it; the original Pi
+  session's bridge state and transcript are not reused or written. The live
+  Claude subscription path was not exercised by an automated test.
+- Focused Go tests: copy cutoff and active branch (original bytes unchanged),
+  route/busy/off/validation, environment without Habitat/Taskfleet variables,
+  cleanup of only own temporary directories, aborted request kills the run and
+  removes the copy. Gateway package tests pass; contracts validate with 150
+  schemas and 55 scenarios.
+- Web focused checks: biome, typecheck and all 3042 Vitest assertions pass.
+  Browser (`side-answer.spec.ts`): 11 cases pass at 1440 and 390 px, Finnish
+  and English, covering off-by-default, asking/waiting/answer/carry/close/reopen/
+  next message, failure keeping the question and retry, permission question
+  while the answer is open, original finishing in viewport, Explain mapping and
+  screenshots; `settings-experimental.spec.ts` (5 cases) and the
+  `multiplayer.spec.ts` participant test pass (no button; a participant's POST
+  is refused). Screenshots and computed-style metrics are in
+  `~/.local/state/oh-conductor/shots/proto-conversation-branch/`; measured
+  card, closed, hint and ask-box widths/x and computed styles match the round's
+  offline page at 1440 and 390 px.
+
+## Limits and incomplete checks
+
+- The full `internal/daemon` package test run was not completed here; only the
+  focused side-answer tests (including the pinned Pi native test) were run.
+- A live Claude subscription side answer was not run (no subscription spend);
+  only the bridge code path was reasoned about.
+- A live multiplayer/shared-owner side answer was not run; the
+  `prepareMultiplayerPi` branch is unexercised by tests.
+- Japanese/Chinese additions were AI-drafted and have not had native review.
+
+## Decisions for later review
+
+| Choice | Alternative | Why |
+| --- | --- | --- |
+| Copy the session file ourselves, active branch through last finished answer | Pi RPC `fork`/`clone` | The running session must not be changed or its identity replaced. |
+| Request-scoped run and copy, removed on finish/abort/restart | Daemon registry of open side answers | Avoids a second store of temporary state with its own expiry; the HTTP request is the lifetime. |
+| Read-only enforced by Pi's tool allowlist and minimal environment | Prompt-only instruction | Enforcement, not persuasion; tested with a provider asking to write and run a command. |
+| Localized command names (`sivu` fi, `aside` en/others) plus both aliases | One fixed ASCII name | Follows the product's localized command names while keeping `/sivu` working everywhere. |
+| Owner of a shared conversation may ask, participant may not; owner path uses shared inference | Exclude all shared conversations | Keeps the person's own conversation feature and the shared quota/model beside the original; participant view stays unchanged. |
+
+## Review points for the conductor
+
+1. Start with `internal/daemon/side_answer_linux.go`: active-branch cutoff,
+   copy bounds/cleanup, and cancellation of the child on request abort.
+2. Check the multiplayer owner branch (`prepareMultiplayerPi`) and live Claude
+   bridge behaviour against the reasoning above; neither has live evidence.
+3. Check `web/src/app/BrowserConversation.tsx` side state lifetime (close,
+   reopen, next message, pagehide/unmount, explanation card mapping) and the
+   shared participant view.
+4. Native speakers may want to review the ja/zh-CN/zh-TW side-answer and
+   Explain strings.
+
+- [ ] Independent external review by the conductor on the landed change (the
+  brief leaves this unticked for tonight's review; fixes come as separate work).
+
 # Kierros 2 · Sivukysymys (21.12.2026)
 
 Prototyyppi: `design-system/prototypes/rounds/2026-12-21-sivukysymys-1/`
