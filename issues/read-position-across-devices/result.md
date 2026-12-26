@@ -450,8 +450,8 @@ code and with failing tests before each fix. Three were blockers.
 
 ### Proof
 
-- Focused web unit/component suite:
-  `./scripts/test-focused.sh --area web` passed (351 files, 3068 tests;
+- Focused web unit/component suite (rerun after rebase):
+  `./scripts/test-focused.sh --area web` passed (351 files, 3069 tests;
   includes biome check, typecheck and UI reference check). Added tests:
   `web/src/app/readPositionWrites.test.ts` (11 cases),
   `readState.test.ts`, `useNewSinceAway.test.ts`, updated
@@ -461,12 +461,14 @@ code and with failing tests before each fix. Three were blockers.
 - Go: `GOFLAGS='-run=^TestReadPosition' ./scripts/test-focused.sh --area go
   --go-package ./internal/daemon` passed under `-race` in about 20 s, including
   the new generation test and updated bounds tests.
-- Browser: `read-position.spec.ts` passed all 6 cases in a focused Chromium run,
-  including the new delayed-reset hold test. `reply-view-file.spec.ts` passed
-  all 9 cases in the same run. `conversation-return.spec.ts` passed 13 of 14;
-  the desktop `history left mid-way reopens at the same rows` case failed at
-  the switcher's previous-row assertion, which this work does not touch
-  (`SwitcherHost` timing under load); disclose as a focused-run failure.
+- Browser: `read-position.spec.ts` (all 6 cases, including the new
+  delayed-reset hold test) and `reply-view-file.spec.ts` (all 9 cases) passed
+  in a focused Chromium run after rebase. In the focused `conversation-return.spec.ts`
+  + `reply-view-file.spec.ts` run, 21 of 22 passed; the desktop `history left
+  mid-way reopens at the same rows` case failed at the switcher's previous-row
+  assertion, which this work does not touch (`SwitcherHost` timing under load);
+  disclose as a focused-run failure. A retry of that single spec hit a busy
+  browser-host port before running.
 
 ### Limits and what is not done
 
