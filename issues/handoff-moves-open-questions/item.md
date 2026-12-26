@@ -1,6 +1,6 @@
 ---
 created: 2026-12-24
-updated: 2026-12-25
+updated: 2026-12-26
 type: feature
 reporter: jari
 status: testing
@@ -27,3 +27,7 @@ ADR 0052 lists the question as belonging to the conversation, but its handoff ta
 ### 2026-12-24T20:27:16Z · @conductor
 
 Seen on a pilot installation (v0.1.25): one unanswered question kept the source conversation open after a successful handoff. Its workers had moved and its only wake was still in the future, which alone does not hold a source back; the archive step refuses whenever a question is open. The successor had already asked the same question again, so the person archived the source by hand, and that cancelled its wake instead of moving it. When questions move, this refusal should no longer be needed for them. Read from the saved state and the code; the refusal itself is not logged.
+
+### 2026-12-26T19:43:56Z · @conductor
+
+Seen again on a pilot installation (v0.1.26), 26.12.2026: three questions were open when the person continued the handoff, so the source stayed and moved to Quiet, and the successor asked the same three again. The person archived the source by hand. The move of questions is on main and not in v0.1.26; the trial before the release repeats exactly this case.
