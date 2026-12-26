@@ -119,7 +119,8 @@ Server half only; no browser surface beyond the contract types and client.
   invalid history after the header is ignored).
 - `GOFLAGS='-run=^(TestWorkspaceQuickChoicesRelayRequiresSessionAndCSRF|TestAccountPreferencesRelayRequiresSessionAndCSRF)' ./scripts/test-focused.sh --area go --go-package ./internal/gateway` passed.
 - `GOFLAGS='-run=^(TestRoute|TestRequest)' ./scripts/test-focused.sh --area go --go-package ./internal/diagnostic` passed.
-- `npm run typecheck --prefix web` and `npx biome check src/app/workspaceQuickChoices.ts src/app/mutations.ts` (in `web/`) passed after `npm ci --prefix web`.
+- `./scripts/test-focused.sh --area web` passed after `npm ci --prefix web`: biome
+  check, TypeScript, and all 339 Vitest files (3009 tests).
 - I saw `TestWorkspaceQuickChoicesOfferAnsweredOnce` fail when the offer threshold
   was temporarily changed from 3 to 9 days (`common not offered`), then pass
   after restoring the rule.
