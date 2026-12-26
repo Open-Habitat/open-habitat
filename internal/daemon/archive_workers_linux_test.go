@@ -569,6 +569,46 @@ func TestArchiveLeavesAHelperWaitingBetweenRoundsAlone(t *testing.T) {
 	}
 }
 
+func TestArchiveNamesOnlyTheRunningWorkersOfAWaitingHelper(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.idleConversation(c, "Odota avustajaa ja lasta")
+	tf := newFakeArchiveTaskfleet(t, h.root)
+	run := archiveWorkerRunJSON(id, "Kuvien pakkaus", "running")
+	run["resident"] = map[string]any{"name": "kuvien-pakkaus", "round_state": "waiting", "rounds_reported": 2, "worker_running": false}
+	child := map[string]any{
+		"run_id": archiveWorkerOther, "kind": "spinoff", "title": "Avustajan osa", "status": "running",
+		"agent_owner": "taskfleet", "source_repo": "/synthetic/project", "source_branch": "main",
+		"created_by_run_id": archiveWorkerRun, "node_transcripts": []any{},
+	}
+	tf.setRuns([]map[string]any{run, child})
+
+	refused := h.archiveWorkerAttempt(c, id, nil, nil, false)
+	code, details := archiveRefusal(t, refused.Body.String())
+	workers := archiveWorkerWires(t, details, "workers")
+	if refused.Code != 409 || code != "worker_stop_required" || len(workers) != 1 || workers[0]["title"] != "Avustajan osa" || workers[0]["round"] != float64(0) {
+		t.Fatalf("waiting helper question named the helper or missed its worker: %d %s", refused.Code, refused.Body.String())
+	}
+	if strings.Contains(fakeCalls(tf), "run interrupt") || strings.Contains(fakeCalls(tf), "run cancel") {
+		t.Fatalf("refused archive touched a worker: %s", fakeCalls(tf))
+	}
+	agreed := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerOther, Round: 0}}, false)
+	if agreed.Code != 200 || !strings.Contains(agreed.Body.String(), `"title":"Avustajan osa"`) || strings.Contains(agreed.Body.String(), `"title":"Kuvien pakkaus"`) {
+		t.Fatalf("waiting helper worker archive: %d %s", agreed.Code, agreed.Body.String())
+	}
+	calls := fakeCalls(tf)
+	if !strings.Contains(calls, "run cancel "+archiveWorkerOther) || strings.Contains(calls, "run interrupt") {
+		t.Fatalf("waiting helper was interrupted or its worker not cancelled: %s", calls)
+	}
+	if tf.status(archiveWorkerRun) != "running" || tf.status(archiveWorkerOther) != "cancelled" {
+		t.Fatalf("waiting helper changed / child not stopped: helper=%s child=%s", tf.status(archiveWorkerRun), tf.status(archiveWorkerOther))
+	}
+	if h.live(c, id) {
+		t.Fatal("archived conversation kept its Pi")
+	}
+}
+
 func TestArchiveInterruptsAWorkingHelperRound(t *testing.T) {
 	h := newHeldHarness(t)
 	c, stop := h.daemon()
@@ -674,12 +714,11 @@ func TestArchiveRetriesAHelperWhoseChildDidNotStop(t *testing.T) {
 	retry := h.archiveWorkerAttempt(c, id, nil, nil, false)
 	code, details = archiveRefusal(t, retry.Body.String())
 	workers := archiveWorkerWires(t, details, "workers")
-	if retry.Code != 409 || code != "worker_stop_required" || len(workers) != 1 || workers[0]["title"] != "Kuvien pakkaus" || workers[0]["started_workers"] != float64(1) {
+	if retry.Code != 409 || code != "worker_stop_required" || len(workers) != 1 || workers[0]["title"] != "Avustajan osa" || workers[0]["round"] != float64(0) {
 		t.Fatalf("retry after helper child stop: %d %s", retry.Code, retry.Body.String())
 	}
-	round := int(workers[0]["round"].(float64))
 	tf.cancelAs(archiveWorkerOther, "stop")
-	final := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: round}}, false)
+	final := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerOther, Round: 0}}, false)
 	if final.Code != 200 || !strings.Contains(final.Body.String(), "Avustajan osa") {
 		t.Fatalf("final helper child stop: %d %s", final.Code, final.Body.String())
 	}
@@ -1102,18 +1141,17 @@ func TestArchiveNamesTheChildThatDidNotStop(t *testing.T) {
 		t.Fatal("failed tree stop stopped Pi")
 	}
 	// The root is now stopped with a dead supervisor, but its live child is
-	// still running. A retry must not archive silently past it.
-	retry := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
+	// still running. A retry names the child itself, not the stopped root.
+	retry := h.archiveWorkerAttempt(c, id, nil, nil, false)
 	code, details = archiveRefusal(t, retry.Body.String())
-	remaining = archiveWorkerWires(t, details, "remaining_workers")
-	if retry.Code != 409 || code != "archive_worker_stop_failed" || len(remaining) != 1 || remaining[0]["title"] != "Osa 1" {
+	workers := archiveWorkerWires(t, details, "workers")
+	if retry.Code != 409 || code != "worker_stop_required" || len(workers) != 1 || workers[0]["title"] != "Osa 1" || workers[0]["run_id"] != archiveWorkerOther || workers[0]["round"] != float64(0) {
 		t.Fatalf("retry after partial tree stop: %d %s", retry.Code, retry.Body.String())
 	}
 	if !h.live(c, id) {
 		t.Fatal("retry refusal stopped Pi")
 	}
-	tf.cancelAs(archiveWorkerRun, "stop")
-	final := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerRun, Round: 0}}, false)
+	final := h.archiveWorkerAttempt(c, id, nil, []archiveWorkerStop{{RunID: archiveWorkerOther, Round: 0}}, false)
 	if final.Code != 200 || !strings.Contains(final.Body.String(), "Osa 1") || tf.status(archiveWorkerRun) != "cancelled" || tf.status(archiveWorkerOther) != "cancelled" {
 		t.Fatalf("final tree stop: %d %s root=%s child=%s", final.Code, final.Body.String(), tf.status(archiveWorkerRun), tf.status(archiveWorkerOther))
 	}

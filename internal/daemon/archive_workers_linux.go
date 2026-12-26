@@ -260,11 +260,19 @@ func (c *ConversationController) readArchiveWorkers(ctx context.Context, id stri
 		if !belongsSpinoff(r, parent) {
 			continue
 		}
-		// A finished or interrupted worker may still have live descendants
-		// after a partial tree stop; keep asking about it until they are
-		// stopped too. An idle helper below it is left untouched.
-		if archiveWorkerUnfinished(r) || archiveWorkerRunsBelow(runs, r.ID) {
+		if archiveWorkerUnfinished(r) {
 			liveSet[r.ID] = true
+			continue
+		}
+		if archiveWorkerRunsBelow(runs, r.ID) {
+			// A waiting helper, or a finished worker after a partial tree
+			// stop, is left alone; name only the live workers below it so
+			// they can be stopped without stopping or interrupting it.
+			for _, d := range archiveWorkerDescendants(runs, r.ID) {
+				if archiveWorkerAlive(d) && !archiveWorkerBetweenRounds(d) {
+					liveSet[d.ID] = true
+				}
+			}
 		}
 	}
 	if len(liveSet) == 0 {

@@ -302,6 +302,43 @@ for (const width of [1440, 390]) {
         await screenshot(page, "workers-children-notice", width, lang);
       });
 
+      test(`@archive a waiting helper is left out and only its running worker is asked about (${width}, ${lang})`, async ({
+        page,
+      }) => {
+        test.setTimeout(120_000);
+        await page.request.get("/fixture/taskfleet?status=empty");
+        const { id, url } = await openConversation(
+          page,
+          "Odota avustajaa ja lasta",
+        );
+        expect(
+          (
+            await page.request.get(
+              `/fixture/taskfleet?parent=${id.slice(3)}&workspace=ordinary-dir&status=running&resident=waiting&rounds=2&children=1`,
+            )
+          ).status(),
+        ).toBe(204);
+        await page.setViewportSize({
+          width,
+          height: width === 390 ? 844 : 900,
+        });
+        await page.waitForTimeout(500);
+        await pressArchive(page);
+        const dialog = page.getByTestId("archive-confirmation");
+        await expect(dialog).toBeVisible();
+        await expect(page).toHaveURL(url);
+        await expect(dialog).toContainText(text.workerLead);
+        await expect(dialog).not.toContainText(text.helperLead);
+        const workers = dialog.getByTestId("archive-worker-row");
+        await expect(workers).toHaveCount(1);
+        await expect(workers).toContainText("ui-test-child");
+        await expect(dialog).not.toContainText("ui-test-ok");
+        await screenshot(page, "waiting-helper-worker-question", width, lang);
+        await dialog.getByTestId("archive-process-cancel").click();
+        await expect(dialog).toHaveCount(0);
+        expect(await archiveState(page, id)).toBe("active");
+      });
+
       test(`@archive a working helper is named, its round interrupted, and its session kept (${width}, ${lang})`, async ({
         page,
       }) => {
