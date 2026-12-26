@@ -1,5 +1,11 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { createTracked, send, sendReceipt } from "./conversations";
+import {
+  creationKeys,
+  mirrorPendingDraft,
+  readHeld,
+  recoverPendingCreations,
+} from "./heldMessages";
 import { jsonWrite } from "./mutations";
 import { readSnapshot } from "./snapshot";
 import { noteStarter } from "./startNoteConversation";
@@ -248,4 +254,147 @@ it("a first message can create muistiinpanot with its own recovery mark", async 
     expect.anything(),
   );
   expect(sessionStorage.getItem("nah:alice:note-start")).toBeNull();
+});
+
+it("persists the first message before creation and transfers its command into the conversation", async () => {
+  localStorage.clear();
+  const start = noteStarter({
+    workspaceName: "muistiinpanot",
+    recovery: "first-message",
+  });
+  const input = args();
+  sessionStorage.setItem(
+    creationKeys("alice", "muistiinpanot").draft,
+    input.instruction,
+  );
+  let creationKey = "";
+  let recordKey = "";
+  vi.mocked(createTracked).mockImplementation(
+    async (
+      _workspace,
+      _csrf,
+      _key,
+      _current,
+      _choice,
+      _nw,
+      _name,
+      _sig,
+      key,
+    ) => {
+      creationKey = key ?? "";
+      recordKey = `nah:alice:creating:${creationKey}`;
+      const record = JSON.parse(localStorage.getItem(recordKey) ?? "{}");
+      expect(record.held).toContain(input.instruction);
+      expect(record.firstMessage).toBe(true);
+      return {
+        agent_id: "pi:example",
+        workspace_id: ws,
+        state: "starting",
+      } as never;
+    },
+  );
+  expect(await start(input)).toBe(true);
+  expect(creationKey).not.toBe("");
+  expect(input.open).toHaveBeenCalledWith(ws, "pi:example");
+  expect(localStorage.getItem(recordKey)).toBeNull();
+  expect(readHeld("nah:alice:held:pi:example")).toMatchObject([
+    { text: input.instruction, command_id: expect.any(String), posted: false },
+  ]);
+  expect(
+    sessionStorage.getItem(creationKeys("alice", "muistiinpanot").draft),
+  ).toBeNull();
+  expect(sessionStorage.getItem("nah:alice:draft:pi:example")).toBeNull();
+  localStorage.clear();
+});
+
+it("keeps text edited while the first conversation is being created as a separate draft", async () => {
+  localStorage.clear();
+  const start = noteStarter({
+    workspaceName: "muistiinpanot",
+    recovery: "first-message",
+  });
+  const input = args();
+  const draftKey = creationKeys("alice", "muistiinpanot").draft;
+  sessionStorage.setItem(draftKey, input.instruction);
+  vi.mocked(createTracked).mockImplementation(async () => {
+    const edited = `${input.instruction}\n\nlater edit`;
+    sessionStorage.setItem(draftKey, edited);
+    mirrorPendingDraft("alice", "muistiinpanot", edited);
+    return {
+      agent_id: "pi:example",
+      workspace_id: ws,
+      state: "starting",
+    } as never;
+  });
+  expect(await start(input)).toBe(true);
+  expect(readHeld("nah:alice:held:pi:example")[0].text).toBe(input.instruction);
+  expect(sessionStorage.getItem("nah:alice:draft:pi:example")).toBe(
+    `${input.instruction}\n\nlater edit`,
+  );
+  expect(sessionStorage.getItem(draftKey)).toBeNull();
+  localStorage.clear();
+});
+
+it("recovers a closed first message's creation through its creation key", async () => {
+  localStorage.clear();
+  sessionStorage.clear();
+  const start = noteStarter({
+    workspaceName: "muistiinpanot",
+    recovery: "first-message",
+  });
+  const input = args();
+  let creationKey = "";
+  vi.mocked(createTracked).mockImplementation(async (...all) => {
+    creationKey = all[8] ?? "";
+    throw new Error("lost reply");
+  });
+  await expect(start(input)).rejects.toMatchObject({ stage: "conversation" });
+  sessionStorage.clear();
+  // The reopened page proves the conversation by the key kept with it.
+  const recovered = recoverPendingCreations(
+    "alice",
+    [
+      {
+        agent_id: "pi:recovered",
+        workspace_id: ws,
+        archive: "active",
+        creation_key: creationKey,
+      },
+    ],
+    [{ workspace_id: ws, name: "muistiinpanot", presence: "present" }],
+  );
+  expect(recovered).toEqual([{ workspaceId: ws, agentId: "pi:recovered" }]);
+  expect(readHeld("nah:alice:held:pi:recovered")).toMatchObject([
+    { text: input.instruction, posted: false },
+  ]);
+  localStorage.clear();
+});
+
+it("restores a failed first conversation's words as a workspace draft without sending", async () => {
+  localStorage.clear();
+  sessionStorage.clear();
+  const start = noteStarter({
+    workspaceName: "muistiinpanot",
+    recovery: "first-message",
+  });
+  const input = args();
+  let creationKey = "";
+  vi.mocked(createTracked).mockImplementation(async (...all) => {
+    creationKey = all[8] ?? "";
+    throw new Error("unavailable");
+  });
+  await expect(start(input)).rejects.toMatchObject({ stage: "conversation" });
+  sessionStorage.clear();
+  const recovered = recoverPendingCreations(
+    "alice",
+    [],
+    [{ workspace_id: ws, name: "muistiinpanot", presence: "present" }],
+  );
+  expect(recovered).toEqual([{ workspaceId: ws }]);
+  expect(sessionStorage.getItem(creationKeys("alice", ws).draft)).toBe(
+    input.instruction,
+  );
+  expect(creationKey).not.toBe("");
+  expect(readHeld("nah:alice:held:pi:example")).toEqual([]);
+  localStorage.clear();
 });

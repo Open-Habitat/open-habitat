@@ -98,10 +98,20 @@ const activeByWorkspace = new Map<string, string>();
 type PendingRecord = {
   workspaceId: string;
   creationKey: string;
+  uiWorkspaceId?: string;
+  workspaceName?: string;
+  firstMessage?: boolean;
   known: string[];
   held: string | null;
   draft: string | null;
   at: number;
+};
+export type PendingCreationSeed = {
+  held?: LocalHeld[];
+  draft?: string;
+  uiWorkspaceId?: string;
+  workspaceName?: string;
+  firstMessage?: boolean;
 };
 const workspaceScope = (identity: string, workspaceId: string) =>
   `${identity}\u0000${workspaceId}`;
@@ -126,6 +136,15 @@ function parsePendingRecord(raw: string | null): PendingRecord | null {
     return {
       workspaceId: record.workspaceId,
       creationKey: record.creationKey,
+      uiWorkspaceId:
+        typeof record.uiWorkspaceId === "string"
+          ? record.uiWorkspaceId
+          : undefined,
+      workspaceName:
+        typeof record.workspaceName === "string"
+          ? record.workspaceName
+          : undefined,
+      firstMessage: record.firstMessage === true ? true : undefined,
       known: record.known,
       held: typeof record.held === "string" ? record.held : null,
       draft: typeof record.draft === "string" ? record.draft : null,
@@ -191,6 +210,11 @@ function endAttempt(identity: string, creationKey: string, remove: boolean) {
       activeByWorkspace.delete(scope);
   if (remove) localSet(recordKey, null);
 }
+/** Stops claiming this tab still owns an attempt while keeping its record for
+ * a later snapshot to recover. */
+export function releasePendingCreation(identity: string, creationKey: string) {
+  endAttempt(identity, creationKey, false);
+}
 /** A creation in flight whose first words must outlive this tab. Returns the
  * creation_key carried by the create request, which the daemon keeps with the
  * new conversation so recovery can prove which conversation the attempt made. */
@@ -198,12 +222,19 @@ export function rememberPendingCreation(
   identity: string,
   workspaceId: string,
   known: Iterable<string>,
+  seed?: PendingCreationSeed,
 ): string {
   const keys = creationKeys(identity, workspaceId);
   const creationKey = crypto.randomUUID();
   const recordKey = attemptRecordKey(identity, creationKey);
   activeCreations.add(recordKey);
-  activeByWorkspace.set(workspaceScope(identity, workspaceId), creationKey);
+  if (workspaceId)
+    activeByWorkspace.set(workspaceScope(identity, workspaceId), creationKey);
+  if (seed?.uiWorkspaceId && seed.uiWorkspaceId !== workspaceId)
+    activeByWorkspace.set(
+      workspaceScope(identity, seed.uiWorkspaceId),
+      creationKey,
+    );
   let held: string | null = null;
   let draft: string | null = null;
   try {
@@ -212,18 +243,36 @@ export function rememberPendingCreation(
   } catch {
     /* Storage may be unavailable; the attempt still lets a draft recover. */
   }
+  if (seed?.held) held = JSON.stringify(seed.held);
+  if (seed?.draft !== undefined) draft = seed.draft || null;
   localSet(
     recordKey,
     JSON.stringify({
       workspaceId,
       creationKey,
+      ...(seed?.uiWorkspaceId ? { uiWorkspaceId: seed.uiWorkspaceId } : {}),
+      ...(seed?.workspaceName ? { workspaceName: seed.workspaceName } : {}),
+      ...(seed?.firstMessage ? { firstMessage: true } : {}),
       known: [...new Set(known)],
       held,
-      draft: draft || null,
+      draft,
       at: Date.now(),
     }),
   );
   return creationKey;
+}
+/** Lets a starter fill in the workspace id after the workspace exists, while
+ * keeping the UI placeholder's draft mirroring active. */
+export function bindPendingWorkspace(
+  identity: string,
+  creationKey: string,
+  workspaceId: string,
+) {
+  const recordKey = attemptRecordKey(identity, creationKey);
+  const record = parsePendingRecord(localGet(recordKey));
+  if (!record) return;
+  localSet(recordKey, JSON.stringify({ ...record, workspaceId }));
+  activeByWorkspace.set(workspaceScope(identity, workspaceId), creationKey);
 }
 /** Deletes one creation attempt's record, or the legacy workspace marker when
  * no attempt owns it. Never another attempt's record. */
@@ -294,7 +343,8 @@ function restorePendingWords(
   })();
   const words =
     draft && draft !== texts.join("\n\n") ? [...texts, draft] : texts;
-  const restored = restoreToDraft(words, existing);
+  const fresh = words.filter((word) => word.trim() && word !== existing);
+  const restored = restoreToDraft(fresh, existing);
   try {
     if (restored.trim()) sessionStorage.setItem(keys.draft, restored);
   } catch {
@@ -315,6 +365,11 @@ export function recoverPendingCreations(
     archive?: string;
     creation_key?: string;
   }[],
+  workspaces?: readonly {
+    workspace_id: string;
+    name: string;
+    presence?: string;
+  }[],
 ): PendingCreationRecovery[] {
   const prefix = `nah:${identity}:creating:`;
   const keys: string[] = [];
@@ -332,7 +387,15 @@ export function recoverPendingCreations(
     if (!raw) continue;
     const record = parsePendingRecord(raw);
     if (record && record.creationKey === key.slice(prefix.length)) {
-      const workspaceId = record.workspaceId;
+      let workspaceId = record.workspaceId;
+      if (!workspaceId && record.workspaceName) {
+        const named = workspaces?.find(
+          (w) => w.name === record.workspaceName && w.presence !== "missing",
+        );
+        workspaceId =
+          named?.workspace_id ?? record.uiWorkspaceId ?? record.workspaceName;
+      }
+      workspaceId = workspaceId || record.uiWorkspaceId || "muistiinpanot";
       const candidates = agents.filter(
         (a) =>
           a.creation_key === record.creationKey &&
@@ -936,16 +999,16 @@ export function adoptCreation(
   agentId: string,
   creationKey?: string,
 ) {
-  const from = creationKeys(identity, workspaceId);
   const heldKey = `nah:${identity}:held:${agentId}`;
   const attempt =
     creationKey ?? activeByWorkspace.get(workspaceScope(identity, workspaceId));
+  let record: PendingRecord | null = null;
+  let from = creationKeys(identity, workspaceId);
   let held: string | null;
   let draft: string | null;
   if (attempt) {
-    const record = parsePendingRecord(
-      localGet(attemptRecordKey(identity, attempt)),
-    );
+    record = parsePendingRecord(localGet(attemptRecordKey(identity, attempt)));
+    from = creationKeys(identity, record?.uiWorkspaceId ?? workspaceId);
     const live = [...activeByWorkspace.values()].includes(attempt);
     held = live
       ? (sessionStorage.getItem(from.held) ?? record?.held ?? null)
@@ -962,9 +1025,13 @@ export function adoptCreation(
       sessionStorage.getItem(from.draft) ??
       (pending ? localGet(from.draft) : null);
   }
-  writeHeld(heldKey, [...readHeld(heldKey), ...parseHeld(held)]);
+  const movedHeld = parseHeld(held);
+  writeHeld(heldKey, [...readHeld(heldKey), ...movedHeld]);
   sessionStorage.removeItem(from.held);
-  if (draft) sessionStorage.setItem(`nah:${identity}:draft:${agentId}`, draft);
+  const sentText = movedHeld.map((m) => m.text).join("\n\n");
+  const keepDraft = !(record?.firstMessage && draft === sentText);
+  if (draft && keepDraft)
+    sessionStorage.setItem(`nah:${identity}:draft:${agentId}`, draft);
   sessionStorage.removeItem(from.draft);
   if (attempt) endAttempt(identity, attempt, true);
   else forgetPendingCreation(identity, workspaceId);

@@ -1607,6 +1607,7 @@ export function App() {
         const recoveredCreations = recoverPendingCreations(
           next.identity.web_identity_id,
           next.agents,
+          next.workspaces,
         );
         dispatch(authenticated(next));
         for (const recovered of recoveredCreations) {
@@ -1623,11 +1624,11 @@ export function App() {
           ) {
             recoveredArrival.current = true;
             navigate(
-              `/workspaces/${recovered.workspaceId}?conversation=${
-                recovered.agentId
-                  ? encodeURIComponent(recovered.agentId)
-                  : "new"
-              }`,
+              !recovered.agentId && recovered.workspaceId === "muistiinpanot"
+                ? "/workspaces/first"
+                : `/workspaces/${recovered.workspaceId}?conversation=${
+                    recovered.agentId ?? "new"
+                  }`,
               { replace: true },
             );
           }
@@ -3864,8 +3865,6 @@ export function App() {
           );
         },
       });
-      if (ok && identity)
-        sessionStorage.removeItem(`nah:${identity}:draft:new:muistiinpanot`);
       return ok;
     } catch (error) {
       if ((error as Error).message === "identity_lost") {

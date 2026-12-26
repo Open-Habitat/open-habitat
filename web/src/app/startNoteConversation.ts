@@ -1,5 +1,14 @@
 import { createTracked, send, sendReceipt } from "./conversations";
-import { jsonWrite, writeOutcome } from "./mutations";
+import {
+  adoptCreation,
+  bindPendingWorkspace,
+  creationKeys,
+  forgetPendingCreation,
+  type LocalHeld,
+  releasePendingCreation,
+  rememberPendingCreation,
+} from "./heldMessages";
+import { jsonWrite, WriteRefused, writeOutcome } from "./mutations";
 import { noteWorkspace } from "./noteInstruction";
 import { readJSON } from "./readJSON";
 import { readSnapshot } from "./snapshot";
@@ -37,9 +46,33 @@ export function noteStarter(options?: {
     if (busy || !current()) return false;
     busy = true;
     let stage: "workspace" | "conversation" | "send" = "workspace";
+    const firstMessage = options?.recovery === "first-message";
     const recoveryKey = `nah:${identity}:${options?.recovery ?? "note-start"}`;
+    let attemptKey: string | undefined;
+    let commandId = "";
+    if (firstMessage) {
+      commandId = crypto.randomUUID();
+      const uiWorkspace = options?.workspaceName ?? "muistiinpanot";
+      const draft =
+        sessionStorage.getItem(creationKeys(identity, uiWorkspace).draft) ??
+        instruction;
+      const held: LocalHeld = {
+        command_id: commandId,
+        text: instruction,
+        posted: false,
+        ...(choice ? { choice: choice as LocalHeld["choice"] } : {}),
+      };
+      attemptKey = rememberPendingCreation(identity, "", [], {
+        held: [held],
+        draft,
+        uiWorkspaceId: uiWorkspace,
+        workspaceName: options?.workspaceName ?? "personal",
+        firstMessage: true,
+      });
+      sessionStorage.removeItem(recoveryKey);
+    }
     try {
-      const saved = sessionStorage.getItem(recoveryKey);
+      const saved = firstMessage ? null : sessionStorage.getItem(recoveryKey);
       if (saved) {
         stage = "send";
         const recovery = JSON.parse(saved) as {
@@ -140,6 +173,26 @@ export function noteStarter(options?: {
       const key = `nah:${identity}:uncertain:${workspace}`;
       // An uncertain native creation is inspected, never blindly retried.
       if (sessionStorage.getItem(key)) throw new Error();
+      if (firstMessage) {
+        if (!attemptKey) return false;
+        bindPendingWorkspace(identity, attemptKey, workspace);
+        const session = await createTracked(
+          workspace,
+          csrf,
+          key,
+          current,
+          choice,
+          undefined,
+          undefined,
+          AbortSignal.timeout(30000),
+          attemptKey,
+        );
+        if (!session || !current()) return false;
+        adoptCreation(identity, workspace, session.agent_id, attemptKey);
+        attemptKey = undefined;
+        open(workspace, session.agent_id);
+        return true;
+      }
       // A clone can change workspace ordering before a retry. Remember this
       // creation independently of which workspace would be selected next.
       sessionStorage.setItem(recoveryKey, JSON.stringify({ workspace }));
@@ -189,6 +242,17 @@ export function noteStarter(options?: {
       open(workspace, session.agent_id);
       return true;
     } catch (error) {
+      if (firstMessage && attemptKey) {
+        if (
+          stage === "workspace" ||
+          (error as Error).message === "identity_lost" ||
+          error instanceof WriteRefused ||
+          error instanceof NoteStartError
+        ) {
+          forgetPendingCreation(identity, "", attemptKey);
+          attemptKey = undefined;
+        } else releasePendingCreation(identity, attemptKey);
+      }
       if ((error as Error).message === "identity_lost") throw error;
       if (current() || stage === "send") throw new NoteStartError(stage);
       return false;
