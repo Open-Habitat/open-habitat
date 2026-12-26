@@ -6,7 +6,7 @@ reporter: jari
 status: open
 priority: normal
 related: ['@scheduled-agent-runs', '@handoff-moves-open-questions']
-preparation: ready
+preparation: pending
 lane: schedule-continues
 ---
 
@@ -29,5 +29,5 @@ Today every run is a new conversation. That was chosen on 29.11.2026 (`scheduled
 
 ## Acceptance Criteria
 
-- [ ] A prototype round shows the week with several missed days, and the maintainer has chosen a direction.
+- [ ] A prototype round shows the week with several missed days (done: `result.md`), and the maintainer has chosen a direction.
 - [ ] The choice covers how it is set, which conversation is continued, a busy or archived conversation, and the growing context.
