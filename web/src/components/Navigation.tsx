@@ -882,7 +882,7 @@ export function AgentNavItem({
   workspaceId,
   workspaceName,
   workspaceIcon,
-  workspaceTag = false,
+  workspaceTag = false as boolean | "always",
   now = Date.now(),
   archive,
   rename,
@@ -890,9 +890,11 @@ export function AgentNavItem({
   card,
 }: AgentNavModel & {
   /** Say the workspace's name quietly in the row (Hiljaiset without
-   * icons, where no heading names it). A row with an icon never does: the
-   * icon names the workspace and the title gets the room (Jari 24.11.2026). */
-  workspaceTag?: boolean;
+   * icons, where no heading names it; the new shell's Sinun vuorosi always
+   * while there is room). A row with an icon never does in the old rail:
+   * the icon names the workspace and the title gets the room (Jari
+   * 24.11.2026). */
+  workspaceTag?: boolean | "always";
   now?: number;
   archive?: RailArchive;
   rename?: RailRename;
@@ -1196,13 +1198,17 @@ export function AgentNavItem({
               ) : undefined
             }
             end={
-              (workspaceTag && workspaceName && !workspaceIcon) ||
+              ((workspaceTag === "always" ||
+                (workspaceTag && !workspaceIcon)) &&
+                workspaceName) ||
               people ||
               wake ||
               browser ||
               (age !== undefined && ageAt !== undefined) ? (
                 <>
-                  {workspaceTag && workspaceName && !workspaceIcon ? (
+                  {(workspaceTag === "always" ||
+                    (workspaceTag && !workspaceIcon)) &&
+                  workspaceName ? (
                     <span
                       className="ah-nav-workspace"
                       data-testid="rail-row-workspace"
@@ -1601,7 +1607,7 @@ export function NowSections({
               <AgentNavItem
                 key={agent.agentId}
                 {...agent}
-                workspaceTag={newShell}
+                workspaceTag={newShell ? "always" : false}
                 now={now}
                 archive={archive}
                 rename={rename}

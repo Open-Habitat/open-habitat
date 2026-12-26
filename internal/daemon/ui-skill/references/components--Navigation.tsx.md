@@ -133,9 +133,12 @@ function Shell({
   fallbackAccount,
   bell,
   navigationBadge = 0,
+  newShell = false,
   newShellPlus,
 }: {
   className?: string;
+  /** The new shell: the old home link and front-page entry are gone. */
+  newShell?: boolean;
   /** The new shell's plus in the phone's upper corner. */
   newShellPlus?: { onPress: () => void; unsent: boolean };
   /** A mode's bar above everything else (the explain mode). */
@@ -372,6 +375,7 @@ function Shell({
               </span>
               {bell}
               {rail &&
+              !newShell &&
               location.pathname !== "/workspaces" &&
               (!/^\/workspaces\/ws_/.test(location.pathname) ||
                 new URLSearchParams(location.search).has("conversation")) ? (
@@ -883,7 +887,7 @@ export function AgentNavItem({
   workspaceId,
   workspaceName,
   workspaceIcon,
-  workspaceTag = false,
+  workspaceTag = false as boolean | "always",
   now = Date.now(),
   archive,
   rename,
@@ -891,9 +895,11 @@ export function AgentNavItem({
   card,
 }: AgentNavModel & {
   /** Say the workspace's name quietly in the row (Hiljaiset without
-   * icons, where no heading names it). A row with an icon never does: the
-   * icon names the workspace and the title gets the room (Jari 24.11.2026). */
-  workspaceTag?: boolean;
+   * icons, where no heading names it; the new shell's Sinun vuorosi always
+   * while there is room). A row with an icon never does in the old rail:
+   * the icon names the workspace and the title gets the room (Jari
+   * 24.11.2026). */
+  workspaceTag?: boolean | "always";
   now?: number;
   archive?: RailArchive;
   rename?: RailRename;
@@ -1197,13 +1203,17 @@ export function AgentNavItem({
               ) : undefined
             }
             end={
-              (workspaceTag && workspaceName && !workspaceIcon) ||
+              ((workspaceTag === "always" ||
+                (workspaceTag && !workspaceIcon)) &&
+                workspaceName) ||
               people ||
               wake ||
               browser ||
               (age !== undefined && ageAt !== undefined) ? (
                 <>
-                  {workspaceTag && workspaceName && !workspaceIcon ? (
+                  {(workspaceTag === "always" ||
+                    (workspaceTag && !workspaceIcon)) &&
+                  workspaceName ? (
                     <span
                       className="ah-nav-workspace"
                       data-testid="rail-row-workspace"
@@ -1482,9 +1492,13 @@ export function NowSections({
   rename,
   turn,
   card,
+  newShell = false,
 }: {
   yours: AgentNavModel[];
   running: AgentNavModel[];
+  /** Sinun vuorosi rows name their workspace in the new shell, where the
+   * rail no longer lists the workspaces under them. */
+  newShell?: boolean;
   /** Each section's own workspace narrowing, as Hiljaiset's; absent where
    * the section offers none (a story). The narrow rail shows every row:
    * it has no heading to show the narrowing in. */
@@ -1598,6 +1612,7 @@ export function NowSections({
               <AgentNavItem
                 key={agent.agentId}
                 {...agent}
+                workspaceTag={newShell ? "always" : false}
                 now={now}
                 archive={archive}
                 rename={rename}

@@ -565,7 +565,7 @@ test.describe("@new-shell", () => {
     await expect(nav.getByTestId("place-spaces")).toBeVisible();
   });
 
-  test("with the switch off nothing changes; with it on the front page stays at /", async ({
+  test("with the switch off nothing changes; with it on / is arrival", async ({
     page,
   }) => {
     test.setTimeout(90000);
@@ -576,10 +576,12 @@ test.describe("@new-shell", () => {
       "X-Agent-Host-CSRF": session.csrf,
     };
     await page.route("**/api/v1/snapshot", (route) => rewrite(route));
-    // On: / is still the present front page, /workspaces the page.
+    // On: / is arrival to an empty new conversation, /workspaces the page.
     await page.goto("/");
     await expect(page.getByTestId("workspaces-page")).toHaveCount(0);
-    await expect(page.locator(".ah-home")).toBeVisible();
+    await expect(page).toHaveURL(/\/workspaces\/[^?]+\?conversation=new$/);
+    await expect(page.getByTestId("message-input")).toBeVisible();
+    await expect(page.locator(".ah-home")).toHaveCount(0);
     await page.goto("/workspaces");
     await expect(page.getByTestId("workspaces-page")).toBeVisible();
     // Off: the present front page and rail remain, and no strip appears.
