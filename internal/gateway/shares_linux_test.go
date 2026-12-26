@@ -107,6 +107,10 @@ func (d *fakeOwnerDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Subject string `json:"subject"`
 		}
 		json.Unmarshal(raw, &p)
+		if r.URL.Path == "/guest/v1/conversations/"+membersConv+"/invite" && r.Method == http.MethodGet && (d.record[p.Subject] == "invited" || d.record[p.Subject] == "joined") {
+			io.WriteString(w, `{"schema_version":1,"title":"Synthetic","role":"participant","state":"`+d.record[p.Subject]+`"}`)
+			return
+		}
 		if r.URL.Path != "/guest/v1/conversations/"+membersConv+"/join" || r.Method != http.MethodPost || d.record[p.Subject] == "" {
 			notFound()
 			return
@@ -226,6 +230,9 @@ func TestSharesRouteParticipantsOnlyThroughTheIndexAndTheRecord(t *testing.T) {
 	if len(f.shares(t, "a")) != 0 || len(f.shares(t, "c")) != 0 {
 		t.Fatal("the share is listed to someone else")
 	}
+	f.daemon.mu.Lock()
+	guestsBefore := len(f.daemon.guests)
+	f.daemon.mu.Unlock()
 	share := list[0].ShareID
 	join := sharedPrefix + share + "/join"
 
@@ -248,8 +255,8 @@ func TestSharesRouteParticipantsOnlyThroughTheIndexAndTheRecord(t *testing.T) {
 		}
 	}
 	f.daemon.mu.Lock()
-	if len(f.daemon.guests) != 0 {
-		t.Fatalf("refused requests reached the guest socket: %d", len(f.daemon.guests))
+	if len(f.daemon.guests) != guestsBefore {
+		t.Fatalf("refused requests reached the guest socket: %d", len(f.daemon.guests)-guestsBefore)
 	}
 	f.daemon.mu.Unlock()
 	// A write without the session's token is refused before anything.
@@ -271,8 +278,18 @@ func TestSharesRouteParticipantsOnlyThroughTheIndexAndTheRecord(t *testing.T) {
 		t.Fatalf("join: %d %s", w.Code, w.Body.String())
 	}
 	f.daemon.mu.Lock()
-	req, header, dial := f.daemon.guests[0], f.daemon.headers[0], f.daemon.dials[len(f.daemon.dials)-1]
+	var req *http.Request
+	var header, dial string
+	for i, guest := range f.daemon.guests {
+		if strings.HasSuffix(guest.URL.Path, "/join") {
+			req, header = guest, f.daemon.headers[i]
+			dial = f.daemon.dials[i]
+		}
+	}
 	f.daemon.mu.Unlock()
+	if req == nil {
+		t.Fatal("join did not reach the guest socket")
+	}
 	if dial != "/run/open-habitat/users/alice/guest.sock" {
 		t.Fatalf("dialled %s", dial)
 	}
@@ -521,6 +538,64 @@ func TestWithdrawalDeletesSharesForGood(t *testing.T) {
 	}
 }
 
+func TestSharedListDropsSharesWhoseOwnerRecordEnded(t *testing.T) {
+	f := newShareFixture(t, "")
+	f.invite(t, "invite", "github:43")
+	f.invite(t, "invite", "github:46")
+	share := f.shares(t, "b")[0].ShareID
+	if w := f.send("b", "POST", sharedPrefix+share+"/join", ""); w.Code != 200 {
+		t.Fatalf("join: %d %s", w.Code, w.Body.String())
+	}
+	if len(f.shares(t, "b")) != 1 || len(f.shares(t, "c")) != 1 {
+		t.Fatal("live shares not listed")
+	}
+	// The owner's record stops naming Bob without telling the index, as a
+	// command-line archive or moving the workspace to Trash does. Carol's
+	// invitation is still in the record.
+	f.daemon.mu.Lock()
+	delete(f.daemon.record, "github:43")
+	f.daemon.mu.Unlock()
+	if list := f.shares(t, "b"); len(list) != 0 {
+		t.Fatalf("ended share stayed listed: %+v", list)
+	}
+	if list := f.shares(t, "c"); len(list) != 1 || list[0].State != "invited" {
+		t.Fatalf("live invitation disappeared: %+v", list)
+	}
+	f.a.mu.Lock()
+	_, kept := f.a.shares[share]
+	f.a.mu.Unlock()
+	if kept {
+		t.Fatal("ended share stayed in the index")
+	}
+	if _, _, _, ok := f.a.shareRequest(shareCookieRequest("b"), f.a.sessions["b"], share, false); ok {
+		t.Fatal("ended share admitted a relay")
+	}
+	// A row already dead in the stored index before this list also leaves.
+	f.daemon.mu.Lock()
+	f.daemon.record["github:46"] = "invited"
+	f.daemon.mu.Unlock()
+	if err := f.a.reconcileShare(f.a.sessions["a"], membersConv, "github:49", true, []byte(`{"schema_version":1,"generation":1,"members":[{"subject":"github:49","state":"invited"}]}`)); err != nil {
+		t.Fatal(err)
+	}
+	f.daemon.mu.Lock()
+	delete(f.daemon.record, "github:49")
+	f.daemon.mu.Unlock()
+	f.a.mu.Lock()
+	dead := 0
+	for _, v := range f.a.shares {
+		if v.Participant == "github:49" {
+			dead++
+		}
+	}
+	f.a.mu.Unlock()
+	if dead != 1 {
+		t.Fatalf("dead row fixture missing: %d", dead)
+	}
+	if list := f.shares(t, "c"); len(list) != 1 {
+		t.Fatalf("pre-existing dead row stayed listed: %+v", list)
+	}
+}
+
 func TestShareIndexIsPrivateDurableAndNeverReset(t *testing.T) {
 	dir := t.TempDir()
 	sessions := filepath.Join(dir, "sessions.json")
@@ -539,6 +614,7 @@ func TestShareIndexIsPrivateDurableAndNeverReset(t *testing.T) {
 		return w.Code, out.Shares
 	}
 	f := newShareFixture(t, sessions)
+	f.daemon.record["github:43"] = "invited"
 	if err := f.a.reconcileShare(f.a.sessions["a"], membersConv, "github:43", true, reply); err != nil {
 		t.Fatal(err)
 	}
@@ -553,6 +629,7 @@ func TestShareIndexIsPrivateDurableAndNeverReset(t *testing.T) {
 	}
 	_, first := list(f)
 	g := newShareFixture(t, sessions)
+	g.daemon.record["github:43"] = "invited"
 	if code, again := list(g); code != 200 || len(first) != 1 || len(again) != 1 || again[0].ShareID != first[0].ShareID {
 		t.Fatal("index not read back", code, first, again)
 	}

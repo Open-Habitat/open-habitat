@@ -1,8 +1,8 @@
 ---
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 type: bug
-status: open
+status: testing
 priority: normal
 lane: unlaned
 preparation: ready
@@ -24,5 +24,5 @@ Fix the wording first. For the dead rows find the smallest way in which a list d
 
 ## Acceptance Criteria
 
-- [ ] The question is true of a waiting helper.
-- [ ] A share that has ended leaves the others' lists however it ended.
+- [x] The question is true of a waiting helper.
+- [x] A share that has ended leaves the others' lists however it ended.

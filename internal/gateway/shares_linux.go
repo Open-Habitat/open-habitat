@@ -435,6 +435,30 @@ func (a *Auth) sharedMode() siterules.SharedMode {
 	return siterules.SharedConversationsMode(p.ReadSiteRulesSnapshot())
 }
 
+// shareEnded reports a definite refusal of the owner's daemon for this
+// participant's share: its membership record no longer names the person (or
+// the conversation is archived, deleted or unreadable). A transport error or
+// any other answer is not proof that the share ended.
+func (a *Auth) shareEnded(ctx context.Context, s session, entry shareEntry) bool {
+	target := guestSocket(entry.Owner)
+	if a.snapshotDial == nil && udssecure.Guest(target.Socket, target.UID) != nil {
+		return false
+	}
+	transport := a.guestTransport(target, false)
+	defer transport.CloseIdleConnections()
+	req, err := guestRequest(ctx, s, entry, guestCall{op: "invite"}, http.MethodGet)
+	if err != nil {
+		return false
+	}
+	res, err := transport.RoundTrip(req)
+	if err != nil {
+		return false
+	}
+	defer res.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4096))
+	return res.StatusCode == http.StatusNotFound
+}
+
 type sharedOwner struct {
 	DisplayName string `json:"display_name"`
 	AvatarURL   string `json:"avatar_url"`
@@ -669,15 +693,57 @@ func (a *Auth) listShared(w http.ResponseWriter, s session) {
 		return
 	}
 	mode := a.sharedMode()
-	items, owners := []sharedItem{}, []string{}
+	entries := []shareEntry{}
 	for _, v := range a.shares {
 		if _, ok := a.shareForLocked(s, v.ID); !ok {
+			continue
+		}
+		entries = append(entries, v)
+	}
+	a.mu.Unlock()
+	// The owner's membership record is the authority, and every way sharing
+	// ends changes it. Ask the owner's daemon about each entry so a row whose
+	// record no longer names this person leaves the list even when nothing
+	// told the index (command-line archive, workspace deletion, or a row that
+	// was already dead). A daemon that does not answer leaves the row alone.
+	ended := map[string]shareEntry{}
+	if mode == siterules.SharedFull && len(entries) > 0 {
+		check, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		for _, v := range entries {
+			if check.Err() != nil {
+				break
+			}
+			if a.shareEnded(check, s, v) {
+				ended[v.ID] = v
+			}
+		}
+		cancel()
+		if len(ended) > 0 {
+			a.mu.Lock()
+			err := a.changeShares(func(next map[string]shareEntry) bool {
+				removed := false
+				for id, old := range ended {
+					if current, ok := next[id]; ok && current == old {
+						delete(next, id)
+						removed = true
+					}
+				}
+				return removed
+			})
+			a.mu.Unlock()
+			if err != nil && a.log != nil {
+				a.log.Warn("participation_index", "outcome", "failed", "reason", "ended_share_not_removed")
+			}
+		}
+	}
+	items, owners := []sharedItem{}, []string{}
+	for _, v := range entries {
+		if _, gone := ended[v.ID]; gone {
 			continue
 		}
 		items = append(items, sharedItem{ShareID: v.ID, Owner: sharedOwner{DisplayName: v.OwnerName, AvatarURL: avatarFor(v.Owner.Subject)}, State: v.State, InvitedAt: v.Created.UTC().Format(time.RFC3339)})
 		owners = append(owners, v.Owner.Subject)
 	}
-	a.mu.Unlock()
 	// The owner's current name, when they have a live session.
 	names := a.profileNames()
 	for i := range items {
