@@ -14,14 +14,19 @@ import (
 	"testing"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/scheduleblock"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
 type quickFixture struct {
-	t        *testing.T
-	cfg      transport.Config
-	now      time.Time
-	sessions []nativeSession
+	t   *testing.T
+	cfg transport.Config
+	now time.Time
+	seq int
+}
+
+type quickMessage struct {
+	at, text string
 }
 
 type quickReply struct {
@@ -49,9 +54,8 @@ func newQuickFixture(t *testing.T) *quickFixture {
 
 func (f *quickFixture) handler() http.Handler {
 	trusted := func(*http.Request) bool { return true }
-	return workspaceQuickChoicesHandlerWith(f.cfg, trusted, Discover, func(transport.Config) ([]nativeSession, error) {
-		return append([]nativeSession(nil), f.sessions...), nil
-	}, func() time.Time { return f.now })
+	facts := &sessionFileFacts{files: map[string]*sessionFile{}, procs: map[string]*sessionProcesses{}}
+	return workspaceQuickChoicesHandlerWithBranch(f.cfg, trusted, Discover, facts.read, facts.branch, func() time.Time { return f.now })
 }
 
 func (f *quickFixture) workspace(name string) string {
@@ -62,15 +66,68 @@ func (f *quickFixture) workspace(name string) string {
 	return workspaceIDOf(f.cfg, Workspace{Name: name})
 }
 
+func (f *quickFixture) writeConversation(ws string, messages []quickMessage) string {
+	f.t.Helper()
+	f.seq++
+	id := fmt.Sprintf("11111111-1111-4111-8111-%012d", f.seq)
+	dir := filepath.Join(f.cfg.Home, historyRoot, "--synthetic--")
+	if err := os.MkdirAll(filepath.Join(f.cfg.Home, ".pi"), 0700); err != nil {
+		f.t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(f.cfg.Home, ".pi", "agent"), 0700); err != nil {
+		f.t.Fatal(err)
+	}
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		f.t.Fatal(err)
+	}
+	path := filepath.Join(dir, id+".jsonl")
+	header := fmt.Sprintf(`{"type":"session","version":3,"id":%q,"timestamp":%q,"cwd":%q}`, id, messages[0].at, filepath.Join(f.cfg.Home, "src", ws))
+	lines := []string{header}
+	parent := ""
+	for i, m := range messages {
+		pid := fmt.Sprintf("m%d", i+1)
+		parentField := "null"
+		if parent != "" {
+			parentField = fmt.Sprintf("%q", parent)
+		}
+		content, _ := json.Marshal(m.text)
+		lines = append(lines, fmt.Sprintf(`{"type":"message","id":%q,"parentId":%s,"timestamp":%q,"message":{"role":"user","content":%s}}`, pid, parentField, m.at, content))
+		parent = pid
+	}
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0600); err != nil {
+		f.t.Fatal(err)
+	}
+	if t, err := time.Parse(time.RFC3339Nano, messages[len(messages)-1].at); err == nil {
+		if err := os.Chtimes(path, t, t); err != nil {
+			f.t.Fatal(err)
+		}
+	}
+	return path
+}
+
 func (f *quickFixture) session(ws, started, changed string) {
 	f.t.Helper()
-	id := fmt.Sprintf("11111111-1111-4111-8111-%012d", len(f.sessions)+1)
-	f.sessions = append(f.sessions, nativeSession{id: id, cwd: filepath.Join(f.cfg.Home, "src", ws), state: "readable", startedAt: started, changedAt: changed})
+	messages := []quickMessage{{started, "First message"}}
+	if changed != started {
+		messages = append(messages, quickMessage{changed, "Continued here"})
+	}
+	f.writeConversation(ws, messages)
 }
 
 func (f *quickFixture) day(ws, date string) {
 	f.t.Helper()
 	f.session(ws, date+"T12:00:00Z", date+"T12:00:00Z")
+}
+
+func (f *quickFixture) scheduledDay(ws, date string) {
+	f.t.Helper()
+	at := date + "T12:00:00Z"
+	run, err := time.Parse(time.RFC3339, at)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	block := scheduleblock.Build(scheduleblock.Run{ScheduleID: "sch_0123456789abcdef", Name: "Daily", N: 1, DueAt: run, StartedAt: run, Trigger: "schedule"}, "Check the repo.")
+	f.writeConversation(ws, []quickMessage{{at, block}})
 }
 
 func (f *quickFixture) request(h http.Handler, method, suffix, body string) *httptest.ResponseRecorder {
@@ -448,48 +505,73 @@ func TestWorkspaceQuickChoicesHTTPBoundary(t *testing.T) {
 	}
 }
 
-func TestWorkspaceQuickChoicesReadsOnlySessionHeaders(t *testing.T) {
-	home := t.TempDir()
-	src := filepath.Join(home, "src")
-	if err := os.MkdirAll(filepath.Join(src, "alpha"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	cfg := transport.Config{Home: home, UID: os.Geteuid(), Username: "synthetic", Provider: "github", Subject: "42"}
-	alpha := workspaceIDOf(cfg, Workspace{Name: "alpha"})
-	id := "33333333-3333-4333-8333-333333333333"
-	path := filepath.Join(home, historyRoot, "--synthetic--", id+".jsonl")
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-		t.Fatal(err)
-	}
-	for _, d := range []string{filepath.Join(home, ".pi"), filepath.Join(home, ".pi", "agent")} {
-		if err := os.MkdirAll(d, 0700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	header := fmt.Sprintf(`{"type":"session","version":3,"id":%q,"timestamp":"2026-12-20T12:00:00.000Z","cwd":%q}`, id, filepath.Join(src, "alpha"))
-	// A huge second line proves the daemon reads the header and file stamp, not the history.
-	if err := os.WriteFile(path, []byte(header+"\n"+strings.Repeat("not json\n", 20000)), 0600); err != nil {
-		t.Fatal(err)
-	}
-	changed := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
-	if err := os.Chtimes(path, changed, changed); err != nil {
-		t.Fatal(err)
-	}
+func TestWorkspaceQuickChoicesReadsPersonDaysFromHistoryAndCaches(t *testing.T) {
+	f := newQuickFixture(t)
+	alpha := f.workspace("alpha")
+	f.writeConversation("alpha", []quickMessage{
+		{"2026-12-21T12:00:00Z", "One"},
+		{"2026-12-22T12:00:00Z", "Two"},
+	})
 	facts := &sessionFileFacts{files: map[string]*sessionFile{}, procs: map[string]*sessionProcesses{}}
-	h := workspaceQuickChoicesHandlerWith(cfg, func(*http.Request) bool { return true }, Discover, facts.read, func() time.Time {
+	branchCalls := 0
+	branch := func(path string, uid int) (branchScan, bool) {
+		branchCalls++
+		return facts.branch(path, uid)
+	}
+	h := workspaceQuickChoicesHandlerWithBranch(f.cfg, func(*http.Request) bool { return true }, Discover, facts.read, branch, func() time.Time {
 		return time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
 	})
-	r := httptest.NewRequest("GET", "http://unix"+WorkspaceQuickChoicesPath, nil)
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, r)
-	if w.Code != 200 {
-		t.Fatalf("GET %d: %s", w.Code, w.Body.String())
+	first := f.get(h)
+	if first.Usage[alpha].DaysUsed != 2 || first.Usage[alpha].LastUsedDays == nil || *first.Usage[alpha].LastUsedDays != 4 {
+		t.Fatalf("history use: %+v", first.Usage[alpha])
 	}
-	var reply quickReply
-	if err := json.Unmarshal(w.Body.Bytes(), &reply); err != nil {
+	if branchCalls != 1 {
+		t.Fatalf("branch reads: %d", branchCalls)
+	}
+	// The usage cache keeps the file's cached facts; it does not read a whole
+	// history on every reply.
+	if second := f.get(h); !reflect.DeepEqual(first, second) || branchCalls != 1 {
+		t.Fatalf("cached use: %+v calls=%d", second, branchCalls)
+	}
+}
+
+func TestWorkspaceQuickChoicesScheduledRunsAreNotPersonUse(t *testing.T) {
+	f := newQuickFixture(t)
+	alpha, beta := f.workspace("alpha"), f.workspace("beta")
+	days := []quickMessage{}
+	for _, d := range []string{"2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"} {
+		days = append(days, quickMessage{d + "T12:00:00Z", "Asked on " + d})
+	}
+	f.writeConversation("alpha", days)
+	for _, d := range []string{"2026-12-03", "2026-12-04", "2026-12-05"} {
+		f.scheduledDay("beta", d)
+	}
+	run, err := time.Parse(time.RFC3339, "2026-12-06T12:00:00Z")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if reply.Usage[alpha].DaysUsed != 2 || reply.Usage[alpha].LastUsedDays == nil || *reply.Usage[alpha].LastUsedDays != 5 {
-		t.Fatalf("header/stamp use: %+v", reply.Usage[alpha])
+	block := scheduleblock.Build(scheduleblock.Run{ScheduleID: "sch_0123456789abcdef", Name: "Daily", N: 1, DueAt: run, StartedAt: run, Trigger: "schedule"}, "Check the repo.")
+	f.writeConversation("beta", []quickMessage{
+		{"2026-12-06T12:00:00Z", block},
+		{"2026-12-07T12:00:00Z", "Person wrote here"},
+	})
+	reply := f.get(f.handler())
+	if reply.Usage[alpha].DaysUsed != 10 {
+		t.Fatalf("alpha days: %+v", reply.Usage[alpha])
+	}
+	if reply.Usage[beta].DaysUsed != 1 || reply.Usage[beta].LastUsedDays == nil || *reply.Usage[beta].LastUsedDays != 19 {
+		t.Fatalf("beta days: %+v", reply.Usage[beta])
+	}
+	if reply.Default == nil || *reply.Default != alpha || len(reply.Quick) == 0 || reply.Quick[0] != alpha {
+		t.Fatalf("scheduled beta outranked alpha: %+v", reply)
+	}
+	// A workspace only a schedule used has not been used by the person at all.
+	gamma := f.workspace("gamma")
+	for _, d := range []string{"2026-12-08", "2026-12-09", "2026-12-10"} {
+		f.scheduledDay("gamma", d)
+	}
+	after := f.get(f.handler())
+	if after.Usage[gamma].DaysUsed != 0 || after.Usage[gamma].LastUsedDays != nil {
+		t.Fatalf("scheduled-only workspace counted: %+v", after.Usage[gamma])
 	}
 }

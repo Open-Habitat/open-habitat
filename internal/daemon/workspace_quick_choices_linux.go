@@ -209,6 +209,7 @@ type quickChoicesHandler struct {
 	trusted      func(*http.Request) bool
 	discover     func(transport.Config) Discovery
 	readSessions func(transport.Config) ([]nativeSession, error)
+	branch       func(string, int) (branchScan, bool)
 	now          func() time.Time
 	cacheMu      sync.Mutex
 	usage        quickChoiceUsageCache
@@ -221,11 +222,15 @@ func WorkspaceQuickChoicesHandler(cfg transport.Config, trusted func(*http.Reque
 	} else {
 		facts = &sessionFileFacts{files: map[string]*sessionFile{}, procs: map[string]*sessionProcesses{}}
 	}
-	return workspaceQuickChoicesHandlerWith(cfg, trusted, Discover, facts.read, time.Now)
+	return workspaceQuickChoicesHandlerWithBranch(cfg, trusted, Discover, facts.read, facts.branch, time.Now)
 }
 
 func workspaceQuickChoicesHandlerWith(cfg transport.Config, trusted func(*http.Request) bool, discover func(transport.Config) Discovery, readSessions func(transport.Config) ([]nativeSession, error), now func() time.Time) http.Handler {
-	h := &quickChoicesHandler{cfg: cfg, trusted: trusted, discover: discover, readSessions: readSessions, now: now}
+	return workspaceQuickChoicesHandlerWithBranch(cfg, trusted, discover, readSessions, scanBranchFile, now)
+}
+
+func workspaceQuickChoicesHandlerWithBranch(cfg transport.Config, trusted func(*http.Request) bool, discover func(transport.Config) Discovery, readSessions func(transport.Config) ([]nativeSession, error), branch func(string, int) (branchScan, bool), now func() time.Time) http.Handler {
+	h := &quickChoicesHandler{cfg: cfg, trusted: trusted, discover: discover, readSessions: readSessions, branch: branch, now: now}
 	return http.HandlerFunc(h.serve)
 }
 
@@ -457,7 +462,7 @@ func (h *quickChoicesHandler) usageForDay(today time.Time, sessions []nativeSess
 	dayKey := today.UTC().Format("2006-01-02")
 	lines := make([]string, 0, len(sessions))
 	for _, s := range sessions {
-		lines = append(lines, s.id+"\x00"+s.cwd+"\x00"+s.startedAt+"\x00"+s.changedAt+"\x00"+s.state)
+		lines = append(lines, s.id+"\x00"+s.cwd+"\x00"+s.startedAt+"\x00"+s.changedAt+"\x00"+s.revision+"\x00"+s.state)
 	}
 	sort.Strings(lines)
 	signature := strings.Join(lines, "\n")
@@ -470,18 +475,20 @@ func (h *quickChoicesHandler) usageForDay(today time.Time, sessions []nativeSess
 	h.cacheMu.Unlock()
 	byCwd := map[string]quickChoiceCwdUse{}
 	windowStart := today.AddDate(0, 0, -(quickUseWindowDays - 1))
-	addTime := func(cwd string, t time.Time) {
-		day := t.UTC().Truncate(24 * time.Hour)
-		if day.After(today) {
+	addDay := func(cwd, dayKey string) {
+		day, err := time.Parse("2006-01-02", dayKey)
+		if err != nil || day.After(today) || day.Before(windowStart) {
 			return
 		}
 		use := byCwd[cwd]
 		if use.days == nil {
 			use.days = map[string]bool{}
 		}
-		if !day.Before(windowStart) {
-			use.days[day.Format("2006-01-02")] = true
-		}
+		use.days[dayKey] = true
+		byCwd[cwd] = use
+	}
+	addLatest := func(cwd string, t time.Time) {
+		use := byCwd[cwd]
 		if !use.has || t.After(use.latest) {
 			use.latest = t
 			use.has = true
@@ -489,13 +496,18 @@ func (h *quickChoicesHandler) usageForDay(today time.Time, sessions []nativeSess
 		byCwd[cwd] = use
 	}
 	for _, session := range sessions {
-		if session.state != "readable" || session.cwd == "" {
+		if session.state != "readable" || session.cwd == "" || session.path == "" {
 			continue
 		}
-		for _, raw := range []string{session.startedAt, session.changedAt} {
-			if t, err := time.Parse(time.RFC3339Nano, raw); err == nil {
-				addTime(session.cwd, t)
-			}
+		scan, ok := h.branch(session.path, h.cfg.UID)
+		if !ok {
+			continue
+		}
+		for day := range scan.useDays {
+			addDay(session.cwd, day)
+		}
+		if scan.useLatest > 0 {
+			addLatest(session.cwd, time.UnixMilli(scan.useLatest).UTC())
 		}
 	}
 	h.cacheMu.Lock()

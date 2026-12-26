@@ -34,9 +34,12 @@ origin rules as `/api/v1/account/preferences`).
   same offer repeats until answered.
 - `usage`: map of workspace id to `{days_used, last_used_days?}` for every
   observed workspace, hidden included. `days_used` counts distinct UTC calendar
-  days among conversation start and last-change times within the last 28 days
-  (today included), archived conversations included. `last_used_days` is whole
-  UTC days since the latest such time (today is 0), absent when unknown.
+  days within the last 28 days (today included) on which the person wrote their
+  own message in a readable conversation of the workspace, archived ones
+  included. A scheduled run's first message and another agent's or
+  participant's message do not count; a scheduled conversation counts only the
+  days the person wrote in it. `last_used_days` is whole UTC days since the
+  latest such message (today is 0), absent when there is none.
 
 `PUT` body is exactly one change:
 
@@ -95,45 +98,38 @@ Server half only; no browser surface beyond the contract types and client.
   and normalized; missing/empty reads as nothing chosen.
 - **Daemon:** `internal/daemon/workspace_quick_choices_linux.go` discovers the
   person's workspaces and visibility, maps sessions by cwd (main workspaces and
-  linked worktree places), counts distinct UTC use days from each readable
-  session header's `started_at` and file-stamp `changed_at`, caches the counts
-  per UTC day and session signature, and computes `list`/`answered`/`quick`/
-  `default`/`offer`/`usage`. Mounted in `internal/daemon/handoff_linux.go`.
+  linked worktree places), takes distinct UTC use days and the latest use time
+  from the person's own messages in the session's active branch (via the
+  existing `scanBranchStream` facts cached by `sessionFileFacts.branch`), caches
+  the aggregate per UTC day and session signature, and computes
+  `list`/`answered`/`quick`/`default`/`offer`/`usage`. Mounted in
+  `internal/daemon/handoff_linux.go`.
 - **Gateway:** relays the route through the existing personal-setting handler
   with the same session, CSRF, origin and 512-byte write rules; route word added
   to the request log's fixed route names.
 
 ## Proof
 
-- `./scripts/test-focused.sh --area contracts` passed (148 schemas, 240 fixture
-  files, negative checks including the new quick-choices write/result cases).
-- `GOFLAGS='-run=^(TestWorkspaceQuickChoices|TestAccountPreferences)' ./scripts/test-focused.sh --area go --go-package ./internal/daemon` passed,
-  covering: most-used without a list and same result across handler instances;
-  saved order unchanged by later use and read back by a fresh handler (restart);
-  hidden and gone workspaces dropping out while keeping their place and returning;
-  offer at the three-day threshold, repetition until answered, remembered `no`
-  and `add`, and clearing; full-list refusal; four-week window edge and crossing
-  UTC midnight on the same cached handler; old/missing preferences reading as
-  nothing chosen and the account-preferences reply staying unchanged; HTTP
-  boundary and schema match; reading only session headers/stamps (a large
-  invalid history after the header is ignored).
-- `GOFLAGS='-run=^(TestWorkspaceQuickChoicesRelayRequiresSessionAndCSRF|TestAccountPreferencesRelayRequiresSessionAndCSRF)' ./scripts/test-focused.sh --area go --go-package ./internal/gateway` passed.
-- `GOFLAGS='-run=^(TestRoute|TestRequest)' ./scripts/test-focused.sh --area go --go-package ./internal/diagnostic` passed.
-- `./scripts/test-focused.sh --area web` passed after `npm ci --prefix web`: biome
-  check, TypeScript, and all 339 Vitest files (3009 tests).
-- I saw `TestWorkspaceQuickChoicesOfferAnsweredOnce` fail when the offer threshold
-  was temporarily changed from 3 to 9 days (`common not offered`), then pass
-  after restoring the rule.
+- `./scripts/test-focused.sh --area contracts` passed (150 schemas, 243 fixture
+  files, 55 scenarios, negative checks including the new quick-choices cases).
+- `GOFLAGS='-run=^(TestWorkspaceQuickChoices|TestAccountPreferences)' ./scripts/test-focused.sh --area go --go-package ./internal/daemon` passed on the final branch, covering: most-used without a list and same result across handler instances; person-message days from history and cached reuse; scheduled-run messages not counting while later personal writing in that conversation does; saved order unchanged by later use and read back by a fresh handler (restart); hidden and gone workspaces dropping out while keeping their place and returning; offer at the three-day threshold, repetition until answered, remembered `no` and `add`, and clearing; full-list refusal; four-week window edge and crossing UTC midnight on the same cached handler; old/missing preferences reading as nothing chosen and the account-preferences reply staying unchanged; HTTP boundary and schema match.
+- I saw `TestWorkspaceQuickChoicesScheduledRunsAreNotPersonUse` fail with the previous start/last-change times (`alpha days: {DaysUsed:2 ...}`) before switching to person messages from the branch scan, then pass after restoring the new code. Earlier, `TestWorkspaceQuickChoicesOfferAnsweredOnce` also failed when the offer threshold was temporarily changed from 3 to 9 days, then passed after restoring.
+- Gateway quick-choices relay tests, the focused gateway suite, web checks (`350 files, 3,057 tests`) and contracts passed on the final branch under `umask 077`.
 
 ## Limits
 
 - No browser spec was added or run (the browser half is another worker); no full
   daemon-package run or clean-gate receipt was made here.
-- A single conversation continued across several separate days contributes only
-  its start day and its last file-change day, because full histories are not
-  read; this follows the brief's instruction not to read whole histories.
 - Only observed present workspaces appear in `usage`; trashed/gone workspaces
   remain in the saved list but have no usage entry.
+- **Known limit (finding 2, not repaired):** saving quick choices writes
+  `workspace_quick_choices` into `preferences.json`, and `model_updates_kept`
+  already does the same. The preceding daemon reads that file with
+  `DisallowUnknownFields`, so starting it against a home that has the new key
+  rejects the whole preferences document (`preferences_unavailable`). The
+  product does not promise downgrade compatibility of the preferences file;
+  rolling back would need to preserve and remove the new fields before starting
+  the older binary, which is not built here.
 
 ## Decisions for later review
 
@@ -146,10 +142,14 @@ Server half only; no browser surface beyond the contract types and client.
 - **UTC calendar days, window today plus previous 27 days.** Deterministic for
   every browser and host; alternative server-local time would shift buttons with
   the host's timezone and DST.
-- **Conversation times are session header `started_at` and file mtime
-  `changed_at`.** These are already in the daemon's header facts; reading entry
-  timestamps would require whole histories. The cost is undercounting a single
-  long conversation touched on intermediate days without a final change.
+- **Usage days come from the daemon's existing active-branch scan, cached with
+  the file's facts.** The scan (`scanBranchStream`) already reads the active
+  branch for questions, processes and turn facts; it now also records the UTC
+  dates of the person's own messages (`ownPerson`, false for scheduled,
+  agent-block and participant inputs) and their latest timestamp, and
+  `sessionFileFacts.branch` caches that with the file stamp. Alternative:
+  session start and file mtime, which lost intermediate days and counted
+  scheduled conversations. No second history reader is added.
 - **Separate route and stored field in `preferences.json`.** Adding fields to
   the account-preferences or snapshot replies would break an older browser whose
   closed schema rejects unknown fields; the old reply stays unchanged and a
@@ -162,9 +162,10 @@ Server half only; no browser surface beyond the contract types and client.
   issue says one to five workspace ids, while the prototype's `add` helper could
   hold a sixth under the line; I kept the contract's one-to-five bound and made
   full-list refusal explicit.
-- **Points a reviewer should look at first:** the 3-vs-9 offer threshold; whether
-  start+last-change is enough for "days of use"; fallback default when the saved
-  list is entirely hidden/gone; `last_used_days` edge arithmetic across UTC
-  midnight; and that adding `workspace_quick_choices` to `preferences.json` does
-  not disturb the old account-preferences reply or other concurrent preference
-  writers.
+- **Points a reviewer should look at first:** the 3-vs-9 offer threshold; the
+  `ownPerson` classification in `scanBranchStream` (scheduled/agent/participant
+  messages excluded, later personal writing in a scheduled conversation kept);
+  that the quick-choices request reuses `sessionFileFacts.branch` and its
+  stamp cache instead of reading histories again; fallback default when the
+  saved list is entirely hidden/gone; `last_used_days` edge arithmetic across
+  UTC midnight; and the known downgrade limit on `preferences.json`.

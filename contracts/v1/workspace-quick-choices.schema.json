@@ -26,13 +26,13 @@
       "required": ["days_used"],
       "properties": {
         "days_used": {
-          "description": "On how many of the last 28 UTC calendar days (today included) a readable conversation in the workspace was begun or continued. Archived conversations count. At most 28.",
+          "description": "On how many of the last 28 UTC calendar days (today included) the person wrote their own message in a readable conversation in the workspace. Messages a schedule, another agent or a participant started do not count; a scheduled conversation counts only the days the person wrote in it. Archived conversations count. At most 28.",
           "type": "integer",
           "minimum": 0,
           "maximum": 28
         },
         "last_used_days": {
-          "description": "Whole UTC calendar days since the workspace's latest conversation was begun or continued, counting today as 0. Absent when the workspace has no readable conversation with a time.",
+          "description": "Whole UTC calendar days since the workspace's latest message the person wrote in a readable conversation, counting today as 0. Absent when no readable conversation in the workspace has a message the person wrote.",
           "type": "integer",
           "minimum": 0
         }

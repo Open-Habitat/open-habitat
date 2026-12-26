@@ -78,6 +78,12 @@ type branchScan struct {
 	// the last write to the native ledger. A usage entry can extend the
 	// branch without acknowledging anything or making a stopped turn recent.
 	activityAt time.Time
+	// useDays are the UTC calendar dates on the active branch where the person
+	// wrote their own message (not a scheduled, agent or participant input),
+	// and useLatest is their newest time in Unix ms. The workspace quick
+	// choices read these instead of reading histories a second time.
+	useDays    map[string]bool
+	useLatest  int64
 	incomplete bool
 	// turnCut says the branch's last message leaves a turn unfinished: a
 	// prompt, a tool call or a tool result the model never answered. Pi
@@ -497,6 +503,15 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 	for _, f := range facts {
 		if !active[f.id] {
 			continue
+		}
+		if f.ownPerson && f.at > 0 {
+			if scan.useDays == nil {
+				scan.useDays = map[string]bool{}
+			}
+			scan.useDays[time.UnixMilli(f.at).UTC().Format("2006-01-02")] = true
+			if f.at > scan.useLatest {
+				scan.useLatest = f.at
+			}
 		}
 		if f.produced {
 			scan.producedOutput = true
