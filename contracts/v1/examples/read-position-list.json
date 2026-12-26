@@ -7,7 +7,8 @@
         "rev": 4,
         "put_back": 0,
         "checkpoint": "entry_0007",
-        "reply_seen": "entry_0007"
+        "reply_seen": "entry_0007",
+        "generation": "0123456789abcdef0123456789abcdef"
       }
     }
   ]

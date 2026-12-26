@@ -299,4 +299,82 @@ describe("read position write reconciliation", () => {
     expect(store.readMetadata().attention.get(id)).toBe("new");
     store.dispose();
   });
+
+  it("adopts a recreated record and drops an old window's reading", async () => {
+    const store = await seeded({
+      generation: "gen_old",
+      rev: 10,
+      put_back: 3,
+      checkpoint: "a0",
+    });
+    const rows = unreadForPosition(entries, { checkpoint: "a0" }, timeline);
+    store.reportRowsRead(
+      id,
+      rows,
+      rows.map((row) => [row.key, row.through] as const),
+      entries,
+    );
+    expect(store.readPosition(id)?.checkpoint).toBe("a2");
+    store.receiveReadChanged(id, {
+      read_position: {
+        generation: "gen_new",
+        rev: 2,
+        put_back: 1,
+        checkpoint: "u1",
+        reply_seen: "a0",
+      },
+    });
+    expect(store.readPosition(id)).toEqual({
+      generation: "gen_new",
+      rev: 2,
+      put_back: 1,
+      checkpoint: "u1",
+      reply_seen: "a0",
+    });
+    store.dispose();
+  });
+
+  it("does not merge an old window's write over a recreated put-back", async () => {
+    const store = await seeded({
+      generation: "gen_old",
+      rev: 10,
+      put_back: 3,
+      checkpoint: "a0",
+    });
+    vi.mocked(writeReadPosition).mockImplementation((_id, write) =>
+      pendingWrite(write),
+    );
+    const rows = unreadForPosition(entries, { checkpoint: "a0" }, timeline);
+    store.reportRowsRead(
+      id,
+      rows,
+      rows.map((row) => [row.key, row.through] as const),
+      entries,
+    );
+    store.flushReadWrites();
+    await flush();
+    expect(deferred).toHaveLength(1);
+    expect(deferred[0].write.base_generation).toBe("gen_old");
+    deferred[0].resolve(
+      result(
+        {
+          generation: "gen_new",
+          rev: 2,
+          put_back: 1,
+          checkpoint: "u1",
+          reply_seen: "a0",
+        },
+        false,
+      ),
+    );
+    await flush();
+    expect(store.readPosition(id)).toMatchObject({
+      generation: "gen_new",
+      rev: 2,
+      put_back: 1,
+      checkpoint: "u1",
+    });
+    expect(deferred).toHaveLength(1);
+    store.dispose();
+  });
 })

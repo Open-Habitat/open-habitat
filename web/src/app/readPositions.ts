@@ -13,6 +13,8 @@ export const readPositionsPath = "/api/v1/account/read-positions";
 export type SeenRow = readonly [string, string];
 
 export type ReadPosition = {
+  /** Identifies the stored record's lifetime; a recreated record gets a new one. */
+  generation?: string;
   /** Zero means there is no record yet. */
   rev: number;
   /** Increments only on an explicit Palauta lukemattomaksi. */
@@ -25,6 +27,7 @@ export type ReadPosition = {
 export type ReadPositionWrite = {
   base_rev: number;
   base_put_back: number;
+  base_generation?: string;
   /** Only true for an explicit Palauta lukemattomaksi. */
   reset?: true;
   checkpoint?: string;

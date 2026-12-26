@@ -34,8 +34,8 @@ const ReadPositionsPath = "/api/v1/account/read-positions"
 
 const (
 	readPositionsFilename = "read-positions.json"
-	maxReadPositions      = 512
-	maxReadPositionsSize  = 128 << 10
+	maxReadPositions      = 2000
+	maxReadPositionsSize  = 1 << 20
 	maxReadPositionSeen   = 200
 	maxReadPositionWrite  = 64 << 10
 )
@@ -48,6 +48,7 @@ var readPositionEntryKey = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 var readPositionsLock sync.Mutex
 
 type readPosition struct {
+	Generation string      `json:"generation"`
 	Checkpoint string      `json:"checkpoint,omitempty"`
 	Seen       [][2]string `json:"seen,omitempty"`
 	ReplySeen  string      `json:"reply_seen,omitempty"`
@@ -66,18 +67,19 @@ type readPositionsFile struct {
 // readPositionWrite is one complete position for a conversation, guarded by
 // the counters it was based on. Omitted optional fields mean not chosen.
 type readPositionWrite struct {
-	BaseRev     int
-	BasePutBack int
-	Reset       bool
-	Checkpoint  string
-	Seen        [][2]string
-	ReplySeen   string
+	BaseRev        int
+	BasePutBack    int
+	BaseGeneration string
+	Reset          bool
+	Checkpoint     string
+	Seen           [][2]string
+	ReplySeen      string
 }
 
 func validReadPositionEntry(key string) bool { return readPositionEntryKey.MatchString(key) }
 
 func (p readPosition) valid() bool {
-	if p.Rev < 1 || p.PutBack < 0 {
+	if p.Rev < 1 || p.PutBack < 0 || !validReadPositionEntry(p.Generation) {
 		return false
 	}
 	if _, err := time.Parse(time.RFC3339Nano, p.At); err != nil {
@@ -237,6 +239,12 @@ func decodeReadPositionWrite(r *http.Request) (readPositionWrite, bool) {
 			if !decode(value, &write.BasePutBack) || write.BasePutBack < 0 {
 				return write, false
 			}
+		case "base_generation":
+			var generation string
+			if !decode(value, &generation) || !validReadPositionEntry(generation) {
+				return write, false
+			}
+			write.BaseGeneration = generation
 		case "reset":
 			var reset bool
 			if !decode(value, &reset) || !reset {
@@ -302,7 +310,7 @@ func applyReadPosition(home, conversationID string, write readPositionWrite, now
 	if !exists {
 		current = readPosition{Rev: 0, PutBack: 0}
 	}
-	if write.BaseRev != current.Rev || write.BasePutBack != current.PutBack {
+	if write.BaseRev != current.Rev || write.BasePutBack != current.PutBack || write.BaseGeneration != current.Generation {
 		return current, false, false, nil
 	}
 	next := readPosition{
@@ -323,6 +331,15 @@ func applyReadPosition(home, conversationID string, write readPositionWrite, now
 	if !exists && next.Checkpoint == "" && next.ReplySeen == "" && len(next.Seen) == 0 {
 		// Nothing chosen on an absent record stores nothing.
 		return current, true, false, nil
+	}
+	if exists {
+		next.Generation = current.Generation
+	} else {
+		var random [16]byte
+		if _, err = rand.Read(random[:]); err != nil {
+			return readPosition{}, false, false, err
+		}
+		next.Generation = hex.EncodeToString(random[:])
 	}
 	value.Positions[key] = next
 	// Keep within both bounds the reader checks. The just-written
@@ -360,6 +377,9 @@ func sameSeenRows(a, b [][2]string) bool {
 
 func wireReadPosition(p readPosition) map[string]any {
 	out := map[string]any{"rev": p.Rev, "put_back": p.PutBack}
+	if p.Generation != "" {
+		out["generation"] = p.Generation
+	}
 	if p.Checkpoint != "" {
 		out["checkpoint"] = p.Checkpoint
 	}

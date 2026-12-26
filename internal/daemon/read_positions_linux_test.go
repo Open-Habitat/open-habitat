@@ -95,6 +95,10 @@ func TestReadPositionsMergeForwardAndPutBack(t *testing.T) {
 	if pos["rev"] != float64(1) || pos["put_back"] != float64(0) || pos["checkpoint"] != "entry_0001" || pos["reply_seen"] != "entry_0001" {
 		t.Fatalf("first position: %v", pos)
 	}
+	generation, _ := pos["generation"].(string)
+	if generation == "" {
+		t.Fatalf("first position has no generation: %v", pos)
+	}
 	// The change is published through the existing stream with a valid frame.
 	journal.mu.Lock()
 	frames := append([][]byte(nil), journal.frames...)
@@ -112,7 +116,7 @@ func TestReadPositionsMergeForwardAndPutBack(t *testing.T) {
 	}
 
 	// Another window still on rev 0 reports a forward read; it does not undo rev 1.
-	w = readTestCall(t, handler, "PUT", path, `{"base_rev":0,"base_put_back":0,"checkpoint":"entry_0002"}`)
+	w = readTestCall(t, handler, "PUT", path, fmt.Sprintf(`{"base_rev":0,"base_put_back":0,"base_generation":%q,"checkpoint":"entry_0002"}`, generation))
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"applied":false`) {
 		t.Fatalf("stale forward: %d %s", w.Code, w.Body.String())
 	}
@@ -121,7 +125,7 @@ func TestReadPositionsMergeForwardAndPutBack(t *testing.T) {
 		t.Fatalf("stored position changed by stale write: %v", pos)
 	}
 	// It merges and retries against rev 1; that lands as rev 2.
-	w = readTestCall(t, handler, "PUT", path, `{"base_rev":1,"base_put_back":0,"checkpoint":"entry_0002","seen":[["row_a","row_a_end"]],"reply_seen":"entry_0002"}`)
+	w = readTestCall(t, handler, "PUT", path, fmt.Sprintf(`{"base_rev":1,"base_put_back":0,"base_generation":%q,"checkpoint":"entry_0002","seen":[["row_a","row_a_end"]],"reply_seen":"entry_0002"}`, generation))
 	pos = readTestPosition(t, w)
 	if pos["rev"] != float64(2) || pos["checkpoint"] != "entry_0002" {
 		t.Fatalf("merged retry: %v", pos)
@@ -130,7 +134,7 @@ func TestReadPositionsMergeForwardAndPutBack(t *testing.T) {
 	journal.mu.Lock()
 	beforeSeq := journal.seq
 	journal.mu.Unlock()
-	w = readTestCall(t, handler, "PUT", path, `{"base_rev":2,"base_put_back":0,"checkpoint":"entry_0002","seen":[["row_a","row_a_end"]],"reply_seen":"entry_0002"}`)
+	w = readTestCall(t, handler, "PUT", path, fmt.Sprintf(`{"base_rev":2,"base_put_back":0,"base_generation":%q,"checkpoint":"entry_0002","seen":[["row_a","row_a_end"]],"reply_seen":"entry_0002"}`, generation))
 	pos = readTestPosition(t, w)
 	journal.mu.Lock()
 	afterSeq := journal.seq
@@ -140,7 +144,7 @@ func TestReadPositionsMergeForwardAndPutBack(t *testing.T) {
 	}
 
 	// Palauta lukemattomaksi moves back and increments put_back.
-	w = readTestCall(t, handler, "PUT", path, `{"base_rev":2,"base_put_back":0,"reset":true,"checkpoint":"entry_0001"}`)
+	w = readTestCall(t, handler, "PUT", path, fmt.Sprintf(`{"base_rev":2,"base_put_back":0,"base_generation":%q,"reset":true,"checkpoint":"entry_0001"}`, generation))
 	pos = readTestPosition(t, w)
 	if pos["rev"] != float64(3) || pos["put_back"] != float64(1) || pos["checkpoint"] != "entry_0001" || pos["reply_seen"] != nil {
 		t.Fatalf("reset: %v", pos)
@@ -149,7 +153,7 @@ func TestReadPositionsMergeForwardAndPutBack(t *testing.T) {
 	journal.mu.Lock()
 	beforeSeq = journal.seq
 	journal.mu.Unlock()
-	w = readTestCall(t, handler, "PUT", path, `{"base_rev":3,"base_put_back":0,"checkpoint":"entry_0003"}`)
+	w = readTestCall(t, handler, "PUT", path, fmt.Sprintf(`{"base_rev":3,"base_put_back":0,"base_generation":%q,"checkpoint":"entry_0003"}`, generation))
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"applied":false`) {
 		t.Fatalf("late forward after reset: %d %s", w.Code, w.Body.String())
 	}
@@ -161,10 +165,55 @@ func TestReadPositionsMergeForwardAndPutBack(t *testing.T) {
 		t.Fatalf("late report undid reset: %v seq %d->%d", pos, beforeSeq, afterSeq)
 	}
 	// A window that has seen put_back 1 reports forward and lands.
-	w = readTestCall(t, handler, "PUT", path, `{"base_rev":3,"base_put_back":1,"checkpoint":"entry_0002"}`)
+	w = readTestCall(t, handler, "PUT", path, fmt.Sprintf(`{"base_rev":3,"base_put_back":1,"base_generation":%q,"checkpoint":"entry_0002"}`, generation))
 	pos = readTestPosition(t, w)
 	if pos["rev"] != float64(4) || pos["put_back"] != float64(1) || pos["checkpoint"] != "entry_0002" {
 		t.Fatalf("forward after reset generation: %v", pos)
+	}
+}
+
+// A record evicted and recreated gets a new generation, so an old window
+// whose counters happen to match cannot merge its reading over the new record.
+func TestReadPositionsRecreatedRecordHasNewGeneration(t *testing.T) {
+	home := t.TempDir()
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	first, applied, _, err := applyReadPosition(home, readTestID, readPositionWrite{BaseRev: 0, BasePutBack: 0, Checkpoint: "entry_0001"}, now)
+	if err != nil || !applied || first.Generation == "" {
+		t.Fatalf("first: %v %v %v", first, applied, err)
+	}
+	value, err := readReadPositions(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	delete(value.Positions, "pi:"+readTestID)
+	if err := saveReadPositions(home, value); err != nil {
+		t.Fatal(err)
+	}
+	recreated, applied, _, err := applyReadPosition(home, readTestID, readPositionWrite{BaseRev: 0, BasePutBack: 0, Checkpoint: "entry_0002"}, now.Add(time.Second))
+	if err != nil || !applied || recreated.Generation == "" || recreated.Generation == first.Generation {
+		t.Fatalf("recreated: %v %v %v (old %q)", recreated, applied, err, first.Generation)
+	}
+	if recreated.Rev != 1 || recreated.PutBack != 0 {
+		t.Fatalf("recreated counters: %v", recreated)
+	}
+	// Same counters as the recreated record, but the old generation is refused.
+	pos, applied, _, err := applyReadPosition(home, readTestID, readPositionWrite{BaseRev: recreated.Rev, BasePutBack: recreated.PutBack, BaseGeneration: first.Generation, Checkpoint: "entry_0003"}, now.Add(2*time.Second))
+	if err != nil || applied || pos.Generation != recreated.Generation || pos.Checkpoint != "entry_0002" {
+		t.Fatalf("old generation write: %v %v %v", pos, applied, err)
+	}
+	// A put-back on the recreated record holds against the old window too.
+	reset, applied, _, err := applyReadPosition(home, readTestID, readPositionWrite{BaseRev: recreated.Rev, BasePutBack: recreated.PutBack, BaseGeneration: recreated.Generation, Reset: true, Checkpoint: "entry_0001"}, now.Add(3*time.Second))
+	if err != nil || !applied || reset.PutBack != 1 || reset.Generation != recreated.Generation {
+		t.Fatalf("reset recreated: %v %v %v", reset, applied, err)
+	}
+	pos, applied, _, err = applyReadPosition(home, readTestID, readPositionWrite{BaseRev: 1, BasePutBack: 0, BaseGeneration: first.Generation, Checkpoint: "entry_0004"}, now.Add(4*time.Second))
+	if err != nil || applied || pos.Checkpoint != "entry_0001" || pos.PutBack != 1 {
+		t.Fatalf("late old window after reset: %v %v %v", pos, applied, err)
+	}
+	// The current generation can still write forward after the reset.
+	pos, applied, _, err = applyReadPosition(home, readTestID, readPositionWrite{BaseRev: reset.Rev, BasePutBack: reset.PutBack, BaseGeneration: reset.Generation, Checkpoint: "entry_0002"}, now.Add(5*time.Second))
+	if err != nil || !applied || pos.Rev != reset.Rev+1 || pos.PutBack != 1 || pos.Checkpoint != "entry_0002" {
+		t.Fatalf("current generation forward: %v %v %v", pos, applied, err)
 	}
 }
 
@@ -293,11 +342,21 @@ func TestReadPositionsStayWithinBounds(t *testing.T) {
 	home := t.TempDir()
 	base := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
 	key := func(i int) string { return fmt.Sprintf("pi:%08d-1234-4123-8123-123456789abc", i) }
-	for i := 0; i <= maxReadPositions; i++ {
-		id := strings.TrimPrefix(key(i), "pi:")
-		if _, applied, _, err := applyReadPosition(home, id, readPositionWrite{BaseRev: 0, BasePutBack: 0, Checkpoint: "entry_0001"}, base.Add(time.Duration(i)*time.Second)); err != nil || !applied {
-			t.Fatalf("write %d: %v %v", i, applied, err)
+	seeded := readPositionsFile{SchemaVersion: 1, Positions: map[string]readPosition{}}
+	for i := 0; i < maxReadPositions; i++ {
+		seeded.Positions[key(i)] = readPosition{
+			Generation: fmt.Sprintf("generation_%08d", i),
+			Checkpoint: "entry_0001",
+			Rev:        1,
+			At:         base.Add(time.Duration(i) * time.Second).Format(time.RFC3339Nano),
 		}
+	}
+	if err := saveReadPositions(home, seeded); err != nil {
+		t.Fatal(err)
+	}
+	id := strings.TrimPrefix(key(maxReadPositions), "pi:")
+	if _, applied, _, err := applyReadPosition(home, id, readPositionWrite{BaseRev: 0, BasePutBack: 0, Checkpoint: "entry_0001"}, base.Add(time.Duration(maxReadPositions)*time.Second)); err != nil || !applied {
+		t.Fatalf("write at count bound: %v %v", applied, err)
 	}
 	value, err := readReadPositions(home)
 	if err != nil {
@@ -316,7 +375,8 @@ func TestReadPositionsStayWithinBounds(t *testing.T) {
 	// Byte pressure with long entry keys still keeps the file readable.
 	long := strings.Repeat("a", 128)
 	home2 := t.TempDir()
-	for i := 0; i < 4; i++ {
+	large := 0
+	for i := 0; i < 40; i++ {
 		id := strings.TrimPrefix(key(i), "pi:")
 		seen := make([][2]string, maxReadPositionSeen)
 		for j := range seen {
@@ -325,15 +385,23 @@ func TestReadPositionsStayWithinBounds(t *testing.T) {
 		if _, applied, _, err := applyReadPosition(home2, id, readPositionWrite{BaseRev: 0, BasePutBack: 0, Checkpoint: long, Seen: seen}, base.Add(time.Duration(i)*time.Second)); err != nil || !applied {
 			t.Fatalf("large write %d: %v %v", i, applied, err)
 		}
+		large = i + 1
+		value, err = readReadPositions(home2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(value.Positions) < large {
+			break
+		}
 	}
 	value, err = readReadPositions(home2)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, newest := value.Positions[key(3)]; !newest {
+	if _, newest := value.Positions[key(large-1)]; !newest {
 		t.Fatal("newest large record dropped")
 	}
-	if len(value.Positions) >= 4 {
+	if len(value.Positions) >= large {
 		t.Fatalf("byte bound did not evict: %d records", len(value.Positions))
 	}
 	if st, err := os.Stat(filepath.Join(home2, ".config/open-habitat/read-positions.json")); err != nil || st.Size() > maxReadPositionsSize {
@@ -412,6 +480,10 @@ func TestReadPositionHTTPBoundary(t *testing.T) {
 		{"PUT", path, `{"base_rev":0,"base_put_back":0,"seen":[["a","b","c"]]}`, 400},
 		{"PUT", path, `{"base_rev":0,"base_put_back":0,"seen":[["a","b"]]}`, 200},
 		{"PUT", path, `{"base_rev":0,"base_put_back":0,"seen":null}`, 400},
+		{"PUT", path, `{"base_rev":0,"base_put_back":0,"base_generation":""}`, 400},
+		{"PUT", path, `{"base_rev":0,"base_put_back":0,"base_generation":null}`, 400},
+		{"PUT", path, `{"base_rev":0,"base_put_back":0,"base_generation":"../x"}`, 400},
+		{"PUT", path, `{"base_rev":0,"base_put_back":0,"base_generation":"gen_a"}`, 200},
 		{"PUT", path, `{"base_rev":0,"base_put_back":0,"other":1}`, 400},
 		{"PUT", path, `{"base_rev":0,"base_put_back":0} {}`, 400},
 		{"PUT", path, `[]`, 400},

@@ -207,9 +207,10 @@ const fieldsOf = (position: ReadPosition): ReadFields => ({
 });
 
 const withFields = (
-  counters: Pick<ReadPosition, "rev" | "put_back">,
+  counters: Pick<ReadPosition, "rev" | "put_back" | "generation">,
   fields: ReadFields,
 ): ReadPosition => ({
+  ...(counters.generation ? { generation: counters.generation } : {}),
   rev: counters.rev,
   put_back: counters.put_back,
   ...(fields.checkpoint ? { checkpoint: fields.checkpoint } : {}),
@@ -225,6 +226,7 @@ const sameFields = (a: ReadFields, b: ReadFields) =>
   JSON.stringify(a.seen ?? []) === JSON.stringify(b.seen ?? []);
 
 const normalizePosition = (position: ReadPosition): ReadPosition => ({
+  ...(position.generation ? { generation: position.generation } : {}),
   rev: position.rev,
   put_back: position.put_back,
   ...(position.checkpoint ? { checkpoint: position.checkpoint } : {}),
@@ -238,6 +240,13 @@ const normalizePosition = (position: ReadPosition): ReadPosition => ({
   ...(position.reply_seen ? { reply_seen: position.reply_seen } : {}),
 });
 
+const countersOf = (
+  position: Pick<ReadPosition, "rev" | "put_back" | "generation">,
+): Pick<ReadPosition, "rev" | "put_back" | "generation"> => ({
+  rev: position.rev,
+  put_back: position.put_back,
+  ...(position.generation ? { generation: position.generation } : {}),
+});
 const journalPosition = (cursor: string | undefined) => {
   const match = /^ev1:([0-9a-fA-F-]{36}):(0|[1-9][0-9]*)$/.exec(cursor ?? "");
   const sequence = Number(match?.[2]);
@@ -647,15 +656,18 @@ export class ConversationStore {
       : pending.desired;
     if (!sameFields(desired, pending.desired)) {
       pending.desired = desired;
+      const shared = this.sharedReadPositions.get(id);
       this.sharedReadPositions.set(
         id,
         withFields(
           {
-            rev: confirmed.rev || this.sharedReadPositions.get(id)?.rev || 0,
-            put_back:
-              confirmed.put_back ||
-              this.sharedReadPositions.get(id)?.put_back ||
-              0,
+            ...(confirmed.generation
+              ? { generation: confirmed.generation }
+              : shared?.generation
+                ? { generation: shared.generation }
+                : {}),
+            rev: confirmed.rev || shared?.rev || 0,
+            put_back: Math.max(confirmed.put_back, shared?.put_back ?? 0),
           },
           desired,
         ),
@@ -664,6 +676,9 @@ export class ConversationStore {
     const write: ReadPositionWrite = {
       base_rev: confirmed.rev,
       base_put_back: confirmed.put_back,
+      ...(confirmed.generation
+        ? { base_generation: confirmed.generation }
+        : {}),
       ...(pending.reset ? { reset: true as const } : {}),
       ...(desired.checkpoint ? { checkpoint: desired.checkpoint } : {}),
       ...(desired.seen?.length
@@ -691,6 +706,38 @@ export class ConversationStore {
       if (!current || current !== pending) return;
       current.writing = false;
       const stored = normalizePosition(result.read_position);
+      const sentGeneration = write.base_generation ?? "";
+      const storedGeneration = stored.generation ?? "";
+      if (storedGeneration && storedGeneration !== sentGeneration) {
+        // The record was evicted and recreated elsewhere. Its new lifetime
+        // wins: drop this old window's unsent reading rather than merging it
+        // over a later put-back.
+        this.confirmedReadPositions.set(id, stored);
+        this.readPending.delete(id);
+        if (current.timer !== undefined) clearTimeout(current.timer);
+        this.sharedReadPositions.set(id, stored);
+        this.publishReadPositions();
+        this.refreshReplyAttention();
+        return;
+      }
+      if (!storedGeneration && sentGeneration) {
+        // The old record was evicted and not recreated; send the pending
+        // position as a new record based on the empty one.
+        const fresh = normalizePosition(emptyReadPosition);
+        this.confirmedReadPositions.set(id, fresh);
+        current.desired = current.entries
+          ? boundSeen(current.desired, current.entries)
+          : current.desired;
+        this.sharedReadPositions.set(
+          id,
+          withFields(countersOf(fresh), current.desired),
+        );
+        current.version++;
+        this.scheduleReadWrite(id, true);
+        this.publishReadPositions();
+        this.refreshReplyAttention();
+        return;
+      }
       const confirmed = this.confirmedReadPositions.get(id);
       const keepConfirmed =
         !!confirmed &&
@@ -713,7 +760,7 @@ export class ConversationStore {
             id,
             withFields(
               {
-                rev: base.rev,
+                ...countersOf(base),
                 put_back: Math.max(
                   base.put_back,
                   this.sharedReadPositions.get(id)?.put_back ?? 0,
@@ -730,7 +777,7 @@ export class ConversationStore {
           current.desired = merged;
           this.sharedReadPositions.set(
             id,
-            withFields({ rev: base.rev, put_back: base.put_back }, merged),
+            withFields(countersOf(base), merged),
           );
           this.scheduleReadWrite(id);
         }
@@ -760,7 +807,7 @@ export class ConversationStore {
           : merged;
         this.sharedReadPositions.set(
           id,
-          withFields({ rev: base.rev, put_back: base.put_back }, bounded),
+          withFields(countersOf(base), bounded),
         );
         if (sameFields(bounded, fieldsOf(stored))) {
           this.readPending.delete(id);
@@ -823,9 +870,19 @@ export class ConversationStore {
         const id = `pi:${entry.conversation_id}`;
         const position = normalizePosition(entry.read_position);
         const confirmed = this.confirmedReadPositions.get(id);
-        if (confirmed && confirmed.rev > position.rev) continue;
+        const recreated =
+          !!position.generation &&
+          !!confirmed?.generation &&
+          position.generation !== confirmed.generation;
+        if (confirmed && !recreated && confirmed.rev > position.rev) continue;
         this.confirmedReadPositions.set(id, position);
         const pending = this.readPending.get(id);
+        if (recreated) {
+          this.readPending.delete(id);
+          if (pending?.timer !== undefined) clearTimeout(pending.timer);
+          this.sharedReadPositions.set(id, position);
+          continue;
+        }
         if (pending) {
           if (pending.baseline) {
             this.readPending.delete(id);
@@ -834,10 +891,7 @@ export class ConversationStore {
           } else if (pending.reset) {
             this.sharedReadPositions.set(
               id,
-              withFields(
-                { rev: position.rev, put_back: position.put_back },
-                pending.desired,
-              ),
+              withFields(countersOf(position), pending.desired),
             );
             this.scheduleReadWrite(id, true);
           } else {
@@ -850,10 +904,7 @@ export class ConversationStore {
             pending.desired = bounded;
             this.sharedReadPositions.set(
               id,
-              withFields(
-                { rev: position.rev, put_back: position.put_back },
-                bounded,
-              ),
+              withFields(countersOf(position), bounded),
             );
             if (sameFields(bounded, fieldsOf(position))) {
               this.readPending.delete(id);
@@ -888,10 +939,22 @@ export class ConversationStore {
     if (!raw?.read_position) return;
     const incoming = normalizePosition(raw.read_position);
     const confirmed = this.confirmedReadPositions.get(id);
-    if (confirmed && confirmed.rev > incoming.rev) return;
+    const recreated =
+      !!incoming.generation &&
+      !!confirmed?.generation &&
+      incoming.generation !== confirmed.generation;
+    if (confirmed && !recreated && confirmed.rev > incoming.rev) return;
     const priorPutBack = confirmed?.put_back ?? 0;
     this.confirmedReadPositions.set(id, incoming);
     const pending = this.readPending.get(id);
+    if (recreated) {
+      this.readPending.delete(id);
+      if (pending?.timer !== undefined) clearTimeout(pending.timer);
+      this.sharedReadPositions.set(id, incoming);
+      this.publishReadPositions();
+      this.refreshReplyAttention();
+      return;
+    }
     if (pending) {
       if (pending.baseline) {
         this.readPending.delete(id);
@@ -905,10 +968,7 @@ export class ConversationStore {
         } else {
           this.sharedReadPositions.set(
             id,
-            withFields(
-              { rev: incoming.rev, put_back: incoming.put_back },
-              pending.desired,
-            ),
+            withFields(countersOf(incoming), pending.desired),
           );
           this.scheduleReadWrite(id, true);
         }
@@ -927,10 +987,7 @@ export class ConversationStore {
         pending.desired = bounded;
         this.sharedReadPositions.set(
           id,
-          withFields(
-            { rev: incoming.rev, put_back: incoming.put_back },
-            bounded,
-          ),
+          withFields(countersOf(incoming), bounded),
         );
         if (sameFields(bounded, fieldsOf(incoming))) {
           this.readPending.delete(id);
@@ -981,7 +1038,7 @@ export class ConversationStore {
     const bounded = boundSeen(fields, entries);
     this.sharedReadPositions.set(
       id,
-      withFields({ rev: current.rev, put_back: current.put_back }, bounded),
+      withFields(countersOf(current), bounded),
     );
     const existing = this.readPending.get(id);
     if (existing) {
@@ -1012,7 +1069,7 @@ export class ConversationStore {
     const existing = this.readPending.get(id);
     this.sharedReadPositions.set(
       id,
-      withFields({ rev: current.rev, put_back: current.put_back + 1 }, fields),
+      withFields({ ...countersOf(current), put_back: current.put_back + 1 }, fields),
     );
     if (existing) {
       existing.desired = fields;
@@ -1049,7 +1106,7 @@ export class ConversationStore {
     const fields = { ...fieldsOf(current), reply_seen: replyId };
     this.sharedReadPositions.set(
       id,
-      withFields({ rev: current.rev, put_back: current.put_back }, fields),
+      withFields(countersOf(current), fields),
     );
     const existing = this.readPending.get(id);
     if (existing) {

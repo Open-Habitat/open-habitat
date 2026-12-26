@@ -5,6 +5,7 @@
   "read_position": {
     "rev": 5,
     "put_back": 1,
-    "checkpoint": "entry_0007"
+    "checkpoint": "entry_0007",
+    "generation": "0123456789abcdef0123456789abcdef"
   }
 }

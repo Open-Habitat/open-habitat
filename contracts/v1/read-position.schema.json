@@ -25,6 +25,10 @@
       "additionalProperties": false,
       "required": ["rev", "put_back"],
       "properties": {
+        "generation": {
+          "description": "Identifies this stored record's lifetime. A recreated record gets a new one, so an old window cannot merge its reading into a later put-back.",
+          "$ref": "#/$defs/entryKey"
+        },
         "rev": {
           "description": "The record's version. Zero means there is no record yet; every accepted change increments it.",
           "type": "integer",
@@ -52,13 +56,14 @@
       }
     },
     "write": {
-      "description": "PUT /api/v1/account/read-positions/<conversation>. The body is the complete desired position for the conversation. Omitted optional fields mean not chosen. base_rev and base_put_back must equal the stored counters or the write changes nothing and returns the stored position with applied false. reset is only true for an explicit Palauta lukemattomaksi, which increments put_back.",
+      "description": "PUT /api/v1/account/read-positions/<conversation>. The body is the complete desired position for the conversation. Omitted optional fields mean not chosen. base_rev, base_put_back and base_generation (when a record exists) must equal the stored record or the write changes nothing and returns the stored position with applied false. reset is only true for an explicit Palauta lukemattomaksi, which increments put_back.",
       "type": "object",
       "additionalProperties": false,
       "required": ["base_rev", "base_put_back"],
       "properties": {
         "base_rev": { "type": "integer", "minimum": 0 },
         "base_put_back": { "type": "integer", "minimum": 0 },
+        "base_generation": { "$ref": "#/$defs/entryKey" },
         "reset": { "const": true },
         "checkpoint": { "$ref": "#/$defs/entryKey" },
         "seen": {
@@ -95,7 +100,7 @@
       }
     },
     "list": {
-      "description": "GET /api/v1/account/read-positions. A missing file or a conversation without a record is absent from positions and reads as nothing chosen. At most 512 conversations are kept.",
+      "description": "GET /api/v1/account/read-positions. A missing file or a conversation without a record is absent from positions and reads as nothing chosen. At most 2000 conversations are kept.",
       "type": "object",
       "additionalProperties": false,
       "required": ["schema_version", "positions"],
@@ -103,7 +108,7 @@
         "schema_version": { "$ref": "common.schema.json#/$defs/schemaVersion" },
         "positions": {
           "type": "array",
-          "maxItems": 512,
+          "maxItems": 2000,
           "items": { "$ref": "#/$defs/entry" }
         }
       }

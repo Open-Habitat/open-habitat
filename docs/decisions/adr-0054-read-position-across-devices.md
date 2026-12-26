@@ -22,6 +22,9 @@ One small file in the person's own home,
 - `reply_seen`: the newest finished reply the person has seen, for the rail's
   reply mark.
 - `rev` and `put_back`: counters for merging and for an explicit move back.
+- `generation`: a random identifier for this record's lifetime. A record
+  recreated after eviction gets a new one, so an old window whose counters
+  happen to match cannot merge its reading over the new record.
 - `at`: when this daemon last wrote the record, for eviction only.
 
 It does not store a window's scroll place, unread counts, message content or
@@ -50,11 +53,14 @@ nor anyone else sees it. No participant state is put in the owner's daemon.
 
 Two windows that report at once must not undo each other. Reading only moves
 forward, and merging reads is commutative; the daemon does not know message
-order, so the browser merges. Every write carries the `rev` and `put_back` it
-was based on. A write whose counters do not match the stored ones returns the
-stored position with `applied: false` and changes nothing; the browser merges
-in history order and tries again. A report that changes nothing writes
-nothing.
+order, so the browser merges. Every write carries the `rev`, `put_back` and
+(when a record exists) the `generation` it was based on. A write whose
+counters or generation do not match the stored ones returns the stored
+position with `applied: false` and changes nothing; the browser merges in
+history order and tries again. A returned generation that differs from the
+one the window knew means the record was evicted and recreated: that window
+adopts the stored record and drops its unsent reading instead of merging it
+over a later put-back. A report that changes nothing writes nothing.
 
 Only an explicit *Palauta lukemattomaksi* moves reading back. That write sets
 `reset: true`, which increments `put_back` with the new position. A report
@@ -86,11 +92,13 @@ arrival therefore stays unread until the person uses it.
 
 ## Bounds and keeping
 
-Like `turn-marks.json`, the file keeps at most 512 conversations and 128 KiB.
-Under either bound the least recently written conversation gives way; a
-conversation updated keeps its place. There is no time-based expiry, no
-deletion on archive, and the file survives restarts and upgrades as ordinary
-home configuration. The browser coalesces its reports to at most one every two
+Unlike `turn-marks.json`, the file keeps at most 2000 conversations and
+1 MiB, large enough that a person does not meet the bound in ordinary use
+while reading and writing the file stay cheap. Under either bound the least
+recently written conversation gives way; a conversation updated keeps its
+place, and a record recreated after eviction gets a new `generation`. There
+is no time-based expiry, no deletion on archive, and the file survives
+restarts and upgrades as ordinary home configuration. The browser coalesces its reports to at most one every two
 seconds per window and sends on hide; scrolling alone writes nothing.
 
 ## Decisions for later review

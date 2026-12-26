@@ -60,6 +60,7 @@ async function setPosition(
       data: {
         base_rev: current?.rev ?? 0,
         base_put_back: current?.put_back ?? 0,
+        ...(current?.generation ? { base_generation: current.generation } : {}),
         ...fields,
       },
     },
