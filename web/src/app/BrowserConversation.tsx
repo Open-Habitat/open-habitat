@@ -79,6 +79,7 @@ import {
   OpenQuestionsNotice,
   type PanelQuestion,
 } from "../components/OpenQuestions";
+import { PhoneWaitingRow } from "../components/PhoneWaitingRow";
 import {
   ProcessAwareToolUse,
   ProcessProvider,
@@ -596,6 +597,7 @@ function BrowserConversationContent({
   onNativeHistory?: (history?: string) => void;
 }) {
   const transientNotices = useAgentNotices(store, id ?? "");
+  const newShell = useExperimentalFeature("new-shell");
   const creating = !id && !!creation;
   // This mount began as a creation; a conversation reopened later is not.
   const createdInView = useRef(!id);
@@ -5850,6 +5852,15 @@ function BrowserConversationContent({
                     beforeField={
                       <>
                         {newShellPlace?.(draftSource)}
+                        <PhoneWaitingRow
+                          waiting={
+                            newShell
+                              ? (nextWaiting?.yours ?? []).filter(
+                                  (row) => row.agentId !== id,
+                                )
+                              : []
+                          }
+                        />
                         {view === "opened" && controlled ? (
                           <>
                             {linkNotices}

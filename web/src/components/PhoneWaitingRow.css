@@ -85,3 +85,11 @@
     margin-inline: auto;
   }
 }
+
+/* On a phone the new shell's own waiting line replaces the older
+ * next-waiting line, so only one row says how many wait. */
+@media (max-width: 800px) {
+  .ah-shell-body:has(.ah-phone-waiting) .ah-next-waiting {
+    display: none;
+  }
+}
