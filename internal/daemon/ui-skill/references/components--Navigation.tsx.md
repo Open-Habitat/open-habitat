@@ -1407,6 +1407,7 @@ function NowDot(agent: AgentNavModel) {
 function RunningGroups({
   running,
   iconed,
+  newShell = false,
   now,
   archive,
   rename,
@@ -1414,6 +1415,7 @@ function RunningGroups({
 }: {
   running: AgentNavModel[];
   iconed: boolean;
+  newShell?: boolean;
   now: number;
   archive?: RailArchive;
   rename?: RailRename;
@@ -1436,6 +1438,7 @@ function RunningGroups({
     <AgentNavItem
       key={agent.agentId}
       {...agent}
+      workspaceTag={newShell && iconed ? "always" : false}
       now={now}
       archive={archive}
       rename={rename}
@@ -1670,6 +1673,7 @@ export function NowSections({
           <RunningGroups
             running={withKept(runningView.shown)}
             iconed={iconed}
+            newShell={newShell}
             now={now}
             archive={archive}
             rename={rename}

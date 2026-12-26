@@ -425,6 +425,12 @@ test.describe("@new-shell", () => {
       "aria-current",
       "page",
     );
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/workspaces\/[^?]+\?conversation=new$/);
+    await expect(nav.getByTestId("place-spaces")).not.toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   test("the worktree rule notice and its controls live in the bell", async ({

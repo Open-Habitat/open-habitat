@@ -1,18 +1,20 @@
+/* 76px leaves room for the longest shipped place name (Workspaces) at the
+   meta type size without breaking it. */
 .ah-shell-body:has(.ah-rail-new-shell.ah-rail-adaptive) {
   --ah-rail-width: clamp(
-    calc(var(--ah-rail-fixed-width) + 68px),
+    calc(var(--ah-rail-fixed-width) + 76px),
     calc(100vw - var(--ah-rail-adaptive-leaves)),
-    calc(var(--ah-rail-adaptive-width) + 68px)
+    calc(var(--ah-rail-adaptive-width) + 76px)
   );
 }
 .ah-shell-body:has(.ah-rail-new-shell.ah-rail-collapsed) {
-  --ah-rail-compact-width: 68px;
+  --ah-rail-compact-width: 76px;
 }
 .ah-rail-new-shell {
   position: relative;
 }
 .ah-rail-new-shell.ah-rail-adaptive {
-  padding-inline-start: 68px;
+  padding-inline-start: 76px;
 }
 .ah-rail-new-shell .ah-rail-head > .ah-places,
 .ah-rail-new-shell .ah-places-measure,
@@ -34,12 +36,12 @@
   z-index: 1;
   inset-block: 0;
   inset-inline-start: 0;
-  width: 68px;
+  width: 76px;
   box-sizing: border-box;
   display: grid;
   align-content: start;
   gap: 2px;
-  padding: 8px 3px;
+  padding: 8px 0;
   overflow: hidden auto;
   scrollbar-width: none;
 }
@@ -208,7 +210,6 @@
    one or two whole-word lines instead of breaking a word for a few pixels. */
 .ah-nsp-strip .ah-nsp-name,
 .ah-nsp-flow .ah-nsp-name {
-  font-size: 10px;
   letter-spacing: -0.02em;
   word-break: normal;
   overflow-wrap: break-word;

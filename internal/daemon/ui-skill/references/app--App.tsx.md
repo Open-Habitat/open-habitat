@@ -311,6 +311,7 @@ import { useRailNow, WorkspaceRailView } from "./WorkspaceRailView";
 import { WorkspaceArchiveLink, WorkspacesPage } from "./WorkspacesPage";
 import { WorktreeRuleNotice } from "./WorktreeRule";
 import { pendingWakeModels, wakesArchiveDetail } from "./wakesArchive";
+import { markArrivalOpen } from "./windowUse";
 import { workspaceIcons } from "./workspaceIcons";
 import {
   allPlaceWorkspaces,
@@ -507,6 +508,9 @@ export function App() {
   const currentSessions = useRef(daemonSessions);
   currentSessions.current = daemonSessions;
   const [csrf, setCSRF] = useState<string>();
+  // The session names the person even when the snapshot cannot be read yet
+  // (no AI account), so their confirmed preferences still decide the shell.
+  const [sessionIdentity, setSessionIdentity] = useState<string>();
   // First load only. A successful onboarding attempt has already checked Pi.
   const piChecked = useRef(false);
   // The site's text was read and has nothing for this person to acknowledge.
@@ -706,7 +710,7 @@ export function App() {
     "github" | "local" | "oidc"
   >();
   const [profileSkipped, setProfileSkipped] = useState(false);
-  const identity = hostSnapshot?.identity.web_identity_id;
+  const identity = hostSnapshot?.identity.web_identity_id ?? sessionIdentity;
   const confirmedPreferences = useConfirmedPreferences(identity, csrf);
   const newShell =
     !syntheticDemo && !!confirmedPreferences.experimental["new-shell"];
@@ -861,6 +865,7 @@ export function App() {
     returningFromSettings.current = false;
     setDaemonSessions([]);
     setCSRF(undefined);
+    setSessionIdentity(undefined);
     setProfile(undefined);
     setSignInProvider(undefined);
     setProfileSkipped(false);
@@ -927,6 +932,7 @@ export function App() {
     if (loginFenced.current) return;
     loginFenced.current = true;
     clearPerson(priorIdentity.current);
+    setSessionIdentity(undefined);
     sessionBinding.current = undefined;
     dispatch(authenticationRequired());
   }, [clearPerson, dispatch]);
@@ -1271,6 +1277,7 @@ export function App() {
       if (gate === "login") {
         loadDiagnostic.current.clear();
         setCSRF(undefined);
+        setSessionIdentity(undefined);
         requireLogin();
       } else if (ready() && gate === "pi") dispatch(piRequired());
       else if (ready() && snapshot) {
@@ -1380,6 +1387,7 @@ export function App() {
           // daemon snapshot cannot be read. A changed binding was cleared above
           // before this profile can be presented with any retained snapshot.
           setCSRF(session.csrf);
+          setSessionIdentity(session.webIdentityId);
           setProfile(session.profile);
           setSignInProvider(session.provider);
           return true;
@@ -2920,6 +2928,7 @@ export function App() {
     );
     if (target.kind === "conversation") {
       markArrivalOpened(target.entry.id);
+      markArrivalOpen();
       navigate(target.entry.href, { replace: true });
       return;
     }

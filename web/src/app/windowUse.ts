@@ -49,7 +49,7 @@ export function windowUsedWithin(
   now = Date.now(),
 ): boolean {
   const last = lastWindowUseAt();
-  return last >= arrivalAt && now - last <= ms;
+  return last > arrivalAt && now - last <= ms;
 }
 
 /** Called when a person's own action (a put-back press) is a use. */
