@@ -146,3 +146,52 @@ Rakennettu sivu: `~/.local/state/oh-conductor/proto/start-field-3/offline.html`.
 - Puhelimen näppäimistö on piirretty. Oikealla puhelimella ei ole kokeiltu.
 
 Kukaan tuotetta ennen näkemätön ei ole kokeillut suuntia.
+
+# Kierros 4: oikea työtila kahdestakymmenestä
+
+Kierros odottaa valintaa. Plussasta on valittu *Heti kirjoittamaan*. Laskelmat,
+hinnat, mitat ja toteutuksen tarpeet:
+`design-system/prototypes/rounds/2026-12-26-ensisilmays-4-tyotila/NOTES.md`.
+
+Akseli on, miten oikea työtila on käden ulottuvilla ennen ensimmäistä viestiä.
+
+1. **Vakiopaikat** (suositus): viisi tavallista nappeina, aina samoissa
+   kohdissa. Loput ovat yhden painalluksen ja nimen alun takana.
+2. **Nimestä:** iso nimi avaa luettelon, tavalliset ensin.
+3. **Viestissä:** `#` ja nimen alku kirjoitetaan viestiin, ja paikka vaihtuu.
+
+Kaikissa ehdotetaan avoinna olevaa työtilaa, muuten sitä, jota käytetään eniten.
+Paikka on kiinni kentässä ja näkyy lähetykseen asti. Teksti ja liitteet säilyvät,
+kun paikka vaihtuu.
+
+## Työtila: mitä näkymä olettaa
+
+- Käyttöpäivät neljältä viikolta luetaan keskustelujen ajoista, myös
+  arkistoiduista.
+- Suunta 1 tallentaa viiden järjestyksen henkilökohtaiseksi asetukseksi. Suunnat
+  2 ja 3 eivät tallenna mitään.
+- Tiedetään, mihin työtilaan viestissä nimetty `@`-tiedosto kuuluu.
+
+## Työtila: kysymykset ylläpitäjälle
+
+1. Suunta: 1, 2 vai 3?
+2. Ehdotetaanko etusivulta tavallisinta eikä viimeisintä? Suositus: kyllä.
+3. Vain suunta 1: saako järjestyksen tallentaa, ja kysytäänkö ennen kuin yksi
+   viidestä vaihtuu? Suositus: kyllä molempiin.
+
+Rakennettu sivu: `~/.local/state/oh-conductor/proto/start-workspace-4/offline.html`.
+
+## Työtila: tarkistus
+
+- `check-round.mjs`: kaikki suunnat vaaleana ja tummana, 1440 ja 390 px.
+- Eristetty kehys ja Habitatin sisältökäytäntö, `#ah-theme=light|dark`: hetkien
+  näkyvät painikkeet painettiin ohjelmallisesti yksi kerrallaan 1280 px vaaleana
+  ja 390 px tummana (3926 painallusta) ilman virheitä. Sen jälkeen muuttuivat
+  huomautusten paikka ja puhelimen mitat, jotka tarkistettiin näppäinkokeella ja
+  kuvista.
+- Oikeilla näppäimillä samassa kehyksessä: Alt+N, numerot, nimen alku, `#`,
+  nuolet, Enter, Esc, uusi työtila, kumoaminen, lähetys ja kesken jäänyt viesti.
+- Jokainen hetki ja suunta katsottiin kuvista 760, 900, 1280 ja 390 px leveänä.
+
+Oikealla puhelimella ei ole kokeiltu, eikä kukaan tuotetta ennen näkemätön ole
+kokeillut suuntia.

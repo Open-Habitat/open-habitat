@@ -7,7 +7,7 @@ status: open
 priority: high
 related: ['@server-browser-hard-to-find', '@explain-mode-unnoticed']
 lane: unlaned
-preparation: ready
+preparation: pending
 provenance: chat
 source_ref: chat:2026-12-22/users-meeting
 ---
@@ -20,7 +20,7 @@ The maintainer's idea is a large, clear plus for a new conversation. It is an id
 
 ## Next action
 
-The maintainer looks at round 3's two threads separately and then decides how they combine. The plus in the rail: `design-system/prototypes/rounds/2026-12-26-ensisilmays-3-plus`. The field on the front page: `design-system/prototypes/rounds/2026-12-26-etusivun-kentta-3`. The directions, their costs and the questions are in `result.md` and each round's notes. @server-browser-hard-to-find and @explain-mode-unnoticed have rounds of their own.
+The maintainer chooses how the workspace is changed before the first message, from round 4: `design-system/prototypes/rounds/2026-12-26-ensisilmays-4-tyotila` (built page `start-workspace-4`). The plus itself is chosen. The field on the front page, `design-system/prototypes/rounds/2026-12-26-etusivun-kentta-3`, still waits for its own choice, and round 4 says how each chooser fits there. The directions, their costs and the questions are in `result.md` and each round's notes. @server-browser-hard-to-find and @explain-mode-unnoticed have rounds of their own.
 
 ## Acceptance Criteria
 
