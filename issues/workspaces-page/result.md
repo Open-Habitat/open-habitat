@@ -14,7 +14,9 @@ changes. With the switch off nothing changes.
 - **The page.** `/workspaces` shows the waiting rows (a press opens the
   conversation; nothing is handled on the page), every visible workspace in
   name order with its state and plus, hidden workspaces with restore, and add
-  workspace. A waiting row says its question or the recap's next step.
+  workspace. A waiting row says its question, the recap's next step, or the
+  first line of the last reply from `last_reply.first_line` (the snapshot
+  request sends `X-Open-Habitat-Reply-Line: 1`).
 - **The archive.** Below the workspaces, one archive for all workspaces, by
   day inside this week, last week, earlier this month and month headings, with
   a workspace filter and the product's own search in the field (the same
@@ -34,7 +36,9 @@ changes. With the switch off nothing changes.
 - `web/src/app/workspacesPageState.test.ts`: day/week/month grouping, order,
   ages and the page's saved place/reset.
 - `web/tests/lab-workspaces-page.spec.ts` (`@new-shell`): ten waiting rows
-  fully in sight at 1280 × 800 and 900 × 800; strip on desktop, collapsed and
+  fully in sight at 1280 × 800 and 900 × 800, including a question, a recap's
+  next step and the last reply's first line (and the snapshot request carries
+  `X-Open-Habitat-Reply-Line: 1`); strip on desktop, collapsed and
   phone drawer; 15 workspaces plus hidden; 400 archived rows drawn 60 at a
   time with no recap read for out-of-sight rows (and far rows never read);
   last week's conversation found by browsing and by a word; workspace filter
@@ -43,9 +47,13 @@ changes. With the switch off nothing changes.
   message field and going back restores the filter, scroll position and the
   restored row marked `Palautettu, taas avoimissa`; axe clean; light/dark at
   1440 and 390; switch off keeps the old front page/rail.
-- `./scripts/test-focused.sh --area web` passed (337 files, 2974 tests);
-  `./scripts/test-focused.sh --area contracts` passed (catalog and language
-  staleness clean); focused browser spec passed with `OH_BROWSER_WORKERS=2`.
+- `./scripts/test-focused.sh --area web` passed after rebasing onto main
+  (340 files, 3015 tests); `./scripts/test-focused.sh --area contracts`
+  passed (148 schemas); focused browser spec
+  (`lab-workspaces-page.spec.ts`) and `settings-experimental.spec.ts` passed
+  with `OH_BROWSER_WORKERS=1`/`2`. One earlier full web run under heavy host
+  load timed out in `FileViewer.test.tsx`; that test passed alone and the
+  full rerun passed.
 - Screenshots: `~/.local/state/oh-conductor/shots/workspaces-page/` (1440 and
   390 px, fi and en, light and dark).
 
@@ -53,8 +61,6 @@ changes. With the switch off nothing changes.
 
 Left out because the host does not send the fact in this version:
 
-- the beginning of a waiting conversation's last reply
-  (`@waiting-row-reply-line`);
 - who archived a conversation (*Agentti arkistoi*), the output's name,
   *Jatkuu keskustelussa* and *Työ odottaa haarassa* on archive rows;
 - archived conversations of a removed workspace (they are not opened from the

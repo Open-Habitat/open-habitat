@@ -56,6 +56,7 @@ async function rewrite(
   route: Route,
   opts: { partial?: boolean; withArchive?: boolean } = {},
 ) {
+  expect(route.request().headers()["x-open-habitat-reply-line"]).toBe("1");
   const response = await route.fetch();
   const body = (await response.json()) as Body;
   const workspaces = addWorkspaces(body);
@@ -116,6 +117,12 @@ async function rewrite(
     delete a.archived_at;
     delete a.turn_mark;
     a.turn_mark = { state: "raised", at: new Date(now).toISOString() };
+    if (i === 9)
+      a.last_reply = {
+        id: "reply-10",
+        at: new Date(now - 60_000).toISOString(),
+        first_line: "Vastauksen ensimmäinen rivi odottaa.",
+      };
     agents.push(a);
   }
 
@@ -201,7 +208,8 @@ test.describe("@new-shell", () => {
       const url = new URL(route.request().url());
       const id = decodeURIComponent(url.pathname.split("/").at(-2) ?? "");
       recapRequests.push(id);
-      const synthetic = /^pi:10000000-/.test(id);
+      const synthetic =
+        /^pi:10000000-/.test(id) && !id.endsWith("00000000000a");
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -238,6 +246,11 @@ test.describe("@new-shell", () => {
         "workspace-waiting-pi:10000000-0000-4000-8000-000000000004",
       ),
     ).toContainText("Tarkista seuraava askel.");
+    await expect(
+      page.getByTestId(
+        "workspace-waiting-pi:10000000-0000-4000-8000-00000000000a",
+      ),
+    ).toContainText("Vastauksen ensimmäinen rivi odottaa.");
 
     for (const width of [1280, 900]) {
       await page.setViewportSize({ width, height: 800 });

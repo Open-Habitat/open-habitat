@@ -363,12 +363,15 @@ function WaitingLine({
   const current = recap
     ? currentRecap(recap.recap, recap.latest_message)
     : null;
+  const firstLine = agent?.last_reply?.first_line;
   const gist = question ? (
     question
   ) : current?.next ? (
     <>
       <b>{t.page.next}</b> {current.next}
     </>
+  ) : firstLine ? (
+    firstLine
   ) : undefined;
   const mark = agentMark(row);
   return (

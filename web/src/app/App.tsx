@@ -1393,6 +1393,7 @@ export function App() {
                 credentials: "same-origin",
                 cache: "no-store",
                 signal: controller.signal,
+                headers: { "X-Open-Habitat-Reply-Line": "1" },
               },
             ),
           ),
