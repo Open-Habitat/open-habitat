@@ -91,8 +91,50 @@ export function writeHeld(key: string, value: LocalHeld[]) {
 
 const pendingMarkerKey = (identity: string, workspaceId: string) =>
   `nah:${identity}:creating:${workspaceId}`;
-// Creations this page is still waiting on; only another page may recover them.
+// Creations this page is still waiting on, keyed by their attempt record;
+// only another page may recover them.
 const activeCreations = new Set<string>();
+const activeByWorkspace = new Map<string, string>();
+type PendingRecord = {
+  workspaceId: string;
+  creationKey: string;
+  known: string[];
+  held: string | null;
+  draft: string | null;
+  at: number;
+};
+const workspaceScope = (identity: string, workspaceId: string) =>
+  `${identity}\u0000${workspaceId}`;
+const attemptRecordKey = (identity: string, creationKey: string) =>
+  `nah:${identity}:creating:${creationKey}`;
+function parsePendingRecord(raw: string | null): PendingRecord | null {
+  try {
+    const value: unknown = JSON.parse(raw ?? "null");
+    if (
+      !value ||
+      typeof value !== "object" ||
+      typeof (value as { workspaceId?: unknown }).workspaceId !== "string" ||
+      typeof (value as { creationKey?: unknown }).creationKey !== "string" ||
+      !(value as { creationKey: string }).creationKey ||
+      !Array.isArray((value as { known?: unknown }).known) ||
+      !(value as { known: unknown[] }).known.every(
+        (id) => typeof id === "string",
+      )
+    )
+      return null;
+    const record = value as PendingRecord;
+    return {
+      workspaceId: record.workspaceId,
+      creationKey: record.creationKey,
+      known: record.known,
+      held: typeof record.held === "string" ? record.held : null,
+      draft: typeof record.draft === "string" ? record.draft : null,
+      at: typeof record.at === "number" ? record.at : 0,
+    };
+  } catch {
+    return null;
+  }
+}
 function localGet(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
@@ -108,20 +150,46 @@ function localSet(key: string, value: string | null) {
     /* A refused local write leaves the tab's own copy in place. */
   }
 }
+function updateActiveRecord(
+  identity: string,
+  workspaceId: string,
+  change: (record: PendingRecord) => PendingRecord,
+) {
+  const creationKey = activeByWorkspace.get(
+    workspaceScope(identity, workspaceId),
+  );
+  if (!creationKey) return;
+  const key = attemptRecordKey(identity, creationKey);
+  const record = parsePendingRecord(localGet(key));
+  if (!record) return;
+  localSet(key, JSON.stringify(change(record)));
+}
 function mirrorPendingHeld(key: string, raw: string | null) {
   const match = /^(nah:.+):held:new:(.+)$/.exec(key);
   if (!match) return;
-  const marker = `${match[1]}:creating:${match[2]}`;
-  if (localGet(marker) === null) return;
-  localSet(key, raw);
+  const identity = match[1].slice(4);
+  updateActiveRecord(identity, match[2], (record) => ({
+    ...record,
+    held: raw,
+  }));
 }
 export function mirrorPendingDraft(
   identity: string,
   workspaceId: string,
   value: string,
 ) {
-  if (localGet(pendingMarkerKey(identity, workspaceId)) === null) return;
-  localSet(creationKeys(identity, workspaceId).draft, value || null);
+  updateActiveRecord(identity, workspaceId, (record) => ({
+    ...record,
+    draft: value || null,
+  }));
+}
+function endAttempt(identity: string, creationKey: string, remove: boolean) {
+  const recordKey = attemptRecordKey(identity, creationKey);
+  activeCreations.delete(recordKey);
+  for (const [scope, key] of activeByWorkspace)
+    if (key === creationKey && scope.startsWith(`${identity}\u0000`))
+      activeByWorkspace.delete(scope);
+  if (remove) localSet(recordKey, null);
 }
 /** A creation in flight whose first words must outlive this tab. Returns the
  * creation_key carried by the create request, which the daemon keeps with the
@@ -132,32 +200,46 @@ export function rememberPendingCreation(
   known: Iterable<string>,
 ): string {
   const keys = creationKeys(identity, workspaceId);
-  const marker = pendingMarkerKey(identity, workspaceId);
   const creationKey = crypto.randomUUID();
-  activeCreations.add(marker);
-  localSet(
-    marker,
-    JSON.stringify({
-      known: [...new Set(known)],
-      creationKey,
-      at: Date.now(),
-    }),
-  );
+  const recordKey = attemptRecordKey(identity, creationKey);
+  activeCreations.add(recordKey);
+  activeByWorkspace.set(workspaceScope(identity, workspaceId), creationKey);
   let held: string | null = null;
   let draft: string | null = null;
   try {
     held = sessionStorage.getItem(keys.held);
     draft = sessionStorage.getItem(keys.draft);
   } catch {
-    /* Storage may be unavailable; the marker still lets a draft recover. */
+    /* Storage may be unavailable; the attempt still lets a draft recover. */
   }
-  localSet(keys.held, held);
-  localSet(keys.draft, draft || null);
+  localSet(
+    recordKey,
+    JSON.stringify({
+      workspaceId,
+      creationKey,
+      known: [...new Set(known)],
+      held,
+      draft: draft || null,
+      at: Date.now(),
+    }),
+  );
   return creationKey;
 }
-export function forgetPendingCreation(identity: string, workspaceId: string) {
-  const keys = creationKeys(identity, workspaceId);
+/** Deletes one creation attempt's record, or the legacy workspace marker when
+ * no attempt owns it. Never another attempt's record. */
+export function forgetPendingCreation(
+  identity: string,
+  workspaceId: string,
+  creationKey?: string,
+) {
+  const target =
+    creationKey ?? activeByWorkspace.get(workspaceScope(identity, workspaceId));
+  if (target) {
+    endAttempt(identity, target, true);
+    return;
+  }
   const marker = pendingMarkerKey(identity, workspaceId);
+  const keys = creationKeys(identity, workspaceId);
   activeCreations.delete(marker);
   localSet(marker, null);
   localSet(keys.held, null);
@@ -171,6 +253,10 @@ export function clearPendingCreations(person?: string) {
       return undefined;
     }
   })();
+  if (person) {
+    for (const scope of activeByWorkspace.keys())
+      if (scope.startsWith(`${person}\u0000`)) activeByWorkspace.delete(scope);
+  } else activeByWorkspace.clear();
   if (!s) return;
   for (const key of Object.keys(s)) {
     const own = person
@@ -190,7 +276,7 @@ export function clearPendingCreations(person?: string) {
 export type PendingCreationRecovery = { workspaceId: string; agentId?: string };
 /** Restores an unproven creation's words as an unsent draft in the workspace's
  * new conversation, without sending them anywhere. */
-function restorePendingDraft(
+function restorePendingWords(
   identity: string,
   workspaceId: string,
   heldRaw: string | null,
@@ -214,16 +300,12 @@ function restorePendingDraft(
   } catch {
     /* Storage may be unavailable; nothing more can be shown here. */
   }
-  const marker = pendingMarkerKey(identity, workspaceId);
-  activeCreations.delete(marker);
-  localSet(marker, null);
-  localSet(keys.held, null);
-  localSet(keys.draft, null);
 }
 /** Recovers creations whose tab closed before the host answered. A creation
  * is adopted only when a snapshot conversation carries its creation_key; any
  * other words come back as an unsent draft in the workspace's new
- * conversation, and nothing is sent by itself. */
+ * conversation, and nothing is sent by itself. Each attempt's record is
+ * separate, so completing or losing one never erases another tab's. */
 export function recoverPendingCreations(
   identity: string,
   agents: readonly {
@@ -246,48 +328,43 @@ export function recoverPendingCreations(
   }
   const recovered: PendingCreationRecovery[] = [];
   for (const key of keys) {
-    const workspaceId = key.slice(prefix.length);
     const raw = localGet(key);
     if (!raw) continue;
-    let known: string[] = [];
-    let creationKey = "";
-    try {
-      const value: unknown = JSON.parse(raw);
-      if (
-        !value ||
-        typeof value !== "object" ||
-        !Array.isArray((value as { known?: unknown }).known) ||
-        !(value as { known: unknown[] }).known.every(
-          (id) => typeof id === "string",
-        )
-      )
-        continue;
-      known = (value as { known: string[] }).known;
-      const keyValue = (value as { creationKey?: unknown }).creationKey;
-      if (typeof keyValue === "string" && keyValue) creationKey = keyValue;
-    } catch {
-      continue;
-    }
-    void known;
-    const heldRaw = localGet(creationKeys(identity, workspaceId).held);
-    const draftRaw = localGet(creationKeys(identity, workspaceId).draft);
-    let agentId: string | undefined;
-    if (creationKey) {
+    const record = parsePendingRecord(raw);
+    if (record && record.creationKey === key.slice(prefix.length)) {
+      const workspaceId = record.workspaceId;
       const candidates = agents.filter(
         (a) =>
-          a.creation_key === creationKey &&
+          a.creation_key === record.creationKey &&
           (a.workspace_id === workspaceId || a.worktree_id === workspaceId) &&
           a.archive !== "archived",
       );
-      if (candidates.length === 1) agentId = candidates[0].agent_id;
-    }
-    if (!agentId) {
-      restorePendingDraft(identity, workspaceId, heldRaw, draftRaw);
+      if (candidates.length === 1) {
+        const agentId = candidates[0].agent_id;
+        adoptCreation(identity, workspaceId, agentId, record.creationKey);
+        recovered.push({ workspaceId, agentId });
+        continue;
+      }
+      restorePendingWords(identity, workspaceId, record.held, record.draft);
+      endAttempt(identity, record.creationKey, true);
       recovered.push({ workspaceId });
       continue;
     }
-    adoptCreation(identity, workspaceId, agentId);
-    recovered.push({ workspaceId, agentId });
+    // A pre-upgrade workspace marker: no creation key, so it cannot prove a
+    // conversation. Keep the words as a draft and never adopt or send.
+    const workspaceId = key.slice(prefix.length);
+    const oldKeys = creationKeys(identity, workspaceId);
+    restorePendingWords(
+      identity,
+      workspaceId,
+      localGet(oldKeys.held),
+      localGet(oldKeys.draft),
+    );
+    activeCreations.delete(key);
+    localSet(key, null);
+    localSet(oldKeys.held, null);
+    localSet(oldKeys.draft, null);
+    recovered.push({ workspaceId });
   }
   return recovered;
 }
@@ -857,18 +934,38 @@ export function adoptCreation(
   identity: string,
   workspaceId: string,
   agentId: string,
+  creationKey?: string,
 ) {
   const from = creationKeys(identity, workspaceId);
   const heldKey = `nah:${identity}:held:${agentId}`;
-  const pending = localGet(pendingMarkerKey(identity, workspaceId)) !== null;
-  const held =
-    sessionStorage.getItem(from.held) ?? (pending ? localGet(from.held) : null);
+  const attempt =
+    creationKey ?? activeByWorkspace.get(workspaceScope(identity, workspaceId));
+  let held: string | null;
+  let draft: string | null;
+  if (attempt) {
+    const record = parsePendingRecord(
+      localGet(attemptRecordKey(identity, attempt)),
+    );
+    const live = [...activeByWorkspace.values()].includes(attempt);
+    held = live
+      ? (sessionStorage.getItem(from.held) ?? record?.held ?? null)
+      : (record?.held ?? sessionStorage.getItem(from.held));
+    draft = live
+      ? (sessionStorage.getItem(from.draft) ?? record?.draft ?? null)
+      : (record?.draft ?? sessionStorage.getItem(from.draft));
+  } else {
+    const pending = localGet(pendingMarkerKey(identity, workspaceId)) !== null;
+    held =
+      sessionStorage.getItem(from.held) ??
+      (pending ? localGet(from.held) : null);
+    draft =
+      sessionStorage.getItem(from.draft) ??
+      (pending ? localGet(from.draft) : null);
+  }
   writeHeld(heldKey, [...readHeld(heldKey), ...parseHeld(held)]);
   sessionStorage.removeItem(from.held);
-  const draft =
-    sessionStorage.getItem(from.draft) ??
-    (pending ? localGet(from.draft) : null);
   if (draft) sessionStorage.setItem(`nah:${identity}:draft:${agentId}`, draft);
   sessionStorage.removeItem(from.draft);
-  forgetPendingCreation(identity, workspaceId);
+  if (attempt) endAttempt(identity, attempt, true);
+  else forgetPendingCreation(identity, workspaceId);
 }

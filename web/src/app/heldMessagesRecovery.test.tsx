@@ -31,7 +31,9 @@ it("restores the words as a draft when no conversation carries the creation key"
   expect(recovered).toEqual([{ workspaceId: ws }]);
   expect(sessionStorage.getItem(creationKeys(person, ws).draft)).toBe(message);
   expect(sessionStorage.getItem(`nah:${person}:held:${unrelated}`)).toBeNull();
-  expect(localStorage.getItem(`nah:${person}:creating:${ws}`)).toBeNull();
+  expect(
+    Object.keys(localStorage).filter((key) => key.includes(":creating:")),
+  ).toEqual([]);
 });
 
 it("adopts only the conversation the creation key proves", async () => {
@@ -60,7 +62,9 @@ it("adopts only the conversation the creation key proves", async () => {
     JSON.parse(sessionStorage.getItem(`nah:${person}:held:${created}`) ?? "[]"),
   ).toMatchObject([{ text: message, posted: false }]);
   expect(sessionStorage.getItem(creationKeys(person, ws).draft)).toBeNull();
-  expect(localStorage.getItem(`nah:${person}:creating:${ws}`)).toBeNull();
+  expect(
+    Object.keys(localStorage).filter((key) => key.includes(":creating:")),
+  ).toEqual([]);
 });
 
 it("restores words from a pre-upgrade workspace marker without adopting", async () => {
@@ -83,5 +87,95 @@ it("restores words from a pre-upgrade workspace marker without adopting", async 
     `${message}\n\nlater edit`,
   );
   expect(sessionStorage.getItem(`nah:${person}:held:${unrelated}`)).toBeNull();
-  expect(localStorage.getItem(`nah:${person}:creating:${ws}`)).toBeNull();
+  expect(
+    Object.keys(localStorage).filter((key) => key.includes(":creating:")),
+  ).toEqual([]);
+});
+
+it("keeps two tabs' creations in the same workspace on separate attempts", async () => {
+  const current = await live();
+  const heldKey = creationKeys(person, ws).held;
+  sessionStorage.setItem(
+    heldKey,
+    JSON.stringify([
+      { command_id: "cmd-a", text: "From tab A", posted: false },
+    ]),
+  );
+  const keyA = current.rememberPendingCreation(person, ws, []);
+  sessionStorage.setItem(
+    heldKey,
+    JSON.stringify([
+      { command_id: "cmd-b", text: "From tab B", posted: false },
+    ]),
+  );
+  const keyB = current.rememberPendingCreation(person, ws, []);
+  expect(keyA).not.toBe(keyB);
+  // Both tabs closed; a fresh page sees both attempt records.
+  sessionStorage.clear();
+  vi.resetModules();
+  const reopened = await live();
+  const recovered = reopened.recoverPendingCreations(person, [
+    {
+      agent_id: created,
+      workspace_id: ws,
+      archive: "active",
+      creation_key: keyA,
+    },
+    {
+      agent_id: unrelated,
+      workspace_id: ws,
+      archive: "active",
+      creation_key: keyB,
+    },
+  ]);
+  expect(recovered).toEqual([
+    { workspaceId: ws, agentId: created },
+    { workspaceId: ws, agentId: unrelated },
+  ]);
+  expect(
+    JSON.parse(sessionStorage.getItem(`nah:${person}:held:${created}`) ?? "[]"),
+  ).toMatchObject([{ text: "From tab A" }]);
+  expect(
+    JSON.parse(
+      sessionStorage.getItem(`nah:${person}:held:${unrelated}`) ?? "[]",
+    ),
+  ).toMatchObject([{ text: "From tab B" }]);
+});
+
+it("completing one attempt leaves another attempt's recovery intact", async () => {
+  const current = await live();
+  const heldKey = creationKeys(person, ws).held;
+  sessionStorage.setItem(
+    heldKey,
+    JSON.stringify([
+      { command_id: "cmd-a", text: "From tab A", posted: false },
+    ]),
+  );
+  const keyA = current.rememberPendingCreation(person, ws, []);
+  sessionStorage.setItem(
+    heldKey,
+    JSON.stringify([
+      { command_id: "cmd-b", text: "From tab B", posted: false },
+    ]),
+  );
+  const keyB = current.rememberPendingCreation(person, ws, []);
+  sessionStorage.clear();
+  vi.resetModules();
+  const reopened = await live();
+  reopened.adoptCreation(person, ws, created, keyA);
+  expect(localStorage.getItem(`nah:${person}:creating:${keyB}`)).not.toBeNull();
+  const recovered = reopened.recoverPendingCreations(person, [
+    {
+      agent_id: unrelated,
+      workspace_id: ws,
+      archive: "active",
+      creation_key: keyB,
+    },
+  ]);
+  expect(recovered).toEqual([{ workspaceId: ws, agentId: unrelated }]);
+  expect(
+    JSON.parse(
+      sessionStorage.getItem(`nah:${person}:held:${unrelated}`) ?? "[]",
+    ),
+  ).toMatchObject([{ text: "From tab B" }]);
 });

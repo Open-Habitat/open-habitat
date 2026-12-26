@@ -3092,7 +3092,7 @@ export function App() {
         if (!session || !current()) return;
         // The new conversation takes over what was written meanwhile.
         if (person) {
-          adoptCreation(person, workspaceId, session.agent_id);
+          adoptCreation(person, workspaceId, session.agent_id, creationKey);
           adoptGuide(person, workspaceId, session.agent_id);
           // A goal chosen while it was being created names it now.
           const chosen = readGuide(guideOwner(person, session.agent_id))?.goal;
@@ -3118,7 +3118,8 @@ export function App() {
           // A definite refusal (such as 429 capacity) created nothing: say
           // why and leave + usable. Only a lost reply or 5xx is uncertain.
           const refusal = error instanceof WriteRefused;
-          if (refusal && person) forgetPendingCreation(person, workspaceId);
+          if (refusal && person)
+            forgetPendingCreation(person, workspaceId, creationKey);
           if (refusal && modelKey && choice)
             writeDraftModelChoice(modelKey, choice);
           const message = refusal
