@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/workspace-quick-choices.schema.json",
+  "title": "The person's usual workspaces and their own quick choices",
+  "description": "GET /api/v1/account/workspace-quick-choices returns the quick workspace choices for a new conversation, computed by the person's daemon. PUT with one change from $defs/write stores the person's own ordered list in the account preferences file and returns the same result. A browser of an earlier version never requests this route, so the account-preferences reply keeps its old shape.",
+  "$defs": {
+    "workspaceList": {
+      "description": "The person's own ordered quick workspaces: one to five ids, the first is the default. An id whose workspace is hidden, in the trash or gone stays in the saved list and is left out of quick, default and offer until it is back.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "common.schema.json#/$defs/workspaceId"
+      }
+    },
+    "nullableWorkspaceList": {
+      "oneOf": [
+        {"$ref": "#/$defs/workspaceList"},
+        {"type": "null"}
+      ]
+    },
+    "workspaceUse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["days_used"],
+      "properties": {
+        "days_used": {
+          "description": "On how many of the last 28 UTC calendar days (today included) a readable conversation in the workspace was begun or continued. Archived conversations count. At most 28.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 28
+        },
+        "last_used_days": {
+          "description": "Whole UTC calendar days since the workspace's latest conversation was begun or continued, counting today as 0. Absent when the workspace has no readable conversation with a time.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "list",
+        "answered",
+        "quick",
+        "default",
+        "offer",
+        "usage"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "common.schema.json#/$defs/schemaVersion"
+        },
+        "list": {
+          "description": "The saved list as stored, or null when the person has not saved one. That reads the same as an older preferences file without the field.",
+          "$ref": "#/$defs/nullableWorkspaceList"
+        },
+        "answered": {
+          "description": "Workspace ids whose offer of a newly common workspace has been answered with add or no.",
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/workspaceId"
+          }
+        },
+        "quick": {
+          "description": "The visible quick choices in the order the new conversation page shows them, at most five. With a saved list these are its visible ids in its order; without one they are the most used visible workspaces (all visible ones when there are at most five). Hidden workspaces, workspaces in the trash and workspaces whose folder is gone are absent. Use never changes a saved list.",
+          "type": "array",
+          "maxItems": 5,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/workspaceId"
+          }
+        },
+        "default": {
+          "description": "The suggested workspace id: the first of quick, or when quick is empty the most used visible workspace; null only when there is no visible workspace.",
+          "oneOf": [
+            {"$ref": "common.schema.json#/$defs/workspaceId"},
+            {"type": "null"}
+          ]
+        },
+        "offer": {
+          "description": "One visible workspace that became common (at least three use days in the last four weeks and among the five most used) while a saved list exists, is not in that list and has not been answered; null when there is none. The same offer stays until answered with add or no, and the answer is remembered.",
+          "oneOf": [
+            {"$ref": "common.schema.json#/$defs/workspaceId"},
+            {"type": "null"}
+          ]
+        },
+        "usage": {
+          "description": "Day use of every observed workspace, hidden ones included; workspaces in the trash or gone are absent. Keys are workspace ids.",
+          "type": "object",
+          "maxProperties": 4096,
+          "propertyNames": {
+            "$ref": "common.schema.json#/$defs/workspaceId"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/workspaceUse"
+          }
+        }
+      }
+    },
+    "offerAnswer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspace_id", "answer"],
+      "properties": {
+        "workspace_id": {
+          "$ref": "common.schema.json#/$defs/workspaceId"
+        },
+        "answer": {
+          "description": "add appends the workspace to the saved list when there is room (one to five), then remembers the answer; no only remembers the answer. A workspace already in the list is just marked answered.",
+          "enum": ["add", "no"]
+        }
+      }
+    },
+    "write": {
+      "description": "One change: list sets the saved ordered list (null returns to the most used ones and forgets which offers were answered); offer answers one newly common workspace's offer. The daemon merges it into the stored preferences document.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["list"],
+          "properties": {
+            "list": {
+              "$ref": "#/$defs/nullableWorkspaceList"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["offer"],
+          "properties": {
+            "offer": {
+              "$ref": "#/$defs/offerAnswer"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "$ref": "#/$defs/result"
+}

@@ -120,6 +120,7 @@ export const mutationClasses = {
   // Read-only validation uses a POST body, with the same CSRF transport.
   "editor.checkStartPage": "confirmed",
   "account.preferences": "confirmed",
+  "account.workspace_quick_choices": "confirmed",
   "account.first_route": "confirmed",
   // Which of the person's tabs they are using; only the sound reads it.
   "account.active_device": "confirmed",

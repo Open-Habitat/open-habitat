@@ -44,6 +44,7 @@ for path in SCHEMA_FILES:
 
 checks = {
     "account-preferences.json": "account-preferences.schema.json",
+    "workspace-quick-choices.json": "workspace-quick-choices.schema.json",
     "antigravity-waiting.json": "antigravity.schema.json",
     "antigravity-login.json": "antigravity-login.schema.json",
     "secrets-status.json": "secrets-status.schema.json",
@@ -1249,6 +1250,19 @@ preferences_write.validate({"workspace_model": {"ws_example123": None}})
 for invalid_choice in ({**workspace_choice, "thinking": "unknown"}, {**workspace_choice, "model": "--flag"}, {**workspace_choice, "source": "workspace"}):
     assert not preferences_write.is_valid({"workspace_model": {"ws_example123": invalid_choice}})
 must_accept("account-preferences.schema.json", {**preferences_reply, "workspace_models": {"ws_example123": workspace_choice}})
+
+# Quick choices: one saved list of one to five workspace ids, or one offer
+# answer. Null clears the list; empty and duplicate lists are refused.
+quick_choices_write = Draft202012Validator({"$ref": schemas["workspace-quick-choices.schema.json"]["$id"] + "#/$defs/write"}, registry=registry)
+for ok in ({"list": ["ws_example123"]}, {"list": ["ws_example123", "ws_example456"]}, {"list": None}, {"offer": {"workspace_id": "ws_example789", "answer": "add"}}, {"offer": {"workspace_id": "ws_example789", "answer": "no"}}):
+    quick_choices_write.validate(ok)
+for bad in ({}, {"list": []}, {"list": ["ws_example123"] * 6}, {"list": ["ws_example123", "ws_example123"]}, {"list": ["ws_short"]}, {"list": ["ws_example123", "ws_example456", "ws_example789", "ws_example000", "ws_example111", "ws_example222"]}, {"list": None, "offer": {"workspace_id": "ws_example789", "answer": "no"}}, {"offer": {"workspace_id": "ws_example789", "answer": "yes"}}, {"offer": {"workspace_id": "ws_example789"}}, {"offer": {"workspace_id": "ws_short", "answer": "no"}}, {"list": ["ws_example123"], "unknown": 1}):
+    assert not quick_choices_write.is_valid(bad), f"quick choices write accepted {bad!r}"
+
+quick_reply = json.loads((BASE / "examples" / "workspace-quick-choices.json").read_text())
+must_accept("workspace-quick-choices.schema.json", {**quick_reply, "list": None, "quick": [], "default": None, "offer": None})
+for invalid_quick in ({**quick_reply, "quick": ["ws_example123"] * 6}, {**quick_reply, "usage": {"ws_example123": {"days_used": 29}}}, {**quick_reply, "extra": True}, {**quick_reply, "answered": ["ws_example789", "ws_example789"]}):
+    must_reject("workspace-quick-choices.schema.json", invalid_quick)
 
 # GitLab: the token travels only in connect and replace and never in a
 # reply; a token description is GitLab's answer of an ok read only; project
