@@ -18,6 +18,7 @@ import {
   Routes,
   useLocation,
   useNavigate,
+  useNavigationType,
 } from "react-router";
 import {
   AccountLogoutDialog,
@@ -416,6 +417,7 @@ export function App() {
   // (`location` below), so closing Settings brings that view back as it was:
   // its conversation, editor and panels, without a remount.
   const route = useLocation();
+  const traversingHistory = useNavigationType() === "POP";
   const outside = useRef<Location | undefined>(undefined);
   if (!isSettingsRoute(route.pathname) && route.pathname !== "/administration")
     outside.current = route;
@@ -5740,6 +5742,7 @@ export function App() {
                               identity={identity}
                               scope={panelScope}
                               contextPage={contextPage}
+                              preserveForward={traversingHistory}
                               questionsAllowed={
                                 !conversationQuery.has("spinoff")
                               }

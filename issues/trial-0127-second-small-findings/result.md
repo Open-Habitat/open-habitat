@@ -82,3 +82,43 @@ intact.
 Review this first: `ViewHost.tsx`'s `popstate` handler and its use of
 `phonePanel.current` versus the stored entry, especially the browser give-back
 failure path.
+
+## 5. Phone Back, context, and the workspace editor
+
+The starting browser runs were red: at 390 px the context journey reached
+its conversation again but the remembered picker was hidden; the directory
+journey had exactly one extra entry. The trace showed that resizing the
+context page could let a panel-history pop act on a different route, closing
+the remembered editor. A fresh same-URL push when restoring the editor on
+Back would also discard the addressed context page from Forward.
+
+The context journey now checks the history length through 390 → 1280 → 390,
+then checks Back restores the picker and Forward returns to the same context
+URL. The directory journey keeps the desktop count and expects one extra
+entry only on the phone: Back hides the covering editor, reopening it shows
+the same unsaved buffer, Save writes that buffer, and the next Back from the
+uncovered conversation leaves it. The original browser test for closing an
+open view with Back still applies.
+
+Focused evidence: 11 Chromium cases covering context, directory links,
+phone Back, remembered agent views and the server browser passed; the
+14 ViewHost unit cases and TypeScript check passed. The starting failures
+and the intermediate `@panel-memory` failure (from suppressing history on all
+restores instead of just a traversal) were observed locally.
+
+### Decisions for later review
+
+- **Restore a remembered panel without editing the traversed stack.** A
+  route reached by Back or Forward can reveal its remembered picker, but
+  that reveal does not insert a new Back stop and destroy Forward. A
+  deliberate open, or a remembered covering panel on a newly navigated
+  route, can still create a Back stop. An existing stop is reused on reload.
+  The alternative was to always push again, losing Forward every time.
+- **Hide the editor on Back instead of closing it.** This uses the same
+  action as returning to the conversation from the editor, keeping the
+  document and any edits in the current conversation. The alternative was
+  to clear the editor's slot selection like a close.
+- **Self-review only.** Check that a pop is still at the sentinel's URL before
+  acting on the visible panel, the measured split and context precedence,
+  reuse across reload, and the server browser's failed give-back path first.
+  The independent landed-change review remains unticked.

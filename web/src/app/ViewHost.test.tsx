@@ -263,6 +263,7 @@ describe("phone Back", () => {
     const before = { ...(window.history.state ?? {}) };
     delete before.ahPhonePanel;
     window.history.replaceState(before, "");
+    vi.stubGlobal("innerWidth", 390);
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query.includes("max-width: 800px"),
       media: query,

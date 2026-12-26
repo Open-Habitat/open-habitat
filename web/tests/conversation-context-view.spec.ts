@@ -172,6 +172,8 @@ test("@context-view lists what fills the context, opens a file by its name and c
     await view.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
   ).toBe(true);
   const picker = page.getByTestId("editor-picker");
+  const contextURL = page.url();
+  const historyLength = await page.evaluate(() => history.length);
   await expect(picker).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(picker).toBeVisible();
@@ -180,10 +182,20 @@ test("@context-view lists what fills the context, opens a file by its name and c
   await expect(picker).toBeHidden();
   await expect(view).toBeVisible();
   // The addressed page wins over the remembered overlay, but does not
-  // discard it. It is still the conversation's panel after Back.
+  // discard it. Resizing adds no stop of its own. Back restores the
+  // remembered panel, without consuming Forward to the addressed page.
+  expect(await page.evaluate(() => history.length)).toBe(historyLength);
   await page.goBack();
+  const conversation = new URL(contextURL).searchParams.get("conversation");
+  await expect(page).toHaveURL(
+    (url) =>
+      !url.searchParams.has("context") &&
+      url.searchParams.get("conversation") === conversation,
+  );
+  await expect(view).toHaveCount(0);
   await expect(picker).toBeVisible();
   await page.goForward();
+  await expect(page).toHaveURL(contextURL);
   await expect(view).toBeVisible();
   await expect(picker).toBeHidden();
   // A deliberate open from the context page can still take the slot.

@@ -295,6 +295,7 @@ export function ViewHost({
   csrf,
   scope,
   contextPage,
+  preserveForward = false,
   questionsAllowed = true,
   children,
 }: {
@@ -302,6 +303,8 @@ export function ViewHost({
   scope?: string;
   /** Location key of an explicitly addressed context page. */
   contextPage?: string;
+  /** The current route was reached by browser history, not a new navigation. */
+  preserveForward?: boolean;
   /** A worker view shares its parent's slot but not its questions. */
   questionsAllowed?: boolean;
   /** A new person drops the previous person's open item. The children are
@@ -337,8 +340,8 @@ export function ViewHost({
   // overlay. An explicit open from that page can cover it again, without
   // changing what is remembered just because the page was visited.
   const [panelOverContext, setPanelOverContext] = useState(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: each context route entry starts with the page in front.
-  useLayoutEffect(() => setPanelOverContext(false), [contextPage]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a newly addressed page starts in front of the panel.
+  useLayoutEffect(() => setPanelOverContext(false), [contextPage, scope]);
   const [editorHost, setEditorHost] = useState<HTMLElement | null>(null);
   const [editorPresent, setEditorPresent] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -1119,27 +1122,39 @@ export function ViewHost({
   // the conversation. Programmatic closes drop that entry again.
   const phoneSlotOpen =
     phone &&
+    total < minPanel + minConversation &&
     !panelHidden &&
     (!!opened || !!guideShown || editorActive || questionsActive);
-  const phonePanelOpen = phone && (browserShown || phoneSlotOpen);
+  // A remembered slot that becomes visible on Back/Forward must not push
+  // a new entry: that would erase Forward (for instance, back to the
+  // addressed context page). Explicit opens still get one stop.
+  const phonePanelOpen =
+    (phone && browserShown) ||
+    (phoneSlotOpen && (!preserveForward || panelOverContext));
   const phonePanel = useRef({ browser: false, slot: false });
   phonePanel.current = {
     browser: browserShown && phone,
     slot: phoneSlotOpen,
   };
-  const panelHistory = useRef<
-    { id: string; kind: "browser" | "slot" } | undefined
-  >(undefined);
+  const panelHistory = useRef<{ id: string; url: string } | undefined>(
+    undefined,
+  );
   const panelHistorySeq = useRef(0);
   const panelHistoryClosing = useRef<string | undefined>(undefined);
   const panelHistoryWanted = useRef(false);
   const pushPanelHistory = useCallback((kind: "browser" | "slot") => {
     const id = `${kind}-${++panelHistorySeq.current}`;
-    panelHistory.current = { id, kind };
+    panelHistory.current = { id, url: window.location.href };
     window.history.pushState({ ...window.history.state, ahPhonePanel: id }, "");
   }, []);
   useEffect(() => {
-    if (phonePanelOpen) {
+    const id = window.history.state?.ahPhonePanel;
+    // Reloading an open slot on its own entry must not add another stop.
+    if (!panelHistory.current && id && (phonePanelOpen || phoneSlotOpen)) {
+      panelHistory.current = { id, url: window.location.href };
+      return;
+    }
+    if (phonePanelOpen || (phoneSlotOpen && panelHistory.current)) {
       if (panelHistory.current) return;
       if (panelHistoryClosing.current) {
         panelHistoryWanted.current = true;
@@ -1152,11 +1167,11 @@ export function ViewHost({
     const entry = panelHistory.current;
     if (!entry) return;
     panelHistory.current = undefined;
-    if (window.history.state?.ahPhonePanel === entry.id) {
+    if (id === entry.id && window.location.href === entry.url) {
       panelHistoryClosing.current = entry.id;
       window.history.back();
     }
-  }, [phonePanelOpen, pushPanelHistory]);
+  }, [phonePanelOpen, phoneSlotOpen, pushPanelHistory]);
   useEffect(() => {
     const pop = (event: PopStateEvent) => {
       const closing = panelHistoryClosing.current;
@@ -1175,6 +1190,7 @@ export function ViewHost({
       const entry = panelHistory.current;
       if (!entry || event.state?.ahPhonePanel === entry.id) return;
       panelHistory.current = undefined;
+      if (window.location.href !== entry.url) return;
       // The panel can change kind while the entry stays open: Back acts on
       // what covers the page now, not on the kind it had when pushed.
       if (phonePanel.current.browser) {
@@ -1182,7 +1198,10 @@ export function ViewHost({
         void leaveBrowserView().then((ok) => {
           if (ok || !readServerBrowser().sheet) return;
           // Give-back failed: keep the panel open and Back can try again.
-          if (window.history.state?.ahPhonePanel === undefined) {
+          if (
+            window.location.href === entry.url &&
+            window.history.state?.ahPhonePanel === undefined
+          ) {
             panelHistory.current = entry;
             window.history.pushState(
               { ...window.history.state, ahPhonePanel: entry.id },
@@ -1191,9 +1210,14 @@ export function ViewHost({
           }
         });
       } else if (phonePanel.current.slot) {
-        // Back closes the covering panel now; the conversation keeps the
-        // item it showed, as panel memory always did for the conversation.
         const before = residentRef.current;
+        // Just as with the conversation tab, keep the editor and its buffer
+        // while showing the conversation beneath it.
+        if (before?.kind === "editor") {
+          revealConversation();
+          return;
+        }
+        // The conversation keeps the item the panel showed.
         const selection =
           before?.kind === "view" || before?.kind === "file"
             ? selectionOf(before)
@@ -1205,7 +1229,7 @@ export function ViewHost({
     };
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
-  }, [pushPanelHistory, close]);
+  }, [pushPanelHistory, close, revealConversation]);
 
   const back =
     previous?.kind === "guide" && previous.owner !== guideFor

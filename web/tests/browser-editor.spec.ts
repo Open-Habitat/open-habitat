@@ -1256,24 +1256,51 @@ for (const width of [1366, 390])
     expect(dialogs).toBe(0);
     expect(navigations).toEqual([]);
     expect(page.context().pages()).toHaveLength(1);
-    expect(await page.evaluate(() => history.length)).toBe(historyLength);
+    // A covering panel gets exactly one Back stop (trial-0127-second-small-findings).
+    const panelEntry = width === 390 ? 1 : 0;
+    expect(await page.evaluate(() => history.length)).toBe(
+      historyLength + panelEntry,
+    );
     await expect(page).toHaveURL(conversationURL);
     await page.keyboard.press("Escape");
+    if (width === 390) {
+      await page.goBack();
+      await expect(page).toHaveURL(conversationURL);
+      await expect(page.getByTestId("editor-picker")).toBeHidden();
+      await expect(page.getByTestId("message-input")).toBeVisible();
+      await openHeaderPanel(page, "toggle-editor");
+      await expect(page.getByTestId("editor-document")).toContainText(
+        "directory opening keeps my buffer",
+      );
+    }
     await page.getByTestId("editor-save").click();
     await expect(page.getByTestId("editor-dirty")).toBeEmpty();
+    expect(await readFile(join(root, "cmd/main.go"), "utf8")).toContain(
+      "directory opening keeps my buffer",
+    );
+    if (width === 390) {
+      await page.goBack();
+      await expect(page).toHaveURL(conversationURL);
+      await expect(page.getByTestId("message-input")).toBeVisible();
+    }
     await page.goBack();
     await expect(page).not.toHaveURL(conversationURL);
     await expect(page.getByTestId("editor-picker")).toBeHidden();
     await page.goForward();
     await expect(page).toHaveURL(conversationURL);
-    await expect(page.getByTestId("editor-picker")).toBeVisible();
     if (width === 390) {
+      await expect(page.getByTestId("message-input")).toBeVisible();
+      await expect(page.getByTestId("editor-picker")).toBeHidden();
+      await openHeaderPanel(page, "toggle-editor");
+      await expect(page.getByTestId("editor-picker")).toBeVisible();
       await expect(page.getByTestId("message-input")).toBeHidden();
-      await page.getByTestId("slot-conversation").click();
-    }
+      await page.goBack();
+    } else await expect(page.getByTestId("editor-picker")).toBeVisible();
     await expect(page.getByTestId("message-input")).toBeVisible();
     await expect(page).toHaveURL(conversationURL);
-    expect(await page.evaluate(() => history.length)).toBe(historyLength);
+    expect(await page.evaluate(() => history.length)).toBe(
+      historyLength + panelEntry,
+    );
   });
 
 // Committed issue evidence is refreshed only on request.
