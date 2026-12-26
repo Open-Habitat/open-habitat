@@ -24,7 +24,9 @@ One small file in the person's own home,
 - `rev` and `put_back`: counters for merging and for an explicit move back.
 - `generation`: a random identifier for this record's lifetime. A record
   recreated after eviction gets a new one, so an old window whose counters
-  happen to match cannot merge its reading over the new record.
+  happen to match cannot merge its reading over the new record. A record
+  written before this field existed reads as the stable `legacy` generation
+  and keeps it on the next write; no migration rewrite is needed.
 - `at`: when this daemon last wrote the record, for eviction only.
 
 It does not store a window's scroll place, unread counts, message content or
