@@ -44,23 +44,20 @@ Ran and passed:
 
 - `npx tsc --noEmit` and `biome check --error-on-warnings` for all touched
   files.
-- `npx vitest run` for `quickModelList.test.tsx`, `QuickModelPicker.test.tsx`,
-  `schedules.test.ts`, `PiModels.test.tsx`, `PiModelSelector.test.tsx`,
-  `Account.test.tsx`, `settingsIndex.test.ts`, `catalogs.test.ts`,
-  `languages.test.tsx`, `finnishScan.test.ts`, `unitScan.test.ts`,
-  `ExplainMode.test.tsx`, `useDraftModelChoice.test.tsx` (344 tests passed).
-- `npx vitest run` for `App.test.tsx`, `conversations.test.tsx`,
-  `NewWorkspacePage.test.tsx`, `StartPageRead.test.tsx`,
-  `useReadingPosition.test.tsx` (59 tests passed).
+- `./scripts/test-focused.sh --area web` passed after rebasing onto `main`
+  with the `@own-model-list` route on it: biome, typecheck and 342 test files /
+  3024 tests. (An earlier run before the rebase hit 29 unrelated timeouts in
+  11 suites while host load was ~49; the clean rerun passed.)
 - The new schedule thinking test was run against the previous
   `schedules.ts` client and failed (`uncertain` instead of `ok`, missing the
   thinking field and opt-in header); it passes with the new client.
-- `./scripts/test-focused.sh --area web` was attempted; it first reported the
-  stale agent UI reference (refreshed), then ran the full web unit suite under
-  heavy host load (load average ~49) with 29 failures in 11 unrelated suites
-  (for example `FileViewer.test.tsx`, `GitLabConnection.test.tsx` timeouts);
-  those two passed when rerun alone (15 tests). The focused suites listed
-  above all pass on this branch.
+- Against the landed server route: `GOFLAGS='-run=^(TestPiModelList|TestScheduleKeepsOwnThinkingLevel)'
+  ./scripts/test-focused.sh --area go --go-package ./internal/daemon` passed,
+  including the pinned Pi round trip, kept-old across devices, named startup
+  model and schedule thinking level; the gateway route session/CSRF test
+  passed in `./internal/gateway`. A full daemon package run was attempted but
+  stopped at the 900 s outer timeout under load; the targeted route tests
+  cover the routes this browser calls.
 
 ## Limits
 
@@ -75,8 +72,8 @@ Ran and passed:
   surfaces above.
 - The drag-to-reorder handle supports pointer dragging and press-to-show
   arrows; auto-scrolling while dragging near the list edge is not implemented.
-- This branch depends on the browser contract types and client from
-  `@own-model-list`; it must be rebased onto `main` after that lands.
+- The branch is rebased onto `main` after `@own-model-list` landed; the
+  contract types and client come from `main`.
 
 ## Decisions for later review
 
