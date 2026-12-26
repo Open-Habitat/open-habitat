@@ -517,6 +517,7 @@ export function WorkspaceRailView({
           running={now.running}
           quiet={
             <QuietSection
+              newShell={newShell}
               rows={now.quiet}
               workspaces={listed}
               choice={quietChoice}

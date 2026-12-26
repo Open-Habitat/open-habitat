@@ -203,3 +203,13 @@
     animation: ah-place-pulse 1.6s ease-in-out infinite;
   }
 }
+
+/* The strip's column is narrow: keep every shipped language's place name on
+   one or two whole-word lines instead of breaking a word for a few pixels. */
+.ah-nsp-strip .ah-nsp-name,
+.ah-nsp-flow .ah-nsp-name {
+  font-size: 10px;
+  letter-spacing: -0.02em;
+  word-break: normal;
+  overflow-wrap: break-word;
+}

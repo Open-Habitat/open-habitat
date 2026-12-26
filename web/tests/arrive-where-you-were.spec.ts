@@ -426,4 +426,83 @@ test.describe("@new-shell", () => {
       "page",
     );
   });
+
+  test("the worktree rule notice and its controls live in the bell", async ({
+    page,
+  }) => {
+    test.setTimeout(120000);
+    await openNewShell(page);
+    const session = (await (
+      await page.request.get("/auth/session")
+    ).json()) as {
+      csrf: string;
+    };
+    const put = await page.request.put("/api/v1/account/preferences", {
+      headers: {
+        Origin: new URL(page.url()).origin,
+        "X-Agent-Host-CSRF": session.csrf,
+      },
+      data: { experimental: { "worktree-cleanup-rule": true } },
+    });
+    expect(put.ok()).toBe(true);
+    const ws = await workspaceId(page);
+    const entry = "wr_BBBBBBBBBBBBBBBBBBBBBBBB";
+    await page.route("**/api/v1/workspaces", async (route) => {
+      const body = route.request().postDataJSON?.();
+      if (
+        route.request().method() !== "POST" ||
+        (body?.action !== "worktree_rule_status" &&
+          body?.action !== "worktree_rule_restore")
+      )
+        return route.continue();
+      await route.fulfill({
+        json: {
+          schema_version: 1,
+          state: "rule",
+          enabled: true,
+          automatic: false,
+          preview: false,
+          complete: true,
+          checked_at: "2026-12-29T12:00:00Z",
+          rows: [
+            {
+              id: entry,
+              workspace_id: ws,
+              entry: "finished",
+              name: "Finished work",
+              branch: "finished",
+              outcome: "removed",
+              reason: "removed",
+              size_bytes: 4096,
+            },
+            {
+              id: "wr_CCCCCCCCCCCCCCCCCCCCCCCC",
+              workspace_id: ws,
+              entry: "ignored",
+              name: "Build output",
+              outcome: "kept",
+              reason: "ignored",
+            },
+          ],
+        },
+      });
+    });
+    await page.goto("/workspaces");
+    const bell = page.locator('[data-testid="status-bell"]:visible').first();
+    await expect(bell).toBeVisible();
+    await bell.click();
+    const panel = page.locator('[data-testid="status-panel"]:visible').first();
+    const notice = panel.getByTestId("worktree-rule-notice");
+    await expect(notice).toBeVisible();
+    await notice
+      .getByTestId("worktree-rule-details")
+      .locator("summary")
+      .click();
+    await expect(notice.getByText("Finished work")).toBeVisible();
+    await expect(notice.getByText("Build output")).toBeVisible();
+    await notice.getByTestId("worktree-rule-restore").click();
+    const dialog = page.getByTestId("worktree-rule-restore-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("finished");
+  });
 });

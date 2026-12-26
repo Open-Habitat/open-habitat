@@ -90,9 +90,12 @@ export function QuietSection({
   rename,
   turn,
   card,
+  newShell = false,
 }: {
   /** Every quiet conversation, newest first. */
   rows: AgentNavModel[];
+  /** The new shell's rows name their workspace even beside its icon. */
+  newShell?: boolean;
   /** The listed workspaces, so a chosen one with nothing quiet stays chosen. */
   workspaces?: readonly QuietWorkspace[];
   choice: QuietChoice;
@@ -118,7 +121,7 @@ export function QuietSection({
       key={agent.agentId}
       {...agent}
       detail={keptDetail(agent, shared.kept)}
-      workspaceTag={!iconed}
+      workspaceTag={newShell ? "always" : !iconed}
       now={now}
       archive={archive}
       rename={rename}
