@@ -50,3 +50,7 @@ icon-wish-looks-like-message-field belongs to the same first look: settle it wit
 ### 2026-12-26T12:44:38Z · @jari
 
 26.12.2026, round 4: **Vakiopaikat**, and with it `#` in the message: when the first message starts with `#`, the field completes the name of a workspace to change to. Next to riff on: how one chooses the workspace that is the default, and which workspaces are among the quick choices. The most used ones can be the starting point.
+
+### 2026-12-26T12:49:22Z · @jari
+
+26.12.2026: with a page of workspaces chosen, the front page is really the same thing as a new conversation. He asks whether a separate front page, or its button, is needed at all. Not decided; to be seen in a round that puts the plus, the page of workspaces and the arrival together. Round 3 of the front page's field (thread A) is therefore not chosen from as it stands.

@@ -7,7 +7,7 @@ status: open
 priority: normal
 related: ['@first-conversation-hard-to-find']
 lane: unlaned
-preparation: pending
+preparation: ready
 provenance: chat
 source_ref: chat:2026-12-22/users-meeting
 ---
@@ -44,3 +44,7 @@ Maintainer 26.12.2026: an agent may bring the server browser into view beside th
 ### 2026-12-26T06:47:59Z · @jari
 
 26.12.2026, round 3 of the strip: **Kevyt** is the right one. The strip holds only the places, names on one line. Next to riff on: the workspaces as a place of their own in the strip, a button like the others.
+
+### 2026-12-26T12:49:22Z · @jari
+
+26.12.2026, round 4 of the strip: direction 1, **Sivu**, is really good. The page of workspaces covers what the front page used to be as a view, and is better than it. Next to riff on: what the page contains, with round 4's page as the fourth version, the starting point.
