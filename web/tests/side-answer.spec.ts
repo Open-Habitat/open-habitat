@@ -131,10 +131,16 @@ for (const width of [1440, 390]) {
 test("a side question starting with ! stays a question", async ({ page }) => {
   test.setTimeout(120000);
   await signIn(page);
-  await page.request.put("/api/v1/account/preferences", {
-    headers: await headers(page),
-    data: { language: "fi", experimental: { "side-answer": true } },
-  });
+  for (const data of [
+    { language: "fi" },
+    { experimental: { "side-answer": true } },
+  ]) {
+    const saved = await page.request.put("/api/v1/account/preferences", {
+      headers: await headers(page),
+      data,
+    });
+    expect(saved.ok()).toBe(true);
+  }
   await page.reload();
   await openConversation(page);
   await send(page, "synthetic long working bang");
@@ -158,10 +164,16 @@ test("carrying a side answer keeps an unfinished draft before it", async ({
 }) => {
   test.setTimeout(120000);
   await signIn(page);
-  await page.request.put("/api/v1/account/preferences", {
-    headers: await headers(page),
-    data: { language: "fi", experimental: { "side-answer": true } },
-  });
+  for (const data of [
+    { language: "fi" },
+    { experimental: { "side-answer": true } },
+  ]) {
+    const saved = await page.request.put("/api/v1/account/preferences", {
+      headers: await headers(page),
+      data,
+    });
+    expect(saved.ok()).toBe(true);
+  }
   await page.reload();
   await openConversation(page);
   await send(page, "synthetic long working draft");
