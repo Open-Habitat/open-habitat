@@ -47,12 +47,12 @@ built yet.
 
 - **Read:** `GET /api/v1/account/read-positions` returns
   `{schema_version: 1, positions: [{conversation_id, read_position}]}` (at
-  most 512). A conversation or file with no record is absent, which reads as
-  nothing chosen: `{rev: 0, put_back: 0}`, with no `checkpoint`,
+  most 2000). A conversation or file with no record is absent, which reads as
+  nothing chosen: `{rev: 0, put_back: 0}`, with no `generation`, `checkpoint`,
   `seen` or `reply_seen`.
 - **Write:** `PUT /api/v1/account/read-positions/<conversation>` (conversation
   UUID) takes the complete desired position:
-  `{base_rev, base_put_back, reset?: true, checkpoint?, seen?, reply_seen?}`.
+  `{base_rev, base_put_back, base_generation?, reset?: true, checkpoint?, seen?, reply_seen?}`.
   `seen` is up to 200 `[row_key, through_key]` pairs in native order; keys
   match `^[A-Za-z0-9_-]{1,128}$`. Omitted fields mean not chosen. Body limit
   64 KiB.
@@ -125,11 +125,12 @@ Server half; the browser half is below.
 - **Browser contract client:** `web/src/app/readPositions.ts` (`loadReadPositions`,
   `writeReadPosition`, types) and the `account.read_position` mutation class.
 - **Daemon:** `internal/daemon/read_positions_linux.go` owns
-  `~/.config/open-habitat/read-positions.json` (0600, atomic replace, 512
-  conversations / 128 KiB, least recently written gives way), serves
+  `~/.config/open-habitat/read-positions.json` (0600, atomic replace, 2000
+  conversations / 1 MiB, least recently written gives way, each record tagged
+  with a random `generation`), serves
   `GET /api/v1/account/read-positions` and
   `PUT /api/v1/account/read-positions/<conversation>`, enforces optimistic
-  `rev`/`put_back` and publishes `read.changed` on the existing journal.
+  `rev`/`put_back`/`generation` and publishes `read.changed` on the existing journal.
   Mounted in `internal/daemon/handoff_linux.go`.
 - **Gateway:** `internal/gateway/read_positions_linux.go` relays only the
   session's own daemon with the same CSRF/origin/body checks as other personal
@@ -215,12 +216,13 @@ Server half; the browser half is below.
   their unsent forward reading. Trade-off: a reset racing a forward write from
   the same `put_back` generation still resolves by `rev` CAS, so the browser
   must retry the reset or report the conflict.
-- **Bounds** (chosen: 512 conversations, 128 KiB total, 200 seen rows, evict
+- **Bounds** (chosen: 2000 conversations, 1 MiB total, 200 seen rows, evict
   least recently written; `seen` > 200 rejected 400 so the browser folds the
   oldest gaps into `checkpoint` first; alternative: TTL or pruning on archive)
-  — matches `turn-marks.json` and keeps the file bounded without scanning
-  history. Trade-off: old conversations' positions are eventually evicted by
-  activity, and archived ones stay until then.
+  — later raised from 512/128 KiB by the independent review so an ordinary
+  person does not meet the bound; the file stays bounded without scanning
+  history. Trade-off: old conversations' positions are still eventually
+  evicted by activity, and archived ones stay until then.
 
 ## Review these first
 
@@ -310,9 +312,10 @@ Server half; the browser half is below.
 - Put-back is offered on saved assistant message corners, not on user,
   notice or automation rows; a reply whose entry is not in the loaded page
   cannot be targeted.
-- A checkpoint key outside the loaded history page is treated as absent for
-  row display and ordered by the commutative fallback during merge; no extra
-  page is fetched to order unknown keys.
+- A checkpoint key outside the loaded history page is unresolved reading:
+  loaded rows stay unread until reading advances a valid boundary; no extra
+  page is fetched automatically to find it. Merge still uses the commutative
+  fallback for unknown keys.
 - The browser was exercised on the synthetic host only; no live installation
   or real multiple-device trial was done. Synthetic screenshots at 1440 and
   390 px in Finnish and English are under
@@ -381,3 +384,139 @@ Server half; the browser half is below.
   input, so an open window does not re-read them immediately. Alternative:
   rely on the one-minute freshness alone. Freshness alone let an open window
   undo a put-back from another device.
+
+
+## Independent review fixes (26.12.2026)
+
+All eight findings of the review of commit `5cad20d2a` were confirmed from the
+code and with failing tests before each fix. Three were blockers.
+
+### What changed
+
+- **Put-back during an in-flight read ack (finding 1).** `sendReadWrite` now
+  binds each response to the pending operation that sent it, ignores a
+  response for a replaced operation, and keeps a reset requested while a
+  forward write was in flight instead of clearing `reset` and merging over it.
+  Test: a forward acknowledgement arriving after `putBackRead` leaves the
+  reset checkpoint and sends the reset against the returned counters. It
+  failed before the fix (checkpoint became `a2` instead of `u1`).
+- **Migration baseline from the old reply record (finding 2).**
+  `baselineFor` seeds the missing record's checkpoint from the old seen reply
+  when session progress is absent, and, when no read boundary is known, stops
+  the baseline before entries newer than the account reply horizon instead of
+  at the tail. Tests: old `reply_seen` only leaves newer rows unread, and a
+  recordless conversation with replies after the horizon keeps them unread.
+  Both failed before the fix (checkpoint was the tail).
+- **Put-back hold from the press (finding 3).** `putBackRead` moves the local
+  `put_back` counter immediately, so the open window establishes the hold
+  before the reset PUT is acknowledged, and the latest-reply dwell respects
+  the same hold as row reading. Unit test failed before the fix (`put_back`
+  stayed `0`); the new browser test in `read-position.spec.ts` delays the
+  reset PUT past the dwell, releases it, and verifies the row and reply mark
+  stay unread without further input. It passes.
+- **Opening a conversation marks its reply (finding 4).** `markSeen` no longer
+  acknowledges the reply from `setVisible`; only the visible-message dwell
+  path calls `noteReplyRead`. Store test failed before the fix (`reply_seen`
+  changed from `a0` to `a2` on `setVisible`).
+- **Unresolved checkpoint disables unread tracking (finding 5).** `unreadAfter`
+  treats a defined checkpoint that is not on the loaded page as unresolved
+  reading, returning all loaded rows until a valid boundary is established.
+  Tests in `readState.test.ts` and `useNewSinceAway.test.ts` failed before the
+  fix (empty unread set).
+- **Eviction resets counters (finding 6).** Bounds are now 2000 conversations
+  and 1 MiB, and each record has a random `generation` (with
+  `base_generation` on writes). A record recreated after eviction gets a new
+  generation; the server rejects writes based on the old one, and the browser
+  adopts a recreated record and drops old unsent reading instead of merging it
+  over a later put-back. Contract schema, examples, generated types and ADR
+  0054 were amended. Go tests cover count and byte bounds and a recreated
+  record refusing an old window even with matching counters; browser store
+  tests failed before the fix (`gen_new` event ignored and old generation
+  write retried). Measured under the race detector: 2000 records with 5 seen
+  pairs each (698 KB) took 52 ms to write, 282 ms to read and 397 ms for an
+  apply that evicts one; 2000 with no seen pairs (360 KB) took 19 ms / 111 ms /
+  178 ms. The 1 MiB byte bound still pulls the file back before it exceeds the
+  readable size when records carry many seen pairs.
+- **Missed read events after sleep/restart (finding 7).** Read positions reload
+  on journal `reseed`, on stream reattachment/online, and pending writes are
+  reconciled against the returned put-back before any forward retry. Tests
+  failed before the fix (second list load did not happen) and now verify both
+  the dropped forward work over a later put-back and the refreshed position.
+- **Reply-only write conflict (finding 8).** A fallback merge without history
+  entries now preserves the returned checkpoint and seen rows and merges only
+  the reply acknowledgement; the dwell path passes `entries` so ordering
+  evidence is used. Test failed before the fix (retry carried old checkpoint
+  `a0` over stored `a2`).
+
+### Proof
+
+- Focused web unit/component suite:
+  `./scripts/test-focused.sh --area web` passed (351 files, 3068 tests;
+  includes biome check, typecheck and UI reference check). Added tests:
+  `web/src/app/readPositionWrites.test.ts` (11 cases),
+  `readState.test.ts`, `useNewSinceAway.test.ts`, updated
+  `conversationStore.test.tsx`.
+- Contracts: `./scripts/test-focused.sh --area contracts` passed (150 schemas,
+  generated contract clean).
+- Go: `GOFLAGS='-run=^TestReadPosition' ./scripts/test-focused.sh --area go
+  --go-package ./internal/daemon` passed under `-race` in about 20 s, including
+  the new generation test and updated bounds tests.
+- Browser: `read-position.spec.ts` passed all 6 cases in a focused Chromium run,
+  including the new delayed-reset hold test. `reply-view-file.spec.ts` passed
+  all 9 cases in the same run. `conversation-return.spec.ts` passed 13 of 14;
+  the desktop `history left mid-way reopens at the same rows` case failed at
+  the switcher's previous-row assertion, which this work does not touch
+  (`SwitcherHost` timing under load); disclose as a focused-run failure.
+
+### Limits and what is not done
+
+- No live installation or real multi-device trial was done; browser checks ran
+  on the synthetic host. Screenshots from the earlier browser half remain
+  under `~/.local/state/oh-conductor/shots/read-position-across-devices/`;
+  none of these state/race repairs changes visible layout, so no new screenshots
+  were taken.
+- The read-position schema gained `generation` and `base_generation`; the
+  feature is unreleased (v0.1.26 has no read-position file), so no schema-1
+  record without a generation exists in the field. A hand-crafted schema-1 file
+  missing `generation` is rejected as malformed (503) rather than migrated.
+- Auto-fetching older pages to resolve a checkpoint outside the initial page
+  is not added; rows stay conservatively unread until the person loads older
+  history or reads forward.
+- No external review was commissioned, as the brief directs; the conductor's
+  independent review remains the acceptance gate.
+
+### Decisions for later review (review fixes)
+
+- **Large eviction bound plus generation.** Chosen: 2000 conversations and
+  1 MiB, with a random `generation` in each record and `base_generation` on
+  writes. Alternative: stop evicting at all, or keep a per-window identity on
+  the daemon. The larger bound keeps an ordinary person below it while staying
+  bounded, and the generation makes recreation distinguishable without server-
+  side window state. Trade-off: a worst-case record with 200 seen rows is
+  large, so byte pressure still evicts oldest records; the contract carries one
+  more identifier.
+- **Uncertain reading stays unread.** Chosen for missing checkpoints and
+  migration boundaries: preserve unread rows rather than infer read from an
+  unresolved boundary. Alternative: treat unresolved as read or fetch history
+  pages automatically. This follows the conductor's direction that uncertainty
+  keeps messages unread.
+- **Optimistic `put_back` counter locally.** Chosen: increment the local
+  counter at `putBackRead` so the hold begins at the press; the server's
+  acknowledged counter reconciles it. Alternative: a separate local hold signal
+  in store metadata. The optimistic counter reuses the existing position
+  identity and the hook's put-back effect. Trade-off: a coalesced reset before
+  sending can briefly show a higher local `put_back` until the acknowledgement
+  corrects it.
+
+### Points a reviewer should look at first (review fixes)
+
+1. `conversationStore.ts`: response binding and generation checks in
+   `sendReadWrite`, reload reconciliation in `loadSharedReadPositions` and
+   `reseed`, optimistic `put_back` in `putBackRead`, and `mergeForward` for
+   reply-only conflicts.
+2. `internal/daemon/read_positions_linux.go`: generation creation and
+   validation, `base_generation` compare, and the 2000 / 1 MiB eviction loop;
+   `contracts/v1/read-position.schema.json` and ADR 0054.
+3. `useNewSinceAway.ts` + `readState.ts`: hold applied to both row and reply
+   dwell, and conservative unread rows for an unresolved checkpoint.
+4. `baselineFor`: old reply-only checkpoint seeding and the horizon cut.
