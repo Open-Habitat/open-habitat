@@ -1,0 +1,200 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ConversationPager } from "./conversationPager";
+import { ConversationStore } from "./conversationStore";
+import type { HistoryEntry } from "./history";
+import type {
+  ReadPosition,
+  ReadPositionList,
+  ReadPositionResult,
+  ReadPositionWrite,
+} from "./readPositions";
+import { unreadForPosition } from "./readState";
+
+vi.mock("./readPositions", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./readPositions")>();
+  return {
+    ...actual,
+    loadReadPositions: vi.fn(),
+    writeReadPosition: vi.fn(),
+  };
+});
+
+import { loadReadPositions, writeReadPosition } from "./readPositions";
+import { markWindowUsed } from "./windowUse";
+
+const id = "pi:00000001-1111-4111-8111-111111111111";
+const conversationId = id.slice(3);
+const entry = (
+  entry_key: string,
+  timestamp = "2026-01-01T10:00:00Z",
+  kind: HistoryEntry["kind"] = "assistant",
+): HistoryEntry => ({
+  entry_key,
+  kind,
+  timestamp,
+  content: { media_type: "text/plain", text: entry_key, complete: true },
+});
+const entries = [
+  entry("u0", "2026-01-01T09:58:00Z", "user"),
+  entry("a0", "2026-01-01T09:59:00Z"),
+  entry("u1", "2026-01-01T10:00:00Z", "user"),
+  entry("a1", "2026-01-01T10:01:00Z"),
+  entry("a2", "2026-01-01T10:02:00Z"),
+];
+const timeline = entries.map((e) => ({ awayEntry: e.entry_key, awayThrough: e.entry_key }));
+const pager = {
+  tail: vi.fn(),
+  older: vi.fn(),
+  reconnect: vi.fn(),
+  cancelAll: vi.fn(),
+} as unknown as ConversationPager;
+const flush = async () => {
+  await Promise.resolve();
+  await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+};
+const result = (
+  position: ReadPosition,
+  applied: boolean,
+): ReadPositionResult => ({
+  schema_version: 1,
+  conversation_id: conversationId,
+  applied,
+  read_position: position,
+});
+let deferred: {
+  resolve: (value: ReadPositionResult) => void;
+  reject: (error: Error) => void;
+  write: ReadPositionWrite;
+}[];
+const pendingWrite = (write: ReadPositionWrite) => {
+  let resolve!: (value: ReadPositionResult) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<ReadPositionResult>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  deferred.push({ resolve, reject, write });
+  return promise;
+};
+async function seeded(seed: ReadPosition) {
+  vi.mocked(loadReadPositions).mockResolvedValue({
+    schema_version: 1,
+    positions: [{ conversation_id: conversationId, read_position: seed }],
+  } satisfies ReadPositionList);
+  const store = new ConversationStore("person", pager);
+  store.attachReadPositions("csrf");
+  await flush();
+  return store;
+}
+
+beforeEach(() => {
+  deferred = [];
+  vi.mocked(loadReadPositions).mockReset();
+  vi.mocked(writeReadPosition).mockReset();
+  localStorage.clear();
+  sessionStorage.clear();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("read position write reconciliation", () => {
+  it("keeps a put-back requested while an earlier read acknowledgement is in flight", async () => {
+    const store = await seeded({
+      rev: 1,
+      put_back: 0,
+      checkpoint: "u1",
+      reply_seen: "a0",
+    });
+    vi.mocked(writeReadPosition).mockImplementation((_id, write) =>
+      pendingWrite(write),
+    );
+    const rows = unreadForPosition(entries, { checkpoint: "a0" }, timeline);
+    store.reportRowsRead(
+      id,
+      rows,
+      rows.map((row) => [row.key, row.through] as const),
+      entries,
+    );
+    store.flushReadWrites();
+    await flush();
+    expect(deferred).toHaveLength(1);
+    expect(deferred[0].write.checkpoint).toBe("a2");
+
+    store.putBackRead(id, entries, "a1");
+    expect(store.readPosition(id)?.checkpoint).toBe("u1");
+
+    deferred[0].resolve(
+      result(
+        { rev: 2, put_back: 0, checkpoint: "a2", reply_seen: "a2" },
+        true,
+      ),
+    );
+    await flush();
+    expect(store.readPosition(id)?.checkpoint).toBe("u1");
+    expect(deferred).toHaveLength(2);
+    expect(deferred[1].write.reset).toBe(true);
+    expect(deferred[1].write.base_rev).toBe(2);
+    expect(deferred[1].write.checkpoint).toBe("u1");
+    deferred[1].resolve(
+      result(
+        { rev: 3, put_back: 1, checkpoint: "u1", reply_seen: "a0" },
+        true,
+      ),
+    );
+    await flush();
+    expect(store.readPosition(id)).toMatchObject({
+      rev: 3,
+      put_back: 1,
+      checkpoint: "u1",
+      reply_seen: "a0",
+    });
+    store.dispose();
+  });
+
+  it("does not let a replaced operation's response acknowledge the replacement", async () => {
+    const store = await seeded({
+      rev: 1,
+      put_back: 0,
+      checkpoint: "a0",
+    });
+    vi.mocked(writeReadPosition).mockImplementation((_id, write) =>
+      pendingWrite(write),
+    );
+    const rows = unreadForPosition(entries, { checkpoint: "a0" }, timeline);
+    store.reportRowsRead(
+      id,
+      rows,
+      rows.map((row) => [row.key, row.through] as const),
+      entries,
+    );
+    store.flushReadWrites();
+    await flush();
+    expect(deferred).toHaveLength(1);
+
+    // Another device put something back; this window drops the old write and
+    // the person puts back from this window, creating a replacement pending.
+    store.receiveReadChanged(id, {
+      read_position: { rev: 2, put_back: 1, checkpoint: "a0" },
+    });
+    store.putBackRead(id, entries, "a1");
+    expect(store.readPosition(id)?.checkpoint).toBe("a0");
+
+    deferred[0].resolve(
+      result(
+        { rev: 2, put_back: 0, checkpoint: "a2", reply_seen: "a2" },
+        true,
+      ),
+    );
+    await flush();
+    expect(store.readPosition(id)).toMatchObject({
+      put_back: 1,
+      checkpoint: "a0",
+      reply_seen: "a0",
+    });
+    expect(deferred).toHaveLength(2);
+    expect(deferred[1].write.reset).toBe(true);
+    store.dispose();
+  });
+})

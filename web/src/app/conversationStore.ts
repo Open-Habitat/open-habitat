@@ -677,24 +677,43 @@ export class ConversationStore {
       );
       if (this.disposed) return;
       const current = this.readPending.get(id);
-      if (!current) return;
+      if (!current || current !== pending) return;
       current.writing = false;
       const stored = normalizePosition(result.read_position);
-      this.confirmedReadPositions.set(id, stored);
+      const confirmed = this.confirmedReadPositions.get(id);
+      const keepConfirmed =
+        !!confirmed &&
+        (confirmed.rev > stored.rev ||
+          confirmed.put_back > stored.put_back);
+      if (!keepConfirmed) this.confirmedReadPositions.set(id, stored);
+      const base = this.confirmedReadPositions.get(id) ?? stored;
       if (result.applied) {
         current.baseline = false;
         if (current.sentVersion === current.version) {
           this.readPending.delete(id);
-          this.sharedReadPositions.set(id, stored);
+          this.sharedReadPositions.set(id, base);
+        } else if (current.reset) {
+          // A put-back was requested while this read was in flight. Keep it
+          // and send it against the counters the acknowledgement returned.
+          current.desired = current.entries
+            ? boundSeen(current.desired, current.entries)
+            : current.desired;
+          this.sharedReadPositions.set(
+            id,
+            withFields(
+              { rev: base.rev, put_back: base.put_back },
+              current.desired,
+            ),
+          );
+          this.scheduleReadWrite(id, true);
         } else {
-          current.reset = false;
           const merged = current.entries
-            ? mergePositions(stored, current.desired, current.entries)
+            ? mergePositions(base, current.desired, current.entries)
             : current.desired;
           current.desired = merged;
           this.sharedReadPositions.set(
             id,
-            withFields({ rev: stored.rev, put_back: stored.put_back }, merged),
+            withFields({ rev: base.rev, put_back: base.put_back }, merged),
           );
           this.scheduleReadWrite(id);
         }
@@ -705,11 +724,11 @@ export class ConversationStore {
       if (current.baseline) {
         this.readPending.delete(id);
         if (current.timer !== undefined) clearTimeout(current.timer);
-        this.sharedReadPositions.set(id, stored);
+        this.sharedReadPositions.set(id, base);
       } else if (stored.put_back > write.base_put_back) {
         this.readPending.delete(id);
         if (current.timer !== undefined) clearTimeout(current.timer);
-        this.sharedReadPositions.set(id, stored);
+        this.sharedReadPositions.set(id, base);
       } else if (current.reset) {
         current.desired = current.entries
           ? boundSeen(current.desired, current.entries)
@@ -717,14 +736,14 @@ export class ConversationStore {
         this.scheduleReadWrite(id, true);
       } else {
         const merged = current.entries
-          ? mergePositions(stored, current.desired, current.entries)
+          ? mergePositions(base, current.desired, current.entries)
           : current.desired;
         const bounded = current.entries
           ? boundSeen(merged, current.entries)
           : merged;
         this.sharedReadPositions.set(
           id,
-          withFields({ rev: stored.rev, put_back: stored.put_back }, bounded),
+          withFields({ rev: base.rev, put_back: base.put_back }, bounded),
         );
         if (sameFields(bounded, fieldsOf(stored))) {
           this.readPending.delete(id);
