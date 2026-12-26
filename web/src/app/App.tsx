@@ -3312,7 +3312,7 @@ export function App() {
     worktreeRuleEnabled:
       !syntheticDemo &&
       phase === "authenticated" &&
-      confirmedPreferences.experimental[worktreeRuleFeature],
+      !!confirmedPreferences.experimental[worktreeRuleFeature],
     onRefresh: manualRefresh,
     onRestored: refresh,
     runLink: (row) => {
