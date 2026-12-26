@@ -71,6 +71,9 @@ func guestNoQuery(w http.ResponseWriter, r *http.Request) bool {
 func (c *ConversationController) guestInvite(w http.ResponseWriter, r *http.Request, id, _ string, p guestParticipant) {
 	member, ok := c.authorizeGuest(id, p, true)
 	if !ok {
+		if c.shareMembershipEnded(id, p) {
+			w.Header().Set(shareEndedHeader, "1")
+		}
 		snapshotError(w, 404, "resource_not_found")
 		return
 	}
@@ -92,6 +95,9 @@ func (c *ConversationController) guestInvite(w http.ResponseWriter, r *http.Requ
 	// The name was read after the check: somebody removed meanwhile does not
 	// get it.
 	if member, ok = c.authorizeGuest(id, p, true); !ok {
+		if c.shareMembershipEnded(id, p) {
+			w.Header().Set(shareEndedHeader, "1")
+		}
 		snapshotError(w, 404, "resource_not_found")
 		return
 	}

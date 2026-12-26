@@ -107,8 +107,13 @@ func (d *fakeOwnerDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Subject string `json:"subject"`
 		}
 		json.Unmarshal(raw, &p)
-		if r.URL.Path == "/guest/v1/conversations/"+membersConv+"/invite" && r.Method == http.MethodGet && (d.record[p.Subject] == "invited" || d.record[p.Subject] == "joined") {
-			io.WriteString(w, `{"schema_version":1,"title":"Synthetic","role":"participant","state":"`+d.record[p.Subject]+`"}`)
+		if r.URL.Path == "/guest/v1/conversations/"+membersConv+"/invite" && r.Method == http.MethodGet {
+			if state := d.record[p.Subject]; state == "invited" || state == "joined" {
+				io.WriteString(w, `{"schema_version":1,"title":"Synthetic","role":"participant","state":"`+state+`"}`)
+				return
+			}
+			w.Header().Set(shareEndedHeader, "1")
+			notFound()
 			return
 		}
 		if r.URL.Path != "/guest/v1/conversations/"+membersConv+"/join" || r.Method != http.MethodPost || d.record[p.Subject] == "" {
@@ -594,6 +599,16 @@ func TestSharedListDropsSharesWhoseOwnerRecordEnded(t *testing.T) {
 	if list := f.shares(t, "c"); len(list) != 1 {
 		t.Fatalf("pre-existing dead row stayed listed: %+v", list)
 	}
+	// A refusal that is not the daemon's definite ended answer (paused
+	// experiment, unreadable record, missing source) keeps the row.
+	f.daemon.guest = func(w http.ResponseWriter, _ *http.Request, _ []byte) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(404)
+		io.WriteString(w, `{"schema_version":1,"error":{"code":"resource_not_found"}}`)
+	}
+	if list := f.shares(t, "c"); len(list) != 1 {
+		t.Fatalf("ambiguous refusal removed a share: %+v", list)
+	}
 }
 
 func TestShareIndexIsPrivateDurableAndNeverReset(t *testing.T) {
@@ -606,7 +621,7 @@ func TestShareIndexIsPrivateDurableAndNeverReset(t *testing.T) {
 	reply := []byte(`{"schema_version":1,"generation":1,"members":[{"subject":"github:43","state":"invited"}]}`)
 	list := func(f *shareFixture) (int, []sharedItem) {
 		w := httptest.NewRecorder()
-		f.a.listShared(w, f.a.sessions["b"])
+		f.a.listShared(w, context.Background(), f.a.sessions["b"])
 		var out struct {
 			Shares []sharedItem `json:"shares"`
 		}

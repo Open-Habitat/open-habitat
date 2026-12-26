@@ -84,6 +84,41 @@ func TestGuestTableIsDefaultDeny(t *testing.T) {
 	}
 }
 
+func TestGuestInviteMarksOnlyDefiniteEndedMembership(t *testing.T) {
+	c, _ := membershipFixture(t)
+	sharedHistory(t, c)
+	h := guestHandlerFor(c, func(*http.Request) bool { return true })
+	invite := func() (int, string) {
+		t.Helper()
+		req := httptest.NewRequest("GET", "/guest/v1/conversations/"+memberConv+"/invite", nil)
+		req.Header.Set(GuestParticipantHeader, villeHeader(t))
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		return w.Code, w.Header().Get(shareEndedHeader)
+	}
+	if code, _, raw := memberCall(t, c, "POST", control("invite", ville.Subject, ville.DisplayName)); code != 200 {
+		t.Fatalf("invite: %d %s", code, raw)
+	}
+	if code, ended := invite(); code != 200 || ended != "" {
+		t.Fatalf("live invitation: %d ended=%q", code, ended)
+	}
+	if code, _, raw := memberCall(t, c, "POST", control("remove", ville.Subject, "")); code != 200 {
+		t.Fatalf("remove: %d %s", code, raw)
+	}
+	if code, ended := invite(); code != 404 || ended != "1" {
+		t.Fatalf("removed membership: %d ended=%q", code, ended)
+	}
+	if code, _, raw := memberCall(t, c, "POST", control("invite", ville.Subject, ville.DisplayName)); code != 200 {
+		t.Fatalf("reinstate: %d %s", code, raw)
+	}
+	if err := savePreferences(c.cfg.Home, accountPreferences{Engine: "codemirror6"}); err != nil {
+		t.Fatal(err)
+	}
+	if code, ended := invite(); code != 404 || ended != "" {
+		t.Fatalf("paused experiment marked ended: %d ended=%q", code, ended)
+	}
+}
+
 func TestGuestJoinThroughTheTable(t *testing.T) {
 	c, _ := membershipFixture(t)
 	h := guestHandlerFor(c, func(*http.Request) bool { return true })

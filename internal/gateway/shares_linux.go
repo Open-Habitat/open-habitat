@@ -22,6 +22,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/guestmessage"
@@ -59,6 +60,10 @@ const (
 	// guestParticipantHeader is how the owner's daemon learns which person
 	// speaks on its guest socket. It never carries a Unix name.
 	guestParticipantHeader = "Open-Habitat-Participant"
+	// shareEndedHeader is the owner's daemon's internal proof that the
+	// membership record no longer names the participant (or the conversation
+	// is archived). It is read here and never relayed to a browser.
+	shareEndedHeader = "X-Open-Habitat-Share-Ended"
 )
 
 var shareIDPattern = regexp.MustCompile(`^s[a-z2-7]{26}$`)
@@ -456,7 +461,7 @@ func (a *Auth) shareEnded(ctx context.Context, s session, entry shareEntry) bool
 	}
 	defer res.Body.Close()
 	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4096))
-	return res.StatusCode == http.StatusNotFound
+	return res.StatusCode == http.StatusNotFound && res.Header.Get(shareEndedHeader) == "1"
 }
 
 type sharedOwner struct {
@@ -640,7 +645,7 @@ func (a *Auth) shared(w http.ResponseWriter, r *http.Request) {
 			safe(w, 401, "authentication_required")
 			return
 		}
-		a.listShared(w, s)
+		a.listShared(w, r.Context(), s)
 		return
 	}
 	s, ok := a.authenticated(r)
@@ -685,7 +690,7 @@ func (a *Auth) shared(w http.ResponseWriter, r *http.Request) {
 	a.guestExchange(w, ctx, s, entry, call, method)
 }
 
-func (a *Auth) listShared(w http.ResponseWriter, s session) {
+func (a *Auth) listShared(w http.ResponseWriter, ctx context.Context, s session) {
 	a.mu.Lock()
 	if !a.shareStoreUsable() {
 		a.mu.Unlock()
@@ -705,18 +710,37 @@ func (a *Auth) listShared(w http.ResponseWriter, s session) {
 	// ends changes it. Ask the owner's daemon about each entry so a row whose
 	// record no longer names this person leaves the list even when nothing
 	// told the index (command-line archive, workspace deletion, or a row that
-	// was already dead). A daemon that does not answer leaves the row alone.
+	// was already dead). Only the daemon's definite ended answer removes a
+	// row; an unavailable or ambiguous refusal keeps it.
 	ended := map[string]shareEntry{}
 	if mode == siterules.SharedFull && len(entries) > 0 {
-		check, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		check, cancel := context.WithTimeout(ctx, 5*time.Second)
+		var mu sync.Mutex
+		var wg sync.WaitGroup
+		slots := make(chan struct{}, 8)
 		for _, v := range entries {
 			if check.Err() != nil {
 				break
 			}
-			if a.shareEnded(check, s, v) {
-				ended[v.ID] = v
-			}
+			wg.Add(1)
+			go func(v shareEntry) {
+				defer wg.Done()
+				select {
+				case slots <- struct{}{}:
+				case <-check.Done():
+					return
+				}
+				defer func() { <-slots }()
+				probe, done := context.WithTimeout(check, 2*time.Second)
+				defer done()
+				if a.shareEnded(probe, s, v) {
+					mu.Lock()
+					ended[v.ID] = v
+					mu.Unlock()
+				}
+			}(v)
 		}
+		wg.Wait()
 		cancel()
 		if len(ended) > 0 {
 			a.mu.Lock()

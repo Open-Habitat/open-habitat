@@ -903,6 +903,47 @@ func (c *ConversationController) authorizeGuestUnderLocked(mode siterules.Shared
 	return member, true
 }
 
+// shareEndedHeader marks the one guest refusal that proves the owner's record
+// no longer gives this participant a share: the gateway uses it to drop a
+// dead row from the participation index, and never passes it on to a browser.
+// Every other refusal keeps the same 404 body as an unknown conversation.
+const shareEndedHeader = "X-Open-Habitat-Share-Ended"
+
+// shareMembershipEnded reports whether the owner's readable record definitely
+// no longer names the participant, or the conversation is archived. It is
+// false when a record, rule or file could not be read: those are refusals,
+// not proof that sharing ended.
+func (c *ConversationController) shareMembershipEnded(id string, p guestParticipant) bool {
+	if c.sharedMode() == siterules.SharedOff || !multiplayerEnabled(c.home) || !validMemberSubject(p.Subject) || p.Subject == c.ownerSubject() {
+		return false
+	}
+	if model, err := readMultiplayerModel(c.home, id); err != nil || model == "" {
+		return false
+	}
+	archived, err := c.shareableArchive(id)
+	if err != nil {
+		return false
+	}
+	if archived {
+		return true
+	}
+	c.memberMu.Lock()
+	defer c.memberMu.Unlock()
+	record, err := loadMembership(c.home)
+	if err != nil {
+		return false
+	}
+	conv := record.Conversations["pi:"+id]
+	if conv == nil {
+		return true
+	}
+	at := conv.member(p.Subject)
+	if at < 0 {
+		return true
+	}
+	return conv.Members[at].State != stateJoined && conv.Members[at].State != stateInvited
+}
+
 func (c *ConversationController) authorizeGuest(id string, p guestParticipant, invitedToo bool) (memberRecord, bool) {
 	return c.authorizeGuestUnder(c.sharedMode(), id, p, invitedToo)
 }

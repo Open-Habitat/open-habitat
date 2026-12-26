@@ -28,6 +28,9 @@ func TestGuestOperationsCrossOnlyAsRebuilt(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		io.WriteString(w, `{"schema_version":1,"echo":"ok"}`)
 	}
+	f.daemon.mu.Lock()
+	guestsBefore := len(f.daemon.guests)
+	f.daemon.mu.Unlock()
 	missing := f.send("b", "POST", sharedPrefix+"saaaaaaaaaaaaaaaaaaaaaaaaaa/send", `{"text":"hi"}`)
 	for name, w := range map[string]*httptest.ResponseRecorder{
 		"unknown query key":     f.send("b", "GET", base+"history?evil=1", ""),
@@ -57,8 +60,8 @@ func TestGuestOperationsCrossOnlyAsRebuilt(t *testing.T) {
 		}
 	}
 	f.daemon.mu.Lock()
-	if len(f.daemon.guests) != 0 {
-		t.Fatalf("refused requests reached the guest socket: %d", len(f.daemon.guests))
+	if len(f.daemon.guests) != guestsBefore {
+		t.Fatalf("refused requests reached the guest socket: %d", len(f.daemon.guests)-guestsBefore)
 	}
 	f.daemon.mu.Unlock()
 
