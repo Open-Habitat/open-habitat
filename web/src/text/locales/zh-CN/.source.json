@@ -6767,6 +6767,8 @@
   "newConversation.ts#newConversationText.addWorkspace": "690db4e4252bd4ec",
   "newConversation.ts#newConversationText.resume": "dd555ff021ab06fb",
   "newConversation.ts#newConversationText.startBlank": "9c8a45d4c7003b48",
+  "newConversation.ts#newConversationText.kept": "ad3cb048472f3ab4",
+  "newConversation.ts#newConversationText.restoreKept": "c5195f23fa62f3e5",
   "newConversation.ts#newConversationText.lead": "f0f861b3e7c690e5",
   "newConversation.ts#newConversationText.writeTo": "fc3deb8ccdf32ac3",
   "newConversation.ts#newConversationText.back": "b2972acbb8081c68",

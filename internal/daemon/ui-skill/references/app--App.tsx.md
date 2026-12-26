@@ -335,6 +335,10 @@ const CatalogPreview =
 function Redirect({ held, ...props }: NavigateProps & { held: boolean }) {
   return held ? null : <Navigate {...props} />;
 }
+/** A destination workspace's earlier unfinished draft, kept aside when the
+ * text carried from another workspace takes its place. */
+const keptDraftKey = (identity: string, workspaceId: string) =>
+  `nah:${identity}:draft:new:${workspaceId}:kept`;
 /** The path of the view the person is in; Settings lies over a view. */
 const viewUnderSettings = (
   route: Pick<Location, "pathname">,
@@ -674,6 +678,7 @@ export function App() {
     "usual",
   );
   const [resumedWs, setResumedWs] = useState<string>();
+  const [keptDrafts, setKeptDrafts] = useState<Record<string, string>>({});
   const [defaultRefresh, setDefaultRefresh] = useState(0);
   const [createPending, setCreatePending] = useState<Set<string>>(new Set());
   const [defaultStart, setDefaultStart] = useState<{
@@ -2866,6 +2871,16 @@ export function App() {
     }
     const key = creationKeys(identity, target).draft;
     if (options?.text !== undefined) {
+      const previous = sessionStorage.getItem(key);
+      if (
+        options.from &&
+        options.from !== target &&
+        previous?.trim() &&
+        previous !== options.text
+      ) {
+        sessionStorage.setItem(keptDraftKey(identity, target), previous);
+        setKeptDrafts((old) => ({ ...old, [target]: previous }));
+      }
       sessionStorage.setItem(key, options.text);
       if (options.from && options.from !== target)
         sessionStorage.removeItem(creationKeys(identity, options.from).draft);
@@ -2883,7 +2898,10 @@ export function App() {
         : undefined,
     );
     setCreationViews((old) => {
-      if (createPending.has(target) || old[target]?.session) return old;
+      if (createPending.has(target)) return old;
+      // A settled creation is not this new field; only a pending creation
+      // or one still waiting for dictation belongs to the view being opened.
+      if (old[target]?.session && creationDictating === target) return old;
       return {
         ...old,
         [target]: { route: "new", deferred: true },
@@ -2920,7 +2938,6 @@ export function App() {
     if (aiGap || recoveredArrival.current) return;
     const key = identity ?? "";
     if (arrivalResolved.current === key) return;
-    arrivalResolved.current = key;
     const target = arrivalFor(
       key,
       {
@@ -2931,11 +2948,16 @@ export function App() {
       window.localStorage,
     );
     if (target.kind === "conversation") {
+      arrivalResolved.current = key;
       markArrivalOpened(target.entry.id);
       markArrivalOpen();
       navigate(target.entry.href, { replace: true });
       return;
     }
+    // Choosing the workspace of an automatic new conversation needs the
+    // person's saved default, so wait for that read (or its failure) first.
+    if (!quickChoices.loaded) return;
+    arrivalResolved.current = key;
     openArrivalNewRef.current();
   }, [
     route.pathname,
@@ -2945,6 +2967,7 @@ export function App() {
     phase,
     aiGap,
     identity,
+    quickChoices.loaded,
     daemonSessions,
     navigate,
   ]);
@@ -4807,6 +4830,40 @@ export function App() {
                               saving={quickChoices.saving}
                               error={quickChoices.error}
                               resumed={resumedWs === selected.workspace_id}
+                              kept={
+                                identity
+                                  ? (() => {
+                                      const value =
+                                        keptDrafts[selected.workspace_id] ??
+                                        sessionStorage.getItem(
+                                          keptDraftKey(
+                                            identity,
+                                            selected.workspace_id,
+                                          ),
+                                        );
+                                      return value?.trim() ? value : undefined;
+                                    })()
+                                  : undefined
+                              }
+                              onRestoreKept={(currentText) => {
+                                if (!identity) return;
+                                const ws = selected.workspace_id;
+                                const keptKey = keptDraftKey(identity, ws);
+                                if (currentText.trim()) {
+                                  sessionStorage.setItem(keptKey, currentText);
+                                  setKeptDrafts((old) => ({
+                                    ...old,
+                                    [ws]: currentText,
+                                  }));
+                                } else {
+                                  sessionStorage.removeItem(keptKey);
+                                  setKeptDrafts((old) => {
+                                    const next = { ...old };
+                                    delete next[ws];
+                                    return next;
+                                  });
+                                }
+                              }}
                               keyHint={altKey("N")}
                               onChoose={(target, text) =>
                                 openNewConversation(target, {

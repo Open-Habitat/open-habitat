@@ -114,6 +114,36 @@ changes.
   answered with an empty list for clean screenshots. A live installation walk
   remains for trial.
 
+## Review fix (finding 6)
+
+Arrival now waits for the initial quick-choice read, or its failure, before
+choosing the workspace of an automatic new conversation. The hook exposes
+whether the reply belongs to the current person (`loaded`), so an initial
+`loading: false` render cannot race ahead, and a failed read proceeds with the
+fallback workspace choice. A remembered conversation still opens immediately
+without waiting for quick choices.
+
+Proof: the new `@arrival-default` browser case in
+`web/tests/arrive-where-you-were.spec.ts` holds the quick-choice reply after the
+snapshot arrives and expects arrival to open the saved default workspace once it
+is released. It failed before the fix (arrival opened the first workspace in the
+snapshot list) and passes after it. The full focused web run passed (350 files,
+3059 tests).
+
+Limits: none beyond the existing quick-choice read; if the request never
+answers, automatic new-conversation arrival waits for the same request rather
+than guessing a workspace. A remembered conversation remains reachable.
+
+Decision for later review: waiting is expressed as an explicit `loaded` flag on
+the hook (reset on each read and tied to the current identity) instead of
+testing `loading`, because `loading` starts false before the first effect runs
+and cannot distinguish an unanswered read from a failed one. A failed read is
+treated as settled so arrival can proceed with the existing fallback.
+
+Review this first: `useWorkspaceQuickChoices.ts`'s `loaded`/`loadedFor` state
+across identity and visible-workspace changes, and the arrival effect's order
+between the remembered-conversation branch and the quick-choice wait.
+
 ## Decisions for later review
 
 - **The remembered conversation is per browser and per person.** Choice:

@@ -179,9 +179,11 @@ export function NewConversationTools({
   saving,
   error,
   resumed,
+  kept,
   keyHint,
   onChoose,
   onStartBlank,
+  onRestoreKept,
   saveList,
   answerOffer,
 }: {
@@ -198,9 +200,11 @@ export function NewConversationTools({
   saving: boolean;
   error?: string;
   resumed: boolean;
+  kept?: string;
   keyHint: string;
   onChoose: (id: string, text: string) => void;
   onStartBlank: () => void;
+  onRestoreKept?: (currentText: string) => void;
   saveList: (list: string[] | null) => Promise<boolean>;
   answerOffer: (workspaceId: string, answer: "add" | "no") => Promise<boolean>;
 }) {
@@ -331,7 +335,7 @@ export function NewConversationTools({
     () => (token ? matchingWorkspaces(visible, choices, token.term) : []),
     [token, visible, choices],
   );
-  const passed = useRef(false);
+  const passed = useRef<{ start: number; term: string } | undefined>(undefined);
   const state = useRef({
     textarea: undefined as HTMLTextAreaElement | undefined,
     text,
@@ -358,7 +362,7 @@ export function NewConversationTools({
       const currentText = draft.get();
       const next = withoutWorkspaceToken(currentText, token);
       setToken(undefined);
-      passed.current = false;
+      passed.current = undefined;
       if (id !== current.workspaceId) {
         onChoose(id, next.text);
         return;
@@ -386,11 +390,31 @@ export function NewConversationTools({
       const caret = textarea.selectionStart;
       const next = workspaceTokenAt(value, caret);
       if (!next) {
+        const done = completedWorkspaceToken(
+          value,
+          caret,
+          state.current.visible,
+        );
+        if (
+          !passed.current ||
+          !done ||
+          done.token.start !== passed.current.start ||
+          !done.token.term.startsWith(passed.current.term)
+        )
+          passed.current = undefined;
         setToken(undefined);
-        passed.current = false;
         return;
       }
-      if (passed.current) return;
+      if (passed.current) {
+        if (
+          next.start === passed.current.start &&
+          next.term.startsWith(passed.current.term)
+        ) {
+          setToken(undefined);
+          return;
+        }
+        passed.current = undefined;
+      }
       setToken((old) => {
         if (
           old?.start === next.start &&
@@ -425,7 +449,11 @@ export function NewConversationTools({
         }
       } else if (e.key === "Escape") {
         stop();
-        passed.current = true;
+        if (current.token)
+          passed.current = {
+            start: current.token.start,
+            term: current.token.term,
+          };
         setToken(undefined);
       }
     };
@@ -466,6 +494,14 @@ export function NewConversationTools({
     const caret = el.selectionStart;
     const done = completedWorkspaceToken(text, caret, state.current.visible);
     if (done) {
+      if (
+        passed.current &&
+        done.token.start === passed.current.start &&
+        done.token.term.startsWith(passed.current.term)
+      ) {
+        setToken(undefined);
+        return;
+      }
       const chosen = withoutWorkspaceToken(text, done.token);
       if (done.id !== state.current.workspaceId) {
         onChoose(done.id, chosen.text);
@@ -483,14 +519,23 @@ export function NewConversationTools({
       setToken(undefined);
       return;
     }
-    if (!passed.current)
-      setToken((old) =>
-        old?.start === next.start &&
-        old?.end === next.end &&
-        old?.term === next.term
-          ? old
-          : next,
-      );
+    if (passed.current) {
+      if (
+        next.start === passed.current.start &&
+        next.term.startsWith(passed.current.term)
+      ) {
+        setToken(undefined);
+        return;
+      }
+      passed.current = undefined;
+    }
+    setToken((old) =>
+      old?.start === next.start &&
+      old?.end === next.end &&
+      old?.term === next.term
+        ? old
+        : next,
+    );
   }, [text]);
 
   useEffect(() => {
@@ -573,6 +618,23 @@ export function NewConversationTools({
             }}
           >
             {t.startBlank}
+          </ControlButton>
+        </div>
+      ) : null}
+      {kept && onRestoreKept ? (
+        <div className="ncp-line" data-testid="ncp-kept-draft">
+          <span>{t.kept}</span>
+          <ControlButton
+            size="inline"
+            variant="quiet"
+            data-testid="ncp-restore-kept"
+            onPress={() => {
+              const currentText = draft.get();
+              draft.change(kept);
+              onRestoreKept(currentText);
+            }}
+          >
+            {t.restoreKept}
           </ControlButton>
         </div>
       ) : null}

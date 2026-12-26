@@ -244,6 +244,55 @@ product.
 - `useWorkspaceQuickChoices.ts` and `workspaceQuickChoicesState.ts`: request
   refresh key, workspace visibility filtering and place resolution.
 
+## Review fixes (findings 3, 4 and 7)
+
+- **Changing the place onto an unfinished draft (finding 3).** When the text
+  carried from another workspace would replace a nonempty, different draft in
+  the destination, the destination's earlier draft is kept in session storage
+  beside its draft key (`…:draft:new:<workspace>:kept`), the carried text
+  becomes the active draft, and one short line (in Finnish, English, Japanese,
+  Simplified and Traditional Chinese) offers to bring the other one back with
+  one press. The press swaps the two drafts, so both survive and either can be
+  brought back. The storage key stays out of `heldMessages.ts`.
+- **A settled creation no longer reopens from `+` (finding 4).** Opening a new
+  empty conversation replaces a completed creation record in this tab with the
+  deferred empty view; archiving with nobody waiting follows the same path. A
+  creation still in flight, or one waiting for dictation to finish, keeps its
+  record.
+- **Escape dismisses `#` completion through the space (finding 7).** The
+  dismissal now remembers the token's start and term, survives extending the
+  same token and the terminating space that completes a whole workspace name,
+  and resets only when the person starts a different token.
+
+Proof: the new `@shell-review` browser cases in
+`web/tests/new-conversation-plus.spec.ts` cover the kept destination draft with
+both swaps, and `+` after a conversation created in the same tab. Seen before
+the fixes: both browser cases failed on the pre-fix code — the destination's
+kept draft had no line because its old text had been overwritten, and the plus
+reopened the conversation just made (`?conversation=pi:…`) instead of
+`?conversation=new`. Both passed after the fixes (together with finding 6's
+case, 3 passed). The new unit case in
+`web/src/app/NewConversationTools.test.tsx` covers Escape then the whole-name
+space; it failed before the fix (`onChoose` was called with `ws_koti`) and
+passed after it. The full focused web run passed (350 files, 3059 tests,
+including Biome, typecheck and UI reference).
+
+Limits: a workspace keeps one kept-draft slot; a second collision in the same
+workspace replaces the earlier kept text only if the active destination draft
+is overwritten again before either is restored. The kept draft is not scanned
+by the plus's unsent indicator while the active draft is empty.
+
+Decisions for later review: the destination keeps the earlier text in a sibling
+session-storage key and swaps with the incoming text, rather than refusing the
+move or opening a confirmation dialog; one press restores the other draft
+without putting the person in a modal. The kept text is not put in
+`heldMessages.ts`, which another worker owns for recovery findings.
+
+Review these first: `App.tsx` `openNewConversation`'s collision branch and the
+`kept`/`onRestoreKept` props it passes to `NewConversationTools`, the settled
+creation replacement condition, and the `passed` token dismissal in
+`NewConversationTools.tsx`.
+
 ## Acceptance
 
 The acceptance criteria stay unticked for the human live trial and the

@@ -39,3 +39,30 @@ Proof: `web/tests/rest-card.spec.ts` `@rest-card-upgrade` restarts the daemon un
 - **Upgrade notice: browser fallback plus quiet retry rather than a daemon restart protocol.** Choice: use the snapshot's already-known `interrupted_turn` for the immediate sentence and retry the rest report until it is readable and available. Alternative: change the rest endpoint to carry a cached cut-turn fact even when the branch scan fails. Why: the browser already has the fact from the snapshot and the existing read backoff recovers the full report, with no contract or daemon change.
 - **Remaining findings not changed here:** the post-handoff late answer in the old conversation; the slow-handoff held-answer wording; a row's list time jumping; recap Markdown backticks; Stop-returned answers leaving questions open; keyboard focus lost when a row moves to Your turn; small-model schedule pause wording; reminder time-zone question. Each needs its own reproduction and decision.
 - **Review level:** self-review only across the final diff. No external review was commissioned; the independent review is the conductor's landed-change review. Points a reviewer should look at first: the local-storage creation marker/matching and clearing paths; the unified phone panel history entry around browser/view transitions; the rest-card retry loop and its `availability` handling.
+
+## 4. Phone Back after switching panel kinds (review finding 8)
+
+The phone panel history entry can stay open while the panel changes from a
+view/file slot to the server browser (or back). Pop now chooses the Back action
+from the panel covering the page at that moment instead of the kind stored when
+the entry was pushed, preserving the browser's give-back retry when it fails.
+
+Proof: `web/src/app/ViewHost.test.tsx`'s new phone Back case opens a view, lets
+it give way to the browser while the same history entry remains, pops the entry
+and expects both panels to be gone and the conversation left behind. It failed
+before the fix (the browser stayed open) and passes after it. The full focused
+web run passed (350 files, 3059 tests).
+
+Limits: the browser flow `phone-view-back.spec.ts` was not changed; the panel
+history is covered directly in the component environment.
+
+Decision for later review: Back acts on the panel displayed at pop time instead
+of rewriting the history entry's kind when the panel switches. Alternative:
+replace the history entry whenever the panel kind changes. Why: the one
+same-URL entry keeps working in both directions (slot to browser and browser to
+slot) without history churn, and the browser's failed give-back re-push remains
+intact.
+
+Review this first: `ViewHost.tsx`'s `popstate` handler and its use of
+`phonePanel.current` versus the stored entry, especially the browser give-back
+failure path.
