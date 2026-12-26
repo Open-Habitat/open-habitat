@@ -7,10 +7,79 @@ and the browser (button above the field, `/sivu` / `/aside`, answer card,
 experiment switch and Explain cards). The switch is off by default; with it off
 nothing changes and the route is absent.
 
+## Follow-up: only the recent part (26.12.2026)
+
+The side answer no longer reads the whole conversation. The daemon copies
+what the session's own latest compaction left (its summary and entries from
+`firstKeptEntryId`), then keeps whole turns from the end backwards up to
+`sideAnswerHistoryTokens = 30000`, estimated from text at four characters per
+token. A kept turn starts with its turn beginning and a kept tool call keeps
+its result; old thinking and tool output are left out first, then older whole
+turns. The copy carries no stored system prompt messages or compaction
+`systemMessage`, and side Pi runs with `--no-context-files` and empty
+`--system-prompt`/`--append-system-prompt` values, so neither personal nor
+project `AGENTS.md`/`CLAUDE.md`, `SYSTEM.md` or `APPEND_SYSTEM.md`
+instructions are loaded; only pinned Pi's own prompt, four read-only tool
+declarations and the workspace path remain. When anything is left out, the prompt tells the run that the
+older part is missing and can be read from files; the result adds
+`"limited": true`, and the card shows one short line in every shipped
+language that the answer is based on the latest part of the conversation.
+The wait is now 3 minutes (gateway ceiling 200 s) instead of 60, because a
+high thinking level on a slow model can take longer than a minute; closing the
+card still aborts the run and removes the copy at once. ADR 0055 carries the
+amendment and its reason.
+
+### Proof of the bound and measurement
+
+- New unit tests in `internal/daemon/side_answer_history_linux_test.go`:
+  old thinking/tool output is dropped before older turns; older whole turns
+  are dropped without leaving a mid-turn start; the latest compaction summary
+  is kept and its old system prompt removed; a dangling tool call is removed;
+  the omitted note appears only when history was left out; a context edit on a
+  kept entry is preserved. The route test now checks `--no-context-files` and
+  `"limited": false`, and the bound tests were seen failing when the budget was
+  disabled (old full-copy behavior).
+- Pinned Pi native test now also writes personal/project `AGENTS.md` and
+  personal `APPEND_SYSTEM.md` markers; the side provider request contains none
+  of them, while the fixture session still reaches it.
+- **Measurement** (`OH_SIDE_ANSWER_MEASURE=1` with
+  `TestSideAnswerLongHistoryMeasurement`, synthetic ~500,000-token session,
+  2.30 MB source, 32 turns with large tool outputs and an early compaction,
+  immediate fake provider): provider request estimated **~534,000 tokens /
+  2,137,961 bytes before** and **~16,700 tokens / 66,966 bytes after**;
+  system prompt plus tools **~7,200 tokens before** and **~1,300 tokens
+  after**; time to first word **0.43–0.60 s before** and **0.37–0.48 s after**
+  across two runs (from side-run launch, including copy, to the fake provider
+  receiving the request; the fake answers immediately, so this measures
+  loading and startup, not real model thinking). This is synthetic, not a
+  model latency benchmark.
+- Existing side-answer, gateway and contract checks rerun after the change.
+
+### Decisions for later review (follow-up)
+
+| Choice | Alternative | Why |
+| --- | --- | --- |
+| Keep the latest compaction's context and the newest whole turns within ~30,000 text-estimated tokens; omit old tool output and thinking first | Send the whole post-compaction context under a byte cap | A fresh session has no prompt cache, so hundred-thousand-token copies pay for the same history again and may miss the wait; text-based tokens mirror Pi's own estimate. |
+| Strip stored system-message entries and launch with `--no-context-files` | Keep project/personal instructions and only shrink conversation history | Project instructions are per-conversation content, not needed to answer beside the work; the side run can read files. Measured system/tools fell from ~7,200 to ~1,300 tokens. |
+| Return `limited` and show one short card line in every shipped language | Always show the line, or put it only in Explain | Only a bounded answer should say it rests on the latest part; the card is where the answer lives. |
+| Raise the side-answer wait to 3 minutes (gateway ceiling 200 s) | Keep 60 s | A high-thinking slow model can take over a minute even with a small prompt; the person closes the card to cancel, so a longer wait costs nothing when abandoned. |
+
+### Review points first (follow-up)
+
+1. `planSideAnswerSelection` in `internal/daemon/side_answer_linux.go`:
+   compaction boundary, whole-turn suffix selection, newest-first restoration
+   of tool/thinking, and call/result sanitization.
+2. `rewriteSideCompaction` / `rewriteSideEntry`: compaction summary root and
+   rewritten parent chain; confirm no stored system prompt leaks from old
+   sessions.
+3. Side prompt `sideAnswerOmittedNote` and the `limited` wire field plus card
+   line in all locales.
+
 ## What changed
 
 - The daemon copies the conversation's active session branch, read-only, up to
-  the last finished assistant answer into a private temporary directory
+  the last finished assistant answer (bounded to the recent part as above)
+  into a private temporary directory
   (`~/.local/state/open-habitat/side-answers/side-<uuid>/`, 0700), and launches
   a separate pinned Pi on the copy using the conversation's model and level.
   The copy is never discovered as a conversation and never touches the
@@ -20,15 +89,17 @@ nothing changes and the route is absent.
   Taskfleet, and receives none of the original conversation's Habitat
   environment or process socket. Its provider infrastructure (Claude bridge and
   key-proxy route) is loaded only to reach the model.
-- Limits: one run per conversation (409 `side_answer_busy`), 60 seconds
+- Limits: one run per conversation (409 `side_answer_busy`), 3 minutes
   (504 `side_answer_timeout`), 4,000-character question (400), 16 KiB returned
-  answer, 32 MiB copied history (409 `side_answer_too_large`). The copy is
-  removed on finish/failure, on closing or aborting the request (browser away
-  or next message), and on daemon restart.
+  answer, about 30,000 estimated tokens of recent history and a 32 MiB file
+  safety bound (409 `side_answer_too_large`). The copy is removed on
+  finish/failure, on closing or aborting the request (browser away or next
+  message), and on daemon restart.
 - The browser adds *Kysy sivussa* above the field while the turn runs,
   `/sivu` in Finnish and `/aside` in English (both accepted as aliases), the
-  hint inside the field, the waiting/answer/failure card with
-  *Vie viestikenttään*, close and reopen until the next message, and keeps
+  hint inside the field, the waiting/answer/failure card with the short
+  limited line when older history was left out, *Vie viestikenttään*, close
+  and reopen until the next message, and keeps
   the answer visible when the original finishes or asks its own question at
   1440 and 390 px. The shared-conversation participant view has no control and
   the guest socket has no route; the owner's shared conversation uses its
@@ -60,17 +131,18 @@ nothing changes and the route is absent.
   cleanup of only own temporary directories, aborted request kills the run and
   removes the copy. Gateway package tests pass; contracts validate with 150
   schemas and 55 scenarios.
-- Web focused checks: biome, typecheck and all 3042 Vitest assertions pass.
-  Browser (`side-answer.spec.ts`): 11 cases pass at 1440 and 390 px, Finnish
+- Web focused checks: biome, typecheck and all 3057 Vitest assertions pass.
+  Browser (`side-answer.spec.ts`): 12 cases pass at 1440 and 390 px, Finnish
   and English, covering off-by-default, asking/waiting/answer/carry/close/reopen/
   next message, failure keeping the question and retry, permission question
-  while the answer is open, original finishing in viewport, Explain mapping and
-  screenshots; `settings-experimental.spec.ts` (5 cases) and the
-  `multiplayer.spec.ts` participant test pass (no button; a participant's POST
-  is refused). Screenshots and computed-style metrics are in
+  while the answer is open, original finishing in viewport, the limited line,
+  Explain mapping and screenshots; `settings-experimental.spec.ts` (5 cases)
+  and the `multiplayer.spec.ts` participant test pass (no button; a
+  participant's POST is refused). Screenshots and computed-style metrics are in
   `~/.local/state/oh-conductor/shots/proto-conversation-branch/`; measured
   card, closed, hint and ask-box widths/x and computed styles match the round's
-  offline page at 1440 and 390 px.
+  offline page at 1440 and 390 px, and the limited line is one 20 px line at
+  390 px in Finnish and English.
 
 ## Limits and incomplete checks
 
@@ -81,6 +153,10 @@ nothing changes and the route is absent.
 - A live multiplayer/shared-owner side answer was not run; the
   `prepareMultiplayerPi` branch is unexercised by tests.
 - Japanese/Chinese additions were AI-drafted and have not had native review.
+- The follow-up measurement uses an immediate fake provider, not a live slow
+  high-thinking model; the 3-minute wait is chosen from the small prompt and
+  the ability to close the card, not from a live latency sample. The measurement
+  test is opt-in via `OH_SIDE_ANSWER_MEASURE=1`.
 
 ## Decisions for later review
 

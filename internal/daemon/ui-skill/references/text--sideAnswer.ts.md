@@ -19,7 +19,8 @@ const fi = {
   failedBody:
     "Mallin palvelin ei vastannut. Kysymyksesi on tallessa, eikä alkuperäinen työ keskeytynyt.",
   retry: "Yritä uudelleen",
-  sees: "Näkee keskustelun viimeisimpään valmiiseen vastaukseen asti, ei käynnissä olevaa työtä. Lukee tiedostoja eikä muuta niitä.",
+  sees: "Näkee keskustelun viimeisimmän osan viimeisimpään valmiiseen vastaukseen asti, ei käynnissä olevaa työtä. Lukee tiedostoja eikä muuta niitä.",
+  limited: "Vastaus perustuu keskustelun viimeisimpään osaan.",
   gone: "Häviää, kun suljet sen",
   toDraft: "Vie viestikenttään",
   toDraftLine: (line: string) => `Ota huomioon: ”${line}”`,
@@ -48,7 +49,8 @@ export const sideAnswerText = catalog(
     failedBody:
       "The model server did not answer. Your question is kept, and the original work was not interrupted.",
     retry: "Try again",
-    sees: "Sees the conversation up to the last finished answer, not the running work. Reads files and changes nothing.",
+    sees: "Sees the latest part of the conversation up to the last finished answer, not the running work. Reads files and changes nothing.",
+    limited: "The answer uses the latest part of the conversation.",
     gone: "Gone when you close it",
     toDraft: "Carry to the message field",
     toDraftLine: (line: string) => `Take into account: “${line}”`,
@@ -74,7 +76,8 @@ export const sideAnswerText = catalog(
     failedBody:
       "The model server didn’t answer. Your question is kept, and the original work wasn’t interrupted.",
     retry: "Try again",
-    sees: "Sees the conversation up to the last finished answer, not the running work. Reads files and changes nothing.",
+    sees: "Sees the latest part of the conversation up to the last finished answer, not the running work. Reads files and changes nothing.",
+    limited: "The answer uses the latest part of the conversation.",
     gone: "Gone when you close it",
     toDraft: "Carry to the message field",
     toDraftLine: (line: string) => `Take into account: “${line}”`,

@@ -1117,11 +1117,16 @@ function BrowserConversationContent({
       setSideClosed(undefined);
       setSide({ question, status: "waiting" });
       void requestSideAnswer(id, question, csrf, controller.signal).then(
-        (answer) => {
+        (result) => {
           if (controller.signal.aborted || sideAbort.current !== controller)
             return;
           sideAbort.current = undefined;
-          setSide({ question, status: "done", answer });
+          setSide({
+            question,
+            status: "done",
+            answer: result.answer,
+            limited: result.limited,
+          });
         },
         (error: unknown) => {
           if (controller.signal.aborted || sideAbort.current !== controller)

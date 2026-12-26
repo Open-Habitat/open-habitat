@@ -228,6 +228,30 @@ for (const width of [1440, 390]) {
   });
 }
 
+test("side answer says when it rests on the latest part of the conversation", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await signIn(page);
+  await enableSideAnswer(page, true);
+  await page.reload();
+  await openConversation(page);
+  await send(page, "synthetic long history seed");
+  await expect(
+    page.getByText("Synthetic long history seeded.").last(),
+  ).toBeVisible({
+    timeout: 20000,
+  });
+  await send(page, "synthetic long working second");
+  await expect(page.getByTestId("side-ask")).toBeVisible({ timeout: 20000 });
+  await page.getByTestId("side-ask").click();
+  await send(page, "synthetic side fast question");
+  await expect(page.getByTestId("side-card")).toContainText(answerText, {
+    timeout: 20000,
+  });
+  await expect(page.getByTestId("side-limited")).toBeVisible();
+});
+
 test("side answer explanation covers its controls", async ({ page }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -343,6 +367,48 @@ test("side answer screenshots", async ({ page }) => {
       metrics[`${tag}-closed`] = await measure(`${tag}-closed`, [
         ".ah-side-closed",
         ".ah-side-link",
+      ]);
+    }
+  }
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const language of ["fi", "en-US"]) {
+      for (const data of [
+        { language },
+        { experimental: { "side-answer": true } },
+      ]) {
+        const saved = await page.request.put("/api/v1/account/preferences", {
+          headers: await headers(page),
+          data,
+        });
+        expect(saved.ok()).toBe(true);
+      }
+      await page.reload();
+      await openConversation(page);
+      await send(page, `synthetic long history seed ${width} ${language}`);
+      await expect(
+        page.getByText("Synthetic long history seeded.").last(),
+      ).toBeVisible({ timeout: 20000 });
+      await send(
+        page,
+        `synthetic long working shot limited ${width} ${language}`,
+      );
+      await expect(page.getByTestId("side-ask")).toBeVisible({
+        timeout: 20000,
+      });
+      await page.getByTestId("side-ask").click();
+      const field = page.getByTestId("message-input");
+      await field.fill("synthetic side fast question");
+      await field.press("Enter");
+      await expect(page.getByTestId("side-limited")).toBeVisible({
+        timeout: 20000,
+      });
+      const tag = `${width}-${language}-limited`;
+      await page.screenshot({ path: `${dir}/limited-${tag}.png` });
+      metrics[`${tag}-card`] = await measure(`${tag}-card`, [
+        '[data-testid="side-card"]',
+        '[data-testid="side-limited"]',
+        ".ah-side-sees",
       ]);
     }
   }

@@ -18,6 +18,7 @@ export type SideAnswerResult = {
   schema_version: 1;
   agent_id: string;
   answer: string;
+  limited: boolean;
 };
 
 export class SideAnswerFailed extends Error {
@@ -35,7 +36,7 @@ export async function requestSideAnswer(
   question: string,
   csrf: string,
   signal: AbortSignal,
-): Promise<string> {
+): Promise<SideAnswerResult> {
   if (!agent.test(id)) throw new SideAnswerFailed("unavailable");
   let response: Response | undefined;
   try {
@@ -71,5 +72,5 @@ export async function requestSideAnswer(
   }
   if (!validResult(value) || value.agent_id !== id)
     throw new SideAnswerFailed("failed");
-  return value.answer;
+  return value;
 }

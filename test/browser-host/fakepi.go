@@ -736,6 +736,23 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		emit(map[string]any{"type": "agent_end"})
 		return
 	}
+	if strings.Contains(prompt, "synthetic long history seed") {
+		emit(map[string]any{"type": "agent_start"})
+		emit(map[string]any{"type": "message_start", "message": map[string]any{"role": "user", "content": []map[string]any{{"type": "text", "text": prompt}}}})
+		s.append(message("user", []map[string]any{{"type": "text", "text": prompt}}, nil))
+		emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "user"}})
+		for i := 0; i < 10; i++ {
+			s.append(message("user", []map[string]any{{"type": "text", "text": fmt.Sprintf("synthetic old question %d ", i) + strings.Repeat("old question text ", 700)}}, nil))
+			s.append(message("assistant", []map[string]any{{"type": "text", "text": fmt.Sprintf("synthetic old answer %d ", i) + strings.Repeat("old answer text ", 700)}}, map[string]any{"provider": "synthetic", "model": "fake-pi", "stopReason": "stop", "usage": s.replyUsage(prompt)}))
+		}
+		answer := "Synthetic long history seeded."
+		entry := message("assistant", []map[string]any{{"type": "text", "text": answer}}, map[string]any{"provider": "synthetic", "model": "fake-pi", "stopReason": "stop", "usage": s.replyUsage(prompt)})
+		s.append(entry)
+		emit(map[string]any{"type": "message_end", "message": entry["message"]})
+		emit(map[string]any{"type": "turn_end", "message": entry["message"], "toolResults": []any{}})
+		emit(map[string]any{"type": "agent_end"})
+		return
+	}
 	if strings.Contains(prompt, "synthetic permission later") {
 		emit(map[string]any{"type": "agent_start"})
 		emit(map[string]any{"type": "message_start", "message": map[string]any{"role": "user", "content": []map[string]any{{"type": "text", "text": prompt}}}})

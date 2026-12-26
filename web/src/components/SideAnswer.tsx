@@ -10,7 +10,7 @@ import "./SideAnswer.css";
 
 export type SideAnswerState = { question: string } & (
   | { status: "waiting" }
-  | { status: "done"; answer: string }
+  | { status: "done"; answer: string; limited: boolean }
   | { status: "failed" }
 );
 
@@ -75,7 +75,17 @@ export function SideAnswerCard({
             {txt.failedBody}
           </Callout>
         ) : state.status === "done" ? (
-          <Markdown text={state.answer} />
+          <>
+            <Markdown text={state.answer} />
+            {state.limited ? (
+              <p
+                className="ah-side-quiet ah-side-limited"
+                data-testid="side-limited"
+              >
+                {txt.limited}
+              </p>
+            ) : null}
+          </>
         ) : (
           <p className="ah-side-working" role="status">
             <HabitatMark state="working" size={16} />
