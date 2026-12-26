@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ControlButton, IconButton, Segmented } from "../../../../web/src/components/ControlElements";
 import { Icon } from "../../../../web/src/components/Icon";
 import { ModelGlyph } from "../../../../web/src/components/ModelGlyph";
@@ -10,11 +10,11 @@ import { arrows, Bars, DropButton, Facts, LevelTrack, ModelName, MoveButtons, Ne
 import type { World } from "./world";
 
 /** The frame both pages share: where one is, what it is for, and the way back. */
-function Page({ title, intro, onDone, wide, w, children }: { title: string; intro: string; onDone: () => void; wide?: boolean; w: World; children: ReactNode }) {
+function Page({ title, intro, onDone, wide, box, w, children }: { box?: RefObject<HTMLDivElement | null>; title: string; intro: string; onDone: () => void; wide?: boolean; w: World; children: ReactNode }) {
   const top = useRef<HTMLHeadingElement>(null);
   useEffect(() => top.current?.focus({ preventScroll: true }), []);
   return (
-    <div className="mo-page" data-wide={wide || undefined} data-testid="editor" data-scroll=""
+    <div ref={box} className="mo-page" data-wide={wide || undefined} data-testid="editor" data-scroll=""
       onKeyDown={(e) => {
         if (e.key === "Escape") onDone(); else arrows(e);
         if (!/^\d$/.test(e.key)) e.stopPropagation();
@@ -64,9 +64,23 @@ function Detail({ w, model, onAdd, offer }: { w: World; model: string; onAdd: ()
   );
 }
 
-export function Workshop({ w, narrow, onDone }: { w: World; narrow: boolean; onDone: () => void }) {
+/** Side by side needs this much page; with less, names in the table break. */
+const BENCH = 780;
+
+export function Workshop({ w, onDone }: { w: World; onDone: () => void }) {
   const { db } = w;
-  const [at, setAt] = useState<string | undefined>(narrow ? undefined : (w.news?.old ?? w.list[0].model));
+  const page = useRef<HTMLDivElement>(null);
+  // The page's own width decides, not the window's: the rail takes its share.
+  const [narrow, setNarrow] = useState(true);
+  const [at, setAt] = useState<string>();
+  useLayoutEffect(() => {
+    const size = () => setNarrow(page.current!.clientWidth < BENCH);
+    size();
+    const o = new ResizeObserver(size);
+    o.observe(page.current!);
+    return () => o.disconnect();
+  }, []);
+  useLayoutEffect(() => setAt(narrow ? undefined : (w.news?.old ?? w.list[0].model)), [narrow]);
   useFollow(w.list.map((e) => e.model), at, setAt);
   const [older, setOlder] = useState<string[]>([]);
   const [tab, setTab] = useState<"own" | "all">("own");
@@ -137,7 +151,7 @@ export function Workshop({ w, narrow, onDone }: { w: World; narrow: boolean; onD
     </section>
   );
   return (
-    <Page w={w} wide title="Mallit" intro="Listasi näkyy kaikkialla, missä malli valitaan: viesteissä, ajastuksissa ja asetuksissa." onDone={onDone}>
+    <Page w={w} box={page} wide title="Mallit" intro="Listasi näkyy kaikkialla, missä malli valitaan: viesteissä, ajastuksissa ja asetuksissa." onDone={onDone}>
       {narrow ? (
         <>
           <Segmented className="mo-tabs" label="Näytä" size="row" value={tab} onChange={(t) => { setTab(t); setAt(undefined); }} options={[{ id: "own", label: `Oma lista (${w.list.length})` }, { id: "all", label: "Kaikki mallit" }]} />

@@ -75,6 +75,17 @@ body {
   position: relative;
 }
 
+/* Beside the rail the name gets the whole line, as on a phone. */
+@media (max-width: 1040px) {
+  .sc-model-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .sc-model-label {
+    grid-column: 1 / -1;
+    font-size: var(--ah-size-meta);
+  }
+}
+
 /* ---------- shared words ---------- */
 .mo-dim {
   color: var(--ah-muted);
@@ -544,7 +555,7 @@ main:has(> .mo-page) {
 /* ---------- 2: the bench ---------- */
 .mo-bench {
   display: grid;
-  grid-template-columns: minmax(290px, 350px) minmax(0, 1fr);
+  grid-template-columns: clamp(300px, 42%, 350px) minmax(0, 1fr);
   align-items: start;
   gap: var(--ah-s5);
 }
@@ -825,11 +836,14 @@ main:has(> .mo-page) {
 .mo-phones {
   display: flex;
   justify-content: center;
-  gap: 48px;
+  /* Both phones fit from 761 px up. */
+  gap: clamp(12px, 100vw - 800px, 48px);
   height: 100%;
   overflow: auto;
 }
 .mo-phone-fig {
+  flex: 0 1 390px;
+  min-width: 0;
   margin: 0;
   padding: 10px 0;
   color: var(--ah-ink-2);
@@ -841,7 +855,7 @@ main:has(> .mo-page) {
   transform: translateZ(0);
   display: flex;
   flex-direction: column;
-  width: 390px;
+  width: 100%;
   /* What a 390 x 844 phone leaves inside its browser. */
   height: min(664px, calc(100dvh - var(--mo-bar, 110px) - 116px));
   margin-top: 6px;

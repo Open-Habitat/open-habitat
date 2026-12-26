@@ -87,6 +87,8 @@ Keskustelussa vaihdettu taso ei muuta oletusta: Pi kirjoittaa sen istuntoon, ja 
 
 Sivu avautuu muokkaukseen, ja Valmis näyttää valitsimen. Hetket ovat yläreunassa samat joka suunnassa, ja palkki laskee painallukset. Hetken voi avata osoitteella, esimerkiksi `?v=2&at=month`; hetket ovat `edit`, `daily`, `once`, `day1`, `level`, `add`, `order`, `drop`, `month`, `barred`, `long`, `schedule` ja `phone`. Tietokoneella Puhelin näyttää kaksi puhelinta: vasemmalla lista tehdään, oikealla se on käytössä.
 
+Työpöydän lista ja kaikki mallit ovat rinnakkain, kun sivulla itsellään on vähintään 780 pikseliä. Kapeammassa, esimerkiksi paneelissa keskustelun vieressä, ne ovat välilehtinä kuten puhelimessa.
+
 Nuolet liikkuvat, Enter valitsee ja Esc palaa. Sisältö on keksittyä eikä mikään tallennu. Näkymässä näppäimistö toimii vasta ensimmäisen painalluksen jälkeen.
 
 ```sh

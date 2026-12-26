@@ -40,7 +40,8 @@ async function open(v, at, width) {
   const page = await browser.newPage({ viewport: { width, height: width < 500 ? 844 : 800 }, hasTouch: width < 500 });
   page.setDefaultTimeout(6000);
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  // Newer Chrome says so when a frame asks for focus before the first press; nothing is lost.
+  page.on("console", (m) => { if (m.type() === "error" && !m.text().includes("focus-without-user-activation")) errors.push(m.text()); });
   await page.goto(`http://localhost:${server.address().port}/?v=${v}&at=${at}`);
   const f = page.frames()[1];
   await f.locator(".mo-panel, .mo-page").first().waitFor();
@@ -122,6 +123,31 @@ for (const width of [1280, 390]) {
     console.log(`${width} | v${d + 1} ${at}: ${pressed} pressed`);
     await page.close();
   }
+}
+// The model in hand after a new version takes the old one's place, and back.
+const shown = async (f, bench) => bench ? (await f.locator(".mo-about h3").innerText()).trim() : (await f.locator("[data-item][data-unfolded] .mo-name").innerText()).split("\n")[0];
+for (const width of [1280, 1000, 390]) for (const d of [0, 1]) {
+  const [page, f] = await open(d + 1, "month", width);
+  const bench = d === 1 && width === 1280, now = () => shown(f, bench);
+  if (!bench) await f.locator(row(O)).click();
+  await f.locator(id("news-swap")).click();
+  assert.equal(await now(), "Opus 5.6", `${d + 1} ${width}: the new version is shown`);
+  await f.locator(id("undo")).click();
+  assert.equal(await now(), "Opus 5.5", `${d + 1} ${width}: undo shows the old one`);
+  await f.locator(id("news-both")).click();
+  assert.equal(await now(), "Opus 5.5", `${d + 1} ${width}: with both kept, the one in hand stays`);
+  await page.close();
+}
+// In a panel beside the conversation no model name is squeezed and nothing is cut.
+for (const width of [700, 780, 800, 860, 900, 1000, 1075, 1100]) for (let d = 0; d < 3; d++) for (const at of ["edit", "month", "barred", "long", "phone"]) {
+  const [page, f] = await open(d + 1, at, width);
+  for (const t of [null, tab]) {
+    if (t && !(await f.locator(t).count())) continue;
+    if (t) await f.locator(t).click();
+    const bad = await f.evaluate(() => [...document.querySelectorAll(".mo-page *, .mo-panel *, .mo-phones")].filter((e) => e.offsetParent && !e.closest(".ah-visually-hidden") && getComputedStyle(e).display !== "inline" && (e.scrollWidth > e.clientWidth + 1 || (e.matches(".mo-name") && e.clientWidth < 130))).map((e) => `${e.className} ${e.clientWidth}<${e.scrollWidth}`));
+    assert.deepEqual(bad, [], `${d + 1} ${at} ${width}: fits`);
+  }
+  await page.close();
 }
 assert.deepEqual(errors, []);
 await browser.close();

@@ -147,7 +147,7 @@ function Stage({ direction, id, narrow }: { direction: number; id: MomentId; nar
   // Leaving the page opens the picker, where the change is seen at once.
   const leave = () => { setEditing(false); setBack(true); };
   const start: Face = back || page || moment.picker ? "short" : "edit";
-  const Editor = direction === 1 ? <Workshop w={w} narrow={narrow || id === "phone"} onDone={leave} /> : <ByWork w={w} onDone={leave} />;
+  const Editor = direction === 1 ? <Workshop w={w} onDone={leave} /> : <ByWork w={w} onDone={leave} />;
   if (id === "phone")
     return (
       <div className="mo-phones">
