@@ -1,9 +1,9 @@
 ---
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 type: bug
 reporter: jari
-status: open
+status: in-progress
 priority: high
 related: ['@server-browser-hard-to-find', '@explain-mode-unnoticed']
 lane: unlaned
@@ -38,3 +38,7 @@ icon-wish-looks-like-message-field belongs to the same first look: settle it wit
 ### 2026-12-25T10:40:58Z · @jari
 
 (via conductor) 25.12.2026, on round 1: it is between the plus (direction 1) and the message field (direction 2). The problem is which workspace the conversation goes to; riff on that.
+
+### 2026-12-26T05:19:03Z · @jari
+
+(via conductor) 26.12.2026, on round 2: split this into two separate threads, each with its own prototypes. In one there is a text field on the front page where one can write a message. In the other, separate thread is the plus button on the left. When both have been thought about separately, we see how they can be combined.
