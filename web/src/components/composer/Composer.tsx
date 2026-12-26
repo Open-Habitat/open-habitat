@@ -129,6 +129,8 @@ const other = (m: Mode): Mode => (m === "steer" ? "follow_up" : "steer");
 /** A browser action listed with Pi's commands; it runs at once. */
 export type BrowserAction = {
   name: string;
+  /** Other names the same command accepts, such as another language's word. */
+  aliases?: string[];
   description: string;
   run: (argumentsText: string) => void;
   availability?: Availability;
@@ -563,6 +565,7 @@ export function Composer({
   modelPicker,
   beforeField,
   fieldQuote,
+  sideAsking = false,
   shell,
   sources,
   onActivity,
@@ -582,6 +585,8 @@ export function Composer({
   beforeField?: ReactNode;
   /** The field box's first row: the agent message a reply answers. */
   fieldQuote?: ReactNode;
+  /** The field's next message is a side question; hide the steer/follow-up chip. */
+  sideAsking?: boolean;
   availability?: Availability;
   editorAvailability?: Availability;
   activity: "idle" | "working" | "settling";
@@ -1489,7 +1494,9 @@ export function Composer({
     const command = /^\/([^\s]+)(?:\s+([\s\S]*))?$/.exec(parts.text.trim());
     const action =
       !selected && command
-        ? sources?.browserActions?.find((a) => a.name === command[1])
+        ? sources?.browserActions?.find(
+            (a) => a.name === command[1] || a.aliases?.includes(command[1]),
+          )
         : undefined;
     if (action && command) {
       const args = command[2]?.trim() ?? "";
@@ -2134,7 +2141,7 @@ export function Composer({
 
   return (
     <section
-      className={`ah-composer${!shownDraft.trim() && availability.state === "enabled" ? " ah-composer-empty" : ""}${suppressAvailabilityReason ? " ah-composer-notice-explains-block" : ""}`}
+      className={`ah-composer${!shownDraft.trim() && availability.state === "enabled" ? " ah-composer-empty" : ""}${suppressAvailabilityReason ? " ah-composer-notice-explains-block" : ""}${sideAsking ? " ah-composer-side-asking" : ""}`}
       aria-label={t.writeMessage}
     >
       {queueCard}

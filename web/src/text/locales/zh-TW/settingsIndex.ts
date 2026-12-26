@@ -414,6 +414,10 @@ export default settingsIndexLocale("zh-TW", {
         label: "新外殼",
         desc: "窄位置列，以及彙整等待事項、工作區和共用封存的工作區頁面。",
       },
+      "side-answer": {
+        label: "旁路回答",
+        desc: "在工作進行時從旁邊問一個問題；回答顯示在訊息輸入框上方。",
+      },
     },
   },
   palvelin: {

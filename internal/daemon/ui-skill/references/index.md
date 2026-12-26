@@ -275,6 +275,7 @@ A label alone does not establish that a control is available to this person.
 - [text/settingsSearch.tsx](text--settingsSearch.tsx.md)
 - [text/shareFollow.ts](text--shareFollow.ts.md)
 - [text/shares.ts](text--shares.ts.md)
+- [text/sideAnswer.ts](text--sideAnswer.ts.md)
 - [text/signIn.ts](text--signIn.ts.md)
 - [text/siteAPIKeys.ts](text--siteAPIKeys.ts.md)
 - [text/siteKey.ts](text--siteKey.ts.md)

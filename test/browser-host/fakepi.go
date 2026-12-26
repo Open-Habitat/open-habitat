@@ -700,6 +700,68 @@ func message(role string, content any, extra map[string]any) map[string]any {
 }
 
 func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
+	// A side answer (ADR 0055) runs on a copy of the session with only the
+	// reading tools. Its synthetic reply is short, and its failure and slow
+	// shapes are chosen by the question.
+	if strings.Contains(prompt, "Answer this side question") {
+		emit(map[string]any{"type": "agent_start"})
+		emit(map[string]any{"type": "message_start", "message": map[string]any{"role": "user", "content": []map[string]any{{"type": "text", "text": prompt}}}})
+		s.append(message("user", []map[string]any{{"type": "text", "text": prompt}}, nil))
+		emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "user"}})
+		if strings.Contains(prompt, "synthetic side slow") {
+			if s.pause(run, 900*time.Millisecond) {
+				emit(map[string]any{"type": "agent_end"})
+				return
+			}
+		}
+		provider, model := s.provider, s.model
+		if provider == "" {
+			provider = "synthetic"
+		}
+		if model == "" {
+			model = "fake-pi"
+		}
+		if strings.Contains(prompt, "synthetic side failure") {
+			entry := message("assistant", []map[string]any{{"type": "text", "text": "synthetic side failure"}}, map[string]any{"provider": provider, "model": model, "stopReason": "error", "errorMessage": "synthetic side failure"})
+			s.append(entry)
+			emit(map[string]any{"type": "message_end", "message": entry["message"]})
+			emit(map[string]any{"type": "agent_end"})
+			return
+		}
+		answer := "Sivuvastaus: 58 vastaajaa 412:sta."
+		entry := message("assistant", []map[string]any{{"type": "text", "text": answer}}, map[string]any{"provider": provider, "model": model, "stopReason": "stop"})
+		s.append(entry)
+		emit(map[string]any{"type": "message_end", "message": entry["message"]})
+		emit(map[string]any{"type": "turn_end", "message": entry["message"], "toolResults": []any{}})
+		emit(map[string]any{"type": "agent_end"})
+		return
+	}
+	if strings.Contains(prompt, "synthetic permission later") {
+		emit(map[string]any{"type": "agent_start"})
+		emit(map[string]any{"type": "message_start", "message": map[string]any{"role": "user", "content": []map[string]any{{"type": "text", "text": prompt}}}})
+		s.append(message("user", []map[string]any{{"type": "text", "text": prompt}}, nil))
+		emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "user"}})
+		if s.pause(run, 1500*time.Millisecond) {
+			emit(map[string]any{"type": "agent_end"})
+			return
+		}
+		s.permissionTurn(prompt, run, emit)
+		return
+	}
+	if strings.Contains(prompt, "synthetic long working") {
+		emit(map[string]any{"type": "agent_start"})
+		emit(map[string]any{"type": "message_start", "message": map[string]any{"role": "user", "content": []map[string]any{{"type": "text", "text": prompt}}}})
+		s.append(message("user", []map[string]any{{"type": "text", "text": prompt}}, nil))
+		emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "user"}})
+		for i := 0; i < 300; i++ {
+			if s.pause(run, 100*time.Millisecond) {
+				emit(map[string]any{"type": "agent_end"})
+				return
+			}
+		}
+		emit(map[string]any{"type": "agent_end"})
+		return
+	}
 	// This child is only used by the synthetic browser host. Keep distinct
 	// native phases observable without making every UI journey wait for a model.
 	step := 200 * time.Millisecond

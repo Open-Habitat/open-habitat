@@ -1113,3 +1113,48 @@ for (const width of [1440, 390]) {
     await bob.context().close();
   });
 }
+
+test("@side-answer-participant a participant gets no side answer controls", async ({
+  page: alice,
+  browser,
+}) => {
+  test.setTimeout(120000);
+  await aliceConversation(alice);
+  const setSideAnswer = async (page: Page) => {
+    const session = await (await page.request.get("/auth/session")).json();
+    const response = await page.request.put("/api/v1/account/preferences", {
+      headers: {
+        Origin: hostOrigin,
+        "X-Agent-Host-CSRF": session.csrf as string,
+      },
+      data: { experimental: { "side-answer": true } },
+    });
+    expect(response.ok()).toBe(true);
+  };
+  await setSideAnswer(alice);
+  await alice.reload();
+  const bob = await bobPage(browser);
+  try {
+    await setSideAnswer(bob);
+    await bob.reload();
+    await inviteAndJoin(alice, bob);
+    await expect(bob.getByTestId("shared-conversation")).toBeVisible();
+    await expect(bob.getByTestId("side-ask")).toHaveCount(0);
+    const id = new URL(alice.url()).searchParams.get("conversation");
+    expect(id).toBeTruthy();
+    const session = await (await bob.request.get("/auth/session")).json();
+    const refused = await bob.request.post(
+      `/api/v1/conversations/${String(id).slice(3)}/side-answer`,
+      {
+        headers: {
+          Origin: hostOrigin,
+          "X-Agent-Host-CSRF": session.csrf as string,
+        },
+        data: { question: "Should not be seen" },
+      },
+    );
+    expect(refused.ok()).toBe(false);
+  } finally {
+    await bob.context().close();
+  }
+});

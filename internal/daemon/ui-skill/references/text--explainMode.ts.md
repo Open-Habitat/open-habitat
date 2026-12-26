@@ -782,6 +782,47 @@ const fi = {
       lead: "Pysäyttää luetellut taustaprosessit ja agentin sekä arkistoi keskustelun vasta, kun ne ovat pysähtyneet.",
       know: "Pysäytettyjä prosesseja ei voi palauttaa; keskustelun palauttaminen ei käynnistä niitä uudelleen.",
     },
+    SK01: {
+      name: "Kysy sivussa",
+      lead: "Aloittaa yhden sivukysymyksen kesken agentin työn.",
+      know: "Vastaus tulee kentän ylle eikä keskeytä työtä. Käyttää keskustelun mallia ja tasoa sekä omaa kiintiötäsi alkuperäisen työn rinnalla.",
+      try: "Kysy sivussa",
+    },
+    SK02: {
+      name: "Sivuvastaus",
+      lead: "Näyttää kysymyksen ja vastauksen viestikentän yllä.",
+      know: "Lukee tiedostoja eikä muuta niitä. Alkuperäinen agentti ei näe kysymystä eikä vastausta.",
+    },
+    SK03: {
+      name: "Sulje sivuvastaus",
+      lead: "Piilottaa vastauksen; voit avata sen uudelleen ennen seuraavaa viestiä.",
+      know: "Seuraava viesti poistaa vastauksen.",
+    },
+    SK04: {
+      name: "Vie viestikenttään",
+      lead: "Kirjoittaa vastauksen ensimmäisen rivin viestikenttään.",
+      know: "Vastausta ei lähetetä ennen kuin painat Lähetä.",
+    },
+    SK05: {
+      name: "Yritä uudelleen",
+      lead: "Kysyy saman kysymyksen uudelleen.",
+      know: "Kysymys säilyy, vaikka vastaus epäonnistui.",
+    },
+    SK06: {
+      name: "Avaa uudelleen",
+      lead: "Näyttää suljetun sivuvastauksen uudelleen.",
+      know: "Vastaus on käytettävissä seuraavaan viestiin asti.",
+    },
+    SK07: {
+      name: "Peru",
+      lead: "Palauttaa kentän tavalliseksi viestiksi agentille.",
+    },
+    L18: {
+      name: "/sivu",
+      lead: "Aloittaa sivukysymyksen; kysymyksen voi kirjoittaa heti komennon perään tai kenttään.",
+      know: "Toimii, kun agentti työskentelee. Käyttää keskustelun mallia ja tasoa sekä omaa kiintiötäsi alkuperäisen työn rinnalla.",
+      try: "Aloita sivukysymys",
+    },
     S01: {
       name: "Palvelimen nimi",
       lead: "Tämän Habitatin nimi; napsautus vie etusivulle.",
@@ -4210,6 +4251,47 @@ export const explainModeText = catalog(
         name: "Archive and stop",
         lead: "Stops the listed background processes and the agent, and archives the conversation only after they have stopped.",
         know: "Stopped processes cannot be brought back; restoring the conversation does not start them again.",
+      },
+      SK01: {
+        name: "Ask aside",
+        lead: "Starts one side question while the agent works.",
+        know: "The answer appears above the field without interrupting the work. It uses the conversation's model and level and your own allowance beside the original work.",
+        try: "Ask aside",
+      },
+      SK02: {
+        name: "Side answer",
+        lead: "Shows the question and answer above the message field.",
+        know: "Reads files and changes nothing. The original agent does not see the question or the answer.",
+      },
+      SK03: {
+        name: "Close side answer",
+        lead: "Hides the answer; you can open it again before the next message.",
+        know: "The next message removes the answer.",
+      },
+      SK04: {
+        name: "Carry to the message field",
+        lead: "Writes the first line of the answer into the message field.",
+        know: "Nothing is sent until you press Send.",
+      },
+      SK05: {
+        name: "Try again",
+        lead: "Asks the same question again.",
+        know: "Your question stays even when the answer failed.",
+      },
+      SK06: {
+        name: "Open again",
+        lead: "Shows the closed side answer again.",
+        know: "The answer stays available until the next message.",
+      },
+      SK07: {
+        name: "Cancel",
+        lead: "Returns the field to an ordinary message for the agent.",
+      },
+      L18: {
+        name: "/aside",
+        lead: "Starts a side question; write the question after the command or in the field.",
+        know: "Works while the agent is working. It uses the conversation's model and level and your own allowance beside the original work.",
+        try: "Start a side question",
       },
       S01: {
         name: "Server name",

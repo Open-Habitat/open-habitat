@@ -442,6 +442,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "New shell",
         desc: "Places in a narrow edge and a Workspaces page with what waits, the workspaces and one shared archive.",
       },
+      "side-answer": {
+        label: "Side answer",
+        desc: "Ask one question beside running work; the answer appears above the message field.",
+      },
     },
   },
   palvelin: {

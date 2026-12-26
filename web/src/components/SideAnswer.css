@@ -1,0 +1,89 @@
+/* A side answer (ADR 0055): one question and one answer above the message
+   field, laid out as the chosen round (2026-12-21-sivukysymys-1). */
+.ah-side-quiet {
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.ah-side-link {
+  font: inherit;
+  color: var(--ah-accent-ink);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ah-side-ask {
+  display: flex;
+  justify-content: flex-end;
+}
+.ah-side-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s2);
+  padding: var(--ah-s2) var(--ah-s3) var(--ah-s2) var(--ah-s5);
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink);
+  background: var(--ah-accent-soft);
+  border-radius: var(--ah-r-xl) var(--ah-r-xl) 0 0;
+}
+.ah-side-hint > span {
+  flex: 1;
+  min-width: 0;
+}
+.ah-side-hint > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.ah-composer-side-asking .ah-crow-chip {
+  display: none;
+}
+.ah-side-closed {
+  display: flex;
+  gap: var(--ah-s2);
+  font-size: var(--ah-size-meta);
+  color: var(--ah-muted);
+}
+.ah-side-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.ah-side-card > header,
+.ah-side-card > footer {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s3);
+  padding: var(--ah-s2) var(--ah-s3) var(--ah-s2) var(--ah-s4);
+}
+.ah-side-card > header {
+  border-bottom: 1px solid var(--ah-line);
+}
+.ah-side-card > header .ah-side-quiet,
+.ah-side-card > footer .ah-side-quiet {
+  flex: 1;
+  min-width: 0;
+}
+.ah-side-card-body {
+  padding: var(--ah-s3) var(--ah-s4);
+  max-height: min(260px, 30dvh);
+  overflow-y: auto;
+}
+.ah-side-q {
+  margin: 0 0 var(--ah-s2);
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+.ah-side-working {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s2);
+  margin: 0;
+  color: var(--ah-ink-2);
+}
+.ah-side-sees {
+  margin: var(--ah-s2) 0 0;
+}

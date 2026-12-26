@@ -27,6 +27,7 @@ const features = [
   "worktree-cleanup-rule",
   "explain-in-ordinary-use",
   "new-shell",
+  "side-answer",
 ];
 const retired = [
   "iprally-connect",

@@ -923,6 +923,12 @@ export const settingsSections = [
         kw: ["paikat", "reuna", "työtilat", "arkisto", "places", "workspaces"],
         desc: "Paikat reunassa ja Työtilat-sivu, jolla odottavat, työtilat ja yhteinen arkisto.",
       },
+      {
+        id: "side-answer",
+        label: "Sivuvastaus",
+        kw: ["sivu", "sivukysymys", "kysy sivussa", "side answer", "aside"],
+        desc: "Kysy yksi kysymys sivussa kesken työn; vastaus tulee viestikentän ylle.",
+      },
     ],
   },
   {

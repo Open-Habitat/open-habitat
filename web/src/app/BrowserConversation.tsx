@@ -96,6 +96,13 @@ import {
 } from "../components/ReplyQuote";
 import { automaticWakeExpected, RestCard } from "../components/RestartNotice";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
+import {
+  SideAnswerAsk,
+  SideAnswerCard,
+  SideAnswerClosed,
+  SideAnswerHint,
+  type SideAnswerState,
+} from "../components/SideAnswer";
 import { SpinoffContext } from "../components/Spinoffs";
 import { goalRequest } from "../components/StartHere";
 import { WarningBanner } from "../components/WarningBanner";
@@ -109,6 +116,7 @@ import { newConversationText } from "../text/newConversation";
 import { openQuestionsText } from "../text/openQuestions";
 import { permissionQuestionText } from "../text/permissionQuestion";
 import { scheduledWakeText } from "../text/scheduledWake";
+import { sideAnswerText } from "../text/sideAnswer";
 import { workspaceModelText } from "../text/workspaceModel";
 import {
   AISignedInNotice,
@@ -298,6 +306,7 @@ import {
 import { useSentMessages, shownQueue as withSentQueue } from "./sentMessages";
 import { latestSettings } from "./sessionSettings";
 import { settingsHref } from "./settingsRoute";
+import { requestSideAnswer, SideAnswerFailed } from "./sideAnswer";
 import type { Agent, Snapshot, Workspace } from "./snapshot";
 import { TurnChangesRoot } from "./TurnChangesSource";
 import { useTurnIdentity } from "./turnIdentity";
@@ -1064,6 +1073,104 @@ function BrowserConversationContent({
   }, [finishedInBackground]);
   const controlled =
     opened && !!current && current.workspace_id === workspace.workspace_id;
+  // One side question beside the running work (ADR 0055, experimental). The
+  // card lives in this view only and is gone when closed or on the next send.
+  const sideAnswerOn = useExperimentalFeature("side-answer");
+  const sideTxt = useText(sideAnswerText);
+  const [sideAsking, setSideAsking] = useState(false);
+  const [side, setSide] = useState<SideAnswerState>();
+  const [sideClosed, setSideClosed] = useState<SideAnswerState>();
+  const sideAbort = useRef<AbortController | undefined>(undefined);
+  const sideModeAvailable =
+    sideAnswerOn &&
+    opened &&
+    controlled &&
+    !!id &&
+    !!csrf &&
+    !statusStale &&
+    !serverUnavailable;
+  const sideTurnRunning =
+    turnUnderway(current?.state, current?.run_active) ||
+    !!current?.pending_question;
+  const sideAskAvailable =
+    sideModeAvailable && sideTurnRunning && archive?.archive === "active";
+  const clearSideAnswer = useCallback(() => {
+    sideAbort.current?.abort();
+    sideAbort.current = undefined;
+    setSide(undefined);
+    setSideClosed(undefined);
+    setSideAsking(false);
+  }, []);
+  const askSideQuestion = useCallback(
+    (raw: string) => {
+      const question = raw.trim();
+      if (!question || !id || !csrf || !sideModeAvailable) return;
+      sideAbort.current?.abort();
+      const controller = new AbortController();
+      sideAbort.current = controller;
+      setSideAsking(false);
+      setSideClosed(undefined);
+      setSide({ question, status: "waiting" });
+      void requestSideAnswer(id, question, csrf, controller.signal).then(
+        (answer) => {
+          if (controller.signal.aborted || sideAbort.current !== controller)
+            return;
+          sideAbort.current = undefined;
+          setSide({ question, status: "done", answer });
+        },
+        (error: unknown) => {
+          if (controller.signal.aborted || sideAbort.current !== controller)
+            return;
+          sideAbort.current = undefined;
+          if (error instanceof SideAnswerFailed && error.reason === "login")
+            onLogin();
+          setSide({ question, status: "failed" });
+        },
+      );
+    },
+    [sideModeAvailable, id, csrf, onLogin],
+  );
+  const startSideAsking = useCallback(() => {
+    if (!sideModeAvailable) return;
+    setSideAsking(true);
+    requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLTextAreaElement>(
+          ".ah-conversation-frame .ah-composer textarea",
+        )
+        ?.focus();
+    });
+  }, [sideModeAvailable]);
+  const closeSideAnswer = () => {
+    if (side?.status === "waiting") {
+      sideAbort.current?.abort();
+      sideAbort.current = undefined;
+      setSide(undefined);
+      setSideClosed(undefined);
+    } else if (side) {
+      setSideClosed(side);
+      setSide(undefined);
+    }
+  };
+  const toSideDraft = (answer: string) => {
+    const line =
+      answer
+        .split("\n")
+        .map((row) => row.replace(/\*\*/g, "").trim())
+        .find(Boolean) ?? "";
+    changeDraft(sideTxt.toDraftLine(line));
+  };
+  useEffect(() => {
+    const abort = () => {
+      sideAbort.current?.abort();
+      sideAbort.current = undefined;
+    };
+    window.addEventListener("pagehide", abort);
+    return () => {
+      window.removeEventListener("pagehide", abort);
+      abort();
+    };
+  }, []);
   const dismissDetailsForTerminal = useCallback(() => {
     // The phone dock replaces the conversation; Details would cover its Back button.
     if (window.matchMedia("(max-width: 760px)").matches) setDetails(false);
@@ -1490,6 +1597,7 @@ function BrowserConversationContent({
     givenReplaces?: string[],
     givenReplacesOnly?: boolean,
   ) => {
+    clearSideAnswer();
     held.setNotice("");
     return prepareReturnedSend(
       text,
@@ -1523,6 +1631,7 @@ function BrowserConversationContent({
     givenReplaces,
     givenReplacesOnly,
   ) => {
+    clearSideAnswer();
     held.setNotice("");
     const value = text ?? draftNow();
     const keep = keepDraft ?? false;
@@ -1540,6 +1649,7 @@ function BrowserConversationContent({
     }).then(() => undefined);
   };
   const sendHeld: typeof held.submit = (text, ...rest) => {
+    clearSideAnswer();
     releaseUnknown(text);
     // A notice about an earlier send's outcome is over once a new one goes,
     // as a direct send's progress replaces it.
@@ -3401,6 +3511,25 @@ function BrowserConversationContent({
     onLogin,
     onSettled: () => setContextRead((n) => n + 1),
   });
+  const sideCommandAction = {
+    name: sideTxt.command,
+    aliases: [sideTxt.commandAlt],
+    description: sideTxt.commandDescription,
+    acceptsArguments: true,
+    availability: !sideModeAvailable
+      ? { state: "disabled" as const, reason: sideTxt.unavailable }
+      : !sideAskAvailable
+        ? { state: "disabled" as const, reason: sideTxt.unavailable }
+        : side?.status === "waiting"
+          ? { state: "disabled" as const, reason: sideTxt.busy }
+          : undefined,
+    run: (args: string) => {
+      const question = args.trim();
+      if (question) {
+        if (side?.status !== "waiting") askSideQuestion(question);
+      } else startSideAsking();
+    },
+  };
   const composerSources = {
     ...composerReads,
     browserActions:
@@ -3410,6 +3539,7 @@ function BrowserConversationContent({
               navigate(`/workspaces/${workspace.workspace_id}`),
             ),
             reload.action,
+            ...(sideAnswerOn ? [sideCommandAction] : []),
           ]
         : [],
   };
@@ -4088,6 +4218,12 @@ function BrowserConversationContent({
                   : problem || txt.loading,
             },
         onSendNow: (text = draftNow()) => {
+          if (sideAsking && sideModeAvailable) {
+            if (!text.trim()) return;
+            if (text === draftNow()) changeDraft("");
+            askSideQuestion(text);
+            return;
+          }
           if (replyNow?.question && (!canSend || keeps || offline)) return;
           if (holdForSignIn(text)) return;
           setSignedInNotice(undefined);
@@ -4133,6 +4269,12 @@ function BrowserConversationContent({
           }
         },
         onSteer: (text = draftNow()) => {
+          if (sideAsking && sideModeAvailable) {
+            if (!text.trim()) return;
+            if (text === draftNow()) changeDraft("");
+            askSideQuestion(text);
+            return;
+          }
           if (replyNow?.question && (!canSend || keeps || offline)) return;
           const direct = () => {
             if (keeps) return keep(text, "steer");
@@ -4147,6 +4289,12 @@ function BrowserConversationContent({
           }
         },
         onFollowUp: (text = draftNow()) => {
+          if (sideAsking && sideModeAvailable) {
+            if (!text.trim()) return;
+            if (text === draftNow()) changeDraft("");
+            askSideQuestion(text);
+            return;
+          }
           if (replyNow?.question && (!canSend || keeps || offline)) return;
           const direct = () => {
             if (keeps) return keep(text, "follow_up");
@@ -4322,6 +4470,35 @@ function BrowserConversationContent({
       current.queue?.follow_up.length ||
       permission.open
     );
+  const sideNode =
+    sideAnswerOn && controlled ? (
+      side ? (
+        <SideAnswerCard
+          state={side}
+          onClose={closeSideAnswer}
+          onRetry={() => askSideQuestion(side.question)}
+          onToDraft={toSideDraft}
+        />
+      ) : sideClosed ? (
+        <SideAnswerClosed
+          onReopen={() => {
+            setSide(sideClosed);
+            setSideClosed(undefined);
+          }}
+        />
+      ) : null
+    ) : null;
+  const sideAsk =
+    sideAnswerOn && controlled && sideAskAvailable && !side && !sideAsking ? (
+      <SideAnswerAsk onAsk={startSideAsking} label={sideTxt.ask} />
+    ) : null;
+  const sideBefore =
+    sideAnswerOn && controlled ? (
+      <>
+        {sideNode}
+        {sideAsk}
+      </>
+    ) : null;
 
   return (
     <section
@@ -5620,6 +5797,7 @@ function BrowserConversationContent({
                         }
                       />
                     </div>
+                    {sideNode}
                   </>
                 ) : null}
                 {/* Kept mounted under the question, so a draft or an upload
@@ -5631,6 +5809,7 @@ function BrowserConversationContent({
                   <DraftComposer
                     readPrompt={loadedPrompts(entries)}
                     {...composer}
+                    sideAsking={sideAsking && sideModeAvailable}
                     source={draftSource}
                     sendWhenReady={
                       !creating && !replyNow?.question && sendWhenReady
@@ -5646,23 +5825,27 @@ function BrowserConversationContent({
                         : undefined
                     }
                     fieldQuote={
-                      linkMark ??
-                      (view === "opened" && controlled && replyNow ? (
-                        <ComposerQuote
-                          excerpt={replyNow.excerpt}
-                          offer={replyNow.offer}
-                          time={replyNow.time}
-                          heading={
-                            replyNow.question
-                              ? questionText.replying
-                              : undefined
-                          }
-                          onJump={() =>
-                            jumpToReply(replyNow.agent, replyNow.key)
-                          }
-                          onRemove={() => setReplyTarget(undefined)}
-                        />
-                      ) : undefined)
+                      sideAsking && sideModeAvailable ? (
+                        <SideAnswerHint onCancel={() => setSideAsking(false)} />
+                      ) : (
+                        (linkMark ??
+                        (view === "opened" && controlled && replyNow ? (
+                          <ComposerQuote
+                            excerpt={replyNow.excerpt}
+                            offer={replyNow.offer}
+                            time={replyNow.time}
+                            heading={
+                              replyNow.question
+                                ? questionText.replying
+                                : undefined
+                            }
+                            onJump={() =>
+                              jumpToReply(replyNow.agent, replyNow.key)
+                            }
+                            onRemove={() => setReplyTarget(undefined)}
+                          />
+                        ) : undefined))
+                      )
                     }
                     beforeField={
                       <>
@@ -5752,6 +5935,7 @@ function BrowserConversationContent({
                               />
                             ) : null}
                             {permission.open ? null : questionsNotice}
+                            {permission.open ? null : sideBefore}
                           </>
                         ) : (
                           linkNotices

@@ -64,6 +64,8 @@ export const mutationClasses = {
   // schedule: the Ajastukset page reads the daemon's list again after it.
   "schedule.action": "confirmed",
   "conversation.recap": "confirmed",
+  // One side answer beside the running work spends model allowance; nothing is written.
+  "conversation.side_answer": "confirmed",
   "conversation.presence": "confirmed",
   // Other people in a conversation (ADR 0038): the owner's record changes
   // and releases, and a participant's writes through their share. Each view

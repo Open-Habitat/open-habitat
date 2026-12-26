@@ -133,6 +133,9 @@ const names = new Set([
   "/compact",
   "/new",
   "/reload",
+  "/aside",
+  "aside",
+  "sivu",
 ]);
 const hasHan = /\p{Script=Han}/u;
 // Deliberately conservative: homographs like 著 and 乾 can be valid in
