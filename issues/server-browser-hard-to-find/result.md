@@ -33,8 +33,9 @@ tieto pitää tarkistaa. Versio 2 tarvitsee työtilojen kuvakkeet pysyviksi.
 3. Jos 2: työtilojen kuvakkeet kaikille? Montako työtilaa ihmisillä on?
 4. Halutaanko merkki uusista tuotoksista?
 
-Kierrokselta 2 ovat yhä auki nimen *Palvelimen selain* ja ikkunan kuvan käyttö
-kaikkialla sekä se, saako agentti tuoda selaimen näkyviin pyynnöstä.
+Kierrokselta 2 on yhä auki, vaihtuvatko nimi *Palvelimen selain* ja ikkunan
+kuva kaikkialle. Se, että agentti saa tuoda selaimen näkyviin pyynnöstä, on
+päätetty 26.12.2026 (`item.md`) ja etenee tästä kierroksesta riippumatta.
 
 Suunnasta riippumattomat virheet kierrokselta 1 on kirjattu erikseen:
 @phone-browser-behind-drawer, @rail-browser-missing-collapsed ja
