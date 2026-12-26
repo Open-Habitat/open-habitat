@@ -3,7 +3,7 @@ created: 2026-12-25
 updated: 2026-12-26
 type: improvement
 reporter: jari
-status: in-progress
+status: open
 priority: normal
 related: ['@schedule-model-saves-on-pick']
 lane: unlaned
