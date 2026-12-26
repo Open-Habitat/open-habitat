@@ -392,69 +392,6 @@ export function ViewHost({
     query.addEventListener("change", change);
     return () => query.removeEventListener("change", change);
   }, []);
-  const phoneBrowserOpen = browserShown && phone;
-  const browserHistory = useRef<{ id: string } | undefined>(undefined);
-  const browserHistorySeq = useRef(0);
-  const browserHistoryClosing = useRef<string | undefined>(undefined);
-  const browserHistoryWanted = useRef(false);
-  const pushBrowserHistory = useCallback(() => {
-    const id = `browser-${++browserHistorySeq.current}`;
-    browserHistory.current = { id };
-    window.history.pushState(
-      { ...window.history.state, ahBrowserPanel: id },
-      "",
-    );
-  }, []);
-  useEffect(() => {
-    if (phoneBrowserOpen) {
-      if (browserHistory.current) return;
-      if (browserHistoryClosing.current) {
-        browserHistoryWanted.current = true;
-        return;
-      }
-      pushBrowserHistory();
-      return;
-    }
-    browserHistoryWanted.current = false;
-    const entry = browserHistory.current;
-    if (!entry) return;
-    browserHistory.current = undefined;
-    if (window.history.state?.ahBrowserPanel === entry.id) {
-      browserHistoryClosing.current = entry.id;
-      window.history.back();
-    }
-  }, [phoneBrowserOpen, pushBrowserHistory]);
-  useEffect(() => {
-    const pop = (event: PopStateEvent) => {
-      const closing = browserHistoryClosing.current;
-      if (closing) {
-        browserHistoryClosing.current = undefined;
-        if (event.state?.ahBrowserPanel !== closing) {
-          if (browserHistoryWanted.current && readServerBrowser().sheet)
-            pushBrowserHistory();
-          browserHistoryWanted.current = false;
-          return;
-        }
-      }
-      const entry = browserHistory.current;
-      if (!entry || event.state?.ahBrowserPanel === entry.id) return;
-      browserHistory.current = undefined;
-      if (!readServerBrowser().sheet) return;
-      void leaveBrowserView().then((ok) => {
-        if (ok || !readServerBrowser().sheet) return;
-        // Give-back failed: keep the panel open and Back can try again.
-        if (window.history.state?.ahBrowserPanel === undefined) {
-          browserHistory.current = entry;
-          window.history.pushState(
-            { ...window.history.state, ahBrowserPanel: entry.id },
-            "",
-          );
-        }
-      });
-    };
-    window.addEventListener("popstate", pop);
-    return () => window.removeEventListener("popstate", pop);
-  }, [pushBrowserHistory]);
   // A live browser must remain reachable, including its give-back controls.
   const panelHidden = concealed || (contextInFront && !browserShown);
   const mintSeq = useRef(0);
@@ -1181,6 +1118,97 @@ export function ViewHost({
       revealConversation,
     ],
   );
+
+  // A phone's panel covers the page, so one same-URL history entry lets
+  // Back close it (and give the browser back when it fails) before leaving
+  // the conversation. Programmatic closes drop that entry again.
+  const phoneSlotOpen =
+    phone &&
+    !panelHidden &&
+    (!!opened || !!guideShown || editorActive || questionsActive);
+  const phonePanelOpen = phone && (browserShown || phoneSlotOpen);
+  const phonePanel = useRef({ browser: false, slot: false });
+  phonePanel.current = {
+    browser: browserShown && phone,
+    slot: phoneSlotOpen,
+  };
+  const panelHistory = useRef<
+    { id: string; kind: "browser" | "slot" } | undefined
+  >(undefined);
+  const panelHistorySeq = useRef(0);
+  const panelHistoryClosing = useRef<string | undefined>(undefined);
+  const panelHistoryWanted = useRef(false);
+  const pushPanelHistory = useCallback((kind: "browser" | "slot") => {
+    const id = `${kind}-${++panelHistorySeq.current}`;
+    panelHistory.current = { id, kind };
+    window.history.pushState({ ...window.history.state, ahPhonePanel: id }, "");
+  }, []);
+  useEffect(() => {
+    if (phonePanelOpen) {
+      if (panelHistory.current) return;
+      if (panelHistoryClosing.current) {
+        panelHistoryWanted.current = true;
+        return;
+      }
+      pushPanelHistory(phonePanel.current.browser ? "browser" : "slot");
+      return;
+    }
+    panelHistoryWanted.current = false;
+    const entry = panelHistory.current;
+    if (!entry) return;
+    panelHistory.current = undefined;
+    if (window.history.state?.ahPhonePanel === entry.id) {
+      panelHistoryClosing.current = entry.id;
+      window.history.back();
+    }
+  }, [phonePanelOpen, pushPanelHistory]);
+  useEffect(() => {
+    const pop = (event: PopStateEvent) => {
+      const closing = panelHistoryClosing.current;
+      if (closing) {
+        panelHistoryClosing.current = undefined;
+        if (event.state?.ahPhonePanel !== closing) {
+          if (panelHistoryWanted.current) {
+            if (phonePanel.current.browser && readServerBrowser().sheet)
+              pushPanelHistory("browser");
+            else if (phonePanel.current.slot) pushPanelHistory("slot");
+          }
+          panelHistoryWanted.current = false;
+          return;
+        }
+      }
+      const entry = panelHistory.current;
+      if (!entry || event.state?.ahPhonePanel === entry.id) return;
+      panelHistory.current = undefined;
+      if (entry.kind === "browser") {
+        if (!readServerBrowser().sheet) return;
+        void leaveBrowserView().then((ok) => {
+          if (ok || !readServerBrowser().sheet) return;
+          // Give-back failed: keep the panel open and Back can try again.
+          if (window.history.state?.ahPhonePanel === undefined) {
+            panelHistory.current = entry;
+            window.history.pushState(
+              { ...window.history.state, ahPhonePanel: entry.id },
+              "",
+            );
+          }
+        });
+      } else if (phonePanel.current.slot) {
+        // Back closes the covering panel now; the conversation keeps the
+        // item it showed, as panel memory always did for the conversation.
+        const before = residentRef.current;
+        const selection =
+          before?.kind === "view" || before?.kind === "file"
+            ? selectionOf(before)
+            : undefined;
+        const key = binding.current.key;
+        close();
+        if (selection) patchPanel(key, { selection });
+      }
+    };
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, [pushPanelHistory, close]);
 
   const back =
     previous?.kind === "guide" && previous.owner !== guideFor
