@@ -331,7 +331,8 @@ export async function scheduleAction(
       // The write reply confirms the model before a separate list read can
       // arrive. Don't replace the list's attention/run facts with this reply.
       if (state.kind === "ready") {
-        const next = reply.schedule[selection.key];
+        const saved = reply.schedule;
+        const next = saved[selection.key];
         set({
           ...state,
           list: {
@@ -339,8 +340,16 @@ export async function scheduleAction(
             schedules: state.list.schedules.map((s) =>
               s.id === id
                 ? selection.key === "model"
-                  ? { ...s, model: next }
-                  : { ...s, fallback_model: next }
+                  ? {
+                      ...s,
+                      model: next,
+                      thinking: saved.thinking,
+                    }
+                  : {
+                      ...s,
+                      fallback_model: next,
+                      fallback_thinking: saved.fallback_thinking,
+                    }
                 : s,
             ),
           },

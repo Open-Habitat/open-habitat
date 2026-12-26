@@ -242,3 +242,87 @@ it("sends the schedule thinking level and the opt-in header, and keeps the heade
   ).toEqual({ kind: "ok" });
   await vi.waitFor(() => expect(fetch.mock.calls.length).toBeGreaterThan(1));
 });
+
+it("copies the write reply's own thinking level before the next list read arrives", async () => {
+  const before = {
+    ...schedule(false),
+    model: "openai-codex/gpt-6-sol",
+    thinking: "high",
+  };
+  let releaseRead: ((value: Response) => void) | undefined;
+  let reads = 0;
+  const fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === "POST")
+      return json({
+        schema_version: 1,
+        kind: "schedule_changed",
+        action: "updated",
+        schedule: { ...before, thinking: "low" },
+      });
+    reads++;
+    if (reads === 1) return list([before]);
+    return new Promise<Response>((resolve) => {
+      releaseRead = resolve;
+    });
+  });
+  vi.stubGlobal("fetch", fetch);
+  await refreshSchedules();
+  const { result } = view();
+  expect(
+    await scheduleAction("csrf", id, {
+      setModel: "openai-codex/gpt-6-sol",
+      thinking: "low",
+    }),
+  ).toEqual({ kind: "ok" });
+  expect(result.current).toMatchObject({
+    kind: "ready",
+    list: { schedules: [{ model: "openai-codex/gpt-6-sol", thinking: "low" }] },
+  });
+  releaseRead?.(list([{ ...before, thinking: "low" }]));
+});
+
+it("copies the write reply's fallback level before the next list read arrives", async () => {
+  const before = {
+    ...schedule(false),
+    model: "openai-codex/gpt-6-sol",
+    fallback_model: "openai-codex/gpt-6-luna",
+    fallback_thinking: "high",
+  };
+  let releaseRead: ((value: Response) => void) | undefined;
+  let reads = 0;
+  const fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === "POST")
+      return json({
+        schema_version: 1,
+        kind: "schedule_changed",
+        action: "updated",
+        schedule: { ...before, fallback_thinking: "low" },
+      });
+    reads++;
+    if (reads === 1) return list([before]);
+    return new Promise<Response>((resolve) => {
+      releaseRead = resolve;
+    });
+  });
+  vi.stubGlobal("fetch", fetch);
+  await refreshSchedules();
+  const { result } = view();
+  expect(
+    await scheduleAction("csrf", id, {
+      setFallbackModel: "openai-codex/gpt-6-luna",
+      fallbackThinking: "low",
+    }),
+  ).toEqual({ kind: "ok" });
+  expect(result.current).toMatchObject({
+    kind: "ready",
+    list: {
+      schedules: [
+        {
+          fallback_model: "openai-codex/gpt-6-luna",
+          fallback_thinking: "low",
+        },
+      ],
+    },
+  });
+  releaseRead?.(list([{ ...before, fallback_thinking: "low" }]));
+});
