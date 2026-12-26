@@ -36,25 +36,112 @@ of the landed server contract (`/api/v1/account/workspace-quick-choices`).
 - The new shell's phone corner reserves space for the plus so it does not
   overlap the conversation header.
 
+### The page brought to the chosen look (round 5, direction 2)
+
+The place now follows the chosen prototype's *Omassa listassa* page, measured
+in the same browser against the prototype:
+
+- It stands freely above the field with no card: no border, no surface, no
+  inner padding; the same 4 px rhythm and 8 px alignment as the field.
+- The workspace's tile is 40 px and its name 26 px (22 px on a phone) in the
+  workspace font.
+- The five buttons and `Muut` are surface white, 34 px (44 px on a phone),
+  with the 18 px tile, an 8 px gap and the name in the workspace font; `Muut`
+  is ordinary weight, and the selected button keeps the accent-soft state.
+- One reason line says why the workspace is suggested. Under the buttons the
+  chosen page's line appears: `Napit käytön mukaan` before the person has a
+  list, and the default line once there is one; the duplicate default reason
+  is gone. `Muokkaa` is a text link.
+- Opening a new conversation from a conversation shows `Palaa: <title>` at
+  the top of the stream and returns there. The field placeholder names the
+  workspace (`Kirjoita agentille, <name>`).
+- The unwritten empty conversation no longer creates a row in *Sinun vuorosi*
+  or raises the number on the phone menu, the workspace or the rail; those
+  appear only after the first message is sent.
+- While the place is shown, the start page (*Aloita tästä*) and the
+  explanation offer give way, as the prototype notes say; they remain when
+  there is only one workspace and no place.
+- The list editor and `Muut` open from the buttons' own place (above them when
+  there is room, clamped to the window) and as a bottom sheet on a phone, like
+  the product's other sheets. The editor's rows use last-used wording and its
+  footer buttons match the prototype's white buttons.
+
+### Last measured state of the page parts
+
+Prototype: `rounds/2026-12-26-ensisilmays-5-pikavalinnat`, direction 2,
+moment 1, 20 invented workspaces. Product: the synthetic lab with the same
+20 synthetic workspaces in its snapshot and quick choices, `new-shell` on, in
+the same Chromium at 1440×900 and 390×844 (900×900 checked too). Values below
+are computed styles and border-box sizes; where two numbers are given they are
+`1440 / 390`.
+
+| Part | Computed style / box | Prototype | Product |
+| --- | --- | --- | --- |
+| Place container | font/colour | Instrument Sans 12.5/17.5, w400, ink-2 | same |
+| | border/background/padding/margin | none / transparent / 0 8px / 0 -8px 10px | same |
+| | layout, gap, box | grid, gap 4px, 748×201.5 / 378×285.5 | same |
+| Lead | font/colour/height | 12.5/17.5, w400, ink-2, h 17.5 | same |
+| Name tile | box/radius/font | 40×40, r10, 16px w600 glyph | same |
+| Workspace name | font/weight/line-height | JetBrains Mono 26/31.2 w600 / 22/26.4 w600, ink | same |
+| Reason line | font/colour/gap/height | 12.5/17.5 w400, ink-2, gap 2×12, h 26 | same |
+| Key hint | font/colour | 12.5/17.5, muted, right-aligned; hidden on phone | same |
+| Five grid | columns/gap/margin/height | 3 / 2 cols, gap 6, mt 2, h 74 / 144 | same |
+| Place button | layout/gap/padding/height | flex, align centre, gap 8, pad 0 12, h 34 / 44 | same |
+| | background/border/radius | surface white, control-line 1px, r8 | same |
+| | selected state | accent-soft, accent line + 1px inset | same |
+| | text | 12.5/15, w400, ink, start-aligned | same |
+| Button tile + name | mark / name | 18×18 tile 16 / JetBrains Mono 12.5/15 w600 | same |
+| `Muut 15…` | weight/colour/background/height | w400, ink-2, surface, h 34 / 44 | same |
+| Home line | font/colour/gap/height | 12.5/17.5, ink-2, gap 2×12, h 26 / 40 | same |
+| `Muokkaa` | font/weight/colour/decoration/height | 12.5 w600, accent-ink, underline, pad 0 6, transparent, h 26 / 40 | same |
+| Editor dialog | font/background/border/pad/radius | Instrument Sans 13.5/17.55, surface, line-strong 1px, pad 0, r8 | same |
+| | box, placement | 560×324.8 / 374×391; x = place x, 6px above buttons; phone sheet 8px from sides and bottom | same |
+| Back link | font/colour/gap/padding/height | 12.5/15, muted, gap 6, pad 0 8 0 2, h 34 / 44 | same |
+
+Remaining measured differences, all with a reason: at 900 px the product's
+place is 504 px wide against the prototype's 572 px because the shell's rail
+takes a different column width (the rail is being changed by
+`arrive-where-you-were`); the reason text is shorter because the product has
+no workspace description field (`Käytät tätä eniten` instead of the
+prototype's invented `Kotisivun sivut, kuvat ja julkaisu · olit juuri
+täällä`), so the right-aligned key hint's auto margin differs; and on a phone
+the product hides the key hint with CSS rather than omitting the element.
+With the place shown, `start-here` and `explain-strip` both measure 0 in the
+product.
+
 ## Proof
 
 - `scripts/test-focused.sh --area web`: passed — Biome check, typecheck, UI
-  reference check and the full Vitest run (344 files, 3036 tests).
+  reference check and the full Vitest run (344 files, 3038 tests).
 - `scripts/test-focused.sh --area browser --spec new-conversation-plus.spec.ts
-  --tag @new-conversation-plus`: 3 passed. It covers mouse and keyboard
+  --tag @new-conversation-plus`: 4 passed. It covers mouse and keyboard
   use (Alt+N, arrows in the five buttons, Escape closing `Muut`, `#` at the
   start and whole name + space, Enter selecting), 1440 and 390 px, the offer,
   list edit with undo, draft recovery by the plus, and asserts zero `POST
-  /api/v1/conversations` before the first send and at least one after it.
+  /api/v1/conversations` before the first send and at least one after it. It
+  also asserts the chosen look's observable rules: the single default line and
+  no duplicate reason, the workspace placeholder, `explain-strip` and
+  `start-here` absent while the place is shown, no *Sinun vuorosi* row/count
+  or workspace/phone count before the first send, the list anchored above the
+  buttons, the phone sheet at 8 px from the sides and bottom, and `Palaa`
+  returning to the conversation it came from.
+- I saw the new browser assertions fail against the previous code before the
+  fixes: 4 failed (the duplicate `Oletuksesi`, the *Sinun vuorosi* row and
+  phone badge, and no `Palaa` link). After the fixes the same spec is 4
+  passed.
 - `scripts/test-focused.sh --area browser --spec first-message-close.spec.ts
   --tag @first-message-close`: 2 passed, with the switch off and with
   `new-shell` on. The first message is found once after closing the tab while
   creation is held, sent or left in the field, never both.
 - `scripts/test-focused.sh --area contracts`: passed (149 schemas, 241 fixtures,
-  54 scenarios, 0 stale translations).
+  54 scenarios); the catalog check reports 0 untranslated strings in ja,
+  zh-CN and zh-TW and none of this issue's keys among the pre-existing
+  changed-English notices for other features.
 - Screenshots from the product at 1440, 900 and 390 px, light and dark,
-  Finnish and English, including the `Muokkaa` and `Muut` dialogs, are under
-  `~/.local/state/oh-conductor/shots/new-conversation-plus/`.
+  Finnish and English, including the `Muokkaa` and `Muut` dialogs and the
+  `Palaa` link from a real lab conversation, are under
+  `~/.local/state/oh-conductor/shots/new-conversation-plus/`. The main
+  pictures use the same 20 synthetic workspaces as the prototype comparison.
 - I saw the new browser spec fail while whole-name completion did not fire on
   first input and while the phone plus overlapped the header; both were fixed
   before the passing run. The zero-POST assertion is the check that fails for
@@ -80,6 +167,9 @@ of the landed server contract (`/api/v1/account/workspace-quick-choices`).
   them in the same tab); only a first message already being created is kept in
   local storage by the separate first-message recovery fix.
 - The front page's field was not made, as the issue says.
+- Workspace descriptions (`ABOUT` in the prototype) have no product field, so
+  the reason line carries only the suggestion reason; the prototype's
+  description prefix is not reproduced.
 
 ## Decisions for later review
 
@@ -106,21 +196,51 @@ of the landed server contract (`/api/v1/account/workspace-quick-choices`).
   alternative: hide it while standing in the offered workspace. Why: a person
   who opened it from `Muut` can still add it to the buttons without going
   elsewhere.
+- **No duplicate default reason.** Choice: when a saved list exists and the
+  under-button line already says `Oletus <name>, kun mikään työtila ei ole
+  auki`, the reason line is empty; before a list it says `Oletuksesi` and the
+  under-button line says `Napit käytön mukaan`. Alternative: keep `Oletuksesi`
+  in both states as the prototype does when the workspace has no description.
+  Why: the product has no workspace description, so keeping it would print the
+  default twice; the chosen page's own line remains under the buttons.
+- **Start page and explanation offer give way to the place.** Choice: hide
+  `StartPageRead` (which carries `Aloita tästä` and `Mitä näytöllä on?`) while
+  the place is shown; keep it when there is one workspace and no place.
+  Alternative: keep them above the field. Why: the prototype notes say
+  `Aloita tästä` gives way when the same spot holds the waiting/place content,
+  and otherwise the page crowds the field.
+- **Back link recorded only from a real conversation.** Choice: `Palaa:
+  <title>` is shown when the plus is opened while a conversation is open, and
+  returns to that conversation's route; from the workspace list or a workspace
+  page no back link is shown. Alternative: always show `Palaa: Etusivu`.
+  Why: the brief asks for it when one came from a conversation, and the
+  product's own workspace link already covers leaving a workspace page.
+- **The empty deferred view is not a rail creation.** Choice: filter
+  `creationViews` entries that are deferred and have no session out of
+  `railCreations`; they enter the rail only after the first message starts
+  creation. Alternative: teach every count surface to ignore them. Why: one
+  projection of "what exists" keeps the row, the workspace count and all
+  number badges consistent.
 
 ## First for a reviewer
 
 - `App.tsx`: `openNewConversation`, `deferredNew` and `creation.onFirstMessage`,
   including coexistence with `rememberPendingCreation`/recovery from the
-  first-message-close fix and the switch-off paths; `creationViews` clearing
-  and `closeCreation`.
+  first-message-close fix and the switch-off paths; `creationViews` clearing,
+  `railCreations` filtering the deferred view, and the new `newPlaceBack`
+  capture/clear.
 - `NewConversationTools.tsx`: `#` completion timing (native input event runs
   before React's change commit; whole-name completion is handled in the draft
-  effect), dialog focus/Escape, list save/undo and failed-save rollback.
+  effect), dialog focus/Escape after the placement layout effect, `dialogStyle`
+  measurement and phone sheet, the reason/default-line decision, list
+  save/undo and failed-save rollback.
 - `WorkspaceRailView.tsx` and `Navigation.tsx`: plus placement with the new
   shell's place strip, collapsed rail and phone toolbar; the phone fixed
   positioning and header padding rule.
 - `BrowserConversation.tsx`/`PendingConversation.tsx`: `newShellPlace` inside
-  `beforeField` for the creating view and the first-message model picker path.
+  `beforeField` for the creating view and the first-message model picker path;
+  `newShellBack` placement in the stream, `hideStartPage` on `CreationEmpty`,
+  and the workspace-naming `idlePlaceholder`.
 - `useWorkspaceQuickChoices.ts` and `workspaceQuickChoicesState.ts`: request
   refresh key, workspace visibility filtering and place resolution.
 
