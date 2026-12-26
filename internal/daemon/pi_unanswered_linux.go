@@ -79,14 +79,15 @@ func noteQueueDelivery(s *conversation, frameType string, raw json.RawMessage) {
 		s.nativeQuestionWriteSeen(text)
 		s.keepQuestionHandoff(text)
 		taken := multisetMinus(s.queueTaken, []string{text})
-		if len(taken) == len(s.queueTaken) {
-			return // the turn's own prompt, not a queued message
+		queued := len(taken) != len(s.queueTaken)
+		if queued {
+			s.queueTaken = taken
 		}
-		s.queueTaken = taken
 		if cleared := multisetMinus(s.queueCleared, []string{text}); len(cleared) < len(s.queueCleared) {
-			// A clear already gave it back.
+			// A clear already gave it back; a late delivery just consumes
+			// that clearance instead of becoming unanswered again.
 			s.queueCleared = cleared
-		} else {
+		} else if queued {
 			s.unanswered = bounded(append(s.unanswered, text))
 		}
 	case frameType == "message_update" && e.Assistant.Type != "" && e.Assistant.Type != "start" && e.Assistant.Type != "done" && e.Assistant.Type != "error",

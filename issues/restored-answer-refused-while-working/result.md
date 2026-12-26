@@ -22,7 +22,10 @@ the agent works.
   delivery keeps the hold as an answer. An answer Pi took off its queue
   without the clear returning it, and any delivery, keeps holding its question
   until native history or settlement decides, so a copy Pi may still deliver
-  is not answered twice.
+  is not answered twice. A late user `message_start` for a message the clear
+  already returned consumes that clearance from `queueCleared` even though
+  `noteClear` removed the text from `queueTaken`; it does not become
+  unanswered again or stay marked returned.
 - `internal/daemon/open_questions_linux_test.go`: the existing handoff test
   follows the new rule (cleared answer released, taken answer kept),
   `TestRestoredAnswerReleasesItsQuestionUntilDelivery` covers both event
@@ -44,6 +47,11 @@ the agent works.
   (`stale removal re-held the restored answer: map[q1:Keep both.]`), and the
   new browser case failed on `open-question-pending-answer` still showing one
   answer after restore.
+- Later whole-daemon race run failure proof: `TestClearAndLateDeliveryInEitherOrder`
+  failed in the clear-before-late-delivery order
+  (`delivery first=false: returned [], left [] cleared [x]`) on 20 of 20 solo
+  runs. After the fix it passed 20 of 20 solo runs, and the focused queue,
+  Stop and open-question tests passed under `-race`.
 - Focused Go (`scripts/test-focused.sh --area go --go-package ./internal/daemon`,
   `GOFLAGS=-run=^(TestOpenQuestion|TestRestoredAnswer|TestQuestionClarification)`):
   passed under `-race`.
@@ -83,3 +91,9 @@ the agent works.
   rule to `noteClear` for stop and non-stop clears. Alternative: only plain
   restores. Why: both return the named texts to the person; Stop's taken-only
   copies still keep their hold because the clear did not name them.
+- **Consume a clear on late delivery by text.** Choice: a user `message_start`
+  absent from `queueTaken` still removes a matching text from `queueCleared`.
+  Alternative: keep clear-returned texts in `queueTaken` until delivery, or
+  ignore the late delivery. Why: the clear already gave that copy back, so
+  its late arrival must neither add it to unanswered nor leave it marked
+  returned for a later clear.
