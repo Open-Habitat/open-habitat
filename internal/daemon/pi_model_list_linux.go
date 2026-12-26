@@ -74,6 +74,17 @@ type modelListWrite struct {
 	Entries  []modelListWriteEntry `json:"entries"`
 }
 
+type modelListPreservedPattern struct {
+	Pattern string `json:"pattern"`
+	Before  int    `json:"before"`
+}
+
+type modelListUpdateInput struct {
+	Revision string                      `json:"revision"`
+	Entries  []modelListWriteEntry       `json:"entries"`
+	Preserve []modelListPreservedPattern `json:"preserve,omitempty"`
+}
+
 type modelListAction struct {
 	Action   string `json:"action"`
 	Provider string `json:"provider"`
@@ -134,7 +145,11 @@ func PiModelListHandler(cfg transport.Config, trusted func(*http.Request) bool, 
 				snapshotError(w, 409, "model_list_stale")
 				return
 			}
-			payload, _ := json.Marshal(input)
+			payload, _ := json.Marshal(modelListUpdateInput{
+				Revision: input.Revision,
+				Entries:  input.Entries,
+				Preserve: modelListPreservedPatterns(current.EnabledModels),
+			})
 			result, err := pi.modelListSettingsAt(r.Context(), pi.Home, "model-list-update", payload)
 			if errors.Is(err, errModelListStale) {
 				snapshotError(w, 409, "model_list_stale")
@@ -278,6 +293,40 @@ func buildModelListReply(cfg transport.Config, result piModelSettingsResult, hom
 	return modelListResponse{SchemaVersion: 1, Chosen: chosen, Revision: result.ModelListRevision, Entries: entries, KeptOld: kept}, nil
 }
 
+func parseModelListPattern(pattern string) (provider, model, suffixLevel string, ok bool) {
+	pair := pattern
+	if base, level, cut := strings.Cut(pattern, ":"); cut && validThinking(level) && strings.Contains(base, "/") {
+		pair = base
+		suffixLevel = level
+	}
+	provider, model, ok = strings.Cut(pair, "/")
+	return provider, model, suffixLevel, ok
+}
+
+// modelListPreservedPatterns finds the patterns the list cannot show and how
+// many shown entries preceded each, so a write can keep them at their place.
+func modelListPreservedPatterns(enabled *[]string) []modelListPreservedPattern {
+	if enabled == nil {
+		return nil
+	}
+	out := []modelListPreservedPattern{}
+	seen := map[string]bool{}
+	before := 0
+	for _, pattern := range *enabled {
+		provider, model, _, ok := parseModelListPattern(pattern)
+		if ok && validModelPair(provider, model) {
+			pair := provider + "/" + model
+			if !seen[pair] {
+				seen[pair] = true
+				before++
+			}
+			continue
+		}
+		out = append(out, modelListPreservedPattern{Pattern: pattern, Before: before})
+	}
+	return out
+}
+
 func modelListEntries(result piModelSettingsResult, models []piModel, byPair map[string]piModel, keptSet map[string]bool) ([]modelListEntry, bool) {
 	enabled := []string{}
 	if result.EnabledModels != nil {
@@ -291,13 +340,8 @@ func modelListEntries(result piModelSettingsResult, models []piModel, byPair map
 	entries := make([]modelListEntry, 0, len(patterns))
 	seen := map[string]bool{}
 	for _, pattern := range patterns {
-		pair := pattern
-		suffixLevel := ""
-		if base, level, ok := strings.Cut(pattern, ":"); ok && validThinking(level) && strings.Contains(base, "/") {
-			pair = base
-			suffixLevel = level
-		}
-		provider, model, ok := strings.Cut(pair, "/")
+		provider, model, suffixLevel, ok := parseModelListPattern(pattern)
+		pair := provider + "/" + model
 		if !ok || !validModelPair(provider, model) || seen[pair] {
 			continue
 		}

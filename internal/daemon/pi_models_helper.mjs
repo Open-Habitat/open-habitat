@@ -194,6 +194,18 @@ async function main() {
       desiredPatterns.push(pair);
       desiredLevels.set(pair, entry.thinking);
     }
+    // Patterns the list cannot show stay in enabledModels at the slot they
+    // held among the listed entries.
+    const preserve = input.preserve ?? [];
+    if (!Array.isArray(preserve) || preserve.length > 200) throw Error('input');
+    for (const item of preserve) {
+      if (!item || typeof item.pattern !== 'string' || !item.pattern || item.pattern.length > 512 || !Number.isInteger(item.before) || item.before < 0 || item.before > 200) throw Error('input');
+    }
+    const nextPatterns = [];
+    const preservedBefore = Array.from({ length: desiredPatterns.length + 1 }, () => []);
+    for (const item of preserve) preservedBefore[Math.min(item.before, desiredPatterns.length)].push(item.pattern);
+    for (let i = 0; i < desiredPatterns.length; i++) nextPatterns.push(...preservedBefore[i], desiredPatterns[i]);
+    nextPatterns.push(...preservedBefore[desiredPatterns.length]);
     // Pi's own setters persist the whole modelThinkingLevels map, so two
     // writers can lose a key added by the other. Re-read and merge only our
     // fields inside Pi's own file lock instead.
@@ -209,11 +221,10 @@ async function main() {
       const oldLevels = saved.modelThinkingLevels && typeof saved.modelThinkingLevels === 'object' ? saved.modelThinkingLevels : {};
       const next = { ...saved };
       let changed = false;
-      if (JSON.stringify(oldPatterns) !== JSON.stringify(desiredPatterns)) {
-        next.enabledModels = desiredPatterns;
+      if (JSON.stringify(oldPatterns) !== JSON.stringify(nextPatterns)) {
+        next.enabledModels = nextPatterns;
         changed = true;
       }
-      const oldPairs = new Set(oldPatterns);
       const nextLevels = { ...oldLevels };
       let levelsChanged = false;
       for (const [pair, level] of desiredLevels) {
@@ -222,6 +233,7 @@ async function main() {
           levelsChanged = changed = true;
         }
       }
+      const oldPairs = new Set(oldPatterns);
       for (const pair of Object.keys(oldLevels)) {
         if (!desiredLevels.has(pair) && oldPairs.has(pair)) {
           delete nextLevels[pair];

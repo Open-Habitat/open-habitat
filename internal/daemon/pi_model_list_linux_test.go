@@ -359,6 +359,36 @@ func TestPiModelListRejectsStaleWrite(t *testing.T) {
 	}
 }
 
+func TestPiModelListPreservesUnrepresentedPatterns(t *testing.T) {
+	p, home, cfg := piModelListFixture(t)
+	settingsPath := filepath.Join(home, ".pi", "agent", "settings.json")
+	if err := os.WriteFile(settingsPath, []byte(`{"enabledModels":["openai-codex/gpt-*","openai-codex/gpt-99.2-sol:low","anthropic/claude-*","openai-codex/gpt-99.0-luna"]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	handler := PiModelListHandler(cfg, func(*http.Request) bool { return true }, p)
+	w := modelListRequest(t, handler, http.MethodGet, "")
+	var reply modelListResponse
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &reply) != nil || len(reply.Entries) != 2 || reply.Entries[0].Model != "gpt-99.2-sol" || reply.Entries[0].Thinking != "low" {
+		t.Fatalf("projection: %d %s %+v", w.Code, w.Body, reply)
+	}
+	w = putModelList(t, handler, `[{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"high"},{"provider":"openai-codex","model":"gpt-99.0-luna","thinking":"low"}]`)
+	if w.Code != 200 {
+		t.Fatalf("put: %d %s", w.Code, w.Body)
+	}
+	read := runPiSettingsNode(t, p, home, `console.log(JSON.stringify({enabled: settings.getEnabledModels(), levels: settings.getAllModelThinkingLevels()}));`)
+	var piRead struct {
+		Enabled []string          `json:"enabled"`
+		Levels  map[string]string `json:"levels"`
+	}
+	if err := json.Unmarshal([]byte(read), &piRead); err != nil {
+		t.Fatalf("pinned Pi read: %v: %s", err, read)
+	}
+	want := []string{"openai-codex/gpt-*", "openai-codex/gpt-99.2-sol", "anthropic/claude-*", "openai-codex/gpt-99.0-luna"}
+	if !slices.Equal(piRead.Enabled, want) || piRead.Levels["openai-codex/gpt-99.2-sol"] != "high" || piRead.Levels["openai-codex/gpt-99.0-luna"] != "low" {
+		t.Fatalf("preserved patterns wrong: %+v want %v", piRead, want)
+	}
+}
+
 func TestBasicModelPairsRule(t *testing.T) {
 	models := []piModel{
 		{Provider: "openai-codex", ID: "gpt-6.1-astra", Name: "Astra"},
