@@ -59,17 +59,60 @@ changes.
   straight to what was shared with them.
 - **Rail and texts.** Behind the switch the old workspace list, old place rows
   and the *Etusivu* entry are gone from the rail; the server name goes to
-  arrival. Texts that spoke of a front page are changed in Finnish, US and UK
-  English, Japanese, Simplified and Traditional Chinese, including the Explain
-  cards.
+  arrival; waiting rows name their workspace on the right. The strip shows no
+  place as chosen inside a conversation or on the new conversation page, its
+  place names stay whole at the meta type size, and a workspace's wait count
+  keeps its number and word on one visible line with a non-breaking space.
+  Texts that spoke of a front page are changed in Finnish, US and UK English,
+  Japanese, Simplified and Traditional Chinese, including the Explain cards.
 
 ## Proof
 
-Filled in after the focused checks and the walk through the shell.
+- Web static, unit and component checks: `350` files, `3055` tests passed
+  (`./scripts/test-focused.sh --area web`, 83 s, umask 077). The first run
+  failed the type-scale test because the strip labels had been set to 10px;
+  the labels now use the meta size and the strip is 76px, and the type-scale
+  test passes with `newShellText.test.ts` locking the non-breaking wait count.
+- Focused browser checks:
+  - `arrive-where-you-were.spec.ts`: 8 passed (53 s) — arrival memory and new
+    tab/other computer, archive to next waiting or empty field, phone waiting
+    row, first message creates `muistiinpanot` and stays on failure, notices in
+    the bell, no old rail, no chosen strip place, worktree rule in the bell,
+    not marked read on arrival, and a guest with no AI arriving at what was
+    shared.
+  - `first-message-close.spec.ts` with the switch off and on, and
+    `new-conversation-plus.spec.ts`: 6 passed (34 s).
+  - `lab-workspaces-page.spec.ts --tag "with the switch off nothing changes"`:
+    1 passed (15 s).
+  - `windowUse.test.ts` and `newShellText.test.ts`: passed.
+  - Mutation proof for arrival-not-read: removing `markArrivalOpen()` from
+    App's arrival path made "a conversation opened by arrival is not marked
+    read by the click that arrived" fail (`Expected: "search159-reply",
+    Received: "return000"`); restoring it passed again. The first run also
+    caught a same-millisecond race in `windowUsedWithin` (`>=` became `>`),
+    now covered by the unit test.
+- Walkthrough with the switch on at 1440 and 390 px, fi and en, light and dark
+  (arrival and workspaces pages, plus a conversation at both widths), and with
+  the switch off at 1440 and 390 px: screenshots in
+  `~/.local/state/oh-conductor/shots/arrive-where-you-were/`. Inspected: the
+  phone has the plus in its upper corner and the page/conversation title, the
+  strip shows no chosen place in a conversation, English strip labels stay on
+  one line, and the switch-off front page and rail are unchanged.
 
 ## Limits
 
-- To be filled in after the walk.
+- The remembered conversation is per browser and per person, so a different
+  computer or a cleared browser starts with an empty new conversation, as the
+  chosen version specifies.
+- A guest with no AI account still knows their chosen shell because the
+  session names them while the snapshot is unavailable; with the switch off
+  the existing onboarding and front page stay unchanged.
+- If a hidden note workspace with confirmed files already exists, the first
+  message reuses it (the existing Start's rule) instead of creating a second
+  `muistiinpanot`.
+- The walkthrough ran against the synthetic host; the quick-choices route was
+  answered with an empty list for clean screenshots. A live installation walk
+  remains for trial.
 
 ## Decisions for later review
 
@@ -90,6 +133,13 @@ Filled in after the focused checks and the walk through the shell.
   the worktree rule's own controls as a custom item. Alternative: a new
   notices page. Why: the bell already holds account- and server-wide
   conditions and is present on every view.
+- **The session names the person while the snapshot is unavailable.** Choice:
+  fall back to the session's `webIdentityId` until the snapshot names the same
+  person. Why: a guest without an AI account has no snapshot, and without an
+  identity their confirmed `new-shell` preference could not be read.
+- **The strip is 76px wide and labels stay at meta.** Choice: widen the narrow
+  strip instead of shrinking its place names. Why: the type scale forbids
+  smaller text, and *Workspaces* did not fit whole at the old width.
 
 ## Review these first
 
@@ -98,7 +148,10 @@ Filled in after the focused checks and the walk through the shell.
   close.
 - `web/src/app/newShellNotices.tsx` and `WorktreeRule.tsx`: the moved server
   notices and the bell's custom item.
-- `web/src/app/guestArrival.tsx` and first-workspace creation: ordering of
-  received shares, creation failure leaving the message in the field, and the
-  `new-shell` switch off path.
+- `web/src/app/GuestArrival.tsx`, `arrival.ts`, `windowUse.ts` and
+  first-workspace creation: ordering of received shares, creation failure
+  leaving the message in the field, arrival-not-read, and the `new-shell`
+  switch off path.
 - `web/src/app/BrowserConversation.tsx`: the phone waiting row and its list.
+- `web/src/components/NewShellPlaces.css`: the 76px strip and its meta-size
+  place names.
