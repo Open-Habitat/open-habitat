@@ -22,7 +22,8 @@ Generated from internal/experimental/catalog.json; do not edit.
     { "id": "taskfleet-owner-pi", "landed": true },
     { "id": "line-review", "landed": true },
     { "id": "worktree-cleanup-rule", "landed": true },
-    { "id": "explain-in-ordinary-use", "landed": true }
+    { "id": "explain-in-ordinary-use", "landed": true },
+    { "id": "new-shell", "landed": true }
   ],
   "fi": {
     "features": {
@@ -169,6 +170,14 @@ Generated from internal/experimental/catalog.json; do not edit.
         "shows": "Nimi 250 ms:n ja selitys 1,1 sekunnin kuluttua. Kiinnitetty selitys piirtyy kohdan ympärille ja viereen.",
         "needs": "Ei muita kokeiluja. Pois kytkeminen piilottaa laatikon ja kiinnitetyt selitykset.",
         "caption": "Selitys kohdallaan"
+      },
+      "new-shell": {
+        "name": "Uusi kuori",
+        "desc": "Paikat kapeassa reunassa ja Työtilat-sivu, jolla näkyvät odottavat keskustelut, työtilat ja yhteinen arkisto.",
+        "where": "Paikkojen reunassa sivupalkin vieressä sekä Työtilat-sivulla.",
+        "shows": "Työtilat, Tuotokset, Ajastukset, Selain, Käytössä ja Haku reunassa. Työtilat-sivulla odottavat keskustelut, työtilat ja kaikkien työtilojen arkisto päivittäin, viikoittain ja kuukausittain.",
+        "needs": "Ei muita kokeiluja. Päälle kytkettynä uusi kuori näkyy heti; pois kytkettynä mikään ei muutu.",
+        "caption": "Paikat ja Työtilat"
       }
     },
     "picture": {
@@ -340,6 +349,14 @@ Generated from internal/experimental/catalog.json; do not edit.
         "shows": "The name after 250 ms and the explanation after 1.1 seconds. A held explanation is drawn around and beside its control.",
         "needs": "No other experiments. Turning it off hides the box and held explanations.",
         "caption": "Explanation in place"
+      },
+      "new-shell": {
+        "name": "New shell",
+        "desc": "Places in a narrow edge beside the sidebar and a Workspaces page with what waits, the workspaces and one shared archive.",
+        "where": "The edge of places beside the sidebar and the Workspaces page.",
+        "shows": "Workspaces, Outputs, Schedules, Browser, Resources and Search in the edge. On the Workspaces page, waiting conversations, workspaces and one archive for every workspace by day, week and month.",
+        "needs": "No other experiments. With it on the new shell appears at once; with it off nothing changes.",
+        "caption": "Places and Workspaces"
       }
     },
     "picture": {

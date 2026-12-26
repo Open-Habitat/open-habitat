@@ -1,0 +1,651 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Page, Route } from "@playwright/test";
+import { answeringTaskfleet } from "./answering-taskfleet";
+import { archiveFromHeader } from "./archive-proof";
+import { openedConversation } from "./conversation-view";
+import { expect, test } from "./lab-host";
+
+answeringTaskfleet(test);
+
+// The page of workspaces and its shared archive, behind the new-shell switch.
+// The snapshot is rewritten on the wire with synthetic waiting and archived
+// conversations; the lab's own archived conversation is kept for restoring.
+
+const uuid = (n: number) =>
+  `pi:10000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
+
+type Body = {
+  agents: Record<string, unknown>[];
+  workspaces: Record<string, unknown>[];
+  sources: Record<string, unknown>[];
+};
+
+function addWorkspaces(body: Body) {
+  const base = body.workspaces.find(
+    (w) => w.presence === "present" && w.visibility === "visible",
+  );
+  if (!base) throw new Error("no visible workspace in the snapshot");
+  const workspaces = [...body.workspaces];
+  const have = workspaces.filter(
+    (w) => w.presence === "present" && w.visibility === "visible",
+  );
+  for (let i = have.length; i < 15; i++) {
+    workspaces.push({
+      ...base,
+      workspace_id: `ws_pagews_${String(i).padStart(4, "0")}`,
+      name: `tyotila-${String(i).padStart(2, "0")}`,
+      display_name: `tyotila-${String(i).padStart(2, "0")}`,
+      path: `/nonexistent/workspaces-page/tyotila-${i}`,
+    });
+  }
+  // One hidden workspace for the Piilotetut section.
+  workspaces.push({
+    ...base,
+    workspace_id: "ws_pagews_hidden",
+    name: "piilotettu-tyotila",
+    display_name: "piilotettu-tyotila",
+    path: "/nonexistent/workspaces-page/hidden",
+    visibility: "hidden",
+  });
+  return workspaces;
+}
+
+/** A synthetic snapshot: 10 waiting conversations, 15 workspaces and 400
+ * archived ones, plus the lab's own archived conversation. */
+async function rewrite(
+  route: Route,
+  opts: { partial?: boolean; withArchive?: boolean } = {},
+) {
+  const response = await route.fetch();
+  const body = (await response.json()) as Body;
+  const workspaces = addWorkspaces(body);
+  const visible = workspaces.filter(
+    (w) => w.presence === "present" && w.visibility === "visible",
+  );
+  const realArchived = body.agents.filter(
+    (a) => a.archive === "archived" && a.history === "readable",
+  );
+  const realOpen = body.agents.find((a) => a.archive !== "archived");
+  const template = realOpen ?? realArchived[0] ?? body.agents[0];
+  const now = Date.now();
+  const agents: Record<string, unknown>[] = [...realArchived];
+  const wsOf = (n: number) =>
+    visible[n % visible.length].workspace_id as string;
+
+  // Ten waiting: three with a question, seven with a recap next step.
+  for (let i = 0; i < 10; i++) {
+    const base = i === 0 && realOpen ? realOpen : template;
+    const id =
+      i === 0 && realOpen ? (realOpen.agent_id as string) : uuid(i + 1);
+    const a: Record<string, unknown> = {
+      ...base,
+      agent_id: id,
+      workspace_id: wsOf(i),
+      title: {
+        display: `Odottaa ${i + 1}`,
+        source: "first_message_fallback",
+      },
+      archive: "active",
+      process: i === 0 && realOpen ? base.process : "not_observed",
+      control: i === 0 && realOpen ? base.control : "owned",
+      run_active: false,
+      history: "readable",
+      changed_at: new Date(now - (i + 1) * 60_000).toISOString(),
+      turn_mark: { state: "raised", at: new Date(now).toISOString() },
+      open_questions:
+        i < 3
+          ? [
+              {
+                entry_key: `q-${i}`,
+                opened_at: new Date(now - 60_000).toISOString(),
+                text: `Kumpi vaihtoehto ${i + 1}?`,
+              },
+            ]
+          : [],
+    };
+    delete a.pending_question;
+    delete a.last_reply;
+    delete a.agent_section;
+    delete a.failure;
+    delete a.rest;
+    delete a.interrupted_turn;
+    delete a.waiting_on;
+    delete a.non_waking_processes;
+    delete a.spinoffs_working;
+    delete a.spinoffs_idle;
+    delete a.archived_at;
+    delete a.turn_mark;
+    a.turn_mark = { state: "raised", at: new Date(now).toISOString() };
+    agents.push(a);
+  }
+
+  // Four hundred archived, newest first; last week's finding is near the top.
+  if (opts.withArchive !== false) {
+    const archivedTemplate = realArchived[0] ?? template;
+    for (let i = 0; i < 400; i++) {
+      const days = i < 4 ? 0 : i < 10 ? 1 : i < 25 ? 7 : i < 60 ? 30 : 120;
+      const archivedAt = new Date(
+        now - days * 86_400_000 - i * 60_000,
+      ).toISOString();
+      const title =
+        i === 12
+          ? "Viime viikon pakettihintojen vertailu"
+          : `Arkistoitu keskustelu ${i + 1}`;
+      const a: Record<string, unknown> = {
+        ...archivedTemplate,
+        agent_id: uuid(1000 + i),
+        workspace_id: wsOf(i),
+        title: { display: title, source: "native_session" },
+        archive: "archived",
+        archived_at: archivedAt,
+        changed_at: archivedAt,
+        history: "readable",
+        process: "confirmed_exited",
+        control: "read_only",
+        run_active: false,
+        open_questions: [],
+      };
+      delete a.turn_mark;
+      delete a.last_reply;
+      delete a.pending_question;
+      delete a.agent_section;
+      delete a.failure;
+      delete a.rest;
+      delete a.interrupted_turn;
+      delete a.waiting_on;
+      delete a.non_waking_processes;
+      delete a.spinoffs_working;
+      delete a.spinoffs_idle;
+      agents.push(a);
+    }
+  }
+
+  const sources = opts.partial
+    ? body.sources.map((source) =>
+        source.source === "pi_history"
+          ? { ...source, state: "unavailable" }
+          : source,
+      )
+    : body.sources;
+  await route.fulfill({
+    response,
+    json: { ...body, workspaces, agents, sources },
+  });
+}
+
+async function openNewShell(page: Page) {
+  await page.request.get("/fixture/scenario?value=ready");
+  await page.goto("/workspaces");
+  await page.getByTestId("github-sign-in").click();
+  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
+  const session = await (await page.request.get("/auth/session")).json();
+  const put = await page.request.put("/api/v1/account/preferences", {
+    headers: {
+      Origin: new URL(page.url()).origin,
+      "X-Agent-Host-CSRF": session.csrf,
+    },
+    data: { experimental: { "new-shell": true } },
+  });
+  expect(put.ok()).toBe(true);
+}
+
+test.describe("@new-shell", () => {
+  test("the strip and the page show ten waiting at 1280 and 900", async ({
+    page,
+  }) => {
+    test.setTimeout(120000);
+    await openNewShell(page);
+    const recapRequests: string[] = [];
+    await page.route("**/api/v1/snapshot", (route) => rewrite(route));
+    await page.route("**/api/v1/agents/*/recap", async (route) => {
+      const url = new URL(route.request().url());
+      const id = decodeURIComponent(url.pathname.split("/").at(-2) ?? "");
+      recapRequests.push(id);
+      const synthetic = /^pi:10000000-/.test(id);
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          schema_version: 1,
+          latest_message: "latest",
+          latest_message_at: new Date().toISOString(),
+          recap: synthetic
+            ? {
+                recap: "Katsaus kertoo tilanteen.",
+                next: "Tarkista seuraava askel.",
+                through: "latest",
+                generated_at: 1700000000000,
+              }
+            : null,
+        }),
+      });
+    });
+
+    await page.goto("/workspaces");
+    const pageRoot = page.getByTestId("workspaces-page");
+    await expect(pageRoot).toBeVisible();
+    const nav = page.getByRole("navigation");
+    await expect(nav.getByTestId("place-spaces")).toBeVisible();
+    await expect(nav.getByTestId("place-shares")).toBeVisible();
+    await expect(nav.getByTestId("place-schedules")).toBeVisible();
+    await expect(nav.getByTestId("place-search")).toBeVisible();
+
+    const waiting = page.locator('[data-testid^="workspace-waiting-"]');
+    await expect(waiting).toHaveCount(10);
+    await expect(waiting.first()).toContainText("Kumpi vaihtoehto 1?");
+    await expect(
+      page.getByTestId(
+        "workspace-waiting-pi:10000000-0000-4000-8000-000000000004",
+      ),
+    ).toContainText("Tarkista seuraava askel.");
+
+    for (const width of [1280, 900]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (let i = 0; i < 10; i++)
+        await expect(waiting.nth(i)).toBeInViewport({ ratio: 1 });
+    }
+
+    // Fifteen visible workspaces and one hidden; each has its plus.
+    await expect(
+      page.locator('[data-testid^="workspace-row-ws_"]'),
+    ).toHaveCount(15);
+    await expect(page.getByTestId("workspaces-new")).toBeVisible();
+    await expect(
+      page.locator('[data-testid^="workspace-start-"]').first(),
+    ).toBeEnabled();
+    await fullHidden(page);
+
+    // 400 archived rows: only 60 are drawn, and no recap is read per archived
+    // conversation out of sight.
+    await expect(page.getByTestId("workspaces-archive-jump")).toBeVisible();
+    const drawnAll = page.locator('[data-testid^="workspace-archive-pi:"]');
+    await expect(drawnAll).toHaveCount(60);
+    const archivedRecaps = () =>
+      recapRequests.filter((id) => id.includes("1000"));
+    expect(archivedRecaps().length).toBeLessThan(40);
+    await page.getByTestId("workspaces-archive-jump").click();
+    await expect(page.getByTestId("workspaces-search")).toBeInViewport();
+    expect(archivedRecaps().length).toBeLessThan(40);
+    expect(recapRequests).not.toContain(uuid(1399));
+    await page.getByTestId("workspaces-show-older").click();
+    await expect(
+      page.locator('[data-testid^="workspace-archive-pi:"]'),
+    ).toHaveCount(120);
+    expect(recapRequests).not.toContain(uuid(1399));
+
+    // The archive filter narrows to one workspace.
+    const select = page.getByTestId("workspaces-archive-workspace");
+    const options = await select.locator("option").allTextContents();
+    expect(options.length).toBeGreaterThan(1);
+    const value = await select.locator("option").nth(1).getAttribute("value");
+    await select.selectOption(value ?? "");
+    await expect(page.getByTestId("workspaces-archive")).toHaveAttribute(
+      "data-weekly",
+      value ?? "",
+    );
+
+    // A11y at desktop light and phone dark.
+    const axe = await new AxeBuilder({ page })
+      .include('[data-testid="workspaces-page"]')
+      .analyze();
+    expect(
+      axe.violations.filter((v) =>
+        ["serious", "critical"].includes(v.impact ?? ""),
+      ),
+    ).toEqual([]);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByTestId("navigation-open").click();
+    const drawer = page.locator(".ah-shell-body.ah-mobile-open");
+    await expect(drawer.getByTestId("place-spaces")).toBeVisible();
+    await expect(drawer.getByTestId("place-search")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+  });
+
+  test("finds last week's archive by browsing and by a word", async ({
+    page,
+  }) => {
+    test.setTimeout(60000);
+    await openNewShell(page);
+    await page.route("**/api/v1/snapshot", (route) => rewrite(route));
+    await page.route("**/api/v1/agents/*/recap", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          schema_version: 1,
+          latest_message: "latest",
+          latest_message_at: new Date().toISOString(),
+          recap: null,
+        }),
+      }),
+    );
+    await page.route("**/api/v1/search*", async (route) => {
+      const q =
+        new URL(route.request().url()).searchParams.get("q") ?? "paketti";
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          schema_version: 1,
+          terms: ["paket"],
+          index: { state: "ready", indexed: 410, total: 410 },
+          conversations: [
+            {
+              agent_id: uuid(1012),
+              hit_count: 1,
+              hits: [
+                {
+                  entry_key: "hit-1",
+                  role: "assistant",
+                  at: new Date().toISOString(),
+                  snippet: `Pakettihintarivien vertailu: ${q}`,
+                },
+              ],
+            },
+          ],
+        }),
+      });
+    });
+    await page.goto("/workspaces");
+    await expect(page.getByTestId("workspaces-page")).toBeVisible();
+    await page.getByTestId("workspaces-archive-jump").click();
+    const target = page.getByTestId(`workspace-archive-${uuid(1012)}`);
+    await expect(target).toHaveCount(1);
+    await expect(page.locator('[data-stretch="lastWeek"]')).toHaveCount(1);
+    await expect(target).toContainText("Viime viikon pakettihintojen vertailu");
+
+    // By a word, without remembering its workspace.
+    const search = page.getByTestId("workspaces-search");
+    await search.fill("paketti");
+    await expect(
+      page.getByTestId(`workspace-archive-${uuid(1012)}`),
+    ).toBeVisible();
+    await expect(
+      page.getByTestId(`workspace-archive-${uuid(1012)}`),
+    ).toContainText("Pakettihintarivien vertailu");
+    await search.press("Enter");
+    await expect(page).toHaveURL(new RegExp(uuid(1012)));
+  });
+
+  test("an unreadable archive says so in the archive and the rest still works", async ({
+    page,
+  }) => {
+    test.setTimeout(60000);
+    await openNewShell(page);
+    await page.route("**/api/v1/snapshot", (route) =>
+      rewrite(route, { partial: true }),
+    );
+    await page.route("**/api/v1/agents/*/recap", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          schema_version: 1,
+          latest_message: "x",
+          latest_message_at: null,
+          recap: null,
+        }),
+      }),
+    );
+    await page.goto("/workspaces");
+    await expect(
+      page
+        .getByTestId("workspaces-waiting")
+        .locator('[data-testid^="workspace-waiting-"]'),
+    ).toHaveCount(10);
+    const notice = page.getByTestId("workspaces-archive-partial");
+    await expect(notice).toBeVisible();
+    await expect(notice.getByTestId("workspaces-archive-retry")).toBeVisible();
+    await expect(page.getByTestId("workspace-archive-pi:1000...")).toHaveCount(
+      0,
+    );
+    await expect(page.getByTestId("workspaces-search")).toBeVisible();
+  });
+
+  test("opens an archived conversation, restores it, and returns to the page where it was left", async ({
+    page,
+  }) => {
+    test.setTimeout(150000);
+    // A browser conversation, so restoring it lands in a writable field.
+    await page.request.get("/fixture/scenario?value=ready");
+    await page.goto("/workspaces");
+    await page.getByTestId("github-sign-in").click();
+    await page
+      .getByRole("link")
+      .and(page.locator('a[href*="code=42"]'))
+      .click();
+    const initial = (await (
+      await page.request.get("/api/v1/snapshot")
+    ).json()) as Body & {
+      workspaces: Record<string, unknown>[];
+    };
+    const ws = initial.workspaces.find(
+      (w) => w.name === "aurinkokello" && w.presence === "present",
+    ) as { workspace_id: string; display_name?: string };
+    await page.goto(`/workspaces/${ws.workspace_id}`);
+    await page
+      .getByRole("navigation")
+      .getByRole("link")
+      .and(page.getByTestId("workspace-aurinkokello"))
+      .click();
+    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await openedConversation(page);
+    const archivedId =
+      new URL(page.url()).searchParams.get("conversation") ?? "";
+    expect(archivedId).toMatch(/^pi:/);
+    await page.getByTestId("message-input").fill("Synthetic restore");
+    await page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'))
+      .click();
+    await expect(
+      page.getByTestId("rail-yours").getByTestId(`agent-item-${archivedId}`),
+    ).toBeVisible({ timeout: 30000 });
+    await archiveFromHeader(page);
+    const session = await (await page.request.get("/auth/session")).json();
+    const put = await page.request.put("/api/v1/account/preferences", {
+      headers: {
+        Origin: new URL(page.url()).origin,
+        "X-Agent-Host-CSRF": session.csrf,
+      },
+      data: { experimental: { "new-shell": true } },
+    });
+    expect(put.ok()).toBe(true);
+
+    await page.route("**/api/v1/snapshot", (route) => rewrite(route));
+    await page.route("**/api/v1/agents/*/recap", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          schema_version: 1,
+          latest_message: "x",
+          latest_message_at: null,
+          recap: null,
+        }),
+      }),
+    );
+    await page.goto("/workspaces");
+    await page.getByTestId("workspaces-archive-jump").click();
+    const select = page.getByTestId("workspaces-archive-workspace");
+    await select.selectOption(ws.workspace_id);
+    const row = page.locator(`[data-matter="${archivedId}"] .ws-line-open`);
+    await expect(row).toBeVisible();
+    const main = page.locator("#main");
+    await main.evaluate((el, selector) => {
+      const target = document.querySelector(selector);
+      if (!target) return;
+      el.scrollTop +=
+        target.getBoundingClientRect().top -
+        el.getBoundingClientRect().top -
+        120;
+    }, `[data-matter="${archivedId}"] .ws-line-open`);
+    const before = await main.evaluate((el) => el.scrollTop);
+    expect(before).toBeGreaterThan(50);
+    await row.click();
+    await expect(page).not.toHaveURL(/\/workspaces$/);
+    const restore = page.getByTestId("archived-foot-restore");
+    await expect(restore).toBeEnabled();
+    await restore.click();
+    const input = page.getByTestId("message-input");
+    await expect(input).toBeVisible();
+    await expect(input).toBeEnabled();
+    // The host snapshot reflects the restore; the page keeps its own view.
+    await page.unroute("**/api/v1/snapshot");
+    await page.goBack();
+    await expect(page.getByTestId("workspaces-page")).toBeVisible();
+    await expect(page.getByTestId("workspaces-archive-workspace")).toHaveValue(
+      ws.workspace_id,
+    );
+    const restoredRow = page.locator(`[data-matter="${archivedId}"]`);
+    await expect(restoredRow).toHaveCount(1);
+    await expect(restoredRow).toHaveAttribute("data-off", "");
+    const after = await main.evaluate((el) => el.scrollTop);
+    expect(Math.abs(after - before)).toBeLessThan(80);
+  });
+
+  test("the workspace's own page leads to the archive with its workspace chosen, and the collapsed strip stays", async ({
+    page,
+  }) => {
+    test.setTimeout(60000);
+    await openNewShell(page);
+    const real = (await (
+      await page.request.get("/api/v1/snapshot")
+    ).json()) as Body;
+    const ws = real.workspaces.find(
+      (w) => w.name === "aurinkokello" && w.presence === "present",
+    ) as { workspace_id: string };
+    await page.route("**/api/v1/snapshot", (route) => rewrite(route));
+    await page.route("**/api/v1/agents/*/recap", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          schema_version: 1,
+          latest_message: "x",
+          latest_message_at: null,
+          recap: null,
+        }),
+      }),
+    );
+    await page.goto(`/workspaces/${ws.workspace_id}`);
+    await expect(page.locator(".ah-workspace-archive")).toHaveCount(0);
+    const link = page.getByTestId("workspace-archive-link");
+    await expect(link).toBeVisible();
+    await link.click();
+    await expect(page).toHaveURL(/\/workspaces\?archive=/);
+    await expect(page.getByTestId("workspaces-page")).toBeVisible();
+    await expect(page.getByTestId("workspaces-archive-workspace")).toHaveValue(
+      ws.workspace_id,
+    );
+    await expect(page.getByTestId("workspaces-search")).toBeInViewport();
+
+    // The strip stays with the sidebar collapsed, and expands again.
+    const nav = page.getByRole("navigation");
+    await nav.getByTestId("close-navigation").click();
+    await expect(nav.getByTestId("place-spaces")).toBeVisible();
+    await expect(nav.getByTestId("place-search")).toBeVisible();
+    await nav.getByTestId("navigation-open").click();
+    await expect(nav.getByTestId("place-spaces")).toBeVisible();
+  });
+
+  test("with the switch off nothing changes; with it on the front page stays at /", async ({
+    page,
+  }) => {
+    test.setTimeout(90000);
+    await openNewShell(page);
+    const session = await (await page.request.get("/auth/session")).json();
+    const headers = {
+      Origin: new URL(page.url()).origin,
+      "X-Agent-Host-CSRF": session.csrf,
+    };
+    await page.route("**/api/v1/snapshot", (route) => rewrite(route));
+    // On: / is still the present front page, /workspaces the page.
+    await page.goto("/");
+    await expect(page.getByTestId("workspaces-page")).toHaveCount(0);
+    await expect(page.locator(".ah-home")).toBeVisible();
+    await page.goto("/workspaces");
+    await expect(page.getByTestId("workspaces-page")).toBeVisible();
+    // Off: the present front page and rail remain, and no strip appears.
+    const off = await page.request.put("/api/v1/account/preferences", {
+      headers,
+      data: { experimental: { "new-shell": false } },
+    });
+    expect(off.ok()).toBe(true);
+    await page.goto("/workspaces");
+    await expect(page.getByTestId("workspaces-page")).toHaveCount(0);
+    await expect(page.locator(".ah-home")).toBeVisible();
+    await expect(page.getByTestId("place-spaces")).toHaveCount(0);
+    await expect(
+      page.getByRole("navigation").getByTestId("home-link"),
+    ).toBeVisible();
+  });
+
+  test("screenshots 1440 and 390, fi and en, light and dark", async ({
+    page,
+  }) => {
+    test.skip(
+      !process.env.OH_SHOTS_DIR,
+      "set OH_SHOTS_DIR to capture screenshots",
+    );
+    test.setTimeout(120000);
+    const dir = process.env.OH_SHOTS_DIR ?? "";
+    await openNewShell(page);
+    const session = await (await page.request.get("/auth/session")).json();
+    const headers = {
+      Origin: new URL(page.url()).origin,
+      "X-Agent-Host-CSRF": session.csrf,
+    };
+    await page.route("**/api/v1/snapshot", (route) => rewrite(route));
+    await page.route("**/api/v1/agents/*/recap", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          schema_version: 1,
+          latest_message: "latest",
+          latest_message_at: new Date().toISOString(),
+          recap: {
+            recap: "Katsaus kertoo tilanteen.",
+            next: "Tarkista seuraava askel.",
+            through: "latest",
+            generated_at: 1700000000000,
+          },
+        }),
+      }),
+    );
+    for (const language of ["fi-FI", "en-US"]) {
+      await page.request.put("/api/v1/account/preferences", {
+        headers,
+        data: { language: language === "en-US" ? "en-US" : "fi" },
+      });
+      for (const theme of ["light", "dark"] as const) {
+        await page.emulateMedia({
+          colorScheme: theme,
+          reducedMotion: "reduce",
+        });
+        for (const width of [1440, 390]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.goto("/workspaces");
+          await expect(page.getByTestId("workspaces-page")).toBeVisible();
+          await page.screenshot({
+            path: `${dir}/workspaces-page-${language === "en-US" ? "en" : "fi"}-${theme}-${width}.png`,
+            fullPage: false,
+          });
+        }
+      }
+    }
+  });
+});
+
+async function fullHidden(page: Page) {
+  const toggle = page.getByTestId("hidden-workspaces-toggle");
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(
+    page.getByTestId("hidden-workspace-ws_pagews_hidden"),
+  ).toBeVisible();
+}

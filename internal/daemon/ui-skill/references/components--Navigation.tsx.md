@@ -63,6 +63,7 @@ import { Icon } from "./Icon";
 import { isImeKey } from "./ime";
 import { agentMark, markWorkers } from "./markState";
 import { NameEditor } from "./NameEditor";
+import { type NewShellPlace, NewShellPlaces } from "./NewShellPlaces";
 import { NoticeAreaProvider, NoticeSlot } from "./NoticeArea";
 import { Menu } from "./Overlays";
 import {
@@ -1643,6 +1644,8 @@ export function NowSections({
 export function WorkspaceRail({
   motion,
   phoneLayout = false,
+  newShell = false,
+  newShellPlaces = [],
   bell,
   collapsed,
   serverLabel,
@@ -1668,6 +1671,8 @@ export function WorkspaceRail({
   onRefresh,
 }: {
   collapsed: boolean;
+  newShell?: boolean;
+  newShellPlaces?: readonly NewShellPlace[];
   serverLabel: string;
   connectionLabel: string;
   connectionTone?: Tone;
@@ -1775,10 +1780,10 @@ export function WorkspaceRail({
       ref={nav}
       className={
         collapsed
-          ? "ah-rail ah-rail-collapsed"
+          ? `ah-rail ah-rail-collapsed${newShell ? " ah-rail-new-shell" : ""}`
           : fit
-            ? "ah-rail ah-rail-adaptive"
-            : "ah-rail"
+            ? `ah-rail ah-rail-adaptive${newShell ? " ah-rail-new-shell" : ""}`
+            : `ah-rail${newShell ? " ah-rail-new-shell" : ""}`
       }
       data-step={fit ? (alloc?.step ?? 0) : undefined}
       data-ready={alloc ? "" : undefined}
@@ -1791,6 +1796,9 @@ export function WorkspaceRail({
           : undefined
       }
     >
+      {newShell && !phoneLayout && !collapsed ? (
+        <NewShellPlaces places={newShellPlaces} layout="strip" />
+      ) : null}
       <TooltipSide.Provider value="end">
         <header className="ah-rail-head">
           <div className="ah-rail-title">
@@ -1857,6 +1865,12 @@ export function WorkspaceRail({
             </div>
           )}
           {pages}
+          {newShell && (phoneLayout || collapsed) ? (
+            <NewShellPlaces
+              places={newShellPlaces}
+              layout={phoneLayout ? "rows" : "flow"}
+            />
+          ) : null}
         </header>
         <div
           className={

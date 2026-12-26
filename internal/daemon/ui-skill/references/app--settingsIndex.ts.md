@@ -889,6 +889,12 @@ export const settingsSections = [
         ],
         desc: "Kohdan nimi kasvaa selitykseksi ja selityksen voi kiinnittää kohtaansa.",
       },
+      {
+        id: "new-shell",
+        label: "Uusi kuori",
+        kw: ["paikat", "reuna", "työtilat", "arkisto", "places", "workspaces"],
+        desc: "Paikat reunassa ja Työtilat-sivu, jolla odottavat, työtilat ja yhteinen arkisto.",
+      },
     ],
   },
   {

@@ -281,7 +281,7 @@ import type { DeletionOutcome } from "./WorkspaceDeletion";
 import { WorkspaceEditor } from "./WorkspaceEditor";
 import { WorkspacePage } from "./WorkspacePage";
 import { useRailNow, WorkspaceRailView } from "./WorkspaceRailView";
-import { WorkspacesPage } from "./WorkspacesPage";
+import { WorkspaceArchiveLink, WorkspacesPage } from "./WorkspacesPage";
 import { WorktreeRuleNotice } from "./WorktreeRule";
 import { pendingWakeModels, wakesArchiveDetail } from "./wakesArchive";
 import { workspaceIcons } from "./workspaceIcons";
@@ -4286,72 +4286,87 @@ export function App() {
             })()
           : null}
         {!new URLSearchParams(location.search).has("conversation") ? (
-          <details
-            className="ah-workspace-archive"
-            open={helperArchiveOpen}
-            onToggle={(event) => setHelperArchiveOpen(event.currentTarget.open)}
-          >
-            <summary>
-              {t.app.archive} ·{" "}
+          newShell ? (
+            <WorkspaceArchiveLink
+              workspaceId={selected.workspace_id}
+              count={archivedHere.length}
+              partial={
+                snapshot?.sources.find((f) => f.source === "annotation")
+                  ?.state !== "confirmed" ||
+                snapshot?.sources.find((f) => f.source === "pi_history")
+                  ?.state !== "confirmed"
+              }
+            />
+          ) : (
+            <details
+              className="ah-workspace-archive"
+              open={helperArchiveOpen}
+              onToggle={(event) =>
+                setHelperArchiveOpen(event.currentTarget.open)
+              }
+            >
+              <summary>
+                {t.app.archive} ·{" "}
+                {snapshot?.sources.find((f) => f.source === "annotation")
+                  ?.state !== "confirmed" ||
+                snapshot?.sources.find((f) => f.source === "pi_history")
+                  ?.state !== "confirmed"
+                  ? "?"
+                  : archivedHere.length}
+              </summary>
               {snapshot?.sources.find((f) => f.source === "annotation")
-                ?.state !== "confirmed" ||
-              snapshot?.sources.find((f) => f.source === "pi_history")
-                ?.state !== "confirmed"
-                ? "?"
-                : archivedHere.length}
-            </summary>
-            {snapshot?.sources.find((f) => f.source === "annotation")?.state !==
-            "confirmed" ? (
-              <section
-                data-testid="workspace-archive-panel"
-                aria-label={t.app.workspaceArchive}
-              >
-                <h2 data-testid="archive-title">{t.app.archive}</h2>
-                <p data-testid="archive-metadata-unavailable">
-                  {t.app.archiveMarksUnreadRefresh}
-                </p>
-              </section>
-            ) : (
-              <WorkspaceArchive
-                binding={csrf}
-                open={helperArchiveOpen}
-                count={
-                  snapshot.sources.find((f) => f.source === "pi_history")
-                    ?.state !== "confirmed"
-                    ? "?"
-                    : archivedHere.length
-                }
-                entries={archivedHere.map((a) => ({
-                  id: a.agent_id,
-                  title: agentTitle(a.title),
-                  href: browserOwned(a, daemonSessions)
-                    ? `/workspaces/${selected.workspace_id}?conversation=${a.agent_id}`
-                    : `/agents/${a.agent_id}`,
-                  archivedAt: a.archived_at,
-                  note:
-                    a.history !== "readable"
-                      ? t.app.historyUnreadable
-                      : undefined,
-                  restoreReason:
-                    a.history !== "readable"
-                      ? t.app.historyUnconfirmed
-                      : !csrf || phase !== "authenticated"
-                        ? t.app.restoreNeedsConnection
+                ?.state !== "confirmed" ? (
+                <section
+                  data-testid="workspace-archive-panel"
+                  aria-label={t.app.workspaceArchive}
+                >
+                  <h2 data-testid="archive-title">{t.app.archive}</h2>
+                  <p data-testid="archive-metadata-unavailable">
+                    {t.app.archiveMarksUnreadRefresh}
+                  </p>
+                </section>
+              ) : (
+                <WorkspaceArchive
+                  binding={csrf}
+                  open={helperArchiveOpen}
+                  count={
+                    snapshot.sources.find((f) => f.source === "pi_history")
+                      ?.state !== "confirmed"
+                      ? "?"
+                      : archivedHere.length
+                  }
+                  entries={archivedHere.map((a) => ({
+                    id: a.agent_id,
+                    title: agentTitle(a.title),
+                    href: browserOwned(a, daemonSessions)
+                      ? `/workspaces/${selected.workspace_id}?conversation=${a.agent_id}`
+                      : `/agents/${a.agent_id}`,
+                    archivedAt: a.archived_at,
+                    note:
+                      a.history !== "readable"
+                        ? t.app.historyUnreadable
                         : undefined,
-                }))}
-                onRestore={(agentId, confirmed) => {
-                  const a = archivedHere.find((x) => x.agent_id === agentId);
-                  if (a)
-                    void changeArchive(a, false, "conversation", confirmed);
-                }}
-              >
-                {snapshot.sources.find((f) => f.source === "pi_history")
-                  ?.state !== "confirmed" && (
-                  <p role="status">{t.app.archiveMaybeIncomplete}</p>
-                )}
-              </WorkspaceArchive>
-            )}
-          </details>
+                    restoreReason:
+                      a.history !== "readable"
+                        ? t.app.historyUnconfirmed
+                        : !csrf || phase !== "authenticated"
+                          ? t.app.restoreNeedsConnection
+                          : undefined,
+                  }))}
+                  onRestore={(agentId, confirmed) => {
+                    const a = archivedHere.find((x) => x.agent_id === agentId);
+                    if (a)
+                      void changeArchive(a, false, "conversation", confirmed);
+                  }}
+                >
+                  {snapshot.sources.find((f) => f.source === "pi_history")
+                    ?.state !== "confirmed" && (
+                    <p role="status">{t.app.archiveMaybeIncomplete}</p>
+                  )}
+                </WorkspaceArchive>
+              )}
+            </details>
+          )
         ) : null}
         {source !== "confirmed" ? (
           <PageNotice
