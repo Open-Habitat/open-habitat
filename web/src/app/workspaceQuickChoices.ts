@@ -51,16 +51,40 @@ async function readReply(response: Response): Promise<WorkspaceQuickChoices> {
   return result;
 }
 
-/** Reads the daemon's current quick choices. */
+const readTimeoutMs = 5000;
+
+/** Reads the daemon's current quick choices within a bounded deadline that
+ * covers both the request and its reply body. */
 export async function loadWorkspaceQuickChoices(
   signal?: AbortSignal,
 ): Promise<WorkspaceQuickChoices> {
-  const response = await fetch(url, {
-    credentials: "same-origin",
-    cache: "no-store",
-    signal,
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal?.aborted) controller.abort();
+  else signal?.addEventListener("abort", abort, { once: true });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error("quick choices unavailable"));
+    }, readTimeoutMs);
   });
-  return readReply(response);
+  const work = (async () => {
+    const response = await fetch(url, {
+      credentials: "same-origin",
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    return readReply(response);
+  })();
+  // The losing side of the race may still reject later; that outcome is spent.
+  work.catch(() => {});
+  try {
+    return await Promise.race([work, deadline]);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
+  }
 }
 
 /** Saves one change and returns the confirmed result. */

@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import type { WorkspaceQuickChoices } from "./workspaceQuickChoices";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  loadWorkspaceQuickChoices,
+  type WorkspaceQuickChoices,
+} from "./workspaceQuickChoices";
 import {
   addQuickItem,
   completedWorkspaceToken,
@@ -134,5 +137,41 @@ describe("quick choices", () => {
       token: { start: 0, end: 8, term: "Talous" },
       id: "ws_talous",
     });
+  });
+});
+
+describe("quick choice read deadline", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("settles when the request hangs", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+    const read = loadWorkspaceQuickChoices().then(
+      () => "resolved",
+      () => "failed",
+    );
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(await read).toBe("failed");
+  });
+
+  it("settles when reading the reply body hangs", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        headers: { get: () => "application/json" },
+        text: () => new Promise(() => {}),
+      })),
+    );
+    const read = loadWorkspaceQuickChoices().then(
+      () => "resolved",
+      () => "failed",
+    );
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(await read).toBe("failed");
   });
 });
