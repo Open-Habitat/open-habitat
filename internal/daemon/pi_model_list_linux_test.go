@@ -389,6 +389,35 @@ func TestPiModelListPreservesUnrepresentedPatterns(t *testing.T) {
 	}
 }
 
+func TestPiModelListRemovalKeepsLevel(t *testing.T) {
+	p, home, cfg := piModelListFixture(t)
+	settingsPath := filepath.Join(home, ".pi", "agent", "settings.json")
+	if err := os.WriteFile(settingsPath, []byte(`{"enabledModels":["openai-codex/gpt-99.2-sol","openai-codex/gpt-99.0-luna"],"defaultProvider":"openai-codex","defaultModel":"gpt-99.2-sol","defaultThinkingLevel":"low","modelThinkingLevels":{"openai-codex/gpt-99.2-sol":"high"}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	handler := PiModelListHandler(cfg, func(*http.Request) bool { return true }, p)
+	w := putModelList(t, handler, `[{"provider":"openai-codex","model":"gpt-99.0-luna","thinking":"medium"}]`)
+	if w.Code != 200 {
+		t.Fatalf("put: %d %s", w.Code, w.Body)
+	}
+	read := runPiSettingsNode(t, p, home, `console.log(JSON.stringify({enabled: settings.getEnabledModels(), levels: settings.getAllModelThinkingLevels()}));`)
+	var piRead struct {
+		Enabled []string          `json:"enabled"`
+		Levels  map[string]string `json:"levels"`
+	}
+	if err := json.Unmarshal([]byte(read), &piRead); err != nil {
+		t.Fatalf("pinned Pi read: %v: %s", err, read)
+	}
+	if !slices.Equal(piRead.Enabled, []string{"openai-codex/gpt-99.0-luna"}) || piRead.Levels["openai-codex/gpt-99.2-sol"] != "high" {
+		t.Fatalf("removal changed a level: %+v", piRead)
+	}
+	c := &ConversationController{home: home, runtime: &core.PiRuntimeConfig{Node: p.Node, Entry: p.Entry, Manifest: p.Manifest}}
+	choice, err := c.defaultStartupChoice(context.Background())
+	if err != nil || choice == nil || choice.Model != "gpt-99.2-sol" || choice.Thinking != "high" {
+		t.Fatalf("default conversation lost its level: %+v %v", choice, err)
+	}
+}
+
 func TestBasicModelPairsRule(t *testing.T) {
 	models := []piModel{
 		{Provider: "openai-codex", ID: "gpt-6.1-astra", Name: "Astra"},

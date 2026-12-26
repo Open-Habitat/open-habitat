@@ -233,13 +233,6 @@ async function main() {
           levelsChanged = changed = true;
         }
       }
-      const oldPairs = new Set(oldPatterns);
-      for (const pair of Object.keys(oldLevels)) {
-        if (!desiredLevels.has(pair) && oldPairs.has(pair)) {
-          delete nextLevels[pair];
-          levelsChanged = changed = true;
-        }
-      }
       if (levelsChanged) {
         if (Object.keys(nextLevels).length === 0) delete next.modelThinkingLevels;
         else next.modelThinkingLevels = nextLevels;
