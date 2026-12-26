@@ -161,6 +161,17 @@ import { useCreationDiagnostic } from "./creationDiagnostic";
 import { EditorSaveNotice } from "./EditorSaveNotice";
 import { conversationLocation } from "./editorRoute";
 import { FallbackAccount } from "./FallbackAccount";
+import {
+  adoptCreation,
+  clearPendingCreations,
+  creationKeys,
+  FirstMessageStorageError,
+  flushFirstMessages,
+  recoverPendingCreations,
+  releasePendingCreation,
+  rememberPendingCreation,
+  returnPendingCreation,
+} from "./firstMessages";
 import { pendingFirstRoute } from "./firstRoute";
 import { GitHubConnectionNotice } from "./GitHubConnectionNotice";
 import { GitHubOnboarding } from "./GitHubOnboarding";
@@ -188,14 +199,6 @@ import {
   useArchiveHelperRead,
 } from "./HelperArchiveFlow";
 import { HistoryView } from "./HistoryView";
-import {
-  adoptCreation,
-  clearPendingCreations,
-  creationKeys,
-  forgetPendingCreation,
-  recoverPendingCreations,
-  rememberPendingCreation,
-} from "./heldMessages";
 import { helpersArchiveDetail } from "./helpersArchive";
 import {
   archiveKey,
@@ -1634,12 +1637,19 @@ export function App() {
         // never appears without one.
         if (gap) flushSync(() => setAiGap(gap));
         else setAiGap(undefined);
-        const recoveredCreations = recoverPendingCreations(
+        const recoveredCreations = await recoverPendingCreations(
           next.identity.web_identity_id,
           next.agents,
           next.workspaces,
         );
+        if (!ready()) return;
         dispatch(authenticated(next));
+        if (session?.csrf && next.write_state !== "read_only")
+          void flushFirstMessages(
+            next.identity.web_identity_id,
+            session.csrf,
+            ready,
+          );
         for (const recovered of recoveredCreations) {
           const path = window.location.pathname;
           const query = new URLSearchParams(window.location.search);
@@ -3107,44 +3117,43 @@ export function App() {
       },
     }));
     const pendingRoute = `/workspaces/${workspaceId}?conversation=${newWorktree === undefined ? "new" : "new-worktree"}`;
-    const creationKey = person
-      ? rememberPendingCreation(person, workspaceId, [
-          ...(snapshot?.agents ?? [])
-            .filter((a) => a.workspace_id === workspaceId)
-            .map((a) => a.agent_id),
-          ...daemonSessions
-            .filter(
-              (s) =>
-                s.workspace_id === workspaceId || s.worktree_of === workspaceId,
-            )
-            .map((s) => s.agent_id),
-        ])
-      : undefined;
+    let creationKey: string | undefined;
+    const pendingCreation = person
+      ? rememberPendingCreation(person, workspaceId)
+      : Promise.resolve(undefined);
     navigate(pendingRoute);
     // A conversation started from a start-page goal is named after it.
     const goal = person
       ? readGuide(creationGuideOwner(person, workspaceId))?.goal
       : undefined;
     const name = goal ? goalConversationName(goal) : undefined;
-    void createTracked(
-      workspaceId,
-      csrf,
-      uncertainKey,
-      current,
-      choice ??
-        (startedGoal?.model
-          ? { goal_model: startedGoal.model, thinking: startedGoal.thinking }
-          : undefined),
-      newWorktree,
-      name,
-      undefined,
-      creationKey,
-    )
+    void pendingCreation
+      .then((key) => {
+        creationKey = key;
+        return createTracked(
+          workspaceId,
+          csrf,
+          uncertainKey,
+          current,
+          choice ??
+            (startedGoal?.model
+              ? {
+                  goal_model: startedGoal.model,
+                  thinking: startedGoal.thinking,
+                }
+              : undefined),
+          newWorktree,
+          name,
+          undefined,
+          creationKey,
+        );
+      })
       .then((session) => {
         if (!session || !current()) return;
         // The new conversation takes over what was written meanwhile.
         if (person) {
           adoptCreation(person, workspaceId, session.agent_id, creationKey);
+          void flushFirstMessages(person, csrf, current, session.agent_id);
           adoptGuide(person, workspaceId, session.agent_id);
           // A goal chosen while it was being created names it now.
           const chosen = readGuide(guideOwner(person, session.agent_id))?.goal;
@@ -3170,8 +3179,10 @@ export function App() {
           // A definite refusal (such as 429 capacity) created nothing: say
           // why and leave + usable. Only a lost reply or 5xx is uncertain.
           const refusal = error instanceof WriteRefused;
-          if (refusal && person)
-            forgetPendingCreation(person, workspaceId, creationKey);
+          if (person && creationKey) {
+            if (refusal) returnPendingCreation(person, creationKey);
+            else releasePendingCreation(person, creationKey);
+          }
           if (refusal && modelKey && choice)
             writeDraftModelChoice(modelKey, choice);
           const message = refusal
@@ -3187,7 +3198,7 @@ export function App() {
             ...old,
             [workspaceId]: {
               problem: message,
-              refused: refusal,
+              refused: refusal || error instanceof FirstMessageStorageError,
               route: newWorktree === undefined ? "new" : "new-worktree",
               deferred: newShellEnabled
                 ? old[workspaceId]?.deferred
@@ -3509,7 +3520,6 @@ export function App() {
     });
     for (const key of Object.values(creationKeys(identity ?? "", ws)))
       sessionStorage.removeItem(key);
-    if (identity) forgetPendingCreation(identity, ws);
     setNewPlaceFrom(undefined);
     setNewPlaceBack(undefined);
     setResumedWs((old) => (old === ws ? undefined : old));
