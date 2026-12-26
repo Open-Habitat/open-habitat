@@ -96,7 +96,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function setup(start: ModelList) {
+function setup(start: ModelList, modelsCatalog: Models = catalog) {
   let list: ModelList = structuredClone(start);
   let revisionNumber = 0;
   const nextRevision = () => (++revisionNumber).toString(16).padStart(64, "0");
@@ -147,7 +147,7 @@ function setup(start: ModelList) {
   });
   vi.stubGlobal("fetch", fetch);
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QuickModelListProvider enabled csrf="csrf" models={catalog}>
+    <QuickModelListProvider enabled csrf="csrf" models={modelsCatalog}>
       {children}
     </QuickModelListProvider>
   );
@@ -344,3 +344,23 @@ it("picks the selected row's displayed level rather than its list default", asyn
   );
 });
 
+it("keeps a saved row disabled when its model is absent from the catalog", async () => {
+  const h = setup(
+    {
+      schema_version: 1,
+      chosen: true,
+      revision: "0".repeat(64),
+      entries: [entry("gpt-6-sol", "high")],
+      kept_old: [],
+    },
+    {
+      ...catalog,
+      models: catalog.models.filter((m) => m.id !== "gpt-6-sol"),
+    },
+  );
+  const onPick = vi.fn();
+  h.render(<PickerHarness onPick={onPick} />);
+  fireEvent.click(await screen.findByTestId("composer-model-picker"));
+  const row = await screen.findByTestId("quick-pick-openai-codex-gpt-6-sol");
+  expect((row as HTMLButtonElement).disabled).toBe(true);
+});

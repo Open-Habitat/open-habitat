@@ -373,3 +373,12 @@ it("refuses Undo when another computer changed the list afterward", async () => 
   expect(result.current.notice?.text).toBeTruthy();
 });
 
+it("reports a saved model missing from a successfully loaded catalog as unavailable", async () => {
+  const h = setup(initial, {
+    ...catalog,
+    models: catalog.models.filter((m) => m.id !== "gpt-6-sol"),
+  });
+  const { result } = h.render();
+  await waitFor(() => expect(result.current.list).toBeDefined());
+  expect(result.current.unavailable("openai-codex", "gpt-6-sol")).toBeTruthy();
+});

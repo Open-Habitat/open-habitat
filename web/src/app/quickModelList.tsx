@@ -203,6 +203,7 @@ export function QuickModelListProvider({
   const claudeReady = useClaudeReady(enabled ? data : undefined);
   const routes = useMemo(() => (server ? pickerRoutes(server) : []), [server]);
   const models = useMemo(() => data?.models ?? [], [data]);
+  const catalogReady = !!data && data.catalog_status !== "unavailable";
   const [list, setList] = useState<ModelList>();
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -314,10 +315,11 @@ export function QuickModelListProvider({
       const modelInfo = models.find(
         (m) => routeOf(m.provider) === provider && m.id === model,
       );
+      if (!modelInfo) return catalogReady ? txt.unavailable : undefined;
       if (refused(modelInfo)) return txt.refused;
       return undefined;
     },
-    [routes, models, ready],
+    [routes, models, ready, catalogReady],
   );
 
   const entry = useCallback(
