@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -8,6 +9,10 @@ import {
 import { Suspense } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { checkStartPage, type StartPageCheck } from "../app/startPageCheck";
+// Load the lazy start-page preview and Markdown renderer with the test file,
+// not inside a findBy wait while the machine is loaded.
+import "./MarkdownRenderer";
+import "./StartPagePreview";
 import DocumentPreviewFrame from "./DocumentPreviewFrame";
 
 vi.mock("../app/startPageCheck", () => ({ checkStartPage: vi.fn() }));
@@ -45,8 +50,10 @@ const preview = (text = source, path = ".agents/start-page.md") => (
 
 it("opens the checked page, keeps goal presses inert, and switches to generic and back", async () => {
   vi.mocked(checkStartPage).mockResolvedValue({ valid: true, page });
-  render(preview());
-  const special = await screen.findByTestId("start-page-preview");
+  await act(async () => {
+    render(preview());
+  });
+  const special = screen.getByTestId("start-page-preview");
   expect(special.textContent).toContain("authored-skill");
   const guide = screen.getByTestId("preview-goal-guides")
     .firstElementChild as HTMLElement;

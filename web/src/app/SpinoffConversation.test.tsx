@@ -1,6 +1,7 @@
 import { act, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
+import { timelineItems } from "./HistoryView";
 import { SpinoffProvider } from "./SpinoffConversation";
 
 afterEach(() => {
@@ -110,7 +111,6 @@ it("worker view: the brief and terminal before history, the conversation once it
     });
   });
   vi.stubGlobal("fetch", fetch);
-  const { timelineItems } = await import("./HistoryView");
   const view = render(
     <MemoryRouter initialEntries={[`/w?spinoff=${runID}`]}>
       <SpinoffProvider

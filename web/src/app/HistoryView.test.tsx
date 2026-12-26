@@ -9,6 +9,11 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 // Load the real Markdown renderer before the tests start, not during a
 // link assertion's wait for the lazy view to finish rendering.
 import "../components/MarkdownRenderer";
+// The locale chunks are large; load them with the test file so the hook that
+// records them ready does not time out while the machine is loaded.
+import "../text/locales/ja/index";
+import "../text/locales/zh-CN/index";
+import "../text/locales/zh-TW/index";
 import { SharedViewer } from "../components/Multiplayer";
 import { loadLanguage, resetLanguageForTests } from "../i18n";
 import { refusalsText } from "../text/refusals";

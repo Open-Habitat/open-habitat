@@ -1,5 +1,15 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// Load the lazy preview frame and renderer with the test file, not inside a
+// heading wait while the machine is loaded.
+import "./DocumentPreviewFrame";
+import "./MarkdownRenderer";
 import { FileViewer } from "./FileViewer";
 import { FileLinkContext } from "./fileRefs";
 
@@ -121,13 +131,16 @@ describe("FileViewer", () => {
       "fetch",
       vi.fn(async () => viewReply(path, content)),
     );
-    const view = render(
-      <FileViewer
-        fileRef={{ path, home: true }}
-        headerActions={headerActions}
-      />,
-    );
-    await screen.findByRole("heading", { name: "Otsikko" });
+    let view!: ReturnType<typeof render>;
+    await act(async () => {
+      view = render(
+        <FileViewer
+          fileRef={{ path, home: true }}
+          headerActions={headerActions}
+        />,
+      );
+    });
+    expect(screen.getByRole("heading", { name: "Otsikko" })).toBeTruthy();
     expect(
       screen.getByTestId("file-viewer-preview").getAttribute("data-kind"),
     ).toBe("markdown");
