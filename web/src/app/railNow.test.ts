@@ -61,6 +61,8 @@ function run(
     lostStatuses: new Set(),
     historyReadFailures: new Set(),
     attention: new Map(attention),
+    readPositions: new Map(),
+    readPositionsReady: false,
   };
   return railNow({
     agents,

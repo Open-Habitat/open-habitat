@@ -21,12 +21,35 @@ import { status as readStatus, type Status } from "./conversations";
 import type { HistoryEntry, HistoryPage } from "./history";
 import { RailPeople } from "./railPeople";
 import {
-  type RepliesSeen,
-  readRepliesSeen,
-  repliesSeenKey,
-  writeRepliesSeen,
-} from "./replySeen";
+  readBaselineHorizon,
+  readLegacyProgress,
+  readLegacyReplies,
+  type LegacyReplies,
+} from "./readBaseline";
+import {
+  emptyReadPosition,
+  loadReadPositions,
+  type ReadPosition,
+  type ReadPositionWrite,
+  writeReadPosition,
+} from "./readPositions";
+import {
+  advanceProgress,
+  boundSeen,
+  lastReadReply,
+  mergePositions,
+  messageEntry,
+  resetFrom,
+  rowsSince,
+  seenKeys,
+  type Progress,
+  type SeenRow,
+  type TimelineRow,
+  versionKey,
+  versionOf,
+} from "./readState";
 import type { Agent, Snapshot } from "./snapshot";
+import { windowUsedWithin } from "./windowUse";
 
 /** A reading position as native identity, not pixels: the first visible
  * row, its offset from the top of the view, and the newest entry the reader
@@ -156,7 +179,69 @@ type Metadata = Readonly<{
   >;
   /** The journal position of the snapshot behind agents. */
   snapshotCursor?: string;
+  /** What the person has read, the same in every window (ADR 0054). */
+  readPositions: ReadonlyMap<string, ReadPosition>;
+  /** Whether the bounded list from the person's daemon has answered. */
+  readPositionsReady: boolean;
 }>;
+
+type ReadFields = {
+  checkpoint?: string;
+  seen?: readonly SeenRow[];
+  reply_seen?: string;
+};
+type PendingReadWrite = {
+  desired: ReadFields;
+  reset: boolean;
+  baseline: boolean;
+  deferred: boolean;
+  entries?: readonly HistoryEntry[];
+  version: number;
+  sentVersion?: number;
+  writing: boolean;
+  timer?: ReturnType<typeof setTimeout>;
+  retry: number;
+};
+
+const fieldsOf = (position: ReadPosition): ReadFields => ({
+  ...(position.checkpoint ? { checkpoint: position.checkpoint } : {}),
+  ...(position.seen?.length
+    ? { seen: position.seen.map((row) => [row[0], row[1]] as const) }
+    : {}),
+  ...(position.reply_seen ? { reply_seen: position.reply_seen } : {}),
+});
+
+const withFields = (
+  counters: Pick<ReadPosition, "rev" | "put_back">,
+  fields: ReadFields,
+): ReadPosition => ({
+  rev: counters.rev,
+  put_back: counters.put_back,
+  ...(fields.checkpoint ? { checkpoint: fields.checkpoint } : {}),
+  ...(fields.seen?.length
+    ? { seen: fields.seen.map((row) => [row[0], row[1]] as const) }
+    : {}),
+  ...(fields.reply_seen ? { reply_seen: fields.reply_seen } : {}),
+});
+
+const sameFields = (a: ReadFields, b: ReadFields) =>
+  a.checkpoint === b.checkpoint &&
+  a.reply_seen === b.reply_seen &&
+  JSON.stringify(a.seen ?? []) === JSON.stringify(b.seen ?? []);
+
+const normalizePosition = (position: ReadPosition): ReadPosition => ({
+  rev: position.rev,
+  put_back: position.put_back,
+  ...(position.checkpoint ? { checkpoint: position.checkpoint } : {}),
+  ...(position.seen?.length
+    ? {
+        seen: position.seen.map(
+          (row) => [row[0], row[1]] as readonly [string, string],
+        ),
+      }
+    : {}),
+  ...(position.reply_seen ? { reply_seen: position.reply_seen } : {}),
+});
 
 const journalPosition = (cursor: string | undefined) => {
   const match = /^ev1:([0-9a-fA-F-]{36}):(0|[1-9][0-9]*)$/.exec(cursor ?? "");
@@ -233,10 +318,25 @@ export class ConversationStore {
     lostStatuses: new Set(),
     historyReadFailures: new Set(),
     attention: new Map(),
+    readPositions: new Map(),
+    readPositionsReady: false,
   };
   private metaListeners = new Set<() => void>();
   private attentionKeys = new Map<string, string>();
   private visibleId?: string;
+  private sharedReadPositions = new Map<string, ReadPosition>();
+  private confirmedReadPositions = new Map<string, ReadPosition>();
+  private readInitialized = new Set<string>();
+  private readPending = new Map<string, PendingReadWrite>();
+  private readWriteLast = new Map<string, number>();
+  private readPositionsLoaded = false;
+  private readCsrf?: string;
+  private readLoadAbort?: AbortController;
+  private readLoadTimer?: ReturnType<typeof setTimeout>;
+  private readRetryTimer?: ReturnType<typeof setTimeout>;
+  private readOnline?: () => void;
+  private replyHorizon?: number;
+  private legacyReplies?: LegacyReplies;
   setVisible = (id?: string) => {
     this.visibleId = id;
     if (id) this.readOwed(id);
@@ -256,7 +356,13 @@ export class ConversationStore {
     else void this.reconnect(id);
   }
   markSeen = (id: string) => {
-    this.rememberReply(id);
+    const key = this.attentionKeys.get(id);
+    if (key?.startsWith("reply:")) {
+      // A reply becomes read when its message is read in a window the person
+      // used, never merely because the conversation is on screen.
+      if (windowUsedWithin()) this.setReplySeen(id, key.slice(6));
+      return;
+    }
     if (
       !this.metadata.attention.has(id) ||
       this.metadata.attention.get(id) === "seen"
@@ -271,17 +377,15 @@ export class ConversationStore {
     });
   };
   private markAttention(id: string, key: string) {
-    if (this.attentionKeys.get(id) === key) return;
-    this.attentionKeys.set(id, key);
+    const sameKey = this.attentionKeys.get(id) === key;
     const shown =
       this.visibleId === id && document.visibilityState === "visible";
-    if (shown) this.rememberReply(id);
-    // Another tab of this browser may have shown the reply before this
-    // tab's own event or snapshot named it.
+    const replyKey = key.startsWith("reply:") ? key.slice("reply:".length) : undefined;
     const seen =
-      shown ||
-      (key.startsWith("reply:") &&
-        this.repliesSeen()?.seen.get(id) === key.slice("reply:".length));
+      replyKey !== undefined
+        ? this.replySeenByPosition(id, replyKey)
+        : shown;
+    const next = seen ? "seen" : "new";
     const reply = this.latestReplies.get(id);
     const replyAttention = new Map(this.metadata.replyAttention);
     if (
@@ -295,69 +399,82 @@ export class ConversationStore {
         sequence: reply.sequence,
       });
     else replyAttention.delete(id);
+    if (
+      sameKey &&
+      this.metadata.attention.get(id) === next &&
+      JSON.stringify(this.metadata.replyAttention) === JSON.stringify(replyAttention)
+    )
+      return;
+    this.attentionKeys.set(id, key);
     this.metadata = {
       ...this.metadata,
       replyAttention,
-      attention: new Map(this.metadata.attention).set(
-        id,
-        seen ? "seen" : "new",
-      ),
+      attention: new Map(this.metadata.attention).set(id, next),
     };
     this.metaListeners.forEach((listener) => {
       listener();
     });
   }
-  // A finished turn is the person's until they have seen it in this browser,
-  // whether or not this tab was connected when it settled: the snapshot's
-  // last reply is compared with the replies seen here (replySeen.ts).
-  private replies?: RepliesSeen;
   /** Each conversation's newest reply this tab knows of, and the event that
    * named it, so a snapshot taken before that event cannot name an older one. */
   private latestReplies = new Map<
     string,
-    { id: string; instance?: string; sequence?: number }
+    { id: string; instance?: string; sequence?: number; at?: string }
   >();
-  private repliesSeen(snapshot?: Snapshot) {
-    if (this.replies) return this.replies;
-    const stored = readRepliesSeen(this.identity);
-    if (stored) {
-      this.replies = stored;
-      return stored;
-    }
-    if (!snapshot) return undefined;
-    // This browser's first look: what has already ended is not news here.
-    const captured = Date.parse(snapshot.captured_at ?? "");
-    this.replies = {
-      horizon: Number.isFinite(captured)
-        ? captured
-        : Math.max(
-            0,
-            ...snapshot.agents.map((a) =>
-              a.last_reply ? Date.parse(a.last_reply.at) || 0 : 0,
-            ),
-          ),
-      seen: new Map(),
-    };
-    writeRepliesSeen(this.identity, this.replies);
-    return this.replies;
+  private replySeenByPosition(id: string, replyId: string): boolean {
+    const position = this.sharedReadPositions.get(id);
+    if (position) return position.reply_seen === replyId;
+    if (this.confirmedReadPositions.has(id) || this.readPending.has(id))
+      return false;
+    const legacy = this.legacyReplyState();
+    if (legacy?.seen.get(id) === replyId) return true;
+    const replyAt =
+      this.latestReplies.get(id)?.at ??
+      this.metadata.agents.get(id)?.last_reply?.at;
+    const at = Date.parse(replyAt ?? "");
+    if (this.replyHorizon === undefined) return false;
+    return Number.isFinite(at) && at <= this.replyHorizon;
   }
-  /** The conversation is shown: its newest reply is seen in this browser. */
-  private rememberReply(id: string) {
-    const reply =
-      this.latestReplies.get(id)?.id ??
-      this.metadata.agents.get(id)?.last_reply?.id;
-    if (!reply) return;
-    // Another tab may have written since this one read.
-    const current = readRepliesSeen(this.identity) ?? this.repliesSeen();
-    if (!current || current.seen.get(id) === reply) return;
-    current.seen.delete(id);
-    current.seen.set(id, reply);
-    this.replies = current;
-    writeRepliesSeen(this.identity, current);
+  private legacyReplyState() {
+    if (this.legacyReplies === undefined)
+      this.legacyReplies =
+        readLegacyReplies(this.identity) ?? { horizon: -1, seen: new Map() };
+    return this.legacyReplies;
+  }
+  private initialiseHorizon(snapshot?: Snapshot) {
+    if (this.replyHorizon !== undefined) return;
+    const captured = Date.parse(snapshot?.captured_at ?? "");
+    const replyTimes =
+      snapshot?.agents.map((agent) =>
+        agent.last_reply ? Date.parse(agent.last_reply.at) || 0 : 0,
+      ) ?? [];
+    this.replyHorizon = readBaselineHorizon(
+      this.identity,
+      Number.isFinite(captured) ? captured : undefined,
+      replyTimes,
+    );
+  }
+  private refreshReplyAttention() {
+    for (const [id, reply] of this.latestReplies) {
+      const key = `reply:${reply.id}`;
+      const current = this.attentionKeys.get(id);
+      const seen = this.replySeenByPosition(id, reply.id);
+      if (!seen) {
+        if (!current || current.startsWith("reply:"))
+          this.markAttention(id, key);
+      } else if (current === key) {
+        this.markAttention(id, key);
+      } else if (!current && this.metadata.attention.get(id) === "new" && !this.attentionKeys.has(id)) {
+        this.metadata = {
+          ...this.metadata,
+          attention: new Map(this.metadata.attention).set(id, "seen"),
+        };
+        this.metaListeners.forEach((listener) => listener());
+      }
+    }
   }
   private noticeReplies(snapshot: Snapshot) {
-    const replies = this.repliesSeen(snapshot);
-    if (!replies) return;
+    this.initialiseHorizon(snapshot);
     const [, instance, sequence] = snapshot.event_cursor.split(":");
     for (const agent of snapshot.agents) {
       const reply = agent.last_reply;
@@ -369,38 +486,531 @@ export class ConversationStore {
         latest.sequence > Number(sequence)
       )
         continue;
-      this.latestReplies.set(agent.agent_id, { id: reply.id });
-      if (!(Date.parse(reply.at) > replies.horizon)) continue;
-      // A reply already seen here is entered as seen: it no longer asks,
-      // but with Ei nyt on (experimental) it waits, read, for the answer.
-      this.markAttention(agent.agent_id, `reply:${reply.id}`);
+      this.latestReplies.set(agent.agent_id, { id: reply.id, at: reply.at });
+      const key = `reply:${reply.id}`;
+      const at = Date.parse(reply.at ?? "");
+      if (
+        !this.replySeenByPosition(agent.agent_id, reply.id) ||
+        (this.replyHorizon !== undefined &&
+          Number.isFinite(at) &&
+          at > this.replyHorizon) ||
+        this.attentionKeys.get(agent.agent_id) === key
+      )
+        this.markAttention(agent.agent_id, key);
     }
   }
-  // Seen in another tab of this browser, a reply stops asking here too.
-  private onStorage = (event: StorageEvent) => {
-    if (this.disposed || event.key !== repliesSeenKey(this.identity)) return;
-    const replies = readRepliesSeen(this.identity);
-    if (!replies) return;
-    this.replies = replies;
-    const attention = new Map(this.metadata.attention);
-    for (const [id, state] of attention) {
-      const key = this.attentionKeys.get(id);
-      if (
-        state === "new" &&
-        key?.startsWith("reply:") &&
-        replies.seen.get(id) === key.slice("reply:".length)
-      )
-        attention.set(id, "seen");
-    }
-    if (
-      [...attention].every(([id, s]) => this.metadata.attention.get(id) === s)
-    )
-      return;
-    this.metadata = { ...this.metadata, attention };
+  private publishReadPositions() {
+    this.metadata = {
+      ...this.metadata,
+      readPositions: new Map(this.sharedReadPositions),
+      readPositionsReady: this.readPositionsLoaded,
+    };
     this.metaListeners.forEach((listener) => {
       listener();
     });
-  };
+  }
+  private readConversationId(id: string) {
+    return id.replace(/^pi:/, "");
+  }
+  private baselineFor(
+    id: string,
+    entries: readonly HistoryEntry[],
+  ): ReadFields {
+    this.initialiseHorizon();
+    const legacy = readLegacyProgress(this.identity, id);
+    const replies = this.legacyReplyState();
+    const tail = entries.at(-1)?.entry_key;
+    const checkpoint = legacy ? legacy.checkpoint : tail;
+    const seen = legacy ? [...legacy.seen] : [];
+    let reply_seen: string | undefined;
+    if (replies?.seen.get(id)) reply_seen = replies.seen.get(id);
+    else {
+      const metadataReply = this.metadata.agents.get(id)?.last_reply;
+      const entryReply = [...entries].reverse().find(messageEntry);
+      const reply = metadataReply
+        ? { id: metadataReply.id, at: metadataReply.at }
+        : entryReply
+          ? { id: entryReply.entry_key, at: entryReply.timestamp }
+          : undefined;
+      if (reply) {
+        const at = Date.parse(reply.at ?? "");
+        if (
+          !Number.isFinite(at) ||
+          this.replyHorizon === undefined ||
+          at <= this.replyHorizon
+        )
+          reply_seen = reply.id;
+      }
+    }
+    return {
+      ...(checkpoint ? { checkpoint } : {}),
+      ...(seen.length ? { seen } : {}),
+      ...(reply_seen ? { reply_seen } : {}),
+    };
+  }
+  /** Called by the opening conversation view once the shared list is known.
+   * A missing record's first look comes from this browser's old state, or
+   * today's first-visit tail, and is written only when the window is used. */
+  ensureReadPosition(id: string, entries: readonly HistoryEntry[]) {
+    if (
+      this.disposed ||
+      !this.readPositionsLoaded ||
+      this.readInitialized.has(id) ||
+      this.confirmedReadPositions.has(id) ||
+      this.readPending.has(id) ||
+      this.sharedReadPositions.has(id)
+    )
+      return;
+    this.readInitialized.add(id);
+    const fields = this.baselineFor(id, entries);
+    this.sharedReadPositions.set(id, withFields({ rev: 0, put_back: 0 }, fields));
+    this.readPending.set(id, {
+      desired: fields,
+      reset: false,
+      baseline: true,
+      deferred: true,
+      entries,
+      version: 1,
+      writing: false,
+      retry: 0,
+    });
+    this.publishReadPositions();
+  }
+  private activatePending(id: string, entries?: readonly HistoryEntry[]) {
+    const pending = this.readPending.get(id);
+    if (!pending) return;
+    if (entries) pending.entries = entries;
+    if (pending.deferred) pending.deferred = false;
+  }
+  activateReadPosition(id: string, entries?: readonly HistoryEntry[]) {
+    if (this.disposed) return;
+    this.activatePending(id, entries);
+    this.scheduleReadWrite(id, true);
+  }
+  private scheduleReadWrite(id: string, immediate = false) {
+    const pending = this.readPending.get(id);
+    if (!pending || pending.deferred || pending.writing || !this.readCsrf) return;
+    if (pending.timer !== undefined) clearTimeout(pending.timer);
+    pending.timer = undefined;
+    const now = Date.now();
+    const wait = immediate
+      ? 0
+      : Math.max(0, (this.readWriteLast.get(id) ?? 0) + 2000 - now);
+    if (wait > 0) {
+      pending.timer = setTimeout(() => {
+        const current = this.readPending.get(id);
+        if (current) current.timer = undefined;
+        void this.sendReadWrite(id);
+      }, wait);
+    } else void this.sendReadWrite(id);
+  }
+  private async sendReadWrite(id: string) {
+    const pending = this.readPending.get(id);
+    const csrf = this.readCsrf;
+    if (
+      this.disposed ||
+      !pending ||
+      pending.deferred ||
+      pending.writing ||
+      !csrf
+    )
+      return;
+    const confirmed =
+      this.confirmedReadPositions.get(id) ?? emptyReadPosition;
+    const desired = pending.entries
+      ? boundSeen(pending.desired, pending.entries)
+      : pending.desired;
+    if (!sameFields(desired, pending.desired)) {
+      pending.desired = desired;
+      this.sharedReadPositions.set(
+        id,
+        withFields(
+          { rev: confirmed.rev || this.sharedReadPositions.get(id)?.rev || 0, put_back: confirmed.put_back || this.sharedReadPositions.get(id)?.put_back || 0 },
+          desired,
+        ),
+      );
+    }
+    const write: ReadPositionWrite = {
+      base_rev: confirmed.rev,
+      base_put_back: confirmed.put_back,
+      ...(pending.reset ? { reset: true as const } : {}),
+      ...(desired.checkpoint ? { checkpoint: desired.checkpoint } : {}),
+      ...(desired.seen?.length
+        ? { seen: desired.seen.map((row) => [row[0], row[1]] as const) }
+        : {}),
+      ...(desired.reply_seen ? { reply_seen: desired.reply_seen } : {}),
+    };
+    pending.writing = true;
+    pending.sentVersion = pending.version;
+    this.readWriteLast.set(id, Date.now());
+    if (pending.timer !== undefined) {
+      clearTimeout(pending.timer);
+      pending.timer = undefined;
+    }
+    try {
+      const result = await writeReadPosition(
+        this.readConversationId(id),
+        write,
+        csrf,
+      );
+      if (this.disposed) return;
+      const current = this.readPending.get(id);
+      if (!current) return;
+      current.writing = false;
+      const stored = normalizePosition(result.read_position);
+      this.confirmedReadPositions.set(id, stored);
+      if (result.applied) {
+        current.baseline = false;
+        if (current.sentVersion === current.version) {
+          this.readPending.delete(id);
+          this.sharedReadPositions.set(id, stored);
+        } else {
+          current.reset = false;
+          const merged = current.entries
+            ? mergePositions(stored, current.desired, current.entries)
+            : current.desired;
+          current.desired = merged;
+          this.sharedReadPositions.set(
+            id,
+            withFields({ rev: stored.rev, put_back: stored.put_back }, merged),
+          );
+          this.scheduleReadWrite(id);
+        }
+        this.publishReadPositions();
+        this.refreshReplyAttention();
+        return;
+      }
+      if (current.baseline) {
+        this.readPending.delete(id);
+        if (current.timer !== undefined) clearTimeout(current.timer);
+        this.sharedReadPositions.set(id, stored);
+      } else if (stored.put_back > write.base_put_back) {
+        this.readPending.delete(id);
+        if (current.timer !== undefined) clearTimeout(current.timer);
+        this.sharedReadPositions.set(id, stored);
+      } else if (current.reset) {
+        current.desired = current.entries
+          ? boundSeen(current.desired, current.entries)
+          : current.desired;
+        this.scheduleReadWrite(id, true);
+      } else {
+        const merged = current.entries
+          ? mergePositions(stored, current.desired, current.entries)
+          : current.desired;
+        const bounded = current.entries
+          ? boundSeen(merged, current.entries)
+          : merged;
+        this.sharedReadPositions.set(
+          id,
+          withFields({ rev: stored.rev, put_back: stored.put_back }, bounded),
+        );
+        if (sameFields(bounded, fieldsOf(stored))) {
+          this.readPending.delete(id);
+          if (current.timer !== undefined) clearTimeout(current.timer);
+        } else {
+          current.desired = bounded;
+          current.version++;
+          this.scheduleReadWrite(id, true);
+        }
+      }
+      this.publishReadPositions();
+      this.refreshReplyAttention();
+    } catch {
+      const current = this.readPending.get(id);
+      if (!current || this.disposed) return;
+      current.writing = false;
+      current.retry = Math.min(30000, current.retry ? current.retry * 2 : 3000);
+      if (current.timer !== undefined) clearTimeout(current.timer);
+      current.timer = setTimeout(() => {
+        const again = this.readPending.get(id);
+        if (again) again.timer = undefined;
+        void this.sendReadWrite(id);
+      }, current.retry);
+    }
+  }
+  attachReadPositions(csrf: string) {
+    if (this.disposed) return;
+    this.readCsrf = csrf;
+    if (!this.readPositionsLoaded) void this.loadSharedReadPositions();
+    else this.flushReadWrites();
+    if (!this.readOnline) {
+      this.readOnline = () => {
+        if (!this.readPositionsLoaded) void this.loadSharedReadPositions();
+        this.flushReadWrites();
+      };
+      window.addEventListener("online", this.readOnline);
+    }
+  }
+  private async loadSharedReadPositions() {
+    if (this.disposed || this.readPositionsLoaded) return;
+    if (this.readLoadTimer !== undefined) {
+      clearTimeout(this.readLoadTimer);
+      this.readLoadTimer = undefined;
+    }
+    this.readLoadAbort?.abort();
+    const abort = new AbortController();
+    this.readLoadAbort = abort;
+    try {
+      const list = await loadReadPositions(abort.signal);
+      if (this.disposed || abort.signal.aborted) return;
+      for (const entry of list.positions) {
+        const id = `pi:${entry.conversation_id}`;
+        const position = normalizePosition(entry.read_position);
+        const confirmed = this.confirmedReadPositions.get(id);
+        if (confirmed && confirmed.rev > position.rev) continue;
+        this.confirmedReadPositions.set(id, position);
+        const pending = this.readPending.get(id);
+        if (pending) {
+          if (pending.baseline) {
+            this.readPending.delete(id);
+            if (pending.timer !== undefined) clearTimeout(pending.timer);
+            this.sharedReadPositions.set(id, position);
+          } else if (pending.reset) {
+            this.sharedReadPositions.set(
+              id,
+              withFields({ rev: position.rev, put_back: position.put_back }, pending.desired),
+            );
+            this.scheduleReadWrite(id, true);
+          } else {
+            const merged = pending.entries
+              ? mergePositions(position, pending.desired, pending.entries)
+              : pending.desired;
+            const bounded = pending.entries
+              ? boundSeen(merged, pending.entries)
+              : merged;
+            pending.desired = bounded;
+            this.sharedReadPositions.set(
+              id,
+              withFields({ rev: position.rev, put_back: position.put_back }, bounded),
+            );
+            if (sameFields(bounded, fieldsOf(position))) {
+              this.readPending.delete(id);
+              if (pending.timer !== undefined) clearTimeout(pending.timer);
+            } else {
+              pending.version++;
+              this.scheduleReadWrite(id, true);
+            }
+          }
+        } else this.sharedReadPositions.set(id, position);
+      }
+      this.readPositionsLoaded = true;
+      this.readLoadAbort = undefined;
+      this.publishReadPositions();
+      this.refreshReplyAttention();
+    } catch {
+      if (this.disposed || abort.signal.aborted) return;
+      this.readPositionsLoaded = true;
+      this.readLoadAbort = undefined;
+      this.publishReadPositions();
+      this.readLoadTimer = setTimeout(() => {
+        this.readLoadTimer = undefined;
+        if (this.disposed) return;
+        this.readPositionsLoaded = false;
+        void this.loadSharedReadPositions();
+      }, 5000);
+    }
+  }
+  receiveReadChanged(id: string, payload: unknown) {
+    if (this.disposed) return;
+    const raw = payload as { read_position?: ReadPosition } | undefined;
+    if (!raw?.read_position) return;
+    const incoming = normalizePosition(raw.read_position);
+    const confirmed = this.confirmedReadPositions.get(id);
+    if (confirmed && confirmed.rev > incoming.rev) return;
+    const priorPutBack = confirmed?.put_back ?? 0;
+    this.confirmedReadPositions.set(id, incoming);
+    const pending = this.readPending.get(id);
+    if (pending) {
+      if (pending.baseline) {
+        this.readPending.delete(id);
+        if (pending.timer !== undefined) clearTimeout(pending.timer);
+        this.sharedReadPositions.set(id, incoming);
+      } else if (pending.reset) {
+        if (incoming.put_back > priorPutBack) {
+          this.readPending.delete(id);
+          if (pending.timer !== undefined) clearTimeout(pending.timer);
+          this.sharedReadPositions.set(id, incoming);
+        } else {
+          this.sharedReadPositions.set(
+            id,
+            withFields({ rev: incoming.rev, put_back: incoming.put_back }, pending.desired),
+          );
+          this.scheduleReadWrite(id, true);
+        }
+      } else if (incoming.put_back > priorPutBack) {
+        // A put-back after our base: drop the unsent forward reading.
+        this.readPending.delete(id);
+        if (pending.timer !== undefined) clearTimeout(pending.timer);
+        this.sharedReadPositions.set(id, incoming);
+      } else {
+        const merged = pending.entries
+          ? mergePositions(incoming, pending.desired, pending.entries)
+          : pending.desired;
+        const bounded = pending.entries
+          ? boundSeen(merged, pending.entries)
+          : merged;
+        pending.desired = bounded;
+        this.sharedReadPositions.set(
+          id,
+          withFields({ rev: incoming.rev, put_back: incoming.put_back }, bounded),
+        );
+        if (sameFields(bounded, fieldsOf(incoming))) {
+          this.readPending.delete(id);
+          if (pending.timer !== undefined) clearTimeout(pending.timer);
+        } else {
+          pending.version++;
+          this.scheduleReadWrite(id, true);
+        }
+      }
+    } else {
+      this.sharedReadPositions.set(id, incoming);
+    }
+    this.publishReadPositions();
+    this.refreshReplyAttention();
+  }
+  reportRowsRead(
+    id: string,
+    rows: readonly ReturnType<typeof rowsSince>[number][],
+    versions: readonly (readonly [string, string])[],
+    entries: readonly HistoryEntry[],
+  ) {
+    if (this.disposed || !this.readPositionsLoaded) return;
+    const pending = this.readPending.get(id);
+    if (pending?.deferred) this.activatePending(id, entries);
+    const current = this.sharedReadPositions.get(id) ?? emptyReadPosition;
+    const seen = [...(current.seen ?? []), ...versions];
+    const progress: Progress = {
+      ...(current.checkpoint ? { checkpoint: current.checkpoint } : {}),
+      seen,
+    };
+    const timed = rows.map((row) => ({ ...row }));
+    const next = advanceProgress(progress, timed, seen, entries);
+    const fields: ReadFields = {
+      ...(next.checkpoint ? { checkpoint: next.checkpoint } : {}),
+      ...(next.seen.length ? { seen: next.seen } : {}),
+    };
+    const candidate = lastReadReply(entries, fields);
+    let reply_seen = current.reply_seen;
+    if (candidate) {
+      const at = entries.findIndex((entry) => entry.entry_key === candidate);
+      const prior = reply_seen
+        ? entries.findIndex((entry) => entry.entry_key === reply_seen)
+        : -1;
+      if (!reply_seen || (prior >= 0 && at > prior)) reply_seen = candidate;
+    }
+    if (reply_seen) fields.reply_seen = reply_seen;
+    if (sameFields(fields, fieldsOf(current))) return;
+    const bounded = boundSeen(fields, entries);
+    this.sharedReadPositions.set(
+      id,
+      withFields({ rev: current.rev, put_back: current.put_back }, bounded),
+    );
+    const existing = this.readPending.get(id);
+    if (existing) {
+      existing.desired = bounded;
+      existing.entries = entries;
+      existing.version++;
+      this.scheduleReadWrite(id);
+    } else if (this.confirmedReadPositions.has(id)) {
+      this.readPending.set(id, {
+        desired: bounded,
+        reset: false,
+        baseline: false,
+        deferred: false,
+        entries,
+        version: (this.readPending.get(id)?.version ?? 0) + 1,
+        writing: false,
+        retry: 0,
+      });
+      this.scheduleReadWrite(id);
+    }
+    this.publishReadPositions();
+    this.refreshReplyAttention();
+  }
+  putBackRead(
+    id: string,
+    entries: readonly HistoryEntry[],
+    targetKey: string,
+  ) {
+    if (this.disposed) return;
+    const current = this.sharedReadPositions.get(id) ?? emptyReadPosition;
+    const fields = resetFrom(current, entries, targetKey);
+    const existing = this.readPending.get(id);
+    this.sharedReadPositions.set(
+      id,
+      withFields(
+        { rev: current.rev, put_back: current.put_back },
+        fields,
+      ),
+    );
+    if (existing) {
+      existing.desired = fields;
+      existing.reset = true;
+      existing.baseline = false;
+      existing.deferred = false;
+      existing.entries = entries;
+      existing.version++;
+    } else {
+      this.readPending.set(id, {
+        desired: fields,
+        reset: true,
+        baseline: false,
+        deferred: false,
+        entries,
+        version: 1,
+        writing: false,
+        retry: 0,
+      });
+    }
+    this.scheduleReadWrite(id, true);
+    this.publishReadPositions();
+    this.refreshReplyAttention();
+  }
+  private setReplySeen(id: string, replyId: string) {
+    if (
+      !this.readInitialized.has(id) &&
+      !this.confirmedReadPositions.has(id) &&
+      !this.readPending.has(id)
+    )
+      return;
+    const current = this.sharedReadPositions.get(id) ?? emptyReadPosition;
+    if (current.reply_seen === replyId) return;
+    const fields = { ...fieldsOf(current), reply_seen: replyId };
+    this.sharedReadPositions.set(
+      id,
+      withFields({ rev: current.rev, put_back: current.put_back }, fields),
+    );
+    const existing = this.readPending.get(id);
+    if (existing) {
+      existing.desired = { ...existing.desired, reply_seen: replyId };
+      existing.version++;
+    } else if (this.confirmedReadPositions.has(id)) {
+      this.readPending.set(id, {
+        desired: fields,
+        reset: false,
+        baseline: false,
+        deferred: false,
+        entries: undefined,
+        version: 1,
+        writing: false,
+        retry: 0,
+      });
+    }
+    this.scheduleReadWrite(id);
+    this.publishReadPositions();
+    this.refreshReplyAttention();
+  }
+  flushReadWrites() {
+    for (const id of this.readPending.keys()) {
+      const pending = this.readPending.get(id);
+      if (!pending) continue;
+      if (pending.timer !== undefined) {
+        clearTimeout(pending.timer);
+        pending.timer = undefined;
+      }
+      if (!pending.writing && !pending.deferred) void this.sendReadWrite(id);
+    }
+  }
   private listeners = new Map<string, Set<() => void>>();
   private clock = 0;
   private readSeq = 0;
@@ -418,7 +1028,6 @@ export class ConversationStore {
   ) {
     this.identity = identity;
     this.pager = pager;
-    window.addEventListener("storage", this.onStorage);
   }
   // The empty view's read belongs to its retained window, not the route's
   // component lifetime: switching away must not abort it and force a reread.
@@ -450,6 +1059,9 @@ export class ConversationStore {
       record.commandCatalog = { workspaceId, list, freshUntil };
   }
   readMetadata = (): Metadata => this.metadata;
+  /** The displayed shared read position, including local unsent reading. */
+  readPosition = (id: string): ReadPosition | undefined =>
+    this.sharedReadPositions.get(id);
   status = (id: string): Status | undefined => this.metadata.statuses.get(id);
   // A native credential change invalidates the cached controller status.
   // The next view must read the daemon again, not replay the pre-login error.
@@ -568,6 +1180,7 @@ export class ConversationStore {
   applySnapshot(snapshot: Snapshot) {
     if (this.disposed || snapshot.identity.web_identity_id !== this.identity)
       return;
+    this.initialiseHorizon(snapshot);
     const restarted =
       !!this.snapshotCursor &&
       this.snapshotCursor.split(":")[1] !== snapshot.event_cursor.split(":")[1];
@@ -786,7 +1399,11 @@ export class ConversationStore {
     )
       return;
     if (this.newerReply(id, at.instance, at.sequence)) return;
-    this.latestReplies.set(id, { id: settled.native_key, ...at });
+    this.latestReplies.set(id, {
+      id: settled.native_key,
+      ...at,
+      at: settled.observed_at,
+    });
     this.markAttention(id, `reply:${settled.native_key}`);
   }
   view(id: string, confirmedMissing = false, deferLoad = false): WindowView {
@@ -1323,6 +1940,8 @@ export class ConversationStore {
   routeEvent(event: ConversationEvent, activeId?: string) {
     if (this.disposed) return;
     this.routeRailPeople(event);
+    if (event.kind === "read.changed" && event.resource.agent_id)
+      this.receiveReadChanged(event.resource.agent_id, event.payload);
     if (
       event.kind === "history.entry" &&
       event.resource.agent_id &&
@@ -1402,6 +2021,7 @@ export class ConversationStore {
             id: reply,
             instance: event.server_instance_id,
             sequence: event.sequence,
+            at: event.emitted_at,
           });
         this.markAttention(
           event.resource.agent_id,
@@ -1750,9 +2370,24 @@ export class ConversationStore {
     this.railPeople.clear();
     clearTimeout(this.flushTimer);
     this.flushTimer = undefined;
+    clearTimeout(this.readLoadTimer);
+    clearTimeout(this.readRetryTimer);
+    this.readLoadAbort?.abort();
+    if (this.readOnline) {
+      window.removeEventListener("online", this.readOnline);
+      this.readOnline = undefined;
+    }
+    for (const pending of this.readPending.values()) {
+      if (pending.timer !== undefined) clearTimeout(pending.timer);
+    }
+    this.readPending.clear();
+    this.sharedReadPositions.clear();
+    this.confirmedReadPositions.clear();
+    this.readInitialized.clear();
+    this.readWriteLast.clear();
+    this.readPositionsLoaded = false;
+    this.readCsrf = undefined;
     this.dirty.clear();
-    window.removeEventListener("storage", this.onStorage);
-    this.replies = undefined;
     this.latestReplies.clear();
     ++this.epoch;
     this.pager.cancelAll();
@@ -1770,6 +2405,8 @@ export class ConversationStore {
       lostStatuses: new Set(),
       historyReadFailures: new Set(),
       attention: new Map(),
+      readPositions: new Map(),
+      readPositionsReady: false,
     };
     this.notices.clear();
     this.statusRequests.clear();
@@ -1799,6 +2436,8 @@ const emptyMetadata: Metadata = {
   lostStatuses: new Set(),
   historyReadFailures: new Set(),
   attention: new Map(),
+  readPositions: new Map(),
+  readPositionsReady: false,
 };
 const noSubscribe = () => () => {};
 const readEmpty = () => emptyMetadata;

@@ -5,6 +5,7 @@ import type { ConversationPager } from "./conversationPager";
 import { ConversationStore, unreadableHistory } from "./conversationStore";
 import type { HistoryEntry, HistoryPage } from "./history";
 import { rowIndexOf, visibleEntryKeys } from "./useReadingPosition";
+import { markWindowUsed } from "./windowUse";
 
 describe("history state in a controlled conversation", () => {
   const agent = { history: "missing" } as Parameters<
@@ -1938,9 +1939,34 @@ describe("finished turns the person has not seen", () => {
         },
       ],
     }) as never;
-  const tab = () => new ConversationStore("replies", setup().pager);
+  const position = (
+    rev = 1,
+    fields: Record<string, unknown> = {},
+  ) => ({ rev, put_back: 0, ...fields });
+  const tab = (seed?: ReturnType<typeof position>) => {
+    const store = new ConversationStore("replies", setup().pager);
+    if (seed)
+      store.receiveReadChanged(agent, { read_position: seed });
+    return store;
+  };
   const attention = (store: ConversationStore) =>
     store.readMetadata().attention.get(agent);
+  const show = (store: ConversationStore) => {
+    markWindowUsed();
+    if (!store.readPosition(agent))
+      store.receiveReadChanged(agent, { read_position: position() });
+    store.setVisible(agent);
+  };
+  const settled = (reply: string, sequence: number) =>
+    ({
+      resource: { agent_id: agent },
+      kind: "turn.settled",
+      payload: { state: "settled", native_key: reply },
+      cursor: `ev1:11111111-1111-4111-8111-111111111111:${sequence}`,
+      server_instance_id: "11111111-1111-4111-8111-111111111111",
+      sequence,
+      event_id: `evt-${sequence}`,
+    }) as never;
 
   it("asks again for every new reply however often the conversation was quiet, also after a reload", () => {
     localStorage.clear();
@@ -1952,14 +1978,15 @@ describe("finished turns the person has not seen", () => {
       // The tab missed the turn's event: only the snapshot tells it.
       store.applySnapshot(observation({ id: reply, minute: 11 + n }));
       expect(attention(store)).toBe("new");
-      store.setVisible(agent);
+      show(store);
       expect(attention(store)).toBe("seen");
       store.setVisible(undefined);
       store.applySnapshot(observation({ id: reply, minute: 11 + n }));
       expect(attention(store)).toBe("seen");
-      // A reload in this browser remembers what was seen.
+      // A reload in this browser keeps what the daemon stored.
+      const saved = store.readPosition(agent);
       store.dispose();
-      store = tab();
+      store = tab(saved);
       store.applySnapshot(observation({ id: reply, minute: 11 + n }));
       expect(attention(store)).toBe("seen");
     }
@@ -1970,17 +1997,9 @@ describe("finished turns the person has not seen", () => {
     localStorage.clear();
     const store = tab();
     store.applySnapshot(observation());
-    store.routeEvent({
-      resource: { agent_id: agent },
-      kind: "turn.settled",
-      payload: { state: "settled", native_key: "r1" },
-      cursor: "ev1:11111111-1111-4111-8111-111111111111:2",
-      server_instance_id: "11111111-1111-4111-8111-111111111111",
-      sequence: 2,
-      event_id: "evt-2",
-    } as never);
+    store.routeEvent(settled("r1", 2));
     expect(attention(store)).toBe("new");
-    store.setVisible(agent);
+    show(store);
     store.setVisible(undefined);
     store.applySnapshot(observation({ id: "r1", minute: 11 }));
     expect(attention(store)).toBe("seen");
@@ -2030,7 +2049,7 @@ describe("finished turns the person has not seen", () => {
       store.applySnapshot(observation({ id: "old", minute: 11 }, 103));
       expect(attention(store)).toBe("new");
       // A seen one stays seen.
-      store.setVisible(agent);
+      show(store);
       store.setVisible(undefined);
       silence(104);
       store.applySnapshot(observation({ id: "old", minute: 11 }, 105));
@@ -2041,7 +2060,7 @@ describe("finished turns the person has not seen", () => {
     },
   );
 
-  it("remembers a turn seen ending through a status read, when its event comes too late", () => {
+  it("remembers a turn named by a status read once its message is read", () => {
     localStorage.clear();
     let store = tab();
     store.applySnapshot(observation());
@@ -2053,8 +2072,13 @@ describe("finished turns the person has not seen", () => {
       journal_cursor: "ev1:11111111-1111-4111-8111-111111111111:101",
       turn_settled: { state: "settled", observed_at: at(11), native_key: "r1" },
     } as never);
+    expect(attention(store)).toBe("new");
+    store.receiveReadChanged(agent, {
+      read_position: position(1, { reply_seen: "r1" }),
+    });
+    expect(attention(store)).toBe("seen");
     store.dispose();
-    store = tab();
+    store = tab(position(1, { reply_seen: "r1" }));
     store.applySnapshot(observation({ id: "r1", minute: 11 }, 102));
     expect(attention(store)).toBe("seen");
     store.dispose();
@@ -2071,94 +2095,57 @@ describe("finished turns the person has not seen", () => {
       journal_cursor: "ev1:11111111-1111-4111-8111-111111111111:120",
       turn_settled: { state: "settled", observed_at: at(12), native_key: "r2" },
     } as never);
-    store.routeEvent({
-      resource: { agent_id: agent },
-      kind: "turn.settled",
-      payload: { state: "settled", native_key: "r1" },
-      cursor: "ev1:11111111-1111-4111-8111-111111111111:110",
-      server_instance_id: "11111111-1111-4111-8111-111111111111",
-      sequence: 110,
-      event_id: "evt-110",
-    } as never);
+    store.receiveReadChanged(agent, {
+      read_position: position(1, { reply_seen: "r2" }),
+    });
+    store.routeEvent(settled("r1", 110));
     store.dispose();
-    store = tab();
+    store = tab(position(1, { reply_seen: "r2" }));
     store.applySnapshot(observation({ id: "r2", minute: 12 }, 121));
     expect(attention(store)).toBe("seen");
     store.dispose();
   });
 
-  const settled = (reply: string, sequence: number) =>
-    ({
-      resource: { agent_id: agent },
-      kind: "turn.settled",
-      payload: { state: "settled", native_key: reply },
-      cursor: `ev1:11111111-1111-4111-8111-111111111111:${sequence}`,
-      server_instance_id: "11111111-1111-4111-8111-111111111111",
-      sequence,
-      event_id: `evt-${sequence}`,
-    }) as never;
-  const told = () =>
-    window.dispatchEvent(
-      new StorageEvent("storage", { key: "oh.replies.seen.replies" }),
-    );
-
-  it("does not ask for a reply another tab showed before this tab heard of it, nor forget a newer one", () => {
-    localStorage.clear();
-    const shown = tab();
-    const other = tab();
-    shown.applySnapshot(observation());
-    other.applySnapshot(observation());
-    shown.setVisible(agent);
-    shown.routeEvent(settled("r1", 2));
-    told();
-    // This tab's own event arrives after the other tab's write.
-    other.routeEvent(settled("r1", 2));
-    expect(attention(other)).toBe("seen");
-    // The other tab, keyed by r1, learns of r2 only as seen; opening it
-    // there must not mark r1 as the newest seen.
-    shown.routeEvent(settled("r2", 3));
-    told();
-    other.applySnapshot(observation({ id: "r2", minute: 12 }));
-    other.setVisible(agent);
-    other.dispose();
-    const reloaded = tab();
-    reloaded.applySnapshot(observation({ id: "r2", minute: 12 }));
-    expect(attention(reloaded)).toBe("seen");
-    shown.dispose();
-    reloaded.dispose();
-  });
-
-  it("does not let a snapshot taken before a seen turn name an older reply", () => {
-    localStorage.clear();
-    const store = tab();
-    store.applySnapshot(observation());
-    store.setVisible(agent);
-    store.routeEvent(settled("r1", 2));
-    store.routeEvent(settled("r2", 3));
-    store.setVisible(undefined);
-    // Captured at sequence 1, before both turns settled.
-    store.applySnapshot(observation({ id: "r1", minute: 11 }, 1));
-    expect(attention(store)).toBe("seen");
-    store.dispose();
-  });
-
-  it("stops asking in another tab once the reply is seen in one", () => {
+  it("learns of a reply read in another tab through the shared position event", () => {
     localStorage.clear();
     const shown = tab();
     const other = tab();
     shown.applySnapshot(observation());
     other.applySnapshot(observation({ id: "r1", minute: 11 }));
     expect(attention(other)).toBe("new");
-    shown.setVisible(agent);
     shown.applySnapshot(observation({ id: "r1", minute: 11 }));
+    show(shown);
     expect(attention(shown)).toBe("seen");
-    // The browser tells other tabs of a storage write; jsdom does not.
-    window.dispatchEvent(
-      new StorageEvent("storage", { key: "oh.replies.seen.replies" }),
-    );
+    const saved = shown.readPosition(agent);
+    if (!saved) throw new Error("missing read position");
+    other.routeEvent({
+      resource: { agent_id: agent },
+      kind: "read.changed",
+      payload: { read_position: saved },
+      cursor: "ev1:11111111-1111-4111-8111-111111111111:2",
+      server_instance_id: "11111111-1111-4111-8111-111111111111",
+      sequence: 2,
+      event_id: "evt-read",
+    } as never);
     expect(attention(other)).toBe("seen");
     shown.dispose();
     other.dispose();
+  });
+
+  it("does not let a snapshot taken before a seen turn name an older reply", () => {
+    localStorage.clear();
+    const store = tab();
+    store.applySnapshot(observation());
+    show(store);
+    store.routeEvent(settled("r1", 2));
+    store.routeEvent(settled("r2", 3));
+    store.receiveReadChanged(agent, {
+      read_position: position(2, { reply_seen: "r2" }),
+    });
+    store.setVisible(undefined);
+    store.applySnapshot(observation({ id: "r1", minute: 11 }, 1));
+    expect(attention(store)).toBe("seen");
+    store.dispose();
   });
 });
 
