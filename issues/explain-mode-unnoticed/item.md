@@ -7,7 +7,7 @@ status: open
 priority: normal
 related: ['@first-conversation-hard-to-find']
 lane: unlaned
-preparation: pending
+preparation: ready
 provenance: chat
 source_ref: chat:2026-12-22/users-meeting
 ---
@@ -20,11 +20,11 @@ The maintainer does not want a forced tour at first sign-in: a person comes to d
 
 ## Next action
 
-A video of the chosen look, *Nosto*, on every one of the 37 kinds of place in `design-system/prototypes/rounds/2026-12-26-selitan-loytyminen-4`. The maintainer watches it before the look is implemented; the round's `NOTES.md` lists what the implementation of rounds 1 to 4 needs.
+Every choice is made. Implementation is in @explanation-in-ordinary-use (the browser) and @agent-shows-a-place (the agent's command).
 
 ## Acceptance Criteria
 
-- [ ] The maintainer has chosen a direction from a prototype.
+- [x] The maintainer has chosen a direction from a prototype.
 - [ ] A person comes across Explain mode in ordinary use, without a tour or a dialog they have to close.
 
 ## Decisions
@@ -44,6 +44,10 @@ A video of the chosen look, *Nosto*, on every one of the 37 kinds of place in `d
 ### 2026-12-26T15:34:51Z · @jari
 
 26.12.2026, round 4: **Nosto** is the best look (the recommendation was *Viiva*); we could try it. Before that, a video in which every single component is shown with it.
+
+### 2026-12-26T16:01:34Z · @jari
+
+26.12.2026, on the video of Nosto on all 37 kinds of place: they are ok, to implementation.
 
 ## Comments
 
