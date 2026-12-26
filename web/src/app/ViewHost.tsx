@@ -1175,7 +1175,9 @@ export function ViewHost({
       const entry = panelHistory.current;
       if (!entry || event.state?.ahPhonePanel === entry.id) return;
       panelHistory.current = undefined;
-      if (entry.kind === "browser") {
+      // The panel can change kind while the entry stays open: Back acts on
+      // what covers the page now, not on the kind it had when pushed.
+      if (phonePanel.current.browser) {
         if (!readServerBrowser().sheet) return;
         void leaveBrowserView().then((ok) => {
           if (ok || !readServerBrowser().sheet) return;

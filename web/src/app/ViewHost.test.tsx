@@ -1,6 +1,11 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Entry } from "./HistoryView";
+import {
+  closeBrowserView,
+  openBrowserView,
+  useServerBrowser,
+} from "./serverBrowser";
 import { useAssetsControl, useEditorSlot, ViewHost } from "./ViewHost";
 import { resetViewLinks } from "./viewLinks";
 
@@ -250,6 +255,77 @@ it("a handoff that answers after displacement cannot take the slot back", async 
   const frame = await page.findByTestId("view-frame");
   expect(mint).toHaveBeenCalledTimes(2);
   expect(frame.getAttribute("src")).toBe(`${secondHandoff}#ah-theme=light`);
+});
+
+describe("phone Back", () => {
+  it("closes the panel shown now after a view gives way to the browser", async () => {
+    const identity = "phone-panel-switch";
+    const before = { ...(window.history.state ?? {}) };
+    delete before.ahPhonePanel;
+    window.history.replaceState(before, "");
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-width: 800px"),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url === "/api/v1/views")
+          return json({ schema_version: 1, views: [view] });
+        if (url === "/auth/view")
+          return json({ schema_version: 1, url: handoff });
+        if (url === "/api/v1/browser")
+          return json({
+            schema_version: 1,
+            state: "stopped",
+            survives_restart: true,
+            agent_connected: false,
+            windows: [],
+          });
+        return new Response(null, { status: 204 });
+      }),
+    );
+    function BrowserState() {
+      useServerBrowser(identity, "csrf");
+      return null;
+    }
+    const page = render(
+      <>
+        <BrowserState />
+        <ViewHost identity={identity} csrf="csrf">
+          {entry(true)}
+        </ViewHost>
+      </>,
+    );
+    try {
+      fireEvent.click(await page.findByTestId("offer-open"));
+      await page.findByTestId("view-frame");
+      await waitFor(() =>
+        expect(window.history.state?.ahPhonePanel).toMatch(/^slot-/),
+      );
+      act(() => openBrowserView("view"));
+      await page.findByTestId("browser-view");
+      expect(window.history.state?.ahPhonePanel).toMatch(/^slot-/);
+      act(() => {
+        window.history.replaceState(before, "");
+        window.dispatchEvent(new PopStateEvent("popstate", { state: before }));
+      });
+      await waitFor(() =>
+        expect(page.queryByTestId("browser-view")).toBeNull(),
+      );
+      await waitFor(() => expect(page.queryByTestId("view-panel")).toBeNull());
+    } finally {
+      page.unmount();
+      closeBrowserView();
+      window.history.replaceState(before, "");
+    }
+  });
 });
 
 describe("shared view addresses", () => {
