@@ -10,6 +10,7 @@ lane: unlaned
 preparation: ready
 provenance: chat
 source_ref: chat:2026-12-22/users-meeting
+blocked_by: ['@explanation-in-ordinary-use', '@agent-shows-a-place']
 ---
 
 # People do not learn that Explain mode exists
