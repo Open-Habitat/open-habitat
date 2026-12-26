@@ -7,9 +7,10 @@ status: open
 priority: normal
 related: ['@first-conversation-hard-to-find']
 lane: unlaned
-preparation: pending
+preparation: ready
 provenance: chat
 source_ref: chat:2026-12-22/users-meeting
+blocked_by: ['@workspaces-page']
 ---
 
 # People do not find the server browser's button
@@ -20,11 +21,11 @@ Earlier work moved it and gave it its own icon (`rail-icons-tuotokset-oma-selain
 
 ## Next action
 
-The maintainer chooses from round 6 of the page of workspaces, which shows three ways for one shared archive to live on it and round 5's page as the fourth. The questions are in `result.md`.
+Every choice is made. Implementation is in @workspaces-page, @waiting-row-reply-line, @arrive-where-you-were and @agent-shows-a-place.
 
 ## Acceptance Criteria
 
-- [ ] The maintainer has chosen a direction from a prototype.
+- [x] The maintainer has chosen a direction from a prototype.
 - [ ] A person who needs to sign in to a website finds the server browser, also on a phone.
 
 ## Decisions
@@ -52,3 +53,7 @@ Maintainer 26.12.2026: an agent may bring the server browser into view beside th
 ### 2026-12-26T15:27:11Z · @jari
 
 26.12.2026, round 5 of the page of workspaces: **Odottavat** is good, but the page should not hold much interaction: that happens in the conversations themselves. So a question is not answered on the page. Next to riff on: could the page also have one larger archive, shared by all workspaces?
+
+### 2026-12-26T16:13:48Z · @jari
+
+26.12.2026, round 6 of the page of workspaces: **Alla** is the best. He asks whether this can now go to implementation; it does.
