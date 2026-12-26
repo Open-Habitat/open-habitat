@@ -64,6 +64,10 @@ type accountPreferences struct {
 	// SSHConfigMachines is what the person chose for the hosts of their own
 	// ~/.ssh/config on Omat koneet, by alias only (ssh_config_linux.go).
 	SSHConfigMachines *sshConfigMachines `json:"ssh_config_machines,omitempty"`
+	// WorkspaceQuickChoices is the person's own ordered list of quick
+	// workspaces and the newly-common offers already answered
+	// (workspace_quick_choices_linux.go).
+	WorkspaceQuickChoices *workspaceQuickChoices `json:"workspace_quick_choices,omitempty"`
 }
 
 // soundPreferences keeps only what differs from the defaults: the sound is
@@ -139,6 +143,7 @@ type preferencesWrite struct {
 	WorkspaceModel *workspaceModelChange
 	Sound          *soundChange
 	WorkspaceSound *workspaceSound
+	QuickChoices   *quickChoicesChange
 }
 
 // soundChange is one of the sound's choices: key is "enabled", "default",
@@ -266,7 +271,7 @@ func (p accountPreferences) valid() bool {
 			return false
 		}
 	}
-	return p.Sound.valid() && p.SSHConfigMachines.valid()
+	return p.Sound.valid() && p.SSHConfigMachines.valid() && p.WorkspaceQuickChoices.valid()
 }
 
 // decodePreferencesWrite accepts exactly what the contract's write allows:
@@ -524,6 +529,12 @@ func readPreferences(home string) (accountPreferences, error) {
 	if result.SSHConfigMachines.empty() {
 		result.SSHConfigMachines = nil
 	}
+	if result.WorkspaceQuickChoices != nil {
+		result.WorkspaceQuickChoices.normalize()
+		if result.WorkspaceQuickChoices.empty() {
+			result.WorkspaceQuickChoices = nil
+		}
+	}
 	if !result.valid() || dec.Decode(new(any)) != io.EOF {
 		return result, errors.New("invalid preferences")
 	}
@@ -550,6 +561,12 @@ func savePreferences(home string, value accountPreferences) error {
 	}
 	if value.SSHConfigMachines.empty() {
 		value.SSHConfigMachines = nil
+	}
+	if value.WorkspaceQuickChoices != nil {
+		value.WorkspaceQuickChoices.normalize()
+		if value.WorkspaceQuickChoices.empty() {
+			value.WorkspaceQuickChoices = nil
+		}
 	}
 	dir, err := preferencesDir(home, true)
 	if err != nil {
@@ -670,6 +687,11 @@ func applyPreferences(home string, change preferencesWrite) (accountPreferences,
 				value.WorkspaceModels = make(map[string]piStartupChoice)
 			}
 			value.WorkspaceModels[c.id] = *c.choice
+		}
+	}
+	if change.QuickChoices != nil {
+		if err := applyQuickChoicesChange(&value, change.QuickChoices); err != nil {
+			return value, err
 		}
 	}
 	if change.Sound != nil || change.WorkspaceSound != nil {

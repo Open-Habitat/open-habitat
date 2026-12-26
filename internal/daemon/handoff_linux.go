@@ -147,6 +147,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	mux.Handle(EditorFilesPrefix, controller.EditorFiles())
 	mux.Handle(FileViewPrefix, FileViewHandler(cfg, server.TrustedPeer))
 	mux.Handle(AccountPreferencesPath, accountPreferencesHandler(cfg, server.TrustedPeer, controller.experimentsChanged))
+	mux.Handle(WorkspaceQuickChoicesPath, WorkspaceQuickChoicesHandler(cfg, server.TrustedPeer, controller))
 	mux.Handle(AccountKeysPath, AccountKeysHandler(cfg, server.TrustedPeer))
 	mux.Handle(StorageBreakdownPath, StorageBreakdownHandler(cfg, server.TrustedPeer))
 	mux.Handle(SubscriptionUsagePath, subscriptionUsageHandler(cfg, server.TrustedPeer,
