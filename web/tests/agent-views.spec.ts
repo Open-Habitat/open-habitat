@@ -148,12 +148,15 @@ for (const width of [1366, 390]) {
     const viewWidth = (await view.boundingBox())?.width;
     if (phone) await expect(page.locator(".ah-view-conversation")).toBeHidden();
 
-    // The full-screen phone panel covers the navigation button. Browser
-    // history still switches conversations without closing either pane first.
+    // The full-screen phone panel covers the navigation button; Back closes
+    // it, and the drawer then reaches the next conversation.
     const switchTo = async (id: string) => {
-      if (phone)
-        await page.evaluate((back) => history.go(back ? -1 : 1), id === b);
-      else await go(id);
+      if (phone) {
+        if ((await view.count()) || (await file.count())) await page.goBack();
+        await expect(view).toHaveCount(0);
+        await expect(file).toHaveCount(0);
+        await go(id);
+      } else await go(id);
       await expect(page).toHaveURL(new RegExp(id));
     };
     await switchTo(b);
