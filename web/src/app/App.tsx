@@ -281,6 +281,7 @@ import type { DeletionOutcome } from "./WorkspaceDeletion";
 import { WorkspaceEditor } from "./WorkspaceEditor";
 import { WorkspacePage } from "./WorkspacePage";
 import { useRailNow, WorkspaceRailView } from "./WorkspaceRailView";
+import { WorkspacesPage } from "./WorkspacesPage";
 import { WorktreeRuleNotice } from "./WorktreeRule";
 import { pendingWakeModels, wakesArchiveDetail } from "./wakesArchive";
 import { workspaceIcons } from "./workspaceIcons";
@@ -3932,6 +3933,45 @@ export function App() {
           {conversationLinkText[language].opening}
         </p>
       )
+    ) : location.pathname === "/workspaces" &&
+      newShell &&
+      snapshot &&
+      (phase === "authenticated" || phase === "stale") ? (
+      <WorkspacesPage
+        key={identity}
+        binding={identity ?? ""}
+        snapshot={snapshot}
+        now={now}
+        visible={visible}
+        hidden={archivedWorkspaces}
+        onNewConversation={
+          phase === "authenticated" &&
+          csrf &&
+          snapshot.write_state !== "read_only"
+            ? startInteractive
+            : undefined
+        }
+        newReason={interactiveCreateReason}
+        onCreateWorkspace={
+          !syntheticDemo &&
+          phase === "authenticated" &&
+          csrf &&
+          source === "confirmed" &&
+          snapshot.write_state !== "read_only"
+            ? () => navigate("/workspaces/new")
+            : undefined
+        }
+        onRestoreWorkspace={
+          csrf &&
+          phase === "authenticated" &&
+          snapshot.write_state !== "read_only"
+            ? (w) => void changeVisibility(w, false)
+            : undefined
+        }
+        onRefresh={manualRefresh}
+        daemonSessions={daemonSessions}
+        onLogin={requireLogin}
+      />
     ) : location.pathname === "/workspaces/new" ? (
       <NewWorkspacePage
         localSignIn={signInProvider !== "github"}
@@ -4573,13 +4613,15 @@ export function App() {
                 navigationBadge={now.yours.length}
                 className={landing.entering ? "ah-landing-enter" : undefined}
                 mobileTitle={
-                  (visibleRoute.pathname === "/shares"
-                    ? sharesText[language].title
-                    : visibleRoute.pathname === "/schedules"
-                      ? schedulesText[language].title
-                      : visibleRoute.pathname === "/resources"
-                        ? resourcesTitle.title
-                        : undefined) ??
+                  (newShell && visibleRoute.pathname === "/workspaces"
+                    ? navigationText[language].workspaces
+                    : visibleRoute.pathname === "/shares"
+                      ? sharesText[language].title
+                      : visibleRoute.pathname === "/schedules"
+                        ? schedulesText[language].title
+                        : visibleRoute.pathname === "/resources"
+                          ? resourcesTitle.title
+                          : undefined) ??
                   (selectedAgent && agentTitle(selectedAgent.title)) ??
                   (selected
                     ? (selected.display_name ?? selected.name)

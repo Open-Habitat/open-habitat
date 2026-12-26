@@ -1,0 +1,674 @@
+.ah-ws-page {
+  container-type: inline-size;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 18px;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0 0 40px;
+}
+.ah-ws-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ah-ws-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.ah-ws-page h1 {
+  margin: 0;
+  font: 650 22px / 1.25 var(--ah-font);
+  letter-spacing: -0.01em;
+}
+.ah-ws-head p {
+  margin: 3px 0 0;
+  color: var(--ah-muted);
+  font-size: 13.5px;
+}
+.ah-ws-page h2 {
+  margin: 0 0 8px;
+  font: 650 14px / 1.3 var(--ah-font);
+  color: var(--ah-ink-2);
+}
+.ah-ws-page p {
+  margin: 0;
+}
+.ah-ws-none {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 8px 0 16px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.ah-ws-none p {
+  color: var(--ah-ink-2);
+}
+
+/* A waiting row or an archived one: one press opens the conversation. */
+.ws-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ws-line {
+  border-radius: var(--ah-r-md);
+}
+.ws-line > .ws-line-open {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "mark title ws when"
+    "mark gist gist gist";
+  align-items: center;
+  column-gap: 9px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  padding: 5px 10px;
+  border-radius: inherit;
+  color: var(--ah-ink);
+  font: 400 14px / 1.35 var(--ah-font);
+  text-align: start;
+  text-decoration: none;
+}
+.ws-line > .ws-line-open:hover {
+  background: var(--ah-surface-hover);
+}
+.ws-line > .ws-line-open:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: -2px;
+}
+.ws-line-mark {
+  grid-area: mark;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 19px;
+}
+.ws-line[data-state="old"] .ws-line-mark svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ah-muted);
+}
+.ws-line-title {
+  grid-area: title;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14.5px;
+  font-weight: 550;
+}
+.ws-line[data-state="yours"] .ws-line-title {
+  font-weight: 650;
+}
+.ws-line-gist {
+  grid-area: gist;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ah-ink-2);
+  font-size: 13.5px;
+}
+.ws-line-gist :is(b, strong) {
+  margin-inline-end: 4px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.ws-line-gist strong {
+  color: var(--ah-ink);
+}
+.ws-line-gist:empty {
+  display: none;
+}
+.ws-line:has(.ws-line-gist:empty) > .ws-line-open {
+  min-height: 32px;
+}
+.ws-line-ws {
+  grid-area: ws;
+  color: var(--ah-ink-2);
+  font: 500 12.5px / 1.3 var(--ah-mono);
+  white-space: nowrap;
+}
+.ws-line-ws i {
+  color: var(--ah-muted);
+  font: 400 var(--ah-size-meta) / 1.3 var(--ah-font);
+}
+.ws-line small {
+  grid-area: when;
+  min-width: 36px;
+  text-align: end;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+  white-space: nowrap;
+}
+.ws-line mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: var(--ah-accent-soft);
+  color: inherit;
+  font-weight: 600;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing page layout ordering; later rules keep their cascade. */
+.ws-line[data-off] > .ws-line-open {
+  color: var(--ah-muted);
+}
+.ws-line[data-off] :is(.ws-line-title, .ws-line-gist, .ws-line-ws) {
+  color: var(--ah-muted);
+  font-weight: 400;
+}
+
+/* What waits is a surface of its own; the archive lies on the page. */
+.ws-waits .ws-lines {
+  padding: 4px;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-lg);
+  background: var(--ah-surface);
+}
+.ws-waits .ws-line + .ws-line {
+  box-shadow: 0 -1px 0 var(--ah-line-soft);
+}
+
+/* A new waiting row offered above, without moving the list under the hand. */
+.ws-fresh {
+  position: sticky;
+  z-index: 4;
+  top: 26px;
+  height: 0;
+  display: grid;
+  justify-items: center;
+}
+.ws-fresh:not(:empty) + * {
+  margin-top: -20px;
+}
+.ws-fresh button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-top: -28px;
+  padding: 0 14px;
+  border: 1px solid var(--ah-turn-line);
+  border-radius: var(--ah-r-pill);
+  background: var(--ah-turn-soft);
+  color: var(--ah-ink);
+  font: 550 13.5px / 1.2 var(--ah-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing page layout ordering; later rules keep their cascade. */
+.ws-fresh svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Workspaces, each in its place by name. */
+.ws-space-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 0 10px;
+}
+.ws-space-list > li {
+  display: flex;
+  align-items: center;
+  border-radius: var(--ah-r-md);
+}
+.ws-space-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 3px 6px;
+  border-radius: var(--ah-r-md);
+  color: var(--ah-ink);
+  font: 500 13.5px / 1.25 var(--ah-mono);
+  text-align: start;
+  text-decoration: none;
+}
+.ws-space-open:hover {
+  background: var(--ah-surface-hover);
+}
+.ws-space-open:focus-visible,
+.ws-space-start:focus-visible,
+.ws-archive > .ws-archive-head :is(input, button, select):focus-visible,
+.ws-find button:focus-visible,
+.ws-hidden > button:focus-visible,
+.ws-more:focus-visible,
+.ws-archive-link:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: -2px;
+}
+.ws-folder {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: var(--ah-muted);
+}
+.ws-space-open > span:not(.ws-line-ws) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-space-open small {
+  flex: none;
+  color: var(--ah-muted);
+  font: 400 var(--ah-size-meta) / 1.2 var(--ah-font);
+}
+.ws-space-open small b {
+  color: var(--ah-ink);
+  font-weight: 600;
+}
+.ws-space-open small i {
+  font-style: normal;
+}
+.ws-run {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ws-space-start {
+  flex: none;
+  width: 34px;
+  min-width: 34px;
+  min-height: 32px;
+  padding: 0;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing page layout ordering; later rules keep their cascade. */
+.ws-space-start svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ws-hidden {
+  margin-top: 4px;
+}
+.ws-hidden > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--ah-r-md);
+  background: none;
+  color: var(--ah-ink-2);
+  font: 600 var(--ah-size-meta) / 1 var(--ah-font);
+  cursor: pointer;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing page layout ordering; later rules keep their cascade. */
+.ws-hidden > button svg {
+  width: 12px;
+  height: 12px;
+}
+.ws-hidden ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ws-hidden li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 6px 0 28px;
+  color: var(--ah-ink-2);
+  font: 500 13px / 1.2 var(--ah-mono);
+}
+
+/* The archive: its head stays in sight while the rows pass. */
+.ws-archive {
+  min-width: 0;
+}
+.ws-archive-head {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 8px 0;
+  background: var(--ah-bg);
+}
+.ws-archive-head h2 {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  font: 650 16px / 1.3 var(--ah-font);
+  color: var(--ah-ink);
+}
+.ws-archive-head h2 span {
+  color: var(--ah-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.ws-find {
+  position: relative;
+  flex: 1 1 120px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing page layout ordering; later rules keep their cascade. */
+.ws-find > svg {
+  position: absolute;
+  inset-inline-start: 10px;
+  width: 15px;
+  height: 15px;
+  color: var(--ah-muted);
+  pointer-events: none;
+}
+.ws-find input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 34px;
+  border: 1px solid var(--ah-control-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  font: 400 14px / 1 var(--ah-font);
+}
+.ws-find input:focus {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: -1px;
+}
+.ws-find button {
+  position: absolute;
+  inset-inline-end: 4px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--ah-ink-2);
+  cursor: pointer;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing page layout ordering; later rules keep their cascade. */
+.ws-find button svg {
+  width: 13px;
+  height: 13px;
+}
+.ws-pick {
+  position: relative;
+  flex: none;
+}
+.ws-pick select {
+  appearance: none;
+  box-sizing: border-box;
+  height: 36px;
+  max-width: 180px;
+  padding: 0 30px 0 12px;
+  border: 1px solid var(--ah-control-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  font: 500 13.5px / 1 var(--ah-font);
+  cursor: pointer;
+}
+.ws-pick[data-on] select {
+  background: var(--ah-current);
+  border-color: var(--ah-current-line);
+}
+.ws-pick select:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: -1px;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing page layout ordering; later rules keep their cascade. */
+.ws-pick svg {
+  position: absolute;
+  inset-inline-end: 10px;
+  top: 12px;
+  width: 12px;
+  height: 12px;
+  color: var(--ah-ink-2);
+  pointer-events: none;
+}
+.ah-ws-page .ws-partial {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--ah-warn-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-warn-soft);
+  font-size: 14px;
+  line-height: 1.4;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing page layout ordering; later rules keep their cascade. */
+.ws-partial > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--ah-warn);
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing page layout ordering; later rules keep their cascade. */
+.ws-partial > span {
+  flex: 1 1 220px;
+}
+.ah-ws-page .ws-empty {
+  margin: 8px 0;
+  color: var(--ah-muted);
+  font-size: 14px;
+}
+.ws-archive-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  font: 550 14px / 1.3 var(--ah-font);
+  text-decoration: none;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing page layout ordering; later rules keep their cascade. */
+.ws-archive-link > span {
+  flex: 1;
+}
+.ws-archive-link small {
+  color: var(--ah-muted);
+  font-size: 13px;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing page layout ordering; later rules keep their cascade. */
+.ws-archive-link svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ah-ink-2);
+}
+
+/* The days: the day beside its rows. */
+.ws-archive > section > h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 2px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--ah-line);
+  font: 650 13.5px / 1.3 var(--ah-font);
+  color: var(--ah-ink);
+}
+.ws-archive > section > h3 span {
+  color: var(--ah-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.ws-archive > section + section {
+  margin-top: 14px;
+}
+.ws-day {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  padding: 2px 0;
+}
+.ws-day + .ws-day {
+  border-top: 1px solid var(--ah-line-soft);
+}
+.ws-day h4 {
+  margin: 0;
+  padding: 7px 0 0;
+  color: var(--ah-ink-2);
+  font: 500 13px / 1.35 var(--ah-font);
+  font-variant-numeric: tabular-nums;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing page layout ordering; later rules keep their cascade. */
+.ws-day .ws-line > .ws-line-open {
+  min-height: 42px;
+}
+.ws-day .ws-line:not(:has(.ws-line-mark > *)) > .ws-line-open {
+  grid-template-columns: 0 minmax(0, 1fr) auto auto;
+  margin-inline-start: -9px;
+  padding-inline-start: 0;
+}
+.ws-more {
+  justify-self: start;
+  min-height: 36px;
+  margin-top: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--ah-control-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  font: 600 13px / 1 var(--ah-font);
+  cursor: pointer;
+}
+
+/* Search results: open ones first, then the archive in the search's order. */
+.ws-found {
+  display: grid;
+  gap: 14px;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing page layout ordering; later rules keep their cascade. */
+.ws-found h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 2px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--ah-line);
+  font: 650 13.5px / 1.3 var(--ah-font);
+  color: var(--ah-ink);
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing page layout ordering; later rules keep their cascade. */
+.ws-found h3 span {
+  color: var(--ah-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.ws-found .ws-lines {
+  padding: 4px;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-lg);
+  background: var(--ah-surface);
+}
+.ws-found .ws-line + .ws-line {
+  box-shadow: 0 -1px 0 var(--ah-line-soft);
+}
+
+@container (max-width: 640px) {
+  .ws-day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ws-day h4 {
+    padding-top: 8px;
+    font-size: 12.5px;
+    color: var(--ah-muted);
+  }
+}
+@container (max-width: 520px) {
+  .ws-space-open .ws-folder,
+  .ws-space-open small i {
+    display: none;
+  }
+  .ws-space-open small b {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: var(--ah-r-pill);
+    background: var(--ah-accent);
+    color: var(--ah-on-accent);
+    font-size: var(--ah-size-meta);
+  }
+}
+@container (max-width: 600px) {
+  .ah-ws-page {
+    padding-bottom: 80px;
+  }
+}
+@media (max-width: 800px) {
+  .ah-ws-page .ws-line > .ws-line-open {
+    min-height: 52px;
+    padding-inline: 6px;
+  }
+  .ah-ws-page .ws-find input,
+  .ah-ws-page .ws-pick select {
+    height: 44px;
+    font-size: 16px;
+  }
+  .ah-ws-page .ws-pick svg {
+    top: 16px;
+  }
+  .ah-ws-page .ws-archive-head h2 {
+    flex: 1 0 100%;
+  }
+  .ah-ws-page .ws-fresh {
+    position: fixed;
+    inset: auto 0 20px;
+    height: auto;
+    pointer-events: none;
+  }
+  .ah-ws-page .ws-fresh button {
+    margin: 0;
+    pointer-events: auto;
+  }
+  .ah-ws-page .ws-fresh:not(:empty) + * {
+    margin-top: 0;
+  }
+  .ah-ws-page .ws-space-start {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .ah-ws-page .ws-hidden > button,
+  .ah-ws-page .ws-more {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ws-fresh button {
+    animation: ws-fresh-in 160ms ease-out;
+  }
+  @keyframes ws-fresh-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+}
