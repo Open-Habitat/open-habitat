@@ -1,0 +1,258 @@
+import { hostOrigin } from "../test-ports.mjs";
+import { expect, type Page, test } from "./worker-host";
+
+test.use({
+  baseURL: hostOrigin,
+  ignoreHTTPSErrors: true,
+  viewport: { width: 1440, height: 900 },
+});
+
+type Choices = {
+  schema_version: 1;
+  list: string[] | null;
+  answered: string[];
+  quick: string[];
+  default: string | null;
+  offer: string | null;
+  usage: Record<string, { days_used: number; last_used_days?: number }>;
+};
+
+async function session(page: Page) {
+  return (await (await page.request.get("/auth/session")).json()) as {
+    csrf: string;
+  };
+}
+
+async function signIn(page: Page) {
+  await page.request.get("/fixture/scenario?value=ready");
+  await page.goto("/workspaces");
+  await page.getByTestId("github-sign-in").click();
+  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
+  await expect(page.getByTestId("workspace-navigation")).toBeVisible();
+}
+
+/** Three visible workspaces from the fixture, the first two in a saved list
+ * and the third offered as newly common. */
+async function quickChoices(page: Page) {
+  const snapshot = (await (
+    await page.request.get("/api/v1/snapshot")
+  ).json()) as {
+    workspaces: {
+      workspace_id: string;
+      name: string;
+      display_name?: string;
+      visibility?: string;
+    }[];
+  };
+  const visible = snapshot.workspaces.filter(
+    (w) => w.visibility === "visible" && !w.name.startsWith("."),
+  );
+  expect(visible.length).toBeGreaterThanOrEqual(3);
+  const [one, two, three] = visible;
+  let choices: Choices = {
+    schema_version: 1,
+    list: [one.workspace_id, two.workspace_id],
+    answered: [],
+    quick: [one.workspace_id, two.workspace_id],
+    default: one.workspace_id,
+    offer: three.workspace_id,
+    usage: {
+      [one.workspace_id]: { days_used: 9, last_used_days: 0 },
+      [two.workspace_id]: { days_used: 4, last_used_days: 1 },
+      [three.workspace_id]: { days_used: 3, last_used_days: 2 },
+    },
+  };
+  const writes: unknown[] = [];
+  await page.route(
+    "**/api/v1/account/workspace-quick-choices",
+    async (route) => {
+      if (route.request().method() === "GET") {
+        await route.fulfill({ json: choices });
+        return;
+      }
+      const change = route.request().postDataJSON() as {
+        list?: string[] | null;
+        offer?: { workspace_id: string; answer: "add" | "no" };
+      };
+      writes.push(change);
+      if ("list" in change) {
+        const list = change.list ?? null;
+        choices = {
+          ...choices,
+          list,
+          answered: list ? choices.answered : [],
+          quick: list
+            ? list.filter((id) => visible.some((w) => w.workspace_id === id))
+            : [one.workspace_id, two.workspace_id],
+          default: list ? (list[0] ?? null) : one.workspace_id,
+          offer: list ? three.workspace_id : null,
+        };
+      } else if (change.offer) {
+        choices = {
+          ...choices,
+          answered: [...choices.answered, change.offer.workspace_id],
+          offer: null,
+          quick:
+            change.offer.answer === "add" &&
+            choices.list &&
+            choices.list.length < 5
+              ? [...choices.list, change.offer.workspace_id]
+              : choices.quick,
+          list:
+            change.offer.answer === "add" &&
+            choices.list &&
+            choices.list.length < 5
+              ? [...choices.list, change.offer.workspace_id]
+              : choices.list,
+        };
+      }
+      await route.fulfill({ json: choices });
+    },
+  );
+  const csrf = (await session(page)).csrf;
+  const response = await page.request.put("/api/v1/account/preferences", {
+    headers: {
+      Origin: new URL(page.url()).origin,
+      "X-Agent-Host-CSRF": csrf,
+    },
+    data: { experimental: { "new-shell": true } },
+  });
+  expect(response.ok()).toBe(true);
+  return { visible, one, two, three, writes };
+}
+
+test("@new-conversation-plus opens an empty field, carries the text when the place changes and creates only on send", async ({
+  page,
+}) => {
+  await signIn(page);
+  const { one, two } = await quickChoices(page);
+  let creates = 0;
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      request.url().endsWith("/api/v1/conversations")
+    )
+      creates += 1;
+  });
+  await page.reload();
+  const plus = page.getByTestId("new-conversation-plus");
+  await expect(plus).toBeVisible();
+  await plus.click();
+  await expect(page).toHaveURL(
+    new RegExp(`/workspaces/${one.workspace_id}\\?conversation=new$`),
+  );
+  await expect(page.getByTestId("place")).toBeVisible();
+  await expect(page.getByTestId("place")).toContainText(
+    one.display_name ?? one.name,
+  );
+  await expect(page.getByTestId("message-input")).toBeEnabled();
+  expect(creates).toBe(0);
+  const text = "Paljonko sähkö maksoi marraskuussa?";
+  await page.getByTestId("message-input").fill(text);
+  await page.getByTestId(`place-${two.workspace_id}`).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/workspaces/${two.workspace_id}\\?conversation=new$`),
+  );
+  await expect(page.getByTestId("message-input")).toHaveValue(text);
+  expect(creates).toBe(0);
+  // Leaving the page keeps the draft; the plus finds it again.
+  await page.goto("/workspaces");
+  await expect(page.getByTestId("new-conversation-plus")).toHaveAttribute(
+    "data-unsent",
+    "true",
+  );
+  await page.getByTestId("new-conversation-plus").click();
+  await expect(page.getByTestId("message-input")).toHaveValue(text);
+  await expect(page.getByTestId("ncp-start-blank")).toBeVisible();
+  // A whole name and a space is a place too; the text clears and no
+  // creation runs before the person sends.
+  await page.getByTestId("ncp-start-blank").click();
+  await expect(page.getByTestId("message-input")).toHaveValue("");
+  await page.getByTestId("message-input").fill(`#${one.name} `);
+  await expect(page).toHaveURL(
+    new RegExp(`/workspaces/${one.workspace_id}\\?conversation=new$`),
+  );
+  await expect(page.getByTestId("message-input")).toHaveValue("");
+  expect(creates).toBe(0);
+  await page.getByTestId("message-input").fill(text);
+  const created = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" &&
+      request.url().endsWith("/api/v1/conversations"),
+  );
+  await page.getByTestId("message-input").press("Enter");
+  await created;
+  expect(creates).toBeGreaterThan(0);
+});
+
+test("@new-conversation-plus # chooses a workspace only at the start and edits the own list with undo", async ({
+  page,
+}) => {
+  await signIn(page);
+  const { one, two, three, writes } = await quickChoices(page);
+  await page.reload();
+  await page.getByTestId("new-conversation-plus").click();
+  await expect(page).toHaveURL(
+    new RegExp(`/workspaces/${one.workspace_id}\\?conversation=new$`),
+  );
+  // # at the start lists workspaces; Enter chooses one and removes the token.
+  await page.getByTestId("message-input").fill("#ord");
+  await page.getByTestId("hash-list").waitFor();
+  await expect(page.getByTestId("hash-list")).toContainText("ordinary-dir");
+  await page.getByTestId("message-input").press("Enter");
+  const ordinary = (await (
+    await page.request.get("/api/v1/snapshot")
+  ).json()) as { workspaces: { workspace_id: string; name: string }[] };
+  const ordinaryId = ordinary.workspaces.find(
+    (w) => w.name === "ordinary-dir",
+  )?.workspace_id;
+  if (!ordinaryId) throw new Error("ordinary-dir missing from fixture");
+  await expect(page).toHaveURL(
+    new RegExp(`/workspaces/${ordinaryId}\\?conversation=new$`),
+  );
+  await expect(page.getByTestId("message-input")).toHaveValue("");
+  // # elsewhere in the message is text and opens no list.
+  await page.getByTestId("message-input").fill("Kirjoita #ord");
+  await page.getByTestId("message-input").press("End");
+  await expect(page.getByTestId("hash-list")).toHaveCount(0);
+  // The offer of a newly common workspace is answered once.
+  await page.getByTestId("place-offer-no").click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0]).toEqual({
+    offer: { workspace_id: three.workspace_id, answer: "no" },
+  });
+  await expect(page.getByTestId("place-offer")).toHaveCount(0);
+  // The list edits, says what changed and undoes it.
+  await page.getByTestId("place-edit").click();
+  await expect(page.getByRole("dialog")).toContainText("Omat napit");
+  await page.getByTestId(`place-remove-${two.workspace_id}`).click();
+  await expect.poll(() => writes.length).toBe(2);
+  expect(writes[1]).toEqual({ list: [one.workspace_id] });
+  await expect(page.getByRole("dialog")).toContainText("otettiin pois");
+  await page.getByTestId("ncp-undo-list").click();
+  await expect.poll(() => writes.length).toBe(3);
+  expect(writes[2]).toEqual({
+    list: [one.workspace_id, two.workspace_id],
+  });
+  await page.getByTestId("ncp-done").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("@new-conversation-plus is reachable and usable on a phone's upper corner", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const { one } = await quickChoices(page);
+  await page.reload();
+  const plus = page.getByTestId("new-conversation-plus-phone");
+  await expect(plus).toBeVisible();
+  await plus.click();
+  await expect(page).toHaveURL(
+    new RegExp(`/workspaces/${one.workspace_id}\\?conversation=new$`),
+  );
+  await expect(page.getByTestId("place")).toBeVisible();
+  await expect(page.getByTestId("message-input")).toBeEnabled();
+  const box = await page.getByTestId("place").boundingBox();
+  expect(box?.width ?? 0).toBeGreaterThan(300);
+});
