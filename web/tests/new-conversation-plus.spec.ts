@@ -309,6 +309,34 @@ test("@new-conversation-plus is reachable and usable on a phone's upper corner",
   expect(Math.round((edit?.y ?? 0) + (edit?.height ?? 0))).toBe(836);
 });
 
+test("@shell-review the plus starts another empty conversation after this tab made one", async ({
+  page,
+}) => {
+  await signIn(page);
+  const { one } = await quickChoices(page);
+  await page.reload();
+  const plus = page.getByTestId("new-conversation-plus");
+  await plus.click();
+  await expect(page.getByTestId("place")).toBeVisible();
+  const field = page.getByTestId("message-input");
+  await field.fill("Ensimmäinen viesti");
+  const created = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" &&
+      request.url().endsWith("/api/v1/conversations"),
+  );
+  await field.press("Enter");
+  await created;
+  await expect(page).toHaveURL(/conversation=(pi|%3Api)/);
+  const made = page.url();
+  await plus.click();
+  await expect(page).toHaveURL(
+    new RegExp(`/workspaces/${one.workspace_id}\\?conversation=new$`),
+  );
+  await expect(field).toHaveValue("");
+  expect(page.url()).not.toBe(made);
+});
+
 test("@new-conversation-plus returns to the conversation it came from", async ({
   page,
 }) => {

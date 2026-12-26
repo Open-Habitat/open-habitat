@@ -2878,7 +2878,10 @@ export function App() {
         : undefined,
     );
     setCreationViews((old) => {
-      if (createPending.has(target) || old[target]?.session) return old;
+      if (createPending.has(target)) return old;
+      // A settled creation is not this new field; only a pending creation
+      // or one still waiting for dictation belongs to the view being opened.
+      if (old[target]?.session && creationDictating === target) return old;
       return {
         ...old,
         [target]: { route: "new", deferred: true },
@@ -2910,7 +2913,12 @@ export function App() {
       recoveredArrival.current = false;
       return;
     }
-    if (!newShellEnabled || !confirmedPreferences.loaded) return;
+    if (
+      !newShellEnabled ||
+      !confirmedPreferences.loaded ||
+      !quickChoices.loaded
+    )
+      return;
     if (!snapshot || (phase !== "authenticated" && phase !== "stale")) return;
     if (aiGap || recoveredArrival.current) return;
     const key = identity ?? "";
@@ -2940,6 +2948,7 @@ export function App() {
     phase,
     aiGap,
     identity,
+    quickChoices.loaded,
     daemonSessions,
     navigate,
   ]);
