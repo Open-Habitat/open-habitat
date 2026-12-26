@@ -1442,7 +1442,7 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 				snapshotError(w, status, code)
 				return
 			}
-			historyJSON(w, reply)
+			historyJSONLegacy(w, reply, !includeThinking)
 			return
 		}
 		id := strings.TrimPrefix(r.URL.Path, SchedulesPath+"/")
@@ -1466,7 +1466,7 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 			if includeThinking && choice.thinking != "" {
 				selection["thinking"] = choice.thinking
 			}
-			historyJSON(w, map[string]any{"schema_version": 1, "default_selection": selection})
+			historyJSONLegacy(w, map[string]any{"schema_version": 1, "default_selection": selection}, !includeThinking)
 			return
 		}
 		if r.Method != http.MethodPost {
@@ -1545,7 +1545,7 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 			scheduleHTTPError(w, status, code, reply)
 			return
 		}
-		historyJSON(w, reply)
+		historyJSONLegacy(w, reply, !includeThinking)
 	})
 }
 

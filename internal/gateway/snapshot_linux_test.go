@@ -33,6 +33,8 @@ func TestSnapshotTwoMappedUnixListeners(t *testing.T) {
 	gotReplyLine.Store("")
 	var gotQuestionBeforeTurn atomic.Value
 	gotQuestionBeforeTurn.Store("")
+	var gotWireAdditions atomic.Value
+	gotWireAdditions.Store("")
 	var snapshotMode atomic.Value
 	snapshotMode.Store("")
 	for i, m := range mappings {
@@ -56,6 +58,7 @@ func TestSnapshotTwoMappedUnixListeners(t *testing.T) {
 			}
 			gotReplyLine.Store(r.Header.Get("X-Open-Habitat-Reply-Line"))
 			gotQuestionBeforeTurn.Store(r.Header.Get("X-Open-Habitat-Question-Before-Turn"))
+			gotWireAdditions.Store(r.Header.Get("X-Open-Habitat-Wire-Additions"))
 			if r.URL.RequestURI() == "/api/v1/onboarding/pi/status" {
 				b := `{"schema_version":1,"pi":{"state":"missing"}}`
 				if piStatusLeaked.Load() {
@@ -133,17 +136,17 @@ func TestSnapshotTwoMappedUnixListeners(t *testing.T) {
 	}
 	for i := range mappings {
 		id := strconv.Itoa(i)
-		w := send(id, "/api/v1/snapshot", map[string]string{"X-Agent-Host-Identity": identityID(mappings[1-i]), "X-Agent-Host-Socket": "/tmp/attacker", "X-Agent-Host-CSRF": "sentinel-token", "X-Forwarded-For": "attacker", "X-Open-Habitat-Reply-Line": "1", "X-Open-Habitat-Question-Before-Turn": "1"})
+		w := send(id, "/api/v1/snapshot", map[string]string{"X-Agent-Host-Identity": identityID(mappings[1-i]), "X-Agent-Host-Socket": "/tmp/attacker", "X-Agent-Host-CSRF": "sentinel-token", "X-Forwarded-For": "attacker", "X-Open-Habitat-Reply-Line": "1", "X-Open-Habitat-Question-Before-Turn": "1", "X-Open-Habitat-Wire-Additions": "1"})
 		if w.Code != 200 || !strings.Contains(w.Body.String(), `"workspace":"`+id+`"`) || !strings.Contains(w.Body.String(), `"provider_account_id":"`+mappings[i].Subject+`"`) {
 			t.Fatalf("route %s: %d %s", id, w.Code, w.Body.String())
 		}
 		vary := strings.Join(w.Header().Values("Vary"), ",")
-		if gotReplyLine.Load() != "1" || gotQuestionBeforeTurn.Load() != "1" || !strings.Contains(vary, "X-Open-Habitat-Reply-Line") || !strings.Contains(vary, "X-Open-Habitat-Question-Before-Turn") {
-			t.Fatalf("snapshot opt-ins not forwarded or varied: reply=%v question=%v vary=%q", gotReplyLine.Load(), gotQuestionBeforeTurn.Load(), vary)
+		if gotReplyLine.Load() != "1" || gotQuestionBeforeTurn.Load() != "1" || gotWireAdditions.Load() != "1" || !strings.Contains(vary, "X-Open-Habitat-Reply-Line") || !strings.Contains(vary, "X-Open-Habitat-Question-Before-Turn") || !strings.Contains(vary, "X-Open-Habitat-Wire-Additions") {
+			t.Fatalf("snapshot opt-ins not forwarded or varied: reply=%v question=%v wire=%v vary=%q", gotReplyLine.Load(), gotQuestionBeforeTurn.Load(), gotWireAdditions.Load(), vary)
 		}
 	}
-	if w := send("0", "/api/v1/snapshot", map[string]string{"X-Open-Habitat-Reply-Line": "2", "X-Open-Habitat-Question-Before-Turn": "2"}); w.Code != 200 || gotReplyLine.Load() != "" || gotQuestionBeforeTurn.Load() != "" {
-		t.Fatalf("non-1 snapshot header forwarded: reply=%v question=%v %d", gotReplyLine.Load(), gotQuestionBeforeTurn.Load(), w.Code)
+	if w := send("0", "/api/v1/snapshot", map[string]string{"X-Open-Habitat-Reply-Line": "2", "X-Open-Habitat-Question-Before-Turn": "2", "X-Open-Habitat-Wire-Additions": "2"}); w.Code != 200 || gotReplyLine.Load() != "" || gotQuestionBeforeTurn.Load() != "" || gotWireAdditions.Load() != "" {
+		t.Fatalf("non-1 snapshot header forwarded: reply=%v question=%v wire=%v %d", gotReplyLine.Load(), gotQuestionBeforeTurn.Load(), gotWireAdditions.Load(), w.Code)
 	}
 	piBlocked.Store(true)
 	for i := range mappings {

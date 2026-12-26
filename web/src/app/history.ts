@@ -250,6 +250,7 @@ export async function fullTextBlock(
         credentials: "same-origin",
         cache: "no-store",
         signal,
+        headers: { "X-Open-Habitat-Wire-Additions": "1" },
       }),
     );
     if (

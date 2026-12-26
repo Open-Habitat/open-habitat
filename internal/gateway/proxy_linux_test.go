@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -365,5 +366,50 @@ func TestProxySchedulesThinkingHeaderForwarded(t *testing.T) {
 	send(http.MethodPost, action, "")
 	if len(got) != 4 || got[0] != "1" || got[1] != "1" || got[2] != "" || got[3] != "" {
 		t.Fatalf("thinking header forwarded wrong: %v", got)
+	}
+}
+
+func TestProxyEventsAdditionOptInQuery(t *testing.T) {
+	var gotQuery string
+	h, _ := proxyFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotQuery = r.URL.RawQuery
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, ": open\n\n")
+	}))
+	cursor := "ev1:12345678-1234-4123-8123-123456789abc:1"
+	w := proxyCall(h, "GET", "/api/v1/events?after="+cursor+"&additions=1", "")
+	if w.Code != 200 || !strings.Contains(gotQuery, "additions=1") {
+		t.Fatalf("addition opt-in: %d %q %s", w.Code, gotQuery, w.Body.String())
+	}
+	gotQuery = ""
+	w = proxyCall(h, "GET", "/api/v1/events?after="+cursor+"&additions=2", "")
+	if w.Code != 400 || gotQuery != "" {
+		t.Fatalf("non-1 addition opt-in: %d %q", w.Code, gotQuery)
+	}
+}
+
+func TestProxyWireAdditionsHeaderForwardedOnlyAsOne(t *testing.T) {
+	var got atomic.Value
+	got.Store("")
+	h, _ := proxyFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got.Store(r.Header.Get(wireAdditionsHeader))
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"schema_version":1}`)
+	}))
+	send := func(value string) int {
+		r := httptest.NewRequest("GET", "https://host.test/api/v1/agents/pi:11111111-1111-4111-8111-111111111111/history?messages=1", nil)
+		r.AddCookie(&http.Cookie{Name: cookieName, Value: "browser"})
+		if value != "" {
+			r.Header.Set(wireAdditionsHeader, value)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	if code := send("1"); code != 200 || got.Load() != "1" {
+		t.Fatalf("wire opt-in forwarded: %d %v", code, got.Load())
+	}
+	if code := send("2"); code != 200 || got.Load() != "" {
+		t.Fatalf("non-1 wire opt-in forwarded: %d %v", code, got.Load())
 	}
 }

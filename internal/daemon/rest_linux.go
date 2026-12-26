@@ -327,7 +327,7 @@ func (c *ConversationController) restReport(w http.ResponseWriter, r *http.Reque
 	report := map[string]any{"processes": []any{}, "runs": []restRun{}, "still_running": []restRun{}}
 	reply := map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "availability": "available", "report": report}
 	if !resting {
-		historyJSON(w, reply)
+		historyJSONFor(w, r, reply)
 		return
 	}
 	report["stopped"] = restView(rest)
@@ -338,7 +338,7 @@ func (c *ConversationController) restReport(w http.ResponseWriter, r *http.Reque
 	}
 	if !ok {
 		reply["availability"] = "unavailable"
-		historyJSON(w, reply)
+		historyJSONFor(w, r, reply)
 		return
 	}
 	// Every process the branch saw start and not end was cut off with Pi.
@@ -405,7 +405,7 @@ func (c *ConversationController) restReport(w http.ResponseWriter, r *http.Reque
 	report["runs"], report["still_running"] = settled, working
 	report["wakes_itself"] = restWakesItself(wakeEligible, working, autoWaited)
 	reply["availability"] = availability
-	historyJSON(w, reply)
+	historyJSONFor(w, r, reply)
 }
 
 // restWakeFacts are the facts wake_linux.go checks before waking a rest.

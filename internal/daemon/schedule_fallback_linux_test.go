@@ -82,6 +82,7 @@ func TestScheduleFallbackSelectionAndValidation(t *testing.T) {
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest(method, "http://unix"+SchedulesPath+"/"+schID, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set(scheduleThinkingHeader, "1")
 		c.SchedulesHandler().ServeHTTP(w, r)
 		var out map[string]any
 		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
@@ -97,6 +98,27 @@ func TestScheduleFallbackSelectionAndValidation(t *testing.T) {
 	}
 	if code, out := h.agentSchedule(c, "GET", "", "", ""); code != 200 || out["schedules"].([]any)[0].(map[string]any)["fallback_model"] != nil {
 		t.Fatalf("list after clear: %d %v", code, out)
+	}
+	// A browser of the previous version gets the closed old schedule shape.
+	browser(http.MethodPost, `{"action":"set_fallback_model","fallback_model":"`+backup+`"}`)
+	read := func(header string) string {
+		t.Helper()
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodGet, "http://unix"+SchedulesPath, nil)
+		if header != "" {
+			r.Header.Set(header, "1")
+		}
+		c.SchedulesHandler().ServeHTTP(w, r)
+		if w.Code != 200 {
+			t.Fatalf("schedules get: %d %s", w.Code, w.Body.String())
+		}
+		return w.Body.String()
+	}
+	if legacy := read(""); strings.Contains(legacy, `"fallback_model"`) || strings.Contains(legacy, `"fallback_thinking"`) {
+		t.Fatalf("legacy schedules carried fallback fields: %s", legacy)
+	}
+	if current := read(scheduleThinkingHeader); !strings.Contains(current, `"fallback_model":"`+backup+`"`) {
+		t.Fatalf("opted-in schedules lack fallback: %s", current)
 	}
 }
 

@@ -907,6 +907,9 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 			}
 		}
 		b, err := json.Marshal(body)
+		if err == nil && !wantsWireAdditions(r) {
+			b = projectLegacyWire(b)
+		}
 		if err != nil || len(b) > MaxSnapshotBytes {
 			snapshotError(w, 503, "native_source_unavailable")
 			return
@@ -915,6 +918,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Add("Vary", replyLineHeader)
 		w.Header().Add("Vary", questionBeforeTurnHeader)
+		w.Header().Add("Vary", wireAdditionsHeader)
 		w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 		w.WriteHeader(200)
 		_, _ = w.Write(b)

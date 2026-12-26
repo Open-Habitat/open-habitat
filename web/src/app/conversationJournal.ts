@@ -445,7 +445,7 @@ export class ConversationJournal {
     this.callbacks.onConnection?.("connecting");
     const epoch = ++this.generation;
     const source = new EventSource(
-      `/api/v1/events?after=${encodeURIComponent(this.cursor)}`,
+      `/api/v1/events?after=${encodeURIComponent(this.cursor)}&additions=1`,
     );
     this.source = source;
     let opened = false;
@@ -511,7 +511,7 @@ export class ConversationJournal {
         try {
           const response = await reconnectFetch(
             "/api/v1/events",
-            `/api/v1/events?after=${encodeURIComponent(this.cursor)}`,
+            `/api/v1/events?after=${encodeURIComponent(this.cursor)}&additions=1`,
             {
               credentials: "same-origin",
               cache: "no-store",

@@ -65,6 +65,10 @@ func sharedHistory(t *testing.T, c *ConversationController) string {
 }
 
 func guestDo(t *testing.T, h http.Handler, method, path, body string, header string) (int, string) {
+	return guestDoWith(t, h, method, path, body, header, true)
+}
+
+func guestDoWith(t *testing.T, h http.Handler, method, path, body string, header string, wireAdditions bool) (int, string) {
 	t.Helper()
 	var reader io.Reader = http.NoBody
 	if body != "" {
@@ -77,6 +81,9 @@ func guestDo(t *testing.T, h http.Handler, method, path, body string, header str
 	}
 	if header != "" {
 		req.Header.Set(GuestParticipantHeader, header)
+	}
+	if wireAdditions {
+		req.Header.Set(wireAdditionsHeader, "1")
 	}
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
@@ -207,6 +214,10 @@ func TestGuestStateNamesARestartCutTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := "/guest/v1/conversations/" + memberConv + "/"
+	legacyCode, legacyBody := guestDoWith(t, h, "GET", base+"state", "", header, false)
+	if legacyCode != 200 || strings.Contains(legacyBody, `"rest"`) || strings.Contains(legacyBody, `"interrupted_turn"`) {
+		t.Fatalf("legacy state carried restart fields: %d %s", legacyCode, legacyBody)
+	}
 	code, body := guestDo(t, h, "GET", base+"state", "", header)
 	if code != 200 {
 		t.Fatal("state", code, body)

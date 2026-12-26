@@ -742,17 +742,40 @@ func inline(_ *nativeSession, e *historyEntry) {
 func historyAuthorized(cfg transport.Config, trusted func(*http.Request) bool, r *http.Request) bool {
 	return trusted != nil && trusted(r) && r.ProtoMajor == 1 && r.ProtoMinor == 1 && r.Host == "unix"
 }
+func writeHistoryBytes(w http.ResponseWriter, b []byte) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Length", strconv.Itoa(len(b)))
+	w.WriteHeader(200)
+	_, _ = w.Write(b)
+}
+
 func historyJSON(w http.ResponseWriter, body any) {
 	b, err := json.Marshal(body)
 	if err != nil {
 		snapshotError(w, 503, "native_source_unavailable")
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Length", strconv.Itoa(len(b)))
-	w.WriteHeader(200)
-	_, _ = w.Write(b)
+	writeHistoryBytes(w, b)
+}
+
+// historyJSONFor serves a browser response in the v0.1.26 shape unless the
+// request opted into additive wire fields.
+func historyJSONFor(w http.ResponseWriter, r *http.Request, body any) {
+	historyJSONLegacy(w, body, !wantsWireAdditions(r))
+}
+
+func historyJSONLegacy(w http.ResponseWriter, body any, legacy bool) {
+	if !legacy {
+		historyJSON(w, body)
+		return
+	}
+	b, err := json.Marshal(body)
+	if err != nil {
+		snapshotError(w, 503, "native_source_unavailable")
+		return
+	}
+	writeHistoryBytes(w, projectLegacyWire(b))
 }
 func HistoryHandler(cfg transport.Config, trusted func(*http.Request) bool) http.Handler {
 	return historyHandlerWithReader(cfg, trusted, nativeSessions)
@@ -961,7 +984,7 @@ func historyHandlerFor(cfg transport.Config, trusted func(*http.Request) bool, s
 					return
 				}
 				if !loaded.boundaryFound {
-					historyJSON(w, map[string]any{"schema_version": 1, "agent_id": id, "native_revision": loaded.revision, "entries": []historyEntry{}, "older_complete": false, "boundary_found": false, "cut_off": loaded.cutOff})
+					historyJSONFor(w, r, map[string]any{"schema_version": 1, "agent_id": id, "native_revision": loaded.revision, "entries": []historyEntry{}, "older_complete": false, "boundary_found": false, "cut_off": loaded.cutOff})
 					return
 				}
 				entries := loaded.entries
@@ -1005,7 +1028,7 @@ func historyHandlerFor(cfg transport.Config, trusted func(*http.Request) bool, s
 					}
 					body["next_before"] = oldest
 				}
-				historyJSON(w, body)
+				historyJSONFor(w, r, body)
 				return
 			}
 			loaded, found := readNativeForward(s.path, cfg.UID, q.Get("after"), limit)
@@ -1055,7 +1078,7 @@ func historyHandlerFor(cfg transport.Config, trusted func(*http.Request) bool, s
 			if !complete {
 				body["next_after"] = last
 			}
-			historyJSON(w, body)
+			historyJSONFor(w, r, body)
 			return
 		}
 		if match := blockReadPath.FindStringSubmatch(path); match != nil {
@@ -1116,7 +1139,7 @@ func historyHandlerFor(cfg transport.Config, trusted func(*http.Request) bool, s
 					if argumentPart {
 						response["part"] = part
 					}
-					historyJSON(w, response)
+					historyJSONFor(w, r, response)
 					return
 				}
 				snapshotError(w, 404, "resource_not_found")

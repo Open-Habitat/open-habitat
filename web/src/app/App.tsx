@@ -1529,6 +1529,7 @@ export function App() {
                 headers: {
                   "X-Open-Habitat-Reply-Line": "1",
                   "X-Open-Habitat-Question-Before-Turn": "1",
+                  "X-Open-Habitat-Wire-Additions": "1",
                 },
               },
             ),

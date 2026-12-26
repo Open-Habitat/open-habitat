@@ -743,7 +743,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 	if len(discardedRunIDs) > 0 {
 		reply["discarded_run_ids"] = discardedRunIDs
 	}
-	historyJSON(w, reply)
+	historyJSONFor(w, req, reply)
 	return true
 }
 

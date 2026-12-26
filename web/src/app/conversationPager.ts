@@ -82,6 +82,7 @@ export class ConversationPager {
           credentials: "same-origin",
           cache: "no-store",
           signal: combined,
+          headers: { "X-Open-Habitat-Wire-Additions": "1" },
         },
       );
       if (response.status === 404) throw new Error("history_missing");

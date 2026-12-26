@@ -58,6 +58,7 @@ export async function readRest(
     credentials: "same-origin",
     cache: "no-store",
     signal,
+    headers: { "X-Open-Habitat-Wire-Additions": "1" },
   });
   if (response.status === 401) throw new Error("identity_lost");
   if (

@@ -88,6 +88,23 @@ func TestGuestOperationsCrossOnlyAsRebuilt(t *testing.T) {
 		}
 	}
 
+	// The fixed wire-additions opt-in crosses only when the browser sends 1.
+	wireReq := httptest.NewRequest("GET", "https://host.test"+base+"state", nil)
+	wireReq.AddCookie(&http.Cookie{Name: cookieName, Value: "b"})
+	wireReq.Header.Set("Origin", "https://host.test")
+	wireReq.Header.Set(wireAdditionsHeader, "1")
+	wireW := httptest.NewRecorder()
+	f.h.ServeHTTP(wireW, wireReq)
+	if wireW.Code != 200 {
+		t.Fatalf("wire opt-in state: %d %s", wireW.Code, wireW.Body.String())
+	}
+	f.daemon.mu.Lock()
+	wireGot := f.daemon.guests[len(f.daemon.guests)-1]
+	f.daemon.mu.Unlock()
+	if wireGot.Header.Get(wireAdditionsHeader) != "1" {
+		t.Fatalf("wire opt-in not forwarded: %v", wireGot.Header)
+	}
+
 	// A refusal of the owner's daemon passes through as its code; a reply
 	// that is not JSON does not.
 	f.daemon.guest = func(w http.ResponseWriter, r *http.Request, _ []byte) {
@@ -132,7 +149,7 @@ func TestGuestStreamIsRelayedAndEndsWithTheShare(t *testing.T) {
 		return (&net.Dialer{}).DialContext(ctx, network, srv.Listener.Addr().String())
 	}
 	cursor := "ev1:00000000-0000-4000-8000-000000000099:7"
-	req, _ := http.NewRequest("GET", "https://host.test"+sharedPrefix+share+"/events?after="+cursor, nil)
+	req, _ := http.NewRequest("GET", "https://host.test"+sharedPrefix+share+"/events?after="+cursor+"&additions=1", nil)
 	req.AddCookie(&http.Cookie{Name: cookieName, Value: "b"})
 	req.Header.Set("Origin", "https://host.test")
 	req.Header.Set("Last-Event-ID", "ev1:00000000-0000-4000-8000-000000000099:8")
@@ -145,8 +162,8 @@ func TestGuestStreamIsRelayedAndEndsWithTheShare(t *testing.T) {
 		t.Fatal("stream", res.StatusCode, res.Header)
 	}
 	r := <-opened
-	if r.URL.Query().Get("after") != cursor || r.Header.Get("Last-Event-ID") != "ev1:00000000-0000-4000-8000-000000000099:8" {
-		t.Fatal("cursor not passed", r.URL, r.Header)
+	if r.URL.Query().Get("after") != cursor || r.URL.Query().Get("additions") != "1" || r.Header.Get("Last-Event-ID") != "ev1:00000000-0000-4000-8000-000000000099:8" {
+		t.Fatal("cursor or additions not passed", r.URL, r.Header)
 	}
 	reader := bufio.NewReader(res.Body)
 	for {

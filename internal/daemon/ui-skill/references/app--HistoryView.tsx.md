@@ -321,6 +321,7 @@ function ReadableBlock({
           credentials: "same-origin",
           cache: "no-store",
           signal: controller.signal,
+          headers: { "X-Open-Habitat-Wire-Additions": "1" },
         });
         const value = await readHistory(response);
         if (!("chunk" in value)) throw new Error("invalid block");

@@ -500,6 +500,7 @@ type guestCall struct {
 	op, tail, query string
 	body            []byte
 	lastEventID     string
+	wireAdditions   bool
 }
 
 var (
@@ -555,7 +556,8 @@ func readGuestCall(r *http.Request, op, tail string) (guestCall, bool) {
 		}
 	case "events":
 		known["after"] = true
-		if !q.Has("after") || !allow("after", conversationStreamCursor.MatchString) {
+		known["additions"] = true
+		if !q.Has("after") || !allow("after", conversationStreamCursor.MatchString) || !allow("additions", func(v string) bool { return v == "1" }) {
 			return call, false
 		}
 		last := r.Header.Values("Last-Event-ID")
@@ -572,6 +574,7 @@ func readGuestCall(r *http.Request, op, tail string) (guestCall, bool) {
 		}
 	}
 	call.query = rebuilt.Encode()
+	call.wireAdditions = r.Header.Get(wireAdditionsHeader) == "1"
 	var body any
 	switch op {
 	case "send":
@@ -840,6 +843,9 @@ func guestRequest(ctx context.Context, s session, entry shareEntry, call guestCa
 	}
 	if call.lastEventID != "" {
 		req.Header.Set("Last-Event-ID", call.lastEventID)
+	}
+	if call.wireAdditions {
+		req.Header.Set(wireAdditionsHeader, "1")
 	}
 	req.Header.Set(guestParticipantHeader, participantHeader(s))
 	return req, nil

@@ -646,11 +646,29 @@ func (j *eventJournal) stream(w http.ResponseWriter, r *http.Request, valid func
 // send, or nil to skip it (the cursor still advances past it). alive is
 // asked at every heartbeat; the stream ends once it says no.
 func (j *eventJournal) serve(w http.ResponseWriter, r *http.Request, valid func() bool, filter func([]byte) []byte, alive func() bool) {
-	if r.Method != "GET" || r.Host != "unix" || r.ProtoMajor != 1 || r.ProtoMinor != 1 || r.ContentLength > 0 || len(r.TransferEncoding) > 0 || len(r.Header.Values("Last-Event-ID")) > 1 || len(r.URL.Query()["after"]) != 1 || len(r.URL.Query()) != 1 {
+	q := r.URL.Query()
+	additions := q.Get("additions")
+	queryOK := len(q) == 1 && q.Has("after") || len(q) == 2 && q.Has("after") && len(q["additions"]) == 1 && additions == "1"
+	if r.Method != "GET" || r.Host != "unix" || r.ProtoMajor != 1 || r.ProtoMinor != 1 || r.ContentLength > 0 || len(r.TransferEncoding) > 0 || len(r.Header.Values("Last-Event-ID")) > 1 || len(q["after"]) != 1 || !queryOK {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
-	after := r.URL.Query().Get("after")
+	if !wantsWireAdditions(r) && additions != "1" {
+		optIn := func(b []byte) []byte { return projectLegacyWire(b) }
+		if filter == nil {
+			filter = optIn
+		} else {
+			guestFilter := filter
+			filter = func(b []byte) []byte {
+				b = guestFilter(b)
+				if b == nil {
+					return nil
+				}
+				return optIn(b)
+			}
+		}
+	}
+	after := q.Get("after")
 	if last := r.Header.Get("Last-Event-ID"); last != "" {
 		after = last
 	}

@@ -101,7 +101,7 @@ func (c *ConversationController) guestInvite(w http.ResponseWriter, r *http.Requ
 		snapshotError(w, 404, "resource_not_found")
 		return
 	}
-	historyJSON(w, map[string]any{"schema_version": 1, "title": name, "role": member.Role, "state": member.State})
+	historyJSONFor(w, r, map[string]any{"schema_version": 1, "title": name, "role": member.Role, "state": member.State})
 }
 
 // sharedSource is the native history of a shared conversation, or nil while
@@ -333,7 +333,11 @@ func (c *ConversationController) guestState(w http.ResponseWriter, r *http.Reque
 			response["interrupted_turn"] = true
 		}
 	}
-	historyJSON(w, response)
+	if !wantsWireAdditions(r) {
+		delete(response, "rest")
+		delete(response, "interrupted_turn")
+	}
+	historyJSONFor(w, r, response)
 }
 
 // guestHistory serves GET .../history with the owner's history query
@@ -345,7 +349,7 @@ func (c *ConversationController) guestHistory(w http.ResponseWriter, r *http.Req
 	}
 	if q := r.URL.Query(); !q.Has("before") && !q.Has("after") {
 		if source, err := c.sharedSource(id); err == nil && source == nil {
-			historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "native_revision": opaque("rev_", "unwritten"), "entries": []historyEntry{}, "older_complete": true, "boundary_found": true, "cut_off": false})
+			historyJSONFor(w, r, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "native_revision": opaque("rev_", "unwritten"), "entries": []historyEntry{}, "older_complete": true, "boundary_found": true, "cut_off": false})
 			return
 		}
 	}

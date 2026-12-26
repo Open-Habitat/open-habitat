@@ -195,7 +195,7 @@ func TestSpinoffsAPIReturnsOneChainsWorkersAndHandoffMessages(t *testing.T) {
 	cfg := transport.Config{Home: home, UID: os.Getuid(), Provider: "github", Subject: "42"}
 	parent := nativeSession{id: spinoffParent, cwd: "/invented/repo", state: "readable"}
 	w := httptest.NewRecorder()
-	serveSpinoffs(w, httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:"+spinoffParent+"/spinoffs", nil), cfg, []nativeSession{parent})
+	serveSpinoffs(w, wireAdditionsRequest(httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:"+spinoffParent+"/spinoffs", nil)), cfg, []nativeSession{parent})
 	if w.Code != 200 {
 		t.Fatalf("%d %s", w.Code, w.Body.String())
 	}
@@ -218,7 +218,7 @@ func TestSpinoffsAPIReturnsOneChainsWorkersAndHandoffMessages(t *testing.T) {
 	}
 	// Selecting the earlier worker still includes the chain around it.
 	w = httptest.NewRecorder()
-	serveSpinoffs(w, httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:"+spinoffParent+"/spinoffs?run="+a, nil), cfg, []nativeSession{parent})
+	serveSpinoffs(w, wireAdditionsRequest(httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:"+spinoffParent+"/spinoffs?run="+a, nil)), cfg, []nativeSession{parent})
 	if w.Code != 200 || !strings.Contains(w.Body.String(), b) || !strings.Contains(w.Body.String(), "MESSAGE-FROM-ONE") {
 		t.Fatalf("selected chain: %d %s", w.Code, w.Body.String())
 	}
@@ -369,7 +369,7 @@ esac
 	cfg := transport.Config{Home: home, UID: os.Getuid(), Provider: "github", Subject: "42"}
 	parent := nativeSession{id: spinoffParent, cwd: "/invented/repo", state: "readable"}
 	w := httptest.NewRecorder()
-	serveSpinoffs(w, httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:"+spinoffParent+"/spinoffs", nil), cfg, []nativeSession{parent})
+	serveSpinoffs(w, wireAdditionsRequest(httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:"+spinoffParent+"/spinoffs", nil)), cfg, []nativeSession{parent})
 	if w.Code != 200 {
 		t.Fatalf("%d %s", w.Code, w.Body.String())
 	}
@@ -545,7 +545,7 @@ func TestSpinoffsAPIStopsChainExpansionAtRowLimit(t *testing.T) {
 	cfg := transport.Config{Home: home, UID: os.Getuid(), Provider: "github", Subject: "42"}
 	parent := nativeSession{id: spinoffParent, cwd: "/invented/repo", state: "readable"}
 	w := httptest.NewRecorder()
-	serveSpinoffs(w, httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:"+spinoffParent+"/spinoffs", nil), cfg, []nativeSession{parent})
+	serveSpinoffs(w, wireAdditionsRequest(httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:"+spinoffParent+"/spinoffs", nil)), cfg, []nativeSession{parent})
 	if w.Code != 200 {
 		t.Fatalf("%d %s", w.Code, w.Body.String())
 	}
@@ -589,7 +589,7 @@ func TestSpinoffsAPIDoesNotExpandALongChain(t *testing.T) {
 	cfg := transport.Config{Home: home, UID: os.Getuid(), Provider: "github", Subject: "42"}
 	parent := nativeSession{id: spinoffParent, cwd: "/invented/repo", state: "readable"}
 	w := httptest.NewRecorder()
-	serveSpinoffs(w, httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:"+spinoffParent+"/spinoffs", nil), cfg, []nativeSession{parent})
+	serveSpinoffs(w, wireAdditionsRequest(httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:"+spinoffParent+"/spinoffs", nil)), cfg, []nativeSession{parent})
 	if w.Code != 200 {
 		t.Fatalf("%d %s", w.Code, w.Body.String())
 	}

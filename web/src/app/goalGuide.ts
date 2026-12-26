@@ -337,7 +337,12 @@ export async function readFirstSkill(
 ): Promise<string | undefined> {
   const response = await fetch(
     `/api/v1/agents/${encodeURIComponent(agentId).replace("%3A", ":")}/history?after=&limit=10`,
-    { credentials: "same-origin", cache: "no-store", signal },
+    {
+      credentials: "same-origin",
+      cache: "no-store",
+      signal,
+      headers: { "X-Open-Habitat-Wire-Additions": "1" },
+    },
   );
   const page = await readHistory(response);
   if (!("entries" in page)) return undefined;

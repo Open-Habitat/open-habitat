@@ -162,7 +162,7 @@ export async function readSpinoffs(
 ): Promise<Spinoffs> {
   const response = await fetch(
     `/api/v1/agents/${parent}/spinoffs${run ? `?run=${encodeURIComponent(run)}` : ""}`,
-    { signal },
+    { signal, headers: { "X-Open-Habitat-Wire-Additions": "1" } },
   );
   if (response.status === 401) throw new Error("identity_lost");
   // No readable native session (yet): a new conversation before its first turn.

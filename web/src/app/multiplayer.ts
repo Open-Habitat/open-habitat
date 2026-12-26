@@ -216,6 +216,7 @@ async function read<T>(
       credentials: "same-origin",
       cache: "no-store",
       signal,
+      headers: { "X-Open-Habitat-Wire-Additions": "1" },
     });
   } catch (error) {
     if (signal?.aborted) throw error;
@@ -333,7 +334,7 @@ export const readGuestHistory = (
     signal,
   );
 export const guestEventsURL = (share: string, after: string) =>
-  `${shared(share)}/events?${new URLSearchParams({ after })}`;
+  `${shared(share)}/events?${new URLSearchParams({ after, additions: "1" })}`;
 
 /** A write without a body: the gateway refuses one on join and abort. */
 const bare = async (command: MutationCommand, url: string, csrf: string) =>
