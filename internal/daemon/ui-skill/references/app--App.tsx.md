@@ -1612,6 +1612,7 @@ export function App() {
         const recoveredCreations = recoverPendingCreations(
           next.identity.web_identity_id,
           next.agents,
+          next.workspaces,
         );
         dispatch(authenticated(next));
         for (const recovered of recoveredCreations) {
@@ -1628,7 +1629,11 @@ export function App() {
           ) {
             recoveredArrival.current = true;
             navigate(
-              `/workspaces/${recovered.workspaceId}?conversation=${recovered.agentId}`,
+              !recovered.agentId && recovered.workspaceId === "muistiinpanot"
+                ? "/workspaces/first"
+                : `/workspaces/${recovered.workspaceId}?conversation=${
+                    recovered.agentId ?? "new"
+                  }`,
               { replace: true },
             );
           }
@@ -3056,18 +3061,19 @@ export function App() {
       },
     }));
     const pendingRoute = `/workspaces/${workspaceId}?conversation=${newWorktree === undefined ? "new" : "new-worktree"}`;
-    if (person)
-      rememberPendingCreation(person, workspaceId, [
-        ...(snapshot?.agents ?? [])
-          .filter((a) => a.workspace_id === workspaceId)
-          .map((a) => a.agent_id),
-        ...daemonSessions
-          .filter(
-            (s) =>
-              s.workspace_id === workspaceId || s.worktree_of === workspaceId,
-          )
-          .map((s) => s.agent_id),
-      ]);
+    const creationKey = person
+      ? rememberPendingCreation(person, workspaceId, [
+          ...(snapshot?.agents ?? [])
+            .filter((a) => a.workspace_id === workspaceId)
+            .map((a) => a.agent_id),
+          ...daemonSessions
+            .filter(
+              (s) =>
+                s.workspace_id === workspaceId || s.worktree_of === workspaceId,
+            )
+            .map((s) => s.agent_id),
+        ])
+      : undefined;
     navigate(pendingRoute);
     // A conversation started from a start-page goal is named after it.
     const goal = person
@@ -3085,12 +3091,14 @@ export function App() {
           : undefined),
       newWorktree,
       name,
+      undefined,
+      creationKey,
     )
       .then((session) => {
         if (!session || !current()) return;
         // The new conversation takes over what was written meanwhile.
         if (person) {
-          adoptCreation(person, workspaceId, session.agent_id);
+          adoptCreation(person, workspaceId, session.agent_id, creationKey);
           adoptGuide(person, workspaceId, session.agent_id);
           // A goal chosen while it was being created names it now.
           const chosen = readGuide(guideOwner(person, session.agent_id))?.goal;
@@ -3116,7 +3124,8 @@ export function App() {
           // A definite refusal (such as 429 capacity) created nothing: say
           // why and leave + usable. Only a lost reply or 5xx is uncertain.
           const refusal = error instanceof WriteRefused;
-          if (refusal && person) forgetPendingCreation(person, workspaceId);
+          if (refusal && person)
+            forgetPendingCreation(person, workspaceId, creationKey);
           if (refusal && modelKey && choice)
             writeDraftModelChoice(modelKey, choice);
           const message = refusal
@@ -3861,8 +3870,6 @@ export function App() {
           );
         },
       });
-      if (ok && identity)
-        sessionStorage.removeItem(`nah:${identity}:draft:new:muistiinpanot`);
       return ok;
     } catch (error) {
       if ((error as Error).message === "identity_lost") {
