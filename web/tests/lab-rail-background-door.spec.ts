@@ -99,14 +99,25 @@ const ring = (page: Page, id: string) => mark(page, id).locator(".oh-ring");
 
 /** Each row's state and how many processes its mark counts; the spindle
  * turns, or stands still under reduced motion, and the ring's door is as the
- * state has it. */
+ * state has it. A wait target in the mark displaces the spindle and shows
+ * its glyph in the centre (direction 2 Merkissä). */
 async function expectMarks(
   page: Page,
-  rows: [string, string, number][],
+  rows: [string, string, number, string?][],
   motion: "full" | "reduced",
 ) {
-  for (const [id, state, processes] of rows) {
+  for (const [id, state, processes, wait] of rows) {
     await expect(mark(page, id), id).toHaveAttribute("data-state", state);
+    if (wait) {
+      await expect(mark(page, id), id).toHaveAttribute("data-wait", wait);
+      await expect(
+        mark(page, id).locator(`.oh-wait[data-kind="${wait}"]`),
+        id,
+      ).toHaveCount(1);
+      await expect(mark(page, id).locator(".oh-spindle"), id).toHaveCount(0);
+      continue;
+    }
+    await expect(mark(page, id), id).not.toHaveAttribute("data-wait");
     if (!processes) {
       await expect(mark(page, id), id).not.toHaveAttribute("data-processes");
       await expect(mark(page, id).locator(".oh-spindle"), id).toHaveCount(0);
@@ -130,14 +141,15 @@ async function expectMarks(
   }
 }
 
-const expected: [string, string, number][] = [
+const expected: [string, string, number, string?][] = [
   // A reply with a service left running: your turn, still, one arc.
   [NEW_REPLY, "waiting", 1],
   // A process that does not wake the agent: done, in Hiljaiset, one arc.
   [QUIET_SLEEP, "done", 1],
-  // Working and background count their process as well.
+  // Working counts its process with the spindle.
   [WORKING, "working", 1],
-  [BACKGROUND, "background", 1],
+  // Waiting for a process: the process glyph takes the centre.
+  [BACKGROUND, "background", 1, "process"],
 ];
 
 for (const scheme of ["light", "dark"] as const) {

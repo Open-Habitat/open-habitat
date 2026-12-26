@@ -1,5 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { HabitatMark, type MarkAsk, type MarkState } from "./HabitatMark";
+import {
+  HabitatMark,
+  type MarkAsk,
+  type MarkState,
+  type MarkWait,
+} from "./HabitatMark";
 import { type AgentNavModel, NowSections } from "./Navigation";
 import type { WorkspaceIconModel } from "./WorkspaceIcon";
 
@@ -65,10 +70,21 @@ const yours = [
 ];
 const running = [
   row("r1", "Työskentelee", { activity: "working" }),
-  row("r2", "Odottaa taustatyötä", {
+  row("r2", "Odottaa workereita", {
     activity: "waiting_background",
+    waitTarget: "worker",
     spinoffWorking: true,
     spinoffCounts: { working: 2, idle: 1 },
+  }),
+  row("r7", "Odottaa prosessia", {
+    activity: "waiting_background",
+    waitTarget: "process",
+    processCount: 2,
+  }),
+  row("r8", "Odottaa herätystä", {
+    activity: "waiting",
+    waitTarget: "wake",
+    wakeAt: Date.now() + 60 * 60000,
   }),
   row("r3", "Viisi workeria", {
     activity: "working",
@@ -169,6 +185,79 @@ function Matrix({ narrow }: { narrow: boolean }) {
   );
 }
 
+const WAITS: { wait: MarkWait; name: string }[] = [
+  { wait: "another_person", name: "Toinen ihminen" },
+  { wait: "worker", name: "Worker" },
+  { wait: "process", name: "Prosessi" },
+  { wait: "wake", name: "Herätys" },
+];
+
+/** The centre glyph of direction 2 (Merkissä) in every wait, at the rail's
+ * sizes and in the narrow ring, with workers orbiting for the worker wait. */
+function WaitStates() {
+  return (
+    <table style={{ borderCollapse: "collapse" }}>
+      <caption style={{ textAlign: "left", fontWeight: 600, padding: 4 }}>
+        Mitä agentti odottaa (Merkissä)
+      </caption>
+      <thead>
+        <tr>
+          <th />
+          <th scope="col">20 px</th>
+          <th scope="col">48 px</th>
+          <th scope="col">Kapea</th>
+        </tr>
+      </thead>
+      <tbody>
+        {WAITS.map(({ wait, name }) => (
+          <tr key={wait}>
+            <th scope="row" style={{ textAlign: "left", paddingRight: 12 }}>
+              {name}
+            </th>
+            {[20, 48].map((size) => (
+              <td key={size} style={{ padding: 4 }}>
+                <HabitatMark
+                  state="background"
+                  size={size}
+                  wait={wait}
+                  workers={
+                    wait === "worker"
+                      ? { working: 3, idle: 0 }
+                      : wait === "another_person"
+                        ? { working: 2, idle: 1 }
+                        : undefined
+                  }
+                  processes={wait === "another_person" ? 1 : 0}
+                />
+              </td>
+            ))}
+            <td style={{ padding: 4 }}>
+              <span
+                style={{
+                  position: "relative",
+                  display: "inline-grid",
+                  placeItems: "center",
+                  width: 40,
+                  height: 40,
+                }}
+              >
+                <HabitatMark
+                  variant="ring"
+                  state="background"
+                  wait={wait}
+                  size={40}
+                  className="ah-now-dot-ring"
+                />
+                <span style={{ fontSize: 11, fontWeight: 600 }}>ES</span>
+              </span>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function Example({ theme }: { theme: "light" | "dark" | "contrast" }) {
   return (
     <div
@@ -217,6 +306,7 @@ function Example({ theme }: { theme: "light" | "dark" | "contrast" }) {
       </table>
       <Matrix narrow={false} />
       <Matrix narrow />
+      <WaitStates />
       <div style={{ display: "flex", gap: 24, alignItems: "start" }}>
         {[false, true].map((collapsed) => (
           <nav

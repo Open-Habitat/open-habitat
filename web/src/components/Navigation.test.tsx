@@ -230,12 +230,17 @@ describe("rail activity marks", () => {
     expect(mark(view)).toBe("background");
     expect(view.container.querySelector('[data-waiting="true"]')).toBeTruthy();
   });
-  it("draws sub-agents in the mark and no branch mark at the row's end", () => {
+  it("shows waiting for its sub-agents as the background mark, with no branch mark at the row's end", () => {
     const view = row(
       { process: "daemon_managed_live", runActive: false },
       true,
     );
-    expect(mark(view)).toBe("working");
+    expect(mark(view)).toBe("background");
+    expect(
+      view.container
+        .querySelector('[data-testid="rail-mark"]')
+        ?.getAttribute("data-wait"),
+    ).toBe("worker");
     expect(view.container.querySelector(".ah-worker-branch")).toBeNull();
   });
 });

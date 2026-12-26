@@ -6,7 +6,7 @@ import {
   waitingName,
   waitsOnWorker,
 } from "../components/agentPresentation";
-import { markAsk } from "../components/markState";
+import { markAsk, waitTargetOf } from "../components/markState";
 import type { AgentNavModel, WorkspaceHint } from "../components/Navigation";
 import type { WorkspaceIconModel } from "../components/WorkspaceIcon";
 import { liveText } from "../i18n";
@@ -340,6 +340,22 @@ export function railNow({
       !turn && !live && !runningHeld && !checkingWaits && !crashed && !cut;
     const name = w.display_name ?? w.name;
     const wait = presentation.backgroundWait;
+    // Scheduled wake: a waiting conversation shows when it wakes. A wake
+    // that fired is Habitat's line in the conversation, not the row's.
+    const nextWake = (current ?? a).wakes?.[0];
+    const wakeAt = nextWake ? Date.parse(nextWake.at) : Number.NaN;
+    const wakeSetAt = nextWake ? Date.parse(nextWake.set_at) : Number.NaN;
+    const nowMs = Date.now();
+    const wakeWaiting = Number.isFinite(wakeAt) && wakeAt > nowMs;
+    const waitTarget =
+      phase === "stale"
+        ? undefined
+        : waitTargetOf({
+            waitingOn: a.waiting_on,
+            spinoffWorking: workerBusy,
+            wakeAt: Number.isFinite(wakeAt) ? wakeAt : undefined,
+            now: nowMs,
+          });
     const state =
       failure === "undelivered"
         ? txt.rail.undelivered
@@ -369,8 +385,20 @@ export function railNow({
                                 ? txt.rail.workerWorking
                                 : workerIdle
                                   ? txt.rail.workerWaiting
-                                  : observed.activityLabel;
-    const waitDetail = wait && state !== wait.label ? wait.label : undefined;
+                                  : wakeWaiting
+                                    ? txt.rail.waitingWake
+                                    : observed.activityLabel;
+    const workersClause =
+      waitTarget === "worker" &&
+      workerBusy &&
+      observed.activity !== "working" &&
+      !waitsOnWorker(a.waiting_on)
+        ? txt.wait.for(txt.wait.workers(a.spinoffs_working ?? 0))
+        : undefined;
+    const waitDetail =
+      [wait && state !== wait.label ? wait.label : undefined, workersClause]
+        .filter(Boolean)
+        .join(factSeparator()) || undefined;
     // A process the agent left running behind an ended turn does not keep
     // the conversation in Käynnissä; the row still says it runs.
     // A process that does not wake the agent is one too: it runs on the
@@ -393,11 +421,6 @@ export function railNow({
     const servicesClause = services.length
       ? txt.rail.backgroundService(services.join(listComma()))
       : "";
-    // Scheduled wake: a waiting conversation shows when it wakes. A wake
-    // that fired is Habitat's line in the conversation, not the row's.
-    const nextWake = (current ?? a).wakes?.[0];
-    const wakeAt = nextWake ? Date.parse(nextWake.at) : Number.NaN;
-    const wakeSetAt = nextWake ? Date.parse(nextWake.set_at) : Number.NaN;
     const pendingLabel = closing.has(a.agent_id) ? txt.rail.closing : undefined;
     const changedAt = a.changed_at ? Date.parse(a.changed_at) : Number.NaN;
     const model: AgentNavModel = {
@@ -413,6 +436,7 @@ export function railNow({
       wakeAt: Number.isFinite(wakeAt) ? wakeAt : undefined,
       wakeSetAt: Number.isFinite(wakeSetAt) ? wakeSetAt : undefined,
       waitSince: wait?.since,
+      waitTarget,
       failed: failed || undefined,
       detail: [
         name,

@@ -38,6 +38,11 @@ export type MarkState =
 /** What the agent asks of the person: a tool permission or a question. */
 export type MarkAsk = "permission" | "question";
 
+/** What the agent waits for besides the person: the centre of the
+ * background mark shows it. Workers themselves orbit, so their centre is
+ * empty. */
+export type MarkWait = "another_person" | "worker" | "process" | "wake";
+
 /** The agent's workers: those at work and those at rest at their own
  * prompt, which wait for the person. */
 export interface MarkWorkers {
@@ -359,12 +364,40 @@ function Disc({ ask, narrow }: { ask: MarkAsk; narrow: boolean }) {
   );
 }
 
+/** The glyph of direction 2 (Merkissä) at the resident's place, or a small
+ * badge in the corner of the narrow ring. */
+function WaitGlyph({ kind, narrow }: { kind: MarkWait; narrow: boolean }) {
+  const glyph =
+    kind === "process" ? (
+      <path d="M-4.2 -3.2 -1 0 -4.2 3.2M.8 3.4H4.6" />
+    ) : kind === "another_person" ? (
+      <>
+        <circle className="oh-wait-fill" cy={-2.7} r={2.3} />
+        <path className="oh-wait-fill" d="M-4.4 4.9a4.4 4.1 0 0 1 8.8 0z" />
+      </>
+    ) : (
+      <path d="M0 -4.8V0L3.6 2.2" />
+    );
+  return narrow ? (
+    <g className="oh-wait" data-kind={kind} transform="translate(7.8 7.8)">
+      <circle className="oh-wait-rim" r={5.5} />
+      <circle className="oh-wait-badge" r={4.4} />
+      <g transform="scale(.58)">{glyph}</g>
+    </g>
+  ) : (
+    <g className="oh-wait" data-kind={kind}>
+      {glyph}
+    </g>
+  );
+}
+
 export function HabitatMark({
   state = "idle",
   size = 16,
   workers,
   processes = 0,
   ask,
+  wait,
   label,
   className,
   title,
@@ -392,6 +425,9 @@ export function HabitatMark({
   /** What the agent asks of the person: a corner disc with a key or a
    * question mark. */
   ask?: MarkAsk;
+  /** What the agent waits for besides the person, shown in the background
+   * mark's centre (or as a corner badge in the narrow ring). */
+  wait?: MarkWait;
   /** Name the mark for assistive technology; otherwise it is decorative and
    * the state is said in words beside it. */
   label?: string;
@@ -409,6 +445,10 @@ export function HabitatMark({
       : Math.min(1, Math.max(0, progress));
   const drawnAsk =
     ask && (narrow || size >= SUB_DOT_MIN_SIZE) ? ask : undefined;
+  const drawnWait =
+    wait && state === "background" && (narrow || size >= SUB_DOT_MIN_SIZE)
+      ? wait
+      : undefined;
   // The resident steps back to make room for what turns round it.
   const dotR = nProcesses ? 1.75 : nWorkers ? 2 : 2.5;
   const ref = useRef<SVGSVGElement>(null);
@@ -432,6 +472,7 @@ export function HabitatMark({
       data-workers={nWorkers || undefined}
       data-processes={nProcesses || undefined}
       data-ask={drawnAsk}
+      data-wait={drawnWait}
       data-testid={testId}
       viewBox="-12 -12 24 24"
       width={size}
@@ -467,7 +508,7 @@ export function HabitatMark({
       {nWorkers && workers ? (
         <Workers workers={workers} narrow={narrow} processes={nProcesses} />
       ) : null}
-      {spindle ? (
+      {spindle && !drawnWait ? (
         <Spin dur={10} rev className="oh-spindle-turn">
           <circle
             className="oh-spindle"
@@ -476,6 +517,9 @@ export function HabitatMark({
             strokeDasharray={spindle}
           />
         </Spin>
+      ) : null}
+      {drawnWait && drawnWait !== "worker" ? (
+        <WaitGlyph kind={drawnWait} narrow={narrow} />
       ) : null}
       {drawnAsk ? <Disc ask={drawnAsk} narrow={narrow} /> : null}
     </svg>

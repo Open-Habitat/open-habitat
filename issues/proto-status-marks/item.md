@@ -3,7 +3,7 @@ created: 2026-12-10
 updated: 2026-12-26
 type: feature
 reporter: jari
-status: open
+status: in-progress
 priority: normal
 provenance: chat
 source_ref: chat:pi-conductor/2026-12-10/status-marks
@@ -100,3 +100,7 @@ Jari 21.12.2026: prototype rounds are always allowed; the prototype issues are r
 ### 2026-12-21T21:07:50Z · @agent
 
 Round G (tilamerkit-muu-odotus-1) covers round F's unanswered questions 2 and 3: an agent that waits for its workers, a process, another person or a wake. Directions Sama merkki (recommended), Merkissä, Rivillä; questions in result.md. Waiting for Jari's choice.
+
+### 2026-12-26T16:12:50Z · @agent
+
+Round G direction 2 (Merkissä) implementation is tracked in @status-marks-waits-in-mark; another-person waiting has no snapshot rail fact and is stopped there.

@@ -71,7 +71,7 @@ import { LineReview } from "../components/LineReview";
 import { ModelChip } from "../components/ModelChip";
 import { providerPrefix } from "../components/ModelPicker";
 import { QueuedParticipantMessage } from "../components/Multiplayer";
-import { activityMark } from "../components/markState";
+import { activityMark, waitTargetOf } from "../components/markState";
 import type { RailRename } from "../components/Navigation";
 import { NoticeStack, NoticeStackProvider } from "../components/NoticeStack";
 import {
@@ -2972,6 +2972,14 @@ function BrowserConversationContent({
   const nextWake = archive?.wakes?.find(
     (wake) => Date.parse(wake.at) > recapNow,
   );
+  const headerWaitTarget = statusStale
+    ? undefined
+    : waitTargetOf({
+        waitingOn: archive?.waiting_on,
+        spinoffWorking: archive?.spinoffs_working,
+        wakeAt: nextWake ? Date.parse(nextWake.at) : undefined,
+        now: recapNow,
+      });
   const headerWake =
     nextWake &&
     !statusStale &&
@@ -2990,7 +2998,11 @@ function BrowserConversationContent({
         ? "error"
         : !statusStale && current?.pending_question
           ? "waiting"
-          : activityMark(presentation.activity);
+          : presentation.activity === "working"
+            ? "working"
+            : headerWaitTarget
+              ? "background"
+              : activityMark(presentation.activity);
   useEditorActivity(
     presentation.activity === "working",
     presentation.activityShortLabel,

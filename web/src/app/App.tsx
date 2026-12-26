@@ -2866,6 +2866,11 @@ export function App() {
               : undefined,
         runActive: status?.runActive ?? a.run_active,
         waitingOn: phase === "stale" ? undefined : a.waiting_on,
+        spinoffsWorking: phase === "stale" ? undefined : a.spinoffs_working,
+        wakeAt:
+          phase === "stale" || !a.wakes?.[0]
+            ? undefined
+            : Date.parse(a.wakes[0].at),
         pendingQuestion: phase !== "stale" && !!a.pending_question,
         pendingLabel: closing.has(a.agent_id) ? t.app.closing : undefined,
         worktree: a.worktree_id

@@ -111,6 +111,7 @@ export default locale("ja", statusText, {
     backgroundService: (names) => `バックグラウンドで実行中：${names}`,
     workerWorking: "ワーカーが作業中",
     workerWaiting: "ワーカーは停止 · エージェントを待っています",
+    waitingWake: "ウェイクアップを待っています",
     closing: "閉じています…",
     historyUnreadable: "履歴を読み取れません",
     historyUnknown: "履歴を確認できませんでした",

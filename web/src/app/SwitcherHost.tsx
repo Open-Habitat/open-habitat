@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import type { MarkState } from "../components/HabitatMark";
 import { isImeKey } from "../components/ime";
+import { agentMark } from "../components/markState";
 import { Switcher, type SwitcherItem } from "../components/Switcher";
 import { useText } from "../i18n";
 import { switcherText } from "../text/switcher";
@@ -144,8 +145,8 @@ export function SwitcherHost({
 
   const marks = useMemo(() => {
     const m = new Map<string, MarkState>();
-    for (const r of now.running) m.set(r.agentId, "working");
-    for (const r of now.yours) m.set(r.agentId, "waiting");
+    for (const r of now.running) m.set(r.agentId, agentMark(r));
+    for (const r of now.yours) m.set(r.agentId, agentMark(r));
     return m;
   }, [now]);
 

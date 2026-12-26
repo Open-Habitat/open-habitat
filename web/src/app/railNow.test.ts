@@ -1393,6 +1393,108 @@ describe("the agent's own section choice", () => {
   });
 });
 
+describe("what the mark shows the agent waits for (Merkissä)", () => {
+  const processWait = {
+    process_id: "proc_build",
+    name: "npm test",
+    kind: "process" as const,
+    run_ids: [],
+  };
+  const future = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
+  const wake = () => ({
+    id: "wk_0123456789abcdef",
+    at: future(),
+    note: "muistuta",
+    set_by: "agent" as const,
+    set_at: new Date().toISOString(),
+  });
+  it("marks workers, a process and a wake as waiting for something else", () => {
+    const workers = run([
+      agent("w", {
+        process: "daemon_managed_live",
+        run_active: false,
+        spinoffs_working: 2,
+      }),
+    ]).running[0];
+    expect(workers.waitTarget).toBe("worker");
+    expect(agentMark(workers)).toBe("background");
+
+    const process = run([
+      agent("p", {
+        process: "daemon_managed_live",
+        run_active: false,
+        waiting_on: [processWait],
+      }),
+    ]).running[0];
+    expect(process.waitTarget).toBe("process");
+    expect(agentMark(process)).toBe("background");
+    expect(process.detail).toContain("npm test");
+
+    const woken = run([
+      agent("k", {
+        process: "daemon_managed_live",
+        run_active: false,
+        last_reply: { id: "r1", at: new Date().toISOString() },
+        wakes: [wake()],
+      }),
+    ]).quiet[0];
+    expect(woken.waitTarget).toBe("wake");
+    expect(woken.activityLabel).toBe("Odottaa herätystä");
+    expect(agentMark(woken)).toBe("background");
+  });
+  it("picks the first wait and leaves the rest in the details", () => {
+    const both = run([
+      agent("b", {
+        process: "daemon_managed_live",
+        run_active: false,
+        spinoffs_working: 2,
+        waiting_on: [processWait],
+        wakes: [wake()],
+      }),
+    ]).running[0];
+    expect(both.waitTarget).toBe("worker");
+    expect(both.detail).toContain("npm test");
+    expect(both.detail).toContain("2 workeria");
+
+    const processWake = run([
+      agent("pw", {
+        process: "daemon_managed_live",
+        run_active: false,
+        waiting_on: [processWait],
+        wakes: [wake()],
+      }),
+    ]).running[0];
+    expect(processWake.waitTarget).toBe("process");
+    expect(processWake.wakeAt).toBeDefined();
+  });
+  it("keeps the person's own turn mark over every other wait", () => {
+    const asked = run([
+      agent("q", {
+        process: "daemon_managed_live",
+        run_active: false,
+        waiting_on: [processWait],
+        wakes: [wake()],
+        pending_question: { request_id: "q1", question_kind: "question" },
+      }),
+    ]).yours[0];
+    expect(agentMark(asked)).toBe("waiting");
+
+    const reply = new Date().toISOString();
+    const read = run(
+      [
+        agent("r", {
+          process: "daemon_managed_live",
+          run_active: false,
+          waiting_on: [processWait],
+          last_reply: { id: "r1", at: reply },
+        }),
+      ],
+      { attention: [["r", "seen"]] },
+    ).yours[0];
+    expect(agentMark(read)).toBe("read");
+  });
+});
+
 describe("scheduled wake on the row", () => {
   const at = (hour: number) =>
     new Date(Date.UTC(2026, 10, 19, hour)).toISOString();

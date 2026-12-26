@@ -1,5 +1,9 @@
-import type { AgentPresentation } from "./agentPresentation";
-import type { MarkAsk, MarkState, MarkWorkers } from "./HabitatMark";
+import {
+  type AgentPresentation,
+  type WaitingOn,
+  waitedFor,
+} from "./agentPresentation";
+import type { MarkAsk, MarkState, MarkWait, MarkWorkers } from "./HabitatMark";
 import type { WorkerMarkKind } from "./WorkerMark";
 
 // One mapping from the product's states to the mark's, so every place that
@@ -14,6 +18,9 @@ export function agentMark(agent: {
   activity?: AgentPresentation["activity"];
   spinoffWorking?: boolean;
   spinoffIdle?: boolean;
+  /** What it waits for besides the person, in preference order after the
+   * person and another person: worker, process, wake. */
+  waitTarget?: MarkWait;
 }): MarkState {
   if (agent.failed) return "error";
   // A raise is the person's own act, not the agent's state.
@@ -21,13 +28,42 @@ export function agentMark(agent: {
     return agent.turnMark === "read" && !agent.question ? "read" : "waiting";
   if (agent.turnMark === "read") return "read";
   if (agent.activity === "working") return "working";
-  if (agent.activity === "waiting_background") return "background";
-  // A worker at rest at its prompt waits for the person, which outranks
-  // the workers that are still at work: the row is the person's turn and the
-  // others keep orbiting on it.
+  // The person outranks what else the agent waits for: a worker at rest at
+  // its prompt, or a reply and question the person has not answered.
   if (agent.spinoffIdle) return "waiting";
-  if (agent.spinoffWorking) return "working";
+  if (agent.waitTarget) return "background";
+  if (agent.activity === "waiting_background") return "background";
+  if (agent.spinoffWorking) return "background";
   return activityMark(agent.activity);
+}
+
+/** What the agent waits for besides the person, from snapshot facts. The
+ * person is handled by agentMark's waiting/read states; another person's wait
+ * has no snapshot fact yet, so the caller may pass it where one exists. The
+ * preference order is another person, a worker, a process, a wake. */
+export function waitTargetOf(input: {
+  anotherPerson?: boolean;
+  waitingOn?: WaitingOn[];
+  spinoffWorking?: boolean | number;
+  wakeAt?: number;
+  now?: number;
+}): MarkWait | undefined {
+  const waiting = (input.waitingOn ?? []).filter(waitedFor);
+  const workers =
+    (typeof input.spinoffWorking === "number"
+      ? input.spinoffWorking > 0
+      : !!input.spinoffWorking) ||
+    waiting.some((item) => item.kind === "taskfleet_wait");
+  const processes = waiting.some((item) => item.kind === "process");
+  const wake =
+    input.wakeAt !== undefined &&
+    Number.isFinite(input.wakeAt) &&
+    input.wakeAt > (input.now ?? Date.now());
+  if (input.anotherPerson) return "another_person";
+  if (workers) return "worker";
+  if (processes) return "process";
+  if (wake) return "wake";
+  return undefined;
 }
 
 /** An agent's observed activity alone. */

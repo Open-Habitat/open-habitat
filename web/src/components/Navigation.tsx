@@ -47,7 +47,12 @@ import {
   namePhase,
 } from "./ConversationNameState";
 import { useExplainMode } from "./ExplainMode";
-import { HabitatMark, type MarkAsk, type MarkState } from "./HabitatMark";
+import {
+  HabitatMark,
+  type MarkAsk,
+  type MarkState,
+  type MarkWait,
+} from "./HabitatMark";
 import { HeaderActivity, useHeaderLayout } from "./HeaderLayout";
 import { Icon } from "./Icon";
 import { isImeKey } from "./ime";
@@ -615,6 +620,9 @@ export interface AgentNavModel {
   /** How many processes of the conversation run (waited for, left running
    * or not waking the agent): the mark draws an arc of a spindle for each. */
   processCount?: number;
+  /** What it waits for besides the person: the centre of the background
+   * mark (direction 2 Merkissä). */
+  waitTarget?: MarkWait;
   /** What the agent asks, when it asks: the mark's corner disc. */
   askKind?: MarkAsk;
   /** A pending command on this conversation (ADR 0023): dimmed, steady, marked. */
@@ -722,6 +730,7 @@ export function ballOf(
     | "activityLabel"
     | "spinoffWorking"
     | "spinoffIdle"
+    | "waitTarget"
   >,
 ): BallKind {
   if (agent.failed) return "fail";
@@ -743,6 +752,7 @@ export function ballOf(
   )
     return "work";
   if (agent.spinoffIdle) return "you";
+  if (agent.waitTarget) return "work";
   if (activity === "waiting" || activity === "closed") return "done";
   return "unknown";
 }
@@ -755,11 +765,15 @@ function RowMark({
   agent: Parameters<typeof agentMark>[0] & {
     spinoffCounts?: AgentNavModel["spinoffCounts"];
     processCount?: number;
+    waitTarget?: MarkWait;
     askKind?: MarkAsk;
   };
   size: number;
 }) {
   const state = agentMark(agent);
+  const wait =
+    agent.waitTarget ??
+    (state === "background" && agent.spinoffWorking ? "worker" : undefined);
   return (
     // The mark stands before the workspace icon, outside the row's link; a
     // press on it opens the row as a press on the title does. Keyboard and
@@ -784,6 +798,7 @@ function RowMark({
         size={size}
         workers={markWorkers(agent.spinoffCounts)}
         processes={agent.processCount}
+        wait={wait}
         ask={agent.askKind}
       />
     </span>
@@ -826,6 +841,7 @@ export function AgentNavItem({
   spinoffWaited = false,
   spinoffCounts,
   processCount = 0,
+  waitTarget,
   askKind,
   pendingLabel,
   worktree,
@@ -894,6 +910,7 @@ export function AgentNavItem({
     activityLabel,
     spinoffWorking,
     spinoffIdle,
+    waitTarget,
   });
   const ageAt = waitSince ?? changedAt;
   const age = ageAt !== undefined ? changeAge(ageAt, now) : undefined;
@@ -974,6 +991,7 @@ export function AgentNavItem({
                 spinoffIdle,
                 spinoffCounts,
                 processCount,
+                waitTarget,
                 askKind,
               }}
             />
@@ -1291,6 +1309,7 @@ function initials(name: string) {
 /** A narrow rail's agent: its workspace's initials and its state ball. */
 function NowDot(agent: AgentNavModel) {
   const ball = ballOf(agent);
+  const markState = agentMark(agent);
   const people = useRowPeople(agent.agentId);
   const peopleSaid = useRowPeopleSaid(people);
   const status = [
@@ -1323,9 +1342,15 @@ function NowDot(agent: AgentNavModel) {
           className="ah-now-dot-ring"
           data-testid="rail-mark"
           variant="ring"
-          state={agentMark(agent)}
+          state={markState}
           workers={markWorkers(agent.spinoffCounts)}
           processes={agent.processCount}
+          wait={
+            agent.waitTarget ??
+            (markState === "background" && agent.spinoffWorking
+              ? "worker"
+              : undefined)
+          }
           ask={agent.askKind}
           size={40}
         />

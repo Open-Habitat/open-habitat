@@ -9,7 +9,7 @@ import { agentPresentation, waitedFor, waitingName } from "./agentPresentation";
 import { ControlButton, LinkRow } from "./ControlElements";
 import { HabitatMark } from "./HabitatMark";
 import { Icon } from "./Icon";
-import { activityMark } from "./markState";
+import { agentMark, waitTargetOf } from "./markState";
 import { LatestMessageAge, useMinuteNow } from "./RecapCard";
 import type { ReturnConversation } from "./ReturnView";
 import { StatusMark } from "./Status";
@@ -151,7 +151,18 @@ export function HomeCard({
         >
           <HabitatMark
             className="ah-home-dot"
-            state={unread ? "waiting" : activityMark(activity)}
+            state={
+              unread
+                ? "waiting"
+                : agentMark({
+                    activity,
+                    waitTarget: waitTargetOf({
+                      waitingOn: conversation.waitingOn,
+                      spinoffWorking: conversation.spinoffsWorking,
+                      wakeAt: conversation.wakeAt,
+                    }),
+                  })
+            }
             size={16}
           />
           <span className="ah-home-card-title">{conversation.title}</span>

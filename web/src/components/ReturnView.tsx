@@ -8,7 +8,7 @@ import { returnViewText } from "../text/returnView";
 import { agentPresentation } from "./agentPresentation";
 import { LinkRow } from "./ControlElements";
 import { Icon } from "./Icon";
-import { activityMark } from "./markState";
+import { activityMark, agentMark, waitTargetOf } from "./markState";
 import { ListRow } from "./Primitives";
 import { StatusMark } from "./Status";
 
@@ -28,6 +28,9 @@ export interface ReturnConversation {
   pendingQuestion?: boolean;
   runActive?: boolean;
   waitingOn?: import("./agentPresentation").WaitingOn[];
+  spinoffsWorking?: number;
+  /** The next pending scheduled wake, Unix ms. */
+  wakeAt?: number;
   history?: "readable" | "missing" | "corrupt" | "unavailable";
   /** A pending command on it (ADR 0023): shown dimmed and marked, not acted on. */
   pendingLabel?: string;
@@ -51,6 +54,14 @@ function presentation(conversation: ReturnConversation) {
     command: conversation.command,
     attention: conversation.attention,
     pendingQuestion: conversation.pendingQuestion,
+  });
+}
+
+function waitTarget(conversation: ReturnConversation) {
+  return waitTargetOf({
+    waitingOn: conversation.waitingOn,
+    spinoffWorking: conversation.spinoffsWorking,
+    wakeAt: conversation.wakeAt,
   });
 }
 
@@ -115,11 +126,19 @@ function ConversationGroup({
                           : presentation(conversation).activity === "waiting"
                             ? "neutral"
                             : presentation(conversation).activity ===
-                                "waiting_background"
+                                  "waiting_background" ||
+                                waitTarget(conversation)
                               ? "background"
                               : "unknown"
                       }
-                      mark={activityMark(presentation(conversation).activity)}
+                      mark={
+                        waitTarget(conversation)
+                          ? agentMark({
+                              activity: presentation(conversation).activity,
+                              waitTarget: waitTarget(conversation),
+                            })
+                          : activityMark(presentation(conversation).activity)
+                      }
                     />
                     {conversation.history &&
                     conversation.history !== "readable" ? (

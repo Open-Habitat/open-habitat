@@ -84,9 +84,32 @@
   transform: scale(0.55);
 }
 /* background: the agent waits on something other than the person. Nothing
-   moves: the accent mark with a dim resident. */
+   moves: the accent mark with a dim resident. With a wait target the centre
+   shows what it waits for (direction 2 Merkissä), and the resident and
+   spindle give way; workers keep orbiting. */
 .oh-mark[data-state="background"] .oh-dot {
   opacity: 0.4;
+}
+.oh-mark[data-wait] .oh-dot,
+.oh-mark[data-wait] .oh-spindle-turn {
+  display: none;
+}
+.oh-wait path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.oh-wait .oh-wait-fill {
+  fill: currentColor;
+  stroke: none;
+}
+.oh-wait-rim,
+.oh-wait-badge {
+  fill: var(--oh-mark-rim, var(--ah-surface));
+  stroke: currentColor;
+  stroke-width: 1;
 }
 /* awaited: a sub-agent its main agent waits for. It works, and its resident
    breathes as it does. */
@@ -382,7 +405,9 @@
   .oh-wave {
     stroke: CanvasText;
   }
-  .oh-disc-rim {
+  .oh-disc-rim,
+  .oh-wait-rim,
+  .oh-wait-badge {
     fill: Canvas;
   }
   .oh-disc-fill {

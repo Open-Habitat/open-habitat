@@ -6,6 +6,7 @@ import {
   agentMark,
   markAsk,
   markWorkers,
+  waitTargetOf,
   workerMark,
 } from "./markState";
 
@@ -28,6 +29,68 @@ describe("mark state mapping", () => {
     expect(agentMark({ spinoffIdle: true, activity: "waiting" })).toBe(
       "waiting",
     );
+  });
+  it("shows waiting for workers or a wake as the background mark, after the person", () => {
+    expect(agentMark({ activity: "waiting", spinoffWorking: true })).toBe(
+      "background",
+    );
+    expect(agentMark({ activity: "waiting", waitTarget: "worker" })).toBe(
+      "background",
+    );
+    expect(agentMark({ activity: "waiting", waitTarget: "process" })).toBe(
+      "background",
+    );
+    expect(agentMark({ activity: "waiting", waitTarget: "wake" })).toBe(
+      "background",
+    );
+    // The person wins over every other wait.
+    expect(
+      agentMark({
+        activity: "waiting",
+        waitTarget: "worker",
+        question: true,
+      }),
+    ).toBe("waiting");
+    expect(
+      agentMark({ activity: "waiting", waitTarget: "wake", turnMark: "read" }),
+    ).toBe("read");
+    expect(
+      agentMark({
+        activity: "waiting",
+        waitTarget: "process",
+        spinoffIdle: true,
+      }),
+    ).toBe("waiting");
+    // The agent's own work is still its own state.
+    expect(
+      agentMark({
+        activity: "working",
+        waitTarget: "process",
+        spinoffWorking: true,
+      }),
+    ).toBe("working");
+  });
+  it("picks the wait target in the decided order: another person, worker, process, wake", () => {
+    const waitingOn = [
+      { process_id: "p", name: "build", kind: "process" as const, run_ids: [] },
+      {
+        process_id: "w",
+        name: "wait",
+        kind: "taskfleet_wait" as const,
+        run_ids: ["r"],
+      },
+    ];
+    const ahead = Date.now() + 60000;
+    expect(
+      waitTargetOf({ anotherPerson: true, waitingOn, wakeAt: ahead }),
+    ).toBe("another_person");
+    expect(waitTargetOf({ waitingOn, wakeAt: ahead })).toBe("worker");
+    expect(waitTargetOf({ waitingOn: [waitingOn[0]], wakeAt: ahead })).toBe(
+      "process",
+    );
+    expect(waitTargetOf({ wakeAt: ahead })).toBe("wake");
+    expect(waitTargetOf({ wakeAt: Date.now() - 60000 })).toBeUndefined();
+    expect(waitTargetOf({ spinoffWorking: 2 })).toBe("worker");
   });
   it("maps a worker's state", () => {
     expect(workerMark("working")).toBe("working");
@@ -134,6 +197,45 @@ describe("HabitatMark workers, processes and the corner disc", () => {
     expect(view.querySelectorAll(".oh-sub[data-state=waiting]")).toHaveLength(
       3,
     );
+  });
+  it("draws what it waits for in the centre, and as a corner badge in the ring", () => {
+    for (const wait of ["another_person", "process", "wake"] as const) {
+      const wide = draw({ size: 20, state: "background", wait });
+      expect(wide.querySelector("svg")?.getAttribute("data-wait")).toBe(wait);
+      expect(
+        wide.querySelector(`.oh-wait[data-kind="${wait}"]`),
+      ).not.toBeNull();
+      // The worker target leaves the centre empty; the orbit carries it.
+      expect(
+        draw({ size: 20, state: "background", wait: "worker" }).querySelector(
+          ".oh-wait",
+        ),
+      ).toBeNull();
+      const narrow = draw({
+        size: 40,
+        variant: "ring",
+        state: "background",
+        wait,
+      });
+      const badge = narrow.querySelector(`.oh-wait[data-kind="${wait}"]`);
+      expect(badge?.getAttribute("transform")).toBe("translate(7.8 7.8)");
+    }
+    expect(
+      draw({ size: 20, state: "background", wait: "worker" })
+        .querySelector("svg")
+        ?.getAttribute("data-wait"),
+    ).toBe("worker");
+    expect(
+      draw({ size: 16, state: "background", wait: "process" })
+        .querySelector("svg")
+        ?.getAttribute("data-wait"),
+    ).toBeNull();
+    // Only the waiting-for-something-else mark carries a wait glyph.
+    expect(
+      draw({ size: 20, state: "read", wait: "process" }).querySelector(
+        ".oh-wait",
+      ),
+    ).toBeNull();
   });
   it("draws the corner disc as a key or a question mark", () => {
     const key = draw({ size: 20, state: "waiting", ask: "permission" });

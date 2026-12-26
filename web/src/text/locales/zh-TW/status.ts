@@ -110,6 +110,7 @@ export default locale("zh-TW", statusText, {
     backgroundService: (names) => `在背景執行：${names}`,
     workerWorking: "工作代理執行任務中",
     workerWaiting: "工作代理已停止 · 等待代理",
+    waitingWake: "正在等待喚醒",
     closing: "正在關閉…",
     historyUnreadable: "無法讀取歷史記錄",
     historyUnknown: "無法檢查歷史記錄",
