@@ -325,3 +325,45 @@ func TestProxyLogsDaemonRefusalCode(t *testing.T) {
 		})
 	}
 }
+
+func TestProxySchedulesThinkingHeaderForwarded(t *testing.T) {
+	got := []string{}
+	h, _ := proxyFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Header.Get(scheduleThinkingHeader))
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"schema_version":1}`)
+	}))
+	send := func(method, path, value string) *httptest.ResponseRecorder {
+		var body io.Reader = http.NoBody
+		if method == http.MethodPost {
+			body = strings.NewReader(`{"action":"seen"}`)
+		}
+		r := httptest.NewRequest(method, "https://host.test"+path, body)
+		r.AddCookie(&http.Cookie{Name: cookieName, Value: "browser"})
+		if method == http.MethodPost {
+			r.Header.Set("Origin", "https://host.test")
+			r.Header.Set("X-Agent-Host-CSRF", "token")
+			r.Header.Set("Content-Type", "application/json")
+		}
+		if value != "" {
+			r.Header.Set(scheduleThinkingHeader, value)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	action := "/api/v1/schedules/sch_0123456789abcdef"
+	w := send(http.MethodGet, "/api/v1/schedules", "1")
+	if w.Code != 200 || !strings.Contains(strings.Join(w.Header().Values("Vary"), ","), scheduleThinkingHeader) {
+		t.Fatalf("list Vary: %d %q", w.Code, w.Header().Values("Vary"))
+	}
+	w = send(http.MethodPost, action, "1")
+	if w.Code != 200 {
+		t.Fatalf("action: %d %s", w.Code, w.Body.String())
+	}
+	send(http.MethodGet, "/api/v1/schedules", "2")
+	send(http.MethodPost, action, "")
+	if len(got) != 4 || got[0] != "1" || got[1] != "1" || got[2] != "" || got[3] != "" {
+		t.Fatalf("thinking header forwarded wrong: %v", got)
+	}
+}

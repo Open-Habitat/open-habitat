@@ -216,6 +216,9 @@ func (a *Auth) proxy(w http.ResponseWriter, r *http.Request, s session, stream b
 	if r.URL.Path == schedulesPath && r.Method == http.MethodGet && r.Header.Get(scheduleAttentionHeader) == "1" {
 		req.Header.Set(scheduleAttentionHeader, "1")
 	}
+	if (r.URL.Path == schedulesPath && r.Method == http.MethodGet || r.URL.Path != schedulesPath && scheduleActionPath.MatchString(r.URL.Path)) && r.Header.Get(scheduleThinkingHeader) == "1" {
+		req.Header.Set(scheduleThinkingHeader, "1")
+	}
 	if r.URL.Path == "/api/v1/snapshot" && r.Method == http.MethodGet && r.Header.Get(replyLineHeader) == "1" {
 		req.Header.Set(replyLineHeader, "1")
 	}
