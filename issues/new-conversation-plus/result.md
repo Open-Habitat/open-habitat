@@ -349,3 +349,8 @@ from commit 5375a0a04, not touched here); running the web suite directly
 passed 353 of 354 files with one unrelated `HistoryView` language-load hook
 timeout that passed when rerun alone (51 tests), and the one Japanese
 translation check failure was fixed and the catalogs test then passed (257).
+
+After the final main rebase, the `@shell-review` browser run had one
+interactive flake in `the plus finds a kept draft after the active one was
+sent` (the place click ran before the carried text settled); the same case
+passed when rerun alone, and the other four passed.
