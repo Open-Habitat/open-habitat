@@ -30,11 +30,11 @@ own read state (`agent-knows-read-state`). Nothing is read out of history by
 timing: the browser reports what it counted as read, and only from a window it
 used within the last minute or at its next use.
 
-A missing file or a conversation without a record reads as nothing chosen: no
-checkpoint, no seen rows, no reply seen, `rev 0` and `put_back 0`. An absent
-field means the same for that field. An older file that lacks newer fields
-reads with those fields absent; an unsafe or malformed file is unavailable and
-is never overwritten, so a write cannot erase what it could not read.
+A missing file, a missing conversation record, or a file whose schema is older
+reads as nothing chosen: no checkpoint, no seen rows, no reply seen, `rev 0`
+and `put_back 0`. An absent optional field means the same for that field. An
+unsafe or malformed file is unavailable and is never overwritten, so a write
+cannot erase what it could not read.
 
 ## Who sees it
 

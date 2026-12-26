@@ -111,3 +111,119 @@ Example reply:
    "reply_seen": "entry_0007"},
  "event_cursor": "ev1:6d1f8a2e-3c4b-4a5d-8e9f-0a1b2c3d4e5f:42"}
 ```
+
+## What changed
+
+Server half only; no browser surface beyond the contract client.
+
+- **Decision record:** `docs/decisions/adr-0054-read-position-across-devices.md`
+  and its row in `docs/decisions/index.md`.
+- **Contract:** `contracts/v1/read-position.schema.json`; `read.changed` added
+  to `contracts/v1/event.schema.json`; examples and negative checks in
+  `contracts/v1/examples/` and `scripts/validate-contracts.py`; generated
+  Go/TS types refreshed.
+- **Browser contract client:** `web/src/app/readPositions.ts` (`loadReadPositions`,
+  `writeReadPosition`, types) and the `account.read_position` mutation class.
+- **Daemon:** `internal/daemon/read_positions_linux.go` owns
+  `~/.config/open-habitat/read-positions.json` (0600, atomic replace, 512
+  conversations / 128 KiB, least recently written gives way), serves
+  `GET /api/v1/account/read-positions` and
+  `PUT /api/v1/account/read-positions/<conversation>`, enforces optimistic
+  `rev`/`put_back` and publishes `read.changed` on the existing journal.
+  Mounted in `internal/daemon/handoff_linux.go`.
+- **Gateway:** `internal/gateway/read_positions_linux.go` relays only the
+  session's own daemon with the same CSRF/origin/body checks as other personal
+  account routes; mounted in `internal/gateway/server.go` (body cap 64 KiB,
+  inside the existing proxy limit).
+- Missing file/record or older schema reads as nothing chosen; unsafe or
+  malformed file answers 503 and is never overwritten. Shared conversations
+  need no special place: the account route reaches each reader's own daemon,
+  so owner and participant each store their own reading and nobody sees
+  another's.
+
+## Proof
+
+- `./scripts/test-focused.sh --area contracts` passes with the new schema,
+  event condition, fixtures and negative checks.
+- `GOFLAGS='-run=^TestReadPosition' ./scripts/test-focused.sh --area go
+  --go-package ./internal/daemon` passes: forward merge/stale conflict,
+  put-back generation rejecting a late report, idempotent no-write/no-event,
+  list and separate homes, older/malformed/writable/symlink files, count and
+  byte bounds, concurrent reports, and HTTP/body/key boundaries.
+- `GOFLAGS='-run=^TestReadPositions' ./scripts/test-focused.sh --area go
+  --go-package ./internal/gateway` passes: session/CSRF/origin and malformed
+  path/body refusals without reaching the daemon.
+- Mutation check: with the `base_put_back` comparison removed,
+  `TestReadPositionsMergeForwardAndPutBack` failed on the late report after
+  reset; restoring the guard made it pass.
+- Event frames and replies are validated against `event.schema.json` and
+  `read-position.schema.json` in the tests.
+
+## Limits and what is not done
+
+- Browser still reads `sessionStorage`/`localStorage`; the next worker wires
+  `readPositions.ts` into conversation views, the rail reply mark, the unused
+  section of `useNewSinceAway.ts`/`replySeen.ts`, the divide/button and the
+  put-back gesture. Acceptance criteria remain unticked.
+- No server-side write rate limiter: the contract requires the browser to
+  coalesce to one report per two seconds per window and on hide, and the
+  daemon writes nothing for an unchanged position. If a browser violates that,
+  the daemon will still fsync each accepted change.
+- No conversation existence check on PUT: the account record belongs to the
+  caller's own daemon, which lets a participant store their reading for a
+  conversation hosted elsewhere. Unknown or stale conversation ids stay until
+  evicted by the ordinary bounds.
+- No screenshots were taken; no browser spec was touched.
+- `web/src/app/readPositions.ts` was not type-checked or unit-tested here
+  because the web dependencies were not installed in this worktree; its wire
+  shape mirrors the schema and is covered by the Go contract tests.
+
+## Decisions for later review
+
+- **File and account route** (chosen: private JSON file in the person's own
+  daemon; `GET/PUT /api/v1/account/read-positions[/<conversation>]`; alternative:
+  conversation route in the owner's daemon) — keeps a participant's reading in
+  their own daemon and adds no authority to the owner's; the owner cannot see
+  it because the gateway maps the account route to the signed-in person.
+- **Wire shape: complete position per write** (chosen: omit optional fields to
+  clear; `base_rev`/`base_put_back` guard the replace; alternative: per-field
+  patches) — one atomic record per conversation, and the browser merges with
+  history order it alone knows. A stale write is HTTP 200 `applied:false` with
+  the stored position, not an error.
+- **`read.changed` event instead of a snapshot field** (chosen: new event kind
+  carrying `read_position`, plus bounded list GET on load; alternative: add a
+  field to each agent in the snapshot) — an older browser validates the closed
+  snapshot schema and would reject an unknown field; it ignores the new event
+  kind and recovers on its next known event, while the snapshot itself stays
+  compatible. Trade-off: the older bundle sees a sequence gap and resnapshots
+  after such an event until it reloads.
+- **Baseline: first shared look, not migration** (chosen: absent record =
+  nothing chosen, first look adopts current history tail and current
+  `last_reply` as read; alternative: upload old per-device storage) — nothing
+  old appears unread and an older device cannot regress a newer one. Trade-off:
+  an unread divider that existed only in a tab's local storage before the
+  upgrade does not survive as unread.
+- **Counters and reset** (chosen: `rev` for merge conflicts and `put_back`
+  for reset generation; alternative: server-side merge) — daemon does not need
+  to read history; explicit reset increments `put_back` and older windows drop
+  their unsent forward reading. Trade-off: a reset racing a forward write from
+  the same `put_back` generation still resolves by `rev` CAS, so the browser
+  must retry the reset or report the conflict.
+- **Bounds** (chosen: 512 conversations, 128 KiB total, 200 seen rows, evict
+  least recently written; `seen` > 200 rejected 400 so the browser folds the
+  oldest gaps into `checkpoint` first; alternative: TTL or pruning on archive)
+  — matches `turn-marks.json` and keeps the file bounded without scanning
+  history. Trade-off: old conversations' positions are eventually evicted by
+  activity, and archived ones stay until then.
+
+## Review these first
+
+1. `internal/daemon/read_positions_linux.go`: compare-and-swap and reset
+   generation (`applyReadPosition`), eviction loop under byte pressure, and
+   tolerant reading of missing/older files versus unsafe files.
+2. `contracts/v1/read-position.schema.json` and the `read.changed` condition in
+   `event.schema.json`: compatibility claim that no snapshot field was added,
+   and whether `applied:false` at HTTP 200 with the stored position is
+   acceptable to the browser worker.
+3. `internal/gateway/read_positions_linux.go`: exact path/UUID/body checks and
+   that participant calls always hit the caller's own daemon, not the owner's.
