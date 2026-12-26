@@ -1054,5 +1054,18 @@
       "the notice says sharing ended and that Restore does not bring the participants or invitations back, and Restore leaves the conversation shared with nobody"
     ],
     "fixtures": ["examples/conversation-archive-request.json", "examples/conversation-archive-reply.json", "examples/conversation-archive-refusal.json"]
+  },
+  {
+    "id": "CT-059",
+    "covers": ["side answer"],
+    "given": ["the person's own Pi conversation is running and the `side-answer` experiment is on"],
+    "when": ["the person asks one side question while the original turn continues"],
+    "then": [
+      "the daemon copies the session up to the last finished answer into its own temporary directory and launches a separate Pi with only the built-in reading tools",
+      "the original session file and running Pi are unchanged and no second conversation appears in discovery",
+      "a second question in the same conversation is refused while one runs; the copy is removed when the answer ends, the request is aborted or the daemon restarts",
+      "with the experiment off or paused, and for participants of shared conversations, the route or control is absent"
+    ],
+    "fixtures": ["examples/side-answer-request.json", "examples/side-answer-result.json"]
   }
 ]

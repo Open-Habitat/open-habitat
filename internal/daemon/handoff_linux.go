@@ -113,6 +113,9 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	if err := cleanupLegacyRecapDirs("/var/tmp", os.Geteuid()); err != nil {
 		diagnostic.New(os.Stderr, "daemon").Warn("recap_cleanup", "outcome", "failed", "reason", "temporary_cleanup_failed")
 	}
+	if err := cleanupStaleSideAnswers(cfg.Home); err != nil {
+		diagnostic.New(os.Stderr, "daemon").Warn("side_answer_cleanup", "outcome", "failed", "reason", "side_answer_cleanup_failed")
+	}
 	journal := newEventJournal()
 	controller := newConversationController(ctx, cfg, runtime, server.TrustedPeer, piStatus)
 	controller.journal = journal

@@ -190,6 +190,8 @@ checks = {
     "context-detail.json": "context-detail.schema.json",
     "compaction-request.json": "compaction.schema.json",
     "compaction-result.json": "compaction.schema.json",
+    "side-answer-request.json": "side-answer.schema.json",
+    "side-answer-result.json": "side-answer.schema.json",
     "reload-request.json": "reload.schema.json",
     "reload-result.json": "reload.schema.json",
     "claude-login.json": "claude-login.schema.json",
@@ -1007,6 +1009,9 @@ rewind_turn = json.loads((BASE / "examples" / "rewind-turn-changes.json").read_t
 must_reject("rewind.schema.json", {**rewind_turn, "files": [{"path": "a", "change": "edited"}]})
 must_reject("compaction.schema.json", {"instructions": "x" * 2001})
 must_reject("compaction.schema.json", {"instructions": "x", "keep_recent_tokens": 1})
+must_reject("side-answer.schema.json", {"question": ""})
+must_reject("side-answer.schema.json", {"question": "x" * 4001})
+must_reject("side-answer.schema.json", {"question": "x", "extra": True})
 must_reject("reload.schema.json", {"confirm_jobs": "true"})
 must_reject("reload.schema.json", {"workspace_id": "ws_example123"})
 experimental = json.loads((BASE / "examples" / "experimental-features.json").read_text())

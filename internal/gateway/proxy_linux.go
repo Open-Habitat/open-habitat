@@ -164,6 +164,10 @@ func (a *Auth) proxy(w http.ResponseWriter, r *http.Request, s session, stream b
 		if r.Method == http.MethodPost && reloadPath.MatchString(r.URL.Path) {
 			ceiling = 150 * time.Second
 		}
+		// A side answer waits up to a minute for its separate model run.
+		if r.Method == http.MethodPost && sideAnswerPath.MatchString(r.URL.Path) {
+			ceiling = 80 * time.Second
+		}
 		ctx, cancel = context.WithTimeout(ctx, ceiling)
 		defer cancel()
 	}

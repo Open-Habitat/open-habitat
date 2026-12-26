@@ -174,6 +174,8 @@ type ConversationController struct {
 	// fixtureLimits stands in for root's live-limits file in the synthetic
 	// browser host only. Protected by mu.
 	fixtureLimits func() ([]byte, error)
+	// A side answer in flight per conversation, guarded by mu (ADR 0055).
+	sideBusy map[string]bool
 	// The synthetic model lookup defaults to accepting arbitrary fixture IDs.
 	fixtureCatalogModel  func(provider, id, thinking string) (string, bool, error)
 	fixtureAIAlternative func(siterules.AI) string
@@ -397,6 +399,9 @@ func ConversationHandlerWithFixtureRuntime(ctx context.Context, cfg transport.Co
 	c.journal = newEventJournal()
 	c.restoreUnsent()
 	c.recoverHandoffs(ctx)
+	if err := cleanupStaleSideAnswers(c.home); err != nil {
+		diagnostic.New(os.Stderr, "daemon").Warn("side_answer_cleanup", "outcome", "failed", "reason", "side_answer_cleanup_failed")
+	}
 	watchCfg := c.nativeCfg()
 	go watchNativeHistory(ctx, watchCfg, c.journal, nil)
 	return c
@@ -785,6 +790,8 @@ func (c *ConversationController) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		c.rewindRead(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "rewind":
 		c.rewind(w, r, parts[0])
+	case r.Method == http.MethodPost && parts[1] == "side-answer":
+		c.sideAnswer(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "compact":
 		c.compact(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "reload":
