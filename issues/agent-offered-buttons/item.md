@@ -1,6 +1,6 @@
 ---
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 type: feature
 reporter: jari
 status: open
@@ -28,7 +28,7 @@ It is an idea to prototype, not a decision to build.
 
 ## Next action
 
-The maintainer chooses from round 1; see `result.md`.
+On round 1 (26.12.2026) the maintainer leaned to direction 2, the script, without deciding to build it, and asked when the script runs and how the agent's loop gets to know about it. Round 2 answers that; he chooses from it, see `result.md`.
 
 ## Acceptance Criteria
 
