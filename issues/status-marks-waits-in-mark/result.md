@@ -21,7 +21,7 @@ The snapshot has no fact for "another person"—a waiting participant request is
 
 - Another-person waits have no snapshot fact, as above.
 - Storybook was not built; its stories type-check with the web run.
-- The whole Go suite was not rerun for this browser-only issue; issue 1's daemon tests are recorded in its result.
+- The full `--area go --go-package ./internal/daemon` package passed on the branch after issue 1; no Go code was changed for this issue.
 
 ## Decisions for later review
 

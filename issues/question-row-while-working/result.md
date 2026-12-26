@@ -10,13 +10,12 @@
 ## Proof
 
 - Web: `web/src/app/railNow.test.ts` covers the lowered question, return to Your turn with the same ready key, a new question during the turn, a wake/worker turn, Ei nyt, a blocking Pi question and a queued/refused message. `web/src/app/attentionSound.test.tsx` covers the retained key across the lowered interval. I saw the new railNow case fail before the filter (Yours was returned instead of Running).
-- Go: `TestBranchScanKnowsWhoseTurnIsRunning` and `TestOpenQuestionsOpenedBeforeThePersonsTurnAreMarked` cover the branch origins and snapshot condition; targeted `go test ./internal/daemon` cases passed.
-- Focused checks: `./scripts/test-focused.sh --area web` (336 files, 2,973 tests, biome and tsc) and `--area contracts` (146 schemas, 236 fixtures) passed under `umask 077`.
+- Go: `TestBranchScanKnowsWhoseTurnIsRunning` and `TestOpenQuestionsOpenedBeforeThePersonsTurnAreMarked` cover the branch origins and snapshot condition; the full `./scripts/test-focused.sh --area go --go-package ./internal/daemon` package passed under `umask 077`.
+- Focused checks: `./scripts/test-focused.sh --area web` (336 files, 2,979 tests on the final branch, biome and tsc) and `--area contracts` (146 schemas, 236 fixtures) passed under `umask 077`.
 
 ## Limits
 
-- Browser specs were not run for this change (no browser spec was touched); the phone list and sound are covered through the shared rail projection and unit tests.
-- A whole `--area go` daemon run was not run.
+- Browser specs were not run specifically for this change (no browser spec was touched); the phone list and sound are covered through the shared rail projection and unit tests. The status-mark browser specs were run for the second issue on the same branch.
 
 ## Decisions for later review
 
