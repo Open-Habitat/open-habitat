@@ -96,14 +96,18 @@ answer. The first four are blockers removed at their cause:
   adds a `!` question case and a draft-plus-carry case. The web
   unit/component suite (3058 tests) passes.
 - Browser (`side-answer.spec.ts`, 2 workers): all 14 cases pass at 1440 and
-  390 px, Finnish and English, including the two new cases. The first browser
-  run caught the new cases enabling both language and the experiment in one
-  preferences write (the API takes one field at a time); they now send both
-  writes and require each to succeed. Screenshots remain under
+  390 px, Finnish and English, including the two new cases; rerun after
+  rebasing onto main and still 14 pass. The first browser run caught the new
+  cases enabling both language and the experiment in one preferences write
+  (the API takes one field at a time); they now send both writes and require
+  each to succeed. Screenshots remain under
   `~/.local/state/oh-conductor/shots/proto-conversation-branch/` from the
   previous visual pass; this change only disables the field's command/file
   buttons while asking aside. The full daemon package was not run here; only
-  the focused side-answer tests and the new policy test were run.
+  the focused side-answer tests and the new policy test were run. A post-rebase
+  whole-web suite run under concurrent taskfleet load failed five unrelated
+  files on timeouts (for example `typeScale.test.ts`); the touched Composer
+  file passes 79 tests and static/typecheck pass.
 - Focused Go tests (`TestSideAnswer*` with `-race`, through
   `scripts/test-focused.sh --area go --go-package ./internal/daemon`) and the
   new node policy test pass; contracts validate.
