@@ -3,11 +3,11 @@ import {
   adoptCreation,
   bindPendingWorkspace,
   creationKeys,
-  forgetPendingCreation,
-  type LocalHeld,
   releasePendingCreation,
   rememberPendingCreation,
-} from "./heldMessages";
+  returnPendingCreation,
+} from "./firstMessages";
+import type { LocalHeld } from "./heldMessages";
 import { jsonWrite, WriteRefused, writeOutcome } from "./mutations";
 import { noteWorkspace } from "./noteInstruction";
 import { readJSON } from "./readJSON";
@@ -49,29 +49,28 @@ export function noteStarter(options?: {
     const firstMessage = options?.recovery === "first-message";
     const recoveryKey = `nah:${identity}:${options?.recovery ?? "note-start"}`;
     let attemptKey: string | undefined;
-    let commandId = "";
-    if (firstMessage) {
-      commandId = crypto.randomUUID();
-      const uiWorkspace = options?.workspaceName ?? "muistiinpanot";
-      const draft =
-        sessionStorage.getItem(creationKeys(identity, uiWorkspace).draft) ??
-        instruction;
-      const held: LocalHeld = {
-        command_id: commandId,
-        text: instruction,
-        posted: false,
-        ...(choice ? { choice: choice as LocalHeld["choice"] } : {}),
-      };
-      attemptKey = rememberPendingCreation(identity, "", [], {
-        held: [held],
-        draft,
-        uiWorkspaceId: uiWorkspace,
-        workspaceName: options?.workspaceName ?? "personal",
-        firstMessage: true,
-      });
-      sessionStorage.removeItem(recoveryKey);
-    }
     try {
+      if (firstMessage) {
+        const commandId = crypto.randomUUID();
+        const uiWorkspace = options?.workspaceName ?? "muistiinpanot";
+        const draft =
+          sessionStorage.getItem(creationKeys(identity, uiWorkspace).draft) ??
+          instruction;
+        const held: LocalHeld = {
+          command_id: commandId,
+          text: instruction,
+          posted: false,
+          ...(choice ? { choice: choice as LocalHeld["choice"] } : {}),
+        };
+        attemptKey = await rememberPendingCreation(identity, "", {
+          held: [held],
+          draft,
+          uiWorkspaceId: uiWorkspace,
+          workspaceName: options?.workspaceName ?? "personal",
+          firstMessage: true,
+        });
+        sessionStorage.removeItem(recoveryKey);
+      }
       const saved = firstMessage ? null : sessionStorage.getItem(recoveryKey);
       if (saved) {
         stage = "send";
@@ -245,11 +244,10 @@ export function noteStarter(options?: {
       if (firstMessage && attemptKey) {
         if (
           stage === "workspace" ||
-          (error as Error).message === "identity_lost" ||
           error instanceof WriteRefused ||
           error instanceof NoteStartError
         ) {
-          forgetPendingCreation(identity, "", attemptKey);
+          returnPendingCreation(identity, attemptKey);
           attemptKey = undefined;
         } else releasePendingCreation(identity, attemptKey);
       }

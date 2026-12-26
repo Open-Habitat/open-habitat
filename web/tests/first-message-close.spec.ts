@@ -1,7 +1,16 @@
+import { join } from "node:path";
 import { hostOrigin } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
 
 const test = createHostTest();
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((ready) => {
+    resolve = ready;
+  });
+  return { promise, resolve };
+}
 
 test.use({
   baseURL: hostOrigin,
@@ -122,6 +131,201 @@ for (const newShell of [false, true]) {
     expect(copies).toBeLessThanOrEqual(1);
     expect(copies === 1 && draft).toBe(false);
     expect(copies === 1 || draft).toBe(true);
+  });
+}
+
+for (const { newShell, withoutLocks } of [
+  { newShell: false, withoutLocks: false },
+  { newShell: true, withoutLocks: false },
+  { newShell: true, withoutLocks: true },
+]) {
+  test(`@first-message-close two tabs never take each other's first message (${newShell ? "new" : "classic"} shell${withoutLocks ? ", no Web Locks" : ""})`, async ({
+    page,
+    context,
+  }) => {
+    if (withoutLocks)
+      await context.addInitScript(() => {
+        Object.defineProperty(navigator, "locks", { value: undefined });
+      });
+    await signIn(page, newShell);
+    const workspace = page.url();
+    await page.goto("about:blank");
+    const a = await context.newPage();
+    const b = await context.newPage();
+    await Promise.all([a.goto(workspace), b.goto(workspace)]);
+    const start = (page: Page) =>
+      page.getByTestId(/^(new-conversation|conversation-start)$/);
+    await expect(start(a)).toBeVisible();
+    await expect(start(b)).toBeVisible();
+    const words = [
+      "Synthetic first words from tab A",
+      "Synthetic first words from tab B",
+    ];
+    const posts: { agent: string; message: string }[] = [];
+    context.on("request", (request) => {
+      const agent = /\/conversations\/([^/]+)\/send$/.exec(request.url())?.[1];
+      if (agent && request.method() === "POST")
+        posts.push({
+          agent: `pi:${agent}`,
+          message: request.postDataJSON().message,
+        });
+    });
+    // Do not hand either app a new snapshot mid-click. Then B sees A's
+    // create while A's snapshots remain held and A cannot resolve its own.
+    const catalogA = deferred<void>();
+    const catalogB = deferred<void>();
+    for (const [tab, gate] of [
+      [a, catalogA],
+      [b, catalogB],
+    ] as const) {
+      await tab.route("**/api/v1/snapshot", async (route) => {
+        await gate.promise;
+        await route.continue().catch(() => {});
+      });
+    }
+    const holdCreate = async (tab: Page, drop: boolean) => {
+      const permit = deferred<void>();
+      const created = deferred<string>();
+      const done = deferred<void>();
+      let held = false;
+      await tab.route("**/api/v1/conversations", async (route) => {
+        if (held || route.request().method() !== "POST")
+          return route.continue();
+        held = true;
+        const response = await route.fetch();
+        expect(response.ok()).toBe(true);
+        created.resolve((await response.json()).agent_id);
+        await permit.promise;
+        if (drop) await route.abort();
+        else await route.fulfill({ response });
+        done.resolve();
+      });
+      return {
+        created: created.promise,
+        release: permit.resolve,
+        done: done.promise,
+      };
+    };
+    const sendFirst = async (page: Page, text: string) => {
+      await start(page).click();
+      await expect(page).toHaveURL(/conversation=new/);
+      await page.getByTestId("message-input").fill(text);
+      await page
+        .getByTestId("send")
+        .and(page.locator('[data-mode="send"]'))
+        .click();
+      await expect(page.getByTestId("waiting-message")).toContainText(text);
+    };
+    const pendingA = await holdCreate(a, true);
+    const pendingB = await holdCreate(b, false);
+    await sendFirst(a, words[0]);
+    const idA = await pendingA.created;
+    await sendFirst(b, words[1]);
+    const idB = await pendingB.created;
+    if (withoutLocks) {
+      // A new document must give living owners a chance to answer before
+      // it claims anything; the two existing documents still hold replies.
+      const observer = await context.newPage();
+      await observer.goto(workspace);
+      await expect(start(observer)).toBeVisible();
+      expect(posts).toEqual([]);
+      await observer.close();
+    }
+    const bSawA = b.waitForResponse(
+      async (response) =>
+        response.url().endsWith("/api/v1/snapshot") &&
+        response.ok() &&
+        (await response.json()).agents.some(
+          (agent: { agent_id: string }) => agent.agent_id === idA,
+        ),
+    );
+    pendingB.release();
+    await pendingB.done;
+    catalogB.resolve();
+    pendingA.release();
+    await pendingA.done;
+    await bSawA;
+    await expect(b).toHaveURL(new RegExp(`conversation=${idB}$`));
+    await expect(
+      b.getByTestId("user-content").filter({ hasText: words[1] }),
+    ).toHaveCount(1);
+    if (newShell) await b.getByTestId("new-conversation-plus").click();
+    else {
+      await b
+        .getByRole("navigation")
+        .getByTestId("workspace-ordinary-dir")
+        .click();
+      await start(b).click();
+    }
+    await expect(b.getByTestId("message-input")).toHaveValue("");
+    expect(posts).toEqual([{ agent: idB, message: words[1] }]);
+    await a.close();
+    catalogA.resolve();
+    await b.close();
+
+    const reopened = await context.newPage();
+    const conversation = (id: string) => {
+      const url = new URL(workspace);
+      url.searchParams.set("conversation", id);
+      return url.href;
+    };
+    if (withoutLocks) {
+      const observer = await context.newPage();
+      await Promise.all([
+        observer.goto(conversation(idA)),
+        reopened.goto(conversation(idA)),
+      ]);
+      await expect(
+        observer.getByTestId("user-content").filter({ hasText: words[0] }),
+      ).toHaveCount(1);
+      await observer.close();
+    }
+    for (const [i, id] of [idA, idB].entries()) {
+      await reopened.goto(conversation(id));
+      await expect(
+        reopened.getByTestId("user-content").filter({ hasText: words[i] }),
+      ).toHaveCount(1);
+      await expect(
+        reopened.getByTestId("user-content").filter({ hasText: words[1 - i] }),
+      ).toHaveCount(0);
+    }
+    expect(posts).toEqual([
+      { agent: idB, message: words[1] },
+      { agent: idA, message: words[0] },
+    ]);
+    const shots = process.env.OH_FIRST_MESSAGE_SHOTS;
+    if (shots && newShell && !withoutLocks) {
+      const { csrf } = await (
+        await reopened.request.get("/auth/session")
+      ).json();
+      for (const language of ["fi", "en-US"]) {
+        const response = await reopened.request.put(
+          "/api/v1/account/preferences",
+          {
+            headers: {
+              Origin: new URL(workspace).origin,
+              "X-Agent-Host-CSRF": csrf,
+            },
+            data: { language },
+          },
+        );
+        expect(response.ok()).toBe(true);
+        await reopened.goto(conversation(idA));
+        await expect(reopened.locator("html")).toHaveAttribute(
+          "lang",
+          language,
+        );
+        await expect(
+          reopened.getByTestId("user-content").filter({ hasText: words[0] }),
+        ).toHaveCount(1);
+        for (const width of [1440, 390]) {
+          await reopened.setViewportSize({ width, height: 900 });
+          await reopened.screenshot({
+            path: join(shots, `first-message-${language}-${width}.png`),
+          });
+        }
+      }
+    }
   });
 }
 

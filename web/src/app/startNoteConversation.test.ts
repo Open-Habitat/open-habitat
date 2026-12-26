@@ -3,10 +3,11 @@ import { createTracked, send, sendReceipt } from "./conversations";
 import {
   creationKeys,
   mirrorPendingDraft,
-  readHeld,
+  recoveredCreationDraft,
   recoverPendingCreations,
-} from "./heldMessages";
-import { jsonWrite } from "./mutations";
+} from "./firstMessages";
+import { readHeld } from "./heldMessages";
+import { jsonWrite, WriteRefused } from "./mutations";
 import { readSnapshot } from "./snapshot";
 import { noteStarter } from "./startNoteConversation";
 
@@ -296,7 +297,8 @@ it("persists the first message before creation and transfers its command into th
   expect(await start(input)).toBe(true);
   expect(creationKey).not.toBe("");
   expect(input.open).toHaveBeenCalledWith(ws, "pi:example");
-  expect(localStorage.getItem(recordKey)).toBeNull();
+  expect(localStorage.getItem(recordKey)).toContain(input.instruction);
+  expect(sessionStorage.getItem("nah:alice:held:pi:example")).toBeNull();
   expect(readHeld("nah:alice:held:pi:example")).toMatchObject([
     { text: input.instruction, command_id: expect.any(String), posted: false },
   ]);
@@ -350,8 +352,8 @@ it("recovers a closed first message's creation through its creation key", async 
   });
   await expect(start(input)).rejects.toMatchObject({ stage: "conversation" });
   sessionStorage.clear();
-  // The reopened page proves the conversation by the key kept with it.
-  const recovered = recoverPendingCreations(
+  // A new snapshot proves the conversation by the key kept with it.
+  const recovered = await recoverPendingCreations(
     "alice",
     [
       {
@@ -381,17 +383,11 @@ it("restores a failed first conversation's words as a workspace draft without se
   let creationKey = "";
   vi.mocked(createTracked).mockImplementation(async (...all) => {
     creationKey = all[8] ?? "";
-    throw new Error("unavailable");
+    throw new WriteRefused(429, "capacity_exceeded");
   });
   await expect(start(input)).rejects.toMatchObject({ stage: "conversation" });
   sessionStorage.clear();
-  const recovered = recoverPendingCreations(
-    "alice",
-    [],
-    [{ workspace_id: ws, name: "muistiinpanot", presence: "present" }],
-  );
-  expect(recovered).toEqual([{ workspaceId: ws }]);
-  expect(sessionStorage.getItem(creationKeys("alice", ws).draft)).toBe(
+  expect(recoveredCreationDraft("alice", "muistiinpanot", undefined, "")).toBe(
     input.instruction,
   );
   expect(creationKey).not.toBe("");

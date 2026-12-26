@@ -5,13 +5,45 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { adoptCreation, mirrorPendingDraft } from "./heldMessages";
+import {
+  adoptCreation,
+  editRecoveredCreationDraft,
+  mirrorPendingDraft,
+  recoveredCreationDraft,
+  watchFirstMessages,
+} from "./firstMessages";
 
 type Origin = { identity: string; workspaceId: string };
 
-function createDraft(key: string, value: string, origin?: Origin) {
+function createDraft(
+  key: string,
+  stored: string,
+  identity: string,
+  workspaceId: string,
+  id?: string,
+) {
+  const origin: Origin | undefined = id ? undefined : { identity, workspaceId };
   const listeners = new Set<() => void>();
+  const project = () =>
+    recoveredCreationDraft(identity, workspaceId, id, stored);
+  let value = project();
   let written = false;
+  const publish = (next: string) => {
+    if (value === next) return;
+    value = next;
+    for (const listener of listeners) listener();
+  };
+  const change = (next: string) => {
+    written = true;
+    stored = next;
+    try {
+      sessionStorage.setItem(key, next);
+    } finally {
+      if (origin) mirrorPendingDraft(identity, workspaceId, next);
+      // A storage error must not roll back text already entered in the field.
+      publish(next);
+    }
+  };
   return {
     key,
     origin,
@@ -23,23 +55,20 @@ function createDraft(key: string, value: string, origin?: Origin) {
         listeners.delete(listener);
       };
     },
-    change: (next: string) => {
-      written = true;
-      const changed = value !== next;
-      value = next;
-      try {
-        sessionStorage.setItem(key, next);
-      } finally {
-        if (origin)
-          mirrorPendingDraft(origin.identity, origin.workspaceId, next);
-        // A storage error must not roll back text already entered in the field.
-        if (changed) for (const listener of listeners) listener();
-      }
+    stored: () => stored,
+    restore: () => publish(project()),
+    edit: (next: string) => {
+      editRecoveredCreationDraft(identity, workspaceId, id, next);
+      change(next);
     },
+    change,
   };
 }
 
-export type ConversationDraft = ReturnType<typeof createDraft>;
+export type ConversationDraft = Omit<
+  ReturnType<typeof createDraft>,
+  "restore" | "stored" | "edit"
+>;
 
 // A confirmed rewind can finish after its view unmounts. Route the returned
 // text into the current field if the conversation has since reopened; otherwise
@@ -88,9 +117,14 @@ export function useConversationDraft(
   const key = id
     ? `nah:${identity}:draft:${id}`
     : `nah:${identity}:draft:new:${workspaceId}`;
-  const origin = id ? undefined : { identity, workspaceId };
   const [draft, setDraft] = useState(() =>
-    createDraft(key, sessionStorage.getItem(key) ?? "", origin),
+    createDraft(
+      key,
+      sessionStorage.getItem(key) ?? "",
+      identity,
+      workspaceId,
+      id,
+    ),
   );
   if (draft.key !== key) {
     const stored = sessionStorage.getItem(key);
@@ -99,10 +133,12 @@ export function useConversationDraft(
         key,
         id && draft.origin?.identity === identity
           ? draft.wasWritten()
-            ? draft.get()
-            : (stored ?? draft.get())
+            ? draft.stored()
+            : (stored ?? draft.stored())
           : (stored ?? ""),
-        origin,
+        identity,
+        workspaceId,
+        id,
       ),
     );
   }
@@ -114,9 +150,12 @@ export function useConversationDraft(
     if (id && from?.identity === identity && committed.current.key !== key)
       adoptCreation(identity, from.workspaceId, id);
     committed.current = draft;
-    sessionStorage.setItem(draft.key, draft.get());
+    sessionStorage.setItem(draft.key, draft.stored());
     mountedDrafts.set(key, draft);
+    const unsubscribe = watchFirstMessages(draft.restore);
+    draft.restore();
     return () => {
+      unsubscribe();
       if (mountedDrafts.get(key) === draft) mountedDrafts.delete(key);
     };
   }, [draft, key, identity, id]);

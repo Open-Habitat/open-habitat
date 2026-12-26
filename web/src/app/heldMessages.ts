@@ -19,6 +19,16 @@ import {
   sendReceipt,
   status,
 } from "./conversations";
+import {
+  creationKeys,
+  creationMessages,
+  flushFirstMessages,
+  mirrorPendingHeld,
+  parseHeld,
+  recoveredCreationDraft,
+  restoreToDraft,
+  watchFirstMessages,
+} from "./firstMessages";
 import type { HistoryEntry } from "./history";
 import { messageContentRefused, refusalReason } from "./mutations";
 import type { ReturnedItem } from "./returnedMessages";
@@ -26,6 +36,8 @@ import type { ReturnedItem } from "./returnedMessages";
 /** A message this tab sent while Pi was not running. The daemon owns it once
  * posted; the browser keeps the text only to draw it and to recover it. */
 const txt = liveText(heldMessagesText);
+
+export { creationKeys, restoreToDraft };
 
 export type LocalHeld = {
   command_id: string;
@@ -63,378 +75,22 @@ export function piNotRunning(state?: string) {
 
 const DELIVERY_GRACE_MS = 10000;
 
-function parseHeld(raw: string | null): LocalHeld[] {
-  try {
-    const value: unknown = JSON.parse(raw ?? "[]");
-    return Array.isArray(value)
-      ? value.filter(
-          (v): v is LocalHeld =>
-            !!v &&
-            typeof v.command_id === "string" &&
-            typeof v.text === "string" &&
-            typeof v.posted === "boolean",
-        )
-      : [];
-  } catch {
-    return [];
-  }
+function readTabHeld(key: string): LocalHeld[] {
+  return parseHeld(sessionStorage.getItem(key));
 }
 export function readHeld(key: string): LocalHeld[] {
-  return parseHeld(sessionStorage.getItem(key));
+  const match = /^nah:(.+):held:(pi:.+)$/.exec(key);
+  return [
+    ...(match ? creationMessages(match[1], match[2]) : []),
+    ...readTabHeld(key),
+  ];
 }
 export function writeHeld(key: string, value: LocalHeld[]) {
   const raw = value.length ? JSON.stringify(value) : null;
+  if (!mirrorPendingHeld(key, raw)) return false;
   if (raw) sessionStorage.setItem(key, raw);
   else sessionStorage.removeItem(key);
-  mirrorPendingHeld(key, raw);
-}
-
-const pendingMarkerKey = (identity: string, workspaceId: string) =>
-  `nah:${identity}:creating:${workspaceId}`;
-// Creations this page is still waiting on, keyed by their attempt record;
-// only another page may recover them.
-const activeCreations = new Set<string>();
-const activeByWorkspace = new Map<string, string>();
-type PendingRecord = {
-  workspaceId: string;
-  creationKey: string;
-  uiWorkspaceId?: string;
-  workspaceName?: string;
-  firstMessage?: boolean;
-  known: string[];
-  held: string | null;
-  draft: string | null;
-  at: number;
-};
-export type PendingCreationSeed = {
-  held?: LocalHeld[];
-  draft?: string;
-  uiWorkspaceId?: string;
-  workspaceName?: string;
-  firstMessage?: boolean;
-};
-const workspaceScope = (identity: string, workspaceId: string) =>
-  `${identity}\u0000${workspaceId}`;
-const attemptRecordKey = (identity: string, creationKey: string) =>
-  `nah:${identity}:creating:${creationKey}`;
-function parsePendingRecord(raw: string | null): PendingRecord | null {
-  try {
-    const value: unknown = JSON.parse(raw ?? "null");
-    if (
-      !value ||
-      typeof value !== "object" ||
-      typeof (value as { workspaceId?: unknown }).workspaceId !== "string" ||
-      typeof (value as { creationKey?: unknown }).creationKey !== "string" ||
-      !(value as { creationKey: string }).creationKey ||
-      !Array.isArray((value as { known?: unknown }).known) ||
-      !(value as { known: unknown[] }).known.every(
-        (id) => typeof id === "string",
-      )
-    )
-      return null;
-    const record = value as PendingRecord;
-    return {
-      workspaceId: record.workspaceId,
-      creationKey: record.creationKey,
-      uiWorkspaceId:
-        typeof record.uiWorkspaceId === "string"
-          ? record.uiWorkspaceId
-          : undefined,
-      workspaceName:
-        typeof record.workspaceName === "string"
-          ? record.workspaceName
-          : undefined,
-      firstMessage: record.firstMessage === true ? true : undefined,
-      known: record.known,
-      held: typeof record.held === "string" ? record.held : null,
-      draft: typeof record.draft === "string" ? record.draft : null,
-      at: typeof record.at === "number" ? record.at : 0,
-    };
-  } catch {
-    return null;
-  }
-}
-function localGet(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-function localSet(key: string, value: string | null) {
-  try {
-    if (value === null) window.localStorage.removeItem(key);
-    else window.localStorage.setItem(key, value);
-  } catch {
-    /* A refused local write leaves the tab's own copy in place. */
-  }
-}
-function updateActiveRecord(
-  identity: string,
-  workspaceId: string,
-  change: (record: PendingRecord) => PendingRecord,
-) {
-  const creationKey = activeByWorkspace.get(
-    workspaceScope(identity, workspaceId),
-  );
-  if (!creationKey) return;
-  const key = attemptRecordKey(identity, creationKey);
-  const record = parsePendingRecord(localGet(key));
-  if (!record) return;
-  localSet(key, JSON.stringify(change(record)));
-}
-function mirrorPendingHeld(key: string, raw: string | null) {
-  const match = /^(nah:.+):held:new:(.+)$/.exec(key);
-  if (!match) return;
-  const identity = match[1].slice(4);
-  updateActiveRecord(identity, match[2], (record) => ({
-    ...record,
-    held: raw,
-  }));
-}
-export function mirrorPendingDraft(
-  identity: string,
-  workspaceId: string,
-  value: string,
-) {
-  updateActiveRecord(identity, workspaceId, (record) => ({
-    ...record,
-    draft: value || null,
-  }));
-}
-function endAttempt(identity: string, creationKey: string, remove: boolean) {
-  const recordKey = attemptRecordKey(identity, creationKey);
-  activeCreations.delete(recordKey);
-  for (const [scope, key] of activeByWorkspace)
-    if (key === creationKey && scope.startsWith(`${identity}\u0000`))
-      activeByWorkspace.delete(scope);
-  if (remove) localSet(recordKey, null);
-}
-/** Stops claiming this tab still owns an attempt while keeping its record for
- * a later snapshot to recover. */
-export function releasePendingCreation(identity: string, creationKey: string) {
-  endAttempt(identity, creationKey, false);
-}
-/** A creation in flight whose first words must outlive this tab. Returns the
- * creation_key carried by the create request, which the daemon keeps with the
- * new conversation so recovery can prove which conversation the attempt made. */
-export function rememberPendingCreation(
-  identity: string,
-  workspaceId: string,
-  known: Iterable<string>,
-  seed?: PendingCreationSeed,
-): string {
-  const keys = creationKeys(identity, workspaceId);
-  const creationKey = crypto.randomUUID();
-  const recordKey = attemptRecordKey(identity, creationKey);
-  activeCreations.add(recordKey);
-  if (workspaceId)
-    activeByWorkspace.set(workspaceScope(identity, workspaceId), creationKey);
-  if (seed?.uiWorkspaceId && seed.uiWorkspaceId !== workspaceId)
-    activeByWorkspace.set(
-      workspaceScope(identity, seed.uiWorkspaceId),
-      creationKey,
-    );
-  let held: string | null = null;
-  let draft: string | null = null;
-  try {
-    held = sessionStorage.getItem(keys.held);
-    draft = sessionStorage.getItem(keys.draft);
-  } catch {
-    /* Storage may be unavailable; the attempt still lets a draft recover. */
-  }
-  if (seed?.held) held = JSON.stringify(seed.held);
-  if (seed?.draft !== undefined) draft = seed.draft || null;
-  localSet(
-    recordKey,
-    JSON.stringify({
-      workspaceId,
-      creationKey,
-      ...(seed?.uiWorkspaceId ? { uiWorkspaceId: seed.uiWorkspaceId } : {}),
-      ...(seed?.workspaceName ? { workspaceName: seed.workspaceName } : {}),
-      ...(seed?.firstMessage ? { firstMessage: true } : {}),
-      known: [...new Set(known)],
-      held,
-      draft,
-      at: Date.now(),
-    }),
-  );
-  return creationKey;
-}
-/** Lets a starter fill in the workspace id after the workspace exists, while
- * keeping the UI placeholder's draft mirroring active. */
-export function bindPendingWorkspace(
-  identity: string,
-  creationKey: string,
-  workspaceId: string,
-) {
-  const recordKey = attemptRecordKey(identity, creationKey);
-  const record = parsePendingRecord(localGet(recordKey));
-  if (!record) return;
-  localSet(recordKey, JSON.stringify({ ...record, workspaceId }));
-  activeByWorkspace.set(workspaceScope(identity, workspaceId), creationKey);
-}
-/** Deletes one creation attempt's record, or the legacy workspace marker when
- * no attempt owns it. Never another attempt's record. */
-export function forgetPendingCreation(
-  identity: string,
-  workspaceId: string,
-  creationKey?: string,
-) {
-  const target =
-    creationKey ?? activeByWorkspace.get(workspaceScope(identity, workspaceId));
-  if (target) {
-    endAttempt(identity, target, true);
-    return;
-  }
-  const marker = pendingMarkerKey(identity, workspaceId);
-  const keys = creationKeys(identity, workspaceId);
-  activeCreations.delete(marker);
-  localSet(marker, null);
-  localSet(keys.held, null);
-  localSet(keys.draft, null);
-}
-export function clearPendingCreations(person?: string) {
-  const s = (() => {
-    try {
-      return window.localStorage;
-    } catch {
-      return undefined;
-    }
-  })();
-  if (person) {
-    for (const scope of activeByWorkspace.keys())
-      if (scope.startsWith(`${person}\u0000`)) activeByWorkspace.delete(scope);
-  } else activeByWorkspace.clear();
-  if (!s) return;
-  for (const key of Object.keys(s)) {
-    const own = person
-      ? key.startsWith(`nah:${person}:`)
-      : /^nah:wid_[A-Za-z0-9_-]{8,80}:/.test(key);
-    if (
-      own &&
-      (key.includes(":creating:") ||
-        key.includes(":held:new:") ||
-        key.includes(":draft:new:"))
-    ) {
-      if (key.includes(":creating:")) activeCreations.delete(key);
-      s.removeItem(key);
-    }
-  }
-}
-export type PendingCreationRecovery = { workspaceId: string; agentId?: string };
-/** Restores an unproven creation's words as an unsent draft in the workspace's
- * new conversation, without sending them anywhere. */
-function restorePendingWords(
-  identity: string,
-  workspaceId: string,
-  heldRaw: string | null,
-  draftRaw: string | null,
-) {
-  const keys = creationKeys(identity, workspaceId);
-  const texts = parseHeld(heldRaw).map((m) => m.text);
-  const draft = draftRaw || "";
-  const existing = (() => {
-    try {
-      return sessionStorage.getItem(keys.draft) ?? "";
-    } catch {
-      return "";
-    }
-  })();
-  const words =
-    draft && draft !== texts.join("\n\n") ? [...texts, draft] : texts;
-  const fresh = words.filter((word) => word.trim() && word !== existing);
-  const restored = restoreToDraft(fresh, existing);
-  try {
-    if (restored.trim()) sessionStorage.setItem(keys.draft, restored);
-  } catch {
-    /* Storage may be unavailable; nothing more can be shown here. */
-  }
-}
-/** Recovers creations whose tab closed before the host answered. A creation
- * is adopted only when a snapshot conversation carries its creation_key; any
- * other words come back as an unsent draft in the workspace's new
- * conversation, and nothing is sent by itself. Each attempt's record is
- * separate, so completing or losing one never erases another tab's. */
-export function recoverPendingCreations(
-  identity: string,
-  agents: readonly {
-    agent_id: string;
-    workspace_id: string;
-    worktree_id?: string;
-    archive?: string;
-    creation_key?: string;
-  }[],
-  workspaces?: readonly {
-    workspace_id: string;
-    name: string;
-    presence?: string;
-  }[],
-): PendingCreationRecovery[] {
-  const prefix = `nah:${identity}:creating:`;
-  const keys: string[] = [];
-  try {
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const key = window.localStorage.key(i);
-      if (key?.startsWith(prefix) && !activeCreations.has(key)) keys.push(key);
-    }
-  } catch {
-    return [];
-  }
-  const recovered: PendingCreationRecovery[] = [];
-  for (const key of keys) {
-    const raw = localGet(key);
-    if (!raw) continue;
-    const record = parsePendingRecord(raw);
-    if (record && record.creationKey === key.slice(prefix.length)) {
-      let workspaceId = record.workspaceId;
-      if (!workspaceId && record.workspaceName) {
-        const named = workspaces?.find(
-          (w) => w.name === record.workspaceName && w.presence !== "missing",
-        );
-        workspaceId =
-          named?.workspace_id ?? record.uiWorkspaceId ?? record.workspaceName;
-      }
-      workspaceId = workspaceId || record.uiWorkspaceId || "muistiinpanot";
-      const candidates = agents.filter(
-        (a) =>
-          a.creation_key === record.creationKey &&
-          (a.workspace_id === workspaceId || a.worktree_id === workspaceId) &&
-          a.archive !== "archived",
-      );
-      if (candidates.length === 1) {
-        const agentId = candidates[0].agent_id;
-        adoptCreation(identity, workspaceId, agentId, record.creationKey);
-        recovered.push({ workspaceId, agentId });
-        continue;
-      }
-      restorePendingWords(identity, workspaceId, record.held, record.draft);
-      endAttempt(identity, record.creationKey, true);
-      recovered.push({ workspaceId });
-      continue;
-    }
-    // A pre-upgrade workspace marker: no creation key, so it cannot prove a
-    // conversation. Keep the words as a draft and never adopt or send.
-    const workspaceId = key.slice(prefix.length);
-    const oldKeys = creationKeys(identity, workspaceId);
-    restorePendingWords(
-      identity,
-      workspaceId,
-      localGet(oldKeys.held),
-      localGet(oldKeys.draft),
-    );
-    activeCreations.delete(key);
-    localSet(key, null);
-    localSet(oldKeys.held, null);
-    localSet(oldKeys.draft, null);
-    recovered.push({ workspaceId });
-  }
-  return recovered;
-}
-
-/** Joins texts given back to the person ahead of what is already in the field. */
-export function restoreToDraft(returned: string[], draft: string) {
-  return [...returned, draft].filter((t) => t.trim()).join("\n\n");
+  return true;
 }
 
 /** The waiting bubbles: the daemon's held list first (it is authoritative and
@@ -505,7 +161,30 @@ export function useHeldMessages({
   const key = id
     ? `nah:${identity}:held:${id}`
     : creationKeys(identity, workspaceId).held;
-  const [local, setLocalState] = useState<LocalHeld[]>(() => readHeld(key));
+  const [local, setLocalState] = useState<LocalHeld[]>(() => readTabHeld(key));
+  const [first, setFirst] = useState<LocalHeld[]>(() =>
+    id ? creationMessages(identity, id) : [],
+  );
+  useEffect(() => {
+    const update = () => {
+      if (id) setFirst(creationMessages(identity, id));
+      else if (!sessionStorage.getItem(key))
+        setLocalState((old) => (old.length ? [] : old));
+    };
+    if (!id) setFirst([]);
+    update();
+    return watchFirstMessages(update);
+  }, [identity, id, key]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: new daemon status can resolve a spent first-message ID.
+  useEffect(() => {
+    if (id && csrf)
+      void flushFirstMessages(
+        identity,
+        csrf,
+        () => latest.current.csrf === csrf && latest.current.id === id,
+        id,
+      );
+  }, [identity, id, csrf, current]);
   // An outcome the person must not miss (undelivered) stays until the next
   // send; other notices pass (BrowserConversation).
   const [notice, setNoticeState] = useState({ text: "", lasting: false });
@@ -546,15 +225,16 @@ export function useHeldMessages({
     };
   }, [key, draftNow, changeDraft, restoreReturned, csrf, id, refresh, entries]);
   useEffect(() => {
-    setLocalState(readHeld(key));
+    setLocalState(readTabHeld(key));
     setNotice("");
     chain.current = Promise.resolve();
   }, [key, setNotice]);
   const update = useCallback(
     (forKey: string, change: (old: LocalHeld[]) => LocalHeld[]) => {
-      const next = change(readHeld(forKey));
-      writeHeld(forKey, next);
+      const next = change(readTabHeld(forKey));
+      if (!writeHeld(forKey, next)) return false;
       if (forKey === latest.current.key) setLocalState(next);
+      return true;
     },
     [],
   );
@@ -570,7 +250,7 @@ export function useHeldMessages({
     (text: string) => {
       const sent = (l: LocalHeld) =>
         l.uncertain && !!l.text.trim() && text.includes(l.text.trim());
-      if (readHeld(key).some(sent))
+      if (readTabHeld(key).some(sent))
         update(key, (old) => old.filter((l) => !sent(l)));
     },
     [key, update],
@@ -582,8 +262,14 @@ export function useHeldMessages({
     const token = latest.current.csrf;
     if (!agent || !token) return chain.current;
     chain.current = chain.current.then(async () => {
+      await flushFirstMessages(
+        identity,
+        token,
+        () => latest.current.csrf === token,
+        agent,
+      );
       for (;;) {
-        const next = readHeld(forKey).find((l) => !l.posted);
+        const next = readTabHeld(forKey).find((l) => !l.posted);
         if (!next) return;
         update(forKey, (old) =>
           old.map((l) =>
@@ -640,7 +326,7 @@ export function useHeldMessages({
     });
     void chain.current.then(() => latest.current.refresh());
     return chain.current;
-  }, [update, giveBack, onLogin, setNotice]);
+  }, [identity, update, giveBack, onLogin, setNotice]);
   const submit = useCallback(
     // A message not typed in the field (the editor's note) keeps the draft.
     (
@@ -660,17 +346,20 @@ export function useHeldMessages({
         preexisting: latest.current.entries
           .filter((e) => e.kind === "user" && e.content?.text?.includes(text))
           .map((e) => e.entry_key),
-        ...(choice && !readHeld(key).length ? { choice } : {}),
+        ...(choice && !readTabHeld(key).length ? { choice } : {}),
         ...(replyTo ? { reply_to: replyTo } : {}),
         ...(replaces?.length ? { replaces } : {}),
         ...(replacesOnly ? { replaces_only: true } : {}),
       };
+      release(text);
+      if (!update(key, (old) => [...old, entry])) {
+        setNotice(txt.notSent);
+        return;
+      }
       if (onSendOutcome) {
         onSendOutcome("pending");
         ownSends.current.set(entry.command_id, onSendOutcome);
       }
-      release(text);
-      update(key, (old) => [...old, entry]);
       if (!keepDraft) changeDraft("");
       setNotice("");
       void flush();
@@ -680,19 +369,33 @@ export function useHeldMessages({
   /** Before anything was posted, taking the messages back is local and
    * exact: they go back into the field. Returns how many went back. */
   const takeBack = useCallback(() => {
-    const texts = readHeld(key)
+    const texts = readTabHeld(key)
       .filter((l) => !l.posted)
       .map((l) => l.text);
     if (!texts.length) return 0;
-    update(key, (old) => old.filter((l) => l.posted));
-    giveBack(texts);
+    const draft = latest.current.draftNow();
+    const recovered = recoveredCreationDraft(
+      identity,
+      workspaceId,
+      undefined,
+      "",
+    );
+    const missing = recovered
+      ? texts.filter(
+          (text) => !recovered.includes(text) || !draft.includes(text),
+        )
+      : texts;
+    // Put the words in the field before clearing their held slot. For an
+    // opening attempt the draft change is mirrored into the same record.
+    giveBack(missing);
+    if (!update(key, (old) => old.filter((l) => l.posted))) return 0;
     return texts.length;
-  }, [key, update, giveBack]);
+  }, [identity, workspaceId, key, update, giveBack]);
   // Adopt messages written before this conversation existed (or before a
   // reload) that were never posted.
   // biome-ignore lint/correctness/useExhaustiveDependencies: post once per conversation key and session token.
   useEffect(() => {
-    if (id && csrf && readHeld(key).some((l) => !l.posted)) void flush();
+    if (id && csrf && readTabHeld(key).some((l) => !l.posted)) void flush();
   }, [key, csrf]);
   // Resolve posted messages the daemon no longer reports as held.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new status observation drives reconciliation.
@@ -702,13 +405,13 @@ export function useHeldMessages({
     // The conversation shows these as not delivered, from the daemon's own
     // copy: no second one stays here or in an untouched field.
     const kept = new Set((current.undelivered ?? []).map((m) => m.message_id));
-    const owned = readHeld(key).filter((l) => kept.has(l.command_id));
+    const owned = readTabHeld(key).filter((l) => kept.has(l.command_id));
     if (owned.length) {
       const { draftNow, changeDraft: set } = latest.current;
       if (owned.some((l) => l.uncertain && draftNow() === l.text)) set("");
       update(key, (old) => old.filter((l) => !kept.has(l.command_id)));
     }
-    const open = readHeld(key).filter(
+    const open = readTabHeld(key).filter(
       (l) =>
         l.posted &&
         !l.uncertain &&
@@ -728,7 +431,7 @@ export function useHeldMessages({
           return; // Transport failure is not evidence; try on the next status.
         }
         if (!live) return;
-        if (!readHeld(key).some((l) => l.command_id === entry.command_id))
+        if (!readTabHeld(key).some((l) => l.command_id === entry.command_id))
           continue;
         // A successful cancel reply restores the text itself. A lost reply
         // is reconciled from the fresh status the cancel reads on completion.
@@ -850,6 +553,12 @@ export function useHeldMessages({
         // A message still being posted must reach the daemon before the cancel,
         // or it would be held after the cancel and start Pi.
         await chain.current;
+        await flushFirstMessages(
+          identity,
+          csrf,
+          () => latest.current.csrf === csrf,
+          id,
+        );
         const returned = await cancelHeld(
           id,
           crypto.randomUUID(),
@@ -892,7 +601,8 @@ export function useHeldMessages({
           // not: ask what the daemon returned so the text still comes back
           // once, with the daemon's copy behind it.
           const ids = new Set<string>(target?.messages ?? []);
-          for (const l of readHeld(forKey)) if (l.posted) ids.add(l.command_id);
+          for (const l of readTabHeld(forKey))
+            if (l.posted) ids.add(l.command_id);
           for (const h of current?.held ?? []) ids.add(h.command_id);
           recover = [...ids];
         }
@@ -940,6 +650,7 @@ export function useHeldMessages({
     },
     [
       id,
+      identity,
       csrf,
       busy,
       key,
@@ -968,11 +679,17 @@ export function useHeldMessages({
     }
   }, [id, csrf, busy, workspaceId, onLogin, refresh, setNotice]);
   return {
-    waiting: waitingMessages(local, current?.held, current?.state),
-    /** Texts of this tab's messages whose outcome is unknown. */
-    uncertain: local.filter((l) => l.uncertain).map((l) => l.text),
+    waiting: waitingMessages(
+      [...first, ...local],
+      current?.held,
+      current?.state,
+    ),
+    /** Texts of messages whose outcome is unknown. */
+    uncertain: [...first, ...local]
+      .filter((l) => l.uncertain)
+      .map((l) => l.text),
     release,
-    local,
+    local: [...first, ...local],
     notice: notice.text,
     noticeLasts: notice.lasting,
     setNotice,
@@ -982,57 +699,4 @@ export function useHeldMessages({
     cancel,
     retry,
   };
-}
-
-/** Storage for messages written while a new conversation has no ID yet. */
-export function creationKeys(identity: string, workspaceId: string) {
-  return {
-    held: `nah:${identity}:held:new:${workspaceId}`,
-    draft: `nah:${identity}:draft:new:${workspaceId}`,
-  };
-}
-/** The created conversation takes over what was written while it was being
- * created; it posts the messages to the daemon in order. */
-export function adoptCreation(
-  identity: string,
-  workspaceId: string,
-  agentId: string,
-  creationKey?: string,
-) {
-  const heldKey = `nah:${identity}:held:${agentId}`;
-  const attempt =
-    creationKey ?? activeByWorkspace.get(workspaceScope(identity, workspaceId));
-  let record: PendingRecord | null = null;
-  let from = creationKeys(identity, workspaceId);
-  let held: string | null;
-  let draft: string | null;
-  if (attempt) {
-    record = parsePendingRecord(localGet(attemptRecordKey(identity, attempt)));
-    from = creationKeys(identity, record?.uiWorkspaceId ?? workspaceId);
-    const live = [...activeByWorkspace.values()].includes(attempt);
-    held = live
-      ? (sessionStorage.getItem(from.held) ?? record?.held ?? null)
-      : (record?.held ?? sessionStorage.getItem(from.held));
-    draft = live
-      ? (sessionStorage.getItem(from.draft) ?? record?.draft ?? null)
-      : (record?.draft ?? sessionStorage.getItem(from.draft));
-  } else {
-    const pending = localGet(pendingMarkerKey(identity, workspaceId)) !== null;
-    held =
-      sessionStorage.getItem(from.held) ??
-      (pending ? localGet(from.held) : null);
-    draft =
-      sessionStorage.getItem(from.draft) ??
-      (pending ? localGet(from.draft) : null);
-  }
-  const movedHeld = parseHeld(held);
-  writeHeld(heldKey, [...readHeld(heldKey), ...movedHeld]);
-  sessionStorage.removeItem(from.held);
-  const sentText = movedHeld.map((m) => m.text).join("\n\n");
-  const keepDraft = !(record?.firstMessage && draft === sentText);
-  if (draft && keepDraft)
-    sessionStorage.setItem(`nah:${identity}:draft:${agentId}`, draft);
-  sessionStorage.removeItem(from.draft);
-  if (attempt) endAttempt(identity, attempt, true);
-  else forgetPendingCreation(identity, workspaceId);
 }

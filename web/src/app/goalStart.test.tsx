@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { splitAttachments } from "../components/AttachmentChips";
 import { readCommands, type StartGoal } from "./composerReads";
+import { adoptCreation, creationKeys } from "./firstMessages";
 import {
   adoptGuide,
   creationGuideOwner,
@@ -13,7 +14,7 @@ import {
   setGuide,
   usePreparedField,
 } from "./goalGuide";
-import { adoptCreation, creationKeys, readHeld } from "./heldMessages";
+import { readHeld } from "./heldMessages";
 
 vi.mock("./composerReads", () => ({ readCommands: vi.fn() }));
 

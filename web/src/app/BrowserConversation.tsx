@@ -4121,7 +4121,7 @@ function BrowserConversationContent({
           ? newShellText.writeTo(workspace.display_name ?? workspace.name)
           : undefined,
         sources: composerSources,
-        onChange: changeDraft,
+        onChange: draftSource.edit,
         activity: "idle",
         selectedWorkingMode: "follow_up",
         editorAvailability: { state: "enabled" },
@@ -4180,7 +4180,7 @@ function BrowserConversationContent({
         goals,
         preparedPlaceholder,
         onChange: (value) => {
-          changeDraft(value);
+          draftSource.edit(value);
           typed(value);
         },
         idlePlaceholder:

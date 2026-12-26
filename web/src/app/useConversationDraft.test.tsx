@@ -4,12 +4,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { Composer } from "../components/composer/Composer";
 import { uploadAttachment } from "./attachments";
 import { NotAdmitted, send } from "./conversations";
-import {
-  adoptCreation,
-  creationKeys,
-  readHeld,
-  useHeldMessages,
-} from "./heldMessages";
+import { adoptCreation, creationKeys } from "./firstMessages";
+import { readHeld, useHeldMessages } from "./heldMessages";
 import {
   DraftValue,
   mergeReturnedDraft,

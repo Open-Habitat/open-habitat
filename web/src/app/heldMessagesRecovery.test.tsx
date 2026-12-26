@@ -1,181 +1,349 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { creationKeys } from "./heldMessages";
+import { send, sendReceipt } from "./conversations";
+
+vi.mock("./conversations", async (original) => ({
+  ...(await original<typeof import("./conversations")>()),
+  send: vi.fn(),
+  sendReceipt: vi.fn(),
+}));
 
 const person = "person";
 const ws = "ws_recovery123";
-const unrelated = "pi:11111111-1111-4111-8111-111111111111";
-const created = "pi:22222222-2222-4222-8222-222222222222";
-const live = () => import("./heldMessages");
+const idA = "pi:11111111-1111-4111-8111-111111111111";
+const idB = "pi:22222222-2222-4222-8222-222222222222";
+const fresh = async () => {
+  vi.resetModules();
+  return import("./firstMessages");
+};
+type Tab = Awaited<ReturnType<typeof fresh>>;
+type Agent = Parameters<Tab["recoverPendingCreations"]>[1][number];
+
+function lockModel() {
+  const held = new Map<string, { tab: number }>();
+  let tab = 0;
+  vi.stubGlobal("navigator", {
+    locks: {
+      async request(
+        name: string,
+        options: { ifAvailable: boolean } | ((lock: object) => unknown),
+        accept?: (lock: object | null) => unknown,
+      ) {
+        const token = { tab };
+        if (held.has(name)) {
+          if (typeof options === "function")
+            throw new Error("creation keys must be unique");
+          if (options.ifAvailable) return accept?.(null);
+          while (held.has(name)) await Promise.resolve();
+        }
+        held.set(name, token);
+        try {
+          return await (accept
+            ? accept(token)
+            : options instanceof Function && options(token));
+        } finally {
+          if (held.get(name) === token) held.delete(name);
+        }
+      },
+    },
+  });
+  return {
+    use: (owner: number) => {
+      tab = owner;
+    },
+    close: (owner: number) => {
+      for (const [name, token] of held)
+        if (token.tab === owner) held.delete(name);
+    },
+  };
+}
+
+function seed(text: string) {
+  return { held: [{ command_id: crypto.randomUUID(), text, posted: false }] };
+}
 
 afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
-  vi.resetModules();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
 });
 
-it("restores the words as a draft when no conversation carries the creation key", async () => {
-  const message = "Synthetic first message";
+it("does not adopt a proven creation while its originating tab is still alive", async () => {
+  const model = lockModel();
+  const owner = await fresh();
   sessionStorage.setItem(
-    creationKeys(person, ws).held,
-    JSON.stringify([{ command_id: "cmd-1", text: message, posted: false }]),
+    owner.creationKeys(person, ws).held,
+    JSON.stringify(seed("Tab A words").held),
   );
-  const current = await live();
-  current.rememberPendingCreation(person, ws, [unrelated]);
-  // The tab goes away (fresh module) and another conversation was made.
+  const creation_key = await owner.rememberPendingCreation(person, ws);
+  const agents = [{ agent_id: idA, workspace_id: ws, creation_key }];
   sessionStorage.clear();
-  vi.resetModules();
-  const reopened = await live();
-  const recovered = reopened.recoverPendingCreations(person, [
-    { agent_id: unrelated, workspace_id: ws, archive: "active" },
-  ]);
-  expect(recovered).toEqual([{ workspaceId: ws }]);
-  expect(sessionStorage.getItem(creationKeys(person, ws).draft)).toBe(message);
-  expect(sessionStorage.getItem(`nah:${person}:held:${unrelated}`)).toBeNull();
+  model.use(1);
+  const other = await fresh();
+  expect(await other.recoverPendingCreations(person, agents)).toEqual([]);
   expect(
-    Object.keys(localStorage).filter((key) => key.includes(":creating:")),
-  ).toEqual([]);
+    localStorage.getItem(`nah:${person}:creating:${creation_key}`),
+  ).toContain("Tab A words");
+  model.close(0);
+  const alsoOther = await fresh();
+  const recovered = await Promise.all([
+    other.recoverPendingCreations(person, agents),
+    alsoOther.recoverPendingCreations(person, agents),
+  ]);
+  expect(recovered.flat()).toEqual([{ workspaceId: ws, agentId: idA }]);
+  expect(
+    localStorage.getItem(`nah:${person}:creating:${creation_key}`),
+  ).toContain("Tab A words");
+  expect(sessionStorage.getItem(`nah:${person}:held:${idA}`)).toBeNull();
 });
 
-it("adopts only the conversation the creation key proves", async () => {
-  const message = "Synthetic first message";
-  sessionStorage.setItem(
-    creationKeys(person, ws).held,
-    JSON.stringify([{ command_id: "cmd-1", text: message, posted: false }]),
-  );
-  const current = await live();
-  const creationKey = current.rememberPendingCreation(person, ws, [unrelated]);
-  // The tab goes away; on the reopened page only the creation_key links it.
-  sessionStorage.clear();
-  vi.resetModules();
-  const reopened = await live();
-  const recovered = reopened.recoverPendingCreations(person, [
-    { agent_id: unrelated, workspace_id: ws, archive: "active" },
-    {
-      agent_id: created,
-      workspace_id: ws,
-      archive: "active",
-      creation_key: creationKey,
-    },
+it("does not deliver the session copy a reload inherited as a second send", async () => {
+  const locks = lockModel();
+  const original = await fresh();
+  const message = seed("Only the durable attempt delivers these words");
+  const keys = original.creationKeys(person, ws);
+  sessionStorage.setItem(keys.held, JSON.stringify(message.held));
+  const creation_key = await original.rememberPendingCreation(person, ws);
+  locks.close(0);
+  locks.use(1);
+  const reloaded = await fresh();
+  await reloaded.recoverPendingCreations(person, [
+    { agent_id: idA, workspace_id: ws, creation_key },
   ]);
-  expect(recovered).toEqual([{ workspaceId: ws, agentId: created }]);
+  reloaded.adoptCreation(person, ws, idA); // the reloaded view attaches its ID
+  expect(sessionStorage.getItem(keys.held)).toBeNull();
+  expect(sessionStorage.getItem(`nah:${person}:held:${idA}`)).toBeNull();
+  expect(reloaded.creationMessages(person, idA)).toEqual(message.held);
+});
+
+it("does not give a new attempt to an older view that attaches without its creation key", async () => {
+  lockModel();
+  const tab = await fresh();
+  const words = seed("Words for the later conversation");
+  sessionStorage.setItem(
+    tab.creationKeys(person, ws).held,
+    JSON.stringify(words.held),
+  );
+  const ownKey = await tab.rememberPendingCreation(person, ws);
+  tab.adoptCreation(person, ws, idA);
+  expect(tab.creationMessages(person, idA)).toEqual([]);
+  expect(sessionStorage.getItem(`nah:${person}:held:${idA}`)).toBeNull();
+  tab.adoptCreation(person, ws, idB, ownKey);
+  expect(tab.creationMessages(person, idB)).toEqual(words.held);
+});
+
+it("returns orphaned words without proof as a durable unsent draft", async () => {
+  const model = lockModel();
+  const owner = await fresh();
+  await owner.rememberPendingCreation(person, ws, seed("First words"));
+  model.close(0);
+  model.use(1);
+  const other = await fresh();
   expect(
-    JSON.parse(sessionStorage.getItem(`nah:${person}:held:${created}`) ?? "[]"),
-  ).toMatchObject([{ text: message, posted: false }]);
-  expect(sessionStorage.getItem(creationKeys(person, ws).draft)).toBeNull();
+    await other.recoverPendingCreations(person, [
+      { agent_id: idB, workspace_id: ws },
+    ]),
+  ).toEqual([{ workspaceId: ws }]);
+  expect(other.creationMessages(person, idB)).toEqual([]);
   expect(
-    Object.keys(localStorage).filter((key) => key.includes(":creating:")),
-  ).toEqual([]);
+    other.recoveredCreationDraft(person, ws, undefined, "later edit"),
+  ).toBe("First words\n\nlater edit");
+  const reopened = await fresh();
+  expect(reopened.recoveredCreationDraft(person, ws, undefined, "")).toBe(
+    "First words",
+  );
+  reopened.editRecoveredCreationDraft(
+    person,
+    ws,
+    undefined,
+    "First word, edited",
+  );
+  expect(
+    (await fresh()).recoveredCreationDraft(person, ws, undefined, ""),
+  ).toBe("First word, edited");
+  reopened.editRecoveredCreationDraft(person, ws, undefined, "");
+  expect(reopened.recoveredCreationDraft(person, ws, undefined, "")).toBe("");
 });
 
 it("restores words from a pre-upgrade workspace marker without adopting", async () => {
-  const message = "Old page first message";
+  const other = await fresh();
+  const keys = other.creationKeys(person, ws);
   localStorage.setItem(
     `nah:${person}:creating:${ws}`,
-    JSON.stringify({ known: [unrelated], at: Date.now() }),
+    JSON.stringify({ known: [idA], at: Date.now() }),
   );
-  localStorage.setItem(
-    creationKeys(person, ws).held,
-    JSON.stringify([{ command_id: "cmd-old", text: message, posted: false }]),
-  );
-  localStorage.setItem(creationKeys(person, ws).draft, "later edit");
-  const reopened = await live();
-  const recovered = reopened.recoverPendingCreations(person, [
-    { agent_id: unrelated, workspace_id: ws, archive: "active" },
-  ]);
-  expect(recovered).toEqual([{ workspaceId: ws }]);
-  expect(sessionStorage.getItem(creationKeys(person, ws).draft)).toBe(
-    `${message}\n\nlater edit`,
-  );
-  expect(sessionStorage.getItem(`nah:${person}:held:${unrelated}`)).toBeNull();
+  localStorage.setItem(keys.held, JSON.stringify(seed("Old words").held));
+  localStorage.setItem(keys.draft, "later edit");
   expect(
-    Object.keys(localStorage).filter((key) => key.includes(":creating:")),
-  ).toEqual([]);
+    await other.recoverPendingCreations(person, [
+      { agent_id: idA, workspace_id: ws },
+    ]),
+  ).toEqual([{ workspaceId: ws }]);
+  expect(other.recoveredCreationDraft(person, ws, undefined, "")).toBe(
+    "Old words\n\nlater edit",
+  );
+  expect(other.creationMessages(person, idA)).toEqual([]);
 });
 
-it("keeps two tabs' creations in the same workspace on separate attempts", async () => {
-  const current = await live();
-  const heldKey = creationKeys(person, ws).held;
-  sessionStorage.setItem(
-    heldKey,
-    JSON.stringify([
-      { command_id: "cmd-a", text: "From tab A", posted: false },
-    ]),
-  );
-  const keyA = current.rememberPendingCreation(person, ws, []);
-  sessionStorage.setItem(
-    heldKey,
-    JSON.stringify([
-      { command_id: "cmd-b", text: "From tab B", posted: false },
-    ]),
-  );
-  const keyB = current.rememberPendingCreation(person, ws, []);
-  expect(keyA).not.toBe(keyB);
-  // Both tabs closed; a fresh page sees both attempt records.
-  sessionStorage.clear();
-  vi.resetModules();
-  const reopened = await live();
-  const recovered = reopened.recoverPendingCreations(person, [
-    {
-      agent_id: created,
-      workspace_id: ws,
-      archive: "active",
-      creation_key: keyA,
-    },
-    {
-      agent_id: unrelated,
-      workspace_id: ws,
-      archive: "active",
-      creation_key: keyB,
-    },
-  ]);
-  expect(recovered).toEqual([
-    { workspaceId: ws, agentId: created },
-    { workspaceId: ws, agentId: unrelated },
-  ]);
-  expect(
-    JSON.parse(sessionStorage.getItem(`nah:${person}:held:${created}`) ?? "[]"),
-  ).toMatchObject([{ text: "From tab A" }]);
-  expect(
-    JSON.parse(
-      sessionStorage.getItem(`nah:${person}:held:${unrelated}`) ?? "[]",
-    ),
-  ).toMatchObject([{ text: "From tab B" }]);
-});
+function* interleave(
+  a: number,
+  b: number,
+  prefix: number[] = [],
+): Generator<number[]> {
+  if (!a && !b) yield prefix;
+  if (a) yield* interleave(a - 1, b, [...prefix, 0]);
+  if (b) yield* interleave(a, b - 1, [...prefix, 1]);
+}
 
-it("completing one attempt leaves another attempt's recovery intact", async () => {
-  const current = await live();
-  const heldKey = creationKeys(person, ws).held;
-  sessionStorage.setItem(
-    heldKey,
-    JSON.stringify([
-      { command_id: "cmd-a", text: "From tab A", posted: false },
-    ]),
+function* traces() {
+  const timelines = [
+    ["send", "outcome", "close", "reload"],
+    ["send", "close", "outcome", "reload"],
+    ["send", "close", "reload", "outcome"],
+  ] as const;
+  for (const a of timelines)
+    for (const b of timelines) {
+      const byTab = [a, b];
+      for (const order of interleave(4, 4)) {
+        const at = [0, 0];
+        yield order.map((tab) => ({ tab, step: byTab[tab][at[tab]++] }));
+      }
+    }
+}
+
+it.each([false, true])(
+  "models reply, loss, close and reload ordering (same workspace: %s)",
+  async (sameWorkspace) => {
+    const locks = lockModel();
+    const live = [await fresh(), await fresh()];
+    const reopened = [await fresh(), await fresh()];
+    const third = await fresh();
+    const ids = [idA, idB];
+    const texts = ["Synthetic message A", "Synthetic message B"];
+    const workspaces = [ws, sameWorkspace ? ws : "ws_elsewhere123"];
+    for (const trace of traces()) {
+      localStorage.clear();
+      sessionStorage.clear();
+      for (let i = 0; i < 5; i++) locks.close(i);
+      const agents: Agent[] = [];
+      const calls: [string, string][] = [];
+      vi.mocked(send).mockImplementation(async (id, text) => {
+        calls.push([id, text]);
+        return "held";
+      });
+      const state = ["original", "original"];
+      let lostA = false;
+      const check = () => {
+        for (let i = 0; i < 2; i++) {
+          const posts = calls.filter(([, text]) => text === texts[i]);
+          expect(posts.length).toBeLessThanOrEqual(1);
+          expect(posts.every(([id]) => id === ids[i])).toBe(true);
+          if (agents[i] && !posts.length)
+            expect(
+              Object.values(localStorage).some((raw) => raw.includes(texts[i])),
+            ).toBe(true);
+        }
+      };
+      for (const { tab: i, step } of trace) {
+        locks.use(i + (step === "reload" ? 2 : 0));
+        switch (step) {
+          case "send": {
+            const creation_key = await live[i].rememberPendingCreation(
+              person,
+              workspaces[i],
+              seed(texts[i]),
+            );
+            agents[i] = {
+              agent_id: ids[i],
+              workspace_id: workspaces[i],
+              creation_key,
+            };
+            break;
+          }
+          case "outcome":
+            if (state[i] !== "original") break; // The reply went to a closed document.
+            if (i === 0) {
+              lostA = true;
+              live[i].releasePendingCreation(
+                person,
+                agents[i].creation_key ?? "",
+              );
+            } else
+              live[i].adoptCreation(
+                person,
+                workspaces[i],
+                ids[i],
+                agents[i].creation_key,
+              );
+            break;
+          case "close":
+            locks.close(i);
+            state[i] = "closed";
+            sessionStorage.clear();
+            break;
+          case "reload":
+            state[i] = "reopened";
+            break;
+        }
+        // Do not always give the original page a new snapshot immediately. A
+        // reply may be lost while other pages see the server's create first.
+        const observers = state.flatMap((view, tab) =>
+          view === "reopened"
+            ? [reopened[tab]]
+            : view === "original" && !(tab === 0 && lostA)
+              ? [live[tab]]
+              : [],
+        );
+        const snapshot = agents.filter(Boolean);
+        await Promise.all(
+          observers.map((observer) =>
+            observer.recoverPendingCreations(person, snapshot),
+          ),
+        );
+        await Promise.all(
+          observers.map((observer) =>
+            observer.flushFirstMessages(person, "csrf", () => true),
+          ),
+        );
+        check();
+      }
+      await Promise.all(
+        [third, reopened[0], reopened[1]].map((observer) =>
+          observer.recoverPendingCreations(person, agents),
+        ),
+      );
+      await Promise.all(
+        [third, reopened[0], reopened[1]].map((observer) =>
+          observer.flushFirstMessages(person, "csrf", () => true),
+        ),
+      );
+      expect(calls.sort()).toEqual([
+        [idA, texts[0]],
+        [idB, texts[1]],
+      ]);
+      expect(Object.keys(localStorage)).toEqual([]);
+    }
+  },
+);
+
+it("keeps a posted command across a lost send reply; recovery never posts it again", async () => {
+  const locks = lockModel();
+  const owner = await fresh();
+  const entry = seed("Durable while the outcome is unknown");
+  const key = await owner.rememberPendingCreation(person, ws, entry);
+  owner.adoptCreation(person, ws, idA, key);
+  vi.mocked(send).mockRejectedValueOnce(new Error("unavailable"));
+  await owner.flushFirstMessages(person, "csrf", () => true);
+  locks.close(0);
+  locks.use(1);
+  const other = await fresh();
+  vi.mocked(sendReceipt).mockResolvedValueOnce(undefined);
+  await other.flushFirstMessages(person, "csrf", () => true);
+  expect(other.recoveredCreationDraft(person, ws, idA, "")).toBe(
+    entry.held[0].text,
   );
-  const keyA = current.rememberPendingCreation(person, ws, []);
-  sessionStorage.setItem(
-    heldKey,
-    JSON.stringify([
-      { command_id: "cmd-b", text: "From tab B", posted: false },
-    ]),
-  );
-  const keyB = current.rememberPendingCreation(person, ws, []);
-  sessionStorage.clear();
-  vi.resetModules();
-  const reopened = await live();
-  reopened.adoptCreation(person, ws, created, keyA);
-  expect(localStorage.getItem(`nah:${person}:creating:${keyB}`)).not.toBeNull();
-  const recovered = reopened.recoverPendingCreations(person, [
-    {
-      agent_id: unrelated,
-      workspace_id: ws,
-      archive: "active",
-      creation_key: keyB,
-    },
-  ]);
-  expect(recovered).toEqual([{ workspaceId: ws, agentId: unrelated }]);
-  expect(
-    JSON.parse(
-      sessionStorage.getItem(`nah:${person}:held:${unrelated}`) ?? "[]",
-    ),
-  ).toMatchObject([{ text: "From tab B" }]);
+  expect(send).toHaveBeenCalledTimes(1);
+  vi.mocked(sendReceipt).mockResolvedValueOnce("held");
+  await other.flushFirstMessages(person, "csrf", () => true);
+  expect(other.creationMessages(person, idA)).toEqual([]);
 });

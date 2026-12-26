@@ -13,13 +13,15 @@ so a streaming answer rerenders only its own view; session storage keeps
 per-tab drafts, outstanding command markers and each conversation's reading
 place (a native entry key and offset, never content); ephemeral things such as focus
 and open menus stay in the owning component. History is never persisted in
-browser storage, and no database library is added. The one exception is the
-outbox (`src/app/outbox.ts`): plain messages the person wrote while the
-connection was down, which local storage keeps per web identity so that a
-closed or dropped tab does not lose their own words. It holds the text, the
-reply target and the command ID the message will be sent under, never
-history, and is wiped with the rest of that identity's browser state.
-Attachments, `!` commands, answers to questions and Stop are not queued:
+browser storage, and no database library is added. The browser does retain
+words the person pressed Send on before the host could own them: the outbox
+(`src/app/outbox.ts`) while disconnected, and first messages
+(`src/app/firstMessages.ts`) while opening a conversation. Local storage
+scopes them to the web identity and is wiped with that identity's browser
+state. A first message belongs to its creating document while it lives;
+recovery binds it only to the same creation key and keeps it durable until
+server admission or removal from a returned draft. This is not a cache of
+conversation history. Attachments, `!` commands, answers to questions and Stop are not queued in the outbox:
 Stop and answers are time-sensitive, and the others depend on state that
 does not survive being written down.
 
