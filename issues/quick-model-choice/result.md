@@ -1,6 +1,6 @@
 # Kierros 4: kuinka paljon sivu sanoo itse
 
-Kierros odottaa valintaa. Kierrokselta 3 on valittu Työpöytä, ja tässä karsitaan sen tekstejä ja yksityiskohtia. Lähde on `design-system/prototypes/rounds/2026-12-26-mallin-pikavalinta-4`. Sen `NOTES.md` käy läpi jokaisen tekstin perusteluineen ja kokoaa, mitä toteutus tarvitsee kierroksilta 1–4.
+Valittu 26.12.2026: versio 1, *Karsittu*. Kierrokselta 3 on valittu Työpöytä, ja tässä karsitaan sen tekstejä ja yksityiskohtia. Lähde on `design-system/prototypes/rounds/2026-12-26-mallin-pikavalinta-4`. Sen `NOTES.md` käy läpi jokaisen tekstin perusteluineen ja kokoaa, mitä toteutus tarvitsee kierroksilta 1–4.
 
 **Akseli:** kuinka paljon sivu sanoo itsestään. Luku on sanojen määrä sivulla, kun sille tulee tietokoneella.
 
