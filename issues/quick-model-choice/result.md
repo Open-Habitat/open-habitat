@@ -1,22 +1,23 @@
-# Kierros 3: missä oma lista tehdään
+# Kierros 4: kuinka paljon sivu sanoo itse
 
-Kierros odottaa valintaa. Kierrokselta 2 on valittu suunta Oma: ihminen tekee listan, eikä mikään muutu siinä itsestään. Lähde on `design-system/prototypes/rounds/2026-12-26-mallin-pikavalinta-3`, ja sen `NOTES.md` kertoo painallukset, Pi:n asetusten rajat ja sen, mitä toteutus tarvitsee.
+Kierros odottaa valintaa. Kierrokselta 3 on valittu Työpöytä, ja tässä karsitaan sen tekstejä ja yksityiskohtia. Lähde on `design-system/prototypes/rounds/2026-12-26-mallin-pikavalinta-4`. Sen `NOTES.md` käy läpi jokaisen tekstin perusteluineen ja kokoaa, mitä toteutus tarvitsee kierroksilta 1–4.
 
-**Akseli:** millainen paikka se on, jossa lista tehdään.
+**Akseli:** kuinka paljon sivu sanoo itsestään. Luku on sanojen määrä sivulla, kun sille tulee tietokoneella.
 
-1. **Paikallaan:** valitsin aukeaa muokattavaksi siinä, missä se on.
-2. **Työpöytä:** oma sivu, jossa oma lista ja kaikki mallit ovat rinnakkain nopeuksineen, kulutuksineen ja maksajineen.
-3. **Työlajit:** malli ja taso valitaan arkeen, vaativaan työhön ja pikkuasioihin, ja niistä syntyy lista.
+1. **Karsittu (100 sanaa):** sama sivu vähemmin sanoin. Kaikki mallit on taulukko: mihin malli sopii, nopeus ja kulutus palkkeina.
+2. **Valitusta (71):** listoilla on vain nimiä ja merkkejä, ja kaikki muu kerrotaan valitusta mallista yhdessä paikassa.
+3. **Poikkeava (74):** teksti kertoo vain siitä, mikä poikkeaa tavallisesta.
+4. **Lähtökohta (239):** kierroksen 3 Työpöytä sellaisenaan.
 
-Valitsin on kaikissa sama. Rivi on malli, ja painallus ottaa sen oletustasolla, joka lukee nimen alla. Taso tälle kerralle on yhdessä paikassa listan alla. Oletustaso asetetaan muokkauksessa.
+**Suositus:** Karsittu. Se säilyttää vertailun, jonka takia sivu valittiin. Versiot 2 ja 3 säästävät enää vähän sanoja mutta luopuvat vertailusta.
 
-**Suositus:** Työpöytä. Listaa muokataan harvoin, ja silloin malleja vertaillaan. Työlajit ei mahdu Pi:n asetuksiin, eikä sama malli voi olla siinä kahdessa kohdassa.
+**Samaa versioissa 1–3:** Valmis on takaisin-nuoli, koska muutokset tallentuvat heti. Maksaja lukee vain käytöstä maksettavassa. Poistamiseen ja lisäämiseen on yksi tapa. Järjestysnuolet tulevat esiin pisteitä painamalla. Uusi versio on yksi rivi ja yksi painallus, myös valitsimessa. Kaksi listaa mahtuu rinnakkain 900 pikselin ikkunaan.
 
-**Näkymä olettaa hostilta:** listan, järjestyksen ja oletustasojen lukemisen ja kirjoittamisen Pi:n asetuksiin (`enabledModels`, `modelThinkingLevels`), perusmallien säännön ilman Haikua, uuden version tunnistuksen ja sen, että keskustelu käynnistetään aina nimetyllä mallilla.
+**Näkymä olettaa hostilta** saman kuin kierros 3 ja lisäksi tiedon siitä, mikä ajastus tai työtila mallia käyttää.
 
 ## Päätettävä
 
-1. Mikä paikka? Suositus: Työpöytä.
-2. Riittääkö, että toinen malli muulla kuin oletustasollaan vie neljä painallusta, kun kierroksella 2 se vei kolme? Suositus: kyllä.
+1. Mikä versio? Suositus: Karsittu.
+2. Saako uuden version vaihtaa suoraan valitsimessa? Suositus: kyllä.
 3. Missä muistetaan, että uusi versio on hylätty? Suositus: selaimessa.
 4. Saako ajastus oman tason? Suositus: kyllä.
