@@ -526,7 +526,7 @@ export function useNewSinceAway({
       } else if (using) {
         store.activateReadPosition(id, entries);
       }
-      if (replyRead) store.noteReplyRead(id, replyRead);
+      if (replyRead) store.noteReplyRead(id, replyRead, entries);
       if (retry < Infinity) timer = window.setTimeout(check, retry + 15);
     };
     const onUse = () => {

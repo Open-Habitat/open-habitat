@@ -460,4 +460,48 @@ describe("read position write reconciliation", () => {
     });
     store.dispose();
   });
+
+  it("keeps the returned checkpoint and seen rows when a reply-only write conflicts", async () => {
+    const store = await seeded({
+      rev: 1,
+      put_back: 0,
+      checkpoint: "a0",
+      reply_seen: "a0",
+    });
+    vi.mocked(writeReadPosition).mockImplementation((_id, write) =>
+      pendingWrite(write),
+    );
+    store.noteReplyRead(id, "a2");
+    store.flushReadWrites();
+    await flush();
+    expect(deferred).toHaveLength(1);
+    expect(deferred[0].write.checkpoint).toBe("a0");
+    deferred[0].resolve(
+      result(
+        {
+          rev: 2,
+          put_back: 0,
+          checkpoint: "a2",
+          seen: [["u1", "u1"]],
+          reply_seen: "a0",
+        },
+        false,
+      ),
+    );
+    await flush();
+    expect(store.readPosition(id)).toMatchObject({
+      rev: 2,
+      checkpoint: "a2",
+      seen: [["u1", "u1"]],
+      reply_seen: "a2",
+    });
+    expect(deferred).toHaveLength(2);
+    expect(deferred[1].write).toMatchObject({
+      base_rev: 2,
+      checkpoint: "a2",
+      seen: [["u1", "u1"]],
+      reply_seen: "a2",
+    });
+    store.dispose();
+  });
 })

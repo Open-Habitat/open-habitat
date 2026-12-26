@@ -220,6 +220,18 @@ const withFields = (
   ...(fields.reply_seen ? { reply_seen: fields.reply_seen } : {}),
 });
 
+const mergeForward = (
+  base: ReadPosition,
+  desired: ReadFields,
+  entries?: readonly HistoryEntry[],
+): ReadFields =>
+  entries
+    ? mergePositions(base, desired, entries)
+    : {
+        ...fieldsOf(base),
+        ...(desired.reply_seen ? { reply_seen: desired.reply_seen } : {}),
+      };
+
 const sameFields = (a: ReadFields, b: ReadFields) =>
   a.checkpoint === b.checkpoint &&
   a.reply_seen === b.reply_seen &&
@@ -362,8 +374,12 @@ export class ConversationStore {
     else void this.reconnect(id);
   }
   /** Mark the newest finished reply read when its message has been seen. */
-  noteReplyRead = (id: string, replyId: string) => {
-    this.setReplySeen(id, replyId);
+  noteReplyRead = (
+    id: string,
+    replyId: string,
+    entries?: readonly HistoryEntry[],
+  ) => {
+    this.setReplySeen(id, replyId, entries);
   };
   markSeen = (id: string) => {
     if (this.attentionKeys.get(id)?.startsWith("reply:")) return;
@@ -771,9 +787,11 @@ export class ConversationStore {
           );
           this.scheduleReadWrite(id, true);
         } else {
-          const merged = current.entries
-            ? mergePositions(base, current.desired, current.entries)
-            : current.desired;
+          const merged = mergeForward(
+            base,
+            current.desired,
+            current.entries,
+          );
           current.desired = merged;
           this.sharedReadPositions.set(
             id,
@@ -799,9 +817,7 @@ export class ConversationStore {
           : current.desired;
         this.scheduleReadWrite(id, true);
       } else {
-        const merged = current.entries
-          ? mergePositions(base, current.desired, current.entries)
-          : current.desired;
+        const merged = mergeForward(base, current.desired, current.entries);
         const bounded = current.entries
           ? boundSeen(merged, current.entries)
           : merged;
@@ -901,9 +917,11 @@ export class ConversationStore {
             );
             this.scheduleReadWrite(id, true);
           } else {
-            const merged = pending.entries
-              ? mergePositions(position, pending.desired, pending.entries)
-              : pending.desired;
+            const merged = mergeForward(
+              position,
+              pending.desired,
+              pending.entries,
+            );
             const bounded = pending.entries
               ? boundSeen(merged, pending.entries)
               : merged;
@@ -985,9 +1003,11 @@ export class ConversationStore {
         if (pending.timer !== undefined) clearTimeout(pending.timer);
         this.sharedReadPositions.set(id, incoming);
       } else {
-        const merged = pending.entries
-          ? mergePositions(incoming, pending.desired, pending.entries)
-          : pending.desired;
+        const merged = mergeForward(
+          incoming,
+          pending.desired,
+          pending.entries,
+        );
         const bounded = pending.entries
           ? boundSeen(merged, pending.entries)
           : merged;
@@ -1101,7 +1121,11 @@ export class ConversationStore {
     this.publishReadPositions();
     this.refreshReplyAttention();
   }
-  private setReplySeen(id: string, replyId: string) {
+  private setReplySeen(
+    id: string,
+    replyId: string,
+    entries?: readonly HistoryEntry[],
+  ) {
     if (
       !this.readInitialized.has(id) &&
       !this.confirmedReadPositions.has(id) &&
@@ -1118,6 +1142,7 @@ export class ConversationStore {
     const existing = this.readPending.get(id);
     if (existing) {
       existing.desired = { ...existing.desired, reply_seen: replyId };
+      if (entries) existing.entries = entries;
       existing.version++;
     } else if (this.confirmedReadPositions.has(id)) {
       this.readPending.set(id, {
@@ -1125,7 +1150,7 @@ export class ConversationStore {
         reset: false,
         baseline: false,
         deferred: false,
-        entries: undefined,
+        entries,
         version: 1,
         writing: false,
         retry: 0,
