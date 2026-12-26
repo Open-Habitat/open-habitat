@@ -151,6 +151,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 			replyLines = facts.sessions.replies
 		}
 		replyLineOptIn := r.Header.Get(replyLineHeader) == "1"
+		questionBeforeTurnOptIn := r.Header.Get(questionBeforeTurnHeader) == "1"
 		// Phase durations are measured side by side; they overlap, not add up.
 		started := time.Now()
 		observation := discover(cfg)
@@ -709,7 +710,9 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 					if !known {
 						running = live
 					}
-					markSnapshotQuestions(scan, questions, running)
+					if questionBeforeTurnOptIn {
+						markSnapshotQuestions(scan, questions, running)
+					}
 					if questionPages {
 						var queued map[string][]questionExchange
 						if controller != nil {
@@ -911,6 +914,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Add("Vary", replyLineHeader)
+		w.Header().Add("Vary", questionBeforeTurnHeader)
 		w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 		w.WriteHeader(200)
 		_, _ = w.Write(b)

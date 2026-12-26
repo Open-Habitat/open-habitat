@@ -346,3 +346,79 @@ func TestOpenQuestionsDoNotConcealInterruptedSchedule(t *testing.T) {
 		}
 	}
 }
+
+func TestSnapshotQuestionBeforeTurnNeedsOptIn(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.converse(c, id, "Eka", activityCommand(1))
+	h.quiescent(c, id)
+
+	// Append an older question, then the person's next message and the open
+	// turn it began.
+	sessions, err := nativeSessions(c.nativeCfg())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var path string
+	for _, n := range sessions {
+		if n.id == id {
+			path = n.path
+		}
+	}
+	if path == "" {
+		t.Fatal("native history not found")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	var last struct {
+		ID string `json:"id"`
+	}
+	if json.Unmarshal([]byte(lines[len(lines)-1]), &last) != nil {
+		t.Fatal("last native entry has no id")
+	}
+	now := time.Now().UTC()
+	stamp := func(d time.Duration) string { return now.Add(d).Format(time.RFC3339Nano) }
+	q := `{"type":"custom","id":"abq","parentId":` + fmt.Sprintf("%q", last.ID) + `,"customType":"` + openQuestionType + `","timestamp":"` + stamp(0) + `","data":{"schema_version":1,"action":"open","text":"Which day?"}}`
+	u := `{"type":"message","id":"abu","parentId":"abq","timestamp":"` + stamp(time.Second) + `","message":{"role":"user","content":"Jatka."}}`
+	a := `{"type":"message","id":"aba","parentId":"abu","timestamp":"` + stamp(2*time.Second) + `","message":{"role":"assistant","stopReason":"toolUse","content":[]}}`
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.WriteString(q + "\n" + u + "\n" + a + "\n"); err != nil {
+		f.Close()
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	h.setFile("prompt-hold", "1")
+	defer h.setFile("prompt-hold", "")
+	if w := h.send(c, id, "Työ kesken", activityCommand(2)); w.Code != 200 {
+		t.Fatalf("send: %d %s", w.Code, w.Body.String())
+	}
+	h.eventually("turn running", func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.sessions[id] != nil && c.sessions[id].runActive
+	})
+
+	plain := h.snapshotAgentWithHeaders(c, id, nil)
+	questions, _ := plain["open_questions"].([]any)
+	if len(questions) == 0 {
+		t.Fatalf("snapshot lacks the open question: %v", plain)
+	}
+	if _, ok := questions[0].(map[string]any)["before_turn"]; ok {
+		t.Fatalf("legacy snapshot got before_turn: %v", questions[0])
+	}
+	opted := h.snapshotAgentWithHeaders(c, id, map[string]string{questionBeforeTurnHeader: "1"})
+	questions, _ = opted["open_questions"].([]any)
+	if len(questions) == 0 || questions[0].(map[string]any)["before_turn"] != true {
+		t.Fatalf("opted snapshot lacks before_turn: %v", opted["open_questions"])
+	}
+}

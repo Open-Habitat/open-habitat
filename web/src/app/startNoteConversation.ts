@@ -80,7 +80,10 @@ export function noteStarter(options?: {
         credentials: "same-origin",
         cache: "no-store",
         signal: AbortSignal.timeout(15000),
-        headers: { "X-Open-Habitat-Reply-Line": "1" },
+        headers: {
+          "X-Open-Habitat-Reply-Line": "1",
+          "X-Open-Habitat-Question-Before-Turn": "1",
+        },
       });
       if (response.status === 401) throw new Error("identity_lost");
       if (!response.ok) throw new Error();

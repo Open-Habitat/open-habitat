@@ -1526,7 +1526,10 @@ export function App() {
                 credentials: "same-origin",
                 cache: "no-store",
                 signal: controller.signal,
-                headers: { "X-Open-Habitat-Reply-Line": "1" },
+                headers: {
+                  "X-Open-Habitat-Reply-Line": "1",
+                  "X-Open-Habitat-Question-Before-Turn": "1",
+                },
               },
             ),
           ),

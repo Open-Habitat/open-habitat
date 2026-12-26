@@ -17,6 +17,7 @@ func (a *Auth) piStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 const replyLineHeader = "X-Open-Habitat-Reply-Line"
+const questionBeforeTurnHeader = "X-Open-Habitat-Question-Before-Turn"
 
 func (a *Auth) snapshotOrPiStatus(w http.ResponseWriter, r *http.Request, path string) {
 	if r.Method != http.MethodGet || !a.exact(r, path) {
@@ -25,6 +26,7 @@ func (a *Auth) snapshotOrPiStatus(w http.ResponseWriter, r *http.Request, path s
 	}
 	if path == "/api/v1/snapshot" {
 		w.Header().Add("Vary", replyLineHeader)
+		w.Header().Add("Vary", questionBeforeTurnHeader)
 	}
 	s, ok := a.authenticated(r)
 	if !ok {

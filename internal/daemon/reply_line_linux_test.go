@@ -95,15 +95,15 @@ func TestReplyLineCacheReadsTailOnce(t *testing.T) {
 	}
 }
 
-func (h *heldHarness) snapshotAgentWithReplyLine(c *ConversationController, id string, optIn bool) map[string]any {
+func (h *heldHarness) snapshotAgentWithHeaders(c *ConversationController, id string, headers map[string]string) map[string]any {
 	h.t.Helper()
 	handler := snapshotHandlerWithController(h.cfg, func(*http.Request) bool { return true },
 		func(transport.Config) Discovery { return scan(h.root, h.cfg.UID, unix.Openat2, false) },
 		nativeSessions, h.root, unknownGitHub, c.journal, c)
 	r := httptest.NewRequest("GET", "http://unix/api/v1/snapshot", nil)
 	r.RequestURI = SnapshotPath
-	if optIn {
-		r.Header.Set(replyLineHeader, "1")
+	for k, v := range headers {
+		r.Header.Set(k, v)
 	}
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, r)
@@ -113,8 +113,8 @@ func (h *heldHarness) snapshotAgentWithReplyLine(c *ConversationController, id s
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &doc) != nil {
 		h.t.Fatalf("snapshot: %d %s", w.Code, w.Body.String())
 	}
-	if got := w.Header().Get("Vary"); !strings.Contains(got, replyLineHeader) {
-		h.t.Fatalf("Vary %q lacks %s", got, replyLineHeader)
+	if got := strings.Join(w.Header().Values("Vary"), ","); !strings.Contains(got, replyLineHeader) || !strings.Contains(got, questionBeforeTurnHeader) {
+		h.t.Fatalf("Vary %q lacks a snapshot opt-in header", got)
 	}
 	for _, a := range doc.Agents {
 		if a["agent_id"] == "pi:"+id {
@@ -123,6 +123,15 @@ func (h *heldHarness) snapshotAgentWithReplyLine(c *ConversationController, id s
 	}
 	h.t.Fatalf("snapshot lacks %s", id)
 	return nil
+}
+
+func (h *heldHarness) snapshotAgentWithReplyLine(c *ConversationController, id string, optIn bool) map[string]any {
+	h.t.Helper()
+	headers := map[string]string{}
+	if optIn {
+		headers[replyLineHeader] = "1"
+	}
+	return h.snapshotAgentWithHeaders(c, id, headers)
 }
 
 func TestSnapshotLastReplyFirstLineNeedsOptInAndSurvivesRestart(t *testing.T) {

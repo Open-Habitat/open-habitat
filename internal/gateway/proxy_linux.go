@@ -226,6 +226,9 @@ func (a *Auth) proxy(w http.ResponseWriter, r *http.Request, s session, stream b
 	if r.URL.Path == "/api/v1/snapshot" && r.Method == http.MethodGet && r.Header.Get(replyLineHeader) == "1" {
 		req.Header.Set(replyLineHeader, "1")
 	}
+	if r.URL.Path == "/api/v1/snapshot" && r.Method == http.MethodGet && r.Header.Get(questionBeforeTurnHeader) == "1" {
+		req.Header.Set(questionBeforeTurnHeader, "1")
+	}
 	if localPasskeySession(s) && (r.URL.Path == integrationGitHubPath || r.URL.Path == integrationLoginPath) {
 		req.Header.Set("X-Agent-Host-Local-Passkey", "1")
 	}

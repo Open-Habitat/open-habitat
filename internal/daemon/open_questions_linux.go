@@ -15,6 +15,10 @@ const openQuestionType = "oh-open-question"
 const maxOpenQuestions = 12
 const questionPagesFeature = "open-question-pages"
 
+// questionBeforeTurnHeader opts a browser into the snapshot projection's
+// before_turn fact; an older closed snapshot schema rejects the whole reply.
+const questionBeforeTurnHeader = "X-Open-Habitat-Question-Before-Turn"
+
 type preparedAnswer struct {
 	Question string `json:"question"`
 	Answer   string `json:"answer"`

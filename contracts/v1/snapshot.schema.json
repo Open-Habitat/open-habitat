@@ -774,7 +774,7 @@
               "opened_at": {"$ref": "common.schema.json#/$defs/timestamp"},
               "text": {"type": "string", "minLength": 1, "maxLength": 480},
               "before_turn": {
-                "description": "The question was opened before the person's own message that began the conversation's running turn. While that turn runs the question does not hold the row in Your turn; a question opened during the turn, or any question while a turn begun otherwise runs, is not marked.",
+                "description": "The question was opened before the person's own message that began the conversation's running turn. While that turn runs the question does not hold the row in Your turn; a question opened during the turn, or any question while a turn begun otherwise runs, is not marked. Sent only when the request carries X-Open-Habitat-Question-Before-Turn: 1, so a browser built against an older closed schema keeps receiving the older shape.",
                 "const": true
               },
               "options": {
