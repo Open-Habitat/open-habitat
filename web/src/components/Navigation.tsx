@@ -25,6 +25,7 @@ import { textNow, useText } from "../i18n";
 import { factSeparator, listComma } from "../i18n/facts";
 import { explainModeText } from "../text/explainMode";
 import { navigationText } from "../text/navigation";
+import { newConversationText } from "../text/newConversation";
 import { scheduledWakeText } from "../text/scheduledWake";
 import { sectionFilterText } from "../text/sectionFilter";
 import { serverBrowserText } from "../text/serverBrowser";
@@ -39,6 +40,7 @@ import {
 } from "./AdaptiveRail";
 import { type ArchiveControlsProps, archiveAction } from "./ArchiveControls";
 import { type AgentPresentation, waitSinceCaption } from "./agentPresentation";
+import { altKey } from "./altKey";
 import { ControlButton, ExternalLink, LinkRow } from "./ControlElements";
 import {
   type ConversationNamePresentation,
@@ -126,8 +128,11 @@ function Shell({
   fallbackAccount,
   bell,
   navigationBadge = 0,
+  newShellPlus,
 }: {
   className?: string;
+  /** The new shell's plus in the phone's upper corner. */
+  newShellPlus?: { onPress: () => void; unsent: boolean };
   /** A mode's bar above everything else (the explain mode). */
   modeBar?: ReactNode;
   /** The status bell on a page without a top bar: the phone's toolbar, and
@@ -145,6 +150,7 @@ function Shell({
   toast?: ReactNode;
 }) {
   const shell = useRef<HTMLDivElement>(null);
+  const newT = useText(newConversationText);
   useEffect(() => {
     const viewport = window.visualViewport;
     const element = shell.current;
@@ -372,6 +378,25 @@ function Shell({
                 >
                   <Icon name="home" />
                 </LinkRow>
+              ) : null}
+              {rail && newShellPlus ? (
+                <ControlButton
+                  data-testid="new-conversation-plus-phone"
+                  data-unsent={newShellPlus.unsent || undefined}
+                  size="row"
+                  variant="primary"
+                  presentation="icon"
+                  className="ncp-phone-plus"
+                  aria-label={newShellPlus.unsent ? newT.unsentAria : newT.plus}
+                  aria-keyshortcuts="Alt+N"
+                  title={`${newShellPlus.unsent ? newT.unsentAria : newT.plus} · ${altKey("N")}`}
+                  onPress={() => {
+                    setMobileOpen(false);
+                    newShellPlus.onPress();
+                  }}
+                >
+                  <Icon name="plus" />
+                </ControlButton>
               ) : null}
             </div>
           ) : null}
@@ -1652,6 +1677,7 @@ export function WorkspaceRail({
   crowding,
   pages,
   adaptive,
+  topAction,
   filterValue,
   resultSummary,
   onCreateWorkspace,
@@ -1668,6 +1694,8 @@ export function WorkspaceRail({
   collapsed: boolean;
   newShell?: boolean;
   newShellPlaces?: readonly NewShellPlace[];
+  /** The new shell's plus above the rail's title. */
+  topAction?: ReactNode;
   serverLabel: string;
   connectionLabel: string;
   connectionTone?: Tone;
@@ -1719,6 +1747,7 @@ export function WorkspaceRail({
   bell?: ReactNode;
 }) {
   const t = useText(navigationText);
+  const newT = useText(newConversationText);
   const content = useRef<HTMLDivElement>(null);
   const region = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -1796,6 +1825,7 @@ export function WorkspaceRail({
       ) : null}
       <TooltipSide.Provider value="end">
         <header className="ah-rail-head">
+          {topAction}
           <div className="ah-rail-title">
             {/* The server name is the way home, like Etusivu below it. */}
             <strong>
@@ -1918,8 +1948,8 @@ export function WorkspaceRail({
                   current={only.adding}
                   className="ah-rail-only-add"
                 >
-                  <Icon name="plus" aria-hidden="true" />
-                  <span>{t.addWorkspaces}</span>
+                  {newShell ? null : <Icon name="plus" aria-hidden="true" />}
+                  <span>{newShell ? newT.addWorkspace : t.addWorkspaces}</span>
                 </LinkRow>
               ) : null}
               {archived}
@@ -1959,11 +1989,16 @@ export function WorkspaceRail({
                     data-testid="workspace-create"
                     size="row"
                     variant="quiet"
+                    className={newShell ? "ah-rail-add-word" : undefined}
                     aria-label={t.newWorkspace}
                     title={t.newWorkspace}
                     onPress={onCreateWorkspace}
                   >
-                    <Icon name="folderPlus" />
+                    {newShell ? (
+                      <span>{newT.addWorkspace}</span>
+                    ) : (
+                      <Icon name="folderPlus" />
+                    )}
                   </ControlButton>
                 ) : null}
               </div>

@@ -28,6 +28,7 @@ import {
 import { accountLabel } from "../components/Account";
 import { ArchiveNotice } from "../components/ArchiveNotice";
 import { ArchiveProcessDialog } from "../components/ArchiveProcessDialog";
+import { altKey } from "../components/altKey";
 import { LinkRow } from "../components/ControlElements";
 import {
   LinkMissingWorkspace,
@@ -209,6 +210,7 @@ import {
   WriteRefused,
 } from "./mutations";
 import { NewConversationModelDialog } from "./NewConversationModelDialog";
+import { NewConversationTools } from "./NewConversationTools";
 import { NewWorkspacePage } from "./NewWorkspacePage";
 import { nameRefusal } from "./namingRefusal";
 import { OfflineWork } from "./OfflineWork";
@@ -282,6 +284,7 @@ import {
 import { TrashNotice } from "./TrashNotice";
 import { onTransportFailure } from "./transportFailure";
 import { draftModelKey, writeDraftModelChoice } from "./useDraftModelChoice";
+import { useWorkspaceQuickChoices } from "./useWorkspaceQuickChoices";
 import { ViewHost } from "./ViewHost";
 import { resetViewLinks } from "./viewLinks";
 import type { DeletionOutcome } from "./WorkspaceDeletion";
@@ -292,6 +295,11 @@ import { WorkspaceArchiveLink, WorkspacesPage } from "./WorkspacesPage";
 import { WorktreeRuleNotice } from "./WorktreeRule";
 import { pendingWakeModels, wakesArchiveDetail } from "./wakesArchive";
 import { workspaceIcons } from "./workspaceIcons";
+import {
+  allPlaceWorkspaces,
+  quickIds,
+  resolvePlace,
+} from "./workspaceQuickChoicesState";
 import { worktreeRuleFeature } from "./workspaceWorktrees";
 import {
   readWorkspaceResult,
@@ -592,6 +600,8 @@ export function App() {
         problem?: string;
         refused?: boolean;
         route?: "new" | "new-worktree";
+        /** The new shell's empty field: nothing is created until the first message. */
+        deferred?: boolean;
         session?: Session;
         rechecked?: boolean;
         /** Refused at the limit on conversations working at once, and how
@@ -614,6 +624,14 @@ export function App() {
   const currentRoute = useRef(route);
   currentRoute.current = route;
   const [newChoiceWorkspace, setNewChoiceWorkspace] = useState<string>();
+  const [newPlaceFrom, setNewPlaceFrom] = useState<{
+    to: string;
+    from: string;
+  }>();
+  const [newPlaceWhy, setNewPlaceWhy] = useState<"here" | "home" | "usual">(
+    "usual",
+  );
+  const [resumedWs, setResumedWs] = useState<string>();
   const [defaultRefresh, setDefaultRefresh] = useState(0);
   const [createPending, setCreatePending] = useState<Set<string>>(new Set());
   const [defaultStart, setDefaultStart] = useState<{
@@ -1870,6 +1888,29 @@ export function App() {
   const confirmedPreferences = useConfirmedPreferences(identity, csrf);
   const newShell =
     !syntheticDemo && !!confirmedPreferences.experimental["new-shell"];
+  const newShellEnabled = newShell;
+  const visibleKey = visible
+    .map((w) => `${w.workspace_id}:${w.display_name ?? w.name}`)
+    .join(",");
+  const quickChoices = useWorkspaceQuickChoices(
+    identity,
+    csrf,
+    newShellEnabled,
+    visibleKey,
+  );
+  const placeWorkspaces = useMemo(
+    () => allPlaceWorkspaces(listedWorkspaces),
+    [listedWorkspaces],
+  );
+  const hasUnsentDraft =
+    newShellEnabled && identity
+      ? visible.some(
+          (w) =>
+            !!sessionStorage
+              .getItem(creationKeys(identity, w.workspace_id).draft)
+              ?.trim(),
+        )
+      : false;
   keepWorkflow.current =
     confirmedPreferences.github_workflow ||
     !!nativeGitHub?.scopes?.includes("workflow");
@@ -2548,11 +2589,6 @@ export function App() {
     );
   const interactiveCreateReason = (workspaceId: string) =>
     canChooseACP(workspaceId) ? "" : createReason(workspaceId);
-  const startInteractive = (workspaceId: string) => {
-    if (aiGap) return void navigate("/workspaces");
-    if (canChooseACP(workspaceId)) setNewChoiceWorkspace(workspaceId);
-    else startFromHome(workspaceId);
-  };
   const createBlock = (workspaceId: string) => {
     if (
       !csrf ||
@@ -2574,6 +2610,142 @@ export function App() {
     const block = createBlock(workspaceId);
     return block ? t.app[block] : "";
   };
+  const focusNewField = () => {
+    requestAnimationFrame(() =>
+      document
+        .querySelector<HTMLTextAreaElement>(".ah-composer textarea")
+        ?.focus({ preventScroll: true }),
+    );
+  };
+  /** Opens the new shell's empty message field. No conversation or agent is
+   * created before the person writes and sends. */
+  const openNewConversation = (
+    workspaceId?: string,
+    options?: { from?: string; text?: string; replace?: boolean },
+  ) => {
+    if (aiGap) return void navigate("/workspaces");
+    if (!identity) return;
+    const currentWs =
+      selectedId && visible.some((w) => w.workspace_id === selectedId)
+        ? selectedId
+        : undefined;
+    const deferredNow =
+      newShellEnabled &&
+      currentWs &&
+      ["new", "new-worktree"].includes(conversationRoute ?? "") &&
+      !!creationViews[currentWs]?.deferred &&
+      !createPending.has(currentWs) &&
+      !options?.text;
+    if (deferredNow && !workspaceId && !options?.from) {
+      focusNewField();
+      return;
+    }
+    const placeVisible = placeWorkspaces.filter((w) => !w.hidden && !w.gone);
+    let target = workspaceId;
+    let why: "here" | "home" | "usual" = "usual";
+    let foundDraft = false;
+    if (target) {
+      if (!placeVisible.some((w) => w.id === target)) return;
+      why =
+        currentWs === target
+          ? "here"
+          : (resolvePlace({
+              choices: quickChoices.choices,
+              visible: placeVisible,
+              contextWs: currentWs,
+            })?.why ?? "usual");
+    } else {
+      const ordered = [
+        ...quickIds(quickChoices.choices, placeVisible),
+        ...placeVisible.map((w) => w.id),
+      ];
+      const withDraft = ordered.find(
+        (id) =>
+          !!sessionStorage.getItem(creationKeys(identity, id).draft)?.trim(),
+      );
+      if (withDraft) {
+        target = withDraft;
+        foundDraft = true;
+        why =
+          resolvePlace({
+            choices: quickChoices.choices,
+            visible: placeVisible,
+            savedWs: withDraft,
+          })?.why ?? "usual";
+      } else if (currentWs) {
+        target = currentWs;
+        why = "here";
+      } else {
+        const place = resolvePlace({
+          choices: quickChoices.choices,
+          visible: placeVisible,
+        });
+        target = place?.ws;
+        why = place?.why ?? "usual";
+      }
+      if (!target) {
+        navigate("/workspaces");
+        return;
+      }
+    }
+    const key = creationKeys(identity, target).draft;
+    if (options?.text !== undefined) {
+      sessionStorage.setItem(key, options.text);
+      if (options.from && options.from !== target)
+        sessionStorage.removeItem(creationKeys(identity, options.from).draft);
+      setResumedWs(undefined);
+    } else {
+      foundDraft = foundDraft || !!sessionStorage.getItem(key)?.trim();
+      setResumedWs(foundDraft ? target : undefined);
+    }
+    setNewPlaceWhy(why);
+    setNewPlaceFrom(
+      options?.from && options.from !== target
+        ? newPlaceFrom?.to === options.from && newPlaceFrom?.from === target
+          ? undefined
+          : { to: target, from: options.from }
+        : undefined,
+    );
+    setCreationViews((old) => {
+      if (createPending.has(target) || old[target]?.session) return old;
+      return {
+        ...old,
+        [target]: { route: "new", deferred: true },
+      };
+    });
+    navigate(`/workspaces/${target}?conversation=new`, {
+      replace: options?.replace ?? false,
+    });
+  };
+  const startInteractive = (workspaceId: string) => {
+    if (aiGap) return void navigate("/workspaces");
+    if (canChooseACP(workspaceId)) setNewChoiceWorkspace(workspaceId);
+    else if (newShellEnabled) openNewConversation(workspaceId);
+    else startFromHome(workspaceId);
+  };
+  const newShellOpenRef = useRef<() => void>(() => {});
+  newShellOpenRef.current = () => openNewConversation();
+  useEffect(() => {
+    if (!newShellEnabled) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.code !== "KeyN" ||
+        !event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey
+      )
+        return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest(".ah-terminal-surface, .sb-viewer")) return;
+      event.preventDefault();
+      newShellOpenRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [newShellEnabled]);
   // A worktree agent (ADR 0025) starts like any conversation, except that
   // its first message names the branch and the daemon makes the worktree.
   const startFromHome = (
@@ -2708,6 +2880,9 @@ export function App() {
               problem: message,
               refused: refusal,
               route: newWorktree === undefined ? "new" : "new-worktree",
+              deferred: newShellEnabled
+                ? old[workspaceId]?.deferred
+                : undefined,
               capacity,
               tries: capacity ? (old[workspaceId]?.tries ?? 0) : undefined,
             },
@@ -2874,7 +3049,8 @@ export function App() {
   // A schedule's run, maker or "change in a conversation" opens here.
   const openScheduleConversation = (id: string, workspaceId: string) => {
     if (id === "new") {
-      void navigate(`/workspaces/${workspaceId}?conversation=new`);
+      if (newShellEnabled) openNewConversation(workspaceId);
+      else void navigate(`/workspaces/${workspaceId}?conversation=new`);
       return;
     }
     void navigate(ownerConversation(id)?.href ?? `/agents/${id}`);
@@ -3006,6 +3182,8 @@ export function App() {
     for (const key of Object.values(creationKeys(identity ?? "", ws)))
       sessionStorage.removeItem(key);
     if (identity) forgetPendingCreation(identity, ws);
+    setNewPlaceFrom(undefined);
+    setResumedWs((old) => (old === ws ? undefined : old));
     if (identity && creationViews[ws].route === "new-worktree")
       writeDraftModelChoice(draftModelKey(identity, ws, "new-worktree"));
     setGuide(creationGuideOwner(identity ?? "", ws), undefined);
@@ -3261,7 +3439,9 @@ export function App() {
         identity={identity}
         startReason={createReason(ws.workspace_id)}
         onNewInteractive={
-          canChooseACP(ws.workspace_id) ? startInteractive : undefined
+          canChooseACP(ws.workspace_id) || newShellEnabled
+            ? startInteractive
+            : undefined
         }
         antigravity={antigravityShown && phase === "authenticated"}
         startCatalogUnavailable={
@@ -3297,7 +3477,13 @@ export function App() {
           ws.facts.some(
             (f) => f.source === "filesystem" && f.state === "confirmed",
           )
-            ? (id, goal) => startFromHome(id, undefined, undefined, goal)
+            ? (id, goal) => {
+                if (newShellEnabled && !goal) {
+                  openNewConversation(id);
+                  return true;
+                }
+                return startFromHome(id, undefined, undefined, goal);
+              }
             : undefined
         }
         onNewWorktree={newWorktree(ws)}
@@ -4154,6 +4340,14 @@ export function App() {
               }
               if (creationRoute && !id) {
                 const worktree = route === "new-worktree";
+                // The new shell's plus waits for the first message too: the
+                // field only becomes a conversation when the person writes.
+                const deferredNew =
+                  route === "new" &&
+                  newShellEnabled &&
+                  !!creationViews[ws]?.deferred &&
+                  !creationViews[ws]?.session &&
+                  !createPending.has(ws);
                 // A worktree agent waits for its first message before
                 // anything is created (ADR 0025).
                 const firstMessage =
@@ -4162,6 +4356,14 @@ export function App() {
                   !createPending.has(ws) &&
                   !uncertainCreation;
                 creation = {
+                  blocked: deferredNew
+                    ? createReason(ws) || undefined
+                    : undefined,
+                  onFirstMessage: deferredNew
+                    ? (_text, choice) => {
+                        startFromHome(ws, choice);
+                      }
+                    : undefined,
                   onDictating: (active) => {
                     if (active) return setCreationDictating(ws);
                     // What was said or typed while the created
@@ -4245,6 +4447,55 @@ export function App() {
                   <BrowserConversation
                     viewKey={viewKey}
                     creation={creation}
+                    newShellPlace={
+                      newShellEnabled &&
+                      selected &&
+                      route === "new" &&
+                      !id &&
+                      creationViews[selected.workspace_id]?.deferred &&
+                      !createPending.has(selected.workspace_id) &&
+                      !creationViews[selected.workspace_id]?.session &&
+                      !creationViews[selected.workspace_id]?.problem
+                        ? (draft) => (
+                            <NewConversationTools
+                              identity={identity ?? ""}
+                              draft={draft}
+                              workspaceId={selected.workspace_id}
+                              why={newPlaceWhy}
+                              fromId={
+                                newPlaceFrom?.to === selected.workspace_id
+                                  ? newPlaceFrom.from
+                                  : undefined
+                              }
+                              fromName={
+                                newPlaceFrom?.to === selected.workspace_id
+                                  ? (placeWorkspaces.find(
+                                      (w) => w.id === newPlaceFrom.from,
+                                    )?.name ?? newPlaceFrom.from)
+                                  : undefined
+                              }
+                              workspaces={placeWorkspaces}
+                              icons={icons}
+                              choices={quickChoices.choices}
+                              loading={quickChoices.loading}
+                              saving={quickChoices.saving}
+                              error={quickChoices.error}
+                              resumed={resumedWs === selected.workspace_id}
+                              keyHint={altKey("N")}
+                              onChoose={(target, text) =>
+                                openNewConversation(target, {
+                                  from: selected.workspace_id,
+                                  text,
+                                  replace: true,
+                                })
+                              }
+                              onStartBlank={() => setResumedWs(undefined)}
+                              saveList={quickChoices.saveList}
+                              answerOffer={quickChoices.answerOffer}
+                            />
+                          )
+                        : undefined
+                    }
                     onOpenLinkSetting={() =>
                       openSettings(
                         settingsHref("vaaralliset", "conversation-links"),
@@ -4670,6 +4921,18 @@ export function App() {
                 }
                 bell={conversationBell ? undefined : <StatusBell />}
                 navigationBadge={now.yours.length}
+                newShellPlus={
+                  newShellEnabled &&
+                  !syntheticDemo &&
+                  phase === "authenticated" &&
+                  csrf &&
+                  snapshot?.write_state !== "read_only"
+                    ? {
+                        onPress: () => openNewConversation(),
+                        unsent: hasUnsentDraft,
+                      }
+                    : undefined
+                }
                 className={landing.entering ? "ah-landing-enter" : undefined}
                 mobileTitle={
                   (newShell && visibleRoute.pathname === "/workspaces"
@@ -4778,6 +5041,15 @@ export function App() {
                         {(places) => (
                           <WorkspaceRailView
                             newShell={newShell}
+                            onNewConversationQuick={
+                              !syntheticDemo &&
+                              phase === "authenticated" &&
+                              csrf &&
+                              snapshot?.write_state !== "read_only"
+                                ? () => openNewConversation()
+                                : undefined
+                            }
+                            unsentDraft={hasUnsentDraft}
                             settingsOpen={isSettingsRoute(location.pathname)}
                             onPlaceNavigate={navigatePlace}
                             phoneLayout={mobileLayout}

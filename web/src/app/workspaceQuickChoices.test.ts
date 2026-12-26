@@ -1,0 +1,138 @@
+import { describe, expect, it } from "vitest";
+import type { WorkspaceQuickChoices } from "./workspaceQuickChoices";
+import {
+  addQuickItem,
+  completedWorkspaceToken,
+  editList,
+  fold,
+  makeDefaultQuickItem,
+  matchingWorkspaces,
+  moveQuickItem,
+  placeRows,
+  quickIds,
+  removeQuickItem,
+  resolvePlace,
+  visiblePlaceWorkspaces,
+  withoutWorkspaceToken,
+  workspaceTokenAt,
+} from "./workspaceQuickChoicesState";
+
+const choices = (
+  patch: Partial<WorkspaceQuickChoices> = {},
+): WorkspaceQuickChoices => ({
+  schema_version: 1,
+  list: null,
+  answered: [],
+  quick: ["ws_talous", "ws_koti"],
+  default: "ws_talous",
+  offer: null,
+  usage: {
+    ws_talous: { days_used: 9, last_used_days: 0 },
+    ws_koti: { days_used: 4 },
+  },
+  ...patch,
+});
+
+const workspaces = [
+  {
+    workspace_id: "ws_talous",
+    name: "talous",
+    display_name: "Talous",
+    visibility: "visible",
+  },
+  { workspace_id: "ws_koti", name: "kotisivu", visibility: "visible" },
+  { workspace_id: "ws_mokki", name: "kesamokki", visibility: "visible" },
+  { workspace_id: "ws_piilo", name: "piilo", visibility: "hidden" },
+];
+
+describe("quick choices", () => {
+  it("suggests the open workspace, else the default with its reason", () => {
+    const visible = visiblePlaceWorkspaces(workspaces);
+    expect(
+      resolvePlace({ choices: choices(), visible, contextWs: "ws_koti" }),
+    ).toEqual({ ws: "ws_koti", why: "here" });
+    expect(resolvePlace({ choices: choices(), visible })).toEqual({
+      ws: "ws_talous",
+      why: "usual",
+    });
+    expect(
+      resolvePlace({
+        choices: choices({ list: ["ws_talous", "ws_koti"] }),
+        visible,
+      }),
+    ).toEqual({ ws: "ws_talous", why: "home" });
+    expect(
+      resolvePlace({
+        choices: choices({ quick: ["ws_piilo"], default: "ws_piilo" }),
+        visible,
+      }),
+    ).toEqual({ ws: "ws_talous", why: "usual" });
+  });
+
+  it("keeps hidden workspaces out of the buttons and the rows", () => {
+    const visible = visiblePlaceWorkspaces(workspaces);
+    expect(
+      quickIds(choices({ quick: ["ws_piilo", "ws_koti"] }), visible),
+    ).toEqual(["ws_koti"]);
+    const rows = placeRows({ choices: choices(), visible });
+    expect(rows.quick.map((w) => w.id)).toEqual(["ws_talous", "ws_koti"]);
+    expect(rows.usual.map((w) => w.id)).toEqual([]);
+    expect(rows.other.map((w) => w.id)).toEqual(["ws_mokki"]);
+  });
+
+  it("orders, adds, removes and defaults a list within one to five", () => {
+    expect(moveQuickItem(["a", "b", "c"], 2, 0)).toEqual(["c", "a", "b"]);
+    expect(makeDefaultQuickItem(["a", "b", "c"], "c")).toEqual(["c", "b", "a"]);
+    expect(addQuickItem(["a", "b"], "c")).toEqual(["a", "b", "c"]);
+    expect(addQuickItem(["a", "b", "c", "d", "e"], "f")).toEqual([
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+    ]);
+    expect(removeQuickItem(["a"], "a")).toEqual(["a"]);
+    expect(removeQuickItem(["a", "b"], "a")).toEqual(["b"]);
+    expect(
+      editList(
+        choices({ list: ["ws_koti"] }),
+        visiblePlaceWorkspaces(workspaces),
+      ),
+    ).toEqual(["ws_koti"]);
+  });
+
+  it("folds accents and finds a workspace by a name prefix", () => {
+    expect(fold("Kesämökki")).toBe("kesamokki");
+    const visible = visiblePlaceWorkspaces(workspaces);
+    expect(
+      matchingWorkspaces(visible, choices(), "kesä").map((w) => w.id),
+    ).toEqual(["ws_mokki"]);
+  });
+
+  it("reads # only at the very start with the caret right after it", () => {
+    expect(workspaceTokenAt("#ta", 3)).toEqual({
+      start: 0,
+      end: 3,
+      term: "ta",
+    });
+    expect(workspaceTokenAt("  #", 3)).toEqual({ start: 2, end: 3, term: "" });
+    expect(workspaceTokenAt("Vaihda #tal", 11)).toBeUndefined();
+    expect(workspaceTokenAt("# Otsikko", 9)).toBeUndefined();
+    expect(workspaceTokenAt("#12", 3)).toBeUndefined();
+    expect(workspaceTokenAt("#tal jotain", 7)).toBeUndefined();
+    const token = workspaceTokenAt("#ta paljon", 3);
+    expect(token).toBeDefined();
+    expect(withoutWorkspaceToken("#ta paljon", token as never)).toEqual({
+      text: "paljon",
+      caret: 0,
+    });
+    expect(
+      completedWorkspaceToken("#Talous ", 8, [
+        { id: "ws_talous", name: "talous" },
+      ]),
+    ).toEqual({
+      token: { start: 0, end: 8, term: "Talous" },
+      id: "ws_talous",
+    });
+  });
+});

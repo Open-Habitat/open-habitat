@@ -521,6 +521,7 @@ function BrowserConversationContent({
   viewKey,
   onOpenLinkSetting,
   onRestoreWorkspace,
+  newShellPlace,
 }: {
   /** Opens Settings on the conversation links row, over this view. */
   onOpenLinkSetting?: () => void;
@@ -528,6 +529,8 @@ function BrowserConversationContent({
   onRestoreWorkspace?: () => void;
   /** A conversation this tab is creating, shown until it has an ID. */
   creation?: Creation;
+  /** The new shell's workspace place and # list, beside a new conversation's field. */
+  newShellPlace?: (draft: ConversationDraft) => ReactNode;
   /** Names the view instead of the conversation ID; see BrowserConversation. */
   viewKey?: string;
   /** The walk to the next conversation waiting for the person (experimental). */
@@ -3928,7 +3931,8 @@ function BrowserConversationContent({
         speech,
         onDictating: creation.onDictating,
         modelPicker:
-          creation.worktree?.onFirstMessage && csrf ? (
+          (creation.onFirstMessage || creation.worktree?.onFirstMessage) &&
+          csrf ? (
             modelPicker
           ) : (
             <span
@@ -3955,7 +3959,11 @@ function BrowserConversationContent({
           const first = !held.waiting.length;
           sendHeld(text);
           creationView.setNotice("");
-          if (first) creation.worktree?.onFirstMessage?.(text, modelChoice);
+          if (first)
+            (creation.onFirstMessage ?? creation.worktree?.onFirstMessage)?.(
+              text,
+              modelChoice,
+            );
         },
         onSteer: () => {},
         onFollowUp: () => {},
@@ -5608,94 +5616,98 @@ function BrowserConversationContent({
                       ) : undefined)
                     }
                     beforeField={
-                      view === "opened" && controlled ? (
-                        <>
-                          {linkNotices}
-                          {sharedHeld?.length ? (
-                            <div className="ah-mp-queue">
-                              {sharedHeld.map((message) => (
-                                <QueuedParticipantMessage
-                                  key={message.message_id}
-                                  message={message}
-                                />
-                              ))}
-                            </div>
-                          ) : null}
-                          {id && csrf ? (
-                            <HandoffCard
-                              key={id}
-                              id={id}
-                              csrf={csrf}
-                              offer={handoff.offer}
-                              recheck={handoff.recheck}
-                              disabled={
-                                !!busy || statusStale || serverUnavailable
-                              }
-                              onStarted={(successor) => {
-                                if (viewId.current !== id) return;
-                                const { text } = splitAttachments(draftNow());
-                                const key = `nah:${identity}:draft:${successor}`;
-                                // Leave the original draft and uploads in place.
-                                // Copy only text, and never send it in the opening.
-                                try {
-                                  if (
-                                    text &&
-                                    !attachmentsIn(text).length &&
-                                    !sessionStorage.getItem(key)
-                                  ) {
-                                    sessionStorage.setItem(key, text);
-                                  }
-                                } catch {
-                                  // A storage error does not undo a successful start.
-                                }
-                                inheritPanel?.(successor);
-                                onHandoffStarted?.();
-                                navigate(
-                                  `/workspaces/${workspace.workspace_id}?conversation=${successor}`,
-                                );
-                              }}
-                            />
-                          ) : null}
-                          <BackgroundStrip
-                            // An existing chat may already have workers. A
-                            // new chat would insert and remove an empty row
-                            // between creation and its first inventory read.
-                            reserveWorkerRow={!createdInView.current}
-                            agentIdle={
-                              presentation.activity === "waiting_background" ||
-                              presentation.activity === "waiting"
-                            }
-                            piNotRunning={bridgeExpected}
-                            ask={workerAsk}
-                            assets={
-                              archive?.wakes?.length ? (
-                                <>
-                                  {assets}
-                                  <WakeDock
-                                    key={id}
-                                    agent={archive}
-                                    csrf={csrf}
+                      <>
+                        {newShellPlace?.(draftSource)}
+                        {view === "opened" && controlled ? (
+                          <>
+                            {linkNotices}
+                            {sharedHeld?.length ? (
+                              <div className="ah-mp-queue">
+                                {sharedHeld.map((message) => (
+                                  <QueuedParticipantMessage
+                                    key={message.message_id}
+                                    message={message}
                                   />
-                                </>
-                              ) : (
-                                assets
-                              )
-                            }
-                          />
-                          {id ? (
-                            <DraftWaitingDock
-                              source={draftSource}
-                              next={nextWaiting}
-                              agentId={id}
-                              open={waitingWindow.open}
-                              reserve={waitingWindow.reserved}
+                                ))}
+                              </div>
+                            ) : null}
+                            {id && csrf ? (
+                              <HandoffCard
+                                key={id}
+                                id={id}
+                                csrf={csrf}
+                                offer={handoff.offer}
+                                recheck={handoff.recheck}
+                                disabled={
+                                  !!busy || statusStale || serverUnavailable
+                                }
+                                onStarted={(successor) => {
+                                  if (viewId.current !== id) return;
+                                  const { text } = splitAttachments(draftNow());
+                                  const key = `nah:${identity}:draft:${successor}`;
+                                  // Leave the original draft and uploads in place.
+                                  // Copy only text, and never send it in the opening.
+                                  try {
+                                    if (
+                                      text &&
+                                      !attachmentsIn(text).length &&
+                                      !sessionStorage.getItem(key)
+                                    ) {
+                                      sessionStorage.setItem(key, text);
+                                    }
+                                  } catch {
+                                    // A storage error does not undo a successful start.
+                                  }
+                                  inheritPanel?.(successor);
+                                  onHandoffStarted?.();
+                                  navigate(
+                                    `/workspaces/${workspace.workspace_id}?conversation=${successor}`,
+                                  );
+                                }}
+                              />
+                            ) : null}
+                            <BackgroundStrip
+                              // An existing chat may already have workers. A
+                              // new chat would insert and remove an empty row
+                              // between creation and its first inventory read.
+                              reserveWorkerRow={!createdInView.current}
+                              agentIdle={
+                                presentation.activity ===
+                                  "waiting_background" ||
+                                presentation.activity === "waiting"
+                              }
+                              piNotRunning={bridgeExpected}
+                              ask={workerAsk}
+                              assets={
+                                archive?.wakes?.length ? (
+                                  <>
+                                    {assets}
+                                    <WakeDock
+                                      key={id}
+                                      agent={archive}
+                                      csrf={csrf}
+                                    />
+                                  </>
+                                ) : (
+                                  assets
+                                )
+                              }
                             />
-                          ) : null}
-                          {permission.open ? null : questionsNotice}
-                        </>
-                      ) : (
-                        linkNotices
-                      )
+                            {id ? (
+                              <DraftWaitingDock
+                                source={draftSource}
+                                next={nextWaiting}
+                                agentId={id}
+                                open={waitingWindow.open}
+                                reserve={waitingWindow.reserved}
+                              />
+                            ) : null}
+                            {permission.open ? null : questionsNotice}
+                          </>
+                        ) : (
+                          linkNotices
+                        )}
+                      </>
                     }
                   />
                 </div>

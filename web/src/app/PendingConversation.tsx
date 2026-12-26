@@ -42,6 +42,11 @@ export type Creation = {
   onCreateAgain?: () => void;
   /** A refused creation has no native history to archive; close its local view. */
   onClose?: () => void;
+  /** Why the field cannot send into a new conversation now. */
+  blocked?: string;
+  /** A new conversation starts on the first message (the plus and the
+   * worktree): nothing exists before the person writes. */
+  onFirstMessage?: (text: string, choice?: Choice) => void;
   /** A new worktree agent (ADR 0025): nothing exists until the first
    * message, which creates the branch and worktree from `base`. */
   worktree?: {
@@ -151,7 +156,7 @@ export function creationBlock(creation: Creation) {
     ? creation.refused
       ? txt.notCreatedReason
       : txt.creationUnconfirmed
-    : creation.worktree?.blocked;
+    : (creation.blocked ?? creation.worktree?.blocked);
 }
 
 export function CreationEmpty({

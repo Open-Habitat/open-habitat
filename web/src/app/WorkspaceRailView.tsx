@@ -11,8 +11,9 @@ import {
   WorkspaceRail,
 } from "../components";
 import type { RailPlace } from "../components/AdaptiveRail";
+import { altKey } from "../components/altKey";
 import { RailClones } from "../components/ClonePage";
-import { LinkRow } from "../components/ControlElements";
+import { ControlButton, LinkRow } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
 import { type NewShellPlace, placeIcon } from "../components/NewShellPlaces";
 import {
@@ -28,6 +29,7 @@ import type { WorkspaceIconModel } from "../components/WorkspaceIcon";
 import { liveText, useText } from "../i18n";
 import { agentResourcesText } from "../text/agentResources";
 import { navigationText } from "../text/navigation";
+import { newConversationText } from "../text/newConversation";
 import { newShellText } from "../text/newShell";
 import { statusText } from "../text/status";
 import { switcherText } from "../text/switcher";
@@ -185,8 +187,13 @@ export function WorkspaceRailView({
   onPlaceNavigate,
   settingsOpen,
   newShell,
+  onNewConversationQuick,
+  unsentDraft = false,
 }: {
+  /** The shell's one switch: places, the plus and the empty new conversation. */
   newShell?: boolean;
+  onNewConversationQuick?: () => void;
+  unsentDraft?: boolean;
   settingsOpen?: boolean;
   onPlaceNavigate?: (href: string) => void;
   phoneLayout: boolean;
@@ -250,6 +257,7 @@ export function WorkspaceRailView({
   const navText = useText(navigationText);
   const shellText = liveText(newShellText);
   const navigate = useNavigate();
+  const newT = useText(newConversationText);
   const adaptive = !phoneLayout && !collapsed;
   const cloneView = useCloneView(clones);
   const queued = cloneView.queue.filter((q) => q.state !== "present");
@@ -358,10 +366,40 @@ export function WorkspaceRailView({
         },
       ]
     : [];
+  const plus =
+    newShell && onNewConversationQuick ? (
+      <div className="ncp-rail-plus-row">
+        <ControlButton
+          data-testid="new-conversation-plus"
+          data-unsent={unsentDraft || undefined}
+          size="row"
+          variant="primary"
+          className="ncp-rail-plus"
+          aria-label={unsentDraft ? newT.unsentAria : newT.plus}
+          aria-keyshortcuts="Alt+N"
+          title={`${unsentDraft ? newT.unsentAria : newT.plus} · ${altKey("N")}`}
+          onPress={onNewConversationQuick}
+        >
+          <Icon name="plus" />
+          {collapsed && !phoneLayout ? null : (
+            <>
+              <span className="ncp-rail-plus-label">{newT.plus}</span>
+              {unsentDraft ? (
+                <small className="ncp-rail-unsent">{newT.unsent}</small>
+              ) : null}
+              {!phoneLayout ? (
+                <kbd className="ncp-rail-kbd">{altKey("N")}</kbd>
+              ) : null}
+            </>
+          )}
+        </ControlButton>
+      </div>
+    ) : undefined;
   return (
     <WorkspaceRail
       newShell={newShell}
       newShellPlaces={newShellPlaces}
+      topAction={plus}
       motion={{
         enabled: true,
         rows: now,
