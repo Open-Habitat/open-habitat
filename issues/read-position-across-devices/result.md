@@ -1,6 +1,6 @@
 # Kierros 1: luettu toisella koneella (26.12.2026)
 
-Odottaa valintaa. Akseli: **mitä auki jäänyt ikkuna tekee, kun luit pidemmälle
+Valittu 26.12.2026: suunta 2, *Paikallaan*, ilman taittumista. Akseli: **mitä auki jäänyt ikkuna tekee, kun luit pidemmälle
 muualla**.
 
 - **1 · Siirtyy**: ikkuna on valmiiksi uusien alussa. Takaisin pääsee yhdellä painikkeella. *Suositus.*
