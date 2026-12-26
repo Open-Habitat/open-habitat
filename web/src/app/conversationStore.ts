@@ -362,6 +362,9 @@ export class ConversationStore {
   private readVisibility?: () => void;
   private replyHorizon?: number;
   private legacyReplies?: LegacyReplies;
+  // A reply seen before its conversation's read position exists is applied
+  // to the baseline (or to a record that arrives meanwhile).
+  private earlyReplySeen = new Map<string, string>();
   setVisible = (id?: string) => {
     this.visibleId = id;
     if (id) this.readOwed(id);
@@ -450,6 +453,8 @@ export class ConversationStore {
     { id: string; instance?: string; sequence?: number; at?: string }
   >();
   private replySeenByPosition(id: string, replyId: string): boolean {
+    const early = this.earlyReplySeen.get(id);
+    if (early) return early === replyId;
     const position = this.sharedReadPositions.get(id);
     if (position) return position.reply_seen === replyId;
     if (this.confirmedReadPositions.has(id) || this.readPending.has(id))
@@ -576,8 +581,12 @@ export class ConversationStore {
       }
     }
     const seen = legacy ? [...legacy.seen] : [];
-    let reply_seen: string | undefined;
-    if (knownReply) reply_seen = knownReply;
+    const earlyReply = this.earlyReplySeen.get(id);
+    if (earlyReply) this.earlyReplySeen.delete(id);
+    let reply_seen: string | undefined = earlyReply;
+    if (reply_seen) {
+      /* The reply was seen in this window before the baseline existed. */
+    } else if (knownReply) reply_seen = knownReply;
     else {
       const metadataReply = this.metadata.agents.get(id)?.last_reply;
       const entryReply = [...entries].reverse().find(messageEntry);
@@ -955,6 +964,9 @@ export class ConversationStore {
       this.readPositionsLoaded = true;
       this.readLoadAbort = undefined;
       this.publishReadPositions();
+      for (const [id, replyId] of [...this.earlyReplySeen]) {
+        if (this.sharedReadPositions.has(id)) this.setReplySeen(id, replyId);
+      }
       this.refreshReplyAttention();
       this.flushReadWrites();
     } catch {
@@ -1065,6 +1077,8 @@ export class ConversationStore {
       this.sharedReadPositions.set(id, incoming);
     }
     this.publishReadPositions();
+    const early = this.earlyReplySeen.get(id);
+    if (early) this.setReplySeen(id, early);
     this.refreshReplyAttention();
   }
   reportRowsRead(
@@ -1167,8 +1181,13 @@ export class ConversationStore {
       !this.readInitialized.has(id) &&
       !this.confirmedReadPositions.has(id) &&
       !this.readPending.has(id)
-    )
+    ) {
+      if (this.earlyReplySeen.get(id) === replyId) return;
+      this.earlyReplySeen.set(id, replyId);
+      this.refreshReplyAttention();
       return;
+    }
+    this.earlyReplySeen.delete(id);
     const current = this.sharedReadPositions.get(id) ?? emptyReadPosition;
     if (current.reply_seen === replyId) return;
     const fields = { ...fieldsOf(current), reply_seen: replyId };
@@ -2587,6 +2606,7 @@ export class ConversationStore {
     this.readPending.clear();
     this.sharedReadPositions.clear();
     this.confirmedReadPositions.clear();
+    this.earlyReplySeen.clear();
     this.readInitialized.clear();
     this.readWriteLast.clear();
     this.readPositionsLoaded = false;

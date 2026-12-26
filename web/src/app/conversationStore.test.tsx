@@ -1994,6 +1994,24 @@ describe("finished turns the person has not seen", () => {
     store.dispose();
   });
 
+  it("keeps a reply seen before its shared read position exists", () => {
+    localStorage.clear();
+    const store = tab();
+    store.applySnapshot(observation({ id: "r1", minute: 11 }));
+    expect(attention(store)).toBe("new");
+    store.noteReplyRead(agent, "r1");
+    expect(attention(store)).toBe("seen");
+    // The record arriving later carries the reply seen in this window.
+    store.receiveReadChanged(agent, {
+      read_position: position(1, { checkpoint: "e1" }),
+    });
+    expect(store.readPosition(agent)).toMatchObject({
+      checkpoint: "e1",
+      reply_seen: "r1",
+    });
+    store.dispose();
+  });
+
   it("keys a live turn by its reply, so the snapshot naming it later does not ask again", () => {
     localStorage.clear();
     const store = tab();
