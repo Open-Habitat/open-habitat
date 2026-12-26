@@ -44,6 +44,7 @@ test("@switcher-search Ctrl+K searches messages, expands, jumps to the hit and s
   await page.getByTestId(`switcher-row-c-${other}`).click();
   await expect(page).toHaveURL(new RegExp(`/agents/${other}$`));
   await expect(page.getByTestId("switcher")).toHaveCount(0);
+  await expect(page.locator(".ah-feed")).toContainText("Arkistoitava 2");
 
   // An empty query chooses the previous conversation: ⌘K Enter swaps two.
   await switcherKey(page);

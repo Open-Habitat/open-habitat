@@ -159,6 +159,7 @@ for (const viewport of [
       await page.getByTestId("switcher-input").fill("Arkistoitava 2");
       await page.getByTestId(`switcher-row-c-${other}`).click();
       await expect(page).toHaveURL(new RegExp(`/agents/${other}$`));
+      await expect(page.locator(".ah-feed")).toContainText("Arkistoitava 2");
       await back(page, long);
     } else {
       await page.evaluate((href) => {
@@ -166,6 +167,7 @@ for (const viewport of [
         dispatchEvent(new PopStateEvent("popstate"));
       }, `/agents/${other}`);
       await expect(page).toHaveURL(new RegExp(`/agents/${other}$`));
+      await expect(page.locator(".ah-feed")).toContainText("Arkistoitava 2");
       await page.goBack();
     }
     await expect(page).toHaveURL(new RegExp(`/agents/${long}$`));
@@ -631,6 +633,7 @@ test("@conversation-return a controlled conversation keeps its place, and its en
     await page.getByTestId("switcher-input").fill("Arkistoitava 2");
     await page.getByTestId(`switcher-row-c-${other}`).click();
     await expect(page).toHaveURL(new RegExp(`/agents/${other}$`));
+    await expect(page.locator(".ah-feed")).toContainText("Arkistoitava 2");
     await back(page, conversation);
     await expect(page).toHaveURL(/conversation=pi/);
   };
@@ -724,6 +727,7 @@ test("@conversation-return a search hit wins over the remembered place", async (
   await page.getByTestId("switcher-input").fill("Arkistoitava 2");
   await page.getByTestId(`switcher-row-c-${other}`).click();
   await expect(page).toHaveURL(new RegExp(`/agents/${other}$`));
+  await expect(page.locator(".ah-feed")).toContainText("Arkistoitava 2");
   // The hit lies two pages back, far from the place left.
   await switcherKey(page);
   await page.getByTestId("switcher-input").fill("kartta");
