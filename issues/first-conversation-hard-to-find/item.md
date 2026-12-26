@@ -7,7 +7,7 @@ status: open
 priority: high
 related: ['@server-browser-hard-to-find', '@explain-mode-unnoticed']
 lane: unlaned
-preparation: pending
+preparation: ready
 provenance: chat
 source_ref: chat:2026-12-22/users-meeting
 ---
@@ -46,3 +46,7 @@ icon-wish-looks-like-message-field belongs to the same first look: settle it wit
 ### 2026-12-26T06:57:14Z · @jari
 
 26.12.2026, round 3 of the plus: go on with direction 1, **Heti kirjoittamaan**. Next to riff on: changing the workspace before the first message. The choice above the field is good in principle, but a person can have twenty workspaces, of which about five are in ordinary use and one is what they usually work on.
+
+### 2026-12-26T12:44:38Z · @jari
+
+26.12.2026, round 4: **Vakiopaikat**, and with it `#` in the message: when the first message starts with `#`, the field completes the name of a workspace to change to. Next to riff on: how one chooses the workspace that is the default, and which workspaces are among the quick choices. The most used ones can be the starting point.
