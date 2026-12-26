@@ -54,7 +54,11 @@ describe("return unread checkpoint", () => {
     expect(unreadKeys(entries, mark.entry_key)).toEqual(["reply"]);
     expect(unreadKeys(entries, null)).toEqual([]);
     // A checkpoint on a removed branch keeps the loaded rows unread.
-    expect(unreadKeys(entries, "compacted")).toEqual(["card", "checkpoint", "reply"]);
+    expect(unreadKeys(entries, "compacted")).toEqual([
+      "card",
+      "checkpoint",
+      "reply",
+    ]);
   });
 
   it("counts a new result at its existing tool turn", () => {

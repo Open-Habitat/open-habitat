@@ -356,9 +356,7 @@ test("@read-position a put-back holds its rows and reply mark until the next use
   // The reset stays in flight past the row dwell. No input after the press.
   await page.waitForTimeout(2500);
   release();
-  await expect
-    .poll(async () => (await positionOf(page))?.put_back)
-    .toBe(1);
+  await expect.poll(async () => (await positionOf(page))?.put_back).toBe(1);
   await page.waitForTimeout(2000);
   const final = await positionOf(page);
   expect(final?.checkpoint).not.toBe("search159-reply");

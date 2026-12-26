@@ -41,7 +41,10 @@ const entries = [
   entry("a1", "2026-01-01T10:01:00Z"),
   entry("a2", "2026-01-01T10:02:00Z"),
 ];
-const timeline = entries.map((e) => ({ awayEntry: e.entry_key, awayThrough: e.entry_key }));
+const timeline = entries.map((e) => ({
+  awayEntry: e.entry_key,
+  awayThrough: e.entry_key,
+}));
 const pager = {
   tail: vi.fn(),
   older: vi.fn(),
@@ -126,10 +129,7 @@ describe("read position write reconciliation", () => {
     expect(store.readPosition(id)?.checkpoint).toBe("u1");
 
     deferred[0].resolve(
-      result(
-        { rev: 2, put_back: 0, checkpoint: "a2", reply_seen: "a2" },
-        true,
-      ),
+      result({ rev: 2, put_back: 0, checkpoint: "a2", reply_seen: "a2" }, true),
     );
     await flush();
     expect(store.readPosition(id)?.checkpoint).toBe("u1");
@@ -138,10 +138,7 @@ describe("read position write reconciliation", () => {
     expect(deferred[1].write.base_rev).toBe(2);
     expect(deferred[1].write.checkpoint).toBe("u1");
     deferred[1].resolve(
-      result(
-        { rev: 3, put_back: 1, checkpoint: "u1", reply_seen: "a0" },
-        true,
-      ),
+      result({ rev: 3, put_back: 1, checkpoint: "u1", reply_seen: "a0" }, true),
     );
     await flush();
     expect(store.readPosition(id)).toMatchObject({
@@ -182,10 +179,7 @@ describe("read position write reconciliation", () => {
     expect(store.readPosition(id)?.checkpoint).toBe("a0");
 
     deferred[0].resolve(
-      result(
-        { rev: 2, put_back: 0, checkpoint: "a2", reply_seen: "a2" },
-        true,
-      ),
+      result({ rev: 2, put_back: 0, checkpoint: "a2", reply_seen: "a2" }, true),
     );
     await flush();
     expect(store.readPosition(id)).toMatchObject({
@@ -206,7 +200,9 @@ describe("read position write reconciliation", () => {
       checkpoint: "a2",
       reply_seen: "a2",
     });
-    vi.mocked(writeReadPosition).mockImplementation(() => new Promise(() => {}));
+    vi.mocked(writeReadPosition).mockImplementation(
+      () => new Promise(() => {}),
+    );
     store.putBackRead(id, entries, "a1");
     expect(store.readPosition(id)).toMatchObject({
       put_back: 1,
@@ -504,4 +500,4 @@ describe("read position write reconciliation", () => {
     });
     store.dispose();
   });
-})
+});
