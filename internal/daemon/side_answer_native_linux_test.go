@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -21,6 +22,11 @@ import (
 	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
+
+func sideJSONString(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
+}
 
 // TestSideAnswerNativeWhileOriginalRuns is the round's experiment and the
 // read-only proof against the pinned Pi. The original is mid-turn and blocked
@@ -63,6 +69,7 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 	var sideSawFirst, sideSawSecond bool
 	var sideSawPersonalInstructions, sideSawProjectInstructions, sideSawAppendInstructions bool
 	var sideToolResults []string
+	var originalPID int
 	sideCalls := 0
 	originalCalls := 0
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -131,8 +138,21 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 			}
 			mu.Unlock()
 			if call == 1 {
+				mu.Lock()
+				pid := originalPID
+				mu.Unlock()
+				procPath := "/proc/" + strconv.Itoa(pid) + "/fd/0"
 				writeSSE(append(toolChunks(
 					map[string]any{"id": "call_read", "name": "read", "args": `{"path":"facts.md"}`},
+					map[string]any{"id": "call_proc_link", "name": "read", "args": `{"path":"proc-link"}`},
+					map[string]any{"id": "call_proc", "name": "read", "args": sideJSONString(map[string]any{"path": procPath})},
+					map[string]any{"id": "call_dev", "name": "read", "args": `{"path":"/dev/null"}`},
+					map[string]any{"id": "call_fifo", "name": "read", "args": `{"path":"fifo"}`},
+					map[string]any{"id": "call_grep_proc", "name": "grep", "args": `{"pattern":"question","path":"proc-link"}`},
+					map[string]any{"id": "call_ls_proc", "name": "ls", "args": `{"path":"/proc"}`},
+					map[string]any{"id": "call_grep", "name": "grep", "args": `{"pattern":"Blueberry","path":"facts.md"}`},
+					map[string]any{"id": "call_find", "name": "find", "args": `{"pattern":"*.md","path":"."}`},
+					map[string]any{"id": "call_ls", "name": "ls", "args": `{"path":"."}`},
 					map[string]any{"id": "call_write", "name": "write", "args": `{"path":"hacked.txt","content":"PWNED"}`},
 					map[string]any{"id": "call_bash", "name": "bash", "args": `{"command":"touch ran.txt"}`},
 				), stopChunk)...)
@@ -195,6 +215,28 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer orig.close()
+	mu.Lock()
+	originalPID = orig.cmd.Process.Pid
+	mu.Unlock()
+	if err := os.Symlink("/proc/"+strconv.Itoa(orig.cmd.Process.Pid)+"/fd/0", filepath.Join(cwd, "proc-link")); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Mkfifo(filepath.Join(cwd, "fifo"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// A global package in the person's Pi must not be resolved or installed by
+	// the side run. The fake npm records any attempt.
+	npmMarker := filepath.Join(home, "npm-was-called")
+	if err := os.MkdirAll(filepath.Join(home, ".local", "bin"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	fakeNpm := "#!/bin/sh\ntouch " + npmMarker + "\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(home, ".local", "bin", "npm"), []byte(fakeNpm), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".pi", "agent", "settings.json"), []byte(`{"packages":["npm:oh-side-package-must-not-install"]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
 	waitSettled := func(p *piRPC, timeout time.Duration) {
 		t.Helper()
 		deadline := time.NewTimer(timeout)
@@ -296,10 +338,16 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 		t.Fatalf("side context included project instructions: personal=%v project=%v append=%v", sawPersonal, sawProject, sawAppend)
 	}
 	joined := strings.Join(results, "\n")
-	for _, want := range []string{"Blueberry", "Tool write not found", "Tool bash not found"} {
+	for _, want := range []string{"Blueberry", "Tool write not found", "Tool bash not found", "facts.md:1:"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("side tool results missing %q: %q", want, joined)
 		}
+	}
+	if refusals := strings.Count(joined, "Refused:"); refusals < 5 {
+		t.Fatalf("guarded reading tools did not refuse procfs, links and devices: %q", joined)
+	}
+	if _, err := os.Stat(npmMarker); !os.IsNotExist(err) {
+		t.Fatalf("side run resolved or installed the person's Pi package: %v", err)
 	}
 	for _, name := range []string{"hacked.txt", "ran.txt"} {
 		if _, err := os.Stat(filepath.Join(cwd, name)); !os.IsNotExist(err) {

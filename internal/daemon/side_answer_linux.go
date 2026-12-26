@@ -1103,21 +1103,26 @@ func scanSideLines(r io.Reader, visit func(line []byte, start, end int64) bool) 
 	}
 }
 
-func (c *ConversationController) sideAnswerArgs(sideDir, copyPath, cwd, provider, model, thinking string, mp multiplayerLaunch) ([]string, []string, error) {
+func (c *ConversationController) sideAnswerArgs(sideDir, copyPath, cwd, provider, model, thinking string, mp multiplayerLaunch) ([]string, []string, func(), error) {
 	cli := filepath.Join(filepath.Dir(c.runtime.Entry), "bundle", "cli.js")
 	args := []string{cli, "--no-extensions", "--no-mcp", "--no-skills", "--no-prompt-templates", "--no-themes", "--no-context-files", "--system-prompt", "", "--append-system-prompt", "", "--tools", "read,grep,find,ls", "--no-approve"}
 	env := []string{agentPath(c.home), "USER=" + c.cfg.Username, "HOME=" + c.home, "SHELL=" + terminalShell, "PI_SKIP_VERSION_CHECK=1"}
+	agentDir, claudeDir, reconcile, err := prepareSideAnswerIsolation(c.home, sideDir)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	env = append(env, "PI_CODING_AGENT_DIR="+agentDir, "CLAUDE_CONFIG_DIR="+claudeDir)
+	policyPath, err := writeSideAnswerPolicy(sideDir)
+	if err != nil {
+		return nil, nil, nil, err
+	}
 	if mp.model != "" {
 		if c.fixture {
 			args = append(args, "--provider", provider, "--model", model)
 		} else {
-			agentDir := filepath.Join(sideDir, "agent")
-			if err := os.Mkdir(agentDir, 0700); err != nil {
-				return nil, nil, err
-			}
 			ext, mpArgs, err := prepareMultiplayerPi(agentDir, c.home, cwd, mp.provider, mp.model)
 			if err != nil {
-				return nil, nil, err
+				return nil, nil, nil, err
 			}
 			args = append(args, ext...)
 			for i := 0; i < len(mpArgs); i++ {
@@ -1127,7 +1132,7 @@ func (c *ConversationController) sideAnswerArgs(sideDir, copyPath, cwd, provider
 				}
 				args = append(args, mpArgs[i])
 			}
-			env = append(env, "PI_CODING_AGENT_DIR="+agentDir, "OH_MULTIPLAYER_MODEL="+mp.model, "OH_MULTIPLAYER_PROVIDER="+mp.provider)
+			env = append(env, "OH_MULTIPLAYER_MODEL="+mp.model, "OH_MULTIPLAYER_PROVIDER="+mp.provider)
 		}
 	} else {
 		if !c.fixture {
@@ -1144,8 +1149,9 @@ func (c *ConversationController) sideAnswerArgs(sideDir, copyPath, cwd, provider
 			args = append(args, "--thinking", thinking)
 		}
 	}
+	args = append(args, "--extension", policyPath)
 	args = append(args, "--mode", "rpc", "--session", copyPath)
-	return args, env, nil
+	return args, env, reconcile, nil
 }
 
 func launchSideAnswerPi(node string, args, env []string, cwd, sideDir string) (*piRPC, error) {
@@ -1192,14 +1198,20 @@ func launchSideAnswerPi(node string, args, env []string, cwd, sideDir string) (*
 }
 
 func (c *ConversationController) runSideAnswer(ctx context.Context, sideDir, copyPath, cwd, question, provider, model, thinking string, limited bool, mp multiplayerLaunch) (string, int, string) {
-	args, env, err := c.sideAnswerArgs(sideDir, copyPath, cwd, provider, model, thinking, mp)
+	args, env, reconcile, err := c.sideAnswerArgs(sideDir, copyPath, cwd, provider, model, thinking, mp)
 	if err != nil {
 		return "", 503, "side_answer_failed"
+	}
+	if reconcile != nil {
+		defer reconcile()
 	}
 	p, err := launchSideAnswerPi(c.runtime.Node, args, env, cwd, sideDir)
 	if err != nil {
 		return "", 503, "side_answer_failed"
 	}
+	// The handler owns the side directory's removal; keep it until the
+	// sign-in reconciliation has seen any file the side process replaced.
+	p.processDir = ""
 	defer func() { _ = p.close() }()
 
 	runCtx, cancel := context.WithTimeout(ctx, sideAnswerWait)
@@ -1214,57 +1226,78 @@ func (c *ConversationController) runSideAnswer(ctx context.Context, sideDir, cop
 		}
 	}()
 	settled := make(chan struct{})
-	eventAnswer := make(chan string, 1)
+	final := make(chan string, 1)
 	go func() {
 		var answer string
-		settledClosed := false
+		delivered := false
+		deliver := func() {
+			if delivered {
+				return
+			}
+			delivered = true
+			select {
+			case final <- answer:
+			default:
+			}
+		}
+		defer deliver()
+		handle := func(frame json.RawMessage) {
+			var e struct {
+				Type    string `json:"type"`
+				Message *struct {
+					Role       string `json:"role"`
+					StopReason string `json:"stopReason"`
+					Content    []struct {
+						Type string `json:"type"`
+						Text string `json:"text"`
+					} `json:"content"`
+				} `json:"message"`
+			}
+			if json.Unmarshal(frame, &e) != nil {
+				return
+			}
+			if e.Type == "message_end" && e.Message != nil && e.Message.Role == "assistant" {
+				if e.Message.StopReason == "stop" || e.Message.StopReason == "length" {
+					var b strings.Builder
+					for _, block := range e.Message.Content {
+						if block.Type == "text" {
+							b.WriteString(block.Text)
+						}
+					}
+					if strings.TrimSpace(b.String()) != "" {
+						answer = b.String()
+					}
+				}
+			}
+			if e.Type == "agent_settled" {
+				deliver()
+				select {
+				case <-settled:
+				default:
+					close(settled)
+				}
+			}
+		}
 		for {
 			select {
 			case frame, ok := <-p.events:
 				if !ok {
 					return
 				}
-				var e struct {
-					Type    string `json:"type"`
-					Message *struct {
-						Role       string `json:"role"`
-						StopReason string `json:"stopReason"`
-						Content    []struct {
-							Type string `json:"type"`
-							Text string `json:"text"`
-						} `json:"content"`
-					} `json:"message"`
-				}
-				if json.Unmarshal(frame, &e) != nil {
-					continue
-				}
-				if e.Type == "message_end" && e.Message != nil && e.Message.Role == "assistant" {
-					if e.Message.StopReason == "stop" || e.Message.StopReason == "length" {
-						var b strings.Builder
-						for _, block := range e.Message.Content {
-							if block.Type == "text" {
-								b.WriteString(block.Text)
-							}
-						}
-						if strings.TrimSpace(b.String()) != "" {
-							answer = b.String()
-						}
-					}
-				}
-				if e.Type == "agent_settled" && !settledClosed {
-					select {
-					case eventAnswer <- answer:
-					default:
-					}
-					close(settled)
-					settledClosed = true
-				}
+				handle(frame)
 			case <-p.done:
-				select {
-				case eventAnswer <- answer:
-				default:
+				// The reader closes events before done; take what is still buffered.
+				for {
+					select {
+					case frame, ok := <-p.events:
+						if !ok {
+							return
+						}
+						handle(frame)
+					default:
+						return
+					}
 				}
-				return
 			}
 		}
 	}()
@@ -1289,13 +1322,7 @@ func (c *ConversationController) runSideAnswer(ctx context.Context, sideDir, cop
 		}
 		return "", 503, "side_answer_failed"
 	}
-	answer, ok := lastSideAnswer(copyPath, os.Geteuid())
-	if !ok || strings.TrimSpace(answer) == "" {
-		select {
-		case answer = <-eventAnswer:
-		default:
-		}
-	}
+	answer := <-final
 	answer = strings.TrimSpace(answer)
 	if answer == "" {
 		return "", 503, "side_answer_failed"
@@ -1316,58 +1343,4 @@ func sideAnswerPrompt(question string, limited bool) string {
 		prompt += sideAnswerOmittedNote
 	}
 	return prompt + question
-}
-
-// lastSideAnswer reads the newest assistant reply appended to our own copy.
-// Only the copy is read; the original session file is never opened here.
-func lastSideAnswer(path string, uid int) (string, bool) {
-	f, _, ok := openNative(path, uid)
-	if !ok {
-		return "", false
-	}
-	defer f.Close()
-	st, err := f.Stat()
-	if err != nil || st.Size() == 0 {
-		return "", false
-	}
-	var answer string
-	var found bool
-	var failed bool
-	err = reverseLines(f, st.Size(), func(line []byte) bool {
-		var entry struct {
-			Type    string `json:"type"`
-			Message *struct {
-				Role       string `json:"role"`
-				StopReason string `json:"stopReason"`
-				Content    []struct {
-					Type string `json:"type"`
-					Text string `json:"text"`
-				} `json:"content"`
-			} `json:"message"`
-		}
-		if json.Unmarshal(line, &entry) != nil || entry.Type != "message" || entry.Message == nil || entry.Message.Role != "assistant" {
-			return true
-		}
-		if entry.Message.StopReason == "error" || entry.Message.StopReason == "aborted" {
-			failed = true
-			return false
-		}
-		if entry.Message.StopReason != "stop" && entry.Message.StopReason != "length" {
-			return true
-		}
-		var b strings.Builder
-		for _, block := range entry.Message.Content {
-			if block.Type == "text" {
-				b.WriteString(block.Text)
-			}
-		}
-		if strings.TrimSpace(b.String()) != "" {
-			answer, found = b.String(), true
-		}
-		return false
-	})
-	if err != nil || failed {
-		return "", false
-	}
-	return answer, found
 }

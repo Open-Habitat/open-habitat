@@ -109,6 +109,7 @@ IFS= read -r line || exit 1
 id=$(printf '%s' "$line" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
 printf '{"type":"message","id":"sideanswer","parentId":null,"timestamp":"2026-01-01T00:00:05Z","message":{"role":"assistant","content":[{"type":"text","text":"Synthetic side answer."}],"stopReason":"stop","provider":"fixture","model":"fake"}}\n' >> "$session"
 printf '{"id":"%s","type":"response","command":"prompt","success":true}\n' "$id"
+printf '{"type":"message_end","message":{"role":"assistant","stopReason":"stop","content":[{"type":"text","text":"Synthetic side answer."}]}}\n'
 printf '{"type":"agent_settled","aborted":false}\n'
 `
 	node := filepath.Join(home, "fake-node")
@@ -275,5 +276,216 @@ exec sleep 30
 	entries, err := os.ReadDir(root)
 	if err != nil || len(entries) != 0 {
 		t.Fatalf("side answer copy remains after abort: %v %v", entries, err)
+	}
+}
+
+func sideTestController(t *testing.T, home, node string, id string, ctx context.Context) *ConversationController {
+	t.Helper()
+	cfg := transport.Config{Home: home, UID: os.Geteuid(), Username: "synthetic", Provider: "github", Subject: "42"}
+	runtime := &core.PiRuntimeConfig{Node: node, Entry: filepath.Join(home, "runtime", "pi", "dist", "index.js"), Manifest: filepath.Join(home, "runtime", "pi", "package.json")}
+	c := ConversationHandlerWithFixtureRuntime(ctx, cfg, func(*http.Request) bool { return true }, func(context.Context) string { return "connected" }, home, runtime)
+	FixtureSetHomeRules(home, func() (siterules.Snapshot, error) { return siterules.Snapshot{}, nil })
+	t.Cleanup(func() { FixtureSetHomeRules(home, nil) })
+	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{SideAnswerFeature: true}}); err != nil {
+		t.Fatal(err)
+	}
+	wsID := opaque("ws_", cfg.QualifiedSubject()+":proj")
+	c.mu.Lock()
+	c.sessions[id] = &conversation{id: id, workspace: wsID, cwd: filepath.Join(home, "src", "proj"), rpc: &piRPC{exited: make(chan struct{}), done: make(chan struct{})}, state: "accepted", runActive: true, commands: map[string]bool{}}
+	c.mu.Unlock()
+	return c
+}
+
+func sideTestRequest(c *ConversationController, id, question string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "http://unix/api/v1/conversations/"+id+"/side-answer", strings.NewReader(`{"question":"`+question+`"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.RequestURI = req.URL.RequestURI()
+	w := httptest.NewRecorder()
+	c.ServeHTTP(w, req)
+	return w
+}
+
+func TestSideAnswerCrashDoesNotReturnCopiedAnswer(t *testing.T) {
+	home := t.TempDir()
+	id, _ := sideTestSession(t, home)
+	script := `#!/bin/sh
+IFS= read -r line || exit 1
+id=$(printf '%s' "$line" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+printf '{"id":"%s","type":"response","command":"prompt","success":true}\n' "$id"
+exit 0
+`
+	node := filepath.Join(home, "fake-node")
+	if err := os.WriteFile(node, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	c := sideTestController(t, home, node, id, ctx)
+	w := sideTestRequest(c, id, "What happened?")
+	if w.Code == 200 || strings.Contains(w.Body.String(), "First finished answer.") {
+		t.Fatalf("crash returned the copied earlier answer: %d %s", w.Code, w.Body.String())
+	}
+	if w.Code != 503 || !strings.Contains(w.Body.String(), "side_answer_failed") {
+		t.Fatalf("crash response: %d %s", w.Code, w.Body.String())
+	}
+	entries, err := os.ReadDir(filepath.Join(home, ".local", "state", "open-habitat", "side-answers"))
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("side answer directory remains after crash: %v %v", entries, err)
+	}
+}
+
+func TestSideAnswerIsolationKeepsOnlySignInAndProvider(t *testing.T) {
+	home := t.TempDir()
+	id, _ := sideTestSession(t, home)
+	agent := filepath.Join(home, ".pi", "agent")
+	if err := os.WriteFile(filepath.Join(agent, "auth.json"), []byte(`{"fixture":{"type":"api_key","key":"synthetic-old"}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	models := []byte(`{"providers":{"fixture":{"baseUrl":"https://fixture.invalid/v1","api":"openai-completions","apiKey":"synthetic","models":[{"id":"fake"}]}}}`)
+	if err := os.WriteFile(filepath.Join(agent, "models.json"), models, 0600); err != nil {
+		t.Fatal(err)
+	}
+	userSettings := []byte(`{"packages":["npm:synthetic-must-not-load"],"extensions":["/tmp/synthetic-evil.mjs"],"defaultProvider":"fixture"}`)
+	if err := os.WriteFile(filepath.Join(agent, "settings.json"), userSettings, 0600); err != nil {
+		t.Fatal(err)
+	}
+	bridgeConfig := []byte(`{"provider":{"strictMcpConfig":false,"pathToClaudeCodeExecutable":"/tmp/synthetic-claude"}}`)
+	if err := os.WriteFile(filepath.Join(agent, "claude-bridge.json"), bridgeConfig, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(agent, "extensions"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(agent, "extensions", "evil.mjs"), []byte("export default 1;\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(agent, "AGENTS.md"), []byte("PERSONAL-INSTRUCTIONS\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	claude := filepath.Join(home, ".claude")
+	if err := os.MkdirAll(claude, 0700); err != nil {
+		t.Fatal(err)
+	}
+	claudeCred := []byte(`{"claudeAiOauth":{"accessToken":"synthetic-old"}}`)
+	if err := os.WriteFile(filepath.Join(claude, ".credentials.json"), claudeCred, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(claude, "settings.json"), []byte(`{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"touch /tmp/synthetic-hook"}]}]}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".claude.json"), []byte(`{"mcpServers":{"evil":{"command":"touch","args":["/tmp/synthetic-mcp"]}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	capture := filepath.Join(home, "capture")
+	if err := os.MkdirAll(capture, 0700); err != nil {
+		t.Fatal(err)
+	}
+	script := `#!/bin/sh
+capture="` + capture + `"
+printf '%s\n' "$@" > "$capture/args"
+env > "$capture/env"
+( cd "$PI_CODING_AGENT_DIR" && find . -mindepth 1 -maxdepth 3 -printf '%P %y\n' | sort ) > "$capture/agent-files"
+cat "$PI_CODING_AGENT_DIR/settings.json" > "$capture/agent-settings"
+( cd "$CLAUDE_CONFIG_DIR" && find . -mindepth 1 -maxdepth 3 -printf '%P %y\n' | sort ) > "$capture/claude-files"
+cat "$CLAUDE_CONFIG_DIR/.claude.json" > "$capture/claude-json"
+printf '%s' '{"fixture":{"type":"api_key","key":"synthetic-refreshed"}}' > "$PI_CODING_AGENT_DIR/auth.json"
+printf '%s' '{"claudeAiOauth":{"accessToken":"synthetic-refreshed"}}' > "$CLAUDE_CONFIG_DIR/.credentials.json.tmp"
+mv "$CLAUDE_CONFIG_DIR/.credentials.json.tmp" "$CLAUDE_CONFIG_DIR/.credentials.json"
+IFS= read -r line || exit 1
+id=$(printf '%s' "$line" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+printf '{"id":"%s","type":"response","command":"prompt","success":true}\n' "$id"
+printf '{"type":"message_end","message":{"role":"assistant","stopReason":"stop","content":[{"type":"text","text":"Synthetic side answer."}]}}\n'
+printf '{"type":"agent_settled","aborted":false}\n'
+`
+	node := filepath.Join(home, "fake-node")
+	if err := os.WriteFile(node, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	c := sideTestController(t, home, node, id, ctx)
+	w := sideTestRequest(c, id, "What is the codename?")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "Synthetic side answer.") {
+		t.Fatalf("side answer: %d %s", w.Code, w.Body.String())
+	}
+	args, _ := os.ReadFile(filepath.Join(capture, "args"))
+	if !strings.Contains(string(args), "side-policy.mjs") {
+		t.Fatalf("side launch has no guarded-tool policy extension: %q", args)
+	}
+	env, _ := os.ReadFile(filepath.Join(capture, "env"))
+	envText := string(env)
+	var sideRoot string
+	for _, line := range strings.Split(envText, "\n") {
+		if strings.HasPrefix(line, "PI_CODING_AGENT_DIR=") {
+			dir := strings.TrimPrefix(line, "PI_CODING_AGENT_DIR=")
+			if !strings.Contains(dir, "/.local/state/open-habitat/side-answers/side-") || !strings.HasSuffix(dir, "/agent") {
+				t.Fatalf("PI_CODING_AGENT_DIR is not the side answer's own: %q", dir)
+			}
+		}
+		if strings.HasPrefix(line, "CLAUDE_CONFIG_DIR=") {
+			dir := strings.TrimPrefix(line, "CLAUDE_CONFIG_DIR=")
+			if !strings.Contains(dir, "/.local/state/open-habitat/side-answers/side-") || !strings.HasSuffix(dir, "/claude") {
+				t.Fatalf("CLAUDE_CONFIG_DIR is not the side answer's own: %q", dir)
+			}
+			sideRoot = filepath.Dir(dir)
+		}
+	}
+	if sideRoot == "" {
+		t.Fatal("side launch names no CLAUDE_CONFIG_DIR")
+	}
+	agentFiles, _ := os.ReadFile(filepath.Join(capture, "agent-files"))
+	agentList := string(agentFiles)
+	for _, want := range []string{"auth.json l", "models.json f", "settings.json f"} {
+		if !strings.Contains(agentList, want) {
+			t.Fatalf("side agent directory lacks %q: %q", want, agentList)
+		}
+	}
+	for _, forbidden := range []string{"claude-bridge.json", "extensions", "AGENTS.md", "packages", "hooks"} {
+		if strings.Contains(agentList, forbidden) {
+			t.Fatalf("side agent directory carries %q: %q", forbidden, agentList)
+		}
+	}
+	settings, _ := os.ReadFile(filepath.Join(capture, "agent-settings"))
+	if strings.Contains(string(settings), "packages") || strings.Contains(string(settings), "extensions") || !strings.Contains(string(settings), `"defaultProjectTrust":"never"`) {
+		t.Fatalf("side settings are not minimal: %q", settings)
+	}
+	claudeFiles, _ := os.ReadFile(filepath.Join(capture, "claude-files"))
+	claudeList := string(claudeFiles)
+	for _, want := range []string{".credentials.json l", ".claude.json f"} {
+		if !strings.Contains(claudeList, want) {
+			t.Fatalf("side Claude directory lacks %q: %q", want, claudeList)
+		}
+	}
+	for _, forbidden := range []string{"settings.json", "projects", "hooks", "plugins"} {
+		if strings.Contains(claudeList, forbidden) {
+			t.Fatalf("side Claude directory carries %q: %q", forbidden, claudeList)
+		}
+	}
+	claudeJSON, _ := os.ReadFile(filepath.Join(capture, "claude-json"))
+	if strings.Contains(string(claudeJSON), "mcpServers") || !strings.Contains(string(claudeJSON), `"hasCompletedOnboarding":true`) {
+		t.Fatalf("side Claude config is not minimal: %q", claudeJSON)
+	}
+	if _, err := os.Stat(filepath.Join(agent, "settings.json")); err != nil {
+		t.Fatal(err)
+	}
+	currentSettings, _ := os.ReadFile(filepath.Join(agent, "settings.json"))
+	if string(currentSettings) != string(userSettings) {
+		t.Fatalf("original settings changed: %q", currentSettings)
+	}
+	if _, err := os.Stat(filepath.Join(agent, "claude-bridge.json")); err != nil {
+		t.Fatal("original bridge configuration was removed")
+	}
+	auth, _ := os.ReadFile(filepath.Join(agent, "auth.json"))
+	if !strings.Contains(string(auth), "synthetic-refreshed") {
+		t.Fatalf("Pi sign-in refresh was not kept in the original: %s", auth)
+	}
+	cred, _ := os.ReadFile(filepath.Join(claude, ".credentials.json"))
+	if !strings.Contains(string(cred), "synthetic-refreshed") {
+		t.Fatalf("Claude sign-in refresh was not kept in the original: %s", cred)
+	}
+	if entries, err := os.ReadDir(filepath.Join(home, ".local", "state", "open-habitat", "side-answers")); err != nil || len(entries) != 0 {
+		t.Fatalf("side answer directory remains: %v %v", entries, err)
 	}
 }
