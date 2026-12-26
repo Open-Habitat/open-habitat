@@ -20,15 +20,11 @@ The maintainer's idea is a large, clear plus for a new conversation. It is an id
 
 ## Next action
 
-What one comes to without a front page is chosen (version 3, *Siihen, missä olit*; `design-system/prototypes/rounds/2026-12-26-ilman-etusivua-1`, decisions below). One round still waits for the maintainer's choice; its questions are in `result.md` and its notes.
-
-- How a person decides which workspaces are the five buttons and which one is the default: `design-system/prototypes/rounds/2026-12-26-ensisilmays-5-pikavalinnat` (built page `start-workspace-5`). Its notes also hold what the implementation needs from rounds 3 to 5 as one list.
-
-What the page of workspaces contains has a round of its own.
+Every choice of the maintainer is made; the decisions are below. The plus, the usual workspaces, a person's own list and `#` are implemented in @workspace-quick-choices and @new-conversation-plus. What one comes to without a front page (`design-system/prototypes/rounds/2026-12-26-ilman-etusivua-1`, version 3) is implemented together with the page of workspaces, whose content has a round of its own (@server-browser-hard-to-find). This issue closes when a first-time person has been seen to start a conversation.
 
 ## Acceptance Criteria
 
-- [ ] The maintainer has chosen a direction from a prototype.
+- [x] The maintainer has chosen a direction from a prototype.
 - [ ] A person who has never seen the product can start a conversation without being told where, and does not take a new workspace for it.
 
 ## Comments
@@ -74,3 +70,7 @@ What follows from version 3, chosen by the conductor and open to the maintainer'
 ### 2026-12-26T15:24:50Z · @jari
 
 26.12.2026, the round without a front page: version 3, **Siihen, missä olit**, is the best of these (the recommendation was version 1). He also really likes the list of what is waiting that comes into view on a phone. This replaces his earlier leaning towards version 1.
+
+### 2026-12-26T15:29:12Z · @jari
+
+26.12.2026, round 5 of the plus: **Omassa listassa** (the recommendation was version 1). It is enough and good now; it can go to implementation. No further round.

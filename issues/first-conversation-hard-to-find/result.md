@@ -249,7 +249,7 @@ kokeillut versioita.
 
 # Kierros 5: kuka valitsee napit ja oletuksen
 
-Kierros odottaa valintaa. Kierroksesta 4 on valittu *Vakiopaikat* ja `#` viestin
+Valittu 26.12.2026: suunta 2, *Omassa listassa*, toteutukseen. Kierroksesta 4 on valittu *Vakiopaikat* ja `#` viestin
 alussa. Hinnat, säännöt ja kierrosten 3–5 toteutus yhtenä listana:
 `design-system/prototypes/rounds/2026-12-26-ensisilmays-5-pikavalinnat/NOTES.md`.
 
