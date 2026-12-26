@@ -377,4 +377,87 @@ describe("read position write reconciliation", () => {
     expect(deferred).toHaveLength(1);
     store.dispose();
   });
+
+  it("reloads positions after a journal reseed and drops forward work over a put-back", async () => {
+    const store = await seeded({
+      rev: 1,
+      put_back: 0,
+      checkpoint: "a0",
+    });
+    expect(loadReadPositions).toHaveBeenCalledTimes(1);
+    vi.mocked(writeReadPosition).mockImplementation((_id, write) =>
+      pendingWrite(write),
+    );
+    const rows = unreadForPosition(entries, { checkpoint: "a0" }, timeline);
+    store.reportRowsRead(
+      id,
+      rows,
+      rows.map((row) => [row.key, row.through] as const),
+      entries,
+    );
+    await flush();
+    expect(store.readPosition(id)?.checkpoint).toBe("a2");
+    expect(deferred).toHaveLength(1);
+    vi.mocked(loadReadPositions).mockResolvedValueOnce({
+      schema_version: 1,
+      positions: [
+        {
+          conversation_id: conversationId,
+          read_position: {
+            rev: 2,
+            put_back: 1,
+            checkpoint: "u1",
+            reply_seen: "a0",
+          },
+        },
+      ],
+    });
+    store.reseed({
+      identity: { web_identity_id: "person" },
+      event_cursor: "ev1:22222222-2222-4222-8222-222222222222:1",
+      agents: [],
+    } as never);
+    await flush();
+    expect(loadReadPositions).toHaveBeenCalledTimes(2);
+    expect(store.readPosition(id)).toMatchObject({
+      rev: 2,
+      put_back: 1,
+      checkpoint: "u1",
+      reply_seen: "a0",
+    });
+    expect(writeReadPosition).toHaveBeenCalledTimes(1);
+    expect(deferred).toHaveLength(1);
+    store.dispose();
+  });
+
+  it("reloads positions when the stream reattaches to the daemon", async () => {
+    const store = await seeded({
+      rev: 1,
+      put_back: 0,
+      checkpoint: "a0",
+    });
+    vi.mocked(loadReadPositions).mockResolvedValueOnce({
+      schema_version: 1,
+      positions: [
+        {
+          conversation_id: conversationId,
+          read_position: {
+            rev: 2,
+            put_back: 1,
+            checkpoint: "u1",
+            reply_seen: "a0",
+          },
+        },
+      ],
+    });
+    store.attachReadPositions("csrf");
+    await flush();
+    expect(loadReadPositions).toHaveBeenCalledTimes(2);
+    expect(store.readPosition(id)).toMatchObject({
+      rev: 2,
+      put_back: 1,
+      checkpoint: "u1",
+    });
+    store.dispose();
+  });
 })

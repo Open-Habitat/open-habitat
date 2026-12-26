@@ -837,11 +837,11 @@ export class ConversationStore {
     if (this.disposed) return;
     this.readCsrf = csrf;
     if (!this.readPositionsLoaded) void this.loadSharedReadPositions();
-    else this.flushReadWrites();
+    else void this.loadSharedReadPositions(true);
     if (!this.readOnline) {
       this.readOnline = () => {
         if (!this.readPositionsLoaded) void this.loadSharedReadPositions();
-        this.flushReadWrites();
+        else void this.loadSharedReadPositions(true);
       };
       window.addEventListener("online", this.readOnline);
     }
@@ -854,8 +854,8 @@ export class ConversationStore {
       document.addEventListener("visibilitychange", this.readVisibility);
     }
   }
-  private async loadSharedReadPositions() {
-    if (this.disposed || this.readPositionsLoaded) return;
+  private async loadSharedReadPositions(force = false) {
+    if (this.disposed || (this.readPositionsLoaded && !force)) return;
     if (this.readLoadTimer !== undefined) {
       clearTimeout(this.readLoadTimer);
       this.readLoadTimer = undefined;
@@ -870,6 +870,7 @@ export class ConversationStore {
         const id = `pi:${entry.conversation_id}`;
         const position = normalizePosition(entry.read_position);
         const confirmed = this.confirmedReadPositions.get(id);
+        const priorPutBack = confirmed?.put_back ?? 0;
         const recreated =
           !!position.generation &&
           !!confirmed?.generation &&
@@ -885,6 +886,11 @@ export class ConversationStore {
         }
         if (pending) {
           if (pending.baseline) {
+            this.readPending.delete(id);
+            if (pending.timer !== undefined) clearTimeout(pending.timer);
+            this.sharedReadPositions.set(id, position);
+          } else if (position.put_back > priorPutBack) {
+            // A put-back after our base: drop the unsent forward reading.
             this.readPending.delete(id);
             if (pending.timer !== undefined) clearTimeout(pending.timer);
             this.sharedReadPositions.set(id, position);
@@ -920,6 +926,7 @@ export class ConversationStore {
       this.readLoadAbort = undefined;
       this.publishReadPositions();
       this.refreshReplyAttention();
+      this.flushReadWrites();
     } catch {
       if (this.disposed || abort.signal.aborted) return;
       this.readPositionsLoaded = true;
@@ -2358,6 +2365,7 @@ export class ConversationStore {
   reseed(snapshot: Snapshot, activeId?: string) {
     if (this.disposed || snapshot.identity.web_identity_id !== this.identity)
       return;
+    if (this.readCsrf) void this.loadSharedReadPositions(true);
     ++this.epoch;
     this.pager.cancelAll();
     const instance = snapshot.event_cursor.split(":")[1];
