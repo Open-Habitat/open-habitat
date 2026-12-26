@@ -6,6 +6,9 @@
 export const windowUseFreshMs = 60_000;
 
 let lastUseAt = Number.NEGATIVE_INFINITY;
+// Input before this moment did not open the conversation: it opened by
+// arrival. Only input after it counts as the person using that conversation.
+let arrivalAt = Number.NEGATIVE_INFINITY;
 let installed = false;
 const listeners = new Set<(at: number) => void>();
 
@@ -33,12 +36,20 @@ export function lastWindowUseAt(): number {
   return lastUseAt;
 }
 
-/** Whether the person touched this window within the last minute. */
+/** The shell opened a conversation on arrival, not by the person's press. */
+export function markArrivalOpen(at = Date.now()): void {
+  ensureInstalled();
+  arrivalAt = at;
+}
+
+/** Whether the person touched this window within the last minute, after any
+ * arrival that opened the conversation itself. */
 export function windowUsedWithin(
   ms = windowUseFreshMs,
   now = Date.now(),
 ): boolean {
-  return now - lastWindowUseAt() <= ms;
+  const last = lastWindowUseAt();
+  return last >= arrivalAt && now - last <= ms;
 }
 
 /** Called when a person's own action (a put-back press) is a use. */

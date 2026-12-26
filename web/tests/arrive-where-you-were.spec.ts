@@ -505,4 +505,112 @@ test.describe("@new-shell", () => {
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("finished");
   });
+
+  test("a conversation opened by arrival is not marked read by the click that arrived", async ({
+    page,
+  }) => {
+    test.setTimeout(120000);
+    const long = "pi:11111111-1111-4111-8111-111111111111";
+    const conversationId = long.slice(3);
+    await openNewShell(page);
+    expect(
+      (await page.request.get("/fixture/history?mode=search")).status(),
+    ).toBe(204);
+    const positions = async () => {
+      const response = await page.request.get("/api/v1/account/read-positions");
+      expect(response.ok()).toBe(true);
+      return (
+        (await response.json()) as {
+          positions: {
+            conversation_id: string;
+            read_position: { checkpoint?: string; seen?: unknown };
+          }[];
+        }
+      ).positions.find((p) => p.conversation_id === conversationId)
+        ?.read_position;
+    };
+    await page.goto(`/agents/${long}`);
+    await expect(page.locator(".ah-feed")).toContainText(
+      "Synteettinen vastaus 159.",
+    );
+    await page.keyboard.press("Shift");
+    await expect
+      .poll(async () => (await positions())?.checkpoint)
+      .toBe("search159-reply");
+    expect(
+      (await page.request.get("/fixture/history?mode=search-return")).status(),
+    ).toBe(204);
+    await page.reload();
+    await expect(page.locator(".ah-feed")).toContainText(
+      "New synthetic reply 5.",
+    );
+    await expect(page.locator("[data-away-unread]").first()).toBeAttached();
+    // The server name leads to arrival, which opens the remembered
+    // conversation again; the click was before arrival, not a use of it.
+    await page.getByTestId("server-home").click();
+    await expect(page).toHaveURL(new RegExp(`/agents/${long}`));
+    await expect(page.locator(".ah-feed")).toContainText(
+      "New synthetic reply 5.",
+    );
+    await page.waitForTimeout(1800);
+    const position = await positions();
+    expect(position?.checkpoint).toBe("search159-reply");
+    expect(position?.seen).toBeUndefined();
+    await expect(page.locator("[data-away-unread]").first()).toBeAttached();
+  });
+
+  test("a guest with no AI goes straight to what was shared", async ({
+    page,
+  }) => {
+    test.setTimeout(120000);
+    await openNewShell(page);
+    await page.request.get("/fixture/ai-missing?user=alice");
+    const outputId = `a${"b".repeat(26)}`;
+    const shareId = `s${"c".repeat(26)}`;
+    const emptyViewShares = {
+      schema_version: 1,
+      named: false,
+      owned: [],
+      received: [],
+      ended: [],
+    };
+    await page.route("**/api/v1/view-shares", (route) =>
+      route.fulfill({
+        json: {
+          ...emptyViewShares,
+          received: [
+            { id: outputId, owner: "Alice", title: "One", kind: "view" },
+          ],
+        },
+      }),
+    );
+    await page.route("**/api/v1/shared", (route) =>
+      route.fulfill({ json: { schema_version: 1, shares: [] } }),
+    );
+    await page.goto("/");
+    await expect(page).toHaveURL(new RegExp(`/shares\\?received=${outputId}$`));
+
+    await page.unroute("**/api/v1/view-shares");
+    await page.route("**/api/v1/view-shares", (route) =>
+      route.fulfill({ json: emptyViewShares }),
+    );
+    await page.unroute("**/api/v1/shared");
+    await page.route("**/api/v1/shared", (route) =>
+      route.fulfill({
+        json: {
+          schema_version: 1,
+          shares: [
+            {
+              share_id: shareId,
+              owner: { display_name: "Venla", avatar_url: "" },
+              state: "invited",
+              invited_at: "2026-12-26T00:00:00Z",
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto("/");
+    await expect(page).toHaveURL(new RegExp(`/shared/${shareId}$`));
+  });
 });
