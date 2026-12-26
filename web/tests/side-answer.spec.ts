@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import catalog from "../../internal/experimental/catalog.json";
 import { hostOrigin } from "../test-ports.mjs";
+import { experimentLanded } from "./experiment-catalog";
 import { expect, type Page, test } from "./worker-host";
 
 // A side answer (ADR 0055) through the real gateway and daemon against the
@@ -13,7 +13,7 @@ test.use({
   reducedMotion: "reduce",
 });
 test.skip(
-  !catalog.features.some(({ id, landed }) => id === "side-answer" && landed),
+  !experimentLanded("side-answer"),
   "@proto-conversation-branch: side answers are withheld until sign-in is safe",
 );
 test.beforeEach(async ({ page }) => {

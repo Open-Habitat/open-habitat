@@ -1,8 +1,8 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import catalog from "../../internal/experimental/catalog.json";
 import { hostOrigin } from "../test-ports.mjs";
+import { experimentLanded } from "./experiment-catalog";
 import { expect, type Page, test } from "./worker-host";
 
 test.use({
@@ -32,9 +32,7 @@ const features = [
   "new-shell",
   "side-answer",
 ];
-const sideAnswerLanded = catalog.features.some(
-  ({ id, landed }) => id === "side-answer" && landed,
-);
+const sideAnswerLanded = experimentLanded("side-answer");
 const retired = [
   "iprally-connect",
   "agent-titles",

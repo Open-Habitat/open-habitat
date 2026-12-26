@@ -1,6 +1,6 @@
 import type { Browser, Locator, Page } from "@playwright/test";
-import experimentalCatalog from "../../internal/experimental/catalog.json";
 import { hostOrigin } from "../test-ports.mjs";
+import { experimentLanded } from "./experiment-catalog";
 import { expect, test } from "./worker-host";
 
 // Other people in a conversation (ADR 0038), through the real gateway, the
@@ -1120,9 +1120,7 @@ test("@side-answer-participant a participant gets no side answer controls", asyn
   browser,
 }) => {
   test.skip(
-    !experimentalCatalog.features.some(
-      ({ id, landed }) => id === "side-answer" && landed,
-    ),
+    !experimentLanded("side-answer"),
     "@proto-conversation-branch: side answers are withheld until sign-in is safe",
   );
   test.setTimeout(120000);

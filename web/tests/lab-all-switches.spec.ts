@@ -1,13 +1,13 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import catalog from "../../internal/experimental/catalog.json";
 import { labOrigin } from "../test-ports.mjs";
 import {
   headerAction,
   openedConversation,
   prepareHeaderAction,
 } from "./conversation-view";
+import { experimentLanded } from "./experiment-catalog";
 import { expect, test } from "./lab-host";
 
 // One journey through the available experiments together on the
@@ -18,9 +18,7 @@ import { expect, test } from "./lab-host";
 // conversation is found on the workspace page and restored. An ordinary
 // explanation opens on the way.
 
-const sideAnswerLanded = catalog.features.some(
-  ({ id, landed }) => id === "side-answer" && landed,
-);
+const sideAnswerLanded = experimentLanded("side-answer");
 const SWITCHES = [
   "new-shell",
   "quick-model-choice",
