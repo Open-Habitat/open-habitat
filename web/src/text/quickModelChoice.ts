@@ -33,7 +33,8 @@ const fi = {
   unknown: "Ei tietoa",
   dropped: (name: string, users: string[]) =>
     `${name} poistettu.${users.length ? ` ${users.join(", ")} käyttää sitä yhä.` : ""}`,
-  swapped: (name: string) => `${name} vaihdettu tilalle.`,
+  swapped: (name: string, oldName: string, users: string[]) =>
+    `${name} vaihdettu tilalle.${users.length ? ` ${users.join(", ")} käyttää yhä mallia ${oldName}.` : ""}`,
   kept: (name: string) => `${name} pysyy.`,
   last: "Listalla on oltava ainakin yksi malli.",
   schedule: (name: string) => `Ajastus ${name}`,
@@ -106,7 +107,8 @@ export const quickModelChoiceText = catalog(fi, {
   unknown: "Not known",
   dropped: (name, users) =>
     `${name} removed.${users.length ? ` ${users.join(", ")} still uses it.` : ""}`,
-  swapped: (name) => `${name} is now in its place.`,
+  swapped: (name, oldName, users) =>
+    `${name} is now in its place.${users.length ? ` ${users.join(", ")} still uses ${oldName}.` : ""}`,
   kept: (name) => `${name} stays.`,
   last: "Your list needs at least one model.",
   schedule: (name) => `The schedule ${name}`,

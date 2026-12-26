@@ -280,6 +280,11 @@ it("offers a new version in the picker in one row, and undoes the swap", async (
       { provider: "openai-codex", model: "gpt-6-terra", thinking: "high" },
     ]),
   );
+  expect(onPick).toHaveBeenLastCalledWith({
+    provider: "openai-codex",
+    model: "gpt-6-terra",
+    thinking: "medium",
+  });
   const undo = await within(panel).findByTestId("quick-undo");
   fireEvent.click(undo);
   await waitFor(() =>

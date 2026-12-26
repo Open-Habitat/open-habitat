@@ -503,12 +503,17 @@ export function QuickModelListProvider({
             (e) => e.provider === oldProvider && e.model === oldModel,
           );
           if (index < 0) return { reject: txt.outside };
+          const old = fresh.entries[index];
           const entries = writeEntries(fresh);
           entries[index] = {
             provider: update.provider,
             model: update.model,
             thinking: entries[index].thinking,
           };
+          const users = [
+            ...old.used_by.schedules.map((s) => txt.schedule(s.name)),
+            ...old.used_by.workspaces.map((w) => txt.workspace(w.name)),
+          ];
           return {
             entries,
             text: txt.swapped(
@@ -519,6 +524,8 @@ export function QuickModelListProvider({
                 update,
                 true,
               ),
+              quickEntryName(oldProvider, oldModel, models),
+              users,
             ),
           };
         },

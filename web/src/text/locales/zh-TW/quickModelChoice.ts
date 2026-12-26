@@ -30,7 +30,8 @@ export default locale("zh-TW", quickModelChoiceText, {
   unknown: "未知",
   dropped: (name, users) =>
     `已移除 ${name}。${users.length ? `${users.join("、")}仍在使用它。` : ""}`,
-  swapped: (name) => `已更換為 ${name}。`,
+  swapped: (name, oldName, users) =>
+    `已更換為 ${name}。${users.length ? `${users.join("、")}仍在使用 ${oldName}。` : ""}`,
   kept: (name) => `保留 ${name}。`,
   last: "清單至少需要一個模型。",
   schedule: (name) => `排程 ${name}`,

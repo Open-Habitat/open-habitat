@@ -276,6 +276,7 @@ export function ScheduleModelSetting({
                 )
               }
               showEnd={false}
+              levelNote=""
             />
           ) : (
             <ModelListPicker

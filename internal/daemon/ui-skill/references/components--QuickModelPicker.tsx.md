@@ -271,6 +271,8 @@ export function QuickModelPanel({
   className,
   initialFace = "short",
   showEnd = true,
+  maxHeight,
+  levelNote = txt.onlyHere,
 }: {
   quick: QuickModelSource;
   value?: QuickChoice;
@@ -282,6 +284,8 @@ export function QuickModelPanel({
   className?: string;
   initialFace?: "short" | "all";
   showEnd?: boolean;
+  maxHeight?: number;
+  levelNote?: string;
 }) {
   const [face, setFace] = useState<"short" | "all">(initialFace);
   const [older, setOlder] = useState<string[]>([]);
@@ -418,9 +422,19 @@ export function QuickModelPanel({
           <News
             quick={quick}
             entry={entry}
-            onSwap={(update) =>
-              void quick.swap(entry.provider, entry.model, update)
-            }
+            onSwap={(update) => {
+              void quick.swap(entry.provider, entry.model, update);
+              if (
+                value?.provider === entry.provider &&
+                value.model === entry.model
+              )
+                onPick({
+                  ...value,
+                  provider: update.provider,
+                  model: update.model,
+                  thinking: value.thinking ?? entry.thinking,
+                });
+            }}
           />
         </div>
       ))}
@@ -432,7 +446,7 @@ export function QuickModelPanel({
             provider={value.provider}
             model={value.model}
             level={value.thinking ?? valueEntry?.thinking ?? "medium"}
-            note={valueOther ? txt.onlyHere : undefined}
+            note={valueOther && levelNote ? levelNote : undefined}
             onChange={(level) =>
               take({ ...value, provider: value.provider, thinking: level })
             }
@@ -587,6 +601,7 @@ export function QuickModelPanel({
       aria-label={txt.title}
       data-face={face}
       data-testid="quick-model-panel"
+      style={maxHeight ? { maxHeight } : undefined}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.stopPropagation();
@@ -625,6 +640,10 @@ export function QuickModelPicker({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [room, setRoom] = useState<{
+    placement: "up" | "down";
+    maxHeight: number;
+  }>();
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -635,6 +654,35 @@ export function QuickModelPicker({
     };
     document.addEventListener("pointerdown", outside, true);
     return () => document.removeEventListener("pointerdown", outside, true);
+  }, [open]);
+  useLayoutEffect(() => {
+    if (!open) {
+      setRoom(undefined);
+      return;
+    }
+    const place = () => {
+      const phone =
+        typeof window.matchMedia === "function"
+          ? window.matchMedia("(max-width: 760px)").matches
+          : window.innerWidth <= 760;
+      if (phone) {
+        setRoom(undefined);
+        return;
+      }
+      const rect = button.current?.getBoundingClientRect();
+      if (!rect) return;
+      const above = rect.top - 16;
+      const below = window.innerHeight - rect.bottom - 16;
+      const placement = above >= Math.min(420, below) ? "up" : "down";
+      const space = placement === "up" ? above : below;
+      setRoom({
+        placement,
+        maxHeight: Math.max(220, Math.min(620, space)),
+      });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
   }, [open]);
   const close = (focus = false) => {
     setOpen(false);
@@ -674,7 +722,11 @@ export function QuickModelPicker({
         />
       </button>
       {open ? (
-        <div className="qm-pop" data-testid="quick-model-pop">
+        <div
+          className="qm-pop"
+          data-placement={room?.placement}
+          data-testid="quick-model-pop"
+        >
           <QuickModelPanel
             quick={quick}
             value={value}
@@ -682,6 +734,7 @@ export function QuickModelPicker({
             onEdit={onEdit}
             onClose={() => close(true)}
             unavailable={unavailable}
+            maxHeight={room?.maxHeight}
           />
         </div>
       ) : null}
@@ -728,6 +781,26 @@ export function QuickModelsPage({
     return () => observer.disconnect();
   }, []);
   const entries = quick.list?.entries ?? [];
+  const entriesRef = useRef(entries);
+  entriesRef.current = entries;
+  const started = useRef(false);
+  const lastNarrow = useRef<boolean | undefined>(undefined);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when the first list arrives so the selected row can start on an offer or the first model.
+  useLayoutEffect(() => {
+    if (narrow === undefined) return;
+    const changed = lastNarrow.current !== narrow;
+    lastNarrow.current = narrow;
+    if (narrow) {
+      if (changed) setAt(undefined);
+      return;
+    }
+    if (!changed && started.current) return;
+    const list = entriesRef.current;
+    if (!list.length) return;
+    started.current = true;
+    const offered = list.find((entry) => entry.update) ?? list[0];
+    setAt(offered ? pairOf(offered.provider, offered.model) : undefined);
+  }, [narrow, entries.length]);
   const names = entries.map((e) => pairOf(e.provider, e.model));
   const was = useRef(names);
   useLayoutEffect(() => {
@@ -1100,11 +1173,6 @@ export function QuickModelsPage({
                               <span>
                                 {quickEntryName(provider, m.id, quick.models)}
                               </span>
-                              {!reason && quickGoodFor(m.id) ? (
-                                <span className="qm-sub">
-                                  {quickGoodFor(m.id)}
-                                </span>
-                              ) : null}
                               {reason ? <Hidden>{`, ${reason}`}</Hidden> : null}
                             </span>
                             {!reason ? (

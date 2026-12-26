@@ -30,7 +30,8 @@ export default locale("ja", quickModelChoiceText, {
   unknown: "情報なし",
   dropped: (name, users) =>
     `${name} を削除しました。${users.length ? `${users.join("、")}では引き続き使われます。` : ""}`,
-  swapped: (name) => `${name} に置き換えました。`,
+  swapped: (name, oldName, users) =>
+    `${name} に置き換えました。${users.length ? `${users.join("、")}では引き続き ${oldName} が使われます。` : ""}`,
   kept: (name) => `${name} のままにします。`,
   last: "リストには少なくとも1つのモデルが必要です。",
   schedule: (name) => `スケジュール「${name}」`,

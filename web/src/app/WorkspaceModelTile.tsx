@@ -119,6 +119,7 @@ export function WorkspaceModelTile({
                 )
               }
               showEnd={false}
+              levelNote=""
             />
           ) : (
             <PiModelList
