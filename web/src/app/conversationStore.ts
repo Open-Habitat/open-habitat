@@ -193,6 +193,13 @@ type PendingReadWrite = {
   entries?: readonly HistoryEntry[];
   version: number;
   sentVersion?: number;
+  /** Result counters the last sent reset should produce, so its own SSE
+   * acknowledgement can be told from a competing reset. */
+  sentReset?: {
+    rev: number;
+    putBack: number;
+    generation?: string;
+  };
   writing: boolean;
   timer?: ReturnType<typeof setTimeout>;
   retry: number;
@@ -704,6 +711,15 @@ export class ConversationStore {
     };
     pending.writing = true;
     pending.sentVersion = pending.version;
+    pending.sentReset = pending.reset
+      ? {
+          rev: confirmed.rev + 1,
+          putBack: confirmed.put_back + 1,
+          ...(confirmed.generation
+            ? { generation: confirmed.generation }
+            : {}),
+        }
+      : undefined;
     this.readWriteLast.set(id, Date.now());
     if (pending.timer !== undefined) {
       clearTimeout(pending.timer);
@@ -982,10 +998,39 @@ export class ConversationStore {
         if (pending.timer !== undefined) clearTimeout(pending.timer);
         this.sharedReadPositions.set(id, incoming);
       } else if (pending.reset) {
+        const sent = pending.sentReset;
+        const matchesSentReset =
+          !!sent &&
+          incoming.rev === sent.rev &&
+          incoming.put_back === sent.putBack &&
+          (!sent.generation || incoming.generation === sent.generation);
         if (incoming.put_back > priorPutBack) {
-          this.readPending.delete(id);
-          if (pending.timer !== undefined) clearTimeout(pending.timer);
-          this.sharedReadPositions.set(id, incoming);
+          if (
+            matchesSentReset &&
+            pending.sentVersion !== undefined &&
+            pending.version > pending.sentVersion
+          ) {
+            // Our sent reset landed while a newer local reset is waiting:
+            // acknowledge its counters and rebase the newer operation.
+            this.sharedReadPositions.set(
+              id,
+              withFields(
+                {
+                  ...countersOf(incoming),
+                  put_back: Math.max(
+                    incoming.put_back,
+                    this.sharedReadPositions.get(id)?.put_back ?? 0,
+                  ),
+                },
+                pending.desired,
+              ),
+            );
+          } else {
+            // A put-back after our base: drop the unsent forward reading.
+            this.readPending.delete(id);
+            if (pending.timer !== undefined) clearTimeout(pending.timer);
+            this.sharedReadPositions.set(id, incoming);
+          }
         } else {
           this.sharedReadPositions.set(
             id,

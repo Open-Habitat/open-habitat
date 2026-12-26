@@ -150,6 +150,111 @@ describe("read position write reconciliation", () => {
     store.dispose();
   });
 
+  it("keeps a second put-back when the first reset's event arrives first", async () => {
+    const store = await seeded({
+      rev: 1,
+      put_back: 0,
+      checkpoint: "a2",
+      reply_seen: "a2",
+    });
+    vi.mocked(writeReadPosition).mockImplementation((_id, write) =>
+      pendingWrite(write),
+    );
+    store.putBackRead(id, entries, "a2");
+    await flush();
+    expect(deferred).toHaveLength(1);
+    expect(deferred[0].write).toMatchObject({
+      base_rev: 1,
+      base_put_back: 0,
+      reset: true,
+      checkpoint: "a1",
+    });
+
+    store.putBackRead(id, entries, "a1");
+    expect(store.readPosition(id)?.checkpoint).toBe("u1");
+
+    // The first reset's own event arrives before its HTTP response.
+    store.receiveReadChanged(id, {
+      read_position: {
+        rev: 2,
+        put_back: 1,
+        checkpoint: "a1",
+        reply_seen: "a1",
+      },
+    });
+    expect(store.readPosition(id)?.checkpoint).toBe("u1");
+
+    deferred[0].resolve(
+      result(
+        { rev: 2, put_back: 1, checkpoint: "a1", reply_seen: "a1" },
+        true,
+      ),
+    );
+    await flush();
+    expect(deferred).toHaveLength(2);
+    expect(deferred[1].write).toMatchObject({
+      base_rev: 2,
+      base_put_back: 1,
+      reset: true,
+      checkpoint: "u1",
+      reply_seen: "a0",
+    });
+    deferred[1].resolve(
+      result(
+        { rev: 3, put_back: 2, checkpoint: "u1", reply_seen: "a0" },
+        true,
+      ),
+    );
+    await flush();
+    expect(store.readPosition(id)).toMatchObject({
+      rev: 3,
+      put_back: 2,
+      checkpoint: "u1",
+      reply_seen: "a0",
+    });
+    store.dispose();
+  });
+
+  it("still discards a pending reset on a competing reset event", async () => {
+    const store = await seeded({
+      rev: 1,
+      put_back: 0,
+      checkpoint: "a2",
+      reply_seen: "a2",
+    });
+    vi.mocked(writeReadPosition).mockImplementation((_id, write) =>
+      pendingWrite(write),
+    );
+    store.putBackRead(id, entries, "a2");
+    await flush();
+    store.putBackRead(id, entries, "a1");
+    expect(deferred).toHaveLength(1);
+
+    store.receiveReadChanged(id, {
+      read_position: {
+        rev: 3,
+        put_back: 2,
+        checkpoint: "u0",
+        reply_seen: "a0",
+      },
+    });
+    expect(store.readPosition(id)).toMatchObject({
+      rev: 3,
+      put_back: 2,
+      checkpoint: "u0",
+      reply_seen: "a0",
+    });
+    deferred[0].resolve(
+      result(
+        { rev: 2, put_back: 1, checkpoint: "a1", reply_seen: "a1" },
+        true,
+      ),
+    );
+    await flush();
+    expect(deferred).toHaveLength(1);
+    store.dispose();
+  });
+
   it("does not let a replaced operation's response acknowledge the replacement", async () => {
     const store = await seeded({
       rev: 1,
