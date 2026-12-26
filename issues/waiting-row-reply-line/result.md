@@ -84,12 +84,13 @@
   cold on the first opted-in snapshot (100 bounded tail reads of small
   files). Worst-case schema addition is at most 100 × (120 characters + JSON
   overhead), still well under the snapshot's 16 MiB cap.
-- Checks: `./scripts/test-focused.sh --area contracts` passed
-  (146 schemas, 236 fixtures); targeted daemon tests
-  `TestSnapshot|TestRest|TestGuest|TestReply|TestHistory` passed (133.8 s);
-  gateway `TestSnapshotTwoMappedUnixListeners` passed. The whole
-  `internal/daemon` package run hit the 1200 s timeout, so it was not counted
-  as passed.
+- Checks after the last rebase onto main: `./scripts/test-focused.sh --area
+  contracts` passed (148 schemas, 240 fixtures); daemon tests
+  `TestSnapshot|TestRest|TestGuest|TestReply|TestHistory` passed (121.1 s);
+  the whole `./internal/gateway` package passed (113.4 s); the whole web unit
+  suite `./scripts/test-focused.sh --area web` passed (3009/3009 tests,
+  biome and typecheck clean). An earlier whole `./internal/daemon` package
+  run hit the 1200 s timeout, so it was not counted as passed.
 
 ## Limits
 
