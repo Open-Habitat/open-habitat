@@ -1,45 +1,40 @@
-# Palvelimen selaimen löytyminen: kierros 2 odottaa valintaa
+# Paikkojen oma reuna: kierros 3 odottaa valintaa
 
-Kierros: `design-system/prototypes/rounds/2026-12-25-palvelimen-selain-ja-paikat-2/`
-(mitat, perustelut ja rakennus sen `NOTES.md`:ssä).
-Akseli: miten kaikki sivupalkin paikat pitävät nimensä, kun palkki on täynnä.
-Kierros 1 (`2026-12-25-palvelinselaimen-loytyminen-1`) nosti selaimen muiden
-yli, eikä se ollut oikea suunta.
+Kierros: `design-system/prototypes/rounds/2026-12-26-paikkojen-reuna-3/`
+(luvut, perustelut ja rakennus sen `NOTES.md`:ssä).
+Ylläpitäjä valitsi kierroksen 2 suunnan *Oma reuna* 26.12.2026.
+Akseli: mitä varten reuna on.
 
-## Suunnat
+## Versiot
 
-1. **Kaksi riviä**: kaikki kuusi nimeä kahdella matalalla rivillä. Vie 30 px,
-   tavallisena aamuna kaksi keskustelua kymmenestä. Kapeassa palkissa nimet
-   katoavat.
-2. **Oma reuna** (suositus): paikat omassa kaistassaan luetteloiden vieressä.
-   Nimet näkyvät aina, myös kapeassa palkissa, eikä yhtään riviä katoa.
-   Luetteloiden leveys putoaa 356 pikselistä 284:ään.
-3. **Omat valinnat**: valitut paikat nimineen, loput *Muut paikat* -painikkeen
-   takana. Ei vie rivejä, mutta paikat eivät ole tasavertaisia.
+1. **Kevyt**: vain paikat, nimi yhdellä rivillä, 68 px. Luettelot ovat yhtä
+   leveät kuin nyt. Leveys otetaan keskustelun reunuksista.
+2. **Pysyvä** (suositus): reunassa ovat paikat, työtilat, Selitä ja oma
+   valikko. Vieressä on vain keskusteluja koko korkeudella, ja kaikki kymmenen
+   näkyvät myös matalassa ikkunassa. Tarvitsee työtilojen kuvakkeet, ja
+   työtiloja mahtuu reunaan 4–6.
+3. **Kääntyvä**: paikka vaihtaa viereisen palstan sisällön, ja keskustelu
+   pysyy auki. Muut luettelot ovat silloin piilossa, ja Sinun vuorosi kutistuu
+   palstan alareunaan.
+4. **Edellinen**: kierroksen 2 reuna sellaisenaan.
 
-Puhelimen valikko on kaikissa sama, ja luettelot alkavat samasta kohdasta kuin
-nyt. *Iso plus* näyttää suunnat yhdessä kierroksen `2026-12-25-ensisilmays-1`
-plussan kanssa.
-
-## Agentilta pyytäminen
-
-*Avaa selain näkyviin*: agentti vastaa, ja selain aukeaa viereen, jos ihminen
-katsoo yhä keskustelua. Muuten mikään ei aukea, ja vastauksessa on *Näytä*.
+Puhelimen valikko pysyy ennallaan. *Vertaa: nyt* näyttää nykyisen sivupalkin.
 
 ## Mitä näkymä olettaa hostilta
 
-Paikat käyttävät nykyisiä tietoja. Suunta 3 tarvitsee tallennetun valinnan.
-Pyytäminen tarvitsee agentille yhden komennon (esimerkiksi
-`agent browser show`), kortin tiedon keskusteluun ja selaimeen säännön siitä,
-milloin kortti aukeaa itsestään.
+Selaimen tila on jo sivupalkin tiedoissa. Merkki uusista tuotoksista tarvitsee
+muistin siitä, mitä ihminen on nähnyt; sitä ei ole. Käynnissä olevan ajastuksen
+tieto pitää tarkistaa. Versio 2 tarvitsee työtilojen kuvakkeet pysyviksi.
 
 ## Päätettävää
 
-1. Mikä suunta?
-2. Jos 2: saako luetteloiden leveys pudota 284 pikseliin?
-3. Vaihtuvatko nimi *Oma selain* ja osoittimen kuva kaikkialla?
-4. Saako agentti tuoda selaimen näkyviin näillä ehdoilla?
-5. Riittääkö muille paikoille kortti, joka ei aukea itsestään?
+1. Versio: 1, 2 vai 3?
+2. Lyhyet nimet (*Selain*, *Käytössä*) yhdellä rivillä vai koko nimet kahdella?
+3. Jos 2: työtilojen kuvakkeet kaikille? Montako työtilaa ihmisillä on?
+4. Halutaanko merkki uusista tuotoksista?
+
+Kierrokselta 2 ovat yhä auki nimen *Palvelimen selain* ja ikkunan kuvan käyttö
+kaikkialla sekä se, saako agentti tuoda selaimen näkyviin pyynnöstä.
 
 Suunnasta riippumattomat virheet kierrokselta 1 on kirjattu erikseen:
 @phone-browser-behind-drawer, @rail-browser-missing-collapsed ja

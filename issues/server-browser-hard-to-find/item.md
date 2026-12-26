@@ -20,7 +20,7 @@ Earlier work moved it and gave it its own icon (`rail-icons-tuotokset-oma-selain
 
 ## Next action
 
-The maintainer chooses a direction from round 2. The directions, their costs and the decisions to make are in `result.md` and the round's `NOTES.md`.
+The maintainer chooses a version of the strip from round 3. The versions, their costs and the decisions to make are in `result.md` and the round's `NOTES.md`.
 
 ## Acceptance Criteria
 
