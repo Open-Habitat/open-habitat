@@ -115,12 +115,14 @@ export function SwitcherHost({
     }
   }, [identity]);
   // A jump belongs to the conversation it opened: leaving it ends the band.
+  // The identity reset above must not erase the conversation already open on
+  // a cold deep link, so this also runs when the identity arrives.
   useEffect(() => {
     if (!current) return;
     const jump = searchJumpNow();
     if (jump && jump.agentId !== current) clearSearchJump();
     opened = [current, ...opened.filter((id) => id !== current)].slice(0, 20);
-  }, [current]);
+  }, [current, identity]);
 
   const conversations = useMemo<SwitcherConversation[]>(() => {
     if (!snapshot) return [];

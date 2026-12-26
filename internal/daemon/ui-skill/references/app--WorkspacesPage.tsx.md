@@ -87,6 +87,11 @@ function useRecap(
 ): RecapRead | undefined {
   const [state, setState] = useState<RecapRead>();
   const key = `${binding}:${id}`;
+  // A visit's cached recap is layout, not a new read: show it before the row
+  // is seen again so returning to the archive restores the same heights and
+  // scroll position.
+  const entry = recapCache.get(key);
+  const cached = entry?.revision === revision ? entry.value : undefined;
   useEffect(() => {
     if (!active) return;
     let live = true;
@@ -120,7 +125,7 @@ function useRecap(
       live = false;
     };
   }, [key, id, revision, active]);
-  return active ? state : undefined;
+  return state ?? cached;
 }
 
 function useSeen<T extends HTMLElement>(active: boolean) {

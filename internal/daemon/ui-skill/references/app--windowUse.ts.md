@@ -10,22 +10,27 @@ Generated from web/src/app/windowUse.ts; do not edit.
 // when the person last touched this page.
 export const windowUseFreshMs = 60_000;
 
-let lastUseAt = Number.NEGATIVE_INFINITY;
+export type WindowUse = { at: number; target: EventTarget | null };
+
+let lastUse: WindowUse = {
+  at: Number.NEGATIVE_INFINITY,
+  target: null,
+};
 // Input before this moment did not open the conversation: it opened by
 // arrival. Only input after it counts as the person using that conversation.
 let arrivalAt = Number.NEGATIVE_INFINITY;
 let installed = false;
-const listeners = new Set<(at: number) => void>();
+const listeners = new Set<(use: WindowUse) => void>();
 
 const inputs = ["keydown", "pointerdown", "touchstart", "wheel"] as const;
 
-function mark(at: number) {
-  lastUseAt = at;
-  for (const listener of listeners) listener(at);
+function mark(at: number, target: EventTarget | null = null) {
+  lastUse = { at, target };
+  for (const listener of listeners) listener(lastUse);
 }
 
-function onInput() {
-  mark(Date.now());
+function onInput(event: Event) {
+  mark(Date.now(), event.target);
 }
 
 function ensureInstalled() {
@@ -38,7 +43,7 @@ function ensureInstalled() {
 /** The moment of the latest input on this page, -Infinity before any. */
 export function lastWindowUseAt(): number {
   ensureInstalled();
-  return lastUseAt;
+  return lastUse.at;
 }
 
 /** The shell opened a conversation on arrival, not by the person's press. */
@@ -64,7 +69,9 @@ export function markWindowUsed(at = Date.now()): void {
 }
 
 /** Notified at every new input, so a visible row can be counted at its next use. */
-export function subscribeWindowUse(listener: (at: number) => void): () => void {
+export function subscribeWindowUse(
+  listener: (use: WindowUse) => void,
+): () => void {
   ensureInstalled();
   listeners.add(listener);
   return () => {
