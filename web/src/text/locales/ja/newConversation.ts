@@ -8,6 +8,8 @@ export default locale("ja", newConversationText, {
   addWorkspace: "追加…",
   resume: "このメッセージは途中で終わりました。",
   startBlank: "空から始める",
+  kept: "このワークスペースには別の未完成のメッセージがありました。",
+  restoreKept: "元に戻す",
   lead: "新しい会話のワークスペース",
   writeTo: (name) => `${name}のエージェントへのメッセージ…`,
   back: (name) => `戻る：${name}`,

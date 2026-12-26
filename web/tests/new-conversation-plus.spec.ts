@@ -309,6 +309,37 @@ test("@new-conversation-plus is reachable and usable on a phone's upper corner",
   expect(Math.round((edit?.y ?? 0) + (edit?.height ?? 0))).toBe(836);
 });
 
+test("@shell-review changing place keeps the destination's unfinished draft a press away", async ({
+  page,
+}) => {
+  await signIn(page);
+  const { one, two } = await quickChoices(page);
+  await page.reload();
+  // Leave an unfinished draft in the second workspace, then open a new
+  // draft explicitly in the first so the plus does not resume the second.
+  await page.goto(`/workspaces/${two.workspace_id}`);
+  await page.getByTestId("conversation-start").click();
+  const field = page.getByTestId("message-input");
+  const kept = "Toisen työtilan vanha viesti";
+  await field.fill(kept);
+  await page.goto(`/workspaces/${one.workspace_id}`);
+  await page.getByTestId("conversation-start").click();
+  const incoming = "Työtilan ensimmäiseen kirjoitettu viesti";
+  await field.fill(incoming);
+  await page.getByTestId(`place-${two.workspace_id}`).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/workspaces/${two.workspace_id}\\?conversation=new$`),
+  );
+  await expect(field).toHaveValue(incoming);
+  const line = page.getByTestId("ncp-kept-draft");
+  await expect(line).toContainText("toinen kesken oleva viesti");
+  await page.getByTestId("ncp-restore-kept").click();
+  await expect(field).toHaveValue(kept);
+  // The text that came along is kept too, so one press brings it back.
+  await page.getByTestId("ncp-restore-kept").click();
+  await expect(field).toHaveValue(incoming);
+});
+
 test("@shell-review the plus starts another empty conversation after this tab made one", async ({
   page,
 }) => {

@@ -8,6 +8,8 @@ export default locale("zh-CN", newConversationText, {
   addWorkspace: "添加…",
   resume: "这条消息没有写完。",
   startBlank: "从头开始",
+  kept: "这个工作区里还有另一条没有写完的消息。",
+  restoreKept: "恢复它",
   lead: "新对话的工作区",
   writeTo: (name) => `${name}：给智能体写消息…`,
   back: (name) => `返回：${name}`,

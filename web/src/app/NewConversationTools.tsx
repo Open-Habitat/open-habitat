@@ -174,9 +174,11 @@ export function NewConversationTools({
   saving,
   error,
   resumed,
+  kept,
   keyHint,
   onChoose,
   onStartBlank,
+  onRestoreKept,
   saveList,
   answerOffer,
 }: {
@@ -193,9 +195,11 @@ export function NewConversationTools({
   saving: boolean;
   error?: string;
   resumed: boolean;
+  kept?: string;
   keyHint: string;
   onChoose: (id: string, text: string) => void;
   onStartBlank: () => void;
+  onRestoreKept?: (currentText: string) => void;
   saveList: (list: string[] | null) => Promise<boolean>;
   answerOffer: (workspaceId: string, answer: "add" | "no") => Promise<boolean>;
 }) {
@@ -609,6 +613,23 @@ export function NewConversationTools({
             }}
           >
             {t.startBlank}
+          </ControlButton>
+        </div>
+      ) : null}
+      {kept && onRestoreKept ? (
+        <div className="ncp-line" data-testid="ncp-kept-draft">
+          <span>{t.kept}</span>
+          <ControlButton
+            size="inline"
+            variant="quiet"
+            data-testid="ncp-restore-kept"
+            onPress={() => {
+              const currentText = draft.get();
+              draft.change(kept);
+              onRestoreKept(currentText);
+            }}
+          >
+            {t.restoreKept}
           </ControlButton>
         </div>
       ) : null}

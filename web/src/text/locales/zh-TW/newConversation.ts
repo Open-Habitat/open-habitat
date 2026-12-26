@@ -8,6 +8,8 @@ export default locale("zh-TW", newConversationText, {
   addWorkspace: "新增…",
   resume: "這則訊息沒有寫完。",
   startBlank: "從頭開始",
+  kept: "這個工作區裡還有另一則沒有寫完的訊息。",
+  restoreKept: "還原它",
   lead: "新對話的工作區",
   writeTo: (name) => `${name}：傳訊息給代理…`,
   back: (name) => `返回：${name}`,
