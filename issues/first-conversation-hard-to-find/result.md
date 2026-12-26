@@ -94,3 +94,55 @@ Rakennettu sivu: `~/.local/state/oh-conductor/proto/start-plus-3/offline.html`.
   käynnistys ensin epäonnistui.
 
 Kukaan tuotetta ennen näkemätön ei ole kokeillut suuntia.
+
+# Kierros 3, säie A: kenttä etusivulla
+
+Kierros odottaa valintaa. Hinnat, mittaukset, toteutuksen tarpeet ja kohta
+*Yhdistämistä varten* ovat muistiinpanoissa:
+`design-system/prototypes/rounds/2026-12-26-etusivun-kentta-3/NOTES.md`.
+Plus vasemmalla on oma säikeensä.
+
+Akseli on, mikä etusivu on, kun siihen voi kirjoittaa.
+
+1. **Sama kenttä:** keskustelun kenttä alhaalla kaikkine painikkeineen. Paikka
+   on viimeksi käytetty työtila ja lukee kentän yllä. Lähetys vie keskusteluun.
+2. **Pelkkä rivi** (suositus): yksi rivi ylhäällä. Paikka kysytään, kun tekstiä
+   on. Lähetyksen jälkeen jäädään etusivulle, ja vastaus tulee siihen.
+3. **Kirjoita tai etsi:** sama kenttä aloittaa uuden ja löytää vanhan. Kentän
+   alla lukee, mitä Enter tekee.
+
+Odottavat keskustelut eivät siirry juuri lainkaan, kun kenttä tulee otsikon
+tilalle: enimmillään 22 px tietokoneella, puhelimessa ei yhtään.
+
+## Kenttä: mitä näkymä olettaa
+
+- Viimeksi käytetyt työtilat luetaan keskustelujen ajoista. Uutta asetusta ei
+  ole.
+- Keskustelu luodaan vasta lähetyksestä, ja viesti säilyy, jos agentti ei
+  käynnisty.
+- Suunta 2 lukee etusivulle viimeisen vastauksen tekstin. Nyt etusivu lukee
+  vain tilannekatsauksen.
+
+## Kenttä: kysymykset ylläpitäjälle
+
+1. Suunta: 1, 2 vai 3?
+2. Jäädäänkö lähetyksen jälkeen etusivulle? Suositus: kyllä.
+3. Aukeaako ihmisen aivan ensimmäinen keskustelu silti itsestään? Suositus:
+   kyllä.
+4. Onko kenttä heti valmiina kirjoittamiseen tietokoneella? Suositus: kyllä.
+
+Rakennettu sivu: `~/.local/state/oh-conductor/proto/start-field-3/offline.html`.
+
+## Kenttä: tarkistus
+
+- `check-round.mjs`: kaikki suunnat vaaleana ja tummana, 1440 ja 390 px.
+- Eristetty kehys (`sandbox="allow-scripts"`), Habitatin sisältökäytäntö ja
+  `#ah-theme=light|dark`, 1280 ja 390 px: jokainen näkyvä painike ja linkki
+  hetkien aloitusnäkymissä painettiin yksi kerrallaan (5693 painallusta) ilman
+  virheitä. Kaikki hetket ajettiin 1280 px vaaleana ja 390 px tummana, muissa
+  pareissa kolme tilaa suuntaa kohti.
+- Näppäimistöllä: lähetys, paikan valinta, listan nuolet, haku ja vanhan
+  keskustelun jatkaminen.
+- Puhelimen näppäimistö on piirretty. Oikealla puhelimella ei ole kokeiltu.
+
+Kukaan tuotetta ennen näkemätön ei ole kokeillut suuntia.

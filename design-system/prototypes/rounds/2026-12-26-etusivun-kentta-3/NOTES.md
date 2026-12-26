@@ -158,6 +158,10 @@ Missä ne törmäävät:
   lähetyksestä. Kentän ensimmäinen vastaus tulee siis hitaammin.
 - **Korostus.** Näkymässä on yksi ensisijainen toiminto. Iso vihreä plus ja
   valmiiksi kohdistettu kenttä kilpailevat, varsinkin ensimmäisellä kerralla.
+- **Toisen säikeen suositus** (plussasta heti kirjoittamaan, paikka
+  ehdotettuna) kysyy työtilan ennen viestiä, tämän suositus sen jälkeen. Jos
+  molemmat valitaan, toisen järjestys vaihtuu: joko uuden keskustelun sivu
+  kysyy paikan vasta lähetettäessä tai etusivu ehdottaa sen valmiiksi.
 - Suunta 1 ja plus ovat lähimpänä toisiaan: molemmat vievät samaan kenttään.
   Suunnassa 3 plus olisi turhin, koska kenttä on jo kaiken alku.
 
