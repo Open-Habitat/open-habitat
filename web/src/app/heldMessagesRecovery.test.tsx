@@ -326,6 +326,60 @@ it.each([false, true])(
   },
 );
 
+it("keeps three simultaneously authored first sends separate", async () => {
+  const locks = lockModel();
+  const owners = [await fresh(), await fresh(), await fresh()];
+  const agents: Agent[] = [];
+  const commands = new Map<string, string>();
+  for (const [i, owner] of owners.entries()) {
+    locks.use(i);
+    const id = [idA, idB, "pi:33333333-3333-4333-8333-333333333333"][i];
+    const workspace = i === 1 ? "ws_elsewhere123" : ws;
+    const entry = seed(`Synthetic first words ${i}`).held[0];
+    commands.set(id, entry.command_id);
+    const creation_key = await owner.rememberPendingCreation(
+      person,
+      workspace,
+      { held: [entry] },
+    );
+    agents.push({ agent_id: id, workspace_id: workspace, creation_key });
+  }
+  for (const owner of owners)
+    expect(await owner.recoverPendingCreations(person, agents)).toEqual([]);
+  vi.mocked(send).mockResolvedValue("held");
+  const middle = agents[1];
+  owners[1].adoptCreation(
+    person,
+    middle.workspace_id,
+    middle.agent_id,
+    middle.creation_key,
+  );
+  await owners[1].flushFirstMessages(person, "csrf", () => true);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(Object.keys(localStorage)).toHaveLength(2);
+  locks.close(0);
+  locks.close(2);
+  locks.use(3);
+  const reopened = await fresh();
+  await Promise.all(
+    [owners[1], reopened].map((tab) =>
+      tab.recoverPendingCreations(person, agents),
+    ),
+  );
+  await Promise.all(
+    [owners[1], reopened].map((tab) =>
+      tab.flushFirstMessages(person, "csrf", () => true),
+    ),
+  );
+  expect(
+    vi
+      .mocked(send)
+      .mock.calls.map(([id, , command]) => [id, command])
+      .sort(),
+  ).toEqual([...commands].sort());
+  expect(Object.keys(localStorage)).toEqual([]);
+});
+
 it("keeps a posted command across a lost send reply; recovery never posts it again", async () => {
   const locks = lockModel();
   const owner = await fresh();
