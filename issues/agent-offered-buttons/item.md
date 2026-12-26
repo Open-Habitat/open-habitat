@@ -3,13 +3,15 @@ created: 2026-12-25
 updated: 2026-12-26
 type: feature
 reporter: jari
-status: open
+status: wontfix
 priority: normal
 related: ['@explain-mode-unnoticed', '@server-browser-hard-to-find']
 lane: unlaned
 preparation: pending
 provenance: chat
 source_ref: chat:2026-12-25/agent-offered-buttons
+closed: 2026-12-26
+closed_by: jari
 ---
 
 # An agent offers buttons of its own in the conversation
@@ -33,3 +35,9 @@ On round 1 (26.12.2026) the maintainer leaned to direction 2, the script, withou
 ## Acceptance Criteria
 
 - [ ] The maintainer has seen the round and decided whether and in which form this goes on.
+
+## Resolution
+
+### 2026-12-26T13:00:29Z · @jari
+
+Jari 26.12.2026: not built. It would only help when the person has to be present at the moment the script runs, and for that the agent can run it on request or give a ready !command to copy. The two prototype rounds stay as they are.
