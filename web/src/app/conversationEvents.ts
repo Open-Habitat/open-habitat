@@ -10,6 +10,7 @@ import historySchema from "../../../contracts/v1/history.schema.json";
 import noticeSchema from "../../../contracts/v1/notice.schema.json";
 import operation from "../../../contracts/v1/operation.schema.json";
 import processEventSchema from "../../../contracts/v1/process-event.schema.json";
+import readPositionSchema from "../../../contracts/v1/read-position.schema.json";
 import snapshotSchema from "../../../contracts/v1/snapshot.schema.json";
 import turnMark from "../../../contracts/v1/turn-mark.schema.json";
 import viewSchema from "../../../contracts/v1/view.schema.json";
@@ -33,6 +34,7 @@ ajv.addSchema(fileOfferSchema);
 ajv.addSchema(editorSchema);
 for (const schema of [
   common,
+  readPositionSchema,
   annotations,
   command,
   operation,
