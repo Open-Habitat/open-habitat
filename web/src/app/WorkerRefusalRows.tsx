@@ -12,14 +12,17 @@ import {
   modelDisplayName,
 } from "../components/modelPresentation";
 import type { ModelRoute } from "../components/modelRoutes";
+import { QuickModelPanel } from "../components/QuickModelPicker";
 import { SpinoffContext } from "../components/Spinoffs";
 import { InlineNotice } from "../components/Status";
 import { useText } from "../i18n";
 import { gapAfter } from "../i18n/facts";
 import { workerRefusalText } from "../text/workerRefusal";
+import { useExperimentalFeature } from "./accountPreferences";
 import type { HistoryEntry } from "./history";
 import { pickerRoutes, useModelPickerServer } from "./modelPickerRoutes";
 import { usePiModels } from "./PiModels";
+import { useQuickModelList } from "./quickModelList";
 import { settingsHref } from "./settingsRoute";
 import { useClaudeReady } from "./useClaudeReady";
 import {
@@ -166,6 +169,8 @@ function WorkerRefusalRow({
   availability: "loading" | "unknown" | "ready";
 }) {
   const t = useText(workerRefusalText);
+  const quickEnabled = useExperimentalFeature("quick-model-choice");
+  const quickList = useQuickModelList();
   const [dialog, setDialog] = useState(false);
   const [draft, setDraft] = useState<ListPick>();
   const [sending, setSending] = useState(false);
@@ -262,14 +267,44 @@ function WorkerRefusalRow({
           <Modal className="ah-modal">
             <Dialog className="ah-dialog" aria-label={t.other}>
               <Heading slot="title">{t.other}</Heading>
-              <ModelListPicker
-                models={eligible}
-                routes={routes}
-                selected={draft}
-                ready={() => true}
-                onSelect={setDraft}
-                showLinks={false}
-              />
+              {quickEnabled ? (
+                <QuickModelPanel
+                  quick={quickList}
+                  value={
+                    draft
+                      ? { provider: draft.provider, model: draft.model }
+                      : undefined
+                  }
+                  onPick={(choice) =>
+                    setDraft({
+                      provider: choice.provider,
+                      model: choice.model,
+                    })
+                  }
+                  routes={routes}
+                  unavailable={(provider, model) =>
+                    eligible.some(
+                      (m) =>
+                        (m.provider ?? "openai-codex") === provider &&
+                        m.id === model,
+                    )
+                      ? undefined
+                      : t.noModel
+                  }
+                  showLevel={false}
+                  levelNote=""
+                  closeOnPick={false}
+                />
+              ) : (
+                <ModelListPicker
+                  models={eligible}
+                  routes={routes}
+                  selected={draft}
+                  ready={() => true}
+                  onSelect={setDraft}
+                  showLinks={false}
+                />
+              )}
               <div className="ah-dialog-actions">
                 <ControlButton
                   size="page"

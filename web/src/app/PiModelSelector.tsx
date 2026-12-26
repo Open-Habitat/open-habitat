@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { ControlButton } from "../components/ControlElements";
 import { ConversationModelDetails } from "../components/ConversationModelDetails";
+import { Icon } from "../components/Icon";
 import {
   canApplyListPick,
   findListModel,
@@ -14,8 +16,11 @@ import {
 } from "../components/ModelPicker";
 import { modelDisplayName } from "../components/modelPresentation";
 import { routeOf } from "../components/modelRoutes";
+import { QuickModelPanel } from "../components/QuickModelPicker";
 import { liveText } from "../i18n";
 import { modelsText } from "../text/models";
+import { quickModelChoiceText } from "../text/quickModelChoice";
+import { useExperimentalFeature } from "./accountPreferences";
 import { DefaultModelImpact } from "./DefaultModelImpact";
 import {
   ModelCatalogFailure,
@@ -25,10 +30,12 @@ import {
   useModelPickerServer,
 } from "./modelPickerRoutes";
 import { usePiModels } from "./PiModels";
+import { useQuickModelList } from "./quickModelList";
 import { settingsHref } from "./settingsRoute";
 import { useClaudeReady } from "./useClaudeReady";
 
 const txt = liveText(modelsText);
+const quickTxt = liveText(quickModelChoiceText);
 
 export { loadPiModels, type Models } from "./PiModels";
 export type Choice = {
@@ -73,6 +80,8 @@ export function PiModelSelector({
   } = usePiModels();
   const { server, retry } = useModelPickerServer();
   const claudeReady = useClaudeReady(data);
+  const quickEnabled = useExperimentalFeature("quick-model-choice");
+  const quick = useQuickModelList();
   const [draft, setDraft] = useState<Selection>();
   if (!open && draft && scope === "default") setDraft(undefined);
   const [start, setStart] = useState({ current, currentThinking });
@@ -208,6 +217,94 @@ export function PiModelSelector({
     } else void commit(choice);
   };
   const automatic = data?.background_models?.[appliedProvider];
+  const quickChoice = selected
+    ? {
+        provider: selected.provider,
+        model: selected.model,
+        thinking: selected.thinking,
+      }
+    : undefined;
+  const quickBefore =
+    scope === "recovery" ? (
+      <>
+        <label className="md-also">
+          <input
+            type="checkbox"
+            checked={also && !recoveryChatOnly}
+            disabled={recoveryChatOnly}
+            onChange={(e) => setAlso(e.target.checked)}
+          />
+          {txt.alsoDefault}
+        </label>
+        {recoveryChatOnly && (
+          <p className="md-note">
+            {txt.chatOnlyDefault(
+              <a href={settingsHref("tekoaly", "default-model")}>
+                {txt.aiSettings}
+              </a>,
+            )}
+          </p>
+        )}
+        <p className="md-note">{txt.notChanged}</p>
+      </>
+    ) : scope === "conversation" ? (
+      <p className="md-note">{txt.notChanged}</p>
+    ) : undefined;
+  const quickAuto =
+    background && data ? (
+      <button
+        type="button"
+        className="qm-row"
+        data-testid="model-automatic"
+        aria-pressed={!current}
+        disabled={busy || !csrf || unavailable || writing.current}
+        onClick={() => void commit("automatic")}
+      >
+        <span className="qm-name">
+          <span>{txt.automatic}</span>
+          <span className="qm-sub">
+            {automatic
+              ? txt.now(
+                  modelDisplayName(
+                    `${appliedProvider}/${automatic}`,
+                    data.models,
+                  ),
+                )
+              : txt.conversationOwn}
+          </span>
+        </span>
+        {!current ? <Icon name="check" /> : null}
+      </button>
+    ) : undefined;
+  const quickAfter = staged ? (
+    <ControlButton
+      variant="primary"
+      size="page"
+      className="md-commit"
+      data-testid="model-commit"
+      isDisabled={
+        busy || !csrf || unavailable || !selected || !canChoose(selected)
+      }
+      onPress={() => {
+        if (selected) void commit(selected);
+      }}
+    >
+      {txt.startWith(selected?.model ?? "…")}
+    </ControlButton>
+  ) : undefined;
+  const quickUnavailable = background
+    ? (provider: string, model: string) => {
+        const route = routes.find((r) => r.provider === provider);
+        if (!route || route.unavailable || route.registered?.interactive_only)
+          return txt.notForBackground;
+        const info = data?.models.find(
+          (m) => routeOf(m.provider) === provider && m.id === model,
+        );
+        return info && backgroundExcluded(info)
+          ? txt.notForBackground
+          : undefined;
+      }
+    : undefined;
   return (
     <div
       className="ah-pi-model-selector"
@@ -244,6 +341,30 @@ export function PiModelSelector({
                 setDraft(undefined);
                 onImpactDone?.();
               }}
+            />
+          ) : quickEnabled ? (
+            <QuickModelPanel
+              quick={quick}
+              value={quickChoice}
+              onPick={(choice) =>
+                choose(
+                  { provider: choice.provider, model: choice.model },
+                  choice.thinking,
+                )
+              }
+              routes={routes}
+              unavailable={quickUnavailable}
+              auto={quickAuto}
+              showEnd
+              showLevel={!background}
+              levelNote={
+                scope === "new" || scope === "conversation"
+                  ? quickTxt.onlyHere
+                  : ""
+              }
+              before={quickBefore}
+              after={quickAfter}
+              closeOnPick={false}
             />
           ) : (
             <ModelListPicker
