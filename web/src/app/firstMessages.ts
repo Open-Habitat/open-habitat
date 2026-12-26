@@ -63,6 +63,8 @@ export type PendingCreationSeed = {
   uiWorkspaceId?: string;
   workspaceName?: string;
   firstMessage?: boolean;
+  /** The create reply was already received before the first Send. */
+  agentId?: string;
 };
 const workspaceScope = (identity: string, workspaceId: string) =>
   `${identity}\u0000${workspaceId}`;
@@ -263,7 +265,7 @@ export async function rememberPendingCreation(
   const creationKey = crypto.randomUUID();
   const recordKey = attemptRecordKey(identity, creationKey);
   const ownership = ownAttempt(recordKey);
-  if (workspaceId)
+  if (workspaceId && !seed?.agentId)
     activeByWorkspace.set(workspaceScope(identity, workspaceId), creationKey);
   if (seed?.uiWorkspaceId && seed.uiWorkspaceId !== workspaceId)
     activeByWorkspace.set(
@@ -290,8 +292,9 @@ export async function rememberPendingCreation(
         ...(seed?.uiWorkspaceId ? { uiWorkspaceId: seed.uiWorkspaceId } : {}),
         ...(seed?.workspaceName ? { workspaceName: seed.workspaceName } : {}),
         ...(seed?.firstMessage ? { firstMessage: true } : {}),
+        ...(seed?.agentId ? { agentId: seed.agentId } : {}),
         held,
-        draft,
+        draft: seed?.agentId ? null : draft,
       }),
     )
   ) {
@@ -316,7 +319,7 @@ export async function rememberPendingCreation(
   const sent = parseHeld(opened.held)
     .map((entry) => entry.text)
     .join("\n\n");
-  if (sent) {
+  if (sent && !seed?.agentId) {
     const draftWorkspace = seed?.uiWorkspaceId ?? workspaceId;
     for (const key of records(identity)) {
       const returned = parsePendingRecord(localGet(key));

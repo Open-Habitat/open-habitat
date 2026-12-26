@@ -329,6 +329,49 @@ for (const { newShell, withoutLocks } of [
   });
 }
 
+test("@first-message-close a first send survives losing its write after the classic create reply", async ({
+  page,
+  context,
+}) => {
+  await signIn(page);
+  const workspace = page.url();
+  await page.goto("about:blank");
+  const tab = await context.newPage();
+  await tab.goto(workspace);
+  await tab.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await expect(tab).toHaveURL(/conversation=pi:/);
+  const conversation = tab.url();
+  const dropped = deferred<void>();
+  await tab.route("**/api/v1/conversations/*/send", async (route) => {
+    await route.abort(); // The host never receives the first send.
+    dropped.resolve();
+  });
+  const text = "Synthetic first words after an acknowledged create";
+  const field = (tab: Page) => tab.getByTestId("message-input");
+  await field(tab).fill(text);
+  await tab.getByTestId("send").and(tab.locator('[data-mode="send"]')).click();
+  await dropped.promise;
+  expect(
+    await tab.evaluate(
+      (message) =>
+        Object.keys(localStorage).some(
+          (key) =>
+            key.includes(":creating:") &&
+            localStorage.getItem(key)?.includes(message),
+        ),
+      text,
+    ),
+  ).toBe(true);
+  await tab.close();
+  const reopened = await context.newPage();
+  await reopened.goto(conversation);
+  await expect(field(reopened)).toHaveValue(text);
+  await expect(reopened.getByTestId("user-content")).toHaveCount(0);
+  await field(reopened).fill("");
+  await reopened.reload();
+  await expect(field(reopened)).toHaveValue("");
+});
+
 test("@first-message-close a first message with no workspace survives closing the tab while it opens", async ({
   page,
   context,

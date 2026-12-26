@@ -26,6 +26,7 @@ import {
   mirrorPendingHeld,
   parseHeld,
   recoveredCreationDraft,
+  rememberPendingCreation,
   restoreToDraft,
   watchFirstMessages,
 } from "./firstMessages";
@@ -139,6 +140,7 @@ export function useHeldMessages({
   refresh,
   onLogin,
   onSendOutcome,
+  firstMessage,
 }: {
   id?: string;
   identity: string;
@@ -155,6 +157,7 @@ export function useHeldMessages({
   refresh: () => Promise<void>;
   onLogin: () => void;
   onSendOutcome?: (event: import("./nextWaiting").SendWindowEvent) => void;
+  firstMessage?: boolean;
 }) {
   // Before the conversation has an ID, its messages wait under the
   // workspace's creation key; the created conversation adopts them.
@@ -351,6 +354,35 @@ export function useHeldMessages({
         ...(replaces?.length ? { replaces } : {}),
         ...(replacesOnly ? { replaces_only: true } : {}),
       };
+      if (firstMessage && id && csrf) {
+        // In the classic shell the reply can land before the person presses
+        // Send. The target is already known, but closing the tab still
+        // must not lose the words before the host admits them.
+        void rememberPendingCreation(identity, workspaceId, {
+          agentId: id,
+          held: [entry],
+        })
+          .then(async () => {
+            onSendOutcome?.("pending");
+            if (!keepDraft && latest.current.draftNow() === text)
+              changeDraft("");
+            setNotice("");
+            await flushFirstMessages(
+              identity,
+              csrf,
+              () => latest.current.csrf === csrf,
+              id,
+            );
+            const pending = creationMessages(identity, id).find(
+              (candidate) => candidate.command_id === entry.command_id,
+            );
+            if (!pending) onSendOutcome?.("accepted");
+            else if (pending.uncertain) onSendOutcome?.("failed");
+            void latest.current.refresh();
+          })
+          .catch(() => setNotice(txt.notSent));
+        return;
+      }
       release(text);
       if (!update(key, (old) => [...old, entry])) {
         setNotice(txt.notSent);
@@ -364,7 +396,20 @@ export function useHeldMessages({
       setNotice("");
       void flush();
     },
-    [key, update, changeDraft, flush, onSendOutcome, release, setNotice],
+    [
+      firstMessage,
+      id,
+      csrf,
+      identity,
+      workspaceId,
+      key,
+      update,
+      changeDraft,
+      flush,
+      onSendOutcome,
+      release,
+      setNotice,
+    ],
   );
   /** Before anything was posted, taking the messages back is local and
    * exact: they go back into the field. Returns how many went back. */

@@ -1532,10 +1532,12 @@ function BrowserConversationContent({
     onSessionCreated,
     navigate,
   });
+  const firstSend = emptyConversation && current?.native_history === "missing";
   const held = useHeldMessages({
     id,
     identity,
     workspaceId: workspace.workspace_id,
+    firstMessage: firstSend,
     csrf,
     current,
     entries,
@@ -4278,7 +4280,7 @@ function BrowserConversationContent({
               dismissRecap();
               rest.onSend();
             }
-            if (notStarted) {
+            if (notStarted || firstSend) {
               // A new conversation's first message carries the model
               // chosen in its field, as a direct first send does.
               if (canSend)
