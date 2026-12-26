@@ -455,9 +455,10 @@ code and with failing tests before each fix. Three were blockers.
 - Focused web unit/component suite (rerun after rebase):
   `./scripts/test-focused.sh --area web` passed (351 files, 3080 tests;
   includes biome check, typecheck and UI reference check). Added tests:
-  `web/src/app/readPositionWrites.test.ts` (12 cases),
-  `readState.test.ts`, `useNewSinceAway.test.ts`, updated
-  `conversationStore.test.tsx`.
+  `web/src/app/readPositionWrites.test.ts` (12 cases, verified focused; a
+  later full-suite rerun hit one unrelated `FileViewer.test.tsx` timing
+  failure that passed standalone), `readState.test.ts`,
+  `useNewSinceAway.test.ts`, updated `conversationStore.test.tsx`.
 - Contracts: `./scripts/test-focused.sh --area contracts` passed (150 schemas,
   generated contract clean).
 - Go: `GOFLAGS='-run=^TestReadPosition' ./scripts/test-focused.sh --area go
