@@ -1,9 +1,9 @@
 ---
 created: 2026-12-12
-updated: 2026-12-26
+updated: 2026-12-27
 type: feature
 reporter: jari
-status: testing
+status: in-progress
 priority: normal
 related: ['@pi-feature-parity']
 preparation: ready
@@ -16,9 +16,23 @@ lane: unlaned
 
 From `pi-feature-parity` (research.md): Pi lets a terminal user fork a session from an earlier message (`/fork`), clone it at its current point (`/clone`) and navigate the session tree (`/tree`). Habitat can only go back within the same conversation ("Palaa tähän"). The maintainer (12.12.2026) asked which coherent features could be brought over; this is the first: trying another way without losing the current one.
 
-Rounds 1 (`2026-12-12-jatka-erikseen-1`) and 2 (`2026-12-21-sivukysymys-1`) are built; `result.md` covers both. Next action: the maintainer answers when a detour becomes its own conversation (round 2, recommended direction 2 Sivukeskustelu) and whether round 1's Viestistä is built beside it.
+Rounds 1 (`2026-12-12-jatka-erikseen-1`) and 2 (`2026-12-21-sivukysymys-1`) are built; `result.md` covers both. Round 2's chosen direction, Sivuvastaus, is withheld from v0.2.0. Round 1's Viestistä remains undecided.
 
 The round's brief: one feature, "try another way": continue as a new conversation from an earlier message of mine (edit the message first), copy the conversation at its latest point (for example before switching model), how the two conversations show their relation in the rail and header, and how this relates to the existing "Palaa tähän" rewind and its file restore. Files in the workspace are shared, not copied: show how that is made clear.
+
+## Before Sivuvastaus can ship
+
+The second review found that an isolated side run can leave the person signed out in their other conversations and schedules. The implementation stays unavailable while these findings are open:
+
+- [ ] **F1 — Persist credentials in one place.** A replacement write can leave a newly refreshed credential in the temporary side directory. Delayed copy-back can lose it on a crash or overwrite a concurrent sign-in. Verify the pinned Claude writer's behavior; do not rely on the current copy-back even if one native writer happens to follow the link.
+- [ ] **F2 — Agree on one lock lifetime.** Pi's synchronous credential reader can deem an in-progress asynchronous refresh lock stale before its owner renews it. Align the lock policy in the pinned runtime used by every caller.
+- [ ] **F3 — Let refresh persistence finish on cancellation.** Closing the card can force termination before Pi saves a rotated credential. Allow credential writes to drain and make persistence atomic at the canonical destination so a killed process cannot leave it partially written.
+- [ ] **F4 — Guard ignore-file reads too.** Reading `.gitignore` must obey the same file and size checks as explicit reads, including not blocking on a non-regular file.
+- [ ] **F5 — Keep provider configuration data-only.** Pi can execute commands while resolving credentials or provider/model headers. Side runs must use a supported non-executing path or decline such configuration.
+- [ ] **F6 — Apply the web-tool policy to multiplayer providers.** The multiplayer extension still declares provider-native web search. Honor the side-run policy and check the outgoing provider request.
+- [ ] **F7 — Bound grep memory.** Reject binary input from a small prefix and stream matches rather than allocating for a whole file before applying the output limit.
+
+Normal conversations, schedules and side runs need to refresh, reread and save through one canonical credential store under one shared native lock. That boundary must be independent of temporary transcripts and settings. Another copy-back or cleanup patch is not sufficient. Independently review and verify the replacement before re-enabling the experiment.
 
 ## Decisions
 

@@ -1,5 +1,22 @@
 # Toteutus: Sivuvastaus (26.12.2026)
 
+## Withheld from v0.2.0
+
+The catalogue marks the side answer `landed: false`. Settings shows it as unavailable without a switch; the CLI lists it as off and refuses to enable it. Saved switches stay on disk but cannot enable the browser UI or daemon route. There is no ask button, slash command or Explain target. The gateway treats the endpoint like any unknown conversation route. The daemon checks the release gate before calling the handler, and starting the withheld release does not sweep leftovers from an interrupted preview.
+
+The regression sent a valid request with a persisted true switch and a running synthetic session. Before the fix I saw it fail: HTTP 200 and a marker written by the launched Pi. After the fix the same assertion requires HTTP 404 and no marker; the existing behavior tests then call the private handler directly and prove the same fixture can start Pi. A gateway test compares the reply with an unknown route; preferences tests exercise the saved-on projection and agent update refusal.
+
+Limits: positive browser preview tests are skipped while the catalogue withholds the feature. This change contains the reviewed implementation; it does not repair F1–F7 or verify a live installation. The issue stays in progress for the shared credential store and lock.
+
+### Decisions for later review
+
+- Use the existing `landed` field across gateway, daemon and browser. A default-off switch or site rule would still leave an opt-in path and would not reliably stop an old tab or a stored preference.
+- Keep the implementation and call its private handler from Go tests. Adding a fixture override to a production router would create another route to an operation this release must not expose.
+- Leave interrupted preview directories alone while the release gate is closed. Sweeping them would remove material that may hold a newly saved credential; this is not a recovery or migration procedure.
+- Self-review the release boundary. Review first the admission before the handler, the gateway's unknown-route response, and the settings/CLI projections with a persisted true choice. Independent review of the landed change remains with the conductor.
+
+- [ ] Independent review of the landed withdrawal.
+
 Chosen direction 1, *Sivuvastaus*, of round 2 is implemented in three commits:
 the decision record (`docs/decisions/adr-0055-side-answer.md`), the daemon and
 contract (temporary copy, read-only Pi run, `POST /api/v1/conversations/{id}/side-answer`),
