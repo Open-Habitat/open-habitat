@@ -417,6 +417,10 @@ export default settingsIndexLocale("ja", {
         label: "ふだんの操作で出る説明",
         desc: "部分の名前が説明に変わり、説明をその部分に固定できます。",
       },
+      "new-shell": {
+        label: "新しいシェル",
+        desc: "場所の列と、待ち事項・ワークスペース・共通のアーカイブをまとめたワークスペースページ。",
+      },
     },
   },
   palvelin: {

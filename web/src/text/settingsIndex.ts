@@ -425,6 +425,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Explanations in ordinary use",
         desc: "A control’s name grows into its explanation, and an explanation can be held in place.",
       },
+      "new-shell": {
+        label: "New shell",
+        desc: "Places in a narrow edge and a Workspaces page with what waits, the workspaces and one shared archive.",
+      },
     },
   },
   palvelin: {

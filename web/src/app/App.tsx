@@ -1837,6 +1837,8 @@ export function App() {
                 ? "filtered-empty"
                 : "ready";
   const confirmedPreferences = useConfirmedPreferences(identity, csrf);
+  const newShell =
+    !syntheticDemo && !!confirmedPreferences.experimental["new-shell"];
   keepWorkflow.current =
     confirmedPreferences.github_workflow ||
     !!nativeGitHub?.scopes?.includes("workflow");
@@ -1959,6 +1961,7 @@ export function App() {
   // The home page is /workspaces; replace the alias, never add a history
   // entry.
   useEffect(() => {
+    if (newShell) return;
     if (!snapshot || phase !== "authenticated" || source !== "confirmed")
       return;
     if (route.pathname === "/")
@@ -1971,6 +1974,7 @@ export function App() {
     route.search,
     route.hash,
     navigate,
+    newShell,
   ]);
   type Agent = NonNullable<typeof snapshot>["agents"][number];
   type WorkspaceRecord = NonNullable<typeof snapshot>["workspaces"][number];
@@ -4660,7 +4664,7 @@ export function App() {
                   !landing.show ? (
                     <ServerBrowserRowMarks running={browserRunning}>
                       <AdaptiveRailPlaces
-                        on={!mobileLayout && !railCompact}
+                        on={newShell ? true : !mobileLayout && !railCompact}
                         identity={identity}
                         csrf={csrf}
                         titleOf={browserTitle}
@@ -4672,6 +4676,7 @@ export function App() {
                       >
                         {(places) => (
                           <WorkspaceRailView
+                            newShell={newShell}
                             settingsOpen={isSettingsRoute(location.pathname)}
                             onPlaceNavigate={navigatePlace}
                             phoneLayout={mobileLayout}

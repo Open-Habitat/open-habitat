@@ -402,6 +402,10 @@ export default settingsIndexLocale("zh-CN", {
         label: "日常使用中的说明",
         desc: "部分的名称会扩展为说明，也可以把说明固定在原处。",
       },
+      "new-shell": {
+        label: "新外壳",
+        desc: "窄位置栏，以及汇总等待事项、工作区和共用归档的工作区页面。",
+      },
     },
   },
   palvelin: {

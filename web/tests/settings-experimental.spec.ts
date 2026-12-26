@@ -25,6 +25,7 @@ const features = [
   "taskfleet-owner-pi",
   "worktree-cleanup-rule",
   "explain-in-ordinary-use",
+  "new-shell",
 ];
 const retired = [
   "iprally-connect",

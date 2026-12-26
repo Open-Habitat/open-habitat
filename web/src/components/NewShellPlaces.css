@@ -1,0 +1,205 @@
+.ah-shell-body:has(.ah-rail-new-shell.ah-rail-adaptive) {
+  --ah-rail-width: clamp(
+    calc(var(--ah-rail-fixed-width) + 68px),
+    calc(100vw - var(--ah-rail-adaptive-leaves)),
+    calc(var(--ah-rail-adaptive-width) + 68px)
+  );
+}
+.ah-shell-body:has(.ah-rail-new-shell.ah-rail-collapsed) {
+  --ah-rail-compact-width: 68px;
+}
+.ah-rail-new-shell {
+  position: relative;
+}
+.ah-rail-new-shell.ah-rail-adaptive {
+  padding-inline-start: 68px;
+}
+.ah-rail-new-shell .ah-rail-head > .ah-places,
+.ah-rail-new-shell .ah-places-measure,
+.ah-rail-new-shell .ah-rail-head > .ah-rail-home-row {
+  display: none;
+}
+.ah-rail-new-shell.ah-rail-collapsed .ah-rail-head {
+  padding: 6px 0;
+}
+.ah-rail-new-shell.ah-rail-collapsed .ah-rail-title {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+}
+
+.ah-nsp-strip {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 68px;
+  box-sizing: border-box;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 8px 3px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.ah-nsp-flow {
+  width: 100%;
+  display: grid;
+  gap: 2px;
+}
+.ah-nsp-rows {
+  display: grid;
+  gap: 1px;
+}
+.ah-nsp-place {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  margin: 0;
+  padding: 6px 0 5px;
+  border: 0;
+  border-radius: var(--ah-r-md);
+  background: none;
+  color: var(--ah-ink-2);
+  font: 550 var(--ah-size-meta) / 1.15 var(--ah-font);
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ah-nsp-place:hover {
+  background: var(--ah-control-hover);
+  color: var(--ah-ink);
+}
+.ah-nsp-place:active {
+  background: var(--ah-control-press);
+}
+.ah-nsp-place:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: -2px;
+}
+.ah-nsp-place[aria-current="page"],
+.ah-nsp-place[data-current] {
+  color: var(--ah-ink);
+  font-weight: 600;
+}
+.ah-nsp-place[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 7px;
+  inset-inline-start: -3px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--ah-accent);
+}
+.ah-nsp-pic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 20px;
+  min-width: 20px;
+  flex: none;
+}
+.ah-nsp-pic > svg {
+  width: 19px;
+  height: 19px;
+}
+.ah-nsp-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  max-width: 100%;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.ah-nsp-count {
+  position: absolute;
+  top: -6px;
+  inset-inline-start: 12px;
+  box-sizing: border-box;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: var(--ah-r-pill);
+  background: var(--ah-accent);
+  color: var(--ah-on-accent);
+  font: 600 var(--ah-size-meta) / 15px var(--ah-font);
+  text-align: center;
+}
+.ah-nsp-dot {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ah-ok);
+  box-shadow: 0 0 0 2px var(--ah-rail);
+}
+.ah-nsp-dot[data-state="ask"] {
+  background: var(--ah-turn);
+}
+.ah-nsp-dot[data-state="person"] {
+  background: var(--ah-ink);
+}
+.ah-nsp-flow .ah-nsp-place {
+  min-height: 42px;
+}
+.ah-nsp-rows .ah-nsp-place {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-radius: var(--ah-r-md);
+  font-size: var(--ah-size-ui);
+  text-align: start;
+}
+.ah-nsp-rows .ah-nsp-pic {
+  height: 18px;
+  min-width: 18px;
+}
+.ah-nsp-rows .ah-nsp-pic > svg {
+  width: 17px;
+  height: 17px;
+}
+.ah-nsp-rows .ah-nsp-name {
+  flex: 1;
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ah-nsp-rows .ah-nsp-state {
+  flex: none;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+  font-weight: 400;
+}
+.ah-nsp-place[aria-current="page"]::before {
+  background: var(--ah-accent);
+}
+@media (max-width: 800px) {
+  .ah-nsp-rows .ah-nsp-place {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ah-nsp-place {
+    transition:
+      background-color 120ms ease-out,
+      color 120ms ease-out;
+  }
+  .ah-nsp-dot[data-state="agent"] {
+    animation: ah-place-pulse 1.6s ease-in-out infinite;
+  }
+}

@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { useLocation } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import {
   AccountShelf,
   ArchivedWorkspaces,
@@ -14,6 +14,7 @@ import type { RailPlace } from "../components/AdaptiveRail";
 import { RailClones } from "../components/ClonePage";
 import { LinkRow } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
+import { type NewShellPlace, placeIcon } from "../components/NewShellPlaces";
 import {
   type QuietChoice,
   QuietSection,
@@ -27,6 +28,7 @@ import type { WorkspaceIconModel } from "../components/WorkspaceIcon";
 import { liveText, useText } from "../i18n";
 import { agentResourcesText } from "../text/agentResources";
 import { navigationText } from "../text/navigation";
+import { newShellText } from "../text/newShell";
 import { statusText } from "../text/status";
 import { switcherText } from "../text/switcher";
 import { type CloneJobs, cloneLabel, useCloneView } from "./cloneJobs";
@@ -47,6 +49,7 @@ import { switcherKey } from "./searchJump";
 import { serverInfo, serverInformationChanges } from "./serverAdministration";
 import { isListedWorkspace, type Snapshot, type Workspace } from "./snapshot";
 import type { RootState } from "./store";
+import { resetWorkspacesView } from "./workspacesPageState";
 
 const txt = liveText(statusText);
 /** Past this many workspaces the adaptive rail shows Työtilat's filter. */
@@ -181,7 +184,9 @@ export function WorkspaceRailView({
   phoneLayout,
   onPlaceNavigate,
   settingsOpen,
+  newShell,
 }: {
+  newShell?: boolean;
   settingsOpen?: boolean;
   onPlaceNavigate?: (href: string) => void;
   phoneLayout: boolean;
@@ -243,6 +248,8 @@ export function WorkspaceRailView({
   const resourcesText = useText(agentResourcesText);
   const searchText = useText(switcherText);
   const navText = useText(navigationText);
+  const shellText = liveText(newShellText);
+  const navigate = useNavigate();
   const adaptive = !phoneLayout && !collapsed;
   const cloneView = useCloneView(clones);
   const queued = cloneView.queue.filter((q) => q.state !== "present");
@@ -282,8 +289,79 @@ export function WorkspaceRailView({
       (w.display_name ?? w.name).toLocaleLowerCase().includes(term),
     )
     .sort(alphabetical);
+  const newShellPlaces: NewShellPlace[] = newShell
+    ? [
+        {
+          id: "spaces",
+          testId: "place-spaces",
+          label: navText.workspaces,
+          shortLabel: shellText.places.spaces,
+          icon: placeIcon("spaces"),
+          href: "/workspaces",
+          current:
+            pathname === "/workspaces" ||
+            pathname === "/workspaces/new" ||
+            /^\/workspaces\/ws_/.test(pathname),
+          onNavigate: (href) => {
+            resetWorkspacesView();
+            if (onPlaceNavigate) onPlaceNavigate(href);
+            else void navigate(href);
+          },
+        },
+        ...(places ?? []).map((p) => ({
+          id: p.id,
+          testId:
+            p.id === "shares"
+              ? "place-shares"
+              : p.id === "schedules"
+                ? "place-schedules"
+                : p.id === "browser"
+                  ? "place-browser"
+                  : p.testId,
+          label: p.label,
+          shortLabel:
+            p.id === "shares"
+              ? shellText.places.shares
+              : p.id === "schedules"
+                ? shellText.places.schedules
+                : p.id === "browser"
+                  ? shellText.places.browser
+                  : p.label,
+          icon: placeIcon(p.id),
+          href: p.href,
+          onNavigate: p.onNavigate,
+          onOpen: p.onOpen,
+          current: p.current,
+          count: p.count,
+          state: p.state,
+          stateText: p.stateText,
+          said: p.said,
+        })),
+        {
+          id: "resources",
+          testId: "place-resources",
+          label: resourcesText.railLabel,
+          shortLabel: shellText.places.resources,
+          icon: placeIcon("resources"),
+          href: "/resources",
+          onNavigate: onPlaceNavigate,
+          current: pathname === "/resources",
+        },
+        {
+          id: "search",
+          testId: "place-search",
+          label: shellText.places.search,
+          shortLabel: shellText.places.search,
+          icon: placeIcon("search"),
+          onOpen: openSwitcher,
+          said: shellText.places.searchSaid,
+        },
+      ]
+    : [];
   return (
     <WorkspaceRail
+      newShell={newShell}
+      newShellPlaces={newShellPlaces}
       motion={{
         enabled: true,
         rows: now,
