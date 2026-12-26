@@ -719,7 +719,13 @@ export class ConversationStore {
           this.sharedReadPositions.set(
             id,
             withFields(
-              { rev: base.rev, put_back: base.put_back },
+              {
+                rev: base.rev,
+                put_back: Math.max(
+                  base.put_back,
+                  this.sharedReadPositions.get(id)?.put_back ?? 0,
+                ),
+              },
               current.desired,
             ),
           );
@@ -1013,7 +1019,7 @@ export class ConversationStore {
     const existing = this.readPending.get(id);
     this.sharedReadPositions.set(
       id,
-      withFields({ rev: current.rev, put_back: current.put_back }, fields),
+      withFields({ rev: current.rev, put_back: current.put_back + 1 }, fields),
     );
     if (existing) {
       existing.desired = fields;

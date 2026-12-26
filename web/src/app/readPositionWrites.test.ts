@@ -189,12 +189,30 @@ describe("read position write reconciliation", () => {
     );
     await flush();
     expect(store.readPosition(id)).toMatchObject({
-      put_back: 1,
+      put_back: 2,
       checkpoint: "a0",
       reply_seen: "a0",
     });
     expect(deferred).toHaveLength(2);
     expect(deferred[1].write.reset).toBe(true);
+    expect(deferred[1].write.base_put_back).toBe(1);
+    store.dispose();
+  });
+
+  it("moves put_back at the local put-back action before the server answers", async () => {
+    const store = await seeded({
+      rev: 1,
+      put_back: 0,
+      checkpoint: "a2",
+      reply_seen: "a2",
+    });
+    vi.mocked(writeReadPosition).mockImplementation(() => new Promise(() => {}));
+    store.putBackRead(id, entries, "a1");
+    expect(store.readPosition(id)).toMatchObject({
+      put_back: 1,
+      checkpoint: "u1",
+      reply_seen: "a0",
+    });
     store.dispose();
   });
 

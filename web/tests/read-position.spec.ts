@@ -323,3 +323,44 @@ test("@read-position put back makes a message and newer ones unread everywhere",
     await other.close();
   }
 });
+
+test("@read-position a put-back holds its rows and reply mark until the next use", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await seed(page);
+  await signIn(page);
+  await page.goto(`/agents/${long}`);
+  await expect(page.locator(".ah-feed")).toContainText(
+    "Synteettinen vastaus 159.",
+  );
+  await page.keyboard.press("Shift");
+  await expect
+    .poll(async () => (await positionOf(page))?.checkpoint)
+    .toBe("search159-reply");
+
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let resetStarted = false;
+  await page.route("**/api/v1/account/read-positions/*", async (route) => {
+    if (route.request().method() === "PUT") {
+      resetStarted = true;
+      await gate;
+    }
+    await route.continue();
+  });
+  await page.getByTestId("message-mark-unread").last().click();
+  await expect.poll(() => resetStarted).toBe(true);
+  // The reset stays in flight past the row dwell. No input after the press.
+  await page.waitForTimeout(2500);
+  release();
+  await expect
+    .poll(async () => (await positionOf(page))?.put_back)
+    .toBe(1);
+  await page.waitForTimeout(2000);
+  const final = await positionOf(page);
+  expect(final?.checkpoint).not.toBe("search159-reply");
+  expect(final?.reply_seen).not.toBe("search159-reply");
+});

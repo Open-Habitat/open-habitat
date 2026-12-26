@@ -502,7 +502,11 @@ export function useNewSinceAway({
         ).find((node) => node.dataset.replyEntry === latestReplyId);
         const row = replyNode?.closest<HTMLElement>("[data-away-entry]");
         const identity = `reply:${latestReplyId}`;
-        if (row && rowEndVisible(row, bounds)) {
+        const rowKey = row?.dataset.awayEntry;
+        const rowVersion = rowKey ? unreadMap.get(rowKey) : undefined;
+        const rowHeld =
+          !!rowVersion && held.current.has(versionKey(rowVersion));
+        if (row && !rowHeld && rowEndVisible(row, bounds)) {
           const since = started.current.get(identity) ?? now;
           started.current.set(identity, since);
           const wait = rowEndDwellMs - (now - since);
@@ -526,7 +530,7 @@ export function useNewSinceAway({
       if (retry < Infinity) timer = window.setTimeout(check, retry + 15);
     };
     const onUse = () => {
-      if (held.current.size && Date.now() >= putBackAt.current)
+      if (held.current.size && Date.now() > putBackAt.current)
         held.current.clear();
       interrupted = false;
       check();
