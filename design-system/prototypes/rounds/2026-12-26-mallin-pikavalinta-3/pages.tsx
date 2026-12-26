@@ -6,7 +6,7 @@ import { thinkingDisplayName } from "../../../../web/src/components/modelPresent
 import { Surface } from "../../../../web/src/components/Surface";
 import { modelsText } from "../../../../web/src/text/models";
 import { type Row, type Use, USES } from "./models";
-import { arrows, Bars, DropButton, Facts, LevelTrack, ModelName, MoveButtons, NewsStrip, notes, RouteHead, SaidLine, useOrder } from "./parts";
+import { arrows, Bars, DropButton, Facts, LevelTrack, ModelName, MoveButtons, NewsStrip, notes, RouteHead, SaidLine, useFollow, useOrder } from "./parts";
 import type { World } from "./world";
 
 /** The frame both pages share: where one is, what it is for, and the way back. */
@@ -67,6 +67,7 @@ function Detail({ w, model, onAdd, offer }: { w: World; model: string; onAdd: ()
 export function Workshop({ w, narrow, onDone }: { w: World; narrow: boolean; onDone: () => void }) {
   const { db } = w;
   const [at, setAt] = useState<string | undefined>(narrow ? undefined : (w.news?.old ?? w.list[0].model));
+  useFollow(w.list.map((e) => e.model), at, setAt);
   const [older, setOlder] = useState<string[]>([]);
   const [tab, setTab] = useState<"own" | "all">("own");
   const list = useRef<HTMLDivElement>(null);

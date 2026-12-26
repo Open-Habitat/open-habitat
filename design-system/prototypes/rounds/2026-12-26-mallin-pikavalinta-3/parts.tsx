@@ -101,6 +101,18 @@ export function useOrder(box: RefObject<HTMLElement | null>, keys: string[], onM
   return { handle, style, put, dragging: drag?.from, told: <p className="ah-visually-hidden" role="status">{told}</p> };
 }
 
+/** The model in hand follows its place: when another takes it, that one is
+ * shown instead, and Kumoa brings the first one back. */
+export function useFollow(keys: string[], at: string | undefined, setAt: (key: string) => void) {
+  const was = useRef(keys);
+  useLayoutEffect(() => {
+    const i = at ? was.current.indexOf(at) : -1;
+    // A model only taken off leaves a shorter list, and stays shown.
+    if (i >= 0 && !keys.includes(at!) && keys.length === was.current.length) setAt(keys[i]);
+    was.current = keys;
+  });
+}
+
 /** One track of levels and one sentence on what the chosen one does. */
 export function LevelTrack({ db, model, level, onChange, note, size = "inline" }: { db: Db; model: string; level: string; onChange: (level: string) => void; note?: ReactNode; size?: "inline" | "row" }) {
   const m = db.row(model);

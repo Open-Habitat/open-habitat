@@ -5,7 +5,7 @@ import { thinkingDisplayName } from "../../../../web/src/components/modelPresent
 import { RadioGroup } from "../../../../web/src/components/Primitives";
 import { modelsText } from "../../../../web/src/text/models";
 import { LEVEL } from "./models";
-import { DropButton, MoveButtons, ModelName, NewsStrip, notes, RouteHead, SaidLine, useOrder } from "./parts";
+import { DropButton, MoveButtons, ModelName, NewsStrip, notes, RouteHead, SaidLine, useFollow, useOrder } from "./parts";
 import type { World } from "./world";
 
 /** Direction 1: the picker itself opens for editing, where it stands. */
@@ -16,6 +16,7 @@ export function InPlace({ w, onDone }: { w: World; onDone: () => void }) {
   const list = useRef<HTMLDivElement>(null);
   const added = useRef<string>(undefined);
   const order = useOrder(list, w.list.map((e) => e.model), w.move, (k) => db.row(k).label);
+  useFollow(w.list.map((e) => e.model), open, setOpen);
   // A model just added opens at its place, so its level is the next thing at hand.
   useLayoutEffect(() => {
     if (!added.current) return;
