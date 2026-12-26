@@ -3,7 +3,7 @@ created: 2026-12-26
 updated: 2026-12-26
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@first-conversation-hard-to-find']
 preparation: ready
@@ -25,8 +25,8 @@ Implement, as its own landable part:
 
 ## Acceptance Criteria
 
-- [ ] Without a saved list the most used workspaces come back, the same for every browser of the account.
-- [ ] A saved list comes back in its order, use never changes it, and it survives a restart.
-- [ ] A hidden workspace drops out and returns to its place when shown again.
-- [ ] A workspace that has become common is offered once; the answer is remembered.
+- [x] Without a saved list the most used workspaces come back, the same for every browser of the account.
+- [x] A saved list comes back in its order, use never changes it, and it survives a restart.
+- [x] A hidden workspace drops out and returns to its place when shown again.
+- [x] A workspace that has become common is offered once; the answer is remembered.
 - [ ] An independent review, because this adds to a stored contract.
