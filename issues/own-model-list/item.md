@@ -3,7 +3,7 @@ created: 2026-12-26
 updated: 2026-12-26
 type: feature
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 related: ['@quick-model-choice']
 preparation: ready
@@ -28,9 +28,9 @@ Implement, as its own landable part (points 1 to 3, 6, 7 and the daemon's side o
 
 ## Acceptance Criteria
 
-- [ ] The list, its order and levels made in Habitat are the ones Pi itself reads, and the other way round.
-- [ ] Reordering the list changes no running or new conversation's named model.
-- [ ] Without a change by the person nothing is written.
-- [ ] A kept old version is not offered again on another device.
-- [ ] A schedule keeps its own level over a change of the model's default.
+- [x] The list, its order and levels made in Habitat are the ones Pi itself reads, and the other way round.
+- [x] Reordering the list changes no running or new conversation's named model.
+- [x] Without a change by the person nothing is written.
+- [x] A kept old version is not offered again on another device.
+- [x] A schedule keeps its own level over a change of the model's default.
 - [ ] An independent review, because this changes contracts.
