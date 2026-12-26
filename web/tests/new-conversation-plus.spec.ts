@@ -28,7 +28,7 @@ async function signIn(page: Page) {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await expect(page.getByTestId("workspace-navigation")).toBeVisible();
+  await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
 }
 
 /** Three visible workspaces from the fixture, the first two in a saved list

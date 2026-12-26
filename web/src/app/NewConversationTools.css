@@ -486,3 +486,25 @@
 .ncp-five:has(:focus-visible) .ncp-mark b {
   display: flex;
 }
+
+@media (max-width: 800px) {
+  /* On a conversation the toolbar floats at the left; the plus belongs to
+     the phone's upper corner and the header leaves room for it. */
+  .ah-shell-body > main:has(.ah-conversation-frame) .ncp-phone-plus {
+    position: fixed;
+    z-index: 3;
+    top: calc(var(--ah-s2) + 2px);
+    right: var(--ah-s2);
+    margin: 0;
+  }
+  .ah-shell-body
+    > main:has(.ncp-phone-plus):has(.ah-conversation-frame)
+    .ah-conversation-frame
+    > .ah-agent-header {
+    padding-right: 60px;
+  }
+}
+
+.ah-mobile-toolbar .ncp-phone-plus[data-ah-primitive="button"] {
+  --i-fg: var(--ah-on-accent);
+}

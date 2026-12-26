@@ -320,27 +320,6 @@ export function NewConversationTools({
       if (!next) {
         setToken(undefined);
         passed.current = false;
-        const done = completedWorkspaceToken(
-          value,
-          caret,
-          state.current.visible,
-        );
-        if (
-          done &&
-          state.current.text.includes(`${done.token.term} `) &&
-          value === state.current.text
-        ) {
-          const chosen = withoutWorkspaceToken(value, done.token);
-          if (done.id !== state.current.workspaceId) {
-            onChoose(done.id, chosen.text);
-          } else {
-            draft.change(chosen.text);
-            requestAnimationFrame(() => {
-              textarea.focus({ preventScroll: true });
-              textarea.setSelectionRange(chosen.caret, chosen.caret);
-            });
-          }
-        }
         return;
       }
       if (passed.current) return;
@@ -406,11 +385,44 @@ export function NewConversationTools({
     };
   }, [draft, onChoose, one]);
   // The text changing through React (a chosen workspace, a cleared draft)
-  // also refreshes the token.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: look follows the text.
+  // also refreshes the token; a whole name and a space becomes the choice
+  // once the field's own change has committed.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: follows the draft text and the visible workspaces.
   useEffect(() => {
     const el = state.current.textarea;
-    if (!el || document.activeElement !== el) setToken(undefined);
+    if (!el) return;
+    if (document.activeElement !== el) {
+      setToken(undefined);
+      return;
+    }
+    const caret = el.selectionStart;
+    const done = completedWorkspaceToken(text, caret, state.current.visible);
+    if (done) {
+      const chosen = withoutWorkspaceToken(text, done.token);
+      if (done.id !== state.current.workspaceId) {
+        onChoose(done.id, chosen.text);
+        return;
+      }
+      draft.change(chosen.text);
+      requestAnimationFrame(() => {
+        el.focus({ preventScroll: true });
+        el.setSelectionRange(chosen.caret, chosen.caret);
+      });
+      return;
+    }
+    const next = workspaceTokenAt(text, caret);
+    if (!next) {
+      setToken(undefined);
+      return;
+    }
+    if (!passed.current)
+      setToken((old) =>
+        old?.start === next.start &&
+        old?.end === next.end &&
+        old?.term === next.term
+          ? old
+          : next,
+      );
   }, [text]);
 
   useEffect(() => {
