@@ -4,7 +4,7 @@ import {mkdtemp, mkdir, writeFile, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {resolve} from 'node:path';
-import {spawnSync} from 'node:child_process';
+import {spawn, spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -115,6 +115,77 @@ test('a stale revision is refused without changing Pi settings', async t => {
   assert.notEqual(stale.status, 0);
   assert.equal(JSON.parse(stale.stdout).error, 'model_list_stale');
   assert.equal(await readFile(file, 'utf8'), before);
+});
+
+function startHelper(home, action, input, extraArgs = [], extraEnv = {}) {
+  return new Promise((resolvePromise) => {
+    const child = spawn(process.execPath, [
+      '--import', join(here, 'mock.mjs'), ...extraArgs,
+      resolve(here, '../pi_models_helper.mjs'),
+      join(pkg, 'dist/index.js'), join(pkg, 'package.json'), action, '', JSON.stringify([{provider: 'openai-codex', key_shape: 'sk', pattern: '^sk-[A-Za-z0-9_-]{20,200}$'}]),
+    ], {
+      env: {HOME: home, PATH: process.env.PATH, PI_OFFLINE: '1', ...extraEnv},
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => { stdout += chunk; });
+    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.stdin.end(JSON.stringify(input));
+    child.on('close', (status) => resolvePromise({status, stdout, stderr}));
+  });
+}
+
+test('two first writes cannot both pass the empty revision check', async t => {
+  const {home, dir, file} = await homeFixture(t);
+  const barrier = await mkdtemp(join(tmpdir(), 'pi-model-list-race-'));
+  t.after(() => rm(barrier, {recursive: true, force: true}));
+  const preload = join(home, 'slow-first-write.mjs');
+  await writeFile(preload, `import { registerHooks } from 'node:module';
+registerHooks({
+  load(url, context, nextLoad) {
+    const result = nextLoad(url, context);
+    if (!url.endsWith('/pi-coding-agent/dist/core/settings-manager.js')) return result;
+    const source = typeof result.source === 'string' ? result.source : Buffer.from(result.source).toString('utf8');
+    return {...result, source: source + \`
+import { readdirSync as __raceReaddir } from "node:fs";
+{
+  const __raceLock = FileSettingsStorage.prototype.withLock;
+  FileSettingsStorage.prototype.withLock = function(scope, fn) {
+    return __raceLock.call(this, scope, (current) => {
+      const next = fn(current);
+      const dir = process.env.RACE_BARRIER;
+      if (dir && current === undefined && next !== undefined) {
+        writeFileSync(dir + "/" + process.pid, "x");
+        const until = Date.now() + 5000;
+        while (Date.now() < until && __raceReaddir(dir).length < 2) {}
+      }
+      return next;
+    });
+  };
+}
+\`};
+  },
+});
+`, {mode: 0o600});
+  const read = runHelper(home, 'model-list');
+  const revision = JSON.parse(read.stdout).model_list_revision;
+  const args = ['--import', preload];
+  const env = {RACE_BARRIER: barrier};
+  const first = startHelper(home, 'model-list-update', {
+    revision,
+    entries: [{provider: 'openai-codex', model: 'gpt-99.2-sol', thinking: 'high'}],
+  }, args, env);
+  const second = startHelper(home, 'model-list-update', {
+    revision,
+    entries: [{provider: 'openai-codex', model: 'gpt-99.0-luna', thinking: 'low'}],
+  }, args, env);
+  const [a, b] = await Promise.all([first, second]);
+  const outputs = [JSON.parse(a.stdout), JSON.parse(b.stdout)];
+  assert.deepEqual([a.status, b.status].sort(), [0, 1], `${a.stdout} ${b.stdout} ${a.stderr} ${b.stderr}`);
+  assert.deepEqual(outputs.filter((o) => o.error).map((o) => o.error), ['model_list_stale']);
+  const stored = JSON.parse(await readFile(file, 'utf8'));
+  assert.equal(stored.enabledModels.length, 1);
 });
 
 test('a running Pi keeps unrelated settings but replaces the list and levels it loaded before the daemon wrote', async t => {

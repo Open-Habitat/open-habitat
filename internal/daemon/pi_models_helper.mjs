@@ -1,7 +1,7 @@
 // Invoked by the mapped-UID daemon with trusted Pi paths. Never print Pi errors or credentials.
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { readFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 
 const [entry, manifest, action, selected, rules] = process.argv.slice(-5);
@@ -211,7 +211,7 @@ async function main() {
     // fields inside Pi's own file lock instead.
     const { FileSettingsStorage, SettingsManager: Manager } = await import(new URL('./core/settings-manager.js', pathToFileURL(entry)).href);
     const storage = new FileSettingsStorage(process.env.HOME, join(process.env.HOME, '.pi', 'agent'));
-    storage.withLock('global', current => {
+    const update = current => {
       const saved = current ? Manager.migrateSettings(JSON.parse(current.replace(/^\uFEFF/, ''))) : {};
       if (modelListRevision(saved) !== input.revision) {
         rejection = 'model_list_stale';
@@ -239,7 +239,25 @@ async function main() {
       }
       if (!changed) return undefined;
       return JSON.stringify(next, null, 2);
-    });
+    };
+    const path = storage.globalSettingsPath;
+    if (!existsSync(path)) {
+      // Pi's withLock reads and runs the callback before locking when the
+      // settings file is absent, so two first writes could both pass the
+      // empty revision check. Lock first, then reread under the lock.
+      const dir = dirname(path);
+      if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+      const release = storage.acquireLockSyncWithRetry(path);
+      try {
+        const current = existsSync(path) ? readFileSync(path, 'utf-8') : undefined;
+        const next = update(current);
+        if (next !== undefined) writeFileSync(path, next, 'utf-8');
+      } finally {
+        release();
+      }
+    } else {
+      storage.withLock('global', update);
+    }
   }
   // Read back from disk, not the session's cached settings.
   const stored = SettingsManager.create(process.env.HOME, join(process.env.HOME, '.pi', 'agent'), { projectTrusted: false });
