@@ -160,6 +160,39 @@ describe("the new conversation place", () => {
     expect(saveList).toHaveBeenLastCalledWith(["ws_talous", "ws_koti"]);
   });
 
+  it("orders the list with arrows and adds a workspace that is not a button", async () => {
+    const onChoose = vi.fn();
+    const saveList = vi.fn().mockResolvedValue(true);
+    const answerOffer = vi.fn().mockResolvedValue(true);
+    render(
+      <Harness
+        onChoose={onChoose}
+        saveList={saveList}
+        answerOffer={answerOffer}
+      />,
+    );
+    fireEvent.click(screen.getByTestId("place-edit"));
+    const handle = screen.getByRole("button", {
+      name: /Siirrä Talous, paikka 1\/2/,
+    });
+    await act(async () => {
+      fireEvent.keyDown(handle, { key: "ArrowDown" });
+    });
+    expect(saveList).toHaveBeenLastCalledWith(["ws_koti", "ws_talous"]);
+    expect(screen.getByText("Talous, paikka 2/2.")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("place-add"));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("option", { name: /kesamokki/ }));
+    });
+    expect(saveList).toHaveBeenLastCalledWith([
+      "ws_koti",
+      "ws_talous",
+      "ws_mokki",
+    ]);
+  });
+
   it("completes a workspace from # at the start of the first message only", () => {
     const onChoose = vi.fn();
     const saveList = vi.fn().mockResolvedValue(true);

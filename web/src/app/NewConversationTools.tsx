@@ -427,12 +427,20 @@ export function NewConversationTools({
   }, [text]);
 
   useEffect(() => {
-    if (dialog?.kind !== "more") return;
-    const id = requestAnimationFrame(() =>
-      panel.current?.querySelector<HTMLInputElement>("input")?.focus(),
-    );
+    if (!dialog) return;
+    const id = requestAnimationFrame(() => {
+      if (dialog.kind === "edit" && !dialog.adding) {
+        panel.current
+          ?.querySelector<HTMLElement>('[data-testid="ncp-done"]')
+          ?.focus();
+        return;
+      }
+      panel.current
+        ?.querySelector<HTMLElement>("input, button:not(:disabled)")
+        ?.focus();
+    });
     return () => cancelAnimationFrame(id);
-  }, [dialog?.kind]);
+  }, [dialog]);
 
   const keysDialog = (e: KeyboardEvent<HTMLElement>) => {
     e.stopPropagation();
@@ -534,9 +542,7 @@ export function NewConversationTools({
             )}
             <span className="ncp-key">{t.keys(keyHint)}</span>
           </div>
-          {choices?.offer &&
-          visible.some((w) => w.id === choices.offer) &&
-          choices.offer !== workspaceId ? (
+          {choices?.offer && visible.some((w) => w.id === choices.offer) ? (
             <div className="ncp-offer" data-testid="place-offer">
               <p>{t.offer(nameOf(choices.offer))}</p>
               <div className="ncp-offer-actions">
