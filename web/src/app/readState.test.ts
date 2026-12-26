@@ -49,6 +49,23 @@ describe("shared read positions", () => {
     );
   });
 
+  it("treats a checkpoint missing from the loaded branch as unresolved reading", () => {
+    expect(
+      unreadForPosition(
+        entries,
+        pos({ checkpoint: "removed-branch" }),
+        timeline,
+      ).map((row) => row.key),
+    ).toEqual(["u0", "a0", "u1", "a1", "a2"]);
+    expect(
+      unreadForPosition(
+        entries,
+        pos({ checkpoint: "removed-branch", seen: [["a0", "a0"]] }),
+        timeline,
+      ).map((row) => row.key),
+    ).toEqual(["u0", "u1", "a1", "a2"]);
+  });
+
   it("merges two forward readings commutatively and keeps both gaps", () => {
     const a = pos({ checkpoint: "u0", seen: [["a0", "a0"]] });
     const b = pos({ checkpoint: "u1", seen: [["a1", "a1"]] });

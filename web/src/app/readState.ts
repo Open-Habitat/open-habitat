@@ -24,11 +24,14 @@ export function unreadAfter(
 ): UnreadRow[] {
   if (checkpoint === null || checkpoint === undefined) return [];
   const mark = entries.findIndex((entry) => entry.entry_key === checkpoint);
-  if (mark < 0) return [];
+  // A checkpoint on another branch or older than the loaded page is unresolved
+  // reading, not an empty unread set: keep every loaded row unread until a
+  // valid boundary is known.
+  const start = mark < 0 ? 0 : mark + 1;
   const newer = new Map(
     entries
-      .slice(mark + 1)
-      .map(({ entry_key }, index) => [entry_key, mark + 1 + index]),
+      .slice(start)
+      .map(({ entry_key }, index) => [entry_key, start + index]),
   );
   return timeline.flatMap(({ awayEntry, awayThrough }) => {
     if (!awayEntry) return [];

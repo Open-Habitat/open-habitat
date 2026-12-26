@@ -49,11 +49,12 @@ describe("return unread checkpoint", () => {
     ).toEqual(["first", "card", "tomorrow"]);
   });
 
-  it("does not mark a card before the checkpoint, on a first visit or after compaction", () => {
+  it("does not mark a card before the checkpoint, on a first visit or with a missing one", () => {
     const entries = [card, mark, entry("reply")];
     expect(unreadKeys(entries, mark.entry_key)).toEqual(["reply"]);
     expect(unreadKeys(entries, null)).toEqual([]);
-    expect(unreadKeys(entries, "compacted")).toEqual([]);
+    // A checkpoint on a removed branch keeps the loaded rows unread.
+    expect(unreadKeys(entries, "compacted")).toEqual(["card", "checkpoint", "reply"]);
   });
 
   it("counts a new result at its existing tool turn", () => {
