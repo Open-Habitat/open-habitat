@@ -426,6 +426,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Worktree cleanup rule",
         desc: "See worktree review dates and why checkouts stay.",
       },
+      "explain-in-ordinary-use": {
+        label: "Explanations in ordinary use",
+        desc: "A control’s name grows into its explanation, and an explanation can be held in place.",
+      },
     },
   },
   palvelin: {

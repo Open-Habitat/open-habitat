@@ -876,6 +876,19 @@ export const settingsSections = [
         kw: ["worktree", "työkopio", "siivous", "cleanup", "review date"],
         desc: "Katso worktreiden tarkistuspäivät ja syyt, joiden vuoksi työkopio jää paikalleen.",
       },
+      {
+        id: "explain-in-ordinary-use",
+        label: "Selitys tavallisessa käytössä",
+        kw: [
+          "selitys",
+          "vihje",
+          "osoitin",
+          "kiinnitetty",
+          "explain",
+          "tooltip",
+        ],
+        desc: "Kohdan nimi kasvaa selitykseksi ja selityksen voi kiinnittää kohtaansa.",
+      },
     ],
   },
   {

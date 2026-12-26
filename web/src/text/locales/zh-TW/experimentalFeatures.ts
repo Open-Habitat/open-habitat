@@ -156,6 +156,15 @@ export default locale("zh-TW", experimentalFeaturesText, {
       needs: "你個人對話中的代理會在啟動時收到相關指示。",
       caption: "在新對話中繼續",
     },
+    "explain-in-ordinary-use": {
+      name: "日常使用中的說明",
+      desc: "指標在某一部分停留時，該部分的名稱會擴展為說明；說明也可以固定在該部分上。",
+      where: "所有有說明的部分。",
+      shows:
+        "250毫秒後顯示名稱，1.1秒後顯示說明。固定的說明會圍繞該部分並顯示在旁邊。",
+      needs: "不需要其他實驗功能。關閉後會隱藏說明框和固定的說明。",
+      caption: "在原位說明",
+    },
   },
   picture: {
     waiting: "3個等待你回應",

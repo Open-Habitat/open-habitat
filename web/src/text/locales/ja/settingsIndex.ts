@@ -413,6 +413,10 @@ export default settingsIndexLocale("ja", {
         label: "ワークツリーの整理ルール",
         desc: "ワークツリーの確認日と、チェックアウトが残っている理由を確認できます。",
       },
+      "explain-in-ordinary-use": {
+        label: "ふだんの操作で出る説明",
+        desc: "部分の名前が説明に変わり、説明をその部分に固定できます。",
+      },
     },
   },
   palvelin: {

@@ -42,6 +42,7 @@ import { Landing } from "../components/Landing";
 import { LoginErrorNotice } from "../components/LoginCard";
 import { refused } from "../components/ModelPicker";
 import { OnboardingRoute, signInStep } from "../components/OnboardingFrame";
+import { OrdinaryExplanations } from "../components/OrdinaryExplanations";
 import { PageNotice } from "../components/PageNotice";
 import type { ReturnConversation } from "../components/ReturnView";
 import type { SectionChoice } from "../components/SectionFilter";
@@ -4541,6 +4542,7 @@ export function App() {
                 modeBar={
                   <>
                     <ExplainMode />
+                    <OrdinaryExplanations />
                     {identity && abandonedStop === identity ? (
                       <ToastRegion
                         message={textNow(heldMessagesText).stopLeft}

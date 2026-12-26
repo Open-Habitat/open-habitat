@@ -155,6 +155,15 @@ export default locale("zh-CN", experimentalFeaturesText, {
       needs: "你的个人对话中的智能体会在启动时收到相关指令。",
       caption: "在新对话中继续",
     },
+    "explain-in-ordinary-use": {
+      name: "日常使用中的说明",
+      desc: "指针在某一部分停留时，该部分的名称会扩展为说明；说明也可以固定在该部分上。",
+      where: "所有带说明的部分。",
+      shows:
+        "250毫秒后显示名称，1.1秒后显示说明。固定的说明会围绕该部分并显示在其旁边。",
+      needs: "不需要其他实验功能。关闭后会隐藏说明框和固定的说明。",
+      caption: "在所在位置说明",
+    },
   },
   picture: {
     waiting: "3项等待你回应",

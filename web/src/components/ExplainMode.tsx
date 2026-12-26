@@ -26,7 +26,10 @@ import { Surface } from "./Surface";
 import "./ExplainMode.css";
 import { colon, factSeparator } from "../i18n/facts";
 import {
+  consumeAt,
   hideState,
+  type StartAt,
+  showState as showExplainState,
   showState,
   start,
   stop,
@@ -168,6 +171,7 @@ type Mode = {
   /** The state card is showing (where the view has a state). */
   stateShown: boolean;
   showState: () => void;
+  at: StartAt | null;
 };
 
 /** The mode shared by every entry point. */
@@ -181,6 +185,7 @@ export function useExplainMode(): Mode {
       toggle,
       stateShown: state.on && state.stateShown,
       showState,
+      at: state.at,
     }),
     [state],
   );
@@ -234,7 +239,9 @@ export function ExplainMode() {
   if (!mode?.on) return null;
   const state = situation;
   const stateShown = mode.stateShown && !!state;
-  return <ExplainLayer situation={state} stateShown={stateShown} />;
+  return (
+    <ExplainLayer situation={state} stateShown={stateShown} at={mode.at} />
+  );
 }
 
 /** The menus' row (Tilivalikko, and ⋯ on a phone): Selitä tämä näkymä. */
@@ -627,9 +634,11 @@ export function placeBeside(
 function ExplainLayer({
   situation,
   stateShown,
+  at: startAt,
 }: {
   situation: Situation | null;
   stateShown: boolean;
+  at: StartAt | null;
 }) {
   const t = useText(explainModeText);
   const [target, setTarget] = useState<Target | null>(null);
@@ -678,6 +687,10 @@ function ExplainLayer({
   // A following card: the pointer it follows (null when focus explains the
   // part), its current side, and the part it was last placed for.
   const followAt = useRef<Point | null>(null);
+  // The first pixels after stepping in from the growing box must not move
+  // the card off the control that was asked about: the pointer was on the
+  // box, not on the control.
+  const startHold = useRef<Point | null>(null);
   const side = useRef("");
   const placedFor = useRef<Element | null>(null);
   useLayoutEffect(() => {
@@ -739,6 +752,42 @@ function ExplainLayer({
     sentBox.current = null;
     if (live.current.stateShown) hideState();
   }, []);
+  // A step from the growing box lands on the part that was asked about, as
+  // if the pointer had moved there: the same card is the first thing drawn.
+  useEffect(() => {
+    if (!startAt) return;
+    const el = startAt.el;
+    let found: Target | null = null;
+    if (el.isConnected && el instanceof HTMLElement) {
+      for (
+        let n: Element | null = el;
+        n && n !== document.body;
+        n = n.parentElement
+      ) {
+        const id = cardOf(n);
+        if (!id) continue;
+        const rect = visibleRect(n, new Map());
+        if (!rect) continue;
+        found = { id, el: n, rect };
+        break;
+      }
+    }
+    if (found) {
+      const box = found.el.getBoundingClientRect();
+      startHold.current = startAt.point ?? {
+        x: box.left + box.width / 2,
+        y: box.top + box.height / 2,
+      };
+      pointAt(found);
+    } else {
+      showExplainState();
+    }
+    consumeAt();
+    window.setTimeout(() => {
+      document.documentElement.removeAttribute("data-ordinary-entering");
+      window.dispatchEvent(new Event("ordinary-landed"));
+    }, 0);
+  }, [startAt, pointAt]);
   const cancel = useCallback(() => {
     setOpen(false);
     setNote("");
@@ -810,6 +859,19 @@ function ExplainLayer({
     const onMove = (event: PointerEvent) => {
       if (event.pointerType === "touch") return;
       setTouch(false);
+      if (startHold.current) {
+        if (
+          Math.hypot(
+            event.clientX - startHold.current.x,
+            event.clientY - startHold.current.y,
+          ) < 32
+        ) {
+          followAt.current = { x: event.clientX, y: event.clientY };
+          trail();
+          return;
+        }
+        startHold.current = null;
+      }
       at = { x: event.clientX, y: event.clientY };
       followAt.current = at;
       if (!frame) frame = requestAnimationFrame(move);

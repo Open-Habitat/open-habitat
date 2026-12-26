@@ -398,6 +398,10 @@ export default settingsIndexLocale("zh-CN", {
         label: "工作树清理规则",
         desc: "查看工作树的检查日期，以及工作副本为何保留。",
       },
+      "explain-in-ordinary-use": {
+        label: "日常使用中的说明",
+        desc: "部分的名称会扩展为说明，也可以把说明固定在原处。",
+      },
     },
   },
   palvelin: {

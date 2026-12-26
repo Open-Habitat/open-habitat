@@ -16,7 +16,8 @@
     { "id": "site-api-keys", "landed": true },
     { "id": "taskfleet-owner-pi", "landed": true },
     { "id": "line-review", "landed": true },
-    { "id": "worktree-cleanup-rule", "landed": true }
+    { "id": "worktree-cleanup-rule", "landed": true },
+    { "id": "explain-in-ordinary-use", "landed": true }
   ],
   "fi": {
     "features": {
@@ -155,6 +156,14 @@
         "shows": "Voit lukea aloitusviestin ennen vaihtoa. Aiemmat keskustelut ja niiden aineisto jäävät löydettäviksi.",
         "needs": "Ohje tulee henkilökohtaisen keskustelun agentille sen käynnistyessä.",
         "caption": "Jatka uudessa keskustelussa"
+      },
+      "explain-in-ordinary-use": {
+        "name": "Selitys tavallisessa käytössä",
+        "desc": "Kohdan nimi kasvaa selitykseksi, kun osoitin viipyy sen päällä, ja selityksen voi kiinnittää kohtaansa.",
+        "where": "Kaikkialla, missä kohteella on selitys.",
+        "shows": "Nimi 250 ms:n ja selitys 1,1 sekunnin kuluttua. Kiinnitetty selitys piirtyy kohdan ympärille ja viereen.",
+        "needs": "Ei muita kokeiluja. Pois kytkeminen piilottaa laatikon ja kiinnitetyt selitykset.",
+        "caption": "Selitys kohdallaan"
       }
     },
     "picture": {
@@ -318,6 +327,14 @@
         "shows": "Read the opening prompt before switching. Earlier conversations and their material remain accessible.",
         "needs": "Your personal conversation's agent gets the instructions when it starts.",
         "caption": "Continue in a new conversation"
+      },
+      "explain-in-ordinary-use": {
+        "name": "Explanations in ordinary use",
+        "desc": "A control's name grows into its explanation when the pointer rests on it, and an explanation can be held to its control.",
+        "where": "Everywhere a control has an explanation.",
+        "shows": "The name after 250 ms and the explanation after 1.1 seconds. A held explanation is drawn around and beside its control.",
+        "needs": "No other experiments. Turning it off hides the box and held explanations.",
+        "caption": "Explanation in place"
       }
     },
     "picture": {

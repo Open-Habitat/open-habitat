@@ -1,0 +1,674 @@
+# components/OrdinaryExplanations.tsx
+
+Generated from web/src/components/OrdinaryExplanations.tsx; do not edit.
+
+```tsx
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
+import { useExperimentalFeature } from "../app/accountPreferences";
+import { useText } from "../i18n";
+import { sentences } from "../i18n/facts";
+import { explainModeText } from "../text/explainMode";
+import { ordinaryExplanationsText } from "../text/ordinaryExplanations";
+import { startAt, stop, useExplainState } from "./explainModeState";
+import { type CardId, parts } from "./explainParts";
+import { setExplainRoom } from "./explainRoom";
+import { isImeKey } from "./ime";
+import { Surface } from "./Surface";
+import "./OrdinaryExplanations.css";
+
+/** The experiment's own switch, off until the person turns it on. */
+export const ordinaryExplanationFeature = "explain-in-ordinary-use";
+
+/** The times chosen in round 2: the name, then the explanation. */
+export const ORDINARY_TIMES = {
+  name: 250,
+  tell: 1100,
+  leave: 300,
+  grow: 180,
+} as const;
+const NAME_WARM = 500;
+const NAME_LEAVE = 100;
+const STILL = 150;
+const AIM = 120;
+const READ = 1000;
+const HASTY = 700;
+const HASTY_MAX = 5;
+const ROW_USES = 3;
+
+type Memory = {
+  uses: number;
+  seen: Partial<Record<CardId, number>>;
+  pressed: Partial<Record<CardId, number>>;
+  hasty: number;
+  silent: boolean;
+};
+let memory: Memory = {
+  uses: 0,
+  seen: {},
+  pressed: {},
+  hasty: 0,
+  silent: false,
+};
+/** For tests; the tab's own memory starts fresh on every load. */
+export function resetOrdinaryMemory() {
+  memory = { uses: 0, seen: {}, pressed: {}, hasty: 0, silent: false };
+}
+const hush = (id: CardId) =>
+  memory.silent ||
+  (memory.pressed[id] ?? 0) >= 3 ||
+  (memory.seen[id] ?? 0) >= 2;
+
+const CONTROL =
+  'button, a[href], summary, [role="button"], [role="menuitem"], [role="tab"], [role="switch"], [role="option"]';
+const OWN = ".ah-ordinary-box, .ah-explain-ui, .ah-explain-bar, .ah-pin";
+const entries = Object.entries(parts) as [CardId, (typeof parts)[CardId]][];
+
+/** The control under the pointer or focus, and its card. Text fields do not
+ * explain themselves: the pointer rests on them all day. */
+export function partOf(
+  target: EventTarget | null,
+): { id: CardId; el: HTMLElement } | undefined {
+  if (
+    !(target instanceof Element) ||
+    target.closest(OWN) ||
+    target.closest("textarea, select, [contenteditable='true']") ||
+    (target instanceof HTMLInputElement &&
+      !["checkbox", "radio", "range", "button"].includes(target.type))
+  )
+    return;
+  const control = target.closest<HTMLElement>(CONTROL);
+  if (!control || !document.body.contains(control)) return;
+  for (
+    let n: HTMLElement | null = control;
+    n && n !== document.body;
+    n = n.parentElement
+  ) {
+    if (n !== control && n.offsetWidth * n.offsetHeight > 30_000) return;
+    for (const [id, part] of entries)
+      if (n.matches(part.sel)) return { id, el: control };
+  }
+  return;
+}
+
+const isTyping = (el: Element | null) =>
+  el instanceof HTMLTextAreaElement ||
+  (el instanceof HTMLInputElement &&
+    !["range", "checkbox", "radio"].includes(el.type)) ||
+  (el instanceof HTMLElement && el.isContentEditable);
+
+const reduced = () =>
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+const touchScreen = () => window.matchMedia?.("(hover: none)").matches ?? false;
+
+type Point = { x: number; y: number };
+let lastPointer: Point | undefined;
+
+/** Turns from the box into Explain mode at the same control. */
+export function stepIntoExplain(el?: Element) {
+  const root = document.documentElement;
+  root.setAttribute("data-ordinary-entering", "");
+  startAt(el, lastPointer);
+  // The mode's card announces its landing; the timeout only keeps the box
+  // from lingering if nothing lands.
+  window.setTimeout(() => {
+    if (!root.hasAttribute("data-ordinary-entering")) return;
+    root.removeAttribute("data-ordinary-entering");
+    window.dispatchEvent(new Event("ordinary-landed"));
+  }, 800);
+}
+
+/** The box at the pointer: its name at 250 ms, its explanation at 1100 ms. */
+function PointerHelp() {
+  const explain = useText(explainModeText);
+  const t = useText(ordinaryExplanationsText);
+  const mode = useExplainState();
+  const [box, setBox] = useState<{
+    id: CardId;
+    el: HTMLElement;
+    told: boolean;
+    asked: boolean;
+    focus: boolean;
+    at: number;
+  }>();
+  const frame = useRef<HTMLDivElement>(null);
+  const now = useRef<typeof box>(undefined);
+  const live = useRef({ on: mode.on });
+  live.current = { on: mode.on };
+  const put = useCallback((next: typeof box) => {
+    now.current = next;
+    setBox(next);
+  }, []);
+  const api = useRef<{ ask: () => void; close: (hard?: boolean) => void }>({
+    ask: () => {},
+    close: () => {},
+  });
+
+  useEffect(() => {
+    let over: HTMLElement | undefined;
+    let silent: HTMLElement | undefined;
+    let cand: HTMLElement | undefined;
+    let moved = 0;
+    let last = { x: -1, y: -1 };
+    let nameUntil = 0;
+    let nameT = 0;
+    let tellT = 0;
+    let leaveT = 0;
+    let candT = 0;
+    const clock = () => performance.now();
+    const quietTimers = () => {
+      clearTimeout(nameT);
+      clearTimeout(tellT);
+      clearTimeout(candT);
+      cand = undefined;
+    };
+    const stay = () => {
+      if (leaveT) {
+        clearTimeout(leaveT);
+        leaveT = 0;
+      }
+    };
+    const close = (hard = false) => {
+      stay();
+      const b = now.current;
+      if (!b) return;
+      const time = clock();
+      nameUntil = hard ? 0 : time + NAME_WARM;
+      if (b.told && !b.asked) {
+        const read = time - b.at;
+        const hasty = read < HASTY ? memory.hasty + 1 : 0;
+        memory = {
+          ...memory,
+          hasty,
+          silent: memory.silent || hasty >= HASTY_MAX,
+          seen:
+            read >= READ
+              ? { ...memory.seen, [b.id]: (memory.seen[b.id] ?? 0) + 1 }
+              : memory.seen,
+        };
+      }
+      put(undefined);
+    };
+    const leaveIn = (ms: number) => {
+      stay();
+      if (now.current)
+        leaveT = window.setTimeout(() => {
+          leaveT = 0;
+          close();
+        }, ms);
+    };
+    const name = (
+      part: { id: CardId; el: HTMLElement },
+      more: Partial<NonNullable<typeof box>> = {},
+    ) => {
+      if (!part.el.isConnected || live.current.on) return;
+      if (now.current) close();
+      put({
+        ...part,
+        told: false,
+        asked: false,
+        focus: false,
+        at: clock(),
+        ...more,
+      });
+    };
+    const tell = (
+      part: { id: CardId; el: HTMLElement },
+      more: Partial<NonNullable<typeof box>> = {},
+    ) => {
+      if (!part.el.isConnected || live.current.on) return;
+      const same = now.current?.el === part.el;
+      if (now.current && !same) close();
+      stay();
+      put({
+        ...part,
+        ...(same ? now.current : {}),
+        told: true,
+        asked: false,
+        focus: false,
+        at: clock(),
+        ...more,
+      });
+    };
+    api.current = {
+      close,
+      ask: () => {
+        const b = now.current;
+        if (!b) return;
+        tell(b, { asked: true });
+      },
+    };
+    const enter = (part: { id: CardId; el: HTMLElement }, focus = false) => {
+      quietTimers();
+      over = part.el;
+      if (part.el === silent) return;
+      silent = undefined;
+      if (now.current) {
+        if (now.current.el === part.el) {
+          stay();
+          if (now.current.told) return;
+        } else name(part, { focus });
+      } else {
+        const soon = focus || clock() < nameUntil;
+        nameT = window.setTimeout(
+          () => name(part, { focus }),
+          soon ? 0 : ORDINARY_TIMES.name,
+        );
+      }
+      if (hush(part.id)) return;
+      const arm = (ms: number) => {
+        tellT = window.setTimeout(() => {
+          const still = clock() - moved;
+          if (!focus && still < STILL) arm(STILL - still + 1);
+          else tell(part, { focus });
+        }, ms);
+      };
+      arm(ORDINARY_TIMES.tell);
+    };
+    const leave = () => {
+      quietTimers();
+      over = undefined;
+      silent = undefined;
+      if (now.current && !leaveT)
+        leaveIn(now.current.told ? ORDINARY_TIMES.leave : NAME_LEAVE);
+    };
+    const away = (x: number, y: number) => {
+      const r = frame.current?.getBoundingClientRect();
+      return r
+        ? Math.hypot(
+            Math.max(r.left - x, 0, x - r.right),
+            Math.max(r.top - y, 0, y - r.bottom),
+          )
+        : Infinity;
+    };
+    const inBox = (target: EventTarget | null) =>
+      target instanceof Node && !!frame.current?.contains(target);
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      const from = last;
+      if (e.clientX === from.x && e.clientY === from.y) return;
+      last = { x: e.clientX, y: e.clientY };
+      lastPointer = { x: e.clientX, y: e.clientY };
+      moved = clock();
+      if (live.current.on) return;
+      const b = now.current;
+      if (inBox(e.target)) {
+        stay();
+        quietTimers();
+        return;
+      }
+      const part = partOf(e.target);
+      // The page's own help keeps its place where there is no card.
+      document.documentElement.toggleAttribute("data-ordinary-part", !!part);
+      if (part && part.el === over) {
+        if (cand) {
+          clearTimeout(candT);
+          cand = undefined;
+        }
+        if (part.el === b?.el) stay();
+        return;
+      }
+      // On the way to the box nothing closes and nothing in between answers.
+      if (b && away(last.x, last.y) < away(from.x, from.y) - 0.4) {
+        leaveIn(Math.max(AIM, ORDINARY_TIMES.leave));
+        clearTimeout(candT);
+        cand = part?.el;
+        if (part)
+          candT = window.setTimeout(() => {
+            cand = undefined;
+            enter(part);
+          }, AIM);
+        return;
+      }
+      if (part) enter(part);
+      else if (over || cand) leave();
+    };
+    // Keyboard focus names at once, as today, and explains like the pointer.
+    const onFocus = (e: FocusEvent) => {
+      if (live.current.on || touchScreen() || inBox(e.target)) return;
+      const el = e.target;
+      if (!(el instanceof Element)) return;
+      const part = partOf(el);
+      let visible = false;
+      try {
+        visible = !!part?.el.matches(":focus-visible");
+      } catch {
+        visible = false;
+      }
+      if (part && visible) {
+        document.documentElement.setAttribute("data-ordinary-part", "");
+        enter(part, true);
+      } else if (now.current?.focus) {
+        quietTimers();
+        over = undefined;
+        close();
+      }
+    };
+    const onDown = (e: PointerEvent) => {
+      if (live.current.on || inBox(e.target)) return;
+      quietTimers();
+      const part = partOf(e.target);
+      close(true);
+      if (e.pointerType === "touch") return;
+      // The control does its own thing at once and says no more this time.
+      silent = part?.el;
+      over = part?.el;
+      if (part)
+        memory = {
+          ...memory,
+          pressed: {
+            ...memory.pressed,
+            [part.id]: (memory.pressed[part.id] ?? 0) + 1,
+          },
+        };
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (isImeKey(e)) return;
+      if (
+        e.key === "?" &&
+        !isTyping(document.activeElement) &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey
+      ) {
+        e.preventDefault();
+        if (live.current.on) {
+          stop();
+          return;
+        }
+        const b = now.current;
+        if (b && !b.told) {
+          api.current.ask();
+          return;
+        }
+        const at =
+          b?.el ??
+          over ??
+          (document.activeElement instanceof Element
+            ? partOf(document.activeElement)?.el
+            : undefined);
+        quietTimers();
+        stepIntoExplain(at);
+        return;
+      }
+      if (
+        live.current.on ||
+        [
+          "Shift",
+          "Control",
+          "Alt",
+          "Meta",
+          "AltGraph",
+          "Tab",
+          "CapsLock",
+        ].includes(e.key)
+      )
+        return;
+      const typing = isTyping(document.activeElement);
+      if (e.key !== "Escape" && !typing) return;
+      // Esc closes the box and still reaches the page; typing means one has
+      // moved on. The part stays quiet until the pointer comes back.
+      quietTimers();
+      silent = over ?? now.current?.el;
+      close(true);
+    };
+    const onScroll = (e: Event) => {
+      const at = now.current?.el ?? over;
+      if (!at || !(e.target instanceof Node) || !e.target.contains(at)) return;
+      quietTimers();
+      over = undefined;
+      close(true);
+    };
+    const out = () => {
+      if (!live.current.on) leave();
+    };
+    const landed = () => {
+      quietTimers();
+      stay();
+      over = undefined;
+      put(undefined);
+    };
+    const goneObserver = new MutationObserver(() => {
+      const b = now.current;
+      if (b && (!b.el.isConnected || !b.el.offsetWidth)) {
+        over = undefined;
+        quietTimers();
+        close(true);
+      }
+    });
+    goneObserver.observe(document.body, { childList: true, subtree: true });
+
+    window.addEventListener("pointermove", onMove, true);
+    window.addEventListener("focusin", onFocus);
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("ordinary-landed", landed);
+    document.documentElement.addEventListener("pointerleave", out);
+    return () => {
+      quietTimers();
+      stay();
+      goneObserver.disconnect();
+      window.removeEventListener("pointermove", onMove, true);
+      window.removeEventListener("focusin", onFocus);
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("ordinary-landed", landed);
+      document.documentElement.removeEventListener("pointerleave", out);
+      document.documentElement.removeAttribute("data-ordinary-part");
+    };
+  }, [put]);
+
+  // Turning the mode on elsewhere puts the box away; a step into the mode
+  // keeps it until the card lands at its control.
+  useEffect(() => {
+    if (
+      mode.on &&
+      !document.documentElement.hasAttribute("data-ordinary-entering")
+    )
+      put(undefined);
+  }, [mode.on, put]);
+
+  // The box is placed once and grows around the name, which stays where it
+  // was: where the box has no room to the right it opens to the left and the
+  // name keeps its own place in it. Only a box that opens upward moves it.
+  const place = useRef({ x: 0, y: 0 });
+  const before = useRef<
+    | {
+        el: HTMLElement;
+        r: { left: number; top: number; width: number; height: number };
+        name: { x: number; y: number };
+      }
+    | undefined
+  >(undefined);
+  useLayoutEffect(() => {
+    const el = frame.current;
+    if (!box || !el) {
+      before.current = undefined;
+      setExplainRoom("hover", null);
+      return;
+    }
+    const word = el.querySelector<HTMLElement>(".ah-ordinary-head");
+    if (!word) return;
+    if (typeof el.getAnimations === "function")
+      for (const animation of [
+        ...el.getAnimations(),
+        ...(typeof word.getAnimations === "function"
+          ? word.getAnimations()
+          : []),
+      ])
+        animation.cancel();
+    word.style.marginLeft = "";
+    const r = box.el.getBoundingClientRect();
+    place.current = { x: r.left, y: r.top };
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const was = before.current?.el === box.el ? before.current : undefined;
+    const old = was?.r;
+    let left: number;
+    let top: number;
+    if (box.el.closest(".ah-rail, [role='menu']")) {
+      left = r.right + 8;
+      top = old?.top ?? r.top + Math.min(0, (r.height - 34) / 2);
+      if (left + w > window.innerWidth - 8) left = r.left - w - 8;
+    } else {
+      // The name sits under the middle of the control; the explanation
+      // starts from the same corner.
+      left =
+        old?.left ?? r.left + (r.width - (box.told ? Math.min(w, 120) : w)) / 2;
+      top = r.bottom + 8;
+      const above = r.top - h - 8;
+      if (top + h > window.innerHeight - 8) top = above;
+    }
+    left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+    top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+    const r2 = { left, top, width: w, height: h };
+    const x = left + word.offsetLeft;
+    const y = top + word.offsetTop;
+    const wide = word.querySelector("b")?.offsetWidth ?? 0;
+    const aside = was
+      ? Math.max(0, Math.min(was.name.x - x, w - 2 * word.offsetLeft - wide))
+      : 0;
+    word.style.marginLeft = `${aside}px`;
+    before.current = { el: box.el, r: r2, name: { x: x + aside, y } };
+    setExplainRoom(
+      "hover",
+      box.told &&
+        box.el.closest(".ah-composer-stack, .ah-composer") &&
+        top < r.top
+        ? h
+        : null,
+    );
+    const duration = ORDINARY_TIMES.grow;
+    if (
+      !was ||
+      !old ||
+      reduced() ||
+      !duration ||
+      (old.width === w && old.height === h)
+    )
+      return;
+    if (typeof el.animate !== "function") return;
+    const timing = { duration, easing: "cubic-bezier(.2, .7, .3, 1)" };
+    el.animate(
+      [
+        {
+          clipPath: `inset(${old.top - top}px ${left + w - old.left - old.width}px ${top + h - old.top - old.height}px ${old.left - left}px round 8px)`,
+        },
+        { clipPath: "inset(-24px round 8px)" },
+      ],
+      timing,
+    );
+    word.animate(
+      [
+        {
+          transform: `translate(${was.name.x - x - aside}px, ${was.name.y - y}px)`,
+        },
+        { transform: "none" },
+      ],
+      timing,
+    );
+  }, [box]);
+
+  useEffect(() => () => setExplainRoom("hover", null), []);
+
+  // The mode's bar pushes the page down; the box goes with its control until
+  // the mode's own card takes its place.
+  useEffect(() => {
+    if (!box || !mode.on) return;
+    let id = 0;
+    const from = place.current;
+    const follow = () => {
+      const r = box.el.getBoundingClientRect();
+      if (frame.current)
+        frame.current.style.translate = `${r.left - from.x}px ${r.top - from.y}px`;
+      id = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(id);
+  }, [box, mode.on]);
+
+  if (!box) return null;
+  const card = explain.cards[box.id] as {
+    name: string;
+    lead: string;
+    grey?: string;
+  };
+  const disabled =
+    box.el.matches('[disabled], [aria-disabled="true"], [data-disabled]') ||
+    !!box.el.closest('[aria-disabled="true"]');
+  const grey = disabled ? card.grey : undefined;
+  const typing = isTyping(document.activeElement);
+  const row = box.told && (memory.uses < ROW_USES || box.asked);
+  const lead = grey ? sentences(card.lead, grey) : card.lead;
+  return createPortal(
+    // biome-ignore lint/a11y/noStaticElementInteractions: the box stops a press from reaching the page beneath it; its buttons are real buttons.
+    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the box is a note and its press keeps the caret where it was.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: only click propagation is stopped; the box itself has no click action.
+    <div
+      ref={frame}
+      className="ah-ordinary-box"
+      data-told={box.told || undefined}
+      data-card={box.id}
+      data-testid="ordinary-box"
+      data-react-aria-top-layer="true"
+      role={box.told ? "note" : "tooltip"}
+      onMouseDown={(e) => e.preventDefault()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <Surface
+        level="floating"
+        pad="none"
+        size="small"
+        className="ah-ordinary-surface"
+      >
+        <div className="ah-ordinary-in">
+          <div className="ah-ordinary-head">
+            <b>{card.name}</b>
+          </div>
+          {box.told ? <p>{lead}</p> : null}
+          {row ? (
+            <div className="ah-ordinary-row">
+              <button
+                type="button"
+                tabIndex={-1}
+                data-testid="ordinary-others"
+                onClick={() => {
+                  const at = box.el;
+                  const pointer = lastPointer;
+                  lastPointer = pointer;
+                  stepIntoExplain(at);
+                }}
+              >
+                {t.others}
+                {typing ? null : <kbd>?</kbd>}
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </Surface>
+    </div>,
+    document.body,
+  );
+}
+
+/** The browser's part of explanations in ordinary use: the growing box at
+ * the pointer. */
+export function OrdinaryExplanations() {
+  const enabled = useExperimentalFeature(ordinaryExplanationFeature);
+  if (!enabled) return null;
+  return <PointerHelp />;
+}
+
+```

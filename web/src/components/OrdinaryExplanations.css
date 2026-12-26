@@ -1,0 +1,118 @@
+/* The box at the pointer (round 2's Kasvaa). Production's own name help
+   gives way to it where a part has a card. */
+html[data-ordinary-part]
+:is([role="tooltip"]:not(.ah-ordinary-box), .ah-header-tip) {
+  visibility: hidden;
+}
+.ah-ordinary-box {
+  position: fixed;
+  z-index: 2147482800;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  font: var(--ah-size-ui) / 1.45 var(--ah-font);
+  color: var(--ah-ink);
+}
+.ah-ordinary-box[data-told] {
+  width: 290px;
+}
+.ah-ordinary-surface {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.ah-ordinary-in {
+  position: relative;
+  width: max-content;
+  padding: 5px 10px;
+}
+.ah-ordinary-box[data-told] .ah-ordinary-in {
+  box-sizing: border-box;
+  width: 288px;
+  padding-bottom: 8px;
+}
+.ah-ordinary-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+}
+.ah-ordinary-box b {
+  font-weight: 500;
+}
+.ah-ordinary-box p {
+  margin: 2px 0 0;
+  color: var(--ah-ink-2);
+}
+.ah-ordinary-box[data-told] :is(p, .ah-ordinary-row) {
+  animation: ah-ordinary-in 180ms ease-out;
+}
+@keyframes ah-ordinary-in {
+  from {
+    opacity: 0;
+  }
+}
+.ah-ordinary-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ah-s2);
+  margin-top: 7px;
+  padding-top: 5px;
+  border-top: 1px solid var(--ah-line);
+}
+.ah-ordinary-row button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--ah-r-sm);
+  background: none;
+  color: var(--ah-accent-ink);
+  font: 600 var(--ah-size-ui) var(--ah-font);
+  cursor: pointer;
+}
+.ah-ordinary-row button:hover {
+  background: var(--ah-sunken);
+}
+.ah-ordinary-row kbd {
+  padding: 0 6px;
+  border: 1px solid var(--ah-line-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--ah-r-sm);
+  color: var(--ah-ink-2);
+  font: var(--ah-size-meta) var(--ah-mono);
+}
+html[data-ordinary-entering] .ah-ordinary-box {
+  pointer-events: none;
+}
+html[data-ordinary-entering] .ah-explain-layer {
+  animation: ah-ordinary-dim 200ms ease-out;
+}
+@keyframes ah-ordinary-dim {
+  from {
+    opacity: 0;
+  }
+}
+/* The quick chips over an edge row are the list's own; the mark stays
+   beneath them. */
+@media (prefers-reduced-motion: reduce) {
+  .ah-ordinary-box[data-told] :is(p, .ah-ordinary-row) {
+    animation: none;
+  }
+  html[data-ordinary-entering] .ah-explain-layer {
+    animation: none;
+  }
+}
+
+/* The conversation rises when an explanation stands above its field. */
+html .ah-conversation-stream {
+  padding-bottom: calc(
+    var(--ah-column-pad-block-end) +
+    var(--ah-explain-room, 0px)
+  );
+  scroll-padding-bottom: var(--ah-explain-room, 0px);
+}

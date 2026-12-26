@@ -24,6 +24,7 @@ const features = [
   "site-api-keys",
   "taskfleet-owner-pi",
   "worktree-cleanup-rule",
+  "explain-in-ordinary-use",
 ];
 const retired = [
   "iprally-connect",
