@@ -3,7 +3,7 @@ created: 2026-12-25
 updated: 2026-12-26
 type: bug
 reporter: jari
-status: open
+status: in-progress
 priority: normal
 related: ['@first-conversation-hard-to-find']
 lane: unlaned
@@ -32,6 +32,10 @@ The maintainer chooses a direction from round 2. The directions, their costs and
 ### 2026-12-25T10:34:51Z · @jari
 
 (via conductor) 25.12.2026, on round 1: riff further from the recommendation (direction 1). But everything in the rail's upper left is in its way equally important, so the browser should not simply outrank the others. Also consider that a person can write to the agent "open the browser so that I see it" and it comes into view.
+
+### 2026-12-26T05:16:12Z · @jari
+
+(via conductor) 26.12.2026, on round 2: direction 2, Oma reuna, is chosen. The places live in a strip of their own at the rail's edge. Round 3 riffs on that strip and keeps round 2's version, unchanged, as its fourth.
 
 ### 2026-12-26T05:20:31Z · @conductor
 
