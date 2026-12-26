@@ -18,6 +18,8 @@ test.use({
 type World = { sleep: boolean };
 
 const NEW_REPLY = "pi:a1a1a1a1-0000-4000-8000-000000000001";
+// The second finished reply in this session in test/browser-host/lab.go.
+const NATIVE_REPLY_ENTRY = "e0000009";
 const QUIET_SLEEP = "pi:a1a1a1a1-0000-4000-8000-000000000002";
 const WORKING = "pi:b2b2b2b2-0000-4000-8000-000000000003";
 const BACKGROUND = "pi:c3c3c3c3-0000-4000-8000-000000000004";
@@ -64,12 +66,14 @@ async function open(page: Page, door: boolean, world: World = { sleep: true }) {
         control: "read_only",
         run_active: false,
       };
-      if (agent.agent_id === NEW_REPLY)
+      if (agent.agent_id === NEW_REPLY) {
+        // Make the seeded reply new, without giving it a key that has no
+        // corresponding message in the native history.
         Object.assign(agent, live, {
-          last_reply: { id: "reply-1", at },
+          last_reply: { id: NATIVE_REPLY_ENTRY, at },
           waiting_on: [service],
         });
-      else if (agent.agent_id === QUIET_SLEEP)
+      } else if (agent.agent_id === QUIET_SLEEP)
         Object.assign(agent, live, {
           waiting_on: [],
           non_waking_processes: world.sleep
@@ -203,8 +207,23 @@ for (const scheme of ["light", "dark"] as const) {
       );
       expect(colours.done).toBe(colours.ok);
       expect(colours.waiting).toBe(colours.turn);
-      // Opening the reply reads it: the read mark keeps its arc.
+      // Leave enough room for the finished reply as well as the later tool rows.
+      await page.setViewportSize({ width: 1440, height: 1100 });
+      // read-position-across-devices: the mark changes after the reply has
+      // been in view in this used window, not simply because the row opened.
       await row(page, NEW_REPLY).getByTestId("agent-link").click();
+      await expect(
+        page
+          .locator(`[data-reply-entry="${NATIVE_REPLY_ENTRY}"]`)
+          .getByText(/Käytän nyt järjestelmän aikavyöhykettä/),
+      ).toBeInViewport({ ratio: 1 });
+      await expect(mark(page, NEW_REPLY)).toHaveAttribute(
+        "data-state",
+        "read",
+        {
+          timeout: 2000,
+        },
+      );
       await expectMarks(page, [[NEW_REPLY, "read", 1]], "full");
       // The sleep ends: the arc goes, the done door stays shut.
       world.sleep = false;

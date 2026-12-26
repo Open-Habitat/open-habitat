@@ -643,3 +643,29 @@ against the unfixed code first and failed, then passed with the fix.
    and marker placement.
 5. `web/src/app/readPositions.ts` 2 MiB cap against the daemon's actual
    maximum serialized list.
+
+## Rail mark in the synthetic lab
+
+Both light and dark failed on the original spec: `waiting` stayed `waiting`
+after opening the conversation. The routed snapshot invented a reply ID for
+which the native history had no DOM row. With the visible-reply contract,
+that mark cannot be cleared just by opening the conversation. A snapshot
+without a reply ID also fails validation; the lab's seeded row, not an
+optional unmodified snapshot fact, supplies the ID.
+
+The fixture still supplies the newer timestamp and running service, but it
+now names a finished reply that exists in the seeded history. The journey
+opens the rail row, proves that reply is in the viewport without scrolling,
+and requires the mark to become `read` within two seconds with its process
+arc still there. All four `lab-rail-background-door.spec.ts` cases passed
+with that fixture (light, dark, reduced motion and no experimental choice).
+
+### Decisions for later review
+
+- **Keep the dwell behavior.** Align the fixture's reply ID with native
+  history rather than acknowledge on rail click. A click may leave the
+  latest reply off screen; only a reply that has been in view counts.
+- **Self-review of the fixture and timing assertion only.** Check that the
+  snapshot key and displayed reply match and that the two-second assertion
+  starts when the reply is actually visible. No production read-position
+  change and no claim of independent review or live-device acceptance.
