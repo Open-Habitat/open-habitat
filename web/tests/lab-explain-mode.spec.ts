@@ -494,9 +494,14 @@ test("@lab @explain-feedback a written report opens a prefilled GitHub issue", a
   });
   const writes: string[] = [];
   page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
     if (
       request.url().includes("/api/") &&
-      !["GET", "HEAD"].includes(request.method())
+      !["GET", "HEAD"].includes(request.method()) &&
+      // The person's shared read position (@read-position-across-devices)
+      // and active device are account facts, not the report's writes.
+      path !== "/api/v1/account/active-device" &&
+      !path.startsWith("/api/v1/account/read-positions")
     )
       writes.push(request.url());
   });

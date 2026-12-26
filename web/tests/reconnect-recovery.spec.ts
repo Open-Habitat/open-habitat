@@ -305,33 +305,38 @@ for (const created of [false, true]) {
         '[data-testid^="workspace-start-"][data-workspace-name="ordinary-dir"]',
       );
     await expect(sidebarStart).toBeDisabled();
-    const initialList = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === "/api/v1/conversations" &&
-        response.status() === 503,
-    );
-    await page.reload();
-    await initialList;
-    await expect(sidebarStart).toBeDisabled(); // Reload alone never repeats a write.
+    const problem = page
+      .getByRole("main")
+      .locator('[data-testid="creation-problem"][data-state="uncertain"]');
+    const recheck = async (status: 200 | 503) => {
+      const answer = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === "/api/v1/conversations" &&
+          response.status() === status,
+      );
+      await page.getByTestId("creation-recheck").click();
+      await answer;
+    };
+    if (!created) {
+      // With nothing created, reload alone changes nothing and never writes.
+      const initialList = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === "/api/v1/conversations" &&
+          response.status() === 503,
+      );
+      await page.reload();
+      await initialList;
+      await expect(sidebarStart).toBeDisabled();
+      await expect(problem).toBeVisible();
+    }
     // A failed recheck must retain the guard, not mistake failure for absence.
-    const failedList = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === "/api/v1/conversations" &&
-        response.status() === 503,
-    );
-    await page.getByTestId("creation-recheck").click();
-    await failedList;
+    await recheck(503);
     await expect(sidebarStart).toBeDisabled();
-    // A late read from reload/the failed recheck must not confirm creation
-    // and remove this button before the distinct successful recheck click.
+    await expect(problem).toBeVisible();
+    // The successful recheck discovers the created conversation (or, when
+    // none was created, allows retry) without repeating the write.
     await recoverOnClick(page, "creation-recheck");
-    const list = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === "/api/v1/conversations" &&
-        response.ok(),
-    );
-    await page.getByTestId("creation-recheck").click();
-    await list;
+    await recheck(200);
     await expect(start).toBeEnabled();
     await expect(page.getByTestId("creation-recheck")).toHaveCount(0);
     expect(writes).toBe(1);

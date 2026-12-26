@@ -268,13 +268,19 @@ test("@read-position old local state keeps what was unread here unread", async (
   );
   await expect(page.getByTestId("new-since-away-divider")).toBeAttached();
   await expect(unread(page).first()).toBeAttached();
+  const baseline = page.waitForRequest(
+    (request) =>
+      request.method() === "PUT" &&
+      new URL(request.url()).pathname ===
+        `/api/v1/account/read-positions/${conversationId}`,
+  );
   await page.keyboard.press("Shift");
-  await expect
-    .poll(async () => (await positionOf(page))?.checkpoint)
-    .toBe("search158-reply");
-  await expect
-    .poll(async () => (await positionOf(page))?.reply_seen)
-    .toBe("search158-reply");
+  // The first shared record is seeded from the old browser's unread place;
+  // the next use may then read rows whose dwell is already complete.
+  expect((await baseline).postDataJSON()).toMatchObject({
+    checkpoint: "search158-reply",
+    reply_seen: "search158-reply",
+  });
 });
 
 test("@read-position put back makes a message and newer ones unread everywhere", async ({
