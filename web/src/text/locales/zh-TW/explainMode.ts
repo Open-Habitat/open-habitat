@@ -761,7 +761,7 @@ export default locale("zh-TW", explainModeText, {
     },
     S03: {
       name: "工作區",
-      lead: "顯示你的所有工作區、其中等待的事項以及共享封存。",
+      lead: "顯示你的所有工作區、其中等待的事項以及共用的封存。",
       try: "開啟工作區",
     },
     S04: {

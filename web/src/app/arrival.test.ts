@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  arrivalFor,
   conversationAt,
   forgetConversation,
   lastConversation,
@@ -112,5 +113,34 @@ describe("arrival remembers the last conversation in this browser", () => {
     expect(nextWaitingAfterArchive([{ agentId: id, href: "/a" }], id)).toBe(
       undefined,
     );
+  });
+
+  it("opens the remembered conversation while it is open, otherwise new", () => {
+    const storage = memory();
+    const entry = {
+      id,
+      workspaceId: ws,
+      href: `/workspaces/${ws}?conversation=${id}`,
+    };
+    rememberConversation("alice", entry, storage);
+    const snapshot = {
+      agents: [{ agent_id: id, workspace_id: ws, archive: "active" }],
+      workspaces: [{ workspace_id: ws, presence: "present" }],
+    };
+    expect(arrivalFor("alice", snapshot, storage)).toEqual({
+      kind: "conversation",
+      entry,
+    });
+    expect(arrivalFor("bob", snapshot, storage)).toEqual({ kind: "new" });
+    expect(
+      arrivalFor(
+        "alice",
+        {
+          ...snapshot,
+          agents: [{ agent_id: id, workspace_id: ws, archive: "archived" }],
+        },
+        storage,
+      ),
+    ).toEqual({ kind: "new" });
   });
 });

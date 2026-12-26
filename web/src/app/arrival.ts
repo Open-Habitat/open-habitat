@@ -129,6 +129,19 @@ export function stillOpen(
   return true;
 }
 
+/** What arriving at `/` opens: the last conversation while it is still open,
+ * otherwise the empty new conversation. */
+export function arrivalFor(
+  identity: string,
+  snapshot: ArrivalSnapshot,
+  storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage,
+): { kind: "conversation"; entry: LastConversation } | { kind: "new" } {
+  const entry = lastConversation(identity, storage);
+  return entry && stillOpen(entry, snapshot)
+    ? { kind: "conversation", entry }
+    : { kind: "new" };
+}
+
 /** The waiting conversation that follows an archived one, or none so the
  * arrival opens an empty field. The archived conversation is never offered
  * back to itself. */
