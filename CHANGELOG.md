@@ -45,6 +45,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- **A page loaded while the daemon is away no longer offers first-time setup.** A failed or unknown initial AI-status read is retried quietly and shows the ordinary no-connection landing meanwhile, then opens the person's workspaces when the daemon answers.
 - **Experiment: Open question pages.** An answer taken back from the queue no longer holds its question: after *Restore to the field* the card offers its choices again and the restored answer can be sent again while the agent works. An answer Pi may still deliver keeps holding its question until it arrives or the turn settles.
 - **A failed first read no longer turns views or models off until reload.** A failed view-list or model-catalog read is retried quietly with a growing wait, so an offered view card and *New conversation* recover in the same tab once the host answers; an installation that really has no views is still recognised. A new conversation's failed first status read also retries quietly before offering a manual retry: a transport failure until it answers, a temporary unavailable reply a few times.
 - **Experiment: Other people in a conversation.** An archived shared conversation leaves the others' lists: archiving it in the browser removes it from the participants' *Shared with you* list and withdraws pending invitations, as removing a person or withdrawing an invitation already did. Archiving by command or moving the workspace to Trash still leaves the row.

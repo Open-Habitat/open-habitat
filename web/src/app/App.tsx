@@ -1330,22 +1330,53 @@ export function App() {
           return true;
         };
         if (!syntheticDemo && !piChecked.current) {
-          const reads = await bothReads(
-            sessionRead,
-            piStatus(controller.signal),
-            (value) => value === "login",
-            (value) => value === "login",
+          const session = await sessionRead;
+          if (!ready()) return;
+          if (session === "login") return fail("login");
+          if (!bind(session)) return;
+          let statusFailed: LoadReadError | undefined;
+          let statusFailureShown = false;
+          const readStatus = async (
+            signal: AbortSignal,
+          ): Promise<"usable" | "missing" | "login"> => {
+            try {
+              const value = await observeLoadRead("onboarding", () =>
+                piStatus(signal),
+              );
+              if (value === "unavailable" || value === "unknown")
+                throw new LoadReadError(
+                  "onboarding",
+                  value === "unavailable" ? "http" : "invalid",
+                  value === "unavailable" ? 503 : 0,
+                );
+              return value;
+            } catch (error) {
+              statusFailed =
+                error instanceof LoadReadError
+                  ? error
+                  : new LoadReadError("onboarding", "invalid", 0, error);
+              throw statusFailed;
+            }
+          };
+          const status = await readUntilAnswered(
+            readStatus,
+            controller.signal,
+            () => {
+              if (!ready() || statusFailureShown) return;
+              statusFailureShown = true;
+              // A failed status read does not say that the person has not been
+              // set up: show the ordinary no-connection state while retrying.
+              fail("unavailable", {
+                outcome:
+                  statusFailed?.reason === "network" ? "network" : "status",
+                status: statusFailed?.status,
+                diagnostic: statusFailed,
+              });
+            },
           );
           if (!ready()) return;
-          if (reads === "login") return fail("login");
-          const [session, status] = reads;
-          if (session === "login" || status === "login") return; // bothReads answered "login" already
-          if (!bind(session)) return;
-          if (
-            status === "missing" ||
-            status === "unknown" ||
-            status === "unavailable"
-          ) {
+          if (status === "login") return fail("login");
+          if (status === "missing") {
             // Pi status names no identity, so its gate still confirms that
             // the cookie it was read with is the one this session describes.
             const current = await sessionCSRF(controller.signal);
@@ -1358,7 +1389,7 @@ export function App() {
               setRefreshKey((n) => n + 1);
               return;
             }
-            gap = status === "missing" ? "missing" : "unconfirmed";
+            gap = "missing";
           }
           const readingNow = opensWithoutAI(
             viewUnderSettings(window.location, outside.current),

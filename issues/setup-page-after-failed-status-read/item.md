@@ -1,8 +1,8 @@
 ---
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 type: bug
-status: open
+status: testing
 priority: normal
 lane: unlaned
 preparation: ready
@@ -22,4 +22,4 @@ A failed read does not say that a person has not been set up. Use the retry of `
 
 ## Acceptance Criteria
 
-- [ ] A page loaded during an outage never offers first-time setup to an existing person, and recovers by itself.
+- [x] A page loaded during an outage never offers first-time setup to an existing person, and recovers by itself.

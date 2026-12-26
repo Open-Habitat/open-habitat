@@ -52,6 +52,31 @@ test("a failed first view list read recovers without a reload", async ({
   expect(reads).toBeGreaterThanOrEqual(2);
 });
 
+test("a page loaded while the Pi status read fails shows no connection and recovers by itself", async ({
+  page,
+}) => {
+  await signIn(page);
+  let fail = true;
+  let reads = 0;
+  await page.route("**/api/v1/onboarding/pi/status", async (route) => {
+    reads++;
+    if (fail) return route.fulfill({ status: 503, body: "unavailable" });
+    await route.continue();
+  });
+  await page.reload();
+  await expect(page.getByTestId("workspaces-unavailable-title")).toBeVisible();
+  await expect(page.getByTestId("github-sign-in")).toHaveCount(0);
+  await expect(
+    page.getByRole("heading").and(page.getByTestId("pi-sign-in-title")),
+  ).toHaveCount(0);
+  fail = false;
+  await expect(
+    page.getByRole("navigation").getByTestId("workspace-ordinary-dir"),
+  ).toBeVisible({ timeout: 10_000 });
+  expect(reads).toBeGreaterThanOrEqual(2);
+  await expect(page.getByTestId("workspaces-unavailable-title")).toHaveCount(0);
+});
+
 test("a failed first model read enables the New conversation control without a reload", async ({
   page,
 }) => {
