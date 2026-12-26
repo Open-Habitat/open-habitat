@@ -242,7 +242,10 @@ export function railNow({
       questions.every((q) => Date.parse(q.opened_at) <= Date.parse(mark.at));
     // While the person's own turn runs, a question opened before it does not
     // hold the row; one asked during the turn raises it at once.
-    const holdingQuestion = questions.some((q) => !q.before_turn);
+    // A newer status that says the turn ended is authoritative over the
+    // snapshot's older before_turn mark.
+    const holdingQuestion =
+      facts.runActive === false || questions.some((q) => !q.before_turn);
     const awaitingQuestion =
       questions.length > 0 && !questionSetAside && choice !== "quiet";
     const openQuestion = awaitingQuestion && holdingQuestion;

@@ -43,12 +43,14 @@ function run(
   {
     attention = [],
     sessions = [],
+    statuses = [],
     phase = "authenticated",
     catalog = agents,
     selectedAgentId,
   }: {
     attention?: [string, "new" | "seen"][];
     sessions?: Session[];
+    statuses?: [string, Partial<Status>][];
     phase?: "authenticated" | "stale";
     catalog?: Agent[];
     selectedAgentId?: string;
@@ -56,7 +58,7 @@ function run(
 ) {
   const metadata: ConversationMetadata = {
     agents: new Map(),
-    statuses: new Map(),
+    statuses: new Map(statuses.map(([id, s]) => [id, s as Status])),
     staleStatuses: new Set(),
     lostStatuses: new Set(),
     historyReadFailures: new Set(),
@@ -134,6 +136,21 @@ describe("recorded open questions", () => {
       yours: 1,
       working: 0,
     });
+  });
+  it("returns a lowered question to Your turn when a newer status ended the turn", () => {
+    const lowered = agent(id, {
+      process: "daemon_managed_live",
+      run_active: true,
+      open_questions: [{ ...question, before_turn: true }],
+    });
+    const ended = run([lowered], {
+      statuses: [[id, { run_active: false }]],
+    });
+    expect(ids(ended.yours)).toEqual([id]);
+    expect(ids(ended.running)).toEqual([]);
+    expect(ended.statuses.get(id)?.yourTurn).toBe(true);
+    expect(ended.statuses.get(id)?.activity).toBe("waiting");
+    expect(ended.yours[0].question).toBe(true);
   });
   it("raises the row at once for a question asked during the running turn", () => {
     const running = agent(id, {

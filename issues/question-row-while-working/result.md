@@ -9,9 +9,11 @@
 - `railNow` lets a marked question stay open above the field and in `open_questions` without holding the row in Your turn; a question asked during the turn is not marked and raises the row at once. The row, phone list, workspace counts, hint and navigation badge all come from the same projection.
 - An open question keeps its sound key while it is lowered in Running, and the attention sound keeps keys of Running rows too, so returning to Your turn when the turn ends does not replay a new sound.
 
+- `railNow` trusts a newer conversation status that reports the turn ended: when the snapshot still carries `before_turn: true` but `turnStatus.run_active` is false, the waiting question holds the row in Your turn again instead of leaving it in Quiet. `Test railNow` case `returns a lowered question to Your turn when a newer status ended the turn` failed before the fix (Yours was empty) and passes now.
+
 ## Proof
 
-- Web: `web/src/app/railNow.test.ts` covers the lowered question, return to Your turn with the same ready key, a new question during the turn, a wake/worker turn, Ei nyt, a blocking Pi question and a queued/refused message. `web/src/app/attentionSound.test.tsx` covers the retained key across the lowered interval. I saw the new railNow case fail before the filter (Yours was returned instead of Running).
+- Web: `web/src/app/railNow.test.ts` covers the lowered question, return to Your turn with the same ready key, a newer status ending the turn, a new question during the turn, a wake/worker turn, Ei nyt, a blocking Pi question and a queued/refused message. `web/src/app/attentionSound.test.tsx` covers the retained key across the lowered interval. I saw the new railNow case fail before the filter (Yours was returned instead of Running) and the newer-status case fail before the runActive check (Yours was empty).
 - Go: `TestBranchScanKnowsWhoseTurnIsRunning` and `TestOpenQuestionsOpenedBeforeThePersonsTurnAreMarked` cover the branch origins and snapshot condition; the full `./scripts/test-focused.sh --area go --go-package ./internal/daemon` package passed under `umask 077`.
 - Focused checks: `./scripts/test-focused.sh --area web` (336 files, 2,979 tests on the final branch, biome and tsc) and `--area contracts` (146 schemas, 236 fixtures) passed under `umask 077`.
 
