@@ -122,3 +122,78 @@ restores instead of just a traversal) were observed locally.
   acting on the visible panel, the measured split and context precedence,
   reuse across reload, and the server browser's failed give-back path first.
   The independent landed-change review remains unticked.
+
+## 6. First sends with two tabs
+
+Confirmed the loss in `heldMessages.ts`: the old active set was per document,
+so a second document could adopt a live creation from the snapshot. Adoption
+then deleted the shared record and left the only copy in that document's
+session storage. Closing it lost the text even though the creation succeeded.
+
+`firstMessages.ts` now keeps one durable record from Send through binding to
+an exact conversation and posting under the original command ID. The creating
+document holds the attempt's lock while it lives. A recovery claim binds the
+same record, not a tab-only copy, and can deliver proven attempts even if a
+different conversation is open. It removes the browser copy only on host
+admission. Reload discards only the matching tab-local mirror by command ID.
+The classic shell also persists a first Send made after an empty conversation
+has already replied to creation. No endpoint or wire format changed.
+
+**Proof.** The new browser sequence failed on the old code in both shells:
+B received its reply and opened an empty field, both tabs closed, and A's
+original conversation had zero copies of A's words. The lock model also
+failed on the old code when a foreign document adopted a proven live attempt.
+The fixed journey checks the exact two POST targets, once each, and both
+histories. It also exercises Chromium with Web Locks hidden, a fresh observer
+while the owners live and two simultaneous reopeners. The state model checks
+1,260 reply/loss/close/reload interleavings across same/different workspaces;
+separate cases check three simultaneous authors, an inherited reload copy,
+an older view with no creation key, an unproven durable draft and a lost
+POST reply. A separate browser case
+proved that when the classic create reply wins the race and the first POST
+never reaches the host, closing the tab leaves the text in the reopened field;
+a deliberate field clear removes it, and there is no blind repost.
+
+After rebasing onto main, Chromium passed all 7 cases in
+`first-message-close.spec.ts` with one worker. The focused web gate passed
+static checks and 3,106 tests in 354 files; the final recovery model run,
+including the added three-author case, passed all 9 cases. Finnish and US
+English screenshots were captured at 1440 and 390 px. The earlier web runs
+found stale generated references and then a PDF test path denied by linked
+Vite dependencies; the generated reference and worktree-local dependencies
+resolved those checks. No full Playwright, Go, contract or packaging suite
+was run for this browser-only change.
+
+**Limits.** A lost POST with no receipt is not replayed; its text is returned
+to the field. An orphan without unique creation proof gets an unsent draft,
+not a replacement conversation. Without Web Locks, only a new document looks
+for orphans, listens for the old owner, and serializes claims with a native
+browser transaction; liveness is advisory on that path. If an exclusive
+claim cannot be made, the saved record is left untouched. Browser site-data
+wipes and sign-out still clear identity-scoped browser state. No live
+installation was touched. Independent review and the upgraded trial remain
+open; issue remains `testing`.
+
+### Decisions for later review
+
+- **Keep one durable attempt through posting.** The alternative was to
+  hold a cross-tab lock only around the old tab-storage handover. The lock
+  would stop live theft but the adopter could still close before delivery.
+  The shared record now changes state in place; only server proof
+  automatically removes a posted command. The first message already used local storage before
+  this work, despite the old outbox-only wording in `web/AGENTS.md`.
+- **Retain the existing creation and send contracts.** An exact creation
+  key, or the already-acknowledged ID in the classic composer, establishes
+  the target. An alternative was to make recovery repeat creation or an
+  ambiguous send. Without lasting idempotency across restart that could
+  create a second conversation or prompt, so recovery reads instead.
+- **Fallback uses advisory presence and an exclusive claim.** Letting any
+  live document take over on every snapshot was the failure. Web Locks
+  are the authoritative path. Without them, the new document asks the
+  owner before it can take over, and IndexedDB serializes the claim without
+  storing the user's messages or a second set of records.
+- **Self-review for the concurrency/durability change; independent review
+  stays with the conductor.** Look first at closing between publish and
+  binding, two recoverers claiming the same command, reload retaining an
+  old `held:new` mirror, the write-reply/receipt retirement criteria, and
+  the fallback liveness limit. The review acceptance remains unticked.
