@@ -1578,6 +1578,7 @@ function BrowserConversationContent({
         ? archive.rest
         : undefined,
     spinoffsWorking: archive?.spinoffs_working,
+    interruptedTurn: !!archive?.interrupted_turn,
     csrf,
   });
   // Typing wakes a resting Pi whether or not the rest had anything to tell;
@@ -1594,6 +1595,7 @@ function BrowserConversationContent({
         }
         wake={rest.wake}
         refusal={rest.refusal}
+        interruptedTurn={!!archive.interrupted_turn}
       />
     ) : null;
   const bridgeExpected = useBridgeExpected(

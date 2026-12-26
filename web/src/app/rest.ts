@@ -15,6 +15,7 @@ import type {
 import { ContinuationRefused, continueConversation } from "./conversations";
 import { LazyAjv } from "./lazyAjv";
 import { refusalReason } from "./mutations";
+import { readUntilAnswered } from "./readRetry";
 
 // Refusals a send would meet again: the card says why instead of promising
 // that the message starts Pi.
@@ -99,12 +100,15 @@ export function useRest({
   workspaceId,
   rest,
   spinoffsWorking,
+  interruptedTurn,
   csrf,
 }: {
   id?: string;
   workspaceId: string;
   rest?: RestStop;
   spinoffsWorking?: number;
+  /** The snapshot already knows the restart cut the turn. */
+  interruptedTurn?: boolean;
   csrf?: string;
 }): {
   resting: boolean;
@@ -131,16 +135,35 @@ export function useRest({
   useEffect(() => {
     if (!id || !restKey) return;
     void spinoffsWorking; // a run settling is news for the card
+    const key = restKey;
     const controller = new AbortController();
-    readRest(id, controller.signal).then(
+    // An unread or incomplete report is a failed read, not proof that
+    // nothing happened: keep asking quietly while the rest holds, so a
+    // transient outage after an upgrade corrects itself without a reload.
+    void readUntilAnswered(
+      async (signal) => {
+        const value = await readRest(id, signal);
+        if (!signal.aborted) {
+          setReport({ key, value });
+          setFailed("");
+        }
+        if (value.availability !== "available")
+          throw new Error("rest_incomplete");
+        return value;
+      },
+      controller.signal,
+      () => {
+        if (!controller.signal.aborted) setFailed(key);
+      },
+    ).then(
       (value) => {
-        setReport({ key: restKey, value });
-        setFailed("");
+        if (!controller.signal.aborted) {
+          setReport({ key, value });
+          setFailed("");
+        }
       },
       () => {
-        // Nothing proves the rest quiet: the card says why Pi rests, with
-        // the report as last read.
-        if (!controller.signal.aborted) setFailed(restKey);
+        /* Aborted with its rest or the page. */
       },
     );
     return () => controller.abort();
@@ -174,7 +197,9 @@ export function useRest({
   const current = report?.key === restKey ? report.value : undefined;
   return {
     resting: !!restKey && sent !== restKey,
-    shown: failed === restKey || (!!current && restHasNews(current)),
+    shown:
+      failed === restKey ||
+      (!!current && (restHasNews(current) || !!interruptedTurn)),
     failed: failed === restKey,
     report: current,
     wake: rest?.awake ? "awake" : (own ?? "asleep"),

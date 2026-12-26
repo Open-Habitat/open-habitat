@@ -105,6 +105,7 @@ export function RestCard({
   wake,
   refusal,
   wokeAt,
+  interruptedTurn = false,
   unavailable = false,
 }: {
   stop: RestStop;
@@ -115,6 +116,8 @@ export function RestCard({
   refusal?: string;
   /** The history marker: when the person's message woke the agent. */
   wokeAt?: string;
+  /** The snapshot says the turn was cut, even while the report is unread. */
+  interruptedTurn?: boolean;
   /** Taskfleet could not be fully read: no claim that nothing else settled. */
   unavailable?: boolean;
 }) {
@@ -139,7 +142,11 @@ export function RestCard({
         <span className="ah-rest-author">Habitat</span>
       </header>
       <p className="ah-rest-text">
-        {stopSentence(stop, cut.length, !!notice?.interrupted_turn)}
+        {stopSentence(
+          stop,
+          cut.length,
+          interruptedTurn || !!notice?.interrupted_turn,
+        )}
       </p>
       {notice?.queue_unsaved ? (
         <p className="ah-rest-text" data-testid="queue-unsaved">

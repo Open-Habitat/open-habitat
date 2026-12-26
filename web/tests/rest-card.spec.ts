@@ -229,3 +229,59 @@ test("@rest-card a rest with nothing to tell shows no card, and typing still wak
   await expect(page.getByTestId("rest-marker")).toHaveCount(0);
   await expect.poll(() => snapshotRest(page, id)).toBeUndefined();
 });
+
+// An upgrade restarts the daemon while a page is open. The first report read
+// can meet a transient refusal; the snapshot already marks the cut turn, and
+// the report must be asked again so a waited-for worker is promised correctly
+// without reloading.
+test("@rest-card-upgrade an open page keeps the cut turn and corrects an unread rest report", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const id = await answeredConversation(page, "ennen päivitystä");
+  expect(
+    (
+      await page.request.get(
+        `/fixture/taskfleet?parent=${id.slice(3)}&workspace=ordinary-dir&status=running`,
+      )
+    ).status(),
+  ).toBe(204);
+  await editor(page).fill("fixture taskfleet wait");
+  await send(page).click();
+  await expect(page.getByText("Fixture progress reply")).toBeVisible({
+    timeout: 20000,
+  });
+  await expect
+    .poll(async () => (await status(page, id)).run_active)
+    .toBe(false);
+  const waiting = async () => {
+    const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
+    return (
+      snapshot.agents?.find((a: { agent_id: string }) => a.agent_id === id)
+        ?.waiting_on?.length ?? 0
+    );
+  };
+  await expect.poll(waiting).toBeGreaterThan(0);
+  await editor(page).fill("hidas työ");
+  await send(page).click();
+  await expect(
+    page.getByTestId("workspace-navigation").getByTestId(`agent-item-${id}`),
+  ).toHaveAttribute("data-ball", "work", { timeout: 25000 });
+  let restReads = 0;
+  await page.route(`**/conversations/${id.slice(3)}/rest`, async (route) => {
+    restReads++;
+    if (restReads === 1) {
+      await route.fulfill({ status: 503, body: "unavailable" });
+      return;
+    }
+    await route.continue();
+  });
+  expect((await page.request.get("/fixture/daemon-restart")).status()).toBe(
+    204,
+  );
+  await expect(card(page)).toBeVisible({ timeout: 20000 });
+  await expect(card(page)).toContainText("Agentin kesken ollut työ katkesi.");
+  await expect(card(page)).not.toContainText("Mikään työ ei katkennut");
+  await expect.poll(() => restReads, { timeout: 10000 }).toBeGreaterThan(1);
+  await expect(page.getByTestId("rest-unavailable")).toHaveCount(0);
+});

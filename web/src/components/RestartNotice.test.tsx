@@ -212,4 +212,17 @@ describe("a rest with nothing to tell", () => {
     expect(text).toContain("Agentin kesken ollut työ katkesi.");
     expect(text).not.toContain("Mikään työ ei katkennut");
   });
+  it("takes the cut turn from the snapshot while the report is unread", () => {
+    const view = render(
+      <RestCard
+        stop={{ cause: "restart", at: "2026-10-28T06:10:00Z" }}
+        wake="asleep"
+        interruptedTurn
+        unavailable
+      />,
+    );
+    const text = view.getByTestId("rest-card").textContent ?? "";
+    expect(text).toContain("Agentin kesken ollut työ katkesi.");
+    expect(text).not.toContain("Mikään työ ei katkennut");
+  });
 });
