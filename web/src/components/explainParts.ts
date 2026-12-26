@@ -1067,6 +1067,13 @@ export const parts: Record<CardId, Part> = {
     opens: true,
   },
   WM02: { kind: "once", sel: '[data-testid="workspace-model-clear"]' },
+  QM01: { kind: "page", sel: '[data-testid="quick-models-page"]' },
+  QM02: {
+    kind: "panel",
+    sel: '[data-testid="quick-model-panel"], [data-testid="quick-models-own"]',
+  },
+  QM03: { kind: "info", sel: '[data-testid^="quick-facts-"], .qm-facts' },
+  QM04: { kind: "menu", sel: '[data-testid^="quick-level-"]' },
   AS03: { kind: "panel", sel: '[data-testid="workspace-strip"]' },
   AS04: { kind: "panel", sel: '[data-testid="strip-icon"]', opens: true },
   AS05: { kind: "input", sel: '[data-testid="strip-name"]' },

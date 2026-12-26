@@ -63,6 +63,10 @@ export default settingsIndexLocale("zh-TW", {
         label: "預設模型",
         desc: "新對話的模型和推理強度。",
       },
+      models: {
+        label: "模型",
+        desc: "你的模型清單及其預設推理強度。",
+      },
       "agent-work": {
         label: "代理的工作過程",
         desc: "對話中預設如何顯示思考過程和工具。",
@@ -334,6 +338,10 @@ export default settingsIndexLocale("zh-TW", {
     label: "實驗功能",
     intro: "尚未完成，但已經可以試用的功能。這些選擇套用於你的所有裝置。",
     rows: {
+      "quick-model-choice": {
+        label: "快速選擇模型",
+        desc: "無須捲動長清單，快速選擇模型及其推理強度。",
+      },
       multiplayer: {
         label: "讓其他人加入對話",
         desc: "邀請此伺服器上的其他人加入你與代理的對話。",

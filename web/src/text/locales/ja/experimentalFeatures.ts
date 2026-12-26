@@ -3,6 +3,17 @@ import { experimentalFeaturesText } from "../../experimentalFeatures";
 
 export default locale("ja", experimentalFeaturesText, {
   features: {
+    "quick-model-choice": {
+      name: "モデルのすばやい選択",
+      desc: "長いリストをスクロールせず、モデルと思考レベルをすばやく選びます。",
+      where:
+        "メッセージ欄、新しい会話のモデル、ワークスペースの既定、スケジュール、「設定 › AI › モデル」ページ。",
+      shows:
+        "レベル付きのマイリスト、すべてのモデルを1回で開く、「元に戻す」付きの新バージョンへの1回の切り替え。",
+      needs:
+        "ほかには不要です。オフにすると以前のモデル選択に戻り、Piの設定は変わりません。",
+      caption: "すばやい選択",
+    },
     "line-review": {
       name: "変更のレビュー",
       desc: "変更されたファイルの行にコメントし、すべてのコメントを1件のメッセージでエージェントに送信します。",

@@ -63,6 +63,10 @@ export default settingsIndexLocale("zh-CN", {
         label: "默认模型",
         desc: "新对话使用的模型和推理强度。",
       },
+      models: {
+        label: "模型",
+        desc: "你的模型列表及其默认推理强度。",
+      },
       "agent-work": {
         label: "智能体的工作过程",
         desc: "对话中默认如何显示思考过程和工具。",
@@ -334,6 +338,10 @@ export default settingsIndexLocale("zh-CN", {
     label: "实验功能",
     intro: "尚未完成、但已经可以试用的功能。所作选择适用于你的所有设备。",
     rows: {
+      "quick-model-choice": {
+        label: "快速选择模型",
+        desc: "无需滚动长列表，快速选择模型及其推理强度。",
+      },
       multiplayer: {
         label: "让其他人加入对话",
         desc: "邀请此服务器上的其他人加入你与智能体的对话。",

@@ -84,6 +84,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Default model",
         desc: "The model and thinking level of new conversations.",
       },
+      models: {
+        label: "Models",
+        desc: "Your own list of models and their default thinking levels.",
+      },
       "agent-work": {
         label: "Agent's work",
         desc: "Thinking and tools in the conversation by default.",
@@ -357,6 +361,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
     intro:
       "Unfinished features you can already try. The choices apply to all your devices.",
     rows: {
+      "quick-model-choice": {
+        label: "Quick model choice",
+        desc: "Choose a model and its thinking level quickly, without a long list.",
+      },
       multiplayer: {
         label: "Other people in a conversation",
         desc: "Invite another person on this server into your conversation with the agent.",

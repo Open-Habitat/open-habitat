@@ -3348,6 +3348,26 @@ const fi = {
       lead: "Luo tyhjän kansion, alustaa sen Git-repoksi ja lisää sen työtiloihin.",
       grey: "Harmaa, kun nimi puuttuu tai työtiloja ei voi juuri nyt luoda.",
     },
+    QM01: {
+      name: "Mallit",
+      lead: "Muokkaa omaa mallilistaasi ja näet kaikki mallit rinnalla.",
+      know: "Lista tallentuu Pi:n omiin asetuksiin. Jokainen muutos tallentuu heti, ja Kumoa palauttaa edellisen.",
+    },
+    QM02: {
+      name: "Oma lista",
+      lead: "Valitse mallisi ja ajattelutasonsa yhdellä painalluksella.",
+      know: "Oma lista pysyy juuri sellaisena kuin sen itse teit. Kaikki mallit löytyvät sen lopusta.",
+    },
+    QM03: {
+      name: "Nopeus ja kulutus",
+      lead: "Näyttää mallin nopeuden ja kulutuksen saman palvelun muihin malleihin verrattuna.",
+      know: "Kulutus on tilauksen kiintiötä, Hinta avaimella laskutettavaa käyttöä. Palkit ovat suhteellisia saman palvelun sisällä.",
+    },
+    QM04: {
+      name: "Ajattelutaso",
+      lead: "Valitsee, kuinka paljon malli miettii ennen vastausta.",
+      know: "Suurempi taso on perusteellisempi mutta hitaampi ja kalliimpi. Mallilla on oma oletustaso, ja tässä valinta koskee vain tätä valintaa.",
+    },
   },
   states: {
     notStarted: {
@@ -6723,6 +6743,26 @@ export const explainModeText = catalog(
         name: "Create workspace",
         lead: "Creates an empty folder, sets it up as a Git repository and adds it to your workspaces.",
         grey: "Grey while the name is missing or workspaces cannot be created right now.",
+      },
+      QM01: {
+        name: "Models",
+        lead: "Edit your own model list and see all models beside it.",
+        know: "The list is saved in Pi's own settings. Every change saves at once, and Undo returns the previous one.",
+      },
+      QM02: {
+        name: "My list",
+        lead: "Choose one of your models and its thinking level in one press.",
+        know: "Your list stays exactly as you made it. All models are at its end.",
+      },
+      QM03: {
+        name: "Speed and usage",
+        lead: "Shows the model's speed and usage against the same provider's other models.",
+        know: "Usage is a subscription's quota; Price is use billed to a key. The bars are relative within one provider.",
+      },
+      QM04: {
+        name: "Thinking level",
+        lead: "Chooses how much the model thinks before answering.",
+        know: "Higher is more thorough but slower and costlier. The model has its own default; here the choice applies only to this selection.",
       },
     },
     states: {

@@ -66,6 +66,10 @@ export default settingsIndexLocale("ja", {
         label: "既定のモデル",
         desc: "新しい会話のモデルと思考レベル。",
       },
+      models: {
+        label: "モデル",
+        desc: "モデルのマイリストと、それぞれの既定の思考レベル。",
+      },
       "agent-work": {
         label: "エージェントの作業",
         desc: "会話での思考とツールの表示の初期状態。",
@@ -349,6 +353,10 @@ export default settingsIndexLocale("ja", {
     intro:
       "未完成ですが、すでに試せる機能です。選択は自分のすべてのデバイスに適用されます。",
     rows: {
+      "quick-model-choice": {
+        label: "モデルのすばやい選択",
+        desc: "長いリストをスクロールせず、モデルと思考レベルをすばやく選びます。",
+      },
       multiplayer: {
         label: "会話へのほかの人の参加",
         desc: "このサーバーのほかのユーザーを、エージェントとの会話に招待します。",

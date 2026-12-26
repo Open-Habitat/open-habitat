@@ -3,6 +3,15 @@ import { experimentalFeaturesText } from "../../experimentalFeatures";
 
 export default locale("zh-TW", experimentalFeaturesText, {
   features: {
+    "quick-model-choice": {
+      name: "快速選擇模型",
+      desc: "無須捲動長清單，快速選擇模型及其推理強度。",
+      where:
+        "訊息輸入框、新對話的模型、工作區的預設模型、排程，以及設定 › AI › 模型頁面。",
+      shows: "帶強度的我的清單、一鍵查看所有模型，以及一鍵更換新版本並可復原。",
+      needs: "不需要其他設定。關閉後會恢復之前的模型選擇，且不會變更Pi的設定。",
+      caption: "快速選擇",
+    },
     "line-review": {
       name: "審查變更",
       desc: "針對已變更檔案中的各行留言，再用一則訊息把所有留言傳送給代理。",
