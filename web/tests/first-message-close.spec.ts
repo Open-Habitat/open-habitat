@@ -31,12 +31,24 @@ async function signIn(page: Page, newShell = false) {
     });
     expect(put.ok()).toBe(true);
     await page.goto("/workspaces");
-    await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
-  }
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+    await expect(page.getByTestId("workspaces-page")).toBeVisible();
+    const snapshot = (await (
+      await page.request.get("/api/v1/snapshot")
+    ).json()) as { workspaces: { workspace_id: string; name: string }[] };
+    const ordinary = snapshot.workspaces.find((w) => w.name === "ordinary-dir");
+    expect(ordinary).toBeTruthy();
+    if (!ordinary) return;
+    await page
+      .locator(
+        `[data-testid="workspace-row-${ordinary.workspace_id}"] a, a[data-testid="workspace-row-${ordinary.workspace_id}"]`,
+      )
+      .first()
+      .click();
+  } else
+    await page
+      .getByRole("navigation")
+      .getByTestId("workspace-ordinary-dir")
+      .click();
   await expect(
     page.getByTestId(/^(new-conversation|conversation-start)$/),
   ).toBeVisible();

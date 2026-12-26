@@ -23,12 +23,14 @@ export function noteStarter(options?: {
     identity,
     csrf,
     instruction,
+    choice,
     current,
     open,
   }: {
     identity: string;
     csrf: string;
     instruction: string;
+    choice?: Parameters<typeof createTracked>[4];
     current: () => boolean;
     open: (workspace: string, agent: string) => void;
   }): Promise<boolean> => {
@@ -142,7 +144,7 @@ export function noteStarter(options?: {
         csrf,
         key,
         current,
-        undefined,
+        choice,
         undefined,
         undefined,
         AbortSignal.timeout(30000),

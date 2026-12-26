@@ -309,7 +309,8 @@ export function WorkspaceRailView({
           current:
             pathname === "/workspaces" ||
             pathname === "/workspaces/new" ||
-            /^\/workspaces\/ws_/.test(pathname),
+            (/^\/workspaces\/ws_/.test(pathname) &&
+              !new URLSearchParams(search).has("conversation")),
           onNavigate: (href) => {
             resetWorkspacesView();
             if (onPlaceNavigate) onPlaceNavigate(href);
@@ -511,6 +512,7 @@ export function WorkspaceRailView({
       }
       now={
         <NowSections
+          newShell={newShell}
           yours={now.yours}
           running={now.running}
           quiet={

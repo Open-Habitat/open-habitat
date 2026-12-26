@@ -13,6 +13,11 @@ const fi = {
     search: "Haku",
     searchSaid: "Hae keskusteluista",
   },
+  first: {
+    title: "Mitä haluat tehdä?",
+    body: "Kirjoita se omin sanoin. Ensimmäiselle asiallesi syntyy työtila muistiinpanot.",
+    failed: "Työtilan luonti ei onnistunut. Viesti jäi kenttään.",
+  },
   page: {
     title: "Työtilat",
     summary: (waiting: number, running: number) =>
@@ -93,6 +98,12 @@ export const newShellText = catalog(fi, {
     resources: "Resources",
     search: "Search",
     searchSaid: "Search conversations",
+  },
+  first: {
+    title: "What do you want to do?",
+    body: "Write it in your own words. Your first thing creates the workspace muistiinpanot.",
+    failed:
+      "The workspace could not be created. The message stayed in the field.",
   },
   page: {
     title: "Workspaces",

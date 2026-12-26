@@ -12,6 +12,12 @@ export default locale("ja", newShellText, {
     search: "検索",
     searchSaid: "会話を検索",
   },
+  first: {
+    title: "何をしたいですか？",
+    body: "自分の言葉で書いてください。最初の用事でワークスペースmuistiinpanotが作られます。",
+    failed:
+      "ワークスペースを作成できませんでした。メッセージは入力欄に残っています。",
+  },
   page: {
     title: "ワークスペース",
     summary: (waiting, running) =>

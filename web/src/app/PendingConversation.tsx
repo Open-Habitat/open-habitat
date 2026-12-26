@@ -16,6 +16,7 @@ import type { WaitingView } from "./heldMessages";
 import type { Choice } from "./PiModelSelector";
 import { StartPageRead } from "./StartPageRead";
 import type { Snapshot, Workspace } from "./snapshot";
+import "./FirstConversation.css";
 
 const txt = liveText(pendingConversationText);
 
@@ -47,6 +48,15 @@ export type Creation = {
   /** A new conversation starts on the first message (the plus and the
    * worktree): nothing exists before the person writes. */
   onFirstMessage?: (text: string, choice?: Choice) => void;
+  /** The new shell's first message with no workspace yet: the message waits
+   * in the field until the starter has created muistiinpanot and the
+   * conversation, and stays there if that fails. */
+  firstMessage?: {
+    title: string;
+    body: string;
+    failed: string;
+    onSend: (text: string, choice?: Choice) => Promise<boolean>;
+  };
   /** A new worktree agent (ADR 0025): nothing exists until the first
    * message, which creates the branch and worktree from `base`. */
   worktree?: {
@@ -128,11 +138,15 @@ export function creationHeader(
   onToggleDetails: () => void,
   guideControl: HeaderProps["guideControl"],
 ): HeaderProps {
-  const { refused, problem, worktree } = creation;
+  const { refused, problem, worktree, firstMessage } = creation;
   return {
     title: worktree ? txt.newWorktreeAgent : txt.newConversation,
-    workspaceLabel: workspace.display_name ?? workspace.name,
-    workspaceHref: `/workspaces/${workspace.workspace_id}`,
+    workspaceLabel: firstMessage
+      ? ""
+      : (workspace.display_name ?? workspace.name),
+    workspaceHref: firstMessage
+      ? "/workspaces"
+      : `/workspaces/${workspace.workspace_id}`,
     activityLabel: refused
       ? txt.notCreated
       : problem
@@ -143,7 +157,9 @@ export function creationHeader(
     activityAnimated: !!worktree && !!waiting && !problem,
     activityMark: refused ? "error" : undefined,
     controlLabel: "",
-    detailsFacts: [{ label: txt.workspace, value: workspace.path ?? "" }],
+    detailsFacts: firstMessage
+      ? []
+      : [{ label: txt.workspace, value: workspace.path ?? "" }],
     detailsExpanded: details,
     onToggleDetails,
     guideControl,
@@ -187,7 +203,14 @@ export function CreationEmpty({
    * Aloita tästä and the explanation offer give way to it. */
   hideStartPage?: boolean;
 }) {
-  const { worktree } = creation;
+  const { worktree, firstMessage } = creation;
+  if (firstMessage)
+    return (
+      <div className="ah-first-conversation" data-testid="first-conversation">
+        <h2>{firstMessage.title}</h2>
+        <p>{firstMessage.body}</p>
+      </div>
+    );
   return (
     <>
       {worktree && !waiting.length ? (

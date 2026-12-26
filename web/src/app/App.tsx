@@ -64,6 +64,8 @@ import { heldMessagesText } from "../text/heldMessages";
 import { multiplayerText } from "../text/multiplayer";
 import { namingText } from "../text/naming";
 import { navigationText } from "../text/navigation";
+import { newConversationText } from "../text/newConversation";
+import { newShellText } from "../text/newShell";
 import { schedulesText } from "../text/schedules";
 import { sharesText } from "../text/shares";
 import { signInText } from "../text/signIn";
@@ -98,6 +100,13 @@ import {
   readArchiveRefusalDetails,
   workersSkippedNotice,
 } from "./archiveProcesses";
+import {
+  arrivalFor,
+  conversationAt,
+  markArrivalOpened,
+  nextWaitingAfterArchive,
+  rememberConversation,
+} from "./arrival";
 import { useAttentionSound } from "./attentionSound";
 import { BrowserConversation } from "./BrowserConversation";
 import type { LeaveSave } from "./BrowserDocument";
@@ -266,6 +275,7 @@ import {
   placeWorkspace,
   readSnapshot,
   sourceState,
+  type Workspace,
   worktreeMerged,
 } from "./snapshot";
 import { NoteStartError, noteStarter } from "./startNoteConversation";
@@ -377,6 +387,20 @@ async function bothReads<A, B>(
   if (y.status === "rejected") throw y.reason;
   return [x.value, y.value];
 }
+// The placeholder place for the new shell's first message when no workspace
+// exists yet: the conversation is real only once muistiinpanot is created.
+const firstWorkspace = {
+  workspace_id: "muistiinpanot",
+  name: "muistiinpanot",
+  display_name: "muistiinpanot",
+  path: "",
+  kind: "directory",
+  visibility: "visible",
+  mutation_state: "allowed",
+  presence: "present",
+  facts: [],
+} as Workspace;
+
 export function App() {
   const dispatch = useDispatch();
   useEffect(watchBundle, []);
@@ -430,7 +454,11 @@ export function App() {
   // Every text below follows the language; reading it here rerenders the
   // frame when it changes.
   const language = useLanguage();
-  const t = { app: appText[language], signIn: signInText[language] };
+  const t = {
+    app: appText[language],
+    signIn: signInText[language],
+    newShellFirst: newShellText[language].first,
+  };
   const resourcesTitle = agentResourcesText[language];
   // Signed out, the language is the server default's and the browser's;
   // signed in, AccountPreferencesProvider names the person's.
@@ -488,6 +516,8 @@ export function App() {
     { csrf: string; adopted: Promise<unknown> } | undefined
   >(undefined);
   const identityMismatches = useRef(0);
+  // Set when the pending-creation recovery navigates; arrival on / must not override it.
+  const recoveredArrival = useRef(false);
   const loadDiagnostic = useRef(new LoadDiagnostic());
   // Consecutive snapshot refreshes that failed while the event stream stayed
   // open, and the timer of the next quiet retry.
@@ -1573,11 +1603,13 @@ export function App() {
             path === "/" ||
             path === "/workspaces" ||
             (ownPlace && (!query.get("conversation") || onNew))
-          )
+          ) {
+            recoveredArrival.current = true;
             navigate(
               `/workspaces/${recovered.workspaceId}?conversation=${recovered.agentId}`,
               { replace: true },
             );
+          }
         }
         mutationsRef.current?.reconcile(receiptMark, (entry) => {
           const { kind, id, field } = parseKey(entry.key);
@@ -1977,7 +2009,11 @@ export function App() {
             !!sessionStorage
               .getItem(creationKeys(identity, w.workspace_id).draft)
               ?.trim(),
-        )
+        ) ||
+        (visible.length === 0 &&
+          !!sessionStorage
+            .getItem(`nah:${identity}:draft:new:muistiinpanot`)
+            ?.trim())
       : false;
   keepWorkflow.current =
     confirmedPreferences.github_workflow ||
@@ -2104,7 +2140,7 @@ export function App() {
   // The home page is /workspaces; replace the alias, never add a history
   // entry.
   useEffect(() => {
-    if (newShell) return;
+    if (!confirmedPreferences.loaded || newShell) return;
     if (!snapshot || phase !== "authenticated" || source !== "confirmed")
       return;
     if (route.pathname === "/")
@@ -2118,6 +2154,7 @@ export function App() {
     route.hash,
     navigate,
     newShell,
+    confirmedPreferences.loaded,
   ]);
   type Agent = NonNullable<typeof snapshot>["agents"][number];
   type WorkspaceRecord = NonNullable<typeof snapshot>["workspaces"][number];
@@ -2338,9 +2375,19 @@ export function App() {
     // Palauta brings them back.
     const wakes = archived ? pendingWakeModels(agent, snapshot) : [];
     const fromRoute = currentView();
+    const departureWaiting =
+      archived && origin === "conversation" && newShellEnabled
+        ? nextWaitingAfterArchive(
+            now.yours.filter((row) => row.agentId.startsWith("pi:")),
+            agent.agent_id,
+          )
+        : undefined;
     const scopeRoute =
       archived && origin === "conversation"
-        ? `/workspaces/${agent.workspace_id}`
+        ? newShellEnabled
+          ? (departureWaiting?.href ??
+            `/workspaces/${agent.workspace_id}?conversation=new`)
+          : `/workspaces/${agent.workspace_id}`
         : currentView();
     let archiveSeq: number | undefined;
     if (archived) {
@@ -2365,7 +2412,21 @@ export function App() {
         // The refusal belongs to this workspace. Commit the departure before
         // sending: a transition can leave the old conversation on screen long
         // after the URL changes, with nowhere to show the refusal.
-        void navigate(scopeRoute, { flushSync: true });
+        if (newShellEnabled && !departureWaiting) {
+          if (visible.some((w) => w.workspace_id === agent.workspace_id)) {
+            openNewConversation(agent.workspace_id, { flushSync: true });
+          } else {
+            setCreationViews((old) => ({
+              ...old,
+              [agent.workspace_id]: { route: "new", deferred: true },
+            }));
+            void navigate(scopeRoute, { flushSync: true });
+          }
+        } else if (newShellEnabled && departureWaiting) {
+          void navigate(departureWaiting.href, { flushSync: true });
+        } else {
+          void navigate(scopeRoute, { flushSync: true });
+        }
       }
       const seq = noticeSeq.current;
       archiveSeq = seq;
@@ -2692,7 +2753,12 @@ export function App() {
    * created before the person writes and sends. */
   const openNewConversation = (
     workspaceId?: string,
-    options?: { from?: string; text?: string; replace?: boolean },
+    options?: {
+      from?: string;
+      text?: string;
+      replace?: boolean;
+      flushSync?: boolean;
+    },
   ) => {
     if (aiGap) return void navigate("/workspaces");
     if (!identity) return;
@@ -2774,7 +2840,10 @@ export function App() {
         why = place?.why ?? "usual";
       }
       if (!target) {
-        navigate("/workspaces");
+        navigate("/workspaces/first", {
+          replace: options?.replace ?? false,
+          flushSync: options?.flushSync,
+        });
         return;
       }
     }
@@ -2805,8 +2874,62 @@ export function App() {
     });
     navigate(`/workspaces/${target}?conversation=new`, {
       replace: options?.replace ?? false,
+      flushSync: options?.flushSync,
     });
   };
+  // With the new shell on, / is arrival: the conversation that was open last
+  // in this browser while it is still open, otherwise an empty new
+  // conversation. Nothing is created and no agent starts on arrival.
+  // Keep where the person was: an open conversation is the next arrival's
+  // destination in this browser for this person.
+  useEffect(() => {
+    if (!newShellEnabled || !identity) return;
+    const entry = conversationAt(route.pathname, route.search);
+    if (!entry) return;
+    rememberConversation(identity, entry, window.localStorage);
+  }, [newShellEnabled, identity, route.pathname, route.search]);
+  const arrivalResolved = useRef<string | undefined>(undefined);
+  const openArrivalNewRef = useRef<() => void>(() => {});
+  openArrivalNewRef.current = () =>
+    openNewConversation(undefined, { replace: true });
+  useEffect(() => {
+    if (route.pathname !== "/") {
+      arrivalResolved.current = undefined;
+      recoveredArrival.current = false;
+      return;
+    }
+    if (!newShellEnabled || !confirmedPreferences.loaded) return;
+    if (!snapshot || (phase !== "authenticated" && phase !== "stale")) return;
+    if (aiGap || recoveredArrival.current) return;
+    const key = identity ?? "";
+    if (arrivalResolved.current === key) return;
+    arrivalResolved.current = key;
+    const target = arrivalFor(
+      key,
+      {
+        agents: snapshot.agents,
+        workspaces: snapshot.workspaces,
+        daemonSessions,
+      },
+      window.localStorage,
+    );
+    if (target.kind === "conversation") {
+      markArrivalOpened(target.entry.id);
+      navigate(target.entry.href, { replace: true });
+      return;
+    }
+    openArrivalNewRef.current();
+  }, [
+    route.pathname,
+    newShellEnabled,
+    confirmedPreferences.loaded,
+    snapshot,
+    phase,
+    aiGap,
+    identity,
+    daemonSessions,
+    navigate,
+  ]);
   const startInteractive = (workspaceId: string) => {
     if (aiGap) return void navigate("/workspaces");
     if (canChooseACP(workspaceId)) setNewChoiceWorkspace(workspaceId);
@@ -3673,6 +3796,41 @@ export function App() {
         }
       : undefined;
   const startNote = useRef(noteStarter());
+  const startFirst = useRef(
+    noteStarter({ workspaceName: "muistiinpanot", recovery: "first-message" }),
+  );
+  const startFirstConversation = async (text: string, choice?: Choice) => {
+    if (!identity || !csrf || phase !== "authenticated") return false;
+    const person = identity;
+    const generation = identityGeneration.current;
+    const current = () =>
+      currentIdentity.current === person &&
+      identityGeneration.current === generation;
+    try {
+      const ok = await startFirst.current({
+        identity,
+        csrf,
+        instruction: text,
+        choice,
+        current,
+        open: (workspace, agent) => {
+          refresh();
+          navigate(
+            `/workspaces/${workspace}?conversation=${encodeURIComponent(agent)}`,
+          );
+        },
+      });
+      if (ok && identity)
+        sessionStorage.removeItem(`nah:${identity}:draft:new:muistiinpanot`);
+      return ok;
+    } catch (error) {
+      if ((error as Error).message === "identity_lost") {
+        requireLogin();
+        return false;
+      }
+      return false;
+    }
+  };
   const noteStarting = useRef(false);
   const [noteBusy, setNoteBusy] = useState(false);
   const [noteProblem, setNoteProblem] = useState("");
@@ -4360,6 +4518,39 @@ export function App() {
           else navigate(`/workspaces/${w.workspace_id}`);
         }}
       />
+    ) : location.pathname === "/workspaces/first" &&
+      newShellEnabled &&
+      snapshot &&
+      conversationStore &&
+      identity &&
+      csrf &&
+      (phase === "authenticated" || phase === "stale") ? (
+      <BrowserConversation
+        viewKey={`${identity}:first`}
+        creation={{
+          firstMessage: {
+            title: t.newShellFirst.title,
+            body: t.newShellFirst.body,
+            failed: t.newShellFirst.failed,
+            onSend: startFirstConversation,
+          },
+        }}
+        csrf={csrf}
+        onLogin={onCurrentLogin}
+        store={conversationStore}
+        workspace={firstWorkspace}
+        identity={identity}
+        journalOffline={journalOffline}
+        serverUnavailable={phase === "stale"}
+        connectionQuiet={connectionNotice.quiet || suspecting}
+        recoverySnapshot={snapshot}
+        onStatusEvent={onStatusEvent}
+        nextWaiting={{ yours: now.yours }}
+        onSessionCreated={(session) => {
+          setDaemonSessions((old) => [...old, session]);
+          refresh();
+        }}
+      />
     ) : selected ? (
       <>
         {!new URLSearchParams(location.search).has("conversation")
@@ -5039,6 +5230,7 @@ export function App() {
                 }
                 bell={conversationBell ? undefined : <StatusBell />}
                 navigationBadge={now.yours.length}
+                newShell={newShellEnabled}
                 newShellPlus={
                   newShellEnabled &&
                   !syntheticDemo &&
@@ -5076,7 +5268,11 @@ export function App() {
                           ? resourcesTitle.title
                           : location.pathname === "/workspaces/new"
                             ? t.app.newWorkspace
-                            : t.app.home)
+                            : location.pathname === "/workspaces/first"
+                              ? newConversationText[language].plus
+                              : newShell
+                                ? ""
+                                : t.app.home)
                 }
                 fallbackAccount={
                   profile &&

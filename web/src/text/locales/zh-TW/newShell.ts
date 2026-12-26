@@ -12,6 +12,11 @@ export default locale("zh-TW", newShellText, {
     search: "搜尋",
     searchSaid: "搜尋對話",
   },
+  first: {
+    title: "你想做什麼？",
+    body: "用你自己的話寫下來。第一件事會建立工作區 muistiinpanot。",
+    failed: "無法建立工作區。訊息仍留在輸入欄中。",
+  },
   page: {
     title: "工作區",
     summary: (waiting, running) =>

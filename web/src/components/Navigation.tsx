@@ -128,9 +128,12 @@ function Shell({
   fallbackAccount,
   bell,
   navigationBadge = 0,
+  newShell = false,
   newShellPlus,
 }: {
   className?: string;
+  /** The new shell: the old home link and front-page entry are gone. */
+  newShell?: boolean;
   /** The new shell's plus in the phone's upper corner. */
   newShellPlus?: { onPress: () => void; unsent: boolean };
   /** A mode's bar above everything else (the explain mode). */
@@ -367,6 +370,7 @@ function Shell({
               </span>
               {bell}
               {rail &&
+              !newShell &&
               location.pathname !== "/workspaces" &&
               (!/^\/workspaces\/ws_/.test(location.pathname) ||
                 new URLSearchParams(location.search).has("conversation")) ? (
@@ -1477,9 +1481,13 @@ export function NowSections({
   rename,
   turn,
   card,
+  newShell = false,
 }: {
   yours: AgentNavModel[];
   running: AgentNavModel[];
+  /** Sinun vuorosi rows name their workspace in the new shell, where the
+   * rail no longer lists the workspaces under them. */
+  newShell?: boolean;
   /** Each section's own workspace narrowing, as Hiljaiset's; absent where
    * the section offers none (a story). The narrow rail shows every row:
    * it has no heading to show the narrowing in. */
@@ -1593,6 +1601,7 @@ export function NowSections({
               <AgentNavItem
                 key={agent.agentId}
                 {...agent}
+                workspaceTag={newShell}
                 now={now}
                 archive={archive}
                 rename={rename}

@@ -28,7 +28,7 @@ describe("arrival remembers the last conversation in this browser", () => {
     expect(conversationAt(`/workspaces/${ws}`, `?conversation=${id}`)).toEqual({
       id,
       workspaceId: ws,
-      href: `/workspaces/${ws}?conversation=${encodeURIComponent(id)}`,
+      href: `/workspaces/${ws}?conversation=${id}`,
     });
     expect(conversationAt(`/agents/${id}`, "")).toEqual({
       id,

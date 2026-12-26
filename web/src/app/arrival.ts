@@ -52,7 +52,7 @@ export function conversationAt(
   return {
     id: conversation,
     workspaceId: workspace,
-    href: `/workspaces/${workspace}?conversation=${encodeURIComponent(conversation)}`,
+    href: `/workspaces/${workspace}?conversation=${conversation}`,
   };
 }
 

@@ -599,6 +599,9 @@ function BrowserConversationContent({
   const transientNotices = useAgentNotices(store, id ?? "");
   const newShell = useExperimentalFeature("new-shell");
   const creating = !id && !!creation;
+  // The first message with no workspace waits for workspace creation before
+  // anything is sent; the field keeps its text on refusal.
+  const firstBusy = useRef(false);
   // This mount began as a creation; a conversation reopened later is not.
   const createdInView = useRef(!id);
   const {
@@ -4091,7 +4094,9 @@ function BrowserConversationContent({
         speech,
         onDictating: creation.onDictating,
         modelPicker:
-          (creation.onFirstMessage || creation.worktree?.onFirstMessage) &&
+          (creation.onFirstMessage ||
+            creation.firstMessage ||
+            creation.worktree?.onFirstMessage) &&
           csrf ? (
             modelPicker
           ) : (
@@ -4119,6 +4124,22 @@ function BrowserConversationContent({
           : { state: "enabled" },
         onSendNow: (text = draftNow()) => {
           if (!text.trim() || creationBlocked) return;
+          if (creation.firstMessage) {
+            if (firstBusy.current) return;
+            firstBusy.current = true;
+            const failed = creation.firstMessage.failed;
+            void creation.firstMessage
+              .onSend(text, modelChoice)
+              .then((ok) => {
+                firstBusy.current = false;
+                if (!ok) creationView.setNotice(failed);
+              })
+              .catch(() => {
+                firstBusy.current = false;
+                creationView.setNotice(failed);
+              });
+            return;
+          }
           const first = !held.waiting.length;
           sendHeld(text);
           creationView.setNotice("");
@@ -5856,7 +5877,9 @@ function BrowserConversationContent({
                           waiting={
                             newShell
                               ? (nextWaiting?.yours ?? []).filter(
-                                  (row) => row.agentId !== id,
+                                  (row) =>
+                                    row.agentId !== id &&
+                                    row.agentId.startsWith("pi:"),
                                 )
                               : []
                           }
