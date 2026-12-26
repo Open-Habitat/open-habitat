@@ -642,7 +642,9 @@ export class ConversationStore {
   activateReadPosition(id: string, entries?: readonly HistoryEntry[]) {
     if (this.disposed) return;
     this.activatePending(id, entries);
-    this.scheduleReadWrite(id, true);
+    // Activation releases a deferred baseline and records later reading, but
+    // ordinary activation must still respect the per-window write throttle.
+    this.scheduleReadWrite(id);
   }
   private scheduleReadWrite(id: string, immediate = false) {
     const pending = this.readPending.get(id);

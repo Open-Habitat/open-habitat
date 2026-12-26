@@ -255,6 +255,65 @@ describe("read position write reconciliation", () => {
     store.dispose();
   });
 
+  it("keeps ordinary activation behind the two-second write throttle", async () => {
+    vi.useFakeTimers();
+    vi.mocked(loadReadPositions).mockResolvedValue({
+      schema_version: 1,
+      positions: [
+        {
+          conversation_id: conversationId,
+          read_position: {
+            rev: 1,
+            put_back: 0,
+            checkpoint: "a0",
+            reply_seen: "a0",
+          },
+        },
+      ],
+    } satisfies ReadPositionList);
+    vi.mocked(writeReadPosition).mockImplementation(async (_id, write) =>
+      result(
+        {
+          rev: write.base_rev + 1,
+          put_back: write.base_put_back + (write.reset ? 1 : 0),
+          ...(write.checkpoint ? { checkpoint: write.checkpoint } : {}),
+          ...(write.reply_seen ? { reply_seen: write.reply_seen } : {}),
+        },
+        true,
+      ),
+    );
+    const store = new ConversationStore("person", pager);
+    store.attachReadPositions("csrf");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.readPosition(id)?.checkpoint).toBe("a0");
+
+    const rows = unreadForPosition(entries, { checkpoint: "a0" }, timeline);
+    store.reportRowsRead(
+      id,
+      rows,
+      [["u1", "u1"]],
+      entries,
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(writeReadPosition).toHaveBeenCalledTimes(1);
+    expect(store.readPosition(id)?.checkpoint).toBe("u1");
+
+    const later = unreadForPosition(entries, { checkpoint: "u1" }, timeline);
+    store.reportRowsRead(
+      id,
+      later,
+      [["a1", "a1"]],
+      entries,
+    );
+    expect(writeReadPosition).toHaveBeenCalledTimes(1);
+    store.activateReadPosition(id, entries);
+    expect(writeReadPosition).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(writeReadPosition).toHaveBeenCalledTimes(2);
+    store.dispose();
+  });
+
   it("does not let a replaced operation's response acknowledge the replacement", async () => {
     const store = await seeded({
       rev: 1,
