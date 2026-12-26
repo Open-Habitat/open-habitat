@@ -7,7 +7,7 @@ status: open
 priority: normal
 related: ['@schedule-model-saves-on-pick']
 lane: unlaned
-preparation: pending
+preparation: ready
 provenance: chat
 source_ref: chat:2026-12-25/quick-model-choice
 ---
@@ -34,3 +34,7 @@ A prototype round on how a model and its thinking level are chosen easily and qu
 ### 2026-12-26T05:01:22Z · @jari
 
 (via conductor) 26.12.2026, on round 2: direction 2, Oma, is chosen. The person makes the list; nothing in it changes by itself. To riff on once more: the thinking-level text at the right edge of a row, beside the model's name, and the angle in it are odd. Setting a model's default thinking level belongs in the place where the list is edited. That place should be thought out anew altogether; now it is too much an afterthought. The basic models a new list starts with are without Haiku.
+
+### 2026-12-26T12:59:05Z · @jari
+
+26.12.2026, round 3: **Työpöytä** is good. Next to riff on: the texts and details like them, so that there is no needless explaining.
