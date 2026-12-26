@@ -1,6 +1,6 @@
 ---
 created: 2026-12-10
-updated: 2026-12-22
+updated: 2026-12-26
 type: feature
 reporter: jari
 status: open
@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:pi-conductor/2026-12-10/status-marks
 lane: unlaned
-preparation: pending
+preparation: ready
 ---
 
 # Prototype: one coherent set of conversation and agent status marks, multiplayer included
@@ -74,6 +74,10 @@ Maintainer 10.12.2026: design how every state a conversation and its agent can b
 ### 2026-12-22T12:38:20Z · @conductor
 
 Jari 22.12.2026 on round 'agentti odottaa muuta kuin sinua' 1: direction 2 Merkissä (the centre of the mark shows what is awaited). Not yet settled: which kind the mark shows when the agent waits on several things at once; Jari wants a preference order designed together before implementation.
+
+### 2026-12-26T05:20:18Z · @conductor
+
+Maintainer 26.12.2026: when the agent waits for several things at once, the mark shows the first of these: the person, another person, a worker, a process, a wake. The rest are listed in the details. With round G's direction 2 Merkissä (22.12.) the design is settled. Next action: implementation after v0.1.27.
 
 ## Comments
 
