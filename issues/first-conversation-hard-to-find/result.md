@@ -195,3 +195,54 @@ Rakennettu sivu: `~/.local/state/oh-conductor/proto/start-workspace-4/offline.ht
 
 Oikealla puhelimella ei ole kokeiltu, eikä kukaan tuotetta ennen näkemätön ole
 kokeillut suuntia.
+
+# Kierros: Habitat ilman etusivua
+
+Kierros odottaa valintaa. Perustelut, hinnat, luettelo etusivun nykyisistä
+tehtävistä ja toteutuksen tarpeet:
+`design-system/prototypes/rounds/2026-12-26-ilman-etusivua-1/NOTES.md`.
+
+Akseli on, mihin tullaan. Missään versiossa ei ole Etusivu-nappia.
+
+1. **Uusi keskustelu** (suositus): tyhjä kenttä, kuin olisi painanut plussaa.
+   Odottavat ovat palstassa vieressä, puhelimessa kentän yllä.
+2. **Työtilat:** ensin näkee, miten kaikki on. Plus on yhden painalluksen päässä.
+3. **Siihen, missä olit:** viimeksi auki ollut, ensimmäisellä kerralla uusi
+   keskustelu.
+
+Vastaus kysymykseen: erillistä etusivua ei tarvita. Paras vastaväite on, että
+useimmiten tullaan lukemaan vastauksia eikä aloittamaan uutta. Kahdelle asialle
+ei ole hyvää paikkaa: huomautuksille, jotka näkyvät vain etusivulla (suositus:
+yläpalkin kello), ja kaikkien keskustelujen tilannekatsauksille yhdellä sivulla.
+
+## Ilman etusivua: mitä näkymä olettaa
+
+- Tulo ei luo keskustelua eikä käynnistä agenttia ennen kirjoittamista.
+- Ensimmäinen viesti luo työtilan `muistiinpanot`.
+- Versio 3 muistaa selaimessa, mikä oli viimeksi auki. Muut eivät muista mitään.
+
+## Ilman etusivua: kysymykset ylläpitäjälle
+
+1. Versio: 1, 2 vai 3?
+2. Saavatko tilannekatsaukset kadota yhteiseltä sivulta? Suositus: odottavan
+   rivillä Työtilat-sivulla näkyy *Seuraavaksi*.
+3. Saako ensimmäinen viesti luoda työtilan kysymättä? Suositus: kyllä.
+4. Tuleeko *Lähetä ja jää tähän* heti, myöhemmin vai ei? Suositus: myöhemmin.
+
+Rakennettu sivu: `~/.local/state/oh-conductor/proto/without-front-page-1/offline.html`.
+
+## Ilman etusivua: tarkistus
+
+- `build-round.mjs` ja `check-round.mjs` menivät läpi lopullisella koodilla.
+- Habitatin tapaan rajatussa kehyksessä (CSP, `#ah-theme`, vähennetty liike)
+  jokainen hetki käytiin läpi kaikissa versioissa 760, 900, 1280 ja 390 px
+  leveänä vaaleana ja tummana, 1280 ja 390 px myös näppäimillä.
+- Kaikki näkyvät painikkeet painettiin 1280 px vaaleana ja 390 px tummana
+  (2138 painallusta) ilman virheitä. Sen jälkeen version 3 huomautus "Jatkat
+  siitä, missä olit" korjattiin poistumaan, kun siirtyy muualle, ja version 3
+  painallukset (509) ajettiin uudelleen.
+- Hetket katsottiin tummina kuvista 760, 900 ja 390 px leveinä, vaaleina ja
+  1280 px leveinä otoksina.
+
+Oikealla puhelimella ei ole kokeiltu, eikä kukaan tuotetta ennen näkemätön ole
+kokeillut versioita.
