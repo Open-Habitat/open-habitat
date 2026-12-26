@@ -500,4 +500,59 @@ describe("read position write reconciliation", () => {
     });
     store.dispose();
   });
+
+  it("keeps newer local reading while recreating a vanished record", async () => {
+    const store = await seeded({
+      generation: "gen_old",
+      rev: 10,
+      put_back: 0,
+      checkpoint: "a0",
+    });
+    vi.mocked(writeReadPosition).mockImplementation((_id, write) =>
+      pendingWrite(write),
+    );
+    const rows = unreadForPosition(entries, { checkpoint: "a0" }, timeline);
+    store.reportRowsRead(
+      id,
+      rows,
+      rows.slice(0, 2).map((row) => [row.key, row.through] as const),
+      entries,
+    );
+    store.flushReadWrites();
+    await flush();
+    expect(deferred).toHaveLength(1);
+    expect(deferred[0].write.checkpoint).toBe("a1");
+    deferred[0].resolve(result({ rev: 0, put_back: 0 }, false));
+    await flush();
+    expect(deferred).toHaveLength(2);
+    expect(deferred[1].write.base_generation).toBeUndefined();
+    expect(deferred[1].write.checkpoint).toBe("a1");
+    store.reportRowsRead(
+      id,
+      rows,
+      rows.map((row) => [row.key, row.through] as const),
+      entries,
+    );
+    deferred[1].resolve(
+      result(
+        {
+          generation: "gen_new",
+          rev: 1,
+          put_back: 0,
+          checkpoint: "a1",
+        },
+        true,
+      ),
+    );
+    await flush();
+    store.flushReadWrites();
+    await flush();
+    expect(deferred).toHaveLength(3);
+    expect(deferred[2].write).toMatchObject({
+      base_rev: 1,
+      base_generation: "gen_new",
+      checkpoint: "a2",
+    });
+    store.dispose();
+  });
 });

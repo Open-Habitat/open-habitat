@@ -724,7 +724,11 @@ export class ConversationStore {
       const stored = normalizePosition(result.read_position);
       const sentGeneration = write.base_generation ?? "";
       const storedGeneration = stored.generation ?? "";
-      if (storedGeneration && storedGeneration !== sentGeneration) {
+      if (
+        storedGeneration &&
+        storedGeneration !== sentGeneration &&
+        !(result.applied && !sentGeneration)
+      ) {
         // The record was evicted and recreated elsewhere. Its new lifetime
         // wins: drop this old window's unsent reading rather than merging it
         // over a later put-back.

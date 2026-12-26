@@ -432,7 +432,9 @@ code and with failing tests before each fix. Three were blockers.
   0054 were amended. Go tests cover count and byte bounds and a recreated
   record refusing an old window even with matching counters; browser store
   tests failed before the fix (`gen_new` event ignored and old generation
-  write retried). Measured under the race detector: 2000 records with 5 seen
+  write retried). A write that itself creates the replacement record is not
+  mistaken for another window's recreation, so newer local reading stays
+  pending. Measured under the race detector: 2000 records with 5 seen
   pairs each (698 KB) took 52 ms to write, 282 ms to read and 397 ms for an
   apply that evicts one; 2000 with no seen pairs (360 KB) took 19 ms / 111 ms /
   178 ms. The 1 MiB byte bound still pulls the file back before it exceeds the
@@ -451,9 +453,9 @@ code and with failing tests before each fix. Three were blockers.
 ### Proof
 
 - Focused web unit/component suite (rerun after rebase):
-  `./scripts/test-focused.sh --area web` passed (351 files, 3069 tests;
+  `./scripts/test-focused.sh --area web` passed (351 files, 3080 tests;
   includes biome check, typecheck and UI reference check). Added tests:
-  `web/src/app/readPositionWrites.test.ts` (11 cases),
+  `web/src/app/readPositionWrites.test.ts` (12 cases),
   `readState.test.ts`, `useNewSinceAway.test.ts`, updated
   `conversationStore.test.tsx`.
 - Contracts: `./scripts/test-focused.sh --area contracts` passed (150 schemas,
