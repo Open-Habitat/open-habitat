@@ -842,11 +842,17 @@ export function App() {
   // turn, so a page waiting for one (stale, or a recovering journal) waited
   // out the whole turn, and Yhdistä's own read was aborted the same way. A
   // request during a read is answered by one more read right after it.
-  const snapshotRead = useRef({ busy: false, again: false });
+  const snapshotRead = useRef<{
+    busy: boolean;
+    again: boolean;
+    wake?: () => void;
+  }>({ busy: false, again: false });
   const refresh = useCallback(() => {
     const read = snapshotRead.current;
-    if (read.busy) read.again = true;
-    else {
+    if (read.busy) {
+      read.again = true;
+      read.wake?.();
+    } else {
       // Busy from now: the read starts only after the next render.
       read.busy = true;
       setRefreshKey((n) => n + 1);
@@ -1329,54 +1335,75 @@ export function App() {
           setSignInProvider(session.provider);
           return true;
         };
+        const readingNow = opensWithoutAI(
+          viewUnderSettings(window.location, outside.current),
+        );
         if (!syntheticDemo && !piChecked.current) {
           const session = await sessionRead;
           if (!ready()) return;
           if (session === "login") return fail("login");
           if (!bind(session)) return;
-          let statusFailed: LoadReadError | undefined;
-          let statusFailureShown = false;
-          const readStatus = async (
-            signal: AbortSignal,
-          ): Promise<"usable" | "missing" | "login"> => {
-            try {
-              const value = await observeLoadRead("onboarding", () =>
-                piStatus(signal),
-              );
-              if (value === "unavailable" || value === "unknown")
-                throw new LoadReadError(
-                  "onboarding",
-                  value === "unavailable" ? "http" : "invalid",
-                  value === "unavailable" ? 503 : 0,
+          let status: "usable" | "missing" | "unknown" | "login";
+          if (readingNow) {
+            // Shared views do not depend on the visitor's own AI sign-in. A
+            // failed answer leaves the gate unconfirmed instead of retrying
+            // before the page can open what others shared.
+            const read = await observeLoadRead("onboarding", () =>
+              piStatus(controller.signal),
+            );
+            status = read === "unavailable" ? "unknown" : read;
+          } else {
+            let statusFailed: LoadReadError | undefined;
+            let statusFailureShown = false;
+            const wake = () => controller.abort();
+            const readStatus = async (
+              signal: AbortSignal,
+            ): Promise<"usable" | "missing" | "unknown" | "login"> => {
+              try {
+                const value = await observeLoadRead("onboarding", () =>
+                  piStatus(signal),
                 );
-              return value;
-            } catch (error) {
-              statusFailed =
-                error instanceof LoadReadError
-                  ? error
-                  : new LoadReadError("onboarding", "invalid", 0, error);
-              throw statusFailed;
+                if (value === "unavailable")
+                  throw new LoadReadError("onboarding", "http", 503);
+                // A valid unknown answer is the daemon's answer about the
+                // credentials, not a failed read: let it reach the gate so a
+                // person with an expired sign-in can sign in again.
+                return value;
+              } catch (error) {
+                statusFailed =
+                  error instanceof LoadReadError
+                    ? error
+                    : new LoadReadError("onboarding", "invalid", 0, error);
+                throw statusFailed;
+              }
+            };
+            snapshotRead.current.wake = wake;
+            try {
+              status = await readUntilAnswered(
+                readStatus,
+                controller.signal,
+                () => {
+                  if (!ready() || statusFailureShown) return;
+                  statusFailureShown = true;
+                  // A failed status read does not say that the person has not
+                  // been set up: show the ordinary no-connection state while
+                  // retrying, and let a manual or automatic retry wake it.
+                  fail("unavailable", {
+                    outcome:
+                      statusFailed?.reason === "network" ? "network" : "status",
+                    status: statusFailed?.status,
+                    diagnostic: statusFailed,
+                  });
+                },
+              );
+            } finally {
+              if (snapshotRead.current.wake === wake)
+                snapshotRead.current.wake = undefined;
             }
-          };
-          const status = await readUntilAnswered(
-            readStatus,
-            controller.signal,
-            () => {
-              if (!ready() || statusFailureShown) return;
-              statusFailureShown = true;
-              // A failed status read does not say that the person has not been
-              // set up: show the ordinary no-connection state while retrying.
-              fail("unavailable", {
-                outcome:
-                  statusFailed?.reason === "network" ? "network" : "status",
-                status: statusFailed?.status,
-                diagnostic: statusFailed,
-              });
-            },
-          );
+          }
           if (!ready()) return;
           if (status === "login") return fail("login");
-          if (status === "missing") {
+          if (status === "missing" || status === "unknown") {
             // Pi status names no identity, so its gate still confirms that
             // the cookie it was read with is the one this session describes.
             const current = await sessionCSRF(controller.signal);
@@ -1389,11 +1416,8 @@ export function App() {
               setRefreshKey((n) => n + 1);
               return;
             }
-            gap = "missing";
+            gap = status === "missing" ? "missing" : "unconfirmed";
           }
-          const readingNow = opensWithoutAI(
-            viewUnderSettings(window.location, outside.current),
-          );
           if (gap && !readingNow) {
             if (gap === "missing") sessionStorage.removeItem("nah:github-step");
             setPiCheckFailed(gap === "unconfirmed");
@@ -1638,6 +1662,7 @@ export function App() {
       window.clearTimeout(deadline);
       window.clearTimeout(quietRetry.current.timer);
       snapshotRead.current.busy = false;
+      snapshotRead.current.wake = undefined;
     };
   }, [
     dispatch,

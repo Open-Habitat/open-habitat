@@ -77,6 +77,24 @@ test("a page loaded while the Pi status read fails shows no connection and recov
   await expect(page.getByTestId("workspaces-unavailable-title")).toHaveCount(0);
 });
 
+test("the Retry button wakes a waiting Pi status read", async ({ page }) => {
+  await signIn(page);
+  let fail = true;
+  await page.route("**/api/v1/onboarding/pi/status", async (route) => {
+    if (fail) return route.fulfill({ status: 503, body: "unavailable" });
+    await route.continue();
+  });
+  await page.reload();
+  await expect(page.getByTestId("workspaces-unavailable-title")).toBeVisible();
+  await page.clock.pauseAt(new Date());
+  fail = false;
+  await page.getByTestId("retry").click();
+  await expect(
+    page.getByRole("navigation").getByTestId("workspace-ordinary-dir"),
+  ).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId("workspaces-unavailable-title")).toHaveCount(0);
+});
+
 test("a failed first model read enables the New conversation control without a reload", async ({
   page,
 }) => {

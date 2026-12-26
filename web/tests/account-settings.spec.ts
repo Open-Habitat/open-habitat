@@ -486,19 +486,12 @@ test("@account-settings direct settings subpage URL cannot bypass initial Pi gat
     route.fulfill({ json: { schema_version: 1, pi: { state: "unknown" } } }),
   );
   await page.reload();
-  // An unknown status is a failed read, not a person without an AI account.
-  await expect(
-    page
-      .getByRole("heading")
-      .and(page.getByTestId("workspaces-unavailable-title")),
-  ).toBeVisible();
   await expect(
     page.getByRole("heading").and(page.getByTestId("pi-sign-in-title")),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await expect(
     page.getByRole("heading").and(page.getByTestId("settings-title")),
   ).toHaveCount(0);
-  await page.unrouteAll();
 });
 
 test("@account-settings unavailable snapshot does not display previous identity", async ({
