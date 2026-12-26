@@ -480,10 +480,11 @@ code and with failing tests before each fix. Three were blockers.
   under `~/.local/state/oh-conductor/shots/read-position-across-devices/`;
   none of these state/race repairs changes visible layout, so no new screenshots
   were taken.
-- The read-position schema gained `generation` and `base_generation`; the
-  feature is unreleased (v0.1.26 has no read-position file), so no schema-1
-  record without a generation exists in the field. A hand-crafted schema-1 file
-  missing `generation` is rejected as malformed (503) rather than migrated.
+- The read-position schema gained `generation` and `base_generation`; a
+  schema-1 file from a build before the tag reads its records as the stable
+  `legacy` generation and keeps that on the next write, with no migration
+  rewrite. A record with a nonempty malformed generation is still rejected as
+  malformed (503).
 - Auto-fetching older pages to resolve a checkpoint outside the initial page
   is not added; rows stay conservatively unread until the person loads older
   history or reads forward.
@@ -525,3 +526,120 @@ code and with failing tests before each fix. Three were blockers.
 3. `useNewSinceAway.ts` + `readState.ts`: hold applied to both row and reply
    dwell, and conservative unread rows for an unresolved checkpoint.
 4. `baselineFor`: old reply-only checkpoint seeding and the horizon cut.
+
+## Second review fixes (findings 1, 5, 3, 4, 2, 6)
+
+Reviewed commit `9b21dfa01`. All six findings were reproduced and repaired in
+the requested order, each as its own commit. Each new or changed test was run
+against the unfixed code first and failed, then passed with the fix.
+
+### What changed
+
+- **1 — pre-generation records read as `legacy`.** `readReadPositions` treats
+  a schema-1 record with an empty `generation` as the stable `"legacy"`
+  lifetime and keeps it on the next write, with no migration rewrite.
+  `TestReadPositionsPreGenerationRecordsReadAsLegacy` failed first with
+  `503 read_positions_unavailable`, then passed; malformed nonempty
+  generations still return 503.
+- **5 — second put-back survives the first reset's SSE event.**
+  `conversationStore.ts` records the expected `rev`/`put_back` of the sent
+  reset; its matching SSE acknowledgement rebases a newer pending reset
+  instead of deleting it. A competing reset still discards the pending reset.
+  The new cases in `readPositionWrites.test.ts` failed first (checkpoint
+  reverted to `a1`, only one PUT) and passed after.
+- **3 — new all-unread conversation keeps its opening batch.**
+  `useNewSinceAway.ts` records whether this visit actually opened with no
+  rows instead of inferring it from a missing checkpoint. New
+  `useNewSinceAway.opening.test.ts` failed first (`first` was `undefined`) and
+  passed after; a populated all-unread conversation gets its opening divider
+  and navigation.
+- **4 — reading an AI-rule refusal clears its reply mark.** `messageEntry`
+  recognizes a typed `ai_rule` refusal and the rendered refusal row carries
+  `data-reply-entry`, serving both read-progress and reply-only dwell paths.
+  `readState.test.ts` and `HistoryView.test.tsx` new cases failed first
+  (`lastReadReply` was `undefined`; marker was `null`) and passed after.
+- **2 — full bounded read-position list loads in the browser.**
+  `loadReadPositions` raises its bounded response limit from 160 KiB to 2 MiB
+  for the 2,000-record list and envelope. `readPositions.test.ts` failed first
+  with `Error: invalid` on a 900-record list and passed after.
+- **6 — ordinary activation respects the write throttle.**
+  `activateReadPosition` uses `scheduleReadWrite(id)` instead of immediate
+  flushing; explicit put-back and hide remain immediate paths. The new case in
+  `readPositionWrites.test.ts` failed first with two writes called immediately
+  and passed after, with the second write arriving after the two-second timer.
+
+### Proof
+
+- Go: `GOFLAGS='-run=^TestReadPosition' ./scripts/test-focused.sh --area go
+  --go-package ./internal/daemon` passed under the race detector (~22 s).
+- Individual web test files passed: `readPositionWrites.test.ts` (15),
+  `useNewSinceAway.opening.test.ts` (1), `readState.test.ts` +
+  `HistoryView.test.tsx` (57), `readPositions.test.ts` (1).
+- Browser `read-position.spec.ts` (all 6 cases, 2 workers) passed.
+- Full focused web suite after rebase (`./scripts/test-focused.sh --area web`,
+  4 workers) ran check, typecheck and all 354 files / 3,098 tests: passed.
+  Earlier pre-rebase runs under load had unrelated timing failures
+  (`SpinoffConversation.test.tsx`, `BrowserEditor.test.tsx`,
+  `finnishScan.test.ts`), which passed together standalone; none touched this
+  work.
+- UI reference regenerated with `python3 scripts/generate-ui-reference.py`.
+
+### Limits and what is not done
+
+- No live multi-device trial; the conductor's independent review of the
+  landed change remains the acceptance gate, and the issue's feature
+  acceptance criteria remain unticked here.
+- Pre-generation records keep generation `legacy` until recreated rather than
+  receiving a new random lifetime on the first write; eviction and recreation
+  still assigns a new random generation.
+- Auto-fetching older pages for a checkpoint outside the loaded page remains
+  untouched from the first round.
+
+### Decisions for later review (second review fixes)
+
+- **1 — `legacy` as a stable generation.** Chosen: read an empty generation
+  as the valid id `"legacy"` and preserve it on the next write, with no
+  rewrite on GET. Alternative: assign a fresh random generation during the
+  next write. This follows the brief's "legacy or given one at the next
+  write" and avoids a write on read; the trade-off is that all pre-generation
+  records share the same generation string, though comparison is per
+  conversation and a recreated record still gets a random one.
+- **5 — reset acknowledgement by expected counters.** Chosen: store the sent
+  reset's expected resulting counters (`rev+1`, `put_back+1`, and known
+  generation) and treat a matching event as that operation's
+  acknowledgement; a newer local reset is rebased, a non-matching reset still
+  discards. Alternative: keep every pending reset until its HTTP reply.
+  Matching the exact expected result distinguishes our acknowledgement from a
+  competing reset without adding server-side operation ids.
+- **3 — remember an actually empty opening.** Chosen: a per-scope ref records
+  that the visit opened with no rows; a populated conversation without a
+  checkpoint is all unread. Alternative: add a flag to the stored position or
+  use `read_end`; the visit is window state, so it belongs in the hook.
+- **4 — typed refusal recognition.** Chosen: treat entries carrying `ai_rule`
+  as replies and mark only the rendered typed refusal row. Alternative: treat
+  every kind-unknown extension row as a reply, which would clear reply marks
+  on unrelated extension lines. Entries without a typed cause still render
+  their fallback and are not claimed as replies.
+- **2 — 2 MiB browser response bound.** Chosen: `2 << 20` covers the 1 MiB
+  daemon file plus envelope and conversation ids while remaining bounded.
+  Alternative: stream or paginate the list; the contract's single bounded
+  list stays simpler.
+- **6 — throttle only by explicit path.** Chosen: activation calls the
+  ordinary `scheduleReadWrite(id)`; put-back and hide keep immediate sends.
+  Alternative: drop the throttle entirely or keep immediate activation. This
+  preserves the two-second coalescing contract while still flushing baselines
+  as soon as there is no recent write.
+
+### Points a reviewer should look at first (second review fixes)
+
+1. `internal/daemon/read_positions_linux.go` legacy normalization and that a
+   malformed nonempty generation still fails closed.
+2. `web/src/app/conversationStore.ts` `sentReset` matching, rebasing of a
+   newer local reset in `receiveReadChanged`, and the non-immediate
+   `activateReadPosition`.
+3. `web/src/app/useNewSinceAway.ts` `openedEmpty` lifetime across scope and
+   visibility changes.
+4. `web/src/app/readState.ts` + `HistoryView.tsx` refusal reply recognition
+   and marker placement.
+5. `web/src/app/readPositions.ts` 2 MiB cap against the daemon's actual
+   maximum serialized list.
