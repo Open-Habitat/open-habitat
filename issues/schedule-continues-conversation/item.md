@@ -6,7 +6,7 @@ reporter: jari
 status: open
 priority: normal
 related: ['@scheduled-agent-runs', '@handoff-moves-open-questions']
-preparation: pending
+preparation: ready
 lane: schedule-continues
 ---
 
@@ -37,3 +37,9 @@ Today every run is a new conversation. That was chosen on 29.11.2026 (`scheduled
 ### 2026-12-26T06:06:11Z · @conductor
 
 After the cleanup probe: the bundled pi-claude-bridge, which the probe did not cover, compares Pi's history message by message with what it recorded and rebuilds the Claude session from Pi's history at the first difference (`syncSharedSession` in its `src/index.ts`, `compareHistory` in `src/session-sync.ts`). A replaced tool result should therefore reach Claude as the placeholder. This is read from the code, not run. The first implementation step tries it with a real subscription session, together with whether a reply still comes in time after such a rebuild.
+
+## Decisions
+
+### 2026-12-26T06:54:04Z · @jari
+
+26.12.2026, round 1: direction 1, **Jatkaa**, is the best one for now and the base for going on. Next to riff on: how it works and behaves when the context is getting full.
