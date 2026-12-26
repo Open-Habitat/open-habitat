@@ -1,8 +1,8 @@
 ---
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-26
 type: feature
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: found by a prototype worker while checking shipped sign-in
@@ -10,6 +10,8 @@ source_ref: taskfleet:01mad64bffrpndh244xnn48r7f/gap:invitee-passkey-recovery
 originating_run: 01mad64bffrpndh244xnn48r7f
 originating_run_kind: spinoff
 related: ['@local-sign-in', '@local-sign-in-invites']
+lane: local-sign-in-recovery
+preparation: ready
 ---
 
 # An invited person who loses their last passkey cannot get back into their account
@@ -30,3 +32,9 @@ ADR 0041 lists `host sign-in-link --person <account>` as "Later: for other local
 The existing recovery page (new passkey, then the choice to remove old ones) could serve this link too. Whether an administrator may also make the link in Users and access, or only root over SSH, changes who holds recovery authority and is the maintainer's decision.
 
 Found by reading the code and the operator guide, not reported from an installation.
+
+## Decisions
+
+### 2026-12-26T05:26:43Z · @jari
+
+26.12.2026: only root makes the recovery link for an invited person, with `host sign-in-link --person <account>`, as for the owner today. A site administrator gets no such control in the browser, so that administering the site does not open other people's accounts. The existing recovery page serves the link.
