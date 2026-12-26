@@ -1,6 +1,6 @@
 ---
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 type: bug
 reporter: jari
 status: open
@@ -32,3 +32,7 @@ The maintainer chooses a direction from round 2. The directions, their costs and
 ### 2026-12-25T10:34:51Z · @jari
 
 (via conductor) 25.12.2026, on round 1: riff further from the recommendation (direction 1). But everything in the rail's upper left is in its way equally important, so the browser should not simply outrank the others. Also consider that a person can write to the agent "open the browser so that I see it" and it comes into view.
+
+### 2026-12-26T05:20:31Z · @conductor
+
+Maintainer 26.12.2026: an agent may bring the server browser into view beside the conversation when the person asks for it. On the conditions the question named (round 2's): by itself only if the person still looks at the same conversation; otherwise the reply has a Näytä button. It is a new capability of the agent, one command shared with showing an explained control (explain-mode-unnoticed), and needs its decision record before implementation. Next action: that record and the implementation after v0.1.27; the strip of places goes on in round 3.
