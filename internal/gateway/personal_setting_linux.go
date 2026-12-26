@@ -5,9 +5,10 @@ package gateway
 import "net/http"
 
 const (
-	accountPreferencesPath = "/api/v1/account/preferences"
-	firstRoutePath         = "/api/v1/account/first-route"
-	activeDevicePath       = "/api/v1/account/active-device"
+	accountPreferencesPath    = "/api/v1/account/preferences"
+	workspaceQuickChoicesPath = "/api/v1/account/workspace-quick-choices"
+	firstRoutePath            = "/api/v1/account/first-route"
+	activeDevicePath          = "/api/v1/account/active-device"
 )
 
 // personalSetting relays a read or a write of one small piece of the person's
@@ -22,7 +23,7 @@ func (a *Auth) personalSetting(path string) http.HandlerFunc {
 func (a *Auth) personalSettingHTTP(path string, w http.ResponseWriter, r *http.Request) {
 	put := r.Method == http.MethodPut
 	var maxBody int64 = 128
-	if path == accountPreferencesPath {
+	if path == accountPreferencesPath || path == workspaceQuickChoicesPath {
 		maxBody = 512
 	}
 	if r.URL.Path != path || r.URL.EscapedPath() != path || r.URL.RawQuery != "" || !browserHTTP(r) || len(r.TransferEncoding) != 0 || (!put && r.Method != http.MethodGet) || (!put && r.ContentLength > 0) || (put && (r.ContentLength < 2 || r.ContentLength > maxBody || r.Header.Get("Content-Type") != "application/json" || len(r.Header.Values("Content-Type")) != 1)) {

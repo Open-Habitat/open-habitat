@@ -64,6 +64,7 @@ func (s *Server) routes() http.Handler {
 		mux.HandleFunc(editorFilesPrefix, s.auth.editorFiles)
 		mux.HandleFunc(fileViewPrefix, s.auth.fileView)
 		mux.HandleFunc(accountPreferencesPath, s.auth.personalSetting(accountPreferencesPath))
+		mux.HandleFunc(workspaceQuickChoicesPath, s.auth.personalSetting(workspaceQuickChoicesPath))
 		mux.HandleFunc(firstRoutePath, s.auth.personalSetting(firstRoutePath))
 		mux.HandleFunc(activeDevicePath, s.auth.personalSetting(activeDevicePath))
 		mux.HandleFunc(readPositionsPath, s.auth.readPositions)

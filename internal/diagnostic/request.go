@@ -82,7 +82,7 @@ func init() {
 		start_page stat state subscription-usage suggestions taskfleet-pi teams tenants test text thumbnail
 		title tokens turn undelivered updates view view-addresses view-publications view-shares views
 		wake wakes web-search window work workspace-operations
-		confirm conversation copies dismiss health join lookup mint pairing preferences read report
+		confirm conversation copies dismiss health join lookup mint pairing preferences quick-choices read report
 		repositories save seed select sessions signal version whatsapp`) {
 		routeWords[w] = true
 	}
