@@ -83,7 +83,12 @@ import {
   useConversationHandoff,
 } from "./ConversationHandoff";
 import type { ToolTiming } from "./conversationEvents";
-import { type ConversationStore, useWindow } from "./conversationStore";
+import {
+  type ConversationStore,
+  useConversationMetadata,
+  useWindow,
+} from "./conversationStore";
+import { rowRead } from "./readState";
 import {
   currentRecap,
   historyEligibility,
@@ -131,6 +136,7 @@ import { useTranscriptOpening } from "./useTranscriptOpening";
 import { NoticeEntry, useAssetsControl } from "./ViewHost";
 import { useWorkerRefusalRows } from "./WorkerRefusalRows";
 import { EditorHeaderControls } from "./WorkspaceEditor";
+import { ReadCornerContext } from "../components/UnreadCorner";
 
 const txt = liveText(historyViewText);
 
@@ -2647,6 +2653,8 @@ function HistoryViewContent({
       presentTranscript && state === "ready"
         ? JSON.stringify([store.identity, agent.agent_id])
         : undefined,
+    id: presentTranscript && state === "ready" ? agent.agent_id : undefined,
+    store,
     entries,
     timeline,
     feed: stream,
@@ -2654,6 +2662,23 @@ function HistoryViewContent({
     hold: () => capture(true),
     skip: !!searchJump,
   });
+  const readMetadata = useConversationMetadata(store);
+  const sharedRead = readMetadata.readPositions.get(agent.agent_id);
+  const readCorner = useMemo(
+    () =>
+      sharedRead
+        ? {
+            isRead: (entryKey: string) =>
+              rowRead(entries, sharedRead, {
+                key: entryKey,
+                through: entryKey,
+              }),
+            putBack: (entryKey: string) =>
+              store.putBackRead(agent.agent_id, entries, entryKey),
+          }
+        : undefined,
+    [sharedRead, entries, store, agent.agent_id],
+  );
   const historyReady = presentTranscript && state !== "loading";
   const returning = useReturnToPlace({
     id: agent.agent_id,
@@ -2841,6 +2866,7 @@ function HistoryViewContent({
         )}
         <TurnChangesRoot.Provider value={turnChangesScope}>
           <AgentMessageContext.Provider value={agentMessageControls}>
+            <ReadCornerContext.Provider value={readCorner}>
             <ConversationTimeline
               state={
                 !presentTranscript
@@ -2880,6 +2906,7 @@ function HistoryViewContent({
                 description: txt.unavailableDetail,
               }}
             />
+            </ReadCornerContext.Provider>
           </AgentMessageContext.Provider>
         </TurnChangesRoot.Provider>
         {agent.archive !== "archived" ? (

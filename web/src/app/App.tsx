@@ -697,6 +697,9 @@ export function App() {
   useEffect(() => {
     if (hostSnapshot) conversationStore?.applySnapshot(hostSnapshot);
   }, [conversationStore, hostSnapshot]);
+  useEffect(() => {
+    if (conversationStore && csrf) conversationStore.attachReadPositions(csrf);
+  }, [conversationStore, csrf]);
   // This person's clone jobs, as the daemon keeps them (ADR 0024): read for
   // the rail block, the clone page and onboarding, followed while one runs.
   // Bound to the session rather than the snapshot's identity, so the clones

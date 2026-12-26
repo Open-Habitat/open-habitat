@@ -16,6 +16,10 @@ export default locale("zh-CN", conversationText, {
     `你离开期间的新消息 · ${left ? `${formatNumber(left)}/${formatNumber(total)}条未读` : `${formatNumber(total)}条已读`}`,
   jumpSinceAway: (seen, left) =>
     `${seen ? "下一条未读" : "下方有新消息"} · ${formatNumber(left)}`,
+  jumpReadElsewhere: (time, left) =>
+    `已在别处读到 ${time} · ${formatNumber(left)} 条新消息`,
+  markUnread: "从这里标记为未读",
+  jumpReadElsewhereEnd: "已在别处读到末尾",
   jumpWorkingLabel: (count) =>
     `跳到最新，智能体正在工作${count > 0 ? `，${count}条新消息` : ""}`,
   jumpReplyLabel: (count) => `跳到最新，有新回复（${count}）`,

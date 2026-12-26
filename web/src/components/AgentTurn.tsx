@@ -25,6 +25,7 @@ import { LiveWorkLine } from "./LiveWorkLine";
 import { Markdown } from "./Markdown";
 import { SharedViewer } from "./Multiplayer";
 import { ReplyCornerButton } from "./ReplyQuote";
+import { UnreadCornerButton } from "./UnreadCorner";
 import { StatusMark } from "./Status";
 
 const txt = liveText(agentTurnText);
@@ -299,17 +300,20 @@ function StageReply({
   // Only a finished message is answered: a streamed one has no saved text.
   const actions =
     step.replyEntry && (role === "final" || role === "interim") ? (
-      <ReplyCornerButton
-        entryKey={step.replyEntry}
-        time={
-          step.at === undefined
-            ? undefined
-            : formatDate(new Date(step.at), {
-                hour: "2-digit",
-                minute: "2-digit",
-              })
-        }
-      />
+      <>
+        <UnreadCornerButton entryKey={step.replyEntry} />
+        <ReplyCornerButton
+          entryKey={step.replyEntry}
+          time={
+            step.at === undefined
+              ? undefined
+              : formatDate(new Date(step.at), {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })
+          }
+        />
+      </>
     ) : undefined;
   return (
     <div

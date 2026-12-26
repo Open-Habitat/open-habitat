@@ -587,6 +587,7 @@ export const parts: Record<CardId, Part> = {
   K35: { kind: "once", sel: '[data-testid="quote-remove"]' },
   K36: { kind: "nav", sel: '[data-testid="jump-new-since-away"]' },
   K37: { kind: "info", sel: '[data-testid="new-since-away-divider"]' },
+  K38: { kind: "once", sel: '[data-testid="message-mark-unread"]' },
   LR01: {
     kind: "once",
     sel: '[data-testid="turn-changes-review"]',
@@ -1436,6 +1437,7 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "SR12",
   "SR15",
   "SR19",
+  "K38",
   "WK04",
   "WK05",
   "RK02",

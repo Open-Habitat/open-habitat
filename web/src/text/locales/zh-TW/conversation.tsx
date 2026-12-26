@@ -16,6 +16,10 @@ export default locale("zh-TW", conversationText, {
     `你離開時的新訊息 · ${left ? `${formatNumber(left)}/${formatNumber(total)}則未讀` : `${formatNumber(total)}則已讀`}`,
   jumpSinceAway: (seen, left) =>
     `${seen ? "下一則未讀" : "下方有新訊息"} · ${formatNumber(left)}`,
+  jumpReadElsewhere: (time, left) =>
+    `已在別處讀到 ${time} · ${formatNumber(left)} 則新訊息`,
+  markUnread: "從這裡標記為未讀",
+  jumpReadElsewhereEnd: "已在別處讀到結尾",
   jumpWorkingLabel: (count) =>
     `跳到最新，代理工作中${count > 0 ? `，${count}則新訊息` : ""}`,
   jumpReplyLabel: (count) => `跳到最新，有新回覆（${count}）`,

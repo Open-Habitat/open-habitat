@@ -1,170 +1,52 @@
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  type RefObject,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+  type ConversationStore,
+  useConversationMetadata,
+} from "./conversationStore";
 import type { HistoryEntry } from "./history";
+import type { ReadPosition } from "./readPositions";
+import {
+  advanceProgress,
+  projectVisit,
+  rowEndDwellMs,
+  rowEndVisible,
+  rowRead,
+  rowsSince,
+  seenKeys,
+  unreadForPosition,
+  type RowVersion,
+  type TimelineRow,
+  type UnreadRow,
+  versionKey,
+  versionOf,
+} from "./readState";
 import { isReadingIntro } from "./useReadingPosition";
 import { useViewOfferAvailability } from "./ViewHost";
+import { subscribeWindowUse, windowUsedWithin } from "./windowUse";
 
-type TimelineRow = {
-  awayEntry?: string;
-  awayThrough?: string;
-  awayMembers?: readonly string[];
-};
-type UnreadRow = { key: string; through: string; index: number };
+export {
+  advanceProgress,
+  projectVisit,
+  rowEndDwellMs,
+  rowEndVisible,
+  unreadAfter,
+} from "./readState";
 
-/** Use native history order, not creation timestamps: the checkpoint names
- * an entry on this branch. Return rows in display order for the divider. */
-export function unreadAfter(
-  entries: readonly Pick<HistoryEntry, "entry_key">[],
-  checkpoint: string | null,
-  timeline: readonly TimelineRow[],
-): UnreadRow[] {
-  const mark = entries.findIndex((entry) => entry.entry_key === checkpoint);
-  if (mark < 0) return [];
-  const newer = new Map(
-    entries
-      .slice(mark + 1)
-      .map(({ entry_key }, index) => [entry_key, mark + 1 + index]),
-  );
-  return timeline.flatMap(({ awayEntry, awayThrough }) => {
-    if (!awayEntry) return [];
-    const through = awayThrough ?? awayEntry;
-    const index = newer.get(through);
-    return index === undefined ? [] : [{ key: awayEntry, through, index }];
-  });
-}
-
-export const rowEndDwellMs = 1000;
-const rowEndSlop = 1;
-
-export function rowEndVisible(row: Element, bounds: DOMRect) {
-  const bottom = row.getBoundingClientRect().bottom;
-  return bottom > bounds.top && bottom <= bounds.bottom + rowEndSlop;
-}
-
-function unreadBelow(viewport: HTMLElement, bottom: number) {
-  return Array.from(
-    viewport.querySelectorAll<HTMLElement>("[data-away-unread]"),
-  ).filter((row) => row.getBoundingClientRect().bottom > bottom + rowEndSlop);
-}
-
-type RowVersion = readonly [key: string, through: string];
-type Progress = { checkpoint: string; seen: RowVersion[]; end?: string };
 type Visit = {
   scope: string;
   visibility: number;
-  batch: ReadonlyMap<string, string>;
-  read: ReadonlySet<string>;
+  batch: Map<string, string>;
   openingEntry?: string;
+  openPosition: ReadPosition;
 };
-
-// Several opening rows can now belong to one turn. Match actual members,
-// not the native range between the turn's first and last entries.
-export function projectVisit(
-  batch: ReadonlyMap<string, string> | undefined,
-  timeline: readonly TimelineRow[],
-) {
-  const projected = new Map<string, string[]>();
-  if (!batch?.size) return projected;
-  const owners = new Map<string, string>();
-  for (const { awayEntry, awayMembers } of timeline) {
-    if (!awayEntry) continue;
-    for (const key of awayMembers ?? [awayEntry]) owners.set(key, awayEntry);
-  }
-  for (const [key, through] of batch) {
-    // Keep the row's start when a live refresh drops its trailing result.
-    const owner = owners.get(key) ?? owners.get(through);
-    if (!owner) continue;
-    const members = projected.get(owner);
-    if (members) members.push(key);
-    else projected.set(owner, [key]);
-  }
-  return projected;
-}
-
-// Both boundaries matter: an older page can regroup an orphan result
-// into a turn, and new results can extend a turn without changing its key.
-const versionOf = ({ key, through }: UnreadRow): RowVersion => [key, through];
-const versionKey = (version: RowVersion) => JSON.stringify(version);
-const seenKeys = (seen: RowVersion[]) => new Set(seen.map(versionKey));
-
-// Compact the read prefix in native order, without discarding rows seen
-// beyond the first gap.
-export function advanceProgress(
-  progress: Progress,
-  rows: UnreadRow[],
-  seen: RowVersion[],
-  entries: readonly Pick<HistoryEntry, "entry_key">[],
-): Progress {
-  const keys = seenKeys(seen);
-  let gap = Infinity;
-  for (const row of rows)
-    if (!keys.has(versionKey(versionOf(row)))) gap = Math.min(gap, row.index);
-  let last: UnreadRow | undefined;
-  for (const row of rows)
-    if (row.index < gap && (!last || row.index > last.index)) last = row;
-  if (gap === Infinity)
-    return {
-      ...progress,
-      checkpoint: entries.at(-1)?.entry_key ?? progress.checkpoint,
-      seen: [],
-    };
-  const cutoff =
-    last?.index ??
-    entries.findIndex(({ entry_key }) => entry_key === progress.checkpoint);
-  const newer = new Set(
-    entries.slice(cutoff + 1).map(({ entry_key }) => entry_key),
-  );
-  return {
-    ...progress,
-    checkpoint: last?.through ?? progress.checkpoint,
-    // Older paging can merge an orphan into a turn temporarily. Keep its
-    // read version even when no current row matches it, until compacted.
-    seen: seen.filter(([, through]) => newer.has(through)),
-  };
-}
-
-function loadProgress(key: string): Progress | undefined {
-  try {
-    const stored = sessionStorage.getItem(key);
-    if (!stored) return;
-    if (!stored.startsWith("{")) return { checkpoint: stored, seen: [] };
-    const record = JSON.parse(stored);
-    if (
-      typeof record.checkpoint === "string" &&
-      Array.isArray(record.seen) &&
-      record.seen.every(
-        (version: unknown) =>
-          Array.isArray(version) &&
-          version.length === 2 &&
-          version.every((boundary) => typeof boundary === "string"),
-      )
-    )
-      return record;
-  } catch {
-    // An unavailable checkpoint behaves like a first visit.
-  }
-}
-
-function storeProgress(key: string, progress: Progress) {
-  try {
-    sessionStorage.setItem(key, JSON.stringify(progress));
-  } catch {
-    // Storage is optional; there is no server-side fallback.
-  }
-}
 
 function candidates(
   entries: readonly HistoryEntry[],
-  checkpoint: string,
+  position: ReadPosition,
   timeline: readonly TimelineRow[],
   viewsAvailable: boolean | undefined,
-) {
-  const rows = unreadAfter(entries, checkpoint, timeline);
+): UnreadRow[] | undefined {
+  const rows = unreadForPosition(entries, position, timeline);
   if (viewsAvailable === true || !rows.length) return rows;
   const offers = new Set(
     entries
@@ -178,8 +60,35 @@ function candidates(
     : visible;
 }
 
+const endKey = (scope: string) => `nah:read-end:${scope}`;
+function readEnd(scope: string | undefined): string | undefined {
+  if (!scope) return undefined;
+  try {
+    return sessionStorage.getItem(endKey(scope)) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+function storeEnd(scope: string | undefined, end: string | undefined) {
+  if (!scope) return;
+  try {
+    if (end) sessionStorage.setItem(endKey(scope), end);
+    else sessionStorage.removeItem(endKey(scope));
+  } catch {
+    // Window state stays in memory for this page only.
+  }
+}
+
+function unreadBelow(viewport: HTMLElement, bottom: number) {
+  return Array.from(
+    viewport.querySelectorAll<HTMLElement>("[data-away-unread]"),
+  ).filter((row) => row.getBoundingClientRect().bottom > bottom + 1);
+}
+
 export function useNewSinceAway({
   scope,
+  id,
+  store,
   entries,
   timeline,
   feed,
@@ -188,6 +97,8 @@ export function useNewSinceAway({
   skip,
 }: {
   scope: string | undefined;
+  id: string | undefined;
+  store: ConversationStore;
   entries: readonly HistoryEntry[];
   timeline: readonly TimelineRow[];
   feed: RefObject<HTMLElement | null>;
@@ -195,6 +106,9 @@ export function useNewSinceAway({
   hold: () => void;
   skip: boolean;
 }) {
+  const metadata = useConversationMetadata(store);
+  const position = id ? metadata.readPositions.get(id) : undefined;
+  const readReady = metadata.readPositionsReady;
   const [opened, setOpened] = useState<Visit>();
   const [visibility, setVisibility] = useState(0);
   const [deferredViews, setDeferredViews] = useState<{
@@ -203,15 +117,19 @@ export function useNewSinceAway({
   }>();
   const waitingForViews =
     deferredViews?.scope === scope && deferredViews?.visibility === visibility;
-  const progress = useRef<Progress | undefined>(undefined);
-  // Live rerenders rebuild the timeline array; they should not restart dwell.
   const committedTimeline = useRef(timeline);
-  const committedVisit = useRef<ReturnType<typeof projectVisit>>(new Map());
+  committedTimeline.current = timeline;
+  const started = useRef(new Map<string, number>());
+  const held = useRef(new Set<string>());
+  const localRead = useRef(new Set<string>());
+  const lastPutBack = useRef(0);
+  const putBackAt = useRef(0);
+  const putBackShown = useRef(false);
   const [dividerSeen, setDividerSeen] = useState(false);
   const [placed, setPlaced] = useState(false);
   const [belowCount, setBelowCount] = useState(0);
+  const [belowRead, setBelowRead] = useState(false);
   const viewsAvailable = useViewOfferAvailability();
-  const storageKey = scope && `nah:since-away:${scope}`;
   const oldest = entries[0]?.entry_key;
   const tail = entries.at(-1)?.entry_key;
   const visit =
@@ -219,83 +137,189 @@ export function useNewSinceAway({
       ? opened
       : undefined;
   const batch = visit?.batch;
-  const projected = projectVisit(batch, timeline);
+  const positionKey = position
+    ? JSON.stringify([
+        position.rev,
+        position.put_back,
+        position.checkpoint,
+        position.seen,
+        position.reply_seen,
+      ])
+    : "";
+  const unreadCurrent =
+    position && id ? unreadForPosition(entries, position, timeline) : [];
+  const unreadKeys = new Set(unreadCurrent.map((row) => row.key));
+  const stretch = visit
+    ? rowsSince(entries, undefined, timeline, true).filter((row) => {
+        const version = versionKey(versionOf(row));
+        if (localRead.current.has(version)) return false;
+        return (
+          position !== undefined &&
+          rowRead(entries, position, row) &&
+          !rowRead(entries, visit.openPosition, row)
+        );
+      })
+    : [];
+  const readElsewhere = stretch.length > 0;
+  const effectiveBatch = new Map<string, string>();
+  let total = 0;
+  let remaining = 0;
+  if (visit) {
+    const owners = new Map<string, string>();
+    const rowKeys = new Set(
+      timeline.flatMap(({ awayEntry }) => (awayEntry ? [awayEntry] : [])),
+    );
+    for (const { awayEntry, awayMembers } of timeline) {
+      if (!awayEntry) continue;
+      for (const key of awayMembers ?? [awayEntry]) {
+        if (key === awayEntry) owners.set(key, awayEntry);
+        else if (!rowKeys.has(key)) owners.set(key, awayEntry);
+      }
+    }
+    const unreadByKey = new Map(unreadCurrent.map((row) => [row.key, row]));
+    const rowVersions = new Map(
+      timeline.flatMap(({ awayEntry, awayThrough }) =>
+        awayEntry
+          ? [[awayEntry, [awayEntry, awayThrough ?? awayEntry] as const] as const]
+          : [],
+      ),
+    );
+    const covered = new Set<string>();
+    for (const [key, through] of visit.batch) {
+      const owner = owners.get(key) ?? owners.get(through);
+      if (!owner) continue;
+      covered.add(owner);
+      const row = unreadByKey.get(owner);
+      const currentVersion = rowVersions.get(owner);
+      const locally =
+        localRead.current.has(versionKey([key, through])) ||
+        (!!currentVersion &&
+          localRead.current.has(versionKey(currentVersion))) ||
+        (!!row && localRead.current.has(versionKey(versionOf(row))));
+      if (row) {
+        effectiveBatch.set(owner, row.through);
+        total++;
+        remaining++;
+      } else if (locally) {
+        effectiveBatch.set(owner, through);
+        total++;
+      }
+    }
+    for (const row of unreadCurrent) {
+      if (covered.has(row.key)) continue;
+      if (!readElsewhere && !putBackShown.current) continue;
+      effectiveBatch.set(row.key, row.through);
+      total++;
+      remaining++;
+    }
+  }
+  const projected = projectVisit(effectiveBatch, timeline);
   const first = projected.size
     ? timeline.find(({ awayEntry }) => awayEntry && projected.has(awayEntry))
         ?.awayEntry
     : undefined;
-  const unreadRows = new Set<string>();
-  if (visit)
-    for (const [key, members] of projected)
-      if (members.some((entry) => !visit.read.has(entry))) unreadRows.add(key);
+  const stretchKeys = new Set(stretch.map((row) => row.key));
+  const stretchKey = [...stretchKeys].sort().join(",");
+  const lastStretch = stretch.at(-1);
+  const lastStretchEntry = lastStretch
+    ? (entries.find((entry) => entry.entry_key === lastStretch.through) ??
+      entries.find((entry) => entry.entry_key === lastStretch.key))
+    : undefined;
+  const readElsewhereAt = lastStretchEntry?.timestamp
+    ? Date.parse(lastStretchEntry.timestamp)
+    : undefined;
+  const readElsewhereUntil = Number.isFinite(readElsewhereAt)
+    ? readElsewhereAt
+    : undefined;
+
   useLayoutEffect(() => {
-    committedTimeline.current = timeline;
-    committedVisit.current = projected;
-  });
-  // Synchronously establish the checkpoint before any scrolling can mark
-  // the newest rows as visited. On a first visit, nothing is marked new.
+    started.current.clear();
+    held.current.clear();
+    localRead.current.clear();
+    lastPutBack.current = id ? (store.readPosition(id)?.put_back ?? 0) : 0;
+    putBackAt.current = 0;
+  }, [id, scope, store]);
+
   useLayoutEffect(() => {
     const viewport = feed.current;
-    if (!scope || !storageKey) {
+    if (!scope || !id) {
       if (opened) setOpened(undefined);
       return;
     }
-    if (!tail || !viewport || isReadingIntro(viewport)) return;
+    if (!readReady) return;
+    if (!viewport || isReadingIntro(viewport)) return;
     if (visit || document.hidden || skip) return;
-    const previous = loadProgress(storageKey);
-    // Wait until the rendered timeline belongs to this history. A timeline
-    // with only automation rows is ready too, even though none can be unread.
-    if (previous && !timeline.length) return;
-    const current =
-      previous &&
-      entries.some(({ entry_key }) => entry_key === previous.checkpoint)
-        ? previous
-        : { checkpoint: tail, seen: [] };
+    const windowState = store.read(id)?.state;
+    if (!tail && windowState !== "empty" && windowState !== "ready") return;
+    store.ensureReadPosition(id, entries);
+    const current = store.readPosition(id);
+    if (!current) return;
+    if (!tail) return;
     const pending = candidates(
       entries,
-      current.checkpoint,
-      timeline,
+      current,
+      committedTimeline.current,
       viewsAvailable,
     );
     if (!pending) {
-      // A separate view-catalog read may not finish with history. Let the
-      // transcript open; place this batch once its offers can be counted.
       if (!waitingForViews) setDeferredViews({ scope, visibility });
       return;
     }
-    const seen = seenKeys(current.seen);
-    const rows = pending.filter((row) => !seen.has(versionKey(versionOf(row))));
-    const end = entries.findIndex(({ entry_key }) => entry_key === current.end);
-    // A gap above an end the reader already reached remains unread, but
-    // cannot pull a following view back there on its own.
-    const fresh = rows.find(({ index }) => index > end);
-    const next = advanceProgress(current, pending, current.seen, entries);
-    progress.current = next;
-    storeProgress(storageKey, next);
+    lastPutBack.current = current.put_back;
+    putBackShown.current = false;
+    const previousEnd = readEnd(scope);
+    const endIndex = previousEnd
+      ? entries.findIndex((entry) => entry.entry_key === previousEnd)
+      : -1;
+    const fresh = pending.find(({ index }) => index > endIndex);
     setPlaced(false);
     setDividerSeen(false);
     setOpened({
       scope,
       visibility,
-      batch: new Map(rows.map(({ key, through }) => [key, through])),
-      read: new Set(),
+      batch: new Map(pending.map(({ key, through }) => [key, through])),
       openingEntry: fresh?.key,
+      openPosition: {
+        ...current,
+        ...(current.seen
+          ? { seen: current.seen.map((row) => [row[0], row[1]] as const) }
+          : {}),
+      },
     });
   });
 
-  const rows = () =>
-    feed.current?.querySelectorAll<HTMLElement>("[data-away-entry]");
-  const rowFor = (key: string) =>
-    Array.from(rows() ?? []).find((row) => row.dataset.awayEntry === key);
-  const align = (node: HTMLElement) => {
-    const viewport = feed.current;
-    if (!viewport) return;
-    viewport.scrollTop +=
-      node.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
-    hold();
-  };
-  // The opening coordinator calls this after a saved place has had its
-  // chance. Compare against the tail without first writing the tail offset.
+  // A renewed visible visit can discover native rows that arrived while the
+  // page was hidden. A hidden tab cannot advance its checkpoint.
+  useEffect(() => {
+    const visible = () => {
+      if (!document.hidden)
+        setVisibility((number) => number + 1);
+    };
+    document.addEventListener("visibilitychange", visible);
+    return () => document.removeEventListener("visibilitychange", visible);
+  }, []);
+
+  // Put back: hold the rows it moved unread until the next use of this window,
+  // so a window left open does not read them back at once.
+  useEffect(() => {
+    if (!visit || !id || !position) return;
+    if (position.put_back === lastPutBack.current) return;
+    if (position.put_back < lastPutBack.current) {
+      lastPutBack.current = position.put_back;
+      return;
+    }
+    lastPutBack.current = position.put_back;
+    putBackShown.current = true;
+    for (const row of unreadForPosition(
+      entries,
+      position,
+      committedTimeline.current,
+    ))
+      held.current.add(versionKey(versionOf(row)));
+    started.current.clear();
+    putBackAt.current = Date.now();
+  }, [visit, id, position, entries]);
+
   const place = () => {
     if (!visit || placed || skip || document.hidden) return;
     const viewport = feed.current;
@@ -319,18 +343,38 @@ export function useNewSinceAway({
     }
     setPlaced(true);
   };
+  const rows = () =>
+    feed.current?.querySelectorAll<HTMLElement>("[data-away-entry]");
+  const rowFor = (key: string) =>
+    Array.from(rows() ?? []).find((row) => row.dataset.awayEntry === key);
+  const align = (node: HTMLElement) => {
+    const viewport = feed.current;
+    if (!viewport) return;
+    viewport.scrollTop +=
+      node.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+    hold();
+  };
 
   // Use the row's end, as dwell does: a tall row can start above the
   // viewport and still have unread content below it. Gaps above keep their
-  // unread marks without contributing to the downward action. Remeasure
-  // after older paging even if regrouping didn't resize the feed.
+  // unread marks without contributing to the downward action.
   useLayoutEffect(() => {
     const viewport = feed.current;
-    if (!viewport || !oldest || !visit?.batch.size || !placed || skip) return;
-    const measure = () =>
-      setBelowCount(
-        unreadBelow(viewport, viewport.getBoundingClientRect().bottom).length,
+    if (!viewport || !oldest || !visit || !placed || skip) return;
+    const measure = () => {
+      const bottom = viewport.getBoundingClientRect().bottom;
+      setBelowCount(unreadBelow(viewport, bottom).length);
+      setBelowRead(
+        Array.from(
+          viewport.querySelectorAll<HTMLElement>("[data-away-entry]"),
+        ).some(
+          (row) =>
+            !!row.dataset.awayEntry &&
+            stretchKeys.has(row.dataset.awayEntry) &&
+            row.getBoundingClientRect().bottom > bottom + 1,
+        ),
       );
+    };
     const observer = new ResizeObserver(measure);
     observer.observe(viewport);
     const list = viewport.querySelector(".ah-feed");
@@ -341,67 +385,57 @@ export function useNewSinceAway({
       observer.disconnect();
       viewport.removeEventListener("scroll", measure);
     };
-  }, [feed, oldest, placed, skip, visit]);
+  }, [
+    feed,
+    oldest,
+    placed,
+    skip,
+    visit,
+    positionKey,
+    stretchKey,
+  ]);
 
-  // A renewed visible visit can discover native rows that arrived while the
-  // page was hidden. A hidden tab cannot advance its checkpoint.
-  useEffect(() => {
-    const visible = () => {
-      // Initial history may have loaded while hidden, before any visit existed.
-      if (!document.hidden) setVisibility((number) => number + 1);
-    };
-    document.addEventListener("visibilitychange", visible);
-    return () => document.removeEventListener("visibilitychange", visible);
-  }, []);
+  useLayoutEffect(() => {
+    setDividerSeen(false);
+  }, [first]);
 
-  // Observe both the fixed return batch and newer rows that arrive while
-  // reading. Live rows don't change the divider, but must not be recounted.
+  // Read rows whose end has been on screen for a second, but only in a window
+  // the person has used within the last minute or at its next use.
   useEffect(() => {
     const viewport = feed.current;
-    const initial = progress.current;
     if (
       !viewport ||
-      !storageKey ||
+      !scope ||
+      !id ||
+      !position ||
+      !visit ||
       !placed ||
-      !batch ||
       skip ||
       !tail ||
-      !initial
+      !readReady
     )
       return;
-    let pending = candidates(
-      entries,
-      initial.checkpoint,
-      committedTimeline.current,
-      viewsAvailable,
-    );
-    let unread = new Map<string, RowVersion>();
-    const indexUnread = (current: Progress) => {
-      const seen = seenKeys(current.seen);
-      unread = new Map(
-        pending
-          ?.map((row) => [row.key, versionOf(row)] as const)
-          .filter(([, version]) => !seen.has(versionKey(version))),
-      );
-    };
-    indexUnread(initial);
-    const started = new Map<string, number>();
     let timer: number | undefined;
     let interrupted = false;
     const check = () => {
       window.clearTimeout(timer);
-      const current = progress.current;
+      const current = store.readPosition(id);
+      if (!current) return;
       if (
-        !current ||
         interrupted ||
         document.hidden ||
         isReadingIntro(viewport) ||
         !viewport.getClientRects().length
       ) {
-        started.clear();
+        started.current.clear();
         return;
       }
       const bounds = viewport.getBoundingClientRect();
+      if (
+        viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <
+        2
+      )
+        storeEnd(scope, tail);
       const divider =
         first &&
         viewport
@@ -409,66 +443,63 @@ export function useNewSinceAway({
           ?.getBoundingClientRect();
       if (divider && divider.bottom > bounds.top && divider.top < bounds.bottom)
         setDividerSeen(true);
-      const end =
-        viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 2
-          ? tail
-          : current.end;
+      const allRows = rowsSince(
+        entries,
+        current.checkpoint,
+        committedTimeline.current,
+        true,
+      );
+      const seen = seenKeys(current.seen ?? []);
+      const unreadMap = new Map(
+        allRows
+          .filter((row) => !seen.has(versionKey(versionOf(row))))
+          .map((row) => [row.key, versionOf(row)] as const),
+      );
+      const using = windowUsedWithin();
       const now = performance.now();
       let retry = Infinity;
-      const seen = [...current.seen];
-      const read: string[] = [];
-      for (const row of unread.size
-        ? viewport.querySelectorAll<HTMLElement>("[data-away-entry]")
-        : []) {
+      const readVersions: RowVersion[] = [];
+      for (const row of viewport.querySelectorAll<HTMLElement>(
+        "[data-away-entry]",
+      )) {
         const key = row.dataset.awayEntry;
-        const version = key && unread.get(key);
+        const version = key && unreadMap.get(key);
         if (!key || !version) continue;
         const identity = versionKey(version);
-        if (!rowEndVisible(row, bounds)) {
-          started.delete(identity);
+        if (held.current.has(identity)) {
+          started.current.delete(identity);
           continue;
         }
-        const since = started.get(identity) ?? now;
-        started.set(identity, since);
+        if (!rowEndVisible(row, bounds)) {
+          started.current.delete(identity);
+          continue;
+        }
+        const since = started.current.get(identity) ?? now;
+        started.current.set(identity, since);
         const wait = rowEndDwellMs - (now - since);
         if (wait <= 0) {
-          started.delete(identity);
-          seen.push(version);
-          read.push(key);
+          if (using) {
+            started.current.delete(identity);
+            readVersions.push(version);
+          }
         } else retry = Math.min(retry, wait);
       }
-      if (pending && read.length) {
-        const next = advanceProgress(
-          { ...current, end },
-          pending,
-          seen,
-          entries,
-        );
-        progress.current = next;
-        storeProgress(storageKey, next);
-        pending = candidates(
-          entries,
-          next.checkpoint,
-          committedTimeline.current,
-          viewsAvailable,
-        );
-        indexUnread(next);
-        const acknowledged = read.flatMap(
-          (key) => committedVisit.current.get(key) ?? [],
-        );
-        if (acknowledged.length)
-          setOpened((value) =>
-            value?.batch === batch
-              ? { ...value, read: new Set([...value.read, ...acknowledged]) }
-              : value,
-          );
-      } else if (end !== current.end) {
-        progress.current = { ...current, end };
-        storeProgress(storageKey, progress.current);
+      if (readVersions.length) {
+        store.activateReadPosition(id, entries);
+        for (const version of readVersions)
+          localRead.current.add(versionKey(version));
+        store.reportRowsRead(id, allRows, readVersions, entries);
+      } else if (using) {
+        store.activateReadPosition(id, entries);
       }
-      if (retry < Infinity) timer = window.setTimeout(check, retry);
+      if (retry < Infinity) timer = window.setTimeout(check, retry + 15);
     };
-    // A resumed tab must form its new batch before observing its new end.
+    const onUse = () => {
+      if (held.current.size && Date.now() >= putBackAt.current)
+        held.current.clear();
+      interrupted = false;
+      check();
+    };
     const interrupt = () => {
       interrupted = true;
       window.clearTimeout(timer);
@@ -477,44 +508,63 @@ export function useNewSinceAway({
     document.addEventListener("visibilitychange", interrupt);
     const observer = new ResizeObserver(check);
     observer.observe(viewport);
-    const timeline = viewport.querySelector(".ah-feed");
-    if (timeline) observer.observe(timeline);
+    const list = viewport.querySelector(".ah-feed");
+    if (list) observer.observe(list);
+    const unsubscribe = subscribeWindowUse(onUse);
     check();
     return () => {
       window.clearTimeout(timer);
       viewport.removeEventListener("scroll", check);
       document.removeEventListener("visibilitychange", interrupt);
       observer.disconnect();
+      unsubscribe();
     };
   }, [
-    batch,
-    entries,
-    feed,
     first,
     placed,
     skip,
-    storageKey,
+    id,
+    store,
+    scope,
+    positionKey,
+    entries,
     tail,
-    viewsAvailable,
+    readReady,
+    visit,
   ]);
 
   return {
     ready:
-      !!visit || !tail || !scope || skip || document.hidden || waitingForViews,
+      !scope ||
+      (readReady &&
+        (!!visit ||
+          !tail ||
+          skip ||
+          document.hidden ||
+          waitingForViews)),
     place,
     first,
-    total: batch?.size ?? 0,
-    remaining: visit ? visit.batch.size - visit.read.size : 0,
-    unreadRows,
+    total,
+    remaining,
+    unreadRows: new Set(
+      [...effectiveBatch.keys()].filter((key) => unreadKeys.has(key)),
+    ),
     dividerSeen,
     belowCount: first && placed && !skip ? belowCount : 0,
+    readElsewhereUntil,
+    readElsewhereBelow: belowRead,
     jump: () => {
       const viewport = feed.current;
       if (!viewport || !visit || !placed || skip) return;
-      // Scroll and layout may have moved since the chip was rendered.
       const bounds = viewport.getBoundingClientRect();
       const [target] = unreadBelow(viewport, bounds.bottom);
-      if (!target) return;
+      if (!target) {
+        if (!belowRead) return;
+        viewport.scrollTop = viewport.scrollHeight;
+        if (tail) storeEnd(scope, tail);
+        hold();
+        return;
+      }
       const divider =
         !dividerSeen && target.dataset.awayEntry === first
           ? viewport.querySelector<HTMLElement>(
@@ -524,9 +574,9 @@ export function useNewSinceAway({
       const dividerTop = divider?.getBoundingClientRect().top;
       const row = target.getBoundingClientRect();
       viewport.scrollTop +=
-        dividerTop !== undefined && dividerTop > bounds.top + rowEndSlop
+        dividerTop !== undefined && dividerTop > bounds.top + 1
           ? dividerTop - bounds.top
-          : row.top > bounds.top + rowEndSlop
+          : row.top > bounds.top + 1
             ? row.top - bounds.top
             : row.bottom - bounds.bottom;
       hold();

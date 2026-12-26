@@ -169,7 +169,11 @@ import {
   useLinkArrival,
 } from "./conversationLink";
 import type { ConversationStore } from "./conversationStore";
-import { useAgentNotices } from "./conversationStore";
+import {
+  useAgentNotices,
+  useConversationMetadata,
+} from "./conversationStore";
+import { rowRead } from "./readState";
 import {
   abortBash,
   currentRecap,
@@ -335,6 +339,7 @@ import {
   useReplaceNotes,
 } from "./WorkspaceEditor";
 import { requestPhases, requestText } from "./workerRequests";
+import { ReadCornerContext } from "../components/UnreadCorner";
 
 const txt = liveText(browserConversationText);
 const permissionTxt = liveText(permissionQuestionText);
@@ -3781,6 +3786,9 @@ function BrowserConversationContent({
       presentTranscript && id && opened && !historyError
         ? JSON.stringify([identity, id])
         : undefined,
+    id:
+      presentTranscript && id && opened && !historyError ? id : undefined,
+    store,
     entries,
     timeline,
     feed,
@@ -3792,6 +3800,23 @@ function BrowserConversationContent({
       setAwayFromLatest(true);
     },
   });
+  const readMetadata = useConversationMetadata(store);
+  const sharedRead = id ? readMetadata.readPositions.get(id) : undefined;
+  const readCorner = useMemo(
+    () =>
+      sharedRead && id
+        ? {
+            isRead: (entryKey: string) =>
+              rowRead(entries, sharedRead, {
+                key: entryKey,
+                through: entryKey,
+              }),
+            putBack: (entryKey: string) =>
+              store.putBackRead(id, entries, entryKey),
+          }
+        : undefined,
+    [sharedRead, entries, store, id],
+  );
   const displayExperiment = useExperimentalFeature("reply-display-hint");
   const replyDisplay = useReplyDisplay(
     displayExperiment &&
@@ -4794,6 +4819,7 @@ function BrowserConversationContent({
               <RewindProvider choose={rewind.choose} controls={rewind.controls}>
                 <ReplyContext.Provider value={replyControls}>
                   <AgentMessageContext.Provider value={agentMessageControls}>
+                    <ReadCornerContext.Provider value={readCorner}>
                     <ConversationTimeline
                       recap={presentTranscript ? recapCard : undefined}
                       suppressProblem
@@ -5236,6 +5262,7 @@ function BrowserConversationContent({
                         setUnseen(0);
                       }}
                     />
+                    </ReadCornerContext.Provider>
                   </AgentMessageContext.Provider>
                 </ReplyContext.Provider>
               </RewindProvider>

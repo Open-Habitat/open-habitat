@@ -16,6 +16,10 @@ export default locale("ja", conversationText, {
     `不在中の新着 · ${left ? `未読${formatNumber(left)}/${formatNumber(total)}件` : `${formatNumber(total)}件、既読`}`,
   jumpSinceAway: (seen: boolean, left: number) =>
     `${seen ? "次の未読" : "下に新着"} · ${formatNumber(left)}`,
+  jumpReadElsewhere: (time: string, left: number) =>
+    `別の場所で${time}まで読了 · 新着${formatNumber(left)}件`,
+  markUnread: "ここから未読にする",
+  jumpReadElsewhereEnd: "別の場所で最後まで読了",
   jumpWorkingLabel: (count) =>
     `最新へ、エージェントが作業中${count > 0 ? `、新しいメッセージ${count}件` : ""}`,
   jumpReplyLabel: (count) => `最新へ、新しい返信（${count}件）`,

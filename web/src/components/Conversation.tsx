@@ -14,6 +14,7 @@ import { AttachmentChips, attachmentsIn, messageText } from "./AttachmentChips";
 import { DisclosureButton } from "./ControlElements";
 import { ConversationFloatingAction } from "./ConversationFrame";
 import { MessageTime } from "./ConversationTimes";
+import { messageClock } from "./conversationTimes";
 import { Icon } from "./Icon";
 import { Markdown } from "./Markdown";
 import { PersonAvatar, SharedViewer } from "./Multiplayer";
@@ -92,6 +93,8 @@ export function ConversationTimeline({
     unreadRows: ReadonlySet<string>;
     dividerSeen: boolean;
     belowCount: number;
+    readElsewhereUntil?: number;
+    readElsewhereBelow?: boolean;
     jump: () => void;
   };
   newContentCount?: number;
@@ -171,15 +174,26 @@ export function ConversationTimeline({
           </TimelineRow>
         ))}
       </ol>
-      {sinceAway && sinceAway.belowCount > 0 ? (
+      {sinceAway &&
+      (sinceAway.belowCount > 0 || sinceAway.readElsewhereBelow) ? (
         <ConversationFloatingAction>
           <Button
             data-testid="jump-new-since-away"
             size="row"
-            label={txt.jumpSinceAway(
-              sinceAway.dividerSeen,
-              sinceAway.belowCount,
-            )}
+            label={
+              sinceAway.belowCount === 0
+                ? txt.jumpReadElsewhereEnd
+                : sinceAway.readElsewhereBelow &&
+                    sinceAway.readElsewhereUntil !== undefined
+                  ? txt.jumpReadElsewhere(
+                      messageClock(sinceAway.readElsewhereUntil),
+                      sinceAway.belowCount,
+                    )
+                  : txt.jumpSinceAway(
+                      sinceAway.dividerSeen,
+                      sinceAway.belowCount,
+                    )
+            }
             variant="secondary"
             trailingIcon="down"
             presentation="floating"
