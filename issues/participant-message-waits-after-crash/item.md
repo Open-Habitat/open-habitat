@@ -1,14 +1,16 @@
 ---
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-26
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: trial of the installed product
 source_ref: taskfleet:01mam2vmyztefnprd3y6zta4sr/trial-finding:participant-message-waits-after-crash
 originating_run: 01mam8gm9a5jsmfm9t8yvt5w7q
 originating_run_kind: spinoff
+lane: participant-undelivered
+preparation: ready
 ---
 
 # After a crash a participant's undelivered message looks as if it still waits
@@ -95,3 +97,13 @@ cautious alternative.
 - [ ] Neither a start of the agent nor another person's message sends it.
 - [ ] Two presses, also in two windows, send it once.
 - [ ] After a planned restart it still goes on by itself, once.
+
+## Decisions
+
+### 2026-12-26T05:27:05Z · @jari
+
+26.12.2026: after a crash the participant's message stands as not delivered, and its writer decides whether to send, edit or remove it. Nothing sends it by itself. This approves the contract change in Proposed Solution.
+
+### 2026-12-26T05:27:05Z · @conductor
+
+Not asked from the maintainer, for later review: pressing Send is a new act, so the message gets the rights its writer has at that moment, as the proposal recommends. Alternative: keep it without tools.
