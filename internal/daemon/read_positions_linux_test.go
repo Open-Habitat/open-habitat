@@ -336,6 +336,57 @@ func TestReadPositionsOldAndUnsafeFiles(t *testing.T) {
 	}
 }
 
+// A schema-1 file from a build before records carried a generation stays
+// readable as the stable "legacy" lifetime, and the next write keeps it
+// without a migration step.
+func TestReadPositionsPreGenerationRecordsReadAsLegacy(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, ".config/open-habitat")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "read-positions.json")
+	preGeneration := `{"schema_version":1,"positions":{"pi:` + readTestID + `":{"checkpoint":"entry_0003","seen":[["row_a","row_a_end"]],"reply_seen":"entry_0003","rev":4,"put_back":1,"at":"2026-12-26T00:00:00Z"}}}`
+	if err := os.WriteFile(file, []byte(preGeneration), 0600); err != nil {
+		t.Fatal(err)
+	}
+	trusted := true
+	handler := readTestHandler(home, nil, &trusted)
+	w := readTestCall(t, handler, "GET", ReadPositionsPath, "")
+	if w.Code != 200 {
+		t.Fatalf("pre-generation list: %d %s", w.Code, w.Body.String())
+	}
+	var list struct {
+		Positions []struct {
+			ReadPosition map[string]any `json:"read_position"`
+		} `json:"positions"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil || len(list.Positions) != 1 {
+		t.Fatalf("pre-generation list: %s", w.Body.String())
+	}
+	pos := list.Positions[0].ReadPosition
+	if pos["generation"] != "legacy" || pos["rev"] != float64(4) || pos["put_back"] != float64(1) || pos["checkpoint"] != "entry_0003" || pos["reply_seen"] != "entry_0003" {
+		t.Fatalf("pre-generation position: %v", pos)
+	}
+	// The next write uses the legacy generation it read and preserves the
+	// checkpoint history; the file is not rewritten just by reading it.
+	w = readTestCall(t, handler, "PUT", ReadPositionsPath+"/"+readTestID, `{"base_rev":4,"base_put_back":1,"base_generation":"legacy","checkpoint":"entry_0004"}`)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"applied":true`) {
+		t.Fatalf("write over pre-generation: %d %s", w.Code, w.Body.String())
+	}
+	pos = readTestPosition(t, w)
+	if pos["generation"] != "legacy" || pos["rev"] != float64(5) || pos["put_back"] != float64(1) || pos["checkpoint"] != "entry_0004" {
+		t.Fatalf("after pre-generation write: %v", pos)
+	}
+	// A nonempty but malformed generation is still malformed.
+	if err := os.WriteFile(file, []byte(`{"schema_version":1,"positions":{"pi:`+readTestID+`":{"generation":"../x","checkpoint":"entry_0003","rev":1,"put_back":0,"at":"2026-12-26T00:00:00Z"}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if w := readTestCall(t, handler, "GET", ReadPositionsPath, ""); w.Code != 503 {
+		t.Fatalf("malformed generation: %d %s", w.Code, w.Body.String())
+	}
+}
+
 // Both bounds hold: the oldest written conversation gives way under count or
 // byte pressure, and the just-written one stays readable.
 func TestReadPositionsStayWithinBounds(t *testing.T) {

@@ -161,6 +161,13 @@ func readReadPositions(home string) (readPositionsFile, error) {
 		value.Positions = map[string]readPosition{}
 	}
 	for key, position := range value.Positions {
+		// Builds before the record carried a generation wrote the same schema
+		// without the field. Keep those valid records readable as a stable
+		// "legacy" lifetime instead of making the whole file unavailable.
+		if position.Generation == "" {
+			position.Generation = "legacy"
+			value.Positions[key] = position
+		}
 		if !validTurnMarkKey(key) || !position.valid() {
 			return result, errors.New("invalid read positions")
 		}
