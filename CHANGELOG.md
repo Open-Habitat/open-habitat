@@ -15,9 +15,13 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+<!-- oss-changelog:unreleased-end -->
+
+## [0.2.0] - 2026-12-27
+
 ### Upgrade from 0.1.26
 
-- Nothing special is needed.
+- Use the normal upgrade procedure: deliver the release for your server and update `site.release` with version `0.2.0` and the approved manifest digest. No other configuration change is needed.
 
 ### Added
 
@@ -25,6 +29,7 @@ it carries. To upgrade, deliver the successor release and change only
 - **Experiment: New shell.** The places stand in a narrow strip beside the sidebar. *Workspaces* is a page of its own: what waits for you in every workspace, all workspaces, and one searchable archive for all of them. The plus and Alt+N open an empty message at once, with your usual workspaces as buttons that you can arrange, and `#` at the start of the first message names the workspace; no conversation exists before you send. Habitat opens where you were, without a front page.
 - **Experiment: Quick model choice.** You keep your own list of models, each with its thinking level, on *Settings › AI › Models*, and choose from it in one press in a message, a new conversation, a workspace's default and a schedule. The list is Pi's own (`enabledModels`, `modelThinkingLevels`), so a terminal `pi` sees it too. A newer version of a listed model is offered once, and a schedule keeps a thinking level of its own.
 - **Experiment: Explanations in ordinary use.** Resting the pointer on a control shows its name, and a moment later the box grows into what the control does.
+- New shell, Quick model choice and Explanations in ordinary use are off by default. Turn on the ones you want to try in Settings.
 - `open-habitat skill print` now prints the agent skill's four companions (`workers`, `connections`, `machines` and `mac-notes-reminders`), and `skill install agent` installs them beside `SKILL.md` in every native layout. Help lists the names.
 - Agent launches end with *The person's interface*: the person's interface language and the web interface's names for Your turn, Running and Quiet, so an agent can point to the right place in the person's language. Without a stored language it gives the names in every shipped language and says to use the language the person writes in.
 - **Experiment: Site API keys.** `open-habitat agent site-api list` lists the site's shared API services with the proxy, CA file and each service's routing facts.
@@ -41,18 +46,18 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Changed
 
-- A conversation in which you have just given the agent new work moves to Running even when an earlier open question still waits; the question stays above the message field, and the conversation returns to Your turn when the turn ends. The status mark's centre shows what an agent waits for: a process or a scheduled time.
+- A conversation in which you have just given the agent new work moves to Running even when an earlier open question still waits; the question stays above the message field, and the conversation returns to Your turn when the turn ends. The status mark's centre shows what an agent waits for: a process or a scheduled time. If a conversation waiting for you has no more specific label, the list shows the first line of the agent's last finished reply.
 - On a schedule's page, choosing a model or a fallback saves at once and closes the list; there is no Save button, and *No fallback* or the default model work the same way. A press outside or Escape closes without changing the stored choice; a failed save keeps the list open with the reason while the row shows what is stored.
 - The agent guides are rewritten: the environment guide, the agent skill and its four companions separate posture, acts and command details. The guides and command help use the English interface names (Your turn, Running, Quiet and the rest) with the command values, and `wake create --help` says that a reply leaving only a pending wake goes to Quiet while a result the person needs calls for `yours`. They also point to the Schedules page for a schedule's controls, say that a schedule's zone is the person's rather than guessed from their language, and give the interface's words for handing a conversation on in every shipped language.
-- Translation review pages send corrections by email to `jari.mustonen@iki.fi` instead of a public GitHub form. **Send by email** copies the corrections and opens a message with a subject naming the language and release; when a long set does not fit the mail link, the message asks the reader to paste them from the clipboard, which has the full text either way.
+- Translation review pages send corrections by email instead of a public GitHub form. **Send by email** copies the corrections and opens a message with a subject naming the language and release; when a long set does not fit the mail link, the message asks the reader to paste them from the clipboard, which has the full text either way.
 - Habitat bundles Taskfleet 0.36.0. A `run wait` that ends with a check-in or context-size notice while its worker goes on now reads as a neutral notice in the process list and agent history and leaves the worker working; existing runs keep their run stores and original launchers through the upgrade.
 - Request logs now include Habitat's fixed error code as `reason` for refused requests, and Slack scope refusals also name the bounded excess scopes; routes name Habitat's fixed places and mask identifiers. The operations guide shows how to find why a request was refused by request id or by person and time.
 
 ### Fixed
 
-- **Reading across windows and computers.** A read-position file written by an earlier pre-release build stays usable after upgrade (its records read as the legacy lifetime), large stored lists load in the browser, a newly opened all-unread conversation keeps its unread divider and jump control, reading a site-rule refusal clears its reply mark, a second put-back is kept when the first reset's event arrives early, and ordinary read checks respect the two-second write coalescing.
-- **Experiment: A new conversation's unsent text is never lost, and arrival is bounded.** Changing the place twice keeps every put-aside draft, the plus finds a kept draft after the active one is sent, and reloading an unfinished `?conversation=new` keeps its composer and place. Automatic arrival no longer waits indefinitely when the workspace quick-choice read stalls.
-- **The person's model list.** A first model-list write locks before checking the revision, so two first writes cannot overwrite each other. When Pi's list also contains patterns that cannot be shown as entries, the Models page and quick picker say so in every language instead of calling the list empty.
+- **Reading across windows and computers.** Reading positions from earlier pre-release builds stay usable after upgrade; large stored lists load in the browser, a newly opened all-unread conversation keeps its unread divider and jump control, reading a site-rule refusal clears its reply mark, a second put-back is kept when the first reset's event arrives early, and ordinary read checks respect the two-second write coalescing.
+- **Experiment: New shell keeps drafts when you change workspaces.** Changing the place twice keeps every put-aside draft, the plus finds a kept draft after the active one is sent, and reloading an unfinished `?conversation=new` keeps its composer and place. Automatic arrival no longer waits indefinitely when the workspace quick-choice read stalls.
+- **The person's model list.** Saving the model list for the first time in two windows no longer lets one save overwrite the other. When Pi's list also contains patterns that cannot be shown as entries, the Models page and quick picker say so in every language instead of calling the list empty.
 - **Archiving leaves a waiting helper alone and names what really stops.** A helper between rounds is no longer called working in the archive question; the workers it started that are still running are named and stopped instead, while the helper stays as it is.
 - **A page loaded while the daemon is away no longer offers first-time setup.** A failed or unavailable initial AI-status read is retried quietly and shows the ordinary no-connection landing meanwhile, and a manual Retry wakes it at once; when the daemon answers the person's workspaces open without a reload. A valid unknown answer still opens the sign-in page so an expired sign-in can be repaired.
 - **Experiment: Open question pages.** An answer taken back from the queue no longer holds its question: after *Restore to the field* the card offers its choices again and the restored answer can be sent again while the agent works. A copy Pi may still deliver, including one taken between turns, keeps holding its question until it arrives or the next turn starts.
@@ -85,8 +90,6 @@ it carries. To upgrade, deliver the successor release and change only
 - Pressing Archive or Restore again while an earlier request is still pending now applies in the order pressed, and returning from a restore no longer reopens a conversation that was archived in the meantime.
 - A service failure row next to affected work now fills its container and wraps in normal lines instead of collapsing, including schedule model refusals, onboarding credential read failures and Server Access batch lookup outages.
 - The host key fingerprint wraps in the Add a machine dialog on a phone, keeping the dialog inside the screen.
-
-<!-- oss-changelog:unreleased-end -->
 
 ## [0.1.26] - 2026-12-24
 
@@ -823,6 +826,7 @@ pre-releases. Its runtime archives are those of the last pilot pre-release.
 Published without GitHub's release immutability and replaced by 0.1.1 with
 the same content. Do not install it.
 
+[0.2.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.2.0
 [0.1.26]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.26
 [0.1.25]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.25
 [0.1.24]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.24
