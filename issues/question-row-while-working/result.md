@@ -46,6 +46,8 @@ The new browser sends `X-Open-Habitat-Wire-Additions: 1` on its snapshot, histor
 - Browser specs were not run for this follow-up (no browser spec was touched); the phone list, sound and snapshot/status projections are covered through the shared rail projection and unit tests.
 - The legacy projection preserves the old schemas' accepted values, not every old presentation detail: a handed-over worker reads as waiting/done to an old tab, and a `question_moved` close record loses its `entry_type` label. A reload gets the full current shape.
 
+**Points a reviewer should look at first:** the gateway's forwarding conditions and `Vary` headers for the three snapshot headers and the wire-additions opt-in; the legacy projection's key list and handed-over enum mappings in `internal/daemon/wire_additions_linux.go`; that `EventSource` uses the one optional `additions=1` query and old stream URLs stay accepted; and that every current browser fetch that reads history, events, guest state, rest, spinoffs or schedules now sends the matching opt-in.
+
 ## Decisions for later review
 
 - **Per-question `before_turn` fact instead of an agent-level turn start timestamp.** Alternative: expose `turn_started_at` and compare in the browser. Why: matches `waiting_on[].before_turn`, keeps the "whose turn" branch-scan judgment in the daemon and survives a snapshot read without browser clock parsing; it is absent when the turn is not the person's or no longer running.
