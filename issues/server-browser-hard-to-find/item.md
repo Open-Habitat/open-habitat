@@ -3,7 +3,7 @@ created: 2026-12-25
 updated: 2026-12-26
 type: bug
 reporter: jari
-status: in-progress
+status: open
 priority: normal
 related: ['@first-conversation-hard-to-find']
 lane: unlaned
@@ -20,7 +20,7 @@ Earlier work moved it and gave it its own icon (`rail-icons-tuotokset-oma-selain
 
 ## Next action
 
-Round 6 of the page of workspaces: *Odottavat* from round 5 with little interaction of its own, and one archive shared by all workspaces (decision of 26.12.2026 below). The maintainer then chooses from it.
+The maintainer chooses from round 6 of the page of workspaces, which shows three ways for one shared archive to live on it and round 5's page as the fourth. The questions are in `result.md`.
 
 ## Acceptance Criteria
 
