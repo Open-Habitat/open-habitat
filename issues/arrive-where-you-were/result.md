@@ -192,3 +192,28 @@ between the remembered-conversation branch and the quick-choice wait.
 Finding 5 of the independent review found that the no-workspace first message never persisted its creation record, lost the message when the tab closed during conversation creation, and on a failed send opened the empty conversation with the text stranded under the placeholder draft.
 
 Now the starter records the attempt with its command ID, model choice and `creation_key` before creating, binds the real workspace once it exists, adopts the held message into the conversation before navigating, and lets the ordinary conversation path send it. Later edits made while creation is pending are kept as the conversation's draft, and without a proven conversation the words return to the workspace's new-conversation draft (or `/workspaces/first` when no workspace exists) with nothing sent. Pre-upgrade markers are handled the same safe way. See `issues/trial-0127-second-small-findings/result.md` for the full proof and decisions; the new `web/tests/first-message-close.spec.ts` no-workspace case passed, `arrive-where-you-were.spec.ts` passed all 9 cases, and the four new starter tests failed before the fix.
+
+## Second review fix (finding 3)
+
+- **A stalled quick-choice read no longer blocks arrival (finding 3).**
+  Confirmed in `useWorkspaceQuickChoices.ts` and `App.tsx`: `loaded` became
+  true only on resolution or rejection, and the hook's controller only
+  aborted on effect cleanup, so a hanging request or reply body left `/`
+  waiting indefinitely. `loadWorkspaceQuickChoices` now has a 5-second
+  deadline covering both the fetch and its reply body; on timeout it rejects,
+  so the hook takes its existing failure path and automatic arrival opens a
+  new conversation with the fallback workspace. Unit cases in
+  `workspaceQuickChoices.test.ts` (hanging request and hanging reply body)
+  failed before the fix (test timeout) and pass after it; browser case
+  `@arrival-default arrival opens a new conversation when quick choices never
+  answer` passes after the fix.
+
+Decision for later review: the deadline is 5 seconds and the failure is
+treated as an ordinary read failure rather than retrying; a remembered
+conversation still opens without waiting for quick choices. Limits: the
+stalled request may remain open on its abort controller in the browser until
+cleanup; its result is ignored.
+
+Review this first: `web/src/app/workspaceQuickChoices.ts`
+`loadWorkspaceQuickChoices`'s timer/abort race and the unit and browser cases
+above.

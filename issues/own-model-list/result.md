@@ -253,3 +253,42 @@ Browser spec `lab-quick-model-choice.spec.ts` passed 7 tests (1 worker) with the
 - Kept old version not offered on another device: done, proved.
 - Schedule keeps its own level over default change: done, proved.
 - Independent review: left for the conductor's review tonight.
+
+## Second review fixes (findings 2 and 5)
+
+- **The first settings write locks before checking the revision (finding 2).**
+  Confirmed against pinned Pi 1.11.0 `FileSettingsStorage.withLock`: when
+  `settings.json` is absent it runs the callback before acquiring the lock,
+  so two first writes could both pass the empty revision check and the second
+  would write its whole settings over the first. The `model-list-update`
+  helper now takes Pi's own lock before rereading the absent file, and checks
+  the revision and writes under that lock; existing files keep Pi's
+  `withLock` path. The Node case `two first writes cannot both pass the empty
+  revision check` in `pi-device-test/model-list.test.mjs` failed before the
+  fix (both helpers exited 0 and one list replaced the other) and passes
+  after it (one succeeds, the other reports `model_list_stale`). All 5 Node
+  model-list cases pass.
+- **A pattern-only Pi list is not called empty (finding 5).**
+  Confirmed: `enabledModels:["openai-codex/*"]` gave `chosen:true,
+  entries:[]`, so the Models page said there were no models and the picker
+  showed nothing. The reply now carries required boolean
+  `has_unrepresented_patterns` (true whenever Pi's `enabledModels` holds
+  patterns that cannot be shown as entries), and the Models page and quick
+  picker say in every language that Pi's list also has patterns that are not
+  shown here instead of describing the list as empty. `TestPiModelListReportsUnrepresentedPatterns`
+  failed before the fix (field false/absent) and passes after; the component
+  case in `QuickModelPicker.test.tsx` failed before the fix (no line) and
+  passes after. Contracts focused run passed; generated files regenerated.
+
+Decisions for later review: the wire exposes a boolean rather than the raw
+pattern strings, so the display can state incompleteness without carrying
+arbitrary Pi glob text or sizing it in the contract; the existing preserved
+patterns still stay in Pi's file at their slots on write. The first-write
+path creates the agent directory before taking the lock because Pi's lock
+needs the parent; a refused stale first write can therefore leave an empty
+directory but never a settings file.
+
+Review these first: `pi_models_helper.mjs`'s first-write lock/reread branch,
+`pi_model_list_linux.go`'s `HasUnrepresentedPatterns` calculation and
+contract schema/example, and `QuickModelPicker.tsx`'s two
+`quick-unrepresented` lines and `quickModelChoice.ts` translations.

@@ -297,3 +297,44 @@ creation replacement condition, and the `passed` token dismissal in
 
 The acceptance criteria stay unticked for the human live trial and the
 independent review run by the conductor on the landed change.
+
+## Second review fixes (findings 1, 4 and 6)
+
+- **A second place collision keeps every put-aside draft (finding 1).**
+  Confirmed in `App.tsx`: the destination kept one sibling string, so a
+  second collision overwrote the earlier kept text. The kept slot now holds
+  every put-aside draft in order, and the restore control swaps the active
+  text with the next kept draft so repeated presses bring back every one.
+  The conductor's direction was kept: no move is refused and no text is
+  thrown away. Browser case `@shell-review a second collision keeps every
+  put-aside draft` failed before the fix (it saw `alpha, gamma, alpha`; beta
+  was gone) and passes after it.
+- **Reloading `?conversation=new` keeps the idle composer (finding 4).**
+  Confirmed: the new-shell redirect condition treated the route as an
+  old-shell creation attempt whenever `creationViews` was empty after reload.
+  Under the new shell, `?conversation=new` with no pending or uncertain
+  creation now reconstructs the idle deferred composer and place instead of
+  redirecting to the workspace page. Browser case `@shell-review reloading an
+  unfinished new conversation keeps its composer` failed before the fix (the
+  place was gone after redirect) and passes after it.
+- **Kept drafts return through the plus and are promoted when opened
+  (finding 6).** Confirmed: discovery looked only at the active draft key,
+  which creation adoption removes, and a workspace with no active draft did
+  not use its kept text. Unsent-draft discovery now counts kept drafts too,
+  and opening a workspace with no active draft promotes its first kept draft
+  into the active slot with the resume line. Browser case `@shell-review the
+  plus finds a kept draft after the active one was sent` failed before the
+  fix (it opened the default workspace instead of the kept draft's) and
+  passes after it.
+
+Decisions for later review: kept drafts are stored as an ordered JSON array
+in the existing sibling session-storage key (plain text from the earlier
+single-slot format is still read); the restore button cycles through them
+rather than showing a chooser or modal. Limits: the kept list lives in this
+tab's session storage like the active draft, and direct links to a workspace
+with only a kept draft show the existing restore line until the draft is
+restored or the plus opens it.
+
+Review these first: `App.tsx` `readKeptDrafts`/`writeKeptDrafts` and the
+collision, restore, discovery, promotion and reload-deferred paths, and the
+new `@shell-review` cases in `web/tests/new-conversation-plus.spec.ts`.

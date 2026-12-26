@@ -152,3 +152,22 @@ are under `~/.local/state/oh-conductor/shots/quick-model-choice/` as
 5. `test/browser-host/pi_model_list.go` — synthetic list/update/keep-old
    fixture and its settings persistence; and the new browser spec's route
    assumptions.
+
+## Second review fix (finding 5, browser half)
+
+- **A pattern-only Pi list says it has patterns not shown here (finding 5).**
+  The daemon now exposes `has_unrepresented_patterns` (see @own-model-list).
+  The Models page and the quick picker show one line from
+  `quickModelChoice.ts` in Finnish, English, Japanese, Simplified and
+  Traditional Chinese when it is true, and the Models page no longer says
+  there are no models on that list. Component case in
+  `QuickModelPicker.test.tsx` failed before the fix (no line) and passes
+  after it.
+
+Decision for later review: the line states only that Pi's list also has
+patterns not shown here; it does not list or edit the patterns, as the
+conductor's direction asked for one plain line.
+
+Review this first: the `quick-unrepresented` lines in
+`QuickModelPicker.tsx` and the five `quickModelChoice.ts` `unrepresented`
+messages.
