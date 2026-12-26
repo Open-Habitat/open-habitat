@@ -178,14 +178,19 @@ async function archiveOpenConversation(page: Page) {
     await prepareHeaderAction(page);
     const action = headerAction(page, "archive");
     await expect(action).toBeEnabled();
-    const reply = page.waitForResponse(
-      (r) =>
-        r.request().method() === "POST" &&
-        new URL(r.url()).pathname === "/api/v1/workspaces" &&
-        r.request().postDataJSON()?.action === "conversation_archive",
-    );
+    const archived = (r: import("@playwright/test").Request) =>
+      r.method() === "POST" &&
+      new URL(r.url()).pathname === "/api/v1/workspaces" &&
+      r.postDataJSON()?.action === "conversation_archive";
+    const reply = page.waitForResponse(archived);
     await action.click();
-    const response = await reply;
+    let response = await reply;
+    const confirm = page.getByTestId("archive-confirmation");
+    if (response.status() === 409 && (await confirm.isVisible())) {
+      const confirmed = page.waitForResponse(archived);
+      await confirm.getByTestId("archive-process-confirm").click();
+      response = await confirmed;
+    }
     if (response.status() === 200) return;
     if (attempt === 2)
       throw new Error(
@@ -230,7 +235,11 @@ for (const width of [1440, 390]) {
     await page.goto("/");
     await expect.poll(() => conversationId(page)).toBe(waitingB);
     await openedConversation(page);
-    await expect(page.getByTestId("open-questions-notice")).toBeVisible();
+    // Desktop names the open questions; a phone's single waiting row says
+    // that another conversation waits, since its rail is behind the menu.
+    if (width === 390)
+      await expect(page.getByTestId("phone-waiting")).toBeVisible();
+    else await expect(page.getByTestId("open-questions-notice")).toBeVisible();
 
     // Read what waits: the workspaces page lists both waiting rows.
     await page.goto("/workspaces");
@@ -344,7 +353,9 @@ for (const width of [1440, 390]) {
     expect(conversationId(page)).not.toBe(archivedId);
     expect(page.url()).not.toBe(beforeArchive);
     await openedConversation(page);
-    await expect(page.getByTestId("open-questions-notice")).toBeVisible();
+    if (width === 390)
+      await expect(page.getByTestId("phone-waiting")).toBeVisible();
+    else await expect(page.getByTestId("open-questions-notice")).toBeVisible();
 
     // Go to the page of workspaces and find the archived conversation.
     if (width === 390) await page.getByTestId("navigation-open").click();
