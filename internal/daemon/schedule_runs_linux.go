@@ -29,19 +29,21 @@ const (
 // scheduleInput is a create or an update from the agent; nil fields are
 // unchanged on update.
 type scheduleInput struct {
-	WorkspaceID    *string   `json:"workspace_id"`
-	Name           *string   `json:"name"`
-	Prompt         *string   `json:"prompt"`
-	Every          *string   `json:"every"`
-	On             *[]string `json:"on"`
-	Day            *int      `json:"day"`
-	Time           *string   `json:"time"`
-	Zone           *string   `json:"zone"`
-	Model          *string   `json:"model"`
-	FallbackModel  *string   `json:"fallback_model"`
-	Notify         *string   `json:"notify"`
-	State          *string   `json:"state"`
-	IdempotencyKey string    `json:"idempotency_key"`
+	WorkspaceID      *string   `json:"workspace_id"`
+	Name             *string   `json:"name"`
+	Prompt           *string   `json:"prompt"`
+	Every            *string   `json:"every"`
+	On               *[]string `json:"on"`
+	Day              *int      `json:"day"`
+	Time             *string   `json:"time"`
+	Zone             *string   `json:"zone"`
+	Model            *string   `json:"model"`
+	Thinking         *string   `json:"thinking"`
+	FallbackModel    *string   `json:"fallback_model"`
+	FallbackThinking *string   `json:"fallback_thinking"`
+	Notify           *string   `json:"notify"`
+	State            *string   `json:"state"`
+	IdempotencyKey   string    `json:"idempotency_key"`
 }
 
 func (c *ConversationController) scheduleChanged() {
@@ -90,8 +92,14 @@ func (c *ConversationController) createSchedule(ctx context.Context, q agentConv
 	if in.Model != nil {
 		s.Model = *in.Model
 	}
+	if in.Thinking != nil {
+		s.Thinking = *in.Thinking
+	}
 	if in.FallbackModel != nil {
 		s.FallbackModel = *in.FallbackModel
+	}
+	if in.FallbackThinking != nil {
+		s.FallbackThinking = *in.FallbackThinking
 	}
 	if in.Notify != nil {
 		s.Notify = *in.Notify
@@ -103,9 +111,9 @@ func (c *ConversationController) createSchedule(ctx context.Context, q agentConv
 	if !c.workspaceUsable(s.WorkspaceID) {
 		return nil, 404, "workspace_not_found"
 	}
-	primary, modelCode, refusal := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model)
+	primary, modelCode, refusal := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model, s.Thinking)
 	if modelCode == "" && s.FallbackModel != "" {
-		if _, fallbackCode, fallbackRefusal := c.checkScheduleFallback(ctx, s.WorkspaceID, primary.pair(), s.FallbackModel); fallbackCode != "" {
+		if _, fallbackCode, fallbackRefusal := c.checkScheduleFallback(ctx, s.WorkspaceID, primary.pair(), s.FallbackModel, s.FallbackThinking); fallbackCode != "" {
 			modelCode, refusal = fallbackCode, fallbackRefusal
 		}
 	}
@@ -117,7 +125,7 @@ func (c *ConversationController) createSchedule(ctx context.Context, q agentConv
 		if s.IdempotencyKey != "" {
 			for _, old := range value.Schedules {
 				if old.IdempotencyKey == s.IdempotencyKey {
-					if old.Name != s.Name || old.Prompt != s.Prompt || old.WorkspaceID != s.WorkspaceID || old.Every != s.Every || old.Time != s.Time || old.Zone != s.Zone || old.Day != s.Day || strings.Join(old.On, ",") != strings.Join(s.On, ",") || old.Model != s.Model || old.FallbackModel != s.FallbackModel || old.Notify != s.Notify {
+					if old.Name != s.Name || old.Prompt != s.Prompt || old.WorkspaceID != s.WorkspaceID || old.Every != s.Every || old.Time != s.Time || old.Zone != s.Zone || old.Day != s.Day || strings.Join(old.On, ",") != strings.Join(s.On, ",") || old.Model != s.Model || old.Thinking != s.Thinking || old.FallbackModel != s.FallbackModel || old.FallbackThinking != s.FallbackThinking || old.Notify != s.Notify {
 						status, code = 409, "idempotency_conflict"
 						return false, nil
 					}
@@ -166,7 +174,7 @@ func (c *ConversationController) createSchedule(ctx context.Context, q agentConv
 // updateSchedule changes a schedule for an agent: any of the person's
 // agents may change any of the person's schedules, and the change records
 // which conversation made it (agentID, empty outside a conversation).
-func (c *ConversationController) updateSchedule(ctx context.Context, agentID, id string, in scheduleInput) (map[string]any, int, string) {
+func (c *ConversationController) updateSchedule(ctx context.Context, agentID, id string, in scheduleInput, includeThinking ...bool) (map[string]any, int, string) {
 	if in.IdempotencyKey != "" {
 		return nil, 400, "invalid_arguments"
 	}
@@ -176,16 +184,30 @@ func (c *ConversationController) updateSchedule(ctx context.Context, agentID, id
 	}
 	c.scheduleEdit.Lock()
 	defer c.scheduleEdit.Unlock()
-	if in.Model != nil || in.FallbackModel != nil || in.WorkspaceID != nil || in.State != nil && *in.State == "active" {
+	if in.Model != nil || in.Thinking != nil || in.FallbackModel != nil || in.FallbackThinking != nil || in.WorkspaceID != nil || in.State != nil && *in.State == "active" {
 		old, code := c.scheduleForSelection(id)
 		if code != "" {
 			return nil, scheduleModelStatus(code), code
 		}
 		if in.Model != nil {
 			old.Model = *in.Model
+			if in.Thinking != nil {
+				old.Thinking = *in.Thinking
+			} else {
+				old.Thinking = ""
+			}
+		} else if in.Thinking != nil {
+			old.Thinking = *in.Thinking
 		}
 		if in.FallbackModel != nil {
 			old.FallbackModel = *in.FallbackModel
+			if in.FallbackThinking != nil {
+				old.FallbackThinking = *in.FallbackThinking
+			} else {
+				old.FallbackThinking = ""
+			}
+		} else if in.FallbackThinking != nil {
+			old.FallbackThinking = *in.FallbackThinking
 		}
 		if in.WorkspaceID != nil {
 			old.WorkspaceID = *in.WorkspaceID
@@ -238,9 +260,23 @@ func (c *ConversationController) updateSchedule(ctx context.Context, agentID, id
 			}
 			if in.Model != nil {
 				next.Model = *in.Model
+				if in.Thinking != nil {
+					next.Thinking = *in.Thinking
+				} else {
+					next.Thinking = ""
+				}
+			} else if in.Thinking != nil {
+				next.Thinking = *in.Thinking
 			}
 			if in.FallbackModel != nil {
 				next.FallbackModel = *in.FallbackModel
+				if in.FallbackThinking != nil {
+					next.FallbackThinking = *in.FallbackThinking
+				} else {
+					next.FallbackThinking = ""
+				}
+			} else if in.FallbackThinking != nil {
+				next.FallbackThinking = *in.FallbackThinking
 			}
 			if in.Notify != nil {
 				next.Notify = *in.Notify
@@ -296,7 +332,7 @@ func (c *ConversationController) updateSchedule(ctx context.Context, agentID, id
 	}
 	diagnostic.New(os.Stderr, "daemon").Info("schedule", "outcome", action, "agent_id", agentID, "schedule_id", id)
 	c.scheduleChanged()
-	return map[string]any{"schema_version": 1, "kind": "schedule_changed", "action": action, "schedule": scheduleView(out)}, 0, ""
+	return map[string]any{"schema_version": 1, "kind": "schedule_changed", "action": action, "schedule": scheduleView(out, includeThinking...)}, 0, ""
 }
 
 func (c *ConversationController) scheduleForSelection(id string) (schedule, string) {
@@ -318,7 +354,7 @@ func (c *ConversationController) validateScheduleSelection(ctx context.Context, 
 	if !c.workspaceUsable(s.WorkspaceID) {
 		return nil, 404, "workspace_not_found"
 	}
-	_, code, refusal := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model)
+	_, code, refusal := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model, s.Thinking)
 	return map[string]any{"refusal": refusal}, scheduleModelStatus(code), code
 }
 
@@ -330,17 +366,17 @@ func (c *ConversationController) validateScheduleUpdate(ctx context.Context, s s
 	if !c.workspaceUsable(s.WorkspaceID) {
 		return nil, 404, "workspace_not_found"
 	}
-	needsOwn := in.Model != nil || in.WorkspaceID != nil || in.State != nil && *in.State == "active"
-	needsFallback := in.FallbackModel != nil && *in.FallbackModel != ""
+	needsOwn := in.Model != nil || in.Thinking != nil || in.WorkspaceID != nil || in.State != nil && *in.State == "active"
+	needsFallback := (in.FallbackModel != nil && *in.FallbackModel != "") || in.FallbackThinking != nil && s.FallbackModel != ""
 	var primary scheduleModelChoice
 	if needsOwn {
 		var code string
 		var refusal *scheduleModelRefusal
-		primary, code, refusal = c.checkScheduleModel(ctx, s.WorkspaceID, s.Model)
+		primary, code, refusal = c.checkScheduleModel(ctx, s.WorkspaceID, s.Model, s.Thinking)
 		if code != "" {
 			return map[string]any{"refusal": refusal}, scheduleModelStatus(code), code
 		}
-		changedSelection := in.Model != nil || in.FallbackModel != nil || in.WorkspaceID != nil
+		changedSelection := in.Model != nil || in.Thinking != nil || in.FallbackModel != nil || in.FallbackThinking != nil || in.WorkspaceID != nil
 		if changedSelection && s.FallbackModel != "" && primary.Provider != "" && s.FallbackModel == primary.pair() {
 			return nil, 400, "fallback_model_conflict"
 		}
@@ -352,10 +388,10 @@ func (c *ConversationController) validateScheduleUpdate(ctx context.Context, s s
 		} else {
 			// Resolve the own pair for the distinctness check even when its
 			// model or credential is currently unavailable.
-			own, _, _ := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model)
+			own, _, _ := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model, s.Thinking)
 			primaryPair = own.pair()
 		}
-		if _, fallbackCode, fallbackRefusal := c.checkScheduleFallback(ctx, s.WorkspaceID, primaryPair, s.FallbackModel); fallbackCode != "" {
+		if _, fallbackCode, fallbackRefusal := c.checkScheduleFallback(ctx, s.WorkspaceID, primaryPair, s.FallbackModel, s.FallbackThinking); fallbackCode != "" {
 			return map[string]any{"refusal": fallbackRefusal}, scheduleModelStatus(fallbackCode), fallbackCode
 		}
 	}
@@ -364,7 +400,7 @@ func (c *ConversationController) validateScheduleUpdate(ctx context.Context, s s
 
 // deleteSchedule removes a schedule; its runs stay as ordinary
 // conversations.
-func (c *ConversationController) deleteSchedule(id, by string) (map[string]any, int, string) {
+func (c *ConversationController) deleteSchedule(id, by string, includeThinking ...bool) (map[string]any, int, string) {
 	var gone schedule
 	found := false
 	err := changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
@@ -385,11 +421,11 @@ func (c *ConversationController) deleteSchedule(id, by string) (map[string]any, 
 	}
 	diagnostic.New(os.Stderr, "daemon").Info("schedule", "outcome", "deleted", "by", by, "schedule_id", id)
 	c.scheduleChanged()
-	return map[string]any{"schema_version": 1, "kind": "schedule_changed", "action": "deleted", "schedule": scheduleView(gone)}, 0, ""
+	return map[string]any{"schema_version": 1, "kind": "schedule_changed", "action": "deleted", "schedule": scheduleView(gone, includeThinking...)}, 0, ""
 }
 
 // personSchedule is the person's own pause, resume or seen from the browser.
-func (c *ConversationController) personSchedule(ctx context.Context, id, action string) (map[string]any, int, string) {
+func (c *ConversationController) personSchedule(ctx context.Context, id, action string, includeThinking ...bool) (map[string]any, int, string) {
 	if action == "resume" {
 		c.scheduleEdit.Lock()
 		defer c.scheduleEdit.Unlock()
@@ -456,12 +492,12 @@ func (c *ConversationController) personSchedule(ctx context.Context, id, action 
 		return nil, status, code
 	}
 	c.scheduleChanged()
-	return map[string]any{"schema_version": 1, "schedule": scheduleView(out)}, 0, ""
+	return map[string]any{"schema_version": 1, "schedule": scheduleView(out, includeThinking...)}, 0, ""
 }
 
 // listSchedules is what both the agent's `schedule list` and the browser's
 // Ajastukset read: every schedule, outcomes brought up to date first.
-func (c *ConversationController) listSchedules(workspace string, runs int, attention bool) (map[string]any, int, string) {
+func (c *ConversationController) listSchedules(workspace string, runs int, attention bool, includeThinking ...bool) (map[string]any, int, string) {
 	c.settleRuns()
 	value, err := readSchedules(c.home)
 	if err != nil {
@@ -473,7 +509,7 @@ func (c *ConversationController) listSchedules(workspace string, runs int, atten
 		if workspace != "" && s.WorkspaceID != workspace {
 			continue
 		}
-		v := scheduleView(s)
+		v := scheduleView(s, includeThinking...)
 		if runs > 0 {
 			v["runs"] = runsView(s, runs, attention)
 		}
@@ -828,7 +864,7 @@ func (c *ConversationController) startRun(ctx context.Context, s schedule, run *
 	if !c.workspaceUsable(s.WorkspaceID) {
 		return "", "workspace_missing"
 	}
-	choice, problem, refusal := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model)
+	choice, problem, refusal := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model, s.Thinking)
 	if choice.Provider != "" {
 		run.Model = new(choice.pair())
 	}
@@ -844,7 +880,7 @@ func (c *ConversationController) startRun(ctx context.Context, s schedule, run *
 			primaryPair = *run.Model
 		}
 		if s.FallbackModel != "" {
-			fallback, fallbackProblem, _ := c.checkScheduleFallback(ctx, s.WorkspaceID, primaryPair, s.FallbackModel)
+			fallback, fallbackProblem, _ := c.checkScheduleFallback(ctx, s.WorkspaceID, primaryPair, s.FallbackModel, s.FallbackThinking)
 			if fallbackProblem != "fallback_model_conflict" {
 				run.FallbackModel = new(s.FallbackModel)
 				run.FallbackReason = problem
@@ -1241,7 +1277,7 @@ func (c *ConversationController) agentSchedules(w http.ResponseWriter, r *http.R
 	historyJSON(w, reply)
 }
 
-func (c *ConversationController) showSchedule(id string) (map[string]any, int, string) {
+func (c *ConversationController) showSchedule(id string, includeThinking ...bool) (map[string]any, int, string) {
 	c.settleRuns()
 	value, err := readSchedules(c.home)
 	if err != nil {
@@ -1249,7 +1285,7 @@ func (c *ConversationController) showSchedule(id string) (map[string]any, int, s
 	}
 	for _, s := range value.Schedules {
 		if s.ID == id {
-			return map[string]any{"schema_version": 1, "schedule": scheduleView(s), "runs": runsView(s, maxScheduleRuns, false)}, 0, ""
+			return map[string]any{"schema_version": 1, "schedule": scheduleView(s, includeThinking...), "runs": runsView(s, maxScheduleRuns, false)}, 0, ""
 		}
 	}
 	return nil, 404, "schedule_not_found"
@@ -1392,6 +1428,7 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
+		includeThinking := r.Header.Get(scheduleThinkingHeader) == "1"
 		if r.URL.Path == SchedulesPath {
 			if r.Method != http.MethodGet || r.ContentLength > 0 {
 				snapshotError(w, 400, "invalid_request")
@@ -1399,7 +1436,8 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 			}
 			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(45 * time.Second))
 			w.Header().Add("Vary", scheduleAttentionHeader)
-			reply, status, code := c.listSchedules("", maxScheduleRuns, r.Header.Get(scheduleAttentionHeader) == "1")
+			w.Header().Add("Vary", scheduleThinkingHeader)
+			reply, status, code := c.listSchedules("", maxScheduleRuns, r.Header.Get(scheduleAttentionHeader) == "1", includeThinking)
 			if status != 0 {
 				snapshotError(w, status, code)
 				return
@@ -1424,7 +1462,11 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 				snapshotError(w, scheduleModelStatus(code), code)
 				return
 			}
-			historyJSON(w, map[string]any{"schema_version": 1, "default_selection": choice})
+			selection := map[string]any{"provider": choice.Provider, "model": choice.Model, "source": choice.Source}
+			if includeThinking && choice.thinking != "" {
+				selection["thinking"] = choice.thinking
+			}
+			historyJSON(w, map[string]any{"schema_version": 1, "default_selection": selection})
 			return
 		}
 		if r.Method != http.MethodPost {
@@ -1432,12 +1474,14 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 			return
 		}
 		var body struct {
-			Action        string          `json:"action"`
-			Model         json.RawMessage `json:"model"`
-			FallbackModel json.RawMessage `json:"fallback_model"`
-			Run           json.RawMessage `json:"run"`
+			Action           string          `json:"action"`
+			Model            json.RawMessage `json:"model"`
+			Thinking         json.RawMessage `json:"thinking"`
+			FallbackModel    json.RawMessage `json:"fallback_model"`
+			FallbackThinking json.RawMessage `json:"fallback_thinking"`
+			Run              json.RawMessage `json:"run"`
 		}
-		if decodeControl(r, &body, 512) != nil || body.Action != "set_model" && body.Model != nil || body.Action != "set_fallback_model" && body.FallbackModel != nil || body.Action != "acknowledge_run" && body.Run != nil {
+		if decodeControl(r, &body, 512) != nil || body.Action != "set_model" && (body.Model != nil || body.Thinking != nil) || body.Action != "set_fallback_model" && (body.FallbackModel != nil || body.FallbackThinking != nil) || body.Action != "acknowledge_run" && body.Run != nil {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
@@ -1453,7 +1497,7 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 			if body.Action == "resume" {
 				_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30 * time.Second))
 			}
-			reply, status, code = c.personSchedule(r.Context(), id, body.Action)
+			reply, status, code = c.personSchedule(r.Context(), id, body.Action, includeThinking)
 		case "acknowledge_run":
 			var n int
 			if json.Unmarshal(body.Run, &n) != nil || n <= 0 || int64(n) > 1<<53-1 {
@@ -1467,18 +1511,32 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 				snapshotError(w, 400, "invalid_request")
 				return
 			}
+			level := ""
+			if body.Thinking != nil {
+				if !includeThinking || json.Unmarshal(body.Thinking, &level) != nil || !validThinking(level) || *model == "" {
+					snapshotError(w, 400, "invalid_request")
+					return
+				}
+			}
 			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30 * time.Second))
-			reply, status, code = c.updateSchedule(r.Context(), "", id, scheduleInput{Model: model})
+			reply, status, code = c.updateSchedule(r.Context(), "", id, scheduleInput{Model: model, Thinking: &level}, includeThinking)
 		case "set_fallback_model":
 			var fallback *string
 			if json.Unmarshal(body.FallbackModel, &fallback) != nil || fallback == nil || *fallback != "" && !scheduleModel.MatchString(*fallback) {
 				snapshotError(w, 400, "invalid_request")
 				return
 			}
+			level := ""
+			if body.FallbackThinking != nil {
+				if !includeThinking || json.Unmarshal(body.FallbackThinking, &level) != nil || !validThinking(level) || *fallback == "" {
+					snapshotError(w, 400, "invalid_request")
+					return
+				}
+			}
 			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30 * time.Second))
-			reply, status, code = c.updateSchedule(r.Context(), "", id, scheduleInput{FallbackModel: fallback})
+			reply, status, code = c.updateSchedule(r.Context(), "", id, scheduleInput{FallbackModel: fallback, FallbackThinking: &level}, includeThinking)
 		case "delete":
-			reply, status, code = c.deleteSchedule(id, "person")
+			reply, status, code = c.deleteSchedule(id, "person", includeThinking)
 		default:
 			snapshotError(w, 400, "invalid_request")
 			return

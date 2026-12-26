@@ -59,10 +59,17 @@ func interactiveOnlySentence(pair, nextEN, nextFI string, finnish bool) string {
 
 // resolveScheduleModel identifies intent before doing any credential work. It
 // never substitutes another account for a missing or ambiguous native choice.
-func (c *ConversationController) resolveScheduleModel(ctx context.Context, workspace, model string) (scheduleModelChoice, string) {
+func (c *ConversationController) resolveScheduleModel(ctx context.Context, workspace, model string, thinking ...string) (scheduleModelChoice, string) {
 	if model != "" {
 		provider, id, _ := strings.Cut(model, "/")
-		return scheduleModelChoice{Provider: provider, Model: id, Source: "explicit"}, ""
+		level := ""
+		if len(thinking) > 0 {
+			level = thinking[0]
+		}
+		if level != "" && !validThinking(level) {
+			return scheduleModelChoice{}, "invalid_arguments"
+		}
+		return scheduleModelChoice{Provider: provider, Model: id, Source: "explicit", thinking: level}, ""
 	}
 	choice, err := c.workspaceModel(workspace)
 	if err != nil {
@@ -106,11 +113,11 @@ func nativeBackgroundModel(ctx context.Context, home string, runtime *core.PiRun
 	if native.DefaultProvider == nil || native.DefaultModel == nil || !scheduleModel.MatchString(*native.DefaultProvider+"/"+*native.DefaultModel) || !piConversationProvider(*native.DefaultProvider) {
 		return scheduleModelChoice{}, "schedule_model_required"
 	}
-	return scheduleModelChoice{Provider: *native.DefaultProvider, Model: *native.DefaultModel, Source: native.DefaultSource}, ""
+	return scheduleModelChoice{Provider: *native.DefaultProvider, Model: *native.DefaultModel, Source: native.DefaultSource, thinking: native.DefaultThinking}, ""
 }
 
-func (c *ConversationController) checkScheduleModel(ctx context.Context, workspace, model string) (scheduleModelChoice, string, *scheduleModelRefusal) {
-	choice, code := c.resolveScheduleModel(ctx, workspace, model)
+func (c *ConversationController) checkScheduleModel(ctx context.Context, workspace, model string, thinking ...string) (scheduleModelChoice, string, *scheduleModelRefusal) {
+	choice, code := c.resolveScheduleModel(ctx, workspace, model, thinking...)
 	if code != "" {
 		return choice, code, nil
 	}
@@ -135,11 +142,11 @@ func (c *ConversationController) checkScheduleModel(ctx context.Context, workspa
 
 // checkScheduleFallback validates the schedule's optional fallback the same
 // way as its own model, and refuses it when it is the same pair.
-func (c *ConversationController) checkScheduleFallback(ctx context.Context, workspace, primaryPair, fallback string) (scheduleModelChoice, string, *scheduleModelRefusal) {
+func (c *ConversationController) checkScheduleFallback(ctx context.Context, workspace, primaryPair, fallback string, thinking ...string) (scheduleModelChoice, string, *scheduleModelRefusal) {
 	if fallback == "" || !scheduleModel.MatchString(fallback) {
 		return scheduleModelChoice{}, "model_unavailable", nil
 	}
-	choice, code, refusal := c.checkScheduleModel(ctx, workspace, fallback)
+	choice, code, refusal := c.checkScheduleModel(ctx, workspace, fallback, thinking...)
 	if code != "" {
 		return choice, code, refusal
 	}

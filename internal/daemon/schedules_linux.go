@@ -59,6 +59,10 @@ const (
 	// older Habitat does not read, so it keeps loading a newer schedules.json.
 	scheduleFallbacksFileName = "schedule-fallbacks.json"
 	maxScheduleFallbacksFile  = 1 << 20
+	// The optional own thinking levels live in their own sidecar too, so an
+	// older Habitat still loads the schedules themselves.
+	scheduleThinkingFileName = "schedule-thinking.json"
+	maxScheduleThinkingFile  = 256 << 10
 	// A run that falls while Habitat could not start it is made up for once,
 	// late, when that is within this window; older misses are only recorded.
 	scheduleCatchUp = 24 * time.Hour
@@ -116,18 +120,20 @@ type scheduleRun struct {
 }
 
 type schedule struct {
-	ID            string   `json:"id"`
-	Name          string   `json:"name"`
-	WorkspaceID   string   `json:"workspace_id"`
-	Prompt        string   `json:"prompt"`
-	Every         string   `json:"every"`
-	On            []string `json:"on,omitempty"`
-	Day           int      `json:"day,omitempty"`
-	Time          string   `json:"time"`
-	Zone          string   `json:"zone"`
-	Model         string   `json:"model,omitempty"`
-	FallbackModel string   `json:"-"`
-	Notify        string   `json:"notify"`
+	ID               string   `json:"id"`
+	Name             string   `json:"name"`
+	WorkspaceID      string   `json:"workspace_id"`
+	Prompt           string   `json:"prompt"`
+	Every            string   `json:"every"`
+	On               []string `json:"on,omitempty"`
+	Day              int      `json:"day,omitempty"`
+	Time             string   `json:"time"`
+	Zone             string   `json:"zone"`
+	Model            string   `json:"model,omitempty"`
+	Thinking         string   `json:"-"`
+	FallbackModel    string   `json:"-"`
+	FallbackThinking string   `json:"-"`
+	Notify           string   `json:"notify"`
 	// active, paused or paused_after_failures.
 	State string `json:"state"`
 	// PausedBy: person, agent, failures, workspace or model.
@@ -168,6 +174,17 @@ type scheduleRunFallback struct {
 	N      int    `json:"n"`
 	Model  string `json:"fallback_model"`
 	Reason string `json:"fallback_reason"`
+}
+
+type scheduleThinkingFile struct {
+	SchemaVersion int                      `json:"schema_version"`
+	Schedules     []scheduleThinkingRecord `json:"schedules"`
+}
+
+type scheduleThinkingRecord struct {
+	ScheduleID       string `json:"schedule_id"`
+	Thinking         string `json:"thinking,omitempty"`
+	FallbackThinking string `json:"fallback_thinking,omitempty"`
 }
 
 func validFallbackReason(reason string) bool {
@@ -371,7 +388,7 @@ func (c scheduleChange) valid() bool {
 }
 
 func (s schedule) valid() bool {
-	if !scheduleIDPattern.MatchString(s.ID) || !validScheduleName(s.Name) || !idPattern.MatchString(s.WorkspaceID) || !validSchedulePrompt(s.Prompt) || !s.cadence().valid() || s.Model != "" && !scheduleModel.MatchString(s.Model) || s.FallbackModel != "" && !scheduleModel.MatchString(s.FallbackModel) || s.RunCount < 0 || len(s.Runs) > maxScheduleRuns+maxSkippedRecords+1 {
+	if !scheduleIDPattern.MatchString(s.ID) || !validScheduleName(s.Name) || !idPattern.MatchString(s.WorkspaceID) || !validSchedulePrompt(s.Prompt) || !s.cadence().valid() || s.Model != "" && !scheduleModel.MatchString(s.Model) || s.Thinking != "" && (s.Model == "" || !validThinking(s.Thinking)) || s.FallbackModel != "" && !scheduleModel.MatchString(s.FallbackModel) || s.FallbackThinking != "" && (s.FallbackModel == "" || !validThinking(s.FallbackThinking)) || s.RunCount < 0 || len(s.Runs) > maxScheduleRuns+maxSkippedRecords+1 {
 		return false
 	}
 	if s.Notify != "always" && s.Notify != "attention" {
@@ -440,6 +457,10 @@ func readSchedules(home string) (schedulesFile, error) {
 	if err != nil {
 		return result, err
 	}
+	thinking, err := readScheduleThinking(dir)
+	if err != nil {
+		return result, err
+	}
 	for i := range value.Schedules {
 		s := &value.Schedules[i]
 		if rec, ok := fallbacks[s.ID]; ok {
@@ -453,6 +474,10 @@ func readSchedules(home string) (schedulesFile, error) {
 					}
 				}
 			}
+		}
+		if rec, ok := thinking[s.ID]; ok {
+			s.Thinking = rec.Thinking
+			s.FallbackThinking = rec.FallbackThinking
 		}
 	}
 	seen := map[string]bool{}
@@ -504,6 +529,35 @@ func readScheduleFallbacks(dir *os.File) (map[string]scheduleFallbackRecord, err
 	return out, nil
 }
 
+// readScheduleThinking reads the own thinking levels kept outside
+// schedules.json so an older Habitat still loads the schedules themselves.
+func readScheduleThinking(dir *os.File) (map[string]scheduleThinkingRecord, error) {
+	out := map[string]scheduleThinkingRecord{}
+	b, err := readOwnedFile(dir, scheduleThinkingFileName, maxScheduleThinkingFile)
+	if errors.Is(err, os.ErrNotExist) {
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var value scheduleThinkingFile
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&value) != nil || dec.Decode(new(any)) != io.EOF || value.SchemaVersion != 1 || len(value.Schedules) > maxStoredSchedules {
+		return nil, errors.New("invalid schedule thinking file")
+	}
+	for _, rec := range value.Schedules {
+		if !scheduleIDPattern.MatchString(rec.ScheduleID) || rec.Thinking != "" && !validThinking(rec.Thinking) || rec.FallbackThinking != "" && !validThinking(rec.FallbackThinking) {
+			return nil, errors.New("invalid schedule thinking file")
+		}
+		if _, dup := out[rec.ScheduleID]; dup {
+			return nil, errors.New("invalid schedule thinking file")
+		}
+		out[rec.ScheduleID] = rec
+	}
+	return out, nil
+}
+
 // saveSchedules trims each schedule's runs and replaces the file atomically.
 func saveSchedules(home string, value schedulesFile) error {
 	for i := range value.Schedules {
@@ -517,6 +571,7 @@ func saveSchedules(home string, value schedulesFile) error {
 	}
 	value.SchemaVersion = 1
 	fallbacks := scheduleFallbacksFile{SchemaVersion: 1, Schedules: []scheduleFallbackRecord{}}
+	thinking := scheduleThinkingFile{SchemaVersion: 1, Schedules: []scheduleThinkingRecord{}}
 	for _, s := range value.Schedules {
 		rec := scheduleFallbackRecord{ScheduleID: s.ID, Model: s.FallbackModel}
 		for _, r := range s.Runs {
@@ -531,8 +586,11 @@ func saveSchedules(home string, value schedulesFile) error {
 		if rec.Model != "" || len(rec.Runs) > 0 {
 			fallbacks.Schedules = append(fallbacks.Schedules, rec)
 		}
+		if s.Thinking != "" || s.FallbackThinking != "" {
+			thinking.Schedules = append(thinking.Schedules, scheduleThinkingRecord{ScheduleID: s.ID, Thinking: s.Thinking, FallbackThinking: s.FallbackThinking})
+		}
 	}
-	var b, fb bytes.Buffer
+	var b, fb, tb bytes.Buffer
 	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(value)
@@ -545,12 +603,21 @@ func saveSchedules(home string, value schedulesFile) error {
 	if fb.Len() > maxScheduleFallbacksFile {
 		return errors.New("schedule fallbacks exceed readable bound")
 	}
+	enc = json.NewEncoder(&tb)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(thinking)
+	if tb.Len() > maxScheduleThinkingFile {
+		return errors.New("schedule thinking exceed readable bound")
+	}
 	dir, err := personalDir(home, true, ".local", "state", "open-habitat")
 	if err != nil {
 		return err
 	}
 	defer dir.Close()
 	if err := writePersonalFile(dir, scheduleFallbacksFileName, fb.Bytes()); err != nil {
+		return err
+	}
+	if err := writePersonalFile(dir, scheduleThinkingFileName, tb.Bytes()); err != nil {
 		return err
 	}
 	return writePersonalFile(dir, "schedules.json", b.Bytes())
@@ -731,7 +798,7 @@ func attentionRunView(r scheduleRun) map[string]any {
 
 // scheduleView is a schedule on the wire (agent-schedule.schema.json#/$defs/schedule):
 // what `agent schedule list` prints and what the Ajastukset page draws.
-func scheduleView(s schedule) map[string]any {
+func scheduleView(s schedule, includeThinking ...bool) map[string]any {
 	k := s.cadence()
 	v := map[string]any{
 		"id": s.ID, "name": s.Name, "workspace_id": s.WorkspaceID, "prompt": s.Prompt,
@@ -747,6 +814,14 @@ func scheduleView(s schedule) map[string]any {
 	}
 	if s.Model != "" {
 		v["model"] = s.Model
+	}
+	if len(includeThinking) > 0 && includeThinking[0] {
+		if s.Thinking != "" {
+			v["thinking"] = s.Thinking
+		}
+		if s.FallbackThinking != "" {
+			v["fallback_thinking"] = s.FallbackThinking
+		}
 	}
 	if s.FallbackModel != "" {
 		v["fallback_model"] = s.FallbackModel

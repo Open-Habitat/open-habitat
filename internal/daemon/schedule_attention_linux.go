@@ -13,6 +13,10 @@ import (
 // v1 schemas. Agent commands and action responses keep their original shape.
 const scheduleAttentionHeader = "X-Open-Habitat-Schedule-Attention"
 
+// Own thinking levels are an opt-in too: a browser of the previous version
+// receives the closed old schedule shape and keeps validating it.
+const scheduleThinkingHeader = "X-Open-Habitat-Schedule-Thinking"
+
 // The bridge prefixes the terminal error only when Claude rejected its
 // usage window. Match the metadata before the colon, not the error suffix.
 var bridgeRunLimit = regexp.MustCompile(`^Claude quota exceeded — rate limit(?: \(([a-z0-9_]{1,32})\))?(?: — resets (.{1,80}?))?: `)

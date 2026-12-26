@@ -86,7 +86,7 @@ func (c *ConversationController) retryScheduleRunWithFallback(s schedule, r sche
 			return false, "", "", o
 		}
 	}
-	choice, code, _ := c.checkScheduleFallback(context.Background(), s.WorkspaceID, primaryPair, configured)
+	choice, code, _ := c.checkScheduleFallback(context.Background(), s.WorkspaceID, primaryPair, configured, s.FallbackThinking)
 	if code == "fallback_model_conflict" {
 		return false, "", "", o
 	}

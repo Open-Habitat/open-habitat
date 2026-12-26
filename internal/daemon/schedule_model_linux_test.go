@@ -233,7 +233,7 @@ func TestScheduleNativeDefaultResolution(t *testing.T) {
 		}
 	}
 	global := filepath.Join(h.root, ".pi", "agent", "settings.json")
-	settings(global, `{"defaultProvider":"kimi-coding","defaultModel":"example"}`)
+	settings(global, `{"defaultProvider":"kimi-coding","defaultModel":"example","enabledModels":["openai-codex/listed"]}`)
 	choice, code := c.resolveScheduleModel(context.Background(), h.workspace, "")
 	if code != "" || choice.Source != "pi_native" || choice.pair() != "kimi-coding/example" {
 		t.Fatalf("native workspace launch directory: %+v %s", choice, code)
