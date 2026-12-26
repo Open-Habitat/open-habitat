@@ -3,7 +3,7 @@ created: 2026-12-26
 updated: 2026-12-26
 type: feature
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 related: ['@server-browser-hard-to-find', '@first-conversation-hard-to-find']
 preparation: ready
