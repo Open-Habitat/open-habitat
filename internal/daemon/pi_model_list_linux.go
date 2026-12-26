@@ -56,11 +56,12 @@ type modelListEntry struct {
 }
 
 type modelListResponse struct {
-	SchemaVersion int              `json:"schema_version"`
-	Chosen        bool             `json:"chosen"`
-	Revision      string           `json:"revision"`
-	Entries       []modelListEntry `json:"entries"`
-	KeptOld       []string         `json:"kept_old"`
+	SchemaVersion            int              `json:"schema_version"`
+	Chosen                   bool             `json:"chosen"`
+	Revision                 string           `json:"revision"`
+	Entries                  []modelListEntry `json:"entries"`
+	KeptOld                  []string         `json:"kept_old"`
+	HasUnrepresentedPatterns bool             `json:"has_unrepresented_patterns"`
 }
 
 type modelListWriteEntry struct {
@@ -290,7 +291,7 @@ func buildModelListReply(cfg transport.Config, result piModelSettingsResult, hom
 			entries[i].Update = update
 		}
 	}
-	return modelListResponse{SchemaVersion: 1, Chosen: chosen, Revision: result.ModelListRevision, Entries: entries, KeptOld: kept}, nil
+	return modelListResponse{SchemaVersion: 1, Chosen: chosen, Revision: result.ModelListRevision, Entries: entries, KeptOld: kept, HasUnrepresentedPatterns: len(modelListPreservedPatterns(result.EnabledModels)) > 0}, nil
 }
 
 func parseModelListPattern(pattern string) (provider, model, suffixLevel string, ok bool) {

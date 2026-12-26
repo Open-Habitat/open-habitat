@@ -72,5 +72,6 @@ export default locale("zh-TW", quickModelChoiceText, {
   saving: "正在儲存…",
   clear: "使用我自己的預設",
   empty: "清單中還沒有模型。",
+  unrepresented: "Pi 的清單中還有未在此顯示的樣式。",
   personal: "自己的預設",
 });

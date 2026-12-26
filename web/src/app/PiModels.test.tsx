@@ -368,6 +368,7 @@ it("updates the shared default thinking level as soon as a list level write is c
       },
     ],
     kept_old: [],
+    has_unrepresented_patterns: false,
   };
   let catalogReads = 0;
   let releaseSecondCatalog: ((value: Response) => void) | undefined;

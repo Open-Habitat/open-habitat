@@ -37,11 +37,12 @@ type fixtureModelOffer struct {
 }
 
 type fixtureModelListReply struct {
-	SchemaVersion int                     `json:"schema_version"`
-	Chosen        bool                    `json:"chosen"`
-	Revision      string                  `json:"revision"`
-	Entries       []fixtureModelListEntry `json:"entries"`
-	KeptOld       []string                `json:"kept_old"`
+	SchemaVersion            int                     `json:"schema_version"`
+	Chosen                   bool                    `json:"chosen"`
+	Revision                 string                  `json:"revision"`
+	Entries                  []fixtureModelListEntry `json:"entries"`
+	KeptOld                  []string                `json:"kept_old"`
+	HasUnrepresentedPatterns bool                    `json:"has_unrepresented_patterns"`
 }
 
 type fixtureModel struct {

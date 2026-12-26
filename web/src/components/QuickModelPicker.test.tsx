@@ -187,6 +187,7 @@ it("picks a listed model and its own level without scrolling", async () => {
     revision: "0".repeat(64),
     entries: [entry("gpt-6-sol", "high"), entry("gpt-6-luna", "medium")],
     kept_old: [],
+    has_unrepresented_patterns: false,
   });
   const onPick = vi.fn();
   h.render(<PickerHarness onPick={onPick} />);
@@ -228,6 +229,7 @@ it("edits the own list on the Models page: level, add, reorder, remove and undo"
     revision: "0".repeat(64),
     entries: [entry("gpt-6-sol", "medium"), entry("gpt-6-luna", "medium")],
     kept_old: [],
+    has_unrepresented_patterns: false,
   });
   function PageHarness() {
     const quick = useQuickModelList();
@@ -294,6 +296,7 @@ it("offers a new version in the picker in one row, and undoes the swap", async (
       }),
     ],
     kept_old: [],
+    has_unrepresented_patterns: false,
   });
   const onPick = vi.fn();
   h.render(<PickerHarness onPick={onPick} />);
@@ -328,6 +331,7 @@ it("picks the selected row's displayed level rather than its list default", asyn
     revision: "0".repeat(64),
     entries: [entry("gpt-6-sol", "low")],
     kept_old: [],
+    has_unrepresented_patterns: false,
   });
   const onPick = vi.fn();
   h.render(<PickerHarness onPick={onPick} initialThinking="high" />);
@@ -352,6 +356,7 @@ it("keeps a saved row disabled when its model is absent from the catalog", async
       revision: "0".repeat(64),
       entries: [entry("gpt-6-sol", "high")],
       kept_old: [],
+      has_unrepresented_patterns: false,
     },
     {
       ...catalog,
@@ -363,4 +368,33 @@ it("keeps a saved row disabled when its model is absent from the catalog", async
   fireEvent.click(await screen.findByTestId("composer-model-picker"));
   const row = await screen.findByTestId("quick-pick-openai-codex-gpt-6-sol");
   expect((row as HTMLButtonElement).disabled).toBe(true);
+});
+
+it("says when Pi's list has patterns not shown here instead of calling it empty", async () => {
+  const start = {
+    schema_version: 1,
+    chosen: true,
+    revision: "0".repeat(64),
+    entries: [],
+    kept_old: [],
+    has_unrepresented_patterns: true,
+  } as unknown as ModelList;
+  const page = setup(start);
+  function PageHarness() {
+    const quick = useQuickModelList();
+    return <QuickModelsPage quick={quick} onDone={() => {}} />;
+  }
+  const rendered = page.render(<PageHarness />);
+  const line = await screen.findByTestId("quick-unrepresented");
+  expect(line.textContent).toBe(
+    "Pi:n listassa on myös kuvioita, joita ei näytetä tässä.",
+  );
+  expect(screen.queryByText("Listalla ei ole vielä yhtään mallia.")).toBeNull();
+  rendered.unmount();
+  const picker = setup(start);
+  picker.render(<PickerHarness onPick={vi.fn()} />);
+  fireEvent.click(await screen.findByTestId("composer-model-picker"));
+  expect((await screen.findByTestId("quick-unrepresented")).textContent).toBe(
+    "Pi:n listassa on myös kuvioita, joita ei näytetä tässä.",
+  );
 });

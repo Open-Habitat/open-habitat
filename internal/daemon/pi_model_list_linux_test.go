@@ -389,6 +389,31 @@ func TestPiModelListPreservesUnrepresentedPatterns(t *testing.T) {
 	}
 }
 
+func TestPiModelListReportsUnrepresentedPatterns(t *testing.T) {
+	p, home, cfg := piModelListFixture(t)
+	settingsPath := filepath.Join(home, ".pi", "agent", "settings.json")
+	if err := os.WriteFile(settingsPath, []byte(`{"enabledModels":["openai-codex/*"]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	handler := PiModelListHandler(cfg, func(*http.Request) bool { return true }, p)
+	var reply struct {
+		Chosen                   bool  `json:"chosen"`
+		Entries                  []any `json:"entries"`
+		HasUnrepresentedPatterns bool  `json:"has_unrepresented_patterns"`
+	}
+	w := modelListRequest(t, handler, http.MethodGet, "")
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &reply) != nil || !reply.Chosen || len(reply.Entries) != 0 || !reply.HasUnrepresentedPatterns {
+		t.Fatalf("pattern-only list: %d %s %+v", w.Code, w.Body, reply)
+	}
+	if err := os.WriteFile(settingsPath, []byte(`{"enabledModels":["openai-codex/gpt-99.2-sol"]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	w = modelListRequest(t, handler, http.MethodGet, "")
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &reply) != nil || !reply.Chosen || len(reply.Entries) != 1 || reply.HasUnrepresentedPatterns {
+		t.Fatalf("exact list: %d %s %+v", w.Code, w.Body, reply)
+	}
+}
+
 func TestPiModelListRemovalKeepsLevel(t *testing.T) {
 	p, home, cfg := piModelListFixture(t)
 	settingsPath := filepath.Join(home, ".pi", "agent", "settings.json")

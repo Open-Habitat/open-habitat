@@ -72,5 +72,6 @@ export default locale("zh-CN", quickModelChoiceText, {
   saving: "正在保存…",
   clear: "使用我自己的默认值",
   empty: "列表中还没有模型。",
+  unrepresented: "Pi 的列表中还有未在此显示的匹配模式。",
   personal: "自己的默认",
 });

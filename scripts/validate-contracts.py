@@ -1063,7 +1063,7 @@ for bad in (
     assert not list_write.is_valid(bad), f"pi-model-list write accepted {bad!r}"
 for bad in ({"action": "forget", "provider": "openai-codex", "model": "x"}, {"action": "keep_old", "provider": "openai-codex"}, {"action": "keep_old", "provider": "openai-codex", "model": "x", "thinking": "high"}):
     assert not action_write.is_valid(bad), f"pi-model-list action accepted {bad!r}"
-for change in ({"chosen": "yes"}, {"entries": [{"provider": "openai-codex", "model": "x", "thinking": "high"}]}, {"kept_old": ["no-slash"]}, {"entries": [{**model_list["entries"][0], "update": {"provider": "claude-bridge", "model": "x", "name": "X", "extra": True}}]}):
+for change in ({"chosen": "yes"}, {"entries": [{"provider": "openai-codex", "model": "x", "thinking": "high"}]}, {"kept_old": ["no-slash"]}, {"has_unrepresented_patterns": "yes"}, {"entries": [{**model_list["entries"][0], "update": {"provider": "claude-bridge", "model": "x", "name": "X", "extra": True}}]}):
     must_reject("pi-model-list.schema.json", {**model_list, **change})
 
 must_reject("pi-startup-choice.schema.json", {"model":"example","thinking":"unlimited"})

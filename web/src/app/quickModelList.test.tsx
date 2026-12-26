@@ -76,6 +76,7 @@ const initial: ModelList = {
   revision: "0".repeat(64),
   entries: [entry("gpt-6-sol", "high")],
   kept_old: [],
+  has_unrepresented_patterns: false,
 };
 
 function setup(start: ModelList = initial, modelsCatalog: Models = catalog) {

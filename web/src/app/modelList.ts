@@ -48,6 +48,7 @@ export type ModelList = {
   revision: string;
   entries: ModelListEntry[];
   kept_old: string[];
+  has_unrepresented_patterns: boolean;
 };
 
 export type ModelListAction =

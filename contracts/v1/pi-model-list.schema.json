@@ -2,10 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/pi-model-list.schema.json",
   "title": "The person's own list of models and their default thinking levels",
-  "description": "Root: the reply of GET/PUT/POST /api/v1/pi/model-list. The daemon reads and writes Pi's own global settings (enabledModels and modelThinkingLevels). chosen is false while Pi holds no list and the reply is the starting list derived from the catalog; no read writes anything. An empty list is never written because to Pi it means every model. revision identifies the current enabledModels and modelThinkingLevels and must be sent back on PUT. kept_old records the newer-version offers the person chose to keep the old version of, in the account preferences; a missing or older preferences file reads as nothing kept.",
+  "description": "Root: the reply of GET/PUT/POST /api/v1/pi/model-list. The daemon reads and writes Pi's own global settings (enabledModels and modelThinkingLevels). chosen is false while Pi holds no list and the reply is the starting list derived from the catalog; no read writes anything. An empty list is never written because to Pi it means every model. revision identifies the current enabledModels and modelThinkingLevels and must be sent back on PUT. kept_old records the newer-version offers the person chose to keep the old version of, in the account preferences; a missing or older preferences file reads as nothing kept. has_unrepresented_patterns is true when Pi's enabledModels also holds patterns that cannot be shown as list entries; those patterns are preserved on write and the displayed entries are incomplete.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "chosen", "revision", "entries", "kept_old"],
+  "required": ["schema_version", "chosen", "revision", "entries", "kept_old", "has_unrepresented_patterns"],
   "properties": {
     "schema_version": { "$ref": "common.schema.json#/$defs/schemaVersion" },
     "chosen": {
@@ -29,6 +29,10 @@
       "maxItems": 64,
       "uniqueItems": true,
       "items": { "$ref": "#/$defs/pair" }
+    },
+    "has_unrepresented_patterns": {
+      "description": "True when Pi's enabledModels also contains patterns that cannot be shown as list entries; those patterns are preserved by writes.",
+      "type": "boolean"
     }
   },
   "$defs": {

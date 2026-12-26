@@ -38,5 +38,6 @@
       }
     }
   ],
-  "kept_old": ["openai-codex/gpt-5.5"]
+  "kept_old": ["openai-codex/gpt-5.5"],
+  "has_unrepresented_patterns": false
 }
