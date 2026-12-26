@@ -7,7 +7,7 @@ status: open
 priority: normal
 related: ['@first-conversation-hard-to-find']
 lane: unlaned
-preparation: ready
+preparation: pending
 provenance: chat
 source_ref: chat:2026-12-22/users-meeting
 ---
@@ -20,7 +20,7 @@ Earlier work moved it and gave it its own icon (`rail-icons-tuotokset-oma-selain
 
 ## Next action
 
-The maintainer chooses a version of the strip from round 3. The versions, their costs and the decisions to make are in `result.md` and the round's `NOTES.md`.
+The maintainer chooses from round 4 what a press on Työtilat in the chosen strip brings. The directions, their costs and the decisions to make are in `result.md` and the round's `NOTES.md`.
 
 ## Acceptance Criteria
 
