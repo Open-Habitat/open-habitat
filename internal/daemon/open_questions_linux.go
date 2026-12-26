@@ -296,6 +296,23 @@ func (s *conversation) keepQuestionHandoff(text string) {
 	}
 }
 
+// A clear that returns a text to the person takes back its hold on the
+// question: Pi removed that copy, so the question offers its choices again
+// and another answer may be sent. A delivery that still follows reopens the
+// hold through keepQuestionHandoff.
+func (s *conversation) releaseQuestionHandoff(text string) {
+	key := questionWriteKey(text)
+	if key == "" {
+		return
+	}
+	if held, ok := s.questionHandoffs[key]; ok && held == text {
+		delete(s.questionHandoffs, key)
+	}
+	if write, ok := s.questionWrites[key]; ok && write.text == text {
+		delete(s.questionWrites, key)
+	}
+}
+
 func heldHasQuestionReply(list []heldMessage) bool {
 	for _, h := range list {
 		if h.questionReply {

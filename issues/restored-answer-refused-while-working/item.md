@@ -1,8 +1,8 @@
 ---
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 type: bug
-status: open
+status: testing
 priority: high
 lane: unlaned
 preparation: ready
@@ -24,5 +24,5 @@ An answer that was taken back no longer holds its question: the card offers the 
 
 ## Acceptance Criteria
 
-- [ ] Choose, restore, send again while the agent works: the answer goes to the queue and arrives once.
-- [ ] After a restore the question's card does not say that it was answered.
+- [x] Choose, restore, send again while the agent works: the answer goes to the queue and arrives once.
+- [x] After a restore the question's card does not say that it was answered.

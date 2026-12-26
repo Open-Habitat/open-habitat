@@ -21,14 +21,24 @@ func noteQueueTaken(s *conversation, steering, followUp []string) {
 	old := append(append([]string{}, s.queueSteering...), s.queueFollowUp...)
 	next := append(append([]string{}, steering...), followUp...)
 	left := multisetMinus(old, next)
-	s.queueTaken = bounded(append(s.queueTaken, left...))
-	if !s.settled {
-		for _, text := range left {
+	// Queued again after a clear gave it back: a new message, tracked anew.
+	s.queueCleared = multisetMinus(s.queueCleared, multisetMinus(next, old))
+	cleared := make(map[string]int, len(s.queueCleared))
+	for _, text := range s.queueCleared {
+		cleared[text]++
+	}
+	for _, text := range left {
+		if cleared[text] > 0 {
+			// A removal event that arrives after the clear already returned
+			// this copy to the person: it is not waiting for delivery.
+			cleared[text]--
+			continue
+		}
+		s.queueTaken = bounded(append(s.queueTaken, text))
+		if !s.settled {
 			s.keepQuestionHandoff(text)
 		}
 	}
-	// Queued again after a clear gave it back: a new message, tracked anew.
-	s.queueCleared = multisetMinus(s.queueCleared, multisetMinus(next, old))
 }
 
 func bounded(texts []string) []string {
@@ -159,6 +169,10 @@ func noteClear(s *conversation, cleared []string, stop bool) []string {
 	early := multisetMinus(s.unanswered, multisetMinus(s.unanswered, cleared))
 	s.unanswered = multisetMinus(s.unanswered, early)
 	s.queueCleared = bounded(append(s.queueCleared, multisetMinus(cleared, early)...))
+	s.queueTaken = multisetMinus(s.queueTaken, cleared)
+	for _, text := range cleared {
+		s.releaseQuestionHandoff(text)
+	}
 	if !stop {
 		return nil
 	}

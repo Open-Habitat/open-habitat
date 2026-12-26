@@ -178,8 +178,8 @@ func TestOpenQuestionAnswersFollowNativeQueueHandoffs(t *testing.T) {
 	if restored := noteClear(s, []string{b}, true); len(restored) != 1 || restored[0] != a {
 		t.Fatalf("Stop must still give back an unanswered copy: %v", restored)
 	}
-	if pending := pendingReplies("", s); pending["q1"] != "Keep both." || pending["q2"] != "Check it." {
-		t.Fatalf("a clear receipt or Stop's copy reopened an unsettled answer: %v", pending)
+	if pending := pendingReplies("", s); pending["q1"] != "Keep both." || pending["q2"] != "" {
+		t.Fatalf("a clear-returned answer still holds its question, or a taken one lost its hold: %v", pending)
 	}
 	// Pi can deliver b even though it listed b in the clear response.
 	answer := fmt.Sprintf(`{"type":"message","id":"u1","parentId":"q2","message":{"role":"user","content":%q}}`, b)
@@ -199,6 +199,50 @@ func TestOpenQuestionAnswersFollowNativeQueueHandoffs(t *testing.T) {
 `
 	if questions := scanBranch([]byte(base + answer + "\n")).questions; len(questions) != 1 || questions[0].EntryKey != "q1" {
 		t.Fatalf("history should close the delivered answer, not the undelivered one: %+v", questions)
+	}
+}
+
+func TestRestoredAnswerReleasesItsQuestionUntilDelivery(t *testing.T) {
+	restored := replyblock.Build("q1", "Delete the backups?", "Keep both.")
+	taken := replyblock.Build("q2", "Verify the new backup?", "Check it.")
+	s := &conversation{}
+	s.beginQuestionWrite("command1", restored)
+	s.queueFollowUp = []string{restored}
+	s.nativeQuestionWriteSeen(restored)
+	// The clear reply can arrive before Pi's removal event.
+	noteClear(s, []string{restored}, false)
+	noteQueueTaken(s, nil, nil)
+	s.queueFollowUp = nil
+	if pending := pendingReplies("", s); len(pending) != 0 || len(s.questionHandoffs) != 0 {
+		t.Fatalf("stale removal re-held the restored answer: %v %v", pending, s.questionHandoffs)
+	}
+	// A copy Pi took for delivery and its clear did not list is still out:
+	// it may yet deliver, so it keeps holding its question.
+	s.beginQuestionWrite("command2", taken)
+	s.queueFollowUp = []string{taken}
+	s.nativeQuestionWriteSeen(taken)
+	noteQueueTaken(s, nil, nil)
+	s.queueFollowUp = nil
+	if pending := pendingReplies("", s); len(pending) != 1 || pending["q2"] != "Check it." {
+		t.Fatalf("taken answer lost its hold: %v", pending)
+	}
+	if got := noteClear(s, nil, true); len(got) != 1 || got[0] != taken {
+		t.Fatalf("Stop did not return the taken answer: %v", got)
+	}
+	if pending := pendingReplies("", s); pending["q2"] != "Check it." {
+		t.Fatalf("Stop's taken copy lost its hold: %v", pending)
+	}
+	// Pi delivers it anyway: the question stays held until history catches up.
+	delivery := fmt.Sprintf(`{"type":"message","id":"u2","parentId":"q2","message":{"role":"user","content":%q}}`, taken)
+	noteQueueDelivery(s, "message_start", json.RawMessage(delivery))
+	if pending := pendingReplies("", s); pending["q2"] != "Check it." {
+		t.Fatalf("delivery did not hold q2: %v", pending)
+	}
+	// A delivery of the restored copy also holds q1 again.
+	again := fmt.Sprintf(`{"type":"message","id":"u3","parentId":"q1","message":{"role":"user","content":%q}}`, restored)
+	noteQueueDelivery(s, "message_start", json.RawMessage(again))
+	if pending := pendingReplies("", s); pending["q1"] != "Keep both." || pending["q2"] != "Check it." {
+		t.Fatalf("late delivery lost a question's hold: %v", pending)
 	}
 }
 

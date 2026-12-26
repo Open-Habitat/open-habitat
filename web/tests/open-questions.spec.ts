@@ -566,8 +566,7 @@ for (const width of [1440, 390]) {
     await other.close();
 
     // Clearing the ordinary queue returns the answers with their questions to
-    // the composer, not editable answers to question pages. The clear reply
-    // alone reopens nothing.
+    // the composer and reopens the questions, since nothing is queued now.
     if (width === 390) await page.getByTestId("slot-conversation").click();
     const queueCard = page.getByTestId("composer-queue");
     await expect(queueCard).toContainText("May I delete the old backups?");
@@ -581,11 +580,15 @@ for (const width of [1440, 390]) {
     // The phone may have returned to the list when changing slots.
     if (await questionPage.isVisible())
       await questionPage.getByTestId("open-question-list-back").click();
-    await expect(pending(page)).toHaveCount(2);
+    await expect(pending(page)).toHaveCount(0);
+    await expect(details(page)).toHaveCount(2);
+    await details(page).first().click();
+    await expect(choice).toBeEnabled();
+    await expect(questionPage.getByTestId("open-question-own")).toBeVisible();
+    await questionPage.getByTestId("open-question-list-back").click();
     expect((await page.request.get("/fixture/scenario?value=ready")).ok()).toBe(
       true,
     );
-    await expect(pending(page)).toHaveCount(0);
     await expect(details(page)).toHaveCount(2);
 
     if (width === 390) await page.getByTestId("slot-conversation").click();
@@ -618,6 +621,98 @@ for (const width of [1440, 390]) {
     ).toBeVisible();
   });
 }
+
+test("@open-question-restore a restored answer can be sent again while the agent works", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await open(page);
+  const session = await (await page.request.get("/auth/session")).json();
+  expect(
+    (
+      await page.request.put("/api/v1/account/preferences", {
+        headers: {
+          Origin: new URL(page.url()).origin,
+          "X-Agent-Host-CSRF": session.csrf,
+        },
+        data: { experimental: { "open-question-pages": true } },
+      })
+    ).ok(),
+  ).toBe(true);
+  await page.reload();
+  await openQuestionsAndSettle(page, "Fixture: open backup clarification");
+  const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
+  const conversation =
+    new URL(page.url()).searchParams.get("conversation") ?? "";
+  const id = conversation.replace(/^pi:/, "");
+  const questionKey = snapshot.agents.find(
+    (agent: { agent_id: string }) => agent.agent_id === conversation,
+  ).open_questions[0].entry_key;
+  const answer = "Keep the backups";
+  const queued = async () => {
+    const reply = await page.request.get(`/api/v1/conversations/${id}/status`);
+    const status = await reply.json();
+    return [
+      ...(status.queue?.steering ?? []),
+      ...(status.queue?.follow_up ?? []),
+    ];
+  };
+  await page.request.get("/fixture/scenario?value=pi-visual-hold");
+  await page.getByTestId("message-input").fill("Hold before answering");
+  await page.getByTestId("send").click();
+  await expect(page.getByTestId("composer-stop")).toBeVisible();
+  await notice(page).click();
+  await panel(page).getByTestId("open-question-details").click();
+  const questionPage = panel(page).getByTestId("open-question-page");
+  const pending = panel(page).getByTestId("open-question-pending-answer");
+  const choice = questionPage.getByTestId("open-question-choice").first();
+  await choice.click();
+  await expect(pending).toContainText(answer);
+  await expect.poll(queued, { timeout: 15000 }).toContain(answer);
+
+  await page.getByTestId("composer-restore-queue").click();
+  await expect(page.getByTestId("message-input")).toHaveValue(answer);
+  await expect(page.getByTestId("composer-quote")).toContainText(
+    "May I delete the old backups?",
+  );
+  await expect(pending).toHaveCount(0);
+  await expect(choice).toBeEnabled();
+  await expect(questionPage.getByTestId("open-question-own")).toBeVisible();
+
+  await page.getByTestId("send").click();
+  await expect(page.getByTestId("message-input")).toHaveValue("");
+  await expect.poll(queued, { timeout: 15000 }).toContain(answer);
+  expect((await page.request.get("/fixture/scenario?value=ready")).ok()).toBe(
+    true,
+  );
+  await expect
+    .poll(
+      async () => {
+        const reply = await page.request.get(
+          `/api/v1/agents/pi:${id}/history?limit=100&after=`,
+        );
+        const body = await reply.json();
+        const matches = (
+          body.entries as {
+            kind: string;
+            content?: { text?: string };
+            reply_to?: { entry_key: string; excerpt: string };
+          }[]
+        ).filter(
+          (entry) => entry.kind === "user" && entry.content?.text === answer,
+        );
+        return (
+          matches.length === 1 &&
+          matches[0]?.reply_to?.entry_key === questionKey &&
+          !!matches[0]?.reply_to?.excerpt.includes(
+            "May I delete the old backups?",
+          )
+        );
+      },
+      { timeout: 30000 },
+    )
+    .toBe(true);
+});
 
 for (const language of ["fi", "en-US"] as const) {
   for (const width of [1440, 390]) {
