@@ -185,3 +185,10 @@ between the remembered-conversation branch and the quick-choice wait.
 - `web/src/app/BrowserConversation.tsx`: the phone waiting row and its list.
 - `web/src/components/NewShellPlaces.css`: the 76px strip and its meta-size
   place names.
+
+
+## Independent review finding fixed: first message with no workspace
+
+Finding 5 of the independent review found that the no-workspace first message never persisted its creation record, lost the message when the tab closed during conversation creation, and on a failed send opened the empty conversation with the text stranded under the placeholder draft.
+
+Now the starter records the attempt with its command ID, model choice and `creation_key` before creating, binds the real workspace once it exists, adopts the held message into the conversation before navigating, and lets the ordinary conversation path send it. Later edits made while creation is pending are kept as the conversation's draft, and without a proven conversation the words return to the workspace's new-conversation draft (or `/workspaces/first` when no workspace exists) with nothing sent. Pre-upgrade markers are handled the same safe way. See `issues/trial-0127-second-small-findings/result.md` for the full proof and decisions; the new `web/tests/first-message-close.spec.ts` no-workspace case passed, `arrive-where-you-were.spec.ts` passed all 9 cases, and the four new starter tests failed before the fix.
