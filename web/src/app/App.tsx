@@ -2897,6 +2897,9 @@ export function App() {
           : { to: target, from: options.from }
         : undefined,
     );
+    // A settled earlier creation in this workspace is not this view: a
+    // later + in the same workspace starts a fresh field and view.
+    if (!createPending.has(target)) delete creationViewKeys.current[target];
     setCreationViews((old) => {
       if (createPending.has(target)) return old;
       // A settled creation is not this new field; only a pending creation
