@@ -27,7 +27,7 @@ const fi = {
     next: "Seuraavaksi",
     allWorkspaces: "Kaikki työtilat",
     workspaceWaiting: (n: number) =>
-      `${n} ${plural("fi", n, { one: "odottaa", other: "odottaa" })}`,
+      `${n}\u00a0${plural("fi", n, { one: "odottaa", other: "odottaa" })}`,
     workspaceRunning: "käynnissä",
     workspaceNew: "uusi",
     usedMinutes: (n: number) => `${n} min`,
@@ -106,7 +106,7 @@ export const newShellText = catalog(fi, {
     showNew: "Show",
     next: "Next",
     allWorkspaces: "All workspaces",
-    workspaceWaiting: (n) => `${n} waiting`,
+    workspaceWaiting: (n) => `${n}\u00a0waiting`,
     workspaceRunning: "running",
     workspaceNew: "new",
     usedMinutes: (n) => `${n} min`,

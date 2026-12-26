@@ -24,7 +24,7 @@ export default locale("zh-TW", newShellText, {
     showNew: "顯示",
     next: "下一步",
     allWorkspaces: "所有工作區",
-    workspaceWaiting: (n) => `${n} 項等待`,
+    workspaceWaiting: (n) => `${n}\u00a0項等待`,
     workspaceRunning: "正在執行",
     workspaceNew: "新",
     usedMinutes: (n) => `${n} 分鐘`,
