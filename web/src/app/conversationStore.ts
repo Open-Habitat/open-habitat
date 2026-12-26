@@ -331,6 +331,8 @@ export class ConversationStore {
   private readLoadTimer?: ReturnType<typeof setTimeout>;
   private readRetryTimer?: ReturnType<typeof setTimeout>;
   private readOnline?: () => void;
+  private readHide?: () => void;
+  private readVisibility?: () => void;
   private replyHorizon?: number;
   private legacyReplies?: LegacyReplies;
   setVisible = (id?: string) => {
@@ -617,7 +619,7 @@ export class ConversationStore {
       }, wait);
     } else void this.sendReadWrite(id);
   }
-  private async sendReadWrite(id: string) {
+  private async sendReadWrite(id: string, keepalive = false) {
     const pending = this.readPending.get(id);
     const csrf = this.readCsrf;
     if (
@@ -670,6 +672,8 @@ export class ConversationStore {
         this.readConversationId(id),
         write,
         csrf,
+        undefined,
+        keepalive,
       );
       if (this.disposed) return;
       const current = this.readPending.get(id);
@@ -757,6 +761,14 @@ export class ConversationStore {
         this.flushReadWrites();
       };
       window.addEventListener("online", this.readOnline);
+    }
+    if (!this.readHide) {
+      this.readHide = () => this.flushReadWrites(true);
+      this.readVisibility = () => {
+        if (document.visibilityState === "hidden") this.flushReadWrites(true);
+      };
+      window.addEventListener("pagehide", this.readHide);
+      document.addEventListener("visibilitychange", this.readVisibility);
     }
   }
   private async loadSharedReadPositions() {
@@ -1023,7 +1035,7 @@ export class ConversationStore {
     this.publishReadPositions();
     this.refreshReplyAttention();
   }
-  flushReadWrites() {
+  flushReadWrites(keepalive = false) {
     for (const id of this.readPending.keys()) {
       const pending = this.readPending.get(id);
       if (!pending) continue;
@@ -1031,7 +1043,8 @@ export class ConversationStore {
         clearTimeout(pending.timer);
         pending.timer = undefined;
       }
-      if (!pending.writing && !pending.deferred) void this.sendReadWrite(id);
+      if (!pending.writing && !pending.deferred)
+        void this.sendReadWrite(id, keepalive);
     }
   }
   private listeners = new Map<string, Set<() => void>>();
@@ -2399,6 +2412,14 @@ export class ConversationStore {
     if (this.readOnline) {
       window.removeEventListener("online", this.readOnline);
       this.readOnline = undefined;
+    }
+    if (this.readHide) {
+      window.removeEventListener("pagehide", this.readHide);
+      this.readHide = undefined;
+    }
+    if (this.readVisibility) {
+      document.removeEventListener("visibilitychange", this.readVisibility);
+      this.readVisibility = undefined;
     }
     for (const pending of this.readPending.values()) {
       if (pending.timer !== undefined) clearTimeout(pending.timer);

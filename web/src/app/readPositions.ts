@@ -84,13 +84,14 @@ export async function writeReadPosition(
   write: ReadPositionWrite,
   csrf: string,
   signal?: AbortSignal,
+  keepalive = false,
 ): Promise<ReadPositionResult> {
   const response = await jsonWrite(
     "account.read_position",
     readPositionPath(conversationId),
     write,
     csrf,
-    { method: "PUT", signal },
+    { method: "PUT", signal, ...(keepalive ? { keepalive: true } : {}) },
   );
   if (!response.ok) throw new Error("read position unavailable");
   const value = await readJSON(response, 64 * 1024);
