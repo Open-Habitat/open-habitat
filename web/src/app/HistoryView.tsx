@@ -1050,6 +1050,7 @@ export function Entry({
         <ServiceFailureRow
           status="blocked"
           data-testid="ai-rule-refusal"
+          data-reply-entry={entry.entry_key}
           message={refusalReason("capability_off", 409, rule)}
         />
       );

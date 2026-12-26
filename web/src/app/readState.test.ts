@@ -4,6 +4,7 @@ import type { ReadPosition } from "./readPositions";
 import {
   advanceProgress,
   boundSeen,
+  lastReadReply,
   mergePositions,
   resetFrom,
   rowRead,
@@ -115,6 +116,25 @@ describe("shared read positions", () => {
     ]);
     expect(folded.seen).toHaveLength(200);
     expect(folded.checkpoint).toBe("row0");
+  });
+
+  it("recognises a typed AI-rule refusal as the read reply", () => {
+    const refusal: HistoryEntry = {
+      ...entry("rule1", "unknown"),
+      content: {
+        media_type: "text/plain",
+        text: "Paused by a site rule.",
+        complete: true,
+      },
+      ai_rule: {
+        provider: "openai-codex",
+        model: "gpt-example",
+        reason: "provider",
+      },
+    };
+    const list = [entry("u0", "user"), refusal];
+    expect(lastReadReply(list, { checkpoint: "rule1" })).toBe("rule1");
+    expect(lastReadReply(list, { checkpoint: "u0" })).toBeUndefined();
   });
 
   it("puts a message and newer ones back unread and moves the reply mark before it", () => {

@@ -1995,3 +1995,29 @@ it("words a recognised rule refusal in every shipped language and keeps stored t
     resetLanguageForTests("fi");
   }
 });
+
+it("marks a rendered AI-rule refusal as the reply entry for dwell and navigation", () => {
+  const { container, unmount } = render(
+    <Entry
+      entry={{
+        ...entry,
+        kind: "unknown",
+        entry_key: "rule-refusal",
+        content: {
+          media_type: "text/plain",
+          text: "Paused by a site rule.",
+          complete: true,
+        },
+        blocks: [{ type: "text", text: "Paused by a site rule." }],
+        ai_rule: {
+          provider: "openai-codex",
+          model: "gpt-example",
+          reason: "provider",
+        },
+      }}
+    />,
+  );
+  const row = container.querySelector('[data-testid="ai-rule-refusal"]');
+  expect(row?.getAttribute("data-reply-entry")).toBe("rule-refusal");
+  unmount();
+});

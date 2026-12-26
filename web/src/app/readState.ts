@@ -276,8 +276,10 @@ export function boundSeen(
   };
 }
 
-/** The newest finished assistant message represented by a history entry. */
+/** The newest finished assistant message or typed rule refusal represented
+ * by a history entry. */
 export function messageEntry(entry: HistoryEntry) {
+  if (entry.ai_rule !== undefined) return true;
   return (
     entry.kind === "assistant" &&
     (entry.blocks?.some(
