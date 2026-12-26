@@ -531,10 +531,28 @@ export class ConversationStore {
     const legacy = readLegacyProgress(this.identity, id);
     const replies = this.legacyReplyState();
     const tail = entries.at(-1)?.entry_key;
-    const checkpoint = legacy ? legacy.checkpoint : tail;
+    const knownReply = replies?.seen.get(id);
+    let checkpoint: string | undefined;
+    if (legacy) checkpoint = legacy.checkpoint;
+    else if (knownReply) checkpoint = knownReply;
+    else {
+      checkpoint = tail;
+      const horizon = this.replyHorizon;
+      const newer = entries.some((entry) => {
+        const at = Date.parse(entry.timestamp ?? "");
+        return Number.isFinite(at) && horizon !== undefined && at > horizon;
+      });
+      if (newer) {
+        const lastRead = entries.findLastIndex((entry) => {
+          const at = Date.parse(entry.timestamp ?? "");
+          return Number.isFinite(at) && horizon !== undefined && at <= horizon;
+        });
+        checkpoint = lastRead >= 0 ? entries[lastRead].entry_key : undefined;
+      }
+    }
     const seen = legacy ? [...legacy.seen] : [];
     let reply_seen: string | undefined;
-    if (replies?.seen.get(id)) reply_seen = replies.seen.get(id);
+    if (knownReply) reply_seen = knownReply;
     else {
       const metadataReply = this.metadata.agents.get(id)?.last_reply;
       const entryReply = [...entries].reverse().find(messageEntry);

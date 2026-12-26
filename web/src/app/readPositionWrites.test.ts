@@ -197,4 +197,54 @@ describe("read position write reconciliation", () => {
     expect(deferred[1].write.reset).toBe(true);
     store.dispose();
   });
+
+  it("seeds a missing baseline's checkpoint from the old read reply", async () => {
+    localStorage.setItem(
+      "oh.replies.seen.person",
+      JSON.stringify({
+        horizon: Date.parse("2026-01-01T09:00:00Z"),
+        seen: [[id, "a0"]],
+      }),
+    );
+    vi.mocked(loadReadPositions).mockResolvedValue({
+      schema_version: 1,
+      positions: [],
+    });
+    const store = new ConversationStore("person", pager);
+    store.attachReadPositions("csrf");
+    await flush();
+    store.ensureReadPosition(id, entries);
+    expect(store.readPosition(id)).toMatchObject({
+      checkpoint: "a0",
+      reply_seen: "a0",
+    });
+    expect(
+      unreadForPosition(entries, store.readPosition(id) ?? {}, timeline).map(
+        (row) => row.key,
+      ),
+    ).toEqual(["u1", "a1", "a2"]);
+    store.dispose();
+  });
+
+  it("keeps replies after the account horizon unread in a recordless conversation", async () => {
+    localStorage.setItem(
+      "nah:read-baseline.person",
+      JSON.stringify({ horizon: Date.parse("2026-01-01T10:00:30Z") }),
+    );
+    vi.mocked(loadReadPositions).mockResolvedValue({
+      schema_version: 1,
+      positions: [],
+    });
+    const store = new ConversationStore("person", pager);
+    store.attachReadPositions("csrf");
+    await flush();
+    store.ensureReadPosition(id, entries);
+    expect(store.readPosition(id)?.checkpoint).toBe("u1");
+    expect(
+      unreadForPosition(entries, store.readPosition(id) ?? {}, timeline).map(
+        (row) => row.key,
+      ),
+    ).toEqual(["a1", "a2"]);
+    store.dispose();
+  });
 })
