@@ -3,7 +3,7 @@ created: 2026-12-25
 updated: 2026-12-26
 type: bug
 reporter: jari
-status: in-progress
+status: open
 priority: normal
 related: ['@first-conversation-hard-to-find']
 lane: unlaned
