@@ -128,6 +128,20 @@ Example reply:
   additions in `web/src/app/schedules.ts`, and one mutation class. No page,
   picker or rendered surface was built.
 
+## Review findings (of commit 5cad20d2a)
+
+All four server-side findings were confirmed in the code and reproduced; each has a test that failed before its fix.
+
+1. **Stale writes overwrite another computer's list change.** Confirmed. The list reply now carries `revision`, a SHA-256 over Pi's `enabledModels` and `modelThinkingLevels`. `PUT` requires it and is refused with `409 model_list_stale` when either changed, checked both before the helper call and inside Pi's settings lock. The browser reads again and reapplies the person's one change when it still applies (at most two retries), otherwise refreshes and says so. A level-only or list-only change by Pi in between makes the old revision stale. Tests: `TestPiModelListRejectsStaleWrite`, the Node stale-revision test, and the browser callback tests on the fresh list. Observed failing before the fix: the Node stale test failed on the base checkout because the unchanged helper accepted the old input and still exited 0.
+2. **Undo discards later changes from another computer.** Confirmed. Undo now reads the list and refuses when its revision is no longer the revision produced by the operation being undone; it refreshes the shown list instead of writing the old snapshot. Tests: the browser callback Undo test; observed failing on the base checkout.
+3. **Editing the list deletes unrepresented Pi patterns.** Confirmed. Patterns that cannot be shown as list rows (for example `openai-codex/gpt-*`) are no longer dropped: the handler records their slot among the shown entries, and the helper keeps them in `enabledModels` at that slot while applying the listed entries and levels. Test: `TestPiModelListPreservesUnrepresentedPatterns`; it failed before the fix with `preserved patterns wrong: {Enabled:[openai-codex/gpt-99.2-sol openai-codex/gpt-99.0-luna] ...}`.
+4. **Removing a shortcut deletes the account default's level.** Confirmed. A list write now removes only `enabledModels` membership and keeps per-model levels of models no longer listed, so the saved default, native starts and schedules still using the model keep its level. Test: `TestPiModelListRemovalKeepsLevel` (also checks the next default conversation starts at `high`); it failed before the fix with `removal changed a level: {Enabled:[...] Levels:map[...]}`.
+
+### Pinned Pi 1.11.0 when a running Pi writes after Habitat
+
+Read from the pinned `dist/core/settings-manager.js` and pinned by `model-list.test.mjs`.
+`SettingsManager.persistScopedSettings` re-reads the file under Pi's lock and merges only fields in `modifiedFields`. A running Pi's write of an unrelated setting (theme, steering mode, etc.) therefore preserves Habitat's list and levels. But `setEnabledModels` marks the whole `enabledModels` field modified, and `setModelThinkingLevel`/`removeModelThinkingLevel` mark the whole `modelThinkingLevels` field modified (without a nested key), so each writes its in-memory snapshot of that entire field loaded when that Pi process started. If Pi wrote that field after Habitat changed it, Pi replaces Habitat's list or levels with its older snapshot; a later `setEnabledModels` drops Habitat's list, and a later thinking-level write drops Habitat's levels. This is reachable in an already-running interactive Pi that saves `/scoped-models` or changes a model's thinking level; a new Pi session, or `/reload`, reads the current file first and does not drop them. There is no smaller protection inside Habitat without keeping a second copy of the list or patching Pi's write, because Pi's stale write carries no provenance that distinguishes it from a deliberate edit; this is recorded plainly and covered by the Node test instead.
+
 ## Proof
 
 - Contracts: `scripts/test-focused.sh --area contracts` passed (149 schemas,
@@ -170,6 +184,9 @@ Example reply:
 - Authored contract checked by `go run ./cmd/contractgen --root .` and the
   contracts run; `git diff --check` clean.
 
+- **Review fixes:** Go focused run after the review fixes passed for `TestPiModelList*`, `TestPiModelListConversationStartsWithNamedModel` and `TestBasicModelPairsRule` (47.9 s). Node `model-list.test.mjs` passed all 4 tests, including stale revision and the running-Pi write behavior. Contracts (`scripts/test-focused.sh --area contracts`) passed with 150 schemas, 243 fixtures, 55 scenarios and negative checks; contract generation clean. Web focused suite: all 4 touched model-list/picker/schedule test files passed (32 tests); the full web run passed 349 of 350 files (3064 tests), with the unrelated existing `SpinoffConversation.test.tsx` timeout also failing on base commit 5cad20d2a. Each new test was run against the parent commit with its test change: findings 1, 3 and 4 failed there as noted above.
+Browser spec `lab-quick-model-choice.spec.ts` passed 7 tests (1 worker) with the revision seed update against the synthetic browser host.
+
 ## Limits and decisions for later review
 
 - **Locked merge instead of Pi setters.** Choice: update `enabledModels` and
@@ -204,6 +221,11 @@ Example reply:
   simply not in the starting list, as the prototype says.
 
 ## Decisions for later review
+
+- **Running Pi 1.11.0 can still drop the list or levels on its own model-setting write.** Choice: keep Habitat's locked read-merge-write and record the pinned Pi behavior with a test. Alternative: a second snapshot store or patching Pi. Why: Pi's stale whole-field write is indistinguishable from a deliberate edit without changing Pi; unrelated Pi writes are already safe, and new Pi sessions read current settings.
+- **Revision-guarded writes and undo.** Choice: a revision over `enabledModels` and `modelThinkingLevels`, compared inside Pi's lock, with browser re-read/retry for one change and refusal for undo. Alternative: per-operation inverses or no revision. Why: a revision covers both list order and levels, lets harmless concurrent changes coexist, and makes undo refuse rather than discard another computer's work.
+- **Unrepresented patterns keep their slot.** Choice: preserve unshown Pi patterns at their recorded position among shown entries. Alternative: refuse edits whenever unknown patterns exist. Why: the conductor chose keeping them in the file at their place without losing the list edit.
+- **Removal changes membership only.** Choice: removing an entry never deletes its per-model level. Alternative: delete the level when removed from the list. Why: defaults, native starts and schedules can still name that model and must keep the level.
 
 - Locked read-merge-write for `modelThinkingLevels`, because the pinned Pi
   setter clobbers the whole map.

@@ -44,6 +44,17 @@ existing pickers and pages are unchanged.
   starts a conversation that receives the chosen model and level.
 - Refreshed the generated agent UI reference.
 
+## Review findings (of commit 5cad20d2a)
+
+All six browser-side findings were confirmed; each fix has a unit test that was run against its parent commit and failed there.
+
+1. **Two computers silently overwrite each other's list changes.** Confirmed and fixed on both halves: the daemon now returns and checks a list/levels revision, and this tab reads again and applies the person's one change to the fresh list when it still makes sense (up to two retries), otherwise refreshes and explains. Tests: `applies one change to the fresh list after another computer wrote first` and `says so when a change no longer makes sense on the fresh list`; both failed on the base checkout.
+2. **Undo discards changes made afterward on another computer.** Confirmed. Undo now resumes only when the current revision is the one its operation produced; otherwise it refuses, refreshes the list and says so. Test: `refuses Undo when another computer changed the list afterward`; failed on the base checkout.
+5. **Changing a list level leaves the new-conversation display stale.** Confirmed. A confirmed list write updates the shared Pi default thinking level from the written entry before the catalog reread resolves, so the workspace/model display no longer shows the old level while startup reads the new one. Test: `updates the shared default thinking level as soon as a list level write is confirmed`; failed on its parent with `expected 'medium' to be 'high'`.
+6. **Clicking the selected model submits a different level from the row's label.** Confirmed. The selected row computes one effective level for both its label and its press (including the all-models face); a caller's local override is submitted instead of the list default. Test: `picks the selected row's displayed level rather than its list default`; failed on its parent.
+7. **A successful schedule level change keeps the old displayed level until another request succeeds.** Confirmed. `scheduleAction` copies the authoritative schedule's `thinking` or `fallback_thinking` together with the model fields, clearing an absent level. Tests: the two schedule write-reply tests; both failed on their parent.
+8. **A saved model remains selectable after its sign-in disappears.** Confirmed. Absence from a successfully loaded Pi catalog now marks a saved row unavailable with its reason and disables it; an unloaded or unavailable catalog is not treated as absence. Tests: hook and picker tests; both failed on their parent (`expected undefined to be truthy`, `expected false to be true`).
+
 ## Proof
 
 Ran and passed:
@@ -72,6 +83,8 @@ the forwarding fix made the save succeed).
 Screenshots of the real lab pages at 1440 and 390 px in Finnish and English
 are under `~/.local/state/oh-conductor/shots/quick-model-choice/` as
 `real-picker-*` and `real-models-*` (light theme).
+
+- **Review fixes:** all 4 touched web test files passed (32 tests); the full web run passed 349 of 350 files (3064 tests); the one failure is the existing `SpinoffConversation.test.tsx` timeout, also reproduced on base commit 5cad20d2a. Each new browser test failed on its parent commit as listed above. Browser spec `lab-quick-model-choice.spec.ts` passed 7 tests with 1 worker after the model-list fixture and seed revision update.
 
 ## Limits
 
@@ -117,6 +130,11 @@ are under `~/.local/state/oh-conductor/shots/quick-model-choice/` as
   only displays the offered model; the agent's handoff command chooses the
   model through the daemon catalog. Recorded here rather than inventing a new
   browser control.
+
+- **Revision retry and guarded Undo.** Choice: re-read and reapply one change after `model_list_stale`, bounded to two retries; Undo compares the revision produced by its operation and refuses otherwise. Alternative: an operation-specific inverse for Undo, or automatic reapply of old snapshots. Why: the fresh build handles concurrent unrelated changes, while refusing undo avoids reverting another computer's work.
+- **Update shared default level immediately.** Choice: apply the written entry's thinking to the shared Pi catalog state before the refresh completes, then refresh for authority. Alternative: disable starting until the refresh returns. Why: the display and the next start agree at once without blocking the person.
+- **One effective row level.** Choice: one computed level feeds both the label and the press of the selected row. Alternative: a separate action to restore the list default. Why: the row and the submitted value cannot disagree; restoring the list default remains an explicit level change.
+- **Missing catalog row is unavailable.** Choice: only a successfully loaded catalog makes an absent saved model unavailable; an unavailable catalog leaves readiness unknown. Alternative: treat absence always as unavailable. Why: a transient failed catalog read must not mark the whole list unselectable, while a successful catalog missing the model is the real disconnected-sign-in case.
 
 ## First places for a reviewer
 
