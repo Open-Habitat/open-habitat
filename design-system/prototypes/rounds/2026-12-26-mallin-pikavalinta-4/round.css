@@ -1,0 +1,568 @@
+/* The three quieter versions (ml-). The review strip, the phones and version 4
+   use round 3's own sheet (mo-). */
+.mo-app[data-at="w900"] {
+  max-width: 900px;
+  margin-inline: auto;
+}
+main:has(> .ml-page) {
+  padding: 0;
+}
+.ml-page {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: var(--ah-s4) var(--ah-s4) var(--ah-s8);
+  overflow: auto;
+  font: var(--ah-size-ui) / 1.4 var(--ah-font);
+}
+.ml-page > * {
+  max-width: 1000px;
+  margin-inline: auto;
+}
+.ml-page[data-narrow] > * {
+  max-width: 640px;
+}
+.ml-page h2 {
+  margin: 0 0 var(--ah-s2);
+  font: 600 var(--ah-size-ui) / 20px var(--ah-font);
+}
+.ml-page h3,
+.ml-panel h2,
+.ml-panel h3 {
+  margin: 0;
+  font: 600 var(--ah-size-ui) / 1.3 var(--ah-font);
+}
+.ml-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--ah-s4);
+}
+.ml-head > button {
+  margin-left: -6px;
+}
+.ml-head h1 {
+  margin: 0;
+  font-size: var(--ah-size-h1);
+  line-height: 1.25;
+}
+.ml-head h1:focus {
+  outline: none;
+}
+.ml-tabs {
+  display: flex;
+  margin-bottom: var(--ah-s3);
+}
+.ml-tabs > button {
+  flex: 1;
+}
+.ml-bench {
+  display: grid;
+  grid-template-columns: minmax(268px, 39%) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--ah-s4);
+}
+.ml-bench > .ml-side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--mo-bar, 110px) - 68px - 80px);
+}
+.ml-bench .ml-own {
+  display: flex;
+  flex-direction: column;
+  min-height: 150px;
+}
+.ml-bench .ml-rows {
+  min-height: 0;
+  overflow: auto;
+}
+.ml-own {
+  padding: 4px;
+  overflow: hidden;
+}
+
+/* ---------- words and marks ---------- */
+.ml-dim,
+.ml-sub {
+  color: var(--ah-ink-2);
+}
+.ml-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+}
+.ml-sub {
+  display: block;
+  font-size: var(--ah-size-meta);
+  font-weight: 400;
+}
+.ml-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--ah-muted);
+}
+.ml-mark[data-tone="new"] {
+  color: var(--ah-accent-ink);
+}
+.ml-mark svg,
+.ml-tick svg {
+  width: 16px;
+  height: 16px;
+}
+.ml-bars {
+  display: inline-flex;
+  gap: 2px;
+}
+.ml-bars i {
+  width: 9px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--ah-line);
+}
+.ml-bars i[data-on] {
+  background: var(--ah-ink-2);
+}
+
+/* Names alone need no wide table; what is told of one gets the room. */
+[data-q="1"] .ml-bench {
+  grid-template-columns: minmax(268px, 1fr) minmax(0, 1fr);
+}
+[data-q="2"] .ml-line .ml-text {
+  min-height: 44px;
+}
+
+/* ---------- one's own list ---------- */
+.ml-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  border-radius: var(--ah-r-md);
+}
+.ml-item[data-current] {
+  background: var(--ah-accent-soft);
+}
+.ml-item[data-drag] {
+  background: var(--ah-surface);
+  box-shadow: var(--ah-shadow-dialog);
+}
+.ml-handle {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ah-r-md);
+  background: none;
+  color: var(--ah-muted);
+  cursor: grab;
+  touch-action: none;
+}
+.ml-handle:disabled {
+  visibility: hidden;
+}
+[data-drag] .ml-handle {
+  cursor: grabbing;
+}
+.ml-main,
+.ml-row,
+.ml-text,
+.ml-older {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--ah-r-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.ml-main {
+  min-height: 48px;
+  padding: 4px 6px;
+}
+[data-q="1"] .ml-main {
+  min-height: 42px;
+  padding-right: 12px;
+}
+:is(.ml-main, .ml-row, .ml-older, button.ml-text):not(:disabled) {
+  cursor: pointer;
+}
+.ml-main > .provider-mark,
+.ml-row > .provider-mark,
+.ml-row > svg {
+  flex: none;
+}
+[data-off] :is(.ml-name, .ml-sub),
+.ml-main[data-off] .ml-name,
+.ml-row:disabled,
+.ml-row:disabled .ml-sub {
+  color: var(--ah-disabled-fg);
+}
+.ml-drop:not(:hover) {
+  color: var(--ah-muted);
+}
+.ml-arrows {
+  display: flex;
+}
+/* Marks for moving and removing come to the row in hand (version 3). */
+@media (hover: hover) {
+  [data-q="2"]:not([data-narrow]) .ml-item:not([data-current], :hover, :focus-within) :is(.ml-handle, .ml-drop) {
+    opacity: 0;
+  }
+  .ml-main:hover,
+  button.ml-text:hover,
+  .ml-older:hover,
+  .ml-row:hover:not(:disabled) {
+    background: var(--ah-hover);
+  }
+}
+.ml-page :is(.ml-handle, .ml-main, .ml-text, .ml-older):focus-visible,
+.ml-panel :is(.ml-row, .ml-older):focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: var(--ah-focus-inset);
+}
+.ml-under {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  padding: 2px 12px 12px 34px;
+}
+.ml-line .ml-under {
+  padding-left: 14px;
+}
+.ml-item .ml-under > .ml-level {
+  margin-left: -22px;
+}
+.ml-item .ml-under > .ml-news {
+  margin: 0 -8px 0 -22px;
+}
+.ml-news {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--ah-size-meta);
+  font-weight: 600;
+}
+.ml-news > span {
+  margin-right: 2px;
+}
+
+/* ---------- the chosen one ---------- */
+.ml-about {
+  flex: none;
+  margin-top: var(--ah-s3);
+}
+.ml-about h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ml-about-all {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+.ml-about-all p {
+  margin: 0;
+}
+.ml-about-all > .ml-level {
+  justify-self: stretch;
+}
+.ml-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-size: var(--ah-size-meta);
+}
+.ml-facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ml-level {
+  display: grid;
+  gap: 6px;
+}
+.ml-level h3 {
+  font-size: var(--ah-size-meta);
+}
+.ml-level > fieldset {
+  display: flex;
+  max-width: 420px;
+}
+.ml-level > fieldset > button {
+  flex: 1 1 auto;
+  padding-inline: 4px;
+}
+.ml-level > p:not(:has(> b)):has(> .ah-visually-hidden) {
+  position: absolute;
+}
+.ml-level > p {
+  margin: 0;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.ml-level > p b {
+  color: var(--ah-ink);
+  font-weight: 600;
+}
+.ml-level:has(> .ml-level-icon) {
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+}
+.ml-level-icon {
+  display: flex;
+  color: var(--ah-muted);
+}
+.ml-level-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.ml-level-icon ~ p {
+  grid-column: 2;
+}
+
+/* ---------- everything ---------- */
+.ml-table {
+  container: ml-table / inline-size;
+  overflow: hidden;
+}
+.ml-table > section + section {
+  border-top: 1px solid var(--ah-line);
+}
+.ml-table > section {
+  padding: 4px;
+}
+.ml-sect {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 10px;
+}
+.ml-supplier {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ml-supplier > span:not(.provider-mark, .ml-mark) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+.ml-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  align-items: center;
+  border-radius: var(--ah-r-md);
+}
+.ml-line[data-current] {
+  background: var(--ah-accent-soft);
+}
+/* Names stand under their supplier's name, not under its mark. */
+.ml-text {
+  min-height: 38px;
+  padding: 4px 6px 4px 38px;
+}
+.ml-line > button:last-child:not(.ml-text) {
+  justify-self: center;
+}
+button.ml-text {
+  grid-column: 1 / -1;
+  padding-right: 10px;
+}
+.ml-tick {
+  display: inline-flex;
+  justify-content: center;
+  justify-self: center;
+  color: var(--ah-ink-2);
+}
+.ml-older {
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 10px 4px 38px;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.ml-older svg {
+  width: 14px;
+  height: 14px;
+}
+/* Version 1 is a table: what for, speed, use, and the press. */
+[data-q="0"] .ml-sect > span,
+[data-q="0"] .ml-line .ml-fact {
+  flex: none;
+  width: 58px;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+[data-q="0"] .ml-sect {
+  gap: 10px;
+  padding-right: 46px;
+}
+[data-q="0"] .ml-for {
+  flex: 0 0 34%;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+@container ml-table (max-width: 470px) {
+  [data-q="0"] .ml-sect {
+    gap: 6px;
+  }
+  [data-q="0"] .ml-sect > span,
+  [data-q="0"] .ml-line .ml-fact {
+    width: auto;
+    min-width: 0;
+  }
+  [data-q="0"] .ml-sect > span {
+    width: 50px;
+  }
+  [data-q="0"] .ml-text {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 50px 50px;
+    grid-template-rows: auto auto;
+    gap: 0 6px;
+    min-height: 48px;
+    padding-left: 14px;
+  }
+  [data-q="0"] .ml-for {
+    grid-row: 2;
+  }
+  [data-q="0"] .ml-line[data-off] .ml-name {
+    grid-column: 1 / -1;
+  }
+  [data-q="0"] .ml-fact {
+    grid-row: 1 / 3;
+  }
+  [data-q="0"] .ml-fact:last-child {
+    grid-column: 3;
+  }
+  [data-q="0"] .ml-older {
+    padding-left: 14px;
+  }
+}
+
+/* What just happened stays in sight wherever the page is scrolled. */
+.ml-said {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-size: var(--ah-size-meta);
+}
+.ml-page > .ml-said:not(:empty) {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  width: fit-content;
+  margin: var(--ah-s4) auto 0;
+  padding: 8px 10px 8px 16px;
+  border: 1px solid var(--ah-line-strong);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  box-shadow: var(--ah-shadow-dialog);
+}
+
+/* ---------- the picker ---------- */
+.ml-panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 328px;
+  border: 1px solid var(--ah-line-strong);
+  border-radius: var(--ah-r-lg);
+  background: var(--ah-surface);
+  box-shadow: var(--ah-shadow-dialog);
+  color: var(--ah-ink);
+  font: var(--ah-size-ui) / 1.4 var(--ah-font);
+  overflow: hidden;
+}
+.ml-scroll {
+  min-height: 0;
+  padding: 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ml-scroll hr {
+  margin: 6px 10px;
+  border: 0;
+  border-top: 1px solid var(--ah-line-soft);
+}
+.ml-row {
+  width: 100%;
+  min-height: 46px;
+  padding: 4px 10px;
+}
+[data-q="1"] .ml-row,
+[data-face="all"] .ml-row {
+  min-height: 38px;
+}
+[data-face="all"] .ml-row {
+  padding-left: 38px;
+}
+.ml-row[data-current] {
+  background: var(--ah-accent-soft);
+}
+.ml-foot,
+.ml-panel > .ml-said:not(:empty) {
+  flex: none;
+  padding: 10px 14px;
+  border-top: 1px solid var(--ah-line-soft);
+}
+.ml-foot:has(.ml-level) {
+  padding-bottom: 6px;
+}
+.ml-end {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-top: 1px solid var(--ah-line);
+}
+.ml-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ah-line-soft);
+}
+[data-phone] .ml-panel.ml-panel {
+  position: fixed;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+  width: auto;
+  max-height: calc(100% - 16px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ml-panel {
+    animation: mo-in 120ms ease-out;
+  }
+  .ml-handle,
+  .ml-drop {
+    transition: opacity 120ms ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ml-item {
+    transition: none !important;
+  }
+}
