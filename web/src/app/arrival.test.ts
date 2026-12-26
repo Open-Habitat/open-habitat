@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+import {
+  conversationAt,
+  forgetConversation,
+  lastConversation,
+  nextWaitingAfterArchive,
+  rememberConversation,
+  stillOpen,
+} from "./arrival";
+
+const id = "pi:11111111-1111-4111-8111-111111111111";
+const ws = "ws_example123";
+const memory = () => {
+  const data = new Map<string, string>();
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+    removeItem: (key: string) => void data.delete(key),
+  };
+};
+
+describe("arrival remembers the last conversation in this browser", () => {
+  it("takes the conversation from a workspace address or an agent address", () => {
+    expect(conversationAt(`/workspaces/${ws}`, `?conversation=${id}`)).toEqual({
+      id,
+      workspaceId: ws,
+      href: `/workspaces/${ws}?conversation=${encodeURIComponent(id)}`,
+    });
+    expect(conversationAt(`/agents/${id}`, "")).toEqual({
+      id,
+      href: `/agents/${id}`,
+    });
+    expect(conversationAt(`/workspaces/${ws}`, "?conversation=new")).toBe(
+      undefined,
+    );
+    expect(conversationAt("/workspaces", "")).toBeUndefined();
+  });
+
+  it("keeps one memory per person and only in this browser's storage", () => {
+    const storage = memory();
+    rememberConversation(
+      "alice",
+      { id, workspaceId: ws, href: `/workspaces/${ws}?conversation=${id}` },
+      storage,
+    );
+    expect(lastConversation("alice", storage)).toMatchObject({
+      id,
+      workspaceId: ws,
+    });
+    expect(lastConversation("bob", storage)).toBeUndefined();
+    forgetConversation("alice", storage);
+    expect(lastConversation("alice", storage)).toBeUndefined();
+  });
+
+  it("ignores malformed storage and storage refusals", () => {
+    const storage = memory();
+    storage.setItem("nah:last-conversation.alice", '{"id":"nope"}');
+    expect(lastConversation("alice", storage)).toBeUndefined();
+    const broken = {
+      getItem: () => {
+        throw new Error("denied");
+      },
+      setItem: () => {
+        throw new Error("denied");
+      },
+      removeItem: () => {
+        throw new Error("denied");
+      },
+    };
+    rememberConversation("alice", { id, href: `/agents/${id}` }, broken);
+    expect(lastConversation("alice", broken)).toBeUndefined();
+    forgetConversation("alice", broken);
+  });
+
+  it("does not lead to an archived, removed or workspace-less conversation", () => {
+    const entry = {
+      id,
+      workspaceId: ws,
+      href: `/workspaces/${ws}?conversation=${id}`,
+    };
+    const snapshot = {
+      agents: [{ agent_id: id, workspace_id: ws, archive: "active" }],
+      workspaces: [{ workspace_id: ws, presence: "present" }],
+    };
+    expect(stillOpen(entry, snapshot)).toBe(true);
+    expect(
+      stillOpen(entry, {
+        ...snapshot,
+        agents: [{ agent_id: id, workspace_id: ws, archive: "archived" }],
+      }),
+    ).toBe(false);
+    expect(
+      stillOpen(entry, {
+        ...snapshot,
+        workspaces: [{ workspace_id: ws, presence: "absent" }],
+      }),
+    ).toBe(false);
+    expect(
+      stillOpen(entry, {
+        ...snapshot,
+        agents: [],
+      }),
+    ).toBe(false);
+  });
+
+  it("offers the next waiting conversation, never the archived one", () => {
+    const waiting = [
+      { agentId: id, href: "/a" },
+      { agentId: "pi:other", href: "/b" },
+    ];
+    expect(nextWaitingAfterArchive(waiting, id)?.href).toBe("/b");
+    expect(nextWaitingAfterArchive([{ agentId: id, href: "/a" }], id)).toBe(
+      undefined,
+    );
+  });
+});

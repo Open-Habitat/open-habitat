@@ -215,11 +215,14 @@ function useStatusItems({
   administrator,
   github,
   onReconnect,
+  extra = [],
 }: {
   administrator: boolean;
   /** The settled fault that concerns this person, if any. */
   github?: GitHubWarning;
   onReconnect?: () => void;
+  /** Conditions the shell owns, such as the new shell's moved notices. */
+  extra?: StatusItem[];
 }): StatusItem[] {
   const navigate = useNavigate();
   const storage = useStorageStatus();
@@ -268,6 +271,7 @@ function useStatusItems({
     }),
     overcommitItem(serverStorage, () => navigate(settingsHref("levy"))),
     release,
+    ...extra,
   ].filter((i): i is StatusItem => !!i);
 }
 
@@ -279,6 +283,7 @@ export function StatusSource({
   pathname,
   github,
   onReconnect,
+  extra,
   children,
 }: {
   /** Signed in: before that there is nothing to read. */
@@ -287,6 +292,7 @@ export function StatusSource({
   pathname: string;
   github?: GitHubWarning;
   onReconnect?: () => void;
+  extra?: StatusItem[];
   children: ReactNode;
 }) {
   const info = useAdministrator(enabled, pathname);
@@ -302,6 +308,7 @@ export function StatusSource({
           administrator={administrator}
           github={github}
           onReconnect={onReconnect}
+          extra={extra}
         >
           {children}
         </Items>

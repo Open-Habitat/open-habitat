@@ -21,7 +21,7 @@ import {
 } from "./workspaceWorktrees";
 import "./WorktreeRule.css";
 
-export function useWorktreeRule(csrf: string | undefined) {
+export function useWorktreeRule(csrf: string | undefined, enabled = true) {
   const [report, setReport] = useState<RuleReport>();
   const [preview, setPreview] = useState<RuleReport>();
   const [busy, setBusy] = useState(false);
@@ -42,7 +42,7 @@ export function useWorktreeRule(csrf: string | undefined) {
   }, [csrf]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: read is a deliberate refresh.
   useEffect(() => {
-    if (!csrf || busy) return;
+    if (!enabled || !csrf || busy) return;
     function refresh() {
       if (!csrf || mutation.current) return;
       request.current?.abort();
@@ -65,7 +65,7 @@ export function useWorktreeRule(csrf: string | undefined) {
       window.removeEventListener("focus", refresh);
       window.clearInterval(timer);
     };
-  }, [csrf, busy, read]);
+  }, [csrf, busy, read, enabled]);
   const send = async (action: RuleAction, id?: string) => {
     if (!csrf || mutation.current) return false;
     request.current?.abort();
@@ -92,8 +92,8 @@ export function useWorktreeRule(csrf: string | undefined) {
     }
   };
   return {
-    report: csrf ? report : undefined,
-    preview: csrf ? preview : undefined,
+    report: enabled && csrf ? report : undefined,
+    preview: enabled && csrf ? preview : undefined,
     busy,
     error,
     refresh: () => {
@@ -106,7 +106,7 @@ export function useWorktreeRule(csrf: string | undefined) {
   };
 }
 
-type RuleControl = ReturnType<typeof useWorktreeRule>;
+export type RuleControl = ReturnType<typeof useWorktreeRule>;
 
 const date = (value: string) =>
   formatDate(new Date(value), { dateStyle: "medium" });
@@ -326,13 +326,17 @@ export function WorktreeRuleNotice({
   csrf,
   onRestored,
   runLink,
+  rule: given,
 }: {
   csrf: string;
   onRestored: () => void;
   runLink?: RunLink;
+  /** A rule already read by the bell's notice source. */
+  rule?: RuleControl;
 }) {
   const t = useText(worktreeRuleText);
-  const rule = useWorktreeRule(csrf);
+  const own = useWorktreeRule(csrf, !given);
+  const rule = given ?? own;
   const [restore, setRestore] = useState<RuleRow>();
   const { report } = rule;
   if (!report || (!report.checked_at && !report.rows.length)) return null;

@@ -1,0 +1,87 @@
+/* A phone-only line above the field: how many conversations wait, and their
+ * list when opened. On a desktop the rail already shows them. */
+.ah-phone-waiting {
+  display: none;
+}
+.ah-phone-waiting-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--ah-accent-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-accent-soft);
+  color: var(--ah-ink);
+  font: 600 13px / 1.25 var(--ah-font);
+  text-align: start;
+  cursor: pointer;
+}
+.ah-phone-waiting-toggle > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.ah-phone-waiting-toggle:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: -2px;
+}
+.ah-phone-waiting-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ah-turn);
+}
+.ah-phone-waiting-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+}
+.ah-phone-waiting-list li + li {
+  box-shadow: 0 -1px 0 var(--ah-line-soft);
+}
+.ah-phone-waiting-list a {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 12px;
+  color: var(--ah-ink);
+  text-decoration: none;
+  font: 500 13.5px / 1.3 var(--ah-font);
+}
+.ah-phone-waiting-list a:hover {
+  background: var(--ah-surface-hover);
+}
+.ah-phone-waiting-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ah-phone-waiting-list small {
+  flex: none;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
+@media (max-width: 800px) {
+  .ah-phone-waiting {
+    display: grid;
+    gap: 0;
+    padding: 0 var(--ah-column-pad-inline) 6px;
+  }
+  .ah-phone-waiting > * {
+    width: min(
+      100%,
+      calc(var(--ah-conversation-width) - 2 * var(--ah-column-pad-inline))
+    );
+    margin-inline: auto;
+  }
+}

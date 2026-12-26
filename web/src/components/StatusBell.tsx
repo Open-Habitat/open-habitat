@@ -42,15 +42,17 @@ export type StatusItem = {
   /** Which condition this is; also its data-key. */
   key: string;
   tone: StatusTone;
-  icon: IconName;
   /** The person's own account, or the server (administrators only). */
   group: "own" | "server";
   /** The words the bell shows for a serious item, without opening it. */
   short: string;
-  title: string;
+  /** A condition with its own body, such as the worktree rule's controls. */
+  content?: ReactNode;
+  icon?: IconName;
+  title?: string;
   meta?: string;
-  body: string;
-  actions: StatusAction[];
+  body?: string;
+  actions?: StatusAction[];
   serviceStatus?: ServiceFailureStatus;
   /** Facts the item carries as data attributes, for tests and styling. */
   data?: Record<string, string>;
@@ -124,7 +126,7 @@ function Item({ item, close }: { item: StatusItem; close: () => void }) {
   const data = Object.fromEntries(
     Object.entries(item.data ?? {}).map(([k, v]) => [`data-${k}`, v]),
   );
-  const actions = item.actions.length ? (
+  const actions = item.actions?.length ? (
     <div className="ah-bell-item-actions">
       {item.actions.map((action) => (
         <ItemAction
@@ -140,15 +142,19 @@ function Item({ item, close }: { item: StatusItem; close: () => void }) {
     <article
       {...data}
       className={
-        item.serviceStatus
-          ? "ah-bell-item ah-bell-service-item"
-          : "ah-bell-item"
+        item.content
+          ? "ah-bell-item ah-bell-custom"
+          : item.serviceStatus
+            ? "ah-bell-item ah-bell-service-item"
+            : "ah-bell-item"
       }
       data-testid="status-item"
       data-key={item.key}
       data-tone={item.tone}
     >
-      {item.serviceStatus ? (
+      {item.content ? (
+        item.content
+      ) : item.serviceStatus ? (
         <ServiceFailureRow
           status={item.serviceStatus}
           message={<h3>{item.title}</h3>}
@@ -162,9 +168,11 @@ function Item({ item, close }: { item: StatusItem; close: () => void }) {
         />
       ) : (
         <>
-          <span className="ah-bell-item-icon">
-            <Icon name={item.icon} />
-          </span>
+          {item.icon ? (
+            <span className="ah-bell-item-icon">
+              <Icon name={item.icon} />
+            </span>
+          ) : null}
           <h3>{item.title}</h3>
           {item.meta && <span className="ah-bell-item-meta">{item.meta}</span>}
           <p>{item.body}</p>

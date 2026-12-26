@@ -23,7 +23,7 @@ function StorageProbe() {
       data-tone={item.tone}
       data-unavailable={item.data?.unavailable}
       onClick={() =>
-        item.actions.find((a) => a.testId === "quota-recheck")?.onPress?.()
+        item.actions?.find((a) => a.testId === "quota-recheck")?.onPress?.()
       }
     />
   );

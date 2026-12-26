@@ -210,3 +210,12 @@
 .ah-rail-collapsed .ah-bell-words {
   display: none;
 }
+
+/* A notice with its own controls (the new shell's front-page notices). */
+.ah-bell-item.ah-bell-custom {
+  display: block;
+  padding: 0;
+}
+.ah-bell-custom .ah-rule-start {
+  margin: 0;
+}

@@ -466,7 +466,7 @@ export function WorkspaceRailView({
         filter: listed.length > FILTER_FROM || !!filter,
       }}
       pages={
-        adaptive ? (
+        adaptive || newShell ? (
           shares
         ) : (
           <>
@@ -542,87 +542,96 @@ export function WorkspaceRailView({
       }
       onCreateWorkspace={onCreateWorkspace}
       only={
-        only && {
-          name: only.display_name ?? only.name,
-          href: `/workspaces/${only.workspace_id}`,
-          current:
-            pathname === `/workspaces/${only.workspace_id}` &&
-            !new URLSearchParams(search).has("conversation"),
-          adding: pathname === "/workspaces/new",
-        }
+        newShell
+          ? undefined
+          : only && {
+              name: only.display_name ?? only.name,
+              href: `/workspaces/${only.workspace_id}`,
+              current:
+                pathname === `/workspaces/${only.workspace_id}` &&
+                !new URLSearchParams(search).has("conversation"),
+              adding: pathname === "/workspaces/new",
+            }
       }
       listState={railState}
       onToggle={onToggle}
       onFilter={onFilter}
       onRefresh={onRefresh}
       clones={
-        <RailClones
-          current={pathname === "/workspaces/new"}
-          items={[
-            ...cloneView.jobs
-              .filter(
-                (j, i, all) =>
-                  all.findIndex((k) => k.full_name === j.full_name) === i &&
-                  (j.state === "running" || j.state === "failed") &&
-                  !cloneView.interrupted.some(
-                    (i) => i.full_name === j.full_name,
-                  ) &&
-                  !(
-                    j.state === "failed" &&
-                    queued.some((q) => q.full_name === j.full_name)
-                  ),
-              )
-              .map((j) => ({
-                name: j.full_name.split("/")[1],
-                label: cloneLabel(j),
-                live: j.state === "running",
+        newShell ? null : (
+          <RailClones
+            current={pathname === "/workspaces/new"}
+            items={[
+              ...cloneView.jobs
+                .filter(
+                  (j, i, all) =>
+                    all.findIndex((k) => k.full_name === j.full_name) === i &&
+                    (j.state === "running" || j.state === "failed") &&
+                    !cloneView.interrupted.some(
+                      (i) => i.full_name === j.full_name,
+                    ) &&
+                    !(
+                      j.state === "failed" &&
+                      queued.some((q) => q.full_name === j.full_name)
+                    ),
+                )
+                .map((j) => ({
+                  name: j.full_name.split("/")[1],
+                  label: cloneLabel(j),
+                  live: j.state === "running",
+                })),
+              ...cloneView.interrupted.map((i) => ({
+                name: i.full_name.split("/")[1],
+                label: cloneLabel("interrupted"),
+                live: false,
               })),
-            ...cloneView.interrupted.map((i) => ({
-              name: i.full_name.split("/")[1],
-              label: cloneLabel("interrupted"),
-              live: false,
-            })),
-            ...queued
-              .filter(
-                (q) =>
-                  !cloneView.jobs.some(
-                    (j) => j.state === "running" && j.full_name === q.full_name,
+              ...queued
+                .filter(
+                  (q) =>
+                    !cloneView.jobs.some(
+                      (j) =>
+                        j.state === "running" && j.full_name === q.full_name,
+                    ),
+                )
+                .map((q) => ({
+                  name: q.full_name.split("/")[1],
+                  label: cloneLabel(
+                    q.state === "refused" ? "refused" : "queued",
                   ),
-              )
-              .map((q) => ({
-                name: q.full_name.split("/")[1],
-                label: cloneLabel(q.state === "refused" ? "refused" : "queued"),
-                live: q.state !== "refused",
-              })),
-          ]}
-        />
+                  live: q.state !== "refused",
+                })),
+            ]}
+          />
+        )
       }
       archived={
-        <ArchivedWorkspaces
-          forceOpen={!!term}
-          workspaces={archivedMatches.map((w) => ({
-            id: w.workspace_id,
-            name: w.display_name ?? w.name,
-            href: `/workspaces/${w.workspace_id}`,
-            selected: selectedId === w.workspace_id,
-          }))}
-          onRestore={
-            onRestoreWorkspace
-              ? (id) => {
-                  const w = archived.find((a) => a.workspace_id === id);
-                  if (w) onRestoreWorkspace(w);
-                }
-              : undefined
-          }
-          restoreReason={
-            phase === "stale"
-              ? txt.disconnectedReason
-              : snapshot.write_state === "read_only"
-                ? txt.readOnlyReason
+        newShell ? null : (
+          <ArchivedWorkspaces
+            forceOpen={!!term}
+            workspaces={archivedMatches.map((w) => ({
+              id: w.workspace_id,
+              name: w.display_name ?? w.name,
+              href: `/workspaces/${w.workspace_id}`,
+              selected: selectedId === w.workspace_id,
+            }))}
+            onRestore={
+              onRestoreWorkspace
+                ? (id) => {
+                    const w = archived.find((a) => a.workspace_id === id);
+                    if (w) onRestoreWorkspace(w);
+                  }
                 : undefined
-          }
-          problem={visibilityProblem}
-        />
+            }
+            restoreReason={
+              phase === "stale"
+                ? txt.disconnectedReason
+                : snapshot.write_state === "read_only"
+                  ? txt.readOnlyReason
+                  : undefined
+            }
+            problem={visibilityProblem}
+          />
+        )
       }
     >
       {[...matches].sort(alphabetical).map((w) => (
