@@ -198,7 +198,7 @@ kokeillut suuntia.
 
 # Kierros: Habitat ilman etusivua
 
-Kierros odottaa valintaa. Perustelut, hinnat, luettelo etusivun nykyisistä
+Valittu 26.12.2026: versio 3, *Siihen, missä olit*. Päätös on tiedostossa `item.md`. Perustelut, hinnat, luettelo etusivun nykyisistä
 tehtävistä ja toteutuksen tarpeet:
 `design-system/prototypes/rounds/2026-12-26-ilman-etusivua-1/NOTES.md`.
 

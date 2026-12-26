@@ -20,9 +20,8 @@ The maintainer's idea is a large, clear plus for a new conversation. It is an id
 
 ## Next action
 
-Two rounds wait for the maintainer's choice; their questions are in `result.md` and each round's notes.
+What one comes to without a front page is chosen (version 3, *Siihen, missä olit*; `design-system/prototypes/rounds/2026-12-26-ilman-etusivua-1`, decisions below). One round still waits for the maintainer's choice; its questions are in `result.md` and its notes.
 
-- What one comes to when there is no front page: `design-system/prototypes/rounds/2026-12-26-ilman-etusivua-1` (built page `without-front-page-1`). It puts together what is chosen: the plus, the usual workspaces (Vakiopaikat, with `#`), the strip and the page of workspaces.
 - How a person decides which workspaces are the five buttons and which one is the default: `design-system/prototypes/rounds/2026-12-26-ensisilmays-5-pikavalinnat` (built page `start-workspace-5`). Its notes also hold what the implementation needs from rounds 3 to 5 as one list.
 
 What the page of workspaces contains has a round of its own.
@@ -37,6 +36,14 @@ What the page of workspaces contains has a round of its own.
 ### 2026-12-25T07:55:32Z · @conductor
 
 icon-wish-looks-like-message-field belongs to the same first look: settle it with the chosen direction.
+
+### 2026-12-26T15:24:50Z · @conductor
+
+What follows from version 3, chosen by the conductor and open to the maintainer's change:
+
+- Arriving in the last open conversation does not alone mark it read; it becomes read when the person uses the window. The rule is shared with read-position-across-devices.
+- After archiving, the next waiting conversation opens, otherwise an empty field, as the version shows.
+- The round's three smaller questions follow its recommendations: a waiting row on the page of workspaces shows *Seuraavaksi*, the first message may create the workspace `muistiinpanot`, and *Lähetä ja jää tähän* comes later.
 
 ## Decisions
 
@@ -63,3 +70,7 @@ icon-wish-looks-like-message-field belongs to the same first look: settle it wit
 ### 2026-12-26T12:52:58Z · @jari
 
 26.12.2026, on the front page: with a *Uusi keskustelu* button there, the front page can in a way be that, and hardly needs to be anything else. The two cases he sees are archiving, after which one lands somewhere, and starting up; both could go to a new conversation. So the leaning is version 1 of the round without a front page (*Uusi keskustelu* as the arrival), still to be seen in the prototype. For the worker making it: show archiving and starting up in version 1 exactly so, and say what speaks against it.
+
+### 2026-12-26T15:24:50Z · @jari
+
+26.12.2026, the round without a front page: version 3, **Siihen, missä olit**, is the best of these (the recommendation was version 1). He also really likes the list of what is waiting that comes into view on a phone. This replaces his earlier leaning towards version 1.
