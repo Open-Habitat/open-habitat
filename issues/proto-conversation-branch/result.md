@@ -95,6 +95,14 @@ answer. The first four are blockers removed at their cause:
   sent `!touch side-probe` through the shell). The side-answer browser spec
   adds a `!` question case and a draft-plus-carry case. The web
   unit/component suite (3058 tests) passes.
+- Browser (`side-answer.spec.ts`, 2 workers): all 14 cases pass at 1440 and
+  390 px, Finnish and English, including the two new cases. The first browser
+  run caught the new cases enabling both language and the experiment in one
+  preferences write (the API takes one field at a time); they now send both
+  writes and require each to succeed. Screenshots remain under
+  `~/.local/state/oh-conductor/shots/proto-conversation-branch/` from the
+  previous visual pass; this change only disables the field's command/file
+  buttons while asking aside.
 - Focused Go tests (`TestSideAnswer*` with `-race`) and the new node policy
   test pass; web static, typecheck and unit checks pass.
 
