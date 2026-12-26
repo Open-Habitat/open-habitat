@@ -208,8 +208,10 @@ export interface Agent {
    * the model never answered), for example in a daemon restart. */
   interrupted_turn?: true;
   /** The model's finished answer that ends the last turn, by native entry
-   * ID; read while Pi runs or rests unarchived. */
-  last_reply?: { id: string; at: string };
+   * ID; read while Pi runs or rests unarchived. first_line is present when
+   * the snapshot request carried X-Open-Habitat-Reply-Line: 1 and the reply
+   * has a line to show. */
+  last_reply?: { id: string; at: string; first_line?: string };
   /** The person's own Nosta or Ei nyt, kept by their daemon. */
   turn_mark?: TurnMark;
   /** The agent's own choice of section for its latest turn, kept by the

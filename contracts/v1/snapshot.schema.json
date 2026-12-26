@@ -871,7 +871,7 @@
           "const": true
         },
         "last_reply": {
-          "description": "The model's finished answer that ends the conversation's last turn: the last message on its native branch is an assistant reply that neither calls a tool, failed nor was stopped, so the turn waits for the person. id is the native entry ID, at its time. Read only while the conversation's Pi runs or rests unarchived; absent otherwise and while a turn is unfinished. The browser compares it with what the person has seen, so a turn whose live event it missed still asks for the person.",
+          "description": "The model's finished answer that ends the conversation's last turn: the last message on its native branch is an assistant reply that neither calls a tool, failed nor was stopped, so the turn waits for the person. id is the native entry ID, at its time. Read only while the conversation's Pi runs or rests unarchived; absent otherwise and while a turn is unfinished. The browser compares it with what the person has seen, so a turn whose live event it missed still asks for the person. first_line is sent only when the request carries X-Open-Habitat-Reply-Line: 1, so a browser built against an older closed schema keeps receiving the older shape.",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -886,6 +886,12 @@
             },
             "at": {
               "$ref": "common.schema.json#/$defs/timestamp"
+            },
+            "first_line": {
+              "description": "The first line of the reply that has something to say, with Markdown markup (heading, list and quote marks, link targets, emphasis, code fences) removed, whitespace collapsed to single spaces, cut by characters to at most 120 and ending in … when cut. Absent when the reply has no such line, including one that begins with code or a table, and absent unless the request opted in with X-Open-Habitat-Reply-Line: 1.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
             }
           }
         },
