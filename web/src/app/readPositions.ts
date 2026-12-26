@@ -76,7 +76,9 @@ export async function loadReadPositions(
     signal,
   });
   if (!response.ok) throw new Error("read positions unavailable");
-  const value = await readJSON(response, 160 * 1024);
+  // The daemon bounds its file at 1 MiB for 2,000 records; the response adds
+  // the envelope and conversation ids around the same positions.
+  const value = await readJSON(response, 2 << 20);
   if (!validList(value)) throw new Error("invalid read positions");
   return value;
 }
