@@ -44,3 +44,9 @@ A video of the chosen look, *Nosto*, on every one of the 37 kinds of place in `d
 ### 2026-12-26T15:34:51Z · @jari
 
 26.12.2026, round 4: **Nosto** is the best look (the recommendation was *Viiva*); we could try it. Before that, a video in which every single component is shown with it.
+
+## Comments
+
+### 2026-12-26T15:56:37Z · @conductor
+
+The video of *Nosto* on all 37 kinds of place is with the maintainer. Two faults of the prototype it showed, for the implementation to put right: the mark of a row that is partly under the list's fixed quick buttons is drawn over those buttons, and the raise that should take 220 ms is over in about 50 ms for the eye, because it grows from the edges of the screen instead of the box.
