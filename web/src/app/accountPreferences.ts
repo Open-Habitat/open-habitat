@@ -66,6 +66,11 @@ export type ExperimentalFeatureId =
 export const experimentalFeatureIds = experimentalCatalog.features.map(
   ({ id }) => id as ExperimentalFeatureId,
 );
+const landedExperimentalFeatures = new Set(
+  experimentalCatalog.features
+    .filter(({ landed }) => landed)
+    .map(({ id }) => id),
+);
 
 /** The members of Settings › Vaaralliset toiminnot, in the section's order
  * (the contract's risky_feature_id). Each is off until the person allows it
@@ -579,7 +584,12 @@ export function useExperimentalFeature(
   const k = identity && csrf ? key(identity, csrf) : undefined;
   return useSyncExternalStore(
     subscribe,
-    () => !!(k && states.get(k)?.experimental[id]),
+    () =>
+      !!(
+        landedExperimentalFeatures.has(id) &&
+        k &&
+        states.get(k)?.experimental[id]
+      ),
   );
 }
 
@@ -590,7 +600,12 @@ export function useExperimentPaused(id: ExperimentalFeatureId): boolean {
   const k = identity && csrf ? key(identity, csrf) : undefined;
   return useSyncExternalStore(
     subscribe,
-    () => !!(k && states.get(k)?.experimentalPaused[id]),
+    () =>
+      !!(
+        landedExperimentalFeatures.has(id) &&
+        k &&
+        states.get(k)?.experimentalPaused[id]
+      ),
   );
 }
 

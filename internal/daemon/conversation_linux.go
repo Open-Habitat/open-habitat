@@ -790,7 +790,7 @@ func (c *ConversationController) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		c.rewindRead(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "rewind":
 		c.rewind(w, r, parts[0])
-	case r.Method == http.MethodPost && parts[1] == "side-answer":
+	case r.Method == http.MethodPost && parts[1] == SideAnswerFeature && experimentOn(c.home, SideAnswerFeature):
 		c.sideAnswer(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "compact":
 		c.compact(w, r, parts[0])

@@ -241,8 +241,7 @@ export default locale("ja", experimentalFeaturesText, {
   where: "場所",
   shows: "表示内容",
   needs: "条件",
-  coming:
-    "準備中です。このバージョンではまだ表示されません。選択は、機能の準備ができたときに有効になります。",
+  coming: "このバージョンでは利用できません。",
   pausedByRule:
     "管理者がこのサーバーでこの実験的機能を許可していないため、一時停止中です。選択は残っていて、許可されるとまた有効になります。",
 });

@@ -1,4 +1,7 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
+import catalog from "../../internal/experimental/catalog.json";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
 
@@ -29,6 +32,9 @@ const features = [
   "new-shell",
   "side-answer",
 ];
+const sideAnswerLanded = catalog.features.some(
+  ({ id, landed }) => id === "side-answer" && landed,
+);
 const retired = [
   "iprally-connect",
   "agent-titles",
@@ -107,6 +113,13 @@ test("@settings-experimental only remaining experiments have switches; saved ret
   );
   for (const id of features) {
     await expect(card(page, id)).toBeVisible();
+    if (id === "side-answer" && !sideAnswerLanded) {
+      await expect(
+        card(page, id).getByTestId(`experimental-${id}-coming`),
+      ).toBeVisible();
+      await expect(segment(page, id, "on")).toHaveCount(0);
+      continue;
+    }
     await expect(segment(page, id, "off")).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -148,6 +161,69 @@ test("@settings-experimental only remaining experiments have switches; saved ret
     "aria-pressed",
     "true",
   );
+});
+
+test("@side-answer-withheld Settings shows no switch and the gateway does not offer a side answer", async ({
+  page,
+}) => {
+  test.skip(sideAnswerLanded, "side answer ships in this build");
+  await signIn(page);
+  const session = await (await page.request.get("/auth/session")).json();
+  const headers = {
+    Origin: hostOrigin,
+    "X-Agent-Host-CSRF": session.csrf as string,
+  };
+  const refused = await page.request.put("/api/v1/account/preferences", {
+    headers,
+    data: { experimental: { "side-answer": true } },
+  });
+  expect(refused.status()).toBe(409);
+  expect((await refused.json()).error.code).toBe(
+    "experimental_feature_unavailable",
+  );
+  const base = "/api/v1/conversations/11111111-1111-4111-8111-111111111111";
+  const call = (action: string) =>
+    page.request.post(`${base}/${action}`, {
+      headers,
+      data: { question: "Anything?" },
+    });
+  const [side, unknown] = await Promise.all([
+    call("side-answer"),
+    call("not-a-route"),
+  ]);
+  expect(side.status()).toBe(unknown.status());
+  expect(await side.json()).toEqual(await unknown.json());
+
+  const capture = process.env.OH_CAPTURE_DIR;
+  if (capture) mkdirSync(capture, { recursive: true });
+  for (const [language, message] of [
+    ["fi", "Ei käytettävissä tässä versiossa."],
+    ["en-US", "Not available in this version."],
+  ]) {
+    expect(
+      (
+        await page.request.put("/api/v1/account/preferences", {
+          headers,
+          data: { language },
+        })
+      ).ok(),
+    ).toBe(true);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/settings/experimental");
+      const withheld = card(page, "side-answer");
+      await expect(withheld).toContainText(message);
+      await expect(
+        withheld.getByTestId("experimental-side-answer-choice"),
+      ).toHaveCount(0);
+      if (capture) {
+        await withheld.scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: join(capture, `withheld-${language}-${width}.png`),
+        });
+      }
+    }
+  }
 });
 
 test("@settings-experimental a direct Usage link survives a failed preferences read", async ({

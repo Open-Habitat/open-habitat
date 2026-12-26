@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/core"
+	"github.com/open-habitat/open-habitat/internal/experimental"
 	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
@@ -65,9 +66,9 @@ func experimentRefusal(home, id string) string {
 
 func experimentAllowed(home, id string) bool { return homeRules(home).experiments().Allows(id) }
 
-// experimentOn: the person turned the experiment on and the site allows it.
+// experimentOn: the release ships the experiment, the person chose it and the site allows it.
 func experimentOn(home, id string) bool {
-	return experimentChosen(home, id) && experimentAllowed(home, id)
+	return !experimental.Withheld(id) && experimentChosen(home, id) && experimentAllowed(home, id)
 }
 
 // experimentChosen is the person's own switch alone, for reading back and
@@ -82,12 +83,14 @@ func experimentChosen(home, id string) bool {
 func maskExperiments(saved map[string]bool, limits siterules.Experiments) (on, paused map[string]bool) {
 	on, paused = map[string]bool{}, map[string]bool{}
 	for id, chosen := range saved {
-		if chosen && limits.Allows(id) {
+		if chosen && !experimental.Withheld(id) && limits.Allows(id) {
 			on[id] = true
 		}
 	}
 	for _, id := range limits.Excluded() {
-		paused[id] = saved[id]
+		if !experimental.Withheld(id) {
+			paused[id] = saved[id]
+		}
 	}
 	return on, paused
 }
@@ -98,6 +101,10 @@ func refuseExperiment(w http.ResponseWriter, home string, change map[string]bool
 	for id, on := range change {
 		if !on {
 			continue
+		}
+		if experimental.Withheld(id) {
+			writeSnapshotProblem(w, http.StatusConflict, "experimental_feature_unavailable", "This release does not offer this experiment.", nil)
+			return true
 		}
 		switch code := experimentRefusal(home, id); code {
 		case siterules.CapabilityOff:

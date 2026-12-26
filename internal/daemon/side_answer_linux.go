@@ -20,6 +20,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/deathsig"
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
+	"github.com/open-habitat/open-habitat/internal/experimental"
 	"golang.org/x/sys/unix"
 )
 
@@ -29,7 +30,7 @@ import (
 // only read and the running Pi is never sent a fork, clone or change.
 
 const (
-	SideAnswerFeature = "side-answer"
+	SideAnswerFeature = experimental.SideAnswerID
 
 	sideAnswerQuestionMaxRunes = 4000
 	sideAnswerAnswerLimit      = 16000
@@ -52,11 +53,8 @@ type sideAnswerRequest struct {
 	Question string `json:"question"`
 }
 
+// The conversation router admits this operation only when experimentOn is true.
 func (c *ConversationController) sideAnswer(w http.ResponseWriter, r *http.Request, id string) {
-	if !experimentOn(c.home, SideAnswerFeature) {
-		snapshotError(w, 404, "resource_not_found")
-		return
-	}
 	var body sideAnswerRequest
 	if decodeControl(r, &body, 64<<10) != nil {
 		snapshotError(w, 400, "invalid_request")
@@ -705,6 +703,15 @@ func removeSideAnswerDir(home, name string) error {
 // incarnation. Only private directories with this product's own name and owner
 // are removed; nothing is followed through a symlink.
 func cleanupStaleSideAnswers(home string) error {
+	// An interrupted preview may have left a refresh credential in its copy.
+	// Do not discard it merely by starting a release that withholds the feature.
+	if experimental.Withheld(SideAnswerFeature) {
+		return nil
+	}
+	return removeStaleSideAnswerCopies(home)
+}
+
+func removeStaleSideAnswerCopies(home string) error {
 	dir, err := personalDir(home, false, ".local", "state", "open-habitat", "side-answers")
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) || errors.Is(err, unix.ENOENT) {

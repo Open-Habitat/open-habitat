@@ -2,6 +2,8 @@
 
 Accepted 2026-12-26 · @proto-conversation-branch
 
+Side answers are not available in v0.2.0 because the isolated run can cause people to lose their AI sign-in; credentials need one shared store and lock before the feature can ship.
+
 A person can ask one question beside a running turn without creating a
 conversation, interrupting the work or putting anything in the conversation's
 history. The answer appears above the message field, can be carried into the

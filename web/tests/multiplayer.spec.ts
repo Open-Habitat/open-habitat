@@ -1,4 +1,5 @@
 import type { Browser, Locator, Page } from "@playwright/test";
+import experimentalCatalog from "../../internal/experimental/catalog.json";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
 
@@ -1118,6 +1119,12 @@ test("@side-answer-participant a participant gets no side answer controls", asyn
   page: alice,
   browser,
 }) => {
+  test.skip(
+    !experimentalCatalog.features.some(
+      ({ id, landed }) => id === "side-answer" && landed,
+    ),
+    "@proto-conversation-branch: side answers are withheld until sign-in is safe",
+  );
   test.setTimeout(120000);
   await aliceConversation(alice);
   const setSideAnswer = async (page: Page) => {

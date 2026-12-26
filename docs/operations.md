@@ -1224,7 +1224,10 @@ restart of the owner's daemon.
 
 `experiments` takes `"all"` or a list of the experiments people may turn on for
 themselves, by the IDs that `open-habitat agent experimental list` shows; an
-empty list allows none. The list is what is allowed, so an experiment that a
+empty list allows none. An entry with `landed: false` is unavailable even under
+`"all"`: Settings offers no switch, `agent experimental update <id> --on` is
+refused, and an earlier saved choice has no effect in this release. The list
+is what is allowed, so an experiment that a
 later release adds stays off until you add it. An ID this release does not have
 is refused with the plan. An experiment that ends in a later release is ignored
 in a saved browser choice, but has to be removed from `site.json` before the

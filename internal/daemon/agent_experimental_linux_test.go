@@ -78,6 +78,32 @@ func TestAgentExperimentalPreferences(t *testing.T) {
 	if err := savePreferences(home, initial); err != nil {
 		t.Fatal(err)
 	}
+	if experimental.Withheld(SideAnswerFeature) {
+		initial.Experimental[SideAnswerFeature] = true
+		if err := savePreferences(home, initial); err != nil {
+			t.Fatal(err)
+		}
+		data = call("GET", AgentExperimentalPath, "", 200)
+		if err := json.Unmarshal(data, &reply); err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, f := range reply.Features {
+			if f.ID == SideAnswerFeature {
+				found = true
+				if f.Enabled || f.Landed || f.Paused {
+					t.Fatalf("withheld experiment should be listed as unavailable: %+v", f)
+				}
+			}
+		}
+		if !found {
+			t.Fatal("withheld experiment missing from catalog")
+		}
+		data = call("PUT", AgentExperimentalPath, `{"id":"side-answer","enabled":true}`, 409)
+		if !strings.Contains(string(data), `"code":"experimental_feature_unavailable"`) {
+			t.Fatal(string(data))
+		}
+	}
 	for _, body := range []string{
 		`{"id":"unknown-feature","enabled":true}`, `{"id":"explain-mode","enabled":true}`, `{"id":"explain-mode","enabled":null}`,
 		`{"id":"explain-mode","enabled":true,"uid":99999}`, `{"id":"explain-mode","enabled":true,"home":"/other"}`,
@@ -130,7 +156,7 @@ func TestAgentExperimentalPreferences(t *testing.T) {
 		var browser struct {
 			Experimental map[string]bool `json:"experimental"`
 		}
-		if json.Unmarshal(w.Body.Bytes(), &browser) != nil || browser.Experimental["multiplayer"] != on {
+		if json.Unmarshal(w.Body.Bytes(), &browser) != nil || browser.Experimental["multiplayer"] != on || browser.Experimental[SideAnswerFeature] {
 			t.Fatal(w.Body.String())
 		}
 	}

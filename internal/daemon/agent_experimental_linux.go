@@ -73,7 +73,8 @@ func agentExperimentalHandler(cfg transport.Config, onWrite func()) http.Handler
 		limits := homeRules(cfg.Home).experiments()
 		choices := []experimentalChoice{}
 		for _, feature := range experimental.List() {
-			choices = append(choices, experimentalChoice{Feature: feature, Enabled: value.Experimental[feature.ID] && limits.Allows(feature.ID), Paused: !limits.Allows(feature.ID)})
+			allowed := limits.Allows(feature.ID)
+			choices = append(choices, experimentalChoice{Feature: feature, Enabled: feature.Landed && allowed && value.Experimental[feature.ID], Paused: feature.Landed && !allowed})
 		}
 		historyJSON(w, map[string]any{"schema_version": 1, "features": choices})
 	})

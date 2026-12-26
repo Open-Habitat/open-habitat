@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+
+	"github.com/open-habitat/open-habitat/internal/experimental"
 )
 
 var conversationPath = regexp.MustCompile(`^/api/v1/conversations(?:/capacity|/([0-9a-fA-F-]{36})/(send|steer|follow_up|clear_queue|name|recap|presence|turn|wake|question|abort|status|eligibility|rest|receipt|stop|continue|cancel_held|undelivered|close|commands|bash|abort_bash|rewind|compact|reload|side-answer|requests|shared|handoff))?$`)
@@ -41,7 +43,8 @@ func (a *Auth) conversation(w http.ResponseWriter, r *http.Request) {
 	if events {
 		match = []string{path, "", "events"}
 	}
-	if path == conversationBase+"/capacity" && r.Method != http.MethodGet {
+	if (path == conversationBase+"/capacity" && r.Method != http.MethodGet) ||
+		(match != nil && match[2] == experimental.SideAnswerID && experimental.Withheld(experimental.SideAnswerID)) {
 		match = nil
 	}
 	eventsQueryOK := a.exact(r, path, "after") || (a.exact(r, path, "after", "additions") && r.URL.Query().Get("additions") == "1")

@@ -12,6 +12,9 @@ card explains is in components/explainParts.ts. Keyboard handling is included
 with its surrounding component so focus, platform and state restrictions remain visible.
 A label alone does not establish that a control is available to this person.
 
+Unavailable in this release: `side-answer`.
+Do not offer their controls, commands or Explain cards; their source may still appear below.
+
 - [app/App.tsx](app--App.tsx.md)
 - [app/BrowserShell.tsx](app--BrowserShell.tsx.md)
 - [app/BrowserViewer.tsx](app--BrowserViewer.tsx.md)

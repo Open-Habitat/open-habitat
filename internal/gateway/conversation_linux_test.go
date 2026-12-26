@@ -15,6 +15,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/experimental"
 )
 
 type streamRecorder struct{ *httptest.ResponseRecorder }
@@ -38,6 +40,22 @@ func TestConversationRecapGatewayAllowlist(t *testing.T) {
 	(&Auth{}).conversation(w, httptest.NewRequest("POST", "https://host.test/api/v1/conversations/capacity", nil))
 	if w.Code != 400 {
 		t.Fatal("a write to the capacity read must be refused", w.Code)
+	}
+}
+
+func TestWithheldSideAnswerIsAnUnknownGatewayRoute(t *testing.T) {
+	if !experimental.Withheld(experimental.SideAnswerID) {
+		t.Skip("side answer ships in this build")
+	}
+	const base = "https://host.test/api/v1/conversations/11111111-1111-4111-8111-111111111111/"
+	call := func(action string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		(&Auth{}).conversation(w, httptest.NewRequest(http.MethodPost, base+action, strings.NewReader(`{"question":"Anything?"}`)))
+		return w
+	}
+	got, unknown := call(experimental.SideAnswerID), call("not-a-route")
+	if got.Code != unknown.Code || got.Body.String() != unknown.Body.String() {
+		t.Fatalf("withheld route: %d %s; unknown route: %d %s", got.Code, got.Body, unknown.Code, unknown.Body)
 	}
 }
 

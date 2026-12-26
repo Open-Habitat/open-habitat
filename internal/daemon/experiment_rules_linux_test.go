@@ -82,7 +82,15 @@ func TestExperimentRuleMasksSavedChoices(t *testing.T) {
 	if len(got.Experimental) != 1 || !got.Experimental["line-review"] {
 		t.Fatalf("in effect: %+v", got.Experimental)
 	}
-	if !got.Paused["site-text"] || !got.Paused["subscription-usage"] || got.Paused["antigravity-conversations"] || len(got.Paused) != len(experimental.List())-4 {
+	landed := 0
+	for _, feature := range experimental.List() {
+		if feature.Landed {
+			landed++
+		} else if _, listed := got.Paused[feature.ID]; listed {
+			t.Errorf("release-withheld experiment shown as paused: %s", feature.ID)
+		}
+	}
+	if !got.Paused["site-text"] || !got.Paused["subscription-usage"] || got.Paused["antigravity-conversations"] || len(got.Paused) != landed-4 {
 		t.Fatalf("paused: %+v", got.Paused)
 	}
 	if _, listed := got.Paused[siterules.RulesPageExperiment]; listed {

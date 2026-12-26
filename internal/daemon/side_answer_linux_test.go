@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/core"
+	"github.com/open-habitat/open-habitat/internal/experimental"
 	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
@@ -131,7 +132,7 @@ printf '{"type":"agent_settled","aborted":false}\n'
 	c.sessions[id] = &conversation{id: id, workspace: wsID, cwd: cwd, rpc: &piRPC{exited: make(chan struct{}), done: make(chan struct{})}, state: "accepted", runActive: true, commands: map[string]bool{}}
 	c.mu.Unlock()
 
-	request := func(question string, raw bool) *httptest.ResponseRecorder {
+	request := func(question string, raw bool, handler http.HandlerFunc) *httptest.ResponseRecorder {
 		body := `{"question":"` + question + `"}`
 		if raw {
 			body = question
@@ -140,19 +141,30 @@ printf '{"type":"agent_settled","aborted":false}\n'
 		req.Header.Set("Content-Type", "application/json")
 		req.RequestURI = req.URL.RequestURI()
 		w := httptest.NewRecorder()
-		c.ServeHTTP(w, req)
+		handler(w, req)
 		return w
 	}
+	// The same live session and executable used below must not be reachable
+	// through the release router, even with a persisted true preference.
+	if experimental.Withheld(SideAnswerFeature) {
+		if got := request("What is the codename?", false, c.ServeHTTP); got.Code != 404 || !strings.Contains(got.Body.String(), "resource_not_found") {
+			t.Errorf("withheld route: %d %s", got.Code, got.Body.String())
+		}
+		if _, err := os.Stat(filepath.Join(capture, "args")); !os.IsNotExist(err) {
+			t.Fatalf("withheld route started Pi (launch marker stat: %v)", err)
+		}
+	}
+	handle := func(w http.ResponseWriter, r *http.Request) { c.sideAnswer(w, r, id) }
 	c.mu.Lock()
 	c.sideBusy = map[string]bool{id: true}
 	c.mu.Unlock()
-	if busy := request("Already running?", false); busy.Code != 409 || !strings.Contains(busy.Body.String(), "side_answer_busy") {
+	if busy := request("Already running?", false, handle); busy.Code != 409 || !strings.Contains(busy.Body.String(), "side_answer_busy") {
 		t.Fatalf("busy side answer: %d %s", busy.Code, busy.Body.String())
 	}
 	c.mu.Lock()
 	delete(c.sideBusy, id)
 	c.mu.Unlock()
-	w := request("What is the codename?", false)
+	w := request("What is the codename?", false, handle)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"answer":"Synthetic side answer."`) || !strings.Contains(w.Body.String(), `"limited":false`) {
 		t.Fatalf("side answer: %d %s", w.Code, w.Body.String())
 	}
@@ -179,17 +191,17 @@ printf '{"type":"agent_settled","aborted":false}\n'
 	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{SideAnswerFeature: false}}); err != nil {
 		t.Fatal(err)
 	}
-	if got := request("Again?", false); got.Code != 404 {
+	if got := request("Again?", false, c.ServeHTTP); got.Code != 404 {
 		t.Fatalf("feature off: %d %s", got.Code, got.Body.String())
 	}
 	// Malformed or overlong input is refused while the experiment is on.
 	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{SideAnswerFeature: true}}); err != nil {
 		t.Fatal(err)
 	}
-	if got := request("", true); got.Code != 400 {
+	if got := request("", true, handle); got.Code != 400 {
 		t.Fatalf("invalid body: %d %s", got.Code, got.Body.String())
 	}
-	if got := request(strings.Repeat("x", 4001), false); got.Code != 400 {
+	if got := request(strings.Repeat("x", 4001), false, handle); got.Code != 400 {
 		t.Fatalf("overlong question: %d %s", got.Code, got.Body.String())
 	}
 }
@@ -206,7 +218,15 @@ func TestSideAnswerCleanupRemovesOnlyOwnTemporaryCopies(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(root, "not-ours"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := cleanupStaleSideAnswers(home); err != nil {
+	if experimental.Withheld(SideAnswerFeature) {
+		if err := cleanupStaleSideAnswers(home); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(root, "side-11111111-1111-4111-8111-111111111111", "s.jsonl")); err != nil {
+			t.Fatalf("startup while withheld removed preview data: %v", err)
+		}
+	}
+	if err := removeStaleSideAnswerCopies(home); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "side-11111111-1111-4111-8111-111111111111")); !os.IsNotExist(err) {
@@ -251,7 +271,7 @@ exec sleep 30
 	rec := httptest.NewRecorder()
 	done := make(chan struct{})
 	go func() {
-		c.ServeHTTP(rec, req)
+		c.sideAnswer(rec, req, id)
 		close(done)
 	}()
 	root := filepath.Join(home, ".local", "state", "open-habitat", "side-answers")
@@ -301,7 +321,7 @@ func sideTestRequest(c *ConversationController, id, question string) *httptest.R
 	req.Header.Set("Content-Type", "application/json")
 	req.RequestURI = req.URL.RequestURI()
 	w := httptest.NewRecorder()
-	c.ServeHTTP(w, req)
+	c.sideAnswer(w, req, id)
 	return w
 }
 

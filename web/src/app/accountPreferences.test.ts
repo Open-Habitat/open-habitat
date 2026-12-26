@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import catalog from "../../../internal/experimental/catalog.json";
 import {
   currentLanguage,
   resetLanguageForTests,
@@ -187,6 +188,41 @@ it("switches an experimental feature only on the daemon's confirmation, one chan
   );
   expect(screen.getByTestId("feature").textContent).toBe("true");
 });
+it("does not offer a withheld feature even when an older preferences reply says on", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValueOnce(
+        reply("wid_preview", "vscode", {
+          multiplayer: true,
+          "side-answer": true,
+        }),
+      ),
+  );
+  await act(() => loadAccountPreferences("wid_preview", "preview"));
+  function ProbeSideAnswer() {
+    const multiplayer = useExperimentalFeature("multiplayer");
+    const sideAnswer = useExperimentalFeature("side-answer");
+    return createElement(
+      "output",
+      { "data-testid": "preview" },
+      `${multiplayer}/${sideAnswer}`,
+    );
+  }
+  render(
+    createElement(
+      AccountPreferencesProvider,
+      { identity: "wid_preview", csrf: "preview" },
+      createElement(ProbeSideAnswer),
+    ),
+  );
+  const landed = catalog.features.some(
+    (f) => f.id === "side-answer" && f.landed,
+  );
+  expect(screen.getByTestId("preview").textContent).toBe(`true/${landed}`);
+});
+
 it("keeps a feature off without a session, and ignores ids the browser does not know", async () => {
   const fetch = vi.fn().mockResolvedValue(
     reply("wid_unknown", "vscode", {

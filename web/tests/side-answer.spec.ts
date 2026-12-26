@@ -1,4 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs";
+import catalog from "../../internal/experimental/catalog.json";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
 
@@ -11,6 +12,10 @@ test.use({
   viewport: { width: 1440, height: 900 },
   reducedMotion: "reduce",
 });
+test.skip(
+  !catalog.features.some(({ id, landed }) => id === "side-answer" && landed),
+  "@proto-conversation-branch: side answers are withheld until sign-in is safe",
+);
 test.beforeEach(async ({ page }) => {
   expect((await page.request.get("/fixture/reset-clock")).status()).toBe(204);
   expect(

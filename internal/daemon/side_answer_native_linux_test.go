@@ -310,7 +310,7 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	req.RequestURI = req.URL.RequestURI()
 	rec := httptest.NewRecorder()
-	c.ServeHTTP(rec, req)
+	c.sideAnswer(rec, req, id)
 	if rec.Code != 200 {
 		t.Fatalf("side answer: %d %s", rec.Code, rec.Body.String())
 	}

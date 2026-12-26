@@ -131,9 +131,9 @@ export function ExperimentalFeaturesControl({
         </Surface>
       )}
       {features.map((f) => {
-        const kept = paused(f.id);
+        const kept = f.landed ? paused(f.id) : undefined;
         if (kept === false) return null;
-        const on = enabled(f.id);
+        const on = f.landed && enabled(f.id);
         return (
           <Surface
             as="section"
@@ -151,23 +151,25 @@ export function ExperimentalFeaturesControl({
                 <strong>{f.name}</strong>
                 <span className="s-desc">{f.desc}</span>
               </div>
-              <div className="s-val">
-                <Segmented
-                  size="row"
-                  data-testid={`experimental-${f.id}-choice`}
-                  label={f.name}
-                  options={[
-                    { id: "off", label: txt.off },
-                    { id: "on", label: txt.on },
-                  ]}
-                  value={on || kept ? "on" : "off"}
-                  isDisabled={disabled}
-                  onChange={(v) => {
-                    if ((v === "on") !== (on || !!kept))
-                      onChange(f.id, v === "on");
-                  }}
-                />
-              </div>
+              {f.landed && (
+                <div className="s-val">
+                  <Segmented
+                    size="row"
+                    data-testid={`experimental-${f.id}-choice`}
+                    label={f.name}
+                    options={[
+                      { id: "off", label: txt.off },
+                      { id: "on", label: txt.on },
+                    ]}
+                    value={on || kept ? "on" : "off"}
+                    isDisabled={disabled}
+                    onChange={(v) => {
+                      if ((v === "on") !== (on || !!kept))
+                        onChange(f.id, v === "on");
+                    }}
+                  />
+                </div>
+              )}
             </div>
             {kept ? (
               <div className="s-row">
@@ -181,26 +183,28 @@ export function ExperimentalFeaturesControl({
             ) : null}
             {error === f.id &&
               alert(`experimental-${f.id}-error`, txt.writeError)}
-            <div className="ex-body">
-              <figure className="ex-figure">
-                <figcaption>{f.caption}</figcaption>
-                <Picture id={f.id} on={on} />
-              </figure>
-              <dl className="ex-facts">
-                <div>
-                  <dt>{txt.where}</dt>
-                  <dd>{f.where}</dd>
-                </div>
-                <div>
-                  <dt>{txt.shows}</dt>
-                  <dd>{f.shows}</dd>
-                </div>
-                <div>
-                  <dt>{txt.needs}</dt>
-                  <dd>{f.needs}</dd>
-                </div>
-              </dl>
-            </div>
+            {f.landed && (
+              <div className="ex-body">
+                <figure className="ex-figure">
+                  <figcaption>{f.caption}</figcaption>
+                  <Picture id={f.id} on={on} />
+                </figure>
+                <dl className="ex-facts">
+                  <div>
+                    <dt>{txt.where}</dt>
+                    <dd>{f.where}</dd>
+                  </div>
+                  <div>
+                    <dt>{txt.shows}</dt>
+                    <dd>{f.shows}</dd>
+                  </div>
+                  <div>
+                    <dt>{txt.needs}</dt>
+                    <dd>{f.needs}</dd>
+                  </div>
+                </dl>
+              </div>
+            )}
             {on && extra?.(f.id)}
             {!f.landed && (
               <p

@@ -10,6 +10,8 @@ import (
 //go:embed catalog.json
 var source []byte
 
+const SideAnswerID = "side-answer"
+
 type Text struct {
 	FI string `json:"fi"`
 	EN string `json:"en"`
@@ -52,6 +54,17 @@ var features = func() []Feature {
 }()
 
 func List() []Feature { return append([]Feature{}, features...) }
+
+// Withheld reports a catalogued experiment this release does not offer.
+// Unknown IDs are not withheld: older preferences include graduated switches.
+func Withheld(id string) bool {
+	for _, feature := range features {
+		if feature.ID == id {
+			return !feature.Landed
+		}
+	}
+	return false
+}
 
 func Known(id string) bool {
 	for _, feature := range features {

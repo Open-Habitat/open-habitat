@@ -2,6 +2,8 @@
 
 Generated from internal/experimental/catalog.json; do not edit.
 
+Entries with `landed: false` are not available in this release and cannot be turned on.
+
 ```json
 {
   "features": [
@@ -25,7 +27,7 @@ Generated from internal/experimental/catalog.json; do not edit.
     { "id": "worktree-cleanup-rule", "landed": true },
     { "id": "explain-in-ordinary-use", "landed": true },
     { "id": "new-shell", "landed": true },
-    { "id": "side-answer", "landed": true }
+    { "id": "side-answer", "landed": false }
   ],
   "fi": {
     "features": {
@@ -219,7 +221,7 @@ Generated from internal/experimental/catalog.json; do not edit.
     "where": "Missä",
     "shows": "Mitä näkyy",
     "needs": "Edellyttää",
-    "coming": "Tulossa. Tämä versio ei vielä näytä ominaisuutta; valintasi tulee voimaan, kun se on valmis.",
+    "coming": "Ei käytettävissä tässä versiossa.",
     "pausedByRule": "Ylläpitäjä on jättänyt tämän kokeilun pois tältä palvelimelta, joten se on tauolla. Valintasi on tallessa ja tulee taas voimaan, kun kokeilu sallitaan."
   },
   "en": {
@@ -414,7 +416,7 @@ Generated from internal/experimental/catalog.json; do not edit.
     "where": "Where",
     "shows": "What shows",
     "needs": "Needs",
-    "coming": "Coming. This version does not show the feature yet; your choice takes effect when it is ready.",
+    "coming": "Not available in this version.",
     "pausedByRule": "Your administrator has left this experiment out on this server, so it is paused. Your choice is kept and applies again once the experiment is allowed."
   }
 }
