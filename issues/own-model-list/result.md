@@ -292,3 +292,10 @@ Review these first: `pi_models_helper.mjs`'s first-write lock/reread branch,
 `pi_model_list_linux.go`'s `HasUnrepresentedPatterns` calculation and
 contract schema/example, and `QuickModelPicker.tsx`'s two
 `quick-unrepresented` lines and `quickModelChoice.ts` translations.
+
+Final focused checks after rebase: Go `TestPiModelList*` passed (91.5 s,
+including the new first-write lock and pattern-only report cases); contracts
+focused run passed (150 schemas, 243 fixtures, 55 scenarios); the touched
+picker and model-list component tests passed; the full focused web command
+was blocked by main's pre-existing biome lint in
+`web/src/app/SwitcherHost.tsx`.

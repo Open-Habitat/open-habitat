@@ -171,3 +171,9 @@ conductor's direction asked for one plain line.
 Review this first: the `quick-unrepresented` lines in
 `QuickModelPicker.tsx` and the five `quickModelChoice.ts` `unrepresented`
 messages.
+
+Final focused checks after rebase: `lab-quick-model-choice.spec.ts` 7 passed;
+the touched QuickModelPicker/quickModelList/PiModels tests passed; catalogs
+test 257 passed after joining Pi to the Japanese line without a typed space;
+the full focused web command was blocked by main's pre-existing biome lint in
+`web/src/app/SwitcherHost.tsx`.

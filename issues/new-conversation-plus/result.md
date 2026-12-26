@@ -338,3 +338,14 @@ restored or the plus opens it.
 Review these first: `App.tsx` `readKeptDrafts`/`writeKeptDrafts` and the
 collision, restore, discovery, promotion and reload-deferred paths, and the
 new `@shell-review` cases in `web/tests/new-conversation-plus.spec.ts`.
+
+Final focused checks after rebase onto main: `@shell-review` in
+`web/tests/new-conversation-plus.spec.ts` 5 passed; `arrive-where-you-were.spec.ts`
+`@arrival-default` 2 passed; `lab-quick-model-choice.spec.ts` 7 passed; Go
+`TestPiModelList*` passed; contracts passed; web typecheck passed. The full
+focused web command currently stops before tests on a pre-existing biome lint
+error in main's `web/src/app/SwitcherHost.tsx` (extra `identity` dependency
+from commit 5375a0a04, not touched here); running the web suite directly
+passed 353 of 354 files with one unrelated `HistoryView` language-load hook
+timeout that passed when rerun alone (51 tests), and the one Japanese
+translation check failure was fixed and the catalogs test then passed (257).

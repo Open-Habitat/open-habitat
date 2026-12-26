@@ -217,3 +217,9 @@ cleanup; its result is ignored.
 Review this first: `web/src/app/workspaceQuickChoices.ts`
 `loadWorkspaceQuickChoices`'s timer/abort race and the unit and browser cases
 above.
+
+Final focused checks after rebase: `@arrival-default` browser cases 2 passed
+(quick choices stalled and quick choices loading); web typecheck passed; the
+full focused web command was blocked by main's pre-existing biome lint in
+`web/src/app/SwitcherHost.tsx`; the direct web suite passed 353/354 files
+with one unrelated `HistoryView` hook timeout that passed on rerun.
