@@ -110,7 +110,11 @@ function setup(start: ModelList = initial) {
       }
       if (init?.method === "PUT") {
         const body = JSON.parse(String(init.body)) as {
-          entries: { provider: string; model: string }[];
+          entries: {
+            provider: string;
+            model: string;
+            thinking: ModelList["entries"][number]["thinking"];
+          }[];
         };
         puts.push(body);
         getOrder.push("PUT");

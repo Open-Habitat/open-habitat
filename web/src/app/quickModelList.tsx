@@ -198,7 +198,7 @@ export function QuickModelListProvider({
   const session = useSession();
   const csrf = givenCsrf ?? session.csrf;
   const { server } = useModelPickerServer(enabled);
-  const claudeReady = useClaudeReady(data);
+  const claudeReady = useClaudeReady(enabled ? data : undefined);
   const routes = useMemo(() => (server ? pickerRoutes(server) : []), [server]);
   const models = useMemo(() => data?.models ?? [], [data]);
   const [list, setList] = useState<ModelList>();
