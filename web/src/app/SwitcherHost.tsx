@@ -112,6 +112,7 @@ export function SwitcherHost({
   // A jump belongs to the conversation it opened: leaving it ends the band.
   // The identity reset above must not erase the conversation already open on
   // a cold deep link, so this also runs when the identity arrives.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new identity clears `opened`, so its arrival must record the open conversation again
   useEffect(() => {
     if (!current) return;
     const jump = searchJumpNow();
