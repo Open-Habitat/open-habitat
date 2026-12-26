@@ -1168,7 +1168,8 @@ function BrowserConversationContent({
         .split("\n")
         .map((row) => row.replace(/\*\*/g, "").trim())
         .find(Boolean) ?? "";
-    changeDraft(sideTxt.toDraftLine(line));
+    // Keep an unfinished message in the field and put the carried text after it.
+    changeDraft(appendLinkMessage(draftNow(), sideTxt.toDraftLine(line)));
   };
   useEffect(() => {
     const abort = () => {

@@ -233,6 +233,69 @@ describe("composer keys and controls", () => {
     expect(run).toHaveBeenCalledTimes(1);
     expect(view.getByRole("status")).toBeTruthy();
   });
+  it("keeps the side question literal: no shell, browser command or acting completion", async () => {
+    const send = vi.fn();
+    const shellRun = vi.fn();
+    const actionRun = vi.fn();
+    const src = {
+      ...sources(),
+      browserActions: [
+        { name: "compact", description: "Compact", run: actionRun },
+      ],
+    };
+    const shell = {
+      workspaceLabel: "~/src/x",
+      onRun: shellRun,
+      onStop: noop,
+    };
+    const view = render(
+      <Composer
+        {...base}
+        value="!touch side-probe"
+        sideAsking
+        shell={shell}
+        sources={src}
+        onSendNow={send}
+      />,
+    );
+    expect(view.queryByTestId("command-mode")).toBeNull();
+    fireEvent.keyDown(field(view), { key: "Enter" });
+    expect(shellRun).not.toHaveBeenCalled();
+    expect(send).toHaveBeenLastCalledWith("!touch side-probe");
+
+    view.rerender(
+      <Composer
+        {...base}
+        value="/compact now"
+        sideAsking
+        shell={shell}
+        sources={src}
+        onSendNow={send}
+      />,
+    );
+    fireEvent.keyDown(field(view), { key: "Enter" });
+    expect(actionRun).not.toHaveBeenCalled();
+    expect(send).toHaveBeenLastCalledWith("/compact now");
+
+    view.rerender(
+      <Composer
+        {...base}
+        value="/"
+        sideAsking
+        shell={shell}
+        sources={src}
+        onSendNow={send}
+      />,
+    );
+    const input = field(view);
+    input.focus();
+    fireEvent.change(input, {
+      target: { value: "/comp", selectionStart: 5, selectionEnd: 5 },
+    });
+    await act(async () => {});
+    expect(view.queryByRole("listbox")).toBeNull();
+    expect(view.queryByTestId("composer-command-compact")).toBeNull();
+  });
   it("keeps pending interruption visible, blocks repeat stops and preserves the draft until host confirmation", () => {
     const stop = vi.fn();
     const shell = {

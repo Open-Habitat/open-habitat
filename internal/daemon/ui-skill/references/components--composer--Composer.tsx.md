@@ -1047,9 +1047,12 @@ export function Composer({
     open,
   );
   const working = activity === "working";
+  const sideOnly = sideAsking;
   const canQueue = working && allowQueue;
   // A goal chip makes the draft a skill call; its text is never a command.
-  const shellOn = !!shell && !goal && isShell(value);
+  // While asking aside the field is literal question text: `!` and commands
+  // are not interpreted and no completion that acts is offered.
+  const shellOn = !!shell && !goal && !sideOnly && isShell(value);
   const running = shell?.running;
   const now = useNow(running?.state === "running");
   const stopping = stopState ?? shell?.stopState;
@@ -1059,7 +1062,7 @@ export function Composer({
   const commandNotice = shellOn && running ? t.previousRunning : "";
 
   const groups = useMemo<ChoiceGroup[]>(() => {
-    if (!open) return [];
+    if (!open || sideOnly) return [];
     const runsAtStart = open.place !== "caret" || open.atStart;
     if (kindOf(open) === "cmd")
       return commandGroups(
@@ -1071,7 +1074,10 @@ export function Composer({
         runsAtStart ? ft.groups : undefined,
       );
     return fieldFileGroups(t, ft, files, tree, open);
-  }, [t, ft, open, sources, commands, files, tree]);
+  }, [t, ft, open, sources, commands, files, tree, sideOnly]);
+  useEffect(() => {
+    if (sideOnly) setOpen(null);
+  }, [sideOnly]);
   const flat = useMemo(() => flatChoices(groups), [groups]);
   // A selection past the end, or on a status row, moves to the first
   // pickable; the in-field list lets its rows choose (autoSelect).
@@ -1257,7 +1263,7 @@ export function Composer({
     setOpen({ ...open, marks, sel: i, selKey: rowKey(flat[i]) });
   };
   const accept = (index: number) => {
-    if (!open) return;
+    if (!open || sideOnly) return;
     if (!open.marks.length && flat[index]?.type === "folder")
       return toggleRow(index);
     const marked = open.marks.length
@@ -1338,6 +1344,10 @@ export function Composer({
   // ---- opening ----
   const fromText = (text: string, caret: number) => {
     if (!sources) return;
+    if (sideOnly) {
+      if (open) setOpen(null);
+      return;
+    }
     const t = caretToken(text, caret);
     if (open && open.place !== "caret" && t?.kind !== "file") return;
     if (!t) {
@@ -1390,6 +1400,7 @@ export function Composer({
     replaceRange(start, end, `${pad}@`, fromText);
   };
   const fromButton = (kind: "cmd" | "file") => {
+    if (sideOnly) return;
     if (kind === "file") return writeAt();
     if (open?.place === "button" && open.kind === kind) return close(true);
     // From one in-field list to the other keeps the place in the text.
@@ -1406,7 +1417,7 @@ export function Composer({
     });
   };
   const openFiles = () => {
-    if (sources) writeAt();
+    if (sources && !sideOnly) writeAt();
   };
 
   // ---- what Stop stops, what Send does ----
@@ -1495,10 +1506,12 @@ export function Composer({
       return;
     }
     const parts = split(content);
-    const selected = splitGoal(parts.text, goals).goal;
-    const command = /^\/([^\s]+)(?:\s+([\s\S]*))?$/.exec(parts.text.trim());
+    const selected = sideOnly ? undefined : splitGoal(parts.text, goals).goal;
+    const command = sideOnly
+      ? null
+      : /^\/([^\s]+)(?:\s+([\s\S]*))?$/.exec(parts.text.trim());
     const action =
-      !selected && command
+      !sideOnly && !selected && command
         ? sources?.browserActions?.find(
             (a) => a.name === command[1] || a.aliases?.includes(command[1]),
           )
@@ -1524,7 +1537,11 @@ export function Composer({
     );
     let text =
       cut === parts.text ? content : joinAttachments(cut, parts.attachments);
-    if (sources && /^\/[A-Za-z0-9][A-Za-z0-9._-]*(?=\s|$)/.test(content)) {
+    if (
+      !sideOnly &&
+      sources &&
+      /^\/[A-Za-z0-9][A-Za-z0-9._-]*(?=\s|$)/.test(content)
+    ) {
       const controller = new AbortController();
       resolution.current = controller;
       setResolving(true);
@@ -1995,7 +2012,7 @@ export function Composer({
       aria-haspopup="listbox"
       aria-expanded={open?.place === "button" && open.kind === kind}
       aria-label={kind === "cmd" ? t.commands : t.file}
-      disabled={fieldDisabled || dictating}
+      disabled={fieldDisabled || dictating || sideOnly}
       onMouseDown={(e) => {
         lastCaret.current = fieldCaret();
         e.preventDefault();

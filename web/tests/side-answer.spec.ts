@@ -128,6 +128,58 @@ for (const width of [1440, 390]) {
   });
 }
 
+test("a side question starting with ! stays a question", async ({ page }) => {
+  test.setTimeout(120000);
+  await signIn(page);
+  await page.request.put("/api/v1/account/preferences", {
+    headers: await headers(page),
+    data: { language: "fi", experimental: { "side-answer": true } },
+  });
+  await page.reload();
+  await openConversation(page);
+  await send(page, "synthetic long working bang");
+  await expect(page.getByTestId("side-ask")).toBeVisible({ timeout: 20000 });
+  await page.getByTestId("side-ask").click();
+  const field = page.getByTestId("message-input");
+  await field.fill("!touch side-probe");
+  expect(field).toHaveValue("!touch side-probe");
+  await field.press("Enter");
+  await expect(page.getByTestId("side-card")).toBeVisible();
+  await expect(page.getByTestId("side-card")).toContainText(
+    "!touch side-probe",
+  );
+  await expect(page.getByTestId("side-card")).toContainText(answerText, {
+    timeout: 20000,
+  });
+});
+
+test("carrying a side answer keeps an unfinished draft before it", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await signIn(page);
+  await page.request.put("/api/v1/account/preferences", {
+    headers: await headers(page),
+    data: { language: "fi", experimental: { "side-answer": true } },
+  });
+  await page.reload();
+  await openConversation(page);
+  await send(page, "synthetic long working draft");
+  await expect(page.getByTestId("side-ask")).toBeVisible({ timeout: 20000 });
+  await page.getByTestId("side-ask").click();
+  const field = page.getByTestId("message-input");
+  await field.fill("synthetic side fast question");
+  await field.press("Enter");
+  await expect(page.getByTestId("side-card")).toContainText(answerText, {
+    timeout: 20000,
+  });
+  await field.fill("Oma kesken oleva viesti");
+  await page.getByTestId("side-to-draft").click();
+  await expect(field).toHaveValue(
+    `Oma kesken oleva viesti\n\nOta huomioon: ”${answerText.replace(/\*\*/g, "")}”`,
+  );
+});
+
 for (const language of ["fi", "en-US"]) {
   test(`side answer /command and failure in ${language}`, async ({ page }) => {
     test.setTimeout(120000);
