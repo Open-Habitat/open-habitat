@@ -117,3 +117,39 @@ test('a stale revision is refused without changing Pi settings', async t => {
   assert.equal(await readFile(file, 'utf8'), before);
 });
 
+test('a running Pi keeps unrelated settings but replaces the list and levels it loaded before the daemon wrote', async t => {
+  const {home, dir, file} = await homeFixture(t);
+  await writeFile(file, JSON.stringify({
+    theme: 'dark',
+    enabledModels: ['openai-codex/old'],
+    modelThinkingLevels: {'openai-codex/foreign': 'high'},
+  }), {mode: 0o600});
+  const running = SettingsManager.create(dir, dir, {projectTrusted: false});
+  assert.deepEqual(running.drainErrors(), []);
+
+  const read = runHelper(home, 'model-list');
+  const written = runHelper(home, 'model-list-update', {
+    revision: JSON.parse(read.stdout).model_list_revision,
+    entries: [{provider: 'openai-codex', model: 'listed', thinking: 'medium'}],
+  });
+  assert.equal(written.status, 0, written.stdout);
+
+  running.setTheme('light');
+  await running.flush();
+  let stored = JSON.parse(await readFile(file, 'utf8'));
+  assert.deepEqual(stored.enabledModels, ['openai-codex/listed']);
+  assert.equal(stored.modelThinkingLevels['openai-codex/listed'], 'medium');
+  assert.equal(stored.theme, 'light');
+
+  running.setModelThinkingLevel('openai-codex', 'other', 'low');
+  await running.flush();
+  stored = JSON.parse(await readFile(file, 'utf8'));
+  assert.equal(stored.modelThinkingLevels['openai-codex/listed'], undefined);
+  assert.equal(stored.modelThinkingLevels['openai-codex/other'], 'low');
+  assert.deepEqual(stored.enabledModels, ['openai-codex/listed']);
+
+  running.setEnabledModels(running.getEnabledModels());
+  await running.flush();
+  stored = JSON.parse(await readFile(file, 'utf8'));
+  assert.deepEqual(stored.enabledModels, ['openai-codex/old']);
+});
