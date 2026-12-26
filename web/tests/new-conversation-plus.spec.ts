@@ -191,7 +191,22 @@ test("@new-conversation-plus # chooses a workspace only at the start and edits t
   await signIn(page);
   const { one, two, three, writes } = await quickChoices(page);
   await page.reload();
-  await page.getByTestId("new-conversation-plus").click();
+  await expect(page.getByTestId("new-conversation-plus")).toBeVisible();
+  await page.keyboard.press("Alt+N");
+  await expect(page).toHaveURL(
+    new RegExp(`/workspaces/${one.workspace_id}\\?conversation=new$`),
+  );
+  await expect(page.getByTestId("place")).toBeVisible();
+  // Arrow keys move between the place buttons and Escape closes a dialog.
+  await page.getByTestId(`place-${one.workspace_id}`).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId(`place-${two.workspace_id}`)).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByTestId(`place-${one.workspace_id}`)).toBeFocused();
+  await page.getByTestId("place-more").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL(
     new RegExp(`/workspaces/${one.workspace_id}\\?conversation=new$`),
   );
