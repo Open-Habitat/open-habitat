@@ -43,8 +43,8 @@ export const title = "Ensisilmäys 3 · plus: mitä painallus tuo";
 export const check = {
   ready: ".fl-app main",
   clicks: [
-    ["#uusi", "#s-1", "[data-testid=send]", "#m-2", "#uusi", "#vaihda-talous", "#muu", "#m-4", "#uusi", "#muu", "#paikka-kesamokki", "#m-5", "#uusi", "#m-6", "#k-fail", "#uusi", "#yrita"],
-    ["#uusi", "#paikka-1", "#s-1", "[data-testid=send]", "#m-2", "#uusi", "#paikka-2", "#m-4", "#uusi", "#paikka-3", "#m-5", "#uusi", "#m-6", "#k-fail", "#uusi", "#paikka-1", "#yrita"],
+    ["#uusi", "#s-1", "[data-testid=send]", "#m-2", "#uusi", "#vaihda-talous", "#m-4", "#uusi", "#muu", "#paikka-kesamokki", "#m-5", "#uusi", "#m-6", "#k-fail", "#uusi", "#yrita"],
+    ["#uusi", "#paikka-1", "#s-1", "[data-testid=send]", "#m-2", "#uusi", "#paikka-2", "#m-4", "#uusi", "#paikka-3", "#vaihda-paikka", "#paikka-kotisivu", "#m-5", "#uusi", "#m-6", "#k-fail", "#uusi", "#paikka-1", "#yrita"],
     ["#uusi", "#s-1", ".pl-sheet [data-testid=send]", "#m-2", "#uusi", "#vaihda-talous", "#s-2", "#laheta-avaa", "#m-4", "#uusi", "#muu", "#m-5", "#uusi", "#m-6", "#uusi", "#sulje-lappu"],
   ],
 };
@@ -184,18 +184,18 @@ function Places({ world, lead, leadWhy, anchor, skip = [], onPick, onClose, onNe
         style={box ? { left: box.left, top: box.top, bottom: box.bottom, width: box.width, maxHeight: box.max } : { visibility: "hidden" }} onKeyDown={keys}>
         {lead ? (
           <>
-            <button id="paikka-1" type="button" className="pl-lead" onClick={() => pick(lead)}>
-              <Icon name="plus" /><span>Aloita: <Name id={lead} /><small>{leadWhy ? whyText[leadWhy] : ""}</small></span><kbd aria-hidden="true">Enter</kbd>
+            <button id="paikka-1" type="button" className="pl-lead" data-aside={!!term || undefined} onClick={() => pick(lead)}>
+              <Icon name="plus" /><span>Aloita: <Name id={lead} /><small>{leadWhy ? whyText[leadWhy] : ""}</small></span>{term ? null : <kbd aria-hidden="true">Enter</kbd>}
             </button>
             <p className="pl-or">Tai muualla</p>
           </>
         ) : null}
         <div className="ws-rows">
           {found.map((id, i) => (
-            <button key={id} id={!lead || term ? `paikka-${nameOf(id)}` : `paikka-${i + offset}`} type="button" className="ws-row" onClick={() => pick(id)}>
+            <button key={id} id={!lead || term ? `paikka-${nameOf(id)}` : `paikka-${i + offset}`} type="button" className="ws-row" data-first={(!!term && i === 0) || undefined} onClick={() => pick(id)}>
               <PlaceIcon world={world} id={id} size="m" /><Name id={id} />
               {ABOUT[nameOf(id)] ? <small>{ABOUT[nameOf(id)]}</small> : null}
-              {!term && i + offset < 10 ? <kbd aria-hidden="true">{i + offset}</kbd> : null}
+              {term ? i === 0 ? <kbd aria-hidden="true">Enter</kbd> : null : i + offset < 10 ? <kbd aria-hidden="true">{i + offset}</kbd> : null}
             </button>
           ))}
           {found.length ? null : <p className="pl-or">Tällä nimellä ei ole työtilaa.</p>}
@@ -464,7 +464,7 @@ function Sheet({ world, draft, frame, setText, setPlace, clear, send, onClose, p
   }, [frame]);
   return (
     <div className="pl-sheet-hold" style={box ? { left: box.left, width: box.width } : { visibility: "hidden" }}>
-      <section ref={sheet} className="pl-sheet" role="dialog" aria-label="Uusi keskustelu" onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); onClose(); } }}>
+      <section ref={sheet} className="pl-sheet" role="dialog" aria-label="Uusi keskustelu">
         <header>
           <h2>Uusi keskustelu</h2>
           <button id="sulje-lappu" type="button" className="pl-close" aria-label="Sulje, viesti säilyy" title="Sulje (Esc), viesti säilyy" onClick={onClose}><Icon name="cross" /></button>
@@ -544,9 +544,22 @@ function Scene({ v, m, speed, fill, opened }: { v: number; m: number; speed: Spe
   /** The likeliest place, and why it is that. */
   const likely = (): [string, Why] => only ? [world.workspaces[0].workspace_id, "only"] : page ? [page, "here"] : [recents(world)[0], "last"];
 
+  // The field takes the keyboard as soon as it is drawn: whoever presses
+  // Alt+N and types at once must not lose the first letters.
+  const focusing = useRef(0);
   const focusField = useCallback(() => {
     // On a phone the keyboard would cover what the press just brought.
-    window.setTimeout(() => { if (!narrow()) scene.current?.querySelector<HTMLElement>(".pl-sheet [data-testid=message-input], .ah-composer-hold [data-testid=message-input]")?.focus(); }, 60);
+    if (narrow()) return;
+    cancelAnimationFrame(focusing.current);
+    let tries = 0;
+    const take = () => {
+      const root = scene.current;
+      const sheetField = root?.querySelector<HTMLElement>(".pl-sheet [data-testid=message-input]");
+      const field = sheetField ?? root?.querySelector<HTMLElement>("[data-testid=message-input]");
+      if (field && !field.closest("[inert]")) field.focus();
+      if (tries++ < 4 || (document.activeElement !== field && tries < 20)) focusing.current = requestAnimationFrame(take);
+    };
+    focusing.current = requestAnimationFrame(take);
   }, []);
   const begun = useRef(0);
   const warm = (tries = speed) => {
@@ -633,6 +646,7 @@ function Scene({ v, m, speed, fill, opened }: { v: number; m: number; speed: Spe
     setDraft(undefined);
     setSheet(false);
     // The very first one opens: an empty page would say nothing happened.
+    focusField();
     if (show || !world.talks.length) return navigate(hrefOf({ id, ws: draft.ws }), { replace: starting });
     setReceipt(id);
     later(80, () => {
@@ -641,7 +655,6 @@ function Scene({ v, m, speed, fill, opened }: { v: number; m: number; speed: Spe
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) row?.animate([{ background: "var(--ah-accent-soft)" }, { background: "var(--ah-accent-soft)", offset: 0.6 }, { background: "transparent" }], { duration: 2200, easing: "ease-out" });
     });
     later(7000, () => setReceipt((r) => (r === id && !worldNow.current.talks.find((t) => t.id === id)?.failed ? undefined : r)));
-    focusField();
   };
   const worldNow = useRef(world);
   worldNow.current = world;
@@ -650,7 +663,16 @@ function Scene({ v, m, speed, fill, opened }: { v: number; m: number; speed: Spe
     setTexts((x) => ({ ...x, [id]: "" }));
     answer(id);
   };
-  const leave = () => { const to = from?.href ?? "/workspaces"; drop(); navigate(to); };
+  const leave = () => { const to = from?.href ?? "/workspaces"; drop(); navigate(to); focusField(); };
+  const shut = () => { drop(); if (talk) focusField(); else scene.current?.querySelector<HTMLElement>("#uusi")?.focus(); };
+  // Esc also after the pressed control went away and left the focus nowhere.
+  const escape = useRef(noop);
+  escape.current = () => { if (asking) return; if (sheet) shut(); else if (starting) leave(); };
+  useEffect(() => {
+    const key = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) escape.current(); };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, []);
   const archive = (id: string) => setWorld((x) => ({ ...x, talks: x.talks.filter((t) => t.id !== id) }));
   const setText = (text: string) => setDraft((d) => d && { ...d, text });
   const setPlace = (ws: string) => { setDraft((d) => d && { ...d, ws, why: "press" }); if (v !== SHEET) warm(); focusField(); };
@@ -668,18 +690,19 @@ function Scene({ v, m, speed, fill, opened }: { v: number; m: number; speed: Spe
   const talking = (starting && !!draft) || !!talk;
   const corner = phone && showPlus ? <Plus v={v} id="uusi" look="square" asks={!only} unsent={unsent} onPress={plus} /> : null;
   const sent = world.talks.find((t) => t.id === receipt);
-  const [lead, leadWhy] = asking ? (starting && draft?.ws ? [draft.ws, "press" as Why] : likely()) : ["", undefined];
+  // From the page's own button the present place is not an answer.
+  const changing = asking?.id === "vaihda-paikka";
+  const [lead, leadWhy] = asking && !changing ? (starting && draft?.ws ? [draft.ws, "press" as Why] : likely()) : ["", undefined];
   return (
-    <div className="fl-scene" ref={scene} data-phone={phone || undefined} data-sheet={sheet || undefined}
-      onKeyDown={(e) => { if (e.key === "Escape" && starting && !e.defaultPrevented) leave(); }}>
+    <div className="fl-scene" ref={scene} data-phone={phone || undefined} data-sheet={sheet || undefined}>
       <AppShell
         mobileTitle={heading} navigationBadge={world.talks.filter((t) => t.state === "reply" || t.state === "question").length}
         rail={<Rail v={v} world={world} phone={phone} startNarrow={!!moments[m].narrow} here={here} act={act} unsent={unsent} archive={archive} />}
         main={<div className="ah-state">{talking ? view : <div className="fl-page">{view}</div>}</div>}
       />
       {corner}
-      {sheet && draft ? <Sheet world={world} draft={draft} frame={scene} setText={setText} setPlace={setPlace} clear={clear} send={send} onClose={() => { drop(); scene.current?.querySelector<HTMLElement>("#uusi")?.focus(); }} phone={phone} /> : null}
-      {asking ? <Places world={world} lead={lead} leadWhy={leadWhy} anchor={asking} onClose={() => setAsking(null)} onPick={(id) => { setAsking(null); enter({ ws: id, why: id === lead && leadWhy ? leadWhy : "press", text: draft?.text ?? "", resumed: draft?.resumed && !!draft.text.trim() }); }} onNewPlace={() => { setAsking(null); navigate("/workspaces/new"); }} /> : null}
+      {sheet && draft ? <Sheet world={world} draft={draft} frame={scene} setText={setText} setPlace={setPlace} clear={clear} send={send} onClose={shut} phone={phone} /> : null}
+      {asking ? <Places world={world} lead={lead || undefined} skip={changing && draft ? [draft.ws] : []} leadWhy={leadWhy} anchor={asking} onClose={() => setAsking(null)} onPick={(id) => { setAsking(null); enter({ ws: id, why: id === lead && leadWhy ? leadWhy : "press", text: draft?.text ?? "", resumed: draft?.resumed && !!draft.text.trim() }); }} onNewPlace={() => { setAsking(null); navigate("/workspaces/new"); }} /> : null}
       {sent ? (
         <div className="pl-receipt" role="status" data-failed={sent.failed || undefined}>
           <Icon name={sent.failed ? "warning" : "check"} />

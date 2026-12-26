@@ -119,6 +119,8 @@ html, body { margin: 0; background: var(--ah-bg); color: var(--ah-ink); }
   font: 650 var(--ah-size-ui) / 1.2 var(--ah-font); text-align: start; cursor: pointer;
 }
 .pl-lead:hover { filter: brightness(1.07); }
+/* While a name is typed, Enter means the first match, not the button. */
+.pl-lead[data-aside] { background: var(--ah-surface-2); color: var(--ah-ink-2); }
 .pl-lead > svg { flex: none; width: 20px; height: 20px; stroke-width: 2.4; }
 .pl-lead > span { flex: 1; min-width: 0; }
 .pl-lead .ws-name { color: inherit; }
@@ -129,14 +131,14 @@ html, body { margin: 0; background: var(--ah-bg); color: var(--ah-ink); }
 .pl-places[data-many] .ws-rows { flex: 0 1 236px; min-height: 96px; height: 236px; }
 .ws-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 10px; min-height: 46px; padding: 4px 8px; border: 0; border-radius: var(--ah-r-sm); background: none; color: inherit; font: var(--ah-size-ui) / 1.25 var(--ah-font); text-align: start; cursor: pointer; }
 .ws-row:focus-visible { outline-offset: -2px; }
-.ws-row:hover { background: var(--ah-accent-soft); }
+:is(.ws-row:hover, .ws-row[data-first]) { background: var(--ah-accent-soft); }
 .ws-row small { grid-column: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ah-muted); font-size: var(--ah-size-meta); }
 .ws-row:has(small) .ah-wsi { grid-row: span 2; }
 .ws-row kbd { grid-row: 1 / span 2; grid-column: 3; color: var(--ah-muted); font: 12px var(--ah-mono); }
 .pl-places input { flex: none; box-sizing: border-box; width: 100%; min-height: 38px; padding: 0 10px; border: 1px solid var(--ah-line-strong); border-radius: var(--ah-r-md); background: var(--ah-bg); color: inherit; font: inherit; }
 .pl-newplace { flex: none; color: var(--ah-ink-2); min-height: 38px; border-top: 1px solid var(--ah-line); border-radius: 0 0 var(--ah-r-sm) var(--ah-r-sm); }
 .pl-newplace svg { width: 16px; height: 16px; }
-@keyframes pl-open { from { opacity: 0; transform: translateY(-3px); } }
+@keyframes pl-open { from { transform: translateY(-3px); } }
 
 /* ---------- The sheet over the page ---------- */
 .pl-sheet-hold { position: absolute; z-index: 5; bottom: 0; display: grid; justify-items: center; box-sizing: border-box; padding: 0 12px 12px; pointer-events: none; }

@@ -45,3 +45,52 @@ Rakennettu sivu: `~/.local/state/oh-conductor/proto/first-look-2/offline.html`.
 
 Kukaan tuotetta ennen näkemätön ei ole kokeillut suuntia, joten
 hyväksymisehto uudesta ihmisestä on auki.
+
+# Kierros 3, säie B: plus sivupalkissa
+
+Säie odottaa valintaa. Hinnat, mitat, toteutuksen tarpeet ja *Yhdistämistä
+varten*:
+`design-system/prototypes/rounds/2026-12-26-ensisilmays-3-plus/NOTES.md`.
+Etusivulla ei ole tässä säikeessä viestikenttää.
+
+Akseli on, mitä painallus tuo.
+
+1. **Heti kirjoittamaan** (suositus): uuden keskustelun sivu. Työtila lukee
+   siinä ja vaihtuu yhdellä painalluksella ennen ensimmäistä viestiä.
+2. **Paikka ensin:** työtilat napin kohdalle, todennäköisin saman sormen alle.
+3. **Lappu päälle:** pieni kirjoituslappu sivun päälle. Lähetyksen jälkeen olet
+   siinä, missä olit.
+
+Kaikissa nappi on omalla rivillään eikä lue työtilaa. Alt+N toimii joka
+sivulla. *Lisää työtila* ei ole enää plus.
+
+## Plus: mitä näkymä olettaa
+
+- Työtilan ehdotus luetaan sivusta ja keskustelujen ajoista. Uutta
+  tallennettavaa ei ole, eikä mitään päätellä viestistä.
+- Tyhjän keskustelun voi sulkea ja aloittaa toisessa työtilassa niin, että
+  teksti seuraa mukana.
+- Suunta 3 tarvitsee lähetyksen keskusteluun, jota ei avata.
+
+## Plus: kysymykset ylläpitäjälle
+
+1. Suunta: 1, 2 vai 3?
+2. Saako *Lisää työtila* menettää plussansa? Suositus: saa.
+3. Jäävätkö työtilarivien pienet plussat? Suositus: jäävät.
+
+Rakennettu sivu: `~/.local/state/oh-conductor/proto/start-plus-3/offline.html`.
+
+## Plus: tarkistus
+
+- `check-round.mjs`: kaikki suunnat vaaleana ja tummana, 1440 ja 390 px.
+- Eristetty kehys ja Habitatin sisältökäytäntö: hetkien aloitusnäkymän ja
+  painetun plussan näkyvät painikkeet painettiin yksi kerrallaan ilman
+  konsolivirheitä. Kuusi hetkeä ajettiin 1280 px vaaleana ja 390 px tummana,
+  *Kesken toista* ja *Puhelin* myös 1280 px tummana ja 390 px vaaleana. Sen
+  jälkeen muuttuivat vain suunnan 2 *Vaihda työtila* ja haun korostus, jotka
+  tarkistettiin erikseen.
+- Näppäimistöllä: Alt+N, lähetys, työtilan vaihto ja haku, kolme peräkkäin, Esc.
+- Viesti päätyi näkyvissä olleeseen työtilaan joka suunnassa, myös kun
+  käynnistys ensin epäonnistui.
+
+Kukaan tuotetta ennen näkemätön ei ole kokeillut suuntia.
