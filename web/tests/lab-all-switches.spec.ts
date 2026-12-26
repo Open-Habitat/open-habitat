@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
+import catalog from "../../internal/experimental/catalog.json";
 import { labOrigin } from "../test-ports.mjs";
 import {
   headerAction,
@@ -9,20 +10,23 @@ import {
 } from "./conversation-view";
 import { expect, test } from "./lab-host";
 
-// One journey through the four experimental features together on the
+// One journey through the available experiments together on the
 // synthetic lab: the new shell arrives where the person was, the page shows
 // what waits, the plus starts a conversation in a workspace chosen with # and
-// a model chosen in the quick picker, a side answer asks while the first turn
-// works, archiving lands on the next waiting conversation, and the archived
+// a model chosen in the quick picker, a side answer is offered during the first
+// turn only when shipped, archiving lands on the next waiting conversation, and the archived
 // conversation is found on the workspace page and restored. An ordinary
 // explanation opens on the way.
 
+const sideAnswerLanded = catalog.features.some(
+  ({ id, landed }) => id === "side-answer" && landed,
+);
 const SWITCHES = [
   "new-shell",
   "quick-model-choice",
   "explain-in-ordinary-use",
-  "side-answer",
-] as const;
+  ...(sideAnswerLanded ? ["side-answer"] : []),
+];
 
 const ASTRA = "openai-codex/gpt-6-astra";
 const SIDE_ANSWER = "Sivuvastaus: 58 vastaajaa 412:sta.";
@@ -320,24 +324,35 @@ for (const width of [1440, 390]) {
     await expect(page.getByTestId("composer-stop")).toBeVisible({
       timeout: 20000,
     });
-    await page.getByTestId("side-ask").click();
-    await expect(page.getByTestId("aside-hint")).toBeVisible();
-    await input.fill("synthetic side slow question");
-    // While the main turn works, Send offers the queue/steer modes; its
-    // side-mode press is the same send control.
-    await page.getByTestId("send").click();
-    const side = page.getByTestId("side-card");
-    await expect(side).toBeVisible();
-    await expect(side).toContainText(SIDE_ANSWER, { timeout: 20000 });
-    if (process.env.OH_SHOTS_DIR) {
-      const dir = process.env.OH_SHOTS_DIR;
-      mkdirSync(dir, { recursive: true });
-      await page.screenshot({
-        path: join(dir, `journey-fi-${width}-side-answer.png`),
-      });
+    if (sideAnswerLanded) {
+      await page.getByTestId("side-ask").click();
+      await expect(page.getByTestId("aside-hint")).toBeVisible();
+      await input.fill("synthetic side slow question");
+      // While the main turn works, Send offers the queue/steer modes; its
+      // side-mode press is the same send control.
+      await page.getByTestId("send").click();
+      const side = page.getByTestId("side-card");
+      await expect(side).toBeVisible();
+      await expect(side).toContainText(SIDE_ANSWER, { timeout: 20000 });
+      if (process.env.OH_SHOTS_DIR) {
+        const dir = process.env.OH_SHOTS_DIR;
+        mkdirSync(dir, { recursive: true });
+        await page.screenshot({
+          path: join(dir, `journey-fi-${width}-side-answer.png`),
+        });
+      }
+      await page.getByTestId("side-close").click();
+      await expect(side).toHaveCount(0);
+    } else {
+      await expect(page.getByTestId("side-ask")).toHaveCount(0);
+      for (const command of ["sivu", "aside"]) {
+        await input.fill(`/${command}`);
+        await expect(
+          page.getByTestId(`composer-command-${command}`),
+        ).toHaveCount(0);
+      }
+      await input.clear();
     }
-    await page.getByTestId("side-close").click();
-    await expect(side).toHaveCount(0);
 
     // End the long synthetic turn, then archive from the header.
     await expect(page.getByTestId("composer-stop")).toBeVisible();
