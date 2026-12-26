@@ -6,7 +6,7 @@ reporter: jari
 status: open
 priority: normal
 related: ['@new-since-away', '@proto-new-since-away', '@agent-knows-read-state']
-preparation: ready
+preparation: pending
 lane: read-position
 ---
 
