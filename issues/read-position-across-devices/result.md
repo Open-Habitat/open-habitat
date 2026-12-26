@@ -174,7 +174,8 @@ Server half; the browser half is below.
   caller's own daemon, which lets a participant store their reading for a
   conversation hosted elsewhere. Unknown or stale conversation ids stay until
   evicted by the ordinary bounds.
-- No screenshots were taken; no browser spec was touched.
+- The server half touched no browser spec; the browser half below adds its
+  spec, screenshots and the full web suite proof.
 - `web/src/app/readPositions.ts` has no dedicated browser or unit spec yet;
   it is type-checked and linted, and its wire shapes are covered by the Go
   contract tests.
