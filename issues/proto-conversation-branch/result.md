@@ -7,6 +7,120 @@ and the browser (button above the field, `/sivu` / `/aside`, answer card,
 experiment switch and Explain cards). The switch is off by default; with it off
 nothing changes and the route is absent.
 
+## Review fixes (26.12.2026)
+
+The independent review's seven findings are addressed on top of the side
+answer. The first four are blockers removed at their cause:
+
+1. **Pi package resolution and startup policy.** The side run now has a
+   private agent directory inside the side answer's temporary directory
+   (`PI_CODING_AGENT_DIR`), with only a minimal `settings.json`
+   (`defaultProjectTrust: never`), a copy of the provider definitions
+   (`models.json`, mode 0600) and a link to the person's Pi sign-in
+   (`auth.json`). It does not copy the person's Pi settings, packages,
+   extensions, skills, MCP servers or `claude-bridge.json`, and project trust
+   is never granted, so `packageManager.resolve()` cannot install or run a
+   package's scripts. The old `HOME=home` launch is gone from the side run's
+   environment setup.
+2. **Claude bridge policy and its state.** The side run's `CLAUDE_CONFIG_DIR`
+   is an empty directory of its own inside the same temporary directory. It
+   holds only a link to `.credentials.json` and a minimal `.claude.json`
+   (`hasCompletedOnboarding: true`), with no `.claude/settings.json`, hooks,
+   plugins or MCP configuration; the bridge's strict MCP default applies
+   because its user config is absent. The side policy extension sets the
+   bridge's carried turn-mode symbol to `webTools: false`, so the bridge gives
+   Claude Code no native `WebSearch`/`WebFetch`. The bridge's session state
+   under `PI_CODING_AGENT_DIR` and Claude's transcripts under
+   `CLAUDE_CONFIG_DIR` both live in the temporary side-answer directory and
+   are removed with it (finding 5). Sign-in links share the original file:
+   Pi's auth store writes through the link under the lock that follows it; if
+   a writer replaces the link with a regular file (Claude's atomic write), the
+   daemon reconciles the changed file back to the original after the side
+   process exits, only when the original still equals what was seeded (a
+   newer original wins).
+3. **Guarded reading tools.** A new side policy extension replaces Pi's
+   built-in `read`, `grep`, `find` and `ls` with the product's own tools.
+   Each resolves links first, refuses targets under `/proc`, `/sys` or `/dev`,
+   and accepts only an ordinary file or directory; accepted files are opened
+   with `O_NOFOLLOW` and checked again on the open descriptor. `grep` and
+   `find` walk accepted files only and use no external tools. Reading
+   `/proc/<pid>/fd/0`, a link to it, a FIFO or `/dev/null` is refused.
+4. **Literal side-question field.** While asking aside, Composer treats the
+   field as plain text: `!` shell mode is off, browser commands and skill
+   aliases are not dispatched, completions that act are neither offered nor
+   accepted, and the command/file list buttons are disabled. The text goes to
+   the side question even when it begins with `!` or `/`.
+6. **Crashed side process.** The answer is taken only from this invocation's
+   `message_end` (stop/length) and settlement events; the temporary copy's
+   previous assistant answer is never scanned. A process that exits without a
+   new answer returns `503 side_answer_failed`.
+7. **Draft on carry.** Carry appends the carried text after an unfinished
+   draft (`appendLinkMessage`), separating them with a blank line, instead of
+   replacing the draft.
+
+### Proof of the review fixes
+
+- New `TestSideAnswerCrashDoesNotReturnCopiedAnswer` copies a session with an
+  earlier finished answer and a fake Pi that acknowledges the prompt and exits
+  without a new answer; the route returns 503 and not the copied answer.
+  **Seen failing without the repair** (the old `lastSideAnswer` scan returned
+  the copied answer as 200).
+- New `TestSideAnswerIsolationKeepsOnlySignInAndProvider` checks the side
+  launch's environment and captured directory contents: only the minimal
+  settings, copied models, linked Pi auth, linked Claude credentials and
+  minimal Claude config are present; user packages/settings/hooks/plugins/MCP
+  and bridge settings stay out; a Pi auth write through the link and a Claude
+  credentials atomic replace both land in the originals; the side directory is
+  removed. **Seen failing during the fix** when `p.close()` deleted the
+  temporary directory before the Claude link reconciliation; its environment
+  assertions are the same check that the old `HOME` agent directory cannot
+  pass.
+- The pinned Pi `TestSideAnswerNativeWhileOriginalRuns` now also asserts that
+  a global Pi `packages` entry is not resolved (a fake `npm` marker stays
+  absent), and that `read` of `/proc/<pid>/fd/0`, a link to it, a FIFO,
+  `/dev/null`, and `grep` through the link are refused while `read`, `grep`,
+  `find` and `ls` still work on fixture files. **Seen failing with the
+  isolation environment removed**: the fake `npm` marker appeared; the
+  guarded-tool assertions run in the same test against Pi's built-in tools
+  only when the policy extension is replaced.
+- New node test `internal/daemon/pi-device-test/side-answer-policy.test.mjs`
+  runs the pinned Pi's Claude bridge with the side policy extension and the
+  isolated `CLAUDE_CONFIG_DIR`; the fake Claude Code records empty
+  `--tools=`, the isolated config directory, and no user hook marker. **Seen
+  failing without the policy extension**: the patched bridge passes
+  `--tools=WebSearch,WebFetch`.
+- New Composer test `keeps the side question literal...` covers `!` and
+  `/compact` as literal side questions with no shell/action run and no list;
+  **seen failing against the previous Composer** (it showed shell mode and
+  sent `!touch side-probe` through the shell). The side-answer browser spec
+  adds a `!` question case and a draft-plus-carry case. The web
+  unit/component suite (3058 tests) passes.
+- Focused Go tests (`TestSideAnswer*` with `-race`) and the new node policy
+  test pass; web static, typecheck and unit checks pass.
+
+### Decisions for later review (review fixes)
+
+| Choice | Alternative | Why |
+| --- | --- | --- |
+| Private agent directory inside the temporary side directory, minimal settings and copied `models.json` | Turn off configured packages/extensions one by one on the real agent dir | One boundary keeps package resolution, hooks, plugins, MCP, bridge config and transcripts out; nothing of the person's that acts is loaded. |
+| Link sign-in files and reconcile a replaced link back after exit | Copy with 0600 only | Pi's lock follows the link and writes the original directly; reconciliation covers Claude's atomic replace; a newer original is never overwritten. |
+| Product-owned guarded reading tools replacing Pi's built-ins via an extension | Hook that inspects paths before Pi's tools run | The hook cannot check the opened descriptor or stop `grep` walking into non-ordinary files; the owned tools resolve links, refuse procfs/sys/dev and check the open file. |
+| Take the answer only from this invocation's events | Scan copy past a boundary | Events already carry `message_end` and `agent_settled`; no boundary bookkeeping in the copy is needed and a crash fails closed. |
+| `PI_CODING_AGENT_DIR` + `CLAUDE_CONFIG_DIR` inside side directory for bridge models too | Drop bridge models from the experiment | The isolated environment and policy extension work for the bridge; every provider keeps working. |
+
+### Review points first (review fixes)
+
+1. `internal/daemon/side_answer_isolation_linux.go`: which files enter the
+   isolated agent and Claude directories, link vs copy, and reconciliation
+   conditions.
+2. `internal/daemon/side-answer-extension.mjs`: path resolution, link and
+   descriptor checks, `/proc` `/sys` `/dev` refusal, and the pure-JS glob/grep
+   behavior; confirm it still replaces all four Pi built-ins under `--tools`.
+3. `runSideAnswer` event handling: answer delivery on settlement vs crash and
+   the `final` channel race; check abort/timeout paths do not leak the helper
+   goroutine.
+4. Composer literal mode and `appendLinkMessage` carry behavior in the browser.
+
 ## Follow-up: only the recent part (26.12.2026)
 
 The side answer no longer reads the whole conversation. The daemon copies

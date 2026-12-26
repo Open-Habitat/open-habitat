@@ -78,15 +78,60 @@ guarantee for how long a model thinks.
   stored in the conversation, the snapshot or a separate store; the browser
   keeps the hidden card only until the next message.
 
-## What it may do and who may ask
+## Amendment: the side run's own environment and reading tools
 
-The side run's tool list allows only Pi's built-in reading tools: `read`,
-`grep`, `find` and `ls`. It has no bash, no MCP servers, no provider discovery
-of project extensions or skills, no Habitat companion tools (questions, wakes,
-notices, processes, offers) and no Taskfleet extension. It carries none of the
+The side run starts from an agent directory of its own inside the temporary
+side-answer directory, named by `PI_CODING_AGENT_DIR`, holding only what is
+needed to reach the model: a minimal `settings.json` with project trust never,
+a copy of the person's `models.json` provider definitions (mode 0600) and a
+link to the person's Pi `auth.json` sign-in. It has none of the person's
+settings, packages, extensions, skills, hooks, MCP servers or bridge
+configuration, so startup cannot resolve or install a configured package and
+no user extension or hook runs. The Claude bridge gets its own empty
+`CLAUDE_CONFIG_DIR` inside the same directory, with only a link to the
+person's `.credentials.json` sign-in and a minimal `.claude.json` onboarding
+record; no Claude settings, plugins, hooks or MCP servers are loaded, strict
+MCP configuration is the bridge default, and the bridge's state and Claude's
+transcripts live under the temporary directory, so removing it removes them
+too. Sign-in links share the original file: Pi's auth store writes in place
+under a lock that follows the link, and if a writer replaces the link with a
+regular file (Claude's atomic write), the daemon writes the refreshed file
+back to the original after the side process exits, only when the original is
+still the file it started from. A newer original wins.
+
+The side run's reading tools are the product's own `read`, `grep`, `find` and
+`ls` in an extension inside the same temporary directory, replacing Pi's
+built-ins. They resolve links first and refuse anything that is not an ordinary
+file or directory, and anything under `/proc`, `/sys` or `/dev`; accepted files
+are opened without following the final link and checked again on the open
+descriptor. `grep` and `find` walk only accepted files and do not download
+tools. Pi's tool allowlist still declares exactly `read,grep,find,ls`; there is
+no bash, no MCP server, no project extension or skill discovery, no Habitat
+companion tool and no Taskfleet extension. The side run carries none of the
 original conversation's Habitat environment variables or process socket. Its
 provider infrastructure (the Claude bridge and key proxy route) is loaded only
-to reach the model.
+to reach the model, and the same policy extension turns off the bridge's
+carried native web search and fetch tools for this run.
+
+A side answer is accepted only from a completed assistant message end event
+of this side invocation, followed by its settlement; the copied history's
+earlier answer is never read as the new answer, so a side process that exits
+or crashes without producing one fails.
+
+In the browser the side-question field is literal question text: `!` shell
+commands, browser commands, skill aliases and acting completions are disabled
+while asking aside. Carrying an answer to the field keeps an unfinished draft
+and appends the carried text after it, separated by a blank line.
+
+## What it may do and who may ask
+
+The side run's tool list allows only the guarded reading tools described
+above (`read`, `grep`, `find`, `ls`). It has no bash, no MCP servers, no
+provider discovery of project extensions or skills, no Habitat companion tools
+(questions, wakes, notices, processes, offers) and no Taskfleet extension. It
+carries none of the original conversation's Habitat environment variables or
+process socket. Its provider infrastructure (the Claude bridge and key proxy
+route) is loaded only to reach the model.
 
 Only the person in their own conversation may ask. The route is absent from
 the guest socket and the shared-conversation view has no button, so a
