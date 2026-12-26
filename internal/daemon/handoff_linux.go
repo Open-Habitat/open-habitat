@@ -82,6 +82,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	NewWebSearch(cfg, server.TrustedPeer, filepath.Dir(filepath.Dir(runtime.Node))).Mount(mux)
 	mux.Handle(slackread.HandoffPath, slackHandoff(cfg, server.TrustedPeer))
 	mux.Handle("/api/v1/pi/models", PiModelsHandler(cfg, server.TrustedPeer, pi))
+	mux.Handle(PiModelListPath, PiModelListHandler(cfg, server.TrustedPeer, pi))
 	mux.Handle(RecapSettingsPath, RecapSettingsHandler(cfg, server.TrustedPeer, pi))
 	claude := &claudeLogin{device: pi, onSignedIn: func() { signedIn() }}
 	mux.Handle("/api/v1/pi/claude-login", claude.handler(cfg, server.TrustedPeer))

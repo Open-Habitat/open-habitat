@@ -17,7 +17,7 @@ const reportStorage = error => {
 let rejection;
 async function main() {
   if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.11.0') throw Error('version');
-  if (!['list', 'select', 'initialize-claude', 'schedule-default', 'worker-catalog'].includes(action)) throw Error('action');
+  if (!['list', 'select', 'initialize-claude', 'schedule-default', 'worker-catalog', 'model-list', 'model-list-update'].includes(action)) throw Error('action');
   const { ModelRuntime, SettingsManager } = await import(pathToFileURL(entry).href);
   if (action === 'schedule-default') {
     const cwd = process.cwd();
@@ -41,20 +41,25 @@ async function main() {
     const project = settings.getProjectSettings();
     const defaultSource = projectTrusted && (project.defaultProvider !== undefined || project.defaultModel !== undefined)
       ? (either ? 'native_default' : 'workspace_default') : 'person_default';
-    let unresolved = (trust === null && needsTrust) || settings.getEnabledModels()?.length;
+    // The list does not change which named model a schedule or worker starts
+    // with: the caller passes the resolved pair explicitly.
+    let unresolved = trust === null && needsTrust;
     // Taskfleet resolves trust from its source checkout, and may append a
     // flag not present in the resolver request. Without an explicit profile
     // flag, pin a default only if launch-directory trust cannot change it.
     if (either && hasProjectSettings) {
       const withoutProject = observe(false);
-      unresolved ||= withoutProject.getEnabledModels()?.length ||
-        withoutProject.getDefaultProvider() !== settings.getDefaultProvider() ||
+      unresolved ||= withoutProject.getDefaultProvider() !== settings.getDefaultProvider() ||
         withoutProject.getDefaultModel() !== settings.getDefaultModel();
     }
+    const scheduleProvider = unresolved ? null : settings.getDefaultProvider() ?? null;
+    const scheduleModel = unresolved ? null : settings.getDefaultModel() ?? null;
     process.stdout.write(JSON.stringify({ schema_version: 1, models: [],
       default_source: unresolved ? null : defaultSource,
-      default_provider: unresolved ? null : settings.getDefaultProvider() ?? null,
-      default_model: unresolved ? null : settings.getDefaultModel() ?? null }) + '\n');
+      default_provider: scheduleProvider,
+      default_model: scheduleModel,
+      default_thinking: scheduleProvider && scheduleModel
+        ? (settings.getModelThinkingLevel(scheduleProvider, scheduleModel) ?? settings.getDefaultThinkingLevel() ?? 'medium') : undefined }) + '\n');
     return;
   }
   // Load Pi's native provider configuration and cached catalog, without refreshing
@@ -119,7 +124,7 @@ async function main() {
   const generationBridge = /^(.*)\/generations\/[^/]+\/payloads\/core\/runtime\/node_modules\/pi-claude-bridge\/src\/index\.ts$/;
   const declaredBridge = fileURLToPath(new URL('../../../pi-claude-bridge/src/index.ts', pathToFileURL(entry)));
   const installed = declaredBridge.match(generationBridge) ?? declaredBridge.match(/^(.*)\/core\/node_modules\/pi-claude-bridge\/src\/index\.ts$/);
-  if (installed) {
+  if (installed && action !== 'model-list' && action !== 'model-list-update') {
     const stable = installed[1] + '/core' + bridgeSuffix;
     if (bridgePath) bridgePath = stable;
     const paths = settings.getExtensionPaths();
@@ -168,6 +173,56 @@ async function main() {
     await settings.flush();
     for (const failure of settings.drainErrors()) { reportStorage(failure.error); throw Error('write'); }
   }
+  if (action === 'model-list-update') {
+    const input = JSON.parse(readFileSync(0, 'utf8'));
+    if (!input || !Array.isArray(input.entries) || input.entries.length < 1 || input.entries.length > 200) throw Error('input');
+    const desiredPatterns = [];
+    const desiredLevels = new Map();
+    for (const entry of input.entries) {
+      if (!entry || typeof entry.provider !== 'string' || typeof entry.model !== 'string' || typeof entry.thinking !== 'string') throw Error('input');
+      const pair = entry.provider + '/' + entry.model;
+      if (desiredLevels.has(pair)) throw Error('input');
+      desiredPatterns.push(pair);
+      desiredLevels.set(pair, entry.thinking);
+    }
+    // Pi's own setters persist the whole modelThinkingLevels map, so two
+    // writers can lose a key added by the other. Re-read and merge only our
+    // fields inside Pi's own file lock instead.
+    const { FileSettingsStorage, SettingsManager: Manager } = await import(new URL('./core/settings-manager.js', pathToFileURL(entry)).href);
+    const storage = new FileSettingsStorage(process.env.HOME, join(process.env.HOME, '.pi', 'agent'));
+    storage.withLock('global', current => {
+      const saved = current ? Manager.migrateSettings(JSON.parse(current.replace(/^\uFEFF/, ''))) : {};
+      const oldPatterns = Array.isArray(saved.enabledModels) ? saved.enabledModels : [];
+      const oldLevels = saved.modelThinkingLevels && typeof saved.modelThinkingLevels === 'object' ? saved.modelThinkingLevels : {};
+      const next = { ...saved };
+      let changed = false;
+      if (JSON.stringify(oldPatterns) !== JSON.stringify(desiredPatterns)) {
+        next.enabledModels = desiredPatterns;
+        changed = true;
+      }
+      const oldPairs = new Set(oldPatterns);
+      const nextLevels = { ...oldLevels };
+      let levelsChanged = false;
+      for (const [pair, level] of desiredLevels) {
+        if (nextLevels[pair] !== level) {
+          nextLevels[pair] = level;
+          levelsChanged = changed = true;
+        }
+      }
+      for (const pair of Object.keys(oldLevels)) {
+        if (!desiredLevels.has(pair) && oldPairs.has(pair)) {
+          delete nextLevels[pair];
+          levelsChanged = changed = true;
+        }
+      }
+      if (levelsChanged) {
+        if (Object.keys(nextLevels).length === 0) delete next.modelThinkingLevels;
+        else next.modelThinkingLevels = nextLevels;
+      }
+      if (!changed) return undefined;
+      return JSON.stringify(next, null, 2);
+    });
+  }
   // Read back from disk, not the session's cached settings.
   const stored = SettingsManager.create(process.env.HOME, join(process.env.HOME, '.pi', 'agent'), { projectTrusted: false });
   for (const failure of stored.drainErrors()) { reportStorage(failure.error); throw Error('readback'); }
@@ -195,8 +250,15 @@ async function main() {
     const { defaultModelPerProvider } = await import(new URL('./core/model-resolver.js', pathToFileURL(entry)).href);
     providerDefaults = Object.fromEntries([...new Set(models.map(m => m.provider))].flatMap(p => defaultModelPerProvider[p] ? [[p, defaultModelPerProvider[p]]] : []));
   } catch { providerDefaults = undefined; }
-  const result = { schema_version: 1, provider_defaults: providerDefaults, background_models: backgroundModels, default_provider: stored.getDefaultProvider() ?? null, default_model: stored.getDefaultModel() ?? null,
-    default_thinking: stored.getModelThinkingLevel(stored.getDefaultProvider(), stored.getDefaultModel()) ?? stored.getDefaultThinkingLevel() ?? 'off',
+  const enabledModels = stored.getEnabledModels();
+  const modelThinkingLevels = stored.getAllModelThinkingLevels();
+  const defaultProvider = stored.getDefaultProvider();
+  const defaultModel = stored.getDefaultModel();
+  const result = { schema_version: 1, provider_defaults: providerDefaults, background_models: backgroundModels, default_provider: defaultProvider ?? null, default_model: defaultModel ?? null,
+    default_thinking: stored.getModelThinkingLevel(defaultProvider, defaultModel) ?? stored.getDefaultThinkingLevel() ?? 'off',
+    enabled_models: enabledModels ?? null, model_thinking_levels: modelThinkingLevels,
+    default_thinking_level: stored.getDefaultThinkingLevel() ?? null,
+    effective_default_thinking: stored.getModelThinkingLevel(defaultProvider, defaultModel) ?? stored.getDefaultThinkingLevel() ?? 'medium',
     catalog_status: catalogStatus, auto_compaction: autoCompaction,
     models: models.map(m => ({ provider: m.provider, id: m.id, name: m.name, thinking_levels: levels(m),
       context_window: limit(m.contextWindow) || undefined, compaction_reserve_tokens: reserve(m) })) };

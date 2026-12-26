@@ -28,6 +28,27 @@ func (a *Auth) piModels(w http.ResponseWriter, r *http.Request) {
 	a.proxy(w, r, s, false)
 }
 
+// piModelList relays the person's own model list to their daemon; only the
+// daemon reads, merges and writes Pi's settings.
+func (a *Auth) piModelList(w http.ResponseWriter, r *http.Request) {
+	if (r.Method != http.MethodGet && r.Method != http.MethodPut && r.Method != http.MethodPost) || !a.exact(r, "/api/v1/pi/model-list") {
+		safe(w, 400, "invalid_request")
+		return
+	}
+	s, ok := a.authenticated(r)
+	if !ok {
+		safe(w, 401, "authentication_required")
+		return
+	}
+	if r.Method != http.MethodGet {
+		if denied := a.authorizeWrite(r, s); denied != "" {
+			safe(w, 403, denied)
+			return
+		}
+	}
+	a.proxy(w, r, s, false)
+}
+
 // recapSettings relays the person's recap settings to their daemon, which
 // alone validates them and writes them into Pi's settings.
 func (a *Auth) recapSettings(w http.ResponseWriter, r *http.Request) {

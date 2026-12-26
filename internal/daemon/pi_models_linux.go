@@ -69,6 +69,11 @@ type piModelSettingsResult struct {
 	DefaultSource string `json:"default_source"`
 	// Pi's own default model of each provider with models.
 	ProviderDefaults map[string]string `json:"provider_defaults"`
+	// The list and levels Pi's own SettingsManager reads and writes.
+	EnabledModels            *[]string         `json:"enabled_models"`
+	ModelThinkingLevels      map[string]string `json:"model_thinking_levels"`
+	DefaultThinkingLevel     *string           `json:"default_thinking_level"`
+	EffectiveDefaultThinking string            `json:"effective_default_thinking"`
 }
 
 // A goal is a suggestion, unlike an explicit picker choice. Skip an
@@ -169,6 +174,14 @@ func (p *PiDevice) modelSettings(ctx context.Context, action, selected string, t
 }
 
 func (p *PiDevice) modelSettingsAt(ctx context.Context, dir, action, selected string, thinking ...string) (piModelSettingsResult, error) {
+	return p.runModelSettings(ctx, dir, action, selected, nil, thinking...)
+}
+
+func (p *PiDevice) modelListSettingsAt(ctx context.Context, dir, action string, input []byte) (piModelSettingsResult, error) {
+	return p.runModelSettings(ctx, dir, action, "", input)
+}
+
+func (p *PiDevice) runModelSettings(ctx context.Context, dir, action, selected string, input []byte, thinking ...string) (piModelSettingsResult, error) {
 	var result piModelSettingsResult
 	if err := p.validateConfiguration(); err != nil {
 		return result, err
@@ -182,6 +195,9 @@ func (p *PiDevice) modelSettingsAt(ctx context.Context, dir, action, selected st
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, p.Node, "--input-type=module", "--eval", piModelsHelper, p.Entry, p.Manifest, action, selected, providerregistry.KeyRulesJSON())
+	if input != nil {
+		cmd.Stdin = bytes.NewReader(input)
+	}
 	env := []string{}
 	for _, item := range os.Environ() {
 		if !strings.HasPrefix(item, "HOME=") && !strings.HasPrefix(item, "NODE_OPTIONS=") && !strings.HasPrefix(item, "PI_CODING_AGENT_DIR=") && !strings.HasPrefix(item, "OH_PI_THINKING=") && !strings.HasPrefix(item, "OH_PI_PROVIDER=") && !strings.HasPrefix(item, "OH_BACKGROUND_POLICY=") {

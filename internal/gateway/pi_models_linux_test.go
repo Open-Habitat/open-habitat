@@ -37,6 +37,48 @@ func TestPiModelsRouteRequiresSessionAndCSRF(t *testing.T) {
 	}
 }
 
+func TestPiModelListRouteRequiresSessionAndCSRF(t *testing.T) {
+	calls := 0
+	host, _ := proxyFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"schema_version":1}`))
+	}))
+	if w := proxyCall(host, "GET", "/api/v1/pi/model-list", ""); w.Code != 200 {
+		t.Fatalf("read: %d %s", w.Code, w.Body.String())
+	}
+	put := func(csrf bool) int {
+		r := httptest.NewRequest("PUT", "https://host.test/api/v1/pi/model-list", strings.NewReader(`{"entries":[]}`))
+		r.AddCookie(&http.Cookie{Name: cookieName, Value: "browser"})
+		r.Header.Set("Content-Type", "application/json")
+		if csrf {
+			r.Header.Set("Origin", "https://host.test")
+			r.Header.Set("X-Agent-Host-CSRF", "token")
+		}
+		w := httptest.NewRecorder()
+		host.ServeHTTP(w, r)
+		return w.Code
+	}
+	if code := put(false); code != 403 {
+		t.Fatalf("write without CSRF: %d", code)
+	}
+	if code := put(true); code != 200 {
+		t.Fatalf("write: %d", code)
+	}
+	if w := proxyCall(host, "POST", "/api/v1/pi/model-list", `{"action":"keep_old","provider":"openai-codex","model":"example"}`); w.Code != 200 {
+		t.Fatalf("action: %d %s", w.Code, w.Body.String())
+	}
+	if w := proxyCall(host, "POST", "/api/v1/pi/model-list?x=1", `{}`); w.Code != 400 {
+		t.Fatalf("query: %d", w.Code)
+	}
+	if w := proxyCall(host, "DELETE", "/api/v1/pi/model-list", ""); w.Code != 400 {
+		t.Fatalf("method: %d", w.Code)
+	}
+	if calls != 3 {
+		t.Fatalf("unexpected proxy calls: %d", calls)
+	}
+}
+
 func TestPiCredentialsRoutesFenceWritesAndDoNotLogBodies(t *testing.T) {
 	calls := 0
 	host, a := proxyFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

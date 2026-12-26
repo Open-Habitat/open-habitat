@@ -109,6 +109,7 @@ func (s *Server) routes() http.Handler {
 			mux.HandleFunc(piCredentialsPath+"/"+provider, s.auth.piCredentials)
 		}
 		mux.HandleFunc("/api/v1/pi/models", s.auth.piModels)
+		mux.HandleFunc("/api/v1/pi/model-list", s.auth.piModelList)
 		mux.HandleFunc("/api/v1/pi/recap-settings", s.auth.recapSettings)
 		mux.HandleFunc(speechKeyPath, s.auth.speechRoute)
 		mux.HandleFunc(speechSessionPath, s.auth.speechRoute)

@@ -1,0 +1,87 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp, mkdir, writeFile, readFile, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {resolve} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const pkg = resolve(here, 'node_modules/@earendil-works/pi-coding-agent');
+const {SettingsManager} = await import(join(pkg, 'dist/index.js'));
+const {resolveModelScopeFromModels} = await import(join(pkg, 'dist/core/model-resolver.js'));
+
+async function homeFixture(t) {
+  const home = await mkdtemp(join(tmpdir(), 'pi-model-list-'));
+  t.after(() => rm(home, {recursive: true, force: true}));
+  const dir = join(home, '.pi/agent');
+  await mkdir(dir, {recursive: true});
+  return {home, dir, file: join(dir, 'settings.json')};
+}
+
+test('a model list and its levels round trip through Pi settings in order', async t => {
+  const {dir, file} = await homeFixture(t);
+  await writeFile(file, JSON.stringify({theme: 'dark'}), {mode: 0o600});
+  const writer = SettingsManager.create(dir, dir, {projectTrusted: false});
+  assert.deepEqual(writer.drainErrors(), []);
+  writer.setEnabledModels(['openai-codex/gpt-6.1-sol', 'claude-bridge/claude-opus-5-5']);
+  writer.setModelThinkingLevel('openai-codex', 'gpt-6.1-sol', 'high');
+  writer.setModelThinkingLevel('claude-bridge', 'claude-opus-5-5', 'low');
+  await writer.flush();
+  assert.deepEqual(writer.drainErrors(), []);
+
+  const reader = SettingsManager.create(dir, dir, {projectTrusted: false});
+  assert.deepEqual(reader.drainErrors(), []);
+  assert.deepEqual(reader.getEnabledModels(), ['openai-codex/gpt-6.1-sol', 'claude-bridge/claude-opus-5-5']);
+  assert.equal(reader.getModelThinkingLevel('openai-codex', 'gpt-6.1-sol'), 'high');
+  assert.equal(reader.getModelThinkingLevel('claude-bridge', 'claude-opus-5-5'), 'low');
+  assert.equal(reader.getGlobalSettings().theme, 'dark');
+
+  const models = [
+    {provider: 'claude-bridge', id: 'claude-opus-5-5', name: 'Opus'},
+    {provider: 'openai-codex', id: 'gpt-6.1-sol', name: 'Sol'},
+  ];
+  const scoped = resolveModelScopeFromModels(reader.getEnabledModels(), models);
+  assert.deepEqual(scoped.scopedModels.map(s => `${s.model.provider}/${s.model.id}`), [
+    'openai-codex/gpt-6.1-sol',
+    'claude-bridge/claude-opus-5-5',
+  ]);
+});
+
+test('the daemon list write keeps a concurrent Pi manager change and every setting', async t => {
+  const {home, dir, file} = await homeFixture(t);
+  await writeFile(file, JSON.stringify({
+    theme: 'dark',
+    modelThinkingLevels: {'openai-codex/foreign': 'high'},
+  }), {mode: 0o600});
+  const pi = SettingsManager.create(dir, dir, {projectTrusted: false});
+  assert.deepEqual(pi.drainErrors(), []);
+  pi.setTheme('light');
+  pi.setModelThinkingLevel('openai-codex', 'other', 'low');
+  await pi.flush();
+  assert.deepEqual(pi.drainErrors(), []);
+
+  const routes = [{provider: 'openai-codex', key_shape: 'sk', pattern: '^sk-[A-Za-z0-9_-]{20,200}$'}];
+  const child = spawnSync(process.execPath, [
+    '--import', join(here, 'mock.mjs'), resolve(here, '../pi_models_helper.mjs'),
+    join(pkg, 'dist/index.js'), join(pkg, 'package.json'), 'model-list-update', '', JSON.stringify(routes),
+  ], {
+    input: JSON.stringify({entries: [{provider: 'openai-codex', model: 'listed', thinking: 'medium'}]}),
+    env: {HOME: home, PATH: process.env.PATH, PI_OFFLINE: '1'}, encoding: 'utf8', timeout: 12000,
+  });
+  assert.equal(child.stderr, '');
+  assert.equal(child.status, 0, child.stdout);
+  const output = JSON.parse(child.stdout);
+  assert.equal(output.enabled_models[0], 'openai-codex/listed');
+  assert.equal(output.model_thinking_levels['openai-codex/listed'], 'medium');
+  assert.equal(output.model_thinking_levels['openai-codex/other'], 'low');
+  assert.equal(output.model_thinking_levels['openai-codex/foreign'], 'high');
+
+  const stored = JSON.parse(await readFile(file, 'utf8'));
+  assert.deepEqual(stored.enabledModels, ['openai-codex/listed']);
+  assert.equal(stored.theme, 'light');
+  assert.equal(stored.modelThinkingLevels['openai-codex/foreign'], 'high');
+  assert.equal(stored.modelThinkingLevels['openai-codex/listed'], 'medium');
+  assert.equal(stored.modelThinkingLevels['openai-codex/other'], 'low');
+});

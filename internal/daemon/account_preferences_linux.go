@@ -61,6 +61,10 @@ type accountPreferences struct {
 	// made. Mute and volume are each device's own and stay in its browser.
 	Sound           *soundPreferences          `json:"sound,omitempty"`
 	WorkspaceModels map[string]piStartupChoice `json:"workspace_models,omitempty"`
+	// ModelUpdatesKept are old model pairs (provider/model) whose newer-model
+	// offer the person chose to keep the old version of. Absent in an older
+	// file reads as none kept.
+	ModelUpdatesKept []string `json:"model_updates_kept,omitempty"`
 	// SSHConfigMachines is what the person chose for the hosts of their own
 	// ~/.ssh/config on Omat koneet, by alias only (ssh_config_linux.go).
 	SSHConfigMachines *sshConfigMachines `json:"ssh_config_machines,omitempty"`
@@ -95,6 +99,9 @@ var soundIDs = []string{"kalimba", "marimba", "vibrafoni", "tunnus-puu", "pisara
 // maxWorkspaceSounds bounds the map, so the whole document stays well under
 // maxPreferencesSize with every other field at its own bound.
 const maxWorkspaceSounds = 32
+
+// maxKeptModelUpdates bounds the kept-old answers inside maxPreferencesSize.
+const maxKeptModelUpdates = 64
 
 // maxPreferencesSize bounds the stored file and so the reply. The config
 // hosts' choices take up to about 4 KiB beside everything else.
@@ -270,6 +277,17 @@ func (p accountPreferences) valid() bool {
 		if !validWorkspaceID(id) || !validWorkspaceModel(choice) {
 			return false
 		}
+	}
+	if len(p.ModelUpdatesKept) > maxKeptModelUpdates {
+		return false
+	}
+	kept := map[string]bool{}
+	for _, pair := range p.ModelUpdatesKept {
+		provider, model, _ := strings.Cut(pair, "/")
+		if !scheduleModel.MatchString(pair) || !piConversationProvider(provider) || model == "" || kept[pair] {
+			return false
+		}
+		kept[pair] = true
 	}
 	return p.Sound.valid() && p.SSHConfigMachines.valid() && p.WorkspaceQuickChoices.valid()
 }
