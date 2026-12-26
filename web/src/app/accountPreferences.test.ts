@@ -191,14 +191,12 @@ it("switches an experimental feature only on the daemon's confirmation, one chan
 it("does not offer a withheld feature even when an older preferences reply says on", async () => {
   vi.stubGlobal(
     "fetch",
-    vi
-      .fn()
-      .mockResolvedValueOnce(
-        reply("wid_preview", "vscode", {
-          multiplayer: true,
-          "side-answer": true,
-        }),
-      ),
+    vi.fn().mockResolvedValueOnce(
+      reply("wid_preview", "vscode", {
+        multiplayer: true,
+        "side-answer": true,
+      }),
+    ),
   );
   await act(() => loadAccountPreferences("wid_preview", "preview"));
   function ProbeSideAnswer() {
