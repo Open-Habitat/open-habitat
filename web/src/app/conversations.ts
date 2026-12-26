@@ -626,6 +626,7 @@ export async function createTracked(
   newWorktree?: string,
   name?: string,
   signal?: AbortSignal,
+  creationKey?: string,
 ): Promise<Session | undefined> {
   if (!stillCurrent()) return;
   const attempt = crypto.randomUUID();
@@ -639,6 +640,7 @@ export async function createTracked(
       newWorktree,
       name,
       signal,
+      creationKey,
     );
     if (!stillCurrent()) return;
     sessionStorage.removeItem(uncertainKey);
@@ -664,6 +666,7 @@ export async function create(
   /** The conversation's name from the start, such as a goal's. */
   name?: string,
   signal?: AbortSignal,
+  creationKey?: string,
 ): Promise<Session> {
   if (!ws.test(workspace)) throw new Error("invalid workspace");
   if (name !== undefined && (!name || conversationName(name) !== name))
@@ -682,6 +685,7 @@ export async function create(
           ? { new_worktree: { name: newWorktree } }
           : {}),
         ...(name !== undefined ? { name } : {}),
+        ...(creationKey !== undefined ? { creation_key: creationKey } : {}),
       },
       csrf,
       { signal },

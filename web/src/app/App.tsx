@@ -1623,7 +1623,11 @@ export function App() {
           ) {
             recoveredArrival.current = true;
             navigate(
-              `/workspaces/${recovered.workspaceId}?conversation=${recovered.agentId}`,
+              `/workspaces/${recovered.workspaceId}?conversation=${
+                recovered.agentId
+                  ? encodeURIComponent(recovered.agentId)
+                  : "new"
+              }`,
               { replace: true },
             );
           }
@@ -3051,18 +3055,19 @@ export function App() {
       },
     }));
     const pendingRoute = `/workspaces/${workspaceId}?conversation=${newWorktree === undefined ? "new" : "new-worktree"}`;
-    if (person)
-      rememberPendingCreation(person, workspaceId, [
-        ...(snapshot?.agents ?? [])
-          .filter((a) => a.workspace_id === workspaceId)
-          .map((a) => a.agent_id),
-        ...daemonSessions
-          .filter(
-            (s) =>
-              s.workspace_id === workspaceId || s.worktree_of === workspaceId,
-          )
-          .map((s) => s.agent_id),
-      ]);
+    const creationKey = person
+      ? rememberPendingCreation(person, workspaceId, [
+          ...(snapshot?.agents ?? [])
+            .filter((a) => a.workspace_id === workspaceId)
+            .map((a) => a.agent_id),
+          ...daemonSessions
+            .filter(
+              (s) =>
+                s.workspace_id === workspaceId || s.worktree_of === workspaceId,
+            )
+            .map((s) => s.agent_id),
+        ])
+      : undefined;
     navigate(pendingRoute);
     // A conversation started from a start-page goal is named after it.
     const goal = person
@@ -3080,6 +3085,8 @@ export function App() {
           : undefined),
       newWorktree,
       name,
+      undefined,
+      creationKey,
     )
       .then((session) => {
         if (!session || !current()) return;

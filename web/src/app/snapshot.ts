@@ -165,6 +165,9 @@ export type TurnMark =
 export interface Agent {
   agent_id: string;
   workspace_id: string;
+  /** The creation_key this browser gave when creating the conversation, sent
+   * only to pages that opt in; proves an interrupted creation's conversation. */
+  creation_key?: string;
   /** The conversation runs in this worktree place of the workspace. */
   worktree_id?: string;
   started_at?: string;

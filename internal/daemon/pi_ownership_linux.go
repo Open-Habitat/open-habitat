@@ -99,16 +99,17 @@ func reconciledNativeHistory(path string, uid int, id, cwd string) (string, erro
 // The lock inode also carries the minimal browser-origin proof needed after a
 // daemon restart. It is not a history index: native JSONL remains authoritative.
 type browserOrigin struct {
-	Workspace string `json:"workspace"`
-	Cwd       string `json:"cwd"`
+	Workspace   string `json:"workspace"`
+	Cwd         string `json:"cwd"`
+	CreationKey string `json:"creation_key,omitempty"`
 }
 
-func (o *piOwnership) markBrowser(workspace, cwd string) (err error) {
+func (o *piOwnership) writeOrigin(origin browserOrigin) (err error) {
 	defer func() { logStorageFailure("pi_origin", err) }()
-	if !idPattern.MatchString(workspace) || !filepath.IsAbs(cwd) {
+	if !idPattern.MatchString(origin.Workspace) || !filepath.IsAbs(origin.Cwd) || (origin.CreationKey != "" && !validCreationKey(origin.CreationKey)) {
 		return errors.New("invalid browser origin")
 	}
-	b, _ := json.Marshal(browserOrigin{workspace, cwd})
+	b, _ := json.Marshal(origin)
 	// Keep the existing allocation while replacing a marker. Truncating to
 	// zero first can lose a valid origin when a full filesystem rejects the
 	// replacement write.
@@ -121,13 +122,31 @@ func (o *piOwnership) markBrowser(workspace, cwd string) (err error) {
 	}
 	return o.file.Sync()
 }
+
+func (o *piOwnership) markBrowser(workspace, cwd string) error {
+	existing, _ := o.browserOrigin()
+	return o.writeOrigin(browserOrigin{Workspace: workspace, Cwd: cwd, CreationKey: existing.CreationKey})
+}
+
+func (o *piOwnership) markCreationKey(key string) error {
+	if !validCreationKey(key) {
+		return errors.New("invalid creation key")
+	}
+	origin, err := o.browserOrigin()
+	if err != nil {
+		return err
+	}
+	origin.CreationKey = key
+	return o.writeOrigin(origin)
+}
+
 func (o *piOwnership) browserOrigin() (browserOrigin, error) {
 	var origin browserOrigin
 	if _, err := o.file.Seek(0, 0); err != nil {
 		return origin, err
 	}
 	b, err := io.ReadAll(io.LimitReader(o.file, 1025))
-	if err != nil || len(b) > 1024 || json.Unmarshal(b, &origin) != nil || !idPattern.MatchString(origin.Workspace) || !filepath.IsAbs(origin.Cwd) {
+	if err != nil || len(b) > 1024 || json.Unmarshal(b, &origin) != nil || !idPattern.MatchString(origin.Workspace) || !filepath.IsAbs(origin.Cwd) || (origin.CreationKey != "" && !validCreationKey(origin.CreationKey)) {
 		return origin, errors.New("browser origin unavailable")
 	}
 	return origin, nil

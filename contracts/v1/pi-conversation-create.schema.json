@@ -11,6 +11,10 @@
     "workspace_id": {
       "$ref": "common.schema.json#/$defs/workspaceId"
     },
+    "creation_key": {
+      "description": "Optional UUID chosen by the browser for this creation attempt. The daemon keeps it with the new conversation and returns it only to a snapshot that opts in with X-Open-Habitat-Wire-Additions: 1, so a reopening page can prove which conversation the attempt created. Old requests without it work as before.",
+      "$ref": "common.schema.json#/$defs/uuid"
+    },
     "multiplayer": {
       "description": "Explicitly start a new multiplayer conversation. Does not convert an existing conversation.",
       "const": true

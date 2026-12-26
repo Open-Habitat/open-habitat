@@ -152,6 +152,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		}
 		replyLineOptIn := r.Header.Get(replyLineHeader) == "1"
 		questionBeforeTurnOptIn := r.Header.Get(questionBeforeTurnHeader) == "1"
+		wireAdditionsOptIn := wantsWireAdditions(r)
 		// Phase durations are measured side by side; they overlap, not add up.
 		started := time.Now()
 		observation := discover(cfg)
@@ -454,10 +455,14 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 						case "not_observed":
 							agent["process"] = "not_observed"
 						}
+						origin, originErr := peekBrowserOrigin(nativeHome, session.id)
+						if wireAdditionsOptIn && originErr == nil && origin.CreationKey != "" {
+							agent["creation_key"] = origin.CreationKey
+						}
 						// A browser-started conversation resumes when the person
 						// sends to it. This is an offer, not a reservation: the
 						// start repeats the full ownership proof.
-						if origin, err := peekBrowserOrigin(nativeHome, session.id); err == nil && origin.Cwd == session.cwd && (origin.Workspace == startedUnder || worktree != "" && formerWorkspaceOrigin(cfg, nativeHome, placeByPath[session.cwd], origin)) && agent["process"] != "terminal_observed_live" {
+						if originErr == nil && origin.Cwd == session.cwd && (origin.Workspace == startedUnder || worktree != "" && formerWorkspaceOrigin(cfg, nativeHome, placeByPath[session.cwd], origin)) && agent["process"] != "terminal_observed_live" {
 							agent["control"] = "transfer_possible"
 							agent["capabilities"] = map[string]any{"agent_resume": map[string]string{"state": "supported", "reason_code": "browser_origin"}}
 						}
@@ -507,6 +512,13 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 					}
 					agent["history"] = "missing"
 					agents = append(agents, agent)
+				}
+				if agent != nil && wireAdditionsOptIn {
+					if _, ok := agent["creation_key"]; !ok {
+						if origin, err := peekBrowserOrigin(nativeHome, active.id); err == nil && origin.CreationKey != "" {
+							agent["creation_key"] = origin.CreationKey
+						}
+					}
 				}
 				if agent != nil && (discovered || active.shownActive()) {
 					// Publish a pre-history turn's live writer so observers can show work.

@@ -639,6 +639,10 @@
         "workspace_id": {
           "$ref": "common.schema.json#/$defs/workspaceId"
         },
+        "creation_key": {
+          "description": "Present only when the snapshot request carried X-Open-Habitat-Wire-Additions: 1: the optional creation_key the browser gave when this conversation was created. It lets a reopening page prove which conversation an interrupted creation belongs to; old pages do not receive it, keeping their snapshot schema valid.",
+          "$ref": "common.schema.json#/$defs/uuid"
+        },
         "worktree_id": {
           "description": "Set when the conversation's working directory is one of the workspace's worktree places.",
           "$ref": "common.schema.json#/$defs/workspaceId"

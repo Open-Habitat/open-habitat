@@ -900,6 +900,9 @@ type conversationCreateBody struct {
 	} `json:"new_worktree"`
 	// The conversation's name from the start, such as a start-page goal's.
 	Name string `json:"name"`
+	// The browser's optional proof of which creation attempt made this
+	// conversation, kept with its browser-origin marker.
+	CreationKey string `json:"creation_key"`
 	// A handoff successor carries its offer's title from its first listing,
 	// so no observer sees it as an unnamed conversation while Pi starts.
 	handoffTitle string
@@ -917,7 +920,7 @@ func (c *ConversationController) createConversation(w http.ResponseWriter, r *ht
 // Scheduled and handoff starts supply a concrete observed model, never a
 // default that might have changed. Only handoff reserves a specific new ID.
 func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.Context, body conversationCreateBody, scheduled *scheduleModelChoice, handoffID string) {
-	if !idPattern.MatchString(body.WorkspaceID) || len(body.Model) > 160 || (body.Thinking != "" && (!validThinking(body.Thinking) || body.Model == "" && body.GoalModel == nil)) || body.NewWorktree != nil && !worktreeNameHint.MatchString(body.NewWorktree.Name) || body.Name != "" && !validTitle(body.Name) {
+	if !idPattern.MatchString(body.WorkspaceID) || len(body.Model) > 160 || (body.Thinking != "" && (!validThinking(body.Thinking) || body.Model == "" && body.GoalModel == nil)) || body.NewWorktree != nil && !worktreeNameHint.MatchString(body.NewWorktree.Name) || body.Name != "" && !validTitle(body.Name) || body.CreationKey != "" && !validCreationKey(body.CreationKey) {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -1096,6 +1099,12 @@ func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.
 	if err := owner.markBrowser(body.WorkspaceID, cwd); err != nil {
 		snapshotError(w, 503, "native_source_unavailable")
 		return
+	}
+	if body.CreationKey != "" {
+		if err := owner.markCreationKey(body.CreationKey); err != nil {
+			snapshotError(w, 503, "native_source_unavailable")
+			return
+		}
 	}
 	c.makeRoom(ctx)
 	c.mu.Lock()

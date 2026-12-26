@@ -748,7 +748,7 @@ func peekBrowserOrigin(home, id string) (browserOrigin, error) {
 		return origin, errors.New("origin owner mismatch")
 	}
 	b, err := io.ReadAll(io.LimitReader(f, 1025))
-	if err != nil || len(b) > 1024 || json.Unmarshal(b, &origin) != nil || !idPattern.MatchString(origin.Workspace) || !filepath.IsAbs(origin.Cwd) {
+	if err != nil || len(b) > 1024 || json.Unmarshal(b, &origin) != nil || !idPattern.MatchString(origin.Workspace) || !filepath.IsAbs(origin.Cwd) || (origin.CreationKey != "" && !validCreationKey(origin.CreationKey)) {
 		return browserOrigin{}, errors.New("no browser origin")
 	}
 	return origin, nil

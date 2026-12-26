@@ -123,18 +123,25 @@ export function mirrorPendingDraft(
   if (localGet(pendingMarkerKey(identity, workspaceId)) === null) return;
   localSet(creationKeys(identity, workspaceId).draft, value || null);
 }
-/** A creation in flight whose first words must outlive this tab. */
+/** A creation in flight whose first words must outlive this tab. Returns the
+ * creation_key carried by the create request, which the daemon keeps with the
+ * new conversation so recovery can prove which conversation the attempt made. */
 export function rememberPendingCreation(
   identity: string,
   workspaceId: string,
   known: Iterable<string>,
-) {
+): string {
   const keys = creationKeys(identity, workspaceId);
   const marker = pendingMarkerKey(identity, workspaceId);
+  const creationKey = crypto.randomUUID();
   activeCreations.add(marker);
   localSet(
     marker,
-    JSON.stringify({ known: [...new Set(known)], at: Date.now() }),
+    JSON.stringify({
+      known: [...new Set(known)],
+      creationKey,
+      at: Date.now(),
+    }),
   );
   let held: string | null = null;
   let draft: string | null = null;
@@ -146,6 +153,7 @@ export function rememberPendingCreation(
   }
   localSet(keys.held, held);
   localSet(keys.draft, draft || null);
+  return creationKey;
 }
 export function forgetPendingCreation(identity: string, workspaceId: string) {
   const keys = creationKeys(identity, workspaceId);
@@ -179,10 +187,43 @@ export function clearPendingCreations(person?: string) {
     }
   }
 }
-export type PendingCreationRecovery = { workspaceId: string; agentId: string };
-/** Adopts a creation whose tab closed before the host answered it. Only a
- * single new conversation in that workspace can be its result; more than one
- * leaves the words for the person rather than guessing. */
+export type PendingCreationRecovery = { workspaceId: string; agentId?: string };
+/** Restores an unproven creation's words as an unsent draft in the workspace's
+ * new conversation, without sending them anywhere. */
+function restorePendingDraft(
+  identity: string,
+  workspaceId: string,
+  heldRaw: string | null,
+  draftRaw: string | null,
+) {
+  const keys = creationKeys(identity, workspaceId);
+  const texts = parseHeld(heldRaw).map((m) => m.text);
+  const draft = draftRaw || "";
+  const existing = (() => {
+    try {
+      return sessionStorage.getItem(keys.draft) ?? "";
+    } catch {
+      return "";
+    }
+  })();
+  const words =
+    draft && draft !== texts.join("\n\n") ? [...texts, draft] : texts;
+  const restored = restoreToDraft(words, existing);
+  try {
+    if (restored.trim()) sessionStorage.setItem(keys.draft, restored);
+  } catch {
+    /* Storage may be unavailable; nothing more can be shown here. */
+  }
+  const marker = pendingMarkerKey(identity, workspaceId);
+  activeCreations.delete(marker);
+  localSet(marker, null);
+  localSet(keys.held, null);
+  localSet(keys.draft, null);
+}
+/** Recovers creations whose tab closed before the host answered. A creation
+ * is adopted only when a snapshot conversation carries its creation_key; any
+ * other words come back as an unsent draft in the workspace's new
+ * conversation, and nothing is sent by itself. */
 export function recoverPendingCreations(
   identity: string,
   agents: readonly {
@@ -190,6 +231,7 @@ export function recoverPendingCreations(
     workspace_id: string;
     worktree_id?: string;
     archive?: string;
+    creation_key?: string;
   }[],
 ): PendingCreationRecovery[] {
   const prefix = `nah:${identity}:creating:`;
@@ -208,6 +250,7 @@ export function recoverPendingCreations(
     const raw = localGet(key);
     if (!raw) continue;
     let known: string[] = [];
+    let creationKey = "";
     try {
       const value: unknown = JSON.parse(raw);
       if (
@@ -220,18 +263,29 @@ export function recoverPendingCreations(
       )
         continue;
       known = (value as { known: string[] }).known;
+      const keyValue = (value as { creationKey?: unknown }).creationKey;
+      if (typeof keyValue === "string" && keyValue) creationKey = keyValue;
     } catch {
       continue;
     }
-    const before = new Set(known);
-    const candidates = agents.filter(
-      (a) =>
-        (a.workspace_id === workspaceId || a.worktree_id === workspaceId) &&
-        !before.has(a.agent_id) &&
-        a.archive !== "archived",
-    );
-    if (candidates.length !== 1) continue;
-    const agentId = candidates[0].agent_id;
+    void known;
+    const heldRaw = localGet(creationKeys(identity, workspaceId).held);
+    const draftRaw = localGet(creationKeys(identity, workspaceId).draft);
+    let agentId: string | undefined;
+    if (creationKey) {
+      const candidates = agents.filter(
+        (a) =>
+          a.creation_key === creationKey &&
+          (a.workspace_id === workspaceId || a.worktree_id === workspaceId) &&
+          a.archive !== "archived",
+      );
+      if (candidates.length === 1) agentId = candidates[0].agent_id;
+    }
+    if (!agentId) {
+      restorePendingDraft(identity, workspaceId, heldRaw, draftRaw);
+      recovered.push({ workspaceId });
+      continue;
+    }
     adoptCreation(identity, workspaceId, agentId);
     recovered.push({ workspaceId, agentId });
   }
