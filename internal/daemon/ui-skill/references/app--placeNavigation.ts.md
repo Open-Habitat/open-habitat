@@ -11,6 +11,7 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router";
+import { useExperimentalFeature } from "./accountPreferences";
 
 export const isPlace = (path: string) =>
   path === "/shares" || path === "/schedules" || path === "/resources";
@@ -38,7 +39,10 @@ export function usePlaceSearchParams() {
 
 export function usePlaceNavigation(
   backdrop?: (route: Location) => Location | undefined,
+  home?: string,
 ) {
+  const newShell = useExperimentalFeature("new-shell");
+  const fallback = home ?? (newShell ? "/" : "/workspaces");
   const route = useLocation();
   const rendered = backdrop?.(route) ?? route;
   const router = useContext(UNSAFE_DataRouterContext)?.router;
@@ -56,7 +60,7 @@ export function usePlaceNavigation(
       const background = placeBackground(location);
       // Resolve the return explicitly: Settings or a linked detail may have
       // added history entries since this place opened. Back could reopen them.
-      void navigate(background ?? "/workspaces", {
+      void navigate(background ?? fallback, {
         replace: true,
         // The restored entry is a replacement, not the original context
         // entry whose close control could safely go Back.
@@ -73,9 +77,10 @@ export function usePlaceNavigation(
   };
 }
 
-export function usePlaceEscape(enabled: boolean) {
+export function usePlaceEscape(enabled: boolean, home?: string) {
   const location = useLocation();
-  const open = usePlaceNavigation();
+  const newShell = useExperimentalFeature("new-shell");
+  const open = usePlaceNavigation(undefined, home);
   const previous = useRef(location);
   useLayoutEffect(() => {
     const before = previous.current;
@@ -89,14 +94,15 @@ export function usePlaceEscape(enabled: boolean) {
         ?.focus({ preventScroll: true });
     } else if (isPlace(before.pathname)) {
       const background = placeBackground(before);
-      if (location.pathname !== (background?.pathname ?? "/workspaces")) return;
+      const fallback = home ?? (newShell ? "/" : "/workspaces");
+      if (location.pathname !== (background?.pathname ?? fallback)) return;
       document
         .querySelector<HTMLElement>(
           `[data-testid="rail-${before.pathname.slice(1)}"]`,
         )
         ?.focus({ preventScroll: true });
     }
-  }, [enabled, location]);
+  }, [enabled, location, home, newShell]);
   useEffect(() => {
     if (!enabled || !isPlace(location.pathname)) return;
     const onKey = (event: KeyboardEvent) => {

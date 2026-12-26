@@ -1832,14 +1832,17 @@ export function WorkspaceRail({
         <header className="ah-rail-head">
           {topAction}
           <div className="ah-rail-title">
-            {/* The server name is the way home, like Etusivu below it. */}
+            {/* The server name leads to arrival in the new shell, and to the
+                front page in the old one. */}
             <strong>
               <LinkRow
-                href="/workspaces"
+                href={newShell ? "/" : "/workspaces"}
                 kind="header"
                 data-testid="server-home"
-                aria-label={`${serverLabel} · ${t.home}`}
-                tooltip={`${serverLabel} · ${t.home}`}
+                aria-label={
+                  newShell ? serverLabel : `${serverLabel} · ${t.home}`
+                }
+                tooltip={newShell ? serverLabel : `${serverLabel} · ${t.home}`}
                 className="ah-rail-server"
               >
                 {collapsed ? "NAH" : serverLabel}
@@ -1908,7 +1911,7 @@ export function WorkspaceRail({
           }
           ref={content}
         >
-          {search}
+          {newShell ? null : search}
           {collapsed ? (
             now
           ) : (
@@ -1930,7 +1933,7 @@ export function WorkspaceRail({
               />
             </div>
           )}
-          {only && !collapsed ? (
+          {newShell ? null : only && !collapsed ? (
             <section
               data-testid="rail-only-workspace"
               className="ah-rail-only"
