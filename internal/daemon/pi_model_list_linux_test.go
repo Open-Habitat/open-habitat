@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/internal/jsoncheck"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
@@ -176,6 +178,66 @@ for (const failure of settings.drainErrors()) throw failure.error;`)
 	}
 	if !jsoncheck.NoDuplicates(after) {
 		t.Fatal("settings became invalid JSON")
+	}
+}
+
+func TestPiModelListChosenLevelStartsConversation(t *testing.T) {
+	p, home, cfg := piModelListFixture(t)
+	cfg.Home = home
+	cfg.Username = "synthetic"
+	settingsPath := filepath.Join(home, ".pi", "agent", "settings.json")
+	if err := os.WriteFile(settingsPath, []byte(`{"defaultProvider":"openai-codex","defaultModel":"gpt-99.2-sol","defaultThinkingLevel":"low"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	handler := PiModelListHandler(cfg, func(*http.Request) bool { return true }, p)
+	w := modelListRequest(t, handler, http.MethodPut, `{"entries":[{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"high"},{"provider":"openai-codex","model":"gpt-99.0-luna","thinking":"low"}]}`)
+	if w.Code != 200 {
+		t.Fatalf("put: %d %s", w.Code, w.Body)
+	}
+	read := runPiSettingsNode(t, p, home, `console.log(JSON.stringify({enabled: settings.getEnabledModels(), levels: settings.getAllModelThinkingLevels(), level: settings.getModelThinkingLevel("openai-codex", "gpt-99.2-sol")}));`)
+	var piRead struct {
+		Enabled []string          `json:"enabled"`
+		Levels  map[string]string `json:"levels"`
+		Level   string            `json:"level"`
+	}
+	if err := json.Unmarshal([]byte(read), &piRead); err != nil {
+		t.Fatalf("pinned Pi read: %v: %s", err, read)
+	}
+	if !slices.Equal(piRead.Enabled, []string{"openai-codex/gpt-99.2-sol", "openai-codex/gpt-99.0-luna"}) || piRead.Levels["openai-codex/gpt-99.2-sol"] != "high" || piRead.Level != "high" {
+		t.Fatalf("pinned Pi read wrong: %+v", piRead)
+	}
+	// A conversation started after the page's list write runs with the chosen
+	// model and its own level, not Pi's former defaultThinkingLevel.
+	if err := os.MkdirAll(filepath.Join(home, "src", "project"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(home, "fake-pi")
+	if err := os.WriteFile(script, []byte(heldFakePi), 0700); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	c := ConversationHandlerWithFixtureRuntime(ctx, cfg, func(*http.Request) bool { return true }, func(context.Context) string { return "connected" }, home, &core.PiRuntimeConfig{Node: script, Entry: filepath.Join(home, "pi", "entry"), Manifest: filepath.Join(home, "pi", "manifest")})
+	c.writerProc = t.TempDir()
+	defer func() {
+		c.shutdown()
+		cancel()
+	}()
+	workspace := opaque("ws_", cfg.QualifiedSubject()+":project")
+	req := httptest.NewRequest(http.MethodPost, "http://unix/x", strings.NewReader(`{"workspace_id":"`+workspace+`"}`))
+	req.Header.Set("Content-Type", "application/json")
+	reply := httptest.NewRecorder()
+	c.create(reply, req)
+	if reply.Code != 200 {
+		t.Fatalf("create: %d %s", reply.Code, reply.Body)
+	}
+	var started struct {
+		StartupChoice *piStartupChoice `json:"startup_choice"`
+	}
+	if err := json.Unmarshal(reply.Body.Bytes(), &started); err != nil {
+		t.Fatal(err)
+	}
+	if started.StartupChoice == nil || started.StartupChoice.Provider != "openai-codex" || started.StartupChoice.Model != "gpt-99.2-sol" || started.StartupChoice.Thinking != "high" {
+		t.Fatalf("started conversation choice: %+v", started.StartupChoice)
 	}
 }
 
