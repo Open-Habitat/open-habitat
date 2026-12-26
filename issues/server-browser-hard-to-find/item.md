@@ -20,7 +20,7 @@ Earlier work moved it and gave it its own icon (`rail-icons-tuotokset-oma-selain
 
 ## Next action
 
-The maintainer chooses from round 5 what the page of workspaces contains. The versions, their costs and the decisions to make are in `result.md` and the round's `NOTES.md`.
+Round 6 of the page of workspaces: *Odottavat* from round 5 with little interaction of its own, and one archive shared by all workspaces (decision of 26.12.2026 below). The maintainer then chooses from it.
 
 ## Acceptance Criteria
 
@@ -48,3 +48,7 @@ Maintainer 26.12.2026: an agent may bring the server browser into view beside th
 ### 2026-12-26T12:49:22Z · @jari
 
 26.12.2026, round 4 of the strip: direction 1, **Sivu**, is really good. The page of workspaces covers what the front page used to be as a view, and is better than it. Next to riff on: what the page contains, with round 4's page as the fourth version, the starting point.
+
+### 2026-12-26T15:27:11Z · @jari
+
+26.12.2026, round 5 of the page of workspaces: **Odottavat** is good, but the page should not hold much interaction: that happens in the conversations themselves. So a question is not answered on the page. Next to riff on: could the page also have one larger archive, shared by all workspaces?
