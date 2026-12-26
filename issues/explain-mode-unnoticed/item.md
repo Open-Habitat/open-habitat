@@ -1,6 +1,6 @@
 ---
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 type: improvement
 reporter: jari
 status: open
@@ -32,3 +32,7 @@ Part of the prototype round described in @first-conversation-hard-to-find.
 ### 2026-12-25T10:39:35Z · @jari
 
 (via conductor) 25.12.2026, on round 1: direction 2, Ihmetellessä. It is good because it extends what an ordinary pop-up does. Next: riff on the delays of its opening, on its closing and on the step into Explain mode; and could a person get into Explain mode by asking the agent, and how would that work?
+
+### 2026-12-26T05:04:34Z · @jari
+
+(via conductor) 26.12.2026, on round 2: direction 1, Kasvaa, with its proposed times: the name at 250 ms grows into the explanation at 1100 ms when the pointer stays. Next: an explanation the agent opens must not close the moment the mouse moves; riff on what holds it.
