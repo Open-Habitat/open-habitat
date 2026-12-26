@@ -246,6 +246,50 @@ func TestRestoredAnswerReleasesItsQuestionUntilDelivery(t *testing.T) {
 	}
 }
 
+func TestRestoredAnswerWaitsForPiAcrossATurnBoundary(t *testing.T) {
+	restored := replyblock.Build("q1", "Delete the backups?", "Keep both.")
+	user := func(text string) json.RawMessage {
+		raw, _ := json.Marshal(map[string]any{"type": "message_start", "message": map[string]any{"role": "user", "content": []map[string]string{{"type": "text", "text": text}}}})
+		return raw
+	}
+	assistant := json.RawMessage(`{"type":"message_start","message":{"role":"assistant"}}`)
+	// A clear that lands after turn_end may name a copy Pi already drained
+	// into its next turn: the hold stays until that turn shows what happened.
+	s := &conversation{turnEnded: true}
+	s.beginQuestionWrite("command1", restored)
+	s.queueFollowUp = []string{restored}
+	s.nativeQuestionWriteSeen(restored)
+	noteQueueTaken(s, nil, nil)
+	s.queueFollowUp = nil
+	noteClear(s, []string{restored}, false)
+	if pending := pendingReplies("", s); pending["q1"] != "Keep both." {
+		t.Fatalf("turn-boundary clear released the answer early: %v", pending)
+	}
+	// A new assistant message without delivering the answer proves the clear
+	// took it back: the question opens again.
+	s.turnEnded = false
+	s.releaseDeferredQuestionHandoffs()
+	if pending := pendingReplies("", s); len(pending) != 0 {
+		t.Fatalf("assistant start did not release the restored answer: %v", pending)
+	}
+	// If the old copy is delivered, it keeps holding its question.
+	s = &conversation{turnEnded: true}
+	s.beginQuestionWrite("command1", restored)
+	s.queueFollowUp = []string{restored}
+	s.nativeQuestionWriteSeen(restored)
+	noteQueueTaken(s, nil, nil)
+	s.queueFollowUp = nil
+	noteClear(s, []string{restored}, false)
+	noteQueueDelivery(s, "message_start", user(restored))
+	if len(s.deferredQuestionHandoffs) != 0 {
+		t.Fatalf("delivered text stayed deferred: %v", s.deferredQuestionHandoffs)
+	}
+	noteQueueDelivery(s, "message_start", assistant)
+	if pending := pendingReplies("", s); pending["q1"] != "Keep both." {
+		t.Fatalf("delivered copy lost its hold: %v", pending)
+	}
+}
+
 func TestOpenQuestionReplyTargetWorksOnlyWhileOpen(t *testing.T) {
 	home := t.TempDir()
 	const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"

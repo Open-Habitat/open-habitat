@@ -247,6 +247,16 @@ func (c *ConversationController) drain(s *conversation) {
 		if frame.Type == "message_start" && callFrame.Message.Role == "assistant" {
 			s.runInitial = false
 		}
+		if frame.Type == "turn_end" || frame.Type == "agent_start" {
+			s.turnEnded = true
+		}
+		if frame.Type == "message_start" && callFrame.Message.Role == "assistant" ||
+			frame.Type == "message_end" && callFrame.Message.Role == "assistant" ||
+			frame.Type == "tool_execution_start" ||
+			frame.Type == "message_update" && callFrame.Assistant.Type != "" {
+			s.turnEnded = false
+			s.releaseDeferredQuestionHandoffs()
+		}
 		questionHandoffsSettled := frame.Type == "agent_settled" && len(s.questionHandoffs) > 0
 		noteQueueDelivery(s, frame.Type, raw)
 		c.noteUnsentEvent(s, frame.Type, raw)

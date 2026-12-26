@@ -11,17 +11,24 @@ the agent works.
   to the person releases the question hold (`releaseQuestionHandoff`) for that
   exact text, including a not-yet-seen write for the same answer. The hold for
   another copy or another answer to the same question stays.
-- `internal/daemon/pi_unanswered_linux.go`: `noteClear` drops clear-returned
+- `internal/daemon/pi_unanswered_linux.go` and
+  `internal/daemon/open_questions_linux.go`: `noteClear` drops clear-returned
   texts from the queue-taken list and releases their question hold. A stale
   `queue_update` removal that arrives after the clear reply no longer re-adds
-  the hold. An answer Pi took off its queue without the clear returning it,
-  and any delivery (`message_start`), keeps holding its question until native
-  history or settlement decides, so a copy Pi may still deliver is not
-  answered twice.
+  the hold. A clear that lands after `turn_end` and before the next assistant
+  `message_start` defers its release, because Pi's loop may already have
+  drained that copy into the turn it is preparing; the next assistant activity
+  without that delivery or settlement releases it, while a matching user
+  delivery keeps the hold as an answer. An answer Pi took off its queue
+  without the clear returning it, and any delivery, keeps holding its question
+  until native history or settlement decides, so a copy Pi may still deliver
+  is not answered twice.
 - `internal/daemon/open_questions_linux_test.go`: the existing handoff test
-  follows the new rule (cleared answer released, taken answer kept), and
+  follows the new rule (cleared answer released, taken answer kept),
   `TestRestoredAnswerReleasesItsQuestionUntilDelivery` covers both event
-  orders, the late delivery path and the stop-pending hold.
+  orders, the late delivery path and the stop-pending hold, and
+  `TestRestoredAnswerWaitsForPiAcrossATurnBoundary` covers the deferred
+  between-turns release and delivery.
 - `web/tests/open-questions.spec.ts`: the busy-answer cases check that a
   restore reopens both questions, and a new `@open-question-restore` case
   chooses one answer, restores it, checks the card no longer shows a pending
@@ -47,11 +54,22 @@ the agent works.
 
 ## Limits
 
-- The clear reply can still race a pull-for-next-turn: if Pi delivers the old
-  copy after the clear, the delivery event re-holds the question and native
-  history records the answer. The hold is only released by what the clear
-  actually returned.
+- A clear between `turn_end` and the next assistant activity keeps the
+  question held until that activity or settlement, so a person restoring in
+  that narrow window may see the pending answer for a moment rather than
+  immediately. If Pi delivers the old copy, the hold stays and native history
+  records the answer.
 - No installed host was changed; the live trial remains.
+
+## Review
+
+- External review (Claude Opus 5.6, finder call
+  `8b2cf1768fbc4d9b9229a36de6ad423b`) found that a clear reply between
+  `turn_end` and the next `message_start` could still let Pi deliver the old
+  copy after the hold was released. Fixed by deferring that release until the
+  next assistant activity or settlement, keeping the hold when the old copy is
+  delivered, with the new Go test above. The review found no other defect in
+  this change.
 
 ## Decisions for later review
 

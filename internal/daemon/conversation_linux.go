@@ -235,6 +235,8 @@ type conversation struct {
 	queueSteering, queueFollowUp         []string
 	questionWrites                       map[string]heldMessage // writes not yet seen in Pi's events, keyed by question
 	questionHandoffs                     map[string]string      // answers off the queue, until Pi settles
+	turnEnded                            bool                   // after turn_end until the next assistant message or settle
+	deferredQuestionHandoffs             map[string]string      // clear-returned answers held while Pi may still deliver them
 	queueRevision                        uint64
 	queueTaken, queueCleared, unanswered []string // pi_unanswered_linux.go
 	clearStop                            bool     // the clear in flight is a Stop's

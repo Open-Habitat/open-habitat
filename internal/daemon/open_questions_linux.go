@@ -285,8 +285,9 @@ func (s *conversation) nativeQuestionWriteSeen(text string) {
 }
 
 // Leaving the queue could mean Pi selected the answer, even if a clear
-// response lists it as removed. Only settlement ends the handoff; history
-// then decides whether the question was answered.
+// response lists it as removed. The hold lasts until settlement or until a
+// safe clear takes the answer back; history then decides whether the
+// question was answered.
 func (s *conversation) keepQuestionHandoff(text string) {
 	if key := questionWriteKey(text); key != "" {
 		if s.questionHandoffs == nil {
@@ -298,19 +299,50 @@ func (s *conversation) keepQuestionHandoff(text string) {
 
 // A clear that returns a text to the person takes back its hold on the
 // question: Pi removed that copy, so the question offers its choices again
-// and another answer may be sent. A delivery that still follows reopens the
-// hold through keepQuestionHandoff.
+// and another answer may be sent. Between turn_end and the next assistant
+// message_start Pi's loop may already have drained the answer into the turn
+// it is preparing, so the hold waits for that event or settlement first.
 func (s *conversation) releaseQuestionHandoff(text string) {
 	key := questionWriteKey(text)
 	if key == "" {
 		return
 	}
-	if held, ok := s.questionHandoffs[key]; ok && held == text {
-		delete(s.questionHandoffs, key)
-	}
 	if write, ok := s.questionWrites[key]; ok && write.text == text {
 		delete(s.questionWrites, key)
 	}
+	if s.turnEnded {
+		s.keepQuestionHandoff(text)
+		if s.deferredQuestionHandoffs == nil {
+			s.deferredQuestionHandoffs = make(map[string]string)
+		}
+		s.deferredQuestionHandoffs[key] = text
+		return
+	}
+	if held, ok := s.questionHandoffs[key]; ok && held == text {
+		delete(s.questionHandoffs, key)
+	}
+}
+
+// deliveredQuestionRelease drops a deferred clear when Pi delivers that copy:
+// it is an answer now, so the hold stays until history or settlement.
+func (s *conversation) deliveredQuestionRelease(text string) {
+	for key, pending := range s.deferredQuestionHandoffs {
+		if pending == text {
+			delete(s.deferredQuestionHandoffs, key)
+		}
+	}
+}
+
+// releaseDeferredQuestionHandoffs releases what a clear took back once Pi
+// proves it did not deliver it: the next assistant message started, or the
+// run settled.
+func (s *conversation) releaseDeferredQuestionHandoffs() {
+	for key, text := range s.deferredQuestionHandoffs {
+		if held, ok := s.questionHandoffs[key]; ok && held == text {
+			delete(s.questionHandoffs, key)
+		}
+	}
+	s.deferredQuestionHandoffs = nil
 }
 
 func heldHasQuestionReply(list []heldMessage) bool {

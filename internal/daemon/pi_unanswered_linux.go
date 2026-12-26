@@ -68,11 +68,14 @@ func noteQueueDelivery(s *conversation, frameType string, raw json.RawMessage) {
 		// starts from its own prompt.
 		s.queueTaken, s.queueCleared, s.unanswered = nil, nil, nil
 		s.questionHandoffs = nil
+		s.deferredQuestionHandoffs = nil
+		s.turnEnded = false
 	case frameType == "message_start" && e.Message.Role == "user":
 		text, ok := piUserText(e.Message.Content)
 		if !ok {
 			return
 		}
+		s.deliveredQuestionRelease(text)
 		s.nativeQuestionWriteSeen(text)
 		s.keepQuestionHandoff(text)
 		taken := multisetMinus(s.queueTaken, []string{text})
