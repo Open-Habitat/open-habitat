@@ -6,7 +6,7 @@ reporter: jari
 status: open
 priority: normal
 related: ['@scheduled-agent-runs', '@handoff-moves-open-questions']
-preparation: pending
+preparation: ready
 lane: schedule-continues
 ---
 
@@ -43,3 +43,11 @@ After the cleanup probe: the bundled pi-claude-bridge, which the probe did not c
 ### 2026-12-26T06:54:04Z · @jari
 
 26.12.2026, round 1: direction 1, **Jatkaa**, is the best one for now and the base for going on. Next to riff on: how it works and behaves when the context is getting full.
+
+### 2026-12-26T12:50:49Z · @jari
+
+26.12.2026, round 2: direction 3, **Tiivistyy**, is probably the right one. It answers the need the request came from: one assistant conversation that is always the one going on. He asked what the limit is and how it is controlled.
+
+### 2026-12-26T12:50:49Z · @conductor
+
+Answer given 26.12.2026, for later review. The limit is checked at the start of a run: 100,000 tokens, or less when the schedule's next ordinary run would not fit the smaller window of its own model and its fallback. The last three days stay word for word. In the middle of a turn only Pi's own limit applies, when the window is really about to fill. No setting and no number for the person: what they control is what is remembered (the note's rows, *Korjaa*, *Poista*, their own rows carried on) and compacting at once with *Tiivistä nyt*; lasting rules belong in the schedule's prompt. Alternative: a setting for the limit or the days kept, if use shows a need.
