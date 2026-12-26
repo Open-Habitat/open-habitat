@@ -342,8 +342,7 @@ const readKeptDrafts = (identity: string, workspaceId: string): string[] => {
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed))
       return parsed.filter(
-        (value): value is string =>
-          typeof value === "string" && !!value.trim(),
+        (value): value is string => typeof value === "string" && !!value.trim(),
       );
   } catch {
     /* The earlier single-draft format was plain text. */
@@ -699,9 +698,7 @@ export function App() {
     "usual",
   );
   const [resumedWs, setResumedWs] = useState<string>();
-  const [keptDrafts, setKeptDrafts] = useState<Record<string, string[]>>(
-    {},
-  );
+  const [keptDrafts, setKeptDrafts] = useState<Record<string, string[]>>({});
   const [defaultRefresh, setDefaultRefresh] = useState(0);
   const [createPending, setCreatePending] = useState<Set<string>>(new Set());
   const [defaultStart, setDefaultStart] = useState<{
@@ -2058,8 +2055,7 @@ export function App() {
           (w) =>
             !!sessionStorage
               .getItem(creationKeys(identity, w.workspace_id).draft)
-              ?.trim() ||
-            readKeptDrafts(identity, w.workspace_id).length > 0,
+              ?.trim() || readKeptDrafts(identity, w.workspace_id).length > 0,
         ) ||
         (visible.length === 0 &&
           (!!sessionStorage
@@ -4894,13 +4890,11 @@ export function App() {
                               resumed={resumedWs === selected.workspace_id}
                               kept={
                                 identity
-                                  ? (
-                                      keptDrafts[selected.workspace_id] ??
+                                  ? (keptDrafts[selected.workspace_id] ??
                                       readKeptDrafts(
                                         identity,
                                         selected.workspace_id,
-                                      )
-                                    )[0]
+                                      ))[0]
                                   : undefined
                               }
                               onRestoreKept={(currentText) => {

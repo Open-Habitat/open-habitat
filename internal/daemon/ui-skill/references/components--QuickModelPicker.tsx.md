@@ -417,6 +417,11 @@ export function QuickModelPanel({
     <>
       <div className="qm-scroll" data-scroll="">
         {auto}
+        {quick.list?.has_unrepresented_patterns ? (
+          <p className="qm-note" data-testid="quick-unrepresented">
+            {txt.unrepresented}
+          </p>
+        ) : null}
         {quick.list?.chosen === false && entries.length === 0 ? (
           <p className="qm-note">{txt.empty}</p>
         ) : null}
@@ -1110,7 +1115,14 @@ export function QuickModelsPage({
             );
           })}
         </ol>
-        {entries.length === 0 ? <p className="qm-note">{txt.empty}</p> : null}
+        {quick.list?.has_unrepresented_patterns ? (
+          <p className="qm-note" data-testid="quick-unrepresented">
+            {txt.unrepresented}
+          </p>
+        ) : null}
+        {entries.length === 0 && quick.list?.chosen === false ? (
+          <p className="qm-note">{txt.empty}</p>
+        ) : null}
         <p className="ah-visually-hidden" role="status">
           {told}
         </p>

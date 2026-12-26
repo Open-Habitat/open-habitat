@@ -80,6 +80,7 @@ const fi = {
   saving: "Tallennetaan…",
   clear: "Käytä omaa oletusta",
   empty: "Listalla ei ole vielä yhtään mallia.",
+  unrepresented: "Pi:n listassa on myös kuvioita, joita ei näytetä tässä.",
   personal: "oma oletus",
 };
 
@@ -154,6 +155,7 @@ export const quickModelChoiceText = catalog(fi, {
   saving: "Saving…",
   clear: "Use my own default",
   empty: "There are no models on the list yet.",
+  unrepresented: "Pi's list also has patterns that are not shown here.",
   personal: "own default",
 });
 

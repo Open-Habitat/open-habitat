@@ -213,19 +213,15 @@ test.describe("@new-shell", () => {
     test.setTimeout(60000);
     await openNewShell(page);
     let requested = false;
-    await page.route(
-      "**/api/v1/account/workspace-quick-choices",
-      async () => {
-        requested = true;
-        await new Promise<void>(() => {});
-      },
-    );
+    await page.route("**/api/v1/account/workspace-quick-choices", async () => {
+      requested = true;
+      await new Promise<void>(() => {});
+    });
     await page.goto("/");
     await expect.poll(() => requested).toBe(true);
-    await expect(page).toHaveURL(
-      /\/workspaces\/ws_[^?]+\?conversation=new$/,
-      { timeout: 10000 },
-    );
+    await expect(page).toHaveURL(/\/workspaces\/ws_[^?]+\?conversation=new$/, {
+      timeout: 10000,
+    });
     await expect(page.getByTestId("message-input")).toBeVisible();
   });
 

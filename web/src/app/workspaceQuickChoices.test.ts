@@ -148,7 +148,10 @@ describe("quick choice read deadline", () => {
 
   it("settles when the request hangs", async () => {
     vi.useFakeTimers();
-    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => {})),
+    );
     const read = loadWorkspaceQuickChoices().then(
       () => "resolved",
       () => "failed",
