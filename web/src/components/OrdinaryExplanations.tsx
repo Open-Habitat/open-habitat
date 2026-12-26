@@ -15,6 +15,14 @@ import { startAt, stop, useExplainState } from "./explainModeState";
 import { type CardId, parts } from "./explainParts";
 import { setExplainRoom } from "./explainRoom";
 import { isImeKey } from "./ime";
+import { PinnedNote } from "./PinnedNote";
+import {
+  getPinnedHeld,
+  type Held,
+  releaseExplanation,
+  setPinnedEnabled,
+  usePinned,
+} from "./pinnedState";
 import { Surface } from "./Surface";
 import "./OrdinaryExplanations.css";
 
@@ -125,6 +133,7 @@ function PointerHelp() {
   const explain = useText(explainModeText);
   const t = useText(ordinaryExplanationsText);
   const mode = useExplainState();
+  const pinned = usePinned();
   const [box, setBox] = useState<{
     id: CardId;
     el: HTMLElement;
@@ -135,8 +144,8 @@ function PointerHelp() {
   }>();
   const frame = useRef<HTMLDivElement>(null);
   const now = useRef<typeof box>(undefined);
-  const live = useRef({ on: mode.on });
-  live.current = { on: mode.on };
+  const live = useRef({ on: mode.on, held: pinned.held });
+  live.current = { on: mode.on, held: pinned.held };
   const put = useCallback((next: typeof box) => {
     now.current = next;
     setBox(next);
@@ -240,11 +249,17 @@ function PointerHelp() {
         tell(b, { asked: true });
       },
     };
+    const heldHere = (el: HTMLElement) => {
+      const held = live.current.held;
+      if (!held) return false;
+      return held.el === el || held.el.contains(el) || el.contains(held.el);
+    };
     const enter = (part: { id: CardId; el: HTMLElement }, focus = false) => {
       quietTimers();
       over = part.el;
       if (part.el === silent) return;
       silent = undefined;
+      if (heldHere(part.el)) return;
       if (now.current) {
         if (now.current.el === part.el) {
           stay();
@@ -658,10 +673,200 @@ function PointerHelp() {
   );
 }
 
+function HeldNote({
+  held,
+  leaving,
+  touch,
+}: {
+  held: Held;
+  leaving: boolean;
+  touch: boolean;
+}) {
+  const t = useText(ordinaryExplanationsText);
+  const explain = useText(explainModeText);
+  const card = explain.cards[held.id] as {
+    name: string;
+    lead: string;
+    grey?: string;
+  };
+  const el = held.el;
+  const disabled =
+    el.matches('[disabled], [aria-disabled="true"], [data-disabled]') ||
+    !!el.closest('[aria-disabled="true"]');
+  const text =
+    disabled && card.grey ? sentences(card.lead, card.grey) : card.lead;
+  return (
+    <PinnedNote
+      el={el}
+      name={card.name}
+      touch={touch}
+      leaving={leaving}
+      onClose={() => releaseExplanation("close")}
+      onLost={(gone) => releaseExplanation(gone ? "gone" : "away")}
+      foot={
+        <button
+          type="button"
+          data-testid="pin-others"
+          onClick={() => {
+            const target = held.el;
+            releaseExplanation("others");
+            stepIntoExplain(target);
+          }}
+        >
+          {t.others}
+        </button>
+      }
+    >
+      <span>{text}</span>
+    </PinnedNote>
+  );
+}
+
 /** The browser's part of explanations in ordinary use: the growing box at
- * the pointer. */
-export function OrdinaryExplanations() {
+ * the pointer, and the one explanation held to a control in this tab. */
+export function OrdinaryExplanations({ locationKey }: { locationKey: string }) {
   const enabled = useExperimentalFeature(ordinaryExplanationFeature);
+  const mode = useExplainState();
+  const t = useText(ordinaryExplanationsText);
+  const explain = useText(explainModeText);
+  const { held } = usePinned();
+  const [touch] = useState(touchScreen);
+  const [going, setGoing] = useState<Held>();
+  const last = useRef<Held | undefined>(undefined);
+  const wasOn = useRef(false);
+
+  useEffect(() => {
+    setPinnedEnabled(enabled);
+    return () => setPinnedEnabled(false);
+  }, [enabled]);
+
+  useEffect(() => {
+    if (enabled && mode.on && !wasOn.current) memory.uses += 1;
+    wasOn.current = mode.on;
+  }, [enabled, mode.on]);
+
+  // It fades where it was, unless its control has gone.
+  useEffect(() => {
+    const old = last.current;
+    last.current = held ?? undefined;
+    if (held || !old || !old.el.isConnected) {
+      setGoing(undefined);
+      return;
+    }
+    setGoing(old);
+    const timer = window.setTimeout(() => setGoing(undefined), 120);
+    return () => clearTimeout(timer);
+  }, [held]);
+
+  // A page or conversation change lets it go.
+  const lastLocation = useRef(locationKey);
+  useEffect(() => {
+    if (lastLocation.current === locationKey) return;
+    lastLocation.current = locationKey;
+    if (getPinnedHeld()) releaseExplanation("page");
+  }, [locationKey]);
+
+  // Entering Explain mode lets the held explanation go unless the step
+  // already handed it over.
+  useEffect(() => {
+    if (mode.on) releaseExplanation("stop");
+  }, [mode.on]);
+
+  // Round 3's reasons to let go, and the order of Esc: an open menu takes it
+  // first, then the held explanation, then the agent's work.
+  useEffect(() => {
+    if (!enabled) return;
+    const owns = (target: EventTarget | null) =>
+      target instanceof Element && !!target.closest(".ah-pin");
+    const onKey = (e: KeyboardEvent) => {
+      const held = getPinnedHeld();
+      if (!held || isImeKey(e)) return;
+      if (e.key === "Escape") {
+        const menu = document.querySelector(
+          '[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"], .ah-popover',
+        );
+        if (menu && !menu.contains(held.el)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        releaseExplanation("esc");
+        return;
+      }
+      if (
+        e.key === "Enter" &&
+        !e.shiftKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        e.target instanceof Element &&
+        e.target.closest('[data-testid="message-input"]')
+      )
+        releaseExplanation("send");
+    };
+    const onClick = (e: MouseEvent) => {
+      const held = getPinnedHeld();
+      if (
+        !held ||
+        !(e.target instanceof Node) ||
+        !document.body.contains(e.target)
+      )
+        return;
+      if (owns(e.target)) return;
+      if (
+        held.el.contains(e.target) &&
+        !(
+          e.target instanceof Element &&
+          e.target.closest("textarea, input, [contenteditable='true']")
+        )
+      ) {
+        releaseExplanation("press");
+        return;
+      }
+      if (
+        e.target instanceof Element &&
+        e.target.closest('[data-testid="send"]')
+      ) {
+        releaseExplanation("send");
+        return;
+      }
+      if (touchScreen()) releaseExplanation("tap");
+    };
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("click", onClick, true);
+    };
+  }, [enabled]);
+
   if (!enabled) return null;
-  return <PointerHelp />;
+  const shown = mode.on ? undefined : (held ?? going);
+  let said = "";
+  if (held) {
+    const card = explain.cards[held.id] as {
+      name: string;
+      lead: string;
+      grey?: string;
+    };
+    const disabled =
+      held.el.matches('[disabled], [aria-disabled="true"], [data-disabled]') ||
+      !!held.el.closest('[aria-disabled="true"]');
+    const text =
+      disabled && card.grey ? sentences(card.lead, card.grey) : card.lead;
+    said = t.said(card.name, text);
+  }
+  return (
+    <>
+      <div
+        className="ah-visually-hidden ah-ordinary-said"
+        role="status"
+        data-testid="ordinary-said"
+      >
+        {said}
+      </div>
+      {shown ? (
+        <HeldNote key={shown.key} held={shown} leaving={!held} touch={touch} />
+      ) : null}
+      <PointerHelp />
+    </>
+  );
 }

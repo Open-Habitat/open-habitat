@@ -14,6 +14,12 @@ import {
   partOf,
   resetOrdinaryMemory,
 } from "./OrdinaryExplanations";
+import {
+  getPinnedHeld,
+  holdExplanation,
+  releaseExplanation,
+  setPinnedEnabled,
+} from "./pinnedState";
 
 vi.mock("../app/accountPreferences", async (original) => ({
   ...(await original<typeof import("../app/accountPreferences")>()),
@@ -46,7 +52,7 @@ function setup() {
         Editor
       </button>
       <ExplainMode />
-      <OrdinaryExplanations />
+      <OrdinaryExplanations locationKey="/workspaces/example" />
     </>,
   );
   const control = screen.getByTestId("context-ring");
@@ -59,6 +65,8 @@ const hover = (el: Element, x = 150, y = 115) =>
 afterEach(() => {
   cleanup();
   stop();
+  releaseExplanation("stop");
+  setPinnedEnabled(false);
   resetOrdinaryMemory();
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -188,5 +196,87 @@ describe("the box at the pointer", () => {
     render(<textarea data-testid="message-input" />);
     expect(partOf(screen.getByTestId("message-input"))).toBeUndefined();
     expect(partOf(control)?.id).toBe("Y05");
+  });
+});
+
+const settle = () => act(() => vi.advanceTimersByTime(130));
+
+describe("the held explanation", () => {
+  it("shows one note with the screen reader text and lets a menu take Esc first", () => {
+    vi.useFakeTimers();
+    const { control } = setup();
+    act(() => {
+      expect(holdExplanation("Y05")).toBe(true);
+    });
+    const box = screen.getByTestId("pin-box");
+    expect(control.getAttribute("aria-details")).toBe(box.id);
+    expect(screen.getByTestId("ordinary-said").textContent).not.toBe("");
+    const menu = document.createElement("div");
+    menu.setAttribute("role", "menu");
+    document.body.append(menu);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.getByTestId("pin-box")).toBeTruthy();
+    menu.remove();
+    const event = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      window.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(true);
+    expect(getPinnedHeld()).toBeNull();
+    settle();
+    expect(screen.queryByTestId("pin")).toBeNull();
+  });
+
+  it("is replaced by a new hold, stays when another control is pressed, and goes on its own control, a send or a page change", () => {
+    vi.useFakeTimers();
+    const { control } = setup();
+    const editor = screen.getByTestId("toggle-editor");
+    act(() => {
+      expect(holdExplanation("Y05")).toBe(true);
+    });
+    act(() => {
+      expect(holdExplanation("Y07")).toBe(true);
+    });
+    expect(screen.getAllByTestId("pin")).toHaveLength(1);
+    expect(control.hasAttribute("aria-details")).toBe(false);
+    expect(editor.hasAttribute("aria-details")).toBe(true);
+    // Pressing another control leaves the held note, even if it does its own thing.
+    fireEvent.click(control);
+    expect(screen.getByTestId("pin")).toBeTruthy();
+    // Pressing the control itself lets go; the button still does its own thing.
+    fireEvent.click(editor);
+    settle();
+    expect(screen.queryByTestId("pin")).toBeNull();
+    // Sending a message lets it go.
+    act(() => {
+      holdExplanation("Y05");
+    });
+    const send = document.createElement("button");
+    send.dataset.testid = "send";
+    document.body.append(send);
+    fireEvent.click(send);
+    settle();
+    expect(screen.queryByTestId("pin")).toBeNull();
+    send.remove();
+    // Changing the page or conversation lets it go.
+    act(() => {
+      holdExplanation("Y05");
+    });
+    cleanup();
+    render(
+      <>
+        <button type="button" data-testid="context-ring">
+          Context
+        </button>
+        <ExplainMode />
+        <OrdinaryExplanations locationKey="/workspaces/other" />
+      </>,
+    );
+    settle();
+    expect(screen.queryByTestId("pin")).toBeNull();
   });
 });

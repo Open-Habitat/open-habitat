@@ -1,0 +1,136 @@
+/* PinnedNote (Nosto): the control and its words are one raised green
+   surface, with a hole through which the control is still seen and pressed. */
+.ah-pin {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482900;
+  pointer-events: none;
+  font: var(--ah-size-ui) / 1.45 var(--ah-font);
+}
+.ah-pin[data-leaving] {
+  opacity: 0;
+  transition: opacity 110ms ease-in;
+}
+.ah-pin > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 3px 7px rgb(16 24 40 / 0.28));
+}
+.ah-pin path {
+  fill: none;
+}
+.ah-pin :is(.ah-pin-mark, .ah-pin-extra) {
+  fill: var(--ah-accent);
+}
+.ah-pin-box {
+  --pn-ink: var(--ah-on-accent);
+  --pn-ink-2: var(--ah-on-accent);
+  --pn-act: var(--ah-on-accent);
+  --pn-line: color-mix(in srgb, var(--ah-on-accent) 35%, transparent);
+  --pn-hover: color-mix(in srgb, var(--ah-on-accent) 16%, transparent);
+  --pn-focus: var(--ah-on-accent);
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 290px;
+  max-width: calc(100vw - 16px);
+  padding: 6px 11px 7px;
+  pointer-events: auto;
+  color: var(--pn-ink);
+}
+.ah-pin[data-leaving] .ah-pin-box {
+  pointer-events: none;
+}
+.ah-pin-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+.ah-pin-head b {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+.ah-pin-x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -2px -6px -2px 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ah-r-sm);
+  background: none;
+  color: var(--pn-ink-2);
+  cursor: pointer;
+}
+.ah-pin-x svg {
+  width: 14px;
+  height: 14px;
+}
+.ah-pin-text {
+  min-height: 0;
+  color: var(--pn-ink-2);
+}
+.ah-pin-text:not([data-whole]) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+/* The whole of a long one: at most fourteen lines, then it scrolls. */
+.ah-pin-text[data-whole] {
+  max-height: 20.3em;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ah-pin-box[data-low] .ah-pin-text {
+  display: block;
+  overflow-y: auto;
+}
+.ah-pin-foot {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--pn-line);
+}
+.ah-pin-foot button {
+  min-height: 28px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--ah-r-sm);
+  background: none;
+  color: var(--pn-act);
+  font: 600 var(--ah-size-ui) var(--ah-font);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  cursor: pointer;
+}
+.ah-pin[data-touch] .ah-pin-foot button {
+  min-height: 44px;
+  text-decoration: none;
+}
+.ah-pin-box button:hover {
+  background: var(--pn-hover);
+}
+.ah-pin-box button:focus-visible {
+  outline: 2px solid var(--pn-focus);
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ah-pin[data-leaving] {
+    transition: none;
+  }
+}

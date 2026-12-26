@@ -4542,7 +4542,9 @@ export function App() {
                 modeBar={
                   <>
                     <ExplainMode />
-                    <OrdinaryExplanations />
+                    <OrdinaryExplanations
+                      locationKey={`${location.pathname}${location.search}`}
+                    />
                     {identity && abandonedStop === identity ? (
                       <ToastRegion
                         message={textNow(heldMessagesText).stopLeft}
