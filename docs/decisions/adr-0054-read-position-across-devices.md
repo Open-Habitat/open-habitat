@@ -67,13 +67,22 @@ list.
 
 ## The baseline after the upgrade
 
-On the first look with nothing chosen, the browser takes everything already in
-the conversation's history as read: its baseline is the current history tail
-as `checkpoint` and the current `last_reply` as `reply_seen`, matching today's
-first-visit behaviour. It does not import an old per-device position as a
-baseline that could make messages read on another device appear unread. Thus
-nothing old appears unread on first start after the upgrade; genuinely new
-messages after the baseline remain unread.
+With nothing chosen, the first look writes a baseline, but it does not wipe
+what this browser already knew. If this browser has old state for the
+conversation (`replySeen.ts` in local storage or `useNewSinceAway.ts` in
+session storage), the first record written for it comes from that state, so
+what was unread here stays unread. Without old state the baseline is today's
+first-visit behaviour: the current history tail as `checkpoint` and the
+current `last_reply` as `reply_seen`. A record already on the server always
+wins over old local state.
+
+The account's first look keeps a reply horizon from the old reply record, or
+from the first snapshot when there is none. A reply that finished after that
+baseline in a conversation without a record is unread, using the same test
+`replySeen.ts` used to tell an old reply from a new conversation. Loading the
+list of conversations writes no baselines and marks nothing read; a baseline
+is written only when a window is used. A conversation that opened by itself on
+arrival therefore stays unread until the person uses it.
 
 ## Bounds and keeping
 
@@ -96,11 +105,16 @@ seconds per window and sends on hide; scrolling alone writes nothing.
   new field in the snapshot. An older browser bundle validates the snapshot
   against its own closed schema and rejects an unknown field; the new event
   and route leave it working.
-- **Baseline rather than migration.** Chosen: missing record means nothing
-  chosen, and the first look sets the current tail and last reply as read.
-  Alternative: upload each device's old local progress. That can make one
-  device's older position resurface as unread on another and preserves an
-  unread state that was only ever local.
+- **Baseline seeded by this browser's old state, not bulk migration.**
+  Chosen: a missing record means nothing chosen; the first record written for
+  a conversation comes from this browser's old local state when it has any,
+  otherwise from today's first-visit tail and last reply, and a server record
+  always wins. A reply after the account's first baseline stays unread in a
+  conversation without a record; loading the list writes nothing.
+  Alternative: upload every device's old local progress or blindly baseline
+  the current state on the first look. Bulk upload can make one device's older
+  position resurface on another; a blind tail baseline wipes replies that
+  finished overnight and makes a new scheduled conversation look read.
 - **Merge in the browser with two counters.** Chosen: `rev` for optimistic
   concurrency and `put_back` so a late report cannot undo *Palauta
   lukemattomaksi*. Alternative: merge on the daemon. The daemon has no history
