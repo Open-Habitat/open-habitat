@@ -643,6 +643,7 @@ esac
 		} else {
 			mux.Handle("/api/v1/pi/models", piModelsFixture(home, trusted, readRules))
 		}
+		mux.Handle(daemon.PiModelListPath, modelListFixture(home, trusted))
 		nativePkg, _ := filepath.Abs(filepath.Join(os.Args[1], "../..", "internal/daemon/pi-device-test/node_modules/@earendil-works/pi-coding-agent"))
 		nativeNode, _ := exec.LookPath("node")
 		credentialDevice := &daemon.PiDevice{Home: home, Node: nativeNode, Entry: filepath.Join(nativePkg, "dist/index.js"), Manifest: filepath.Join(nativePkg, "package.json"), FixtureHome: true, SiteRules: readRules}

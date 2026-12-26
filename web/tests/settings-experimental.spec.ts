@@ -8,6 +8,7 @@ test.use({
   viewport: { width: 1280, height: 900 },
 });
 const features = [
+  "quick-model-choice",
   "multiplayer",
   "conversation-handoff",
   "microsoft-folder-pin",
