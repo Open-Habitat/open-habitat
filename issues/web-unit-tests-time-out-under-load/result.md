@@ -44,20 +44,23 @@ Seen failing before the fix:
   `Unable to find an element by: [data-testid="start-page-preview"]` while
   the lazy preview rendered its Suspense fallback.
 
-After rebasing onto `main` (`78be3b757`) as commit `5d538fd3b`:
+After rebasing onto `main` (`c9af4cde1`) as commit `65af658ca`:
 
 - Whole web unit suite three times with `OH_WEB_WORKERS=4 npx vitest run`
   while four `timeout 360 bash -c 'while :; do :; done'` load processes ran
-  (host load average 13-24, also carrying other agents' work): each run
-  passed 352 files / 3091 tests (154.52 s, 216.22 s, 156.38 s), no failure.
-- `./scripts/test-focused.sh --area web` passed biome check (2680 files),
-  typecheck, and 352 files / 3091 tests (170.72 s).
+  (host load average 6-19, also carrying other agents' work): each run
+  passed 354 files / 3103 tests (148.25 s, 138.79 s, 142.55 s), no failure.
+- `npm run check --prefix web` passed biome check (2684 files) and
+  `npm run typecheck --prefix web` passed.
+- `./scripts/test-focused.sh --area web` stops before its checks on a
+  pre-existing stale generated reference, `app--SwitcherHost.tsx.md`; filed
+  as `switcher-host-ui-reference-stale` and not fixed here.
 
 ## Limits
 
 - Under heavier host load (load average over 40 with eight extra stress
   processes), unrelated 5 s unit tests timed out in an exploratory run; the
-  three loaded proof runs above at load average 13-24 were clean.
+  three loaded proof runs above at load average 6-19 were clean.
 - No external review was commissioned; the independent review is the
   conductor's on the landed change.
 - The fixes are in tests only; the product's lazy Markdown/preview chunks are
