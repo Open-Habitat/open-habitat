@@ -171,7 +171,14 @@ import {
   useArchiveHelperRead,
 } from "./HelperArchiveFlow";
 import { HistoryView } from "./HistoryView";
-import { adoptCreation, creationKeys } from "./heldMessages";
+import {
+  adoptCreation,
+  clearPendingCreations,
+  creationKeys,
+  forgetPendingCreation,
+  recoverPendingCreations,
+  rememberPendingCreation,
+} from "./heldMessages";
 import { helpersArchiveDetail } from "./helpersArchive";
 import {
   archiveKey,
@@ -773,6 +780,7 @@ export function App() {
     // The unsent messages are the person's, kept in local storage so that a
     // closed tab does not lose them; the next person never sees them.
     clearOutboxes(person);
+    clearPendingCreations(person);
     const noticeOwner = person ?? lastSeenIdentity();
     if (noticeOwner) clearReleaseQuiet(noticeOwner);
     forgetIdentity();
@@ -1462,7 +1470,27 @@ export function App() {
         // never appears without one.
         if (gap) flushSync(() => setAiGap(gap));
         else setAiGap(undefined);
+        const recoveredCreations = recoverPendingCreations(
+          next.identity.web_identity_id,
+          next.agents,
+        );
         dispatch(authenticated(next));
+        for (const recovered of recoveredCreations) {
+          const path = window.location.pathname;
+          const query = new URLSearchParams(window.location.search);
+          const onNew =
+            query.get("conversation") === "new" ||
+            query.get("conversation") === "new-worktree";
+          const ownPlace = path === `/workspaces/${recovered.workspaceId}`;
+          if (
+            path === "/workspaces" ||
+            (ownPlace && (!query.get("conversation") || onNew))
+          )
+            navigate(
+              `/workspaces/${recovered.workspaceId}?conversation=${recovered.agentId}`,
+              { replace: true },
+            );
+        }
         mutationsRef.current?.reconcile(receiptMark, (entry) => {
           const { kind, id, field } = parseKey(entry.key);
           if (kind === "workspace" && field === "visibility") {
@@ -1570,6 +1598,7 @@ export function App() {
     syntheticDemo,
     requireLogin,
     clearPerson,
+    navigate,
   ]);
   const logout = async () => {
     setLogoutPrompt(false);
@@ -2601,6 +2630,18 @@ export function App() {
       },
     }));
     const pendingRoute = `/workspaces/${workspaceId}?conversation=${newWorktree === undefined ? "new" : "new-worktree"}`;
+    if (person)
+      rememberPendingCreation(person, workspaceId, [
+        ...(snapshot?.agents ?? [])
+          .filter((a) => a.workspace_id === workspaceId)
+          .map((a) => a.agent_id),
+        ...daemonSessions
+          .filter(
+            (s) =>
+              s.workspace_id === workspaceId || s.worktree_of === workspaceId,
+          )
+          .map((s) => s.agent_id),
+      ]);
     navigate(pendingRoute);
     // A conversation started from a start-page goal is named after it.
     const goal = person
@@ -2649,6 +2690,7 @@ export function App() {
           // A definite refusal (such as 429 capacity) created nothing: say
           // why and leave + usable. Only a lost reply or 5xx is uncertain.
           const refusal = error instanceof WriteRefused;
+          if (refusal && person) forgetPendingCreation(person, workspaceId);
           if (refusal && modelKey && choice)
             writeDraftModelChoice(modelKey, choice);
           const message = refusal
@@ -2963,6 +3005,7 @@ export function App() {
     });
     for (const key of Object.values(creationKeys(identity ?? "", ws)))
       sessionStorage.removeItem(key);
+    if (identity) forgetPendingCreation(identity, ws);
     if (identity && creationViews[ws].route === "new-worktree")
       writeDraftModelChoice(draftModelKey(identity, ws, "new-worktree"));
     setGuide(creationGuideOwner(identity ?? "", ws), undefined);

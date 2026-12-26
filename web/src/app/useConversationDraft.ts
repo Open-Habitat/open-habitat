@@ -5,7 +5,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { adoptCreation } from "./heldMessages";
+import { adoptCreation, mirrorPendingDraft } from "./heldMessages";
 
 type Origin = { identity: string; workspaceId: string };
 
@@ -30,6 +30,8 @@ function createDraft(key: string, value: string, origin?: Origin) {
       try {
         sessionStorage.setItem(key, next);
       } finally {
+        if (origin)
+          mirrorPendingDraft(origin.identity, origin.workspaceId, next);
         // A storage error must not roll back text already entered in the field.
         if (changed) for (const listener of listeners) listener();
       }

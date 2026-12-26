@@ -63,9 +63,9 @@ export function piNotRunning(state?: string) {
 
 const DELIVERY_GRACE_MS = 10000;
 
-export function readHeld(key: string): LocalHeld[] {
+function parseHeld(raw: string | null): LocalHeld[] {
   try {
-    const value: unknown = JSON.parse(sessionStorage.getItem(key) ?? "[]");
+    const value: unknown = JSON.parse(raw ?? "[]");
     return Array.isArray(value)
       ? value.filter(
           (v): v is LocalHeld =>
@@ -79,9 +79,163 @@ export function readHeld(key: string): LocalHeld[] {
     return [];
   }
 }
+export function readHeld(key: string): LocalHeld[] {
+  return parseHeld(sessionStorage.getItem(key));
+}
 export function writeHeld(key: string, value: LocalHeld[]) {
-  if (value.length) sessionStorage.setItem(key, JSON.stringify(value));
+  const raw = value.length ? JSON.stringify(value) : null;
+  if (raw) sessionStorage.setItem(key, raw);
   else sessionStorage.removeItem(key);
+  mirrorPendingHeld(key, raw);
+}
+
+const pendingMarkerKey = (identity: string, workspaceId: string) =>
+  `nah:${identity}:creating:${workspaceId}`;
+// Creations this page is still waiting on; only another page may recover them.
+const activeCreations = new Set<string>();
+function localGet(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function localSet(key: string, value: string | null) {
+  try {
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
+  } catch {
+    /* A refused local write leaves the tab's own copy in place. */
+  }
+}
+function mirrorPendingHeld(key: string, raw: string | null) {
+  const match = /^(nah:.+):held:new:(.+)$/.exec(key);
+  if (!match) return;
+  const marker = `${match[1]}:creating:${match[2]}`;
+  if (localGet(marker) === null) return;
+  localSet(key, raw);
+}
+export function mirrorPendingDraft(
+  identity: string,
+  workspaceId: string,
+  value: string,
+) {
+  if (localGet(pendingMarkerKey(identity, workspaceId)) === null) return;
+  localSet(creationKeys(identity, workspaceId).draft, value || null);
+}
+/** A creation in flight whose first words must outlive this tab. */
+export function rememberPendingCreation(
+  identity: string,
+  workspaceId: string,
+  known: Iterable<string>,
+) {
+  const keys = creationKeys(identity, workspaceId);
+  const marker = pendingMarkerKey(identity, workspaceId);
+  activeCreations.add(marker);
+  localSet(
+    marker,
+    JSON.stringify({ known: [...new Set(known)], at: Date.now() }),
+  );
+  let held: string | null = null;
+  let draft: string | null = null;
+  try {
+    held = sessionStorage.getItem(keys.held);
+    draft = sessionStorage.getItem(keys.draft);
+  } catch {
+    /* Storage may be unavailable; the marker still lets a draft recover. */
+  }
+  localSet(keys.held, held);
+  localSet(keys.draft, draft || null);
+}
+export function forgetPendingCreation(identity: string, workspaceId: string) {
+  const keys = creationKeys(identity, workspaceId);
+  const marker = pendingMarkerKey(identity, workspaceId);
+  activeCreations.delete(marker);
+  localSet(marker, null);
+  localSet(keys.held, null);
+  localSet(keys.draft, null);
+}
+export function clearPendingCreations(person?: string) {
+  const s = (() => {
+    try {
+      return window.localStorage;
+    } catch {
+      return undefined;
+    }
+  })();
+  if (!s) return;
+  for (const key of Object.keys(s)) {
+    const own = person
+      ? key.startsWith(`nah:${person}:`)
+      : /^nah:wid_[A-Za-z0-9_-]{8,80}:/.test(key);
+    if (
+      own &&
+      (key.includes(":creating:") ||
+        key.includes(":held:new:") ||
+        key.includes(":draft:new:"))
+    ) {
+      if (key.includes(":creating:")) activeCreations.delete(key);
+      s.removeItem(key);
+    }
+  }
+}
+export type PendingCreationRecovery = { workspaceId: string; agentId: string };
+/** Adopts a creation whose tab closed before the host answered it. Only a
+ * single new conversation in that workspace can be its result; more than one
+ * leaves the words for the person rather than guessing. */
+export function recoverPendingCreations(
+  identity: string,
+  agents: readonly {
+    agent_id: string;
+    workspace_id: string;
+    worktree_id?: string;
+    archive?: string;
+  }[],
+): PendingCreationRecovery[] {
+  const prefix = `nah:${identity}:creating:`;
+  const keys: string[] = [];
+  try {
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (key?.startsWith(prefix) && !activeCreations.has(key)) keys.push(key);
+    }
+  } catch {
+    return [];
+  }
+  const recovered: PendingCreationRecovery[] = [];
+  for (const key of keys) {
+    const workspaceId = key.slice(prefix.length);
+    const raw = localGet(key);
+    if (!raw) continue;
+    let known: string[] = [];
+    try {
+      const value: unknown = JSON.parse(raw);
+      if (
+        !value ||
+        typeof value !== "object" ||
+        !Array.isArray((value as { known?: unknown }).known) ||
+        !(value as { known: unknown[] }).known.every(
+          (id) => typeof id === "string",
+        )
+      )
+        continue;
+      known = (value as { known: string[] }).known;
+    } catch {
+      continue;
+    }
+    const before = new Set(known);
+    const candidates = agents.filter(
+      (a) =>
+        (a.workspace_id === workspaceId || a.worktree_id === workspaceId) &&
+        !before.has(a.agent_id) &&
+        a.archive !== "archived",
+    );
+    if (candidates.length !== 1) continue;
+    const agentId = candidates[0].agent_id;
+    adoptCreation(identity, workspaceId, agentId);
+    recovered.push({ workspaceId, agentId });
+  }
+  return recovered;
 }
 
 /** Joins texts given back to the person ahead of what is already in the field. */
@@ -652,9 +806,15 @@ export function adoptCreation(
 ) {
   const from = creationKeys(identity, workspaceId);
   const heldKey = `nah:${identity}:held:${agentId}`;
-  writeHeld(heldKey, [...readHeld(heldKey), ...readHeld(from.held)]);
+  const pending = localGet(pendingMarkerKey(identity, workspaceId)) !== null;
+  const held =
+    sessionStorage.getItem(from.held) ?? (pending ? localGet(from.held) : null);
+  writeHeld(heldKey, [...readHeld(heldKey), ...parseHeld(held)]);
   sessionStorage.removeItem(from.held);
-  const draft = sessionStorage.getItem(from.draft);
+  const draft =
+    sessionStorage.getItem(from.draft) ??
+    (pending ? localGet(from.draft) : null);
   if (draft) sessionStorage.setItem(`nah:${identity}:draft:${agentId}`, draft);
   sessionStorage.removeItem(from.draft);
+  forgetPendingCreation(identity, workspaceId);
 }
