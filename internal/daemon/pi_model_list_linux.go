@@ -58,6 +58,7 @@ type modelListEntry struct {
 type modelListResponse struct {
 	SchemaVersion int              `json:"schema_version"`
 	Chosen        bool             `json:"chosen"`
+	Revision      string           `json:"revision"`
 	Entries       []modelListEntry `json:"entries"`
 	KeptOld       []string         `json:"kept_old"`
 }
@@ -69,7 +70,8 @@ type modelListWriteEntry struct {
 }
 
 type modelListWrite struct {
-	Entries []modelListWriteEntry `json:"entries"`
+	Revision string                `json:"revision"`
+	Entries  []modelListWriteEntry `json:"entries"`
 }
 
 type modelListAction struct {
@@ -123,8 +125,21 @@ func PiModelListHandler(cfg transport.Config, trusted func(*http.Request) bool, 
 				snapshotError(w, 400, "invalid_request")
 				return
 			}
+			current, err := pi.modelListSettingsAt(r.Context(), pi.Home, "model-list", nil)
+			if err != nil {
+				snapshotError(w, 503, "native_unavailable")
+				return
+			}
+			if current.ModelListRevision != input.Revision {
+				snapshotError(w, 409, "model_list_stale")
+				return
+			}
 			payload, _ := json.Marshal(input)
 			result, err := pi.modelListSettingsAt(r.Context(), pi.Home, "model-list-update", payload)
+			if errors.Is(err, errModelListStale) {
+				snapshotError(w, 409, "model_list_stale")
+				return
+			}
 			if err != nil {
 				snapshotError(w, 503, "native_unavailable")
 				return
@@ -189,8 +204,13 @@ func validModelPair(provider, model string) bool {
 }
 
 func validModelListWrite(input modelListWrite) bool {
-	if len(input.Entries) < 1 || len(input.Entries) > maxPiModels {
+	if len(input.Revision) != 64 || len(input.Entries) < 1 || len(input.Entries) > maxPiModels {
 		return false
+	}
+	for _, c := range input.Revision {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
 	}
 	seen := map[string]bool{}
 	for _, entry := range input.Entries {
@@ -255,7 +275,7 @@ func buildModelListReply(cfg transport.Config, result piModelSettingsResult, hom
 			entries[i].Update = update
 		}
 	}
-	return modelListResponse{SchemaVersion: 1, Chosen: chosen, Entries: entries, KeptOld: kept}, nil
+	return modelListResponse{SchemaVersion: 1, Chosen: chosen, Revision: result.ModelListRevision, Entries: entries, KeptOld: kept}, nil
 }
 
 func modelListEntries(result piModelSettingsResult, models []piModel, byPair map[string]piModel, keptSet map[string]bool) ([]modelListEntry, bool) {

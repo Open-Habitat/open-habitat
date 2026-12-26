@@ -45,6 +45,7 @@ export type ModelListEntryWrite = {
 export type ModelList = {
   schema_version: 1;
   chosen: boolean;
+  revision: string;
   entries: ModelListEntry[];
   kept_old: string[];
 };
@@ -108,13 +109,15 @@ async function send(
   }
 }
 
-/** Replace the complete ordered list in Pi's own settings. */
+/** Replace the complete ordered list in Pi's own settings when the revision
+ * still matches the list and levels it was built from. */
 export function writeModelList(
   entries: readonly ModelListEntryWrite[],
+  revision: string,
   csrf: string,
   signal?: AbortSignal,
 ): Promise<ModelListOutcome> {
-  return send("PUT", { entries }, csrf, signal);
+  return send("PUT", { entries, revision }, csrf, signal);
 }
 
 /** Remember that the person kept the old version of this listed model. */

@@ -39,6 +39,7 @@ type fixtureModelOffer struct {
 type fixtureModelListReply struct {
 	SchemaVersion int                     `json:"schema_version"`
 	Chosen        bool                    `json:"chosen"`
+	Revision      string                  `json:"revision"`
 	Entries       []fixtureModelListEntry `json:"entries"`
 	KeptOld       []string                `json:"kept_old"`
 }
@@ -72,6 +73,13 @@ func modelListFixture(home string, trusted func(*http.Request) bool) http.Handle
 	var entries []fixtureModelListEntry
 	var chosen bool
 	keptOld := []string{}
+	revisionNumber := uint64(0)
+	revision := strings.Repeat("0", 64)
+	nextRevision := func() string {
+		revisionNumber++
+		raw := strconv.FormatUint(revisionNumber, 16)
+		return strings.Repeat("0", 64-len(raw)) + raw
+	}
 	writeSettings := func(entries []fixtureModelListEntry) error {
 		dir := filepath.Join(home, ".pi", "agent")
 		if err := os.MkdirAll(dir, 0700); err != nil {
@@ -107,7 +115,7 @@ func modelListFixture(home string, trusted func(*http.Request) bool) http.Handle
 		return os.WriteFile(path, raw, 0600)
 	}
 	reply := func() fixtureModelListReply {
-		out := fixtureModelListReply{SchemaVersion: 1, Chosen: chosen, KeptOld: slices.Clone(keptOld)}
+		out := fixtureModelListReply{SchemaVersion: 1, Chosen: chosen, Revision: revision, KeptOld: slices.Clone(keptOld)}
 		if out.KeptOld == nil {
 			out.KeptOld = []string{}
 		}
@@ -185,6 +193,16 @@ func modelListFixture(home string, trusted func(*http.Request) bool) http.Handle
 			w.WriteHeader(200)
 			_, _ = w.Write(body)
 		}
+		writeError := func(status int, code string) {
+			body, _ := json.Marshal(map[string]any{"schema_version": 1, "error": map[string]any{
+				"code": code, "message": code, "retryable": false, "correlation_id": "req_00000000",
+			}})
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+			w.WriteHeader(status)
+			_, _ = w.Write(body)
+		}
 		switch r.Method {
 		case http.MethodGet:
 			write(reply())
@@ -195,12 +213,17 @@ func modelListFixture(home string, trusted func(*http.Request) bool) http.Handle
 				return
 			}
 			var input struct {
-				Entries []fixtureModelListEntry `json:"entries"`
+				Revision string                  `json:"revision"`
+				Entries  []fixtureModelListEntry `json:"entries"`
 			}
 			dec := json.NewDecoder(strings.NewReader(string(raw)))
 			dec.DisallowUnknownFields()
-			if dec.Decode(&input) != nil || dec.Decode(new(any)) != io.EOF || len(input.Entries) < 1 || len(input.Entries) > 200 {
+			if dec.Decode(&input) != nil || dec.Decode(new(any)) != io.EOF || len(input.Revision) != 64 || len(input.Entries) < 1 || len(input.Entries) > 200 {
 				http.Error(w, "invalid request", 400)
+				return
+			}
+			if input.Revision != revision {
+				writeError(409, "model_list_stale")
 				return
 			}
 			seen := map[string]bool{}
@@ -225,6 +248,7 @@ func modelListFixture(home string, trusted func(*http.Request) bool) http.Handle
 			}
 			entries = next
 			chosen = true
+			revision = nextRevision()
 			write(reply())
 		case http.MethodPost:
 			raw, err := io.ReadAll(io.LimitReader(r.Body, 65*1024))

@@ -19,8 +19,9 @@ import {
   QuickModelsPage,
 } from "./QuickModelPicker";
 
-const json = (body: unknown) =>
+const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
+    status,
     headers: { "Content-Type": "application/json" },
   });
 
@@ -97,7 +98,10 @@ afterEach(() => {
 
 function setup(start: ModelList) {
   let list: ModelList = structuredClone(start);
+  let revisionNumber = 0;
+  const nextRevision = () => (++revisionNumber).toString(16).padStart(64, "0");
   const puts: {
+    revision: string;
     entries: { provider: string; model: string; thinking: string }[];
   }[] = [];
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -107,11 +111,25 @@ function setup(start: ModelList) {
       if (init?.method === "PUT") {
         const body = JSON.parse(String(init.body)) as (typeof puts)[number];
         puts.push(body);
+        if (body.revision !== list.revision)
+          return json(
+            {
+              schema_version: 1,
+              error: {
+                code: "model_list_stale",
+                message: "stale",
+                retryable: false,
+                correlation_id: "req_00000000",
+              },
+            },
+            409,
+          );
         const previous = new Map(
           list.entries.map((e) => [`${e.provider}/${e.model}`, e]),
         );
         list = {
           ...list,
+          revision: nextRevision(),
           chosen: true,
           entries: body.entries.map((e) => ({
             ...e,
@@ -160,6 +178,7 @@ it("picks a listed model and its own level without scrolling", async () => {
   const h = setup({
     schema_version: 1,
     chosen: true,
+    revision: "0".repeat(64),
     entries: [entry("gpt-6-sol", "high"), entry("gpt-6-luna", "medium")],
     kept_old: [],
   });
@@ -200,6 +219,7 @@ it("edits the own list on the Models page: level, add, reorder, remove and undo"
   const h = setup({
     schema_version: 1,
     chosen: true,
+    revision: "0".repeat(64),
     entries: [entry("gpt-6-sol", "medium"), entry("gpt-6-luna", "medium")],
     kept_old: [],
   });
@@ -259,6 +279,7 @@ it("offers a new version in the picker in one row, and undoes the swap", async (
   const h = setup({
     schema_version: 1,
     chosen: true,
+    revision: "0".repeat(64),
     entries: [
       entry("gpt-6-sol", "high", {
         provider: "openai-codex",
@@ -293,3 +314,4 @@ it("offers a new version in the picker in one row, and undoes the swap", async (
     ]),
   );
 });
+

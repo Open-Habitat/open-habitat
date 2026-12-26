@@ -30,6 +30,7 @@ var piModelsHelper string
 
 var errModelUnavailable = errors.New("model_unavailable")
 var errThinkingUnsupported = errors.New("thinking_unsupported")
+var errModelListStale = errors.New("model_list_stale")
 
 // Keep the row limit in sync with the helper and v1 model contract.
 const maxPiModels = 200
@@ -72,6 +73,7 @@ type piModelSettingsResult struct {
 	// The list and levels Pi's own SettingsManager reads and writes.
 	EnabledModels            *[]string         `json:"enabled_models"`
 	ModelThinkingLevels      map[string]string `json:"model_thinking_levels"`
+	ModelListRevision        string            `json:"model_list_revision"`
 	DefaultThinkingLevel     *string           `json:"default_thinking_level"`
 	EffectiveDefaultThinking string            `json:"effective_default_thinking"`
 }
@@ -227,6 +229,8 @@ func (p *PiDevice) runModelSettings(ctx context.Context, dir, action, selected s
 				return result, errModelUnavailable
 			case "thinking_unsupported":
 				return result, errThinkingUnsupported
+			case "model_list_stale":
+				return result, errModelListStale
 			}
 		}
 	}

@@ -338,32 +338,52 @@ export function QuickModelListProvider({
   }, []);
 
   const restore = useCallback(
-    (entries: ModelListEntryWrite[]) =>
+    (entries: ModelListEntryWrite[], revision: string) =>
       withWrite(async () => {
         const csrf = csrfRef.current;
         if (!csrf) return false;
+        let fresh: ModelList;
         try {
-          // Read the list again before every write: another computer may
-          // have changed it since the snapshot this undo returns to.
-          await loadModelList();
-          const outcome = await writeModelList(entries, csrf);
-          if (outcome.kind !== "ok") {
-            setError(txt.saveError);
-            return false;
-          }
-          setList(outcome.list);
-          setNotice(undefined);
-          return true;
+          fresh = await loadModelList();
+        } catch {
+          setError(txt.loadError);
+          return false;
+        }
+        if (fresh.revision !== revision) {
+          setList(fresh);
+          setNotice({ text: txt.saveError });
+          return false;
+        }
+        let outcome: Awaited<ReturnType<typeof writeModelList>>;
+        try {
+          outcome = await writeModelList(entries, fresh.revision, csrf);
         } catch {
           setError(txt.saveError);
           return false;
         }
+        if (outcome.kind === "refused" && outcome.code === "model_list_stale") {
+          try {
+            setList(await loadModelList());
+          } catch {
+            // Keep the list this tab already has when rereading fails.
+          }
+          setNotice({ text: txt.saveError });
+          return false;
+        }
+        if (outcome.kind !== "ok") {
+          setError(txt.saveError);
+          return false;
+        }
+        setList(outcome.list);
+        setNotice(undefined);
+        return true;
       }),
     [withWrite],
   );
 
   /** Read the list anew, apply one change to that fresh copy, and write it
-   * whole. A snapshot of the previous entries is kept for Undo. */
+   * whole. A snapshot of the previous entries is kept for Undo. A stale
+   * write reads again and reapplies the one change to the fresh list. */
   const change = useCallback(
     (
       build: (
@@ -387,33 +407,67 @@ export function QuickModelListProvider({
           setError(txt.loadError);
           return false;
         }
-        const built = build(fresh);
-        if ("reject" in built) {
-          setNotice({ text: built.reject });
-          return false;
-        }
-        const previous = writeEntries(fresh);
-        let outcome: Awaited<ReturnType<typeof writeModelList>>;
-        try {
-          outcome = await writeModelList(built.entries, csrf);
-        } catch {
+        let built:
+          | { entries: ModelListEntryWrite[]; text?: string }
+          | { reject: string };
+        let staleReads = 0;
+        for (;;) {
+          built = build(fresh);
+          if ("reject" in built) {
+            setList(fresh);
+            setNotice({ text: built.reject });
+            return false;
+          }
+          const previous = writeEntries(fresh);
+          let outcome: Awaited<ReturnType<typeof writeModelList>>;
+          try {
+            outcome = await writeModelList(built.entries, fresh.revision, csrf);
+          } catch {
+            setError(txt.saveError);
+            return false;
+          }
+          if (outcome.kind === "ok") {
+            setList(outcome.list);
+                const made = after?.(previous, fresh, outcome.list);
+            if (built.text || made)
+              setNotice({
+                text: built.text ?? made?.text ?? "",
+                undo:
+                  made?.undo ??
+                  (built.text
+                    ? () => restore(previous, outcome.list.revision)
+                    : undefined),
+              });
+            else setNotice(undefined);
+            return true;
+          }
+          if (
+            outcome.kind === "refused" &&
+            outcome.code === "model_list_stale" &&
+            staleReads < 2
+          ) {
+            staleReads++;
+            try {
+              fresh = await loadModelList();
+            } catch {
+              setError(txt.loadError);
+              return false;
+            }
+            continue;
+          }
+          if (
+            outcome.kind === "refused" &&
+            outcome.code === "model_list_stale"
+          ) {
+            try {
+              setList(await loadModelList());
+            } catch {
+              // Keep the last list when rereading fails.
+            }
+          }
           setError(txt.saveError);
           return false;
         }
-        if (outcome.kind !== "ok") {
-          setError(txt.saveError);
-          return false;
-        }
-        setList(outcome.list);
-        const made = after?.(previous, fresh, outcome.list);
-        if (built.text || made)
-          setNotice({
-            text: built.text ?? made?.text ?? "",
-            undo:
-              made?.undo ?? (built.text ? () => restore(previous) : undefined),
-          });
-        else setNotice(undefined);
-        return true;
       }),
     [withWrite, restore],
   );
@@ -484,15 +538,24 @@ export function QuickModelListProvider({
   );
 
   const move = useCallback(
-    (from: number, to: number) =>
-      change((fresh) => {
+    (from: number, to: number) => {
+      const moving = list?.entries[from];
+      return change((fresh) => {
         const entries = writeEntries(fresh);
-        if (to < 0 || to >= entries.length || from === to) return { entries };
-        const [moved] = entries.splice(from, 1);
+        const index = moving
+          ? entries.findIndex(
+              (e) => e.provider === moving.provider && e.model === moving.model,
+            )
+          : from;
+        if (index < 0 || to < 0 || to >= entries.length)
+          return { reject: txt.outside };
+        if (from === to || index === to) return { entries };
+        const [moved] = entries.splice(index, 1);
         entries.splice(to, 0, moved);
         return { entries };
-      }),
-    [change],
+      });
+    },
+    [change, list],
   );
 
   const swap = useCallback(
@@ -529,9 +592,9 @@ export function QuickModelListProvider({
             ),
           };
         },
-        (previous) => ({
+        (previous, _fresh, written) => ({
           text: "",
-          undo: () => restore(previous),
+          undo: () => restore(previous, written.revision),
         }),
       ),
     [change, models, restore],

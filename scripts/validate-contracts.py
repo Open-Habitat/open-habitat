@@ -1050,9 +1050,16 @@ must_reject("pi-model-update.schema.json", {"model":"example","thinking":"unlimi
 model_list = json.loads((BASE / "examples/pi-model-list.json").read_text())
 list_write = Draft202012Validator({"$ref": schemas["pi-model-list.schema.json"]["$id"] + "#/$defs/list_write"}, registry=registry)
 action_write = Draft202012Validator({"$ref": schemas["pi-model-list.schema.json"]["$id"] + "#/$defs/action_write"}, registry=registry)
-list_write.validate({"entries": [{"provider": "openai-codex", "model": "gpt-6.1-sol", "thinking": "high"}]})
+list_write.validate({"revision": model_list["revision"], "entries": [{"provider": "openai-codex", "model": "gpt-6.1-sol", "thinking": "high"}]})
 action_write.validate({"action": "keep_old", "provider": "claude-bridge", "model": "claude-opus-5-5"})
-for bad in ({"entries": []}, {"entries": [{"provider": "openai-codex", "model": "gpt-6.1-sol", "thinking": "extreme"}]}, {"entries": [{"provider": "OpenAI", "model": "x", "thinking": "high"}]}):
+for bad in (
+    {"entries": []},
+    {"entries": [{"provider": "openai-codex", "model": "gpt-6.1-sol", "thinking": "high"}]},
+    {"revision": "not-a-revision", "entries": [{"provider": "openai-codex", "model": "gpt-6.1-sol", "thinking": "high"}]},
+    {"revision": model_list["revision"], "entries": []},
+    {"revision": model_list["revision"], "entries": [{"provider": "openai-codex", "model": "gpt-6.1-sol", "thinking": "extreme"}]},
+    {"revision": model_list["revision"], "entries": [{"provider": "OpenAI", "model": "x", "thinking": "high"}]},
+):
     assert not list_write.is_valid(bad), f"pi-model-list write accepted {bad!r}"
 for bad in ({"action": "forget", "provider": "openai-codex", "model": "x"}, {"action": "keep_old", "provider": "openai-codex"}, {"action": "keep_old", "provider": "openai-codex", "model": "x", "thinking": "high"}):
     assert not action_write.is_valid(bad), f"pi-model-list action accepted {bad!r}"

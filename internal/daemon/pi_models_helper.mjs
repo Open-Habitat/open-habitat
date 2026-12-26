@@ -2,6 +2,7 @@
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 
 const [entry, manifest, action, selected, rules] = process.argv.slice(-5);
 const providers = JSON.parse(rules);
@@ -15,6 +16,13 @@ const reportStorage = error => {
   if (code) process.stderr.write(code + '\n');
 };
 let rejection;
+const modelListRevision = settings => {
+  const models = Array.isArray(settings.enabledModels) ? settings.enabledModels : [];
+  const raw = settings.modelThinkingLevels && typeof settings.modelThinkingLevels === 'object' && !Array.isArray(settings.modelThinkingLevels) ? settings.modelThinkingLevels : {};
+  const levels = {};
+  for (const key of Object.keys(raw).sort()) levels[key] = raw[key];
+  return createHash('sha256').update(JSON.stringify({ models, levels })).digest('hex');
+};
 async function main() {
   if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.11.0') throw Error('version');
   if (!['list', 'select', 'initialize-claude', 'schedule-default', 'worker-catalog', 'model-list', 'model-list-update'].includes(action)) throw Error('action');
@@ -176,7 +184,7 @@ async function main() {
   }
   if (action === 'model-list-update') {
     const input = JSON.parse(readFileSync(0, 'utf8'));
-    if (!input || !Array.isArray(input.entries) || input.entries.length < 1 || input.entries.length > 200) throw Error('input');
+    if (!input || !Array.isArray(input.entries) || input.entries.length < 1 || input.entries.length > 200 || typeof input.revision !== 'string' || !/^[0-9a-f]{64}$/.test(input.revision)) throw Error('input');
     const desiredPatterns = [];
     const desiredLevels = new Map();
     for (const entry of input.entries) {
@@ -193,6 +201,10 @@ async function main() {
     const storage = new FileSettingsStorage(process.env.HOME, join(process.env.HOME, '.pi', 'agent'));
     storage.withLock('global', current => {
       const saved = current ? Manager.migrateSettings(JSON.parse(current.replace(/^\uFEFF/, ''))) : {};
+      if (modelListRevision(saved) !== input.revision) {
+        rejection = 'model_list_stale';
+        throw Error('stale');
+      }
       const oldPatterns = Array.isArray(saved.enabledModels) ? saved.enabledModels : [];
       const oldLevels = saved.modelThinkingLevels && typeof saved.modelThinkingLevels === 'object' ? saved.modelThinkingLevels : {};
       const next = { ...saved };
@@ -258,6 +270,7 @@ async function main() {
   const result = { schema_version: 1, provider_defaults: providerDefaults, background_models: backgroundModels, default_provider: defaultProvider ?? null, default_model: defaultModel ?? null,
     default_thinking: stored.getModelThinkingLevel(defaultProvider, defaultModel) ?? stored.getDefaultThinkingLevel() ?? 'off',
     enabled_models: enabledModels ?? null, model_thinking_levels: modelThinkingLevels,
+    model_list_revision: modelListRevision({ enabledModels, modelThinkingLevels }),
     default_thinking_level: stored.getDefaultThinkingLevel() ?? null,
     effective_default_thinking: stored.getModelThinkingLevel(defaultProvider, defaultModel) ?? stored.getDefaultThinkingLevel() ?? 'medium',
     catalog_status: catalogStatus, auto_compaction: autoCompaction,

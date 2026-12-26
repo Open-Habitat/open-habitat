@@ -49,6 +49,17 @@ test('a model list and its levels round trip through Pi settings in order', asyn
   ]);
 });
 
+function runHelper(home, action, input) {
+  const routes = [{provider: 'openai-codex', key_shape: 'sk', pattern: '^sk-[A-Za-z0-9_-]{20,200}$'}];
+  return spawnSync(process.execPath, [
+    '--import', join(here, 'mock.mjs'), resolve(here, '../pi_models_helper.mjs'),
+    join(pkg, 'dist/index.js'), join(pkg, 'package.json'), action, '', JSON.stringify(routes),
+  ], {
+    input: input === undefined ? undefined : JSON.stringify(input),
+    env: {HOME: home, PATH: process.env.PATH, PI_OFFLINE: '1'}, encoding: 'utf8', timeout: 12000,
+  });
+}
+
 test('the daemon list write keeps a concurrent Pi manager change and every setting', async t => {
   const {home, dir, file} = await homeFixture(t);
   await writeFile(file, JSON.stringify({
@@ -62,13 +73,12 @@ test('the daemon list write keeps a concurrent Pi manager change and every setti
   await pi.flush();
   assert.deepEqual(pi.drainErrors(), []);
 
-  const routes = [{provider: 'openai-codex', key_shape: 'sk', pattern: '^sk-[A-Za-z0-9_-]{20,200}$'}];
-  const child = spawnSync(process.execPath, [
-    '--import', join(here, 'mock.mjs'), resolve(here, '../pi_models_helper.mjs'),
-    join(pkg, 'dist/index.js'), join(pkg, 'package.json'), 'model-list-update', '', JSON.stringify(routes),
-  ], {
-    input: JSON.stringify({entries: [{provider: 'openai-codex', model: 'listed', thinking: 'medium'}]}),
-    env: {HOME: home, PATH: process.env.PATH, PI_OFFLINE: '1'}, encoding: 'utf8', timeout: 12000,
+  const read = runHelper(home, 'model-list');
+  assert.equal(read.status, 0, read.stdout);
+  const revision = JSON.parse(read.stdout).model_list_revision;
+  const child = runHelper(home, 'model-list-update', {
+    revision,
+    entries: [{provider: 'openai-codex', model: 'listed', thinking: 'medium'}],
   });
   assert.equal(child.stderr, '');
   assert.equal(child.status, 0, child.stdout);
@@ -85,3 +95,25 @@ test('the daemon list write keeps a concurrent Pi manager change and every setti
   assert.equal(stored.modelThinkingLevels['openai-codex/listed'], 'medium');
   assert.equal(stored.modelThinkingLevels['openai-codex/other'], 'low');
 });
+
+test('a stale revision is refused without changing Pi settings', async t => {
+  const {home, dir, file} = await homeFixture(t);
+  await writeFile(file, JSON.stringify({
+    enabledModels: ['openai-codex/listed'],
+    modelThinkingLevels: {'openai-codex/listed': 'medium'},
+  }), {mode: 0o600});
+  const read = runHelper(home, 'model-list');
+  const revision = JSON.parse(read.stdout).model_list_revision;
+  const pi = SettingsManager.create(dir, dir, {projectTrusted: false});
+  pi.setModelThinkingLevel('openai-codex', 'listed', 'high');
+  await pi.flush();
+  const before = await readFile(file, 'utf8');
+  const stale = runHelper(home, 'model-list-update', {
+    revision,
+    entries: [{provider: 'openai-codex', model: 'listed', thinking: 'low'}],
+  });
+  assert.notEqual(stale.status, 0);
+  assert.equal(JSON.parse(stale.stdout).error, 'model_list_stale');
+  assert.equal(await readFile(file, 'utf8'), before);
+});
+

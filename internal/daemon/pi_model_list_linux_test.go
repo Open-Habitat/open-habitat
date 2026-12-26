@@ -65,6 +65,24 @@ func modelListRequest(t *testing.T, handler http.Handler, method, body string) *
 	return w
 }
 
+func currentModelListRevision(t *testing.T, handler http.Handler) string {
+	t.Helper()
+	w := modelListRequest(t, handler, http.MethodGet, "")
+	if w.Code != 200 {
+		t.Fatalf("get revision: %d %s", w.Code, w.Body)
+	}
+	var reply modelListResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &reply); err != nil || len(reply.Revision) != 64 {
+		t.Fatalf("revision reply: %q %v", reply.Revision, err)
+	}
+	return reply.Revision
+}
+
+func putModelList(t *testing.T, handler http.Handler, entries string) *httptest.ResponseRecorder {
+	t.Helper()
+	return modelListRequest(t, handler, http.MethodPut, `{"revision":"`+currentModelListRevision(t, handler)+`","entries":`+entries+`}`)
+}
+
 func runPiSettingsNode(t *testing.T, p *PiDevice, home, body string) string {
 	t.Helper()
 	script := `import { pathToFileURL } from "node:url";
@@ -117,7 +135,7 @@ func TestPiModelListRoundTripsWithPinnedPi(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := PiModelListHandler(cfg, func(*http.Request) bool { return true }, p)
-	w := modelListRequest(t, handler, http.MethodPut, `{"entries":[{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"high"},{"provider":"openai-codex","model":"gpt-99.0-luna","thinking":"low"}]}`)
+	w := putModelList(t, handler, `[{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"high"},{"provider":"openai-codex","model":"gpt-99.0-luna","thinking":"low"}]`)
 	if w.Code != 200 {
 		t.Fatalf("put: %d %s", w.Code, w.Body)
 	}
@@ -162,11 +180,14 @@ for (const failure of settings.drainErrors()) throw failure.error;`)
 	}
 
 	before, _ := os.ReadFile(settingsPath)
+	rev := currentModelListRevision(t, handler)
 	for _, body := range []string{
-		`{"entries":[]}`,
-		`{"entries":[{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"extreme"}]}`,
-		`{"entries":[{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"high"},{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"low"}]}`,
-		`{"entries":[{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"high"}],"extra":1}`,
+		`{"revision":"` + rev + `","entries":[]}`,
+		`{"entries":[{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"high"}]}`,
+		`{"revision":"not-a-revision","entries":[{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"high"}]}`,
+		`{"revision":"` + rev + `","entries":[{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"extreme"}]}`,
+		`{"revision":"` + rev + `","entries":[{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"high"},{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"low"}]}`,
+		`{"revision":"` + rev + `","entries":[{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"high"}],"extra":1}`,
 	} {
 		if w := modelListRequest(t, handler, http.MethodPut, body); w.Code != 400 {
 			t.Fatalf("accepted %s: %d %s", body, w.Code, w.Body)
@@ -190,7 +211,7 @@ func TestPiModelListChosenLevelStartsConversation(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := PiModelListHandler(cfg, func(*http.Request) bool { return true }, p)
-	w := modelListRequest(t, handler, http.MethodPut, `{"entries":[{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"high"},{"provider":"openai-codex","model":"gpt-99.0-luna","thinking":"low"}]}`)
+	w := putModelList(t, handler, `[{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"high"},{"provider":"openai-codex","model":"gpt-99.0-luna","thinking":"low"}]`)
 	if w.Code != 200 {
 		t.Fatalf("put: %d %s", w.Code, w.Body)
 	}
@@ -247,7 +268,7 @@ func TestPiModelListKeepOldAndUses(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := PiModelListHandler(cfg, func(*http.Request) bool { return true }, p)
-	w := modelListRequest(t, handler, http.MethodPut, `{"entries":[{"provider":"openai-codex","model":"gpt-98-sol","thinking":"high"}]}`)
+	w := putModelList(t, handler, `[{"provider":"openai-codex","model":"gpt-98-sol","thinking":"high"}]`)
 	if w.Code != 200 {
 		t.Fatalf("put old: %d %s", w.Code, w.Body)
 	}
@@ -295,7 +316,7 @@ func TestPiModelListKeepOldAndUses(t *testing.T) {
 		t.Fatalf("forget old: %d %s", w.Code, w.Body)
 	}
 	// Taking the newer version replaces it in place and keeps the level.
-	w = modelListRequest(t, handler, http.MethodPut, `{"entries":[{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"high"}]}`)
+	w = putModelList(t, handler, `[{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"high"}]`)
 	var taken modelListResponse
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &taken) != nil || len(taken.Entries) != 1 || taken.Entries[0].Model != "gpt-99.2-sol" || taken.Entries[0].Thinking != "high" || taken.Entries[0].Update != nil {
 		t.Fatalf("taking newer version: %d %s", w.Code, w.Body)
@@ -307,6 +328,34 @@ func TestPiModelListKeepOldAndUses(t *testing.T) {
 	prefs, err = readPreferences(home)
 	if err != nil || len(prefs.ModelUpdatesKept) != 0 {
 		t.Fatalf("missing preferences: %+v %v", prefs.ModelUpdatesKept, err)
+	}
+}
+
+func TestPiModelListRejectsStaleWrite(t *testing.T) {
+	p, home, cfg := piModelListFixture(t)
+	settingsPath := filepath.Join(home, ".pi", "agent", "settings.json")
+	if err := os.WriteFile(settingsPath, []byte(`{"enabledModels":["openai-codex/gpt-99.2-sol","openai-codex/gpt-99.0-luna"],"modelThinkingLevels":{"openai-codex/gpt-99.2-sol":"medium","openai-codex/gpt-99.0-luna":"medium"}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	handler := PiModelListHandler(cfg, func(*http.Request) bool { return true }, p)
+	stale := currentModelListRevision(t, handler)
+	// Pi changes the levels (not the list) after this revision was read.
+	runPiSettingsNode(t, p, home, `settings.setModelThinkingLevel("openai-codex", "gpt-99.0-luna", "high"); await settings.flush(); for (const failure of settings.drainErrors()) throw failure.error;`)
+	before, _ := os.ReadFile(settingsPath)
+	w := modelListRequest(t, handler, http.MethodPut, `{"revision":"`+stale+`","entries":[{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"low"}]}`)
+	if w.Code != 409 || !strings.Contains(w.Body.String(), `"model_list_stale"`) {
+		t.Fatalf("stale level write: %d %s", w.Code, w.Body)
+	}
+	after, _ := os.ReadFile(settingsPath)
+	if string(before) != string(after) {
+		t.Fatal("stale write changed settings")
+	}
+	// A fresh revision succeeds, then another device's list change makes it stale.
+	rev := currentModelListRevision(t, handler)
+	runPiSettingsNode(t, p, home, `settings.setEnabledModels(["openai-codex/gpt-99.0-luna"]); await settings.flush(); for (const failure of settings.drainErrors()) throw failure.error;`)
+	w = modelListRequest(t, handler, http.MethodPut, `{"revision":"`+rev+`","entries":[{"provider":"openai-codex","model":"gpt-99.2-sol","thinking":"low"}]}`)
+	if w.Code != 409 || !strings.Contains(w.Body.String(), `"model_list_stale"`) {
+		t.Fatalf("stale list write: %d %s", w.Code, w.Body)
 	}
 }
 

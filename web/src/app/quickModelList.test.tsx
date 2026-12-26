@@ -10,8 +10,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const json = (body: unknown) =>
+const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
+    status,
     headers: { "Content-Type": "application/json" },
   });
 
@@ -72,15 +73,19 @@ const entry = (
 const initial: ModelList = {
   schema_version: 1,
   chosen: true,
+  revision: "0".repeat(64),
   entries: [entry("gpt-6-sol", "high")],
   kept_old: [],
 };
 
-function setup(start: ModelList = initial) {
+function setup(start: ModelList = initial, modelsCatalog: Models = catalog) {
   let list: ModelList = structuredClone(start);
+  let revisionNumber = 0;
+  const nextRevision = () => (++revisionNumber).toString(16).padStart(64, "0");
   const puts: unknown[] = [];
   const posts: unknown[] = [];
   const getOrder: string[] = [];
+  let beforePut: (() => void) | undefined;
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.endsWith("/api/v1/server/ai-settings")) return json(server);
@@ -109,7 +114,10 @@ function setup(start: ModelList = initial) {
         return json(list);
       }
       if (init?.method === "PUT") {
+        beforePut?.();
+        beforePut = undefined;
         const body = JSON.parse(String(init.body)) as {
+          revision: string;
           entries: {
             provider: string;
             model: string;
@@ -118,11 +126,25 @@ function setup(start: ModelList = initial) {
         };
         puts.push(body);
         getOrder.push("PUT");
+        if (body.revision !== list.revision)
+          return json(
+            {
+              schema_version: 1,
+              error: {
+                code: "model_list_stale",
+                message: "stale",
+                retryable: false,
+                correlation_id: "req_00000000",
+              },
+            },
+            409,
+          );
         const previous = new Map(
           list.entries.map((e) => [`${e.provider}/${e.model}`, e]),
         );
         list = {
           ...list,
+          revision: nextRevision(),
           chosen: true,
           entries: body.entries.map((e) => ({
             ...e,
@@ -145,7 +167,7 @@ function setup(start: ModelList = initial) {
   });
   vi.stubGlobal("fetch", fetch);
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QuickModelListProvider enabled csrf="csrf" models={catalog}>
+    <QuickModelListProvider enabled csrf="csrf" models={modelsCatalog}>
       {children}
     </QuickModelListProvider>
   );
@@ -156,7 +178,10 @@ function setup(start: ModelList = initial) {
     getOrder,
     current: () => list,
     setList: (next: ModelList) => {
-      list = structuredClone(next);
+      list = { ...structuredClone(next), revision: nextRevision() };
+    },
+    raceBeforePut: (fn: () => void) => {
+      beforePut = fn;
     },
   };
 }
@@ -272,3 +297,79 @@ it("refuses to remove the last model without writing", async () => {
   expect(h.puts).toHaveLength(0);
   expect(result.current.notice?.text).toBeTruthy();
 });
+
+it("applies one change to the fresh list after another computer wrote first", async () => {
+  const h = setup({
+    ...initial,
+    entries: [entry("gpt-6-sol", "medium"), entry("gpt-6-luna", "medium")],
+  });
+  const { result } = h.render();
+  await waitFor(() => expect(result.current.list).toBeDefined());
+  h.raceBeforePut(() =>
+    h.setList({
+      ...initial,
+      entries: [entry("gpt-6-sol", "medium"), entry("gpt-6-luna", "high")],
+    }),
+  );
+  let saved = false;
+  await act(async () => {
+    saved = await result.current.setLevel("openai-codex", "gpt-6-sol", "high");
+  });
+  expect(saved).toBe(true);
+  expect(h.puts).toHaveLength(2);
+  expect(
+    (h.puts[1] as { entries: { model: string; thinking: string }[] }).entries,
+  ).toEqual([
+    { provider: "openai-codex", model: "gpt-6-sol", thinking: "high" },
+    { provider: "openai-codex", model: "gpt-6-luna", thinking: "high" },
+  ]);
+  expect(result.current.list?.entries.map((e) => e.thinking)).toEqual([
+    "high",
+    "high",
+  ]);
+});
+
+it("says so when a change no longer makes sense on the fresh list", async () => {
+  const h = setup({
+    ...initial,
+    entries: [entry("gpt-6-sol", "medium"), entry("gpt-6-luna", "medium")],
+  });
+  const { result } = h.render();
+  await waitFor(() => expect(result.current.list).toBeDefined());
+  h.raceBeforePut(() =>
+    h.setList({ ...initial, entries: [entry("gpt-6-luna", "medium")] }),
+  );
+  let saved = true;
+  await act(async () => {
+    saved = await result.current.setLevel("openai-codex", "gpt-6-sol", "high");
+  });
+  expect(saved).toBe(false);
+  expect(h.puts).toHaveLength(1);
+  expect(result.current.list?.entries.map((e) => e.model)).toEqual([
+    "gpt-6-luna",
+  ]);
+  expect(result.current.notice?.text).toBeTruthy();
+});
+
+it("refuses Undo when another computer changed the list afterward", async () => {
+  const h = setup({
+    ...initial,
+    entries: [entry("gpt-6-sol", "medium"), entry("gpt-6-luna", "medium")],
+  });
+  const { result } = h.render();
+  await waitFor(() => expect(result.current.list).toBeDefined());
+  await act(async () => {
+    await result.current.remove("openai-codex", "gpt-6-luna");
+  });
+  expect(h.puts).toHaveLength(1);
+  h.setList({ ...initial, entries: [entry("gpt-6-sol", "high")] });
+  await act(async () => {
+    await result.current.notice?.undo?.();
+  });
+  expect(h.puts).toHaveLength(1);
+  expect(result.current.list?.entries).toEqual([
+    expect.objectContaining({ model: "gpt-6-sol", thinking: "high" }),
+  ]);
+  expect(result.current.notice?.text).toBeTruthy();
+});
+

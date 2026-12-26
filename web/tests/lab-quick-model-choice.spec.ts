@@ -306,12 +306,16 @@ test("@quick-model-choice a new version swaps in place with undo, and keeping ol
   test.setTimeout(90_000);
   await signIn(page);
   const session = await (await page.request.get("/auth/session")).json();
+  const currentList = await (
+    await page.request.get("/api/v1/pi/model-list")
+  ).json();
   const seed = await page.request.put("/api/v1/pi/model-list", {
     headers: {
       Origin: new URL(page.url()).origin,
       "X-Agent-Host-CSRF": session.csrf,
     },
     data: {
+      revision: currentList.revision,
       entries: [
         { provider: "openai-codex", model: "gpt-6-sol", thinking: "high" },
       ],

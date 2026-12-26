@@ -2,15 +2,20 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/pi-model-list.schema.json",
   "title": "The person's own list of models and their default thinking levels",
-  "description": "Root: the reply of GET/PUT/POST /api/v1/pi/model-list. The daemon reads and writes Pi's own global settings (enabledModels and modelThinkingLevels). chosen is false while Pi holds no list and the reply is the starting list derived from the catalog; no read writes anything. An empty list is never written because to Pi it means every model. kept_old records the newer-version offers the person chose to keep the old version of, in the account preferences; a missing or older preferences file reads as nothing kept.",
+  "description": "Root: the reply of GET/PUT/POST /api/v1/pi/model-list. The daemon reads and writes Pi's own global settings (enabledModels and modelThinkingLevels). chosen is false while Pi holds no list and the reply is the starting list derived from the catalog; no read writes anything. An empty list is never written because to Pi it means every model. revision identifies the current enabledModels and modelThinkingLevels and must be sent back on PUT. kept_old records the newer-version offers the person chose to keep the old version of, in the account preferences; a missing or older preferences file reads as nothing kept.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "chosen", "entries", "kept_old"],
+  "required": ["schema_version", "chosen", "revision", "entries", "kept_old"],
   "properties": {
     "schema_version": { "$ref": "common.schema.json#/$defs/schemaVersion" },
     "chosen": {
       "description": "True when the list comes from Pi's enabledModels; false for the starting list before the first change.",
       "type": "boolean"
+    },
+    "revision": {
+      "description": "Hash over Pi's enabledModels list and modelThinkingLevels map; a PUT sends it back and is refused if either changed.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
     },
     "entries": {
       "description": "The person's list in order, each model with its default thinking level, who uses it now, and the newer version offered when there is one.",
@@ -105,12 +110,17 @@
         }
       }
     },
+    "revision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
     "list_write": {
-      "description": "PUT /api/v1/pi/model-list: the complete ordered list. entries must not be empty.",
+      "description": "PUT /api/v1/pi/model-list: the complete ordered list and the revision it was built from. entries must not be empty.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["entries"],
+      "required": ["revision", "entries"],
       "properties": {
+        "revision": { "$ref": "#/$defs/revision" },
         "entries": {
           "type": "array",
           "minItems": 1,
