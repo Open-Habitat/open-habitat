@@ -310,7 +310,10 @@ export const parts: Record<CardId, Part> = {
     kind: "info",
     sel: 'strong + span[title] > [data-testid="status-mark"]',
   },
-  S03: { kind: "nav", sel: '[data-testid="home-link"]' },
+  S03: {
+    kind: "nav",
+    sel: '[data-testid="place-spaces"], [data-testid="home-link"]',
+  },
   S04: {
     kind: "once",
     sel: '[data-testid="close-navigation"], .ah-mobile-scrim',

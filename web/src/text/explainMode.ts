@@ -500,7 +500,7 @@ const fi = {
     J10: {
       name: "Sulje",
       lead: "× sulkee näkymän ja palaa siihen, missä olit.",
-      know: "Keskustelu ja kirjoittamasi luonnos säilyvät. Suoraan avattu näkymä palaa etusivulle.",
+      know: "Keskustelu ja kirjoittamasi luonnos säilyvät. Suoraan avattu näkymä palaa tuloon.",
       try: "Sulje näkymä",
     },
     J01: {
@@ -820,7 +820,7 @@ const fi = {
     },
     S01: {
       name: "Palvelimen nimi",
-      lead: "Tämän Habitatin nimi; napsautus vie etusivulle.",
+      lead: "Tämän Habitatin nimi; napsautus avaa Habitatin siitä, mihin jäit.",
       know: "Nimen antaa palvelimen ylläpitäjä, ja se näkyy kaikille.",
     },
     S02: {
@@ -829,9 +829,9 @@ const fi = {
       know: "Jos yhteys katkeaa, näkyvä tieto voi olla vanhaa, ja Habitat sanoo sen tässä.",
     },
     S03: {
-      name: "Etusivu",
-      lead: "Näyttää kaikki työtilasi ja niiden avoimet keskustelut yhdellä sivulla.",
-      try: "Avaa etusivu",
+      name: "Työtilat",
+      lead: "Näyttää kaikki työtilasi, mitä niissä odottaa ja työtilojen yhteisen arkiston.",
+      try: "Avaa Työtilat",
     },
     S04: {
       name: "Sulje navigaatio",
@@ -1047,7 +1047,7 @@ const fi = {
     },
     E01: {
       name: "Työtilat",
-      lead: "Etusivu kokoaa kaikki työtilasi ja niiden avoimen työn yhdelle sivulle.",
+      lead: "Työtilat kokoaa kaikki työtilasi ja niiden avoimen työn yhdelle sivulle.",
       know: "Yläreunan yhteenveto kertoo, moniko keskustelu odottaa sinua ja moniko on käynnissä.",
     },
     E02: {
@@ -1248,7 +1248,7 @@ const fi = {
     T24: {
       name: "Vaihda kuvake",
       lead: "Avaa työtilan kuvakkeen valinnan: automaattinen, omat kirjaimet tai emoji.",
-      know: "Kuvake näkyy sivupalkissa ja etusivulla.",
+      know: "Kuvake näkyy sivupalkissa ja työtilasivulla.",
     },
     T25: {
       name: "Kuvakkeen valinta",
@@ -3970,7 +3970,7 @@ export const explainModeText = catalog(
       J10: {
         name: "Close",
         lead: "× closes this view and returns to where you were.",
-        know: "Your conversation and draft stay intact. A view opened directly returns to Home.",
+        know: "Your conversation and draft stay intact. A view opened directly returns to where you arrive.",
         try: "Close view",
       },
       J01: {
@@ -4290,7 +4290,7 @@ export const explainModeText = catalog(
       },
       S01: {
         name: "Server name",
-        lead: "This Habitat's name; a click takes you home.",
+        lead: "This Habitat's name; a click opens Habitat where you left off.",
         know: "The administrator names the server, and everyone sees the name.",
       },
       S02: {
@@ -4299,9 +4299,9 @@ export const explainModeText = catalog(
         know: "If the connection drops, what you see may be old, and Habitat says so here.",
       },
       S03: {
-        name: "Home",
-        lead: "Shows all your workspaces and their open conversations on one page.",
-        try: "Open Home",
+        name: "Workspaces",
+        lead: "Shows all your workspaces, what waits in them and their shared archive.",
+        try: "Open Workspaces",
       },
       S04: {
         name: "Close navigation",
@@ -4517,7 +4517,7 @@ export const explainModeText = catalog(
       },
       E01: {
         name: "Workspaces",
-        lead: "Home gathers all your workspaces and their open work on one page.",
+        lead: "Workspaces gathers all your workspaces and their open work on one page.",
         know: "The summary at the top says how many conversations wait for you and how many run.",
       },
       E02: {
@@ -4715,7 +4715,7 @@ export const explainModeText = catalog(
       T24: {
         name: "Change icon",
         lead: "Opens the choice of the workspace's icon: automatic, your own letters or an emoji.",
-        know: "The icon shows in the sidebar and on the home page.",
+        know: "The icon shows in the sidebar and on the workspace page.",
       },
       T25: {
         name: "Icon choice",

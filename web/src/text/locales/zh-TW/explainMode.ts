@@ -472,7 +472,7 @@ export default locale("zh-TW", explainModeText, {
     J10: {
       name: "關閉",
       lead: "「×」會關閉這個畫面，回到你原本的位置。",
-      know: "對話和草稿都不受影響。如果是直接開啟這個畫面，則會回到首頁。",
+      know: "對話和草稿都不受影響。如果是直接開啟這個畫面，則會回到進入時的畫面。",
       try: "關閉檢視畫面",
     },
     J01: {
@@ -751,7 +751,7 @@ export default locale("zh-TW", explainModeText, {
     },
     S01: {
       name: "伺服器名稱",
-      lead: "這個Habitat的名稱，點選即可回到首頁。",
+      lead: "這個Habitat的名稱，點選即可開啟你上次所在的地方。",
       know: "名稱由管理員設定，所有人都看得到。",
     },
     S02: {
@@ -760,9 +760,9 @@ export default locale("zh-TW", explainModeText, {
       know: "如果連線中斷，你看到的內容可能是舊的，Habitat會在這裡告訴你。",
     },
     S03: {
-      name: "首頁",
-      lead: "在同一頁顯示你的所有工作區和其中開啟的對話。",
-      try: "開啟首頁",
+      name: "工作區",
+      lead: "顯示你的所有工作區、其中等待的事項以及共享封存。",
+      try: "開啟工作區",
     },
     S04: {
       name: "關閉導覽",
@@ -978,7 +978,7 @@ export default locale("zh-TW", explainModeText, {
     },
     E01: {
       name: "工作區",
-      lead: "首頁將你的所有工作區和進行中的工作集中在同一頁。",
+      lead: "工作區頁面將你的所有工作區和進行中的工作集中在同一頁。",
       know: "頂端的摘要會顯示有多少個對話在等你、多少個正在執行。",
     },
     E02: {
@@ -1179,7 +1179,7 @@ export default locale("zh-TW", explainModeText, {
     T24: {
       name: "變更圖示",
       lead: "開啟工作區圖示的選項：自動、自訂字母或表情符號。",
-      know: "圖示會顯示在側邊欄和首頁。",
+      know: "圖示會顯示在側邊欄和工作區頁面。",
     },
     T25: {
       name: "圖示選項",

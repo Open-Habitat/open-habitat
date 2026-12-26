@@ -473,7 +473,7 @@ export default locale("zh-CN", explainModeText, {
     J10: {
       name: "关闭",
       lead: "× 会关闭此视图，并返回你之前的位置。",
-      know: "对话和草稿不受影响。如果视图是直接打开的，则返回首页。",
+      know: "对话和草稿不受影响。如果视图是直接打开的，则返回进入时的画面。",
       try: "关闭视图",
     },
     J01: {
@@ -752,7 +752,7 @@ export default locale("zh-CN", explainModeText, {
     },
     S01: {
       name: "服务器名称",
-      lead: "这个Habitat的名称；点击可返回首页。",
+      lead: "这个Habitat的名称；点击会打开你上次所在的地方。",
       know: "名称由管理员设置，所有人都能看到。",
     },
     S02: {
@@ -761,9 +761,9 @@ export default locale("zh-CN", explainModeText, {
       know: "如果连接断开，你看到的内容可能已经过时，Habitat会在这里提示。",
     },
     S03: {
-      name: "首页",
-      lead: "在一个页面上显示你的所有工作区及其打开的对话。",
-      try: "打开首页",
+      name: "工作区",
+      lead: "显示你的所有工作区、其中等待的事项以及共享归档。",
+      try: "打开工作区",
     },
     S04: {
       name: "关闭导航",
@@ -978,7 +978,7 @@ export default locale("zh-CN", explainModeText, {
     },
     E01: {
       name: "工作区",
-      lead: "首页将你的所有工作区及其进行中的工作集中在一个页面上。",
+      lead: "工作区页面将你的所有工作区及其进行中的工作集中在一个页面上。",
       know: "顶部的概要显示有多少个对话在等待你，又有多少个正在运行。",
     },
     E02: {
@@ -1179,7 +1179,7 @@ export default locale("zh-CN", explainModeText, {
     T24: {
       name: "更改图标",
       lead: "打开工作区图标的选项：自动、自定义字母或表情符号。",
-      know: "图标显示在侧栏和首页上。",
+      know: "图标显示在侧栏和工作区页面上。",
     },
     T25: {
       name: "图标选项",
