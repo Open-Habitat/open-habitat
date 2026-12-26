@@ -6,7 +6,9 @@ The catalogue marks the side answer `landed: false`. Settings shows it as unavai
 
 The regression sent a valid request with a persisted true switch and a running synthetic session. Before the fix I saw it fail: HTTP 200 and a marker written by the launched Pi. After the fix the same assertion requires HTTP 404 and no marker; the existing behavior tests then call the private handler directly and prove the same fixture can start Pi. A gateway test compares the reply with an unknown route; preferences tests exercise the saved-on projection and agent update refusal.
 
-Limits: positive browser preview tests are skipped while the catalogue withholds the feature. This change contains the reviewed implementation; it does not repair F1–F7 or verify a live installation. The issue stays in progress for the shared credential store and lock.
+After rebasing onto main, the focused daemon tests, full gateway and CLI packages, contracts, web type checks and 3,100 web tests passed. The focused browser run passed six checks, including the authenticated gateway refusal and Settings without an enable switch; the remaining 15 preview cases were skipped. The lab journey passed at 1,440 and 390 px and confirmed that neither slash alias nor the Ask aside button appears during a running turn. Settings screenshots cover both widths in Finnish and English.
+
+Limits: the wider daemon run timed out, and the repository-wide web check is blocked by the unrelated switcher lint finding `@altogether-helpful-rice`; lint on the touched web files passed. This change leaves F1–F7 open and does not verify a live installation. The issue stays in progress for the shared credential store and lock.
 
 ### Decisions for later review
 
