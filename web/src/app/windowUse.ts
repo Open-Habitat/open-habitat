@@ -55,3 +55,5 @@ export function subscribeWindowUse(listener: (at: number) => void): () => void {
     listeners.delete(listener);
   };
 }
+
+ensureInstalled();

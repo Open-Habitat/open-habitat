@@ -21,10 +21,10 @@ import { status as readStatus, type Status } from "./conversations";
 import type { HistoryEntry, HistoryPage } from "./history";
 import { RailPeople } from "./railPeople";
 import {
+  type LegacyReplies,
   readBaselineHorizon,
   readLegacyProgress,
   readLegacyReplies,
-  type LegacyReplies,
 } from "./readBaseline";
 import {
   emptyReadPosition,
@@ -39,14 +39,10 @@ import {
   lastReadReply,
   mergePositions,
   messageEntry,
-  resetFrom,
-  rowsSince,
-  seenKeys,
   type Progress,
+  resetFrom,
   type SeenRow,
-  type TimelineRow,
-  versionKey,
-  versionOf,
+  type UnreadRow,
 } from "./readState";
 import type { Agent, Snapshot } from "./snapshot";
 import { windowUsedWithin } from "./windowUse";
@@ -355,6 +351,10 @@ export class ConversationStore {
     else if (confirmedEmpty(record)) void this.loadTail(id);
     else void this.reconnect(id);
   }
+  /** Mark the newest finished reply read when its message has been seen. */
+  noteReplyRead = (id: string, replyId: string) => {
+    this.setReplySeen(id, replyId);
+  };
   markSeen = (id: string) => {
     const key = this.attentionKeys.get(id);
     if (key?.startsWith("reply:")) {
@@ -380,11 +380,11 @@ export class ConversationStore {
     const sameKey = this.attentionKeys.get(id) === key;
     const shown =
       this.visibleId === id && document.visibilityState === "visible";
-    const replyKey = key.startsWith("reply:") ? key.slice("reply:".length) : undefined;
+    const replyKey = key.startsWith("reply:")
+      ? key.slice("reply:".length)
+      : undefined;
     const seen =
-      replyKey !== undefined
-        ? this.replySeenByPosition(id, replyKey)
-        : shown;
+      replyKey !== undefined ? this.replySeenByPosition(id, replyKey) : shown;
     const next = seen ? "seen" : "new";
     const reply = this.latestReplies.get(id);
     const replyAttention = new Map(this.metadata.replyAttention);
@@ -402,7 +402,8 @@ export class ConversationStore {
     if (
       sameKey &&
       this.metadata.attention.get(id) === next &&
-      JSON.stringify(this.metadata.replyAttention) === JSON.stringify(replyAttention)
+      JSON.stringify(this.metadata.replyAttention) ===
+        JSON.stringify(replyAttention)
     )
       return;
     this.attentionKeys.set(id, key);
@@ -437,8 +438,10 @@ export class ConversationStore {
   }
   private legacyReplyState() {
     if (this.legacyReplies === undefined)
-      this.legacyReplies =
-        readLegacyReplies(this.identity) ?? { horizon: -1, seen: new Map() };
+      this.legacyReplies = readLegacyReplies(this.identity) ?? {
+        horizon: -1,
+        seen: new Map(),
+      };
     return this.legacyReplies;
   }
   private initialiseHorizon(snapshot?: Snapshot) {
@@ -464,12 +467,18 @@ export class ConversationStore {
           this.markAttention(id, key);
       } else if (current === key) {
         this.markAttention(id, key);
-      } else if (!current && this.metadata.attention.get(id) === "new" && !this.attentionKeys.has(id)) {
+      } else if (
+        !current &&
+        this.metadata.attention.get(id) === "new" &&
+        !this.attentionKeys.has(id)
+      ) {
         this.metadata = {
           ...this.metadata,
           attention: new Map(this.metadata.attention).set(id, "seen"),
         };
-        this.metaListeners.forEach((listener) => listener());
+        this.metaListeners.forEach((listener) => {
+          listener();
+        });
       }
     }
   }
@@ -563,7 +572,10 @@ export class ConversationStore {
       return;
     this.readInitialized.add(id);
     const fields = this.baselineFor(id, entries);
-    this.sharedReadPositions.set(id, withFields({ rev: 0, put_back: 0 }, fields));
+    this.sharedReadPositions.set(
+      id,
+      withFields({ rev: 0, put_back: 0 }, fields),
+    );
     this.readPending.set(id, {
       desired: fields,
       reset: false,
@@ -589,7 +601,8 @@ export class ConversationStore {
   }
   private scheduleReadWrite(id: string, immediate = false) {
     const pending = this.readPending.get(id);
-    if (!pending || pending.deferred || pending.writing || !this.readCsrf) return;
+    if (!pending || pending.deferred || pending.writing || !this.readCsrf)
+      return;
     if (pending.timer !== undefined) clearTimeout(pending.timer);
     pending.timer = undefined;
     const now = Date.now();
@@ -615,8 +628,7 @@ export class ConversationStore {
       !csrf
     )
       return;
-    const confirmed =
-      this.confirmedReadPositions.get(id) ?? emptyReadPosition;
+    const confirmed = this.confirmedReadPositions.get(id) ?? emptyReadPosition;
     const desired = pending.entries
       ? boundSeen(pending.desired, pending.entries)
       : pending.desired;
@@ -625,7 +637,13 @@ export class ConversationStore {
       this.sharedReadPositions.set(
         id,
         withFields(
-          { rev: confirmed.rev || this.sharedReadPositions.get(id)?.rev || 0, put_back: confirmed.put_back || this.sharedReadPositions.get(id)?.put_back || 0 },
+          {
+            rev: confirmed.rev || this.sharedReadPositions.get(id)?.rev || 0,
+            put_back:
+              confirmed.put_back ||
+              this.sharedReadPositions.get(id)?.put_back ||
+              0,
+          },
           desired,
         ),
       );
@@ -768,7 +786,10 @@ export class ConversationStore {
           } else if (pending.reset) {
             this.sharedReadPositions.set(
               id,
-              withFields({ rev: position.rev, put_back: position.put_back }, pending.desired),
+              withFields(
+                { rev: position.rev, put_back: position.put_back },
+                pending.desired,
+              ),
             );
             this.scheduleReadWrite(id, true);
           } else {
@@ -781,7 +802,10 @@ export class ConversationStore {
             pending.desired = bounded;
             this.sharedReadPositions.set(
               id,
-              withFields({ rev: position.rev, put_back: position.put_back }, bounded),
+              withFields(
+                { rev: position.rev, put_back: position.put_back },
+                bounded,
+              ),
             );
             if (sameFields(bounded, fieldsOf(position))) {
               this.readPending.delete(id);
@@ -833,7 +857,10 @@ export class ConversationStore {
         } else {
           this.sharedReadPositions.set(
             id,
-            withFields({ rev: incoming.rev, put_back: incoming.put_back }, pending.desired),
+            withFields(
+              { rev: incoming.rev, put_back: incoming.put_back },
+              pending.desired,
+            ),
           );
           this.scheduleReadWrite(id, true);
         }
@@ -852,7 +879,10 @@ export class ConversationStore {
         pending.desired = bounded;
         this.sharedReadPositions.set(
           id,
-          withFields({ rev: incoming.rev, put_back: incoming.put_back }, bounded),
+          withFields(
+            { rev: incoming.rev, put_back: incoming.put_back },
+            bounded,
+          ),
         );
         if (sameFields(bounded, fieldsOf(incoming))) {
           this.readPending.delete(id);
@@ -870,7 +900,7 @@ export class ConversationStore {
   }
   reportRowsRead(
     id: string,
-    rows: readonly ReturnType<typeof rowsSince>[number][],
+    rows: readonly UnreadRow[],
     versions: readonly (readonly [string, string])[],
     entries: readonly HistoryEntry[],
   ) {
@@ -927,21 +957,14 @@ export class ConversationStore {
     this.publishReadPositions();
     this.refreshReplyAttention();
   }
-  putBackRead(
-    id: string,
-    entries: readonly HistoryEntry[],
-    targetKey: string,
-  ) {
+  putBackRead(id: string, entries: readonly HistoryEntry[], targetKey: string) {
     if (this.disposed) return;
     const current = this.sharedReadPositions.get(id) ?? emptyReadPosition;
     const fields = resetFrom(current, entries, targetKey);
     const existing = this.readPending.get(id);
     this.sharedReadPositions.set(
       id,
-      withFields(
-        { rev: current.rev, put_back: current.put_back },
-        fields,
-      ),
+      withFields({ rev: current.rev, put_back: current.put_back }, fields),
     );
     if (existing) {
       existing.desired = fields;

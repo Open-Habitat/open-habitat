@@ -1,4 +1,10 @@
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   type ConversationStore,
   useConversationMetadata,
@@ -6,17 +12,16 @@ import {
 import type { HistoryEntry } from "./history";
 import type { ReadPosition } from "./readPositions";
 import {
-  advanceProgress,
   projectVisit,
+  type RowVersion,
   rowEndDwellMs,
   rowEndVisible,
   rowRead,
   rowsSince,
   seenKeys,
-  unreadForPosition,
-  type RowVersion,
   type TimelineRow,
   type UnreadRow,
+  unreadForPosition,
   versionKey,
   versionOf,
 } from "./readState";
@@ -109,6 +114,9 @@ export function useNewSinceAway({
   const metadata = useConversationMetadata(store);
   const position = id ? metadata.readPositions.get(id) : undefined;
   const readReady = metadata.readPositionsReady;
+  const latestReplyId = id
+    ? metadata.agents.get(id)?.last_reply?.id
+    : undefined;
   const [opened, setOpened] = useState<Visit>();
   const [visibility, setVisibility] = useState(0);
   const [deferredViews, setDeferredViews] = useState<{
@@ -136,7 +144,6 @@ export function useNewSinceAway({
     opened?.scope === scope && opened?.visibility === visibility
       ? opened
       : undefined;
-  const batch = visit?.batch;
   const positionKey = position
     ? JSON.stringify([
         position.rev,
@@ -180,7 +187,12 @@ export function useNewSinceAway({
     const rowVersions = new Map(
       timeline.flatMap(({ awayEntry, awayThrough }) =>
         awayEntry
-          ? [[awayEntry, [awayEntry, awayThrough ?? awayEntry] as const] as const]
+          ? [
+              [
+                awayEntry,
+                [awayEntry, awayThrough ?? awayEntry] as const,
+              ] as const,
+            ]
           : [],
       ),
     );
@@ -232,6 +244,7 @@ export function useNewSinceAway({
     ? readElsewhereAt
     : undefined;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset window state when the conversation scope changes.
   useLayoutEffect(() => {
     started.current.clear();
     held.current.clear();
@@ -271,13 +284,17 @@ export function useNewSinceAway({
     const endIndex = previousEnd
       ? entries.findIndex((entry) => entry.entry_key === previousEnd)
       : -1;
-    const fresh = pending.find(({ index }) => index > endIndex);
+    // A window opened empty has no return batch; rows that arrive while it is
+    // open are followed by the ordinary new-reply control, not the divider.
+    const batchRows =
+      current.checkpoint === undefined && current.put_back === 0 ? [] : pending;
+    const fresh = batchRows.find(({ index }) => index > endIndex);
     setPlaced(false);
     setDividerSeen(false);
     setOpened({
       scope,
       visibility,
-      batch: new Map(pending.map(({ key, through }) => [key, through])),
+      batch: new Map(batchRows.map(({ key, through }) => [key, through])),
       openingEntry: fresh?.key,
       openPosition: {
         ...current,
@@ -292,8 +309,7 @@ export function useNewSinceAway({
   // page was hidden. A hidden tab cannot advance its checkpoint.
   useEffect(() => {
     const visible = () => {
-      if (!document.hidden)
-        setVisibility((number) => number + 1);
+      if (!document.hidden) setVisibility((number) => number + 1);
     };
     document.addEventListener("visibilitychange", visible);
     return () => document.removeEventListener("visibilitychange", visible);
@@ -358,6 +374,7 @@ export function useNewSinceAway({
   // Use the row's end, as dwell does: a tall row can start above the
   // viewport and still have unread content below it. Gaps above keep their
   // unread marks without contributing to the downward action.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: positionKey and stretchKey restart measuring; stretchKeys is their current value.
   useLayoutEffect(() => {
     const viewport = feed.current;
     if (!viewport || !oldest || !visit || !placed || skip) return;
@@ -385,22 +402,16 @@ export function useNewSinceAway({
       observer.disconnect();
       viewport.removeEventListener("scroll", measure);
     };
-  }, [
-    feed,
-    oldest,
-    placed,
-    skip,
-    visit,
-    positionKey,
-    stretchKey,
-  ]);
+  }, [feed, oldest, placed, skip, visit, positionKey, stretchKey]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the divider moves to another row.
   useLayoutEffect(() => {
     setDividerSeen(false);
   }, [first]);
 
   // Read rows whose end has been on screen for a second, but only in a window
   // the person has used within the last minute or at its next use.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: positionKey is the shared position change; feed.current is a stable ref used at check time.
   useEffect(() => {
     const viewport = feed.current;
     if (
@@ -459,6 +470,7 @@ export function useNewSinceAway({
       const now = performance.now();
       let retry = Infinity;
       const readVersions: RowVersion[] = [];
+      let replyRead: string | undefined;
       for (const row of viewport.querySelectorAll<HTMLElement>(
         "[data-away-entry]",
       )) {
@@ -484,6 +496,24 @@ export function useNewSinceAway({
           }
         } else retry = Math.min(retry, wait);
       }
+      if (latestReplyId && current.reply_seen !== latestReplyId) {
+        const replyNode = Array.from(
+          viewport.querySelectorAll<HTMLElement>("[data-reply-entry]"),
+        ).find((node) => node.dataset.replyEntry === latestReplyId);
+        const row = replyNode?.closest<HTMLElement>("[data-away-entry]");
+        const identity = `reply:${latestReplyId}`;
+        if (row && rowEndVisible(row, bounds)) {
+          const since = started.current.get(identity) ?? now;
+          started.current.set(identity, since);
+          const wait = rowEndDwellMs - (now - since);
+          if (wait <= 0) {
+            if (using) {
+              started.current.delete(identity);
+              replyRead = latestReplyId;
+            }
+          } else retry = Math.min(retry, wait);
+        } else started.current.delete(identity);
+      }
       if (readVersions.length) {
         store.activateReadPosition(id, entries);
         for (const version of readVersions)
@@ -492,6 +522,7 @@ export function useNewSinceAway({
       } else if (using) {
         store.activateReadPosition(id, entries);
       }
+      if (replyRead) store.noteReplyRead(id, replyRead);
       if (retry < Infinity) timer = window.setTimeout(check, retry + 15);
     };
     const onUse = () => {
@@ -531,17 +562,14 @@ export function useNewSinceAway({
     tail,
     readReady,
     visit,
+    latestReplyId,
   ]);
 
   return {
     ready:
       !scope ||
       (readReady &&
-        (!!visit ||
-          !tail ||
-          skip ||
-          document.hidden ||
-          waitingForViews)),
+        (!!visit || !tail || skip || document.hidden || waitingForViews)),
     place,
     first,
     total,

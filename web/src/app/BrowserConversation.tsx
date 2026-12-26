@@ -169,11 +169,7 @@ import {
   useLinkArrival,
 } from "./conversationLink";
 import type { ConversationStore } from "./conversationStore";
-import {
-  useAgentNotices,
-  useConversationMetadata,
-} from "./conversationStore";
-import { rowRead } from "./readState";
+import { useAgentNotices, useConversationMetadata } from "./conversationStore";
 import {
   abortBash,
   currentRecap,
@@ -281,6 +277,7 @@ import { useBridgeExpected } from "./processWarmup";
 import { loadedPrompts } from "./promptRecall";
 import { useQuickModelList } from "./quickModelList";
 import { useReadingLayoutSpace } from "./readingLayoutSpace";
+import { rowRead } from "./readState";
 import { useRecapHold, useRecapPresentationHold } from "./recapHold";
 import { useReload } from "./reloadView";
 import { type ReplyDisplayHint, useReplyDisplay } from "./replyDisplay";
@@ -339,7 +336,6 @@ import {
   useReplaceNotes,
 } from "./WorkspaceEditor";
 import { requestPhases, requestText } from "./workerRequests";
-import { ReadCornerContext } from "../components/UnreadCorner";
 
 const txt = liveText(browserConversationText);
 const permissionTxt = liveText(permissionQuestionText);
@@ -3786,8 +3782,7 @@ function BrowserConversationContent({
       presentTranscript && id && opened && !historyError
         ? JSON.stringify([identity, id])
         : undefined,
-    id:
-      presentTranscript && id && opened && !historyError ? id : undefined,
+    id: presentTranscript && id && opened && !historyError ? id : undefined,
     store,
     entries,
     timeline,
@@ -4819,7 +4814,6 @@ function BrowserConversationContent({
               <RewindProvider choose={rewind.choose} controls={rewind.controls}>
                 <ReplyContext.Provider value={replyControls}>
                   <AgentMessageContext.Provider value={agentMessageControls}>
-                    <ReadCornerContext.Provider value={readCorner}>
                     <ConversationTimeline
                       recap={presentTranscript ? recapCard : undefined}
                       suppressProblem
@@ -5236,6 +5230,7 @@ function BrowserConversationContent({
                             : []),
                       ]}
                       sinceAway={sinceAway}
+                      readCorner={readCorner}
                       newContentCount={unseen}
                       latestWorking={
                         current?.run_active ??
@@ -5262,7 +5257,6 @@ function BrowserConversationContent({
                         setUnseen(0);
                       }}
                     />
-                    </ReadCornerContext.Provider>
                   </AgentMessageContext.Provider>
                 </ReplyContext.Provider>
               </RewindProvider>

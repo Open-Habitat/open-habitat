@@ -1,5 +1,6 @@
 import type { HistoryEntry } from "./history";
 import type { ReadPosition, SeenRow } from "./readPositions";
+
 export type { ReadPosition, SeenRow } from "./readPositions";
 
 export type TimelineRow = {
@@ -128,9 +129,7 @@ export function advanceProgress(
   const cutoff =
     last?.index ??
     (progress.checkpoint
-      ? entries.findIndex(
-          ({ entry_key }) => entry_key === progress.checkpoint,
-        )
+      ? entries.findIndex(({ entry_key }) => entry_key === progress.checkpoint)
       : -1);
   const newer = new Set(
     entries.slice(cutoff + 1).map(({ entry_key }) => entry_key),
@@ -144,16 +143,13 @@ export function advanceProgress(
   };
 }
 
-
 /** Whether a timeline row is covered by a position's read prefix or seen rows. */
 export function rowRead(
   entries: readonly Pick<HistoryEntry, "entry_key">[],
   position: Pick<ReadPosition, "checkpoint" | "seen">,
   row: Pick<UnreadRow, "key" | "through">,
 ): boolean {
-  const index = new Map(
-    entries.map(({ entry_key }, at) => [entry_key, at]),
-  );
+  const index = new Map(entries.map(({ entry_key }, at) => [entry_key, at]));
   const checkpointIndex = position.checkpoint
     ? (index.get(position.checkpoint) ?? -1)
     : -1;
@@ -199,9 +195,7 @@ export function mergePositions(
     entries.map(({ entry_key }, index) => [entry_key, index]),
   );
   const at = (key: string | undefined) =>
-    key === undefined
-      ? -1
-      : (indexOf.get(key) ?? -1);
+    key === undefined ? -1 : (indexOf.get(key) ?? -1);
   const laterKey = (aKey?: string, bKey?: string) => {
     if (aKey === undefined) return bKey;
     if (bKey === undefined) return aKey;
@@ -222,7 +216,11 @@ export function mergePositions(
     const key = versionKey([row[0], row[1]]);
     if (have.has(key)) continue;
     const throughIndex = at(row[1]);
-    if (checkpointIndex >= 0 && throughIndex >= 0 && throughIndex <= checkpointIndex)
+    if (
+      checkpointIndex >= 0 &&
+      throughIndex >= 0 &&
+      throughIndex <= checkpointIndex
+    )
       continue;
     have.add(key);
     seen.push([row[0], row[1]]);
@@ -291,14 +289,15 @@ export function lastReadReply(
   entries: readonly HistoryEntry[],
   position: Pick<ReadPosition, "checkpoint" | "seen">,
 ): string | undefined {
-  const at = new Map(
-    entries.map(({ entry_key }, index) => [entry_key, index]),
-  );
+  const at = new Map(entries.map(({ entry_key }, index) => [entry_key, index]));
   const checkpointIndex = position.checkpoint
     ? (at.get(position.checkpoint) ?? -1)
     : -1;
   const seenRanges = (position.seen ?? [])
-    .map(([start, through]) => [at.get(start) ?? -1, at.get(through) ?? -1] as const)
+    .map(
+      ([start, through]) =>
+        [at.get(start) ?? -1, at.get(through) ?? -1] as const,
+    )
     .filter(([, through]) => through >= 0);
   let last: { key: string; index: number } | undefined;
   for (let index = 0; index < entries.length; index++) {
@@ -322,9 +321,7 @@ export function resetFrom(
 ): Pick<ReadPosition, "checkpoint" | "seen" | "reply_seen"> {
   const target = entries.findIndex((entry) => entry.entry_key === targetKey);
   if (target < 0) return position;
-  const at = new Map(
-    entries.map(({ entry_key }, index) => [entry_key, index]),
-  );
+  const at = new Map(entries.map(({ entry_key }, index) => [entry_key, index]));
   const oldCheckpoint = position.checkpoint
     ? (at.get(position.checkpoint) ?? -1)
     : -1;

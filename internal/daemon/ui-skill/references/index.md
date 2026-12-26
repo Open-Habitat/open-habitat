@@ -35,6 +35,7 @@ A label alone does not establish that a control is available to this person.
 - [app/settingsIndex.ts](app--settingsIndex.ts.md)
 - [app/settingsRoute.ts](app--settingsRoute.ts.md)
 - [app/useReadingPosition.ts](app--useReadingPosition.ts.md)
+- [app/windowUse.ts](app--windowUse.ts.md)
 - [components/Account.tsx](components--Account.tsx.md)
 - [components/ArchiveNotice.tsx](components--ArchiveNotice.tsx.md)
 - [components/BackgroundStrip.tsx](components--BackgroundStrip.tsx.md)

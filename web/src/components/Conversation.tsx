@@ -25,6 +25,7 @@ import type { StatusKind } from "./Status";
 import { InlineNotice, StatusMark } from "./Status";
 import { SyntaxCode } from "./SyntaxCode";
 import type { Availability, ProblemView, TimelineItem, Tone } from "./types";
+import { ReadCornerContext, type ReadCornerControl } from "./UnreadCorner";
 
 const txt = liveText(conversationText);
 
@@ -77,6 +78,7 @@ export function ConversationTimeline({
   problem,
   onJumpToLatest,
   sinceAway,
+  readCorner,
   recap,
 }: {
   state: "loading" | "ready" | "empty" | "error" | "stale" | "unavailable";
@@ -86,6 +88,7 @@ export function ConversationTimeline({
     messageThrough?: string;
   })[];
   recap?: { after?: string; content: ReactNode };
+  readCorner?: ReadCornerControl;
   sinceAway?: {
     first?: string;
     total: number;
@@ -156,23 +159,25 @@ export function ConversationTimeline({
         {txt.loading}
       </p>
       <ol className="ah-feed">
-        {rows.map((item) => (
-          <TimelineRow
-            key={item.id}
-            kind={item.kind}
-            entry={sinceAway ? item.awayEntry : undefined}
-            unread={
-              !!item.awayEntry && sinceAway?.unreadRows.has(item.awayEntry)
-            }
-            divider={
-              item.awayEntry && sinceAway?.first === item.awayEntry
-                ? txt.sinceAway(sinceAway.total, sinceAway.remaining)
-                : undefined
-            }
-          >
-            {item.content}
-          </TimelineRow>
-        ))}
+        <ReadCornerContext.Provider value={readCorner}>
+          {rows.map((item) => (
+            <TimelineRow
+              key={item.id}
+              kind={item.kind}
+              entry={sinceAway ? item.awayEntry : undefined}
+              unread={
+                !!item.awayEntry && sinceAway?.unreadRows.has(item.awayEntry)
+              }
+              divider={
+                item.awayEntry && sinceAway?.first === item.awayEntry
+                  ? txt.sinceAway(sinceAway.total, sinceAway.remaining)
+                  : undefined
+              }
+            >
+              {item.content}
+            </TimelineRow>
+          ))}
+        </ReadCornerContext.Provider>
       </ol>
       {sinceAway &&
       (sinceAway.belowCount > 0 || sinceAway.readElsewhereBelow) ? (

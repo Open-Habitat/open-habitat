@@ -88,7 +88,6 @@ import {
   useConversationMetadata,
   useWindow,
 } from "./conversationStore";
-import { rowRead } from "./readState";
 import {
   currentRecap,
   historyEligibility,
@@ -111,6 +110,7 @@ import { useNewConversationAsk } from "./newConversationAsk";
 import { sshTarget } from "./ownMachines";
 import { OwnMachineUseProvider, useOpenMachines } from "./ownMachineUse";
 import { providerLimitResetDescription } from "./providerLimitReset";
+import { rowRead } from "./readState";
 import { ChooseRewindContext, RewindEntryRow } from "./rewindView";
 import { ScheduleChangeLine, ScheduledRunLine } from "./ScheduleLines";
 import { SpinoffProvider } from "./SpinoffConversation";
@@ -136,7 +136,6 @@ import { useTranscriptOpening } from "./useTranscriptOpening";
 import { NoticeEntry, useAssetsControl } from "./ViewHost";
 import { useWorkerRefusalRows } from "./WorkerRefusalRows";
 import { EditorHeaderControls } from "./WorkspaceEditor";
-import { ReadCornerContext } from "../components/UnreadCorner";
 
 const txt = liveText(historyViewText);
 
@@ -2866,7 +2865,6 @@ function HistoryViewContent({
         )}
         <TurnChangesRoot.Provider value={turnChangesScope}>
           <AgentMessageContext.Provider value={agentMessageControls}>
-            <ReadCornerContext.Provider value={readCorner}>
             <ConversationTimeline
               state={
                 !presentTranscript
@@ -2899,6 +2897,7 @@ function HistoryViewContent({
                   : undefined
               }
               sinceAway={sinceAway}
+              readCorner={readCorner}
               emptyLabel={txt.empty}
               onJumpToLatest={() => {}}
               problem={{
@@ -2906,7 +2905,6 @@ function HistoryViewContent({
                 description: txt.unavailableDetail,
               }}
             />
-            </ReadCornerContext.Provider>
           </AgentMessageContext.Provider>
         </TurnChangesRoot.Provider>
         {agent.archive !== "archived" ? (

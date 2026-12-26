@@ -10,7 +10,10 @@ import {
   unreadForPosition,
 } from "./readState";
 
-const entry = (entry_key: string, kind: HistoryEntry["kind"] = "assistant"): HistoryEntry => ({
+const entry = (
+  entry_key: string,
+  kind: HistoryEntry["kind"] = "assistant",
+): HistoryEntry => ({
   entry_key,
   kind,
   timestamp: "2026-01-01T10:00:00Z",
@@ -40,12 +43,10 @@ describe("shared read positions", () => {
     expect(
       unreadForPosition(entries, position, timeline).map((row) => row.key),
     ).toEqual(["u1", "a1", "a2"]);
-    expect(
-      rowRead(entries, position, { key: "a0", through: "a0" }),
-    ).toBe(true);
-    expect(
-      rowRead(entries, position, { key: "a1", through: "a1" }),
-    ).toBe(false);
+    expect(rowRead(entries, position, { key: "a0", through: "a0" })).toBe(true);
+    expect(rowRead(entries, position, { key: "a1", through: "a1" })).toBe(
+      false,
+    );
   });
 
   it("merges two forward readings commutatively and keeps both gaps", () => {
@@ -67,21 +68,34 @@ describe("shared read positions", () => {
     );
     expect(
       advanceProgress(
-        { checkpoint: "u0", seen: [["a0", "a0"], ["u1", "u1"], ["a1", "a1"], ["a2", "a2"]] },
+        {
+          checkpoint: "u0",
+          seen: [
+            ["a0", "a0"],
+            ["u1", "u1"],
+            ["a1", "a1"],
+            ["a2", "a2"],
+          ],
+        },
         rows,
-        [["a0", "a0"], ["u1", "u1"], ["a1", "a1"], ["a2", "a2"]],
+        [
+          ["a0", "a0"],
+          ["u1", "u1"],
+          ["a1", "a1"],
+          ["a2", "a2"],
+        ],
         entries,
       ),
     ).toEqual({ checkpoint: "a2", seen: [] });
 
-    const many = Array.from({ length: 201 }, (_, index) => [
-      `row${index}`,
-      `row${index}`,
-    ] as const);
-    const folded = boundSeen(
-      { checkpoint: "u0", seen: many },
-      [...entries, ...many.map(([key]) => entry(key))],
+    const many = Array.from(
+      { length: 201 },
+      (_, index) => [`row${index}`, `row${index}`] as const,
     );
+    const folded = boundSeen({ checkpoint: "u0", seen: many }, [
+      ...entries,
+      ...many.map(([key]) => entry(key)),
+    ]);
     expect(folded.seen).toHaveLength(200);
     expect(folded.checkpoint).toBe("row0");
   });
@@ -102,7 +116,13 @@ describe("shared read positions", () => {
     ).toEqual(["a1", "a2"]);
     // A gap before the target survives the move back.
     const gap = resetFrom(
-      pos({ checkpoint: "u0", seen: [["a0", "a0"], ["a2", "a2"]] }),
+      pos({
+        checkpoint: "u0",
+        seen: [
+          ["a0", "a0"],
+          ["a2", "a2"],
+        ],
+      }),
       entries,
       "a1",
     );

@@ -24,6 +24,10 @@ const fi = {
     `Uutta, kun olit poissa · ${left ? `${formatNumber(left)}/${formatNumber(total)} lukematta` : `${formatNumber(total)} ${plural("fi", total, { one: "viesti", other: "viestiä" })}, luettu`}`,
   jumpSinceAway: (seen: boolean, left: number) =>
     `${seen ? "Seuraava lukematon" : "Uutta alempana"} · ${formatNumber(left)}`,
+  jumpReadElsewhere: (time: string, left: number) =>
+    `Luit muualla klo ${time} asti · ${formatNumber(left)} ${plural("fi", left, { one: "uusi", other: "uutta" })}`,
+  jumpReadElsewhereEnd: "Luit muualla loppuun",
+  markUnread: "Palauta lukemattomaksi tästä alkaen",
   jumpWorkingLabel: (count: number) =>
     `Viimeisimpään, agentti työskentelee${count > 0 ? `, ${count} uutta viestiä` : ""}`,
   jumpReplyLabel: (count: number) => `Viimeisimpään, uusi vastaus (${count})`,
@@ -161,6 +165,10 @@ export const conversationText = catalog(
       `New while you were away · ${left ? `${formatNumber(left)}/${formatNumber(total)} unread` : `${formatNumber(total)} ${plural("en-US", total, { one: "message read", other: "messages read" })}`}`,
     jumpSinceAway: (seen: boolean, left: number) =>
       `${seen ? "Next unread" : "New below"} · ${formatNumber(left)}`,
+    jumpReadElsewhere: (time, left) =>
+      `Read elsewhere to ${time} · ${formatNumber(left)} new`,
+    jumpReadElsewhereEnd: "Read elsewhere to the end",
+    markUnread: "Mark unread from here",
     jumpWorkingLabel: (count) =>
       `To the latest, agent working${count > 0 ? `, ${count} new ${count === 1 ? "message" : "messages"}` : ""}`,
     jumpReplyLabel: (count) => `To the latest, new reply (${count})`,

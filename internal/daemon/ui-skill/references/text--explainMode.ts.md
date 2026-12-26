@@ -1602,13 +1602,18 @@ const fi = {
       try: "Poista",
     },
     K36: {
-      name: "Seuraava lukematon",
-      lead: "Vie uuteen kohtaan keskustelussa. Luku kertoo, montako viestiä on vielä lukematta.",
-      try: "Siirry uuteen",
+      name: "Siirry uusiin",
+      lead: "Vie uuteen kohtaan keskustelussa. Painike kertoo, mihin asti luit muualla, ja montako uutta viestiä on vielä lukematta.",
+      try: "Siirry uusiin",
     },
     K37: {
       name: "Uutta, kun olit poissa",
-      lead: "Tästä alkavat viestit, jotka olivat lukematta, kun palasit keskusteluun.",
+      lead: "Tästä alkavat viestit, joita et ole vielä lukenut muualla.",
+    },
+    K38: {
+      name: "Palauta lukemattomaksi",
+      lead: "Merkitsee tämän ja sitä uudemmat viestit lukemattomiksi kaikissa ikkunoissa.",
+      try: "Palauta lukemattomaksi",
     },
     CL01: {
       name: "Viesti linkistä",
@@ -5023,13 +5028,18 @@ export const explainModeText = catalog(
         try: "Remove",
       },
       K36: {
-        name: "Next unread",
-        lead: "Go to the new part of the conversation. The count shows how many messages are still unread.",
+        name: "Go to new messages",
+        lead: "Go to the new part of the conversation. It says how far you read elsewhere and how many new messages are unread.",
         try: "Go to new messages",
       },
       K37: {
         name: "New while you were away",
-        lead: "The messages that were unread when you returned start here.",
+        lead: "The messages you have not read elsewhere start here.",
+      },
+      K38: {
+        name: "Mark unread",
+        lead: "Marks this message and newer ones unread in every window.",
+        try: "Mark unread from here",
       },
       CL01: {
         name: "Message from a link",

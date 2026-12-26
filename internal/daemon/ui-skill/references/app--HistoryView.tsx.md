@@ -88,7 +88,11 @@ import {
   useConversationHandoff,
 } from "./ConversationHandoff";
 import type { ToolTiming } from "./conversationEvents";
-import { type ConversationStore, useWindow } from "./conversationStore";
+import {
+  type ConversationStore,
+  useConversationMetadata,
+  useWindow,
+} from "./conversationStore";
 import {
   currentRecap,
   historyEligibility,
@@ -111,6 +115,7 @@ import { useNewConversationAsk } from "./newConversationAsk";
 import { sshTarget } from "./ownMachines";
 import { OwnMachineUseProvider, useOpenMachines } from "./ownMachineUse";
 import { providerLimitResetDescription } from "./providerLimitReset";
+import { rowRead } from "./readState";
 import { ChooseRewindContext, RewindEntryRow } from "./rewindView";
 import { ScheduleChangeLine, ScheduledRunLine } from "./ScheduleLines";
 import { SpinoffProvider } from "./SpinoffConversation";
@@ -2652,6 +2657,8 @@ function HistoryViewContent({
       presentTranscript && state === "ready"
         ? JSON.stringify([store.identity, agent.agent_id])
         : undefined,
+    id: presentTranscript && state === "ready" ? agent.agent_id : undefined,
+    store,
     entries,
     timeline,
     feed: stream,
@@ -2659,6 +2666,23 @@ function HistoryViewContent({
     hold: () => capture(true),
     skip: !!searchJump,
   });
+  const readMetadata = useConversationMetadata(store);
+  const sharedRead = readMetadata.readPositions.get(agent.agent_id);
+  const readCorner = useMemo(
+    () =>
+      sharedRead
+        ? {
+            isRead: (entryKey: string) =>
+              rowRead(entries, sharedRead, {
+                key: entryKey,
+                through: entryKey,
+              }),
+            putBack: (entryKey: string) =>
+              store.putBackRead(agent.agent_id, entries, entryKey),
+          }
+        : undefined,
+    [sharedRead, entries, store, agent.agent_id],
+  );
   const historyReady = presentTranscript && state !== "loading";
   const returning = useReturnToPlace({
     id: agent.agent_id,
@@ -2878,6 +2902,7 @@ function HistoryViewContent({
                   : undefined
               }
               sinceAway={sinceAway}
+              readCorner={readCorner}
               emptyLabel={txt.empty}
               onJumpToLatest={() => {}}
               problem={{

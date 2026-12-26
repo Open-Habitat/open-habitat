@@ -1939,14 +1939,14 @@ describe("finished turns the person has not seen", () => {
         },
       ],
     }) as never;
-  const position = (
-    rev = 1,
-    fields: Record<string, unknown> = {},
-  ) => ({ rev, put_back: 0, ...fields });
+  const position = (rev = 1, fields: Record<string, unknown> = {}) => ({
+    rev,
+    put_back: 0,
+    ...fields,
+  });
   const tab = (seed?: ReturnType<typeof position>) => {
     const store = new ConversationStore("replies", setup().pager);
-    if (seed)
-      store.receiveReadChanged(agent, { read_position: seed });
+    if (seed) store.receiveReadChanged(agent, { read_position: seed });
     return store;
   };
   const attention = (store: ConversationStore) =>
