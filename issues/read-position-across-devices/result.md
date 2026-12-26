@@ -158,6 +158,8 @@ Server half only; no browser surface beyond the contract client.
   reset; restoring the guard made it pass.
 - Event frames and replies are validated against `event.schema.json` and
   `read-position.schema.json` in the tests.
+- `npm ci --prefix web`, `npm run typecheck --prefix web` and
+  `npx biome check src/app/readPositions.ts src/app/mutations.ts` pass.
 
 ## Limits and what is not done
 
@@ -174,9 +176,9 @@ Server half only; no browser surface beyond the contract client.
   conversation hosted elsewhere. Unknown or stale conversation ids stay until
   evicted by the ordinary bounds.
 - No screenshots were taken; no browser spec was touched.
-- `web/src/app/readPositions.ts` was not type-checked or unit-tested here
-  because the web dependencies were not installed in this worktree; its wire
-  shape mirrors the schema and is covered by the Go contract tests.
+- `web/src/app/readPositions.ts` has no dedicated browser or unit spec yet;
+  it is type-checked and linted, and its wire shapes are covered by the Go
+  contract tests.
 
 ## Decisions for later review
 
