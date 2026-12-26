@@ -390,6 +390,40 @@ test("@shell-review reloading an unfinished new conversation keeps its composer"
   await expect(page.getByTestId("message-input")).toHaveValue(text);
 });
 
+test("@shell-review the plus finds a kept draft after the active one was sent", async ({
+  page,
+}) => {
+  await signIn(page);
+  const { one, two } = await quickChoices(page);
+  await page.reload();
+  const field = page.getByTestId("message-input");
+  const beta = "Toisen työtilan vanha viesti";
+  await page.goto(`/workspaces/${two.workspace_id}`);
+  await page.getByTestId("conversation-start").click();
+  await field.fill(beta);
+  await page.goto(`/workspaces/${one.workspace_id}`);
+  await page.getByTestId("conversation-start").click();
+  const alpha = "Lähetettävä viesti";
+  await field.fill(alpha);
+  await page.getByTestId(`place-${two.workspace_id}`).click();
+  await expect(field).toHaveValue(alpha);
+  const created = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" &&
+      request.url().endsWith("/api/v1/conversations"),
+  );
+  await field.press("Enter");
+  await created;
+  await expect(page).toHaveURL(/conversation=pi/);
+  await page.goto("/workspaces");
+  await page.getByTestId("new-conversation-plus").click();
+  await expect(page).toHaveURL(
+    new RegExp(`/workspaces/${two.workspace_id}\\?conversation=new$`),
+  );
+  await expect(page.getByTestId("message-input")).toHaveValue(beta);
+  await expect(page.getByTestId("ncp-start-blank")).toBeVisible();
+});
+
 test("@shell-review the plus starts another empty conversation after this tab made one", async ({
   page,
 }) => {

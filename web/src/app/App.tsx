@@ -2058,12 +2058,14 @@ export function App() {
           (w) =>
             !!sessionStorage
               .getItem(creationKeys(identity, w.workspace_id).draft)
-              ?.trim(),
+              ?.trim() ||
+            readKeptDrafts(identity, w.workspace_id).length > 0,
         ) ||
         (visible.length === 0 &&
-          !!sessionStorage
+          (!!sessionStorage
             .getItem(`nah:${identity}:draft:new:muistiinpanot`)
-            ?.trim())
+            ?.trim() ||
+            readKeptDrafts(identity, "muistiinpanot").length > 0))
       : false;
   keepWorkflow.current =
     confirmedPreferences.github_workflow ||
@@ -2867,7 +2869,8 @@ export function App() {
       ];
       const withDraft = ordered.find(
         (id) =>
-          !!sessionStorage.getItem(creationKeys(identity, id).draft)?.trim(),
+          !!sessionStorage.getItem(creationKeys(identity, id).draft)?.trim() ||
+          readKeptDrafts(identity, id).length > 0,
       );
       if (withDraft) {
         target = withDraft;
@@ -2915,6 +2918,21 @@ export function App() {
         sessionStorage.removeItem(creationKeys(identity, options.from).draft);
       setResumedWs(undefined);
     } else {
+      if (!sessionStorage.getItem(key)?.trim()) {
+        const kept = readKeptDrafts(identity, target);
+        if (kept.length) {
+          sessionStorage.setItem(key, kept[0]);
+          const rest = kept.slice(1);
+          writeKeptDrafts(identity, target, rest);
+          setKeptDrafts((old) => {
+            const next = { ...old };
+            if (rest.length) next[target] = rest;
+            else delete next[target];
+            return next;
+          });
+          foundDraft = true;
+        }
+      }
       foundDraft = foundDraft || !!sessionStorage.getItem(key)?.trim();
       setResumedWs(foundDraft ? target : undefined);
     }
