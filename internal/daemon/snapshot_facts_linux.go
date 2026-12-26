@@ -30,7 +30,7 @@ type snapshotFacts struct {
 }
 
 func newSnapshotFacts(ctx context.Context) *snapshotFacts {
-	return &snapshotFacts{sessions: &sessionFileFacts{files: map[string]*sessionFile{}, procs: map[string]*sessionProcesses{}}, taskfleet: &taskfleetRunFacts{}, git: newGitWatch(ctx)}
+	return &snapshotFacts{sessions: &sessionFileFacts{files: map[string]*sessionFile{}, procs: map[string]*sessionProcesses{}, replies: newReplyLineFacts()}, taskfleet: &taskfleetRunFacts{}, git: newGitWatch(ctx)}
 }
 
 // fileStamp changes with every write, rename, truncation or permission
@@ -53,9 +53,10 @@ func stampOf(path string) (fileStamp, error) {
 // sessionFileFacts holds what a snapshot reads from each Pi session file:
 // its header and its title sources. A file whose stamp differs is read again.
 type sessionFileFacts struct {
-	mu    sync.Mutex
-	files map[string]*sessionFile
-	procs map[string]*sessionProcesses
+	mu      sync.Mutex
+	files   map[string]*sessionFile
+	procs   map[string]*sessionProcesses
+	replies *replyLineFacts
 }
 
 // sessionProcesses is the branch's open process starts (process_interrupted_linux.go).
@@ -91,6 +92,7 @@ func (f *sessionFileFacts) read(cfg transport.Config) ([]nativeSession, error) {
 			}
 		}
 		f.mu.Unlock()
+		f.replies.prune(seen)
 	}
 	return sessions, err
 }

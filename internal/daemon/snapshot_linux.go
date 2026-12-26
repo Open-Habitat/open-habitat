@@ -120,6 +120,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 	if journal != nil {
 		instance, ok = journal.instance, journal.instance != ""
 	}
+	fallbackReplies := newReplyLineFacts()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !ok || trusted == nil || !trusted(r) || r.ProtoMajor != 1 || r.ProtoMinor != 1 || r.Method != http.MethodGet || r.RequestURI != SnapshotPath || r.URL.Path != SnapshotPath || r.URL.RawQuery != "" || r.Host != "unix" {
 			snapshotError(w, http.StatusForbidden, "cross_user_denied")
@@ -145,6 +146,11 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 				gitScan = facts.git.beginScan()
 			}
 		}
+		replyLines := fallbackReplies
+		if facts != nil && facts.sessions != nil && facts.sessions.replies != nil {
+			replyLines = facts.sessions.replies
+		}
+		replyLineOptIn := r.Header.Get(replyLineHeader) == "1"
 		// Phase durations are measured side by side; they overlap, not add up.
 		started := time.Now()
 		observation := discover(cfg)
@@ -740,7 +746,13 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 			// The turn's answer, by which the browser knows a turn ended that
 			// the person may not have seen, however it missed the turn's event.
 			if ok && scan.reply != "" && scan.replyAt > 0 && agent["archive"] == "active" {
-				agent["last_reply"] = map[string]any{"id": scan.reply, "at": time.UnixMilli(scan.replyAt).UTC().Format(time.RFC3339Nano)}
+				reply := map[string]any{"id": scan.reply, "at": time.UnixMilli(scan.replyAt).UTC().Format(time.RFC3339Nano)}
+				if replyLineOptIn {
+					if line := replyLines.firstLine(session.path, cfg.UID, scan.reply); line != "" {
+						reply["first_line"] = line
+					}
+				}
+				agent["last_reply"] = reply
 				if waiting, ok := agent["waiting_on"].([]waitingProcess); ok && waitReplies[session.id] == scan.reply && ownsLiveWakeWait(waiting, scan.turnAt, scan.replyAt) && agent["failure"] == nil && !scan.turnCut {
 					agent["reply_wait"] = "live"
 				}
@@ -898,6 +910,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Add("Vary", replyLineHeader)
 		w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 		w.WriteHeader(200)
 		_, _ = w.Write(b)

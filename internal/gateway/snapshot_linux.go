@@ -15,10 +15,16 @@ func (a *Auth) snapshot(w http.ResponseWriter, r *http.Request) {
 func (a *Auth) piStatus(w http.ResponseWriter, r *http.Request) {
 	a.snapshotOrPiStatus(w, r, "/api/v1/onboarding/pi/status")
 }
+
+const replyLineHeader = "X-Open-Habitat-Reply-Line"
+
 func (a *Auth) snapshotOrPiStatus(w http.ResponseWriter, r *http.Request, path string) {
 	if r.Method != http.MethodGet || !a.exact(r, path) {
 		safe(w, 400, "invalid_request")
 		return
+	}
+	if path == "/api/v1/snapshot" {
+		w.Header().Add("Vary", replyLineHeader)
 	}
 	s, ok := a.authenticated(r)
 	if !ok {

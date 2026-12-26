@@ -521,9 +521,24 @@ func (c *ConversationController) publishNativeTurn(s *conversation, turn uint64,
 		}
 		c.mu.Unlock()
 		lastKey := ""
+		replyKey, replyLine := "", ""
 		for _, entry := range fresh {
 			if entry.Kind == "assistant" {
 				lastKey = entry.Key
+			}
+			if kind == "" {
+				switch {
+				case entry.Kind == "user" || entry.Kind == "tool":
+					replyKey, replyLine = "", ""
+				case entry.aiRule:
+					replyKey, replyLine = entry.Key, replyFirstLine(historyReplyText(entry))
+				case entry.Kind == "assistant":
+					if entry.StopReason == "toolUse" || entry.StopReason == "error" || entry.StopReason == "aborted" {
+						replyKey, replyLine = "", ""
+					} else {
+						replyKey, replyLine = entry.Key, replyFirstLine(historyReplyText(entry))
+					}
+				}
 			}
 			inline(&native, &entry)
 			enrichProcessEntry(projectionCtx, c.home, native, &entry)
@@ -540,6 +555,9 @@ func (c *ConversationController) publishNativeTurn(s *conversation, turn uint64,
 				c.journal.nativeEntry("pi:"+s.id, entry)
 			}
 			c.mu.Unlock()
+		}
+		if kind == "" && replyKey != "" && c.facts != nil && c.facts.sessions != nil {
+			c.facts.sessions.rememberReply(header.path, replyKey, replyLine)
 		}
 		if mark := native.silentTail; kind == "" && mark.id != "" && mark.generation == s.rpc.processGeneration {
 			c.mu.Lock()
