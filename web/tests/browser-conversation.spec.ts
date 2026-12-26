@@ -242,8 +242,10 @@ test("@browser-conversation latest action follows expanded output", async ({
     0,
   );
   // The reload came moments after the reply, before it had been on screen
-  // long enough to count as read, so it opens as new since away. Read it at
-  // the end first: its own jump would otherwise stand in for the latest one.
+  // long enough to count as read, so it opens as new since away. Use the
+  // window and read it at the end first: its own jump would otherwise stand
+  // in for the latest one.
+  await page.keyboard.press("Shift");
   await expect(page.locator("[data-away-unread]")).toHaveCount(0);
   await page.getByTestId("history-stage-toggle").click();
   const bash = page

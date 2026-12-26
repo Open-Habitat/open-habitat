@@ -28,6 +28,45 @@ async function signIn(page: Page) {
     );
 }
 
+async function positionOf(page: Page, agent = long) {
+  const id = agent.replace(/^pi:/, "");
+  const list = (await (
+    await page.request.get("/api/v1/account/read-positions")
+  ).json()) as {
+    positions: { conversation_id: string; read_position: Record<string, unknown> }[];
+  };
+  return list.positions.find((entry) => entry.conversation_id === id)
+    ?.read_position;
+}
+async function setPosition(
+  page: Page,
+  agent: string,
+  fields: Record<string, unknown>,
+) {
+  const session = (await (await page.request.get("/auth/session")).json()) as {
+    csrf: string;
+  };
+  const current = await positionOf(page, agent);
+  const response = await page.request.put(
+    `/api/v1/account/read-positions/${agent.replace(/^pi:/, "")}`,
+    {
+      headers: {
+        Origin: new URL(page.url()).origin,
+        "X-Agent-Host-CSRF": session.csrf,
+      },
+      data: {
+        base_rev: current?.rev ?? 0,
+        base_put_back: current?.put_back ?? 0,
+        ...fields,
+      },
+    },
+  );
+  expect(response.ok()).toBeTruthy();
+  return response.json();
+}
+const touch = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown")));
+
 const switcherKey = (page: Page) =>
   page.keyboard.press(process.platform === "darwin" ? "Meta+K" : "Control+K");
 const stream = (page: Page) => page.locator(".ah-conversation-stream");
@@ -132,6 +171,10 @@ for (const viewport of [
 
 async function openReturnBatch(page: Page, readOlder = false) {
   await signIn(page);
+  await setPosition(page, long, {
+    checkpoint: "search159-reply",
+    reply_seen: "search159-reply",
+  });
   await page.goto(`/agents/${long}`);
   await expect(page.locator(".ah-feed")).toContainText(
     "Synteettinen vastaus 159.",
@@ -143,6 +186,8 @@ async function openReturnBatch(page: Page, readOlder = false) {
     (await page.request.get("/fixture/history?mode=search-return")).status(),
   ).toBe(204);
   await page.goto(`/agents/${long}`);
+  await expect(page.locator(".ah-conversation-stream")).toBeVisible();
+  await touch(page);
   await expect(page.getByTestId("new-since-away-divider")).toBeAttached();
   return left;
 }
@@ -330,15 +375,7 @@ test("@since-away keeps a return batch reachable when older history groups orpha
       (await page.request.get(`/fixture/history?mode=${mode}`)).status(),
     ).toBe(204);
   };
-  const progress = () =>
-    page.evaluate((id) => {
-      const key = Object.keys(sessionStorage).find(
-        (key) =>
-          key.startsWith("nah:since-away:") &&
-          key.endsWith(`${JSON.stringify(id)}]`),
-      );
-      return key ? JSON.parse(sessionStorage.getItem(key) ?? "{}") : undefined;
-    }, long);
+  const progress = () => positionOf(page, long);
   const row = (key: string) => page.locator(`[data-away-entry="${key}"]`);
   const unread = page.locator("[data-away-unread]");
   const divider = page.getByTestId("new-since-away-divider");
@@ -348,6 +385,8 @@ test("@since-away keeps a return batch reachable when older history groups orpha
   await signIn(page);
   await seed("regroup-before");
   await page.goto(`/agents/${long}`);
+  await expect(page.locator(".ah-conversation-stream")).toBeVisible();
+  await touch(page);
   await expect
     .poll(async () => (await progress())?.checkpoint)
     .toBe("result-checkpoint");
@@ -372,6 +411,7 @@ test("@since-away keeps a return batch reachable when older history groups orpha
   await page.evaluate(() => {
     Reflect.deleteProperty(document, "hidden");
     document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new KeyboardEvent("keydown"));
   });
   await expect(row("result-first")).toHaveAttribute("data-away-unread", "");
   await expect(row("result-second")).toHaveAttribute("data-away-unread", "");
@@ -395,10 +435,8 @@ test("@since-away keeps a return batch reachable when older history groups orpha
   await expect(divider).toHaveText("Uutta, kun olit poissa · 5/5 lukematta");
   await page.clock.runFor(1100);
   await expect(unread).toHaveCount(4);
-  expect(await progress()).toMatchObject({
-    checkpoint: "result-checkpoint",
-    seen: [],
-  });
+  expect(await progress()).toMatchObject({ checkpoint: "result-checkpoint" });
+  expect((await progress())?.seen ?? []).toEqual([]);
 
   const before = await top();
   await jump.click();
@@ -608,6 +646,9 @@ test("@conversation-return a controlled conversation keeps its place, and its en
   await send(`Kolmas viesti\n\n${"Vielä tekstiä.\n\n".repeat(30)}`);
   await replied(second);
   await expect.poll(() => gap(page)).toBeLessThan(2);
+  await expect(
+    page.locator('.ah-feed > li[data-kind="assistant"]').last(),
+  ).not.toHaveAttribute("data-away-unread", "", { timeout: 4000 });
 
   // Deliver the same late recap to a reader in the middle and a fresh tab
   // following the tail. No history or composer change accompanies it.
@@ -617,6 +658,12 @@ test("@conversation-return a controlled conversation keeps its place, and its en
     .getAttribute("data-away-entry");
   if (!through) throw new Error("missing native reply");
   const reading = await readBack(page, 1000);
+  // The fresh tab follows the tail of a conversation read to the end.
+  const native = await (
+    await page.request.get(`/api/v1/agents/${conversation}/history`)
+  ).json();
+  const last = native.entries.at(-1).entry_key as string;
+  await setPosition(page, conversation, { checkpoint: last, reply_seen: last });
   let deliverRecap!: () => void;
   const recapReady = new Promise<void>((resolve) => {
     deliverRecap = resolve;
@@ -713,14 +760,9 @@ test("@since-away writing is not reading: typing and sending keep the unseen mar
     .first()
     .getAttribute("data-away-entry");
   expect(first).toBeTruthy();
-  // Seed on the new document, after the departing view has finished saving.
-  await page.addInitScript((key) => {
-    for (let i = 0; i < sessionStorage.length; i++) {
-      const name = sessionStorage.key(i);
-      if (name?.startsWith("nah:since-away:"))
-        sessionStorage.setItem(name, key);
-    }
-  }, first as string);
+  const agent = new URL(page.url()).searchParams.get("conversation");
+  if (!agent) throw new Error("missing conversation");
+  await setPosition(page, agent, { checkpoint: first as string });
   await page.clock.install();
   await page.reload();
   const divider = page.getByTestId("new-since-away-divider");

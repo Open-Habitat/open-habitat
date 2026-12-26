@@ -511,6 +511,15 @@ func (c *ConversationController) FixtureSnapshotWithForges(forges Forges) http.H
 	return snapshotHandlerWithForges(c.cfg, c.trusted, c.discover, sessions, c.home, unknownGitHub, c.journal, c, forges)
 }
 
+// FixtureReadPositions exposes the real read-position handler and its journal
+// to the browser-host, against the fixture's own home.
+func (c *ConversationController) FixtureReadPositions() http.Handler {
+	if !c.fixture {
+		return http.NotFoundHandler()
+	}
+	return ReadPositionsHandler(c.nativeCfg(), c.trusted, c.journal)
+}
+
 // FixtureEvents exposes the real bounded journal stream to the browser-host.
 func (c *ConversationController) FixtureEvents() http.Handler {
 	if !c.fixture {

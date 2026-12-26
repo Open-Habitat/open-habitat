@@ -754,6 +754,11 @@ esac
 		mux.Handle(daemon.ActiveDevicePath, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			activeDevice.Load().(http.Handler).ServeHTTP(w, r)
 		}))
+		serveReadPositions := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			current.Load().(*daemon.ConversationController).FixtureReadPositions().ServeHTTP(w, r)
+		})
+		mux.Handle(daemon.ReadPositionsPath, serveReadPositions)
+		mux.Handle(daemon.ReadPositionsPath+"/", serveReadPositions)
 		mux.Handle(daemon.AgentInstructionsPath, daemon.AgentInstructionsHandler(fixtureWorkspaceCfg, trusted))
 		mux.Handle(daemon.StorageBreakdownPath, daemon.StorageBreakdownHandler(fixtureWorkspaceCfg, trusted))
 		if _, own, e := newOwnMachinesHost(tmp, home, m.Username); e != nil {

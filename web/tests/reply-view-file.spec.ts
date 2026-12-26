@@ -208,6 +208,43 @@ test("@loading-title the known title survives a reload while status is pending",
   }
 });
 
+async function positionOf(page: Page, agent: string) {
+  const id = agent.replace(/^pi:/, "");
+  const list = (await (
+    await page.request.get("/api/v1/account/read-positions")
+  ).json()) as {
+    positions: { conversation_id: string; read_position: Record<string, unknown> }[];
+  };
+  return list.positions.find((entry) => entry.conversation_id === id)
+    ?.read_position;
+}
+async function setPosition(
+  page: Page,
+  agent: string,
+  fields: Record<string, unknown>,
+) {
+  const session = (await (await page.request.get("/auth/session")).json()) as {
+    csrf: string;
+  };
+  const current = await positionOf(page, agent);
+  const response = await page.request.put(
+    `/api/v1/account/read-positions/${agent.replace(/^pi:/, "")}`,
+    {
+      headers: {
+        Origin: new URL(page.url()).origin,
+        "X-Agent-Host-CSRF": session.csrf,
+      },
+      data: {
+        base_rev: current?.rev ?? 0,
+        base_put_back: current?.put_back ?? 0,
+        ...fields,
+      },
+    },
+  );
+  expect(response.ok()).toBeTruthy();
+  return response.json();
+}
+
 test("@since-away a view offered while away starts the unread batch", async ({
   page,
 }) => {
@@ -223,15 +260,12 @@ test("@since-away a view offered while away starts the unread batch", async ({
   );
   expect(response.status()).toBe(200);
   const { view_id } = await response.json();
+  await setPosition(page, id, {
+    checkpoint,
+    reply_seen: checkpoint,
+  });
   await page.addInitScript(
-    ({ id, checkpoint }) => {
-      for (const key of Object.keys(sessionStorage)) {
-        if (
-          key.startsWith("nah:since-away:") &&
-          key.endsWith(`${JSON.stringify(id)}]`)
-        )
-          sessionStorage.setItem(key, checkpoint);
-      }
+    () => {
       let jumpAtEnd = false;
       const sample = () => {
         const stream = document.querySelector(".ah-conversation-stream");
@@ -248,7 +282,6 @@ test("@since-away a view offered while away starts the unread batch", async ({
       });
       Object.assign(window, { jumpAtEnd: () => jumpAtEnd });
     },
-    { id, checkpoint },
   );
   await page.reload();
   const card = page
