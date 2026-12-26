@@ -114,7 +114,7 @@ Example reply:
 
 ## What changed
 
-Server half only; no browser surface beyond the contract client.
+Server half; the browser half is below.
 
 - **Decision record:** `docs/decisions/adr-0054-read-position-across-devices.md`
   and its row in `docs/decisions/index.md`.
@@ -163,10 +163,9 @@ Server half only; no browser surface beyond the contract client.
 
 ## Limits and what is not done
 
-- Browser still reads `sessionStorage`/`localStorage`; the next worker wires
-  `readPositions.ts` into conversation views, the rail reply mark, the unused
-  section of `useNewSinceAway.ts`/`replySeen.ts`, the divide/button and the
-  put-back gesture. Acceptance criteria remain unticked.
+- Browser half is now wired (below). Old keys `nah:since-away:*` and
+  `oh.replies.seen.*` remain readable once for the baseline but are no longer
+  written; they are not deleted from existing browsers.
 - No server-side write rate limiter: the contract requires the browser to
   coalesce to one report per two seconds per window and on hide, and the
   daemon writes nothing for an unchanged position. If a browser violates that,
@@ -199,12 +198,16 @@ Server half only; no browser surface beyond the contract client.
   kind and recovers on its next known event, while the snapshot itself stays
   compatible. Trade-off: the older bundle sees a sequence gap and resnapshots
   after such an event until it reloads.
-- **Baseline: first shared look, not migration** (chosen: absent record =
-  nothing chosen, first look adopts current history tail and current
-  `last_reply` as read; alternative: upload old per-device storage) — nothing
-  old appears unread and an older device cannot regress a newer one. Trade-off:
-  an unread divider that existed only in a tab's local storage before the
-  upgrade does not survive as unread.
+- **Baseline seeded by this browser's old state, not bulk migration**
+  (chosen: a missing record means nothing chosen; the first record written
+  for a conversation comes from this browser's old local state when it has
+  any, otherwise from today's first-visit tail and last reply, and a server
+  record always wins. A reply after the account's first baseline stays unread
+  in a conversation without a record; loading the list writes nothing.
+  Alternative: upload every device's old progress or blindly baseline the
+  current state on first look.) — keeps what was unread in an old browser or
+  a scheduled conversation unread while avoiding old positions resurfacing
+  from a newer device; a blind tail baseline wipes overnight replies.
 - **Counters and reset** (chosen: `rev` for merge conflicts and `put_back`
   for reset generation; alternative: server-side merge) — daemon does not need
   to read history; explicit reset increments `put_back` and older windows drop
@@ -229,3 +232,151 @@ Server half only; no browser surface beyond the contract client.
    acceptable to the browser worker.
 3. `internal/gateway/read_positions_linux.go`: exact path/UUID/body checks and
    that participant calls always hit the caller's own daemon, not the owner's.
+
+## Browser half
+
+### What changed in the browser
+
+- `web/src/app/conversationStore.ts` loads the bounded `GET` list once per
+  identity, applies `read.changed` to every window (also without an open
+  window), writes through the coalesced queue (at most one report per two
+  seconds per window, flushed on hide with keepalive), merges stale forward
+  reports with `rev` in history order and retries, drops a stale forward
+  report after a `put_back` moved, and retries an explicit reset on a newer
+  `rev`. The rail's reply mark is driven by `reply_seen`, not by the old
+  per-browser reply storage.
+- `web/src/app/readState.ts` holds the pure read-position operations: forward
+  merge compacting gaps into `checkpoint`, 200-row fold, reset from a message,
+  commutative merge, read-row coverage and reply lookup. `readBaseline.ts`
+  reads the old `oh.replies.seen.*` and `nah:since-away:*` records once and
+  keeps the account reply horizon; `windowUse.ts` records input on the page so
+  a window counts as used from load (including a link pressed before the view
+  mounted) and stays fresh for a minute.
+- `web/src/app/useNewSinceAway.ts` now follows the shared position: the
+  unread rows, divider and one floating button come from it. The button says
+  where reading elsewhere ended and how many new rows remain, or that reading
+  elsewhere reached the end, and goes to the first unread row or the end. A
+  window left at its end remembers its own native end in `sessionStorage`
+  (`nah:read-end:*`) so reopening there does not jump to an old divider; an
+  untouched window reads nothing, and a put-back holds its rows until the next
+  use. The latest assistant reply gets `reply_seen` after its row end has
+  been on screen for a second in a used window, also when the history prefix
+  already covered it.
+- **Palauta lukemattomaksi** is the corner dot (`UnreadCorner.tsx`) on saved
+  read assistant messages; it resets the shared position from that entry
+  onward, increments `put_back` and clears the reply mark up to the previous
+  reply. It is wired in both conversation views through the timeline prop.
+- All new or changed copy is in Finnish, US/UK English, Japanese, Simplified
+  Chinese and Traditional Chinese; Explain cards K36 and K37 are rewritten
+  for the direction and K38 explains the put-back dot.
+- `internal/daemon/conversation_linux.go` exposes `FixtureReadPositions` and
+  `test/browser-host/main.go` mounts it so the synthetic host exercises the
+  real daemon handler and journal, including `read.changed`.
+
+### Proof for the browser half
+
+- `web/src/app/readState.test.ts`: read-after-gap, commutative merge, tail
+  compaction, 200-row fold, reset from a message and the reply mark before it.
+- `web/tests/read-position.spec.ts` (host-backed synthetic Chromium, two
+  browser contexts of one account):
+  - an unused window reads nothing until its next use, while the active
+    window does read;
+  - a window open at an old place stays there after another device reads
+    elsewhere, shows one button and reaches the end with one press;
+  - old local read state keeps an already read conversation read and its
+    baseline is written from that old state;
+  - old local unread state stays unread on the first shared record;
+  - put-back makes the target and newer messages unread in both windows and
+    survives a reload.
+- Regression cases updated and run: `conversation-return.spec.ts` (14),
+  `reply-view-file.spec.ts` (9), `rail-unread.spec.ts` (1),
+  `tall-reply-scroll.spec.ts` (2), and the three affected
+  `browser-conversation.spec.ts` cases (expanded-output latest action and the
+  two latest-pill unread cases). All pass in focused Playwright runs.
+- `./scripts/test-focused.sh --area web` (whole web unit/component suite:
+  345 files, 3039 tests) and `npm run typecheck --prefix web`,
+  `npx biome check --error-on-warnings`, and
+  `python3 scripts/generate-ui-reference.py --check` pass.
+- Observed failures before the corresponding fixes: `rail-unread.spec.ts`
+  stayed on `data-state="waiting"` until the window-use listener was installed
+  at module load; `conversation-return.spec.ts` failed the end-of-window and
+  last-write-on-hide cases until the window end marker and hide flush were
+  added; the new `read-position.spec.ts` cases failed while the shared record
+  and window-stay handling were being wired. Each passes after its fix.
+
+### Limits and what is not done (browser half)
+
+- Put-back is offered on saved assistant message corners, not on user,
+  notice or automation rows; a reply whose entry is not in the loaded page
+  cannot be targeted.
+- A checkpoint key outside the loaded history page is treated as absent for
+  row display and ordered by the commutative fallback during merge; no extra
+  page is fetched to order unknown keys.
+- The browser was exercised on the synthetic host only; no live installation
+  or real multiple-device trial was done. Synthetic screenshots at 1440 and
+  390 px in Finnish and English are under
+  `~/.local/state/oh-conductor/shots/read-position-across-devices/`; the
+  Explain-mode cards were not visually inspected in the lab in this worker.
+- The independent review asked for by the issue is left to the conductor on
+  the landed change; this worker read the diff adversarially below.
+
+### Points a reviewer should look at first
+
+1. `conversationStore.ts`: `sendReadWrite` / `reconcile` stale handling,
+   baseline dropping when a server record appears, and the put-back
+   generation rule.
+2. `baselineFor` / `readBaseline.ts`: the old session progress and reply
+   record read once, the account reply horizon, and the "server record always
+   wins" ordering.
+3. `useNewSinceAway.ts`: `effectiveBatch` counting and regroup owners, the
+   window-end `nah:read-end` marker, the input freshness gate and the
+   put-back hold.
+4. `readState.ts`: `resetFrom` when checkpoint is before/inside/after the
+   target, `mergePositions` ordering for unknown keys and `boundSeen` folding.
+5. Schema registration for `read.changed` in `conversationEvents.ts`,
+   `snapshot.ts` and `multiplayer.ts` (landed on main while this branch ran;
+   the browser branch keeps no copy of those edits).
+
+### Decisions for later review (browser half)
+
+- **Browser-owned merge with optimistic pending writes.** Chosen: apply the
+  desired position locally, keep one pending write per conversation based on
+  the confirmed `rev`/`put_back`, merge on stale replies and on `read.changed`,
+  and retry at most one report per two seconds (or immediately on hide/reset).
+  Alternative: have the daemon merge or store per-window deltas. The daemon
+  does not know history order; the browser does, and one pending desired
+  position keeps two windows from undoing each other. Trade-off: stale
+  checkpoints outside the loaded page have no order and use a commutative
+  fallback.
+- **Window end is window state in `sessionStorage`.** Chosen: keep the newest
+  native entry this window reached at its end beside its reading place, so
+  reopening at the end does not jump to an older shared divider. Alternative:
+  store a per-window field on the daemon. The shared position is the person's,
+  not a window's, and the server contract has no window identity. Trade-off:
+  the marker is per-tab, like the existing place; a fresh tab with unread rows
+  opens at the first unread row.
+- **Window use tracked in the browser from page input.** Chosen: a
+  module-level input listener records key/pointer/touch/wheel from load, and
+  rows only report after a second in a window touched in the last minute.
+  Alternative: ask `activeDevice.ts`'s daemon report or treat page load as use.
+  The daemon already has an active-device channel for sound, but it omits
+  input from before its hook mounts and would add server state to read
+  decisions; the browser can decide locally whether a window was used.
+- **Reply mark from the shared position, with a visible-row reply dwell.**
+  Chosen: `reply_seen` advances when a reply row is read or its message end is
+  on screen for a second in a used window; the rail reads `reply_seen`.
+  Alternative: keep a browser-local reply map. One shared fact makes a phone
+  glance clear the mark on the computer too, as the decision requires.
+- **One button for read-elsewhere, separate live jump preserved.** Chosen:
+  shared unread rows from the return batch plus new rows after read-elsewhere
+  or put-back drive the divider/button; ordinary live new replies are not
+  promoted into the return batch and keep the existing jump-latest control.
+  Alternative: make every unread row use the shared button. The separation
+  keeps the existing new-reply chip for a window the person is reading in
+  place and avoids replacing its count/label; the shared button appears when
+  another window's reading or a put-back changes the shared position.
+- **Put-back holds its rows locally until the next use.** Chosen: a window
+  that sees `put_back` increment holds the newly unread rows until a later
+  input, so an open window does not re-read them immediately. Alternative:
+  rely on the one-minute freshness alone. Freshness alone let an open window
+  undo a put-back from another device.
