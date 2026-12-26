@@ -1,0 +1,27 @@
+---
+created: 2026-12-26
+updated: 2026-12-26
+type: feature
+reporter: jari
+status: open
+priority: normal
+related: ['@explain-mode-unnoticed', '@first-conversation-hard-to-find']
+preparation: reviewing
+---
+
+# Support a new person by pointing at things in the real view
+
+## Description
+
+The maintainer, 26.12.2026, after choosing the pinned explanation in `explain-mode-unnoticed`: could a new user be supported more in this way? For now only to think up ideas; nothing is agreed to be built.
+
+## Ideas so far
+
+Not decided, in the conductor's order of promise:
+
+1. **Shows how, one step at a time.** The person asks "how do I share this?", and the agent points at the first control. When it has been pressed, the pointing moves to the next. Real work in the real view, not a tour.
+2. **At the first meeting.** When something comes up for the first time (the first view offered, the first worker, an allowance run out), a short pinned explanation comes once beside it, and never again.
+3. **What has changed.** After an upgrade the agent can point at the new thing when it is next of use, instead of a list of news.
+4. **The first job is the guide.** The first conversation is a job of the person's own, and what is explained is only what the job meets.
+
+What they share: at most one at a time, never in the way of writing, nothing that must be clicked through, and it can be turned off.

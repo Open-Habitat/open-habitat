@@ -7,7 +7,7 @@ status: open
 priority: normal
 related: ['@first-conversation-hard-to-find']
 lane: unlaned
-preparation: pending
+preparation: ready
 provenance: chat
 source_ref: chat:2026-12-22/users-meeting
 ---
@@ -36,3 +36,7 @@ Part of the prototype round described in @first-conversation-hard-to-find.
 ### 2026-12-26T05:04:34Z · @jari
 
 (via conductor) 26.12.2026, on round 2: direction 1, Kasvaa, with its proposed times: the name at 250 ms grows into the explanation at 1100 ms when the pointer stays. Next: an explanation the agent opens must not close the moment the mouse moves; riff on what holds it.
+
+### 2026-12-26T12:57:01Z · @jari
+
+26.12.2026, round 3: **Kiinnitetty** is good. He asks whether this makes a new component with the pointing in it, and whether to riff on how it looks with all the different components. Separately, and only as ideas for now: how a new user could be supported more in this way.
