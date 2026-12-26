@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-updated: 2026-12-23
+updated: 2026-12-26
 type: feature
 status: testing
 priority: normal
@@ -31,6 +31,10 @@ Jari 23.12.2026: consider making a share dynamic instead of a frozen copy: the s
 ### 2026-12-23T19:34:43Z · @jari
 
 (via conductor) Jari 23.12.2026 on round 2026-12-23-elava-jako-1: direction 2, Voit palata. A new version reaches the named recipients at once and the owner can go back. This lets the owner's agent change content that recipients already see, so ADR 0032 is amended. Conductor follows the round's recommendations for the rest, for later review: going back pauses updates until the owner resumes; recipients do not see earlier versions; public links stay frozen, with one press to move them; existing shares do not start following by themselves. Next action: implement as a default-off experiment.
+
+### 2026-12-26T05:32:54Z · @jari
+
+26.12.2026: a view's public link stays open when its conversation is archived. Archiving tidies the person's own list; the link was given to people outside and closes only with its own control or its own expiry. This is how it works today, so nothing is to be built.
 
 ## Comments
 
