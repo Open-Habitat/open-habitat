@@ -31,3 +31,9 @@ Today every run is a new conversation. That was chosen on 29.11.2026 (`scheduled
 
 - [ ] A prototype round shows the week with several missed days (done: `result.md`), and the maintainer has chosen a direction.
 - [ ] The choice covers how it is set, which conversation is continued, a busy or archived conversation, and the growing context.
+
+## Comments
+
+### 2026-12-26T06:06:11Z · @conductor
+
+After the cleanup probe: the bundled pi-claude-bridge, which the probe did not cover, compares Pi's history message by message with what it recorded and rebuilds the Claude session from Pi's history at the first difference (`syncSharedSession` in its `src/index.ts`, `compareHistory` in `src/session-sync.ts`). A replaced tool result should therefore reach Claude as the placeholder. This is read from the code, not run. The first implementation step tries it with a real subscription session, together with whether a reply still comes in time after such a rebuild.
