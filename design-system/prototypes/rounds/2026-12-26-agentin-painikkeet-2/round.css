@@ -1,0 +1,88 @@
+/* Review page. No width queries of its own: the phone picture rewrites them. */
+.ab-review { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--ah-sunken); color: var(--ah-ink); font-family: var(--ah-font); }
+.ab-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 12px; border-bottom: 1px solid var(--ah-line); background: var(--ah-surface); }
+.ab-what { flex: 1 1 100%; margin: 0; font-size: 13.5px; line-height: 1.35; font-weight: 600; }
+.ab-side { flex: 1 1 320px; margin: 0; font-size: 12.5px; line-height: 1.35; color: var(--ah-ink-2); }
+.ab-ctl, .ab-ctl > span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ab-ctl { gap: 4px 14px; }
+.ab-ctl button, .ab-ctl select { min-height: 30px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--ah-control-line); border-radius: 8px; background: var(--ah-surface); color: var(--ah-ink); font: 600 12.5px/1 var(--ah-font); cursor: pointer; }
+.ab-ctl label { font-size: 12.5px; color: var(--ah-ink-2); }
+.ab-ctl button[aria-pressed="true"] { background: var(--ah-ink); border-color: var(--ah-ink); color: var(--ah-surface); }
+.ab-ctl :is(button, select):focus-visible, #loop:focus-visible { outline: 2px solid var(--ah-focus); outline-offset: 2px; }
+.ab-review[data-small] .ab-bar { padding: 6px 8px; gap: 5px 8px; }
+.ab-review[data-small] :is(.ab-what, .ab-side) { font-size: 12px; }
+.ab-review[data-small] .ab-side { flex-basis: 100%; }
+.ab-review[data-small] .ab-ctl :is(button, select) { min-height: 28px; padding: 0 5px; font-size: 11.5px; }
+.ab-review[data-small] .ab-ctl > span { gap: 3px; }
+/* Room below for the picker, so that it covers nothing of the product. */
+.ab-stage { flex: 1; min-height: 0; padding-bottom: 72px; display: flex; justify-content: center; }
+.ab-stage[data-phone] { padding-top: 10px; gap: 24px; }
+.ab-review[data-small] .ab-stage { padding-bottom: 60px; }
+/* The transform keeps the product's fixed parts (the drawer) inside. */
+.ab-app { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; transform: translateZ(0); background: var(--ah-bg); border-bottom: 1px solid var(--ah-line); }
+.ab-stage[data-phone] .ab-app { flex: none; width: 390px; max-height: 844px; border: 1px solid var(--ah-control-line); border-radius: 22px; }
+.ab-app .ah-app-shell { --ah-visible-height: 100% !important; --ah-visible-top: 0px !important; position: absolute; inset: 0; height: 100% !important; min-height: 0 !important; max-height: none !important; width: 100%; }
+.proto-picker-item { white-space: nowrap; }
+.ab-review[data-small] ~ .proto-picker .proto-picker-item, .proto-picker-item { padding-inline: 10px; }
+
+/* The loop: plain, outside the product's picture. */
+.ab-loop { --state: var(--ah-muted); flex: none; box-sizing: border-box; width: 290px; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-left: 1px solid var(--ah-line); font-size: 12.5px; line-height: 1.4; }
+.ab-stage[data-phone] .ab-loop { border-left: 0; width: 320px; }
+.ab-loop[data-state="work"] { --state: var(--ah-accent); }
+.ab-loop[data-state="wait"] { --state: var(--ah-warn, var(--ah-accent)); }
+.ab-now { flex: none; display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--ah-line); border-left: 4px solid var(--state); border-radius: 8px; background: var(--ah-surface); }
+.ab-now p { margin: 0; display: grid; }
+.ab-now small { color: var(--ah-muted); font-size: 12px; }
+.ab-now strong { font-size: 15px; }
+.ab-now p > span { color: var(--ah-ink-2); }
+.ab-now .ab-count { display: flex; gap: 14px; }
+.ab-log { flex: 1 1 140px; min-height: 90px; margin: 0; padding: 0 0 0 6px; overflow: auto; list-style: none; }
+.ab-log li { position: relative; padding: 0 0 8px 14px; border-left: 2px solid var(--ah-line); }
+.ab-log li::before { content: ""; position: absolute; left: -5px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--ah-muted); }
+.ab-log li[data-who="Agentti"]::before { background: var(--ah-accent); }
+.ab-log li[data-who="Sinä"]::before { background: var(--ah-ink); }
+.ab-log li > span { display: block; color: var(--ah-muted); font-size: 12px; }
+.ab-log li > span b { color: var(--ah-ink); }
+.ab-log em { display: block; font-style: normal; color: var(--ah-accent-ink); font-size: 12px; font-weight: 600; }
+.ab-read { flex: 0 1 auto; min-height: 76px; display: flex; flex-direction: column; gap: 4px; }
+.ab-read h3 { margin: 0; font-size: 12.5px; }
+.ab-read > div { min-height: 0; max-height: 210px; overflow: auto; display: grid; gap: 4px; }
+.ab-read pre { margin: 0; padding: 6px 8px; border: 1px solid var(--ah-line); border-radius: 6px; background: var(--ah-surface); font: 11.5px/1.45 var(--ah-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ab-facts { flex: none; margin: 0; display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--ah-line); }
+.ab-facts dt { font-weight: 600; }
+.ab-facts dd { margin: 0; color: var(--ah-ink-2); }
+/* Small: one strip, the rest on a press. */
+.ab-loop[data-small] { position: relative; z-index: 3; width: auto; padding: 0; gap: 0; border: 0; }
+.ab-loop[data-small] .ab-now { grid-template-columns: 1fr auto; gap: 2px 10px; padding: 5px 8px; border-width: 0 0 1px 4px; border-radius: 0; font-size: 12px; }
+.ab-loop[data-small] .ab-now p:first-child { display: flex; gap: 6px; align-items: baseline; }
+.ab-loop[data-small] .ab-now p:first-child > span { display: none; }
+.ab-loop[data-small] .ab-now strong { font-size: 13px; }
+.ab-loop[data-small] .ab-count { gap: 10px; }
+#loop { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 10px; min-height: 26px; padding: 0; border: 0; background: none; color: var(--ah-ink-2); font: 12px/1.3 var(--ah-font); text-align: start; align-items: center; cursor: pointer; }
+.ab-sheet { position: absolute; top: 100%; inset-inline: 0; max-height: 60vh; overflow: auto; display: grid; gap: 10px; padding: 12px; background: var(--ah-surface); border-bottom: 1px solid var(--ah-control-line); box-shadow: 0 12px 24px rgb(0 0 0 / .18); }
+.ab-sheet .ab-log { max-height: 200px; }
+
+/* The product's new parts */
+.ab-app .ab-dock { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; box-sizing: border-box; width: min(100% - 48px, 732px) !important; max-width: none; margin: 0 auto 6px; }
+.ab-app[data-phone] .ab-dock { width: calc(100% - 32px) !important; }
+.ab-offer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; padding: 8px 10px 8px 12px; }
+.ab-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ab-head svg { flex: none; }
+.ab-offer .ab-head { position: relative; padding-inline-end: 40px; }
+.ab-offer .ab-x { position: absolute; top: 0; right: 0; }
+.ab-status { display: inline-flex; align-items: center; gap: 5px; color: var(--ah-ink-2); font-size: 13px; }
+.ab-status svg { width: 14px; height: 14px; color: var(--ah-ok); }
+.ab-status[data-bad], .ab-status[data-bad] svg { color: var(--ah-err); }
+.ab-spin { width: 12px; height: 12px; box-sizing: border-box; border: 2px solid var(--ah-accent); border-right-color: transparent; border-radius: 50%; animation: ab-spin 1s linear infinite; }
+@keyframes ab-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .ab-spin { animation: none; } }
+/* What will run is read whole: it wraps and is never cut. */
+.ab-app .ab-cmd { font: 12.5px/1.45 var(--ah-mono); color: var(--ah-ink); background: none; padding: 0; border: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ab-rule, .ab-rights, .ab-note { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ah-ink-2); }
+.ab-rights { padding-inline: 12px; font-size: var(--ah-size-meta); color: var(--ah-muted); }
+.ab-note { padding: 4px 2px 0; color: var(--ah-muted); }
+.ab-out { max-height: 220px; overflow: auto; }
+.ab-undo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-inline: 12px; font-size: 13px; color: var(--ah-ink-2); }
+.ab-wait { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.ab-app .ab-wait { padding-block: 12px; }
+.ab-wait b { font-size: 14px; }
