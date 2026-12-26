@@ -1570,6 +1570,7 @@ export function App() {
             query.get("conversation") === "new-worktree";
           const ownPlace = path === `/workspaces/${recovered.workspaceId}`;
           if (
+            path === "/" ||
             path === "/workspaces" ||
             (ownPlace && (!query.get("conversation") || onNew))
           )

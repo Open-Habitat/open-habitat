@@ -151,3 +151,20 @@ export function nextWaitingAfterArchive<T extends { agentId: string }>(
 ): T | undefined {
   return waiting.find((row) => row.agentId !== archivedAgentId);
 }
+
+// A conversation the shell opened on arrival: it was not the person's own
+// press, so any input before this moment does not make its rows read.
+const arrivalOpened = new Map<string, number>();
+
+export function markArrivalOpened(id: string, at = Date.now()): void {
+  arrivalOpened.set(id, at);
+}
+
+export function arrivalOpenedAt(id: string | undefined): number | undefined {
+  return id ? arrivalOpened.get(id) : undefined;
+}
+
+export function forgetArrivalOpened(id?: string): void {
+  if (id) arrivalOpened.delete(id);
+  else arrivalOpened.clear();
+}

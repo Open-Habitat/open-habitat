@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   arrivalFor,
+  arrivalOpenedAt,
   conversationAt,
+  forgetArrivalOpened,
   forgetConversation,
   lastConversation,
+  markArrivalOpened,
   nextWaitingAfterArchive,
   rememberConversation,
   stillOpen,
@@ -142,5 +145,14 @@ describe("arrival remembers the last conversation in this browser", () => {
         storage,
       ),
     ).toEqual({ kind: "new" });
+  });
+
+  it("marks the one conversation opened on arrival, not any other", () => {
+    forgetArrivalOpened();
+    markArrivalOpened(id, 1234);
+    expect(arrivalOpenedAt(id)).toBe(1234);
+    expect(arrivalOpenedAt("pi:other")).toBeUndefined();
+    forgetArrivalOpened(id);
+    expect(arrivalOpenedAt(id)).toBeUndefined();
   });
 });
