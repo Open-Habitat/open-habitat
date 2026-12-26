@@ -178,15 +178,21 @@ async function archiveOpenConversation(page: Page) {
     await prepareHeaderAction(page);
     const action = headerAction(page, "archive");
     await expect(action).toBeEnabled();
-    const archived = (r: import("@playwright/test").Request) =>
-      r.method() === "POST" &&
+    const archived = (r: import("@playwright/test").Response) =>
+      r.request().method() === "POST" &&
       new URL(r.url()).pathname === "/api/v1/workspaces" &&
-      r.postDataJSON()?.action === "conversation_archive";
+      r.request().postDataJSON()?.action === "conversation_archive";
     const reply = page.waitForResponse(archived);
     await action.click();
     let response = await reply;
     const confirm = page.getByTestId("archive-confirmation");
-    if (response.status() === 409 && (await confirm.isVisible())) {
+    if (
+      response.status() === 409 &&
+      (await confirm
+        .waitFor({ state: "visible", timeout: 1000 })
+        .then(() => true)
+        .catch(() => false))
+    ) {
       const confirmed = page.waitForResponse(archived);
       await confirm.getByTestId("archive-process-confirm").click();
       response = await confirmed;
