@@ -99,6 +99,88 @@ describe("recorded open questions", () => {
     expect(progress.spinoffWorking).toBe(true);
     expect(progress.attentionLabel).toBeUndefined();
   });
+  it("lowers a question opened before the person's own running turn, and raises it again when the turn ends", () => {
+    const lowered = agent(id, {
+      process: "daemon_managed_live",
+      run_active: true,
+      open_questions: [{ ...question, before_turn: true }],
+    });
+    const during = run([lowered]);
+    expect(ids(during.running)).toEqual([id]);
+    expect(ids(during.yours)).toEqual([]);
+    expect(during.yours).toHaveLength(0);
+    expect(during.statuses.get(id)?.yourTurn).toBe(false);
+    expect(during.statuses.get(id)?.activity).toBe("working");
+    expect(during.counts.get("ws_example00")).toMatchObject({
+      yours: 0,
+      working: 1,
+    });
+    expect(during.running[0].question).toBe(false);
+    expect(during.running[0].readyKey).toBe("open-question");
+    // The turn ended; the daemon no longer marks the question as before it.
+    const after = run([
+      {
+        ...lowered,
+        run_active: false,
+        open_questions: [question],
+      },
+    ]);
+    expect(ids(after.yours)).toEqual([id]);
+    expect(after.yours[0].readyKey).toBe(during.running[0].readyKey);
+    expect(after.statuses.get(id)?.yourTurn).toBe(true);
+    expect(after.counts.get("ws_example00")).toMatchObject({
+      yours: 1,
+      working: 0,
+    });
+  });
+  it("raises the row at once for a question asked during the running turn", () => {
+    const running = agent(id, {
+      process: "daemon_managed_live",
+      run_active: true,
+      open_questions: [
+        { ...question, before_turn: true },
+        { ...question, entry_key: "q2", text: "Which time?", opened_at: later },
+      ],
+    });
+    const during = run([running]);
+    expect(ids(during.yours)).toEqual([id]);
+    expect(ids(during.running)).toEqual([]);
+    expect(during.yours[0].question).toBe(true);
+    expect(during.statuses.get(id)?.yourTurn).toBe(true);
+  });
+  it("keeps the row for a wake, worker or other agent turn, Ei nyt and a blocking question", () => {
+    const otherTurn = agent(id, {
+      process: "daemon_managed_live",
+      run_active: true,
+      open_questions: [question],
+    });
+    expect(ids(run([otherTurn]).yours)).toEqual([id]);
+    expect(ids(run([{ ...otherTurn, spinoffs_working: 2 }]).yours)).toEqual([
+      id,
+    ]);
+    const dismissed = {
+      ...otherTurn,
+      turn_mark: { state: "not_now" as const, at: markedAt },
+    };
+    expect(ids(run([dismissed]).running)).toEqual([id]);
+    const blocking = {
+      ...dismissed,
+      turn_mark: undefined,
+      pending_question: { request_id: "q1", question_kind: "question" },
+    };
+    expect(ids(run([blocking]).yours)).toEqual([id]);
+  });
+  it("keeps the question in Your turn while the message is only queued or refused", () => {
+    const queued = agent(id, {
+      process: "daemon_managed_live",
+      run_active: false,
+      open_questions: [question],
+    });
+    expect(ids(run([queued]).yours)).toEqual([id]);
+    expect(ids(run([{ ...queued, failure: "undelivered" }]).yours)).toEqual([
+      id,
+    ]);
+  });
   it("keeps the same question aside across new reply IDs, but lets a new question rise", () => {
     const dismissed: Agent = {
       ...row,

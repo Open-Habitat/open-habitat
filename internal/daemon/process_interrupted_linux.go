@@ -9,6 +9,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/agentblock"
+	"github.com/open-habitat/open-habitat/internal/scheduleblock"
 )
 
 // The companion's resume message (process-extension.mjs) and its details are
@@ -120,6 +123,11 @@ type branchScan struct {
 	// opens the branch). A steer into an open turn does not begin one, and an
 	// agent wake-up is not the person's message. 0 when none.
 	turnAt int64
+	// turnPerson says the active turn was begun by the person's own message:
+	// a native user message that is not another agent's or a scheduled run's
+	// block, nor another participant's custom message. A steer keeps the
+	// origin; an answer, a stop or a wake clears it.
+	turnPerson bool
 	// refused and works say, per AI provider, when the branch last met a
 	// provider refusing the sign-in and when a reply last came from it,
 	// Unix ms. The snapshot weighs them against each other and against the
@@ -213,6 +221,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 		ruleReply    bool // the rule extension's refusal message
 		aborted      bool // an assistant reply Pi saved as aborted
 		person       bool // that message is the person's (role user)
+		ownPerson    bool // that person's message is their own, not another agent's or a schedule's
 		failed       bool // that message is a reply the provider failed
 		failure      *scheduleFailureFact
 		answer       bool // that message is the model's finished answer
@@ -311,6 +320,17 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 			case "user", "toolResult":
 				f.message, f.open = true, true
 				f.person = e.Message.Role == "user"
+				f.ownPerson = f.person
+				if f.ownPerson {
+					if text, ok := nativeUserText(entry.Message); ok {
+						if _, _, ok := agentblock.Parse(text); ok {
+							f.ownPerson = false
+						}
+						if _, _, ok := scheduleblock.Parse(text); ok {
+							f.ownPerson = false
+						}
+					}
+				}
 				if e.Message.Role == "toolResult" {
 					f.produced = true
 				}
@@ -464,6 +484,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 	type beforeInput struct {
 		reply           string
 		replyAt, turnAt int64
+		turnPerson      bool
 		turnError       bool
 		replyRefused    bool
 		activityAt      time.Time
@@ -492,6 +513,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 			scan.finalFailure, scan.finalFailureAt = nil, 0
 			scan.turnCut, scan.restartCut, restarted = false, false, false
 			scan.reply, scan.replyAt, scan.turnAt, scan.turnError, scan.replyRefused = before.reply, before.replyAt, before.turnAt, before.turnError, before.replyRefused
+			scan.turnPerson = before.turnPerson
 			scan.activityAt = before.activityAt // the input stays visible, the silent reply and result do not
 		}
 		if !f.activityAt.IsZero() {
@@ -505,7 +527,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 			if personInputs > 1 {
 				scan.laterInput = true
 			}
-			before = beforeInput{scan.reply, scan.replyAt, scan.turnAt, scan.turnError, scan.replyRefused, scan.activityAt}
+			before = beforeInput{scan.reply, scan.replyAt, scan.turnAt, scan.turnPerson, scan.turnError, scan.replyRefused, scan.activityAt}
 			initialTurnClosed = initialTurnClosed || firstInputAt != 0 || f.at <= 0
 			if !initialTurnClosed {
 				firstInputAt = f.at
@@ -533,6 +555,7 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 			scan.finalFailure, scan.finalFailureAt = nil, 0
 			restarted = false
 			scan.restartCut = false
+			scan.turnPerson = false
 		}
 		if f.refused {
 			scan.refused[f.provider] = max(scan.refused[f.provider], f.at)
@@ -549,8 +572,14 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 			afterRule = false
 		} else if f.message {
 			afterRule = false
-			if f.person && !scan.turnCut {
+			wasOpen := scan.turnCut
+			if f.person && !wasOpen {
 				scan.turnAt = f.at
+			}
+			if !wasOpen {
+				// Only a message that opens a turn decides whose turn it is; a
+				// steer into an open turn keeps its origin.
+				scan.turnPerson = f.ownPerson
 			}
 			// A person's message does not end the stop's scope: Pi takes a
 			// queued steer into history while it stops. The next Pi's end
@@ -562,6 +591,9 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 				restarted = false
 			}
 			scan.turnCut, scan.turnError = f.open || cut, f.failed && !cut
+			if !f.open {
+				scan.turnPerson = false
+			}
 			scan.runFailure, scan.runFailureAt, scan.runInputAt = nil, 0, 0
 			if !initialTurnClosed && firstInputAt > 0 && f.at >= firstInputAt && scan.turnError {
 				scan.runFailure, scan.runFailureAt, scan.runInputAt = f.failure, f.at, firstInputAt

@@ -142,6 +142,8 @@ export type OpenQuestionFact = {
   entry_key: string;
   opened_at: string;
   text: string;
+  /** Opened before the person's own message that began the running turn. */
+  before_turn?: true;
   options?: string[];
   details?: string;
   effects?: string[];

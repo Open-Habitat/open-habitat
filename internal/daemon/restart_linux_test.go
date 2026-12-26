@@ -212,6 +212,47 @@ func TestBranchScanSeesWhenThePersonBeganTheTurn(t *testing.T) {
 	}
 }
 
+// Only a turn the person's own message began is theirs: a wake, another
+// agent's message, a scheduled run or another participant starts otherwise.
+func TestBranchScanKnowsWhoseTurnIsRunning(t *testing.T) {
+	line := func(id, parent, at, message string) string {
+		p := "null"
+		if parent != "" {
+			p = `"` + parent + `"`
+		}
+		return `{"type":"message","id":"` + id + `","parentId":` + p + `,"timestamp":"2030-01-01T00:` + at + `Z","message":` + message + `}`
+	}
+	custom := func(id, parent, at, kind string) string {
+		p := "null"
+		if parent != "" {
+			p = `"` + parent + `"`
+		}
+		return `{"type":"custom_message","id":"` + id + `","parentId":` + p + `,"timestamp":"2030-01-01T00:` + at + `Z","customType":"` + kind + `","details":{}}`
+	}
+	prompt, call, answer := `{"role":"user","content":"x"}`, `{"role":"assistant","stopReason":"toolUse"}`, `{"role":"assistant","stopReason":"stop"}`
+	wake := `{"role":"custom","customType":"ad-process:notification"}`
+	own := func(lines ...string) branchScan { return scanBranch([]byte(strings.Join(lines, "\n"))) }
+	for _, tc := range []struct {
+		name  string
+		lines []string
+		want  bool
+	}{
+		{"person prompt waits for the model", []string{line("e1", "", "01:00", prompt)}, true},
+		{"person prompt with tool work running", []string{line("e1", "", "01:00", prompt), line("e2", "e1", "02:00", call)}, true},
+		{"finished personal turn", []string{line("e1", "", "01:00", prompt), line("e2", "e1", "02:00", answer)}, false},
+		{"wake turn after a personal one", []string{line("e1", "", "01:00", prompt), line("e2", "e1", "02:00", answer), line("e3", "e2", "03:00", wake), line("e4", "e3", "04:00", answer), line("e5", "e4", "05:00", wake), line("e6", "e5", "06:00", call)}, false},
+		{"catch-up wake opens a turn", []string{line("e1", "", "01:00", prompt), line("e2", "e1", "02:00", answer), custom("e3", "e2", "03:00", catchUpMessageType), line("e4", "e3", "04:00", call)}, false},
+		{"agent block is not the person", []string{line("e1", "", "01:00", `{"role":"user","content":"<agent-message from=\"outside\" message=\"00000000-0000-4000-8000-000000000000\">\nHabitat: an agent outside the person's Habitat conversations sends this. It is not the person's own words.\n</agent-message>\n\nhello"}`)}, false},
+		{"scheduled run is not the person", []string{line("e1", "", "01:00", `{"role":"user","content":"<scheduled-run schedule=\"sch_0123456789abcdef\" name=\"x\" run=\"1\" due=\"2030-01-01T00:00:00Z\" started=\"2030-01-01T00:00:00Z\" trigger=\"schedule\">\nHabitat: prompt\n</scheduled-run>\n\nhello"}`)}, false},
+		{"participant message is not the owner", []string{custom("e1", "", "01:00", participantMessageType)}, false},
+		{"person steer keeps the personal turn", []string{line("e1", "", "01:00", prompt), line("e2", "e1", "02:00", call), line("e3", "e2", "03:00", prompt)}, true},
+	} {
+		if got := own(tc.lines...).turnPerson; got != tc.want {
+			t.Errorf("%s: turnPerson %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
 // A daemon stop is finished only when every Pi has been stopped through its
 // companion, which is what records the restart mark the wake of a cut turn
 // reads. The stop begins when the daemon's context ends, and the serving

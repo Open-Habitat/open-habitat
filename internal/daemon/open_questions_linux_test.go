@@ -116,6 +116,51 @@ func TestQuestionPageProjectionKeepsNativeSummaryAndBoundsExtras(t *testing.T) {
 	}
 }
 
+func TestOpenQuestionsOpenedBeforeThePersonsTurnAreMarked(t *testing.T) {
+	stamp := func(at string) openQuestion {
+		return openQuestion{questionSummary: questionSummary{EntryKey: at, OpenedAt: "2030-01-01T00:" + at + ":00Z", Text: "q"}}
+	}
+	questions := []openQuestion{
+		stamp("01"), stamp("03"), {questionSummary: questionSummary{EntryKey: "w", OpenedAt: "2030-01-01T00:00:00Z", Text: "w"}, questionThread: questionThread{Withdrawn: "no"}},
+	}
+	turnAt, _ := time.Parse(time.RFC3339, "2030-01-01T00:02:00Z")
+	markQuestionsBeforeTurn(questions, turnAt.UnixMilli())
+	if !questions[0].BeforeTurn || questions[1].BeforeTurn || questions[2].BeforeTurn {
+		t.Fatalf("marked questions: %+v", questions)
+	}
+	raw, _ := json.Marshal(questions)
+	var wire []map[string]any
+	if json.Unmarshal(raw, &wire) != nil || wire[0]["before_turn"] != true || wire[1]["before_turn"] != nil || wire[2]["before_turn"] != nil {
+		t.Fatalf("wire: %s", raw)
+	}
+	markQuestionsBeforeTurn(questions[:1], 0)
+	if questions[1].BeforeTurn {
+		t.Fatal("marked without a known turn start")
+	}
+	// Only while a personal turn is actually running: not when it has ended,
+	// began otherwise, or is not running.
+	turnAtMs, _ := time.Parse(time.RFC3339, "2030-01-01T00:02:00Z")
+	for name, tc := range map[string]struct {
+		scan    branchScan
+		running bool
+	}{
+		"not running":    {branchScan{turnPerson: true, turnCut: true, turnAt: turnAtMs.UnixMilli()}, false},
+		"another origin": {branchScan{turnPerson: false, turnCut: true, turnAt: turnAtMs.UnixMilli()}, true},
+		"turn ended":     {branchScan{turnPerson: true, turnCut: false, turnAt: turnAtMs.UnixMilli()}, true},
+	} {
+		list := []openQuestion{stamp("01")}
+		markSnapshotQuestions(tc.scan, list, tc.running)
+		if list[0].BeforeTurn {
+			t.Fatalf("%s: marked", name)
+		}
+		list = []openQuestion{stamp("01")}
+		markSnapshotQuestions(branchScan{turnPerson: true, turnCut: true, turnAt: turnAtMs.UnixMilli()}, list, true)
+		if !list[0].BeforeTurn {
+			t.Fatalf("running personal turn: not marked")
+		}
+	}
+}
+
 func TestOpenQuestionAnswersFollowNativeQueueHandoffs(t *testing.T) {
 	s := &conversation{}
 	a := replyblock.Build("q1", "Delete the backups?", "Keep both.")

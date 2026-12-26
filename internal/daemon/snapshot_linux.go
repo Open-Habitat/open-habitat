@@ -699,6 +699,11 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 						pending = controller.questionAnswers(session.id)
 					}
 					questions := snapshotQuestions(scan.questions, questionPages, &questionDetailBudget, pending)
+					running, known := agent["run_active"].(bool)
+					if !known {
+						running = live
+					}
+					markSnapshotQuestions(scan, questions, running)
 					if questionPages {
 						var queued map[string][]questionExchange
 						if controller != nil {

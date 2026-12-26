@@ -3,7 +3,7 @@ created: 2026-12-26
 updated: 2026-12-26
 type: bug
 reporter: jari
-status: open
+status: in-progress
 priority: normal
 related: ['@proto-status-marks']
 preparation: ready
@@ -22,8 +22,8 @@ While a turn that the person's own message began is running, questions opened be
 
 ## Acceptance Criteria
 
-- [ ] The row is under Running during the person's own turn, and returns to Your turn when the turn ends with the question still open, without a new sound or notice for it.
-- [ ] A question asked during the running turn raises the row at once.
-- [ ] A turn begun by a wake, a worker or another agent does not lower the row; Ei nyt and Pi's own blocking questions work as before.
-- [ ] The row does not jump when the message is only queued or refused.
-- [ ] The question stays above the field all the time; the phone's list, the bell and the counts follow the same rule.
+- [x] The row is under Running during the person's own turn, and returns to Your turn when the turn ends with the question still open, without a new sound or notice for it.
+- [x] A question asked during the running turn raises the row at once.
+- [x] A turn begun by a wake, a worker or another agent does not lower the row; Ei nyt and Pi's own blocking questions work as before.
+- [x] The row does not jump when the message is only queued or refused.
+- [x] The question stays above the field all the time; the phone's list, the bell and the counts follow the same rule.

@@ -1905,6 +1905,7 @@ export function App() {
   useAttentionSound({
     identity,
     yours: now.yours,
+    retained: now.running,
     loaded:
       confirmedPreferences.loaded && confirmedPreferences.error !== "read",
     stale: phase === "stale",

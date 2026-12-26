@@ -5,6 +5,7 @@ package daemon
 import (
 	"encoding/json"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/open-habitat/open-habitat/internal/replyblock"
@@ -39,6 +40,33 @@ type openQuestion struct {
 	questionDetails
 	questionThread
 	PendingAnswer *string `json:"pending_answer,omitempty"` // live projection, never a native record
+	// BeforeTurn is a snapshot projection only: the question was opened before
+	// the person's own message that began the running turn.
+	BeforeTurn bool `json:"before_turn,omitempty"`
+}
+
+// markQuestionsBeforeTurn marks the open questions that were opened before
+// the person's own message that began the running turn. The browser decides
+// what that means for the row; the fact stays a fact.
+func markSnapshotQuestions(scan branchScan, questions []openQuestion, running bool) {
+	if running && scan.turnPerson && scan.turnCut {
+		markQuestionsBeforeTurn(questions, scan.turnAt)
+	}
+}
+
+func markQuestionsBeforeTurn(questions []openQuestion, turnAt int64) {
+	if turnAt <= 0 {
+		return
+	}
+	for i := range questions {
+		if questions[i].Withdrawn != "" {
+			continue
+		}
+		opened, err := time.Parse(time.RFC3339Nano, questions[i].OpenedAt)
+		if err == nil && opened.UnixMilli() < turnAt {
+			questions[i].BeforeTurn = true
+		}
+	}
 }
 
 func (q *openQuestion) omitDetails() {

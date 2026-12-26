@@ -321,12 +321,17 @@ const settleMs = 4000;
 export function useAttentionSound({
   identity,
   yours,
+  retained = [],
   loaded,
   stale,
   currentSound,
 }: {
   identity?: string;
   yours: readonly AgentNavModel[];
+  /** Rows outside Sinun vuorosi that keep a ready key already seen, such as an
+   * open question lowered while the person's own turn runs; returning to Your
+   * turn is then not a new sound. */
+  retained?: readonly AgentNavModel[];
   /** The preferences have been read once, so the page knows the person. */
   loaded: boolean;
   /** The connection is lost: the rail is the last observation. */
@@ -353,7 +358,7 @@ export function useAttentionSound({
       window.removeEventListener("keydown", unlock, true);
     };
   }, []);
-  const now = readyRows(yours);
+  const now = readyRows([...yours, ...retained]);
   useEffect(() => {
     const at = Date.now();
     if (owner.current !== identity) {

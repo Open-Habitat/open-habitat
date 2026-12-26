@@ -240,8 +240,12 @@ export function railNow({
       mark?.state === "not_now" &&
       questions.length > 0 &&
       questions.every((q) => Date.parse(q.opened_at) <= Date.parse(mark.at));
-    const openQuestion =
+    // While the person's own turn runs, a question opened before it does not
+    // hold the row; one asked during the turn raises it at once.
+    const holdingQuestion = questions.some((q) => !q.before_turn);
+    const awaitingQuestion =
       questions.length > 0 && !questionSetAside && choice !== "quiet";
+    const openQuestion = awaitingQuestion && holdingQuestion;
     // A routine reply while the same question waits is not a second ask.
     // A separate result can still claim the turn through explicit yours.
     const replyAllowed = questions.length === 0 || choice === "yours";
@@ -450,7 +454,7 @@ export function railNow({
           ? `reply:${reply?.id ?? ""}`
           : facts.pendingQuestion && observed.running && turn
             ? "question"
-            : openQuestion && !raised
+            : awaitingQuestion && !raised
               ? "open-question"
               : undefined,
       // Ei nyt said on another device answers a reply this one has not shown.

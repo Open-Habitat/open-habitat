@@ -232,6 +232,41 @@ describe("useAttentionSound", () => {
     expect(plays).toHaveLength(0);
   });
 
+  it("does not sound again when a lowered open question returns to Your turn", async () => {
+    const question = row("a", "open-question");
+    const hook = renderHook(
+      ({
+        yours,
+        retained,
+      }: {
+        yours: AgentNavModel[];
+        retained: AgentNavModel[];
+      }) =>
+        useAttentionSound({
+          identity: "wid_example",
+          yours,
+          retained,
+          loaded: true,
+          stale: false,
+          currentSound: async () => ({
+            ...defaultSoundPreferences,
+            enabled: true,
+            night: false,
+          }),
+        }),
+      { initialProps: { yours: [question], retained: [] as AgentNavModel[] } },
+    );
+    now += 5000;
+    await act(async () => {
+      hook.rerender({ yours: [], retained: [question] });
+    });
+    expect(plays).toHaveLength(0);
+    await act(async () => {
+      hook.rerender({ yours: [question], retained: [] });
+    });
+    expect(plays).toHaveLength(0);
+  });
+
   it("checks the current clock for each reply and never replays a silenced reply at dawn", async () => {
     const hour = vi.spyOn(Date.prototype, "getHours").mockReturnValue(23);
     const hook = mount({ ...defaultSoundPreferences, enabled: true });
