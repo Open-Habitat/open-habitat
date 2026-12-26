@@ -3,7 +3,7 @@ created: 2026-12-26
 updated: 2026-12-26
 type: bug
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 related: ['@proto-status-marks']
 preparation: ready
