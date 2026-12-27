@@ -3,7 +3,7 @@ created: 2026-12-27
 updated: 2026-12-27
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@sounds-active-device']
 ---
@@ -24,9 +24,9 @@ Let the device used last keep the sound until another one is used, for as long a
 
 ## Acceptance Criteria
 
-- [ ] Input on the laptop, then an hour of nothing on either: only the laptop sounds.
-- [ ] Input on the desktop moves the sound there at once.
-- [ ] When the laptop's tab is closed, or the laptop sleeps and has not been heard from for the present 150 seconds, the others sound; among them the one used last, if any was used.
-- [ ] Two tabs of one browser do not sound twice more often than now.
-- [ ] After a daemon restart an open tab's own idle time restores the right order as soon as the tabs report.
-- [ ] Texts that explain the rule, in Settings, explanations and the agent's guide, say the new one in every shipped language.
+- [x] Input on the laptop, then an hour of nothing on either: only the laptop sounds.
+- [x] Input on the desktop moves the sound there at once.
+- [x] When the laptop's tab is closed, or the laptop sleeps and has not been heard from for the present 150 seconds, the others sound; among them the one used last, if any was used.
+- [x] Two tabs of one browser do not sound twice more often than now.
+- [x] After a daemon restart an open tab's own idle time restores the right order as soon as the tabs report.
+- [x] Texts that explain the rule, in Settings, explanations and the agent's guide, say the new one in every shipped language.
