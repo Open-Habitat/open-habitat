@@ -1933,6 +1933,10 @@ test("@browser-conversation warm controlled return reads neither status nor hist
         // observations on mount, not conversation status/history reloads.
         path !== "/api/v1/workspaces/terminals" &&
         path !== "/api/v1/account/preferences" &&
+        // Graduated sharing and Usage controls read their own data on mount.
+        path !== "/api/v1/shared" &&
+        path !== "/api/v1/account/site-api-usage" &&
+        path !== `/api/v1/conversations/${firstId.slice(3)}/members` &&
         // The workspace page shows the authored start page (file-only read).
         path !== "/api/v1/workspaces/start_page" &&
         // Entering and leaving the workspace can update its quick-place use.
@@ -1940,6 +1944,16 @@ test("@browser-conversation warm controlled return reads neither status nor hist
     ),
   ).toEqual([handoffPath(firstId)]);
   expect(controlledRecapReads).toEqual([]);
+  for (const [path, max] of [
+    ["/api/v1/shared", 1],
+    ["/api/v1/account/site-api-usage", 1],
+    [`/api/v1/conversations/${firstId.slice(3)}/members`, 2],
+  ] as const) {
+    expect(
+      requests.filter((request) => request === path).length,
+      path,
+    ).toBeLessThanOrEqual(max);
+  }
   expect(
     requests.filter(
       (path) => path === "/api/v1/account/workspace-quick-choices",

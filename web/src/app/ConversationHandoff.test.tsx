@@ -1,6 +1,13 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { HandoffCard } from "./ConversationHandoff";
+import { HandoffCard, useConversationHandoff } from "./ConversationHandoff";
 
 vi.mock("./accountPreferences", async (original) => ({
   ...(await original<typeof import("./accountPreferences")>()),
@@ -8,6 +15,7 @@ vi.mock("./accountPreferences", async (original) => ({
 }));
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -26,6 +34,39 @@ const refused = () =>
     }),
     { status: 409, headers: { "Content-Type": "application/json" } },
   );
+
+it("reads an idle handoff on invalidation and polls only until the transition settles", async () => {
+  vi.useFakeTimers();
+  const previous = "pi:11111111-1111-4111-8111-111111111111";
+  const reply = (value: object) =>
+    new Response(JSON.stringify({ schema_version: 1, ...value }), {
+      headers: { "Content-Type": "application/json" },
+    });
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(reply({}))
+    .mockResolvedValueOnce(reply({ previous, previous_state: "opening" }))
+    .mockResolvedValueOnce(reply({ previous, previous_state: "archived" }));
+  let invalidate = () => {};
+  const { result } = renderHook(() =>
+    useConversationHandoff(
+      "pi:22222222-2222-4222-8222-222222222222",
+      "synthetic-csrf",
+      undefined,
+      (recheck) => {
+        invalidate = recheck;
+        return () => {};
+      },
+    ),
+  );
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  await act(async () => invalidate());
+  expect(result.current.previousState).toBe("opening");
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+  expect(result.current.previousState).toBe("archived");
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+});
 
 it("clears a refused offer's message when a new offer shows working buttons", async () => {
   const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(refused());

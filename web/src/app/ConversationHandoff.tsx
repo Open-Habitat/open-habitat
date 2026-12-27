@@ -1,5 +1,5 @@
 import "./ConversationHandoff.css";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ArchiveProcessDialog } from "../components/ArchiveProcessDialog";
 import { ControlButton } from "../components/ControlElements";
@@ -130,6 +130,7 @@ export function useConversationHandoff(
   id: string | undefined,
   csrf: string | undefined,
   observation?: string,
+  onInvalidated?: (recheck: () => void) => () => void,
 ) {
   const [read, setRead] = useState<{
     id: string;
@@ -151,12 +152,14 @@ export function useConversationHandoff(
   if (id && observed.opening) openings.set(id, observed.opening);
   const known = id ? openings.get(id) : undefined;
   const current = known ? { ...observed, opening: known } : observed;
-  const watching = true;
+  const recheck = useCallback(() => setRevision((n) => n + 1), []);
+  useEffect(() => onInvalidated?.(recheck), [onInvalidated, recheck]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: revision explicitly requests a new observation after a browser action.
   useEffect(() => {
     if (!isConversation(id) || !csrf) return;
     const controller = new AbortController();
     let next: ReturnType<typeof setTimeout>;
+    let transitioning = false;
     async function probe(agent: string, binding: string) {
       try {
         const response = await fetch(endpoint(agent), {
@@ -166,6 +169,11 @@ export function useConversationHandoff(
         });
         if (!response.ok) return;
         const value = decodeRead(await readJSON(response, 100000), agent);
+        // Idle links and offers are read again on a native invalidation or a
+        // turn change. Only a transition already under way needs polling.
+        transitioning = [value.nextState, value.previousState].some(
+          (state) => state === "opening" || state === "source_kept",
+        );
         if (!controller.signal.aborted)
           setRead({
             id: agent,
@@ -176,7 +184,7 @@ export function useConversationHandoff(
       } catch {
         // The last successful observation remains, but start rechecks it.
       } finally {
-        if (watching && !controller.signal.aborted)
+        if (transitioning && !controller.signal.aborted)
           next = setTimeout(() => void probe(agent, binding), 1800);
       }
     }
@@ -186,7 +194,7 @@ export function useConversationHandoff(
       clearTimeout(next);
     };
     // revision triggers an immediate read after an action.
-  }, [id, csrf, watching, revision, observation]);
+  }, [id, csrf, revision, observation]);
   return {
     ...current,
     /** The history now carries the opening; the kept copy is not needed. */
@@ -197,7 +205,7 @@ export function useConversationHandoff(
       }
     },
     offer: read?.observation === observation ? current.offer : undefined,
-    recheck: () => setRevision((n) => n + 1),
+    recheck,
   };
 }
 

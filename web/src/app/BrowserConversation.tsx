@@ -2376,10 +2376,26 @@ function BrowserConversationContent({
     });
   }, [clarificationObserved, submittedClarification, questionDraftScope]);
   const questionText = useText(openQuestionsText);
+  const onHandoffInvalidated = useCallback(
+    (recheck: () => void) =>
+      onStatusEvent((agentId, kind) => {
+        // During a turn, native writes invalidate history repeatedly and
+        // cannot expose a new offer. The turn observation reads on settling.
+        if (
+          !tellWorking &&
+          id &&
+          agentId === id &&
+          kind === "snapshot.invalidated"
+        )
+          recheck();
+      }),
+    [id, onStatusEvent, tellWorking],
+  );
   const handoff = useConversationHandoff(
     id,
     csrf,
     `${current?.command_id ?? ""}:${current?.state ?? ""}:${current?.run_active ?? ""}`,
+    onHandoffInvalidated,
   );
   // While a continuation opens, its source is on the way out. A stale rail
   // row for it should not add and remove a phone header row above the reply.

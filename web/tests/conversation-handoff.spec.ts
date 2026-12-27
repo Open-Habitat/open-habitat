@@ -374,7 +374,7 @@ test("@handoff stale actions are refused and a failed native start can be retrie
 });
 
 for (const width of [1440, 390]) {
-  test(`@handoff confirmation timeout and later manual archive settle the successor (${width}px)`, async ({
+  test(`@handoff late confirmation settles the successor after a timeout (${width}px)`, async ({
     page,
   }) => {
     test.setTimeout(110000);
@@ -408,20 +408,17 @@ for (const width of [1440, 390]) {
       new RegExp(source),
     );
     expect((await state(page, source)).next_available).toBe(true);
-    expect((await page.request.get("/fixture/handoff-hold?on=0")).ok()).toBe(
-      true,
-    );
-    await expect(opening).toContainText(prompt);
-    await expect(opening.getByTestId("handoff-previous")).toHaveAttribute(
-      "href",
-      new RegExp(source),
-    );
     await expect(
       page.getByTestId("handoff-links").getByRole("link"),
     ).toHaveCount(0);
     await expect(page.getByTestId("handoff-links")).toBeInViewport({
       ratio: 1,
     });
+    // Releasing confirmation can update the browser immediately. Check the
+    // source-kept controls while that state is still held.
+    expect((await page.request.get("/fixture/handoff-hold?on=0")).ok()).toBe(
+      true,
+    );
     await expect
       .poll(async () => (await state(page, source)).transition_state, {
         timeout: 15000,
