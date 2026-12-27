@@ -71,7 +71,9 @@ export function OnboardingOffer() {
           size="row"
           variant="secondary"
           data-testid="start-onboarding"
-          onPress={() => navigate("/workspaces")}
+          onPress={() =>
+            navigate("/workspaces", { state: { onboardingRequested: true } })
+          }
         >
           {t.start}
         </ControlButton>

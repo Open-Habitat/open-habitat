@@ -67,6 +67,50 @@ it("takes a guest with one received output straight to it", async () => {
   );
 });
 
+it("does not redirect a guest who asked to start onboarding", async () => {
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async (input) =>
+      String(input).includes("/api/v1/view-shares")
+        ? Response.json(
+            view([
+              {
+                id: `a${"a".repeat(26)}`,
+                owner: "Alice",
+                title: "One",
+                kind: "view",
+              },
+            ]),
+          )
+        : Response.json({ schema_version: 1, shares: [] }),
+    );
+  const screen = render(
+    <MemoryRouter
+      initialEntries={[
+        { pathname: "/workspaces", state: { onboardingRequested: true } },
+      ]}
+    >
+      <AccountWithSharingProvider identity="alice" csrf={"c".repeat(43)}>
+        <GuestArrival />
+        <Where />
+      </AccountWithSharingProvider>
+    </MemoryRouter>,
+  );
+  await waitFor(() =>
+    expect(
+      fetch.mock.calls.some(([input]) =>
+        String(input).includes("/api/v1/view-shares"),
+      ),
+    ).toBe(true),
+  );
+  expect(
+    fetch.mock.calls.some(([input]) =>
+      String(input).endsWith("/api/v1/shared"),
+    ),
+  ).toBe(false);
+  expect(screen.getByTestId("where").textContent).toBe("/workspaces");
+});
+
 it("leads several shared conversations to the outputs page", async () => {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = String(input);

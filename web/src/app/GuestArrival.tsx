@@ -12,8 +12,11 @@ export function GuestArrival() {
   const location = useLocation();
   const sharing = useReceivedShares();
   const [shares, setShares] = useState<Share[]>();
+  // A person who explicitly leaves their shares to set up AI is not
+  // arriving. Do not send them straight back before they can start.
   const arrival =
-    location.pathname === "/" || location.pathname === "/workspaces";
+    !location.state?.onboardingRequested &&
+    (location.pathname === "/" || location.pathname === "/workspaces");
   useEffect(() => {
     if (!arrival) return;
     const controller = new AbortController();
