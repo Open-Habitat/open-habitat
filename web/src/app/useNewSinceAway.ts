@@ -556,11 +556,13 @@ export function useNewSinceAway({
       if (retry < Infinity) timer = window.setTimeout(check, retry + 15);
     };
     const onUse = (use: WindowUse) => {
-      // A press on the server name leads to arrival; it opens the
-      // conversation rather than being a use of the one it opens.
+      // Going through the account menu to Home opens the arrival
+      // conversation; using the menu does not read it.
       if (
         use.target instanceof Element &&
-        use.target.closest('a[href="/"], [data-testid="server-home"]')
+        use.target.closest(
+          'a[href="/"], [data-testid="account-menu-trigger"], .ah-account-menu',
+        )
       )
         return;
       if (held.current.size && Date.now() > putBackAt.current)

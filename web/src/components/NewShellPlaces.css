@@ -50,12 +50,6 @@
 .ah-rail-new-shell.ah-rail-collapsed .ah-rail-head {
   padding: 6px 0;
 }
-.ah-rail-new-shell.ah-rail-collapsed .ah-rail-title {
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px;
-}
 
 /* biome-ignore lint/style/noDescendingSpecificity: The new shell's grid layout above replaces this base placement. */
 .ah-nsp-strip {

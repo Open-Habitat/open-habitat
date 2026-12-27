@@ -19,19 +19,23 @@ export const connectionNoticeHold = 2000;
 export function useConnectionNotice(degraded: boolean): {
   /** The connection banner is shown. */
   shown: boolean;
+  /** A visible outage ended; announce recovery without a new banner. */
+  recovered: boolean;
   /** An outage episode is open (degraded, or within the hold after it):
    * notices that follow from the outage stay quiet. */
   quiet: boolean;
 } {
   const since = useRef<number | undefined>(undefined);
   const [episode, setEpisode] = useState(false);
-  const [shown, setShown] = useState(false);
+  const [notice, setNotice] = useState<"hidden" | "shown" | "recovered">(
+    "hidden",
+  );
   useEffect(() => {
     if (degraded) {
       since.current ??= Date.now();
       setEpisode(true);
       const timer = window.setTimeout(
-        () => setShown(true),
+        () => setNotice("shown"),
         Math.max(0, since.current + connectionNoticeGrace - Date.now()),
       );
       return () => window.clearTimeout(timer);
@@ -40,9 +44,13 @@ export function useConnectionNotice(degraded: boolean): {
     const timer = window.setTimeout(() => {
       since.current = undefined;
       setEpisode(false);
-      setShown(false);
+      setNotice((current) => (current === "shown" ? "recovered" : current));
     }, connectionNoticeHold);
     return () => window.clearTimeout(timer);
   }, [degraded]);
-  return { shown, quiet: degraded || episode };
+  return {
+    shown: notice === "shown",
+    recovered: notice === "recovered",
+    quiet: degraded || episode,
+  };
 }

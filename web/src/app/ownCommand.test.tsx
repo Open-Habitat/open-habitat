@@ -246,11 +246,19 @@ it("does not replay the failed read when recovery hold ends with the retry still
     vi.stubGlobal("fetch", retryFetch);
     vi.mocked(conversations.status).mockImplementationOnce(realStatus);
     await act(() => vi.advanceTimersByTimeAsync(1999));
-    expect(result.current.connection).toEqual({ shown: false, quiet: true });
+    expect(result.current.connection).toEqual({
+      shown: false,
+      quiet: true,
+      recovered: false,
+    });
     expect(retryFetch).not.toHaveBeenCalled();
     expect(notices()).not.toContain(problemNotice);
     await act(() => vi.advanceTimersByTimeAsync(1));
-    expect(result.current.connection).toEqual({ shown: false, quiet: false });
+    expect(result.current.connection).toEqual({
+      shown: false,
+      quiet: false,
+      recovered: false,
+    });
     expect(retryFetch).toHaveBeenCalledOnce();
     expect(result.current.view.problem).not.toBe("");
     expect(notices()).not.toContain(problemNotice);

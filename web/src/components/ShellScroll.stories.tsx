@@ -29,13 +29,7 @@ function Example({
         <AppShell
           mobileTitle="Keskustelu"
           rail={
-            <WorkspaceRail
-              collapsed={false}
-              serverLabel="esimerkki.test"
-              connectionLabel="Yhdistetty"
-              connectionTone="success"
-              onToggle={noop}
-            />
+            <WorkspaceRail collapsed={false} onNew={noop} onToggle={noop} />
           }
           main={
             document ? (

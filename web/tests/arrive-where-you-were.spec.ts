@@ -602,12 +602,13 @@ test.describe("@new-shell", () => {
       "New synthetic reply 5.",
     );
     await expect(page.locator("[data-away-unread]").first()).toBeAttached();
-    // The server name leads to arrival, which opens the remembered
-    // conversation again; the click was before arrival, not a use of it.
+    // Home opens the remembered conversation again; opening the account
+    // menu and choosing Home are not a use of the conversation.
     // Let the new rows' one-second dwell elapse first, so a press that
     // arrived before the arrival rule would mark them read.
     await page.waitForTimeout(1100);
-    await page.getByTestId("server-home").click();
+    await page.getByTestId("account-menu-trigger").click();
+    await page.getByTestId("menu-home").click();
     await expect(page).toHaveURL(new RegExp(`/agents/${long}`));
     await expect(page.locator(".ah-feed")).toContainText(
       "New synthetic reply 5.",

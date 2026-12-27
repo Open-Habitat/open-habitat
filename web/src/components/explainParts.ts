@@ -308,11 +308,7 @@ export const parts: Record<CardId, Part> = {
   },
   Y42: { kind: "once", sel: '[data-testid="archive-process-cancel"]' },
   Y43: { kind: "once", sel: '[data-testid="archive-process-confirm"]' },
-  S01: { kind: "nav", sel: '[data-testid="server-home"]', opens: true },
-  S02: {
-    kind: "info",
-    sel: 'strong + span[title] > [data-testid="status-mark"]',
-  },
+  S01: { kind: "nav", sel: '[data-testid="menu-home"]', opens: true },
   S03: {
     kind: "nav",
     sel: '[data-testid="place-spaces"]',

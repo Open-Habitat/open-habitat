@@ -44,10 +44,7 @@ function Journey({
         rail={
           <WorkspaceRail
             collapsed={collapsed}
-            serverLabel="Esimerkkipalvelin"
-            connectionLabel={
-              connection === "online" ? "Yhteys toimii" : "Tieto vanhentunut"
-            }
+            onNew={connection === "online" ? noop : undefined}
             now={
               <NowSections
                 yours={[]}

@@ -48,9 +48,7 @@ function Example({
           rail={
             <WorkspaceRail
               collapsed={false}
-              serverLabel="esimerkki.test"
-              connectionLabel="Yhdistetty"
-              connectionTone="success"
+              onNew={noop}
               now={
                 <NowSections
                   yours={[]}

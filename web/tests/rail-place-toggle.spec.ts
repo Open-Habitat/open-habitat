@@ -183,12 +183,14 @@ test("workspace scroll survives a place; Home is not a toggle; deep links close 
   await page.getByTestId("place-shares").click();
   await expect(page).toHaveURL(/\/workspaces\/[^?]+\?conversation=new$/);
   await expect(page.getByTestId("message-input")).toBeVisible();
-  const home = page.getByTestId("server-home");
+  const account = page.getByTestId("account-menu-trigger");
+  const home = page.getByTestId("menu-home");
   const arrival = page.url();
-  await home.click();
-  await expect(page).toHaveURL(arrival);
-  await home.click();
-  await expect(page).toHaveURL(arrival);
+  for (let press = 0; press < 2; press++) {
+    await account.click();
+    await home.click();
+    await expect(page).toHaveURL(arrival);
+  }
   await expect(page.getByTestId("message-input")).toBeVisible();
 });
 

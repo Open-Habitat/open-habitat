@@ -26,7 +26,6 @@ const marks: Record<string, string[]> = {
   "components/StatusBell.css": [".ah-bell-count"],
   "components/AIOfferList.css": [".ah-ai-mark"],
   "components/components.css": [
-    ".ah-rail-collapsed .ah-rail-title > strong",
     ".ah-now-dot-letters",
     ".ah-navigation-badge",
     ".ah-rail .ah-nav-question",
@@ -68,10 +67,7 @@ const hiddenLabels: Record<string, string[]> = {
     ".ah-agent-header .ah-agent-topline > .ah-status",
     ".ah-agent-header .ah-agent-topline > .ah-header-activity",
   ],
-  "components/components.css": [
-    ".ah-rail-collapsed .ah-rail-title .ah-status",
-    ".ah-header-activity > .ah-status",
-  ],
+  "components/components.css": [".ah-header-activity > .ah-status"],
 };
 
 function files(dir: string): string[] {

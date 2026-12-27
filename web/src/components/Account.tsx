@@ -28,6 +28,7 @@ import { OwnMachines } from "../app/OwnMachines";
 import { ServerBrowserSettingsNotice } from "../app/ServerBrowser";
 import { SoundSummary } from "../app/SoundStatus";
 import { modelsText } from "../text/models";
+import { navigationText } from "../text/navigation";
 import { quickModelChoiceText } from "../text/quickModelChoice";
 import { serverSettingsText } from "../text/serverSettings";
 import { SubscriptionUsage, useUsageMenu } from "./SubscriptionUsage";
@@ -175,6 +176,8 @@ function useThemeChoice() {
 export function AccountShelf({
   profile,
   name,
+  serverName,
+  onHome,
   onSettings,
   onAdministration,
   onLogout,
@@ -185,6 +188,8 @@ export function AccountShelf({
   settingsOpen?: boolean;
   profile?: AccountProfile;
   name?: string;
+  serverName?: string;
+  onHome?: () => void;
   onSettings: (path?: string) => void;
   onAdministration?: () => void;
   onLogout: () => void;
@@ -204,6 +209,7 @@ export function AccountShelf({
     return () => window.removeEventListener("nah:work-change", sync);
   }, []);
   const t = useText(accountText);
+  const nav = useText(navigationText);
   const soundText = useText(attentionSoundText);
   const explain = useExplainEntry();
   const soundPreferences = useSessionPreferences();
@@ -330,6 +336,17 @@ export function AccountShelf({
         popoverClassName="ah-account-menu"
         placement="top start"
         items={[
+          ...(onHome
+            ? [
+                {
+                  id: "home",
+                  label: nav.home,
+                  description: serverName,
+                  icon: <Icon name="home" />,
+                  section: t.groupPages,
+                },
+              ]
+            : []),
           {
             id: "settings",
             label: t.settings,
@@ -386,6 +403,7 @@ export function AccountShelf({
             return;
           }
           const act = () => {
+            if (id === "home") onHome?.();
             if (id === "settings") onSettings();
             if (id === "usage") onSettings(settingsHref("kaytto"));
             if (id === "explain") explain?.run();

@@ -4516,25 +4516,25 @@ for (const navigation of ["jump", "small scrolls"] as const) {
     }
   });
 }
-// Jari 17.10.2026 (rail-home-and-hover): the server name is the way home, and
-// rail rows change on hover although the rail's grey is near the hover grey.
-test("@browser-conversation rail server name goes home by mouse, keyboard and from the phone drawer; rail rows show hover", async ({
+test("@browser-conversation account menu goes home by mouse, keyboard and from the phone drawer; rail rows show hover", async ({
   page,
 }) => {
   await open(page);
   const rail = page.getByTestId("workspace-navigation");
-  const server = rail.getByTestId("server-home");
-  await expect(server).toHaveAttribute("href", "/");
+  const account = rail.getByTestId("account-menu-trigger");
+  const arrivalItem = page.getByTestId("menu-home");
   const expectedArrival = /^(?:.*\/workspaces\/first|.*\?conversation=new)$/;
-  await server.click();
+  await account.click();
+  await arrivalItem.click();
   await expect(page).toHaveURL(expectedArrival);
   await openWorkspacePage(page, "ordinary-dir");
   await expect(page).not.toHaveURL(expectedArrival);
-  // Route focus is applied after the workspace mounts; do not race it with
-  // an explicit focus of the way-home link.
+  // Route focus is applied after the workspace mounts; wait before taking
+  // focus to the account menu with the keyboard.
   await expect(page.locator("main h1")).toBeFocused();
-  await server.focus();
-  await expect(server).toBeFocused();
+  await account.focus();
+  await page.keyboard.press("Enter");
+  await expect(arrivalItem).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(expectedArrival);
   for (const scheme of ["light", "dark"] as const) {
@@ -4564,7 +4564,8 @@ test("@browser-conversation rail server name goes home by mouse, keyboard and fr
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("navigation-open").first().click();
   await expect(page.locator(".ah-mobile-open")).toHaveCount(1);
-  await page.locator(".ah-mobile-open").getByTestId("server-home").click();
+  await account.click();
+  await arrivalItem.click();
   await expect(page).toHaveURL(expectedArrival);
   await expect(page.locator(".ah-mobile-open")).toHaveCount(0);
 });

@@ -20,11 +20,19 @@ describe("useConnectionNotice", () => {
   it("shows nothing for a drop shorter than the grace, yet keeps dependents quiet", () => {
     const view = hook();
     view.rerender({ degraded: true });
-    expect(view.result.current).toEqual({ shown: false, quiet: true });
+    expect(view.result.current).toEqual({
+      shown: false,
+      quiet: true,
+      recovered: false,
+    });
     pass(connectionNoticeGrace - 500);
     view.rerender({ degraded: false });
     pass(connectionNoticeGrace);
-    expect(view.result.current).toEqual({ shown: false, quiet: false });
+    expect(view.result.current).toEqual({
+      shown: false,
+      quiet: false,
+      recovered: false,
+    });
   });
 
   it("counts the grace from the episode's start across brief returns", () => {
@@ -59,17 +67,31 @@ describe("useConnectionNotice", () => {
     expect(seen.every(Boolean)).toBe(true);
   });
 
-  it("clears once the connection has stayed back for the hold", () => {
+  it("announces recovery only once the visible outage has ended", () => {
     const view = hook();
     view.rerender({ degraded: true });
     pass(connectionNoticeGrace + 5000);
     view.rerender({ degraded: false });
-    expect(view.result.current).toEqual({ shown: true, quiet: true });
+    expect(view.result.current).toEqual({
+      shown: true,
+      quiet: true,
+      recovered: false,
+    });
     pass(connectionNoticeHold);
-    expect(view.result.current).toEqual({ shown: false, quiet: false });
+    expect(view.result.current).toEqual({
+      shown: false,
+      quiet: false,
+      recovered: true,
+    });
     // A later outage is a new episode with its own grace.
     view.rerender({ degraded: true });
     pass(connectionNoticeGrace - 100);
     expect(view.result.current.shown).toBe(false);
+    pass(100);
+    expect(view.result.current).toEqual({
+      shown: true,
+      quiet: true,
+      recovered: false,
+    });
   });
 });

@@ -514,6 +514,7 @@ function BrowserConversationContent({
   restoreBlockedReason,
   id,
   title,
+  serverTitle,
   identity,
   store,
   journalOffline,
@@ -574,6 +575,7 @@ function BrowserConversationContent({
   restoreBlockedReason?: string;
   id?: string;
   title?: string;
+  serverTitle?: string;
   identity: string;
   store: ConversationStore;
   journalOffline: boolean;
@@ -1070,12 +1072,13 @@ function BrowserConversationContent({
   });
   useEffect(() => {
     if (!finishedInBackground) return;
-    const old = document.title;
-    document.title = txt.attention(old);
+    const base = serverTitle ?? document.title;
+    const marked = txt.attention(base);
+    document.title = marked;
     return () => {
-      document.title = old;
+      if (document.title === marked) document.title = base;
     };
-  }, [finishedInBackground]);
+  }, [finishedInBackground, serverTitle]);
   const controlled =
     opened && !!current && current.workspace_id === workspace.workspace_id;
   // One side question beside the running work (ADR 0055, experimental). The

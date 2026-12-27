@@ -154,6 +154,11 @@ for (const language of ["fi", "en"] as const) {
         await context.setOffline(false);
         await expect(page.locator(banner)).toHaveCount(0, { timeout: 15000 });
         await expect(page.getByTestId("message-input")).toBeEnabled();
+        await expect(
+          page.locator('[aria-live="polite"]').filter({
+            hasText: /Yhteys palautui\.|Connection restored\./,
+          }),
+        ).toHaveCount(1);
         await page.waitForTimeout(3000);
         const { seen, most } = await watch();
         expect(Object.keys(seen), JSON.stringify(seen)).toHaveLength(1);

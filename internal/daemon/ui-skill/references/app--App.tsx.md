@@ -50,7 +50,7 @@ import { OrdinaryExplanations } from "../components/OrdinaryExplanations";
 import { PageNotice } from "../components/PageNotice";
 import type { ReturnConversation } from "../components/ReturnView";
 import type { SectionChoice } from "../components/SectionFilter";
-import { ToastRegion } from "../components/Status";
+import { StreamAnnouncer, ToastRegion } from "../components/Status";
 import { StatusBell } from "../components/StatusBell";
 import {
   UpgradeBanner,
@@ -72,6 +72,7 @@ import { newShellText } from "../text/newShell";
 import { schedulesText } from "../text/schedules";
 import { sharesText } from "../text/shares";
 import { signInText } from "../text/signIn";
+import { statusText } from "../text/status";
 import { AccountProfileOnboarding } from "./AccountProfileOnboarding";
 import { AdaptiveRailPlaces } from "./AdaptiveRailPlaces";
 import { AdminConfirmation } from "./AdminConfirmation";
@@ -307,7 +308,7 @@ import { resetViewLinks } from "./viewLinks";
 import type { DeletionOutcome } from "./WorkspaceDeletion";
 import { WorkspaceEditor } from "./WorkspaceEditor";
 import { WorkspacePage } from "./WorkspacePage";
-import { useRailNow, WorkspaceRailView } from "./WorkspaceRailView";
+import { useRailNow, useServer, WorkspaceRailView } from "./WorkspaceRailView";
 import { WorkspaceArchiveLink, WorkspacesPage } from "./WorkspacesPage";
 import { pendingWakeModels, wakesArchiveDetail } from "./wakesArchive";
 import { markArrivalOpen } from "./windowUse";
@@ -756,6 +757,14 @@ export function App() {
   >();
   const [profileSkipped, setProfileSkipped] = useState(false);
   const identity = hostSnapshot?.identity.web_identity_id ?? sessionIdentity;
+  const server = useServer(
+    location.pathname,
+    hostSnapshot ? identity : undefined,
+  );
+  const serverTitle = server?.name || "Open Habitat";
+  useLayoutEffect(() => {
+    document.title = serverTitle;
+  }, [serverTitle]);
   const confirmedPreferences = useConfirmedPreferences(identity, csrf);
   const shellHome = "/";
   const navigatePlace = usePlaceNavigation(settingsBackdrop, shellHome);
@@ -4600,6 +4609,7 @@ export function App() {
       (phase === "authenticated" || phase === "stale") ? (
       <BrowserConversation
         viewKey={`${identity}:first`}
+        serverTitle={serverTitle}
         focusNewDraft={!settingsOver && !placeOver}
         creation={{
           firstMessage: {
@@ -4826,6 +4836,7 @@ export function App() {
                   ) : null}
                   <BrowserConversation
                     viewKey={viewKey}
+                    serverTitle={serverTitle}
                     creation={creation}
                     newShellPlaceShown={newShellPlaceShown}
                     focusNewDraft={
@@ -5195,6 +5206,15 @@ export function App() {
                 }
                 connection={
                   <>
+                    <StreamAnnouncer
+                      summaryText={
+                        connectionNotice.recovered &&
+                        !recoveredUpdate &&
+                        phase === "authenticated"
+                          ? statusText[language].connectionRestored
+                          : ""
+                      }
+                    />
                     {syntheticDemo ? (
                       <div className="ah-demo-banner" role="status">
                         {language !== "fi"
@@ -5260,6 +5280,7 @@ export function App() {
                       >
                         {(places) => (
                           <WorkspaceRailView
+                            server={server}
                             onNewConversationQuick={
                               !syntheticDemo &&
                               phase === "authenticated" &&

@@ -169,51 +169,56 @@ body:has(.ah-app-shell .ah-rail) {
   padding: 11px 10px var(--ah-s3);
   border-bottom: 1px solid var(--ah-line-soft);
 }
-.ah-rail-title {
+.ah-rail-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--ah-s2);
   min-width: 0;
 }
-.ah-rail-title > strong {
-  min-width: 0;
-  white-space: nowrap;
-  font-weight: 600;
-}
-/* The server name is a link home; its hover surface reaches a little past
-   the text, so the link (not the strong) clips the long name. */
-.ah-rail-title .ah-rail-server {
-  --i-fg: var(--ah-ink);
-  display: block;
-  max-width: calc(100% + 8px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin: -2px -4px;
-  padding: 2px 4px;
-  border-radius: var(--ah-r-sm);
-}
-.ah-rail-title > span {
-  min-width: 0;
-  overflow: hidden;
-}
-.ah-rail-title .ah-status {
-  max-width: 100%;
-  font-size: var(--ah-size-meta);
-  font-weight: 500;
-  white-space: nowrap;
-}
-.ah-rail-title .ah-status-dot {
-  width: 8px;
-  height: 8px;
-  border: 0;
-  background: currentColor;
-}
-.ah-rail-title > [data-ah-primitive="button"] {
-  flex-shrink: 0;
+.ah-rail-actions > .ah-rail-toggle {
+  --ah-control-row: 40px;
+  flex: none;
   margin-inline-start: auto;
 }
-.ah-rail-mobile-label {
-  display: none;
+.ncp-rail-plus {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: var(--ah-s2);
+  min-height: 40px;
+  padding-inline: var(--ah-s3);
+  font-weight: 650;
+}
+.ncp-rail-plus > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.ncp-rail-plus-label {
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.ncp-rail-unsent {
+  padding: 2px 8px;
+  border-radius: var(--ah-r-pill);
+  background: var(--ah-surface);
+  color: var(--ah-accent-ink);
+  font-size: var(--ah-size-meta);
+  font-weight: 600;
+}
+.ncp-rail-kbd {
+  font-family: var(--ah-mono);
+  font-size: var(--ah-size-meta);
+  font-weight: 500;
+  line-height: 1;
+  opacity: 0.8;
+}
+.ah-rail-head > .ah-bell {
+  justify-self: end;
+  max-width: 100%;
 }
 .ah-menu-chevron {
   display: inline-block;
@@ -228,19 +233,28 @@ body:has(.ah-app-shell .ah-rail) {
   padding: 10px 0;
   border: 0;
 }
-.ah-rail-collapsed .ah-rail-title {
-  flex-direction: column;
-  gap: 10px;
+.ah-rail-collapsed .ah-rail-actions {
+  justify-content: center;
+  gap: var(--ah-s1);
 }
-.ah-rail-collapsed .ah-rail-title > strong {
-  font-size: 11px;
-}
-.ah-rail-collapsed .ah-rail-title .ah-status {
-  font-size: 0;
-  gap: 0;
-}
-.ah-rail-collapsed .ah-rail-title > [data-ah-primitive="button"] {
+.ah-rail-collapsed .ah-rail-actions > .ah-rail-toggle {
+  --ah-control-row: 32px;
   margin: 0;
+}
+.ah-rail-collapsed .ncp-rail-plus {
+  flex: none;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  justify-content: center;
+}
+.ah-rail-collapsed .ah-rail-head > .ah-bell {
+  justify-self: center;
+}
+.ah-rail-collapsed .ah-rail-head .ah-bell-words {
+  display: none;
 }
 .ah-rail-filter {
   display: flex;
@@ -292,7 +306,6 @@ body:has(.ah-app-shell .ah-rail) {
 .ah-rail-create {
   margin-top: var(--ah-s1);
 }
-/* biome-ignore lint/style/noDescendingSpecificity: Existing view layout ordering; no primitive appearance is overridden here. */
 .ah-rail-create > [data-ah-primitive="button"],
 .ah-rail-create > .ah-button-stack,
 .ah-rail-create .ah-button-stack > [data-ah-primitive="button"] {
@@ -326,7 +339,6 @@ body:has(.ah-app-shell .ah-rail) {
   font-weight: 600;
 }
 .ah-rail-collapsed .ah-rail-identity,
-.ah-rail-collapsed .ah-rail-title > strong,
 .ah-rail-collapsed .ah-rail-home .ah-status {
   display: none;
 }
@@ -587,7 +599,6 @@ select:focus-visible,
   font-size: var(--ah-size-meta);
   font-weight: 600;
 }
-/* biome-ignore lint/style/noDescendingSpecificity: Existing view layout ordering; no primitive appearance is overridden here. */
 .ah-status-dot {
   width: 0.65rem;
   height: 0.65rem;
@@ -1210,22 +1221,6 @@ details[open] > summary:not([class])::before {
     padding: 10px;
     border-bottom: 0;
   }
-  .ah-rail-collapsed .ah-rail-title {
-    flex-direction: row;
-  }
-  .ah-rail-collapsed .ah-rail-title > strong,
-  .ah-rail-collapsed
-    .ah-rail-title
-    > span:not(.ah-rail-mobile-label):not([data-ah-primitive="button"]) {
-    display: none;
-  }
-  .ah-rail-collapsed .ah-rail-mobile-label {
-    display: inline;
-    font-weight: 600;
-  }
-  .ah-rail-collapsed .ah-rail-title > [data-ah-primitive="button"] {
-    margin-inline-start: auto;
-  }
   .ah-rail-collapsed .ah-rail-foot {
     padding: 8px 10px;
   }
@@ -1640,7 +1635,8 @@ details[open] > summary:not([class])::before {
   }
   .ah-shell-body.ah-mobile-open > .ah-rail-slot {
     display: flex;
-    position: fixed;
+    /* Keep the page's one connection warning visible with the drawer open. */
+    position: absolute;
     z-index: 52;
     top: 0;
     bottom: 0;
@@ -1651,21 +1647,13 @@ details[open] > summary:not([class])::before {
     width: 100%;
     height: 100%;
   }
-  .ah-mobile-open .ah-rail-title > [data-ah-primitive="button"] {
-    display: none;
-  }
-  /* The drawer's own close button floats over the head's top right corner
-     (40 px square, --ah-s2 from the edge): the title row is as tall as it
-     is, aligned with it, so the first place starts below it. The row's
-     own height already spaces the title from the places, so the head's gap
-     is not added again under it: that gap would cost the drawer's lists a
-     row (lab-phone-rail-lists.spec.ts). */
+  /* Reserve the right-hand slot for AppShell's drawer close control. */
   .ah-mobile-open .ah-rail-head {
     padding-top: var(--ah-s2);
   }
-  .ah-mobile-open .ah-rail-title {
-    min-height: 40px;
-    margin-bottom: calc(-1 * var(--ah-s3));
+  .ah-mobile-open .ah-rail-actions {
+    min-height: var(--ah-control-row);
+    padding-inline-end: calc(var(--ah-control-row) + var(--ah-s2));
   }
   .ah-mobile-close {
     position: absolute;
@@ -1678,7 +1666,7 @@ details[open] > summary:not([class])::before {
     --i-hover: var(--ah-scrim);
     --i-pressed: var(--ah-scrim);
     display: block;
-    position: fixed;
+    position: absolute;
     z-index: 51;
     inset: 0;
     background: var(--ah-scrim);
@@ -1732,9 +1720,6 @@ details[open] > summary:not([class])::before {
     white-space: nowrap;
     font-weight: 600;
   }
-  /* The toolbar's home link is a square beside the menu button, at the
-     same row size. */
-  /* biome-ignore lint/style/noDescendingSpecificity: Only the toolbar's ink colour; the rail rule is unrelated. */
   .ah-mobile-toolbar [data-ah-primitive="button"] {
     --i-fg: var(--ah-ink);
   }
@@ -1773,7 +1758,6 @@ details[open] > summary:not([class])::before {
   transform: rotate(90deg);
 }
 /* Conversation landmarks share the frame's column and control tokens. */
-/* biome-ignore lint/style/noDescendingSpecificity: Existing view layout ordering; no primitive appearance is overridden here. */
 .ah-message header strong {
   font-size: var(--ah-size-meta);
   letter-spacing: calc(0.07em * var(--ah-tracking-caps));
@@ -2703,7 +2687,6 @@ details[open] > summary:not([class])::before {
   padding: 10px 12px;
   border-bottom: 1px solid var(--ah-line-soft);
 }
-/* biome-ignore lint/style/noDescendingSpecificity: Pi local command is isolated from shell and receipt selectors. */
 .ah-pi-local header strong {
   font-size: var(--ah-size-meta);
   text-transform: var(--ah-caps);
@@ -3317,7 +3300,6 @@ details[open] > summary:not([class])::before {
   :is(.ah-mp-message, .ah-message-other-human):not(.ah-message-alert) {
   background: var(--ah-surface-2);
 }
-/* biome-ignore lint/style/noDescendingSpecificity: Reply header intentionally overrides the generic message header. */
 :is(.ah-message-reply, .ah-message-replying) header strong {
   display: inline-flex;
   align-items: center;
@@ -3338,7 +3320,6 @@ details[open] > summary:not([class])::before {
 :is(.ah-message-reply, .ah-message-replying) header time {
   margin-inline-start: auto;
 }
-/* biome-ignore lint/style/noDescendingSpecificity: Interim header colour overrides the generic message header. */
 .ah-message-interim header strong {
   color: var(--ah-accent-ink);
 }

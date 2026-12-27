@@ -59,7 +59,7 @@ import {
   PhoneHeaderFacts,
   usePhoneHeaderReadout,
 } from "./PhoneHeaderFacts";
-import { Button, ListRow } from "./Primitives";
+import { ListRow } from "./Primitives";
 import { TooltipButton, TooltipSide } from "./QuickTooltip";
 import { type RailMotionState, RailStateMotion } from "./RailStateMotion";
 import { relativeRecapAge, useMinuteNow } from "./RecapCard";
@@ -85,7 +85,7 @@ import {
 import type { StatusKind } from "./Status";
 import { Badge, kindMark, StatusMark } from "./Status";
 import { StatusBell } from "./StatusBell";
-import type { Availability, Tone } from "./types";
+import type { Availability } from "./types";
 import { useDetailsPopover } from "./useDetailsPopover";
 import {
   type WorkspaceCardActions,
@@ -1657,23 +1657,19 @@ export function WorkspaceRail({
   newShellPlaces = [],
   bell,
   collapsed,
-  serverLabel,
-  connectionLabel,
-  connectionTone,
   now,
   crowding,
   pages,
-  topAction,
+  onNew,
+  unsentDraft = false,
   sessionActions,
   onToggle,
 }: {
   collapsed: boolean;
   newShellPlaces?: readonly NewShellPlace[];
-  /** The new shell's plus above the rail's title. */
-  topAction?: ReactNode;
-  serverLabel: string;
-  connectionLabel: string;
-  connectionTone?: Tone;
+  /** A missing action keeps the control in place but disabled. */
+  onNew?: () => void;
+  unsentDraft?: boolean;
   /** Sinun vuorosi and Käynnissä (NowSections). */
   now?: ReactNode;
   /** Hiljaiset's rows when open, and who hears whether the conversations
@@ -1691,6 +1687,8 @@ export function WorkspaceRail({
   bell?: ReactNode;
 }) {
   const t = useText(navigationText);
+  const newT = useText(newConversationText);
+  const newLabel = unsentDraft ? newT.unsentAria : newT.plus;
   const content = useRef<HTMLDivElement>(null);
   const region = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -1725,41 +1723,49 @@ export function WorkspaceRail({
       ) : null}
       <TooltipSide.Provider value="end">
         <header className="ah-rail-head">
-          {topAction}
-          <div className="ah-rail-title">
-            {/* The server name leads to arrival. */}
-            <strong>
-              <LinkRow
-                href="/"
-                kind="header"
-                data-testid="server-home"
-                aria-label={serverLabel}
-                tooltip={serverLabel}
-                className="ah-rail-server"
-              >
-                {collapsed ? "NAH" : serverLabel}
-              </LinkRow>
-            </strong>
-            {collapsed ? (
-              <span className="ah-rail-mobile-label">{t.workspaces}</span>
-            ) : null}
-            <span title={connectionLabel}>
-              <StatusMark
-                label={connectionLabel}
-                tone={connectionTone ?? "neutral"}
-              />
-            </span>
-            {desktop ? bell : null}
-            <Button
-              data-testid={collapsed ? "navigation-open" : "close-navigation"}
-              ariaLabel={collapsed ? t.openNavigation : t.closeNavigation}
-              label={collapsed ? t.openNavigation : t.closeNavigation}
-              icon={collapsed ? "forward" : "back"}
-              variant="secondary"
+          <div className="ah-rail-actions">
+            <ControlButton
+              data-testid="new-conversation-plus"
+              data-unsent={unsentDraft || undefined}
               size="row"
-              onPress={onToggle}
-            />
+              variant="primary"
+              className="ncp-rail-plus"
+              aria-label={newLabel}
+              aria-keyshortcuts="Alt+N"
+              title={`${newLabel} · ${altKey("N")}`}
+              isDisabled={!onNew}
+              onPress={onNew}
+            >
+              <Icon name="plus" />
+              {!collapsed ? (
+                <>
+                  <span className="ncp-rail-plus-label">{newT.plus}</span>
+                  {unsentDraft ? (
+                    <small className="ncp-rail-unsent">{newT.unsent}</small>
+                  ) : null}
+                  {!phoneLayout ? (
+                    <kbd className="ncp-rail-kbd">{altKey("N")}</kbd>
+                  ) : null}
+                </>
+              ) : null}
+            </ControlButton>
+            {!phoneLayout ? (
+              <ControlButton
+                data-testid={collapsed ? "navigation-open" : "close-navigation"}
+                aria-label={collapsed ? t.openNavigation : t.closeNavigation}
+                aria-expanded={!collapsed}
+                tooltip={collapsed ? t.openNavigation : t.closeNavigation}
+                presentation="icon"
+                className="ah-rail-toggle"
+                variant="secondary"
+                size="row"
+                onPress={onToggle}
+              >
+                <Icon name={collapsed ? "forward" : "back"} />
+              </ControlButton>
+            ) : null}
           </div>
+          {!phoneLayout ? bell : null}
           {pages}
           {phoneLayout || collapsed ? (
             <NewShellPlaces

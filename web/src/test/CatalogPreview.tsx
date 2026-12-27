@@ -96,10 +96,7 @@ function CatalogContents({
   const rail = (
     <WorkspaceRail
       collapsed={false}
-      serverLabel="server.example"
-      connectionLabel={
-        scenario === "unhappy" ? "Tieto vanhentunut" : "Yhteys toimii"
-      }
+      onNew={scenario === "unhappy" ? undefined : noop}
       now={
         <NowSections
           yours={[]}

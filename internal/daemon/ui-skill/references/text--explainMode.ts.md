@@ -824,14 +824,9 @@ const fi = {
       try: "Aloita sivukysymys",
     },
     S01: {
-      name: "Palvelimen nimi",
-      lead: "Tämän Habitatin nimi; napsautus avaa Habitatin siitä, mihin jäit.",
-      know: "Nimen antaa palvelimen ylläpitäjä, ja se näkyy kaikille.",
-    },
-    S02: {
-      name: "Yhteys",
-      lead: "Kertoo, onko selaimella yhteys palvelimeen juuri nyt.",
-      know: "Jos yhteys katkeaa, näkyvä tieto voi olla vanhaa, ja Habitat sanoo sen tässä.",
+      name: "Etusivu",
+      lead: "Palaa tilivalikosta siihen, mihin jäit Habitatissa.",
+      know: "Palvelimen nimi näkyy tässä ja selaimen välilehdellä.",
     },
     S03: {
       name: "Työtilat",
@@ -4319,14 +4314,9 @@ export const explainModeText = catalog(
         try: "Start a side question",
       },
       S01: {
-        name: "Server name",
-        lead: "This Habitat's name; a click opens Habitat where you left off.",
-        know: "The administrator names the server, and everyone sees the name.",
-      },
-      S02: {
-        name: "Connection",
-        lead: "Shows whether the browser is connected to the server right now.",
-        know: "If the connection drops, what you see may be old, and Habitat says so here.",
+        name: "Home",
+        lead: "Go back to where you left off in Habitat from the account menu.",
+        know: "The server name appears here and in the browser tab.",
       },
       S03: {
         name: "Workspaces",

@@ -17,7 +17,7 @@ async function settings(page: Page) {
   await page.goto("/settings");
 }
 
-test("server name saves in place, refreshes the mounted rail without navigation; a refused save keeps the typed text", async ({
+test("server name saves in place and updates the tab and account menu without navigation; a refused save keeps the typed text", async ({
   page,
 }) => {
   // This case observes the mounted app rail; Settings yields its space below 1401px.
@@ -27,13 +27,14 @@ test("server name saves in place, refreshes the mounted rail without navigation;
     .getByRole("link")
     .and(page.getByTestId("settings-palvelin"))
     .click();
-  const nav = page
-    .getByRole("navigation")
-    .and(page.getByTestId("workspace-navigation"));
+  const account = page.getByTestId("account-menu-trigger");
+  const home = page.getByTestId("menu-home");
   const original = (await (await page.request.get("/api/v1/server")).json())
     .name;
-  await expect(nav.getByTestId("server-home")).toHaveText(original);
-  await expect(nav.getByTestId("server-home")).toBeVisible();
+  await expect(page).toHaveTitle(original);
+  await account.click();
+  await expect(home).toContainText(original);
+  await page.keyboard.press("Escape");
   const field = page.getByTestId("server-name-input");
   await expect(
     page.getByTestId("inline-setting").getByRole("button"),
@@ -48,8 +49,7 @@ test("server name saves in place, refreshes the mounted rail without navigation;
   await field.blur();
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(field).toHaveValue("Synteettinen uusi nimi");
-  await expect(nav.getByTestId("server-home")).toHaveText(original);
-  await expect(nav.getByTestId("server-home")).toBeVisible();
+  await expect(page).toHaveTitle(original);
   await page.unroute("**/api/v1/server/administration");
   let navigations = 0;
   page.on("request", (request) => {
@@ -62,10 +62,10 @@ test("server name saves in place, refreshes the mounted rail without navigation;
     "saved",
   );
   await expect(page.getByTestId("inline-setting-status")).toBeVisible();
-  await expect(nav.getByTestId("server-home")).toHaveText(
-    "Synteettinen uusi nimi",
-  );
-  await expect(nav.getByTestId("server-home")).toBeVisible();
+  await expect(page).toHaveTitle("Synteettinen uusi nimi");
+  await account.click();
+  await expect(home).toContainText("Synteettinen uusi nimi");
+  await page.keyboard.press("Escape");
   expect(navigations).toBe(0);
   expect((await (await page.request.get("/api/v1/server")).json()).name).toBe(
     "Synteettinen uusi nimi",

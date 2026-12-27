@@ -571,11 +571,10 @@ test("@workspace-editor @a11y opens beside the conversation with a remembered di
   expect(
     await page.locator(".ah-editor-pane").evaluate((el) => el.clientWidth),
   ).toBeGreaterThan(initialColumn);
-  // Compact-rail controls keep their square hit area and centred contents:
-  // the server name is text, while the other controls use icons or avatars.
+  // Compact-rail controls keep square hit areas and centred icons.
   const targets = [
     rail.getByTestId("navigation-open"),
-    rail.getByTestId("server-home"),
+    rail.getByTestId("new-conversation-plus"),
     rail.locator("[data-account-controls] button").first(),
   ];
   for (const target of targets) {

@@ -299,8 +299,8 @@ erillisenä. Kirjoittamisen esto ei odota, ja luonnos pysyy kentässä.
 
 ### Etusivu
 
-Sivupalkin Etusivu ja sen yllä palvelimen nimi vievät työtilojen etusivulle
-([navigaatiovedos](drafts/Navigaatio%20ja%20asetukset.dc.html)). Työtila on
+Tilivalikon Etusivu avaa Habitatin siitä, mihin käyttäjä jäi. Palvelimen nimi
+näkyy valikossa Etusivun yhteydessä ja selaimen välilehdellä. Työtila on
 osion otsikko: nimi, Git-haara ja muuttuneiden tiedostojen määrä, valmiiden
 lukumäärä, uusi keskustelu ja `…`-valikko työtilan hallintaan. Sen alla avoimet
 keskustelut ovat kahden palstan kortteina huomiojärjestyksessä, ja kussakin on
@@ -312,6 +312,11 @@ hakemistona. Nähty virhe säilyy keskustelurivillä ilman että se jää etusiv
 kärkeen.
 
 ### Sivupalkki
+
+Uusi keskustelu ja sivupalkin kavennus ovat samalla rivillä, myös kapeassa
+kaistassa. Toimiva yhteys ei tarvitse omaa riviä. Katkosta kertoo yksi
+sivun yhteinen ilmoitus; puuttuvat listatiedot ja niiden päivitys löytyvät
+Tila-valikosta.
 
 Työtilat ryhmittelevät keskustelut. Työtilan sisällä ensin ovat uudet, uuden
 vastauksen saaneet, työskentelevät ja odottavat keskustelut; valmiit taittuvat

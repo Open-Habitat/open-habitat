@@ -242,8 +242,7 @@ function NavigationFixture() {
   const rail = (
     <WorkspaceRail
       collapsed={false}
-      serverLabel="server.example — Open Habitat"
-      connectionLabel="Yhteys toimii"
+      onNew={noop}
       now={
         <NowSections
           yours={[]}

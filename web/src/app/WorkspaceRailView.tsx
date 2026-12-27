@@ -9,9 +9,6 @@ import {
   WorkspaceRail,
 } from "../components";
 import type { RailPlace } from "../components/AdaptiveRail";
-import { altKey } from "../components/altKey";
-import { ControlButton } from "../components/ControlElements";
-import { Icon } from "../components/Icon";
 import { type NewShellPlace, placeIcon } from "../components/NewShellPlaces";
 import {
   type QuietChoice,
@@ -19,14 +16,11 @@ import {
   quietView,
 } from "../components/QuietSection";
 import type { SectionChoice } from "../components/SectionFilter";
-import type { Tone } from "../components/types";
 import type { WorkspaceIconModel } from "../components/WorkspaceIcon";
 import { liveText, useText } from "../i18n";
 import { agentResourcesText } from "../text/agentResources";
 import { navigationText } from "../text/navigation";
-import { newConversationText } from "../text/newConversation";
 import { newShellText } from "../text/newShell";
-import { statusText } from "../text/status";
 import {
   type ConversationStore,
   useConversationMetadata,
@@ -40,25 +34,24 @@ import {
 import { railKeyboardOrder, useRailKeyboard } from "./railKeyboard";
 import { type RailNow, type RailProjection, railNow } from "./railNow";
 import { openSwitcher } from "./SwitcherHost";
-import { serverInfo, serverInformationChanges } from "./serverAdministration";
+import {
+  type ServerInfo,
+  serverInfo,
+  serverInformationChanges,
+} from "./serverAdministration";
 import { isListedWorkspace, type Snapshot } from "./snapshot";
 import type { RootState } from "./store";
 import { resetWorkspacesView } from "./workspacesPageState";
 
-const txt = liveText(statusText);
-
-export function sourceLabel(state: string) {
-  return txt.sources[state] ?? txt.sources.unknown;
-}
 /** The server's name and the person's role on it, read again on navigation. */
-export function useServer(pathname: string) {
-  const [server, setServer] = useState<{
-    name: string;
-    administrator: boolean;
-    version?: string;
+export function useServer(pathname: string, identity?: string) {
+  const [observation, setObservation] = useState<{
+    identity: string;
+    server: ServerInfo;
   }>();
   // biome-ignore lint/correctness/useExhaustiveDependencies: Re-read the current role on navigation, including after a role removal.
   useEffect(() => {
+    if (!identity) return;
     let controller: AbortController;
     const refresh = () => {
       controller?.abort();
@@ -66,7 +59,7 @@ export function useServer(pathname: string) {
       const { signal } = controller;
       void serverInfo(signal)
         .then((next) => {
-          if (!signal.aborted) setServer(next);
+          if (!signal.aborted) setObservation({ identity, server: next });
         })
         .catch(() => {});
     };
@@ -76,21 +69,8 @@ export function useServer(pathname: string) {
       controller.abort();
       serverInformationChanges.removeEventListener("change", refresh);
     };
-  }, [pathname]);
-  return server;
-}
-export function serverLabel(server?: { name: string }) {
-  return server?.name || window.location.hostname.split(".")[0] || txt.server;
-}
-export function connectionStatus(
-  phase: RootState["connection"]["phase"],
-  source: string,
-): { label: string; tone: Tone } {
-  return phase === "stale"
-    ? { label: txt.operation.disconnected, tone: "danger" }
-    : source === "confirmed"
-      ? { label: txt.connected, tone: "success" }
-      : { label: txt.incomplete, tone: "warning" };
+  }, [pathname, identity]);
+  return observation?.identity === identity ? observation?.server : undefined;
 }
 /** The rail's Sinun vuorosi, Käynnissä and Hiljaiset; the app also badges
  * the phone's menu button with the first. */
@@ -139,6 +119,7 @@ export function WorkspaceRailView({
   phase,
   snapshot,
   profile,
+  server,
   source,
   collapsed,
   now,
@@ -192,6 +173,7 @@ export function WorkspaceRailView({
   phase: RootState["connection"]["phase"];
   snapshot: Snapshot;
   profile?: AccountProfile;
+  server?: ServerInfo;
   source: string;
   collapsed: boolean;
   now: RailNow;
@@ -207,9 +189,7 @@ export function WorkspaceRailView({
   const navText = useText(navigationText);
   const shellText = liveText(newShellText);
   const navigate = useNavigate();
-  const newT = useText(newConversationText);
   const adaptive = !phoneLayout && !collapsed;
-  const server = useServer(pathname);
   // The phone drawer still folds Hiljaiset when crowded, unless the person
   // chose otherwise on this device. Desktop allocates room instead and
   // folds only by the person's hand.
@@ -306,38 +286,11 @@ export function WorkspaceRailView({
       said: shellText.places.searchSaid,
     },
   ];
-  const plus = onNewConversationQuick ? (
-    <div className="ncp-rail-plus-row">
-      <ControlButton
-        data-testid="new-conversation-plus"
-        data-unsent={unsentDraft || undefined}
-        size="row"
-        variant="primary"
-        className="ncp-rail-plus"
-        aria-label={unsentDraft ? newT.unsentAria : newT.plus}
-        aria-keyshortcuts="Alt+N"
-        title={`${unsentDraft ? newT.unsentAria : newT.plus} · ${altKey("N")}`}
-        onPress={onNewConversationQuick}
-      >
-        <Icon name="plus" />
-        {collapsed && !phoneLayout ? null : (
-          <>
-            <span className="ncp-rail-plus-label">{newT.plus}</span>
-            {unsentDraft ? (
-              <small className="ncp-rail-unsent">{newT.unsent}</small>
-            ) : null}
-            {!phoneLayout ? (
-              <kbd className="ncp-rail-kbd">{altKey("N")}</kbd>
-            ) : null}
-          </>
-        )}
-      </ControlButton>
-    </div>
-  ) : undefined;
   return (
     <WorkspaceRail
       newShellPlaces={newShellPlaces}
-      topAction={plus}
+      onNew={onNewConversationQuick}
+      unsentDraft={unsentDraft}
       motion={{
         enabled: true,
         rows: now,
@@ -349,9 +302,6 @@ export function WorkspaceRailView({
       bell={bell}
       phoneLayout={phoneLayout}
       collapsed={collapsed}
-      serverLabel={serverLabel(server)}
-      connectionLabel={connectionStatus(phase, source).label}
-      connectionTone={connectionStatus(phase, source).tone}
       sessionActions={
         <AccountShelf
           integrationSession={
@@ -367,6 +317,8 @@ export function WorkspaceRailView({
               avatar_url: "",
             }
           }
+          onHome={() => void navigate("/")}
+          serverName={server?.name}
           onSettings={onSettings}
           onAdministration={
             server?.administrator ? onAdministration : undefined
