@@ -42,7 +42,7 @@ const plays = (page: Page) =>
  * time matches. The daemon compares what every tab last told it, so a reply
  * that arrives while a report is still on its way is judged by the one before
  * it. Start waiting before the input or the clock step that sends it. */
-const reported = (page: Page, matches: (idle: number) => boolean) =>
+const reported = (page: Page, matches: (idle: number | undefined) => boolean) =>
   page.waitForResponse((response) => {
     const request = response.request();
     if (
@@ -52,13 +52,16 @@ const reported = (page: Page, matches: (idle: number) => boolean) =>
     )
       return false;
     const idle = request.postDataJSON().idle_ms;
-    return typeof idle === "number" && matches(idle);
+    return matches(typeof idle === "number" ? idle : undefined);
   });
 const fiveMinutes = 5 * 60_000;
 
 /** Input on this page that the daemon knows of. */
 async function touch(page: Page) {
-  const heard = reported(page, (idle) => idle < fiveMinutes);
+  const heard = reported(
+    page,
+    (idle) => idle !== undefined && idle < fiveMinutes,
+  );
   await page.keyboard.press("Shift");
   await heard;
 }
@@ -161,7 +164,7 @@ test("@attention-sound only the device with the latest input plays", async ({
   await close();
 });
 
-test("@attention-sound every device plays after five minutes without input", async ({
+test("@attention-sound the device used last keeps the sound after an hour without input", async ({
   browser,
   page,
 }) => {
@@ -171,21 +174,34 @@ test("@attention-sound every device plays after five minutes without input", asy
     page,
     true,
   );
-  // The fake clock moves the pages' time, not the daemon's: each page has
-  // input of its own, so its heartbeat can say how long it has been idle.
-  for (const [device, read] of [
-    [page, pageRead],
-    [laptop, laptopRead],
+  // Input on the desktop, then on the laptop, then an hour of nothing. The
+  // fake clock moves the pages' time, not the daemon's: each page's
+  // heartbeat says how long it has been idle.
+  await touch(page);
+  await page.waitForTimeout(2000);
+  await touch(laptop);
+  const hour = 60 * 60_000;
+  for (const [device, read, matches] of [
+    [
+      page,
+      pageRead,
+      (idle: number | undefined) => idle !== undefined && idle > hour,
+    ],
+    [
+      laptop,
+      laptopRead,
+      (idle: number | undefined) => idle !== undefined && idle > hour,
+    ],
   ] as const) {
-    await touch(device);
     await read();
-    const idle = reported(device, (ms) => ms > fiveMinutes);
-    await device.clock.fastForward("05:30");
+    const idle = reported(device, matches);
+    await device.clock.fastForward("01:01:00");
     await idle;
   }
   await reply([page, laptop], agent);
-  for (const device of [page, laptop])
-    await expect.poll(() => plays(device), { timeout: 10000 }).toHaveLength(1);
+  await expect.poll(() => plays(laptop), { timeout: 10000 }).toHaveLength(1);
+  await page.waitForTimeout(1000);
+  expect(await plays(page)).toEqual([]);
   await close();
 });
 
