@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { experimentLanded } from "./experiment-catalog";
 import { createHostTest } from "./worker-host";
 
 const test = createHostTest(true);
@@ -8,6 +9,18 @@ async function signIn(page: Page, code: "42" | "43") {
   await page.getByTestId("github-sign-in").click();
   await page.locator(`a[href*="code=${code}"]`).click();
   await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
+  // Older fixture builds still require the account preference for sharing.
+  if (experimentLanded("multiplayer")) {
+    const session = await (await page.request.get("/auth/session")).json();
+    const response = await page.request.put("/api/v1/account/preferences", {
+      headers: {
+        Origin: new URL(page.url()).origin,
+        "X-Agent-Host-CSRF": session.csrf,
+      },
+      data: { experimental: { multiplayer: true } },
+    });
+    expect(response.ok()).toBe(true);
+  }
 }
 
 async function send(page: Page, text: string) {
@@ -24,10 +37,11 @@ test("a hard crash leaves a participant's message for its writer to send once", 
   await signIn(owner, "42");
   const snapshot = await (await owner.request.get("/api/v1/snapshot")).json();
   const workspace = snapshot.workspaces.find(
-    (w: { name: string }) => w.name === "ordinary-dir",
+    (w: { name: string }) => w.name === "muistiinpanot",
   );
+  if (!workspace) throw new Error("Lab notes workspace not found");
   await owner.goto(`/workspaces/${workspace.workspace_id}`);
-  await owner.getByTestId("start-multiplayer").click();
+  await owner.getByTestId("start-multiplayer").click({ timeout: 20_000 });
   await owner.getByTestId("invite-dialog-close").click();
   await send(owner, "Start the shared notebook.");
   await expect(owner).toHaveURL(/conversation=pi:|\/agents\/pi:/, {

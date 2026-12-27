@@ -473,13 +473,13 @@ esac
 		if e := os.WriteFile(filepath.Join(home, ".bash_profile"), []byte("PS1='\\[\\e[1;32m\\]"+m.Username+"@open-habitat-lab\\[\\e[0m\\]:\\[\\e[1;34m\\]\\w\\[\\e[0m\\]\\$ '\nexport HISTFILE=/dev/null\n"), 0600); e != nil {
 			log.Fatal(e)
 		}
-		for _, name := range []string{"git-project", "ordinary-dir", "without-metadata"} {
-			if e := os.MkdirAll(filepath.Join(home, "src", name), 0700); e != nil {
-				log.Fatal(e)
+		if !resume {
+			for _, name := range []string{"git-project", "ordinary-dir", "without-metadata"} {
+				if e := os.Mkdir(filepath.Join(home, "src", name), 0700); e != nil {
+					log.Fatal(e)
+				}
 			}
-		}
-		_ = os.Mkdir(filepath.Join(home, "src", "git-project", ".git"), 0700)
-		{
+			_ = os.Mkdir(filepath.Join(home, "src", "git-project", ".git"), 0700)
 			// A file for conversation links, independent of code-server availability.
 			_ = os.MkdirAll(filepath.Join(home, "src", "git-project", "cmd"), 0700)
 			_ = os.WriteFile(filepath.Join(home, "src", "git-project", "cmd", "main.go"), []byte("package main\n\nfunc main() {\n\tprintln(\"hei\")\n}\n"), 0600)
