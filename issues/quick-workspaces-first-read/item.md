@@ -3,7 +3,7 @@ created: 2026-12-27
 updated: 2026-12-27
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@workspace-quick-choices']
 lane: unlaned
@@ -32,9 +32,9 @@ A new person meets a related gap: with more than five workspaces and no use, `qu
 
 ## Acceptance Criteria
 
-- [ ] With a thousand conversations and an empty cache, the first read answers well under a second and has buttons.
-- [ ] A failed or slow first read leaves working buttons and no error line, and a later read repairs it without a reload.
-- [ ] A new person with more than five unused workspaces gets five buttons and a default; with five or fewer, all of them.
-- [ ] A guess is never saved as the person's own list, and never raises the offer of a newly common workspace.
-- [ ] A saved list keeps its order and contents.
-- [ ] The request log names the route.
+- [x] With a thousand conversations and an empty cache, the first read answers well under a second and has buttons.
+- [x] A failed or slow first read leaves working buttons and no error line, and a later read repairs it without a reload.
+- [x] A new person with more than five unused workspaces gets five buttons and a default; with five or fewer, all of them.
+- [x] A guess is never saved as the person's own list, and never raises the offer of a newly common workspace.
+- [x] A saved list keeps its order and contents.
+- [x] The request log names the route.
