@@ -24,7 +24,7 @@ export default locale("zh-CN", conversationHandoffText, {
   handoff_process_active: "请等待后台进程完成后重试。该进程没有被停止。",
   handoff_workers_full: "工作智能体的接管次数过多，无法转移它们。请在此继续。",
   handoff_wake_pending:
-    "之前的一次唤醒可能已在此触发。请等待它完成或将其取消，然后再切换。",
+    "此对话中有一个已开始触发的唤醒。请等待它完成或将其取消，然后再切换。",
   handoff_work_unknown: "无法检查正在进行的工作。请在此继续，或稍后重试。",
   handoff_model_unavailable:
     "后续对话所选的模型或推理强度不可用。你可以在此对话中继续。",

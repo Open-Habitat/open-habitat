@@ -534,7 +534,11 @@ export function HandoffCard({
         </>
       ) : null}
       {pending ? <p role="status">{t.starting}</p> : null}
-      {problem ? <p role="status">{problem}</p> : null}
+      {problem ? (
+        <p role="status" data-testid="handoff-problem">
+          {problem}
+        </p>
+      ) : null}
       {problemStopped.length ? (
         <p data-testid="handoff-stopped">
           {t.stopped(archiveProcessNames(problemStopped))}

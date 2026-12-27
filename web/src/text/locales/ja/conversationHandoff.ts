@@ -32,7 +32,7 @@ export default locale("ja", conversationHandoffText, {
   handoff_workers_full:
     "ワーカーの引き継ぎが多すぎるため、ワーカーを移せませんでした。ここで続けてください。",
   handoff_wake_pending:
-    "以前の再開予定が、この会話ですでに実行された可能性があります。完了を待つかキャンセルしてから、切り替えてください。",
+    "この会話には、配信がすでに始まっている再開予定があります。完了を待つかキャンセルしてから、切り替えてください。",
   handoff_work_unknown:
     "進行中の作業を確認できませんでした。ここで続けるか、あとでもう一度お試しください。",
   handoff_model_unavailable:

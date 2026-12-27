@@ -431,6 +431,43 @@ for (const width of [1440, 390]) {
   });
 }
 
+for (const width of [1440, 390]) {
+  test(`@handoff a wake refusal stays readable until the person acts (${width}px)`, async ({
+    page,
+  }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width, height: 900 });
+    const source = await setup(page);
+    await send(page, "fixture jatkumo");
+    await expect(start(page)).toBeEnabled();
+    const wake = new URLSearchParams({
+      id: source,
+      note: "Synthetic wake already in flight",
+    });
+    expect(
+      (await page.request.get(`/fixture/wake-attempted?${wake}`)).ok(),
+    ).toBe(true);
+    const chip = page.getByTestId("wake-chip");
+    await expect(chip).toBeVisible();
+    await start(page).click();
+    const problem = card(page).getByTestId("handoff-problem");
+    await expect(problem).toBeVisible();
+    await expect(problem).toBeInViewport();
+    await expect(start(page)).toBeEnabled();
+    expect(idOf(page)).toBe(source);
+    // Cancelling the wake re-observes the offer; the refusal stays until the
+    // person acts on the card.
+    await chip.click();
+    await page.getByTestId("wake-bar").getByTestId("wake-cancel").click();
+    await expect(chip).toHaveCount(0);
+    await expect(problem).toBeVisible();
+    await expect(problem).toBeInViewport();
+    await start(page).click();
+    await expect.poll(() => idOf(page)).not.toBe(source);
+    await expect(page.getByTestId("handoff-opening")).toBeVisible();
+  });
+}
+
 test("@handoff holds a due wake through the switch, then delivers it once to the successor", async ({
   page,
 }) => {

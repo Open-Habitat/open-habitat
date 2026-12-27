@@ -1579,6 +1579,16 @@ esac
 				}
 				w.WriteHeader(204)
 				return
+			case "/fixture/wake-attempted":
+				// A due wake whose delivery has begun, for the handoff refusal
+				// the synthetic host cannot reach by waiting out Pi's dedup.
+				q := r.URL.Query()
+				if status := conversationHandlers[0].Load().(*daemon.ConversationController).FixtureAttemptedWake(q.Get("id"), q.Get("note")); status != 204 {
+					http.Error(w, "fixture failed", status)
+					return
+				}
+				w.WriteHeader(204)
+				return
 			case "/fixture/schedule":
 				// As the conversation's Pi running open-habitat agent schedule
 				// create: the body is the command's flags as the daemon reads

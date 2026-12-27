@@ -37,7 +37,7 @@ export const conversationHandoffText = catalog(
     handoff_workers_full:
       "Työntekijöitä ei voitu siirtää, koska vastuunottoja on liikaa. Jatka tässä.",
     handoff_wake_pending:
-      "Aiemman herätyksen toimitusta ei voitu varmistaa. Anna sen toteutua tai peru se ennen vaihtoa.",
+      "Tässä keskustelussa on herätys, jonka toimitus on jo alkanut. Anna sen valmistua tai peru se ennen vaihtoa.",
     handoff_work_unknown:
       "Käynnissä olevaa työtä ei voitu tarkistaa. Jatka tässä tai yritä myöhemmin uudelleen.",
     handoff_model_unavailable:
@@ -83,7 +83,7 @@ export const conversationHandoffText = catalog(
     handoff_workers_full:
       "There are too many worker takeovers to move these workers. Continue here.",
     handoff_wake_pending:
-      "An earlier wake may already have fired here. Let it finish or cancel it before switching.",
+      "This conversation has a wake whose delivery has already begun. Let it finish or cancel it before switching.",
     handoff_work_unknown:
       "Active work couldn't be checked. Continue here or try again later.",
     handoff_model_unavailable:

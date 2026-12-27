@@ -25,7 +25,7 @@ export default locale("zh-TW", conversationHandoffText, {
   handoff_workers_full:
     "工作代理的接管次數過多，無法轉移這些工作代理。請在這裡繼續。",
   handoff_wake_pending:
-    "先前的喚醒可能已在這裡觸發。請等它完成或將其取消，再切換對話。",
+    "這個對話中有一個已開始觸發的喚醒。請等它完成或將其取消，再切換對話。",
   handoff_work_unknown: "無法檢查進行中的工作。請在這裡繼續，或稍後再試。",
   handoff_model_unavailable:
     "無法使用後續對話的模型或推理強度。你可以在這裡繼續。",
