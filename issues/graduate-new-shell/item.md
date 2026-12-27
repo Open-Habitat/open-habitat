@@ -3,7 +3,7 @@ created: 2026-12-27
 updated: 2026-12-27
 type: improvement
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 lane: graduate-experimental
 preparation: ready
@@ -21,8 +21,8 @@ Graduate them the way `@graduate-three-experimental` and `@graduate-four-experim
 
 ## Acceptance Criteria
 
-- [ ] An account that never turned them on has them after the upgrade, and an account that had them on sees no change.
+- [x] An account that never turned them on has them after the upgrade, and an account that had them on sees no change.
 - [x] No switch, card, settings search entry, agent text, guide or documentation calls them experimental, in any language.
-- [ ] Where a prerequisite is missing (permission, administrator setting, sign-in, another person on the server), the person meets no dead control and no error, in the same way as with the switch on today.
+- [x] Where a prerequisite is missing (permission, administrator setting, sign-in, another person on the server), the person meets no dead control and no error, in the same way as with the switch on today.
 - [x] A site that had left one out with the rule `experiments` still starts and reads its rules; `result.md` says which features then have no rule of their own.
 - [ ] A page of the previous version, still open through the upgrade, keeps working.

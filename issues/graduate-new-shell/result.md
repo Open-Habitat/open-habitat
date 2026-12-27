@@ -20,6 +20,8 @@ The new shell is the only shell. `/` opens the last conversation or an empty dra
 - The nine reported ordinary cases passed five consecutive repeats each. The touch variant of the rail case also passed five repeats: 50 passes in all. The compaction and phone handoff geometry and the rail's exact accessible description were kept as assertions.
 - The warm return still reads neither status nor history; the late handoff cases, compact title geometry, editor and Settings cases, and all 20 targeted lab cases passed. The lab cases include all four first-send layout measurements and the desktop and compact help controls.
 - An idle open conversation receives a notice, a created wake, questions from a turn prompted in another tab, and a letter from another conversation. The view and file cases also exercise live delivery without a refresh. The journal unit test covers a transient notice that a snapshot overtakes.
+- The full ordinary run passed 1,471 cases and skipped 29. Its only failures were two fixture races: the narrow-header and English view cases shared before the receiving page was open. Both specs now wait for the open conversation before sending the transient offer, without changing the product assertions. Each passed all ten repeats after the fix. The release gate reruns the full ordinary suite on the final commit.
+- The synthetic account and site checks cover arriving with no previous choice, a saved retired off choice, and a site allow-list without the shell. The shell reads neither saved switch value. Guest arrival without AI and controls for site-disabled tools were also exercised.
 
 ## Release check
 
