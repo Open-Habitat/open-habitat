@@ -237,7 +237,31 @@ and ordering a press in the reply-to-render gap behind an earlier POST.
 Closing a refused creation now discards its exact returned record, not another
 tab's draft. An empty attempt has no submitted words to recover: snapshot
 proof may remove its empty record but does not bypass the ordinary creation
-check or change where it leaves the person.
+check or change where it leaves the person. The first-message layout trace
+also showed a gap between admission and the first native row. Admission now
+ends durable recovery without unmounting the message: the existing tab-local
+waiting presentation keeps the same command key until native history or its
+grace deadline replaces it. The presentation copy cannot post. In a separate
+live restart trace the ordinary path heard the accepted receipt while the
+conversation was still empty and did not ask for its now-present history;
+acceptance in that state now asks for the native page.
+
+All nine cases of `first-message-close.spec.ts` passed together, including the
+unchanged two-tab sequence in both shells and without Web Locks. Finnish and
+US English were captured at 1440 and 390 px. The classic case now expects the
+ordinary send's uncertainty to survive reload and keep Send disabled, rather
+than using a separate durable draft for an already-ready conversation. New
+cases check editing and sending a definitely refused opening message only
+once, and recovering the same waiting message after freeing browser storage.
+The final ordinary-sends selection passed all 26 cases, including all four
+restart/history modes and the three explicit recheck cases. The queued-send,
+refused-close and empty-create recheck assertions were not changed. The held-send unit case now waits for a receipt instead of
+retiring an unknown command when the same text is pressed again; the note
+starter unit case verifies recovery can reopen the exact first-workspace
+starter. Static checks and all 3,115 web tests passed. The two slow-start lab
+cases kept Stop in place. The broader browser sample still reproduced the
+separate reading/position and schedule-reader failures from the pinned suite;
+those journeys are assigned separately and were not altered here.
 
 ### Decisions for later review
 
