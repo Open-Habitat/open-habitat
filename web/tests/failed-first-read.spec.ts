@@ -1,6 +1,10 @@
 import { workerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
-import { openWorkspacePage, startEmptyConversation, workspaceId } from "./workspaces";
+import {
+  openWorkspacePage,
+  startEmptyConversation,
+  workspaceId,
+} from "./workspaces";
 
 const test = createHostTest(false, { BROWSER_HOST_VIEWS: "1" });
 const port = workerHostPort(Number(process.env.TEST_PARALLEL_INDEX ?? 0));
