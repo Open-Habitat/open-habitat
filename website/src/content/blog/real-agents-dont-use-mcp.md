@@ -27,7 +27,7 @@ computer programs is the CLI, as God intended.
 Real agents don't need newly invented solutions such as MCP. They
 need CLI programs.
 
-CLI programs have multiple advantages over MCP:
+Here are some advantages CLI has over MCP:
 
 - CLI programs can provide the agent with information when it is needed.
   A properly implemented `--help` flag can provide information in a
