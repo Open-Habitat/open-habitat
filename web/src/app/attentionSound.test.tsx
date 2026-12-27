@@ -232,6 +232,91 @@ describe("useAttentionSound", () => {
     expect(plays).toHaveLength(0);
   });
 
+  it("sounds once for a new question and not again when its answered peers return", async () => {
+    const question = (keys: string[]) =>
+      row("a", "open-question", { readyKeys: keys });
+    const hook = renderHook(
+      ({
+        yours,
+        retained,
+      }: {
+        yours: AgentNavModel[];
+        retained: AgentNavModel[];
+      }) =>
+        useAttentionSound({
+          identity: "wid_example",
+          yours,
+          retained,
+          loaded: true,
+          stale: false,
+          currentSound: async () => ({
+            ...defaultSoundPreferences,
+            enabled: true,
+            night: false,
+          }),
+        }),
+      {
+        initialProps: {
+          yours: [question(["open-question:q1", "open-question:q2"])],
+          retained: [] as AgentNavModel[],
+        },
+      },
+    );
+    now += 5000;
+    await act(async () => {
+      hook.rerender({
+        yours: [],
+        retained: [question(["open-question:q1", "open-question:q2"])],
+      });
+    });
+    expect(plays).toHaveLength(0);
+    await act(async () => {
+      hook.rerender({
+        yours: [
+          question([
+            "open-question:q1",
+            "open-question:q2",
+            "open-question:q3",
+          ]),
+        ],
+        retained: [],
+      });
+    });
+    expect(plays).toHaveLength(1);
+    now += 5000;
+    await act(async () => {
+      hook.rerender({
+        yours: [],
+        retained: [
+          question([
+            "open-question:q1",
+            "open-question:q2",
+            "open-question:q3",
+          ]),
+        ],
+      });
+    });
+    await act(async () => {
+      hook.rerender({
+        yours: [
+          question([
+            "open-question:q1",
+            "open-question:q2",
+            "open-question:q3",
+          ]),
+        ],
+        retained: [],
+      });
+    });
+    await act(async () => {
+      hook.rerender({
+        yours: [question(["open-question:q1", "open-question:q3"])],
+        retained: [],
+      });
+    });
+    expect(plays).toHaveLength(1);
+  });
+
   it("does not sound again when a lowered open question returns to Your turn", async () => {
     const question = row("a", "open-question");
     const hook = renderHook(

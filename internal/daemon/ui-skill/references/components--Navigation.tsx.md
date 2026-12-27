@@ -623,6 +623,10 @@ export interface AgentNavModel {
    * ("reply:<id>") or a question. A new key is what the attention sound
    * plays for (attention-sound). */
   readyKey?: string;
+  /** The individual readiness keys of a state made of several parts, such as
+   * each open question: a new part sounds once and retaining the row keeps
+   * every part already seen. Overrides readyKey for the attention sound. */
+  readyKeys?: readonly string[];
   operationLabel?: string;
   historyLabel?: string;
   /** When the conversation last changed (the host's changed_at), Unix ms. */

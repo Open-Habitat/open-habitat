@@ -271,12 +271,15 @@ export function usePlayingAt(where: string): SoundId | undefined {
 // ---- When a conversation becomes the person's turn ----
 
 /** Each row of Sinun vuorosi that the agent made ready: a new reply or a
- * question, by its key. A new conversation the person opened, a raise
- * and a read reply carry none. */
+ * question, by its key. A question row can carry one key per open question,
+ * so a new one sounds once while its answered peers stay seen. A new
+ * conversation the person opened, a raise and a read reply carry none. */
 export function readyRows(yours: readonly AgentNavModel[]) {
   const rows = new Map<string, AgentNavModel>();
-  for (const row of yours)
-    if (row.readyKey) rows.set(`${row.agentId}:${row.readyKey}`, row);
+  for (const row of yours) {
+    const keys = row.readyKeys ?? (row.readyKey ? [row.readyKey] : []);
+    for (const key of keys) rows.set(`${row.agentId}:${key}`, row);
+  }
   return rows;
 }
 

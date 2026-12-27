@@ -154,11 +154,13 @@ describe("recorded open questions", () => {
     });
     expect(during.running[0].question).toBe(false);
     expect(during.running[0].readyKey).toBe("open-question");
+    expect(during.running[0].readyKeys).toEqual(["open-question:q1"]);
     // Withdrawn from the queue: the same question holds the row again.
     const after = run([{ ...pending, open_questions: [question] }]);
     expect(ids(after.yours)).toEqual([id]);
     expect(ids(after.running)).toEqual([]);
     expect(after.yours[0].readyKey).toBe(during.running[0].readyKey);
+    expect(after.yours[0].readyKeys).toEqual(during.running[0].readyKeys);
     expect(after.statuses.get(id)?.yourTurn).toBe(true);
     expect(after.counts.get("ws_example00")).toMatchObject({
       yours: 1,
@@ -206,6 +208,11 @@ describe("recorded open questions", () => {
     const asking = run([newQuestion]);
     expect(ids(asking.yours)).toEqual([id]);
     expect(ids(asking.running)).toEqual([]);
+    expect(asking.yours[0].readyKeys).toEqual([
+      "open-question:q1",
+      "open-question:q2",
+      "open-question:q3",
+    ]);
   });
   it("returns a lowered question to Your turn when a newer status ended the turn", () => {
     const lowered = agent(id, {

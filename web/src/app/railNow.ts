@@ -429,6 +429,11 @@ export function railNow({
       : "";
     const pendingLabel = closing.has(a.agent_id) ? txt.rail.closing : undefined;
     const changedAt = a.changed_at ? Date.parse(a.changed_at) : Number.NaN;
+    const openQuestionReady =
+      awaitingQuestion &&
+      !raised &&
+      !(attention && !dismissed && turn) &&
+      !(facts.pendingQuestion && observed.running && turn);
     const model: AgentNavModel = {
       agentId: a.agent_id,
       href: browserOwned(a, daemonSessions)
@@ -484,9 +489,12 @@ export function railNow({
           ? `reply:${reply?.id ?? ""}`
           : facts.pendingQuestion && observed.running && turn
             ? "question"
-            : awaitingQuestion && !raised
+            : openQuestionReady
               ? "open-question"
               : undefined,
+      readyKeys: openQuestionReady
+        ? questions.map((q) => `open-question:${q.entry_key}`)
+        : undefined,
       // Ei nyt said on another device answers a reply this one has not shown.
       attentionLabel:
         attention && !dismissed ? presentation.attentionLabel : undefined,
