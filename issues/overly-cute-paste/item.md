@@ -2,7 +2,7 @@
 created: 2026-12-27
 updated: 2026-12-27
 type: task
-status: untriaged
+status: testing
 priority: normal
 provenance: other
 provenance_detail: integration lab case reproduced on main

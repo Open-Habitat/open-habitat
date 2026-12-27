@@ -47,6 +47,14 @@ The compact editor test keeps square targets, centred contents and containment, 
 
 The already-open previous-version page through an upgrade remains a release check. Synthetic browser cases and screenshots do not prove it.
 
+## Layout and header follow-up
+
+- Settings keeps the rail and its account menu from 1400px. Narrower gutters around Settings, not an earlier rail cutoff, keep rows from stacking and then widening again. The default-model journey uses the plus in the rail header, above the list.
+- Draft navigation leaves without moving the composer stack. A conversation opened empty grows down from the first message just like a deferred draft; the phone reserves room for the incoming title to wrap, and the bounded title fits in one line in the space no longer needed by Home. Early live work and the composer agree that a direct send is running even before its status reply.
+- At 1280px the workspace actions use the wrapped row in the narrower Places-shell column; the side-column assertion still runs at 1600px. Activity retains its live phase and duration in the quick cue. The editor and workspace buttons link to the visible help, including the keyboard stop for a disabled button. Offer tests measure the actual padded name and check that it has one line.
+- Usage has its own Settings destination card, rather than describing the absent rings from the account menu. The related links in Site rules use their destinations' Settings cards.
+- After rebasing onto the integration branch with part two, one focused browser run passed 71 ordinary cases (3 skipped) and 53 lab cases, including all 25 Settings width sweeps, the four first-send measurements and the bilingual Settings Explain journeys. Biome, TypeScript, the generated UI reference and all 3,118 web unit/component tests passed. The five layout and header defects reproduced on `main` are now in `testing`; the shell issue remains `in-progress`.
+
 ## Changelog
 
 The new shell is now the only shell: places stand beside the sidebar, Workspaces is the page for what waits, all workspaces and their shared archive, `/` opens where you were, and the old front page and rail workspace list are gone.
