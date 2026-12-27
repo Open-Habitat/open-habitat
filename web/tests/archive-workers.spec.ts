@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import type { Page, Request } from "@playwright/test";
+import type { Page, Request, Route } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import {
   expectHeaderRow,
@@ -83,6 +83,32 @@ const isArchive = (request: Request) =>
   request.method() === "POST" &&
   new URL(request.url()).pathname === "/api/v1/workspaces" &&
   request.postDataJSON()?.action === "conversation_archive";
+
+type Reply = { status: number; body: unknown };
+
+async function archiveReply(
+  page: Page,
+  action: () => Promise<void>,
+): Promise<Reply> {
+  let status = 0;
+  let body: unknown;
+  const capture = async (route: Route) => {
+    if (!isArchive(route.request())) return route.continue();
+    const upstream = await route.fetch();
+    status = upstream.status();
+    body = await upstream.json();
+    await route.fulfill({ response: upstream, json: body });
+  };
+  await page.route("**/api/v1/workspaces", capture);
+  try {
+    await action();
+    await expect.poll(() => body).toBeTruthy();
+  } finally {
+    await page.unroute("**/api/v1/workspaces", capture);
+  }
+  if (body === undefined) throw new Error("missing archive reply");
+  return { status, body };
+}
 
 async function screenshot(page: Page, name: string, width: number, lang: Lang) {
   const dir = process.env.OH_ARCHIVE_EVIDENCE;
@@ -205,13 +231,13 @@ for (const width of [1440, 390]) {
         await expect(dialog.getByTestId("archive-process-confirm")).toHaveText(
           text.confirm,
         );
-        const reply = page.waitForResponse((response) =>
-          isArchive(response.request()),
+        const reply = await archiveReply(page, () =>
+          dialog.getByTestId("archive-process-confirm").click(),
         );
-        await dialog.getByTestId("archive-process-confirm").click();
-        const archived = await reply;
-        expect(archived.status()).toBe(200);
-        const body = await archived.json();
+        expect(reply.status).toBe(200);
+        const body = reply.body as {
+          stopped_workers: { run_id: string; title: string }[];
+        };
         expect(body.stopped_workers).toHaveLength(1);
         expect(body.stopped_workers[0].title).toBe("ui-test-ok");
         const agreed = archiveWrites.at(-1) as {
@@ -276,17 +302,18 @@ for (const width of [1440, 390]) {
         expect(axe.violations).toEqual([]);
         await screenshot(page, "workers-children-question", width, lang);
 
-        const reply = page.waitForResponse((response) =>
-          isArchive(response.request()),
+        const reply = await archiveReply(page, () =>
+          dialog.getByTestId("archive-process-confirm").click(),
         );
-        await dialog.getByTestId("archive-process-confirm").click();
-        const archived = await reply;
-        expect(archived.status()).toBe(200);
-        const body = await archived.json();
+        expect(reply.status).toBe(200);
+        const body = reply.body as {
+          stopped_workers: { title: string }[];
+        };
         expect(body.stopped_workers).toHaveLength(2);
-        expect(
-          body.stopped_workers.map((w: { title: string }) => w.title).sort(),
-        ).toEqual(["ui-test-child", "ui-test-ok"]);
+        expect(body.stopped_workers.map((w) => w.title).sort()).toEqual([
+          "ui-test-child",
+          "ui-test-ok",
+        ]);
         const agreed = archiveWrites.at(-1) as {
           stop_workers?: { run_id: string; round: number }[];
         };
@@ -385,13 +412,13 @@ for (const width of [1440, 390]) {
         expect(axe.violations).toEqual([]);
         await screenshot(page, "only-helper", width, lang);
 
-        const reply = page.waitForResponse((response) =>
-          isArchive(response.request()),
+        const reply = await archiveReply(page, () =>
+          dialog.getByTestId("archive-process-confirm").click(),
         );
-        await dialog.getByTestId("archive-process-confirm").click();
-        const archived = await reply;
-        expect(archived.status()).toBe(200);
-        const body = await archived.json();
+        expect(reply.status).toBe(200);
+        const body = reply.body as {
+          stopped_workers: { run_id: string; title: string; round: number }[];
+        };
         expect(body.stopped_workers).toHaveLength(1);
         expect(body.stopped_workers[0]).toMatchObject({
           title: "ui-test-ok",
@@ -436,14 +463,10 @@ for (const width of [1440, 390]) {
           height: width === 390 ? 844 : 900,
         });
         await page.waitForTimeout(500);
-        const reply = page.waitForResponse((response) =>
-          isArchive(response.request()),
-        );
-        await pressArchive(page);
+        const reply = await archiveReply(page, () => pressArchive(page));
         await expect(page.getByTestId("archive-confirmation")).toHaveCount(0);
-        const archived = await reply;
-        expect(archived.status()).toBe(200);
-        const body = await archived.json();
+        expect(reply.status).toBe(200);
+        const body = reply.body as { stopped_workers?: unknown };
         expect(body.stopped_workers).toBeUndefined();
         expect(
           archiveWrites.some(
@@ -484,13 +507,13 @@ for (const width of [1440, 390]) {
 
         await pressArchive(page);
         await expect(dialog).toBeVisible();
-        const reply = page.waitForResponse((response) =>
-          isArchive(response.request()),
+        const reply = await archiveReply(page, () =>
+          dialog.getByTestId("archive-process-confirm").click(),
         );
-        await dialog.getByTestId("archive-process-confirm").click();
-        const archived = await reply;
-        expect(archived.status()).toBe(200);
-        expect((await archived.json()).workers_skipped).toBe(true);
+        expect(reply.status).toBe(200);
+        expect(
+          (reply.body as { workers_skipped?: boolean }).workers_skipped,
+        ).toBe(true);
         const notice = page.getByTestId("archive-notice");
         await expect(notice).toBeVisible();
         await expect(notice.getByTestId("archive-notice-detail")).toContainText(

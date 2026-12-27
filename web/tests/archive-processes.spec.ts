@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import type { Page, Request } from "@playwright/test";
+import type { Page, Request, Route } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import {
@@ -186,17 +186,26 @@ for (const width of [1440, 390]) {
         await expect(dialog.getByTestId("archive-process-confirm")).toHaveText(
           text.confirm,
         );
-        const reply = page.waitForResponse((response) =>
-          isArchive(response.request()),
-        );
-        await dialog.getByTestId("archive-process-confirm").click();
-        const archived = await reply;
-        expect(archived.status()).toBe(200);
-        const body = await archived.json();
+        let replyStatus = 0;
+        let replyBody: { stopped_processes: { id: string }[] } | undefined;
+        const capture = async (route: Route) => {
+          if (!isArchive(route.request())) return route.continue();
+          const upstream = await route.fetch();
+          replyStatus = upstream.status();
+          replyBody = (await upstream.json()) as typeof replyBody;
+          await route.fulfill({ response: upstream, json: replyBody });
+        };
+        await page.route("**/api/v1/workspaces", capture);
+        try {
+          await dialog.getByTestId("archive-process-confirm").click();
+          await expect.poll(() => replyBody).toBeTruthy();
+        } finally {
+          await page.unroute("**/api/v1/workspaces", capture);
+        }
+        expect(replyStatus).toBe(200);
+        if (!replyBody) throw new Error("missing archive reply");
         expect(
-          body.stopped_processes
-            .map((process: { id: string }) => process.id)
-            .sort(),
+          replyBody.stopped_processes.map((process) => process.id).sort(),
         ).toEqual(["proc_a11a", "proc_b22b"]);
         const agreed = archiveWrites.at(-1) as {
           stop_processes?: {
@@ -213,7 +222,9 @@ for (const width of [1440, 390]) {
           expect(process.process_token).toMatch(/^pt_\d+$/);
           expect(process).not.toHaveProperty("token");
         }
-        await expect(page).toHaveURL(/\/workspaces\/ws_[^/?]+\?conversation=new$/);
+        await expect(page).toHaveURL(
+          /\/workspaces\/ws_[^/?]+\?conversation=new$/,
+        );
         const notice = page.getByTestId("archive-notice");
         await expect(notice).toBeVisible();
         const detail = notice.getByTestId("archive-notice-detail");
