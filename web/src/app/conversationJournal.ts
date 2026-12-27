@@ -57,6 +57,9 @@ const cursorParts = (cursor: string) => {
 /** One journal cursor and transport for one authenticated tab, never a route. */
 export class ConversationJournal {
   private toolListeners = new Set<(report: ToolReport) => void>();
+  // Tool completions can reach a subscriber early via a snapshot tail. This
+  // suppresses only those reports when their events arrive, not other events.
+  private toolsAhead = new Set<number>();
   subscribeTools = (listener: (report: ToolReport) => void) => {
     this.toolListeners.add(listener);
     return () => {
@@ -133,6 +136,7 @@ export class ConversationJournal {
     this.sequence = sequence;
     this.lastEventId = undefined;
     this.seenIds.clear();
+    this.toolsAhead.clear();
   }
   start(snapshot: Snapshot) {
     if (!this.stopped) return;
@@ -187,11 +191,10 @@ export class ConversationJournal {
       this.reset(snapshot);
       this.recovering = false;
       this.connect();
-    } else if (
-      next.instance !== this.instance ||
-      next.sequence > this.sequence
-    ) {
-      // Snapshot has passed the current replay point (or a daemon restarted).
+    } else if (next.instance !== this.instance) {
+      // Only a daemon restart makes the accepted replay point unusable. A
+      // same-instance snapshot can overtake SSE but cannot replace what it
+      // doesn't contain, including notices with no native history entry.
       this.source?.close();
       clearInterval(this.silenceTimer);
       if (this.timer !== undefined) clearTimeout(this.timer);
@@ -202,6 +205,13 @@ export class ConversationJournal {
       this.reportReseedTools(snapshot);
       this.reset(snapshot);
       this.connect();
+    } else if (next.sequence > this.sequence) {
+      this.reportReseedTools(snapshot, true);
+      if (!this.source) {
+        // A newer response during transport backoff warrants an early retry,
+        // still from the last accepted event. Expiry has its own recovery path.
+        this.revive();
+      }
     }
     this.store.applySnapshot(snapshot);
     // A stale snapshot taken before an invalidation cannot discharge it, but
@@ -219,10 +229,10 @@ export class ConversationJournal {
       this.agentOnlyInvalidation = false;
     }
   }
-  private reportReseedTools(snapshot: Snapshot) {
+  private reportReseedTools(snapshot: Snapshot, retainCursor = false) {
     if (!this.toolListeners.size) return;
-    // A snapshot can overtake SSE. Its accepted tail replaces those events,
-    // so it owes the same notifications, without replaying the store writes.
+    // An overtaking snapshot tail can report a completed tool at once, even
+    // when the work begins and ends before React renders the live turn.
     for (const agent of snapshot.agents) {
       const argumentsByCall = new Map<string, string>();
       for (const raw of agent.live_tail) {
@@ -239,9 +249,17 @@ export class ConversationJournal {
           (event.payload.state !== "succeeded" &&
             event.payload.state !== "failed") ||
           (event.server_instance_id === this.instance &&
-            event.sequence <= this.sequence)
+            (event.sequence <= this.sequence ||
+              this.toolsAhead.has(event.sequence)))
         )
           continue;
+        if (retainCursor) {
+          this.toolsAhead.add(event.sequence);
+          if (this.toolsAhead.size > 1024)
+            this.toolsAhead.delete(
+              this.toolsAhead.values().next().value as number,
+            );
+        }
         const report: ToolReport = {
           workspace: agent.workspace_id,
           conversation: agent.agent_id,
@@ -295,7 +313,9 @@ export class ConversationJournal {
       subscriptionLimitsLearned.dispatchEvent(new Event("change"));
     // A render may coalesce tool.finished with turn.settled and never show
     // the finished tool. Notify the open document from the accepted event.
+    const toolAlreadyReported = this.toolsAhead.delete(event.sequence);
     if (
+      !toolAlreadyReported &&
       event.kind === "tool.finished" &&
       (event.payload.state === "succeeded" ||
         event.payload.state === "failed") &&

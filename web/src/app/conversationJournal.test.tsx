@@ -196,6 +196,10 @@ describe("one tab-wide journal", () => {
         ...snapshot(4),
         agents: [agent],
       } as unknown as Snapshot);
+      if (!recovering) {
+        expect(FakeSource.all).toHaveLength(1);
+        for (const frame of agent.live_tail) journal.route(frame as never);
+      }
       expect(observe).toHaveBeenCalledTimes(1);
       journal.stop();
     },
@@ -239,6 +243,20 @@ describe("one tab-wide journal", () => {
     journal.resume(snapshot(6));
     journal.route(event(7) as never, cursor(8));
     expect(onSnapshotNeeded).toHaveBeenCalledTimes(3);
+    journal.stop();
+  });
+  it("still receives journal-only notices when a snapshot overtakes a healthy stream", () => {
+    vi.stubGlobal("EventSource", FakeSource);
+    const { journal, store } = setup();
+    journal.start(snapshot(0));
+    FakeSource.all[0].onopen?.();
+    journal.resume(snapshot(1));
+    expect(store.applySnapshot).toHaveBeenCalledWith(snapshot(1));
+    expect(store.reseed).not.toHaveBeenCalled();
+    expect(FakeSource.all).toHaveLength(1);
+    const notice = event(1, "notice.created");
+    journal.route(notice as never);
+    expect(store.routeEvent).toHaveBeenCalledWith(notice, undefined);
     journal.stop();
   });
   it("rejects reusing an event ID for a different sequence", () => {
@@ -459,6 +477,7 @@ describe("one tab-wide journal", () => {
       FakeSource.all[0].onerror?.();
       for (let i = 0; i < 5; i++) await Promise.resolve();
       journal.resume(snapshot(1));
+      expect(FakeSource.all[1].url).toContain(encodeURIComponent(cursor(0)));
       FakeSource.all[1].onopen?.();
       await vi.advanceTimersByTimeAsync(30000);
       expect(FakeSource.all).toHaveLength(2);
