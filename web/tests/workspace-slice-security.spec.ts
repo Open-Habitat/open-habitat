@@ -239,5 +239,7 @@ test("@workspace-slice browser retains workspaces past 512 in a partial snapshot
     timeout: 15_000,
   });
   await expect(page.getByTestId("workspaces-title")).toBeVisible();
-  await expect(page.getByTestId("status-bell")).toBeVisible();
+  await expect(
+    page.getByTestId("status-bell").filter({ visible: true }),
+  ).toBeVisible();
 });

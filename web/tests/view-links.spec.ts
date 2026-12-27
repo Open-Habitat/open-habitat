@@ -3,7 +3,7 @@ import { snapshot } from "../lab/session.mjs";
 import { workerHostPort } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { createHostTest, expect, type Locator, type Page } from "./worker-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import { openWorkspacePage } from "./workspaces";
 
 // Shared view addresses (ADR 0033, ADR 0035) against the real gateway and
 // daemon handlers: the person makes a view public with its card's switch,
@@ -28,6 +28,23 @@ test.use({
   deviceScaleFactor: 2,
 });
 
+async function openFeed(page: Page) {
+  // The new shell has no transcript before the first turn. Give transient
+  // fixture offers an open feed to arrive in, as an actual offer would have.
+  await page.getByTestId("conversation-start").click();
+  const words = "Prepare a sample output";
+  await page.getByTestId("message-input").fill(words);
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
+  await expect(page.locator(".ah-feed")).toContainText(
+    `Selvä. Kysyit: "${words}".`,
+  );
+  return new URL(page.url()).searchParams.get("conversation") ?? "";
+}
+
 async function conversation(page: Page): Promise<string> {
   await page.request.get("/fixture/scenario?value=ready");
   await page.goto("/workspaces");
@@ -50,9 +67,7 @@ async function conversation(page: Page): Promise<string> {
     page,
     process.env.OH_VISUAL_CAPTURE === "1" ? "aurinkokello" : "ordinary-dir",
   );
-  await startEmptyConversation(page);
-  await expect(page).toHaveURL(/conversation=pi:/);
-  return new URL(page.url()).searchParams.get("conversation") ?? "";
+  return openFeed(page);
 }
 
 async function offer(page: Page, target: string): Promise<string> {
@@ -576,9 +591,7 @@ test("Outputs orders by conversation activity and copies the shown address", asy
   await expect(firstCard).toHaveAttribute("data-public", "true");
   await expect(page.getByTestId("place-shares")).toBeVisible();
   await page.goto(workspaceRoute);
-  await startEmptyConversation(page);
-  await expect(page).toHaveURL(/conversation=pi:/);
-  const second = new URL(page.url()).searchParams.get("conversation") ?? "";
+  const second = await openFeed(page);
   const newerView = await offer(page, second);
   const secondCard = page.locator(
     `[data-testid="view-offer"][data-view-id="${newerView}"]`,

@@ -145,7 +145,7 @@ test("@workspace-slice login, routed details, filtering, refresh, focus and logo
     .and(page.getByTestId("workspace-navigation"));
   await expect(nav.getByTestId("place-spaces")).toBeVisible();
   await expect(nav.locator(".ah-workspace-row")).toHaveCount(0);
-  await nav.getByTestId("close-navigation").click();
+  await page.getByTestId("close-navigation").filter({ visible: true }).click();
   await page.setViewportSize({ width: 1280, height: 900 });
   const refreshed = page.waitForResponse(
     (response) => new URL(response.url()).pathname === "/api/v1/snapshot",
