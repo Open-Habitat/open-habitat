@@ -3,7 +3,11 @@ import AxeBuilder from "@axe-core/playwright";
 import { settingsSections } from "../src/app/settingsIndex";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import {
+  openWorkspacePage,
+  startEmptyConversation,
+  workspaceId,
+} from "./workspaces";
 
 // The attention sound:
 // Settings › Äänet, the account menu's mute, the workspace strip, and one
@@ -98,8 +102,7 @@ test("@attention-sound the strip is available without opting in and renames in p
   await expect(path).toBeVisible();
   const layout = () => Promise.all([tile.boundingBox(), path.boundingBox()]);
   const before = await layout();
-  const shortName = await name.boundingBox();
-  if (!shortName) throw new Error("Missing original workspace name");
+
   await name.click();
   const input = strip.getByTestId("strip-name-input");
   await expect(input).toBeFocused();
@@ -109,8 +112,10 @@ test("@attention-sound the strip is available without opting in and renames in p
     "Peruttu nimi",
   );
   await expect(name).toBeFocused();
+  await expect.poll(layout).toEqual(before);
   await name.press("Enter");
-  await input.fill("Kotisivun nimi");
+  const longName = "Kotisivun suunnittelu ja saavutettavuuden tarkistus";
+  await input.fill(longName);
   const provisionalPath = new URL(page.url()).pathname;
   await input.press("Enter");
   // The name is optimistic. Only the confirmed durable route tells us the
@@ -118,21 +123,28 @@ test("@attention-sound the strip is available without opting in and renames in p
   await expect
     .poll(() => new URL(page.url()).pathname)
     .not.toBe(provisionalPath);
-  await expect(page.getByTestId("workspace-title")).toHaveText(
-    "Kotisivun nimi",
-  );
-  await expect(strip.getByTestId("strip-name-value")).toHaveText(
-    "Kotisivun nimi",
-  );
-  // The longer title wraps inside its tile. Even after the durable-route
-  // remount, it must not move the tile or its path, or cover the path.
+  await expect(page.getByTestId("workspace-title")).toHaveText(longName);
+  await expect(strip.getByTestId("strip-name-value")).toHaveText(longName);
+  // At the original width, the confirmed rename does not move the tile or
+  // path. At a narrower width the longer title wraps above, not over, the path.
   await expect.poll(layout).toEqual(before);
-  const wrappedName = await name.boundingBox();
+  await page.setViewportSize({ width: 900, height: 900 });
+  const value = strip.getByTestId("strip-name-value");
+  await expect
+    .poll(() =>
+      value.evaluate(
+        (el) =>
+          el.getBoundingClientRect().height >
+          Number.parseFloat(getComputedStyle(el).lineHeight),
+      ),
+    )
+    .toBe(true);
+  const wrappedName = await value.boundingBox();
   const pathBox = await path.boundingBox();
   if (!wrappedName || !pathBox)
     throw new Error("Missing name or workspace path");
-  expect(wrappedName.height).toBeGreaterThan(shortName.height);
   expect(wrappedName.y + wrappedName.height).toBeLessThanOrEqual(pathBox.y);
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   // Ääni: the picker chooses on a press; ▶ listens without choosing.
   // The first rename gives the workspace its durable id, so its sound is
@@ -309,17 +321,21 @@ for (const target of [
         data: { sound: { night: false } },
       });
     }
-    await page.goto("/settings/sounds");
+    await startEmptyConversation(page);
+    await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
+    const agent = new URL(page.url()).searchParams.get("conversation") ?? "";
+    await page.getByTestId("account-menu-trigger").click();
+    await page.getByTestId("menu-settings").click();
+    await page.getByTestId("settings-aanet").click();
     await page.getByTestId("sound-test").click();
     await expect.poll(() => plays(page)).toEqual(["kalimba"]);
     await expect
       .poll(contextStates)
       .toEqual({ sound: ["running"], othersRunning: 0 });
     await page.getByTestId("settings-close").click();
-    await openWorkspace(page, "ordinary-dir");
-    await startEmptyConversation(page);
-    await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
-    const agent = new URL(page.url()).searchParams.get("conversation") ?? "";
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.get("conversation") === agent,
+    );
     await page.request.get("/fixture/scenario?value=pi-visual-hold");
     await page.getByTestId("message-input").fill("työ");
     await page
@@ -330,18 +346,16 @@ for (const target of [
     await expect(
       nav.getByTestId("rail-running").getByTestId(`agent-item-${agent}`),
     ).toBeVisible({ timeout: 25000 });
-    // View another conversation without reloading the page or its audio.
-    await nav
-      .getByTestId(
-        target === "other-workspace"
-          ? "workspace-start-git-project"
-          : "workspace-start-ordinary-dir",
-      )
-      .click();
-    await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
-    await expect
-      .poll(() => new URL(page.url()).searchParams.get("conversation"))
-      .not.toBe(agent);
+    // Start another conversation without reloading the page or its audio.
+    const other = await workspaceId(
+      page,
+      target === "other-workspace" ? "git-project" : "ordinary-dir",
+    );
+    await nav.getByTestId("place-spaces").click();
+    await page.getByTestId(`workspace-start-${other}`).click();
+    await expect(page).toHaveURL(
+      new RegExp(`/workspaces/${other}\\?conversation=new$`),
+    );
     await expect(page.getByTestId("message-input")).toBeVisible();
     await page.clock.fastForward(5000);
     await page.request.get("/fixture/scenario?value=ready");

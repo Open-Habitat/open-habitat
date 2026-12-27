@@ -34,8 +34,7 @@ test("places toggle and switch over the same conversation, including Back and Fo
 }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   await openWorkspace(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-  await openedConversation(page);
+  await page.getByTestId("conversation-start").click();
   const input = page.getByTestId("message-input");
   await input.fill(
     Array.from({ length: 40 }, (_, i) => `Synthetic line ${i}`).join("\n"),
@@ -44,6 +43,8 @@ test("places toggle and switch over the same conversation, including Back and Fo
     .getByTestId("send")
     .and(page.locator('[data-mode="send"]'))
     .click();
+  await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
+  await openedConversation(page);
   await expect(input).toHaveValue("");
   const id = new URL(page.url()).searchParams.get("conversation");
   if (!id) throw new Error("missing conversation id");
@@ -174,18 +175,21 @@ test("workspace scroll survives a place; Home is not a toggle; deep links close 
   for (const path of ["/shares", "/resources"]) {
     await page.goto(path);
     await page.getByTestId("place-close").click();
-    await expect(page).toHaveURL(/\/workspaces$/);
+    await expect(page).toHaveURL(/\/workspaces\/[^?]+\?conversation=new$/);
+    await expect(page.getByTestId("message-input")).toBeVisible();
   }
   await page.goto("/shares");
   await expect(page.getByTestId("shares-page")).toBeVisible();
   await page.getByTestId("place-shares").click();
-  await expect(page).toHaveURL(/\/workspaces$/);
-  const home = page
-    .getByTestId("workspace-navigation")
-    .getByTestId("place-spaces");
+  await expect(page).toHaveURL(/\/workspaces\/[^?]+\?conversation=new$/);
+  await expect(page.getByTestId("message-input")).toBeVisible();
+  const home = page.getByTestId("server-home");
+  const arrival = page.url();
   await home.click();
+  await expect(page).toHaveURL(arrival);
   await home.click();
-  await expect(page).toHaveURL(/\/workspaces$/);
+  await expect(page).toHaveURL(arrival);
+  await expect(page.getByTestId("message-input")).toBeVisible();
 });
 
 test("phone navigation can close the open place without losing the workspace", async ({
@@ -216,8 +220,15 @@ test("phone navigation can close the open place without losing the workspace", a
   await page.getByTestId("place-resources").click();
   await page.getByTestId("place-close").click();
   await expect(page).toHaveURL(url);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-  await openedConversation(page);
+  await page.getByTestId("conversation-start").click();
+  await page
+    .getByTestId("message-input")
+    .fill("Open a conversation on the phone");
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const conversation = page.url();
   // The opened frame survives the placeholder's route replacement. Load the
   // settled URL before testing drawer behavior, so that replacement cannot
@@ -250,7 +261,14 @@ test("creation finishing underneath a place does not close the visit", async ({
     await route.fulfill({ response });
   });
   try {
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await page.getByTestId("conversation-start").click();
+    await page
+      .getByTestId("message-input")
+      .fill("Start while opening Resources");
+    await page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'))
+      .click();
     await expect.poll(() => fetched).toBe(true);
     await page.getByTestId("place-resources").click();
     await expect(page.locator(".ah-place-layer")).toBeVisible();

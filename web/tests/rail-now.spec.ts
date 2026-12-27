@@ -1,6 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
-import { expectHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
 import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
@@ -36,9 +35,7 @@ test("@rail-now @a11y workspaces stay alphabetical, hidden ones restore from the
   const rows = page.locator('[data-testid^="workspace-row-"]');
   await expect(rows.first()).toBeVisible();
   const names = await rows.evaluateAll((links) =>
-    links.map(
-      (a) => a.querySelector("span")?.textContent?.trim() ?? "",
-    ),
+    links.map((a) => a.querySelector("span")?.textContent?.trim() ?? ""),
   );
   expect(names).toEqual(["ordinary-dir", "zeta-project"]);
   // Hidden workspaces live at the end of the page, not in the rail.
@@ -52,7 +49,7 @@ test("@rail-now @a11y workspaces stay alphabetical, hidden ones restore from the
   await page.getByTestId("navigation-open").click();
   await expect(nav.getByTestId("place-spaces")).toBeVisible();
   await expect(nav.locator(".ah-workspace-row")).toHaveCount(0);
-  await nav.getByTestId("close-navigation").click();
+  await page.getByTestId("close-navigation").filter({ visible: true }).click();
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // A conversation at work is live work: it shows in Käynnissä and stays
@@ -127,12 +124,13 @@ test("@rail-now a new conversation appears only after its first message and wait
   ).toHaveCount(0);
   await row.hover();
   await row.getByTestId("rail-not-now-conversation").click();
-  await expect(
-    nav.getByTestId("rail-quiet").getByTestId(`agent-item-${id}`),
-  ).toBeVisible();
+  const quietRow = nav
+    .getByTestId("rail-quiet")
+    .getByTestId(`agent-item-${id}`);
+  await expect(quietRow).toBeVisible();
   await expect(row).toHaveCount(0);
-  await expect(row.getByTestId("rail-archive-conversation")).toBeEnabled();
-  await expect(row.getByTestId("rail-close-conversation")).toHaveCount(0);
+  await expect(quietRow.getByTestId("rail-archive-conversation")).toBeEnabled();
+  await expect(quietRow.getByTestId("rail-close-conversation")).toHaveCount(0);
 });
 
 for (const width of [1440, 390]) {
@@ -155,6 +153,7 @@ for (const width of [1440, 390]) {
       .getByTestId("send")
       .and(page.locator('[data-mode="send"]'))
       .click();
+    await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
     const id = new URL(page.url()).searchParams.get("conversation");
     const row = nav.getByTestId("rail-yours").getByTestId(`agent-item-${id}`);
     await expect(row.getByTestId("rail-mark")).toHaveAttribute(
@@ -194,7 +193,7 @@ for (const width of [1440, 390]) {
     await expect(page.locator(".ah-workspace-summary")).toContainText(
       new RegExp(`^${waiting} (odottaa sinua|waiting for you)`),
     );
-    await page.goto("/workspaces");
+    await nav.getByTestId("place-spaces").click();
     const waitingRow = page.getByTestId(`workspace-waiting-${id}`);
     await expect(waitingRow).toBeVisible();
     await expect(waitingRow).toContainText(readLabel);
