@@ -2,6 +2,7 @@ import {
   type KeyboardEvent,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -637,6 +638,7 @@ export function AccountSettings({
   const section = onNavigate ? (routeSection ?? "tili") : localSection;
   const detail = onNavigate ? routeSection != null : localDetail;
   const row = onNavigate ? routeRow : localRow;
+  const modelsView = section === "tekoaly" && quickEnabled && row === "models";
   useEffect(() => {
     const folded = window.matchMedia("(max-width: 800px)");
     const preserveSection = (event: MediaQueryListEvent) => {
@@ -736,16 +738,17 @@ export function AccountSettings({
   const preview = (hit: SettingsHit | undefined) => {
     if (!hit || narrow()) return;
     steering.current = true;
+    // Preview AI settings, not the standalone editor: it has no search field.
+    const target = hit.row === "models" ? undefined : hit.row;
     // Compared with the URL, not the drawn section: the router draws a
     // navigation in a transition, which a loaded page holds back over
     // several arrow presses, and an arrow back to the place still drawn
     // would leave the preview where the route had already gone.
     const there = onNavigate
       ? `${window.location.pathname}${window.location.hash}` ===
-        settingsHref(hit.section, hit.row)
-      : place(section, detail ? row : undefined) ===
-        place(hit.section, hit.row);
-    if (!there) go(hit.section, hit.row, { replace: true });
+        settingsHref(hit.section, target)
+      : place(section, detail ? row : undefined) === place(hit.section, target);
+    if (!there) go(hit.section, target, { replace: true });
   };
   const changeQuery = (next: string) => {
     setQuery(next);
@@ -811,18 +814,25 @@ export function AccountSettings({
   }, [checks]);
   useEffect(() => {
     void section;
+    if (modelsView) return;
     if (fieldNext.current && !detail) {
       fieldNext.current = false;
       field.current?.focus();
     } else if (steering.current) return;
     else if (detail) heading.current?.focus();
     else navHeading.current?.focus();
-  }, [section, detail]);
+  }, [section, detail, modelsView]);
   const main = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!modelsView) return;
+    // Settings can be either a layer over a conversation or the whole view.
+    const scroll = main.current?.closest(".ah-settings-layer, #main");
+    if (scroll) scroll.scrollTop = 0;
+  }, [modelsView]);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  const keysRef = useRef({ detail, toList });
-  keysRef.current = { detail, toList };
+  const keysRef = useRef({ detail, toList, modelsView });
+  keysRef.current = { detail, toList, modelsView };
   useEffect(() => {
     const close = (event: globalThis.KeyboardEvent) => {
       const slash = event.key === "/" && !event.ctrlKey && !event.metaKey;
@@ -855,7 +865,7 @@ export function AccountSettings({
           fieldNext.current = true;
           keysRef.current.toList();
         }
-      } else if (queryRef.current) {
+      } else if (!keysRef.current.modelsView && queryRef.current) {
         setQuery("");
         setSelected(0);
         steering.current = false;
@@ -873,7 +883,7 @@ export function AccountSettings({
   useEffect(() => {
     void section;
     void landing;
-    if (!detail || !row) return;
+    if (!detail || !row || modelsView) return;
     const focus = !steering.current;
     const within = settingsRowWithin(row);
     const find = (id: string) =>
@@ -904,7 +914,7 @@ export function AccountSettings({
       window.clearTimeout(unmark);
       if (target) delete target.dataset.landed;
     };
-  }, [section, detail, row, landing]);
+  }, [section, detail, row, landing, modelsView]);
   // While a search is open, its matching rows in the open section keep a
   // quiet mark; rows that arrive later from the daemon get it too.
   const hitRows = hits
@@ -913,7 +923,7 @@ export function AccountSettings({
     .join(" ");
   useEffect(() => {
     const root = main.current;
-    if (!root || !hitRows) return;
+    if (modelsView || !root || !hitRows) return;
     const ids = new Set(hitRows.split(" "));
     const mark = () => {
       for (const el of root.querySelectorAll<HTMLElement>(
@@ -930,7 +940,7 @@ export function AccountSettings({
       for (const el of root.querySelectorAll<HTMLElement>("[data-hit]"))
         delete el.dataset.hit;
     };
-  }, [hitRows]);
+  }, [hitRows, modelsView]);
   const sectionLabel = (id: string, label: string) =>
     inServerArea
       ? id === "palvelin"
@@ -992,6 +1002,22 @@ export function AccountSettings({
         </button>
       );
     });
+  if (modelsView) {
+    return (
+      <div ref={main} data-owns-slash="">
+        <QuickModelsPage
+          quick={quick}
+          onDone={() => {
+            const fromView =
+              new URLSearchParams(window.location.search).get("from") ===
+              "view";
+            if (fromView) onClose();
+            else go("tekoaly");
+          }}
+        />
+      </div>
+    );
+  }
   return (
     <section
       // "/" finds a setting here; the switcher leaves the key to this page.
@@ -1152,18 +1178,6 @@ export function AccountSettings({
           <RiskyFeatures identity={editorIdentity} csrf={csrf} />
         )}
         {section === "omatkoneet" && <OwnMachines csrf={csrf} />}
-        {section === "tekoaly" && quickEnabled && row === "models" ? (
-          <QuickModelsPage
-            quick={quick}
-            onDone={() => {
-              const fromView =
-                new URLSearchParams(window.location.search).get("from") ===
-                "view";
-              if (fromView) onClose();
-              else go("tekoaly");
-            }}
-          />
-        ) : null}
         {section === "tekoaly" && (
           <div className="s-stack">
             <p className="s-intro">{t.aiIntro}</p>

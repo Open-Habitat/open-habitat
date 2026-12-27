@@ -235,6 +235,7 @@ test("@quick-model-choice the pen opens Models page, back keeps the draft; edit,
   page,
 }) => {
   test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 800 });
   await signIn(page);
   await openWorkspace(page);
   await newConversation(page);
@@ -244,6 +245,13 @@ test("@quick-model-choice the pen opens Models page, back keeps the draft; edit,
   await page.getByTestId("quick-edit").click();
   await expect(page).toHaveURL(/\/settings\/ai\?from=view#models$/);
   await expect(page.getByTestId("quick-models-page")).toBeVisible();
+  // The model editor is its own view, not a row landing inside AI settings.
+  await expect(page.getByTestId("quick-models-open")).toHaveCount(0);
+  await expect(page.getByTestId("settings-navigation")).toHaveCount(0);
+  await expect(page.getByTestId("quick-models-back")).toBeInViewport();
+  await expect(
+    page.getByTestId("quick-models-page").getByRole("heading").first(),
+  ).toBeInViewport();
   await expectNoAxe(page, '[data-testid="quick-models-page"]');
   await page.getByTestId("quick-models-back").click();
   await expect(page).not.toHaveURL(/\/settings\/ai/);
@@ -298,6 +306,19 @@ test("@quick-model-choice the pen opens Models page, back keeps the draft; edit,
   await expect
     .poll(() => puts.at(-1)?.entries.map((e) => e.model))
     .toContain("gpt-6-luna");
+
+  // Settings search previews AI without taking the field away, then opens
+  // Models only when the person chooses the result.
+  await page.getByTestId("quick-models-back").click();
+  await expect(page.getByTestId("quick-models-open")).toBeVisible();
+  const search = page.getByTestId("settings-search");
+  await search.fill("oma lista");
+  const result = page.getByTestId("settings-result-row-models");
+  await expect(result).toHaveAttribute("aria-selected", "true");
+  await expect(search).toBeFocused();
+  await expect(modelsPage).toHaveCount(0);
+  await search.press("Enter");
+  await expect(modelsPage.getByRole("heading", { level: 1 })).toBeFocused();
 });
 
 test("@quick-model-choice a new version swaps in place with undo, and keeping old persists", async ({

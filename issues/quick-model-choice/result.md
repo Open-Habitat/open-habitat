@@ -177,3 +177,15 @@ the touched QuickModelPicker/quickModelList/PiModels tests passed; catalogs
 test 257 passed after joining Pi to the Japanese line without a typed space;
 the full focused web command was blocked by main's pre-existing biome lint in
 `web/src/app/SwitcherHost.tsx`.
+
+## Trial follow-up: Models opens at the top
+
+Models has its own view with a heading and back arrow. It no longer lands on
+the AI settings row after the model catalog or renders those settings below
+the editor. The pen case failed before the fix because the old *Edit list*
+button was still in the page.
+
+**Decisions for later review:** Keep the existing Models link and back
+behavior rather than adding a new URL. Settings search previews the AI section
+without losing its field, then opens Models on selection. Review the search
+preview/commit split and the overlay and direct-link scroll owners first.
