@@ -287,3 +287,72 @@ passed, including a first history read that already contains messages.
   retirement relative to replacement persistence, and history evidence when
   the same words were already present. The independent acceptance of this
   final diff and the live trial remain open.
+
+## An opening POST that cannot be confirmed
+
+A receipt 404 now offers **Send again** and **Remove attempt**. A failed
+receipt read offers **Check again** and **Remove attempt**, not a resend.
+Send again checks the receipt and reads native history before using the
+original command ID and payload. Remove does not cancel a message that already
+arrived. Neither action sends a changed draft; the edit stays in the field.
+There is no timer or automatic repeat. The same browser ownership rule still
+applies: another tab holding the attempt cannot be bypassed. If it blocks
+an action, the banner says to use that tab or close it and try again.
+
+Ordinary held sends now use the same history rule as opening sends: a new,
+complete ordinary user entry with exact text (allowing appended attachment
+paths). For an opening batch, the exact text of consecutive attempted parts
+joined by two newlines also counts. The record keeps admitted siblings only
+while an opening attempt still needs them. The ordinary ready send is
+unchanged: its receipt-404 and fresh-history decisions are the same as in
+v0.1.26. It can resend once when a settled agent's history proves absence,
+but does not treat an unavailable read or a 404 alone as proof.
+
+**Proof.** Saw the new tests fail on the old code: the substring case cleared
+an unrelated draft, the explicit resend left the POST count at one, and the
+exact joined prompt left the second command unresolved. The focused held,
+opening recovery, draft-model, note-start and language checks passed with the
+fix (314 after rebase), as did TypeScript, Biome and the generated reference
+check. The earlier full web run timed out in four unrelated tests. Three
+passed in isolation; the editor preview failed on both the unchanged source
+and this branch under load and was filed separately, unlaned.
+
+### Decisions for later review
+
+- **Browser-only, explicit retry, as the conductor chose.** A daemon can
+  forget a browser command ID after the pending record is cleared and the
+  daemon restarts, or the conversation record is evicted. The native-history
+  ID replay in the handler is specific to agent-originated messages. Automatic
+  replay after a 404 would therefore risk a duplicate. The present option
+  checks history and warns of that risk before the person decides. A later
+  daemon-guarded retry could admit an unknown opening ID only when the daemon
+  can establish that no native history exists, or use durable command evidence
+  for all parts of a joined prompt. Neither was added for this release.
+- **Match the joined text, not its parts as substrings.** Look first at the
+  retained sibling order, the fresh history read before a repeat, and whether
+  receipt checks, the explicit actions and tab ownership can race. The worker
+  reviewed these transitions locally because a mistaken repeat can run the
+  agent twice. Independent review and live trial remain open.
+
+### Duplicate after closing the tab during an admitted POST
+
+The trial recorded two browser POSTs with the same command ID across a daemon
+restart and two native user entries. The old code could automatically dispatch
+an already-bound record from another document if it still read `posted: false`.
+It could also post a stale tab-held copy (including one inherited from session
+storage), and a tab-held storage update failure did not stop the POST. The
+trial proves browser replay; it does not identify which stale path it took.
+
+Only a definitely unsent opening record bound by this document or a tab-held
+press received by this document can start automatically. An inherited bound
+opening is reconciled even if the old flag says unsent. If the receipt and
+history cannot settle it, the existing explicit actions are available. An
+unbound orphan can still be recovered by its creation key, as before. Binding
+and POST marks are saved before use, and admission replaces stale copies with
+non-posting presentation state. The existing proof-based ordinary direct send
+was left as it was, as the conductor confirmed.
+
+The stale-bound model made a second POST before this fix. The inherited-tab
+model also failed on the old code because it tried to post rather than check.
+Both now pass, along with the live-owner handover, held-message, draft-model
+and note-start cases (64 focused tests).
