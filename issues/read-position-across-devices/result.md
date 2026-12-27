@@ -719,3 +719,15 @@ write; the fixture instead proves the starting position it asserts from.
 - **Self-review of the three changed browser probes.** Review the viewport
   and foreground assumptions and the unchanged offset tolerance first. No
   production change, longer timeout, retry, or independent acceptance.
+
+### Saved opening while loading older pages
+
+The staged return failed three times in isolation on `ca3021dde`. A
+geometry trace showed the original native anchor still at 77.125 px
+against the saved 77 px; the newly paged rows above it changed which row was
+first in view. A diagnostic copy checking the original key at the same
+offset passed three times with both intermediate-tail assertions intact.
+
+**Decision for later review:** check that the original row stays visible at
+its saved offset even when new rows appear above it. Do not equate holding
+that place with keeping it the first visible row.

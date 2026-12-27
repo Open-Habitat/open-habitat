@@ -574,7 +574,26 @@ test("@open-send-layout opening pages to a saved place does not follow intermedi
       .openingTrace.positions;
   });
   expect(positions.length, JSON.stringify(positions)).toBeLessThanOrEqual(2);
-  await expectPlace(page, left);
+  // Older pages can fill the space above the anchor. The original row must
+  // keep its offset, even if it is no longer the first native row in view.
+  if (!left) throw new Error("no place was left");
+  await expect
+    .poll(() =>
+      stream(page).evaluate((viewport, expected) => {
+        const row = viewport.querySelector(
+          `.ah-feed > li[data-away-entry="${CSS.escape(expected.key)}"]`,
+        );
+        if (!row) return false;
+        const view = viewport.getBoundingClientRect();
+        const box = row.getBoundingClientRect();
+        return (
+          box.bottom > view.top &&
+          box.top < view.bottom &&
+          Math.abs(box.top - view.top - expected.offset) < 3
+        );
+      }, left),
+    )
+    .toBe(true);
   await expect
     .poll(() =>
       page.evaluate(
