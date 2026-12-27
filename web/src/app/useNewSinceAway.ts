@@ -564,6 +564,7 @@ export function useNewSinceAway({
     };
     const interrupt = () => {
       interrupted = true;
+      started.current.clear();
       window.clearTimeout(timer);
     };
     viewport.addEventListener("scroll", check, { passive: true });

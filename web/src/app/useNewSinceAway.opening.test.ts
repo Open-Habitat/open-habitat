@@ -5,6 +5,7 @@ import { ConversationStore } from "./conversationStore";
 import type { HistoryEntry } from "./history";
 import type { ReadPositionList } from "./readPositions";
 import { useNewSinceAway } from "./useNewSinceAway";
+import { markWindowUsed } from "./windowUse";
 
 vi.mock("./readPositions", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./readPositions")>();
@@ -66,6 +67,7 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.replaceChildren();
+  vi.unstubAllGlobals();
 });
 
 describe("opening a new all-unread conversation", () => {
@@ -99,5 +101,79 @@ describe("opening a new all-unread conversation", () => {
     expect(result.current.total).toBe(entries.length);
     unmount();
     store.dispose();
+  });
+
+  it("does not count the time a tab was hidden toward a row's dwell", async () => {
+    const store = new ConversationStore("person", pager);
+    store.attachReadPositions("csrf");
+    await flush();
+    const viewport = document.createElement("div");
+    const row = document.createElement("div");
+    row.dataset.awayEntry = "u0";
+    viewport.append(row);
+    document.body.append(viewport);
+    const bounds = new DOMRect(0, 0, 100, 100);
+    vi.spyOn(viewport, "getClientRects").mockReturnValue([
+      bounds,
+    ] as unknown as DOMRectList);
+    vi.spyOn(viewport, "getBoundingClientRect").mockReturnValue(bounds);
+    vi.spyOn(row, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 100, 25),
+    );
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const now = vi.spyOn(performance, "now").mockReturnValue(100);
+    const report = vi.spyOn(store, "reportRowsRead");
+    const feed = { current: viewport };
+    const { result, unmount } = renderHook(() =>
+      useNewSinceAway({
+        scope: "scope",
+        id,
+        store,
+        entries,
+        timeline,
+        feed,
+        following: { current: false },
+        hold: vi.fn(),
+        skip: false,
+      }),
+    );
+    try {
+      act(() => result.current.place());
+      act(() => markWindowUsed());
+      expect(report).not.toHaveBeenCalled();
+      now.mockReturnValue(300);
+      hidden.mockReturnValue(true);
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      now.mockReturnValue(4000);
+      hidden.mockReturnValue(false);
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      act(() => result.current.place());
+      act(() => markWindowUsed());
+      expect(report).not.toHaveBeenCalled();
+      now.mockReturnValue(5000);
+      act(() => markWindowUsed());
+      expect(report).toHaveBeenCalledWith(
+        id,
+        expect.any(Array),
+        [["u0", "u0"]],
+        entries,
+      );
+    } finally {
+      unmount();
+      store.dispose();
+      hidden.mockRestore();
+      now.mockRestore();
+    }
   });
 });

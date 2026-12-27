@@ -903,64 +903,11 @@ export class ConversationStore {
     try {
       const list = await loadReadPositions(abort.signal);
       if (this.disposed || abort.signal.aborted) return;
-      for (const entry of list.positions) {
-        const id = `pi:${entry.conversation_id}`;
-        const position = normalizePosition(entry.read_position);
-        const confirmed = this.confirmedReadPositions.get(id);
-        const priorPutBack = confirmed?.put_back ?? 0;
-        const recreated =
-          !!position.generation &&
-          !!confirmed?.generation &&
-          position.generation !== confirmed.generation;
-        if (confirmed && !recreated && confirmed.rev > position.rev) continue;
-        this.confirmedReadPositions.set(id, position);
-        const pending = this.readPending.get(id);
-        if (recreated) {
-          this.readPending.delete(id);
-          if (pending?.timer !== undefined) clearTimeout(pending.timer);
-          this.sharedReadPositions.set(id, position);
-          continue;
-        }
-        if (pending) {
-          if (pending.baseline) {
-            this.readPending.delete(id);
-            if (pending.timer !== undefined) clearTimeout(pending.timer);
-            this.sharedReadPositions.set(id, position);
-          } else if (position.put_back > priorPutBack) {
-            // A put-back after our base: drop the unsent forward reading.
-            this.readPending.delete(id);
-            if (pending.timer !== undefined) clearTimeout(pending.timer);
-            this.sharedReadPositions.set(id, position);
-          } else if (pending.reset) {
-            this.sharedReadPositions.set(
-              id,
-              withFields(countersOf(position), pending.desired),
-            );
-            this.scheduleReadWrite(id, true);
-          } else {
-            const merged = mergeForward(
-              position,
-              pending.desired,
-              pending.entries,
-            );
-            const bounded = pending.entries
-              ? boundSeen(merged, pending.entries)
-              : merged;
-            pending.desired = bounded;
-            this.sharedReadPositions.set(
-              id,
-              withFields(countersOf(position), bounded),
-            );
-            if (sameFields(bounded, fieldsOf(position))) {
-              this.readPending.delete(id);
-              if (pending.timer !== undefined) clearTimeout(pending.timer);
-            } else {
-              pending.version++;
-              this.scheduleReadWrite(id, true);
-            }
-          }
-        } else this.sharedReadPositions.set(id, position);
-      }
+      for (const entry of list.positions)
+        this.reconcileSharedReadPosition(
+          `pi:${entry.conversation_id}`,
+          normalizePosition(entry.read_position),
+        );
       this.readPositionsLoaded = true;
       this.readLoadAbort = undefined;
       this.publishReadPositions();
@@ -986,13 +933,25 @@ export class ConversationStore {
     if (this.disposed) return;
     const raw = payload as { read_position?: ReadPosition } | undefined;
     if (!raw?.read_position) return;
-    const incoming = normalizePosition(raw.read_position);
+    const result = this.reconcileSharedReadPosition(
+      id,
+      normalizePosition(raw.read_position),
+    );
+    if (result === "stale") return;
+    this.publishReadPositions();
+    const early = this.earlyReplySeen.get(id);
+    if (result !== "recreated" && early) this.setReplySeen(id, early);
+    this.refreshReplyAttention();
+  }
+  // Reconnect's list and the live event can each observe our in-flight write
+  // before its HTTP response. Both must rebase a newer local put-back on it.
+  private reconcileSharedReadPosition(id: string, incoming: ReadPosition) {
     const confirmed = this.confirmedReadPositions.get(id);
     const recreated =
       !!incoming.generation &&
       !!confirmed?.generation &&
       incoming.generation !== confirmed.generation;
-    if (confirmed && !recreated && confirmed.rev > incoming.rev) return;
+    if (confirmed && !recreated && confirmed.rev > incoming.rev) return "stale";
     const priorPutBack = confirmed?.put_back ?? 0;
     this.confirmedReadPositions.set(id, incoming);
     const pending = this.readPending.get(id);
@@ -1000,9 +959,7 @@ export class ConversationStore {
       this.readPending.delete(id);
       if (pending?.timer !== undefined) clearTimeout(pending.timer);
       this.sharedReadPositions.set(id, incoming);
-      this.publishReadPositions();
-      this.refreshReplyAttention();
-      return;
+      return "recreated";
     }
     if (pending) {
       if (pending.baseline) {
@@ -1076,10 +1033,6 @@ export class ConversationStore {
     } else {
       this.sharedReadPositions.set(id, incoming);
     }
-    this.publishReadPositions();
-    const early = this.earlyReplySeen.get(id);
-    if (early) this.setReplySeen(id, early);
-    this.refreshReplyAttention();
   }
   reportRowsRead(
     id: string,
