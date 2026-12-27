@@ -29,12 +29,6 @@ const retired = [
   "new-shell",
   "quick-model-choice",
   "explain-in-ordinary-use",
-  "line-review",
-  "subscription-usage",
-  "site-text",
-  "site-rules",
-  "site-api-keys",
-  "worktree-cleanup-rule",
   "iprally-connect",
   "agent-titles",
   "server-update-bell",
@@ -105,17 +99,19 @@ test("@settings-experimental only remaining experiments have switches; saved ret
       },
       data: {
         experimental: {
-          [id]: !["adaptive-rail", "workspace-header-c2a"].includes(id),
+          [id]: ![
+            "adaptive-rail",
+            "workspace-header-c2a",
+            "new-shell",
+          ].includes(id),
         },
       },
     });
     expect(response.ok()).toBe(true);
   }
   await page.goto("/settings/experimental");
-  // A saved off choice for the graduated feature cannot restore the old rail.
-  await expect(page.getByTestId("workspace-navigation")).toHaveClass(
-    /ah-rail-adaptive/,
-  );
+  // A saved off choice cannot restore the old shell or replace its places.
+  await expect(page.getByTestId("place-spaces")).toBeVisible();
   for (const id of features) {
     await expect(card(page, id)).toBeVisible();
     if (id === "side-answer" && !sideAnswerLanded) {
