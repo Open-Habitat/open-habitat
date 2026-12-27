@@ -194,9 +194,11 @@ test("a chat-only worker refusal belongs to one conversation and offers only tas
   await expect(
     picker.getByTestId("quick-pick-openai-codex-gpt-5.6-terra"),
   ).toBeEnabled();
+  await picker.getByTestId("quick-older-openai-codex").click();
   await expect(
     picker.getByTestId("quick-pick-openai-codex-gpt-5.5"),
   ).toBeDisabled();
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(picker).toHaveCount(0);
   const axe = await new AxeBuilder({ page })

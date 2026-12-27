@@ -129,6 +129,7 @@ function QuickLevel({
   level,
   note,
   onChange,
+  heading: Heading = "h3",
 }: {
   quick: QuickModelSource;
   provider: string;
@@ -136,6 +137,7 @@ function QuickLevel({
   level: string;
   note?: string;
   onChange: (level: string) => void;
+  heading?: "h2" | "h3";
 }) {
   const entry = quick.entry(provider, model);
   const levels = quick.levelsOf(provider, model, entry);
@@ -147,7 +149,7 @@ function QuickLevel({
       data-testid={`quick-level-${provider}-${model}`}
       data-level={pairOf(provider, model)}
     >
-      <h3>{txt.level}</h3>
+      <Heading>{txt.level}</Heading>
       <Segmented
         label={`${txt.level}, ${quickEntryName(provider, model, quick.models)}`}
         size="inline"
@@ -489,6 +491,7 @@ export function QuickModelPanel({
             onChange={(level) =>
               take({ ...value, provider: value.provider, thinking: level })
             }
+            heading="h2"
           />
         </div>
       ) : null}

@@ -5,11 +5,22 @@
 .qm-chip {
   display: inline-flex;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
+}
+.ah-composer-model .qm-pick {
+  min-width: 0;
+  max-width: 100%;
+}
+.ah-composer-model .qm-chip .md-pill {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .qm-chip:focus-visible {
   outline: 2px solid var(--ah-focus, var(--ah-accent));

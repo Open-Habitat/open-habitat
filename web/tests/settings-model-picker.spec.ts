@@ -92,9 +92,9 @@ test("opening the list and browsing older models never changes the default", asy
     .and(page.getByTestId("settings-tekoaly"))
     .click();
   await openDefault(page);
-  expect(
-    await pressed(menu.getByTestId("quick-pick-openai-codex-gpt-5.4")),
-  ).toBe("true");
+  await expect(
+    menu.getByTestId("quick-pick-openai-codex-gpt-5.4"),
+  ).toHaveAttribute("data-current", "true");
 });
 
 test("a model choice shows at once with its thinking levels, Pi confirms in the background, and a refusal reverts it", async ({

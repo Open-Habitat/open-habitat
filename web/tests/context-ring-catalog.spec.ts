@@ -7,6 +7,25 @@ test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 test("the ring reads the native catalog for the current conversation's model", async ({
   page,
 }) => {
+  await page.route("**/api/v1/pi/model-list", (route) =>
+    route.fulfill({
+      json: {
+        schema_version: 1,
+        chosen: false,
+        revision: "0".repeat(64),
+        entries: [
+          {
+            provider: "openai-codex",
+            model: "context-fixture-alternate",
+            thinking: "off",
+            used_by: { schedules: [], workspaces: [] },
+          },
+        ],
+        kept_old: [],
+        has_unrepresented_patterns: false,
+      },
+    }),
+  );
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
@@ -90,25 +109,6 @@ test("the ring reads the native catalog for the current conversation's model", a
     );
     await expect(newConversation).toBeEnabled();
     await newConversation.click();
-    await page.route("**/api/v1/pi/model-list", (route) =>
-      route.fulfill({
-        json: {
-          schema_version: 1,
-          chosen: false,
-          revision: "0".repeat(64),
-          entries: [
-            {
-              provider: "openai-codex",
-              model: "context-fixture-alternate",
-              thinking: "off",
-              used_by: { schedules: [], workspaces: [] },
-            },
-          ],
-          kept_old: [],
-          has_unrepresented_patterns: false,
-        },
-      }),
-    );
     await page.getByTestId("composer-model-picker").click();
     await page
       .getByTestId("quick-pick-openai-codex-context-fixture-alternate")

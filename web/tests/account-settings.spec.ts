@@ -297,7 +297,7 @@ test("@account-settings Pi default model is read from native models and saved", 
   await openDefaultModel(page);
   await expect(
     page.getByTestId("quick-pick-openai-codex-gpt-5.4"),
-  ).toHaveAttribute("aria-pressed", "true");
+  ).toHaveAttribute("data-current", "true");
   await expect(
     page.getByTestId("quick-pick-openai-codex-gpt-5.4"),
   ).toBeVisible();
@@ -611,7 +611,7 @@ test("@account-settings refused defaults and observation-only fallback cannot wr
   await openDefaultModel(page);
   await expect(
     page.getByTestId("quick-pick-openai-codex-gpt-5.5"),
-  ).toHaveAttribute("aria-pressed", "true");
+  ).toHaveAttribute("data-current", "true");
   await expect(
     page.getByTestId("quick-pick-openai-codex-gpt-5.5"),
   ).toBeDisabled();
@@ -917,10 +917,10 @@ test.describe("credential settings", () => {
       expect(credentials.google).toEqual({ present: true, suffix: "gem1" });
       expect(JSON.stringify(credentials).includes(key)).toBe(false);
       await openDefaultModel(page);
+      const menu = page.getByTestId("default-model-menu");
+      await menu.getByTestId("quick-all").click();
       await expect(
-        page
-          .getByRole("radio")
-          .and(page.getByTestId("model-google-gemini-4-argon")),
+        menu.getByTestId("quick-pick-google-gemini-4-argon"),
       ).toBeVisible();
     },
   );
@@ -973,6 +973,8 @@ test.describe("credential settings", () => {
     expect(read).not.toContain("synthetic-access");
     expect(read).not.toContain("synthetic-refresh");
     await openDefaultModel(page);
+    const menu = page.getByTestId("default-model-menu");
+    await menu.getByTestId("quick-all").click();
     for (const id of [
       "gemini-4-hydrogen",
       "gemini-4-neon",
@@ -980,7 +982,7 @@ test.describe("credential settings", () => {
       "gemini-3.5-flash-lite",
     ])
       await expect(
-        page.getByTestId(`model-google-ai-ultra-${id}`),
+        menu.getByTestId(`quick-pick-google-ai-ultra-${id}`),
       ).toBeVisible();
 
     // A native sign-in which can no longer refresh stays repairable.
@@ -1014,7 +1016,7 @@ test.describe("credential settings", () => {
     const menu = page.getByTestId("default-model-menu");
     await expect(
       menu.getByTestId("quick-pick-anthropic-claude-opus-5-5"),
-    ).toHaveAttribute("aria-pressed", "true");
+    ).toHaveAttribute("data-current", "true");
     await menu.getByTestId("quick-pick-anthropic-claude-opus-5-5").click();
     await expect
       .poll(async () => {
@@ -1249,7 +1251,7 @@ test("@account-settings Claude native code sign-in and provider-qualified picker
   await openDefaultModel(page);
   await expect(
     page.getByTestId("quick-pick-claude-bridge-claude-fable-5-1"),
-  ).toHaveAttribute("aria-pressed", "true");
+  ).toHaveAttribute("data-current", "true");
   expect(writes).toEqual([]);
   await page
     .getByTestId("quick-level-claude-bridge-claude-fable-5-1")

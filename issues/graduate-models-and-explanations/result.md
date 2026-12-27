@@ -40,20 +40,35 @@ everyone; the earlier model pickers have been removed.
 
 ## Evidence
 
-- Web: biome check, TypeScript and the whole Vitest suite passed (the
-  `useReadingPosition` test passed on its rerun after one timeout). UI
-  reference generator check passed. Go focused tests passed for
-  `internal/siterules`, `internal/gateway`, `internal/cli` and the affected
-  `internal/daemon` tests (account preferences, experiment rules, Pi model
-  list, basic list rule, schedule thinking). Contracts generation and
-  validation passed.
-- Browser: lab specs for quick model choice, ordinary explanations, Explain
-  mode and all switches, and ordinary specs for settings-experimental,
-  schedules, model choice, refusals, recaps, context and connected AI
-  settings. Logs are under `/var/tmp/agent-keep/graduate-models-and-explanations/`.
-- The first-use checks cover a fresh account with nothing saved, one provider
-  and several providers, in the composer, a schedule and a workspace default.
-  The touch check covers a first visit by tap with no saved preference.
+- Web: biome check and TypeScript passed; the full Vitest suite passed on its
+  clean rerun (354 files, 3,125 tests after an earlier run's timing timeout).
+  The generated UI reference check passed. Contracts generation and
+  validation passed (151 schemas).
+- Go: `internal/siterules`, `internal/experimental`, `internal/gateway` and
+  `internal/cli` passed; the affected `internal/daemon` tests (account
+  preferences, experiment rules, Pi model list, basic model list rule and
+  schedule thinking level) passed.
+- Browser: lab specs for quick model choice (including first-use with nothing
+  saved, one provider and several, in composer/schedule/workspace default),
+  ordinary explanations (including the first visit by touch), Explain mode,
+  all switches, conversation, sidebar default, worktree agent and phone
+  header passed. Ordinary specs for settings-experimental, scheduled runs,
+  schedule fallback, settings model picker, model choice across routes,
+  worker refusals, workspace model dialog, new-conversation placeholder,
+  recaps, AI connections, context ring/view, browser conversation and account
+  settings passed. Logs are under
+  `/var/tmp/agent-keep/graduate-models-and-explanations/`.
+
+## Fixes made while graduating
+
+- The ordinary help box now forgets the control it last hovered while Explain
+  mode owns the pointer, so leaving Explain mode restores hover help at once
+  (found by `lab-explain-mode.spec.ts`).
+- At a 360px phone width the quick model chip is clamped to the composer row
+  so it cannot cover Send (found by `lab-phone-header.spec.ts`). The quick
+  level heading is a level-2 heading inside the picker dialog, keeping its
+  heading order valid in the conversation composer (found by
+  `browser-conversation.spec.ts`).
 
 ## Decisions for later review
 

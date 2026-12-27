@@ -4098,7 +4098,8 @@ for (const width of [1280, 390]) {
     await expect(page.locator(".md-chip-picker")).toHaveCount(0);
     const draft = page.getByTestId("message-input");
     await draft.fill("Keep this draft and use Nova");
-    const pill = page.locator(".md-pill");
+    const pill = page.locator(".qm-chip .md-pill");
+    const trigger = page.getByTestId("composer-model-picker");
     const box = await pill.boundingBox();
     if (!box) throw new Error("missing pill");
     expect(box.height).toBeLessThanOrEqual(36);
@@ -4141,7 +4142,7 @@ for (const width of [1280, 390]) {
     await page.keyboard.press("Tab");
     await expect(page.getByTestId("file-picker")).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(pill).toBeFocused();
+    await expect(trigger).toBeFocused();
     // A slow background refresh must not replace preloaded choices with a spinner.
     let release!: () => void;
     const held = new Promise<void>((resolve) => {
@@ -4152,7 +4153,7 @@ for (const width of [1280, 390]) {
       await route.continue();
     });
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await pill.click();
+    await trigger.click();
     const picker = page.getByTestId("quick-model-pop");
     await expect(
       picker.getByTestId("quick-pick-openai-codex-gpt-6-luna"),
@@ -4174,7 +4175,7 @@ for (const width of [1280, 390]) {
     expect(panel.x).toBeGreaterThanOrEqual(0);
     expect(panel.x + panel.width).toBeLessThanOrEqual(width);
     await picker.getByTestId("quick-pick-openai-codex-gpt-6-luna").click();
-    await pill.click();
+    await trigger.click();
     await page
       .getByTestId("quick-level-openai-codex-gpt-6-luna")
       .getByTestId("segment-high")
@@ -4184,7 +4185,7 @@ for (const width of [1280, 390]) {
     await expect(draft).toHaveValue("Keep this draft and use Nova");
     await expect(header).toHaveAttribute("data-model", /(?:^|\/)gpt-6-luna$/);
     await expect(header).toHaveAttribute("data-thinking", "high");
-    await expect(pill).toBeFocused();
+    await expect(trigger).toBeFocused();
     expect(
       (await (await page.request.get("/api/v1/conversations")).json()).sessions,
     ).toHaveLength(1);
@@ -4192,7 +4193,7 @@ for (const width of [1280, 390]) {
       .getByTestId("send")
       .and(page.locator('[data-mode="send"]'))
       .click();
-    await expect(pill).toHaveCount(0);
+    await expect(trigger).toHaveCount(0);
     await expect(page.locator(".ah-agent-header .ah-set-chip")).toHaveAttribute(
       "data-model",
       /(?:^|\/)gpt-6-luna$/,

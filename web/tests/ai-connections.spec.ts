@@ -367,5 +367,5 @@ test("connect Kimi Code and Qwen plans, one per region", async ({ page }) => {
   for (const provider of providers)
     await expect(
       recap.getByTestId(`quick-pick-${provider}-synthetic-model`),
-    ).toBeDisabled();
+    ).toHaveCount(0);
 });
