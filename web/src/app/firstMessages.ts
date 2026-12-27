@@ -893,6 +893,7 @@ function rememberAdmittedBubble(
         },
       ]),
     );
+    queueMicrotask(() => window.dispatchEvent(new Event(storageChange)));
   } catch {
     // A presentation copy is not a condition of host admission.
   }
@@ -963,6 +964,7 @@ export function forgetFirstMessages(
   identity: string,
   agent: string,
   commands: Set<string>,
+  admitted = false,
 ) {
   if (!commands.size) return;
   for (const key of records(identity)) {
@@ -970,7 +972,16 @@ export function forgetFirstMessages(
     if (record?.agentId !== agent) continue;
     const held = parseHeld(record.held);
     const keep = held.filter((entry) => !commands.has(entry.command_id));
-    if (keep.length !== held.length) saveBoundRecord(key, record, keep);
+    if (keep.length !== held.length) {
+      // A status that already reports the command as held proves the daemon
+      // took it before its send reply arrived. Keep its words as the opening
+      // bubble so a refusal without native history can still restore them.
+      if (admitted)
+        for (const entry of held)
+          if (commands.has(entry.command_id))
+            rememberAdmittedBubble(identity, agent, entry);
+      saveBoundRecord(key, record, keep);
+    }
   }
 }
 

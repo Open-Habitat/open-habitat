@@ -260,13 +260,14 @@ export function useHeldMessages({
   }, [recheck, current]);
   useEffect(() => {
     if (!id || !first.some((entry) => entry.posted)) return;
+    const held = new Set(
+      (current?.held ?? []).map((entry) => entry.command_id),
+    );
+    forgetFirstMessages(identity, id, held, true);
     forgetFirstMessages(
       identity,
       id,
-      new Set([
-        ...(current?.held ?? []).map((entry) => entry.command_id),
-        ...(current?.undelivered ?? []).map((entry) => entry.message_id),
-      ]),
+      new Set((current?.undelivered ?? []).map((entry) => entry.message_id)),
     );
     confirmFirstMessagesInHistory(identity, id, entries);
   }, [identity, id, first, entries, current]);

@@ -687,6 +687,28 @@ it("discards only the refused creation the person closes", async () => {
   );
 });
 
+it("keeps opening words on their bubble when a held status retires the record first", async () => {
+  lockModel();
+  const tab = await fresh();
+  const entry = seed("A synthetic first message").held[0];
+  entry.posted = true;
+  const key = await tab.rememberPendingCreation(person, ws, { held: [entry] });
+  tab.adoptCreation(person, ws, idA, key);
+  tab.forgetFirstMessages(person, idA, new Set([entry.command_id]), true);
+  expect(tab.creationMessages(person, idA)).toEqual([]);
+  const bubble = tab.parseHeld(
+    sessionStorage.getItem(`nah:${person}:held:${idA}`),
+  );
+  expect(bubble).toMatchObject([
+    {
+      command_id: entry.command_id,
+      text: "A synthetic first message",
+      posted: true,
+      opening: true,
+    },
+  ]);
+});
+
 it("does not take over the ordinary creation check when there were no opening words", async () => {
   lockModel();
   const tab = await fresh();

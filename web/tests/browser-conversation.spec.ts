@@ -2722,11 +2722,30 @@ test("@browser-conversation provider refusal returns the first message from Plus
   const text = "A synthetic first message";
   await input.fill(text);
   const history = "**/api/v1/agents/*/history*";
+  let withoutWords = true;
   await page.route(history, async (route) => {
-    const response = await route.fetch();
-    if (!response.ok()) return route.fulfill({ response });
-    const body = await response.json();
-    return route.fulfill({ response, json: { ...body, entries: [] } });
+    // The first window can answer without the words yet; later reads catch
+    // up with native history instead of contradicting its own live entry.
+    const stale = withoutWords;
+    withoutWords = false;
+    try {
+      const response = await route.fetch();
+      if (!response.ok() || !stale) return await route.fulfill({ response });
+      const body = await response.json();
+      await route.fulfill({
+        response,
+        json: {
+          ...body,
+          entries: [],
+          // A later conditional read must not keep this empty page as
+          // unchanged forever; native history catches up with the words.
+          native_revision: `${body.native_revision}-before-words`,
+        },
+      });
+    } catch {
+      // The reload after the edit can retire a late background history read.
+      await route.continue().catch(() => {});
+    }
   });
   await page
     .getByTestId("send")
