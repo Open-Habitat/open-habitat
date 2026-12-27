@@ -341,6 +341,12 @@ export function AccountShelf({
         popoverClassName="ah-account-menu"
         placement="top start"
         items={[
+          {
+            id: "settings",
+            label: t.settings,
+            icon: <Icon name="gear" />,
+            section: t.groupPages,
+          },
           ...(onHome
             ? [
                 {
@@ -352,12 +358,6 @@ export function AccountShelf({
                 },
               ]
             : []),
-          {
-            id: "settings",
-            label: t.settings,
-            icon: <Icon name="gear" />,
-            section: t.groupPages,
-          },
           ...(onAdministration
             ? [
                 {

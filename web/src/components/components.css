@@ -235,7 +235,6 @@ body:has(.ah-app-shell .ah-rail) {
 }
 .ah-rail-collapsed .ah-rail-actions {
   justify-content: center;
-  gap: var(--ah-s1);
 }
 .ah-rail-collapsed .ah-rail-actions > .ah-rail-toggle {
   --ah-control-row: 32px;
