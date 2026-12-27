@@ -1,5 +1,4 @@
 import {
-  type CSSProperties,
   createContext,
   type ReactNode,
   useCallback,
@@ -25,13 +24,6 @@ import { scheduledWakeText } from "../text/scheduledWake";
 import { sectionFilterText } from "../text/sectionFilter";
 import { serverBrowserText } from "../text/serverBrowser";
 import { statusText } from "../text/status";
-import {
-  type RailPlace,
-  RailPlaces,
-  RailPlacesMeasure,
-  type RailSearch,
-  useAdaptiveRail,
-} from "./AdaptiveRail";
 import { type ArchiveControlsProps, archiveAction } from "./ArchiveControls";
 import { type AgentPresentation, waitSinceCaption } from "./agentPresentation";
 import { altKey } from "./altKey";
@@ -62,7 +54,7 @@ import {
   PhoneHeaderFacts,
   usePhoneHeaderReadout,
 } from "./PhoneHeaderFacts";
-import { Button, ListRow } from "./Primitives";
+import { Button, ListRow, RefreshIconButton } from "./Primitives";
 import { TooltipButton, TooltipSide } from "./QuickTooltip";
 import { type RailMotionState, RailStateMotion } from "./RailStateMotion";
 import { relativeRecapAge, useMinuteNow } from "./RecapCard";
@@ -1666,9 +1658,9 @@ export function WorkspaceRail({
   now,
   crowding,
   pages,
-  adaptive,
   topAction,
   sessionActions,
+  onRefresh,
   onToggle,
 }: {
   collapsed: boolean;
@@ -1689,13 +1681,8 @@ export function WorkspaceRail({
   motion?: RailMotionState;
   /** The phone drawer keeps full rows; desktop shares the available height. */
   phoneLayout?: boolean;
-  /** Desktop places visibility. */
-  adaptive: {
-    places: readonly RailPlace[];
-    search: RailSearch;
-    filter: boolean;
-  };
   sessionActions?: ReactNode;
+  onRefresh?: () => void;
   onToggle: () => void;
   /** The status bell on a page without a top bar of its own. */
   bell?: ReactNode;
@@ -1705,8 +1692,7 @@ export function WorkspaceRail({
   const region = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const nav = useRef<HTMLElement>(null);
-  const fit = !phoneLayout && !collapsed ? adaptive : undefined;
-  const alloc = useAdaptiveRail(nav, !!fit);
+  const desktop = !phoneLayout && !collapsed;
   const regions = useRailRegions({
     content,
     region,
@@ -1726,19 +1712,9 @@ export function WorkspaceRail({
       className={
         collapsed
           ? "ah-rail ah-rail-collapsed ah-rail-new-shell"
-          : fit
+          : desktop
             ? "ah-rail ah-rail-adaptive ah-rail-new-shell"
             : "ah-rail ah-rail-new-shell"
-      }
-      data-step={fit ? (alloc?.step ?? 0) : undefined}
-      data-ready={alloc ? "" : undefined}
-      style={
-        alloc
-          ? ({
-              "--ah-rail-conv-h": `${alloc.convPx}px`,
-              "--ah-rail-ws-h": `${alloc.wsPx}px`,
-            } as CSSProperties)
-          : undefined
       }
     >
       {!phoneLayout && !collapsed ? (
@@ -1770,7 +1746,8 @@ export function WorkspaceRail({
                 tone={connectionTone ?? "neutral"}
               />
             </span>
-            {fit ? bell : null}
+            {desktop ? bell : null}
+            {onRefresh ? <RefreshIconButton onPress={onRefresh} /> : null}
             <Button
               data-testid={collapsed ? "navigation-open" : "close-navigation"}
               ariaLabel={collapsed ? t.openNavigation : t.closeNavigation}
@@ -1781,16 +1758,6 @@ export function WorkspaceRail({
               onPress={onToggle}
             />
           </div>
-          {fit ? (
-            <>
-              <RailPlaces
-                step={alloc?.step ?? 0}
-                places={fit.places}
-                search={fit.search}
-              />
-              <RailPlacesMeasure places={fit.places} search={fit.search} />
-            </>
-          ) : null}
           {pages}
           {phoneLayout || collapsed ? (
             <NewShellPlaces

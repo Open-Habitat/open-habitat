@@ -27,7 +27,6 @@ import { navigationText } from "../text/navigation";
 import { newConversationText } from "../text/newConversation";
 import { newShellText } from "../text/newShell";
 import { statusText } from "../text/status";
-import { switcherText } from "../text/switcher";
 import {
   type ConversationStore,
   useConversationMetadata,
@@ -41,7 +40,6 @@ import {
 import { railKeyboardOrder, useRailKeyboard } from "./railKeyboard";
 import { type RailNow, type RailProjection, railNow } from "./railNow";
 import { openSwitcher } from "./SwitcherHost";
-import { switcherKey } from "./searchJump";
 import { serverInfo, serverInformationChanges } from "./serverAdministration";
 import { isListedWorkspace, type Snapshot } from "./snapshot";
 import type { RootState } from "./store";
@@ -150,6 +148,7 @@ export function WorkspaceRailView({
   onSettings,
   onLogout,
   onAdministration,
+  onRefresh,
   pathname,
   bell,
   archiveConversation,
@@ -203,10 +202,10 @@ export function WorkspaceRailView({
   onSettings: (path?: string) => void;
   onLogout: () => void;
   onAdministration: () => void;
+  onRefresh?: () => void;
   pathname: string;
 }) {
   const resourcesText = useText(agentResourcesText);
-  const searchText = useText(switcherText);
   const navText = useText(navigationText);
   const shellText = liveText(newShellText);
   const navigate = useNavigate();
@@ -378,32 +377,6 @@ export function WorkspaceRailView({
           onLogout={onLogout}
         />
       }
-      adaptive={{
-        places: [
-          {
-            id: "home",
-            testId: "home-link",
-            label: navText.home,
-            href: "/workspaces",
-            current: pathname === "/workspaces",
-          },
-          ...(places ?? []),
-          {
-            id: "resources",
-            testId: "rail-resources",
-            label: resourcesText.railLabel,
-            href: "/resources",
-            onNavigate: onPlaceNavigate,
-            current: pathname === "/resources",
-          },
-        ],
-        search: {
-          label: searchText.door,
-          keyHint: switcherKey,
-          onOpen: openSwitcher,
-        },
-        filter: false,
-      }}
       pages={shares}
       crowding={
         adaptive
@@ -440,6 +413,7 @@ export function WorkspaceRailView({
           card={card}
         />
       }
+      onRefresh={onRefresh}
       onToggle={onToggle}
     />
   );
