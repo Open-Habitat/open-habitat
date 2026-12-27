@@ -353,10 +353,6 @@ export default settingsIndexLocale("ja", {
     intro:
       "未完成ですが、すでに試せる機能です。選択は自分のすべてのデバイスに適用されます。",
     rows: {
-      "quick-model-choice": {
-        label: "モデルのすばやい選択",
-        desc: "長いリストをスクロールせず、モデルと思考レベルをすばやく選びます。",
-      },
       multiplayer: {
         label: "会話へのほかの人の参加",
         desc: "このサーバーのほかのユーザーを、エージェントとの会話に招待します。",
@@ -416,10 +412,6 @@ export default settingsIndexLocale("ja", {
       "worktree-cleanup-rule": {
         label: "ワークツリーの整理ルール",
         desc: "ワークツリーの確認日と、チェックアウトが残っている理由を確認できます。",
-      },
-      "explain-in-ordinary-use": {
-        label: "ふだんの操作で出る説明",
-        desc: "部分の名前が説明に変わり、説明をその部分に固定できます。",
       },
       "agent-show": {
         label: "エージェントに表示を頼む",

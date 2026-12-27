@@ -1,3 +1,5 @@
+import { routeOf } from "./modelRoutes";
+
 /** The Pi id is supplied by the host rather than compiled into the client. */
 export type PiProvider = string;
 /** Routes with the existing picker and Settings presentation. */
@@ -36,4 +38,16 @@ export function backgroundExcluded(model: ModelChoice): boolean {
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .some((word) => word === "fable" || word === "opus");
+}
+export type ListPick = { provider: PiProvider; model: string };
+export function findListModel(models: readonly ModelChoice[], pick?: ListPick) {
+  return models.find(
+    (m) => routeOf(m.provider) === pick?.provider && m.id === pick.model,
+  );
+}
+export function canApplyListPick(
+  chosen: ModelChoice | undefined,
+  ready: (provider: PiProvider) => boolean,
+) {
+  return !!chosen && !refused(chosen) && ready(routeOf(chosen.provider));
 }

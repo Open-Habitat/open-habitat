@@ -48,7 +48,6 @@ import {
 import { BackgroundStrip, type WorkerAsk } from "../components/BackgroundStrip";
 import { BashToolCard } from "../components/BashToolCard";
 import { CompactionNotice } from "../components/CompactionNotice";
-import { ComposerModelPicker } from "../components/ComposerModelPicker";
 import { ContextPage } from "../components/ContextPage";
 import { ContextRing } from "../components/ContextRing";
 import { ContextView } from "../components/ContextView";
@@ -279,7 +278,6 @@ import {
   loadingHeader,
   useCreation,
 } from "./PendingConversation";
-import { PiModelList } from "./PiModelList";
 import { PiModelSelector } from "./PiModelSelector";
 import { shortModel, usePiModels } from "./PiModels";
 import { PiQuestion } from "./PiQuestion";
@@ -815,10 +813,9 @@ function BrowserConversationContent({
       : undefined);
   const selectedProvider = providerPrefix.exec(selectedModel ?? "")?.[1];
   const quick = useQuickModelList();
-  const quickModelsEnabled = useExperimentalFeature("quick-model-choice");
   useEffect(() => {
-    if (!quickModelsEnabled || !selectedModel) {
-      if (quickModelsEnabled) setModelBlocked(false);
+    if (!selectedModel) {
+      setModelBlocked(false);
       return;
     }
     const provider = selectedProvider ?? "openai-codex";
@@ -827,7 +824,7 @@ function BrowserConversationContent({
       (m) => (m.provider ?? "openai-codex") === provider && m.id === id,
     );
     setModelBlocked(refused(found));
-  }, [quickModelsEnabled, selectedModel, selectedProvider, models]);
+  }, [selectedModel, selectedProvider, models]);
   const chatOnly = models?.routes?.some(
     (r) => r.provider === selectedProvider && r.interactive_only,
   );
@@ -4033,8 +4030,7 @@ function BrowserConversationContent({
       pending={pending}
     />
   );
-  const commitModelOnClose = useRef<(() => void) | null>(null);
-  const modelPicker = quickModelsEnabled ? (
+  const modelPicker = (
     <QuickModelPicker
       key={modelDraft}
       quick={quick}
@@ -4049,38 +4045,6 @@ function BrowserConversationContent({
       onEdit={() => navigate(`${settingsHref("tekoaly")}?from=view#models`)}
       testId="composer-model-picker"
     />
-  ) : (
-    <ComposerModelPicker
-      key={modelDraft}
-      model={selectedModel}
-      thinking={selectedThinking}
-      models={models?.models}
-      chatOnly={chatOnly}
-      commitOnClose={commitModelOnClose}
-    >
-      {(close) => (
-        <PiModelList
-          csrf={csrf}
-          conversation
-          onBlocked={setModelBlocked}
-          current={selectedModel}
-          currentThinking={selectedThinking}
-          sourceLabel={
-            modelChoice
-              ? undefined
-              : current?.startup_choice?.source === "goal"
-                ? modelText.goalSource
-                : workspaceModel ||
-                    current?.startup_choice?.source === "workspace"
-                  ? modelText.source
-                  : undefined
-          }
-          commitOnClose={commitModelOnClose}
-          onClose={close}
-          onChoice={setModelChoice}
-        />
-      )}
-    </ComposerModelPicker>
   );
   const creationBlocked =
     creation &&
@@ -4541,43 +4505,23 @@ function BrowserConversationContent({
         <>
           <h2>{txt.conversations}</h2>
           <NoticeStack />
-          {quickModelsEnabled ? (
-            <div className="md-new" data-testid="new-conversation-model">
-              <QuickModelPicker
-                quick={quick}
-                value={quickValue}
-                onPick={(choice) =>
-                  setModelChoice({
-                    provider: choice.provider,
-                    model: choice.model,
-                    thinking: choice.thinking,
-                  })
-                }
-                onEdit={() =>
-                  navigate(`${settingsHref("tekoaly")}?from=view#models`)
-                }
-                testId="new-conversation-model-picker"
-              />
-            </div>
-          ) : (
-            <details className="md-new">
-              <summary
-                className={`md-new-toggle ${controlClassName({ size: "row", text: true })}`}
-              >
-                {displayModel}
-                {factSeparator()}
-                {selectedThinking ?? txt.agent}
-              </summary>
-              <PiModelSelector
-                csrf={csrf}
-                scope="new"
-                current={selectedModel}
-                currentThinking={selectedThinking}
-                onChoice={setModelChoice}
-                onBlocked={setModelBlocked}
-              />
-            </details>
-          )}
+          <div className="md-new" data-testid="new-conversation-model">
+            <QuickModelPicker
+              quick={quick}
+              value={quickValue}
+              onPick={(choice) =>
+                setModelChoice({
+                  provider: choice.provider,
+                  model: choice.model,
+                  thinking: choice.thinking,
+                })
+              }
+              onEdit={() =>
+                navigate(`${settingsHref("tekoaly")}?from=view#models`)
+              }
+              testId="new-conversation-model-picker"
+            />
+          </div>
           <fieldset className="ah-actions ah-conversation-actions">
             <legend className="ah-visually-hidden">{txt.actions}</legend>
             <Button

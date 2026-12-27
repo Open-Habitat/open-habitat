@@ -3,13 +3,10 @@ import { ControlButton } from "../components/ControlElements";
 import { ConversationModelDetails } from "../components/ConversationModelDetails";
 import { Icon } from "../components/Icon";
 import {
+  backgroundExcluded,
   canApplyListPick,
   findListModel,
   type ListPick,
-  ModelListPicker,
-} from "../components/ModelListPicker";
-import {
-  backgroundExcluded,
   type PiProvider,
   providerPrefix,
   refused,
@@ -20,12 +17,10 @@ import { QuickModelPanel } from "../components/QuickModelPicker";
 import { liveText } from "../i18n";
 import { modelsText } from "../text/models";
 import { quickModelChoiceText } from "../text/quickModelChoice";
-import { useExperimentalFeature } from "./accountPreferences";
 import { DefaultModelImpact } from "./DefaultModelImpact";
 import {
   ModelCatalogFailure,
   ModelPickerSettingsError,
-  modelPickerEmptyReason,
   pickerRoutes,
   useModelPickerServer,
 } from "./modelPickerRoutes";
@@ -80,7 +75,6 @@ export function PiModelSelector({
   } = usePiModels();
   const { server, retry } = useModelPickerServer();
   const claudeReady = useClaudeReady(data);
-  const quickEnabled = useExperimentalFeature("quick-model-choice");
   const quick = useQuickModelList();
   const [draft, setDraft] = useState<Selection>();
   if (!open && draft && scope === "default") setDraft(undefined);
@@ -342,7 +336,7 @@ export function PiModelSelector({
                 onImpactDone?.();
               }}
             />
-          ) : quickEnabled ? (
+          ) : (
             <QuickModelPanel
               quick={quick}
               value={quickChoice}
@@ -365,84 +359,6 @@ export function PiModelSelector({
               before={quickBefore}
               after={quickAfter}
               closeOnPick={false}
-            />
-          ) : (
-            <ModelListPicker
-              models={data.models}
-              routes={routes}
-              emptyReason={modelPickerEmptyReason(server, background)}
-              ready={ready}
-              selected={selected}
-              thinking={selected?.thinking}
-              busy={busy || !csrf || unavailable}
-              onSelect={choose}
-              onThinking={
-                background
-                  ? undefined
-                  : (level) => {
-                      if (selected) choose(selected, level);
-                    }
-              }
-              showLinks={scope === "new"}
-              onCommit={
-                staged
-                  ? () => {
-                      if (selected) void commit(selected);
-                    }
-                  : undefined
-              }
-              commitLabel={
-                staged ? txt.startWith(selected?.model ?? "…") : undefined
-              }
-              beforeActions={
-                scope === "recovery" ? (
-                  <>
-                    <label className="md-also">
-                      <input
-                        type="checkbox"
-                        checked={also && !recoveryChatOnly}
-                        disabled={recoveryChatOnly}
-                        onChange={(e) => setAlso(e.target.checked)}
-                      />
-                      {txt.alsoDefault}
-                    </label>
-                    {recoveryChatOnly && (
-                      <p className="md-note">
-                        {txt.chatOnlyDefault(
-                          <a href={settingsHref("tekoaly", "default-model")}>
-                            {txt.aiSettings}
-                          </a>,
-                        )}
-                      </p>
-                    )}
-                    <p className="md-note">{txt.notChanged}</p>
-                  </>
-                ) : scope === "conversation" ? (
-                  <p className="md-note">{txt.notChanged}</p>
-                ) : undefined
-              }
-              unavailable={
-                background
-                  ? (m) =>
-                      backgroundExcluded(m) ? txt.notForBackground : undefined
-                  : undefined
-              }
-              auto={
-                background
-                  ? {
-                      detail: automatic
-                        ? txt.now(
-                            modelDisplayName(
-                              `${appliedProvider}/${automatic}`,
-                              data.models,
-                            ),
-                          )
-                        : txt.conversationOwn,
-                      selected: !current,
-                      onSelect: () => void commit("automatic"),
-                    }
-                  : undefined
-              }
             />
           )}
           {scope === "default" && !preview && (

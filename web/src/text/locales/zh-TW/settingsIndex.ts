@@ -338,10 +338,6 @@ export default settingsIndexLocale("zh-TW", {
     label: "實驗功能",
     intro: "尚未完成，但已經可以試用的功能。這些選擇套用於你的所有裝置。",
     rows: {
-      "quick-model-choice": {
-        label: "快速選擇模型",
-        desc: "無須捲動長清單，快速選擇模型及其推理強度。",
-      },
       multiplayer: {
         label: "讓其他人加入對話",
         desc: "邀請此伺服器上的其他人加入你與代理的對話。",
@@ -401,10 +397,6 @@ export default settingsIndexLocale("zh-TW", {
       "worktree-cleanup-rule": {
         label: "工作樹清理規則",
         desc: "查看工作樹的檢查日期，以及工作副本為何保留。",
-      },
-      "explain-in-ordinary-use": {
-        label: "日常使用中的說明",
-        desc: "部分的名稱會擴展為說明，也可以把說明固定在原處。",
       },
       "agent-show": {
         label: "請代理程式顯示介面",

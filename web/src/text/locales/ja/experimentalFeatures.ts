@@ -3,17 +3,6 @@ import { experimentalFeaturesText } from "../../experimentalFeatures";
 
 export default locale("ja", experimentalFeaturesText, {
   features: {
-    "quick-model-choice": {
-      name: "モデルのすばやい選択",
-      desc: "長いリストをスクロールせず、モデルと思考レベルをすばやく選びます。",
-      where:
-        "メッセージ欄、新しい会話のモデル、ワークスペースの既定、スケジュール、「設定 › AI › モデル」ページ。",
-      shows:
-        "レベル付きのマイリスト、すべてのモデルを1回で開く、「元に戻す」付きの新バージョンへの1回の切り替え。",
-      needs:
-        "ほかには不要です。オフにすると以前のモデル選択に戻り、Piの設定は変わりません。",
-      caption: "すばやい選択",
-    },
     "line-review": {
       name: "変更のレビュー",
       desc: "変更されたファイルの行にコメントし、すべてのコメントを1件のメッセージでエージェントに送信します。",
@@ -173,16 +162,6 @@ export default locale("ja", experimentalFeaturesText, {
       needs:
         "個人の会話のエージェントは、起動するときにこの機能の指示を受け取ります。",
       caption: "新しい会話で続ける",
-    },
-    "explain-in-ordinary-use": {
-      name: "ふだんの操作で出る説明",
-      desc: "ポインターを少しの間置くと、その部分の名前が説明に変わります。説明はその部分に固定できます。",
-      where: "説明のあるすべての部分。",
-      shows:
-        "名前は250ミリ秒後、説明は1.1秒後に表示します。固定した説明は、その部分の周りと横に描きます。",
-      needs:
-        "ほかの実験的機能は必要ありません。オフにすると、説明の箱と固定した説明は表示されなくなります。",
-      caption: "その場で説明",
     },
     "new-shell": {
       name: "新しいシェル",

@@ -3,15 +3,6 @@ import { experimentalFeaturesText } from "../../experimentalFeatures";
 
 export default locale("zh-CN", experimentalFeaturesText, {
   features: {
-    "quick-model-choice": {
-      name: "快速选择模型",
-      desc: "无需滚动长列表，快速选择模型及其推理强度。",
-      where:
-        "消息输入框、新对话的模型、工作区的默认模型、计划，以及设置 › AI › 模型页面。",
-      shows: "带强度的我的列表、一键查看所有模型，以及一键更换新版本并可撤销。",
-      needs: "不需要其他设置。关闭后会恢复之前的模型选择，且不会更改Pi的设置。",
-      caption: "快速选择",
-    },
     "line-review": {
       name: "审阅更改",
       desc: "对已更改文件中的各行添加评论，并在一条消息中将所有评论发送给智能体。",
@@ -153,15 +144,6 @@ export default locale("zh-CN", experimentalFeaturesText, {
       shows: "切换前可以先阅读开场消息。先前的对话及其资料仍可查看。",
       needs: "你的个人对话中的智能体会在启动时收到相关指令。",
       caption: "在新对话中继续",
-    },
-    "explain-in-ordinary-use": {
-      name: "日常使用中的说明",
-      desc: "指针在某一部分停留时，该部分的名称会扩展为说明；说明也可以固定在该部分上。",
-      where: "所有带说明的部分。",
-      shows:
-        "250毫秒后显示名称，1.1秒后显示说明。固定的说明会围绕该部分并显示在其旁边。",
-      needs: "不需要其他实验功能。关闭后会隐藏说明框和固定的说明。",
-      caption: "在所在位置说明",
     },
     "new-shell": {
       name: "新外壳",

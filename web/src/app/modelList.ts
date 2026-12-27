@@ -5,7 +5,7 @@ import { jsonWrite, type WriteOutcome, writeOutcome } from "./mutations";
 import { readJSON } from "./readJSON";
 
 /** The person's own model list (contracts/v1/pi-model-list.schema.json):
- * types and calls only; the page and picker belong to @quick-model-choice. */
+ * types and calls only; the page and picker live in QuickModelPicker.tsx. */
 
 export type ThinkingLevel =
   | "off"

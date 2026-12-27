@@ -338,10 +338,6 @@ export default settingsIndexLocale("zh-CN", {
     label: "实验功能",
     intro: "尚未完成、但已经可以试用的功能。所作选择适用于你的所有设备。",
     rows: {
-      "quick-model-choice": {
-        label: "快速选择模型",
-        desc: "无需滚动长列表，快速选择模型及其推理强度。",
-      },
       multiplayer: {
         label: "让其他人加入对话",
         desc: "邀请此服务器上的其他人加入你与智能体的对话。",
@@ -401,10 +397,6 @@ export default settingsIndexLocale("zh-CN", {
       "worktree-cleanup-rule": {
         label: "工作树清理规则",
         desc: "查看工作树的检查日期，以及工作副本为何保留。",
-      },
-      "explain-in-ordinary-use": {
-        label: "日常使用中的说明",
-        desc: "部分的名称会扩展为说明，也可以把说明固定在原处。",
       },
       "agent-show": {
         label: "让智能体显示界面",

@@ -13,7 +13,6 @@ import type { ModelChoice, PiProvider } from "../components/ModelPicker";
 import type { RegisteredModelRoute } from "../components/modelRoutes";
 import { liveText } from "../i18n";
 import { modelsText } from "../text/models";
-import { useExperimentalFeature } from "./accountPreferences";
 import { LazyAjv } from "./lazyAjv";
 import type { ModelList } from "./modelList";
 import {
@@ -163,7 +162,6 @@ export function PiModelsProvider({
   children: ReactNode;
   enabled: boolean;
 }) {
-  const quickModels = useExperimentalFeature("quick-model-choice");
   const [data, setData] = useState<Models>();
   const dataRef = useRef<Models | undefined>(undefined);
   dataRef.current = data;
@@ -413,7 +411,7 @@ export function PiModelsProvider({
       }}
     >
       <QuickModelListProvider
-        enabled={enabled && quickModels}
+        enabled={enabled}
         models={shown}
         onListChanged={syncListDefault}
       >

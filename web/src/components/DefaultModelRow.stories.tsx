@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { useQuickModelList } from "../app/quickModelList";
 import { DefaultModelRow } from "./DefaultModelRow";
-import { ModelListPicker } from "./ModelListPicker";
 import type { ModelChoice } from "./ModelPicker";
+import { QuickModelPicker } from "./QuickModelPicker";
 import { Surface } from "./Surface";
 
 const models: ModelChoice[] = [
@@ -25,7 +26,8 @@ const meta = {
   },
   render: function RowStory(args) {
     const [model, setModel] = useState(args.model ?? undefined);
-    const [thinking, setThinking] = useState(args.thinking);
+    const thinking = args.thinking;
+    const quick = useQuickModelList();
     return (
       <Surface
         pad="none"
@@ -34,14 +36,13 @@ const meta = {
         style={{ maxWidth: 760, marginBottom: 520 }}
       >
         <DefaultModelRow {...args} model={model} thinking={thinking}>
-          <ModelListPicker
-            models={args.models ?? []}
-            ready={() => true}
-            selected={model ? { provider: "claude-bridge", model } : undefined}
-            thinking={thinking}
-            onSelect={(pick) => setModel(pick.model)}
-            showLinks={false}
-            onThinking={setThinking}
+          <QuickModelPicker
+            quick={quick}
+            value={
+              model ? { provider: "claude-bridge", model, thinking } : undefined
+            }
+            onPick={(pick) => setModel(pick.model)}
+            testId="story-model-picker"
           />
         </DefaultModelRow>
       </Surface>

@@ -361,10 +361,6 @@ export const settingsIndexEnglish: SettingsIndexNames = {
     intro:
       "Unfinished features you can already try. The choices apply to all your devices.",
     rows: {
-      "quick-model-choice": {
-        label: "Quick model choice",
-        desc: "Choose a model and its thinking level quickly, without a long list.",
-      },
       multiplayer: {
         label: "Other people in a conversation",
         desc: "Invite another person on this server into your conversation with the agent.",
@@ -424,10 +420,6 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       "worktree-cleanup-rule": {
         label: "Worktree cleanup rule",
         desc: "See worktree review dates and why checkouts stay.",
-      },
-      "explain-in-ordinary-use": {
-        label: "Explanations in ordinary use",
-        desc: "A control’s name grows into its explanation, and an explanation can be held in place.",
       },
       "agent-show": {
         label: "Agent can show places",
