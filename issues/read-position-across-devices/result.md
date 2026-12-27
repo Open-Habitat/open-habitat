@@ -682,7 +682,15 @@ showed the same native message at the same place.
 
 The corrected Latest-action case, four return/reading cases (including
 phone and writing without reading), and the rail journey all passed in
-focused runs. The rail mark still has to clear in the second tab as well.
+focused runs. The combined run on `4b2450ec3` then caught a fractional clip
+of the grouped turn: the unread flag cleared, but the outer row's viewport
+ratio was 0.99888. Centering the actual final bubble keeps the full-visibility
+assertion and both rail assertions; that focused case passed.
+
+Writing-is-not-reading passed in this run. An independent pre-gate replay
+sometimes opened at the tail with the unread divider above the viewport,
+before typing began. These fixture changes do not address or dismiss that
+opening-position observation.
 
 ### Decisions for later review
 

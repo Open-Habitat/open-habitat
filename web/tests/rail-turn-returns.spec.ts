@@ -119,12 +119,15 @@ test("every finished turn returns a quiet conversation to Sinun vuorosi until se
     await page.bringToFront();
     await yours(page, href).click();
     await expect(page.getByTestId("message-input")).toBeVisible();
-    // Opening can stop at the unread divider above the reply. The mark is
-    // cleared only after the end of the actual reply has been in view.
-    const answer = page.locator('li[data-kind="assistant"]').filter({
-      hasText: `Selvä. Kysyit: "${message}".`,
-    });
-    await answer.scrollIntoViewIfNeeded();
+    // Opening can stop at the unread divider above the reply. Bring the
+    // final bubble itself into view, not the whole grouped turn at its edge.
+    const answer = page
+      .getByTestId("stage-reply")
+      .and(page.locator('[data-reply-role="final"]'))
+      .filter({ hasText: `Selvä. Kysyit: "${message}".` });
+    await answer.evaluate((element) =>
+      element.scrollIntoView({ block: "center" }),
+    );
     await expect(answer).toBeInViewport({ ratio: 1 });
     await expect(ball(page, agent ?? "")).toHaveAttribute("data-state", "read");
     await expect(ball(later, agent ?? "")).toHaveAttribute(
