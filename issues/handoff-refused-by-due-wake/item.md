@@ -3,7 +3,7 @@ created: 2026-12-27
 updated: 2026-12-27
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: normal
 ---
 
@@ -24,5 +24,5 @@ Reproduce with a wake due within the same minute as the press, on main (the refu
 
 ## Acceptance Criteria
 
-- [ ] Pressing the card in the minute a wake is due continues in the new conversation, and the wake is delivered once, there or before the switch.
-- [ ] Any refusal is shown in the card with its reason until the person acts.
+- [x] Pressing the card in the minute a wake is due continues in the new conversation, and the wake is delivered once, there or before the switch.
+- [x] Any refusal is shown in the card with its reason until the person acts.
