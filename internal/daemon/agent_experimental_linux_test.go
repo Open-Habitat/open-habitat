@@ -121,7 +121,7 @@ func TestAgentExperimentalPreferences(t *testing.T) {
 		t.Fatal("rejection wrote", err)
 	}
 	for _, on := range []bool{true, true, false} {
-		body, _ := json.Marshal(map[string]any{"id": "reply-display-hint", "enabled": on})
+		body, _ := json.Marshal(map[string]any{"id": "microsoft-folder-pin", "enabled": on})
 		data = call("PUT", AgentExperimentalPath, string(body), 200)
 		if json.Unmarshal(data, &reply) != nil {
 			t.Fatal(string(data))
@@ -131,7 +131,7 @@ func TestAgentExperimentalPreferences(t *testing.T) {
 			if f.ID == "retired-feature" || f.ID == "shares-page" || f.ID == "explain-mode" {
 				t.Fatal("stale choice offered")
 			}
-			if f.ID == "reply-display-hint" {
+			if f.ID == "microsoft-folder-pin" {
 				found = true
 				if f.Enabled != on {
 					t.Fatal("wrong confirmation")
@@ -142,7 +142,7 @@ func TestAgentExperimentalPreferences(t *testing.T) {
 			t.Fatal("missing feature")
 		}
 		stored, err = readPreferences(home)
-		if err != nil || stored.Experimental["reply-display-hint"] != on || !stored.Experimental["shares-page"] || !stored.Experimental["retired-feature"] || stored.Engine != "vscode" || stored.Language != "en-GB" {
+		if err != nil || stored.Experimental["microsoft-folder-pin"] != on || !stored.Experimental["shares-page"] || !stored.Experimental["retired-feature"] || stored.Engine != "vscode" || stored.Language != "en-GB" {
 			t.Fatalf("lost preference: %+v %v", stored, err)
 		}
 		// The browser reads the very same preference, not an agent-only store.
@@ -156,7 +156,7 @@ func TestAgentExperimentalPreferences(t *testing.T) {
 		var browser struct {
 			Experimental map[string]bool `json:"experimental"`
 		}
-		if json.Unmarshal(w.Body.Bytes(), &browser) != nil || browser.Experimental["reply-display-hint"] != on || browser.Experimental[SideAnswerFeature] {
+		if json.Unmarshal(w.Body.Bytes(), &browser) != nil || browser.Experimental["microsoft-folder-pin"] != on || browser.Experimental[SideAnswerFeature] {
 			t.Fatal(w.Body.String())
 		}
 	}
@@ -165,7 +165,7 @@ func TestAgentExperimentalPreferences(t *testing.T) {
 	if err := os.WriteFile(fencePath+".next", nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	const enable = `{"id":"reply-display-hint","enabled":true}`
+	const enable = `{"id":"microsoft-folder-pin","enabled":true}`
 	assertClosed := func() {
 		t.Helper()
 		data := call("PUT", AgentExperimentalPath, enable, http.StatusServiceUnavailable)
@@ -174,7 +174,7 @@ func TestAgentExperimentalPreferences(t *testing.T) {
 		}
 		call("GET", AgentExperimentalPath, "", http.StatusOK)
 		stored, err := readPreferences(home)
-		if err != nil || stored.Experimental["reply-display-hint"] {
+		if err != nil || stored.Experimental["microsoft-folder-pin"] {
 			t.Fatalf("fenced mutation reached preferences: %+v %v", stored, err)
 		}
 	}
@@ -202,7 +202,7 @@ func TestAgentExperimentalPreferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	call("GET", AgentExperimentalPath, "", 503)
-	call("PUT", AgentExperimentalPath, `{"id":"reply-display-hint","enabled":true}`, 503)
+	call("PUT", AgentExperimentalPath, `{"id":"microsoft-folder-pin","enabled":true}`, 503)
 }
 
 // Settings › Vaaralliset toiminnot is the person's to allow in the browser:

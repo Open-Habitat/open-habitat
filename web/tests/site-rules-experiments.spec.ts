@@ -63,7 +63,7 @@ for (const width of [1440, 390]) {
         await page.goto("/settings/rules");
         const rule = page.getByTestId("rule-experiments");
         await rule.getByTestId("segment-chosen").click();
-        for (const id of ["line-review", "reply-display-hint"]) {
+        for (const id of ["line-review", "microsoft-folder-pin"]) {
           const chip = rule.getByTestId(`rule-route-${id}`);
           await expect(chip).toHaveAttribute("aria-pressed", "true");
           await chip.click();
@@ -88,7 +88,7 @@ for (const width of [1440, 390]) {
           bob.getByTestId("experimental-line-review-paused"),
         ).toBeVisible();
         await expect(on("line-review")).toHaveAttribute("aria-pressed", "true");
-        await expect(card("reply-display-hint")).toHaveCount(0);
+        await expect(card("microsoft-folder-pin")).toHaveCount(0);
         await expect(on("subscription-usage")).toHaveAttribute(
           "aria-pressed",
           "true",
@@ -98,7 +98,7 @@ for (const width of [1440, 390]) {
           await bob.screenshot({ path: info.outputPath("paused.png") });
 
         // A tab from before the rule decides nothing.
-        const refused = await choose(bob, "reply-display-hint", true);
+        const refused = await choose(bob, "microsoft-folder-pin", true);
         expect(refused.status()).toBe(409);
         expect((await refused.json()).error.code).toBe("capability_off");
         const now = await (
@@ -108,7 +108,7 @@ for (const width of [1440, 390]) {
         expect(now.experimental["subscription-usage"]).toBe(true);
         expect(now.experimental_paused).toEqual({
           "line-review": true,
-          "reply-display-hint": false,
+          "microsoft-folder-pin": false,
         });
 
         await page.reload();
@@ -120,7 +120,7 @@ for (const width of [1440, 390]) {
         await expect(
           bob.getByTestId("experimental-line-review-paused"),
         ).toHaveCount(0);
-        await expect(on("reply-display-hint")).toHaveAttribute(
+        await expect(on("microsoft-folder-pin")).toHaveAttribute(
           "aria-pressed",
           "false",
         );

@@ -199,7 +199,7 @@ test("@server-release a non-administrator with a saved switch makes no check", a
   await preferences(page, { experimental: { "server-update-bell": true } });
   await page.goto("/settings/experimental");
   await expect(
-    page.getByTestId("experimental-reply-display-hint"),
+    page.getByTestId("experimental-microsoft-folder-pin"),
   ).toBeVisible();
   await expect(page.getByTestId("experimental-server-update-bell")).toHaveCount(
     0,

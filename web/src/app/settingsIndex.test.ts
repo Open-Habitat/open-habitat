@@ -124,8 +124,8 @@ describe("settings search", () => {
   });
 
   it.each([
-    ["fi", "Vihje agentille näytetyistä vastauksista"],
-    ["en-US", "Show the agent which reply endings appeared"],
+    ["fi", "Microsoft-kansio palvelimella"],
+    ["en-US", "Microsoft folder on the server"],
   ] as const)(
     "indexes personal experiments in %s without exposing admin-only rows",
     (language, label) => {
@@ -133,7 +133,7 @@ describe("settings search", () => {
         searchSettings(query, { admin, scope: "personal", language });
       expect(hits(label, false)).toContainEqual(
         expect.objectContaining({
-          row: "reply-display-hint",
+          row: "microsoft-folder-pin",
           label,
         }),
       );

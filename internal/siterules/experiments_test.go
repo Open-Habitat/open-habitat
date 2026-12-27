@@ -10,7 +10,7 @@ import (
 func TestExperimentRuleValues(t *testing.T) {
 	key := Key{Everyone, ExperimentSet}
 	for in, want := range map[string]string{
-		`"all"`: `"all"`, `[]`: `[]`, `["site-text","reply-display-hint"]`: `["reply-display-hint","site-text"]`,
+		`"all"`: `"all"`, `[]`: `[]`, `["site-text","microsoft-folder-pin"]`: `["microsoft-folder-pin","site-text"]`,
 		`["never-shipped"]`: "", `["site-text","never-shipped"]`: "", `["site-text","site-text"]`: "", `"site-text"`: "", `[null]`: "", `null`: "", `true`: "",
 	} {
 		got, err := Edit{Revision: 1, Key: key, Value: json.RawMessage(in)}.EffectiveValue()
@@ -38,7 +38,7 @@ func TestExperimentRuleOutlivesAnExperiment(t *testing.T) {
 		t.Fatal(err)
 	}
 	limits := ExperimentsAllowed(s, nil)
-	if !limits.Allows("site-text") || limits.Allows("reply-display-hint") || limits.Allows("ended-experiment") {
+	if !limits.Allows("site-text") || limits.Allows("microsoft-folder-pin") || limits.Allows("ended-experiment") {
 		t.Fatalf("%+v", limits)
 	}
 	if UnknownExperiment(d.Entries[0]) != "ended-experiment" {

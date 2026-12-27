@@ -174,6 +174,7 @@ for (const width of [1440, 390]) {
     const view = (await viewResponse.json()).view_id;
     await send(page, `Fixture: ask about backups ${view} ${file} ${other}`);
     await notice(page).click();
+    await page.reload();
     const detail = panel(page).getByTestId("open-question-details");
     const questionPage = panel(page).getByTestId("open-question-page");
     const outputs = panel(page).getByTestId("open-question-offer");

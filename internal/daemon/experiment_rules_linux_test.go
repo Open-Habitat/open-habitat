@@ -77,7 +77,7 @@ func TestExperimentRuleMasksSavedChoices(t *testing.T) {
 		t.Fatalf("without a limit: %+v", got)
 	}
 
-	rule.Store(`["line-review","reply-display-hint"]`)
+	rule.Store(`["line-review","microsoft-folder-pin"]`)
 	_, got := call("")
 	if len(got.Experimental) != 1 || !got.Experimental["line-review"] {
 		t.Fatalf("in effect: %+v", got.Experimental)
@@ -90,13 +90,13 @@ func TestExperimentRuleMasksSavedChoices(t *testing.T) {
 			t.Errorf("release-withheld experiment shown as paused: %s", feature.ID)
 		}
 	}
-	if !got.Paused["site-text"] || !got.Paused["subscription-usage"] || got.Paused["antigravity-conversations"] || got.Paused["reply-display-hint"] || len(got.Paused) != landed-4 {
+	if !got.Paused["site-text"] || !got.Paused["subscription-usage"] || got.Paused["antigravity-conversations"] || got.Paused["microsoft-folder-pin"] || len(got.Paused) != landed-4 {
 		t.Fatalf("paused: %+v", got.Paused)
 	}
 	if _, listed := got.Paused[siterules.RulesPageExperiment]; listed {
 		t.Fatal("the rule took the page where it is lifted")
 	}
-	for id, want := range map[string]bool{"line-review": true, "reply-display-hint": false, "site-text": false} {
+	for id, want := range map[string]bool{"line-review": true, "microsoft-folder-pin": false, "site-text": false} {
 		if experimentOn(home, id) != want {
 			t.Errorf("%s on: %v", id, !want)
 		}
@@ -110,7 +110,7 @@ func TestExperimentRuleMasksSavedChoices(t *testing.T) {
 	if now, _ := os.ReadFile(file); string(now) != string(kept) {
 		t.Fatalf("the rule rewrote the choices: %s", now)
 	}
-	if code, got := call(`{"experimental":{"reply-display-hint":true}}`); code != 200 || !got.Experimental["reply-display-hint"] {
+	if code, got := call(`{"experimental":{"microsoft-folder-pin":true}}`); code != 200 || !got.Experimental["microsoft-folder-pin"] {
 		t.Fatalf("an allowed one: %d %+v", code, got)
 	}
 	// Turning a paused one off is the person's to do, and lasts.

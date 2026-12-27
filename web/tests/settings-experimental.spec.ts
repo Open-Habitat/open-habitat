@@ -27,7 +27,7 @@ const features = [
 ];
 const sideAnswerLanded = experimentLanded("side-answer");
 const retired = [
-  "microsoft-folder-pin",
+  "multiplayer",
   "conversation-handoff",
   "open-question-pages",
   "internal-sharing",
@@ -317,6 +317,8 @@ test("@settings-experimental settings search finds a feature and lands on its ca
   await page.goto("/settings");
   await page.getByTestId("settings-search").fill("onedrive");
   await page.getByTestId("settings-result-row-microsoft-folder-pin").click();
-  await expect(page).toHaveURL(/\/settings\/experimental#microsoft-folder-pin$/);
+  await expect(page).toHaveURL(
+    /\/settings\/experimental#microsoft-folder-pin$/,
+  );
   await expect(card(page, "microsoft-folder-pin")).toBeInViewport();
 });
