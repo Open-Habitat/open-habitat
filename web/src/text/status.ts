@@ -152,7 +152,6 @@ const fi = {
   newConversation: "Uusi keskustelu",
   workspaceIcon: (name: string) => `Työtila ${name}`,
   openWorkspacePage: "Avaa työtilasivu",
-  refresh: "Päivitä",
   clearSearch: "Tyhjennä haku",
   unavailableAction: "Toiminto ei ole käytettävissä.",
   bellLabel: (n: number, danger?: string) =>
@@ -302,7 +301,6 @@ export const statusText = catalog(fi, {
   newConversation: "New conversation",
   workspaceIcon: (name) => `Workspace ${name}`,
   openWorkspacePage: "Open workspace page",
-  refresh: "Refresh",
   clearSearch: "Clear search",
   unavailableAction: "The action is not available.",
   bellLabel: (n, danger) =>

@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Spinoffs } from "../src/app/spinoffs";
 import { hostOrigin, labOrigin } from "../test-ports.mjs";
 import { createHostTest, expect } from "./worker-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import { noticeSnapshotChange, openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 const captureLab = process.env.OH_SPINOFF_CAPTURE === "1";
 const test = createHostTest(captureLab);
@@ -428,10 +428,7 @@ test("@spinoffs sidebar marks a working spinoff without a live wait after a daem
       )
     ).status(),
   ).toBe(204);
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("snapshot-refresh"))
-    .click();
+  await noticeSnapshotChange(page);
   // The restart ended the agent's own run, so with its worker done nothing
   // keeps it in Käynnissä.
   await expect(

@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
-import { openWorkspacePage } from "./workspaces";
+import { noticeSnapshotChange, openWorkspacePage } from "./workspaces";
 
 const host = hostOrigin;
 test.use({
@@ -150,10 +150,7 @@ test("@workspace-slice login, routed details, filtering, refresh, focus and logo
   const refreshed = page.waitForResponse(
     (response) => new URL(response.url()).pathname === "/api/v1/snapshot",
   );
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("snapshot-refresh"))
-    .click();
+  await noticeSnapshotChange(page);
   await refreshed;
   await page
     .getByTestId("workspace-navigation")

@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
-import { openWorkspacePage } from "./workspaces";
+import { noticeSnapshotChange, openWorkspacePage } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -69,11 +69,18 @@ for (const restart of [false, true]) {
         ? route.continue()
         : route.fulfill({ status: 503 }),
     );
-    await page.route("**/api/v1/snapshot", async (route) =>
-      (await recoveryRequested(page))
-        ? route.continue()
-        : route.fulfill({ status: 503 }),
-    );
+    let failRead!: () => void;
+    const held = new Promise<void>((resolve) => {
+      failRead = resolve;
+    });
+    await page.route("**/api/v1/snapshot", async (route) => {
+      if (await recoveryRequested(page)) return route.continue();
+      await held;
+      await route.fulfill({ status: 503 });
+    });
+    const reading = page.waitForRequest("**/api/v1/snapshot");
+    await noticeSnapshotChange(page);
+    await reading;
     expect(
       (
         await page.request.get(
@@ -81,7 +88,9 @@ for (const restart of [false, true]) {
         )
       ).status(),
     ).toBe(204);
-    await page.getByTestId("snapshot-refresh").click();
+    // A changed network wakes the stream even if its old socket looks open.
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    failRead();
     await noticeShown(page);
     const retry = page.getByTestId("connection-retry");
     await expect(retry).toBeVisible();

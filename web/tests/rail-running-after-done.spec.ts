@@ -1,11 +1,14 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import {
+  noticeSnapshotChange,
+  openWorkspacePage,
+  startEmptyConversation,
+} from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
 async function start(page: Page) {
-  const nav = page.getByTestId("workspace-navigation");
   await openWorkspacePage(page, "ordinary-dir");
   await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
@@ -60,13 +63,13 @@ test("@rail-running-after-done a finished conversation leaves Käynnissä and re
     ).status(),
   ).toBe(200);
   await expect(page.getByTestId("file-offer")).toHaveCount(1);
-  await nav.getByTestId("snapshot-refresh").press("Enter");
+  await noticeSnapshotChange(page);
   await expect(row).toHaveCount(0);
 
   // Elsewhere, the finished conversation stays out of Käynnissä.
   const other = await start(page);
   await expect(running.getByTestId(`agent-item-${other}`)).toHaveCount(0);
-  await nav.getByTestId("snapshot-refresh").press("Enter");
+  await noticeSnapshotChange(page);
   await expect(row).toHaveCount(0);
 
   // Written to again, it works and is back until that turn ends.

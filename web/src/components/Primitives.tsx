@@ -17,7 +17,6 @@ import {
   ControlButton,
   type ControlSize,
   controlStyles,
-  IconButton,
 } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
 import { isImeKey } from "./ime";
@@ -127,20 +126,6 @@ export function ListRow({
       <div className="ah-list-row-content">{children}</div>
       {trailing ? <div className="ah-list-row-trailing">{trailing}</div> : null}
     </div>
-  );
-}
-
-export function RefreshIconButton({ onPress }: { onPress: () => void }) {
-  return (
-    <IconButton
-      data-testid="snapshot-refresh"
-      aria-label={txt.refresh}
-      variant="secondary"
-      size="row"
-      onPress={onPress}
-    >
-      <Icon name="refresh" />
-    </IconButton>
   );
 }
 

@@ -137,7 +137,6 @@ export default locale("zh-TW", statusText, {
   newConversation: "新對話",
   workspaceIcon: (name) => `工作區${name}`,
   openWorkspacePage: "開啟工作區頁面",
-  refresh: "重新整理",
   clearSearch: "清除搜尋",
   unavailableAction: "無法執行這項操作。",
   bellLabel: (n, danger) =>

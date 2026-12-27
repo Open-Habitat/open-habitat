@@ -1,5 +1,14 @@
 import type { Page } from "@playwright/test";
 
+/** Deliver the host's normal snapshot-invalidation event to the live page.
+ * Fixture changes alone don't always emit the corresponding native event. */
+export async function noticeSnapshotChange(page: Page) {
+  const response = await page.request.get(
+    "/fixture/snapshot-hold?action=notice",
+  );
+  if (!response.ok()) throw new Error(`snapshot notice ${response.status()}`);
+}
+
 /** A fixture workspace's id from the host snapshot. */
 export async function workspaceId(page: Page, name = "ordinary-dir") {
   const response = await page.request.get("/api/v1/snapshot");
@@ -33,9 +42,11 @@ export async function startEmptyConversation(
     workspace || fromUrl
       ? fromUrl || (await workspaceIdFor(page, workspace ?? "ordinary-dir"))
       : await workspaceIdFor(page, "ordinary-dir");
-  const csrf = ((await (await page.request.get("/auth/session")).json()) as {
-    csrf: string;
-  }).csrf;
+  const csrf = (
+    (await (await page.request.get("/auth/session")).json()) as {
+      csrf: string;
+    }
+  ).csrf;
   const response = await page.evaluate(
     async ({ workspace_id, csrf, extra }) => {
       const reply = await fetch("/api/v1/conversations", {

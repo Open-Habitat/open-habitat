@@ -138,7 +138,6 @@ export default locale("ja", statusText, {
   newConversation: "新しい会話",
   workspaceIcon: (name) => `ワークスペース「${name}」`,
   openWorkspacePage: "ワークスペースのページを開く",
-  refresh: "更新",
   clearSearch: "検索をクリア",
   unavailableAction: "この操作は利用できません。",
   bellLabel: (n, danger) =>

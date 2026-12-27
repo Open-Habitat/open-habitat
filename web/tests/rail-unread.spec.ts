@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { openedConversation } from "./conversation-view";
 import { expect, test } from "./worker-host";
-import { startEmptyConversation } from "./workspaces";
+import { noticeSnapshotChange, startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -66,7 +66,7 @@ test("@a11y unread replies wait in Sinun vuorosi, open by keyboard, and leave it
         ];
     await route.fulfill({ response, json: body });
   });
-  await page.getByTestId("snapshot-refresh").click();
+  await noticeSnapshotChange(page);
   await expect(page.getByTestId(`agent-item-${firstId}`)).toHaveAttribute(
     "title",
     /build/,

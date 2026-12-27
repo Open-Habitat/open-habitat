@@ -342,7 +342,6 @@ export const parts: Record<CardId, Part> = {
   S14: { kind: "list", sel: '[data-testid="workspaces-hidden"]' },
   S15: { kind: "once", sel: '[data-testid="workspace-create"]' },
   S16: { kind: "input", sel: '[data-testid="workspaces-archive-workspace"]' },
-  S17: { kind: "once", sel: '[data-testid="snapshot-refresh"]' },
   S18: { kind: "nav", sel: '[data-testid^="workspace-row-"]' },
   S19: { kind: "once", sel: '[data-testid^="workspace-start-"]' },
   S42: { kind: "nav", sel: '[data-testid="menu-feedback"]', opens: true },

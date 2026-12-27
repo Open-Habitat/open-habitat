@@ -1,6 +1,10 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import {
+  noticeSnapshotChange,
+  openWorkspacePage,
+  startEmptyConversation,
+} from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -69,7 +73,7 @@ test("@rail-interrupted-turn a turn cut by a daemon restart stays in the rail as
     interrupted_turn: true,
   });
   // A refreshed snapshot keeps it there; it never sinks among the quiet.
-  await nav.getByTestId("snapshot-refresh").click();
+  await noticeSnapshotChange(page);
   await expect(row).toHaveAttribute("data-ball", "fail");
 
   // Opening it shows Habitat's rest card, which says the work was cut and
@@ -135,7 +139,7 @@ test("@rail-interrupted-turn an answered conversation keeps its section across a
     })
     .toBe("restart");
   expect((await agentRow(page, id))?.interrupted_turn).toBeUndefined();
-  await nav.getByTestId("snapshot-refresh").click();
+  await noticeSnapshotChange(page);
   await expect(yours).toBeVisible({ timeout: 20000 });
   await expect(
     nav.getByTestId("rail-quiet").getByTestId(`agent-item-${id}`),

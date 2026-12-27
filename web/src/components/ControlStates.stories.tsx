@@ -6,7 +6,6 @@ import {
   Button,
   Checkbox,
   RadioGroup,
-  RefreshIconButton,
   TextArea,
   TextField,
 } from "./Primitives";
@@ -126,7 +125,6 @@ function Example({ theme }: { theme: "light" | "dark" | "contrast" }) {
           onPress={noop}
         />
         <Button size="row" label="Odotetaan" pending onPress={noop} />
-        <RefreshIconButton onPress={noop} />
       </div>
       <LinkRow href="/workspaces" kind="home" current>
         Etusivu (nykyinen)

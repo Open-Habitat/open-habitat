@@ -59,7 +59,7 @@ import {
   PhoneHeaderFacts,
   usePhoneHeaderReadout,
 } from "./PhoneHeaderFacts";
-import { Button, ListRow, RefreshIconButton } from "./Primitives";
+import { Button, ListRow } from "./Primitives";
 import { TooltipButton, TooltipSide } from "./QuickTooltip";
 import { type RailMotionState, RailStateMotion } from "./RailStateMotion";
 import { relativeRecapAge, useMinuteNow } from "./RecapCard";
@@ -1665,7 +1665,6 @@ export function WorkspaceRail({
   pages,
   topAction,
   sessionActions,
-  onRefresh,
   onToggle,
 }: {
   collapsed: boolean;
@@ -1687,7 +1686,6 @@ export function WorkspaceRail({
   /** The phone drawer keeps full rows; desktop shares the available height. */
   phoneLayout?: boolean;
   sessionActions?: ReactNode;
-  onRefresh?: () => void;
   onToggle: () => void;
   /** The status bell on a page without a top bar of its own. */
   bell?: ReactNode;
@@ -1752,7 +1750,6 @@ export function WorkspaceRail({
               />
             </span>
             {desktop ? bell : null}
-            {onRefresh ? <RefreshIconButton onPress={onRefresh} /> : null}
             <Button
               data-testid={collapsed ? "navigation-open" : "close-navigation"}
               ariaLabel={collapsed ? t.openNavigation : t.closeNavigation}

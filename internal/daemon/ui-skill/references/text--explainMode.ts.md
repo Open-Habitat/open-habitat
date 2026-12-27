@@ -906,12 +906,6 @@ const fi = {
       lead: "Rajaa arkiston ja haun tulokset yhteen työtilaan.",
       know: "Valitse Kaikki työtilat, niin näet kaikkien työtilojen keskustelut. Piilotetut työtilat näkyvät valinnassa merkinnällä.",
     },
-    S17: {
-      name: "Päivitä",
-      lead: "Lukee työtilat ja keskustelut palvelimelta uudelleen.",
-      know: "Lista päivittyy yleensä itsestään; tätä tarvitset, jos jokin näyttää vanhalta.",
-      try: "Päivitä",
-    },
     S18: {
       name: "Työtilarivi",
       lead: "Avaa työtilan sivun: esittely, Git-tila ja avoimet keskustelut.",
@@ -4385,12 +4379,6 @@ export const explainModeText = catalog(
         name: "Workspace",
         lead: "Narrows the archive and search results to one workspace.",
         know: "Choose All workspaces to see every workspace's conversations. Hidden workspaces carry a note in the list.",
-      },
-      S17: {
-        name: "Refresh",
-        lead: "Reads the workspaces and conversations from the server again.",
-        know: "The list usually updates by itself; use this when something looks out of date.",
-        try: "Refresh",
       },
       S18: {
         name: "Workspace row",

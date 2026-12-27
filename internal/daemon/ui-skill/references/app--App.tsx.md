@@ -5303,7 +5303,6 @@ export function App() {
                             onAdministration={() =>
                               navigate(settingsHref("palvelin"))
                             }
-                            onRefresh={manualRefresh}
                             pathname={visibleRoute.pathname}
                             archiveConversation={railArchive}
                             renameConversation={railRename}

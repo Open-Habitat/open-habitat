@@ -4,6 +4,7 @@ import { answeringTaskfleet } from "./answering-taskfleet";
 import { archiveFromHeader } from "./archive-proof";
 import { expectHeaderRow, pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
+import { noticeSnapshotChange } from "./workspaces";
 
 const host = hostOrigin;
 const agent = "pi:11111111-1111-4111-8111-111111111111";
@@ -65,7 +66,7 @@ test("@native-history native page, continuation, unknown, reopen and no writes",
   const refresh = page.waitForResponse((response) =>
     response.url().includes("/history?"),
   );
-  await page.getByTestId("snapshot-refresh").click();
+  await noticeSnapshotChange(page);
   await refresh;
   await expect(page.locator(".ah-feed li")).toHaveCount(251);
   await expect(older).toHaveCount(0);
@@ -181,7 +182,7 @@ test("@native-history missing, corrupt and read-only states", async ({
     { exact: true },
   );
   await fixture(page, "corrupt");
-  await page.getByTestId("snapshot-refresh").click();
+  await noticeSnapshotChange(page);
   await expect(page.getByTestId("history-stale")).toBeVisible();
   await page.goto(`/agents/${agent}`);
   await page.screenshot({
@@ -189,7 +190,7 @@ test("@native-history missing, corrupt and read-only states", async ({
     fullPage: true,
   });
   await fixture(page, "missing");
-  await page.getByTestId("snapshot-refresh").click();
+  await noticeSnapshotChange(page);
   await expect(page.getByTestId("conversation-observation")).toBeVisible();
   await page.screenshot({
     path: "test-results/evidence/history-missing.png",

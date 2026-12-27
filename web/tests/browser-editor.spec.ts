@@ -21,7 +21,11 @@ import {
   openEditorEntry,
 } from "./editor-path";
 import { createHostTest, expect, type Page } from "./worker-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import {
+  noticeSnapshotChange,
+  openWorkspacePage,
+  startEmptyConversation,
+} from "./workspaces";
 
 const test = createHostTest(false, {
   BROWSER_HOST_LAB: process.env.OH_VISUAL_CAPTURE === "1" ? "1" : "0",
@@ -756,7 +760,7 @@ for (const engine of ["codemirror6"])
         .getByTestId("workspace-navigation")
         .getByTestId("navigation-open")
         .click();
-      await page.getByTestId("snapshot-refresh").click();
+      await noticeSnapshotChange(page);
       await expect(page.getByTestId("editor-document")).toHaveCount(0);
       release();
       await expect(page.getByTestId("editor-document")).toHaveCount(0);
@@ -848,7 +852,7 @@ test("@browser-editor a transient failed refresh preserves the live dirty docume
     .getByTestId("workspace-navigation")
     .getByTestId("navigation-open")
     .click();
-  await page.getByTestId("snapshot-refresh").click();
+  await noticeSnapshotChange(page);
   await failed;
   await expect(doc).toContainText("buffer survives connection loss");
   await expect(page.getByTestId("editor-save")).toBeEnabled();
@@ -881,7 +885,7 @@ test("@browser-editor a vanished workspace observation cannot discard a dirty do
     .getByTestId("workspace-navigation")
     .getByTestId("navigation-open")
     .click();
-  await page.getByTestId("snapshot-refresh").click();
+  await noticeSnapshotChange(page);
   await expect(page.getByTestId("editor-workspace-changed")).toBeVisible();
   expect(dialogs).toBe(0);
   await expect(doc).toContainText("retain this unsaved resource");

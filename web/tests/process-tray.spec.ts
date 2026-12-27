@@ -8,7 +8,11 @@ import outputFixture from "../../contracts/v1/examples/process-output.json" with
 import type { ProcessInventory } from "../src/app/processes";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import {
+  noticeSnapshotChange,
+  openWorkspacePage,
+  startEmptyConversation,
+} from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -316,8 +320,7 @@ test("@process-tray waiting facts flow through header, recap, home and typed com
   const quietRow = page
     .getByTestId("rail-quiet")
     .getByTestId(`agent-item-${agentId}`);
-  const refresh = () =>
-    page.getByRole("navigation").getByTestId("snapshot-refresh").click();
+  const refresh = () => noticeSnapshotChange(page);
   await refresh();
   const process = header.getByTestId("process-waiting");
   await expect(process).toBeVisible();
@@ -351,7 +354,7 @@ test("@process-tray waiting facts flow through header, recap, home and typed com
       commit: null,
     },
   ];
-  await page.getByRole("navigation").getByTestId("snapshot-refresh").click();
+  await noticeSnapshotChange(page);
   const worker = header.getByTestId("spinoff-waiting");
   await expect(worker).toBeVisible();
   await expectNativeContent(worker, workerTitle, {});
@@ -478,7 +481,7 @@ test("@process-tray waiting facts flow through header, recap, home and typed com
   await expect(page.locator(".ah-home-card").first()).toBeVisible();
   await expect(homeCard).toBeVisible();
   phase = "question";
-  await page.getByRole("navigation").getByTestId("snapshot-refresh").click();
+  await noticeSnapshotChange(page);
   await expect(homeCard.getByTestId("open-conversation")).toBeVisible();
   await expect(
     page
@@ -489,7 +492,7 @@ test("@process-tray waiting facts flow through header, recap, home and typed com
   await expect(page.locator(".ah-home-card-waiting_background")).toHaveCount(0);
   phase = "working";
   await page.goto(agentUrl);
-  await page.getByRole("navigation").getByTestId("snapshot-refresh").click();
+  await noticeSnapshotChange(page);
   await expect(header).toHaveAttribute("data-activity", "working");
   await expect(
     page
@@ -745,7 +748,7 @@ test("@process-tray a process cut off by a daemon restart shows as ended by the 
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   const editor = page.getByTestId("message-input");
   await editor.fill("käynnistä taustaprosessi");
   await page

@@ -3,6 +3,7 @@ import type { Page, Request, Route } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
 import {
+  noticeSnapshotChange,
   openWorkspacePage,
   startEmptyConversation,
   workspaceId,
@@ -10,13 +11,24 @@ import {
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
-// A host outage fails both reads: the snapshot, and the event stream whose
-// open connection otherwise proves the host reachable (a failed snapshot
-// read alone shows no outage). The refresh control reopens the stream, so
-// clicking it after this cuts a stream that is already open.
+// A failed snapshot alone is not an outage if the stream is still live.
+// Let the host's invalidation start the read, then simulate the browser's
+// network change. Answer the read only after the old stream was discarded.
 async function hostDown(page: Page, snapshot: (route: Route) => unknown) {
   await page.route("**/api/v1/events*", (route) => route.abort());
-  await page.route("**/api/v1/snapshot", snapshot);
+  let answer!: () => void;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/api/v1/snapshot", async (route) => {
+    await held;
+    await snapshot(route);
+  });
+  const reading = page.waitForRequest("**/api/v1/snapshot");
+  await noticeSnapshotChange(page);
+  await reading;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  answer();
 }
 async function hostUp(page: Page) {
   // Reopening the stream can trigger a snapshot read immediately.
@@ -84,7 +96,6 @@ test("@resilience failed reads recover in place without claiming an empty catalo
       body: '{"schema_version":1}',
     }),
   );
-  await page.getByTestId("snapshot-refresh").click();
   await expect(
     page.locator(
       '[data-testid^="connection-"][data-state][data-state="stale"]',
@@ -94,8 +105,9 @@ test("@resilience failed reads recover in place without claiming an empty catalo
   await restoreHostAndWaitForRecovery(page);
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
   await expect(ordinaryRow()).toBeVisible();
-  await page.request.get("/fixture/scenario?value=malformed");
-  await page.getByTestId("snapshot-refresh").click();
+  await hostDown(page, (route) =>
+    route.fulfill({ contentType: "application/json", body: "{" }),
+  );
   await expect(ordinaryRow()).toBeVisible();
   await expect(
     page.locator(
@@ -121,7 +133,7 @@ test("@resilience native discovery error retains previously verified content", a
   await expect(workspace).toBeVisible();
   await expect(removed).toBeVisible();
   await page.request.get("/fixture/scenario?value=error");
-  await page.getByTestId("snapshot-refresh").click();
+  await hostDown(page, (route) => route.continue());
   await expect(interruption).toHaveAttribute("data-state", "stale");
   await expect(interruption).toBeVisible();
   await expect(workspace).toBeVisible();
@@ -143,7 +155,12 @@ test("@resilience native discovery error retains previously verified content", a
         new URL(response.url()).pathname === "/api/v1/snapshot" &&
         response.ok(),
     ),
-    page.request.get("/fixture/scenario?value=ready"),
+    (async () => {
+      const restored = await page.request.get("/fixture/scenario?value=ready");
+      await hostUp(page);
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      return restored;
+    })(),
   ]);
   await expect(restored).toBeOK();
   await expect(removed).toHaveCount(0);
@@ -167,7 +184,6 @@ test("@resilience verified session retains workspaces when Retry fails and the h
   await hostDown(page, (route) =>
     route.fulfill({ status: 500, body: "unavailable" }),
   );
-  await page.getByTestId("snapshot-refresh").click();
   await expect(
     page.locator(
       '[data-testid^="connection-"][data-state][data-state="stale"]',
@@ -182,7 +198,6 @@ test("@resilience verified session retains workspaces when Retry fails and the h
       ? route.fulfill({ status: 503, body: "daemon stopped" })
       : route.abort(),
   );
-  await page.getByTestId("snapshot-refresh").click();
   await expect(
     page.locator(
       '[data-testid^="connection-"][data-state][data-state="stale"]',
@@ -264,7 +279,7 @@ test("@resilience expired session ends the live stream and reaches login even du
       new URL(response.url()).pathname === "/api/v1/snapshot" &&
       response.status() === 500,
   );
-  await page.getByTestId("snapshot-refresh").click();
+  await noticeSnapshotChange(page);
   await failed;
   // The open stream proves the host reachable: a failed read is no outage.
   await expect(page.locator('[data-testid^="connection-"]')).toHaveCount(0);
@@ -292,7 +307,6 @@ test("@resilience populated native history remains readable during outage", asyn
   await hostDown(page, (route) =>
     route.fulfill({ status: 500, body: "unavailable" }),
   );
-  await page.getByTestId("snapshot-refresh").click();
   await expect(
     page.locator(
       '[data-testid^="connection-"][data-state][data-state="stale"]',
@@ -318,7 +332,6 @@ test("@resilience active conversation stays readable and blocks writes during sn
   await hostDown(page, (route) =>
     route.fulfill({ status: 500, body: "host stopped" }),
   );
-  await page.getByTestId("snapshot-refresh").click();
   await expect(
     page.locator(
       '[data-testid^="connection-"][data-state][data-state="stale"]',
@@ -393,7 +406,6 @@ test("@resilience working composer has one outage warning and the send stays in 
   await hostDown(page, (route) =>
     route.fulfill({ status: 500, body: "host stopped" }),
   );
-  await page.getByTestId("snapshot-refresh").click();
   await expect(
     page.locator(
       '[data-testid^="connection-"][data-state][data-state="stale"]',
@@ -440,7 +452,6 @@ test("@resilience restored network retries a failed read without resending work"
   const ordinaryRow = () =>
     page.locator("main").getByTestId(`workspace-row-${ordinary}`);
   await hostDown(page, (route) => route.abort());
-  await page.getByTestId("snapshot-refresh").click();
   await expect(
     page.locator(
       '[data-testid^="connection-"][data-state][data-state="stale"]',
@@ -501,7 +512,7 @@ test("@resilience missing and partial observations can be refreshed without a re
     ["empty", "workspaces-empty"],
   ]) {
     await page.request.get(`/fixture/scenario?value=${value}`);
-    await page.getByTestId("snapshot-refresh").click();
+    await noticeSnapshotChange(page);
     await bell.click();
     const notice = panel.locator(
       `[data-testid="status-item"][data-key="${key}"]`,

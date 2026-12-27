@@ -848,11 +848,11 @@ test("@lab browser renders provisional delta and tool from verified combined SSE
   ).toBe(true);
   // The stand-in stream never delivers the controller's own events, so the
   // page would not learn about anything journalled after its last snapshot
-  // and could keep an older cursor than ours forever. A manual refresh reads
-  // a snapshot no older than ours; the journal reconnects from it.
+  // and could keep an older cursor than ours forever. Boot a fresh document
+  // from a snapshot no older than ours before injecting the frames.
   const [, instance, sequence] =
     /^ev1:([0-9a-f-]{36}):(\d+)$/.exec(newSnapshot.event_cursor) ?? [];
-  await page.getByTestId("snapshot-refresh").click();
+  await page.reload();
   await expect
     .poll(async () => {
       const after = await page.evaluate(() => {

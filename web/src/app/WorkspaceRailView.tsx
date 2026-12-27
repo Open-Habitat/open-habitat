@@ -148,7 +148,6 @@ export function WorkspaceRailView({
   onSettings,
   onLogout,
   onAdministration,
-  onRefresh,
   pathname,
   bell,
   archiveConversation,
@@ -202,7 +201,6 @@ export function WorkspaceRailView({
   onSettings: (path?: string) => void;
   onLogout: () => void;
   onAdministration: () => void;
-  onRefresh?: () => void;
   pathname: string;
 }) {
   const resourcesText = useText(agentResourcesText);
@@ -241,102 +239,101 @@ export function WorkspaceRailView({
     ? { onNew: onNewConversation, newReason: (id: string) => newReason?.(id) }
     : undefined;
   const newShellPlaces: NewShellPlace[] = [
-        {
-          id: "spaces",
-          testId: "place-spaces",
-          label: navText.workspaces,
-          shortLabel: shellText.places.spaces,
-          icon: placeIcon("spaces"),
-          href: "/workspaces",
-          current:
-            pathname === "/workspaces" ||
-            pathname === "/workspaces/new" ||
-            (/^\/workspaces\/ws_/.test(pathname) &&
-              !new URLSearchParams(search).has("conversation")),
-          onNavigate: (href) => {
-            resetWorkspacesView();
-            if (onPlaceNavigate) onPlaceNavigate(href);
-            else void navigate(href);
-          },
-        },
-        ...(places ?? []).map((p) => ({
-          id: p.id,
-          testId:
-            p.id === "shares"
-              ? "place-shares"
-              : p.id === "schedules"
-                ? "place-schedules"
-                : p.id === "browser"
-                  ? "place-browser"
-                  : p.testId,
-          label: p.label,
-          shortLabel:
-            p.id === "shares"
-              ? shellText.places.shares
-              : p.id === "schedules"
-                ? shellText.places.schedules
-                : p.id === "browser"
-                  ? shellText.places.browser
-                  : p.label,
-          icon: placeIcon(p.id),
-          href: p.href,
-          onNavigate: p.onNavigate,
-          onOpen: p.onOpen,
-          current: p.current,
-          count: p.count,
-          state: p.state,
-          stateText: p.stateText,
-          said: p.said,
-        })),
-        {
-          id: "resources",
-          testId: "place-resources",
-          label: resourcesText.railLabel,
-          shortLabel: shellText.places.resources,
-          icon: placeIcon("resources"),
-          href: "/resources",
-          onNavigate: onPlaceNavigate,
-          current: pathname === "/resources",
-        },
-        {
-          id: "search",
-          testId: "place-search",
-          label: shellText.places.search,
-          shortLabel: shellText.places.search,
-          icon: placeIcon("search"),
-          onOpen: openSwitcher,
-          said: shellText.places.searchSaid,
-        },
-      ];
-  const plus =
-    onNewConversationQuick ? (
-      <div className="ncp-rail-plus-row">
-        <ControlButton
-          data-testid="new-conversation-plus"
-          data-unsent={unsentDraft || undefined}
-          size="row"
-          variant="primary"
-          className="ncp-rail-plus"
-          aria-label={unsentDraft ? newT.unsentAria : newT.plus}
-          aria-keyshortcuts="Alt+N"
-          title={`${unsentDraft ? newT.unsentAria : newT.plus} · ${altKey("N")}`}
-          onPress={onNewConversationQuick}
-        >
-          <Icon name="plus" />
-          {collapsed && !phoneLayout ? null : (
-            <>
-              <span className="ncp-rail-plus-label">{newT.plus}</span>
-              {unsentDraft ? (
-                <small className="ncp-rail-unsent">{newT.unsent}</small>
-              ) : null}
-              {!phoneLayout ? (
-                <kbd className="ncp-rail-kbd">{altKey("N")}</kbd>
-              ) : null}
-            </>
-          )}
-        </ControlButton>
-      </div>
-    ) : undefined;
+    {
+      id: "spaces",
+      testId: "place-spaces",
+      label: navText.workspaces,
+      shortLabel: shellText.places.spaces,
+      icon: placeIcon("spaces"),
+      href: "/workspaces",
+      current:
+        pathname === "/workspaces" ||
+        pathname === "/workspaces/new" ||
+        (/^\/workspaces\/ws_/.test(pathname) &&
+          !new URLSearchParams(search).has("conversation")),
+      onNavigate: (href) => {
+        resetWorkspacesView();
+        if (onPlaceNavigate) onPlaceNavigate(href);
+        else void navigate(href);
+      },
+    },
+    ...(places ?? []).map((p) => ({
+      id: p.id,
+      testId:
+        p.id === "shares"
+          ? "place-shares"
+          : p.id === "schedules"
+            ? "place-schedules"
+            : p.id === "browser"
+              ? "place-browser"
+              : p.testId,
+      label: p.label,
+      shortLabel:
+        p.id === "shares"
+          ? shellText.places.shares
+          : p.id === "schedules"
+            ? shellText.places.schedules
+            : p.id === "browser"
+              ? shellText.places.browser
+              : p.label,
+      icon: placeIcon(p.id),
+      href: p.href,
+      onNavigate: p.onNavigate,
+      onOpen: p.onOpen,
+      current: p.current,
+      count: p.count,
+      state: p.state,
+      stateText: p.stateText,
+      said: p.said,
+    })),
+    {
+      id: "resources",
+      testId: "place-resources",
+      label: resourcesText.railLabel,
+      shortLabel: shellText.places.resources,
+      icon: placeIcon("resources"),
+      href: "/resources",
+      onNavigate: onPlaceNavigate,
+      current: pathname === "/resources",
+    },
+    {
+      id: "search",
+      testId: "place-search",
+      label: shellText.places.search,
+      shortLabel: shellText.places.search,
+      icon: placeIcon("search"),
+      onOpen: openSwitcher,
+      said: shellText.places.searchSaid,
+    },
+  ];
+  const plus = onNewConversationQuick ? (
+    <div className="ncp-rail-plus-row">
+      <ControlButton
+        data-testid="new-conversation-plus"
+        data-unsent={unsentDraft || undefined}
+        size="row"
+        variant="primary"
+        className="ncp-rail-plus"
+        aria-label={unsentDraft ? newT.unsentAria : newT.plus}
+        aria-keyshortcuts="Alt+N"
+        title={`${unsentDraft ? newT.unsentAria : newT.plus} · ${altKey("N")}`}
+        onPress={onNewConversationQuick}
+      >
+        <Icon name="plus" />
+        {collapsed && !phoneLayout ? null : (
+          <>
+            <span className="ncp-rail-plus-label">{newT.plus}</span>
+            {unsentDraft ? (
+              <small className="ncp-rail-unsent">{newT.unsent}</small>
+            ) : null}
+            {!phoneLayout ? (
+              <kbd className="ncp-rail-kbd">{altKey("N")}</kbd>
+            ) : null}
+          </>
+        )}
+      </ControlButton>
+    </div>
+  ) : undefined;
   return (
     <WorkspaceRail
       newShellPlaces={newShellPlaces}
@@ -413,7 +410,6 @@ export function WorkspaceRailView({
           card={card}
         />
       }
-      onRefresh={onRefresh}
       onToggle={onToggle}
     />
   );

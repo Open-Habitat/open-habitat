@@ -1,12 +1,15 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import {
+  noticeSnapshotChange,
+  openWorkspacePage,
+  startEmptyConversation,
+} from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
 async function start(page: Page) {
-  const nav = page.getByTestId("workspace-navigation");
   await openWorkspacePage(page, "ordinary-dir");
   await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
@@ -87,7 +90,7 @@ test("@rail-groups @a11y Read replies with parked workers stay in Sinun vuorosi,
 
   // Two hours quiet: the open conversation never folds away.
   aged.add(first);
-  await nav.getByTestId("snapshot-refresh").click();
+  await noticeSnapshotChange(page);
   await expect(row.locator("time")).toHaveText("2 t");
   await expect(row).toBeVisible();
 
@@ -105,7 +108,7 @@ test("@rail-groups @a11y Read replies with parked workers stay in Sinun vuorosi,
     "you",
     { timeout: 25000 },
   );
-  await nav.getByTestId("snapshot-refresh").click();
+  await noticeSnapshotChange(page);
   await expect(yours.getByTestId(`agent-item-${second}`)).toBeVisible();
   await expect(row).toBeVisible();
   // APIRequestContext bypasses page routes: the host itself must retain both
@@ -131,7 +134,7 @@ test("@rail-groups @a11y Read replies with parked workers stay in Sinun vuorosi,
 
   // The time follows the host: a fresh snapshot brings the row back.
   aged.delete(first);
-  await nav.getByTestId("snapshot-refresh").click();
+  await noticeSnapshotChange(page);
   await expect(row).toBeVisible();
   await expect(row.locator("time")).toHaveText("nyt");
 
@@ -221,7 +224,7 @@ test("@rail-groups A service the agent left running does not keep the person's t
     run_ids: [],
   };
   waits = [{ ...service, before_turn: true }];
-  await nav.getByTestId("snapshot-refresh").click();
+  await noticeSnapshotChange(page);
   const yours = nav.getByTestId("rail-yours").getByTestId(`agent-item-${id}`);
   await expect(yours).toBeVisible({ timeout: 25000 });
   await expect(yours).toHaveAttribute("data-ball", "you");
@@ -240,7 +243,7 @@ test("@rail-groups A service the agent left running does not keep the person's t
 
   // A current-turn wait does not take back the reply just read.
   waits = [service];
-  await nav.getByTestId("snapshot-refresh").click();
+  await noticeSnapshotChange(page);
   const running = nav
     .getByTestId("rail-running")
     .getByTestId(`agent-item-${id}`);

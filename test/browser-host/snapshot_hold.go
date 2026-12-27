@@ -68,10 +68,13 @@ func (h *snapshotHold) extendWriteDeadline(w http.ResponseWriter) {
 	}
 }
 
-// serve answers /fixture/snapshot-hold: arm holds the next snapshot and asks
-// the page to read one, release lets it finish, and GET reports its state.
+// serve answers /fixture/snapshot-hold: notice asks the page to read normally,
+// arm holds the next read, release lets it finish, and GET reports its state.
 func (h *snapshotHold) serve(w http.ResponseWriter, r *http.Request, install func(func()), notice func()) {
 	switch r.URL.Query().Get("action") {
+	case "notice":
+		notice()
+		w.WriteHeader(http.StatusNoContent)
 	case "arm":
 		limit := snapshotHoldLimit
 		if r.URL.Query().Get("mode") == "multi-write" {

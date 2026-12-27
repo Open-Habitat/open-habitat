@@ -1,6 +1,10 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
-import { openWorkspacePage, workspaceId } from "./workspaces";
+import {
+  noticeSnapshotChange,
+  openWorkspacePage,
+  workspaceId,
+} from "./workspaces";
 
 // A refresh reads the session beside the snapshot, not around it. These cases
 // pin that shape and the fences that replace the serialized session reads:
@@ -55,10 +59,7 @@ test("@refresh-identity a refresh reads the session beside the snapshot", async 
   });
   const snapshotStarted = page.waitForRequest("**/api/v1/snapshot");
   try {
-    await page
-      .getByRole("button")
-      .and(page.getByTestId("snapshot-refresh"))
-      .click();
+    await noticeSnapshotChange(page);
     await sessionSeen;
     // The snapshot leaves while the session read is still unanswered.
     await snapshotStarted;
@@ -149,10 +150,7 @@ test("@refresh-identity a 401 session read beside a good snapshot opens login", 
   await page.route("**/auth/session", (route) =>
     route.fulfill({ status: 401, body: "unauthorized" }),
   );
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("snapshot-refresh"))
-    .click();
+  await noticeSnapshotChange(page);
   await expect(
     page.getByRole("button").and(page.getByTestId("github-sign-in")),
   ).toBeVisible();
@@ -197,10 +195,7 @@ test("@refresh-identity a 401 session read wins over a failed snapshot read", as
     route.fulfill({ status: 401, body: "unauthorized" }),
   );
   await page.route("**/api/v1/snapshot", (route) => route.abort("failed"));
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("snapshot-refresh"))
-    .click();
+  await noticeSnapshotChange(page);
   await expect(
     page.getByRole("button").and(page.getByTestId("github-sign-in")),
   ).toBeVisible();

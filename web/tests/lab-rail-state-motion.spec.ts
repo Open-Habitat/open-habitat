@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { expect, test } from "./lab-host";
 import { rewrite } from "./rail-worlds";
+import { noticeSnapshotChange } from "./workspaces";
 
 test("simultaneous arrivals stay calm and signal the hidden destination", async ({
   page,
@@ -33,7 +34,7 @@ test("simultaneous arrivals stay calm and signal the hidden destination", async 
   changed = true;
   // One snapshot delivers all the arrivals in the same render.
   const refreshed = page.waitForResponse("**/api/v1/snapshot");
-  await rail.getByTestId("snapshot-refresh").click();
+  await noticeSnapshotChange(page);
   await refreshed;
   await expect(
     rail.getByTestId("rail-yours").locator('li[data-testid^="agent-item-"]'),
@@ -139,7 +140,7 @@ for (const mode of ["on", "reduced"] as const) {
       .and(page.getByTestId("workspace-navigation"));
     await expect(rail).toBeVisible();
     await page.reload();
-      await expect(rail).toHaveAttribute("data-rail-motion", "");
+    await expect(rail).toHaveAttribute("data-rail-motion", "");
     const quiet = rail
       .getByTestId("rail-quiet")
       .locator('li[data-testid^="agent-item-"]')
@@ -218,7 +219,7 @@ for (const mode of ["on", "reduced"] as const) {
     }
     // An initial view (including a refresh) never replays old changes.
     await page.reload();
-      expect(
+    expect(
       await rail.evaluate(
         (el) =>
           el.querySelectorAll("[data-rail-still], [data-rail-glow]").length,
