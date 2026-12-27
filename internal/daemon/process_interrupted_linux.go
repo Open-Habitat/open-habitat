@@ -4,6 +4,7 @@ package daemon
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"strconv"
@@ -160,6 +161,14 @@ func scanBranchFile(path string, uid int) (branchScan, bool) {
 func scanBranchFileWithRunEvidence(path string, uid int, runEvidence bool) (branchScan, bool) {
 	var scan branchScan
 	_, ok := readNativeStream(path, uid, func(r io.Reader) { scan = scanBranchStream(r, runEvidence) })
+	return scan, ok && !scan.incomplete
+}
+
+// scanBranchFileContext reads the same branch facts for the background
+// workspace-use scan, stopping within a file when the daemon stops.
+func scanBranchFileContext(ctx context.Context, path string, uid int) (branchScan, bool) {
+	var scan branchScan
+	_, ok := readNativeStreamContext(ctx, path, uid, func(r io.Reader) { scan = scanBranchStream(r, false) })
 	return scan, ok && !scan.incomplete
 }
 

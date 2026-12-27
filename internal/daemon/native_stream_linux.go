@@ -5,6 +5,7 @@ package daemon
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -119,6 +120,31 @@ func (c *countingReader) Read(p []byte) (int, error) {
 // changes with any later write, which makes it a cheap revision for a caller
 // that only needs to know the file stood still.
 func readNativeStream(path string, uid int, read func(io.Reader)) (fileStamp, bool) {
+	return readNativeStreamWith(context.Background(), path, uid, read)
+}
+
+type contextReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (c *contextReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(p)
+}
+
+// readNativeStreamContext is readNativeStream for a background reader: the
+// context stops the pass within a file and skips the unread remainder.
+func readNativeStreamContext(ctx context.Context, path string, uid int, read func(io.Reader)) (fileStamp, bool) {
+	return readNativeStreamWith(ctx, path, uid, read)
+}
+
+func readNativeStreamWith(ctx context.Context, path string, uid int, read func(io.Reader)) (fileStamp, bool) {
+	if ctx.Err() != nil {
+		return fileStamp{}, false
+	}
 	f, _, ok := openNative(path, uid)
 	if !ok {
 		return fileStamp{}, false
@@ -128,9 +154,12 @@ func readNativeStream(path string, uid int, read func(io.Reader)) (fileStamp, bo
 	if err != nil {
 		return fileStamp{}, false
 	}
-	counter := &countingReader{r: f}
+	counter := &countingReader{r: &contextReader{ctx: ctx, r: f}}
 	read(counter)
-	if _, err := io.Copy(io.Discard, counter); err != nil {
+	if ctx.Err() != nil {
+		return fileStamp{}, false
+	}
+	if _, err := io.Copy(io.Discard, counter); err != nil || ctx.Err() != nil {
 		return fileStamp{}, false
 	}
 	after, err := stampOf(path)

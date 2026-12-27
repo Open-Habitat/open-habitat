@@ -618,9 +618,14 @@ func TestWorkspaceQuickChoicesSlowScanAnswersGuessThenExact(t *testing.T) {
 		return facts.branch(path, uid)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	var releaseOnce sync.Once
+	releaseBranch := func() { releaseOnce.Do(func() { close(release) }) }
 	h := newQuickChoicesHandler(ctx, f.cfg, trusted, Discover, facts.read, branch, func() time.Time { return f.now })
-	defer h.close()
+	defer func() {
+		releaseBranch()
+		h.close()
+		cancel()
+	}()
 	select {
 	case <-started:
 	case <-time.After(2 * time.Second):
@@ -643,7 +648,7 @@ func TestWorkspaceQuickChoicesSlowScanAnswersGuessThenExact(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(f.cfg.Home, ".config", "open-habitat", "preferences.json")); !os.IsNotExist(err) {
 		t.Fatalf("a guess was saved to preferences: %v", err)
 	}
-	close(release)
+	releaseBranch()
 	exact := f.exact(h)
 	if want := []string{alpha, beta, gamma}; !reflect.DeepEqual(exact.Quick, want) {
 		t.Fatalf("exact quick %v, want %v", exact.Quick, want)
@@ -808,10 +813,19 @@ func TestWorkspaceQuickChoicesGuessNeverOffersAndSavedListIsNotFilled(t *testing
 		return facts.branch(path, uid)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	var releaseOnce sync.Once
+	releaseBranch := func() { releaseOnce.Do(func() { close(release) }) }
 	h := newQuickChoicesHandler(ctx, f.cfg, trusted, Discover, facts.read, branch, func() time.Time { return f.now })
-	defer h.close()
-	<-started
+	defer func() {
+		releaseBranch()
+		h.close()
+		cancel()
+	}()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("background scan did not start")
+	}
 	saved := f.put(h, fmt.Sprintf(`{"list":[%q]}`, alpha), 200)
 	if !reflect.DeepEqual(saved.List, []string{alpha}) || !reflect.DeepEqual(saved.Quick, []string{alpha}) || saved.Offer != nil {
 		t.Fatalf("saved list before exact scan: %+v", saved)
@@ -822,12 +836,41 @@ func TestWorkspaceQuickChoicesGuessNeverOffersAndSavedListIsNotFilled(t *testing
 	}
 	_ = beta
 	_ = gamma
-	close(release)
+	releaseBranch()
 	exact := f.exact(h)
 	if !reflect.DeepEqual(exact.List, []string{alpha}) || !reflect.DeepEqual(exact.Quick, []string{alpha}) {
 		t.Fatalf("saved list changed: %+v", exact)
 	}
 	if exact.Offer == nil || *exact.Offer != beta {
 		t.Fatalf("common workspace not offered after exact scan: %+v", exact)
+	}
+}
+
+func TestWorkspaceQuickChoicesRealScanStopsWithinFile(t *testing.T) {
+	f := newQuickFixture(t)
+	alpha := f.workspace("alpha")
+	_ = alpha
+	id := "11111111-1111-4111-8111-000000000099"
+	dir := filepath.Join(f.cfg.Home, historyRoot, "--synthetic--")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, id+".jsonl")
+	header := fmt.Sprintf(`{"type":"session","version":3,"id":%q,"timestamp":"2026-12-26T12:00:00Z","cwd":%q}`, id, filepath.Join(f.cfg.Home, "src", "alpha"))
+	body := header + "\n" + strings.Repeat("{}\n", 2<<20)
+	if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	timer := time.AfterFunc(time.Millisecond, cancel)
+	start := time.Now()
+	_, ok := scanBranchFileContext(ctx, path, os.Geteuid())
+	elapsed := time.Since(start)
+	timer.Stop()
+	if ok || ctx.Err() == nil {
+		t.Fatalf("scan went past cancellation: ok=%v err=%v", ok, ctx.Err())
+	}
+	if elapsed > 500*time.Millisecond {
+		t.Fatalf("cancelled scan kept reading: %v", elapsed)
 	}
 }

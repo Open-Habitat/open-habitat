@@ -212,6 +212,7 @@ type quickChoicesHandler struct {
 	discover      func(transport.Config) Discovery
 	readSessions  func(transport.Config) ([]nativeSession, error)
 	branch        func(string, int) (branchScan, bool)
+	branchContext func(context.Context, string, int) (branchScan, bool)
 	now           func() time.Time
 	cacheMu       sync.Mutex
 	usage         quickChoiceUsageCache
@@ -239,16 +240,21 @@ func newWorkspaceQuickChoicesHandler(ctx context.Context, cfg transport.Config, 
 	} else {
 		facts = &sessionFileFacts{files: map[string]*sessionFile{}, procs: map[string]*sessionProcesses{}}
 	}
-	return newQuickChoicesHandler(ctx, cfg, trusted, Discover, facts.read, facts.branch, time.Now)
+	return newQuickChoicesHandlerWithScan(ctx, cfg, trusted, Discover, facts.read, facts.branch, facts.branchContext, time.Now)
 }
 
 func newQuickChoicesHandler(ctx context.Context, cfg transport.Config, trusted func(*http.Request) bool, discover func(transport.Config) Discovery, readSessions func(transport.Config) ([]nativeSession, error), branch func(string, int) (branchScan, bool), now func() time.Time) *quickChoicesHandler {
+	return newQuickChoicesHandlerWithScan(ctx, cfg, trusted, discover, readSessions, branch, nil, now)
+}
+
+func newQuickChoicesHandlerWithScan(ctx context.Context, cfg transport.Config, trusted func(*http.Request) bool, discover func(transport.Config) Discovery, readSessions func(transport.Config) ([]nativeSession, error), branch func(string, int) (branchScan, bool), branchContext func(context.Context, string, int) (branchScan, bool), now func() time.Time) *quickChoicesHandler {
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	scanCtx, cancel := context.WithCancel(ctx)
 	h := &quickChoicesHandler{
-		cfg: cfg, trusted: trusted, discover: discover, readSessions: readSessions, branch: branch, now: now,
+		cfg: cfg, trusted: trusted, discover: discover, readSessions: readSessions,
+		branch: branch, branchContext: branchContext, now: now,
 		scanCancel: cancel, scanDone: make(chan struct{}), scanKick: make(chan struct{}, 1),
 	}
 	h.requestScan("")
@@ -605,6 +611,23 @@ func (h *quickChoicesHandler) scanLoop(ctx context.Context) {
 	}
 }
 
+func (h *quickChoicesHandler) branchFile(ctx context.Context, path string, uid int) (branchScan, bool) {
+	if ctx.Err() != nil {
+		return branchScan{}, false
+	}
+	var scan branchScan
+	var ok bool
+	if h.branchContext != nil {
+		scan, ok = h.branchContext(ctx, path, uid)
+	} else {
+		scan, ok = h.branch(path, uid)
+	}
+	if ctx.Err() != nil {
+		return branchScan{}, false
+	}
+	return scan, ok
+}
+
 func (h *quickChoicesHandler) scanOnce(ctx context.Context) (string, bool) {
 	if ctx.Err() != nil {
 		return "", false
@@ -645,7 +668,10 @@ func (h *quickChoicesHandler) scanOnce(ctx context.Context) (string, bool) {
 		if session.state != "readable" || session.cwd == "" || session.path == "" {
 			continue
 		}
-		scan, ok := h.branch(session.path, h.cfg.UID)
+		scan, ok := h.branchFile(ctx, session.path, h.cfg.UID)
+		if ctx.Err() != nil {
+			return "", false
+		}
 		if !ok {
 			continue
 		}

@@ -127,6 +127,21 @@ func (f *sessionFileFacts) processes(path string, uid int) ([]branchProcess, boo
 // branch is the active branch's process and catch-up facts, read again only
 // after Pi wrote to the file.
 func (f *sessionFileFacts) branch(path string, uid int) (branchScan, bool) {
+	return f.branchWith(context.Background(), path, uid, func(_ context.Context, p string, u int) (branchScan, bool) {
+		return scanBranchFile(p, u)
+	})
+}
+
+// branchContext is branch for the background workspace-use scan: it stops
+// within a large history file when the daemon's context ends.
+func (f *sessionFileFacts) branchContext(ctx context.Context, path string, uid int) (branchScan, bool) {
+	return f.branchWith(ctx, path, uid, scanBranchFileContext)
+}
+
+func (f *sessionFileFacts) branchWith(ctx context.Context, path string, uid int, scanFile func(context.Context, string, int) (branchScan, bool)) (branchScan, bool) {
+	if ctx.Err() != nil {
+		return branchScan{}, false
+	}
 	before, err := stampOf(path)
 	if err != nil {
 		return branchScan{}, false
@@ -137,8 +152,8 @@ func (f *sessionFileFacts) branch(path string, uid int) (branchScan, bool) {
 		return c.scan, true
 	}
 	f.mu.Unlock()
-	scan, ok := scanBranchFile(path, uid)
-	if !ok {
+	scan, ok := scanFile(ctx, path, uid)
+	if !ok || ctx.Err() != nil {
 		return branchScan{}, false
 	}
 	if after, err := stampOf(path); err == nil && after == before {
