@@ -389,6 +389,29 @@ func TestPiModelListPreservesUnrepresentedPatterns(t *testing.T) {
 	}
 }
 
+func TestPiModelListPutStartsOneHelper(t *testing.T) {
+	p, _, cfg := piModelListFixture(t)
+	handler := PiModelListHandler(cfg, func(*http.Request) bool { return true }, p)
+	revision := currentModelListRevision(t, handler)
+	dir := t.TempDir()
+	wrapper, calls := filepath.Join(dir, "node"), filepath.Join(dir, "calls")
+	if err := os.Symlink(p.Node, filepath.Join(dir, "real-node")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(wrapper, []byte("#!/bin/sh\nprintf '%s\\n' \"$6\" >> \"${0%/*}/calls\"\nexec \"${0%/*}/real-node\" \"$@\"\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	p.Node = wrapper
+	w := modelListRequest(t, handler, http.MethodPut, `{"revision":"`+revision+`","entries":[{"provider":"openai-codex","model":"gpt-99.0-luna","thinking":"high"}]}`)
+	if w.Code != 200 {
+		t.Fatalf("put: %d %s", w.Code, w.Body)
+	}
+	data, err := os.ReadFile(calls)
+	if err != nil || string(data) != "model-list-update\n" {
+		t.Fatalf("expected just model-list-update, got %q: %v", data, err)
+	}
+}
+
 func TestPiModelListReportsUnrepresentedPatterns(t *testing.T) {
 	p, home, cfg := piModelListFixture(t)
 	settingsPath := filepath.Join(home, ".pi", "agent", "settings.json")

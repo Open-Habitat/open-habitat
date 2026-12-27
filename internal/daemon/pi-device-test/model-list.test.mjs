@@ -49,13 +49,21 @@ test('a model list and its levels round trip through Pi settings in order', asyn
   ]);
 });
 
+function helperInput(input) {
+  return JSON.stringify({
+    pair_pattern: '^([a-z0-9][a-z0-9._-]{0,39})/([A-Za-z0-9][A-Za-z0-9._:@/-]{0,159})$',
+    providers: ['openai-codex', 'claude-bridge'],
+    ...input,
+  });
+}
+
 function runHelper(home, action, input) {
   const routes = [{provider: 'openai-codex', key_shape: 'sk', pattern: '^sk-[A-Za-z0-9_-]{20,200}$'}];
   return spawnSync(process.execPath, [
     '--import', join(here, 'mock.mjs'), resolve(here, '../pi_models_helper.mjs'),
     join(pkg, 'dist/index.js'), join(pkg, 'package.json'), action, '', JSON.stringify(routes),
   ], {
-    input: input === undefined ? undefined : JSON.stringify(input),
+    input: input === undefined ? undefined : helperInput(input),
     env: {HOME: home, PATH: process.env.PATH, PI_OFFLINE: '1'}, encoding: 'utf8', timeout: 12000,
   });
 }
@@ -131,7 +139,7 @@ function startHelper(home, action, input, extraArgs = [], extraEnv = {}) {
     let stderr = '';
     child.stdout.on('data', (chunk) => { stdout += chunk; });
     child.stderr.on('data', (chunk) => { stderr += chunk; });
-    child.stdin.end(JSON.stringify(input));
+    child.stdin.end(helperInput(input));
     child.on('close', (status) => resolvePromise({status, stdout, stderr}));
   });
 }

@@ -21,8 +21,74 @@ const modelListRevision = settings => {
   const raw = settings.modelThinkingLevels && typeof settings.modelThinkingLevels === 'object' && !Array.isArray(settings.modelThinkingLevels) ? settings.modelThinkingLevels : {};
   const levels = {};
   for (const key of Object.keys(raw).sort()) levels[key] = raw[key];
-  return createHash('sha256').update(JSON.stringify({ models, levels })).digest('hex');
+  const defaultLevel = settings.defaultThinkingLevel ?? null;
+  return createHash('sha256').update(JSON.stringify({ models, levels, defaultLevel })).digest('hex');
 };
+const thinkingLevels = ['off','minimal','low','medium','high','xhigh','max'];
+
+// Keep patterns the browser cannot represent in the slot after the same
+// number of distinct shown rows. Classify them from the locked native list,
+// not from a snapshot read before acquiring Pi's lock.
+function mergeModelListPatterns(previous, desired, input) {
+  const pattern = new RegExp(input.pair_pattern);
+  const providers = new Set(input.providers);
+  const seen = new Set();
+  const slots = Array.from({ length: desired.length + 1 }, () => []);
+  for (const raw of previous) {
+    const colon = typeof raw === 'string' ? raw.indexOf(':') : -1;
+    const base = colon >= 0 ? raw.slice(0, colon) : '';
+    const pair = base.includes('/') && thinkingLevels.includes(raw.slice(colon + 1)) ? base : raw;
+    const match = typeof pair === 'string' ? pattern.exec(pair) : null;
+    if (match && match[0] === pair && providers.has(match[1])) seen.add(pair);
+    else slots[Math.min(seen.size, desired.length)].push(raw);
+  }
+  return desired.flatMap((pair, i) => [...slots[i], pair]).concat(slots[desired.length]);
+}
+
+async function updateModelList() {
+  const input = JSON.parse(readFileSync(0, 'utf8'));
+  if (!input || !Array.isArray(input.entries) || input.entries.length < 1 || input.entries.length > 200 || typeof input.revision !== 'string' || !/^[0-9a-f]{64}$/.test(input.revision)) throw Error('input');
+  const desired = new Map();
+  for (const entry of input.entries) {
+    if (!entry || typeof entry.provider !== 'string' || typeof entry.model !== 'string' || !thinkingLevels.includes(entry.thinking)) throw Error('input');
+    const pair = entry.provider + '/' + entry.model;
+    if (desired.has(pair)) throw Error('input');
+    desired.set(pair, entry.thinking);
+  }
+  // Pi's withLock calls its callback before acquiring the lock for a missing
+  // file. Lock first even on an empty account so two initial writes cannot
+  // both pass the revision check.
+  const { FileSettingsStorage, SettingsManager } = await import(new URL('./core/settings-manager.js', pathToFileURL(entry)).href);
+  const storage = new FileSettingsStorage(process.env.HOME, join(process.env.HOME, '.pi', 'agent'));
+  const path = storage.globalSettingsPath;
+  mkdirSync(dirname(path), { recursive: true });
+  const release = storage.acquireLockSyncWithRetry(path);
+  let saved;
+  try {
+    const current = existsSync(path) ? readFileSync(path, 'utf8') : '';
+    saved = current ? SettingsManager.migrateSettings(JSON.parse(current.replace(/^\uFEFF/, ''))) : {};
+    if (modelListRevision(saved) !== input.revision) {
+      rejection = 'model_list_stale';
+      throw Error('stale');
+    }
+    const oldPatterns = Array.isArray(saved.enabledModels) ? saved.enabledModels : [];
+    const enabledModels = mergeModelListPatterns(oldPatterns, [...desired.keys()], input);
+    const modelThinkingLevels = { ...saved.modelThinkingLevels };
+    const changed = JSON.stringify(oldPatterns) !== JSON.stringify(enabledModels) ||
+      [...desired].some(([pair, level]) => modelThinkingLevels[pair] !== level);
+    if (changed) {
+      for (const [pair, level] of desired) modelThinkingLevels[pair] = level;
+      saved = { ...saved, enabledModels, modelThinkingLevels };
+      writeFileSync(path, JSON.stringify(saved, null, 2), 'utf8');
+    }
+  } finally {
+    release();
+  }
+  // Return this write's receipt. A reread could acknowledge someone else's
+  // edit made after the lock was released as if it were the caller's own.
+  return SettingsManager.inMemory(saved, { projectTrusted: false });
+}
+
 async function main() {
   if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.11.0') throw Error('version');
   if (!['list', 'select', 'initialize-claude', 'schedule-default', 'worker-catalog', 'model-list', 'model-list-update'].includes(action)) throw Error('action');
@@ -71,6 +137,9 @@ async function main() {
       default_thinking: scheduleThinking }) + '\n');
     return;
   }
+  // A stale request needs no catalog at all. Successful writes need it only
+  // to decorate the receipt, so never hold Pi's settings lock for this work.
+  const written = action === 'model-list-update' ? await updateModelList() : undefined;
   // Load Pi's native provider configuration and cached catalog, without refreshing
   // unrelated providers or executing their configured API-key resolvers.
   let catalogStatus = 'native_cached';
@@ -117,7 +186,7 @@ async function main() {
     }
     models = models.slice(0, 200);
   } catch (error) { reportStorage(error); catalogStatus = 'unavailable'; }
-  const levels = m => getSupportedThinkingLevels(m).filter(level => ['off','minimal','low','medium','high','xhigh','max'].includes(level));
+  const levels = m => getSupportedThinkingLevels(m).filter(level => thinkingLevels.includes(level));
   // A Taskfleet resolver runs from the candidate checkout and may be retried.
   // It only observes; it must not perform model-settings housekeeping.
   if (action === 'worker-catalog') {
@@ -125,7 +194,8 @@ async function main() {
       models: models.map(m => ({ provider: m.provider, id: m.id, name: m.name, thinking_levels: levels(m) })) }) + '\n');
     return;
   }
-  const settings = SettingsManager.create(process.env.HOME, join(process.env.HOME, '.pi', 'agent'), { projectTrusted: false });
+  const readSettings = () => SettingsManager.create(process.env.HOME, join(process.env.HOME, '.pi', 'agent'), { projectTrusted: false });
+  const settings = written ?? readSettings();
   for (const failure of settings.drainErrors()) { reportStorage(failure.error); throw Error('settings'); }
   // Native settings outlive release generations. Only rewrite this installation's
   // managed bridge entries; never resolve the old path (it may already be pruned).
@@ -182,85 +252,7 @@ async function main() {
     await settings.flush();
     for (const failure of settings.drainErrors()) { reportStorage(failure.error); throw Error('write'); }
   }
-  if (action === 'model-list-update') {
-    const input = JSON.parse(readFileSync(0, 'utf8'));
-    if (!input || !Array.isArray(input.entries) || input.entries.length < 1 || input.entries.length > 200 || typeof input.revision !== 'string' || !/^[0-9a-f]{64}$/.test(input.revision)) throw Error('input');
-    const desiredPatterns = [];
-    const desiredLevels = new Map();
-    for (const entry of input.entries) {
-      if (!entry || typeof entry.provider !== 'string' || typeof entry.model !== 'string' || typeof entry.thinking !== 'string') throw Error('input');
-      const pair = entry.provider + '/' + entry.model;
-      if (desiredLevels.has(pair)) throw Error('input');
-      desiredPatterns.push(pair);
-      desiredLevels.set(pair, entry.thinking);
-    }
-    // Patterns the list cannot show stay in enabledModels at the slot they
-    // held among the listed entries.
-    const preserve = input.preserve ?? [];
-    if (!Array.isArray(preserve)) throw Error('input');
-    for (const item of preserve) {
-      if (!item || typeof item.pattern !== 'string' || !item.pattern || item.pattern.length > 512 || !Number.isSafeInteger(item.before) || item.before < 0) throw Error('input');
-    }
-    const nextPatterns = [];
-    const preservedBefore = Array.from({ length: desiredPatterns.length + 1 }, () => []);
-    for (const item of preserve) preservedBefore[Math.min(item.before, desiredPatterns.length)].push(item.pattern);
-    for (let i = 0; i < desiredPatterns.length; i++) nextPatterns.push(...preservedBefore[i], desiredPatterns[i]);
-    nextPatterns.push(...preservedBefore[desiredPatterns.length]);
-    // Pi's own setters persist the whole modelThinkingLevels map, so two
-    // writers can lose a key added by the other. Re-read and merge only our
-    // fields inside Pi's own file lock instead.
-    const { FileSettingsStorage, SettingsManager: Manager } = await import(new URL('./core/settings-manager.js', pathToFileURL(entry)).href);
-    const storage = new FileSettingsStorage(process.env.HOME, join(process.env.HOME, '.pi', 'agent'));
-    const update = current => {
-      const saved = current ? Manager.migrateSettings(JSON.parse(current.replace(/^\uFEFF/, ''))) : {};
-      if (modelListRevision(saved) !== input.revision) {
-        rejection = 'model_list_stale';
-        throw Error('stale');
-      }
-      const oldPatterns = Array.isArray(saved.enabledModels) ? saved.enabledModels : [];
-      const oldLevels = saved.modelThinkingLevels && typeof saved.modelThinkingLevels === 'object' ? saved.modelThinkingLevels : {};
-      const next = { ...saved };
-      let changed = false;
-      if (JSON.stringify(oldPatterns) !== JSON.stringify(nextPatterns)) {
-        next.enabledModels = nextPatterns;
-        changed = true;
-      }
-      const nextLevels = { ...oldLevels };
-      let levelsChanged = false;
-      for (const [pair, level] of desiredLevels) {
-        if (nextLevels[pair] !== level) {
-          nextLevels[pair] = level;
-          levelsChanged = changed = true;
-        }
-      }
-      if (levelsChanged) {
-        if (Object.keys(nextLevels).length === 0) delete next.modelThinkingLevels;
-        else next.modelThinkingLevels = nextLevels;
-      }
-      if (!changed) return undefined;
-      return JSON.stringify(next, null, 2);
-    };
-    const path = storage.globalSettingsPath;
-    if (!existsSync(path)) {
-      // Pi's withLock reads and runs the callback before locking when the
-      // settings file is absent, so two first writes could both pass the
-      // empty revision check. Lock first, then reread under the lock.
-      const dir = dirname(path);
-      if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-      const release = storage.acquireLockSyncWithRetry(path);
-      try {
-        const current = existsSync(path) ? readFileSync(path, 'utf-8') : undefined;
-        const next = update(current);
-        if (next !== undefined) writeFileSync(path, next, 'utf-8');
-      } finally {
-        release();
-      }
-    } else {
-      storage.withLock('global', update);
-    }
-  }
-  // Read back from disk, not the session's cached settings.
-  const stored = SettingsManager.create(process.env.HOME, join(process.env.HOME, '.pi', 'agent'), { projectTrusted: false });
+  const stored = action === 'model-list-update' || action === 'model-list' ? settings : readSettings();
   for (const failure of stored.drainErrors()) { reportStorage(failure.error); throw Error('readback'); }
   // The context indicator's limits: the window and Pi's own compaction
   // threshold. An invalid compaction setting omits them; it is Pi's to report.
@@ -293,7 +285,7 @@ async function main() {
   const result = { schema_version: 1, provider_defaults: providerDefaults, background_models: backgroundModels, default_provider: defaultProvider ?? null, default_model: defaultModel ?? null,
     default_thinking: stored.getModelThinkingLevel(defaultProvider, defaultModel) ?? stored.getDefaultThinkingLevel() ?? 'off',
     enabled_models: enabledModels ?? null, model_thinking_levels: modelThinkingLevels,
-    model_list_revision: modelListRevision({ enabledModels, modelThinkingLevels }),
+    model_list_revision: modelListRevision({ enabledModels, modelThinkingLevels, defaultThinkingLevel: stored.getDefaultThinkingLevel() }),
     default_thinking_level: stored.getDefaultThinkingLevel() ?? null,
     effective_default_thinking: stored.getModelThinkingLevel(defaultProvider, defaultModel) ?? stored.getDefaultThinkingLevel() ?? 'medium',
     catalog_status: catalogStatus, auto_compaction: autoCompaction,
