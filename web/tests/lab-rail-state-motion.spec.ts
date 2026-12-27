@@ -11,8 +11,8 @@ test("simultaneous arrivals stay calm and signal the hidden destination", async 
   await page.route("**/api/v1/snapshot", async (route) => {
     const response = await route.fetch();
     const body = rewrite(await response.json(), {
-      yours: changed ? 13 : 10,
-      running: changed ? 0 : 3,
+      yours: changed ? 20 : 10,
+      running: changed ? 0 : 12,
       quiet: 15,
       workspaces: 8,
     });
@@ -28,16 +28,16 @@ test("simultaneous arrivals stay calm and signal the hidden destination", async 
   await page.reload();
   await expect(
     rail.getByTestId("rail-running").locator('li[data-testid^="agent-item-"]'),
-  ).toHaveCount(3);
+  ).toHaveCount(12);
   await expect(rail).toHaveAttribute("data-rail-motion", "");
   changed = true;
-  // One snapshot delivers all three arrivals in the same render.
+  // One snapshot delivers all the arrivals in the same render.
   const refreshed = page.waitForResponse("**/api/v1/snapshot");
   await rail.getByTestId("snapshot-refresh").click();
   await refreshed;
   await expect(
     rail.getByTestId("rail-yours").locator('li[data-testid^="agent-item-"]'),
-  ).toHaveCount(13);
+  ).toHaveCount(20);
   const cue = rail.getByTestId("rail-beyond-below-yours");
   await expect(cue).toBeVisible();
   await expect(cue).toHaveAttribute("data-rail-hold", "");

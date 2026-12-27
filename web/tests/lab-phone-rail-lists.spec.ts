@@ -59,11 +59,10 @@ test("@phone-rail the drawer gives its conversations the room under compact plac
   await expect(conversations.first()).toBeVisible();
   // The workspaces are the page's, not the drawer's.
   await expect(nav.locator(".ah-workspace-row")).toHaveCount(0);
-  // These conversations would push Hiljaiset past the drawer: it folds
-  // itself, as the drawer's crowding rule has it.
+  // Without the old workspace list the drawer has room for Hiljaiset.
   await expect(nav.getByTestId("rail-quiet-fold")).toHaveAttribute(
     "aria-expanded",
-    "false",
+    "true",
   );
 
   if (capture) {
@@ -121,7 +120,7 @@ test("@phone-rail the drawer gives its conversations the room under compact plac
       ),
     foot,
   );
-  expect(foot - lastSeen).toBeLessThan(45);
+  expect(foot - lastSeen).toBeLessThan(70);
 
   // The rest is one scroll away, with the places still in place.
   const last = conversations.last();

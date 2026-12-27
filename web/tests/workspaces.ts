@@ -61,7 +61,7 @@ export async function startEmptyConversation(
     );
   const agent = (response.body as { agent_id: string }).agent_id;
   await page.goto(
-    `/workspaces/${workspaceId}?conversation=${encodeURIComponent(agent)}`,
+    `/workspaces/${workspaceId}?conversation=${encodeURIComponent(agent).replace(/%3A/gi, ":")}`,
   );
   return agent;
 }
