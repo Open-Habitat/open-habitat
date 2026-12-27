@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -241,6 +242,24 @@ func (c *ConversationController) listCommands(ctx context.Context, prefix []stri
 	return listOnlyPi(ctx, c.runtime.Node, prefix, c.home, workspace, []string{agentPath(c.home), "USER=" + c.cfg.Username}, c.ownHelper)
 }
 
+// startCommandHelper starts the list-only helper with a stdout pipe owned by
+// the caller. Cmd.Wait closes a StdoutPipe it created, which can discard a
+// reply the helper already wrote and exited on before the reader consumes it.
+func startCommandHelper(cmd *exec.Cmd) (io.ReadCloser, error) {
+	stdout, stdoutW, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	cmd.Stdout = stdoutW
+	if err := deathsig.Start(cmd, syscall.SIGKILL); err != nil {
+		_ = stdout.Close()
+		_ = stdoutW.Close()
+		return nil, err
+	}
+	_ = stdoutW.Close()
+	return stdout, nil
+}
+
 // listOnlyPi runs `pi --mode rpc --no-session` in the held workspace
 // directory, asks `get_commands` and ends the process group. Pi's stderr goes
 // to the null device; only the correlated reply is read. own, when given,
@@ -258,13 +277,11 @@ func listOnlyPi(ctx context.Context, node string, prefix []string, home string, 
 	if err != nil {
 		return nil, false
 	}
-	stdout, err := cmd.StdoutPipe()
+	stdout, err := startCommandHelper(cmd)
 	if err != nil {
 		return nil, false
 	}
-	if deathsig.Start(cmd, syscall.SIGKILL) != nil {
-		return nil, false
-	}
+	defer stdout.Close()
 	pid := cmd.Process.Pid
 	forget := func() {}
 	if own != nil {
