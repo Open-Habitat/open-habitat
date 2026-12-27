@@ -115,15 +115,15 @@ func TestPiRPCNativeSyntheticProvider(t *testing.T) {
 		}
 	}
 	const siteText = "synthetic-site-guidance \"quoted\"\nsecond synthetic line"
-	assertContext := func(wantShared bool, wantDisplay string) {
+	assertContext := func(wantShared bool) {
 		t.Helper()
 		select {
 		case system := <-providerContexts:
 			if got := strings.Contains(system, "<open_habitat_shared_reply>"); got != wantShared {
 				t.Fatalf("shared reply guidance present: %t, want %t", got, wantShared)
 			}
-			if got := strings.Contains(system, "Habitat · At send time in this tab:"); got != (wantDisplay != "") || (got && !strings.Contains(system, wantDisplay)) {
-				t.Fatalf("reply display context present: %t, wanted %q", got, wantDisplay)
+			if strings.Contains(system, "Habitat · At send time in this tab:") {
+				t.Fatal("removed reply display context present")
 			}
 			last := -1
 			for _, layer := range []string{strings.TrimSpace(hostContext), siteText, "personal-append-fixture", "personal-instruction-fixture", "project-instruction-fixture"} {
@@ -223,7 +223,7 @@ func TestPiRPCNativeSyntheticProvider(t *testing.T) {
 		}
 	}
 	waitSettled(p)
-	assertContext(false, "")
+	assertContext(false)
 	if p.overflow.Load() {
 		t.Fatal("Pi events overflowed")
 	}
@@ -235,36 +235,6 @@ func TestPiRPCNativeSyntheticProvider(t *testing.T) {
 	session := readNativeSettled(sessions[0].path, os.Geteuid())
 	if session.state != "readable" {
 		t.Fatalf("native history %s", session.state)
-	}
-	var tip string
-	for _, entry := range session.entries {
-		if entry.Kind == "assistant" {
-			tip = entry.Key
-		}
-	}
-	if tip == "" {
-		t.Fatal("no native reply to bind the hint to")
-	}
-	unshown := 0
-	words := "Exactly these words"
-	reply, err := p.requestReceiptWithDisplay("prompt", words, 15*time.Second, true, nil,
-		promptReplyDisplay{&replyDisplayHint{Tip: tip, Window: 1, Unshown: &unshown}, id})
-	if err != nil || !reply.Accepted {
-		t.Fatalf("hinted Pi prompt: %+v %v", reply, err)
-	}
-	waitSettled(p)
-	assertContext(false, "The last completed reply ending was shown for one second.")
-	// The same tip is stale now, even when the caller tries the same words.
-	reply, err = p.requestReceiptWithDisplay("prompt", words, 15*time.Second, true, nil,
-		promptReplyDisplay{&replyDisplayHint{Tip: tip, Window: 1, Unshown: &unshown}, id})
-	if err != nil || !reply.Accepted {
-		t.Fatalf("stale hint must not reject the prompt: %+v %v", reply, err)
-	}
-	waitSettled(p)
-	assertContext(false, "")
-	file, err := os.ReadFile(sessions[0].path)
-	if err != nil || strings.Contains(string(file), "At send time in this tab") || strings.Count(string(file), words) != 2 {
-		t.Fatalf("the hint changed native history: %v", err)
 	}
 	modelSelected, thinkingSelected := false, false
 	for _, entry := range session.entries {
@@ -334,7 +304,7 @@ func TestPiRPCNativeSyntheticProvider(t *testing.T) {
 			t.Fatalf("native continuation: %v %v", ok, err)
 		}
 		waitSettled(resumed)
-		assertContext(state == stateJoined, "")
+		assertContext(state == stateJoined)
 	}
 }
 

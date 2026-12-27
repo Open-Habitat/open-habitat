@@ -844,12 +844,6 @@ export const settingsSections = [
         desc: "Lue agentin selitys ja vastaa napilla tai omin sanoin.",
       },
       {
-        id: "reply-display-hint",
-        label: "Vihje agentille näytetyistä vastauksista",
-        kw: ["vastauksen loppu", "näkyvyys", "reply ending", "reply display"],
-        desc: "Viestisi voi kertoa agentille, monenko viime vastauksen loppu näkyi tässä välilehdessä.",
-      },
-      {
         id: "line-review",
         label: "Muutosten katselmointi",
         kw: ["rivikommentti", "diff", "line comment", "review"],

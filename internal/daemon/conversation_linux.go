@@ -1324,10 +1324,11 @@ func (c *ConversationController) sendKind(w http.ResponseWriter, r *http.Request
 // accepts the agent's fields.
 func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Request, id, kind string, idleStarts bool, agent *agentMessage) {
 	var body struct {
-		Message      string           `json:"message"`
-		CommandID    string           `json:"command_id"`
-		FirstChoice  *piStartupChoice `json:"first_choice,omitempty"`
-		ReplyDisplay json.RawMessage  `json:"reply_display_hint,omitempty"`
+		Message     string           `json:"message"`
+		CommandID   string           `json:"command_id"`
+		FirstChoice *piStartupChoice `json:"first_choice,omitempty"`
+		// Old pages still send reply_display_hint; it is ignored.
+		ReplyDisplay json.RawMessage `json:"reply_display_hint,omitempty"`
 		ReplyTo      *struct {
 			EntryKey string `json:"entry_key"`
 			Path     string `json:"path,omitempty"`
@@ -1363,10 +1364,6 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	if problem != "" && paused == nil {
 		snapshotError(w, 503, problem)
 		return
-	}
-	display := parseReplyDisplay(body.ReplyDisplay, idleStarts && kind == "send" && agent == nil && model == "" && body.FirstChoice == nil && body.ReplyTo == nil, body.Message)
-	if display != nil && !c.privateReplyDisplay(id) {
-		display = nil
 	}
 	if model != "" && body.FirstChoice != nil {
 		snapshotError(w, 400, "invalid_request")
@@ -1737,7 +1734,6 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	oldState := s.state
 	wasSettled := s.settled
 	previousSettlement := s.settlement
-	display = bindReplyDisplay(s, display)
 	ids, message, choice := []string{body.CommandID}, body.Message, body.FirstChoice
 	if kind == "send" && len(s.held) > 0 {
 		// Messages still held reach Pi first, joined with this one: a direct
@@ -1787,7 +1783,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	c.beginPrompt(s, kind, ids)
 	c.mu.Unlock()
 	// A disconnect must not cancel the native request. Never retry ambiguous writes.
-	go c.finishPrompt(s, kind, ids, message, choice, oldState, wasSettled, previousSettlement, display)
+	go c.finishPrompt(s, kind, ids, message, choice, oldState, wasSettled, previousSettlement)
 	historyJSON(w, map[string]any{"schema_version": 1, "command_id": body.CommandID, "state": "pending"})
 }
 
@@ -1823,7 +1819,7 @@ func (c *ConversationController) beginPrompt(s *conversation, kind string, ids [
 // finishPrompt performs one correlated native write and records its receipt
 // for every command ID it carries. A held prompt carries several IDs: their
 // texts reached Pi together, so they share one outcome.
-func (c *ConversationController) finishPrompt(s *conversation, kind string, ids []string, message string, choice *piStartupChoice, oldState string, wasSettled bool, previousSettlement map[string]string, display ...*replyDisplayHint) {
+func (c *ConversationController) finishPrompt(s *conversation, kind string, ids []string, message string, choice *piStartupChoice, oldState string, wasSettled bool, previousSettlement map[string]string) {
 	rpcKind := kind
 	if rpcKind == "send" {
 		rpcKind = "prompt"
@@ -1853,10 +1849,6 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 			// with the person's message, never as a turn of its own.
 			if rpcKind == "prompt" {
 				told = c.tellCancelledWakes(s)
-				var hint promptReplyDisplay
-				if len(display) == 1 && display[0] != nil && expanded == message && len(images) == 0 {
-					hint = promptReplyDisplay{display[0], s.id}
-				}
 				showSession := ""
 				if experimentOn(c.home, agentShowFeature) {
 					c.mu.Lock()
@@ -1865,7 +1857,7 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 					}
 					c.mu.Unlock()
 				}
-				reply, err = s.rpc.requestReceiptWithContext("prompt", expanded, timeout, true, nil, hint, showSession, images...)
+				reply, err = s.rpc.requestReceiptWithContext("prompt", expanded, timeout, true, nil, showSession, images...)
 			} else {
 				reply, err = s.rpc.requestQueue(rpcKind, expanded, timeout, images...)
 			}

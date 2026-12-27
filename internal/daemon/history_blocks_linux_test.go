@@ -52,9 +52,9 @@ func TestHiddenCustomMessageSkippedByNativeReader(t *testing.T) {
 // interactive renderer explicitly skips role system. Sections/tools are not
 // extension content, even if a future producer also supplies nonempty content.
 func TestSystemPromptIsNotAnExtensionCard(t *testing.T) {
-	for _, content := range []string{`""`, `"Internal prompt"`} {
+	for _, content := range []string{`""`, `"Internal prompt"`, `"Habitat · At send time in this tab: The last completed reply ending was shown for one second."`} {
 		path := filepath.Join(t.TempDir(), "session.jsonl")
-		raw := `{"type":"message","id":"system","parentId":null,"message":{"role":"system","content":` + content + `,"sections":{"preamble":"private synthetic instruction"},"toolsAdded":[{"name":"synthetic","parameters":{"type":"object"}}],"timestamp":1792143755045}}`
+		raw := `{"type":"message","id":"system","parentId":null,"message":{"role":"system","content":` + content + `,"sections":{"preamble":"private synthetic instruction","open_habitat_reply_display":"Habitat · At send time in this tab: The last completed reply ending was shown for one second."},"toolsAdded":[{"name":"synthetic","parameters":{"type":"object"}}],"timestamp":1792143755045}}`
 		data := `{"type":"session","version":3,"id":"11111111-1111-4111-8111-111111111111","cwd":"/synthetic"}` + "\n" + raw + "\n" + `{"type":"message","id":"user","parentId":"system","message":{"role":"user","content":"Hello"}}` + "\n"
 		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
 			t.Fatal(err)

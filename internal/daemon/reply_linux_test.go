@@ -132,6 +132,29 @@ for line in sys.stdin:
 	if code, out := send(reply("a1", "Mennään ensimmäisellä.")); code != 200 {
 		t.Fatalf("repeat with a retired choice: %d %s", code, out)
 	}
+	// A page of the previous version still sends the removed hint field; the
+	// message goes through and the field reaches neither Pi nor the history.
+	if code, out := send(`{"message":"Vanhalta sivulta.","command_id":"CMD","reply_display_hint":{"tip":"reply_5","window":5,"trailing_unshown":2}}`); code != 200 {
+		t.Fatalf("previous page send: %d %s", code, out)
+	}
+	deadline = time.Now().Add(5 * time.Second)
+	for {
+		data, _ := os.ReadFile(received)
+		if strings.Contains(string(data), "Vanhalta sivulta.") {
+			lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+			var gotAgain string
+			if json.Unmarshal([]byte(lines[len(lines)-1]), &gotAgain) == nil && gotAgain == "Vanhalta sivulta." {
+				if strings.Contains(string(data), "reply_display") || strings.Contains(string(data), "At send time") {
+					t.Fatalf("removed hint reached Pi: %s", data)
+				}
+				break
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("previous page send did not reach Pi: %s", data)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 }
 
 func TestReplyNeverJoinsHeldMessages(t *testing.T) {

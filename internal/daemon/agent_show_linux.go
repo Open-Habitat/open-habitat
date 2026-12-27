@@ -289,3 +289,24 @@ func (p *piRPC) stageShowPrompt(session, message, rpcID string, deadline time.Ti
 	return p.stagePromptLease(map[string]any{"op": "show_stage", "session_id": session, "generation": p.processGeneration,
 		"rpc_id": rpcID, "digest": fmt.Sprintf("%x", sha256.Sum256([]byte(message))), "expires_ms": expires.UnixMilli()}, "show_clear", rpcID, deadline, expires)
 }
+
+func (p *piRPC) stagePromptLease(request map[string]any, clearOp, rpcID string, deadline, expires time.Time) func() {
+	stage, cancel := context.WithTimeout(context.Background(), min(time.Until(deadline), 350*time.Millisecond))
+	var result struct{ Staged bool }
+	err := p.processRequest(stage, request, &result)
+	cancel()
+	if err == nil && !result.Staged {
+		return func() {}
+	}
+	return func() {
+		if !time.Now().Before(expires) {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), min(time.Until(expires), 350*time.Millisecond))
+		defer cancel()
+		var clear struct{ Cleared bool }
+		if p.processRequest(ctx, map[string]any{"op": clearOp, "rpc_id": rpcID}, &clear) != nil || !clear.Cleared {
+			time.Sleep(time.Until(expires))
+		}
+	}
+}

@@ -161,12 +161,6 @@ open-habitat agent section update --current --section yours --json
 The command's `--help` has `running` and `quiet`. Where the person moved the
 conversation themselves outweighs any choice of yours.
 
-Habitat may add a line saying how many of your recent replies' endings were
-on the person's screen when they sent their message. It is there so that you
-can lead with results that may be new to them. It describes one tab for one
-second, not what they read or agreed to, and it is not for reporting back to
-them.
-
 ## Files and places
 
 A workspace is a directory under `~/src`, not an entry in a project

@@ -868,14 +868,10 @@ func (p *piRPC) abortRun(dialogs piAbortDialogs) (bool, error) {
 // rejection: callers must never retry the prompt automatically. The controller
 // drains native events separately; overflow poisons the transport.
 func (p *piRPC) requestReceipt(kind, message string, timeout time.Duration, allowDialog bool, abortDialogs *piAbortDialogs, images ...piAttachmentImage) (piReply, error) {
-	return p.requestReceiptWithDisplay(kind, message, timeout, allowDialog, abortDialogs, promptReplyDisplay{}, images...)
+	return p.requestReceiptWithContext(kind, message, timeout, allowDialog, abortDialogs, "", images...)
 }
 
-func (p *piRPC) requestReceiptWithDisplay(kind, message string, timeout time.Duration, allowDialog bool, abortDialogs *piAbortDialogs, display promptReplyDisplay, images ...piAttachmentImage) (piReply, error) {
-	return p.requestReceiptWithContext(kind, message, timeout, allowDialog, abortDialogs, display, "", images...)
-}
-
-func (p *piRPC) requestReceiptWithContext(kind, message string, timeout time.Duration, allowDialog bool, abortDialogs *piAbortDialogs, display promptReplyDisplay, showSession string, images ...piAttachmentImage) (piReply, error) {
+func (p *piRPC) requestReceiptWithContext(kind, message string, timeout time.Duration, allowDialog bool, abortDialogs *piAbortDialogs, showSession string, images ...piAttachmentImage) (piReply, error) {
 	if kind != "get_state" && kind != "prompt" && kind != "steer" && kind != "follow_up" && kind != "clear_queue" && kind != "abort" && kind != "abort_bash" && kind != "set_session_name" && kind != "get_commands" && kind != "set_model" && kind != "set_thinking_level" {
 		return piReply{}, errors.New("unsupported Pi RPC request")
 	}
@@ -896,10 +892,6 @@ func (p *piRPC) requestReceiptWithContext(kind, message string, timeout time.Dur
 	id, ok := uuid()
 	if !ok {
 		return piReply{}, errors.New("request ID unavailable")
-	}
-	if display.replyDisplayHint != nil {
-		clear := p.stageReplyDisplay(display, message, id, deadline)
-		defer clear()
 	}
 	if kind == "prompt" && showSession != "" && p.processSocket != "" {
 		clear := p.stageShowPrompt(showSession, message, id, deadline)

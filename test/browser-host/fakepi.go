@@ -463,7 +463,6 @@ func runFakePi(args []string) {
 			}
 			run, idle := s.run, s.idle
 			mu.Unlock()
-			display := bridge.takeDisplay(req.ID, req.Message)
 			emit(map[string]any{"type": "response", "id": req.ID, "command": "prompt", "success": !reject})
 			if reject {
 				continue
@@ -492,10 +491,6 @@ func runFakePi(args []string) {
 				} else if prompt == "fixture archive processes" ||
 					prompt == "fixture archive stubborn processes" {
 					bridge.startArchiveProcesses(prompt)
-				} else if prompt == "fixture display check" {
-					emit(map[string]any{"type": "agent_start"})
-					s.append(message("user", []map[string]any{{"type": "text", "text": prompt}}, nil))
-					s.reply(emit, display)
 				} else {
 					s.turn(prompt, run, emit)
 				}

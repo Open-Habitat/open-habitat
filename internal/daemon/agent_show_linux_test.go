@@ -110,7 +110,7 @@ wait`
 		if err != nil || !ready.Accepted {
 			t.Fatalf("Pi not ready: %+v %v", ready, err)
 		}
-		reply, err := p.requestReceiptWithContext("prompt", "Show the Browser.", 10*time.Second, true, nil, promptReplyDisplay{}, id)
+		reply, err := p.requestReceiptWithContext("prompt", "Show the Browser.", 10*time.Second, true, nil, id)
 		if err != nil || !reply.Accepted {
 			t.Fatalf("native prompt: %+v %v", reply, err)
 		}

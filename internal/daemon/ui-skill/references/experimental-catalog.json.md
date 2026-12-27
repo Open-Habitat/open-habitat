@@ -13,7 +13,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
     { "id": "conversation-handoff", "landed": true },
     { "id": "microsoft-folder-pin", "landed": true },
     { "id": "microsoft-protected", "landed": true },
-    { "id": "reply-display-hint", "landed": true },
     { "id": "open-question-pages", "landed": true },
     { "id": "subscription-usage", "landed": true },
     { "id": "internal-sharing", "landed": true },
@@ -104,15 +103,7 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "needs": "Oma Claude-tilaus ja kirjautuminen Claudeen.",
         "caption": "Käyttö"
       },
-      "reply-display-hint": {
-        "name": "Vihje agentille näytetyistä vastauksista",
-        "desc": "Kun lähetät viestin, agentti voi saada vihjeen siitä, montako viime vastausten loppua tässä välilehdessä näkyi vähintään sekunnin.",
-        "where": "Oma Pi-keskustelu, kun agentti odottaa viestiäsi. Ei jaetuissa keskusteluissa.",
-        "shows": "Vihje auttaa agenttia aloittamaan tuloksesta, joka voi olla sinulle uusi. Näkyminen ei tarkoita, että luit vastauksen tai hyväksyit jotain.",
-        "needs": "Vihje välittyy mallipalvelulle viestisi yhteydessä. Claude-tilausyhteydessä vihjettä ei käytetä. Pelkkä lukeminen ei lähetä vihjettä eikä käynnistä agenttia.",
-        "caption": "Vihje seuraavan viestin mukana"
-      },
-      "open-question-pages": {
+            "open-question-pages": {
         "name": "Avoimen kysymyksen sivu",
         "desc": "Lue, miksi agentti kysyy ja mitä vaihtoehdoista seuraa.",
         "where": "Viestikentän yläpuolella: Avoimet kysymykset.",
@@ -307,15 +298,7 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "needs": "Your own Claude subscription and an active Claude sign-in.",
         "caption": "Usage"
       },
-      "reply-display-hint": {
-        "name": "Show the agent which reply endings appeared",
-        "desc": "When you send a message, the agent can get a count of recent reply endings that were visible for at least one second in this tab.",
-        "where": "Your private Pi conversation, when the agent is waiting for your message. Not in shared conversations.",
-        "shows": "The hint helps the agent lead with a result that may be new to you. Display doesn't imply that you read or approved anything.",
-        "needs": "The hint goes to the model provider with your message. It isn't used with a Claude subscription connection. Reading alone doesn't send a hint or start the agent.",
-        "caption": "Hint with your next message"
-      },
-      "open-question-pages": {
+            "open-question-pages": {
         "name": "Open question pages",
         "desc": "Read why the agent is asking and what each choice would mean.",
         "where": "Above the message field: Open questions.",
