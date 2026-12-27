@@ -9,6 +9,7 @@ import {
 import { readCommands, type StartGoal, type StartPage } from "./composerReads";
 import { adoptLinkArrival } from "./conversationLink";
 import { conversationName } from "./conversationName";
+import { rememberTabPress } from "./firstMessages";
 import { creationKeys, readHeld, writeHeld } from "./heldMessages";
 import { type HistoryEntry, readHistory } from "./history";
 import { startPageGoal } from "./startPageRequest";
@@ -237,8 +238,11 @@ export async function prepareGoalConversation({
   ) {
     // Enqueue only after creation begins, before its view mounts. A refused
     // start or a model chooser leaves a draft, never a send for a later visit.
+    // The press is this document's own, so its message may go out by itself.
+    const command = crypto.randomUUID();
+    rememberTabPress(command);
     writeHeld(keys.held, [
-      { command_id: crypto.randomUUID(), text: prepared.text, posted: false },
+      { command_id: command, text: prepared.text, posted: false },
     ]);
     sessionStorage.removeItem(key);
   }
