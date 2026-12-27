@@ -11,3 +11,19 @@ The writable conversation now distinguishes a clamp at or above the recorded rea
 ## Decisions for later review
 
 Keep the writable fix and the deterministic ordering test already on main. Waiting for the viewport to quiet down before changing routes would hide a real way to lose one's place; requiring fresh input intent at the end would break slow scrollbar drags.
+
+## Release fixture: establish the old reading place first
+
+The release run on `ca3021dde` and three isolated runs stopped before any
+switch: the test wheeled while the synthetic transcript was still reflowing
+and got no distance from the tail. Two of three runs on `c74a1e9a4` stopped
+at the preceding assertion instead, because the newly seeded transcript
+opened at the unread divider rather than the tail. Waiting for the Markdown
+renderer, deliberately going to the tail and then wheeling back passed
+three isolated runs, including the rapid switch and original draft, focus,
+caret and reading-place assertions.
+
+**Decision for later review:** establish a stable starting place before the
+switch, not during or after the operation under test. The switch itself
+still exercises immediate input and checks the exact saved position. This
+fixture change neither waives nor changes the writable height-clamp fix.

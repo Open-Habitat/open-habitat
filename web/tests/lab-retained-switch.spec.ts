@@ -192,8 +192,13 @@ test("@retained-switch a rapid rail return keeps the draft, focus and reading pl
           };
       }
     });
-  await expect.poll(bottomGap).toBeLessThan(2);
+  // Seed the reading place only after the lazy renderer has resolved. This
+  // synthetic history can open at the unread divider rather than the tail.
+  await expect(stream.locator(".ah-markdown").first()).toBeVisible();
+  await expect(stream.locator(".ah-markdown[style]")).toHaveCount(0);
   await stream.hover();
+  await page.mouse.wheel(0, 100000);
+  await expect.poll(bottomGap).toBeLessThan(2);
   await page.mouse.wheel(0, -1600);
   await expect.poll(bottomGap).toBeGreaterThan(1000);
   await input.fill("Heavy draft");
