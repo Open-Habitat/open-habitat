@@ -56,12 +56,20 @@ export function conversationAt(
   };
 }
 
+function browserStorage(): Storage | undefined {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The conversation was open in this browser: remember it for the next
  * arrival as this person. Storage failures keep the page working. */
 export function rememberConversation(
   identity: string,
   entry: LastConversation,
-  storage: Pick<Storage, "setItem"> | undefined = globalThis.localStorage,
+  storage: Pick<Storage, "setItem"> | undefined = browserStorage(),
 ): void {
   try {
     storage?.setItem(storageKey(identity), JSON.stringify(entry));
@@ -72,7 +80,7 @@ export function rememberConversation(
 
 export function lastConversation(
   identity: string,
-  storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage,
+  storage: Pick<Storage, "getItem"> | undefined = browserStorage(),
 ): LastConversation | undefined {
   try {
     const raw = storage?.getItem(storageKey(identity));
@@ -102,7 +110,7 @@ export function lastConversation(
 
 export function forgetConversation(
   identity: string,
-  storage: Pick<Storage, "removeItem"> | undefined = globalThis.localStorage,
+  storage: Pick<Storage, "removeItem"> | undefined = browserStorage(),
 ): void {
   try {
     storage?.removeItem(storageKey(identity));
@@ -134,7 +142,7 @@ export function stillOpen(
 export function arrivalFor(
   identity: string,
   snapshot: ArrivalSnapshot,
-  storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage,
+  storage?: Pick<Storage, "getItem">,
 ): { kind: "conversation"; entry: LastConversation } | { kind: "new" } {
   const entry = lastConversation(identity, storage);
   return entry && stillOpen(entry, snapshot)

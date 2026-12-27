@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   arrivalFor,
   arrivalOpenedAt,
@@ -74,6 +74,22 @@ describe("arrival remembers the last conversation in this browser", () => {
     rememberConversation("alice", { id, href: `/agents/${id}` }, broken);
     expect(lastConversation("alice", broken)).toBeUndefined();
     forgetConversation("alice", broken);
+  });
+
+  it("opens a draft when access to localStorage itself is denied", () => {
+    const storage = vi.spyOn(globalThis, "localStorage", "get");
+    storage.mockImplementation(() => {
+      throw new Error("denied");
+    });
+    try {
+      rememberConversation("alice", { id, href: `/agents/${id}` });
+      expect(arrivalFor("alice", { agents: [], workspaces: [] })).toEqual({
+        kind: "new",
+      });
+      forgetConversation("alice");
+    } finally {
+      storage.mockRestore();
+    }
   });
 
   it("does not lead to an archived, removed or workspace-less conversation", () => {

@@ -654,6 +654,15 @@ export function App() {
   }, [location.pathname, location.search]);
   const [trashOutcome, setTrashOutcome] = useState<DeletionOutcome>();
   const [railStartError, setRailStartError] = useState("");
+  const [noteBusy, setNoteBusy] = useState(false);
+  const [noteProblem, setNoteProblem] = useState("");
+  const [noteRequest, setNoteRequest] = useState<{
+    instruction: string;
+    identity?: string;
+    /** A session change drops this even before the first snapshot names anyone. */
+    generation: number;
+    until: number;
+  }>();
   const [creationViews, setCreationViews] = useState<
     Record<
       string,
@@ -2923,7 +2932,7 @@ export function App() {
       flushSync: options?.flushSync,
     });
   };
-  // With the new shell on, / is arrival: the conversation that was open last
+  // / is arrival: the conversation that was open last
   // in this browser while it is still open, otherwise an empty new
   // conversation. Nothing is created and no agent starts on arrival.
   // Keep where the person was: an open conversation is the next arrival's
@@ -2932,7 +2941,7 @@ export function App() {
     if (!identity) return;
     const entry = conversationAt(route.pathname, route.search);
     if (!entry) return;
-    rememberConversation(identity, entry, window.localStorage);
+    rememberConversation(identity, entry);
   }, [identity, route.pathname, route.search]);
   const arrivalResolved = useRef<string | undefined>(undefined);
   const openArrivalNewRef = useRef<() => void>(() => {});
@@ -2946,18 +2955,23 @@ export function App() {
     }
     if (!confirmedPreferences.loaded) return;
     if (!snapshot || (phase !== "authenticated" && phase !== "stale")) return;
-    if (aiGap || recoveredArrival.current) return;
+    // Finish the explicitly requested onboarding conversation before
+    // choosing a default arrival. Leave its failure visible for retry.
+    if (
+      aiGap ||
+      noteRequest ||
+      noteBusy ||
+      noteProblem ||
+      recoveredArrival.current
+    )
+      return;
     const key = identity ?? "";
     if (arrivalResolved.current === key) return;
-    const target = arrivalFor(
-      key,
-      {
-        agents: snapshot.agents,
-        workspaces: snapshot.workspaces,
-        daemonSessions,
-      },
-      window.localStorage,
-    );
+    const target = arrivalFor(key, {
+      agents: snapshot.agents,
+      workspaces: snapshot.workspaces,
+      daemonSessions,
+    });
     if (target.kind === "conversation") {
       arrivalResolved.current = key;
       markArrivalOpened(target.entry.id);
@@ -2976,6 +2990,9 @@ export function App() {
     snapshot,
     phase,
     aiGap,
+    noteRequest,
+    noteBusy,
+    noteProblem,
     identity,
     quickChoices.loaded,
     daemonSessions,
@@ -3900,8 +3917,6 @@ export function App() {
     }
   };
   const noteStarting = useRef(false);
-  const [noteBusy, setNoteBusy] = useState(false);
-  const [noteProblem, setNoteProblem] = useState("");
   const startNoteConversation = async (instruction: string) => {
     if (noteStarting.current) return false;
     if (aiGap) {
@@ -3966,14 +3981,6 @@ export function App() {
   // the starter and fails visibly instead of waiting for a future snapshot.
   // The identity is the one the tab had when the route ended; onboarding
   // may finish before the first snapshot names it.
-  const [noteRequest, setNoteRequest] = useState<{
-    instruction: string;
-    identity?: string;
-    /** The identity generation it was asked in: a session change drops it
-     * even before the first snapshot names anyone. */
-    generation: number;
-    until: number;
-  }>();
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new snapshot, route or default-agent observation can make the start possible.
   useEffect(() => {
     if (!noteRequest) return;
@@ -3989,7 +3996,9 @@ export function App() {
       const timer = window.setTimeout(
         () => {
           setNoteRequest(undefined);
-          setRailStartError(agentNoteText[language].conversationError);
+          const problem = agentNoteText[language].conversationError;
+          setNoteProblem(problem);
+          setRailStartError(problem);
         },
         Math.max(0, noteRequest.until - Date.now()),
       );
