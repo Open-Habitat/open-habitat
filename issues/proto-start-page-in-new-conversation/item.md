@@ -6,6 +6,7 @@ reporter: jari
 status: open
 priority: normal
 related: ['@graduate-new-shell']
+preparation: pending
 ---
 
 # The chosen workspace's start page in a new conversation
