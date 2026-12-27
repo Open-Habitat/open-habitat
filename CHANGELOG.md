@@ -27,6 +27,7 @@ it carries. To upgrade, deliver the successor release and change only
 - **For administrators:** the site rule `experiments` no longer reaches features that have become ordinary. A declaration that still names one is accepted and the name is ignored. If you used the rule to keep other people out of conversations, set `shared_conversations` to `off`; for sharing within the server, turn off `views.internal_sharing`.
 - **Quick model choice** and **explanations in ordinary use** are for everyone and leave Settings › Experimental features. Your own short list of models, each with its thinking level, replaces the earlier long pickers everywhere; an account with no list of its own starts from a ready one.
 - **The workspace page's tiles show their texts whole.** The sound and model tiles show only the chosen value; their pickers still say whether it is your default or the workspace's own. A long workspace name takes a row of its own. Multiplayer that is not configured on the server no longer leaves a notice on the page, and a pause or a failed start is told on its own row instead of over the description.
+- The account button at the bottom left spans the places strip and the sidebar, and the strip scrolls above it in a low window.
 
 ### Removed
 
@@ -34,6 +35,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- When a Claude sign-in has ended, *Usage* and Settings › AI models say so and lead to signing in again, instead of a question mark and advice to try again shortly.
 - A conversation no longer misses new events when its page catches up with the server at the same moment.
 - A conversation leaves *Your turn* as soon as you have answered its open questions, also while the answer waits for a working agent. It returns if you take the answer back.
 - The green strip above the message field that offers the next waiting conversation no longer flashes after you send a message or return to a working conversation.
