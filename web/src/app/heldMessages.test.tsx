@@ -70,6 +70,40 @@ it("returns taken-back messages ahead of the draft, in order", () => {
 });
 
 describe("a delivered message's grace", () => {
+  it("ends when the history shows the message inside a joined prompt", () => {
+    const key = "nah:person:held:pi:joined";
+    // The first one's own copy is already gone; the daemon joined them.
+    writeHeld(key, [
+      { command_id: b, text: "toinen", posted: true, delivered: Date.now() },
+    ]);
+    const props = {
+      id: "pi:joined",
+      identity: "person",
+      workspaceId: "ws",
+      current: undefined,
+      entries: [] as HistoryEntry[],
+      draftNow: () => "",
+      changeDraft: () => {},
+      refresh: async () => {},
+      onLogin: () => {},
+    };
+    const { result, rerender } = renderHook((p) => useHeldMessages(p), {
+      initialProps: props,
+    });
+    expect(result.current.waiting).toHaveLength(1);
+    rerender({
+      ...props,
+      entries: [
+        {
+          entry_key: "u1",
+          kind: "user",
+          content: { complete: true, text: "ensimmäinen\n\ntoinen" },
+        } as unknown as HistoryEntry,
+      ],
+    });
+    expect(result.current.waiting).toHaveLength(0);
+    sessionStorage.clear();
+  });
   it("ends at an absolute deadline however often history changes", () => {
     vi.useFakeTimers();
     try {

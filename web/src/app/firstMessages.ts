@@ -1000,7 +1000,7 @@ export function heldTextAppears(
   return shown === wanted || shown?.startsWith(`${wanted}\nAttachment path: `);
 }
 
-function joinedOpeningAppears(
+export function joinedOpeningAppears(
   parts: LocalHeld[],
   entry: LocalHeld,
   native: HistoryEntry,

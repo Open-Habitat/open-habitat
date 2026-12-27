@@ -28,6 +28,7 @@ import {
   forgetFirstMessages,
   heldTextAppears,
   holdAfterCreateReply,
+  joinedOpeningAppears,
   mirrorPendingHeld,
   parseHeld,
   recoveredCreationDraft,
@@ -673,7 +674,20 @@ export function useHeldMessages({
     const settled = local.filter((l) => l.delivered || l.uncertain);
     if (!settled.length) return;
     const now = Date.now();
-    const shown = (l: LocalHeld) => entries.some((u) => heldTextAppears(l, u));
+    // The daemon joins messages it held for a starting Pi into one prompt.
+    // A receipt already proves a delivered message, so its words inside that
+    // prompt take its place; an unknown one needs the exact joined text.
+    const shown = (l: LocalHeld) =>
+      entries.some(
+        (u) =>
+          heldTextAppears(l, u) ||
+          joinedOpeningAppears(local, l, u) ||
+          (!!l.delivered &&
+            u.kind === "user" &&
+            !l.preexisting?.includes(u.entry_key) &&
+            !!l.text.trim() &&
+            (u.content?.text ?? "").includes(l.text.trim())),
+      );
     const gone = settled.filter(
       (l) =>
         shown(l) || (!!l.delivered && now - l.delivered >= DELIVERY_GRACE_MS),
