@@ -945,10 +945,6 @@ test("@panel-memory leaving a conversation gives the browser back and returning 
     "data-mode",
     "view",
   );
-  test.fail(
-    true,
-    "Pre-existing v0.2.0 new-shell drawer stays open: @altogether-vulgar-mother",
-  );
   await expect(page.locator(".ah-shell-body")).not.toHaveClass(
     /ah-mobile-open/,
   );
