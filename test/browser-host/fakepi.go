@@ -960,6 +960,22 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		} {
 			s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": data})
 		}
+		if strings.TrimSpace(string(mode)) == "pi-visual-hold" {
+			// Keep the turn open after its questions are on the branch, so a
+			// browser case can answer while Pi works and withdraw the answer
+			// before Pi takes it at the turn's end.
+			deadline := time.Now().Add(90 * time.Second)
+			for time.Now().Before(deadline) {
+				if s.pause(run, 30*time.Millisecond) {
+					emit(map[string]any{"type": "agent_end"})
+					return
+				}
+				current, _ := os.ReadFile(filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-scenario"))
+				if strings.TrimSpace(string(current)) != "pi-visual-hold" {
+					break
+				}
+			}
+		}
 	}
 	if prompt == "Fixture: open backup clarification" {
 		s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": map[string]any{

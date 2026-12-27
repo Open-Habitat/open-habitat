@@ -146,6 +146,8 @@ export type OpenQuestionFact = {
   text: string;
   /** Opened before the person's own message that began the running turn. */
   before_turn?: true;
+  /** An answer to this question is on its way to Pi. */
+  answer_pending?: true;
   options?: string[];
   details?: string;
   effects?: string[];

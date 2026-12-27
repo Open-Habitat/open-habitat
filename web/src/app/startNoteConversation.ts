@@ -136,6 +136,7 @@ export function noteStarter(options?: {
         headers: {
           "X-Open-Habitat-Reply-Line": "1",
           "X-Open-Habitat-Question-Before-Turn": "1",
+          "X-Open-Habitat-Question-Answer-Pending": "1",
           "X-Open-Habitat-Wire-Additions": "1",
         },
       });

@@ -137,6 +137,76 @@ describe("recorded open questions", () => {
       working: 0,
     });
   });
+  it("lowers a question whose answer is pending, and returns it when the answer is withdrawn", () => {
+    const pending = agent(id, {
+      process: "daemon_managed_live",
+      run_active: true,
+      open_questions: [{ ...question, answer_pending: true }],
+    });
+    const during = run([pending]);
+    expect(ids(during.yours)).toEqual([]);
+    expect(ids(during.running)).toEqual([id]);
+    expect(during.statuses.get(id)?.yourTurn).toBe(false);
+    expect(during.statuses.get(id)?.activity).toBe("working");
+    expect(during.counts.get("ws_example00")).toMatchObject({
+      yours: 0,
+      working: 1,
+    });
+    expect(during.running[0].question).toBe(false);
+    expect(during.running[0].readyKey).toBe("open-question");
+    // Withdrawn from the queue: the same question holds the row again.
+    const after = run([{ ...pending, open_questions: [question] }]);
+    expect(ids(after.yours)).toEqual([id]);
+    expect(ids(after.running)).toEqual([]);
+    expect(after.yours[0].readyKey).toBe(during.running[0].readyKey);
+    expect(after.statuses.get(id)?.yourTurn).toBe(true);
+    expect(after.counts.get("ws_example00")).toMatchObject({
+      yours: 1,
+      working: 0,
+    });
+  });
+  it("keeps the row until every open question has an answer, and raises it for a new question", () => {
+    const second = {
+      ...question,
+      entry_key: "q2",
+      text: "Which time?",
+      opened_at: later,
+    };
+    const oneAnswered = agent(id, {
+      process: "daemon_managed_live",
+      run_active: true,
+      open_questions: [{ ...question, answer_pending: true }, second],
+    });
+    expect(ids(run([oneAnswered]).yours)).toEqual([id]);
+    expect(ids(run([oneAnswered]).running)).toEqual([]);
+    const allAnswered = agent(id, {
+      process: "daemon_managed_live",
+      run_active: true,
+      open_questions: [
+        { ...question, answer_pending: true },
+        { ...second, answer_pending: true },
+      ],
+    });
+    expect(ids(run([allAnswered]).yours)).toEqual([]);
+    expect(ids(run([allAnswered]).running)).toEqual([id]);
+    const newQuestion = agent(id, {
+      process: "daemon_managed_live",
+      run_active: true,
+      open_questions: [
+        { ...question, answer_pending: true },
+        { ...second, answer_pending: true },
+        {
+          ...question,
+          entry_key: "q3",
+          text: "Which room?",
+          opened_at: "2026-12-17T10:03:00Z",
+        },
+      ],
+    });
+    const asking = run([newQuestion]);
+    expect(ids(asking.yours)).toEqual([id]);
+    expect(ids(asking.running)).toEqual([]);
+  });
   it("returns a lowered question to Your turn when a newer status ended the turn", () => {
     const lowered = agent(id, {
       process: "daemon_managed_live",
