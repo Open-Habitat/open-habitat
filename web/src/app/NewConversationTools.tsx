@@ -373,8 +373,9 @@ export function NewConversationTools({
   );
   const chooseRef = useRef(chooseToken);
   chooseRef.current = chooseToken;
+  // Bind the token controls before the new field takes its first key.
   // biome-ignore lint/correctness/useExhaustiveDependencies: listeners follow the mounted field and its place.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const host = root.current?.closest(".ah-composer");
     const textarea = host?.querySelector<HTMLTextAreaElement>("textarea");
     if (!textarea || one) return;
@@ -475,11 +476,11 @@ export function NewConversationTools({
       textarea.removeEventListener("keydown", keys, true);
     };
   }, [draft, onChoose, one]);
-  // The text changing through React (a chosen workspace, a cleared draft)
-  // also refreshes the token; a whole name and a space becomes the choice
-  // once the field's own change has committed.
+  // React's draft change also refreshes the token. Complete a whole name
+  // and space in that commit, before the next character can go to the
+  // departed workspace's field or turn the choice back into plain text.
   // biome-ignore lint/correctness/useExhaustiveDependencies: follows the draft text and the visible workspaces.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = state.current.textarea;
     if (!el) return;
     if (document.activeElement !== el) {

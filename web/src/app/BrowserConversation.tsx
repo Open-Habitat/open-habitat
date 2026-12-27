@@ -535,6 +535,7 @@ function BrowserConversationContent({
   onRestoreWorkspace,
   newShellPlace,
   newShellPlaceShown = false,
+  focusNewDraft = false,
   newShellBack,
 }: {
   /** Opens Settings on the conversation links row, over this view. */
@@ -547,6 +548,7 @@ function BrowserConversationContent({
   newShellPlace?: (draft: ConversationDraft) => ReactNode;
   /** The place is on screen, so the start page and explanation offer give way. */
   newShellPlaceShown?: boolean;
+  focusNewDraft?: boolean;
   /** Where a new conversation opened from another conversation returns. */
   newShellBack?: { href: string; name: string };
   /** Names the view instead of the conversation ID; see BrowserConversation. */
@@ -3084,13 +3086,14 @@ function BrowserConversationContent({
     }),
     [sourcesKey, store],
   );
-  // A conversation that opens without another focus target gives the field
-  // the focus, so the person can type at once: as it starts loading, or, if
-  // something else still had the focus then (the link that opened it), once
-  // it has opened. The same field stays through the loading.
+  // Focus the new draft in the same commit that removes the old field.
+  // Waiting for a passive effect or frame loses the keys typed straight after
+  // + or Alt+N. Existing conversations respect another control's focus.
   // biome-ignore lint/correctness/useExhaustiveDependencies: refs are only used for the first opening focus.
-  useEffect(() => {
-    if (!id || (opened && !controlled) || focusedOnOpen.current) return;
+  useLayoutEffect(() => {
+    const immediate = !id && focusNewDraft;
+    if ((!id && !immediate) || (opened && !controlled) || focusedOnOpen.current)
+      return;
     // The heading the app focuses on navigation is where the route lands,
     // not a target the person chose.
     const active = document.activeElement;
@@ -3098,8 +3101,8 @@ function BrowserConversationContent({
       !active ||
       active === document.body ||
       (active.tagName === "H1" && !!section.current?.contains(active));
-    if (controlled || free) focusedOnOpen.current = true;
-    if (!free) return;
+    if (controlled || free || immediate) focusedOnOpen.current = true;
+    if (!free && !immediate) return;
     const field = section.current?.querySelector<HTMLTextAreaElement>(
       ".ah-composer textarea",
     );
@@ -3108,7 +3111,7 @@ function BrowserConversationContent({
     // having the next words land in front of it.
     field.focus({ preventScroll: true });
     field.setSelectionRange(field.value.length, field.value.length);
-  }, [id, opened && !controlled, controlled]);
+  }, [id, opened && !controlled, controlled, focusNewDraft]);
   const presentation = agentPresentation({
     process: statusStale ? "stale" : "daemon_managed_live",
     command: current && !statusStale ? current.state : undefined,

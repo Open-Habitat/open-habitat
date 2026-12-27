@@ -1,4 +1,5 @@
 import { hostOrigin } from "../test-ports.mjs";
+import { headerAction, prepareHeaderAction } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
 
 test.use({
@@ -120,6 +121,244 @@ async function quickChoices(page: Page) {
   expect(response.ok()).toBe(true);
   return { visible, one, two, three, writes };
 }
+
+const captures = process.env.OH_COMPOSER_CAPTURE_DIR;
+if (captures) {
+  for (const locale of ["fi-FI", "en-US"]) {
+    for (const width of [1440, 390]) {
+      test.describe(`${locale} ${width}px`, () => {
+        test.use({ locale, viewport: { width, height: 900 } });
+        test("@composer-capture the new field", async ({ page }) => {
+          await signIn(page);
+          await quickChoices(page);
+          await page.reload();
+          await page
+            .getByTestId(
+              width === 390
+                ? "new-conversation-plus-phone"
+                : "new-conversation-plus",
+            )
+            .click();
+          await expect(page.getByTestId("place")).toBeVisible();
+          await expect(page.locator("html")).toHaveAttribute(
+            "lang",
+            locale === "fi-FI" ? "fi" : "en-US",
+          );
+          await page
+            .getByTestId("message-input")
+            .fill(
+              locale === "fi-FI"
+                ? "Muistiinpanoja majakalta"
+                : "Notes from the lighthouse",
+            );
+          await expect(page.getByTestId("send")).toBeEnabled();
+          await page.screenshot({
+            path: `${captures}/composer-${locale}-${width}.png`,
+          });
+        });
+      });
+    }
+  }
+}
+
+for (const action of ["plus", "Alt+N", "rail", "archive", "Back"] as const) {
+  test(`@composer-owner fast input belongs to the destination after ${action}`, async ({
+    page,
+  }) => {
+    await signIn(page);
+    const workspace = page
+      .getByRole("navigation")
+      .getByTestId("workspace-ordinary-dir");
+    const field = page.getByTestId("message-input");
+    const create = async () => {
+      await workspace.click();
+      await page.getByTestId("conversation-start").click();
+      await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
+      await expect(field).toBeEnabled();
+      return page.url();
+    };
+    const id = (href: string) => new URL(href).searchParams.get("conversation");
+    const seed = async (href: string, text: string) => {
+      await field.fill(text);
+      await field.press("Enter");
+      await expect
+        .poll(async () => {
+          const response = await page.request.get(
+            `/api/v1/conversations/${id(href)?.replace(/^pi:/, "")}/status`,
+          );
+          return (await response.json()).turn_settled?.state;
+        })
+        .toBe("settled");
+    };
+    const newConversation = action === "plus" || action === "Alt+N";
+    const target = newConversation ? undefined : await create();
+    if (target) await seed(target, "Read the tides");
+    const origin = await create();
+    await seed(origin, "Check the weather");
+    const originId = id(origin)?.replace(/^pi:/, "");
+    const targetId = target && id(target)?.replace(/^pi:/, "");
+    expect(originId).toBeTruthy();
+    if (!newConversation) expect(targetId).toBeTruthy();
+    expect(originId).not.toBe(targetId);
+    // The rail case also covers the shipped shell, without the experiment.
+    if (action !== "rail") {
+      await quickChoices(page);
+      await page.goto(target ?? origin);
+      await expect(page.getByTestId("new-conversation-plus")).toBeVisible();
+      await expect(field).toBeEnabled();
+      if (target) {
+        await page
+          .getByTestId(`agent-item-${id(origin)}`)
+          .getByTestId("agent-link")
+          .click();
+      }
+    }
+    await expect(page).toHaveURL(origin);
+    await expect(field).toBeEnabled();
+    if (action === "archive") {
+      // A shipped Taskfleet with no helpers doesn't need a confirmation.
+      expect(
+        (await page.request.get("/fixture/taskfleet?status=empty")).status(),
+      ).toBe(204);
+      await expect(
+        page
+          .getByTestId("rail-yours")
+          .locator(`[data-testid="agent-link"]:not([href*="${originId}"])`)
+          .first(),
+      ).toHaveAttribute("href", new RegExp(String(targetId)));
+      await prepareHeaderAction(page);
+      await expect(headerAction(page, "archive")).toBeEnabled();
+    }
+    // Match the common case of pressing the shortcut or Back while writing.
+    if (action === "Alt+N" || action === "Back") await field.focus();
+    const oldInput = await field.evaluateHandle((input) => input);
+    const checkDeparture = await page.evaluateHandle((input) => {
+      let editable: boolean | undefined;
+      const address = location.href;
+      const check = () => {
+        if (location.href === address) return;
+        // Observe after the navigation event and React's discrete commits,
+        // but before a later render task can hide a retained old field.
+        queueMicrotask(() =>
+          queueMicrotask(() => {
+            editable ??=
+              input.isConnected &&
+              !(input as HTMLTextAreaElement).disabled &&
+              !input.closest("[inert]");
+          }),
+        );
+      };
+      const push = history.pushState.bind(history);
+      history.pushState = (...args) => {
+        push(...args);
+        check();
+      };
+      addEventListener("popstate", check, { once: true });
+      return () => editable;
+    }, oldInput);
+    const courier = "Notes from the lighthouse";
+    const posts: { path: string; body: string | null }[] = [];
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (
+        request.method() === "POST" &&
+        /\/conversations(?:\/[^/]+\/send)?$/.test(path)
+      )
+        posts.push({ path, body: request.postData() });
+    });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+    await cdp.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: 350,
+      downloadThroughput: 200_000,
+      uploadThroughput: 100_000,
+    });
+    if (action === "plus")
+      await page.getByTestId("new-conversation-plus").click();
+    else if (action === "Alt+N") await page.keyboard.press("Alt+n");
+    else if (action === "rail")
+      await page
+        .getByTestId(`agent-item-pi:${targetId}`)
+        .getByTestId("agent-link")
+        .click();
+    else if (action === "archive") await headerAction(page, "archive").click();
+    else {
+      // Await the history traversal, not the destination React render.
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            addEventListener("popstate", () => resolve(), { once: true });
+            history.back();
+          }),
+      );
+    }
+
+    // As with clicking the field and pasting, target the editable field that
+    // exists now, not a locator waiting for the destination to mount.
+    const editedOldField = await page.evaluate(
+      ({ oldInput, newConversation }) => {
+        const input = document.querySelector<HTMLTextAreaElement>(
+          '[data-testid="message-input"]:enabled',
+        );
+        if (!input?.getClientRects().length) return false;
+        // + and Alt+N are commands to start writing; they focus the new field.
+        // A rail link can retain its own focus, so aim to paste into the field.
+        if (!newConversation) input.focus();
+        return input === oldInput;
+      },
+      { oldInput, newConversation },
+    );
+    await page.keyboard.insertText(courier);
+    await page.keyboard.press("Enter");
+    expect(
+      editedOldField,
+      "the departed composer was still editable at paste",
+    ).toBe(false);
+    expect(
+      await checkDeparture.evaluate((check) => check()),
+      "the departed composer survived the navigation event",
+    ).toBe(false);
+    const destination = newConversation
+      ? "/api/v1/conversations"
+      : `/api/v1/conversations/${targetId}/send`;
+    await expect.poll(() => posts[0]?.path).toBe(destination);
+    if (newConversation) {
+      await expect(
+        page.getByTestId("user-content").filter({ hasText: courier }),
+      ).toBeVisible();
+    } else expect(posts[0].body).toContain(courier);
+    expect(posts.map((post) => post.path)).not.toContain(
+      `/api/v1/conversations/${originId}/send`,
+    );
+  });
+}
+
+test("@composer-owner typing continues after a place button or a complete # name", async ({
+  page,
+}) => {
+  await signIn(page);
+  const { one, two } = await quickChoices(page);
+  await page.reload();
+  await page.getByTestId("new-conversation-plus").click();
+  const field = page.getByTestId("message-input");
+  await field.fill("First line. ");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+  await page.getByTestId(`place-${two.workspace_id}`).click();
+  await page.keyboard.insertText("Second line.");
+  await expect(page).toHaveURL(
+    new RegExp(`/workspaces/${two.workspace_id}\\?conversation=new$`),
+  );
+  await expect(field).toHaveValue("First line. Second line.");
+
+  await field.fill(`#${one.name} `);
+  await page.keyboard.insertText("A new note.");
+  await expect(page).toHaveURL(
+    new RegExp(`/workspaces/${one.workspace_id}\\?conversation=new$`),
+  );
+  await expect(field).toHaveValue("A new note.");
+});
 
 test("@new-conversation-plus opens an empty field, carries the text when the place changes and creates only on send", async ({
   page,

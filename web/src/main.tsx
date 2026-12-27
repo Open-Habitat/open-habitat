@@ -72,7 +72,13 @@ void languageReady().then(() =>
       <AppErrorBoundary>
         {page ?? (
           <Provider store={store}>
-            {router && <RouterProvider router={router} />}
+            {/* The route owns the composer. Retaining the outgoing route in
+                a transition lets it take a draft or send after the address
+                has changed. History traversal and links must switch owners
+                at ordinary event priority too, not just calls to navigate. */}
+            {router && (
+              <RouterProvider router={router} useTransitions={false} />
+            )}
           </Provider>
         )}
       </AppErrorBoundary>

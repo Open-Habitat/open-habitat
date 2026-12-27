@@ -452,12 +452,10 @@ export function App() {
   const outside = useRef<Location | undefined>(undefined);
   if (!isSettingsRoute(route.pathname) && route.pathname !== "/administration")
     outside.current = route;
-  // The view the person is in, read from the address bar rather than from
-  // the last render: the router commits a navigation as a transition, so
-  // under load a write's reply can arrive while App still renders the view it
-  // just left, and a refusal scoped to that view would vanish when the
-  // navigation lands. Settings lies over the view without changing it, so a
-  // pending archive result still belongs to the view under it.
+  // A write can finish before React has rendered the new address. Scope the
+  // reply to the address bar, not to the render that started the write.
+  // Settings lies over the view without changing it, so a pending archive
+  // result still belongs to the view under it.
   const currentView = () => {
     const visible = outside.current;
     const under = isSettingsRoute(window.location.pathname)
@@ -1979,6 +1977,8 @@ export function App() {
     if (returningFromSettings.current) return;
     if (viewPhase === "authenticated" && selectedAgentId) return;
     const main = document.getElementById("main");
+    // A newly mounted composer can already own focus in this commit.
+    if (main?.querySelector(".ah-composer textarea:focus")) return;
     // A failed load focuses its own line, not the landing's wordmark.
     const heading =
       main?.querySelector<HTMLElement>("h2.ah-landing-say") ??
@@ -2806,11 +2806,9 @@ export function App() {
     return block ? t.app[block] : "";
   };
   const focusNewField = () => {
-    requestAnimationFrame(() =>
-      document
-        .querySelector<HTMLTextAreaElement>(".ah-composer textarea")
-        ?.focus({ preventScroll: true }),
-    );
+    document
+      .querySelector<HTMLTextAreaElement>(".ah-composer textarea")
+      ?.focus({ preventScroll: true });
   };
   /** Opens the new shell's empty message field. No conversation or agent is
    * created before the person writes and sends. */
@@ -4631,6 +4629,7 @@ export function App() {
       (phase === "authenticated" || phase === "stale") ? (
       <BrowserConversation
         viewKey={`${identity}:first`}
+        focusNewDraft={!settingsOver && !placeOver}
         creation={{
           firstMessage: {
             title: t.newShellFirst.title,
@@ -4875,6 +4874,9 @@ export function App() {
                     viewKey={viewKey}
                     creation={creation}
                     newShellPlaceShown={newShellPlaceShown}
+                    focusNewDraft={
+                      newShellDeferred && !settingsOver && !placeOver
+                    }
                     newShellBack={newShellDeferred ? newPlaceBack : undefined}
                     newShellPlace={
                       newShellDeferred
