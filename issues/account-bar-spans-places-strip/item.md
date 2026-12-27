@@ -3,7 +3,7 @@ created: 2026-12-27
 updated: 2026-12-27
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@graduate-new-shell']
 ---
@@ -20,8 +20,8 @@ Let the bar and the line above it reach across both columns, from the window's l
 
 ## Acceptance Criteria
 
-- [ ] The line and the account bar begin at the window's left edge and end where the sidebar ends, in both themes and at every desktop width that shows the strip.
-- [ ] With the sidebar folded, the account control stays reachable and the strip does not look cut.
-- [ ] The account menu opens where it can be read whole; keyboard order and the bar's explanation are unchanged.
-- [ ] In a low window no place is hidden behind the bar.
-- [ ] The phone is unchanged.
+- [x] The line and the account bar begin at the window's left edge and end where the sidebar ends, in both themes and at every desktop width that shows the strip.
+- [x] With the sidebar folded, the account control stays reachable and the strip does not look cut.
+- [x] The account menu opens where it can be read whole; keyboard order and the bar's explanation are unchanged.
+- [x] In a low window no place is hidden behind the bar.
+- [x] The phone is unchanged.
