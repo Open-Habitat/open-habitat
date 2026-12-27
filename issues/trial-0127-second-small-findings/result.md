@@ -197,3 +197,61 @@ open; issue remains `testing`.
   binding, two recoverers claiming the same command, reload retaining an
   old `held:new` mirror, the write-reply/receipt retirement criteria, and
   the fallback liveness limit. The review acceptance remains unticked.
+
+## 7. A ready conversation sends normally again
+
+`5ea6324d7` selected opening recovery whenever native history was missing, even
+when the composer already knew the conversation was idle. That bypassed the
+normal send observation and left an uncertain message in a sendable field.
+The ordinary composer now picks the ordinary direct, queue or stopped-agent
+path from the current status. Only a press from the still-opening composer is
+saved in the creation record. If the create reply beat that press, the
+opening handler knows the ID of its exact attempt; an already-open composer
+never takes that path.
+
+The independent review's first three findings were confirmed in the previous
+code. A rejected or cancelled send is a draft; an absent or unreadable
+receipt is not a rejection. Uncertainty keeps Send unavailable even after a
+check that finds nothing. A receipt, host ownership or matching new native
+history removes the spent command and its untouched draft projection. A
+replacement that takes a returned draft (including after editing it) retires
+the recovery copy only once the replacement owns the words. Storage failure
+while binding leaves the opening message visible and lets that same creation
+be checked again without creating a replacement. A frozen document owning a
+bound attempt can still delay it until the document resumes or closes; the
+lock is not timed out to enable a second POST (review finding 4).
+
+The two read-position findings were also confirmed. A reconnect's list and a
+live read-changed event now use the same reconciliation, preserving a second
+local put-back if the first is observed before its write responds. Hiding a
+tab stops and resets the row and reply dwell rather than merely cancelling
+its timer.
+
+**Proof so far.** The unread-receipt model failed on the old code because the
+spent command did not become uncertain after a lost write/read. The new
+list-arrives-first test failed with the earlier checkpoint, and the dwell
+test marked a row read immediately on return; both pass with their fixes.
+The model also checks history against preexisting user entries, editing and
+retiring a returned draft, retrying quota-failed binding in the living owner,
+and ordering a press in the reply-to-render gap behind an earlier POST.
+Closing a refused creation now discards its exact returned record, not another
+tab's draft. An empty attempt has no submitted words to recover: snapshot
+proof may remove its empty record but does not bypass the ordinary creation
+check or change where it leaves the person.
+
+### Decisions for later review
+
+- **Scope the handover to the opening composer, not the first native entry.**
+  The alternative was to keep every first send in the cross-tab record; that
+  displaced the ordinary send state, receipt handling and queue/Stop rules
+  after creation had already finished.
+- **Unknown and refused are distinct.** Returning both as an ordinary draft
+  can send twice. Retain the spent ID and only drop it for positive proof,
+  or turn it into a draft on definite refusal. Keep an owner's original copy
+  if the binding write fails. The alternative was to replay a missing receipt
+  or time out the owner; neither proves the original POST did not run.
+- **Self-review of the worker diff, with the conductor's existing review as
+  input.** Look first at the transition out of the opening composer, draft
+  retirement relative to replacement persistence, and history evidence when
+  the same words were already present. The independent acceptance of this
+  final diff and the live trial remain open.

@@ -18,6 +18,8 @@ it carries. To upgrade, deliver the successor release and change only
 ### Fixed
 
 - When you switch conversations, the previous message field can no longer take what you type or send. The plus and Alt+N put the cursor straight in the new conversation's field.
+- Once a new conversation is ready, its first send works like any other send. If delivery is uncertain, Send stays unavailable until a receipt or the conversation’s history settles the outcome.
+- Reconnecting no longer undoes a second put-back, and time in a hidden tab does not count as reading.
 
 <!-- oss-changelog:unreleased-end -->
 
