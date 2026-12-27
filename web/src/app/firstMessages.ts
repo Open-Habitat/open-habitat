@@ -724,6 +724,16 @@ export async function flushFirstMessages(
             const command = entry.command_id;
             attempted.add(command);
             const forget = () => changeBoundMessage(key, agent, command, null);
+            const admitted = () => {
+              if (
+                current() &&
+                parseHeld(parsePendingRecord(localGet(key))?.held ?? null).some(
+                  (saved) => saved.command_id === command,
+                )
+              )
+                rememberAdmittedBubble(identity, agent, entry);
+              forget();
+            };
             const refused = () =>
               changeBoundMessage(key, agent, command, "draft");
             const unknown = () =>
@@ -743,7 +753,7 @@ export async function flushFirstMessages(
                   entry.replaces,
                 );
                 // A successful reply follows durable daemon admission.
-                forget();
+                admitted();
                 continue;
               } catch (error) {
                 if ((error as Error).message === "identity_lost") return;
@@ -762,10 +772,10 @@ export async function flushFirstMessages(
               if (
                 receipt === "accepted" ||
                 receipt === "held" ||
-                receipt === "pending" ||
-                receipt === "kept"
+                receipt === "pending"
               )
-                forget();
+                admitted();
+              else if (receipt === "kept") forget();
               else if (
                 receipt === "rejected" ||
                 receipt === "cancelled" ||
@@ -785,6 +795,35 @@ export async function flushFirstMessages(
       return work;
     }),
   );
+}
+
+// The daemon owns the send now. Reuse the tab's non-posting held bubble
+// until status or native history takes its place; the recovery record ends
+// at admission, even if the person left the view.
+function rememberAdmittedBubble(
+  identity: string,
+  agent: string,
+  entry: LocalHeld,
+) {
+  const key = `nah:${identity}:held:${agent}`;
+  try {
+    const held = parseHeld(sessionStorage.getItem(key));
+    if (!held.some((saved) => saved.command_id === entry.command_id))
+      sessionStorage.setItem(
+        key,
+        JSON.stringify([
+          ...held,
+          {
+            ...entry,
+            posted: true,
+            uncertain: false,
+            delivered: Date.now(),
+          },
+        ]),
+      );
+  } catch {
+    // A presentation copy is not a condition of host admission.
+  }
 }
 
 function saveBoundRecord(

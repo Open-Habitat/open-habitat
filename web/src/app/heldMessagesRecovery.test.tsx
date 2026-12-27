@@ -505,6 +505,12 @@ it("delivers an opening press after the create reply behind the already posting 
     [idA, two.command_id],
   ]);
   expect(tab.creationMessages(person, idA)).toEqual([]);
+  expect(
+    tab.parseHeld(sessionStorage.getItem(`nah:${person}:held:${idA}`)),
+  ).toMatchObject([
+    { command_id: one.command_id, posted: true, delivered: expect.any(Number) },
+    { command_id: two.command_id, posted: true, delivered: expect.any(Number) },
+  ]);
 });
 
 it("discards only the refused creation the person closes", async () => {

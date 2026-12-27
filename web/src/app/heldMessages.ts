@@ -89,8 +89,12 @@ function readTabHeld(key: string): LocalHeld[] {
 export function readHeld(key: string): LocalHeld[] {
   const match = /^nah:(.+):held:(pi:.+)$/.exec(key);
   return [
-    ...(match ? creationMessages(match[1], match[2]) : []),
-    ...readTabHeld(key),
+    ...new Map(
+      [
+        ...readTabHeld(key),
+        ...(match ? creationMessages(match[1], match[2]) : []),
+      ].map((entry) => [entry.command_id, entry]),
+    ).values(),
   ];
 }
 export function writeHeld(key: string, value: LocalHeld[]) {
@@ -122,7 +126,11 @@ export function waitingMessages(
       state: failed ? ("failed" as const) : ("waiting" as const),
     })),
     ...local
-      .filter((l) => !known.has(l.command_id) && !l.uncertain)
+      .filter((l) => {
+        if (known.has(l.command_id) || l.uncertain) return false;
+        known.add(l.command_id);
+        return true;
+      })
       .map((l) => ({
         command_id: l.command_id,
         text: l.text,
@@ -175,16 +183,26 @@ export function useHeldMessages({
   const [first, setFirst] = useState<LocalHeld[]>(() =>
     id ? creationMessages(identity, id) : [],
   );
+  const [heldScope, setHeldScope] = useState(key);
+  if (key !== heldScope) {
+    // The opening bubble must keep its command key in the first render
+    // with an ID, not vanish until the storage subscriptions run.
+    setHeldScope(key);
+    setLocalState(readTabHeld(key));
+    setFirst(id ? creationMessages(identity, id) : []);
+  }
   useEffect(() => {
     const update = () => {
-      if (id) setFirst(creationMessages(identity, id));
-      else if (!sessionStorage.getItem(key))
+      if (id) {
+        setFirst(creationMessages(identity, id));
+        setLocalState(readTabHeld(key));
+      } else if (!openingTarget?.() && !sessionStorage.getItem(key))
         setLocalState((old) => (old.length ? [] : old));
     };
     if (!id) setFirst([]);
     update();
     return watchFirstMessages(update);
-  }, [identity, id, key]);
+  }, [identity, id, key, openingTarget]);
   const recheck = useCallback(async () => {
     if (id && csrf)
       await flushFirstMessages(
@@ -784,19 +802,14 @@ export function useHeldMessages({
       void refresh();
     }
   }, [id, csrf, busy, workspaceId, onLogin, refresh, setNotice]);
+  const displayed = [...local, ...first];
   return {
-    waiting: waitingMessages(
-      [...first, ...local],
-      current?.held,
-      current?.state,
-    ),
+    waiting: waitingMessages(displayed, current?.held, current?.state),
     firstPending: first.length > 0,
     recheck,
     /** Texts of messages whose outcome is unknown. */
-    uncertain: [...first, ...local]
-      .filter((l) => l.uncertain)
-      .map((l) => l.text),
-    local: [...first, ...local],
+    uncertain: displayed.filter((l) => l.uncertain).map((l) => l.text),
+    local: displayed,
     notice: notice.text,
     noticeLasts: notice.lasting,
     setNotice,
