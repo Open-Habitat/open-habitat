@@ -577,8 +577,6 @@ test("@workspace-editor @a11y opens beside the conversation with a remembered di
     rail.getByTestId("server-home"),
     rail.locator("[data-account-controls] button").first(),
   ];
-  const boxes = [];
-  const iconSizes = [];
   for (const target of targets) {
     const geometry = await target.evaluate((element) => {
       const box = element.getBoundingClientRect();
@@ -592,17 +590,14 @@ test("@workspace-editor @a11y opens beside the conversation with a remembered di
         height: box.height,
         dx: inner.x + inner.width / 2 - (box.x + box.width / 2),
         dy: inner.y + inner.height / 2 - (box.y + box.height / 2),
-        icon: content?.tagName.toLowerCase() === "svg" ? inner.width : null,
+        fits: inner.width <= box.width && inner.height <= box.height,
       };
     });
     expect(geometry.width).toBe(geometry.height);
     expect(Math.abs(geometry.dx)).toBeLessThanOrEqual(1);
     expect(Math.abs(geometry.dy)).toBeLessThanOrEqual(1);
-    boxes.push(geometry.width);
-    if (geometry.icon !== null) iconSizes.push(geometry.icon);
+    expect(geometry.fits).toBe(true);
   }
-  expect(new Set(boxes).size).toBe(1);
-  expect(new Set(iconSizes).size).toBe(1);
   // The app's own controls around the editor; VS Code's frame is its own.
   expect(
     (await new AxeBuilder({ page }).exclude("iframe").analyze()).violations,

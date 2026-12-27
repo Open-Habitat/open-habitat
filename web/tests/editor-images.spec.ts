@@ -3,6 +3,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { snapshot as captureSnapshot } from "../lab/session.mjs";
 import { hostOrigin } from "../test-ports.mjs";
+import { openedConversation } from "./conversation-view";
 import {
   browseEditorFolder,
   editorEntry,
@@ -203,7 +204,7 @@ for (const width of [1366, 390])
       );
       await page.goto(`/workspaces/${workspace.workspace_id}`);
       await startEmptyConversation(page);
-      await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
+      await openedConversation(page);
       const target = new URL(page.url()).searchParams.get("conversation") ?? "";
       const offered = await page.request.get(
         `/fixture/files?target=${encodeURIComponent(target)}&set=folder`,
