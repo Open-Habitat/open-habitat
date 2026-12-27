@@ -15,16 +15,14 @@ import (
 
 const ActiveDevicePath = "/api/v1/account/active-device"
 
-// The attention sound plays only in the tab the person is using
+// The attention sound plays only in the tab the person used last
 // (sounds-active-device): each open tab reports whether it is
-// visible and how long ago it last had input, and the freshest input wins.
-// The reports live only in this daemon's memory, which is the person's own,
-// so one person's tabs never learn of another's; a restart forgets them and
-// every tab plays until the next input is reported.
+// visible and how long ago it last had input, and the latest input wins for
+// as long as a tab of that device is heard from. The reports live only in
+// this daemon's memory, which is the person's own, so one person's tabs never
+// learn of another's; a restart forgets them until the tabs report their own
+// idle times, and with no input anywhere every tab plays.
 const (
-	// activeDeviceIdle is how long input keeps a tab the active one. With no
-	// input anywhere for this long, every tab plays as it did before.
-	activeDeviceIdle = 5 * time.Minute
 	// activeDeviceForget drops a tab not heard from for this long: a tab that
 	// closed without saying so (a crash, a laptop lid) stops holding the sound
 	// for others. Open tabs report at least once a minute, and hidden tabs'
@@ -104,20 +102,20 @@ func (d *activeDevices) report(r activeDeviceReport) bool {
 
 func (d *activeDevices) playsLocked(tab string, now time.Time) bool {
 	var latest time.Time
-	fresh := false
+	used := false
 	for id, e := range d.tabs {
 		if now.Sub(e.seen) > activeDeviceForget {
 			delete(d.tabs, id)
 			continue
 		}
-		if e.hasInput && now.Sub(e.input) < activeDeviceIdle {
-			if !fresh || e.input.After(latest) {
+		if e.hasInput {
+			if !used || e.input.After(latest) {
 				latest = e.input
 			}
-			fresh = true
+			used = true
 		}
 	}
-	if !fresh {
+	if !used {
 		return true
 	}
 	// The tabs whose input is the freshest, within the tie margin. If any of
