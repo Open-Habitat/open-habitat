@@ -64,6 +64,8 @@ export default locale("zh-TW", appText, {
   createUncertainNoResend:
     "無法確定對話是否已建立。請先檢查再重試；系統不會自動重新傳送請求。",
   createSessionUnconfirmed: "無法確認登入工作階段。沒有傳送任何內容。",
+  firstMessageBindingFailed:
+    "對話已建立，但儲存空間不足，訊息仍在此瀏覽器中等待傳送。請釋出空間後重新檢查。",
   closing: "正在關閉…",
   archiveUnavailable: "無法使用封存功能。",
   closingInProgress: "正在關閉。",

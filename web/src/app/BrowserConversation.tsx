@@ -200,6 +200,7 @@ import {
   type Undelivered,
 } from "./conversations";
 import { messageFor } from "./editorChanges";
+import { retireFirstMessageDraft } from "./firstMessages";
 import {
   authoredGoals,
   composerGoals,
@@ -654,7 +655,6 @@ function BrowserConversationContent({
     resentKey,
     lostSend,
     endUnknown,
-    releaseUnknown,
     refresh,
     setBusy,
     setReceipt,
@@ -745,7 +745,9 @@ function BrowserConversationContent({
     // Wait for that read after refresh, not alongside it: reconnect may have
     // joined an in-flight read, while an earlier readNow saw nothing running.
     void refresh(true, true)
-      .then(() => (id ? store.readNow(id) : undefined))
+      .then(() =>
+        Promise.all([id ? store.readNow(id) : undefined, held.recheck()]),
+      )
       .finally(() =>
         setRecheck((r) =>
           r?.key === recheckKey && r.state === "running"
@@ -1534,12 +1536,11 @@ function BrowserConversationContent({
     onSessionCreated,
     navigate,
   });
-  const firstSend = emptyConversation && current?.native_history === "missing";
   const held = useHeldMessages({
     id,
     identity,
     workspaceId: workspace.workspace_id,
-    firstMessage: firstSend,
+    openingTarget: creating ? creation?.openingTarget : undefined,
     csrf,
     current,
     entries,
@@ -1550,6 +1551,10 @@ function BrowserConversationContent({
     onLogin,
     onSendOutcome: waitingOutcome,
   });
+  const heldSendBlocked = held.firstPending || held.uncertain.length > 0;
+  const retireRecoveredDraft = (text: string) => {
+    if (id) retireFirstMessageDraft(identity, id, text);
+  };
   const notDelivered = (current?.undelivered ?? []).filter(
     (m) => !hiddenReturned.has(m.message_id),
   );
@@ -1598,10 +1603,6 @@ function BrowserConversationContent({
       void refresh(false, true);
     }
   };
-  // A message that carries the text of one whose outcome is unknown is that
-  // message sent again by the person (Jari 9.11.2026): its record ends, so
-  // no warning claims the text is still in the field and nothing gives it
-  // back or sends it a second time.
   const submit = async (
     text = draftNow(),
     keepDraft = false,
@@ -1612,29 +1613,23 @@ function BrowserConversationContent({
     givenReplaces?: string[],
     givenReplacesOnly?: boolean,
   ) => {
+    if (heldSendBlocked) return false;
     clearSideAnswer();
     held.setNotice("");
-    return prepareReturnedSend(
-      text,
-      keepDraft,
-      async (replaces, replacesOnly) => {
-        const sent = await submitDirect(
-          text,
-          keepDraft,
-          commandId,
-          replyTo,
-          replyDisplay,
-          onHandoff,
-          givenReplaces ?? replaces,
-          givenReplacesOnly ?? replacesOnly,
-        );
-        // A held message's lasting outcome notice is over once another send goes.
-        if (sent) {
-          held.release(text);
-          held.setNotice("");
-        }
-        return sent;
-      },
+    return prepareReturnedSend(text, keepDraft, (replaces, replacesOnly) =>
+      submitDirect(
+        text,
+        keepDraft,
+        commandId,
+        replyTo,
+        replyDisplay,
+        () => {
+          if (!keepDraft) retireRecoveredDraft(text);
+          onHandoff?.();
+        },
+        givenReplaces ?? replaces,
+        givenReplacesOnly ?? replacesOnly,
+      ),
     );
   };
   const submitQueue: typeof submitQueueDirect = (
@@ -1645,7 +1640,9 @@ function BrowserConversationContent({
     commandId,
     givenReplaces,
     givenReplacesOnly,
+    onHandoff,
   ) => {
+    if (heldSendBlocked) return Promise.resolve();
     clearSideAnswer();
     held.setNotice("");
     const value = text ?? draftNow();
@@ -1659,13 +1656,17 @@ function BrowserConversationContent({
         commandId,
         givenReplaces ?? replaces,
         givenReplacesOnly ?? replacesOnly,
+        () => {
+          if (!keep) retireRecoveredDraft(value);
+          onHandoff?.();
+        },
       );
       return true;
     }).then(() => undefined);
   };
   const sendHeld: typeof held.submit = (text, ...rest) => {
+    if (id && (heldSendBlocked || ambiguous)) return;
     clearSideAnswer();
-    releaseUnknown(text);
     // A notice about an earlier send's outcome is over once a new one goes,
     // as a direct send's progress replaces it.
     setReceipt("");
@@ -1703,8 +1704,7 @@ function BrowserConversationContent({
     held.takeBack,
     section,
   );
-  // Pi is not running: a send is held by the daemon and starts Pi. A previous
-  // uncertain send does not block a new message then; it is never resent.
+  // Pi is not running: an eligible send is held by the daemon and starts Pi.
   const notStarted = piNotRunning(current?.state);
   // Habitat's card of a rest, and the wake the person's typing starts.
   const rest = useRest({
@@ -1759,7 +1759,8 @@ function BrowserConversationContent({
     archive?.archive !== "unknown" &&
     !busy &&
     !held.busy &&
-    (!ambiguous || notStarted) &&
+    !heldSendBlocked &&
+    !ambiguous &&
     !statusStale &&
     !serverUnavailable &&
     !modelBlocked &&
@@ -1790,9 +1791,11 @@ function BrowserConversationContent({
   // The person's last command was answered and its outcome is on its way.
   const awaitingOutcome = sendObservation?.state === "pending";
   const sendRefused =
+    heldSendBlocked ||
+    !!sendUncertain ||
     archive?.archive === "archived" ||
     archive?.archive === "unknown" ||
-    (!!ambiguous && !notStarted && !busy && !awaitingOutcome) ||
+    (!!ambiguous && !busy && !awaitingOutcome) ||
     statusLost ||
     serverUnavailable ||
     modelBlocked ||
@@ -2043,14 +2046,17 @@ function BrowserConversationContent({
       !csrf ||
       serverUnavailable ||
       held.busy ||
+      heldSendBlocked ||
       sessionStorage.getItem(sendKey) !== lostSend.command
     )
       return;
     const { command, text, replyTo } = lostSend;
     held.submit(text, undefined, true, command, replyTo);
+    if (!readHeld(heldStorage).some((entry) => entry.command_id === command))
+      return;
     retractRestored(command, text);
     endUnknown(command);
-  }, [lostSend, current, csrf, serverUnavailable, held.busy]);
+  }, [lostSend, current, csrf, serverUnavailable, held.busy, heldSendBlocked]);
   const aiNotice =
     !statusStale && refusedHere ? (
       <AISignInWarning
@@ -2097,7 +2103,7 @@ function BrowserConversationContent({
       return { key: keptKey, items };
     });
   const keep = (text: string, mode?: "steer" | "follow_up") => {
-    if (!text.trim()) return;
+    if (!text.trim() || heldSendBlocked || sendUncertain) return;
     // A kept message keeps its quote and goes with it (reply-to-message).
     const replyTo = takeReply(text);
     const detached = detachReturned(text);
@@ -2130,6 +2136,9 @@ function BrowserConversationContent({
   // biome-ignore lint/correctness/useExhaustiveDependencies: the first kept message goes when the view's state allows it.
   useEffect(() => {
     const next = keptItems[0];
+    // setKept has already persisted these texts, so they now own the draft.
+    if (keptStorage)
+      for (const item of keptItems) retireRecoveredDraft(item.text);
     // Messages kept while the connection was still believed good were
     // written before everything in the outbox: they join it, ahead of it,
     // rather than waiting on a send that cannot go or being given back.
@@ -2216,7 +2225,9 @@ function BrowserConversationContent({
   // device. An unknown send outcome still blocks the next message, so that
   // its text is not queued again behind it.
   const outcomeUnknown =
-    !!ambiguous && !notStarted && !busy && !awaitingOutcome;
+    heldSendBlocked ||
+    !!sendUncertain ||
+    (!!ambiguous && !busy && !awaitingOutcome);
   const outboxAccepts =
     !replyNow?.question &&
     queueing &&
@@ -2243,6 +2254,7 @@ function BrowserConversationContent({
       restoreDetached(text);
       return false;
     }
+    retireRecoveredDraft(text);
     changeDraft("");
     return true;
   };
@@ -4222,11 +4234,13 @@ function BrowserConversationContent({
               ? "uncertain"
               : stopPhase,
         sources: composerSources,
-        sendState: busy
-          ? "pending"
-          : ambiguous && !notStarted
-            ? "uncertain"
-            : "idle",
+        sendState: unknownSend
+          ? "uncertain"
+          : busy || held.firstPending
+            ? "pending"
+            : ambiguous && !notStarted
+              ? "uncertain"
+              : "idle",
         // The outage/status notice already explains the block and its remedy.
         // Keep the control's reason accessible, but do not show a second warning.
         refusalSubject: unknownSend ? "send" : undefined,
@@ -4283,9 +4297,7 @@ function BrowserConversationContent({
               dismissRecap();
               rest.onSend();
             }
-            if (notStarted || firstSend) {
-              // A new conversation's first message carries the model
-              // chosen in its field, as a direct first send does.
+            if (notStarted) {
               if (canSend)
                 sendHeld(
                   text,

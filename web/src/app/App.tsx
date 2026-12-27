@@ -160,6 +160,7 @@ import {
   adoptCreation,
   clearPendingCreations,
   creationKeys,
+  discardRefusedCreation,
   FirstMessageStorageError,
   flushFirstMessages,
   recoverPendingCreations,
@@ -662,11 +663,14 @@ export function App() {
       {
         problem?: string;
         refused?: boolean;
+        refusedAttempt?: string;
         route?: "new" | "new-worktree";
         /** The new shell's empty field: nothing is created until the first message. */
         deferred?: boolean;
         session?: Session;
         rechecked?: boolean;
+        retryBinding?: boolean;
+        openingTarget?: Creation["openingTarget"];
         /** Refused at the limit on conversations working at once, and how
          * many times the person has tried again since. */
         capacity?: boolean;
@@ -1653,6 +1657,7 @@ export function App() {
           if (
             path === "/" ||
             path === "/workspaces" ||
+            (recovered.fromStarter && path === "/workspaces/first") ||
             (ownPlace && (!query.get("conversation") || onNew))
           ) {
             recoveredArrival.current = true;
@@ -3099,11 +3104,16 @@ export function App() {
     // a later draft must not reuse it. Only a definite refusal gives it back.
     if (modelKey) writeDraftModelChoice(modelKey);
     setRailStartError("");
+    // A handler from this opening composer can still run after the reply.
+    // It may use only this attempt's target, never a later + in this workspace.
+    let boundTarget: ReturnType<NonNullable<Creation["openingTarget"]>>;
+    const openingTarget = () => (current() ? boundTarget : undefined);
     // Trying again after a refusal at the limit is counted for its card.
     setCreationViews((old) => ({
       ...old,
       [workspaceId]: {
         route: newWorktree === undefined ? "new" : "new-worktree",
+        openingTarget,
         ...(old[workspaceId]?.capacity
           ? { tries: (old[workspaceId]?.tries ?? 0) + 1 }
           : {}),
@@ -3145,7 +3155,22 @@ export function App() {
         if (!session || !current()) return;
         // The new conversation takes over what was written meanwhile.
         if (person) {
-          adoptCreation(person, workspaceId, session.agent_id, creationKey);
+          if (
+            !adoptCreation(person, workspaceId, session.agent_id, creationKey)
+          ) {
+            setCreationViews((old) => ({
+              ...old,
+              [workspaceId]: {
+                ...old[workspaceId],
+                problem: t.app.firstMessageBindingFailed,
+                retryBinding: true,
+              },
+            }));
+            refresh();
+            return;
+          }
+          if (creationKey)
+            boundTarget = { agentId: session.agent_id, creationKey };
           void flushFirstMessages(person, csrf, current, session.agent_id);
           adoptGuide(person, workspaceId, session.agent_id);
           // A goal chosen while it was being created names it now.
@@ -3163,7 +3188,10 @@ export function App() {
         }
         setDaemonSessions((old) => [...old, session]);
         refresh();
-        setCreationViews((old) => ({ ...old, [workspaceId]: { session } }));
+        setCreationViews((old) => ({
+          ...old,
+          [workspaceId]: { session, openingTarget },
+        }));
       })
       .catch((error) => {
         if (!current()) return;
@@ -3192,6 +3220,7 @@ export function App() {
             [workspaceId]: {
               problem: message,
               refused: refusal || error instanceof FirstMessageStorageError,
+              refusedAttempt: refusal ? creationKey : undefined,
               route: newWorktree === undefined ? "new" : "new-worktree",
               deferred: newShellEnabled
                 ? old[workspaceId]?.deferred
@@ -3499,7 +3528,10 @@ export function App() {
   // A rail row is archived like a home card, but the refusal shows in the
   // archive notice, and the open conversation is left as from its own page.
   const closeCreation = (ws: string) => {
-    if (!creationViews[ws]?.refused) return;
+    const view = creationViews[ws];
+    if (!view?.refused) return;
+    if (identity && view.refusedAttempt)
+      discardRefusedCreation(identity, view.refusedAttempt);
     setRailStartError("");
     if (
       selectedId === ws &&
@@ -3925,6 +3957,7 @@ export function App() {
         requireLogin();
         return false;
       }
+      if (error instanceof FirstMessageStorageError && current()) refresh();
       return false;
     }
   };
@@ -4799,9 +4832,12 @@ export function App() {
                           : undefined,
                       }
                     : undefined,
-                  onRetry: canRecheckCreation(`nah:${identity}:uncertain:${ws}`)
-                    ? manualRefresh
-                    : undefined,
+                  openingTarget: creationViews[ws]?.openingTarget,
+                  onRetry:
+                    creationViews[ws]?.retryBinding ||
+                    canRecheckCreation(`nah:${identity}:uncertain:${ws}`)
+                      ? manualRefresh
+                      : undefined,
                   retryLabel: t.app.checkCreation,
                   onClose: creationViews[ws]?.refused
                     ? () => closeCreation(ws)

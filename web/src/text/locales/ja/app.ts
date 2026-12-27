@@ -77,6 +77,8 @@ export default locale("ja", appText, {
     "会話を開始できたか確認できません。やり直す前に状況を確認してください。要求は自動では再送信されません。",
   createSessionUnconfirmed:
     "セッションを確認できませんでした。何も送信していません。",
+  firstMessageBindingFailed:
+    "会話は作成されましたが、保存容量が不足しているため、メッセージはこのブラウザで送信待ちです。空き容量を確保してから、もう一度確認してください。",
   closing: "閉じています…",
   archiveUnavailable: "アーカイブは利用できません。",
   closingInProgress: "閉じる処理の途中です。",

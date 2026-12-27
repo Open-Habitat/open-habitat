@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { hostOrigin } from "../test-ports.mjs";
+import { openedConversation } from "./conversation-view";
 import { createHostTest, expect, type Page } from "./worker-host";
 
 const test = createHostTest();
@@ -329,47 +330,140 @@ for (const { newShell, withoutLocks } of [
   });
 }
 
-test("@first-message-close a first send survives losing its write after the classic create reply", async ({
+test("@first-message-close a ready classic conversation treats its first send like any other send", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await expect(page).toHaveURL(/conversation=pi:/);
+  await openedConversation(page);
+  const field = page.getByTestId("message-input");
+  const send = page.getByTestId("send").and(page.locator('[data-mode="send"]'));
+  let posts = 0;
+  await page.route("**/api/v1/conversations/*/send", async (route) => {
+    posts++;
+    await route.fulfill({ status: 503, json: {} }); // No delivery evidence.
+  });
+  const text = "Synthetic first words after an acknowledged create";
+  await field.fill(text);
+  await send.click();
+  await expect(page.getByTestId("send-uncertain")).toBeVisible();
+  await expect(send).toBeDisabled();
+  await page.reload();
+  await expect(field).toHaveValue(text);
+  await expect(page.getByTestId("send-uncertain")).toBeVisible();
+  await expect(send).toBeDisabled();
+  await expect(page.getByTestId("user-content")).toHaveCount(0);
+  expect(posts).toBe(1);
+});
+
+test("@first-message-close an opening send with no receipt cannot be sent again until checked", async ({
   page,
   context,
 }) => {
-  await signIn(page);
-  const workspace = page.url();
-  await page.goto("about:blank");
-  const tab = await context.newPage();
-  await tab.goto(workspace);
-  await tab.getByTestId(/^(new-conversation|conversation-start)$/).click();
-  await expect(tab).toHaveURL(/conversation=pi:/);
-  const conversation = tab.url();
-  const dropped = deferred<void>();
-  await tab.route("**/api/v1/conversations/*/send", async (route) => {
-    await route.abort(); // The host never receives the first send.
-    dropped.resolve();
+  await signIn(page, true);
+  const opening = deferred<void>();
+  await page.route("**/api/v1/conversations", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await opening.promise;
+    await route.continue();
   });
-  const text = "Synthetic first words after an acknowledged create";
-  const field = (tab: Page) => tab.getByTestId("message-input");
-  await field(tab).fill(text);
-  await tab.getByTestId("send").and(tab.locator('[data-mode="send"]')).click();
-  await dropped.promise;
-  expect(
-    await tab.evaluate(
-      (message) =>
-        Object.keys(localStorage).some(
-          (key) =>
-            key.includes(":creating:") &&
-            localStorage.getItem(key)?.includes(message),
-        ),
-      text,
-    ),
-  ).toBe(true);
-  await tab.close();
-  const reopened = await context.newPage();
-  await reopened.goto(conversation);
-  await expect(field(reopened)).toHaveValue(text);
-  await expect(reopened.getByTestId("user-content")).toHaveCount(0);
-  await field(reopened).fill("");
-  await reopened.reload();
-  await expect(field(reopened)).toHaveValue("");
+  let posts = 0;
+  let openingCommand: string;
+  await context.route("**/api/v1/conversations/*/send", async (route) => {
+    posts++;
+    if (posts !== 1) return route.continue();
+    openingCommand = route.request().postDataJSON().command_id;
+    await route.abort();
+  });
+  let state: "rejected" | undefined;
+  await context.route("**/api/v1/conversations/*/receipt?*", async (route) => {
+    const command_id = new URL(route.request().url()).searchParams.get(
+      "command_id",
+    );
+    if (command_id !== openingCommand) return route.continue();
+    if (state)
+      await route.fulfill({ json: { schema_version: 1, command_id, state } });
+    else await route.fulfill({ status: 404 });
+  });
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  const text = "Synthetic words sent while creation was pending";
+  const editor = page.getByTestId("message-input");
+  const button = page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'));
+  await editor.fill(text);
+  await button.click();
+  await expect(page.getByTestId("waiting-message")).toContainText(text);
+  opening.resolve();
+  await expect(page).toHaveURL(/conversation=pi:/);
+  await expect(editor).toHaveValue(text);
+  const warning = page.getByTestId("send-uncertain");
+  await expect(warning).toBeVisible();
+  await expect(button).toBeDisabled();
+  await warning.getByTestId("conversation-recheck").click();
+  await expect(warning).toHaveAttribute("data-state", "done");
+  await expect(button).toBeDisabled();
+  state = "rejected";
+  await warning.getByTestId("conversation-recheck").click();
+  await expect(warning).toHaveCount(0);
+  await expect(editor).toHaveValue(text);
+  await expect(button).toBeEnabled();
+  expect(posts).toBe(1);
+
+  const edited = `${text} (revised)`;
+  await editor.fill(edited);
+  await button.click();
+  const sent = page.getByTestId("user-content").filter({ hasText: edited });
+  await expect(sent).toHaveCount(1);
+  await page.reload();
+  await expect(sent).toHaveCount(1);
+  await expect(editor).toHaveValue("");
+  expect(posts).toBe(2);
+});
+
+test("@first-message-close keeps the opening message visible when storage fills at the create reply", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (
+        this === localStorage &&
+        key.includes(":creating:") &&
+        JSON.parse(value).agentId &&
+        !Reflect.get(window, "allowFirstMessageBinding")
+      )
+        throw new DOMException("full", "QuotaExceededError");
+      write.call(this, key, value);
+    };
+  });
+  await signIn(page, true);
+  let creates = 0;
+  await page.route("**/api/v1/conversations", (route) => {
+    if (route.request().method() === "POST") creates++;
+    return route.continue();
+  });
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  const text = "Synthetic first words when storage is full";
+  await page.getByTestId("message-input").fill(text);
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  const check = page.getByTestId("creation-recheck");
+  await expect(check).toBeVisible();
+  await expect(page.getByTestId("waiting-message")).toContainText(text);
+  await expect(page).toHaveURL(/conversation=new/);
+  await page.evaluate(() =>
+    Reflect.set(window, "allowFirstMessageBinding", true),
+  );
+  await check.click();
+  await expect(page).toHaveURL(/conversation=pi:/);
+  await expect(
+    page.getByTestId("user-content").filter({ hasText: text }),
+  ).toHaveCount(1);
+  expect(creates).toBe(1);
 });
 
 test("@first-message-close a first message with no workspace survives closing the tab while it opens", async ({

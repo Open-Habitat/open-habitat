@@ -518,6 +518,7 @@ export function useConversationActions({
     commandId?: string,
     replaces?: string[],
     replacesOnly?: boolean,
+    onHandoff?: () => void,
   ) => {
     if (
       busy ||
@@ -558,6 +559,7 @@ export function useConversationActions({
           .map((e) => e.entry_key),
       });
       if (!keepDraft) changeDraft("");
+      onHandoff?.();
       setReceipt(txt.awaitingAck);
       onSendOutcome?.("pending");
       const agent = current.agent_id;

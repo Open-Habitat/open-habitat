@@ -404,8 +404,7 @@ export function useConversation({
     },
     [sendKey, uncertainKey, submittedKey, answeredKey, sentAfterKey, resentKey],
   );
-  // The record of this tab's send whose outcome is unknown ends without an
-  // outcome: the person sent its text again, or it went again held.
+  // The daemon now owns the kept copy, or an earlier client already moved it.
   const endUnknown = useCallback(
     (command: string) => {
       if (sessionStorage.getItem(sendKey) !== command) return;
@@ -423,25 +422,6 @@ export function useConversation({
       setReceipt("");
     },
     [sendKey, uncertainKey, submittedKey, answeredKey, sentAfterKey, resentKey],
-  );
-  // A message the person sends that carries the unknown send's text is that
-  // send made again by them (Jari 9.11.2026): its record ends, so no warning
-  // claims the text is still in the field, nothing sends it again, and a
-  // later view does not give it back a second time.
-  const releaseUnknown = useCallback(
-    (text: string) => {
-      const command = sessionStorage.getItem(uncertainKey);
-      const lost = sessionStorage.getItem(submittedKey)?.trim();
-      if (
-        command &&
-        lost &&
-        text.includes(lost) &&
-        sendObservation?.state === "uncertain" &&
-        sendObservation.command === command
-      )
-        endUnknown(command);
-    },
-    [uncertainKey, submittedKey, sendObservation, endUnknown],
   );
   // A send whose outcome was lost (its request failed, or a host restart
   // forgot its acknowledgement) has arrived once Pi's own history shows it:
@@ -908,7 +888,6 @@ export function useConversation({
     resentKey,
     lostSend: lostSend?.verdict === "resend" ? lostSend : undefined,
     endUnknown,
-    releaseUnknown,
     refresh,
     setBusy,
     setReceipt,

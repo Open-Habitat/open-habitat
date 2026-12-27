@@ -20,14 +20,17 @@ import {
   status,
 } from "./conversations";
 import {
+  confirmFirstMessagesInHistory,
   creationKeys,
   creationMessages,
   flushFirstMessages,
+  forgetFirstMessages,
+  holdAfterCreateReply,
   mirrorPendingHeld,
   parseHeld,
   recoveredCreationDraft,
-  rememberPendingCreation,
   restoreToDraft,
+  retireFirstMessageDraft,
   watchFirstMessages,
 } from "./firstMessages";
 import type { HistoryEntry } from "./history";
@@ -47,6 +50,10 @@ export type LocalHeld = {
   posted: boolean;
   /** No daemon evidence remains (for example after a daemon restart). */
   uncertain?: boolean;
+  /** The person edited the projected draft, not the command's outcome. */
+  draftEdited?: boolean;
+  /** This tab projected an uncertain held send ahead of this exact draft. */
+  draftBeforeRecovery?: string;
   /** Pi accepted it; drawn until native history shows the message. */
   delivered?: number;
   /** Native user entries that already contained this text when it was sent;
@@ -140,7 +147,7 @@ export function useHeldMessages({
   refresh,
   onLogin,
   onSendOutcome,
-  firstMessage,
+  openingTarget,
 }: {
   id?: string;
   identity: string;
@@ -157,7 +164,7 @@ export function useHeldMessages({
   refresh: () => Promise<void>;
   onLogin: () => void;
   onSendOutcome?: (event: import("./nextWaiting").SendWindowEvent) => void;
-  firstMessage?: boolean;
+  openingTarget?: () => { agentId: string; creationKey: string } | undefined;
 }) {
   // Before the conversation has an ID, its messages wait under the
   // workspace's creation key; the created conversation adopts them.
@@ -178,16 +185,31 @@ export function useHeldMessages({
     update();
     return watchFirstMessages(update);
   }, [identity, id, key]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: new daemon status can resolve a spent first-message ID.
-  useEffect(() => {
+  const recheck = useCallback(async () => {
     if (id && csrf)
-      void flushFirstMessages(
+      await flushFirstMessages(
         identity,
         csrf,
         () => latest.current.csrf === csrf && latest.current.id === id,
         id,
       );
-  }, [identity, id, csrf, current]);
+  }, [identity, id, csrf]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: new daemon status can resolve a spent first-message ID.
+  useEffect(() => {
+    void recheck();
+  }, [recheck, current]);
+  useEffect(() => {
+    if (!id || !first.some((entry) => entry.posted)) return;
+    forgetFirstMessages(
+      identity,
+      id,
+      new Set([
+        ...(current?.held ?? []).map((entry) => entry.command_id),
+        ...(current?.undelivered ?? []).map((entry) => entry.message_id),
+      ]),
+    );
+    confirmFirstMessagesInHistory(identity, id, entries);
+  }, [identity, id, first, entries, current]);
   // An outcome the person must not miss (undelivered) stays until the next
   // send; other notices pass (BrowserConversation).
   const [notice, setNoticeState] = useState({ text: "", lasting: false });
@@ -246,18 +268,43 @@ export function useHeldMessages({
     const { draftNow, changeDraft: set } = latest.current;
     set(restoreToDraft(texts, draftNow()));
   }, []);
-  /** A message carrying the text of one whose outcome is unknown is that one
-   * sent again by the person: its record ends, so no warning claims its text
-   * is still in the field. */
-  const release = useCallback(
-    (text: string) => {
-      const sent = (l: LocalHeld) =>
-        l.uncertain && !!l.text.trim() && text.includes(l.text.trim());
-      if (readTabHeld(key).some(sent))
-        update(key, (old) => old.filter((l) => !sent(l)));
+  const retractRecovery = useCallback((entries: LocalHeld[]) => {
+    const { draftNow, changeDraft: set } = latest.current;
+    for (const entry of [...entries].reverse()) {
+      const before = entry.draftBeforeRecovery;
+      if (
+        entry.uncertain &&
+        before !== undefined &&
+        draftNow() === restoreToDraft([entry.text], before)
+      )
+        set(before);
+    }
+  }, []);
+  const markUnknown = useCallback(
+    (forKey: string, entry: LocalHeld) => {
+      if (entry.uncertain) return;
+      const field = latest.current.draftNow();
+      const restore =
+        forKey === latest.current.key && !field.includes(entry.text.trim());
+      if (
+        update(forKey, (old) =>
+          old.map((l) =>
+            l.command_id === entry.command_id
+              ? {
+                  ...l,
+                  uncertain: true,
+                  draftBeforeRecovery: restore ? field : undefined,
+                }
+              : l,
+          ),
+        ) &&
+        restore
+      )
+        giveBack([entry.text]);
     },
-    [key, update],
+    [update, giveBack],
   );
+
   // Post every not-yet-posted message for this conversation, in order.
   const flush = useCallback(() => {
     const forKey = latest.current.key;
@@ -320,8 +367,11 @@ export function useHeldMessages({
                 );
               }
             }
+          } else {
+            // Until a receipt or observed delivery says otherwise, this is
+            // not a refusal and the field cannot submit the text again.
+            markUnknown(forKey, next);
           }
-          // Otherwise the outcome is unknown; the receipt decides it.
         } finally {
           inFlight.current.delete(next.command_id);
         }
@@ -329,7 +379,7 @@ export function useHeldMessages({
     });
     void chain.current.then(() => latest.current.refresh());
     return chain.current;
-  }, [identity, update, giveBack, onLogin, setNotice]);
+  }, [identity, update, giveBack, markUnknown, onLogin, setNotice]);
   const submit = useCallback(
     // A message not typed in the field (the editor's note) keeps the draft.
     (
@@ -341,7 +391,11 @@ export function useHeldMessages({
       replaces?: string[],
       replacesOnly?: boolean,
     ) => {
-      if (!text.trim()) return;
+      if (
+        !text.trim() ||
+        (id && readHeld(key).some((entry) => entry.uncertain))
+      )
+        return;
       const entry: LocalHeld = {
         command_id: commandId ?? crypto.randomUUID(),
         text,
@@ -354,36 +408,30 @@ export function useHeldMessages({
         ...(replaces?.length ? { replaces } : {}),
         ...(replacesOnly ? { replaces_only: true } : {}),
       };
-      if (firstMessage && id && csrf) {
-        // In the classic shell the reply can land before the person presses
-        // Send. The target is already known, but closing the tab still
-        // must not lose the words before the host admits them.
-        void rememberPendingCreation(identity, workspaceId, {
-          agentId: id,
-          held: [entry],
-        })
+      const target = !id && openingTarget?.();
+      if (target && csrf) {
+        void holdAfterCreateReply(
+          identity,
+          workspaceId,
+          target.agentId,
+          target.creationKey,
+          entry,
+        )
           .then(async () => {
-            onSendOutcome?.("pending");
             if (!keepDraft && latest.current.draftNow() === text)
-              changeDraft("");
+              latest.current.changeDraft("");
             setNotice("");
             await flushFirstMessages(
               identity,
               csrf,
               () => latest.current.csrf === csrf,
-              id,
+              target.agentId,
             );
-            const pending = creationMessages(identity, id).find(
-              (candidate) => candidate.command_id === entry.command_id,
-            );
-            if (!pending) onSendOutcome?.("accepted");
-            else if (pending.uncertain) onSendOutcome?.("failed");
             void latest.current.refresh();
           })
           .catch(() => setNotice(txt.notSent));
         return;
       }
-      release(text);
       if (!update(key, (old) => [...old, entry])) {
         setNotice(txt.notSent);
         return;
@@ -392,12 +440,15 @@ export function useHeldMessages({
         onSendOutcome("pending");
         ownSends.current.set(entry.command_id, onSendOutcome);
       }
-      if (!keepDraft) changeDraft("");
+      if (!keepDraft) {
+        if (id) retireFirstMessageDraft(identity, id, text);
+        changeDraft("");
+      }
       setNotice("");
       void flush();
     },
     [
-      firstMessage,
+      openingTarget,
       id,
       csrf,
       identity,
@@ -407,7 +458,6 @@ export function useHeldMessages({
       changeDraft,
       flush,
       onSendOutcome,
-      release,
       setNotice,
     ],
   );
@@ -452,14 +502,25 @@ export function useHeldMessages({
     const kept = new Set((current.undelivered ?? []).map((m) => m.message_id));
     const owned = readTabHeld(key).filter((l) => kept.has(l.command_id));
     if (owned.length) {
-      const { draftNow, changeDraft: set } = latest.current;
-      if (owned.some((l) => l.uncertain && draftNow() === l.text)) set("");
+      retractRecovery(owned);
       update(key, (old) => old.filter((l) => !kept.has(l.command_id)));
+    }
+    const confirmedHeld = readTabHeld(key).filter(
+      (l) => l.uncertain && held.has(l.command_id),
+    );
+    if (confirmedHeld.length) {
+      retractRecovery(confirmedHeld);
+      update(key, (old) =>
+        old.map((l) =>
+          held.has(l.command_id) && l.uncertain
+            ? { ...l, uncertain: false }
+            : l,
+        ),
+      );
     }
     const open = readTabHeld(key).filter(
       (l) =>
         l.posted &&
-        !l.uncertain &&
         !l.delivered &&
         !held.has(l.command_id) &&
         !inFlight.current.has(l.command_id),
@@ -481,16 +542,29 @@ export function useHeldMessages({
         // A successful cancel reply restores the text itself. A lost reply
         // is reconciled from the fresh status the cancel reads on completion.
         if (outcome === "cancelled" && cancelling.current) continue;
-        if (outcome === "held" || outcome === "pending") continue;
-        if (outcome === "accepted")
+        if (outcome === "held" || outcome === "pending") {
+          if (entry.uncertain) {
+            retractRecovery([entry]);
+            update(key, (old) =>
+              old.map((l) =>
+                l.command_id === entry.command_id
+                  ? { ...l, uncertain: false }
+                  : l,
+              ),
+            );
+          }
+          continue;
+        }
+        if (outcome === "accepted") {
+          retractRecovery([entry]);
           update(key, (old) =>
             old.map((l) =>
               l.command_id === entry.command_id
-                ? { ...l, delivered: Date.now() }
+                ? { ...l, uncertain: false, delivered: Date.now() }
                 : l,
             ),
           );
-        else if (
+        } else if (
           outcome === "rejected" ||
           outcome === "cancelled" ||
           outcome === "undelivered"
@@ -506,30 +580,17 @@ export function useHeldMessages({
               [{ message_id: entry.command_id, text: entry.text }],
               (draft, restored) => restoreToDraft([restored], draft),
             );
-          else giveBack([entry.text]);
+          else if (!entry.uncertain) giveBack([entry.text]);
           if (outcome === "undelivered") setNotice(txt.undelivered, true);
           else
             setNotice(outcome === "rejected" ? txt.rejected : txt.notDelivered);
         } else if (outcome === "kept") {
           // Shown as not delivered from the next status on.
+          retractRecovery([entry]);
           update(key, (old) =>
             old.filter((l) => l.command_id !== entry.command_id),
           );
-        } else {
-          // Unknown (a lost write, a restarted daemon): as for a direct send,
-          // the text goes back to the field and one warning says the outcome
-          // is unknown; native history showing it ends that.
-          update(key, (old) =>
-            old.map((l) =>
-              l.command_id === entry.command_id ? { ...l, uncertain: true } : l,
-            ),
-          );
-          if (
-            key === latest.current.key &&
-            !latest.current.draftNow().includes(entry.text.trim())
-          )
-            giveBack([entry.text]);
-        }
+        } else markUnknown(key, entry);
         ownSends.current.delete(entry.command_id);
       }
     })();
@@ -561,9 +622,7 @@ export function useHeldMessages({
       );
     // An unknown message that arrived after all leaves the field again,
     // unless the person has changed what it gave back.
-    const { draftNow, changeDraft: set } = latest.current;
-    const field = draftNow();
-    if (gone.some((l) => l.uncertain && shown(l) && field === l.text)) set("");
+    retractRecovery(gone.filter(shown));
     // The grace ends at an absolute deadline: re-renders do not extend it.
     const due = Math.min(
       ...settled
@@ -581,7 +640,7 @@ export function useHeldMessages({
       Math.max(0, due - now),
     );
     return () => window.clearTimeout(timer);
-  }, [local, entries, key, update]);
+  }, [local, entries, key, update, retractRecovery]);
   /** Stop before Pi runs: the daemon gives back exactly what it held. With a
    * target, resolves once a status read after the cancel has come, to the
    * command IDs given back; none means what is held is no longer the target.
@@ -611,6 +670,7 @@ export function useHeldMessages({
           target,
         );
         const ids = new Set(returned.map((r) => r.command_id));
+        forgetFirstMessages(identity, id, ids);
         back = [...ids];
         for (const command of ids) {
           ownSends.current.get(command)?.("failed");
@@ -664,6 +724,7 @@ export function useHeldMessages({
             );
             if (mine.length) {
               const ids = new Set(mine.map((m) => m.message_id));
+              forgetFirstMessages(identity, id, ids);
               const items = mine.map((m) => ({
                 message_id: m.message_id,
                 text: m.text,
@@ -729,11 +790,12 @@ export function useHeldMessages({
       current?.held,
       current?.state,
     ),
+    firstPending: first.length > 0,
+    recheck,
     /** Texts of messages whose outcome is unknown. */
     uncertain: [...first, ...local]
       .filter((l) => l.uncertain)
       .map((l) => l.text),
-    release,
     local: [...first, ...local],
     notice: notice.text,
     noticeLasts: notice.lasting,

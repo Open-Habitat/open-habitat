@@ -81,6 +81,8 @@ const fi = {
     "Luonnin tulos epävarma. Tarkista tiedot ennen uutta yritystä; pyyntöä ei lähetetä automaattisesti uudelleen.",
   createSessionUnconfirmed:
     "Istuntoa ei voitu vahvistaa. Luontia ei lähetetty.",
+  firstMessageBindingFailed:
+    "Keskustelu luotiin, mutta viesti odottaa yhä selaimessa, koska tallennustila ei riittänyt. Vapauta tilaa ja tarkista tilanne uudelleen.",
   closing: "Suljetaan…",
   archiveUnavailable: "Arkistointi ei ole käytettävissä.",
   closingInProgress: "Sulkeminen kesken.",
@@ -192,6 +194,8 @@ export const appText = catalog(fi, {
     "Whether the conversation started is uncertain. Check before trying again; the request is not resent automatically.",
   createSessionUnconfirmed:
     "The session could not be confirmed. Nothing was sent.",
+  firstMessageBindingFailed:
+    "The conversation was created, but the message is still waiting in this browser because storage was full. Free up space and check again.",
   closing: "Closing…",
   archiveUnavailable: "Archiving is not available.",
   closingInProgress: "Closing in progress.",

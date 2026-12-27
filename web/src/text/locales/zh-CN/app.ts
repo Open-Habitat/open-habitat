@@ -61,6 +61,8 @@ export default locale("zh-CN", appText, {
   createUncertainNoResend:
     "无法确定对话是否已创建。请先检查再重试；系统不会自动重新发送该请求。",
   createSessionUnconfirmed: "无法确认会话。未发送任何内容。",
+  firstMessageBindingFailed:
+    "对话已创建，但存储空间不足，消息仍在此浏览器中等待发送。请释放空间后重新检查。",
   closing: "正在关闭…",
   archiveUnavailable: "归档功能不可用。",
   closingInProgress: "正在关闭。",

@@ -65,6 +65,8 @@ export type Creation = {
     blocked?: string;
     onFirstMessage?: (text: string, choice?: Choice) => void;
   };
+  /** The create reply can be known before this opening composer is replaced. */
+  openingTarget?: () => { agentId: string; creationKey: string } | undefined;
   /** A dictation is under way: the created conversation waits for it. */
   onDictating?: (active: boolean) => void;
 };

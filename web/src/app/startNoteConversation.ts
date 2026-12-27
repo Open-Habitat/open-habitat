@@ -3,6 +3,7 @@ import {
   adoptCreation,
   bindPendingWorkspace,
   creationKeys,
+  FirstMessageStorageError,
   releasePendingCreation,
   rememberPendingCreation,
   returnPendingCreation,
@@ -28,6 +29,9 @@ export function noteStarter(options?: {
   recovery?: string;
 }) {
   let busy = false;
+  let binding:
+    | { identity: string; workspace: string; agent: string; key: string }
+    | undefined;
   return async ({
     identity,
     csrf,
@@ -50,6 +54,23 @@ export function noteStarter(options?: {
     const recoveryKey = `nah:${identity}:${options?.recovery ?? "note-start"}`;
     let attemptKey: string | undefined;
     try {
+      if (binding?.identity !== identity) binding = undefined;
+      if (binding) {
+        // A retry after storage filled tries the binding, not another create.
+        if (
+          !adoptCreation(
+            identity,
+            binding.workspace,
+            binding.agent,
+            binding.key,
+          )
+        )
+          throw new FirstMessageStorageError();
+        const { workspace, agent } = binding;
+        binding = undefined;
+        open(workspace, agent);
+        return true;
+      }
       if (firstMessage) {
         const commandId = crypto.randomUUID();
         const uiWorkspace = options?.workspaceName ?? "muistiinpanot";
@@ -187,7 +208,15 @@ export function noteStarter(options?: {
           attemptKey,
         );
         if (!session || !current()) return false;
-        adoptCreation(identity, workspace, session.agent_id, attemptKey);
+        if (!adoptCreation(identity, workspace, session.agent_id, attemptKey)) {
+          binding = {
+            identity,
+            workspace,
+            agent: session.agent_id,
+            key: attemptKey,
+          };
+          throw new FirstMessageStorageError();
+        }
         attemptKey = undefined;
         open(workspace, session.agent_id);
         return true;
@@ -251,7 +280,11 @@ export function noteStarter(options?: {
           attemptKey = undefined;
         } else releasePendingCreation(identity, attemptKey);
       }
-      if ((error as Error).message === "identity_lost") throw error;
+      if (
+        (error as Error).message === "identity_lost" ||
+        (binding && error instanceof FirstMessageStorageError)
+      )
+        throw error;
       if (current() || stage === "send") throw new NoteStartError(stage);
       return false;
     } finally {

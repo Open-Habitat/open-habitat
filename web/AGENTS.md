@@ -20,7 +20,10 @@ words the person pressed Send on before the host could own them: the outbox
 scopes them to the web identity and is wiped with that identity's browser
 state. A first message belongs to its creating document while it lives;
 recovery binds it only to the same creation key and keeps it durable until
-server admission or removal from a returned draft. This is not a cache of
+server admission or removal from a returned draft. A ready conversation uses
+its ordinary send path even when it has no history yet. An uncertain command
+is not a returned draft: it holds Send until the outcome is known, so a lost
+reply cannot turn one press into two messages. This is not a cache of
 conversation history. Attachments, `!` commands, answers to questions and Stop are not queued in the outbox:
 Stop and answers are time-sensitive, and the others depend on state that
 does not survive being written down.

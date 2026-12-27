@@ -167,11 +167,25 @@ describe("an outcome learnt from the receipt", () => {
     await waitFor(() => expect(result.current.uncertain).toEqual([]));
     expect(changeDraft).toHaveBeenCalledWith("");
   });
-  it("ends an unknown one the person sends again", async () => {
-    const { result } = setup(undefined, "isot liitteet");
+  it("holds a replacement until the receipt resolves, then retracts only the restored prefix", async () => {
+    const { result, rerender, changeDraft, props } = setup(
+      undefined,
+      "Draft after the send",
+    );
     await waitFor(() => expect(result.current.uncertain).toHaveLength(1));
-    act(() => result.current.release("isot liitteet\n\nping"));
-    expect(result.current.uncertain).toEqual([]);
+    act(() => result.current.submit("isot liitteet\n\nDraft after the send"));
+    expect(result.current.local).toHaveLength(1);
+    expect(changeDraft).toHaveBeenLastCalledWith(
+      "isot liitteet\n\nDraft after the send",
+    );
+    vi.mocked(conversations.sendReceipt).mockResolvedValue("accepted");
+    rerender({
+      ...props,
+      draftNow: () => "isot liitteet\n\nDraft after the send",
+      current: { ...props.current },
+    });
+    await waitFor(() => expect(result.current.uncertain).toEqual([]));
+    expect(changeDraft).toHaveBeenLastCalledWith("Draft after the send");
   });
   it("clears the field once history shows the unknown one arrived", async () => {
     const { result, rerender, changeDraft, props } = setup(undefined);

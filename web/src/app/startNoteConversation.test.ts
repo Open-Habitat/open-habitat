@@ -365,7 +365,9 @@ it("recovers a closed first message's creation through its creation key", async 
     ],
     [{ workspace_id: ws, name: "muistiinpanot", presence: "present" }],
   );
-  expect(recovered).toEqual([{ workspaceId: ws, agentId: "pi:recovered" }]);
+  expect(recovered).toEqual([
+    { workspaceId: ws, agentId: "pi:recovered", fromStarter: true },
+  ]);
   expect(readHeld("nah:alice:held:pi:recovered")).toMatchObject([
     { text: input.instruction, posted: false },
   ]);

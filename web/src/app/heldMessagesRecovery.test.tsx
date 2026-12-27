@@ -401,3 +401,142 @@ it("keeps a posted command across a lost send reply; recovery never posts it aga
   await other.flushFirstMessages(person, "csrf", () => true);
   expect(other.creationMessages(person, idA)).toEqual([]);
 });
+
+it("distinguishes an unread receipt from a refusal and keeps the returned words", async () => {
+  lockModel();
+  const tab = await fresh();
+  const entry = seed("Synthetic words from an opening conversation");
+  const key = await tab.rememberPendingCreation(person, ws, entry);
+  tab.adoptCreation(person, ws, idA, key);
+  vi.mocked(send).mockRejectedValueOnce(new Error("unavailable"));
+  vi.mocked(sendReceipt).mockRejectedValueOnce(new Error("unavailable"));
+  await tab.flushFirstMessages(person, "csrf", () => true);
+  expect(tab.creationMessages(person, idA)[0]?.uncertain).toBe(true);
+  vi.mocked(sendReceipt).mockResolvedValueOnce("rejected");
+  await tab.flushFirstMessages(person, "csrf", () => true);
+  expect(tab.creationMessages(person, idA)).toEqual([]);
+  expect(tab.recoveredCreationDraft(person, ws, idA, "")).toBe(
+    entry.held[0].text,
+  );
+  const edited = `${entry.held[0].text} (edited)`;
+  tab.editRecoveredCreationDraft(person, ws, idA, edited);
+  tab.retireFirstMessageDraft(person, idB, edited);
+  expect(tab.recoveredCreationDraft(person, ws, idA, "")).toBe(edited);
+  tab.retireFirstMessageDraft(person, idA, edited);
+  expect(tab.recoveredCreationDraft(person, ws, idA, "")).toBe("");
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it("uses native history to settle a spent first-send command without a receipt", async () => {
+  lockModel();
+  const tab = await fresh();
+  const text = "Synthetic first words already in history";
+  const original = seed(text).held[0];
+  const key = await tab.rememberPendingCreation(person, ws, {
+    held: [{ ...original, preexisting: ["older"] }],
+  });
+  tab.adoptCreation(person, ws, idA, key);
+  vi.mocked(send).mockRejectedValueOnce(new Error("unavailable"));
+  vi.mocked(sendReceipt).mockResolvedValueOnce(undefined);
+  await tab.flushFirstMessages(person, "csrf", () => true);
+  const prior = {
+    entry_key: "older",
+    kind: "user" as const,
+    content: { media_type: "text/plain" as const, text, complete: true },
+  };
+  tab.confirmFirstMessagesInHistory(person, idA, [prior]);
+  expect(tab.recoveredCreationDraft(person, ws, idA, "")).toBe(text);
+  tab.confirmFirstMessagesInHistory(person, idA, [
+    prior,
+    { ...prior, entry_key: "next" },
+  ]);
+  expect(tab.creationMessages(person, idA)).toEqual([]);
+  expect(tab.recoveredCreationDraft(person, ws, idA, "")).toBe("");
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it("lets the living owner recover binding after a storage quota failure", async () => {
+  lockModel();
+  const tab = await fresh();
+  const entry = seed("Synthetic submitted words still in storage");
+  const key = await tab.rememberPendingCreation(person, ws, entry);
+  const record = `nah:${person}:creating:${key}`;
+  const before = localStorage.getItem(record);
+  const quota = vi
+    .spyOn(Storage.prototype, "setItem")
+    .mockImplementationOnce(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+  try {
+    expect(tab.adoptCreation(person, ws, idA, key)).toBe(false);
+    expect(localStorage.getItem(record)).toBe(before);
+  } finally {
+    quota.mockRestore();
+  }
+  expect(
+    await tab.recoverPendingCreations(person, [
+      { agent_id: idA, workspace_id: ws, creation_key: key },
+    ]),
+  ).toEqual([{ workspaceId: ws, agentId: idA }]);
+  expect(tab.creationMessages(person, idA)).toEqual(entry.held);
+});
+
+it("delivers an opening press after the create reply behind the already posting message", async () => {
+  lockModel();
+  const tab = await fresh();
+  const one = seed("Synthetic words before the reply").held[0];
+  const two = seed("Synthetic words still in the opening view").held[0];
+  const key = await tab.rememberPendingCreation(person, ws, { held: [one] });
+  tab.adoptCreation(person, ws, idA, key);
+  let done!: (state: "held") => void;
+  const first = new Promise<"held">((resolve) => {
+    done = resolve;
+  });
+  vi.mocked(send).mockReturnValueOnce(first).mockResolvedValueOnce("held");
+  const delivery = tab.flushFirstMessages(person, "csrf", () => true);
+  await tab.holdAfterCreateReply(person, ws, idA, key, two);
+  expect(send).toHaveBeenCalledTimes(1);
+  done("held");
+  await delivery;
+  expect(
+    vi.mocked(send).mock.calls.map(([id, , command]) => [id, command]),
+  ).toEqual([
+    [idA, one.command_id],
+    [idA, two.command_id],
+  ]);
+  expect(tab.creationMessages(person, idA)).toEqual([]);
+});
+
+it("discards only the refused creation the person closes", async () => {
+  lockModel();
+  const tab = await fresh();
+  const discarded = await tab.rememberPendingCreation(
+    person,
+    ws,
+    seed("Do not keep these words"),
+  );
+  tab.returnPendingCreation(person, discarded);
+  const other = await tab.rememberPendingCreation(
+    person,
+    ws,
+    seed("Keep this other draft"),
+  );
+  tab.returnPendingCreation(person, other);
+  tab.discardRefusedCreation(person, discarded);
+  expect(tab.recoveredCreationDraft(person, ws, undefined, "")).toBe(
+    "Keep this other draft",
+  );
+});
+
+it("does not take over the ordinary creation check when there were no opening words", async () => {
+  lockModel();
+  const tab = await fresh();
+  const key = await tab.rememberPendingCreation(person, ws);
+  tab.releasePendingCreation(person, key);
+  expect(
+    await tab.recoverPendingCreations(person, [
+      { agent_id: idA, workspace_id: ws, creation_key: key },
+    ]),
+  ).toEqual([]);
+  expect(localStorage.getItem(`nah:${person}:creating:${key}`)).toBeNull();
+});

@@ -5,6 +5,7 @@
 // evidence removes it. Unproven or refused words can instead be edited as a draft.
 import { NotAdmitted, send, sendReceipt } from "./conversations";
 import type { LocalHeld } from "./heldMessages";
+import type { HistoryEntry } from "./history";
 
 export function parseHeld(raw: string | null): LocalHeld[] {
   try {
@@ -363,6 +364,12 @@ export function returnPendingCreation(identity: string, creationKey: string) {
     endAttempt(identity, creationKey);
   }
 }
+export function discardRefusedCreation(identity: string, creationKey: string) {
+  const key = attemptRecordKey(identity, creationKey);
+  const record = parsePendingRecord(localGet(key));
+  if (record?.owner === documentId && !record.agentId && localSet(key, null))
+    endAttempt(identity, creationKey);
+}
 export function clearPendingCreations(person?: string) {
   const s = (() => {
     try {
@@ -391,7 +398,11 @@ export function clearPendingCreations(person?: string) {
     }
   }
 }
-export type PendingCreationRecovery = { workspaceId: string; agentId?: string };
+export type PendingCreationRecovery = {
+  workspaceId: string;
+  agentId?: string;
+  fromStarter?: true;
+};
 /** Recovers creations whose tab closed before the host answered. A creation
  * is adopted only when a snapshot conversation carries its creation_key; any
  * other words come back as an unsent draft in the workspace's new
@@ -475,9 +486,14 @@ export async function recoverPendingCreations(
                 workspaceId,
                 agentId,
                 owners.has(key),
-              )
+              ) &&
+              (parseHeld(record.held).length || record.draft)
             )
-              recovered.push({ workspaceId, agentId });
+              recovered.push({
+                workspaceId,
+                agentId,
+                ...(record.firstMessage ? { fromStarter: true } : {}),
+              });
             return;
           }
           // A living owner can see a snapshot taken before its create completed.
@@ -629,6 +645,33 @@ export function watchFirstMessages(changed: () => void) {
   };
 }
 
+// The create reply can bind the attempt before React replaces its composer
+// (including while dictating). Only that still-opening composer can add to
+// the bound attempt. A later, ready composer never calls this function.
+export async function holdAfterCreateReply(
+  identity: string,
+  workspaceId: string,
+  agent: string,
+  creationKey: string,
+  entry: LocalHeld,
+) {
+  const key = attemptRecordKey(identity, creationKey);
+  const record = parsePendingRecord(localGet(key));
+  if (
+    record?.agentId === agent &&
+    record.owner === documentId &&
+    owners.has(key)
+  ) {
+    if (!saveBoundRecord(key, record, [...parseHeld(record.held), entry]))
+      throw new FirstMessageStorageError();
+  } else {
+    await rememberPendingCreation(identity, workspaceId, {
+      agentId: agent,
+      held: [entry],
+    });
+  }
+}
+
 /** A background page can finish every proven creation, even when only one
  * of the resulting conversations is open. An ID is spent before the network
  * write; a lost send reply is reconciled, never replayed. */
@@ -670,31 +713,24 @@ export async function flushFirstMessages(
           const bound = parsePendingRecord(localGet(key));
           if (!bound?.agentId || bound.returned || !current()) return;
           const agent = bound.agentId;
-          const change = (
-            command: string,
-            update: (entry: LocalHeld) => LocalHeld | null,
-          ) => {
+          const attempted = new Set<string>();
+          for (;;) {
             const latest = parsePendingRecord(localGet(key));
-            if (latest?.agentId !== agent) return false;
-            const held = parseHeld(latest.held).flatMap((entry) =>
-              entry.command_id === command ? (update(entry) ?? []) : entry,
+            if (latest?.agentId !== agent || !current()) return;
+            const entry = parseHeld(latest.held).find(
+              (candidate) => !attempted.has(candidate.command_id),
             );
-            const saved = localSet(
-              key,
-              held.length || latest.draft
-                ? JSON.stringify({ ...latest, held: JSON.stringify(held) })
-                : null,
-            );
-            if (saved && !held.length) releaseOwner(key);
-            return saved;
-          };
-          for (const entry of parseHeld(bound.held)) {
-            if (!current()) return;
+            if (!entry) return;
             const command = entry.command_id;
-            try {
-              if (!entry.posted) {
-                if (!change(command, (value) => ({ ...value, posted: true })))
-                  return;
+            attempted.add(command);
+            const forget = () => changeBoundMessage(key, agent, command, null);
+            const refused = () =>
+              changeBoundMessage(key, agent, command, "draft");
+            const unknown = () =>
+              changeBoundMessage(key, agent, command, "uncertain");
+            if (!entry.posted) {
+              if (!changeBoundMessage(key, agent, command, "posted")) return;
+              try {
                 await send(
                   agent,
                   entry.text,
@@ -706,11 +742,18 @@ export async function flushFirstMessages(
                   undefined,
                   entry.replaces,
                 );
-                // Both successful replies are written after the daemon has
-                // durably admitted this command into its unsent ledger.
-                change(command, () => null);
+                // A successful reply follows durable daemon admission.
+                forget();
                 continue;
+              } catch (error) {
+                if ((error as Error).message === "identity_lost") return;
+                if (error instanceof NotAdmitted) {
+                  refused();
+                  continue;
+                }
               }
+            }
+            try {
               const receipt = await sendReceipt(
                 agent,
                 command,
@@ -722,15 +765,18 @@ export async function flushFirstMessages(
                 receipt === "pending" ||
                 receipt === "kept"
               )
-                change(command, () => null);
-              else if (!entry.uncertain)
-                change(command, (value) => ({ ...value, uncertain: true }));
+                forget();
+              else if (
+                receipt === "rejected" ||
+                receipt === "cancelled" ||
+                receipt === "undelivered"
+              )
+                refused();
+              else unknown();
             } catch (error) {
               if ((error as Error).message === "identity_lost") return;
-              if (error instanceof NotAdmitted)
-                change(command, (value) => ({ ...value, uncertain: true }));
-              // Transport failure is not evidence. The next observation reads
-              // the receipt; if it is absent the record resurfaces in the field.
+              // A failed read and an absent receipt both leave the outcome unknown.
+              unknown();
             }
           }
         });
@@ -741,9 +787,112 @@ export async function flushFirstMessages(
   );
 }
 
+function saveBoundRecord(
+  key: string,
+  record: PendingRecord,
+  held: LocalHeld[],
+  draft = record.draft,
+) {
+  const saved = localSet(
+    key,
+    held.length || draft
+      ? JSON.stringify({
+          ...record,
+          held: held.length ? JSON.stringify(held) : null,
+          draft,
+        })
+      : null,
+  );
+  if (saved && !held.length) releaseOwner(key);
+  return saved;
+}
+
+function changeBoundMessage(
+  key: string,
+  agent: string,
+  command: string,
+  to: "posted" | "uncertain" | "draft" | null,
+) {
+  const record = parsePendingRecord(localGet(key));
+  if (record?.agentId !== agent) return false;
+  const held = parseHeld(record.held);
+  const entry = held.find((candidate) => candidate.command_id === command);
+  if (!entry) return false;
+  if (to === "uncertain" && entry.uncertain) return true;
+  const next = held.flatMap((candidate) => {
+    if (candidate !== entry) return [candidate];
+    if (to === "posted") return [{ ...entry, posted: true }];
+    if (to === "uncertain") return [{ ...entry, uncertain: true }];
+    return [];
+  });
+  const draft =
+    to === "draft" && !entry.draftEdited && !record.draft?.includes(entry.text)
+      ? restoreToDraft([entry.text], record.draft ?? "")
+      : record.draft;
+  return saveBoundRecord(key, record, next, draft);
+}
+
+export function forgetFirstMessages(
+  identity: string,
+  agent: string,
+  commands: Set<string>,
+) {
+  if (!commands.size) return;
+  for (const key of records(identity)) {
+    const record = parsePendingRecord(localGet(key));
+    if (record?.agentId !== agent) continue;
+    const held = parseHeld(record.held);
+    const keep = held.filter((entry) => !commands.has(entry.command_id));
+    if (keep.length !== held.length) saveBoundRecord(key, record, keep);
+  }
+}
+
+export function confirmFirstMessagesInHistory(
+  identity: string,
+  agent: string,
+  entries: HistoryEntry[],
+) {
+  for (const key of records(identity)) {
+    const record = parsePendingRecord(localGet(key));
+    if (record?.agentId !== agent) continue;
+    for (const entry of parseHeld(record.held)) {
+      if (
+        entry.posted &&
+        entries.some(
+          (native) =>
+            native.kind === "user" &&
+            !entry.preexisting?.includes(native.entry_key) &&
+            native.content?.text?.includes(entry.text),
+        )
+      )
+        changeBoundMessage(key, agent, entry.command_id, null);
+    }
+  }
+}
+
+/** Retire only a draft that the replacement has already taken over. An
+ * unknown command is not a returned draft and cannot be retired this way. */
+export function retireFirstMessageDraft(
+  identity: string,
+  agent: string,
+  text: string,
+) {
+  for (const key of records(identity)) {
+    const record = parsePendingRecord(localGet(key));
+    if (
+      record?.agentId === agent &&
+      record.draft &&
+      text.includes(record.draft.trim())
+    )
+      saveBoundRecord(key, record, parseHeld(record.held), null);
+  }
+}
+
 function draftWords(record: PendingRecord) {
   const texts = parseHeld(record.held)
-    .filter((entry) => record.returned || entry.uncertain)
+    .filter(
+      (entry) => record.returned || (entry.uncertain && !entry.draftEdited),
+    )
     .map((entry) => entry.text);
   return record.draft && record.draft !== texts.join("\n\n")
     ? [...texts, record.draft]
@@ -784,22 +933,15 @@ export function editRecoveredCreationDraft(
     if (!record) continue;
     if (agentId && record.agentId === agentId) {
       const old = parseHeld(record.held);
-      const held = old.filter(
-        (entry) => !entry.uncertain || value.includes(entry.text),
+      // An edit changes what's projected into the field, not evidence about
+      // whether the submitted command ran.
+      const held = old.map((entry) =>
+        entry.uncertain && !entry.draftEdited && !value.includes(entry.text)
+          ? { ...entry, draftEdited: true }
+          : entry,
       );
-      if (record.draft || held.length !== old.length) {
-        const saved = localSet(
-          key,
-          held.length || value
-            ? JSON.stringify({
-                ...record,
-                held: JSON.stringify(held),
-                draft: value || null,
-              })
-            : null,
-        );
-        if (saved && !held.length) releaseOwner(key);
-      }
+      if (record.draft || held.some((entry, index) => entry !== old[index]))
+        saveBoundRecord(key, record, held, record.draft ? value || null : null);
     } else if (
       !agentId &&
       record.returned &&
@@ -834,13 +976,22 @@ export function adoptCreation(
   if (creationKey) {
     const key = attemptRecordKey(identity, creationKey);
     const record = parsePendingRecord(localGet(key));
-    if (record && owners.has(key))
-      bindCreation(identity, key, record, workspaceId, agentId, true);
-    return;
+    if (record?.agentId === agentId) return true;
+    if (
+      record &&
+      owners.has(key) &&
+      bindCreation(identity, key, record, workspaceId, agentId, true)
+    )
+      return true;
+    // The existing bytes stay in their opening record. The exact creation
+    // key in a later snapshot lets even the living owner try binding again.
+    releasePendingCreation(identity, creationKey);
+    return false;
   }
   // A stale view transition has no creation key. It cannot bind an active
   // attempt, or take the tab's temporary copy of that attempt's messages.
-  if (activeByWorkspace.has(workspaceScope(identity, workspaceId))) return;
+  if (activeByWorkspace.has(workspaceScope(identity, workspaceId)))
+    return false;
   const from = creationKeys(identity, workspaceId);
   const held = parseHeld(sessionStorage.getItem(from.held));
   if (held.length) {
@@ -851,4 +1002,5 @@ export function adoptCreation(
   const draft = sessionStorage.getItem(from.draft);
   if (draft) sessionStorage.setItem(`nah:${identity}:draft:${agentId}`, draft);
   sessionStorage.removeItem(from.draft);
+  return true;
 }
