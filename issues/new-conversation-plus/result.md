@@ -402,7 +402,10 @@ installation.
 A typed `#` search ranks prefixes of the display or directory name before
 matches in the middle, then breaks ties by days used. The regression test
 failed before the fix: the opaque ID came first and the renamed directory
-was missing. The same test and the workspace tools unit cases now pass.
+was missing. The unit test passed with the fix, and the Chromium case chose
+a workspace with Enter and preserved the list behavior in three runs after
+rebasing. The Finnish and English captures use synthetic names at 1440 and
+390 px.
 
 **Decisions for later review:** Keep the arranged button order for bare `#`
 instead of sorting it by usage: with no text to search, the person's list

@@ -183,7 +183,10 @@ the full focused web command was blocked by main's pre-existing biome lint in
 Models has its own view with a heading and back arrow. It no longer lands on
 the AI settings row after the model catalog or renders those settings below
 the editor. The pen case failed before the fix because the old *Edit list*
-button was still in the page.
+button was still in the page. It passed three times after rebasing, including
+the heading and back arrow in view at 1440 px, returning to the draft,
+keyboard search, list editing, and an axe check. Finnish and English captures
+at 1440 and 390 px use the synthetic model catalog.
 
 **Decisions for later review:** Keep the existing Models link and back
 behavior rather than adding a new URL. Settings search previews the AI section

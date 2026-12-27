@@ -154,7 +154,9 @@ The grown name starts at the same left edge as the explanation. The Editor
 case failed before the fix with a 185.5 px difference. The narrow dialog
 case also failed: Cancel's explanation intersected Archive anyway. The
 emulated touch-only case and the matching pointer unit case both got a
-box when they should not have.
+box when they should not have. All focused browser cases passed three times
+after rebasing. Finnish and English captures at 1440 and 390 px show the
+mouse behavior; the touch-only case separately verifies there is no box.
 
 **Decisions for later review:** Move the name with the box instead of
 preserving its absolute pointer position when the box expands left. In a
