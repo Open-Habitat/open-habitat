@@ -17,12 +17,17 @@
 }
 .ah-ws-head > div {
   flex: 1;
-  min-width: 0;
+  /* Wide enough for the heading's word, so the actions wrap under it rather
+     than squeezing the heading into a column of single letters. */
+  min-width: min-content;
 }
 .ah-ws-page h1 {
   margin: 0;
   font: 650 22px / 1.25 var(--ah-font);
   letter-spacing: -0.01em;
+  /* The page title is a word or a CJK name, not a wrapping paragraph. */
+  overflow-wrap: normal;
+  word-break: keep-all;
 }
 .ah-ws-head p {
   margin: 3px 0 0;
@@ -272,6 +277,9 @@
 .ws-space-open small b {
   color: var(--ah-ink);
   font-weight: 600;
+  white-space: nowrap;
+  /* Keep the count visibly apart from its word at the meta size. */
+  word-spacing: 0.2em;
 }
 .ws-space-open small i {
   font-style: normal;
