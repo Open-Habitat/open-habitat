@@ -7,7 +7,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
 ```json
 {
   "features": [
-    { "id": "workspace-header-c2a", "landed": true },
     { "id": "microsoft-folder-pin", "landed": true },
     { "id": "microsoft-protected", "landed": true },
     { "id": "antigravity-conversations", "landed": true },
@@ -48,14 +47,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "shows": "Valitse kansio, tarkista tilantarve ja seuraa kopiointia. Voit lopettaa ja jättää kopion palvelimelle.",
         "needs": "Microsoft-työtilin tiedostojen käyttöoikeus ja tilaa palvelimella. Kokeilun piilottaminen ei lopeta jo käynnissä olevaa synkronointia.",
         "caption": "Kansio palvelimella"
-      },
-      "workspace-header-c2a": {
-        "name": "Työtilan yläosa: laatat ja painikkeet",
-        "desc": "Työtilan kuvake, nimi ja ääni muodostavat yhden yläosan. Toiminnot ovat pieninä painikkeina laattojen vieressä.",
-        "where": "Työtilan etusivun yläosassa. Puhelimessa painikkeet ovat laattojen alla.",
-        "shows": "Uusi keskustelu näkyy sanoin. Uusi worktree säilyttää sanansa työpöydällä; puhelimessa sen kuvakkeen selittää ?-tila. Painikkeiden vihjeet kertovat teon.",
-        "needs": "Ei muita kokeiluja. Pois kytkeminen palauttaa nykyisen yläosan muuttamatta työtilan asetuksia.",
-        "caption": "Laatat ja toiminnot"
       },
       "side-answer": {
         "name": "Sivuvastaus",
@@ -131,14 +122,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "shows": "Choose a folder, check the space it needs, and follow the copy. You can stop syncing and keep the server copy.",
         "needs": "File access for a Microsoft work account and room on the server. Hiding the experiment does not stop a folder already syncing.",
         "caption": "Folder on the server"
-      },
-      "workspace-header-c2a": {
-        "name": "Workspace header: tiles and buttons",
-        "desc": "The workspace icon, name and sound form one header. Small action buttons sit beside the tiles.",
-        "where": "At the top of the workspace page. On a phone the buttons sit below the tiles.",
-        "shows": "New conversation has a visible label. New worktree keeps its label on desktop; on a phone, ? mode explains its icon. Button tooltips name each action.",
-        "needs": "No other experiments. Switching it off restores the current header without changing workspace settings.",
-        "caption": "Tiles and actions"
       },
       "side-answer": {
         "name": "Side answer",

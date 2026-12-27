@@ -8,16 +8,10 @@ import (
 	"github.com/open-habitat/open-habitat/internal/experimental"
 )
 
-// standardExperiment is a feature everybody has by now. Its entry remains only
-// for the choices people saved.
-const standardExperiment = "workspace-header-c2a"
-
 func experimentIDs() []string {
 	ids := []string{}
 	for _, f := range experimental.List() {
-		if f.ID != standardExperiment {
-			ids = append(ids, f.ID)
-		}
+		ids = append(ids, f.ID)
 	}
 	return ids
 }
@@ -119,7 +113,7 @@ func ExperimentsAllowed(s Snapshot, err error) Experiments {
 }
 
 func (e Experiments) Allows(id string) bool {
-	return e.all || id == standardExperiment || slices.Contains(e.ids, id)
+	return e.all || slices.Contains(e.ids, id)
 }
 
 // Excluded lists the catalog's experiments the rule leaves out.

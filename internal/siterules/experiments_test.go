@@ -45,7 +45,10 @@ func TestExperimentRuleOutlivesAnExperiment(t *testing.T) {
 		t.Fatal("a new declaration of an ended experiment is not named")
 	}
 	// A graduated feature's ID is accepted and dropped from a declaration.
-	configured := Edit{Revision: 1, Key: Key{Everyone, ExperimentSet}, Value: json.RawMessage(`["multiplayer","site-text","new-shell"]`)}
+	configured := Edit{Revision: 1, Key: Key{Everyone, ExperimentSet}, Value: json.RawMessage(`["multiplayer","site-text","new-shell","workspace-header-c2a"]`)}
+	if UnknownExperiment(Entry{configured.Key, configured.Value}) != "" {
+		t.Fatal("a new declaration of a graduated experiment is refused")
+	}
 	if got, err := configured.EffectiveValue(); err != nil || string(got) != `[]` {
 		t.Fatalf("graduated experiment in a declaration: %s %v", got, err)
 	}
@@ -58,8 +61,8 @@ func TestExperimentsAllowed(t *testing.T) {
 		if !earlier.Allows(f.ID) {
 			t.Errorf("%s limited by a snapshot from before the rule", f.ID)
 		}
-		if unread.Allows(f.ID) != (f.ID == standardExperiment) {
-			t.Errorf("%s under unreadable rules", f.ID)
+		if unread.Allows(f.ID) {
+			t.Errorf("%s allowed under unreadable rules", f.ID)
 		}
 	}
 	for _, tc := range []struct {

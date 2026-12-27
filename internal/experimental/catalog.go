@@ -114,6 +114,7 @@ var retired = map[string]bool{
 	"wake-as-chip":            true,
 	"web-search-protected":    true,
 	"worker-chain-row":        true,
+	"workspace-header-c2a":    true,
 	"worktree-cleanup-rule":   true,
 }
 

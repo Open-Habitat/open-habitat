@@ -90,7 +90,7 @@ func TestExperimentRuleMasksSavedChoices(t *testing.T) {
 			t.Errorf("release-withheld experiment shown as paused: %s", feature.ID)
 		}
 	}
-	if !got.Paused["taskfleet-owner-pi"] || got.Paused["antigravity-conversations"] || got.Paused["microsoft-folder-pin"] || got.Paused["microsoft-protected"] || len(got.Paused) != landed-3 {
+	if !got.Paused["taskfleet-owner-pi"] || got.Paused["antigravity-conversations"] || got.Paused["microsoft-folder-pin"] || got.Paused["microsoft-protected"] || len(got.Paused) != landed-2 {
 		t.Fatalf("paused: %+v (landed %d)", got.Paused, landed)
 	}
 	for id, want := range map[string]bool{"microsoft-folder-pin": true, "microsoft-protected": true, "taskfleet-owner-pi": false} {

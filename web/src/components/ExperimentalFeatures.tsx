@@ -30,14 +30,11 @@ const featureIds = experimentalFeatureIds.map((id, index) => ({
 
 /** Every feature's card in the current language. */
 export function experimentalFeatureCards(): readonly ExperimentalFeature[] {
-  // Keep the catalog entry for saved switches, but offer no switch for a standard feature.
-  return featureIds
-    .filter(({ id }) => id !== "workspace-header-c2a")
-    .map(({ id, landed }) => ({
-      id,
-      landed,
-      ...txt.features[id],
-    }));
+  return featureIds.map(({ id, landed }) => ({
+    id,
+    landed,
+    ...txt.features[id],
+  }));
 }
 
 /** A small drawing of what the feature adds, grey while it is off. It is
@@ -45,7 +42,6 @@ export function experimentalFeatureCards(): readonly ExperimentalFeature[] {
 function Picture({ id, on }: { id: string; on: boolean }) {
   let body: ReactNode;
   if (
-    id === "workspace-header-c2a" ||
     id === "antigravity-conversations" ||
     id === "taskfleet-owner-pi" ||
     id === "microsoft-protected"
