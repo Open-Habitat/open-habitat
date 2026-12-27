@@ -21,10 +21,8 @@
   box-sizing: border-box;
   padding: var(--ah-s5) var(--ah-s6);
 }
-@media (max-width: 800px) {
-  .sc-page {
-    padding: var(--ah-s4);
-  }
+.sc-page[data-compact] {
+  padding: var(--ah-s4);
 }
 .sc-said,
 .sc-off,
@@ -50,14 +48,12 @@
   border-left: 1px solid var(--ah-line);
   padding-left: var(--ah-s5);
 }
-@media (max-width: 800px) {
-  .sc-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .sc-detail-pane {
-    border-left: 0;
-    padding-left: 0;
-  }
+.sc-page[data-compact] .sc-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sc-page[data-compact] .sc-detail-pane {
+  border-left: 0;
+  padding-left: 0;
 }
 
 /* ---- The list ---- */
@@ -200,6 +196,7 @@ section.sc-model-setting {
   margin: 0;
 }
 .sc-models {
+  container: schedule-models / inline-size;
   display: grid;
   width: 100%;
   box-sizing: border-box;
@@ -257,7 +254,8 @@ section.sc-model-setting {
 .sc-model-notes p {
   margin: 0;
 }
-@media (max-width: 600px) {
+/* Let the value keep the width beside its button before it has to break a word. */
+@container schedule-models (max-width: 480px) {
   .sc-model-row {
     grid-template-columns: minmax(0, 1fr) auto;
   }

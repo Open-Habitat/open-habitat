@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Request, Route } from "@playwright/test";
 import type { Schedule } from "../src/app/schedules";
 import { hostOrigin } from "../test-ports.mjs";
+import { capturePane, paneWidths } from "./narrow-panes";
 import { expect, type Locator, type Page, test } from "./worker-host";
 import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
@@ -172,6 +173,92 @@ async function agentMakesSchedules(page: Page, inputs: ScheduleInput[]) {
   }
   return made;
 }
+
+test("@narrow-panes schedule model and fallback stay readable with either rail width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await withCatalog(page);
+  await signIn(page, "fi");
+  const [id] = await agentMakesSchedules(page, [
+    {
+      ...base,
+      name: "Morning report",
+      prompt: "Summarize yesterday's test reports.",
+      fallback_model: METERED,
+    },
+  ]);
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.goto("/schedules");
+  const place = page.getByTestId("schedules-page");
+  const detail = page.getByTestId("schedule-detail");
+  const list = page.getByTestId("schedule-list");
+  const rail = page.getByTestId("workspace-navigation");
+  const row = list.getByTestId(`schedule-open-${id}`);
+  await expect(detail).toHaveCount(0);
+  await row.click();
+  await expect(detail).toHaveAttribute("data-schedule", id);
+  await detail.getByTestId("schedule-back").click();
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(page.getByTestId("schedule-fallback-value")).toContainText(
+    "Sonnet 5.5",
+  );
+  await expect(page.getByTestId("schedule-fallback-value")).toHaveAttribute(
+    "data-metered",
+    "",
+  );
+  await page.evaluate(() => document.fonts.ready);
+  for (const folded of [false, true]) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    if (folded) await rail.getByTestId("close-navigation").click();
+    for (const width of paneWidths) {
+      await page.setViewportSize({ width, height: 900 });
+      const compact = await place.evaluate((el) => el.clientWidth <= 800);
+      await expect(list).toBeVisible({ visible: !compact });
+      await expect(detail).toBeVisible();
+      const modelRows = detail.locator(".sc-model-row");
+      await expect(modelRows).toHaveCount(2);
+      const sizes = await modelRows.evaluateAll((rows) =>
+        rows.map((row) => {
+          const value = row.querySelector(".sc-model-value");
+          if (!value) throw new Error("Missing model value");
+          const walker = document.createTreeWalker(value, NodeFilter.SHOW_TEXT);
+          const range = document.createRange();
+          let wholeWords = true;
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            for (const token of (node.textContent ?? "").matchAll(
+              /[\\p{L}\\p{N}]+/gu,
+            )) {
+              range.setStart(node, token.index);
+              range.setEnd(node, token.index + token[0].length);
+              wholeWords &&= range.getClientRects().length === 1;
+            }
+          }
+          return {
+            height: row.getBoundingClientRect().height,
+            valueWidth: value.getBoundingClientRect().width,
+            wholeWords,
+          };
+        }),
+      );
+      for (const size of sizes) {
+        const at = `${width}px, rail ${folded ? "folded" : "open"}`;
+        expect(size.height, at).toBeLessThan(160);
+        expect(size.valueWidth, at).toBeGreaterThanOrEqual(120);
+        expect(size.wholeWords, at).toBe(true);
+      }
+      if (process.env.OH_PANE_WIDTH_CAPTURE && [820, 900].includes(width)) {
+        await modelRows.first().scrollIntoViewIfNeeded();
+        await capturePane(
+          page,
+          `schedule-${folded ? "folded" : "open"}`,
+          width,
+        );
+      }
+    }
+  }
+});
 
 async function scheduleHeaders(page: Page) {
   const session = await (await page.request.get("/auth/session")).json();

@@ -2,16 +2,13 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { openedConversation } from "./conversation-view";
+import { paneWidths } from "./narrow-panes";
 import { expect, test } from "./worker-host";
 import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
 const pictureWidths = [800, 900, 1024, 1100, 1280];
-const widths = [
-  1440, 1280, 1252, 1251, 1200, 1101, 1100, 1024, 900, 896, 895, 801, 800, 761,
-  760, 390,
-];
 
 test("Outputs keeps the text readable with either rail width @outputs-width", async ({
   page,
@@ -100,7 +97,7 @@ test("Outputs keeps the text readable with either rail width @outputs-width", as
     if (folded) await page.getByTestId("close-navigation").click();
     if (folded) await expect(rail).toHaveClass(/ah-rail-collapsed/);
     else await expect(rail).not.toHaveClass(/ah-rail-collapsed/);
-    for (const width of widths) {
+    for (const width of paneWidths) {
       await page.setViewportSize({ width, height: 900 });
       await expect
         .poll(

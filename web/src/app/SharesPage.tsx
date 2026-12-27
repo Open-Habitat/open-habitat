@@ -47,7 +47,11 @@ import {
   useItemSharing,
   useReceivedShares,
 } from "./internalShares";
-import { usePlaceNavigation, usePlaceSearchParams } from "./placeNavigation";
+import {
+  useCompactPlace,
+  usePlaceNavigation,
+  usePlaceSearchParams,
+} from "./placeNavigation";
 import { OpenReceivedShare, ReceivedShareRows } from "./ReceivedShare";
 import {
   groupShares,
@@ -142,7 +146,8 @@ export function SharesPage({
   const [params, setParams] = usePlaceSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const page = useRef<HTMLElement>(null);
+  // The full list track in Shares.css and a readable preview must both fit.
+  const [page, compact] = useCompactPlace(460 + 360);
   const list = useRef<HTMLDivElement>(null);
   const backButton = useRef<HTMLButtonElement>(null);
   const rowVisit = useRef<{
@@ -153,18 +158,6 @@ export function SharesPage({
   }>(null);
   const wasSingleDetail = useRef(false);
   const visitedSingleDetail = useRef(false);
-  const [compact, setCompact] = useState(false);
-  useLayoutEffect(() => {
-    const element = page.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
-    // The full list track in Shares.css and a readable preview must both fit.
-    // A rail toggle can change that without any window resize.
-    const measure = () => setCompact(element.clientWidth < 460 + 360);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
   const [loadedViews, setViews] = useState<{
     key: string;
     views: ViewSummary[];

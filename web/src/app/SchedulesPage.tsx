@@ -25,7 +25,11 @@ import { schedulesText } from "../text/schedules";
 import { agentTitle } from "./agentTitle";
 import { pickerRoutes, useModelPickerServer } from "./modelPickerRoutes";
 import { usePiModels } from "./PiModels";
-import { usePlaceNavigation, usePlaceSearchParams } from "./placeNavigation";
+import {
+  useCompactPlace,
+  usePlaceNavigation,
+  usePlaceSearchParams,
+} from "./placeNavigation";
 import { ScheduleDeleteDialog } from "./ScheduleLines";
 import {
   type SaveChoiceOutcome,
@@ -151,15 +155,8 @@ export function SchedulesPage({
   const navigatePlace = usePlaceNavigation();
   const [params, setParams] = usePlaceSearchParams();
   const state = useSchedules(true, 20_000);
-  const [narrow, setNarrow] = useState(
-    () => window.matchMedia("(max-width: 800px)").matches,
-  );
-  useEffect(() => {
-    const query = window.matchMedia("(max-width: 800px)");
-    const change = () => setNarrow(query.matches);
-    query.addEventListener("change", change);
-    return () => query.removeEventListener("change", change);
-  }, []);
+  // Until measured, don't automatically open (and mark seen) a schedule.
+  const [page, narrow] = useCompactPlace(801, true);
   const [said, setSaid] = useState<string>();
   const list = state.kind === "ready" ? state.list : undefined;
   const chosenId = params.get("schedule") ?? undefined;
@@ -185,7 +182,12 @@ export function SchedulesPage({
   const attention = list?.schedules.filter(needsYou).length ?? 0;
   return (
     <ScheduleModelsContext.Provider value={models}>
-      <section className="sc-page" data-testid="schedules-page">
+      <section
+        className="sc-page"
+        data-compact={narrow || undefined}
+        data-testid="schedules-page"
+        ref={page}
+      >
         <PlaceHeader
           title={t.title}
           onClose={() => navigatePlace("/schedules")}

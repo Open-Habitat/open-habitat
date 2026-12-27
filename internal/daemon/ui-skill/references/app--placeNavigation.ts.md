@@ -3,7 +3,13 @@
 Generated from web/src/app/placeNavigation.ts; do not edit.
 
 ```tsx
-import { useContext, useEffect, useLayoutEffect, useRef } from "react";
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   type Location,
   UNSAFE_DataRouterContext,
@@ -26,6 +32,22 @@ export function placeBackground(
       background.pathname.startsWith("/agents/"))
     ? background
     : undefined;
+}
+
+/** Measure the place, not the window: the rail can give room back at the same viewport width. */
+export function useCompactPlace(splitWidth: number, initiallyCompact = false) {
+  const page = useRef<HTMLElement>(null);
+  const [compact, setCompact] = useState(initiallyCompact);
+  useLayoutEffect(() => {
+    const element = page.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const measure = () => setCompact(element.clientWidth < splitWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [splitWidth]);
+  return [page, compact] as const;
 }
 
 export function usePlaceSearchParams() {
