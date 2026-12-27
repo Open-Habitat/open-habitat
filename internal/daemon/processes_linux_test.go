@@ -234,6 +234,8 @@ func TestOwnsLiveWakeWait(t *testing.T) {
 	unknown.Spinoff = nil
 	blocked := worker
 	blocked.Spinoff = []processSpinoff{{RunID: "run", State: "waiting_parent"}}
+	passedOn := worker
+	passedOn.Spinoff = []processSpinoff{{RunID: "run", State: "waiting_parent", onPerson: true}}
 	nonWaking := ordinary
 	nonWaking.Wakes = &no
 	ended := ordinary
@@ -255,6 +257,8 @@ func TestOwnsLiveWakeWait(t *testing.T) {
 		{"unresolved command", []processRecord{unresolved}, false},
 		{"unverified run", []processRecord{unknown}, false},
 		{"blocked sibling", []processRecord{ordinary, blocked}, false},
+		{"sibling's question passed on to the person", []processRecord{passedOn, worker}, true},
+		{"only a question passed on to the person", []processRecord{passedOn}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			waiting := inventoryWaiting(processInventory{Availability: "available", Processes: tc.processes})
@@ -334,7 +338,7 @@ func TestProcessTaskfleetReadsOnlyValidatedRunAsNativeUser(t *testing.T) {
 [ "$1" = run ] && [ "$2" = show ] && [ "$4" = --output ] && [ "$5" = json ] || exit 1
 printf '%s\n' "$3" >> "$HOME/queried"
 [ "$FIXTURE_STATUS" = done ] && landed=true || landed=false
-printf '{"schema_version":1,"data":{"run_id":"%s","kind":"spinoff","source_repo":"/synthetic/source","created_by_session":{"harness":"pi","session_id":"11111111-1111-4111-8111-111111111111"},"title":"Synthetic work","status":"%s","landed":%s,"report":{"secret":"must not cross","origin":{"worker_oid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}}}\n' "$3" "$FIXTURE_STATUS" "$landed"
+printf '{"schema_version":1,"data":{"run_id":"%s","kind":"spinoff","source_repo":"/synthetic/source","created_by_session":{"harness":"pi","session_id":"11111111-1111-4111-8111-111111111111"},"title":"Synthetic work","open_ask":{"state":"%s"},"status":"%s","landed":%s,"report":{"secret":"must not cross","origin":{"worker_oid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}}}\n' "$3" "$FIXTURE_ASK" "$FIXTURE_STATUS" "$landed"
 `
 	if err := os.WriteFile(binary, []byte(script), 0700); err != nil {
 		t.Fatal(err)
@@ -358,6 +362,12 @@ printf '{"schema_version":1,"data":{"run_id":"%s","kind":"spinoff","source_repo"
 	queried, _ := os.ReadFile(filepath.Join(home, "queried"))
 	if string(queried) != id+"\n" {
 		t.Fatal("invalid ID executed", string(queried))
+	}
+	for _, ask := range []string{"open", "escalated"} {
+		asking := readProcessSpinoffs(context.Background(), home, []string{"FIXTURE_STATUS=running", "FIXTURE_ASK=" + ask}, []string{id}, nativeSession{id: "11111111-1111-4111-8111-111111111111", cwd: "/synthetic/source"})
+		if len(asking) != 1 || asking[0].State != "waiting_parent" || asking[0].onPerson != (ask == "escalated") {
+			t.Fatalf("%s question: %+v", ask, asking)
+		}
 	}
 	done := readProcessSpinoffs(context.Background(), home, []string{"FIXTURE_STATUS=done"}, []string{id}, nativeSession{id: "11111111-1111-4111-8111-111111111111", cwd: "/synthetic/source"})
 	// Taskfleet has settled but its process-tool wrapper has not exited yet.

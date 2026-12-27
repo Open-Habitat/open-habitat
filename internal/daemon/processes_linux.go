@@ -368,6 +368,12 @@ func ownsLiveWakeWait(waiting []waitingProcess, turnAt, replyAt int64) bool {
 				live = true
 			case "merged", "unmerged", "handed_over":
 				// These already ended; other operands can still be live.
+			case "waiting_parent":
+				// A question the agent has already passed on may wait for days.
+				// It holds no row itself, and hides no other live work.
+				if !run.onPerson {
+					return false
+				}
 			default:
 				return false
 			}

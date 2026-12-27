@@ -25,6 +25,9 @@ type processSpinoff struct {
 	PredecessorRunID string  `json:"predecessor_run_id,omitempty"`
 	SuccessorRunID   string  `json:"successor_run_id,omitempty"`
 	LandedMethod     string  `json:"landed_method,omitempty"`
+	// onPerson: the parent agent has passed the worker's question on to the
+	// person (Taskfleet's escalated ask), so nothing in it is news.
+	onPerson bool
 }
 type processReadBuffer struct{ bytes.Buffer }
 
@@ -182,7 +185,8 @@ func showProcessSpinoff(ctx context.Context, binary, home string, env []string, 
 		title = resident.Name
 	}
 	out := processSpinoff{state, preserved, id, prefixBytes(title, 200), d.Status, active.Landed, commit,
-		active.PredecessorRunID, active.SuccessorRunID, active.LandedMethod}
+		active.PredecessorRunID, active.SuccessorRunID, active.LandedMethod,
+		state == "waiting_parent" && active.OpenAsk != nil && active.OpenAsk.State == "escalated"}
 	return out, settledSpinoff(d), true
 }
 
