@@ -342,7 +342,7 @@ test("@dictation-bar Esc while dictating silently discards the words like ×", a
   await expect(page.getByTestId("dictation-notice")).toHaveCount(0);
 });
 
-test("@dictation-bar the row's aids show no hover help over the text and keep their names, also as icons", async ({
+test("@dictation-bar the row's aids name themselves without covering the text and keep their names, also as icons", async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -354,7 +354,24 @@ test("@dictation-bar the row's aids show no hover help over the text and keep th
     ["file-picker", "Tiedosto"],
     ["dictation-mic", "Sanele"],
   ] as const;
-  const check = async () => {
+  const help = () => page.getByTestId("ordinary-box");
+  const covered: string[] = [];
+  const coversText = async (label: string) => {
+    const helpBox = await help().boundingBox();
+    const textBox = await field(page).boundingBox();
+    if (!helpBox || !textBox)
+      throw new Error(`Missing ${label} or message field box`);
+    const overlaps =
+      helpBox.x < textBox.x + textBox.width &&
+      helpBox.x + helpBox.width > textBox.x &&
+      helpBox.y < textBox.y + textBox.height &&
+      helpBox.y + helpBox.height > textBox.y;
+    if (overlaps)
+      covered.push(
+        `${label} ${JSON.stringify(helpBox)} covers message field ${JSON.stringify(textBox)}`,
+      );
+  };
+  const check = async (focusStaysName = false) => {
     for (const [testId, name] of aids) {
       const aid = page.getByRole("button", { name, exact: true });
       await expect(aid).toHaveAttribute("data-testid", testId);
@@ -362,12 +379,17 @@ test("@dictation-bar the row's aids show no hover help over the text and keep th
       await expect(aid).not.toHaveAttribute("title", /./);
       await expect(aid).not.toHaveAttribute("aria-describedby", /./);
       await aid.hover();
-      // Longer than any hover help's warm-up.
-      await page.waitForTimeout(900);
-      await expect(page.getByRole("tooltip")).toHaveCount(0);
+      await expect(help()).toHaveAttribute("role", "tooltip");
+      await coversText(`${name} name`);
+      await expect(help()).toHaveAttribute("role", "note");
+      await coversText(`${name} note`);
+      // Let this read settle so it neither hushes the next aid nor counts as
+      // a skipped explanation.
+      await page.waitForTimeout(800);
       await page.mouse.move(0, 0);
+      await expect(help()).toHaveCount(0);
     }
-    // Keyboard focus brings no help either.
+    // Keyboard focus brings the same help without covering the field.
     await field(page).focus();
     for (let i = 0; i < 8; i++) {
       await page.keyboard.press("Tab");
@@ -375,7 +397,18 @@ test("@dictation-bar the row's aids show no hover help over the text and keep th
         break;
     }
     await expect(mic(page)).toBeFocused();
-    await expect(page.getByRole("tooltip")).toHaveCount(0);
+    await expect(help()).toHaveAttribute("role", "tooltip");
+    await coversText("Sanele focus name");
+    if (focusStaysName) {
+      // Read twice, this aid has fallen silent and keeps its name only.
+      await page.waitForTimeout(1200);
+      await expect(help()).toHaveAttribute("role", "tooltip");
+    } else {
+      await expect(help()).toHaveAttribute("role", "note");
+      await coversText("Sanele focus note");
+    }
+    await page.mouse.move(1, 1);
+    await expect(help()).toHaveCount(0);
   };
   await check();
   // On a phone while Pi works the row drops its labels; the names still
@@ -384,5 +417,6 @@ test("@dictation-bar the row's aids show no hover help over the text and keep th
   await work(page);
   for (const [testId] of aids)
     await expect(page.getByTestId(testId).locator(".ah-crow-lbl")).toBeHidden();
-  await check();
+  await check(true);
+  expect(covered).toEqual([]);
 });

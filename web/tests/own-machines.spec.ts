@@ -399,8 +399,9 @@ test("@own-machines a command run on the person's machine names it, and the head
   page,
 }, testInfo) => {
   test.setTimeout(90_000);
-  // Pi streams its tool calls, as the real one does.
-  await page.request.get("/fixture/scenario?value=pi-deltas");
+  // Pi streams its tool calls, as the real one does, and holds the turn
+  // open until this case has seen the live header mark.
+  await page.request.get("/fixture/scenario?value=pi-visual-hold");
   await signIn(page);
   await page.goto("/settings/machines");
   await button(page, "own-machines-add").click();
@@ -428,6 +429,21 @@ test("@own-machines a command run on the person's machine names it, and the head
   // While the agent works, before any row is unfolded.
   const open = page.locator(".ah-agent-header").getByTestId("machine-open");
   await expect(open).toContainText("alice-macbook", { timeout: 30_000 });
+  await page.request.get("/fixture/scenario?value=ready");
+  const conversationId = new URL(page.url()).searchParams
+    .get("conversation")
+    ?.replace(/^pi:/, "");
+  if (!conversationId) throw new Error("missing conversation");
+  await expect
+    .poll(async () => {
+      const status = await (
+        await page.request.get(
+          `/api/v1/conversations/${encodeURIComponent(conversationId)}/status`,
+        )
+      ).json();
+      return status.state;
+    })
+    .toBe("idle");
   const turn = page.getByTestId("agent-turn").first();
   const stages = turn.getByTestId("history-stage-toggle");
   await expect(stages).toBeVisible({ timeout: 30_000 });

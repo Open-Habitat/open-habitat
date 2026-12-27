@@ -322,6 +322,11 @@ for (const width of [1440, 390]) {
       .click();
     await expect(picker).toHaveAttribute("data-model", ASTRA);
     await expect(picker).toHaveAttribute("data-thinking", "high");
+    // A thinking-level choice keeps the picker open; close it as a person does.
+    await expect(panel).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(picker).toBeFocused();
 
     // Send; while the turn works ask one side question and get its answer.
     await send(page, "synthetic long working all switches journey");

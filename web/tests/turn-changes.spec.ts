@@ -137,14 +137,14 @@ test("@turn-changes a refresh first shows the formatted tail with its Changes ro
     }
     const [response] = await Promise.all([
       route.fetch(),
-      new Promise((resolve) => setTimeout(resolve, 65)),
+      new Promise((resolve) => setTimeout(resolve, 10)),
     ]);
     await route.fulfill({ response });
   });
   await page.route(/\/rewind\?turn=/, async (route) => {
     const [response] = await Promise.all([
       route.fetch(),
-      new Promise((resolve) => setTimeout(resolve, 100)),
+      new Promise((resolve) => setTimeout(resolve, 15)),
     ]);
     await route.fulfill({ response });
   });

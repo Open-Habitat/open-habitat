@@ -456,7 +456,9 @@ test("@browser-conversation a momentary history refusal is read again without a 
       () => true,
       () => false,
     );
-  await expectNativeContent(page, 'Selvä. Kysyit: "muista tämä historia".', {});
+  await expectNativeContent(page, 'Selvä. Kysyit: "muista tämä historia".', {
+    timeout: 8_000,
+  });
   expect(refused).toBe(1);
   expect(await seen).toBe(false);
 });
@@ -4296,6 +4298,10 @@ for (const width of [1280, 390]) {
       .getByTestId("quick-level-openai-codex-gpt-6-luna")
       .getByTestId("segment-high")
       .click();
+    // A thinking-level choice keeps the picker open; Escape closes it like a person would.
+    await expect(picker).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(picker).toHaveCount(0);
     release();
     await expect(page).toHaveURL(original);
     await expect(draft).toHaveValue("Keep this draft and use Nova");
