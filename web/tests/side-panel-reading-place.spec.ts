@@ -40,7 +40,7 @@ async function openLong(page: Page) {
   await page.goto("/");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await expect(page.getByTestId("workspaces-page")).toBeAttached();
+  await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
   await page.goto(`/agents/${long}`);
   await expect(page.locator(".ah-feed")).toContainText(
     "Synteettinen vastaus 159.",

@@ -32,8 +32,8 @@ test("Resources stays open as a pending conversation receives its native ID", as
     await held;
     await route.fulfill({ response });
   });
-  // Open Resources as soon as history commits, while native creation is
-  // still held. The route commit now unmounts the outgoing workspace.
+  // The deferred conversation replaces the workspace before native creation.
+  // Observe that commit and open Resources once the first send is in flight.
   await page.evaluate(() => {
     const pushState = history.pushState;
     history.pushState = function (...args) {
@@ -48,9 +48,6 @@ test("Resources stays open as a pending conversation receives its native ID", as
             '[data-testid="workspace-path"]',
           ),
         });
-        document
-          .querySelector<HTMLElement>('[data-testid="place-resources"]')
-          ?.click();
       });
     };
   });
@@ -63,6 +60,20 @@ test("Resources stays open as a pending conversation receives its native ID", as
         workspaceStillRendered: false,
       }),
     );
+    const writing = page.waitForRequest(
+      (request) =>
+        new URL(request.url()).pathname === "/api/v1/conversations" &&
+        request.method() === "POST",
+    );
+    await page
+      .getByTestId("message-input")
+      .fill("Keep Resources open during my first send");
+    await page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'))
+      .click();
+    await writing;
+    await page.getByTestId("place-resources").click();
     await expect(page.getByTestId("agent-resources")).toBeVisible();
     const statusPaths = new Set<string>();
     page.on("request", (request) => {

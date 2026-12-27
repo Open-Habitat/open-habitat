@@ -65,7 +65,7 @@ test("@pi-onboarding browser checks OpenAI once while direct native reads remain
     ).toBeVisible();
     await page.request.get("/fixture/pi-state?value=usable");
     await page.reload();
-    await expect(page.getByTestId("workspaces-page")).toBeVisible();
+    await expect(page.getByTestId("conversation-stream")).toBeVisible();
   } finally {
     await page.request.get("/fixture/pi-state?value=missing");
     await page.request.get("/fixture/scenario?value=ready");
