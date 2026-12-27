@@ -117,7 +117,9 @@ test("@lazy-resume after a daemon restart the conversation stays writable, openi
     page.locator(".ah-conversation-frame").getByTestId("read-only-indicator"),
   ).toHaveCount(0);
   // The conversation's header still names its workspace page.
-  const workspaceLink = page.locator(".ah-conversation-frame .ah-header-workspace");
+  const workspaceLink = page.locator(
+    ".ah-conversation-frame .ah-header-workspace",
+  );
   await expect(workspaceLink).toBeVisible();
   await expect(workspaceLink).toHaveAttribute("href", /^\/workspaces\/ws_/);
   await expect(page.getByTestId("continue-conversation")).toHaveCount(0);

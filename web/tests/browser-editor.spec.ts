@@ -46,7 +46,7 @@ async function login(page: Page) {
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await expect(page.getByTestId("workspaces-page")).toBeVisible();
 }
-async function startConversation(page: Page, phone: boolean) {
+async function startConversation(page: Page) {
   await login(page);
   expect(
     await page.evaluate(() =>
@@ -62,8 +62,8 @@ async function startConversation(page: Page, phone: boolean) {
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   await expect(page.getByTestId("message-input")).toBeEnabled();
 }
-async function openFile(page: Page, phone: boolean) {
-  await startConversation(page, phone);
+async function openFile(page: Page) {
+  await startConversation(page);
   await page.getByTestId("message-input").fill("Näytä tiedosto");
   await page.getByTestId("send").click();
   const link = page
@@ -85,7 +85,7 @@ async function openFile(page: Page, phone: boolean) {
 test("@browser-editor @cross-workspace-link @file-view a read-only Markdown preview resolves relative files and wraps source at a line", async ({
   page,
 }) => {
-  await openFile(page, false);
+  await openFile(page);
   const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
   const other = snapshot.workspaces.find(
     (w: { name: string }) => w.name === "ordinary-dir",
@@ -187,7 +187,7 @@ test("@browser-editor @cross-workspace-link @file-view a read-only Markdown prev
 test("@browser-editor @dot-file-link hidden reply paths open existing files and remain browsable", async ({
   page,
 }) => {
-  await openFile(page, false);
+  await openFile(page);
   const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
   const root = snapshot.workspaces.find(
     (w: { name: string }) => w.name === "git-project",
@@ -231,7 +231,7 @@ test("@browser-editor @dot-file-link hidden reply paths open existing files and 
 test("@browser-editor @cross-workspace-link @file-view a link into another workspace opens its lines there, and a file in none opens read-only", async ({
   page,
 }) => {
-  await openFile(page, false);
+  await openFile(page);
   const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
   const other = snapshot.workspaces.find(
     (w: { name: string }) => w.name === "ordinary-dir",
@@ -361,7 +361,7 @@ test("@browser-editor @cross-workspace-link @file-view a link into another works
 test("@browser-editor @file-link-names links to names with spaces and non-ASCII letters open those files, here and in another workspace", async ({
   page,
 }) => {
-  await openFile(page, false);
+  await openFile(page);
   const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
   const root = (name: string) =>
     snapshot.workspaces.find((w: { name: string }) => w.name === name).path;
@@ -410,7 +410,7 @@ test("@browser-editor @file-link-names links to names with spaces and non-ASCII 
 test("@browser-editor external file creation, rename and removal are visible on the next folder visit without losing edits", async ({
   page,
 }) => {
-  await openFile(page, false);
+  await openFile(page);
   const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
   const workspace = snapshot.workspaces.find(
     (w: { name: string }) => w.name === "git-project",
@@ -445,7 +445,7 @@ test("@browser-editor external file creation, rename and removal are visible on 
 test("@browser-editor symlinks show their targets, browse and save without replacing the link", async ({
   page,
 }) => {
-  await openFile(page, false);
+  await openFile(page);
   const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
   const root = snapshot.workspaces.find(
     (w: { name: string }) => w.name === "git-project",
@@ -513,7 +513,7 @@ for (const engine of ["codemirror6"])
           )
             grants.push(r.url());
         });
-        await openFile(page, width === 390);
+        await openFile(page);
         await page.locator("html").evaluate((el, value) => {
           el.dataset.theme = value;
         }, theme);
@@ -721,7 +721,7 @@ for (const engine of ["codemirror6"])
     context,
     browser,
   }) => {
-    await openFile(page, false);
+    await openFile(page);
     await edit(page, "old identity private buffer");
     const other = await browser.newContext({
       baseURL: hostOrigin,
@@ -772,7 +772,7 @@ for (const engine of ["codemirror6"])
 test("@browser-editor the account menu stays reachable beside an open editor", async ({
   page,
 }) => {
-  await openFile(page, false);
+  await openFile(page);
   // The rail narrows to its strip instead of stepping aside: the account
   // menu was unreachable while the editor was open.
   const account = page
@@ -830,7 +830,7 @@ test("@browser-editor the account menu stays reachable beside an open editor", a
 test("@browser-editor a transient failed refresh preserves the live dirty document", async ({
   page,
 }) => {
-  await openFile(page, false);
+  await openFile(page);
   const doc = page.getByTestId("editor-document");
   await doc.fill("buffer survives connection loss");
   await page.route("**/api/v1/snapshot", (route) =>
@@ -860,7 +860,7 @@ test("@browser-editor a transient failed refresh preserves the live dirty docume
 test("@browser-editor a vanished workspace observation cannot discard a dirty document", async ({
   page,
 }) => {
-  await openFile(page, false);
+  await openFile(page);
   const doc = page.getByTestId("editor-document");
   await doc.fill("retain this unsaved resource");
   await page.route("**/api/v1/snapshot", async (route) => {
@@ -891,7 +891,7 @@ test("@browser-editor a vanished workspace observation cannot discard a dirty do
 test("@browser-editor observed worktree history opens files under its place, not the parent checkout", async ({
   page,
 }) => {
-  await openFile(page, false);
+  await openFile(page);
   const agentId = new URL(page.url()).searchParams.get("conversation");
   const workspaceId = new URL(page.url()).pathname.split("/").at(-1);
   const base = await (
@@ -934,7 +934,7 @@ withEditor.describe("managed editor preference refresh", () => {
   withEditor(
     "@browser-editor a refreshed host preference never interrupts dirty typing",
     async ({ page, context }) => {
-      await openFile(page, false);
+      await openFile(page);
       await edit(page, "retained across preference refresh");
       let dialogs = 0;
       page.on("dialog", async (dialog) => {
@@ -974,7 +974,7 @@ for (const width of [1440, 390])
     page,
   }) => {
     await page.setViewportSize({ width, height: 844 });
-    await startConversation(page, width === 390);
+    await startConversation(page);
     await page.route(
       "**/api/v1/workspaces/editor/list?**",
       (route) => route.fulfill({ status: 503, body: "" }),
@@ -1055,7 +1055,7 @@ test("@browser-editor @a11y folder traversal retries failed listings without sca
     if (!path) json.entries.push({ name: "chain", kind: "directory" });
     await route.fulfill({ response, json });
   });
-  await openFile(page, false);
+  await openFile(page);
   await edit(page, "keep this dirty buffer");
   const row = (path: string) =>
     page
@@ -1085,7 +1085,7 @@ for (const width of [1366, 390])
       page,
     }) => {
       await page.setViewportSize({ width, height: 844 });
-      await openFile(page, width === 390);
+      await openFile(page);
       await page.locator("html").evaluate((el, value) => {
         el.dataset.theme = value;
       }, theme);
@@ -1162,7 +1162,7 @@ for (const width of [1280, 390])
     page,
   }) => {
     await page.setViewportSize({ width, height: 844 });
-    await openFile(page, width === 390);
+    await openFile(page);
     const doc = page.getByTestId("editor-document");
     await doc.fill(`# Notes\n\n${"a long line of prose ".repeat(40)}end`);
     const scroller = page
@@ -1182,7 +1182,7 @@ for (const width of [1366, 390])
     page,
   }) => {
     await page.setViewportSize({ width, height: 844 });
-    await startConversation(page, width === 390);
+    await startConversation(page);
     const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
     const { path: root } = snapshot.workspaces.find(
       (w: { name: string }) => w.name === "git-project",
@@ -1338,7 +1338,7 @@ for (const width of [1366, 390])
         await openHeaderPanel(page, "toggle-editor");
         await expect(page.getByTestId("editor-picker")).toBeVisible();
       } else {
-        await openFile(page, width === 390);
+        await openFile(page);
       }
       const state = await (await page.request.get("/api/v1/snapshot")).json();
       const root = state.workspaces.find(
@@ -1411,7 +1411,7 @@ for (const width of [1366, 390])
       page,
     }) => {
       await page.setViewportSize({ width, height: 844 });
-      await openFile(page, width === 390);
+      await openFile(page);
       const state = await (await page.request.get("/api/v1/snapshot")).json();
       const root = state.workspaces.find(
         (w: { name: string }) => w.name === "git-project",
@@ -1496,7 +1496,7 @@ for (const width of [1366, 390])
       page,
     }) => {
       await page.setViewportSize({ width, height: 844 });
-      await openFile(page, width === 390);
+      await openFile(page);
       // Code has no preview: no view pair, and the keys stay the browser's.
       await expect(page.getByTestId("editor-view")).toHaveCount(0);
       const doc = page.getByTestId("editor-document");
@@ -1623,7 +1623,7 @@ for (const width of [1366, 390])
       await page.setViewportSize({ width, height: 844 });
       const requests: string[] = [];
       page.on("request", (r) => requests.push(r.url()));
-      await openFile(page, width === 390);
+      await openFile(page);
       const doc = page.getByTestId("editor-document");
       const preview = page.getByTestId("editor-preview");
 
@@ -1773,7 +1773,7 @@ function nativeDialogs(page: Page) {
 test("@browser-editor leaving the editor saves without asking, and Kumoa writes the earlier version back", async ({
   page,
 }) => {
-  await openFile(page, false);
+  await openFile(page);
   const native = nativeDialogs(page);
   const original = (await diskText(page)).content;
   await edit(page, "saved by closing\n");
@@ -1822,7 +1822,7 @@ test("@browser-editor leaving the editor saves without asking, and Kumoa writes 
 test("@browser-editor @a11y only a failed save asks, in Habitat's own window", async ({
   page,
 }) => {
-  await openFile(page, false);
+  await openFile(page);
   const native = nativeDialogs(page);
   const original = (await diskText(page)).content;
   await edit(page, "cannot be saved\n");

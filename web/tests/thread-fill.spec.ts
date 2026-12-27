@@ -28,7 +28,6 @@ test("@thread-fill a short conversation sits on the composer and a tall thread s
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  const nav = page.getByTestId("workspace-navigation");
   await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const stream = page.locator(".ah-conversation-stream");

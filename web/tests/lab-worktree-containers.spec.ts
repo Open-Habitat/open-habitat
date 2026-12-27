@@ -45,7 +45,9 @@ test("@worktree-containers containers and sibling worktrees never become workspa
     .locator('main [data-testid^="workspace-row-"]')
     .evaluateAll((rows) =>
       rows
-        .map((row) => row.getAttribute("data-testid")?.slice("workspace-row-".length))
+        .map((row) =>
+          row.getAttribute("data-testid")?.slice("workspace-row-".length),
+        )
         .sort(),
     );
   expect(rowIds).toEqual(

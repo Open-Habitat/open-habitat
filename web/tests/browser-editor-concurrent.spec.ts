@@ -14,7 +14,7 @@ test.use({
   viewport: { width: 1366, height: 844 },
 });
 
-async function openMain(page: Page, phone: boolean) {
+async function openMain(page: Page) {
   await page.goto("/workspaces");
   await page
     .getByRole("button")
@@ -105,7 +105,7 @@ for (const [width, theme] of [
     page,
   }) => {
     await page.setViewportSize({ width, height: 844 });
-    await openMain(page, width === 390);
+    await openMain(page);
     await page.locator("html").evaluate((el, value) => {
       el.dataset.theme = value;
     }, theme);
@@ -181,7 +181,7 @@ for (const [width, theme] of [
 test("@browser-editor save brings waiting changes in and saves at once when nothing conflicts; a bash change stays neutral", async ({
   page,
 }) => {
-  await openMain(page, false);
+  await openMain(page);
   const changes = page.getByTestId("editor-changes");
   await typeOnPrintln(page, " // minun");
   await send(page, "muokkaa bashilla");
@@ -203,7 +203,7 @@ for (const width of [1366, 390])
     page,
   }) => {
     await page.setViewportSize({ width, height: 844 });
-    await openMain(page, width === 390);
+    await openMain(page);
     const doc = page.getByTestId("editor-document");
     let writes = 0;
     page.on("request", (request) => {

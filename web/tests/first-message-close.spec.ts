@@ -1,6 +1,5 @@
 import { join } from "node:path";
 import { hostOrigin } from "../test-ports.mjs";
-import { openedConversation } from "./conversation-view";
 import { createHostTest, expect, type Page } from "./worker-host";
 import { openWorkspacePage } from "./workspaces";
 
@@ -38,70 +37,67 @@ test("@first-message-close a new conversation's first message survives closing t
   page,
   context,
 }) => {
-    test.setTimeout(60000);
-    await signIn(page);
-    const workspaceUrl = page.url();
-    // Keep the fixture page out of the app while the creation tab lives.
-    await page.goto("about:blank");
-    const tab = await context.newPage();
-    await tab.goto(workspaceUrl);
-    await expect(
-      tab.getByTestId(/^(new-conversation|conversation-start)$/),
-    ).toBeVisible();
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    let fetched!: (id: string) => void;
-    const created = new Promise<string>((resolve) => (fetched = resolve));
-    let done!: () => void;
-    const aborted = new Promise<void>((resolve) => (done = resolve));
-    await tab.route("**/api/v1/conversations", async (route) => {
-      if (route.request().method() !== "POST") return route.continue();
-      const response = await route.fetch();
-      fetched(((await response.json()) as { agent_id: string }).agent_id);
-      await held;
-      await route.abort().catch(() => {});
-      done();
-    });
-    await tab.getByTestId(/^(new-conversation|conversation-start)$/).click();
-    await expect(tab).toHaveURL(/conversation=new/);
-    const message = "Synthetic first message before the tab closed";
-    await tab.getByTestId("message-input").fill(message);
-    await tab
-      .getByTestId("send")
-      .and(tab.locator('[data-mode="send"]'))
-      .click();
-    await expect(tab.getByTestId("waiting-message")).toContainText(message);
-    const agentId = await created;
-    // The host has created the conversation, but its reply never reached the
-    // tab, and the tab goes away with its session storage.
-    release();
-    await aborted;
-    await tab.close();
+  test.setTimeout(60000);
+  await signIn(page);
+  const workspaceUrl = page.url();
+  // Keep the fixture page out of the app while the creation tab lives.
+  await page.goto("about:blank");
+  const tab = await context.newPage();
+  await tab.goto(workspaceUrl);
+  await expect(
+    tab.getByTestId(/^(new-conversation|conversation-start)$/),
+  ).toBeVisible();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let fetched!: (id: string) => void;
+  const created = new Promise<string>((resolve) => (fetched = resolve));
+  let done!: () => void;
+  const aborted = new Promise<void>((resolve) => (done = resolve));
+  await tab.route("**/api/v1/conversations", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const response = await route.fetch();
+    fetched(((await response.json()) as { agent_id: string }).agent_id);
+    await held;
+    await route.abort().catch(() => {});
+    done();
+  });
+  await tab.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await expect(tab).toHaveURL(/conversation=new/);
+  const message = "Synthetic first message before the tab closed";
+  await tab.getByTestId("message-input").fill(message);
+  await tab.getByTestId("send").and(tab.locator('[data-mode="send"]')).click();
+  await expect(tab.getByTestId("waiting-message")).toContainText(message);
+  const agentId = await created;
+  // The host has created the conversation, but its reply never reached the
+  // tab, and the tab goes away with its session storage.
+  release();
+  await aborted;
+  await tab.close();
 
-    const reopened = await context.newPage();
-    await reopened.goto("/workspaces");
-    await expect(reopened).toHaveURL(new RegExp(`conversation=${agentId}`), {
-      timeout: 20000,
-    });
-    const field = reopened.getByTestId("message-input");
-    const sent = reopened.getByTestId("user-content");
-    await expect
-      .poll(
-        async () =>
-          (await field.inputValue()).includes(message) ||
-          (await sent.allTextContents()).some((t) => t.includes(message)),
-        { timeout: 20000 },
-      )
-      .toBe(true);
-    // Sent once, or left once in the field; never both and never twice.
-    await reopened.waitForTimeout(1500);
-    const draft = (await field.inputValue()).includes(message);
-    const copies = (await sent.allTextContents()).filter((t) =>
-      t.includes(message),
-    ).length;
-    expect(copies).toBeLessThanOrEqual(1);
-    expect(copies === 1 && draft).toBe(false);
-    expect(copies === 1 || draft).toBe(true);
+  const reopened = await context.newPage();
+  await reopened.goto("/workspaces");
+  await expect(reopened).toHaveURL(new RegExp(`conversation=${agentId}`), {
+    timeout: 20000,
+  });
+  const field = reopened.getByTestId("message-input");
+  const sent = reopened.getByTestId("user-content");
+  await expect
+    .poll(
+      async () =>
+        (await field.inputValue()).includes(message) ||
+        (await sent.allTextContents()).some((t) => t.includes(message)),
+      { timeout: 20000 },
+    )
+    .toBe(true);
+  // Sent once, or left once in the field; never both and never twice.
+  await reopened.waitForTimeout(1500);
+  const draft = (await field.inputValue()).includes(message);
+  const copies = (await sent.allTextContents()).filter((t) =>
+    t.includes(message),
+  ).length;
+  expect(copies).toBeLessThanOrEqual(1);
+  expect(copies === 1 && draft).toBe(false);
+  expect(copies === 1 || draft).toBe(true);
 });
 
 for (const { withoutLocks } of [

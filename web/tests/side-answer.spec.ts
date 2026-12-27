@@ -55,7 +55,6 @@ async function openConversation(page: Page) {
     data: { provider: "openai-codex", model: "gpt-6.1-sol", thinking: "high" },
   });
   expect(model.ok()).toBe(true);
-  const width = page.viewportSize()?.width ?? 1440;
   await openWorkspacePage(page, "ordinary-dir");
   await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);

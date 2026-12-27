@@ -196,7 +196,8 @@ for (const entry of ["workspace", "sidebar", "workspaces"] as const) {
     await open(page);
     let plus: Locator;
     if (entry === "workspace") plus = newButton(page);
-    else if (entry === "sidebar") plus = page.getByTestId("new-conversation-plus");
+    else if (entry === "sidebar")
+      plus = page.getByTestId("new-conversation-plus");
     else {
       const ordinary = await workspaceId(page, "ordinary-dir");
       await page.goto("/workspaces");
