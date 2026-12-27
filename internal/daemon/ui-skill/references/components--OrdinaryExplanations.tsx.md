@@ -180,7 +180,11 @@ function PointerHelp() {
   }>();
   const frame = useRef<HTMLDivElement>(null);
   const descriptionId = useId();
-  const descriptionOwner = box?.el;
+  // A conversation link already describes its changing row facts. Keep the
+  // visual help, without reading the same navigation instructions on every row.
+  const descriptionOwner = box?.el.matches('[data-testid="agent-link"]')
+    ? undefined
+    : box?.el;
   useLayoutEffect(() => {
     if (!descriptionOwner) return;
     const attribute = "aria-describedby";
