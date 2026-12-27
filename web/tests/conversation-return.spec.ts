@@ -771,15 +771,27 @@ test("@since-away writing is not reading: typing and sending keep the unseen mar
     .first()
     .getAttribute("data-away-entry");
   expect(first).toBeTruthy();
-  const agent = new URL(page.url()).searchParams.get("conversation");
+  const conversationURL = page.url();
+  const agent = new URL(conversationURL).searchParams.get("conversation");
   if (!agent) throw new Error("missing conversation");
-  await setPosition(page, agent, { checkpoint: first as string });
-  await page.evaluate(() => {
+  // Take the reader out of the conversation before seeding the checkpoint.
+  // A concurrent dwell write can make the fixture's PUT a successful HTTP
+  // response with applied:false; that is not the checkpoint we asked for.
+  await page.goto("/workspaces");
+  expect(
+    await setPosition(page, agent, { checkpoint: first as string }),
+  ).toMatchObject({
+    applied: true,
+    read_position: { checkpoint: first },
+  });
+  // Simulate a window with no prior reading end. The previous document can
+  // save its end until it leaves, so clear it before the new app boots.
+  await page.addInitScript(() => {
     for (const key of Object.keys(sessionStorage))
       if (key.startsWith("nah:read-end:")) sessionStorage.removeItem(key);
   });
   await page.clock.install();
-  await page.reload();
+  await page.goto(conversationURL);
   const divider = page.getByTestId("new-since-away-divider");
   const jump = page.getByTestId("jump-new-since-away");
   await expect(divider).toBeAttached();

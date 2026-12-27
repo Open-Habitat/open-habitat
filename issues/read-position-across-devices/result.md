@@ -687,10 +687,24 @@ of the grouped turn: the unread flag cleared, but the outer row's viewport
 ratio was 0.99888. Centering the actual final bubble keeps the full-visibility
 assertion and both rail assertions; that focused case passed.
 
-Writing-is-not-reading passed in this run. An independent pre-gate replay
-sometimes opened at the tail with the unread divider above the viewport,
-before typing began. These fixture changes do not address or dismiss that
-opening-position observation.
+### Opening the writing-is-not-reading fixture
+
+The original case failed 7/20 with the pre-gate seed on `ca3021dde`, all
+before typing. The held pre-gate comparison found the old document re-saved
+its end after the fixture's cleanup: 3/24 opened at the tail, versus 0/24
+when the same marker was cleared on new-document init.
+
+The local replay with init cleanup also exposed a separate fixture race:
+its checkpoint PUT returned 200 with `applied: false` after a dwell write
+changed the revision. The test now leaves the conversation before seeding
+and verifies that the checkpoint was applied. With both setup changes, the
+exact-seed local check passed 3/3. Neither viewport nor unread-count
+assertion changed.
+
+**Decision for later review:** seed from outside the reading view and clear
+only the per-window reading-end marker in the replacement document. In-app
+reads and their compare-and-swap behavior are not changed to force a setup
+write; the fixture instead proves the starting position it asserts from.
 
 ### Decisions for later review
 
