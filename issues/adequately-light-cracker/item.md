@@ -1,0 +1,18 @@
+---
+created: 2026-12-27
+updated: 2026-12-27
+type: bug
+status: untriaged
+priority: normal
+provenance: other
+provenance_detail: integration check reproduced on main
+source_ref: taskfleet:01mavjscj6zpd6gthjstjjbe9f/project-view-removed-pi-model-list
+originating_run: 01mavjscj6zpd6gthjstjjbe9f
+originating_run_kind: spinoff
+---
+
+# Project View fails on a link to the removed Pi model list
+
+## Description
+
+On local main at 806e9d9db, run `python3 scripts/validate-project-view.py`. The check fails on the model-catalog row in `issues/service-unavailable-uniform/row-cases.md`: its source link points to `web/src/app/PiModelList.tsx`, removed in b02a5a6b7. The companion row data also names that source. This blocks an otherwise clean Project View check. Point the row data at the current model-catalog status source and regenerate the view, or remove the obsolete citation if it no longer describes a live row.
