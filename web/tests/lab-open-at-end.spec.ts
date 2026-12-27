@@ -8,13 +8,14 @@ test.use({
   viewport: { width: 1280, height: 720 },
 });
 
-test("@lab a conversation left at its end opens at latest from home and workspace", async ({
+test("@lab a conversation left at its end opens at latest from its workspace page and again on return", async ({
   page,
 }) => {
   await page.request.get("/fixture/open-at-end");
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
+  await openWorkspacePage(page, "aurinkokello");
   const end = async () => {
     await expect(page.getByTestId("stage-reply").last()).toContainText(
       "Viimeisin vastaus on tässä.",

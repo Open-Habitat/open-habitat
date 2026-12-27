@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page, Route } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, workspaceId } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -18,7 +19,8 @@ async function open(page: Page) {
   // The click returns while the signed-in document is still loading. A route
   // or listener added then can miss every request of that document (seen
   // under gate load: creation's POST went out unheld), so wait for the app.
-  await newButton(page).waitFor();
+  await openWorkspacePage(page, "ordinary-dir");
+  await expect(newButton(page)).toBeEnabled();
 }
 
 async function holdCreation(page: Page) {
@@ -37,10 +39,9 @@ async function holdCreation(page: Page) {
   return { release, posts: () => posts };
 }
 
-const newButton = (page: Page) =>
-  page.getByRole("navigation").getByTestId("workspace-start-ordinary-dir");
+const newButton = (page: Page) => page.getByTestId("conversation-start");
 
-test("@placeholder @a11y sidebar + opens a stable conversation before creation replies", async ({
+test("@placeholder @a11y workspace + opens a stable first-message field before creation replies", async ({
   page,
 }) => {
   await open(page);
@@ -48,17 +49,26 @@ test("@placeholder @a11y sidebar + opens a stable conversation before creation r
   try {
     await newButton(page).click();
     await expect(page).toHaveURL(/conversation=new$/);
+    expect(create.posts()).toBe(0);
     const frame = page.locator(".ah-conversation-frame");
     await expect(frame.getByRole("heading", { level: 1 })).toBeVisible();
     // No creation status text: the field is usable at once (Jari 16.10.2026).
     await expect(frame.getByTestId("creation-progress")).toHaveCount(0);
     await expect(page.getByTestId("message-input")).toBeEnabled();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     const headerBefore = await frame.locator(".ah-agent-header").boundingBox();
     // The field itself must not move. Conversation controls such as the
     // background strip join the composer above the field once it opens.
     const fieldBefore = await frame.locator(".ah-cbox").boundingBox();
-    expect(create.posts()).toBe(1);
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.getByTestId("message-input").fill("ensimmäinen viesti");
+    await page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'))
+      .click();
+    // The first message starts the creation; the field stays usable while
+    // the reply is out.
+    await expect.poll(() => create.posts()).toBe(1);
+    await expect(page.getByTestId("message-input")).toBeEnabled();
     create.release();
     await expect(page).toHaveURL(/conversation=pi:/);
     await expect(page.getByTestId("message-input")).toBeEnabled();
@@ -86,7 +96,7 @@ test("@placeholder @a11y sidebar + opens a stable conversation before creation r
   }
 });
 
-test("@placeholder lost creation reply stays in the conversation, including reload, without replay", async ({
+test("@placeholder lost creation reply reconciles on reload without replay", async ({
   page,
 }) => {
   await open(page);
@@ -111,26 +121,32 @@ test("@placeholder lost creation reply stays in the conversation, including relo
     await route.abort("failed");
   });
   await newButton(page).click();
+  await expect(page).toHaveURL(/conversation=new$/);
+  await page.getByTestId("message-input").fill("odottaa");
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
   await expect(
     page.getByRole("main").getByTestId("creation-problem"),
   ).toBeVisible();
   await expect(page).toHaveURL(/conversation=new$/);
   // Typing stays possible, but nothing can be sent to an unconfirmed creation.
-  await page.getByTestId("message-input").fill("odottaa");
   await expect(
     page.getByTestId("send").and(page.locator('[data-mode="send"]')),
   ).toBeDisabled();
   await page.unroute("**/api/v1/snapshot", holdSnapshots);
   await page.reload();
   release(); // Reads held on the previous document can no longer reconcile it.
-  // The reconnect fix reconciles settled creation on a successful reload read.
-  // Return to the list to choose the actual session, never replay the POST.
+  // The reconnect fix reconciles settled creation on a successful reload read:
+  // the created conversation opens, never replaying the POST.
   await expect(page).not.toHaveURL(/conversation=new$/);
-  await expect(newButton(page)).toBeEnabled();
+  await expect(page).toHaveURL(/conversation=pi:/);
+  await expect(page.getByTestId("message-input")).toBeEnabled();
   expect(posts).toBe(1);
 });
 
-test("@placeholder completing creation does not steal navigation after leaving its placeholder", async ({
+test("@placeholder completing creation does not steal navigation after leaving its field", async ({
   page,
 }) => {
   await open(page);
@@ -138,6 +154,12 @@ test("@placeholder completing creation does not steal navigation after leaving i
   try {
     await newButton(page).click();
     await expect(page).toHaveURL(/conversation=new$/);
+    await page.getByTestId("message-input").fill("lähden tästä");
+    await page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'))
+      .click();
+    await expect.poll(() => create.posts()).toBe(1);
     await page.locator(".ah-header-workspace").click();
     await expect(page).not.toHaveURL(/conversation=/);
     const completed = page.waitForResponse(
@@ -147,17 +169,15 @@ test("@placeholder completing creation does not steal navigation after leaving i
     );
     create.release();
     await completed;
-    await expect(
-      page.getByTestId(/^(new-conversation|conversation-start)$/),
-    ).toBeEnabled();
+    await expect(newButton(page)).toBeEnabled();
     await expect(page).not.toHaveURL(/conversation=/);
   } finally {
     create.release();
   }
 });
 
-for (const entry of ["home", "sidebar", "workspace"] as const) {
-  test(`@placeholder refused live default: ${entry} + offers a model and creates once`, async ({
+for (const entry of ["workspace", "sidebar", "workspaces"] as const) {
+  test(`@placeholder refused live default: ${entry} + offers a model at the first message and creates once`, async ({
     page,
   }) => {
     // Exact model-catalog response captured through the gateway peer on
@@ -174,41 +194,50 @@ for (const entry of ["home", "sidebar", "workspace"] as const) {
       await route.fulfill({ json: models });
     });
     await open(page);
-    const nav = page.getByRole("navigation");
-    const href = await nav
-      .getByTestId("workspace-ordinary-dir")
-      .getAttribute("href");
-    if (entry === "workspace") await page.goto(href ?? "/workspaces");
-    const plus =
-      entry === "sidebar"
-        ? newButton(page)
-        : entry === "workspace"
-          ? page.getByTestId(/^(new-conversation|conversation-start)$/)
-          : page.locator("main").getByTestId("workspace-start-ordinary-dir");
+    let plus: Locator;
+    if (entry === "workspace") plus = newButton(page);
+    else if (entry === "sidebar") plus = page.getByTestId("new-conversation-plus");
+    else {
+      const ordinary = await workspaceId(page, "ordinary-dir");
+      await page.goto("/workspaces");
+      plus = page.getByTestId(`workspace-start-${ordinary}`);
+    }
     const create = await holdCreation(page);
     try {
       await expect(plus).toBeEnabled();
       await plus.click();
-      const dialog = page.getByTestId("new-conversation-model");
-      await expect(dialog).toBeVisible();
+      await expect(page).toHaveURL(/conversation=new$/);
       expect(create.posts()).toBe(0);
-      if (entry === "home") {
+      await page.getByTestId("message-input").fill("viesti mallilla");
+      // The refused default cannot be sent; the field's model picker offers
+      // another model, and closing it leaves the refusal in place.
+      const send = page
+        .getByTestId("send")
+        .and(page.locator('[data-mode="send"]'));
+      await expect(send).toBeDisabled();
+      expect(create.posts()).toBe(0);
+      const picker = page.getByTestId("composer-model-picker");
+      const menu = page.getByTestId("composer-model-menu");
+      await picker.click();
+      await expect(menu).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden();
+      await expect(send).toBeDisabled();
+      if (entry === "workspace") {
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual(
           [],
         );
-        await dialog.getByTestId("cancel").click();
-        await expect(dialog).not.toBeVisible();
-        expect(create.posts()).toBe(0);
-        await expect(plus).toBeFocused();
-        await plus.click();
       }
+      await picker.click();
+      await expect(menu).toBeVisible();
       await expect(
-        dialog.getByTestId("model-openai-codex-gpt-5.3-codex-spark"),
+        menu.getByTestId("model-openai-codex-gpt-5.3-codex-spark"),
       ).toBeDisabled();
-      await dialog.getByTestId("model-openai-codex-gpt-6.1-sol").check();
-      await dialog
-        .getByTestId(/^(model-commit|conversation-model-start)$/)
-        .click();
+      await menu.getByTestId("model-openai-codex-gpt-6.1-sol").check();
+      await menu.getByTestId("model-commit").click();
+      await expect(send).toBeEnabled();
+      await send.click();
+      await expect.poll(() => create.posts()).toBe(1);
       await expect(page).toHaveURL(/conversation=new$/);
       // The field is usable while the chosen-model conversation is created.
       await expect(page.getByTestId("message-input")).toBeEnabled();

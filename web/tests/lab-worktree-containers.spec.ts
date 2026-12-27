@@ -30,18 +30,30 @@ test("@worktree-containers containers and sibling worktrees never become workspa
       (w: { name: string }) => w.name === "aurinkokello__feature",
     ),
   ).toBe(true);
-  // Check both renderers, not merely the host payload. Ordinary projects stay.
-  for (const surface of [page.getByRole("navigation"), page.locator("main")]) {
-    await expect(surface.getByTestId("workspace-aurinkokello")).toBeVisible();
-    for (const name of [
-      "aurinkokello__feature",
-      "aurinkokello__worktrees",
-      "archived-project__worktrees",
-      "removed-project__worktrees",
-    ]) {
-      await expect(surface.getByTestId(`workspace-${name}`)).toHaveCount(0);
-    }
+  // The Workspaces page lists exactly the host's visible workspaces, so
+  // ordinary projects stay and no worktree container becomes a workspace row.
+  const visible = snapshot.workspaces.filter(
+    (w: { visibility?: string; name: string }) =>
+      w.visibility === "visible" && !w.name.startsWith("."),
+  );
+  for (const w of visible) {
+    await expect(
+      page.locator("main").getByTestId(`workspace-row-${w.workspace_id}`),
+    ).toBeVisible();
   }
+  const rowIds = await page
+    .locator('main [data-testid^="workspace-row-"]')
+    .evaluateAll((rows) =>
+      rows
+        .map((row) => row.getAttribute("data-testid")?.slice("workspace-row-".length))
+        .sort(),
+    );
+  expect(rowIds).toEqual(
+    visible.map((w: { workspace_id: string }) => w.workspace_id).sort(),
+  );
+  await expect(
+    page.locator('[data-testid^="workspace-aurinkokello__"]'),
+  ).toHaveCount(0);
   await page.goto(`/workspaces/${repository.workspace_id}`);
   await expect(
     page

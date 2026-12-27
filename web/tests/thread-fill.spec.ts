@@ -51,12 +51,8 @@ test("@thread-fill a short conversation sits on the composer and a tall thread s
       if (!first) return Number.NaN;
       return first.getBoundingClientRect().top - el.getBoundingClientRect().top;
     }, selector);
-  // Created here and empty: the invitation is at the top, where the first
-  // message will appear.
-  await expect(stream.getByTestId("conversation-empty")).toBeVisible();
-  await expect
-    .poll(() => gapAbove('[data-testid="conversation-empty"]'))
-    .toBeLessThan(80);
+  // The new shell creates the conversation on the first message, so the
+  // field is here without an empty conversation above it.
   await page.getByTestId("message-input").fill("ensimmäinen");
   await page
     .getByTestId("send")

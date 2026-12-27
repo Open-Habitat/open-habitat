@@ -30,11 +30,8 @@ test("@draft-model-choice a worktree draft keeps its model until the first messa
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  const workspace = page
-    .getByRole("navigation")
-    .getByTestId("workspace-aurinkokello");
   const newWorktree = page.locator("main").getByTestId("new-worktree");
-  await workspace.click();
+  await openWorkspacePage(page, "aurinkokello");
   await newWorktree.click();
   await expect(page).toHaveURL(/conversation=new-worktree/);
   const picker = page.getByTestId("composer-model-picker");
@@ -46,7 +43,7 @@ test("@draft-model-choice a worktree draft keeps its model until the first messa
   const draftURL = page.url();
   const draft = page.getByTestId("message-input");
   await expect(draft).toHaveValue("");
-  await workspace.click();
+  await openWorkspacePage(page, "aurinkokello");
   await page.goBack();
   await expect(page).toHaveURL(draftURL);
   await expect(draft).toHaveValue("");
@@ -80,7 +77,7 @@ test("@draft-model-choice a worktree draft keeps its model until the first messa
     /(?:^|\/)gpt-6-nova$/,
   );
 
-  await workspace.click();
+  await openWorkspacePage(page, "aurinkokello");
   await newWorktree.click();
   await expect(page).toHaveURL(draftURL);
   await expect(picker).toBeVisible();
