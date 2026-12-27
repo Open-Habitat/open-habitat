@@ -21,6 +21,8 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Changed
 
+- **Conversation handoff**, **other people in a conversation**, **open question pages**, **sharing within the server** and **shares that follow new versions** are for everyone and leave Settings › Experimental features. A new share with named people follows the output's new versions, as the sharing dialog says; shares made earlier and public links stay as they are. Sharing still needs `views.internal_sharing`, and shared conversations their server key and the `shared_conversations` rule.
+- **For administrators:** the site rule `experiments` no longer reaches features that have become ordinary. A declaration that still names one is accepted and the name is ignored. If you used the rule to keep other people out of conversations, set `shared_conversations` to `off`; for sharing within the server, turn off `views.internal_sharing`.
 - **Quick model choice** and **explanations in ordinary use** are for everyone and leave Settings › Experimental features. Your own short list of models, each with its thinking level, replaces the earlier long pickers everywhere; an account with no list of its own starts from a ready one.
 - **The workspace page's tiles show their texts whole.** The sound and model tiles show only the chosen value; their pickers still say whether it is your default or the workspace's own. A long workspace name takes a row of its own. Multiplayer that is not configured on the server no longer leaves a notice on the page, and a pause or a failed start is told on its own row instead of over the description.
 
