@@ -96,7 +96,7 @@ export const parts: Record<CardId, Part> = {
   RU05: { kind: "once", sel: '[data-testid="rule-cancel"]' },
   SR01: {
     kind: "nav",
-    sel: '[data-testid="rail-schedules"], [data-testid="schedule-back"]',
+    sel: '[data-testid="place-schedules"], [data-testid="rail-schedules"], [data-testid="schedule-back"]',
     opens: true,
   },
   SR02: { kind: "nav", sel: '[data-testid^="schedule-open-"]', opens: true },
@@ -187,7 +187,7 @@ export const parts: Record<CardId, Part> = {
   GH19: { kind: "once", sel: '[data-testid="local-github-confirm"]' },
   J01: {
     kind: "nav",
-    sel: '[data-testid="rail-shares"], [data-testid="shares-back"]',
+    sel: '[data-testid="place-shares"], [data-testid="rail-shares"], [data-testid="shares-back"]',
     opens: true,
   },
   J02: { kind: "panel", sel: '[data-testid="shares-page"]' },
@@ -312,7 +312,7 @@ export const parts: Record<CardId, Part> = {
   },
   S03: {
     kind: "nav",
-    sel: '[data-testid="place-spaces"], [data-testid="home-link"]',
+    sel: '[data-testid="place-spaces"]',
   },
   S04: {
     kind: "once",
@@ -334,11 +334,17 @@ export const parts: Record<CardId, Part> = {
   },
   S12: { kind: "once", sel: '[data-testid="rail-rename-conversation"]' },
   S13: { kind: "once", sel: '[data-testid="rail-archive-conversation"]' },
-  S14: { kind: "list", sel: '[data-testid="workspace-summary"]' },
+  S14: {
+    kind: "list",
+    sel: '[data-testid="workspaces-summary"], [data-testid="workspaces-hidden"]',
+  },
   S15: { kind: "once", sel: '[data-testid="workspace-create"]' },
-  S16: { kind: "input", sel: '[data-testid="workspace-filter"]' },
+  S16: {
+    kind: "input",
+    sel: '[data-testid="workspaces-archive-workspace"], [data-testid="workspaces-search"]',
+  },
   S17: { kind: "once", sel: '[data-testid="snapshot-refresh"]' },
-  S18: { kind: "nav", sel: '.ah-rail a[data-testid^="workspace-"]' },
+  S18: { kind: "nav", sel: '[data-testid^="workspace-row-"]' },
   S19: { kind: "once", sel: '[data-testid^="workspace-start-"]' },
   S20: { kind: "nav", sel: '[data-testid="rail-all-workspaces"]' },
   S42: { kind: "nav", sel: '[data-testid="menu-feedback"]', opens: true },
@@ -372,7 +378,11 @@ export const parts: Record<CardId, Part> = {
   S31: { kind: "once", sel: '[data-testid="rail-raise-conversation"]' },
   S32: { kind: "once", sel: '[data-testid="rail-lower-conversation"]' },
   S33: { kind: "once", sel: '[data-testid="rail-not-now-conversation"]' },
-  S34: { kind: "list", sel: '[data-testid="search-door"]', opens: true },
+  S34: {
+    kind: "list",
+    sel: '[data-testid="place-search"], [data-testid="search-door"]',
+    opens: true,
+  },
   S35: { kind: "list", sel: '[data-testid="switcher"]' },
   S36: {
     kind: "menu",
@@ -383,7 +393,11 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-testid="rail-yours-show-all"], [data-testid="rail-running-show-all"], [data-testid="rail-quiet-show-all"]',
   },
   S38: { kind: "nav", sel: ".ah-rail-beyond" },
-  S39: { kind: "nav", sel: '[data-testid="rail-resources"]', opens: true },
+  S39: {
+    kind: "nav",
+    sel: '[data-testid="place-resources"], [data-testid="rail-resources"]',
+    opens: true,
+  },
   S40: { kind: "menu", sel: '[data-testid^="rail-quiet-pill-"]' },
   S41: { kind: "nav", sel: ".ah-rail-ws-edge" },
   E01: { kind: "info", sel: '[data-testid="workspaces-title"]' },
@@ -393,7 +407,7 @@ export const parts: Record<CardId, Part> = {
   E05: { kind: "info", sel: '[data-testid="recap-age"]' },
   E08: { kind: "once", sel: '[data-testid="recap-dismiss"]' },
   E06: { kind: "nav", sel: '[data-testid="open-conversation"]' },
-  E07: { kind: "list", sel: '[data-testid="empty-workspaces"]' },
+  E07: { kind: "list", sel: '[data-testid="workspaces-page-empty"]' },
   T01: {
     kind: "info",
     sel: '.ah-workspace-page [data-testid="workspace-title"]',
@@ -442,11 +456,17 @@ export const parts: Record<CardId, Part> = {
   T23: { kind: "once", sel: '[data-testid="cleanup-worktrees"]', opens: true },
   T14: {
     kind: "list",
-    sel: '[data-testid="workspace-archive-panel"], .ah-workspace-archive > summary',
+    sel: '[data-testid="workspaces-archive"], [data-testid="workspace-archive-link"], [data-testid="workspaces-archive-jump"]',
   },
-  T42: { kind: "input", sel: '[data-testid="archive-filter"]' },
-  T43: { kind: "nav", sel: '[data-testid="archive-row-open"]' },
-  T44: { kind: "once", sel: ".ah-archive-row-restore" },
+  T42: { kind: "input", sel: '[data-testid="workspaces-search"]' },
+  T43: {
+    kind: "nav",
+    sel: '[data-testid^="workspace-archive-"]:not([data-testid="workspace-archive-link"])',
+  },
+  T44: {
+    kind: "once",
+    sel: '[data-testid^="restore-hidden-workspace-"]',
+  },
   T45: {
     kind: "info",
     sel: '[data-testid="archive-traces"]',
@@ -786,7 +806,7 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-testid="browser-card-give-back"], [data-testid="browser-menu-give-keep"]',
   },
   B06: { kind: "once", sel: '[data-testid="browser-stop"]' },
-  B07: { kind: "nav", sel: '[data-testid="browser-rail-row"]', opens: true },
+  B07: { kind: "nav", sel: '[data-testid="place-browser"]', opens: true },
   B08: { kind: "once", sel: '[data-testid="browser-close"]' },
   B09: { kind: "once", sel: '[data-testid="browser-done"]' },
   B10: { kind: "menu", sel: '[data-testid="browser-more"]', opens: true },
