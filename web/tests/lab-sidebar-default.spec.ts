@@ -1,7 +1,7 @@
 import { expect, test } from "./lab-host";
 import { openWorkspacePage, workspaceId } from "./workspaces";
 
-// Settings keeps the app rail beside it only above 1400 px; below that the
+// Settings keeps the app rail beside it from 1400 px; below that the
 // rail gives Settings its room and its plus is not on screen.
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -32,7 +32,6 @@ for (const surface of ["settings-sidebar", "home", "workspace"] as const) {
         })
       ).status(),
     ).toBe(200);
-    const nav = page.getByRole("navigation");
     await openWorkspacePage(page, "aurinkokello");
     const workspaceURL = page.url();
     await page
@@ -62,7 +61,10 @@ for (const surface of ["settings-sidebar", "home", "workspace"] as const) {
       page.getByTestId("quick-pick-openai-codex-gpt-6.1-sol"),
     ).toHaveAttribute("aria-pressed", "true");
     // Stay in this document: a reload could hide a stale default observation.
-    let plus = nav.getByTestId("new-conversation-plus");
+    // The Places shell puts the plus in the rail header, above the list.
+    let plus = page
+      .locator(".ah-rail-head")
+      .getByTestId("new-conversation-plus");
     if (surface === "home") {
       await page.getByTestId("place-spaces").click();
       await expect(page.getByTestId("workspaces-page")).toBeVisible();

@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import paths from "../../internal/uiroutes/settings.json" with { type: "json" };
 import { snapshot } from "../lab/session.mjs";
 import { hostOrigin } from "../test-ports.mjs";
@@ -18,9 +19,12 @@ const widths = [
   ...new Set([
     ...Array.from({ length: 61 }, (_, i) => 1600 - i * 20),
     ...Array.from({ length: 31 }, (_, i) => 1065 - i),
+    1512,
     1477,
     1476,
+    1475,
     1401,
+    1399,
     1101,
     801,
     799,
@@ -85,6 +89,18 @@ for (const [section, path] of Object.entries(paths)) {
           .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
         `${section} overflow at ${width}`,
       ).toBe(true);
+      if (section === "tili" && [1512, 1440, 1400, 1399].includes(width)) {
+        const account = page.getByTestId("account-menu-trigger");
+        if (width < 1400) await expect(account).toBeHidden();
+        else {
+          await expect(account).toBeInViewport({ ratio: 1 });
+          const captureDir = process.env.OH_SETTINGS_RAIL_CAPTURE;
+          if (captureDir)
+            await page.screenshot({
+              path: join(captureDir, `red1-${width}.png`),
+            });
+        }
+      }
       if (
         process.env.OH_VISUAL_CAPTURE === "1" &&
         section === "tili" &&

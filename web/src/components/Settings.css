@@ -887,11 +887,18 @@
     display: block;
   }
 }
+/* Give the Places strip its width out of the page gutters near the rail
+   boundary, rather than taking it out of the Settings rows. */
+@media (1400px <= width < 1476px) {
+  .ah-shell-body > main:has(.s-page),
+  .ah-settings-layer {
+    padding-inline: calc(4vw - (1476px - 100vw) / 2);
+  }
+}
 /* Settings needs its content room before the ordinary phone breakpoint.
    The close control returns to the unchanged workspace navigation. Otherwise
    a row can stack beside the app rail and widen again when that rail hides. */
-/* Include the 76px Places strip in the room the rail takes. */
-@media (min-width: 801px) and (max-width: 1476px) {
+@media (800px < width < 1400px) {
   .ah-shell-body:has(.s-page) {
     grid-template-columns: minmax(0, 1fr);
   }
