@@ -3,7 +3,7 @@ created: 2026-12-27
 updated: 2026-12-27
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@question-row-while-working']
 lane: unlaned
@@ -25,8 +25,8 @@ Let the snapshot say per open question that an answer is on its way, also withou
 
 ## Acceptance Criteria
 
-- [ ] When the last open question gets an answer that waits in the steering or follow-up queue, the row leaves Your turn at once and is under Running while the agent works, whoever began the turn.
-- [ ] With several open questions, the row stays under Your turn until each has an answer.
-- [ ] If the answer is withdrawn from the queue, refused or lost, the row returns to Your turn.
-- [ ] A clarifying question to the agent about its question does not count as an answer.
-- [ ] A new question raises the row at once. The phone's list, the bell and the counts follow the same rule, and no sound plays twice for the same question.
+- [x] When the last open question gets an answer that waits in the steering or follow-up queue, the row leaves Your turn at once and is under Running while the agent works, whoever began the turn.
+- [x] With several open questions, the row stays under Your turn until each has an answer.
+- [x] If the answer is withdrawn from the queue, refused or lost, the row returns to Your turn.
+- [x] A clarifying question to the agent about its question does not count as an answer.
+- [x] A new question raises the row at once. The phone's list, the bell and the counts follow the same rule, and no sound plays twice for the same question.
