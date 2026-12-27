@@ -110,17 +110,26 @@ test("@lab explain mode suppresses hover and focus help and restores it on exit"
 const card = (page: Page) => page.getByTestId("explain-card");
 const bar = (page: Page) => page.getByTestId("explain-bar");
 
-/** Scroll a part into view as a reader does. Programmatic scrolling alone
- * does not emit the touch gesture that tells the feed the reader left its
- * tail, so a later lazy render would pull the view back to the end. */
+/** Scroll a part into view as a reader does, and observe that the feed is
+ * actually away from its live tail. A synthetic touch sequence alone does not
+ * move the feed, and scrollIntoViewIfNeeded does nothing when the part is
+ * already visible. */
 async function readerScrollsTo(page: Page, part: Locator) {
-  await page.getByTestId("conversation-stream").evaluate((el) => {
+  const stream = page.getByTestId("conversation-stream");
+  await part.scrollIntoViewIfNeeded();
+  await stream.evaluate((el) => {
     const start = new Touch({ identifier: 1, target: el, clientY: 100 });
     const move = new Touch({ identifier: 1, target: el, clientY: 300 });
     el.dispatchEvent(new TouchEvent("touchstart", { touches: [start] }));
     el.dispatchEvent(new TouchEvent("touchmove", { touches: [move] }));
+    el.scrollTop = 0;
   });
-  await part.scrollIntoViewIfNeeded();
+  const gap = () =>
+    stream.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
+  // Require an actual non-tail scroll with the part still visible before the
+  // tap relies on the reader's place.
+  await expect.poll(gap).toBeGreaterThan(2);
+  await expect(part).toBeInViewport({ ratio: 1 });
   // Let the scroll event record the reader's new place before any lazy
   // layout change can restore the old bottom.
   await page.evaluate(
@@ -129,6 +138,7 @@ async function readerScrollsTo(page: Page, part: Locator) {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       ),
   );
+  await expect.poll(gap).toBeGreaterThan(2);
 }
 
 for (const width of [1440, 390]) {
