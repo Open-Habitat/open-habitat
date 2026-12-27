@@ -218,6 +218,7 @@ import {
   LoadReadError,
   observeLoadRead,
 } from "./loadDiagnostic";
+import { ModelListSaveBanner } from "./ModelListSaveBanner";
 import {
   MutationLayer,
   mutationFetch,
@@ -5204,6 +5205,7 @@ export function App() {
                     {phase === "authentication_required" ? null : (
                       <UpgradeBanner schedule={upgradeSchedule} />
                     )}
+                    <ModelListSaveBanner />
                     {phase === "authentication_required" ||
                     phase === "pi_required" ||
                     phase === "daemon_unavailable" ||

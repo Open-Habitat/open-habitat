@@ -121,26 +121,7 @@ export function writeModelList(
   return send("PUT", { entries, revision }, csrf, signal);
 }
 
-/** Remember that the person kept the old version of this listed model. */
-export function keepModelUpdate(
-  provider: string,
-  model: string,
-  csrf: string,
-  signal?: AbortSignal,
-): Promise<ModelListOutcome> {
-  return send("POST", { action: "keep_old", provider, model }, csrf, signal);
-}
-
-/** Undo a kept-old answer so the newer version is offered again. */
-export function forgetModelUpdate(
-  provider: string,
-  model: string,
-  csrf: string,
-  signal?: AbortSignal,
-): Promise<ModelListOutcome> {
-  return send("POST", { action: "forget_old", provider, model }, csrf, signal);
-}
-
+/** Remember or undo a kept-old answer beside the list. */
 export function applyModelListAction(
   action: ModelListAction,
   csrf: string,

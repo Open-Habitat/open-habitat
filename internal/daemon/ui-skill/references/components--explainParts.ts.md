@@ -1132,6 +1132,8 @@ export const parts: Record<CardId, Part> = {
   },
   QM03: { kind: "info", sel: '[data-testid^="quick-facts-"], .qm-facts' },
   QM04: { kind: "menu", sel: '[data-testid^="quick-level-"]' },
+  QM05: { kind: "once", sel: '[data-testid="model-list-retry"]' },
+  QM06: { kind: "once", sel: '[data-testid="model-list-discard"]' },
   AS03: { kind: "panel", sel: '[data-testid="workspace-strip"]' },
   AS04: { kind: "panel", sel: '[data-testid="strip-icon"]', opens: true },
   AS05: { kind: "input", sel: '[data-testid="strip-name"]' },
@@ -1434,6 +1436,8 @@ export const parts: Record<CardId, Part> = {
  * workspace, send a wish to a model). In the mode they wait,
  * so that nothing happens by accident while the person explores. */
 export const waiting: ReadonlySet<CardId> = new Set<CardId>([
+  "QM05",
+  "QM06",
   "P27",
   "P29",
   "P34",

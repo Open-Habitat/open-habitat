@@ -4,7 +4,6 @@ Generated from web/src/components/QuickModelPicker.tsx; do not edit.
 
 ```tsx
 import {
-  type CSSProperties,
   type ReactNode,
   useEffect,
   useLayoutEffect,
@@ -197,7 +196,6 @@ function News({
         size="inline"
         variant="primary"
         data-testid={`quick-news-swap-${entry.provider}-${entry.model}`}
-        isDisabled={quick.busy}
         onPress={() => onSwap(update)}
       >
         {txt.swap}
@@ -206,7 +204,6 @@ function News({
         size="inline"
         variant="quiet"
         data-testid={`quick-news-keep-${entry.provider}-${entry.model}`}
-        isDisabled={quick.busy}
         onPress={() => void quick.keepOld(entry.provider, entry.model)}
       >
         {txt.keepOld}
@@ -226,7 +223,6 @@ function Said({ quick }: { quick: QuickModelSource }) {
             <ControlButton
               size="inline"
               data-testid="quick-undo"
-              isDisabled={quick.busy}
               onPress={() => void notice.undo?.()}
             >
               {txt.undo}
@@ -301,6 +297,7 @@ export function QuickModelPanel({
   before,
   after,
   closeOnPick = true,
+  closeOnLevelChange = closeOnPick,
 }: {
   quick: QuickModelSource;
   value?: QuickChoice;
@@ -320,6 +317,7 @@ export function QuickModelPanel({
   before?: ReactNode;
   after?: ReactNode;
   closeOnPick?: boolean;
+  closeOnLevelChange?: boolean;
 }) {
   const [face, setFace] = useState<"short" | "all">(initialFace);
   const [older, setOlder] = useState<string[]>([]);
@@ -356,23 +354,6 @@ export function QuickModelPanel({
     value.thinking !== valueEntry.thinking;
   const newsEntries = quick.list?.entries.filter((entry) => entry.update) ?? [];
 
-  if (!quick.list && quick.loading)
-    return (
-      <div className={`qm-panel ${className ?? ""}`} ref={panel}>
-        <p className="qm-note">{txt.loading}</p>
-      </div>
-    );
-  if (!quick.list && quick.error)
-    return (
-      <div className={`qm-panel ${className ?? ""}`} ref={panel}>
-        <p className="qm-note" role="alert">
-          {quick.error}
-        </p>
-        <ControlButton size="row" onPress={quick.refresh}>
-          {txt.undo}
-        </ControlButton>
-      </div>
-    );
   const entries = quick.list?.entries ?? [];
   const outside =
     !!value &&
@@ -456,6 +437,21 @@ export function QuickModelPanel({
           </>
         ) : null}
         {entries.map((entry) => row(entry))}
+        {!quick.list && quick.loading ? (
+          <p className="qm-note" role="status">
+            {txt.loading}
+          </p>
+        ) : null}
+        {!quick.list && quick.error ? (
+          <>
+            <p className="qm-note" role="alert">
+              {quick.error}
+            </p>
+            <ControlButton size="row" onPress={quick.refresh}>
+              {txt.retry}
+            </ControlButton>
+          </>
+        ) : null}
       </div>
       {newsEntries.map((entry) => (
         <div className="qm-foot" key={pairOf(entry.provider, entry.model)}>
@@ -463,8 +459,8 @@ export function QuickModelPanel({
             quick={quick}
             entry={entry}
             onSwap={(update) => {
-              void quick.swap(entry.provider, entry.model, update);
               if (
+                quick.swap(entry.provider, entry.model, update) &&
                 value?.provider === entry.provider &&
                 value.model === entry.model
               )
@@ -488,9 +484,10 @@ export function QuickModelPanel({
             model={value.model}
             level={value.thinking ?? valueEntry?.thinking ?? "medium"}
             note={valueOther && levelNote ? levelNote : undefined}
-            onChange={(level) =>
-              take({ ...value, provider: value.provider, thinking: level })
-            }
+            onChange={(level) => {
+              onPick({ ...value, thinking: level });
+              if (closeOnLevelChange) onClose?.();
+            }}
             heading="h2"
           />
         </div>
@@ -787,6 +784,7 @@ export function QuickModelPicker({
             onPick={onPick}
             onEdit={onEdit}
             onClose={() => close(true)}
+            closeOnLevelChange={false}
             unavailable={unavailable}
             maxHeight={phone ? undefined : panelMax}
           />
@@ -813,17 +811,29 @@ export function QuickModelsPage({
   const [tab, setTab] = useState<"own" | "all">("own");
   const [older, setOlder] = useState<string[]>([]);
   const [arrowsAt, setArrowsAt] = useState<string>();
-  const [dragging, setDragging] = useState<number>();
   const [told, setTold] = useState("");
   const dragRef = useRef<
     | {
+        pointer: number;
+        start: number;
         from: number;
         to: number;
-        dy: number;
-        h: number;
+        moved: boolean;
+        items: { key: string; row: HTMLElement; rect: DOMRect }[];
       }
     | undefined
   >(undefined);
+  const draggedClick = useRef<string | undefined>(undefined);
+  const keepMoveFocus = useRef<HTMLElement | undefined>(undefined);
+  const finishDrag = () => {
+    const drag = dragRef.current;
+    dragRef.current = undefined;
+    for (const { row } of drag?.items ?? []) {
+      row.style.transform = "";
+      delete row.dataset.drag;
+    }
+    return drag;
+  };
   useEffect(() => top.current?.focus({ preventScroll: true }), []);
   useLayoutEffect(() => {
     const element = page.current;
@@ -858,12 +868,28 @@ export function QuickModelsPage({
   const names = entries.map((e) => pairOf(e.provider, e.model));
   const was = useRef(names);
   useLayoutEffect(() => {
+    const drag = dragRef.current;
+    if (
+      drag &&
+      (!drag.items[drag.from].row.isConnected ||
+        drag.items.length !== names.length ||
+        drag.items.some((item, i) => item.key !== names[i]))
+    ) {
+      // A stale rebase can change the visible order during the gesture. Do
+      // not drop a different row at an index calculated for the old order.
+      if (drag.moved) draggedClick.current = drag.items[drag.from].key;
+      finishDrag();
+    }
     const index = at ? was.current.indexOf(at) : -1;
     if (index >= 0 && at && !names.includes(at)) {
       if (names.length === was.current.length) setAt(names[index]);
       else setAt(narrow ? undefined : names[Math.min(index, names.length - 1)]);
     }
     was.current = names;
+    const focus = keepMoveFocus.current;
+    keepMoveFocus.current = undefined;
+    if (focus?.isConnected && document.activeElement === document.body)
+      focus.focus({ preventScroll: true });
   });
   const suppliedLevel = at
     ? (() => {
@@ -878,14 +904,18 @@ export function QuickModelsPage({
   const put = (from: number, to: number) => {
     if (to < 0 || to >= entries.length || to === from) return;
     const moved = entries[from];
-    setTold(
-      txt.at(
-        quickEntryName(moved.provider, moved.model, quick.models),
-        to + 1,
-        entries.length,
-      ),
-    );
-    void quick.move(from, to);
+    if (quick.move(names[from], names[to], to < from)) {
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && rows.current?.contains(focused))
+        keepMoveFocus.current = focused;
+      setTold(
+        txt.at(
+          quickEntryName(moved.provider, moved.model, quick.models),
+          to + 1,
+          entries.length,
+        ),
+      );
+    }
   };
   const handle = (entry: ModelListEntry, index: number) => {
     const key = pairOf(entry.provider, entry.model);
@@ -900,46 +930,78 @@ export function QuickModelsPage({
         aria-expanded={arrowsAt === key}
         aria-label={txt.move(name, index + 1, entries.length)}
         onPointerDown={(event) => {
-          if (event.button || entries.length < 2) return;
+          if (
+            !event.isPrimary ||
+            event.button ||
+            entries.length < 2 ||
+            dragRef.current
+          )
+            return;
           const list =
             rows.current?.querySelectorAll<HTMLElement>("[data-item]");
-          if (!list) return;
-          const rects = [...list].map((r) => r.getBoundingClientRect());
-          const y = event.clientY;
-          let last:
-            | { from: number; to: number; dy: number; h: number }
-            | undefined;
-          const move = (m: PointerEvent) => {
-            if (!last && Math.abs(m.clientY - y) < 4) return;
-            m.preventDefault();
-            const dy = m.clientY - y;
-            const mid = rects[index].top + rects[index].height / 2 + dy;
-            last = {
-              from: index,
-              dy,
-              h: rects[index].height,
-              to: rects.filter(
-                (r, i) => i !== index && r.top + r.height / 2 < mid,
-              ).length,
-            };
-            dragRef.current = last;
-            setDragging(index);
+          if (!list || list.length !== entries.length) return;
+          draggedClick.current = undefined;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          dragRef.current = {
+            pointer: event.pointerId,
+            start: event.clientY,
+            from: index,
+            to: index,
+            moved: false,
+            items: [...list].map((row, i) => ({
+              row,
+              key: names[i],
+              rect: row.getBoundingClientRect(),
+            })),
           };
-          const finish = (drop: boolean) => () => {
-            document.removeEventListener("pointermove", move);
-            document.removeEventListener("pointerup", up);
-            document.removeEventListener("pointercancel", cancel);
-            setDragging(undefined);
-            dragRef.current = undefined;
-            if (drop && last) put(index, last.to);
-          };
-          const up = finish(true);
-          const cancel = finish(false);
-          document.addEventListener("pointermove", move, { passive: false });
-          document.addEventListener("pointerup", up);
-          document.addEventListener("pointercancel", cancel);
         }}
-        onClick={() => setArrowsAt(arrowsAt === key ? undefined : key)}
+        onPointerMove={(event) => {
+          const drag = dragRef.current;
+          if (drag?.pointer !== event.pointerId) return;
+          const dy = event.clientY - drag.start;
+          if (!drag.moved && Math.abs(dy) < 4) return;
+          drag.moved = true;
+          const from = drag.from;
+          const picked = drag.items[from];
+          const mid = picked.rect.top + picked.rect.height / 2 + dy;
+          const to = drag.items.filter(
+            ({ rect }, i) => i !== from && rect.top + rect.height / 2 < mid,
+          ).length;
+          // Move only the affected rows, not a render of the whole picker on
+          // every pointer sample. Pointer capture also works outside the grip.
+          picked.row.dataset.drag = "";
+          picked.row.style.transform = `translateY(${dy}px)`;
+          if (to === drag.to) return;
+          drag.to = to;
+          drag.items.forEach(({ row }, i) => {
+            if (i === from) return;
+            const shift =
+              i > from && i <= to
+                ? -picked.rect.height
+                : i < from && i >= to
+                  ? picked.rect.height
+                  : 0;
+            row.style.transform = shift ? `translateY(${shift}px)` : "";
+          });
+        }}
+        onPointerUp={(event) => {
+          if (dragRef.current?.pointer !== event.pointerId) return;
+          const drag = finishDrag();
+          if (drag?.moved) {
+            draggedClick.current = key;
+            put(drag.from, drag.to);
+          }
+        }}
+        onLostPointerCapture={(event) => {
+          if (dragRef.current?.pointer === event.pointerId) finishDrag();
+        }}
+        onClick={(event) => {
+          if (event.detail && draggedClick.current === key) {
+            draggedClick.current = undefined;
+            return;
+          }
+          setArrowsAt(arrowsAt === key ? undefined : key);
+        }}
         onKeyDown={(event) => {
           const to = {
             ArrowUp: index - 1,
@@ -968,22 +1030,6 @@ export function QuickModelsPage({
         </svg>
       </button>
     );
-  };
-  const rowStyle = (index: number): CSSProperties | undefined => {
-    const drag = dragRef.current;
-    if (!drag || dragging === undefined) return undefined;
-    if (index === drag.from)
-      return { transform: `translateY(${drag.dy}px)`, zIndex: 2 };
-    const by =
-      index > drag.from && index <= drag.to
-        ? -drag.h
-        : index < drag.from && index >= drag.to
-          ? drag.h
-          : 0;
-    return {
-      transform: `translateY(${by}px)`,
-      transition: "transform 140ms ease-out",
-    };
   };
   const shouldNarrow = narrow === true;
   const levelFor = (entry: ModelListEntry) => {
@@ -1032,8 +1078,6 @@ export function QuickModelsPage({
                 className="qm-item"
                 data-item={key}
                 data-current={here || undefined}
-                data-drag={dragging === index || undefined}
-                style={rowStyle(index)}
               >
                 {handle(entry, index)}
                 <button
@@ -1096,7 +1140,6 @@ export function QuickModelsPage({
                     className="qm-drop"
                     data-testid={`quick-drop-${entry.provider}-${entry.model}`}
                     aria-label={txt.dropName(name)}
-                    isDisabled={quick.busy}
                     onPress={() =>
                       void quick.remove(entry.provider, entry.model)
                     }
@@ -1266,18 +1309,8 @@ export function QuickModelsPage({
                               aria-label={txt.addName(
                                 quickEntryName(provider, m.id, quick.models),
                               )}
-                              isDisabled={quick.busy}
                               onPress={() => {
-                                const entry = quick.entry(provider, m.id);
-                                void quick
-                                  .add(
-                                    provider,
-                                    m.id,
-                                    quickModelNearest(
-                                      quick.levelsOf(provider, m.id, entry),
-                                    ),
-                                  )
-                                  .then(() => setAt(key));
+                                if (quick.add(provider, m.id)) setAt(key);
                               }}
                             >
                               <Icon name="plus" />
@@ -1366,11 +1399,6 @@ export function QuickModelsPage({
         </div>
       )}
       <Said quick={quick} />
-      {quick.busy ? (
-        <p className="qm-note" role="status">
-          {txt.saving}
-        </p>
-      ) : null}
     </div>
   );
 }

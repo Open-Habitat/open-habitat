@@ -160,12 +160,14 @@ test("@quick-model-choice composer and new conversation send the chosen model an
   await expect(panel).toHaveCount(0);
   await trigger.click();
   panel = page.getByTestId("quick-model-panel");
-  await panel
-    .getByTestId(`quick-level-${tid(ASTRA)}`)
-    .getByTestId("segment-high")
-    .click();
+  const level = panel.getByTestId(`quick-level-${tid(ASTRA)}`);
+  for (const thinking of ["high", "low", "high"]) {
+    const segment = level.getByTestId(`segment-${thinking}`);
+    await segment.click();
+    await expect(segment).toHaveAttribute("aria-pressed", "true");
+    await expect(trigger).toHaveAttribute("data-thinking", thinking);
+  }
   await expect(trigger).toHaveAttribute("data-model", ASTRA);
-  await expect(trigger).toHaveAttribute("data-thinking", "high");
   await page.getByTestId("message-input").fill("Valittu malli ja taso");
   const sent = page.waitForRequest(
     (request) =>
@@ -305,6 +307,379 @@ test("@quick-model-choice the pen opens Models page, back keeps the draft; edit,
   await expect(modelsPage).toHaveCount(0);
   await search.press("Enter");
   await expect(modelsPage.getByRole("heading", { level: 1 })).toBeFocused();
+});
+
+test("@quick-model-choice edits paint before a four-second save", async ({
+  page,
+}) => {
+  await signIn(page);
+  const path = "/api/v1/pi/model-list";
+  const session = await (await page.request.get("/auth/session")).json();
+  const list = await (await page.request.get(path)).json();
+  const pairs = [ASTRA, OWN, LUNA, NOVA, OLD_SOL, "openai-codex/gpt-5.5"];
+  const seed = await page.request.put(path, {
+    headers: {
+      Origin: new URL(page.url()).origin,
+      "X-Agent-Host-CSRF": session.csrf,
+    },
+    data: {
+      revision: list.revision,
+      entries: pairs.map((pair) => {
+        const [provider, model] = pair.split("/");
+        return { provider, model, thinking: "medium" };
+      }),
+    },
+  });
+  expect(seed.ok()).toBe(true);
+  let puts = 0;
+  let saving = 0;
+  await page.route(`**${path}`, async (route) => {
+    if (route.request().method() !== "PUT") return route.continue();
+    puts++;
+    saving++;
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+      await route.fulfill({ response: await route.fetch() });
+    } finally {
+      saving--;
+    }
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/settings/ai#models");
+  const models = page.getByTestId("quick-models-page");
+  const measure = async (order: string[], segment?: string) => {
+    await page.evaluate(
+      ({ order, segment }) => {
+        performance.clearMeasures("model-edit");
+        document.addEventListener(
+          "pointerup",
+          () => {
+            const n = performance.now();
+            const frame = () => {
+              const elapsed = performance.now() - n;
+              const items = [
+                ...document.querySelectorAll<HTMLElement>(
+                  ".qm-rows [data-item]",
+                ),
+              ];
+              const visible =
+                items.map((item) => item.dataset.item).join() ===
+                  order.join() &&
+                (!segment ||
+                  document.querySelector(
+                    `[data-testid="${segment}"][aria-pressed="true"]`,
+                  ));
+              if (visible || elapsed > 6500) {
+                performance.measure("model-edit", {
+                  start: n,
+                  duration: elapsed,
+                });
+              } else requestAnimationFrame(frame);
+            };
+            requestAnimationFrame(frame);
+          },
+          { capture: true, once: true },
+        );
+      },
+      { order, segment },
+    );
+  };
+  const painted = async (label: string) => {
+    const handle = await page.waitForFunction(
+      () => performance.getEntriesByName("model-edit")[0]?.duration,
+    );
+    const elapsed = await handle.jsonValue();
+    await handle.dispose();
+    console.log(`model editor ${label}: ${elapsed.toFixed(1)} ms`);
+    expect(elapsed).toBeLessThan(100);
+  };
+  const order = pairs.slice();
+  for (const pair of [LUNA, NOVA, OLD_SOL]) {
+    const id = `quick-drop-${tid(pair)}`;
+    await expect(models.getByTestId(id)).toBeEnabled();
+    order.splice(order.indexOf(pair), 1);
+    await measure(order);
+    await models.getByTestId(id).click();
+    await painted(`remove ${pair}`);
+  }
+  const handle = models.getByTestId(`quick-handle-${tid(OWN)}`);
+  const target = models.getByTestId(`quick-handle-${tid(ASTRA)}`);
+  await expect(handle).toBeEnabled();
+  const from = await handle.boundingBox();
+  const to = await target.boundingBox();
+  if (!from || !to) throw new Error("model handles not visible");
+  order.splice(order.indexOf(OWN), 1);
+  order.unshift(OWN);
+  await measure(order);
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2 - 4, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  await painted("move");
+  await models.getByTestId(`quick-open-${tid(OWN)}`).click();
+  const level = models.getByTestId(`quick-level-${tid(OWN)}`);
+  for (const value of ["high", "low", "high"]) {
+    const id = `segment-${value}`;
+    await expect(level.getByTestId(id)).toBeEnabled();
+    await measure(order, id);
+    await level.getByTestId(id).click();
+    await painted(`level ${value}`);
+  }
+  expect(puts).toBe(1);
+  expect(saving).toBe(1);
+  const warning = page.waitForEvent("dialog", { timeout: 2500 });
+  await page.close({ runBeforeUnload: true });
+  const dialog = await warning;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.dismiss();
+  await models.getByTestId("quick-models-back").click();
+  await expect(models).toHaveCount(0);
+  await expect
+    .poll(
+      async () => {
+        const stored = await (await page.request.get(path)).json();
+        return stored.entries.map(
+          (entry: { provider: string; model: string; thinking: string }) => [
+            `${entry.provider}/${entry.model}`,
+            entry.thinking,
+          ],
+        );
+      },
+      { timeout: 15_000 },
+    )
+    .toEqual(order.map((pair) => [pair, pair === OWN ? "high" : "medium"]));
+  expect(puts).toBe(2);
+});
+
+test("@quick-model-choice keyboard and touch reorders work during a save", async ({
+  page,
+  context,
+}) => {
+  await signIn(page);
+  const path = "/api/v1/pi/model-list";
+  let release = () => {};
+  const blocked = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let puts = 0;
+  await page.route(`**${path}`, async (route) => {
+    if (route.request().method() !== "PUT") return route.continue();
+    if (++puts === 1) await blocked;
+    await route.fulfill({ response: await route.fetch() });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  try {
+    await page.goto("/settings/ai#models");
+    const models = page.getByTestId("quick-models-page");
+    const order = () =>
+      models
+        .locator(".qm-rows [data-item]")
+        .evaluateAll((nodes) =>
+          nodes.map((node) => node.getAttribute("data-item")),
+        );
+    const keyboard = models.getByTestId(`quick-handle-${tid(LUNA)}`);
+    await keyboard.press("Home");
+    await expect.poll(order).toEqual([LUNA, ASTRA, OWN]);
+    await expect(keyboard).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(order).toEqual([ASTRA, LUNA, OWN]);
+    const handle = models.getByTestId(`quick-handle-${tid(OWN)}`);
+    await expect(handle).toBeEnabled();
+    const from = await handle.boundingBox();
+    const to = await models
+      .getByTestId(`quick-handle-${tid(ASTRA)}`)
+      .boundingBox();
+    if (!from || !to) throw new Error("model handles not visible");
+    const x = from.x + from.width / 2;
+    const y = from.y + from.height / 2;
+    const delta = to.y + to.height / 2 - y - 4;
+    const drag = models.locator(`[data-item="${OWN}"]`);
+    const translation = () =>
+      drag.evaluate(
+        (row) => new DOMMatrixReadOnly(getComputedStyle(row).transform).m42,
+      );
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x, y }],
+    });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x, y: y - 14 }],
+    });
+    await expect.poll(translation).toBeCloseTo(-14, 0);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x, y: y + delta }],
+    });
+    await expect.poll(translation).toBeCloseTo(delta, 0);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect.poll(order).toEqual([OWN, ASTRA, LUNA]);
+    expect(puts).toBe(1);
+    release();
+    await expect
+      .poll(async () => {
+        const stored = await (await page.request.get(path)).json();
+        return stored.entries.map(
+          (entry: { provider: string; model: string }) =>
+            `${entry.provider}/${entry.model}`,
+        );
+      })
+      .toEqual([OWN, ASTRA, LUNA]);
+    expect(puts).toBe(2);
+  } finally {
+    release();
+    await cdp.detach();
+  }
+});
+
+test("@quick-model-choice a failed middle save can be retried after leaving Models", async ({
+  page,
+}) => {
+  await signIn(page);
+  const path = "/api/v1/pi/model-list";
+  let puts = 0;
+  let releaseFirst = () => {};
+  let releaseSecond = () => {};
+  let releaseRetry = () => {};
+  const first = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  const second = new Promise<void>((resolve) => {
+    releaseSecond = resolve;
+  });
+  const retrying = new Promise<void>((resolve) => {
+    releaseRetry = resolve;
+  });
+  await page.route(`**${path}`, async (route) => {
+    if (route.request().method() !== "PUT") return route.continue();
+    puts++;
+    if (puts === 1) await first;
+    if (puts === 2) {
+      await second;
+      return route.fulfill({
+        status: 503,
+        json: { error: { code: "native_unavailable" } },
+      });
+    }
+    if (puts === 3) await retrying;
+    await route.fulfill({ response: await route.fetch() });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/settings/ai#models");
+  const models = page.getByTestId("quick-models-page");
+  try {
+    await models.getByTestId(`quick-drop-${tid(LUNA)}`).click();
+    await models.getByTestId(`quick-open-${tid(OWN)}`).click();
+    const level = models.getByTestId(`quick-level-${tid(OWN)}`);
+    await level.getByTestId("segment-high").click();
+    releaseFirst();
+    await expect.poll(() => puts).toBe(2);
+    await level.getByTestId("segment-low").click();
+    await expect(level.getByTestId("segment-low")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await models.getByTestId("quick-models-back").click();
+    await expect(models).toHaveCount(0);
+    releaseSecond();
+    const warning = page.getByTestId("model-list-save-failed");
+    await expect(warning).toBeVisible();
+    await expect(warning).toHaveAttribute("data-state", "save");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectNoAxe(page, '[data-testid="model-list-save-failed"]');
+    await warning.getByTestId("model-list-retry").click();
+    await expect(warning).toHaveAttribute("data-state", "retrying");
+    releaseRetry();
+    await expect
+      .poll(async () => {
+        const stored = await (await page.request.get(path)).json();
+        return stored.entries.map(
+          (entry: { model: string; thinking: string }) => [
+            entry.model,
+            entry.thinking,
+          ],
+        );
+      })
+      .toEqual([
+        ["gpt-6-astra", "medium"],
+        ["gpt-6.1-sol", "low"],
+      ]);
+    await expect(warning).toHaveCount(0);
+    expect(puts).toBe(3);
+  } finally {
+    releaseFirst();
+    releaseSecond();
+    releaseRetry();
+  }
+});
+
+test("@quick-model-choice two tabs preserve each other's edits after a stale write", async ({
+  page,
+  context,
+}) => {
+  await signIn(page);
+  const path = "/api/v1/pi/model-list";
+  const second = await context.newPage();
+  let release = () => {};
+  const changedElsewhere = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let started = 0;
+  const statuses: number[] = [];
+  try {
+    for (const tab of [page, second]) {
+      await tab.setViewportSize({ width: 1440, height: 900 });
+      await tab.goto("/settings/ai#models");
+      await expect(tab.getByTestId(`quick-drop-${tid(LUNA)}`)).toBeVisible();
+    }
+    await page.route(`**${path}`, async (route) => {
+      if (route.request().method() !== "PUT") return route.continue();
+      if (++started === 1) await changedElsewhere;
+      const response = await route.fetch();
+      statuses.push(response.status());
+      await route.fulfill({ response });
+    });
+    await page.getByTestId(`quick-drop-${tid(LUNA)}`).click();
+    await expect.poll(() => started).toBe(1);
+    await page.getByTestId(`quick-open-${tid(OWN)}`).click();
+    await page
+      .getByTestId(`quick-level-${tid(OWN)}`)
+      .getByTestId("segment-high")
+      .click();
+    await second.getByTestId(`quick-drop-${tid(ASTRA)}`).click();
+    await expect
+      .poll(async () => {
+        const value = await (await second.request.get(path)).json();
+        return value.entries.map((entry: { model: string }) => entry.model);
+      })
+      .toEqual(["gpt-6.1-sol", "gpt-6-luna"]);
+    release();
+    await expect
+      .poll(async () => {
+        const value = await (await page.request.get(path)).json();
+        return value.entries.map(
+          (entry: { model: string; thinking: string }) => [
+            entry.model,
+            entry.thinking,
+          ],
+        );
+      })
+      .toEqual([["gpt-6.1-sol", "high"]]);
+    expect(statuses).toEqual([409, 200]);
+    await expect(page.getByTestId(`quick-open-${tid(ASTRA)}`)).toHaveCount(0);
+    await expect(page.getByTestId(`quick-open-${tid(LUNA)}`)).toHaveCount(0);
+    await expect(page.getByTestId("model-list-save-failed")).toHaveCount(0);
+  } finally {
+    release();
+    await second.close();
+  }
 });
 
 test("@quick-model-choice a new version swaps in place with undo, and keeping old persists", async ({

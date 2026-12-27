@@ -3441,7 +3441,7 @@ const fi = {
     QM01: {
       name: "Mallit",
       lead: "Muokkaa omaa mallilistaasi ja näet kaikki mallit rinnalla.",
-      know: "Lista tallentuu Pi:n omiin asetuksiin. Jokainen muutos tallentuu heti, ja Kumoa palauttaa edellisen.",
+      know: "Näet muutokset heti ja voit jatkaa muokkaamista tallennuksen aikana. Jos jokin muutos jää tallentamatta, saat siitä ilmoituksen.",
     },
     QM02: {
       name: "Oma lista",
@@ -3456,7 +3456,18 @@ const fi = {
     QM04: {
       name: "Ajattelutaso",
       lead: "Valitsee, kuinka paljon malli miettii ennen vastausta.",
-      know: "Suurempi taso on perusteellisempi mutta hitaampi ja kalliimpi. Mallilla on oma oletustaso, ja tässä valinta koskee vain tätä valintaa.",
+      know: "Suurempi taso on perusteellisempi mutta hitaampi ja kalliimpi. Mallit-sivulla asetat mallin oletustason. Mallivalitsimessa taso kuuluu siihen, mitä olet valitsemassa.",
+    },
+    QM05: {
+      name: "Yritä uudelleen",
+      lead: "Yrittää tallentaa mallilistassa vielä odottavat muutokset.",
+      try: "Yritä tallentaa mallilista uudelleen",
+    },
+    QM06: {
+      name: "Hylkää odottavat muutokset",
+      lead: "Jättää odottavat muutokset lähettämättä ja näyttää tallennetun listan.",
+      know: "Ei kumoa muutoksia, jotka ovat jo tallentuneet.",
+      try: "Hylkää odottavat muutokset",
     },
   },
   states: {
@@ -6922,7 +6933,7 @@ export const explainModeText = catalog(
       QM01: {
         name: "Models",
         lead: "Edit your own model list and see all models beside it.",
-        know: "The list is saved in Pi's own settings. Every change saves at once, and Undo returns the previous one.",
+        know: "Changes show immediately. Keep editing while they save; you'll see a warning if any edits are still waiting after a failed save.",
       },
       QM02: {
         name: "My list",
@@ -6937,7 +6948,18 @@ export const explainModeText = catalog(
       QM04: {
         name: "Thinking level",
         lead: "Chooses how much the model thinks before answering.",
-        know: "Higher is more thorough but slower and costlier. The model has its own default; here the choice applies only to this selection.",
+        know: "Higher is more thorough but slower and costlier. On the Models page you set the model's default level. In a picker the level applies to what you're choosing there.",
+      },
+      QM05: {
+        name: "Try again",
+        lead: "Tries to save the model list edits that are still pending.",
+        try: "Try saving the model list again",
+      },
+      QM06: {
+        name: "Discard pending edits",
+        lead: "Leaves pending edits unsent and shows the saved list.",
+        know: "Does not undo changes that were already saved.",
+        try: "Discard pending edits",
       },
     },
     states: {

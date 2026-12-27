@@ -3,7 +3,7 @@ created: 2026-12-27
 updated: 2026-12-27
 type: bug
 reporter: jari
-status: open
+status: in-progress
 priority: high
 related: ['@quick-model-choice']
 ---

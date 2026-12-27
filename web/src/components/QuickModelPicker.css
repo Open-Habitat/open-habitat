@@ -420,6 +420,7 @@ button.qm-text {
   border-radius: var(--ah-r-md);
 }
 .qm-item[data-drag] {
+  z-index: 2;
   background: var(--ah-surface);
   box-shadow: var(--ah-shadow-dialog);
 }

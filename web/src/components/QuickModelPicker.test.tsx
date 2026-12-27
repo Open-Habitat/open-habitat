@@ -96,7 +96,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function setup(start: ModelList, modelsCatalog: Models = catalog) {
+function setup(
+  start: ModelList,
+  modelsCatalog: Models = catalog,
+  pendingRead?: Promise<void>,
+) {
   let list: ModelList = structuredClone(start);
   let revisionNumber = 0;
   const nextRevision = () => (++revisionNumber).toString(16).padStart(64, "0");
@@ -141,6 +145,7 @@ function setup(start: ModelList, modelsCatalog: Models = catalog) {
         };
         return json(list);
       }
+      await pendingRead;
       return json(list);
     }
     throw Error(`unexpected fetch ${url}`);
@@ -180,6 +185,36 @@ function PickerHarness({
   );
 }
 
+it("opens the picker with the known model and level before the list read finishes", async () => {
+  let release = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const h = setup(
+    {
+      schema_version: 1,
+      chosen: true,
+      revision: "0".repeat(64),
+      entries: [entry("gpt-6-sol"), entry("gpt-6-luna")],
+      kept_old: [],
+      has_unrepresented_patterns: false,
+    },
+    catalog,
+    pending,
+  );
+  h.render(<PickerHarness onPick={() => {}} />);
+  fireEvent.click(screen.getByTestId("composer-model-picker"));
+  const panel = screen.getByTestId("quick-model-panel");
+  expect(
+    within(panel).getByTestId("segment-medium").getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(
+    within(panel).queryByTestId("quick-pick-openai-codex-gpt-6-luna"),
+  ).toBeNull();
+  release();
+  await within(panel).findByTestId("quick-pick-openai-codex-gpt-6-luna");
+});
+
 it("picks a listed model and its own level without scrolling", async () => {
   const h = setup({
     schema_version: 1,
@@ -202,17 +237,20 @@ it("picks a listed model and its own level without scrolling", async () => {
       thinking: "high",
     }),
   );
-  // The panel closed on choosing.
-  expect(screen.queryByTestId("quick-model-panel")).toBeNull();
-
-  fireEvent.click(screen.getByTestId("composer-model-picker"));
-  const again = await screen.findByTestId("quick-model-panel");
+  // Levels can be adjusted repeatedly without reopening the panel, and
+  // the conversation-specific choice doesn't write the person's model list.
   expect(
-    within(again).getByTestId("quick-pick-openai-codex-gpt-6-luna"),
-  ).toBeTruthy();
+    within(panel).getByTestId("segment-high").getAttribute("aria-pressed"),
+  ).toBe("true");
+  fireEvent.click(within(panel).getByTestId("segment-off"));
+  expect(
+    within(panel).getByTestId("segment-off").getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(h.puts).toHaveLength(0);
   fireEvent.click(
-    within(again).getByTestId("quick-pick-openai-codex-gpt-6-luna"),
+    within(panel).getByTestId("quick-pick-openai-codex-gpt-6-luna"),
   );
+  expect(screen.queryByTestId("quick-model-panel")).toBeNull();
   await waitFor(() =>
     expect(onPick).toHaveBeenLastCalledWith({
       provider: "openai-codex",

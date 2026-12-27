@@ -31,7 +31,7 @@ export const mutationClasses = {
   "conversation.archive": "optimistic",
   "conversation.turn": "optimistic",
   "pi.default_model": "optimistic",
-  "pi.model_list": "confirmed",
+  "pi.model_list": "optimistic",
   "recap.settings": "optimistic",
   // Pending: the result shows dimmed and marked until the host confirms.
   "conversation.name": "pending",

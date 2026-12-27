@@ -187,7 +187,7 @@ function setup(start: ModelList = initial, modelsCatalog: Models = catalog) {
   };
 }
 
-it("reads the list again before every edit and writes the whole fresh copy", async () => {
+it("edits the known list without a preflight read and preserves another tab's addition on stale", async () => {
   const h = setup();
   const { result } = h.render();
   await waitFor(() => expect(result.current.list).toBeDefined());
@@ -201,17 +201,15 @@ it("reads the list again before every edit and writes the whole fresh copy", asy
   await act(async () => {
     await result.current.add("openai-codex", "gpt-6-terra", "high");
   });
-  expect(h.puts).toHaveLength(1);
+  await waitFor(() => expect(h.puts).toHaveLength(2));
+  expect(h.getOrder).toEqual(["GET", "PUT", "GET", "PUT"]);
   expect(
-    (h.puts[0] as { entries: { model: string; thinking: string }[] }).entries,
+    (h.puts[1] as { entries: { model: string; thinking: string }[] }).entries,
   ).toEqual([
     { provider: "openai-codex", model: "gpt-6-sol", thinking: "high" },
     { provider: "openai-codex", model: "gpt-6-luna", thinking: "medium" },
     { provider: "openai-codex", model: "gpt-6-terra", thinking: "high" },
   ]);
-  const lastGet = h.getOrder.lastIndexOf("GET");
-  expect(lastGet).toBeGreaterThanOrEqual(0);
-  expect(h.getOrder.indexOf("PUT")).toBeGreaterThan(lastGet);
 });
 
 it("swaps a new version in place keeping its level and place, and undo restores it", async () => {
@@ -340,19 +338,70 @@ it("says so when a change no longer makes sense on the fresh list", async () => 
   h.raceBeforePut(() =>
     h.setList({ ...initial, entries: [entry("gpt-6-luna", "medium")] }),
   );
-  let saved = true;
   await act(async () => {
-    saved = await result.current.setLevel("openai-codex", "gpt-6-sol", "high");
+    expect(result.current.setLevel("openai-codex", "gpt-6-sol", "high")).toBe(
+      true,
+    );
   });
-  expect(saved).toBe(false);
+  await waitFor(() => expect(result.current.failure).toBe("conflict"));
   expect(h.puts).toHaveLength(1);
-  expect(result.current.list?.entries.map((e) => e.model)).toEqual([
-    "gpt-6-luna",
+  expect(h.current().entries.map((e) => e.model)).toEqual(["gpt-6-luna"]);
+  expect(result.current.list?.entries).toEqual([
+    entry("gpt-6-sol", "high"),
+    entry("gpt-6-luna"),
   ]);
-  expect(result.current.notice?.text).toBeTruthy();
+  act(() => result.current.discard());
+  expect(result.current.list?.entries).toEqual([entry("gpt-6-luna")]);
 });
 
-it("refuses Undo when another computer changed the list afterward", async () => {
+it("Undo restores the level in the list the removal actually changed", async () => {
+  const h = setup({
+    ...initial,
+    entries: [entry("gpt-6-sol"), entry("gpt-6-luna")],
+  });
+  const { result } = h.render();
+  await waitFor(() => expect(result.current.list).toBeDefined());
+  h.raceBeforePut(() =>
+    h.setList({
+      ...initial,
+      entries: [entry("gpt-6-sol"), entry("gpt-6-luna", "high")],
+    }),
+  );
+  act(() => {
+    result.current.remove("openai-codex", "gpt-6-luna");
+  });
+  await waitFor(() => expect(result.current.notice?.undo).toBeDefined());
+  act(() => {
+    result.current.notice?.undo?.();
+  });
+  await waitFor(() =>
+    expect(h.current().entries).toEqual([
+      entry("gpt-6-sol"),
+      entry("gpt-6-luna", "high"),
+    ]),
+  );
+});
+
+it("does not offer Undo for a removal that another tab already made", async () => {
+  const h = setup({
+    ...initial,
+    entries: [entry("gpt-6-sol"), entry("gpt-6-luna")],
+  });
+  const { result } = h.render();
+  await waitFor(() => expect(result.current.list).toBeDefined());
+  h.raceBeforePut(() =>
+    h.setList({ ...initial, entries: [entry("gpt-6-sol")] }),
+  );
+  await act(async () => {
+    result.current.remove("openai-codex", "gpt-6-luna");
+  });
+  expect(h.getOrder).toEqual(["GET", "PUT", "GET"]);
+  expect(result.current.list?.entries).toEqual([entry("gpt-6-sol")]);
+  expect(result.current.notice?.undo).toBeUndefined();
+  expect(result.current.failure).toBeUndefined();
+});
+
+it("refuses Undo when native settings changed without changing the displayed list", async () => {
   const h = setup({
     ...initial,
     entries: [entry("gpt-6-sol", "medium"), entry("gpt-6-luna", "medium")],
@@ -363,15 +412,17 @@ it("refuses Undo when another computer changed the list afterward", async () => 
     await result.current.remove("openai-codex", "gpt-6-luna");
   });
   expect(h.puts).toHaveLength(1);
-  h.setList({ ...initial, entries: [entry("gpt-6-sol", "high")] });
+  await waitFor(() => expect(result.current.notice?.undo).toBeDefined());
+  // E.g. Pi changed the removed model's retained level; rows are identical.
+  h.setList({ ...initial, entries: [entry("gpt-6-sol")] });
   await act(async () => {
     await result.current.notice?.undo?.();
   });
-  expect(h.puts).toHaveLength(1);
-  expect(result.current.list?.entries).toEqual([
-    expect.objectContaining({ model: "gpt-6-sol", thinking: "high" }),
-  ]);
-  expect(result.current.notice?.text).toBeTruthy();
+  await waitFor(() => expect(result.current.failure).toBe("conflict"));
+  expect(h.puts).toHaveLength(2);
+  expect(h.current().entries).toEqual([entry("gpt-6-sol")]);
+  act(() => result.current.discard());
+  expect(result.current.list?.entries).toEqual([entry("gpt-6-sol")]);
 });
 
 it("reports a saved model missing from a successfully loaded catalog as unavailable", async () => {
