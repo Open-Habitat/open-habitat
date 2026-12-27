@@ -1,6 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { headerAction, prepareHeaderAction } from "./conversation-view";
-import { expect, type Page, test } from "./worker-host";
+import { expect, type Locator, type Page, test } from "./worker-host";
 import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 test.use({
@@ -424,6 +424,154 @@ test("@new-conversation-plus opens an empty field, carries the text when the pla
   await created;
   expect(creates).toBeGreaterThan(0);
 });
+
+async function expectWorkspaceFocus(target: Locator, backdrop: string) {
+  await expect(target).toHaveCSS("outline-style", "solid");
+  await expect(target).toHaveCSS("outline-width", "2px");
+  await expect(target).toHaveCSS("outline-offset", "1px");
+  const contrast = await target.evaluate((node, surface) => {
+    const style = getComputedStyle(node);
+    const luminance = (rgb: number[]) =>
+      rgb.reduce((sum, channel, index) => {
+        const s = channel / 255;
+        const linear = s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        return sum + linear * [0.2126, 0.7152, 0.0722][index];
+      }, 0);
+    const rgb = style.outlineColor.match(/\d+/g)?.map(Number) ?? [];
+    const hex = (token: string) => {
+      const color = style.getPropertyValue(token).trim().slice(1);
+      const channels = color.length === 3 ? color.replace(/./g, "$&$&") : color;
+      return channels.match(/../g)?.map((c) => parseInt(c, 16)) ?? [];
+    };
+    const background = hex(surface);
+    if (
+      rgb.join() !== hex("--ah-composer-focus").join() ||
+      background.length !== 3
+    )
+      return 0;
+    const a = luminance(rgb);
+    const b = luminance(background);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  }, backdrop);
+  expect(contrast).toBeGreaterThanOrEqual(3);
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [1440, 390]) {
+    test.describe(`${theme} ${width}px`, () => {
+      test.use({ viewport: { width, height: 900 } });
+      test("@workspace-choice-focus distinguish the current workspace from the keyboard target", async ({
+        page,
+      }) => {
+        await page.addInitScript(
+          (theme) => localStorage.setItem("nah:theme", theme),
+          theme,
+        );
+        await signIn(page);
+        const { one, two } = await quickChoices(page);
+        await page.reload();
+        await page
+          .getByTestId(
+            width === 390
+              ? "new-conversation-plus-phone"
+              : "new-conversation-plus",
+          )
+          .click();
+        const current = page.getByTestId(`place-${one.workspace_id}`);
+        const next = page.getByTestId(`place-${two.workspace_id}`);
+        await expect(current).toHaveAttribute("aria-pressed", "true");
+        const capture = async (label: string) => {
+          const dir = process.env.OH_WORKSPACE_FOCUS_CAPTURE_DIR;
+          if (dir)
+            await page.screenshot({
+              path: `${dir}/${theme}-${width}-${label}.png`,
+              animations: "disabled",
+            });
+        };
+        const moreButton = page.getByTestId("place-more");
+        const normal = await next.evaluate(
+          (el) => getComputedStyle(el).backgroundColor,
+        );
+        await moreButton.hover();
+        await expect(moreButton).not.toHaveCSS("background-color", normal);
+        await capture("quick-hover");
+        await current.focus();
+        await page.keyboard.press("ArrowRight");
+        await expect(next).toBeFocused();
+        await expectWorkspaceFocus(next, "--ah-bg");
+        await expect(moreButton).toHaveCSS("background-color", normal);
+        await capture("quick-keyboard");
+        await page.keyboard.press("ArrowLeft");
+        await capture("quick-current");
+        await moreButton.click();
+        const more = page.getByRole("dialog");
+        const rows = more.getByRole("option");
+        const transparent = "rgba(0, 0, 0, 0)";
+        await rows.nth(1).hover();
+        await expect(rows.nth(1)).not.toHaveCSS(
+          "background-color",
+          transparent,
+        );
+        await capture("more-hover");
+        await page.keyboard.press("Tab");
+        await expect(rows.first()).toBeFocused();
+        await expectWorkspaceFocus(rows.first(), "--ah-surface");
+        await expect(rows.nth(1)).toHaveCSS("background-color", transparent);
+        await capture("more-keyboard");
+        const search = more.getByRole("textbox");
+        await search.fill(one.display_name ?? one.name);
+        const alreadyChosen = more.getByRole("option", { selected: true });
+        await expect(alreadyChosen).toBeVisible();
+        await page.keyboard.press("Tab");
+        await expect(alreadyChosen).toBeFocused();
+        await expectWorkspaceFocus(alreadyChosen, "--ah-surface");
+        await capture("more-current");
+        await page.keyboard.press("Escape");
+        const field = page.getByTestId("message-input");
+        await field.fill("#");
+        const list = page.getByTestId("hash-list");
+        const hash = list.getByRole("option");
+        await expect(hash.first()).toHaveAttribute("aria-selected", "true");
+        await expect(hash.first()).toHaveAttribute("data-current", "true");
+        await expectWorkspaceFocus(hash.first(), "--ah-surface");
+        await capture("hash-current");
+        await hash.nth(1).hover();
+        await expect(hash.nth(1)).toHaveAttribute("aria-selected", "true");
+        await field.press("ArrowUp");
+        await expect(hash.first()).toHaveAttribute("aria-selected", "true");
+        // Force scrolling even with this fixture's short result list.
+        const limit = await page.addStyleTag({
+          content: ".ncp-hash { max-height: 100px !important; }",
+        });
+        await field.press("ArrowUp");
+        await expect(hash.last()).toHaveAttribute("aria-selected", "true");
+        await expect(hash.last()).toBeInViewport({ ratio: 1 });
+        await limit.evaluate((style) => {
+          style.parentNode?.removeChild(style);
+        });
+        await field.press("ArrowDown");
+        await hash.first().hover();
+        await field.press("ArrowDown");
+        await expect(hash.nth(1)).toHaveAttribute("aria-selected", "true");
+        await expectWorkspaceFocus(hash.nth(1), "--ah-surface");
+        await expect(hash.nth(1)).not.toHaveCSS(
+          "background-color",
+          transparent,
+        );
+        await expect(hash.first()).toHaveAttribute("data-current", "true");
+        await expect(hash.first()).toHaveCSS("outline-style", "none");
+        await capture("hash-keyboard");
+        await field.fill(`#${two.name.slice(0, 3)}`);
+        await expect(hash).toHaveCount(1);
+        await expect(hash.first()).toHaveAttribute("aria-selected", "true");
+        await expectWorkspaceFocus(hash.first(), "--ah-surface");
+        await field.press("Enter");
+        await expect(next).toHaveAttribute("aria-pressed", "true");
+        await capture("hash-chosen");
+      });
+    });
+  }
+}
 
 test("@new-conversation-plus # chooses a workspace only at the start and edits the own list with undo", async ({
   page,

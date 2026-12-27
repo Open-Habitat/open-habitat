@@ -159,6 +159,9 @@
   line-height: 1.2;
   text-align: start;
 }
+.ncp-tools:not([data-pointer]) .ncp-five .ncp-go {
+  --i-hover: var(--i-bg);
+}
 .ncp-tools .ncp-five .ncp-go.ncp-more {
   --i-fg: var(--ah-ink-2);
   color: var(--ah-ink-2);
@@ -322,7 +325,8 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--ah-control-gap);
+  padding: var(--ah-focus-room);
 }
 .ncp-row {
   display: flex;
@@ -337,10 +341,10 @@
   color: inherit;
   text-align: start;
   cursor: pointer;
+  scroll-margin: var(--ah-focus-room);
 }
-.ncp-row:hover,
-.ncp-row[aria-selected="true"] {
-  background: var(--ah-surface-2);
+.ncp-tools[data-pointer] .ncp-row:hover:not([aria-selected="true"]) {
+  background: var(--ah-surface-hover);
 }
 .ncp-row > span:nth-child(2) {
   flex: 1;
@@ -474,7 +478,8 @@
   background: var(--ah-surface);
   color: var(--ah-ink);
   box-shadow: 0 12px 40px rgb(0 0 0 / 0.24);
-  padding: 4px;
+  padding: var(--ah-focus-room);
+  gap: var(--ah-control-gap);
 }
 .ncp-hash-row {
   display: flex;
@@ -489,12 +494,10 @@
   text-align: start;
   cursor: pointer;
 }
-.ncp-hash-row[data-on] {
-  background: var(--ah-surface-2);
-}
-.ncp-hash-row > span {
+.ncp-hash-row .ncp-hash-name {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--ah-mono);
   font-weight: 600;
 }
@@ -510,6 +513,30 @@
 .ncp-tools :is(button, input):focus-visible {
   outline: var(--ah-focus-width) solid var(--ah-focus);
   outline-offset: var(--ah-focus-offset);
+}
+
+/* Green belongs to the confirmed workspace; blue follows the keyboard,
+   including the match that Enter will take while the caret stays in the field. */
+.ncp-tools .ncp-row:focus-visible,
+.ncp-tools .ncp-hash-row[data-on] {
+  background: var(--ah-surface-press);
+}
+.ncp-tools :is(.ncp-row[aria-selected="true"], .ncp-hash-row[data-current]) {
+  background: var(--ah-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--ah-accent);
+}
+.ncp-tools :is(.ncp-go, .ncp-row):focus-visible,
+.ncp-tools .ncp-hash-row[data-on],
+.ncp-tools .ncp-find:has(input:focus-visible) {
+  outline: var(--ah-focus-width) solid var(--ah-composer-focus);
+  outline-offset: var(--ah-focus-offset);
+}
+.ncp-tools .ncp-find input:focus-visible {
+  outline: none;
+}
+/* The field retains its caret and blue edge; the popup owns the outer ring. */
+.ah-conversation-frame:has(.ncp-hash) .ah-cbox:has(> .ah-cbox-field:focus) {
+  outline: none;
 }
 @media (max-width: 800px) {
   .ncp-five {
