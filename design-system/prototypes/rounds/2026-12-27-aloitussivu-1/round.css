@@ -1,0 +1,217 @@
+body {
+	margin: 0;
+	background: var(--ah-surface);
+	color: var(--ah-ink);
+}
+#root {
+	height: 100dvh;
+	display: flex;
+	flex-direction: column;
+}
+.review {
+	padding: 70px 6px 8px;
+	text-align: center;
+	font: var(--ah-size-meta) / 1.4 var(--ah-font);
+	border-bottom: 1px solid var(--ah-line);
+}
+.review div {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+}
+.review :is(button, select) {
+	font: inherit;
+	border: 1px solid var(--ah-line-strong);
+	border-radius: var(--ah-r-sm);
+	color: inherit;
+	background: var(--ah-bg);
+	height: 31px;
+	min-width: 30px;
+	cursor: pointer;
+}
+.review select {
+	min-width: 0;
+	max-width: 52vw;
+}
+.review p {
+	margin: 5px 0 0;
+	color: var(--ah-ink-2);
+}
+main[data-m] {
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	margin-inline: auto;
+	flex: auto;
+}
+main[data-m="8"] {
+	max-height: 470px;
+}
+main[data-m="9"] {
+	width: 900px;
+	max-height: 900px;
+	zoom: var(--review-scale);
+}
+.notice {
+	padding-inline: var(--ah-column-pad-inline);
+	box-sizing: border-box;
+	font-size: var(--ah-size-meta);
+}
+@media (max-width: 800px) {
+	.sample .ncp-why .ncp-link {
+		margin-block: -7px;
+	}
+}
+main[data-m="10"] {
+	max-width: 390px;
+	max-height: 780px;
+}
+.sample.ah-conversation-frame {
+	flex: 1 1 0;
+	container-type: size;
+}
+.sample > .preview.ah-conversation-stream {
+	min-height: 0;
+	overflow: auto;
+	flex: 1 1 0;
+	display: flex;
+	flex-direction: column;
+	padding: 0;
+}
+.start,
+.receipt {
+	box-sizing: border-box;
+	width: min(100%, var(--ah-conversation-width));
+	margin-inline: auto;
+	padding: var(--ah-s5) var(--ah-column-pad-inline);
+	flex: none;
+}
+.preview[data-short] .start {
+	margin-top: auto;
+}
+.sample .preview:not([data-short]) > .start {
+	margin-top: 0;
+}
+main:not([data-v="4"]) .sample .preview {
+	margin-bottom: var(--ah-s2);
+}
+.sample .ncp-draft-tools {
+	flex-shrink: 1;
+	min-height: min(45%, 92px);
+}
+.sample .ncp-draft-tools:not(:has(.ncp-place)) {
+	min-height: 0;
+}
+.sample .ah-workspace-intro h2 {
+	margin: 0;
+	font-size: var(--ah-size-h2);
+}
+.sample .ah-workspace-intro {
+	padding-bottom: var(--ah-s4);
+}
+.goals {
+	display: grid;
+}
+.goal,
+#reveal {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 42px;
+	background: none;
+	border: none;
+	border-bottom: 1px solid var(--ah-line-soft);
+	color: var(--ah-ink);
+	font: 500 var(--ah-size-ui) / 1.35 var(--ah-font);
+	text-align: left;
+	padding: 6px 4px;
+	cursor: pointer;
+	width: 100%;
+}
+.goal span,
+#reveal b {
+	color: var(--ah-accent);
+	flex: none;
+}
+#reveal {
+	color: var(--ah-ink-2);
+	font-size: var(--ah-size-meta);
+}
+#reveal span {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+#reveal[aria-expanded="true"] {
+	margin-bottom: var(--ah-s4);
+}
+.goal:hover,
+#reveal:hover,
+.review button:hover {
+	background: var(--ah-surface);
+}
+.confirm p,
+.receipt p {
+	margin: var(--ah-s2) 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.receipt {
+	overflow: auto;
+}
+main:has(.receipt) .keyboard {
+	display: none;
+}
+.keyboard {
+	background: var(--ah-line);
+	padding: 6px;
+}
+.keyboard div {
+	display: flex;
+	justify-content: center;
+	gap: 4px;
+	margin: 4px 0;
+}
+.keyboard button {
+	font: inherit;
+	border: none;
+	border-radius: var(--ah-r-sm);
+	color: inherit;
+	background: var(--ah-surface);
+	min-width: 0;
+	width: 30px;
+	height: clamp(23px, 4.6vh, 40px);
+	cursor: pointer;
+}
+.keyboard div:last-child button {
+	width: 180px;
+}
+@container (height < 570px) {
+	main:not([data-v="4"]) .sample .ncp-draft-tools:has(.ncp-place) {
+		max-height: min(45%, 198px);
+	}
+	.start {
+		padding-block: 6px;
+	}
+	main:not([data-v="4"]) .sample > .preview.ah-conversation-stream {
+		min-height: 48px;
+	}
+}
+@media (max-width: 440px) {
+	.proto-picker .proto-picker-item {
+		padding-inline: 7px;
+		white-space: nowrap;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation: none !important;
+		transition: none !important;
+		scroll-behavior: auto !important;
+	}
+}
