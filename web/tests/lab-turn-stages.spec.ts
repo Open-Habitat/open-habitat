@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import { openWorkspacePage } from "./workspaces";
 
 // Interim replies as stages (Vaiheet without the turn head, Jari 19.10.2026)
 // against the host-backed synthetic lab: invented history and a fake Pi.
@@ -200,12 +200,14 @@ for (const width of [1440, 390]) {
     try {
       await signIn(page);
       await openWorkspacePage(page, "aurinkokello");
-      await startEmptyConversation(page, "aurinkokello");
+      await page.getByTestId("conversation-start").click();
+      await expect(page).toHaveURL(/\?conversation=new$/);
       await page.getByTestId("message-input").fill("synthetic live output");
       await page
         .getByTestId("send")
         .and(page.locator('[data-mode="send"]'))
         .click();
+      await expect(page).toHaveURL(/\?conversation=pi:/);
       // Fake Pi holds at its tool: the interim reply is saved, the tool runs.
       const turn = page.getByTestId("agent-turn").last();
       const interim = turn
@@ -321,28 +323,6 @@ for (const width of [1440, 390]) {
       /Katson ensin, mitä työtilassa on\..*Selvä\. Kysyit: "synthetic live output"/s,
     );
   });
-}
-
-// Resolve native conversation identity from the host, not translated link copy.
-async function nativeConversationLink(
-  page: import("@playwright/test").Page,
-  scope: import("@playwright/test").Page | import("@playwright/test").Locator,
-  title: string | RegExp,
-) {
-  const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
-  const agent = snapshot.agents.find((entry: { title: { display: string } }) =>
-    typeof title === "string"
-      ? entry.title.display.includes(title)
-      : title.test(entry.title.display),
-  );
-  if (!agent) throw new Error("Missing native conversation identity");
-  return scope
-    .getByTestId(/^(agent-link|home-conversation-.*)$/)
-    .and(
-      page.locator(
-        `a[href*="conversation=${encodeURIComponent(agent.agent_id)}"], a[href*="conversation=${agent.agent_id}"], a[href="/agents/${agent.agent_id}"]`,
-      ),
-    );
 }
 
 // Native content is asserted independently of translated controls. This helper

@@ -606,18 +606,19 @@ test("@lab real controller creates and persists a fake-Pi turn", async ({
       .click();
   }
   await expect(page).toHaveURL(/\/workspaces\/[^/?]+$/);
-  await startEmptyConversation(page);
+  await page.getByTestId("conversation-start").click();
+  await expect(page).toHaveURL(/\?conversation=new$/);
   const editor = page.getByTestId("message-input");
-  await expect(editor).toBeVisible();
-  // The field is usable before creation replies; the route then names Pi's ID.
-  await expect(page).toHaveURL(/conversation=pi:/);
-  const agent = new URL(page.url()).searchParams.get("conversation");
-  expect(agent).toMatch(/^pi:/);
+  // The field is usable before a native conversation exists. Its first
+  // message starts one, and only then does the route name Pi's ID.
   await editor.fill("Tutki synteettinen työtila");
   await page
     .getByTestId("send")
     .and(page.locator('[data-mode="send"]'))
     .click();
+  await expect(page).toHaveURL(/\?conversation=pi:/);
+  const agent = new URL(page.url()).searchParams.get("conversation");
+  expect(agent).toMatch(/^pi:/);
   await expectNativeContent(
     page.getByTestId("conversation-timeline"),
     "Tutki synteettinen työtila",
@@ -710,13 +711,15 @@ test("@lab typed Pi fragments converge to saved blocks across paging, reconnect 
       .and(page.locator('a[href*="code=42"]'))
       .click();
     await openWorkspacePage(page, "aurinkokello");
-    await startEmptyConversation(page, "aurinkokello");
+    await page.getByTestId("conversation-start").click();
+    await expect(page).toHaveURL(/\?conversation=new$/);
     const editor = page.getByTestId("message-input");
     await editor.fill("hidas typed-journey");
     await page
       .getByTestId("send")
       .and(page.locator('[data-mode="send"]'))
       .click();
+    await expect(page).toHaveURL(/\?conversation=pi:/);
     await openTurnWork(page);
     await expectNativeContent(page, "Synteettinen pohdinta", {
       timeout: 20000,

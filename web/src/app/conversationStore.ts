@@ -1474,6 +1474,35 @@ export class ConversationStore {
         } catch {
           this.markStale(agent.agent_id);
         }
+      } else if (
+        record?.value.live?.truncated &&
+        at.instance === record.value.live.instance &&
+        at.sequence >= record.value.live.sequence &&
+        agent.live_tail.length
+      ) {
+        // The journal can be complete while this window missed the start of
+        // the turn (notably a first send that ran before the window opened).
+        // Catching up native history cannot recover provisional work. A tail
+        // that covers the window's cursor can, without reopening the stream
+        // or clearing the separate duty to catch up native history.
+        try {
+          const previous = record.value.live;
+          const live = this.seedLive(cursor, agent.live_tail, agent.history);
+          if (!live.truncated)
+            this.publish(agent.agent_id, {
+              ...record.value,
+              live: {
+                ...live,
+                missed: previous.missed,
+                finishedTools: mergeFinishedTools(
+                  previous.finishedTools,
+                  live.finishedTools,
+                ),
+              },
+            });
+        } catch {
+          this.markStale(agent.agent_id);
+        }
       }
     }
   }

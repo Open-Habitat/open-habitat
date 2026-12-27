@@ -999,6 +999,62 @@ describe("recent conversation windows", () => {
     expect(store.read(empty)?.live?.missed).toBeFalsy();
     expect(store.read(empty)?.live?.fragments).toHaveLength(1);
   });
+  it("recovers a late window's missing live tool from a snapshot at the stream cursor", () => {
+    const { store, tail } = setup();
+    const agent = id(1);
+    const instance = "11111111-1111-4111-8111-111111111111";
+    const cursor = (sequence: number) => `ev1:${instance}:${sequence}`;
+    const frame = (sequence: number, kind: string, text?: string) => ({
+      schema_version: 1,
+      resource: { agent_id: agent },
+      kind,
+      payload: {
+        tool_call_id: "call-1",
+        tool_name: "bash",
+        state: "running",
+        ...(text === undefined ? {} : { text }),
+      },
+      cursor: cursor(sequence),
+      server_instance_id: instance,
+      sequence,
+      event_id: `evt_abcdefgh${sequence}`,
+      emitted_at: "2026-10-19T12:00:00Z",
+    });
+    const started = frame(2, "tool.started");
+    const output = frame(3, "tool.updated", "first output");
+    const observe = (
+      sequence: number,
+      ...live_tail: ReturnType<typeof frame>[]
+    ) =>
+      store.applySnapshot({
+        identity: { web_identity_id: "person" },
+        event_cursor: cursor(sequence),
+        agents: [{ agent_id: agent, history: "readable", live_tail }],
+      } as never);
+
+    observe(1);
+    store.routeEvent(started as never);
+    store.routeEvent(output as never);
+    store.view(agent, false, true);
+    expect(store.read(agent)?.live).toMatchObject({
+      truncated: true,
+      missed: true,
+    });
+    observe(2, started); // An older tail cannot account for the missed output.
+    expect(store.read(agent)?.live?.truncated).toBe(true);
+    observe(3, started, output);
+    expect(store.read(agent)?.live).toMatchObject({
+      sequence: 3,
+      truncated: false,
+      missed: true,
+      fragments: [started, output],
+    });
+    const next = frame(4, "tool.updated", "more output");
+    store.routeEvent(next as never);
+    observe(3, started, output);
+    expect(store.read(agent)?.live?.fragments).toEqual([started, next]);
+    expect(tail).not.toHaveBeenCalled();
+  });
   it("bounded reconnect finds a shared key through newer pages", async () => {
     const agent = id(1);
     const pager = {
