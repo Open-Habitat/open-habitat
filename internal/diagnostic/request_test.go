@@ -20,6 +20,7 @@ func TestRouteKeepsOnlyFixedWords(t *testing.T) {
 		"/api/v1/file-offers/f0123456789abcdef0123456789/inline/private/invites/test/a.pdf": "/api/v1/file-offers/{id}/inline/{path}",
 		"/api/v1/file-offers/f0123456789abcdef0123456789/files/config/secrets/keys":         "/api/v1/file-offers/{id}/files/{path}",
 		"/api/v1/account/preferences":                                     "/api/v1/account/preferences",
+		"/api/v1/account/workspace-quick-choices":                         "/api/v1/account/workspace-quick-choices",
 		"/auth/passkey/confirm/begin":                                     "/auth/passkey/confirm/begin",
 		"/auth/sessions":                                                  "/auth/sessions",
 		"/api/v1/shared/s0123456789abcdefghijklmnopq/join":                "/api/v1/shared/{id}/join",

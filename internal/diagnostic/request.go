@@ -83,6 +83,7 @@ func init() {
 		title tokens turn undelivered updates view view-addresses view-publications view-shares views
 		wake wakes web-search window work workspace-operations
 		confirm conversation copies dismiss health join lookup mint pairing preferences quick-choices read report
+		workspace-quick-choices
 		repositories save seed select sessions signal version whatsapp`) {
 		routeWords[w] = true
 	}
