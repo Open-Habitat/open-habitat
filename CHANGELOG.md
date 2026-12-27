@@ -15,6 +15,10 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Fixed
+
+- **New shell:** Switching workspaces carries the latest unsent text and attachments, even if the workspace buttons have not yet updated.
+
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.2.0] - 2026-12-27

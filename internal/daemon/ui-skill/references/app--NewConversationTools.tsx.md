@@ -210,6 +210,9 @@ export function NewConversationTools({
 }) {
   const t = useText(newConversationText);
   const text = useDraftValue(draft, (value) => value);
+  // The draft changes with input, before the place buttons repaint. Read it
+  // at activation so a press cannot move an older render's text.
+  const choosePlace = (id: string) => onChoose(id, draft.get());
   const all = workspaces;
   const visible = useMemo(() => all.filter((w) => !w.hidden && !w.gone), [all]);
   const byId = useMemo(() => new Map(all.map((w) => [w.id, w])), [all]);
@@ -661,7 +664,7 @@ export function NewConversationTools({
                     variant="quiet"
                     className="ncp-link"
                     data-testid="ncp-undo-place"
-                    onPress={() => onChoose(fromId, text)}
+                    onPress={() => choosePlace(fromId)}
                   >
                     {t.undo}
                   </ControlButton>
@@ -752,7 +755,7 @@ export function NewConversationTools({
                   const id = quick[Number(e.key) - 1];
                   if (id) {
                     e.preventDefault();
-                    onChoose(id, text);
+                    choosePlace(id);
                   }
                 }
               }
@@ -772,7 +775,7 @@ export function NewConversationTools({
                     : nameOf(id)
                 }
                 onPress={() => {
-                  if (id !== workspaceId) onChoose(id, text);
+                  if (id !== workspaceId) choosePlace(id);
                 }}
               >
                 <span className="ncp-mark" aria-hidden="true">
@@ -899,7 +902,7 @@ export function NewConversationTools({
                   className="ncp-row"
                   onClick={() => {
                     setDialog(undefined);
-                    if (w.id !== workspaceId) onChoose(w.id, text);
+                    if (w.id !== workspaceId) choosePlace(w.id);
                   }}
                 >
                   {iconOf(w.id)}

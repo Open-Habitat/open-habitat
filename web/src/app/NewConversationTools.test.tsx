@@ -117,8 +117,11 @@ describe("the new conversation place", () => {
     expect(screen.getByTestId("place-more").textContent).toContain("Muut 1");
     const bill =
       "[sahkolasku.pdf](/api/v1/attachments/11111111-1111-4111-8111-111111111111)";
-    act(() => source?.change(`Paljonko sähkö maksoi? ${bill}`));
-    fireEvent.click(screen.getByTestId("place-ws_koti"));
+    act(() => {
+      source?.change(`Paljonko sähkö maksoi? ${bill}`);
+      // The input updated the draft; the place buttons have not rendered it yet.
+      fireEvent.click(screen.getByTestId("place-ws_koti"));
+    });
     expect(onChoose).toHaveBeenLastCalledWith(
       "ws_koti",
       `Paljonko sähkö maksoi? ${bill}`,
