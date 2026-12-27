@@ -76,6 +76,31 @@ their own gates and prerequisites.
 - Go tests, UI-reference regeneration/check, screenshots and final lint have not
   been run on the final state.
 
+### Group (c)
+
+- The combined group run passed: 129 ordinary cases (including the two
+  expected failures below) and 28 lab cases. The opt-in retained-switch
+  timing capture was not run.
+- TypeScript, Biome on the App and group (c) specs, and the web unit suite
+  (354 files, 3,127 tests) passed. The experiment catalog, site rules, gateway
+  and daemon preferences/experiment-rule checks passed. The worktree-wide
+  Biome check still reports migration files outside group (c); regenerate the
+  UI reference after the source changes from all groups have landed.
+- Captured the signed-in first view, a conversation with a reply and Workspaces
+  at 1280 and 390 px, using the synthetic host. The screenshots are not committed.
+- Closing reloaded Settings had restored focus on the transient `/` route
+  before arrival resolved and lost it on the next render. The account spec
+  passed on v0.2.0 with the switch on and exposed the regression on this
+  branch. Focus now returns to the account control after arrival resolves.
+- Running the same scenarios on v0.2.0 with the switch on verified three
+  pre-existing defects: a full-document load can lose the rail's browser
+  request mark, clicking Search can lose the draft caret on Escape, and the
+  phone drawer can stay over the browser it opened. The server-browser spec
+  uses in-app navigation to preserve its original request-attribution journey.
+  The Search and phone drawer assertions remain as known failures at their
+  failing steps, with keyboard caret restoration and panel restoration still
+  checked. The missing Workspaces restore failure message was filed separately.
+
 ## Open doubts for the successor
 
 - The explain cards still point at old front-page/archive selectors (for
