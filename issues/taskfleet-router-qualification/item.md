@@ -2,7 +2,7 @@
 created: 2026-12-27
 updated: 2026-12-27
 type: improvement
-status: open
+status: testing
 priority: normal
 provenance: operator
 source_ref: taskfleet:01matvdmg9veb23dk8211rxvst/observed:router-qualification-manifest
