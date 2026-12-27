@@ -211,7 +211,7 @@ function MenuUsageRing({
 }
 
 export function useUsageMenu(active: boolean) {
-  const { subscriptions, failed } = useSubscriptionUsage(active);
+  const { subscriptions, failed, known } = useSubscriptionUsage(active);
   const { t, label, at, pct } = useUsageWords();
   const rows = subscriptions?.toSorted(usageAttentionOrder).map((sub) => {
     const meter = followedMeter(sub);
@@ -253,7 +253,7 @@ export function useUsageMenu(active: boolean) {
   });
   const attention = rows?.find((x) => x.note);
   return {
-    available: !!rows?.length,
+    available: !!rows?.length || known,
     displayLabel: t.usage,
     label: [
       t.usage,
@@ -385,9 +385,9 @@ function SubscriptionCard({ sub }: { sub: Subscription }) {
 }
 
 export function SubscriptionUsage() {
-  const { subscriptions, refresh } = useSubscriptionUsage(true);
+  const { subscriptions, failed, known, refresh } = useSubscriptionUsage(true);
   const { t } = useUsageWords();
-  if (!subscriptions?.length) return null;
+  if (!subscriptions?.length && !known) return null;
   return (
     <div className="s-stack" data-testid="subscription-usage">
       <SectionLead>{t.lead}</SectionLead>
@@ -397,16 +397,24 @@ export function SubscriptionUsage() {
           data-testid="usage-refresh"
           size="row"
           onPress={refresh}
-          isDisabled={!subscriptions}
+          isDisabled={!subscriptions && !failed}
         >
           <Icon name="refresh" />
           {t.refresh}
         </ControlButton>
       </div>
-      {subscriptions.toSorted(usageAttentionOrder).map((sub) => (
-        <SubscriptionCard key={sub.provider} sub={sub} />
-      ))}
-      <p className="usage-meta">{t.legend}</p>
+      {failed ? (
+        <p role="alert" data-testid="usage-failed">
+          {t.unknown}
+        </p>
+      ) : !subscriptions ? (
+        <p role="status">{t.loading}</p>
+      ) : (
+        subscriptions
+          .toSorted(usageAttentionOrder)
+          .map((sub) => <SubscriptionCard key={sub.provider} sub={sub} />)
+      )}
+      {!!subscriptions?.length && <p className="usage-meta">{t.legend}</p>}
       <details className="usage-how">
         <summary>{t.how}</summary>
         <p>{t.howBody}</p>

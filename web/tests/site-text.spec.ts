@@ -38,6 +38,20 @@ test("@site-text an administrator publishes; onboarding acknowledges the observe
 }) => {
   await login(page, 0);
   await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
+  // Settings search opens the editor, and opens it again after another
+  // onboarding step was selected.
+  await page.goto("/settings/onboarding");
+  const adminSearch = page
+    .getByRole("combobox")
+    .and(page.getByTestId("settings-search"));
+  await adminSearch.fill("onboarding");
+  await page.getByTestId("settings-result-row-onboarding-site-text").click();
+  await expect(editor(page)).toBeEditable();
+  await page.getByTestId("onboarding-route-repositories").click();
+  await expect(editor(page)).toHaveCount(0);
+  await adminSearch.fill("onboarding");
+  await page.getByTestId("settings-result-row-onboarding-site-text").click();
+  await expect(editor(page)).toBeEditable();
   await page.goto("/settings/onboarding");
   await expect(page.getByTestId("onboarding-settings")).toBeVisible();
   await expect(siteRoute(page)).toHaveCount(1);

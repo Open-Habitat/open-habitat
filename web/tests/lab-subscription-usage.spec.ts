@@ -177,6 +177,18 @@ for (const phone of [false, true]) {
     await expect(claude.getByRole("meter")).toHaveCount(0);
     await expect(claude.locator("time")).toHaveCount(0);
     await expect(usage.getByRole("meter")).toHaveCount(4);
+    // A failed refresh keeps the known subscriptions and offers a retry,
+    // without showing the previous figures as current.
+    await page.unroute(path);
+    await page.route(path, (route) => route.fulfill({ status: 503, body: "" }));
+    await refresh.click();
+    await expect(usage.getByTestId("usage-failed")).toBeVisible();
+    await expect(usage.locator(".usage-card")).toHaveCount(0);
+    await expect(usage.getByTestId("usage-refresh")).toBeEnabled();
+    await page.unroute(path);
+    await page.route(path, async (route) => {
+      await route.fulfill({ json: value });
+    });
     // Only connected services have a card. Someone with none sees no usage
     // place and no error, neither in Usage nor in the account menu.
     value = { schema_version: 1, subscriptions: [] };

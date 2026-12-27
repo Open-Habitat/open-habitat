@@ -276,6 +276,11 @@ export function OnboardingAdministration({
   useEffect(() => {
     if (location.hash === "#onboarding-site-text") setStep("site-text");
   }, [location.hash]);
+  const changeStep = (next: OnboardingStep) => {
+    setStep(next);
+    if (next !== "site-text" && location.hash === "#onboarding-site-text")
+      navigate(`${location.pathname}${location.search}`, { replace: true });
+  };
   const [save, setSave] = useState<SaveState>({ kind: "idle" });
   const [preview, setPreview] = useState(false);
   const [finder, setFinder] = useState(false);
@@ -481,7 +486,7 @@ export function OnboardingAdministration({
           published: siteText.published,
           editor: <SiteTextEditor editor={siteText} />,
         }}
-        onStep={setStep}
+        onStep={changeStep}
         onChange={change}
         onAddRepository={() => setFinder(true)}
         facts={(name) => facts[name.toLocaleLowerCase()]}
