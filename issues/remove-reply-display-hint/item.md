@@ -3,7 +3,7 @@ created: 2026-12-27
 updated: 2026-12-27
 type: task
 reporter: jari
-status: open
+status: in-progress
 priority: normal
 related: ['@agent-knows-read-state']
 lane: graduate-experimental
