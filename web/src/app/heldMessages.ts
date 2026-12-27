@@ -56,6 +56,8 @@ export type LocalHeld = {
   draftBeforeRecovery?: string;
   /** Pi accepted it; drawn until native history shows the message. */
   delivered?: number;
+  /** An admitted opening message, still shown as the conversation's first row. */
+  opening?: boolean;
   /** Native user entries that already contained this text when it was sent;
    * they cannot show that this message arrived. */
   preexisting?: string[];

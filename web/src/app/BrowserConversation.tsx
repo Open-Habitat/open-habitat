@@ -3839,10 +3839,14 @@ function BrowserConversationContent({
   const matchedMessages = new Set(messageAliases.values());
   // conversation-times: the person's unsaved messages stand under today's
   // separator from the start when the saved history does not end today, so
-  // a message does not move down when its saved time arrives. Before the
-  // history is read the last day is not known and nothing is reserved.
+  // a message does not move down when its saved time arrives. An opening
+  // message already knows it has no earlier day, even before the first read.
+  const openingMessage =
+    creating || held.firstPending || held.local.some((entry) => entry.opening);
   const unsavedDay =
-    presentTranscript && turnsKnown ? unsavedDayItem(lastDay) : undefined;
+    openingMessage || (presentTranscript && turnsKnown)
+      ? unsavedDayItem(lastDay)
+      : undefined;
   const withUnsavedDay = <T extends { id: string; kind: string }>(
     tail: T[],
   ) => {

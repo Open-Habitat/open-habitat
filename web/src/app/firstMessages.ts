@@ -818,6 +818,7 @@ function rememberAdmittedBubble(
             posted: true,
             uncertain: false,
             delivered: Date.now(),
+            opening: true,
           },
         ]),
       );
