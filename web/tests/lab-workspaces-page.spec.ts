@@ -601,14 +601,160 @@ test.describe("@new-shell", () => {
     ).toHaveCount(0);
   });
 
-  test("screenshots 1440 and 390, fi and en, light and dark", async ({
+  test("on a phone the page's texts stay whole in every shipped language", async ({
+    page,
+  }) => {
+    test.setTimeout(240000);
+    await openNewShell(page);
+    const session = await (await page.request.get("/auth/session")).json();
+    const headers = {
+      Origin: new URL(page.url()).origin,
+      "X-Agent-Host-CSRF": session.csrf,
+    };
+    await page.route("**/api/v1/snapshot", (route) => rewrite(route));
+    await page.route("**/api/v1/agents/*/recap", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          schema_version: 1,
+          latest_message: "latest",
+          latest_message_at: new Date().toISOString(),
+          recap: null,
+        }),
+      }),
+    );
+    const languages = ["fi", "en-US", "en-GB", "zh-CN", "zh-TW", "ja"] as const;
+    for (const language of languages) {
+      expect(
+        (
+          await page.request.put("/api/v1/account/preferences", {
+            headers,
+            data: { language },
+          })
+        ).ok(),
+        language,
+      ).toBe(true);
+      for (const width of [320, 390, 430]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.emulateMedia({
+          colorScheme: "light",
+          reducedMotion: "reduce",
+        });
+        await page.goto("/workspaces");
+        await expect(page.getByTestId("workspaces-page")).toBeVisible({
+          timeout: 30000,
+        });
+        await expect(page.locator("html")).toHaveAttribute("lang", language);
+        const measured = await page.evaluate(() => {
+          const root = document.querySelector(
+            '[data-testid="workspaces-page"]',
+          );
+          if (!root) throw new Error("workspaces page missing");
+          const visible = (el: Element) =>
+            (el as HTMLElement).offsetParent !== null &&
+            el.getClientRects().length > 0;
+          const broken = [...root.querySelectorAll("h1, h2, h3, h4")]
+            .filter(visible)
+            .flatMap((heading) => {
+              const words: string[] = [];
+              const walker = document.createTreeWalker(
+                heading,
+                NodeFilter.SHOW_TEXT,
+              );
+              let node = walker.nextNode();
+              while (node) {
+                const text = node.textContent ?? "";
+                for (const match of text.matchAll(/\S+/g)) {
+                  const at = match.index ?? 0;
+                  const range = document.createRange();
+                  range.setStart(node, at);
+                  range.setEnd(node, at + match[0].length);
+                  const lines = new Set(
+                    [...range.getClientRects()].map((box) =>
+                      Math.round(box.top),
+                    ),
+                  );
+                  if (lines.size > 1) words.push(match[0]);
+                }
+                node = walker.nextNode();
+              }
+              return words;
+            });
+          const input = root.querySelector<HTMLInputElement>(
+            '[data-testid="workspaces-search"]',
+          );
+          if (!input) throw new Error("workspace search missing");
+          const style = getComputedStyle(input);
+          const probe = document.createElement("span");
+          probe.style.position = "absolute";
+          probe.style.visibility = "hidden";
+          probe.style.whiteSpace = "pre";
+          probe.style.font = style.font;
+          probe.style.letterSpacing = style.letterSpacing;
+          probe.style.wordSpacing = style.wordSpacing;
+          probe.textContent = input.placeholder;
+          document.body.append(probe);
+          const placeholderWidth = probe.getBoundingClientRect().width;
+          probe.remove();
+          const contentWidth =
+            input.getBoundingClientRect().width -
+            parseFloat(style.borderLeftWidth) -
+            parseFloat(style.borderRightWidth) -
+            parseFloat(style.paddingLeft) -
+            parseFloat(style.paddingRight);
+          const badge = root.querySelector<HTMLElement>(
+            ".ws-space-open small b",
+          );
+          if (!badge?.firstChild) throw new Error("waiting badge missing");
+          const text = badge.textContent ?? "";
+          const space = text.indexOf(" ");
+          const node = badge.firstChild;
+          const countRange = document.createRange();
+          countRange.setStart(node, 0);
+          countRange.setEnd(node, Math.max(0, space));
+          const wordRange = document.createRange();
+          wordRange.setStart(node, space + 1);
+          wordRange.setEnd(node, text.length);
+          return {
+            broken,
+            placeholder: input.placeholder,
+            placeholderWidth,
+            contentWidth,
+            ariaLabel: input.getAttribute("aria-label") ?? "",
+            badgeText: text,
+            badgeGap:
+              wordRange.getBoundingClientRect().left -
+              countRange.getBoundingClientRect().right,
+            fits:
+              document.documentElement.scrollWidth <=
+              document.documentElement.clientWidth,
+          };
+        });
+        expect(measured.broken, `${language} ${width}`).toEqual([]);
+        expect(
+          measured.placeholderWidth,
+          `${language} ${width}`,
+        ).toBeLessThanOrEqual(measured.contentWidth + 0.5);
+        expect(measured.ariaLabel, `${language} ${width}`).not.toBe("");
+        expect(measured.badgeText, `${language} ${width}`).toMatch(/^\d+ \S/);
+        expect(
+          measured.badgeGap,
+          `${language} ${width}`,
+        ).toBeGreaterThanOrEqual(3);
+        expect(measured.fits, `${language} ${width}`).toBe(true);
+      }
+    }
+  });
+
+  test("screenshots every shipped language at phone widths, light and dark", async ({
     page,
   }) => {
     test.skip(
       !process.env.OH_SHOTS_DIR,
       "set OH_SHOTS_DIR to capture screenshots",
     );
-    test.setTimeout(120000);
+    test.setTimeout(300000);
     const dir = process.env.OH_SHOTS_DIR ?? "";
     await openNewShell(page);
     const session = await (await page.request.get("/auth/session")).json();
@@ -634,22 +780,38 @@ test.describe("@new-shell", () => {
         }),
       }),
     );
-    for (const language of ["fi-FI", "en-US"]) {
-      await page.request.put("/api/v1/account/preferences", {
-        headers,
-        data: { language: language === "en-US" ? "en-US" : "fi" },
-      });
+    const languages = ["fi", "en-US", "en-GB", "zh-CN", "zh-TW", "ja"] as const;
+    for (const language of languages) {
+      expect(
+        (
+          await page.request.put("/api/v1/account/preferences", {
+            headers,
+            data: { language },
+          })
+        ).ok(),
+        language,
+      ).toBe(true);
       for (const theme of ["light", "dark"] as const) {
         await page.emulateMedia({
           colorScheme: theme,
           reducedMotion: "reduce",
         });
-        for (const width of [1440, 390]) {
-          await page.setViewportSize({ width, height: 900 });
+        for (const width of [320, 390, 430]) {
+          await page.setViewportSize({ width, height: 844 });
           await page.goto("/workspaces");
-          await expect(page.getByTestId("workspaces-page")).toBeVisible();
+          await expect(page.getByTestId("workspaces-page")).toBeVisible({
+            timeout: 30000,
+          });
+          await expect(page.locator("html")).toHaveAttribute("lang", language);
+          await page.evaluate(() => document.fonts.ready);
+          await page.evaluate(
+            () =>
+              new Promise((resolve) =>
+                requestAnimationFrame(() => requestAnimationFrame(resolve)),
+              ),
+          );
           await page.screenshot({
-            path: `${dir}/workspaces-page-${language === "en-US" ? "en" : "fi"}-${theme}-${width}.png`,
+            path: `${dir}/workspaces-page-${language}-${theme}-${width}.png`,
             fullPage: false,
           });
         }
