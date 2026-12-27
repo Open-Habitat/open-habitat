@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -498,5 +499,37 @@ func TestWorkerModelPinnedTaskfleet(t *testing.T) {
 	retained := show.Data.browserRefusals()
 	if retained.Current != nil || len(retained.History) != 1 || retained.History[0].At != facts.Current.At || retained.History[0].Detail.Model != facts.Current.Detail.Model {
 		t.Fatalf("successful retry must clear the current refusal but keep its history: %s", b)
+	}
+}
+
+// Taskfleet names the lifecycle of a run in its own words; the resolver must
+// know each of them, or no such run starts.
+func TestWorkerModelRequestWire(t *testing.T) {
+	valid := map[string]any{"schema_version": 1, "harness": "claude", "profile": "reviewer", "executable": "claude", "args": []string{"--model", "private-value"}, "launch_dir": "/synthetic", "interaction": "autonomous", "resume_session": nil}
+	with := func(key string, value any) []byte {
+		req := maps.Clone(valid)
+		req[key] = value
+		b, err := json.Marshal(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	for _, interaction := range []string{"autonomous", "explicit-interactive", "interactive"} {
+		if _, problem := decodeWorkerModelRequest(with("interaction", interaction)); problem != "" {
+			t.Errorf("%s refused: %s", interaction, problem)
+		}
+	}
+	for key, value := range map[string]any{"schema_version": 2, "harness": "", "profile": "", "executable": "", "args": nil, "launch_dir": "relative", "interaction": "private-value"} {
+		if _, problem := decodeWorkerModelRequest(with(key, value)); problem != key {
+			t.Errorf("%s: problem %q", key, problem)
+		}
+	}
+	var out bytes.Buffer
+	if err := resolveWorkerModelWire(context.Background(), transport.Config{}, bytes.NewReader(with("interaction", "private-value")), &out, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.String(); !strings.Contains(got, `"code":"invalid_model_request"`) || !strings.Contains(got, "(interaction)") || strings.Contains(got, "private-value") {
+		t.Fatal(got)
 	}
 }

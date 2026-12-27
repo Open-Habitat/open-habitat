@@ -72,18 +72,48 @@ func ResolveWorkerModel(ctx context.Context, cfg transport.Config, in io.Reader,
 	return resolveWorkerModelWire(ctx, cfg, in, out, core.LoadSharedPiRuntime, nil)
 }
 
+// decodeWorkerModelRequest names what it did not accept by field, never by
+// value: arguments can carry a secret.
+func decodeWorkerModelRequest(b []byte) (req workerModelRequest, problem string) {
+	if len(b) > workerModelWireLimit {
+		return req, "too large"
+	}
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	if d.Decode(&req) != nil || d.Decode(new(any)) != io.EOF {
+		return req, "not the expected JSON object"
+	}
+	switch {
+	case req.SchemaVersion != 1:
+		return req, "schema_version"
+	case req.Harness == "":
+		return req, "harness"
+	case req.Profile == "":
+		return req, "profile"
+	case req.Executable == "":
+		return req, "executable"
+	case req.Args == nil:
+		return req, "args"
+	case !filepath.IsAbs(req.LaunchDir):
+		return req, "launch_dir"
+	}
+	switch req.Interaction {
+	// Taskfleet's word for a run created with --interactive is
+	// explicit-interactive.
+	case "autonomous", "explicit-interactive", "interactive":
+		return req, ""
+	}
+	return req, "interaction"
+}
+
 func resolveWorkerModelWire(ctx context.Context, cfg transport.Config, in io.Reader, out io.Writer, runtime func() (*core.PiRuntimeConfig, error), rules siteRulesReader) error {
 	b, err := io.ReadAll(io.LimitReader(in, workerModelWireLimit+1))
 	if err != nil {
 		return err
 	}
-	req := workerModelRequest{}
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.DisallowUnknownFields()
-	if len(b) > workerModelWireLimit || d.Decode(&req) != nil || d.Decode(new(any)) != io.EOF || req.SchemaVersion != 1 ||
-		req.Args == nil || req.Profile == "" || req.Harness == "" || req.Executable == "" || !filepath.IsAbs(req.LaunchDir) ||
-		(req.Interaction != "interactive" && req.Interaction != "autonomous") {
-		return json.NewEncoder(out).Encode(workerModelReply{Code: "invalid_model_request", Message: "Invalid Taskfleet model resolver request; use the supported Taskfleet protocol."})
+	req, problem := decodeWorkerModelRequest(b)
+	if problem != "" {
+		return json.NewEncoder(out).Encode(workerModelReply{Code: "invalid_model_request", Message: "Invalid Taskfleet model resolver request (" + problem + "); use the supported Taskfleet protocol."})
 	}
 	// Leave Taskfleet time to receive our structured refusal before its 10s cap.
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
