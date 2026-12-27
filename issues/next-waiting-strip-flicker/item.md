@@ -3,7 +3,7 @@ created: 2026-12-27
 updated: 2026-12-27
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: normal
 provenance: chat
 source_ref: taskfleet:01matwwx3szmde6kt2vcjwafdw/green-bar-flicker
