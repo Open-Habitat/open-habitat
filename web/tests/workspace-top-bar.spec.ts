@@ -86,7 +86,6 @@ test("no text in the workspace bar is cut across widths and languages", async ({
   const workspaceId = snapshot.workspaces.find(
     (w: { name: string }) => w.name === "ordinary-dir",
   ).workspace_id;
-  await preference(page, { experimental: { multiplayer: true } });
   await preference(page, { sound: { default: "tunnus-puu" } });
   await preference(page, {
     workspace_model: {
@@ -176,7 +175,6 @@ test("multiplayer without a server configuration leaves no button or notice, and
   const workspace = snapshot.workspaces.find(
     (w: { name: string }) => w.name === "ordinary-dir",
   );
-  await preference(page, { experimental: { multiplayer: true } });
   await page.goto(`/workspaces/${workspace.workspace_id}`);
   await expect(page.getByTestId("start-multiplayer")).toHaveCount(0);
   await expect(page.getByTestId("start-multiplayer-unavailable")).toHaveCount(

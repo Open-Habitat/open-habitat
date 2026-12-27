@@ -170,7 +170,7 @@ export function useConversationHandoff(
           setRead({
             id: agent,
             csrf: binding,
-            observation: offerObservation,
+            observation,
             data: value,
           });
       } catch {
@@ -186,7 +186,7 @@ export function useConversationHandoff(
       clearTimeout(next);
     };
     // revision triggers an immediate read after an action.
-  }, [id, csrf, watching, revision, offerObservation]);
+  }, [id, csrf, watching, revision, observation]);
   return {
     ...current,
     /** The history now carries the opening; the kept copy is not needed. */

@@ -191,10 +191,8 @@ for (const width of [1440, 390]) {
         test.setTimeout(120_000);
         await page.request.get("/fixture/conversations-reset");
         await signIn(page, "42");
-        await turnOn(page, "multiplayer");
         const bob = await second(browser, width, locale);
         await signIn(bob, "43");
-        await turnOn(bob, "multiplayer");
         const snapshot = await (
           await page.request.get("/api/v1/snapshot")
         ).json();

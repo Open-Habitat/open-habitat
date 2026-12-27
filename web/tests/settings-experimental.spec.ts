@@ -139,7 +139,7 @@ test("@settings-experimental only remaining experiments have switches; saved ret
   );
   await segment(page, "microsoft-folder-pin", "on").click();
   expect((await write).postDataJSON()).toEqual({
-    experimental: { microsoft-folder-pin: true },
+    experimental: { "microsoft-folder-pin": true },
   });
   await expect(segment(page, "microsoft-folder-pin", "on")).toHaveAttribute(
     "aria-pressed",
@@ -304,7 +304,9 @@ test("@settings-experimental a failed save keeps the feature off and offers to r
     "true",
   );
   await page.unroute("**/api/v1/account/preferences");
-  await page.getByTestId("experimental-microsoft-folder-pin-error-reload").click();
+  await page
+    .getByTestId("experimental-microsoft-folder-pin-error-reload")
+    .click();
   await expect(alert).toBeHidden();
 });
 

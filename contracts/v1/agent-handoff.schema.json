@@ -21,7 +21,7 @@
       "required": ["schema_version", "reason"],
       "properties": {
         "schema_version": { "const": 1 },
-        "reason": { "enum": ["visible", "busy", "not_offered", "new_turn", "dismissed", "started", "disabled", "experiment_reset", "unavailable"] },
+        "reason": { "enum": ["visible", "busy", "not_offered", "new_turn", "dismissed", "started", "unavailable"] },
         "offer": { "$ref": "conversation-handoff.schema.json#/$defs/offer" }
       },
       "if": { "properties": { "reason": { "const": "visible" } } },

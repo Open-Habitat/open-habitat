@@ -7,15 +7,10 @@ Entries with `landed: false` are not available in this release and cannot be tur
 ```json
 {
   "features": [
-    { "id": "multiplayer", "landed": true },
     { "id": "workspace-header-c2a", "landed": true },
-    { "id": "conversation-handoff", "landed": true },
     { "id": "microsoft-folder-pin", "landed": true },
     { "id": "microsoft-protected", "landed": true },
-    { "id": "open-question-pages", "landed": true },
     { "id": "subscription-usage", "landed": true },
-    { "id": "internal-sharing", "landed": true },
-    { "id": "following-shares", "landed": true },
     { "id": "antigravity-conversations", "landed": true },
     { "id": "site-text", "landed": true },
     { "id": "site-rules", "landed": true },
@@ -93,30 +88,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "needs": "Oma Claude-tilaus ja kirjautuminen Claudeen.",
         "caption": "Käyttö"
       },
-            "open-question-pages": {
-        "name": "Avoimen kysymyksen sivu",
-        "desc": "Lue, miksi agentti kysyy ja mitä vaihtoehdoista seuraa.",
-        "where": "Viestikentän yläpuolella: Avoimet kysymykset.",
-        "shows": "Agentin selitys ja vastausnapit. Voit vastata myös omin sanoin.",
-        "needs": "Agentti saa uudet kentät seuraavan kerran, kun sen Pi käynnistyy.",
-        "caption": "Lisätietoa"
-      },
-      "following-shares": {
-        "name": "Jako seuraa uusia versioita",
-        "desc": "Jaa tuotos kerran. Kun agenttisi tekee siitä uuden version samassa keskustelussa, valitut henkilöt näkevät sen heti.",
-        "where": "Tuotoksen kortissa ja jakovalikossa, kun jaat palvelimen sisällä.",
-        "shows": "Kortti kertoo, mikä versio muilla näkyy, ja yksi painallus palauttaa aiemman ja pysäyttää päivitykset. Vastaanottaja näkee päivityksen ajan ja agentin yhden rivin muutoksesta.",
-        "needs": "Kytke päälle myös Jakaminen palvelimen sisällä. Agentti voi näin vaihtaa sisällön, jonka muut jo näkevät, mutta se ei voi muuttaa saajia. Julkinen linkki ja aiemmat jaot eivät ala päivittyä itsestään. Sammuttaminen ei pysäytä jo seuraavia jakoja: pysäytä ne kortista.",
-        "caption": "Palauta aiempi versio"
-      },
-      "internal-sharing": {
-        "name": "Jakaminen palvelimen sisällä",
-        "desc": "Jaa näkymä tai tiedostot valitsemillesi palvelimen käyttäjille ilman julkista linkkiä.",
-        "where": "Tuotoksen jakovalikossa. Vastaanottaja avaa sen kohdasta Tuotokset › Jaettu sinulle.",
-        "shows": "Vastaanottaja näkee vain jaetun version. Voit perua jaon samasta valikosta.",
-        "needs": "Ylläpitäjän pitää sallia sisäinen jakaminen. Vastaanottajan ei tarvitse kytkeä kokeilua päälle. Kokeilun sammuttaminen ei peru jakoja.",
-        "caption": "Valitut henkilöt"
-      },
       "microsoft-protected": {
         "name": "Suojattu Microsoft-yhteys",
         "desc": "Kirjaudu Microsoftiin niin, ettei agentti näe kirjautumista, ja päätä itse, mitä se saa tehdä.",
@@ -133,14 +104,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "needs": "Microsoft-työtilin tiedostojen käyttöoikeus ja tilaa palvelimella. Kokeilun piilottaminen ei lopeta jo käynnissä olevaa synkronointia.",
         "caption": "Kansio palvelimella"
       },
-      "multiplayer": {
-        "name": "Muut ihmiset keskustelussa",
-        "desc": "Keskustele agentin kanssa yhdessä muiden palvelimen käyttäjien kanssa. Agentti toimii omistajan työtilassa, mutta vastaukset käyttävät palvelimen mallia ja kiintiötä.",
-        "where": "Keskustelun ihmisrivillä Kutsu, ja kutsutulla Jaettu kanssasi -osiossa.",
-        "shows": "Osallistujan viestit tulevat keskusteluun hänen nimellään. Hänen viesteihinsä agentti vastaa ilman työkaluja, kunnes päästät sen jatkamaan tai annat hänelle Täydet oikeudet.",
-        "needs": "Kutsuttavan pitää olla kirjautunut tälle palvelimelle.",
-        "caption": "Muut mukana"
-      },
       "workspace-header-c2a": {
         "name": "Työtilan yläosa: laatat ja painikkeet",
         "desc": "Työtilan kuvake, nimi ja ääni muodostavat yhden yläosan. Toiminnot ovat pieninä painikkeina laattojen vieressä.",
@@ -148,14 +111,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "shows": "Uusi keskustelu näkyy sanoin. Uusi worktree säilyttää sanansa työpöydällä; puhelimessa sen kuvakkeen selittää ?-tila. Painikkeiden vihjeet kertovat teon.",
         "needs": "Ei muita kokeiluja. Pois kytkeminen palauttaa nykyisen yläosan muuttamatta työtilan asetuksia.",
         "caption": "Laatat ja toiminnot"
-      },
-      "conversation-handoff": {
-        "name": "Jatkumo",
-        "desc": "Agentti voi ehdottaa seuraavaa työvaihetta uudessa keskustelussa samassa työtilassa. Sinä päätät, avaatko jatkon.",
-        "where": "Agentin ehdotus näkyy kirjoituskentän yläpuolella.",
-        "shows": "Voit lukea aloitusviestin ennen vaihtoa. Aiemmat keskustelut ja niiden aineisto jäävät löydettäviksi.",
-        "needs": "Ohje tulee henkilökohtaisen keskustelun agentille sen käynnistyessä.",
-        "caption": "Jatka uudessa keskustelussa"
       },
       "new-shell": {
         "name": "Uusi kuori",
@@ -272,30 +227,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "needs": "Your own Claude subscription and an active Claude sign-in.",
         "caption": "Usage"
       },
-            "open-question-pages": {
-        "name": "Open question pages",
-        "desc": "Read why the agent is asking and what each choice would mean.",
-        "where": "Above the message field: Open questions.",
-        "shows": "The agent’s explanation and answer buttons. You can also answer in your own words.",
-        "needs": "The agent gets the new fields the next time its Pi starts.",
-        "caption": "More details"
-      },
-      "following-shares": {
-        "name": "Shares that follow new versions",
-        "desc": "Share an output once. When your agent makes a new version in the same conversation, the people you selected see it right away.",
-        "where": "On the output’s card and in its sharing menu when you share within the server.",
-        "shows": "The card says which version others see, and one press goes back to an earlier one and pauses updates. Recipients see when it was updated and your agent’s one-line note on what changed.",
-        "needs": "Also turn on Sharing within the server. Your agent can then replace content others already see, but can’t change who sees it. Public links and existing shares don’t start updating by themselves. Turning this off doesn’t pause shares that already follow: pause them from the card.",
-        "caption": "Go back to a version"
-      },
-      "internal-sharing": {
-        "name": "Sharing within the server",
-        "desc": "Share a view or files with selected people on this server without making a public link.",
-        "where": "In the output’s sharing menu. Recipients open it from Outputs › Shared with you.",
-        "shows": "Recipients see only the version you shared. You can withdraw access from the same menu.",
-        "needs": "Your administrator must allow internal sharing. Recipients don’t need to turn on the experiment. Turning it off doesn’t withdraw existing shares.",
-        "caption": "Selected people"
-      },
       "microsoft-protected": {
         "name": "Protected Microsoft connection",
         "desc": "Sign in to Microsoft without the agent ever seeing the sign-in, and decide what it may do.",
@@ -312,14 +243,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "needs": "File access for a Microsoft work account and room on the server. Hiding the experiment does not stop a folder already syncing.",
         "caption": "Folder on the server"
       },
-      "multiplayer": {
-        "name": "Other people in a conversation",
-        "desc": "Talk with the agent together with other users of this server. The agent works in the owner's workspace, but its replies use the server's model and quota.",
-        "where": "Invite on the conversation's people row, and Shared with you for the invited person.",
-        "shows": "A participant's messages appear under their name. The agent answers them without tools until you let it continue or give them full rights.",
-        "needs": "The invited person must have signed in to this server.",
-        "caption": "Others in"
-      },
       "workspace-header-c2a": {
         "name": "Workspace header: tiles and buttons",
         "desc": "The workspace icon, name and sound form one header. Small action buttons sit beside the tiles.",
@@ -327,14 +250,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "shows": "New conversation has a visible label. New worktree keeps its label on desktop; on a phone, ? mode explains its icon. Button tooltips name each action.",
         "needs": "No other experiments. Switching it off restores the current header without changing workspace settings.",
         "caption": "Tiles and actions"
-      },
-      "conversation-handoff": {
-        "name": "Conversation handoff",
-        "desc": "Your agent can prepare the next phase in a fresh conversation in the same workspace. You decide whether to open it.",
-        "where": "The agent's offer appears above the message field.",
-        "shows": "Read the opening prompt before switching. Earlier conversations and their material remain accessible.",
-        "needs": "Your personal conversation's agent gets the instructions when it starts.",
-        "caption": "Continue in a new conversation"
       },
       "new-shell": {
         "name": "New shell",

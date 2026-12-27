@@ -30,15 +30,6 @@ async function signIn(page: Page, id: "42" | "43") {
   await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
 }
 
-async function turnOn(page: Page, id: string) {
-  const choice = page.getByTestId(`experimental-${id}-choice`);
-  await choice.getByTestId("segment-on").click();
-  await expect(choice.getByTestId("segment-on")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-}
-
 async function violations(page: Page, part: string) {
   // The frame holds the owner's document, not the app's.
   const result = await new AxeBuilder({ page })
@@ -68,9 +59,6 @@ for (const locale of ["fi-FI", "en-US"])
         await signIn(page, "42");
         const reader = await readers.newPage();
         await signIn(reader, "43");
-        await page.goto("/settings/experimental");
-        await turnOn(page, "internal-sharing");
-        await turnOn(page, "following-shares");
         await page.goto("/workspaces");
         await page
           .getByRole(width === 390 ? "region" : "navigation")
@@ -238,8 +226,6 @@ test("a frozen share is switched by its owner, and a public link moves on a pres
     await page.request.get("/fixture/scenario?value=ready");
     await signIn(await other.newPage(), "43");
     await signIn(page, "42");
-    await page.goto("/settings/experimental");
-    await turnOn(page, "internal-sharing");
     await page.goto("/workspaces");
     await page
       .getByRole("navigation")
@@ -259,19 +245,33 @@ test("a frozen share is switched by its owner, and a public link moves on a pres
     const card = (id: string) =>
       page.locator(`[data-testid="view-offer"][data-view-id="${id}"]`);
     const one = await offer("one");
+    // A share made before following existed stays frozen until its owner
+    // switches it on.
+    const session = await (await page.request.get("/auth/session")).json();
+    const headers = {
+      Origin: app,
+      "X-Agent-Host-CSRF": session.csrf as string,
+    };
+    const created = await page.request.post("/api/v1/view-addresses", {
+      headers,
+      data: { view_id: one },
+    });
+    expect(created.ok(), await created.text()).toBe(true);
+    const address = (await created.json()).address;
+    expect(
+      (
+        await page.request.post("/api/v1/view-shares", {
+          headers,
+          data: {
+            id: address.address_id,
+            revision: "",
+            recipients: ["github:43"],
+          },
+        })
+      ).ok(),
+    ).toBe(true);
+    await page.reload();
     const menu = page.getByTestId("view-sharing-menu");
-    await card(one).hover();
-    await card(one).getByTestId("view-sharing-level").click();
-    await menu.locator(".ah-share-levels > button").nth(1).click();
-    await menu.getByRole("checkbox", { name: /Bob Example/ }).check();
-    await menu.getByTestId("view-sharing-save").click();
-    await expect(card(one).getByTestId("view-shared-with")).toBeVisible();
-    await expect(card(one).getByTestId("share-follow")).toHaveCount(0);
-    const conversation = page.url();
-    await page.goto("/settings/experimental");
-    await turnOn(page, "following-shares");
-    await page.goto(conversation);
-    // The experiment alone changes nothing about a share already made.
     const line = card(one).getByTestId("share-follow");
     await expect(line).toHaveAttribute("data-share-state", "frozen");
     await line.getByTestId("share-follow-start").click();

@@ -174,24 +174,6 @@ for (const width of [1440, 390]) {
     const view = (await viewResponse.json()).view_id;
     await send(page, `Fixture: ask about backups ${view} ${file} ${other}`);
     await notice(page).click();
-    // The feature is off by default, even for an enriched native record.
-    await expect(panel(page)).toContainText("May I delete");
-    await expect(panel(page).getByTestId("open-question-details")).toHaveCount(
-      0,
-    );
-    await expect(panel(page).getByTestId("open-question-web-link")).toHaveCount(
-      0,
-    );
-    const session = await (await page.request.get("/auth/session")).json();
-    const saved = await page.request.put("/api/v1/account/preferences", {
-      headers: {
-        Origin: new URL(page.url()).origin,
-        "X-Agent-Host-CSRF": session.csrf,
-      },
-      data: { experimental: { "open-question-pages": true } },
-    });
-    expect(saved.ok()).toBe(true);
-    await page.reload();
     const detail = panel(page).getByTestId("open-question-details");
     const questionPage = panel(page).getByTestId("open-question-page");
     const outputs = panel(page).getByTestId("open-question-offer");
@@ -300,19 +282,6 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await open(page, width === 390 ? "fi" : "en-US");
     const url = page.url();
-    const session = await (await page.request.get("/auth/session")).json();
-    expect(
-      (
-        await page.request.put("/api/v1/account/preferences", {
-          headers: {
-            Origin: new URL(url).origin,
-            "X-Agent-Host-CSRF": session.csrf,
-          },
-          data: { experimental: { "open-question-pages": true } },
-        })
-      ).ok(),
-    ).toBe(true);
-    await page.reload();
     await openQuestionsAndSettle(page, "Fixture: open backup clarification");
     await expect(notice(page)).toBeVisible();
     await page.request.get("/fixture/scenario?value=pi-visual-hold");
@@ -442,19 +411,6 @@ for (const width of [1440, 390]) {
   }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await open(page, width === 390 ? "fi" : "en-US");
-    const session = await (await page.request.get("/auth/session")).json();
-    expect(
-      (
-        await page.request.put("/api/v1/account/preferences", {
-          headers: {
-            Origin: new URL(page.url()).origin,
-            "X-Agent-Host-CSRF": session.csrf,
-          },
-          data: { experimental: { "open-question-pages": true } },
-        })
-      ).ok(),
-    ).toBe(true);
-    await page.reload();
     await send(page, "Fixture: open backup clarification");
     await notice(page).click();
     const details = panel(page).getByTestId("open-question-details");
@@ -492,15 +448,6 @@ for (const width of [1440, 390]) {
       Origin: new URL(url).origin,
       "X-Agent-Host-CSRF": session.csrf,
     };
-    expect(
-      (
-        await page.request.put("/api/v1/account/preferences", {
-          headers,
-          data: { experimental: { "open-question-pages": true } },
-        })
-      ).ok(),
-    ).toBe(true);
-    await page.reload();
     await openQuestionsAndSettle(page, "Fixture: open two backup questions");
     await page.request.get("/fixture/scenario?value=pi-visual-hold");
     await page.getByTestId("message-input").fill("Hold before replying");
@@ -627,19 +574,6 @@ test("@open-question-restore a restored answer can be sent again while the agent
 }) => {
   test.setTimeout(120000);
   await open(page);
-  const session = await (await page.request.get("/auth/session")).json();
-  expect(
-    (
-      await page.request.put("/api/v1/account/preferences", {
-        headers: {
-          Origin: new URL(page.url()).origin,
-          "X-Agent-Host-CSRF": session.csrf,
-        },
-        data: { experimental: { "open-question-pages": true } },
-      })
-    ).ok(),
-  ).toBe(true);
-  await page.reload();
   await openQuestionsAndSettle(page, "Fixture: open backup clarification");
   const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
   const conversation =
@@ -837,19 +771,6 @@ test("@open-question-stop Stop returns an open question's answer with its questi
 }) => {
   test.setTimeout(120000);
   await open(page);
-  const session = await (await page.request.get("/auth/session")).json();
-  expect(
-    (
-      await page.request.put("/api/v1/account/preferences", {
-        headers: {
-          Origin: new URL(page.url()).origin,
-          "X-Agent-Host-CSRF": session.csrf,
-        },
-        data: { experimental: { "open-question-pages": true } },
-      })
-    ).ok(),
-  ).toBe(true);
-  await page.reload();
   await send(page, "Fixture: open backup clarification");
   await expect(notice(page)).toBeVisible();
   await page.request.get("/fixture/scenario?value=pi-visual-hold");
@@ -926,19 +847,6 @@ test("@open-question-stop Stop returns several open answers with their questions
 }) => {
   test.setTimeout(120000);
   await open(page);
-  const session = await (await page.request.get("/auth/session")).json();
-  expect(
-    (
-      await page.request.put("/api/v1/account/preferences", {
-        headers: {
-          Origin: new URL(page.url()).origin,
-          "X-Agent-Host-CSRF": session.csrf,
-        },
-        data: { experimental: { "open-question-pages": true } },
-      })
-    ).ok(),
-  ).toBe(true);
-  await page.reload();
   await openQuestionsAndSettle(page, "Fixture: open two backup questions");
   await page.request.get("/fixture/scenario?value=pi-visual-hold");
   await page.getByTestId("message-input").fill("Hold before answering");

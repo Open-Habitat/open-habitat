@@ -87,6 +87,9 @@ func readHandoffOffers(state workspaceVisibility, id string) (handoffOffers, err
 		return a.Offers, nil
 	}
 	err := json.Unmarshal(raw, &a)
+	if a.Offers.Reason == "experiment_reset" {
+		a.Offers.Reason = ""
+	}
 	return a.Offers, err
 }
 

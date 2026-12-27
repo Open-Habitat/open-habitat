@@ -124,17 +124,17 @@ describe("settings search", () => {
   });
 
   it.each([
-    ["fi", "Jatkumo"],
-    ["en-US", "Conversation handoff"],
+    ["fi", "Vihje agentille näytetyistä vastauksista"],
+    ["en-US", "Show the agent which reply endings appeared"],
   ] as const)(
     "indexes personal experiments in %s without exposing admin-only rows",
-    (language, handoff) => {
+    (language, label) => {
       const hits = (query: string, admin: boolean) =>
         searchSettings(query, { admin, scope: "personal", language });
-      expect(hits(handoff, false)).toContainEqual(
+      expect(hits(label, false)).toContainEqual(
         expect.objectContaining({
-          row: "conversation-handoff",
-          label: handoff,
+          row: "reply-display-hint",
+          label,
         }),
       );
       expect(hits("soniox", true).map((hit) => hit.row)).not.toContain(

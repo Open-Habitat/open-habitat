@@ -85,7 +85,7 @@ for (const locale of ["fi-FI", "en-US"] as const)
         const session = await (await alice.request.get("/auth/session")).json();
         const headers = { Origin: app, "X-Agent-Host-CSRF": session.csrf };
         // Preferences take one experiment at a time.
-        for (const id of ["internal-sharing", "following-shares", "site-text"])
+        for (const id of ["site-text"])
           expect(
             (
               await alice.request.put("/api/v1/account/preferences", {

@@ -188,11 +188,11 @@ not involved, and there is no agent operation for making or managing shares.
   with all admitted people, including those who join later. Disabling a
   level pauses it; withdrawal does not. A removed recipient's grant does
   not resume if their account is restored. A removed owner's shares end.
-- The default-off personal experiment enables the owner's controls. A named
-  recipient needs admission, an app session and the grant, not their own
-  opt-in. An administrator may withdraw shares but does not acquire read
-  access. Internal shares have no default expiry; any owner-selected expiry
-  is separate from the public-link cap.
+- The operator's setting enables the owner's controls. A named recipient
+  needs admission, an app session and the grant, not their own opt-in. An
+  administrator may withdraw shares but does not acquire read access.
+  Internal shares have no default expiry; any owner-selected expiry is
+  separate from the public-link cap.
 - A share never follows later exports, unless its owner lets it follow its
   output (the next amendment). Approval or a request for changes
   belongs to the reviewed copy, not a future version, and is gateway state,
@@ -236,7 +236,7 @@ recipients see it from the same share at once, and the owner can go back.
 - **Public links stay frozen.** The owner may move a link to a newer version of
   the same output with one press; the address stays the same.
 - Shares made before this keep their frozen promise until their owner switches
-  them. Starting to follow is a default-off experiment of the sharer.
+  them. Starting to follow is the sharer's choice for that share.
 
 ## Amendment: a refused frame does not take the view away (2026-12-25, Jari)
 
