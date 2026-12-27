@@ -152,6 +152,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		}
 		replyLineOptIn := r.Header.Get(replyLineHeader) == "1"
 		questionBeforeTurnOptIn := r.Header.Get(questionBeforeTurnHeader) == "1"
+		questionAnswerPendingOptIn := r.Header.Get(questionAnswerPendingHeader) == "1"
 		wireAdditionsOptIn := wantsWireAdditions(r)
 		// Phase durations are measured side by side; they overlap, not add up.
 		started := time.Now()
@@ -714,10 +715,13 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 				scans = append(scans, scan)
 				if len(scan.questions) > 0 && agent["archive"] == "active" {
 					var pending map[string]string
-					if questionPages && controller != nil {
+					if (questionPages || questionAnswerPendingOptIn) && controller != nil {
 						pending = controller.questionAnswers(session.id)
 					}
 					questions := snapshotQuestions(scan.questions, questionPages, &questionDetailBudget, pending)
+					if questionAnswerPendingOptIn {
+						markSnapshotQuestionsAnswerPending(questions, pending)
+					}
 					running, known := agent["run_active"].(bool)
 					if !known {
 						running = live
@@ -930,6 +934,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Add("Vary", replyLineHeader)
 		w.Header().Add("Vary", questionBeforeTurnHeader)
+		w.Header().Add("Vary", questionAnswerPendingHeader)
 		w.Header().Add("Vary", wireAdditionsHeader)
 		w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 		w.WriteHeader(200)

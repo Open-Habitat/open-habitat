@@ -939,6 +939,21 @@ bad_snapshot = json.loads((BASE / "examples" / "snapshot.json").read_text())
 del bad_snapshot["workspaces"][0]["observation_token"]
 must_reject("snapshot.schema.json", bad_snapshot)
 
+# A queued open-question answer is a plain fact, never answer text: the
+# later field appears only as true and only to a page that opted into it.
+good_snapshot = json.loads((BASE / "examples" / "snapshot.json").read_text())
+question = {"entry_key": "q_answer", "opened_at": "2026-12-17T10:00:00Z", "text": "Which day?", "answer_pending": True}
+good_snapshot["agents"][0]["open_questions"] = [question]
+must_accept("snapshot.schema.json", good_snapshot)
+for bad in (
+    {**question, "answer_pending": False},
+    {**question, "answer_pending": "yes"},
+    {**question, "answer_pending": None},
+):
+    bad_snapshot = json.loads((BASE / "examples" / "snapshot.json").read_text())
+    bad_snapshot["agents"][0]["open_questions"] = [bad]
+    must_reject("snapshot.schema.json", bad_snapshot)
+
 # A base comparison names its source; an unknown rule is not a base.
 bad_git = json.loads((BASE / "examples" / "workspace-git.json").read_text())
 bad_git["base"]["source"] = "guessed"

@@ -161,6 +161,107 @@ func TestOpenQuestionsOpenedBeforeThePersonsTurnAreMarked(t *testing.T) {
 	}
 }
 
+func TestOpenQuestionsWithAnswersOnTheWayAreMarked(t *testing.T) {
+	questions := []openQuestion{
+		{questionSummary: questionSummary{EntryKey: "q1"}},
+		{questionSummary: questionSummary{EntryKey: "q2"}},
+		{questionSummary: questionSummary{EntryKey: "q3"}, questionThread: questionThread{Withdrawn: "no"}},
+	}
+	markSnapshotQuestionsAnswerPending(questions, map[string]string{"q1": "Tuesday.", "q3": "Later.", "closed": "Again."})
+	if !questions[0].AnswerPending || questions[1].AnswerPending || questions[2].AnswerPending {
+		t.Fatalf("marked questions: %+v", questions)
+	}
+	raw, _ := json.Marshal(questions)
+	var wire []map[string]any
+	if json.Unmarshal(raw, &wire) != nil || wire[0]["answer_pending"] != true || wire[1]["answer_pending"] != nil || wire[2]["answer_pending"] != nil {
+		t.Fatalf("wire: %s", raw)
+	}
+	markSnapshotQuestionsAnswerPending(questions, nil)
+	if questions[1].AnswerPending {
+		t.Fatal("marked without a pending answer")
+	}
+	branch := []openQuestion{{questionSummary: questionSummary{EntryKey: "q1"}}}
+	budget := 1 << 20
+	pending := map[string]string{"q1": "Tuesday."}
+	projected := snapshotQuestions(branch, false, &budget, pending)
+	markSnapshotQuestionsAnswerPending(projected, pending)
+	if branch[0].AnswerPending {
+		t.Fatal("snapshot marking changed the cached native question")
+	}
+}
+
+func TestSnapshotQuestionAnswerPendingNeedsOptIn(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.converse(c, id, "Eka", activityCommand(1))
+	h.quiescent(c, id)
+	h.appendBranch(c, id,
+		map[string]any{"type": "custom", "customType": openQuestionType, "data": map[string]any{
+			"schema_version": 1, "action": "open", "entry_key": "q1", "text": "Which day?",
+		}},
+		map[string]any{"type": "custom", "customType": openQuestionType, "data": map[string]any{
+			"schema_version": 1, "action": "open", "entry_key": "q2", "text": "What budget?",
+		}},
+	)
+	questions := func(headers map[string]string) map[string]map[string]any {
+		t.Helper()
+		agent := h.snapshotAgentWithHeaders(c, id, headers)
+		list, _ := agent["open_questions"].([]any)
+		out := map[string]map[string]any{}
+		for _, raw := range list {
+			q, ok := raw.(map[string]any)
+			if !ok {
+				t.Fatalf("question shape: %v", raw)
+			}
+			key, _ := q["entry_key"].(string)
+			out[key] = q
+		}
+		if len(out) != 2 {
+			t.Fatalf("open questions: %v", agent["open_questions"])
+		}
+		return out
+	}
+	opted := map[string]string{questionAnswerPendingHeader: "1"}
+
+	// A clarifying question in the queue is not an answer.
+	c.mu.Lock()
+	c.sessions[id].queueSteering = []string{clarificationPrompt("q1", "11111111-1111-4111-8111-111111111111", "Which day?", "Do you mean Tuesday?")}
+	c.mu.Unlock()
+	if got := questions(opted); got["q1"]["answer_pending"] != nil || got["q2"]["answer_pending"] != nil {
+		t.Fatalf("clarification marked an answer: %v", got)
+	}
+
+	c.mu.Lock()
+	c.sessions[id].queueSteering = []string{replyblock.Build("q1", "Which day?", "Tuesday.")}
+	c.mu.Unlock()
+	for name, headers := range map[string]map[string]string{
+		"no opt-in":           nil,
+		"before_turn only":    {questionBeforeTurnHeader: "1"},
+		"wire additions only": {wireAdditionsHeader: "1", questionBeforeTurnHeader: "1"},
+	} {
+		if got := questions(headers); got["q1"]["answer_pending"] != nil || got["q2"]["answer_pending"] != nil {
+			t.Fatalf("%s received answer_pending: %v", name, got)
+		}
+	}
+	got := questions(opted)
+	if got["q1"]["answer_pending"] != true || got["q2"]["answer_pending"] != nil {
+		t.Fatalf("opted snapshot question facts: %v", got)
+	}
+	if _, ok := got["q1"]["pending_answer"]; ok {
+		t.Fatalf("experiment-only answer text reached the snapshot: %v", got["q1"])
+	}
+
+	// Withdrawing the answer from the queue gives the question its row back.
+	c.mu.Lock()
+	c.sessions[id].queueSteering = nil
+	c.mu.Unlock()
+	if got := questions(opted); got["q1"]["answer_pending"] != nil || got["q2"]["answer_pending"] != nil {
+		t.Fatalf("withdrawn answer stayed pending: %v", got)
+	}
+}
+
 func TestOpenQuestionAnswersFollowNativeQueueHandoffs(t *testing.T) {
 	s := &conversation{}
 	a := replyblock.Build("q1", "Delete the backups?", "Keep both.")

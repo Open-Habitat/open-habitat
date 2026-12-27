@@ -19,6 +19,12 @@ const questionPagesFeature = "open-question-pages"
 // before_turn fact; an older closed snapshot schema rejects the whole reply.
 const questionBeforeTurnHeader = "X-Open-Habitat-Question-Before-Turn"
 
+// questionAnswerPendingHeader opts a browser into the snapshot projection's
+// answer_pending fact. It is separate from the before_turn opt-in because a
+// page that validates the older closed schema accepts before_turn but rejects
+// this later field.
+const questionAnswerPendingHeader = "X-Open-Habitat-Question-Answer-Pending"
+
 type preparedAnswer struct {
 	Question string `json:"question"`
 	Answer   string `json:"answer"`
@@ -47,6 +53,27 @@ type openQuestion struct {
 	// BeforeTurn is a snapshot projection only: the question was opened before
 	// the person's own message that began the running turn.
 	BeforeTurn bool `json:"before_turn,omitempty"`
+	// AnswerPending is a snapshot projection only: an answer to the question
+	// is on its way to Pi (held, handed over, or queued behind its turn).
+	AnswerPending bool `json:"answer_pending,omitempty"`
+}
+
+// markSnapshotQuestionsAnswerPending marks the open questions whose answer is
+// already on its way. The browser decides what that means for the row; the
+// fact stays a fact.
+func markSnapshotQuestionsAnswerPending(questions []openQuestion, pending map[string]string) {
+	if len(pending) == 0 {
+		return
+	}
+	for i := range questions {
+		q := &questions[i]
+		if q.Withdrawn != "" {
+			continue
+		}
+		if _, ok := pending[q.EntryKey]; ok {
+			q.AnswerPending = true
+		}
+	}
 }
 
 // markQuestionsBeforeTurn marks the open questions that were opened before

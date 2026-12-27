@@ -781,6 +781,10 @@
                 "description": "The question was opened before the person's own message that began the conversation's running turn. While that turn runs the question does not hold the row in Your turn; a question opened during the turn, or any question while a turn begun otherwise runs, is not marked. Sent only when the request carries X-Open-Habitat-Question-Before-Turn: 1, so a browser built against an older closed schema keeps receiving the older shape.",
                 "const": true
               },
+              "answer_pending": {
+                "description": "An answer to this question is on its way to Pi: held, handed over, or waiting in the steering or follow-up queue. While it waits the question does not hold the row in Your turn; withdrawing, refusing or losing the answer clears it. Sent only when the request carries X-Open-Habitat-Question-Answer-Pending: 1, because a page validating the earlier closed schema knows before_turn but rejects this later field.",
+                "const": true
+              },
               "options": {
                 "type": "array",
                 "maxItems": 6,

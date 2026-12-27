@@ -113,7 +113,7 @@ func (h *heldHarness) snapshotAgentWithHeaders(c *ConversationController, id str
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &doc) != nil {
 		h.t.Fatalf("snapshot: %d %s", w.Code, w.Body.String())
 	}
-	if got := strings.Join(w.Header().Values("Vary"), ","); !strings.Contains(got, replyLineHeader) || !strings.Contains(got, questionBeforeTurnHeader) {
+	if got := strings.Join(w.Header().Values("Vary"), ","); !strings.Contains(got, replyLineHeader) || !strings.Contains(got, questionBeforeTurnHeader) || !strings.Contains(got, questionAnswerPendingHeader) {
 		h.t.Fatalf("Vary %q lacks a snapshot opt-in header", got)
 	}
 	for _, a := range doc.Agents {
