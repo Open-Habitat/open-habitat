@@ -79,7 +79,7 @@ async function offer(page: Page, target: string): Promise<string> {
 }
 
 async function copied(page: Page, card: Locator): Promise<string> {
-  await card.hover();
+  await card.getByTestId("offer-open").focus();
   await card.getByTestId("view-copy-link").click();
   return page.evaluate(() => navigator.clipboard.readText());
 }
@@ -484,14 +484,16 @@ test("a file offer and a folder are public at their own addresses like a view", 
   const table = fileCard(csv);
   const pack = fileCard(folder);
   await expect(table).toHaveAttribute("data-public", "false");
-  await table.hover();
+  // Focus reveals the same controls without depending on where the pointer
+  // lands while the feed adds the remaining file and folder cards.
+  await table.getByTestId("offer-open").focus();
   await table.getByTestId("view-public").click();
   await expect(table).toHaveAttribute("data-public", "true");
   const tableEntry = await copied(page, table);
   expect(tableEntry).toMatch(
     new RegExp(`^${app.replace(/[.]/g, "\\.")}/n/[A-Za-z0-9_-]{43}$`),
   );
-  await pack.hover();
+  await pack.getByTestId("offer-open").focus();
   await pack.getByTestId("view-public").click();
   await expect(pack).toHaveAttribute("data-public", "true");
   const packEntry = await copied(page, pack);
@@ -550,7 +552,7 @@ test("a file offer and a folder are public at their own addresses like a view", 
   expect(sent.every((c) => c === "")).toBe(true);
 
   // Private again ends anonymous reads; Outputs lists both with views.
-  await table.hover();
+  await table.getByTestId("offer-open").focus();
   await table.getByTestId("view-public").click();
   await expect(table).toHaveAttribute("data-public", "false");
   expect((await reader.goto(tableContent))?.status()).toBe(404);
