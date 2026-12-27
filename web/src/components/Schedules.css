@@ -268,6 +268,11 @@ section.sc-model-setting {
   width: 100%;
   min-width: 0;
 }
+/* A page-standing schedule panel scrolls clear of the viewport edge in a
+   short window; its own choices scroll inside it. */
+section.sc-model-setting .qm-panel {
+  scroll-margin-block: 4px;
+}
 .sc-hero {
   display: grid;
   gap: var(--ah-s4);
