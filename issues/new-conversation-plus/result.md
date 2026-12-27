@@ -377,9 +377,11 @@ ownership. Keep the existing focus preference for rail links and focus an
 empty new draft at commit, not on a timer that might find another view's
 field.
 
-Review first: priority and focus on PUSH/POP, the hash and place-to-place
-draft transfer, and that the creation-to-ID change still keeps a single
-composer. The independent review and a live trial are still open.
+Focused self-review: route priority and focus affect both shells. Check
+PUSH/POP first, then the hash and place-to-place draft transfer and the
+creation-to-ID view key. Settings and the place overlay keep their own
+focus and make the conversation below inert. Transcript work is still
+separate. The independent review and a live trial are still open.
 
 Red proof on the pre-fix bundle: at 6× CPU slowdown and 350 ms network
 latency, **plus, Alt+N, and the rail row each left the old field editable
@@ -387,4 +389,10 @@ at the immediate paste**. Archive and Back passed that run, as did the two
 place-collision cases; archive already synchronously commits its departure.
 The regression presses and pastes without waiting for the destination,
 checks that the old field isn't editable, and verifies where the send goes.
-The initial web static, unit and component check passed (3,107 tests).
+After the fix and rebase, 19 Chromium cases passed in
+`new-conversation-plus.spec.ts`, including immediate typing after the
+place button and full `#` name, the original collision tests, and four
+Finnish/English captures at 1440 and 390 px. The focused web static, unit
+and component check also passed after rebase (3,107 tests). This was a
+synthetic-host trial; 0.1.26 was checked in source, not replayed on an
+installation.
