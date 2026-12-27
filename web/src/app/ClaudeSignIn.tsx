@@ -25,6 +25,7 @@ type Login = {
     | "pending"
     | "code"
     | "completed";
+  reason?: "login_ended";
   attempt_id?: string;
   verification_uri?: string;
 };
@@ -60,12 +61,9 @@ export function ClaudeSignIn({
   /** Claude refused the stored sign-in (the snapshot's ai_refused), which
    * `claude auth status` cannot tell: it reads the store, it does not try it. */
   refused?: boolean;
-  /** Keep the attempt mounted as the Settings quick choice becomes a row. */
-  settingsLayout?: (
-    connectedOrActive: boolean,
-    content: ReactNode,
-  ) => ReactNode;
-  settingsDetails?: ReactNode;
+  /** Keep the same sign-in control mounted between a quick choice and a row. */
+  settingsLayout?: (showRow: boolean, content: ReactNode) => ReactNode;
+  settingsDetails?: (ended: boolean) => ReactNode;
 }) {
   const [login, setLogin] = useState<Login>();
   const windowed = !!inWindow;
@@ -446,7 +444,8 @@ export function ClaudeSignIn({
       </section>
     );
   if (settingsLayout && !login && !failed) return settingsLayout(false, null);
-  if (settingsLayout && login?.state === "missing" && !failed) {
+  const ended = login?.reason === "login_ended";
+  if (settingsLayout && login?.state === "missing" && !ended && !failed) {
     return settingsLayout(
       false,
       <ControlButton
@@ -465,7 +464,7 @@ export function ClaudeSignIn({
       </ControlButton>,
     );
   }
-  const needsSignIn = login?.state === "completed" && refused;
+  const needsSignIn = ended || (login?.state === "completed" && refused);
   const start = (
     <ControlButton
       size="row"
@@ -476,7 +475,9 @@ export function ClaudeSignIn({
       data-testid="claude-sign-in-start"
       onPress={() => void action("POST")}
     >
-      {login?.state === "completed" ? txt.signInAgain : txt.signIn}
+      {needsSignIn || login?.state === "completed"
+        ? txt.signInAgain
+        : txt.signIn}
     </ControlButton>
   );
   const row = (
@@ -508,7 +509,7 @@ export function ClaudeSignIn({
                   ? txt.pending
                   : txt.signedOut}
         </span>
-        {settingsDetails}
+        {settingsDetails?.(ended)}
       </div>
       <div className="s-val">
         {!needsSignIn && login?.state === "completed" ? (
@@ -545,7 +546,7 @@ export function ClaudeSignIn({
           data-testid="claude-refused"
           status="waiting"
           announce="status"
-          message={txt.refusedRow}
+          message={ended ? txt.ended : txt.refusedRow}
           action={start}
         />
       )}
@@ -604,6 +605,6 @@ export function ClaudeSignIn({
     </section>
   );
   return settingsLayout
-    ? settingsLayout(login?.state === "completed" || active, row)
+    ? settingsLayout(login?.state === "completed" || active || ended, row)
     : row;
 }

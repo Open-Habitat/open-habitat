@@ -936,6 +936,11 @@ const fi = {
       know: "Oranssi tarkoittaa, että kiintiö loppuu tällä tahdilla ennen uusiutumista. Punainen tarkoittaa, että jakso on täynnä.",
       try: "Avaa tilausten käyttö",
     },
+    S44: {
+      name: "Kirjaudu Claudeen uudelleen",
+      lead: "Avaa Claude-tilauksen asetukset, joissa voit kirjautua uudelleen.",
+      try: "Avaa Claude-tilauksen asetukset",
+    },
     S22: {
       name: "Asetukset",
       lead: "Avaa omat asetuksesi: tili, mallit, yhteydet palveluihin ja ulkoasu.",
@@ -4414,6 +4419,11 @@ export const explainModeText = catalog(
         lead: "The rings show subscription usage. The thin line marks how much of the period has passed.",
         know: "Amber means your quota will run out before renewal at this pace. Red means the period is full.",
         try: "Open subscription usage",
+      },
+      S44: {
+        name: "Sign in to Claude again",
+        lead: "Opens your Claude subscription settings, where you can sign in again.",
+        try: "Open Claude subscription settings",
       },
       S22: {
         name: "Settings",

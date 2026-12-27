@@ -7,6 +7,7 @@
   "properties": {
     "schema_version": {"const": 1},
     "state": {"enum": ["missing", "unavailable", "unknown", "pending", "code", "completed"]},
+    "reason": {"const": "login_ended"},
     "attempt_id": {"type": "string", "pattern": "^[0-9]{8}T[0-9]{6}\\.[0-9]{9}$"},
     "verification_uri": {
       "type": "string",
@@ -17,6 +18,9 @@
       ]
     }
   },
-  "allOf": [{"if": {"properties": {"state": {"const": "code"}}}, "then": {"required": ["attempt_id", "verification_uri"]}, "else": {"not": {"required": ["verification_uri"]}}}],
+  "allOf": [
+    {"if": {"properties": {"state": {"const": "code"}}}, "then": {"required": ["attempt_id", "verification_uri"]}, "else": {"not": {"required": ["verification_uri"]}}},
+    {"if": {"required": ["reason"]}, "then": {"properties": {"state": {"const": "missing"}}}}
+  ],
   "additionalProperties": false
 }

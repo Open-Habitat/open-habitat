@@ -20,23 +20,8 @@ func (c *ConversationController) validFirstChoice(ctx context.Context, choice *p
 	if c.fixture {
 		return true
 	}
-	if c.runtime == nil {
-		return false
-	}
-	catalog, err := c.piDevice().catalog(ctx, "")
-	if err != nil || catalog.CatalogStatus == "unavailable" {
-		return false
-	}
-	for _, model := range catalog.Models {
-		if model.Provider == choice.Provider && model.ID == choice.Model {
-			for _, level := range model.ThinkingLevels {
-				if level == choice.Thinking {
-					return true
-				}
-			}
-		}
-	}
-	return false
+	available, err := c.conversationModelAvailable(ctx, choice.Provider, choice.Model, choice.Thinking)
+	return err == nil && available
 }
 
 // Called only after reserving the child's pending state. No other browser command

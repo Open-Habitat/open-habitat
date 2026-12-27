@@ -43,6 +43,7 @@ export default locale("zh-TW", claudeSignInText, {
   confirmClaudeCode: "確認Claude驗證碼",
   waitingLong: "正在等待Claude確認。驗證碼不會重複傳送。",
   cancel: "取消",
+  ended: "你的Claude登入已失效。",
   refusedRow:
     "Claude拒絕了已儲存的登入資訊，伺服器也無法自行更新登入資訊。請重新登入。",
 });

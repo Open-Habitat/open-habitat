@@ -11,11 +11,109 @@ import (
 	"os/user"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
+
+func TestClaudeCredentialShapes(t *testing.T) {
+	for _, tc := range []struct {
+		name, data, usageState, loginState string
+		probe                              bool
+	}{
+		{"removed", "", usageAbsent, "missing", false},
+		{"metadata only", `{"claudeAiOauth":{"scopes":["user:inference"],"subscriptionType":"pro","refreshTokenExpiresAt":1}}`, "signed_out", "missing", false},
+		{"null and empty", `{"claudeAiOauth":{"accessToken":null,"refreshToken":""}}`, "signed_out", "missing", false},
+		{"blank", `{"claudeAiOauth":{"accessToken":"  ","refreshToken":null}}`, "signed_out", "missing", false},
+		{"access only", `{"claudeAiOauth":{"accessToken":"SYNTHETIC-ACCESS","expiresAt":1}}`, "unknown", "completed", true},
+		{"refresh only", `{"claudeAiOauth":{"refreshToken":"SYNTHETIC-REFRESH"}}`, "unknown", "completed", true},
+		{"expired access and refresh", `{"claudeAiOauth":{"accessToken":"SYNTHETIC-ACCESS","refreshToken":"SYNTHETIC-REFRESH","expiresAt":1}}`, "unknown", "completed", true},
+		{"unknown store", `{}`, usageUnreadable, "unknown", false},
+		{"null oauth", `{"claudeAiOauth":null}`, usageUnreadable, "unknown", false},
+		{"wrong token type", `{"claudeAiOauth":{"accessToken":42}}`, usageUnreadable, "unknown", false},
+		{"truncated", `{"claudeAiOauth":{}`, usageUnreadable, "unknown", false},
+		{"oversized", `{"claudeAiOauth":{}}` + strings.Repeat(" ", 1<<20), usageUnreadable, "unknown", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p, home := piFixture(t)
+			p.FixtureHome = true
+			a := &claudeLogin{device: p}
+			credential := filepath.Join(home, ".claude", ".credentials.json")
+			for _, dir := range []string{filepath.Dir(credential), filepath.Dir(a.binary())} {
+				if err := os.MkdirAll(dir, 0700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// Simulate the native status false positive for a tokenless record.
+			out := `{"loggedIn":true,"authMethod":"claude.ai"}`
+			if tc.usageState == usageUnreadable {
+				out = `not-json`
+			} else if tc.usageState == usageAbsent {
+				out = `{"loggedIn":false,"authMethod":"none"}`
+			}
+			if err := os.WriteFile(a.binary(), []byte("#!/bin/sh\nprintf '%s' '"+out+"'\n"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if tc.data != "" {
+				if err := os.WriteFile(credential, []byte(tc.data), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			u := newClaudeUsage(p)
+			called := false
+			u.read = func(context.Context) []subscriptionMeter { called = true; return nil }
+			ctx := context.Background()
+			got := u.snapshot(ctx)
+			if got.State != tc.usageState || called != tc.probe || len(got.Meters) != 0 {
+				t.Fatalf("usage = %+v, probed = %t; want %s, probed = %t", got, called, tc.usageState, tc.probe)
+			}
+			state, reason := a.statusWithReason(ctx)
+			if state != tc.loginState || (reason == "login_ended") != (tc.usageState == "signed_out") {
+				t.Fatalf("login = %s (%s); want %s", state, reason, tc.loginState)
+			}
+			if tc.data != "" {
+				if after, err := os.ReadFile(credential); err != nil || string(after) != tc.data {
+					t.Fatal("observation changed the native file")
+				}
+			}
+		})
+	}
+}
+
+func TestClaudeCredentialUnsafeStore(t *testing.T) {
+	for name, create := range map[string]func(string) error{
+		"public file": func(path string) error {
+			if err := os.WriteFile(path, []byte(`{"claudeAiOauth":{}}`), 0600); err != nil {
+				return err
+			}
+			return os.Chmod(path, 0644)
+		},
+		"symlink": func(path string) error {
+			if err := os.WriteFile(path+".target", []byte(`{"claudeAiOauth":{}}`), 0600); err != nil {
+				return err
+			}
+			return os.Symlink(path+".target", path)
+		},
+		"directory": func(path string) error { return os.Mkdir(path, 0700) },
+		"fifo":      func(path string) error { return syscall.Mkfifo(path, 0600) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			path := filepath.Join(home, ".claude", ".credentials.json")
+			if err := os.Mkdir(filepath.Dir(path), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := create(path); err != nil {
+				t.Fatal(err)
+			}
+			if _, state := observeClaudeCredential(home); state != usageUnreadable {
+				t.Fatalf("unsafe credential state = %s", state)
+			}
+		})
+	}
+}
 
 // Use a freshly built core to catch changes in the real CLI's stdout. The
 // browser never opens and the test stops before submitting a sign-in code.
@@ -217,6 +315,25 @@ esac
 		t.Fatal(err)
 	}
 	credential := filepath.Join(home, ".claude", ".credentials.json")
+	if err := os.Rename(credential, credential+".working"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(credential, []byte(`{"claudeAiOauth":{"subscriptionType":"pro","scopes":["user:inference"]}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, session := range []string{token, other} {
+		var ended claudeLoginResponse
+		w = request(h, "GET", session, "")
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &ended) != nil || ended.State != "missing" || ended.Reason != "login_ended" || ended.VerificationURI != "" || (session == other && ended.AttemptID != "") {
+			t.Fatal("ended login response violated the expected state or lease ownership")
+		}
+	}
+	if err := os.Remove(credential); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(credential+".working", credential); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Rename(credential, credential+".logout"); err != nil {
 		t.Fatal(err)
 	}

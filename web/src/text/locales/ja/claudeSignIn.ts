@@ -46,6 +46,7 @@ export default locale("ja", claudeSignInText, {
   confirmClaudeCode: "Claudeのコードを確認",
   waitingLong: "Claudeの確認を待っています。コードは再送信されません。",
   cancel: "キャンセル",
+  ended: "Claudeへのサインインの有効期限が切れました。",
   refusedRow:
     "Claudeが保存済みのサインインを拒否しました。サーバー側では更新できません。もう一度サインインしてください。",
 });

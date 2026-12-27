@@ -79,22 +79,11 @@ func newClaudeUsage(device *PiDevice) *claudeUsage {
 	login := &claudeLogin{device: device}
 	return &claudeUsage{
 		native: func() (claudeUsageStamp, string) {
-			file := filepath.Join(device.Home, ".claude", ".credentials.json")
-			info, err := os.Lstat(file)
-			if os.IsNotExist(err) {
-				return claudeUsageStamp{}, usageAbsent
-			}
-			if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
-				return claudeUsageStamp{}, usageUnreadable
-			}
-			stat, ok := info.Sys().(*syscall.Stat_t)
-			if !ok || stat.Uid != uint32(os.Geteuid()) {
-				return claudeUsageStamp{}, usageUnreadable
-			}
-			if login.validate() != nil {
+			stamp, state := observeClaudeCredential(device.Home)
+			if state != usageAbsent && state != usageUnreadable && login.validate() != nil {
 				return claudeUsageStamp{}, "unknown"
 			}
-			return claudeUsageStamp{stat.Dev, stat.Ino, stat.Ctim, stat.Mtim}, ""
+			return stamp, state
 		},
 		read: func(ctx context.Context) []subscriptionMeter {
 			ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -220,8 +209,11 @@ func (u *claudeUsage) observe(ctx context.Context) subscriptionSnapshot {
 		u.mu.Lock()
 		defer u.mu.Unlock()
 		current, state := u.native()
-		if state != "" || current != stamp || u.stamp != stamp {
-			return emptyClaudeUsage("unknown")
+		if state != "" {
+			return emptyClaudeUsage(state)
+		}
+		if current != stamp || u.stamp != stamp {
+			return subscriptionSnapshot{}
 		}
 		return flight.value
 	}

@@ -23,6 +23,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/deathsig"
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/transport"
+	"golang.org/x/sys/unix"
 )
 
 const claudeLoginPath = "/api/v1/pi/claude-login"
@@ -50,6 +51,7 @@ type claudeLogin struct {
 type claudeLoginResponse struct {
 	SchemaVersion   int    `json:"schema_version"`
 	State           string `json:"state"`
+	Reason          string `json:"reason,omitempty"`
 	AttemptID       string `json:"attempt_id,omitempty"`
 	VerificationURI string `json:"verification_uri,omitempty"`
 }
@@ -101,6 +103,54 @@ func (a *claudeLogin) validate() error {
 	return nil
 }
 
+// Observe one native file without following links or waiting on a non-file.
+// A token's presence doesn't prove it works. Only a recognized OAuth record
+// with neither token proves this stored login can't be used or renewed.
+func observeClaudeCredential(home string) (claudeUsageStamp, string) {
+	dir, err := unix.Open(home, unix.O_PATH|unix.O_DIRECTORY|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0)
+	if err != nil {
+		return claudeUsageStamp{}, usageUnreadable
+	}
+	defer unix.Close(dir)
+	fd, err := unix.Openat2(dir, ".claude/.credentials.json", &unix.OpenHow{
+		Flags:   unix.O_RDONLY | unix.O_CLOEXEC | unix.O_NONBLOCK,
+		Resolve: unix.RESOLVE_BENEATH | unix.RESOLVE_NO_SYMLINKS,
+	})
+	if errors.Is(err, os.ErrNotExist) {
+		return claudeUsageStamp{}, usageAbsent
+	}
+	if err != nil {
+		return claudeUsageStamp{}, usageUnreadable
+	}
+	file := os.NewFile(uintptr(fd), "Claude credentials")
+	defer file.Close()
+	var before, after syscall.Stat_t
+	if syscall.Fstat(fd, &before) != nil || before.Mode&syscall.S_IFMT != syscall.S_IFREG || before.Mode&0077 != 0 || before.Uid != uint32(os.Geteuid()) {
+		return claudeUsageStamp{}, usageUnreadable
+	}
+	const limit = 1 << 20
+	data, err := io.ReadAll(io.LimitReader(file, limit+1))
+	if err != nil || len(data) > limit || syscall.Fstat(fd, &after) != nil || before.Ctim != after.Ctim || before.Mtim != after.Mtim {
+		return claudeUsageStamp{}, usageUnreadable
+	}
+	var record, oauth map[string]json.RawMessage
+	if json.Unmarshal(data, &record) != nil || json.Unmarshal(record["claudeAiOauth"], &oauth) != nil || oauth == nil {
+		return claudeUsageStamp{}, usageUnreadable
+	}
+	var hasToken bool
+	for _, key := range []string{"accessToken", "refreshToken"} {
+		var token string
+		if raw, found := oauth[key]; found && json.Unmarshal(raw, &token) != nil {
+			return claudeUsageStamp{}, usageUnreadable
+		}
+		hasToken = hasToken || strings.TrimSpace(token) != ""
+	}
+	if !hasToken {
+		return claudeUsageStamp{}, "signed_out"
+	}
+	return claudeUsageStamp{before.Dev, before.Ino, before.Ctim, before.Mtim}, ""
+}
+
 // Both the daemon's direct CLI calls and the SDK quota helper opt out of
 // telemetry. The packaged bridge sets its opt-outs on the Claude child.
 func claudeCommandEnv(home string) []string {
@@ -116,8 +166,16 @@ func (a *claudeLogin) command(ctx context.Context, args ...string) *exec.Cmd {
 	return cmd
 }
 func (a *claudeLogin) status(ctx context.Context) string {
+	state, _ := a.statusWithReason(ctx)
+	return state
+}
+
+func (a *claudeLogin) statusWithReason(ctx context.Context) (state, reason string) {
 	if a.validate() != nil {
-		return "unavailable"
+		return "unavailable", ""
+	}
+	if _, native := observeClaudeCredential(a.device.Home); native == "signed_out" {
+		return "missing", "login_ended"
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -130,15 +188,15 @@ func (a *claudeLogin) status(ctx context.Context) string {
 		AuthMethod string `json:"authMethod"`
 	}
 	if out.overflow || json.Unmarshal(out.data, &result) != nil {
-		return "unknown"
+		return "unknown", ""
 	}
 	if err == nil && result.LoggedIn && result.AuthMethod == "claude.ai" {
-		return "completed"
+		return "completed", ""
 	}
 	if !result.LoggedIn {
-		return "missing"
+		return "missing", ""
 	}
-	return "unknown"
+	return "unknown", ""
 }
 
 // Never buffer arbitrary native output or expose native error text.
@@ -364,7 +422,7 @@ func (a *claudeLogin) handlerAt(cfg transport.Config, trusted func(*http.Request
 				// Completion is a process outcome, not a credential cache.
 				// Reobserve native logout/expiry on an explicit status read.
 				a.mu.Unlock()
-				result.State = a.status(r.Context())
+				result.State, result.Reason = a.statusWithReason(r.Context())
 				a.mu.Lock()
 				if a.owner != owner || a.id != result.AttemptID {
 					snapshotError(w, 404, "attempt_not_found")
@@ -372,14 +430,14 @@ func (a *claudeLogin) handlerAt(cfg transport.Config, trusted func(*http.Request
 				}
 				// Cancellation won while native status was running.
 				if a.state != "completed" {
-					result.State = a.state
+					result.State, result.Reason = a.state, ""
 				}
 			}
 		} else {
 			// A different browser may read native presence, never this lease.
 			// Slow native I/O must not prevent its owner from cancelling.
 			a.mu.Unlock()
-			result.State = a.status(r.Context())
+			result.State, result.Reason = a.statusWithReason(r.Context())
 			a.mu.Lock()
 		}
 		historyJSON(w, result)

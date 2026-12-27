@@ -52,6 +52,7 @@ const fi = {
   confirmClaudeCode: "Vahvista Claude-koodi",
   waitingLong: "Odotetaan Clauden vahvistusta. Koodia ei lähetetä uudelleen.",
   cancel: "Peruuta",
+  ended: "Claude-kirjautuminen on päättynyt.",
   refusedRow:
     "Claude hylkäsi tallennetun kirjautumisen, eikä palvelin voi uusia sitä itse. Kirjaudu uudelleen.",
 };
@@ -101,6 +102,7 @@ export const claudeSignInText = catalog(fi, {
   confirmClaudeCode: "Confirm the Claude code",
   waitingLong: "Waiting for Claude's confirmation. The code is not sent again.",
   cancel: "Cancel",
+  ended: "Your Claude sign-in has ended.",
   refusedRow:
     "Claude refused the stored sign-in, and the server cannot renew it by itself. Sign in again.",
 });

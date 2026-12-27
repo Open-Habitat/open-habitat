@@ -112,6 +112,50 @@ it("keeps a save receipt when the older inline credential read arrives last", as
   expect(state.textContent).toContain("abcd");
 });
 
+it("keeps an ended Claude sign-in visible when a site rule pauses renewal", async () => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    switch (String(input)) {
+      case "/api/v1/pi/credentials":
+        return json(credentials("abcd"));
+      case "/api/v1/onboarding/site":
+        return json(site());
+      case "/api/v1/server/ai-settings":
+        return json({
+          schema_version: 1,
+          region: "global",
+          world: "both",
+          routes: [
+            {
+              provider: "claude-bridge",
+              service: "claude",
+              payment: "subscription",
+              region: "world",
+              us_service: true,
+              rule_off: "provider",
+            },
+          ],
+        });
+      case "/api/v1/pi/claude-login":
+        return json({
+          schema_version: 1,
+          state: "missing",
+          reason: "login_ended",
+        });
+      default:
+        return new Response("", { status: 503 });
+    }
+  });
+  render(<AIConnections csrf="csrf" />);
+  const row = await screen.findByTestId("claude-sign-in");
+  expect(within(row).getByTestId("claude-refused").textContent).toContain(
+    "Claude-kirjautuminen on päättynyt.",
+  );
+  expect(within(row).getByTestId("claude-paused").textContent).toBe("Tauolla");
+  expect(
+    within(row).getByTestId<HTMLButtonElement>("claude-sign-in-start").disabled,
+  ).toBe(true);
+});
+
 it("a key the person changed to their own is theirs", async () => {
   host("k9Lw", given(true));
   render(<AIConnections csrf="csrf" />);

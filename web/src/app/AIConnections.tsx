@@ -683,9 +683,9 @@ function Subscriptions({
     refreshModels();
     announceSignedIn(provider);
   };
-  const layout = (claudeConnected: boolean, claudeContent: ReactNode) => {
+  const layout = (showClaudeRow: boolean, claudeContent: ReactNode) => {
     const quicks = [...options];
-    if (claude && canOffer(claude) && !claude.rule_off && !claudeConnected)
+    if (claude && canOffer(claude) && !claude.rule_off && !showClaudeRow)
       quicks.unshift({ route: claude, control: claudeContent });
     if (
       chatgpt &&
@@ -779,7 +779,7 @@ function Subscriptions({
               )}
             </div>
           )}
-          {claudeConnected && claudeContent}
+          {showClaudeRow && claudeContent}
           {google && (
             <GoogleSignIn
               csrf={csrf}
@@ -840,7 +840,7 @@ function Subscriptions({
       onSignedIn={() => signIn("claude-bridge")}
       refused={!claude.rule_off && aiRefused.includes("claude-bridge")}
       settingsLayout={layout}
-      settingsDetails={
+      settingsDetails={(ended) => (
         <>
           <Billing route={claude} />
           {unavailable(server, claude) && (
@@ -848,11 +848,13 @@ function Subscriptions({
           )}
           {claude.rule_off && !unavailable(server, claude) && (
             <p className="s-desc s-bad" data-testid="claude-paused">
-              {pausedReason(claude)}
+              {ended && claude.rule_off === "provider"
+                ? t.paused
+                : pausedReason(claude)}
             </p>
           )}
         </>
-      }
+      )}
     />
   ) : (
     layout(false, null)

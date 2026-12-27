@@ -43,5 +43,6 @@ export default locale("zh-CN", claudeSignInText, {
   confirmClaudeCode: "确认Claude代码",
   waitingLong: "正在等待Claude确认。代码不会重新发送。",
   cancel: "取消",
+  ended: "你的Claude登录已失效。",
   refusedRow: "Claude拒绝了已保存的登录信息，服务器无法自行续期。请重新登录。",
 });

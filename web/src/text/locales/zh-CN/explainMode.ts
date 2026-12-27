@@ -857,6 +857,11 @@ export default locale("zh-CN", explainModeText, {
       know: "无论你在哪里，都能在这里找到“说明此视图”。",
       try: "打开账号菜单",
     },
+    S44: {
+      name: "重新登录Claude",
+      lead: "打开Claude订阅设置，你可以在那里重新登录。",
+      try: "打开Claude订阅设置",
+    },
     S43: {
       name: "用量",
       lead: "圆环显示订阅用量，细线标出当前周期已过去多少。",

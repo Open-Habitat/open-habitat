@@ -346,6 +346,7 @@ export const parts: Record<CardId, Part> = {
   S21: { kind: "menu", sel: '[data-testid="account-menu-trigger"]' },
   S22: { kind: "nav", sel: '[data-testid="menu-settings"]' },
   S43: { kind: "nav", sel: '[data-testid="menu-usage"]' },
+  S44: { kind: "nav", sel: '[data-testid="usage-claude-sign-in"]' },
   S23: { kind: "nav", sel: '[data-testid="menu-administration"]' },
   S24: { kind: "menu", sel: '[data-testid="theme-choice"]' },
   S25: {

@@ -78,6 +78,52 @@ test.use({
   reducedMotion: "reduce",
 });
 
+test("@lab ended Claude sign-in leads from Usage to renewal", async ({
+  page,
+}) => {
+  await page.request.get("/fixture/scenario?value=ready");
+  await page.goto("/workspaces");
+  await page.getByTestId("github-sign-in").click();
+  await page.locator('a[href*="code=42"]').click();
+  await page.route(path, (route) =>
+    route.fulfill({
+      json: {
+        schema_version: 1,
+        subscriptions: [
+          { provider: "claude", state: "signed_out", meters: [] },
+        ],
+      },
+    }),
+  );
+  await page.route("/api/v1/pi/claude-login", (route) =>
+    route.fulfill({
+      json: {
+        schema_version: 1,
+        state: "missing",
+        reason: "login_ended",
+      },
+    }),
+  );
+  await page.goto("/workspaces");
+  await page.getByTestId("account-menu-trigger").click();
+  const menu = page.getByTestId("menu-usage");
+  const ended =
+    /Claude-kirjautuminen on päättynyt|Your Claude sign-in has ended/;
+  await expect(menu.locator(".usage-badge")).toHaveText("!");
+  await expect(menu).toHaveAccessibleName(ended);
+  await menu.click();
+  await expect(page).toHaveURL(/\/settings\/usage$/);
+  const card = page.getByTestId("usage-card-claude");
+  await expect(card).toHaveAttribute("data-state", "signed_out");
+  await expect(card.getByText(ended)).toBeVisible();
+  await expect(card.getByRole("meter")).toHaveCount(0);
+  await card.getByTestId("usage-claude-sign-in").click();
+  await expect(page).toHaveURL(/\/settings\/ai#claude$/);
+  const renewal = page.getByTestId("claude-refused");
+  await expect(renewal.getByText(ended)).toBeVisible();
+  await expect(renewal.getByTestId("claude-sign-in-start")).toBeEnabled();
+});
+
 for (const phone of [false, true]) {
   test(`@lab subscription experiment and Usage in the ${phone ? "phone sheet" : "desktop account menu"}`, async ({
     page,

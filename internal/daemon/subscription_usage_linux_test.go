@@ -48,8 +48,8 @@ func TestClaudeUsageThroughPinnedSDK(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The SDK subprocess reads its own credentials in production. This
-	// stand-in needs only an account-generation marker, not a credential.
-	if err := os.WriteFile(filepath.Join(home, ".claude", ".credentials.json"), []byte("{}"), 0600); err != nil {
+	// stand-in only needs a synthetic token-shaped marker.
+	if err := os.WriteFile(filepath.Join(home, ".claude", ".credentials.json"), []byte(`{"claudeAiOauth":{"accessToken":"SYNTHETIC-ONLY"}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	got := newClaudeUsage(device).snapshot(context.Background())

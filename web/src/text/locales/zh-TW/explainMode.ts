@@ -856,6 +856,11 @@ export default locale("zh-TW", explainModeText, {
       know: "不論你在哪裡，這裡都有「說明這個畫面」。",
       try: "開啟帳號選單",
     },
+    S44: {
+      name: "重新登入Claude",
+      lead: "開啟Claude訂閱設定，你可以在那裡重新登入。",
+      try: "開啟Claude訂閱設定",
+    },
     S43: {
       name: "用量",
       lead: "圓環顯示訂閱用量，細線標示目前週期已過了多久。",

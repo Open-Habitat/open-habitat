@@ -1,5 +1,6 @@
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { settingsHref } from "../app/settingsRoute";
 import {
   followedMeter,
   meterPace,
@@ -10,8 +11,9 @@ import {
 } from "../app/subscriptionUsage";
 import { useLanguage, useText } from "../i18n";
 import { clauseComma } from "../i18n/facts";
+import { claudeSignInText } from "../text/claudeSignIn";
 import { subscriptionUsageText } from "../text/subscriptionUsage";
-import { ControlButton } from "./ControlElements";
+import { ControlButton, LinkRow } from "./ControlElements";
 import { Icon } from "./Icon";
 import { ProviderMark } from "./ProviderMark";
 import { SectionLead } from "./ServerSection";
@@ -20,6 +22,7 @@ import "./SubscriptionUsage.css";
 
 function useUsageWords() {
   const t = useText(subscriptionUsageText);
+  const claude = useText(claudeSignInText);
   const language = useLanguage();
   const date = new Intl.DateTimeFormat(language, {
     month: "short",
@@ -33,6 +36,7 @@ function useUsageWords() {
   });
   return {
     t,
+    claude,
     pct: (n: number) => percent.format(n / 100),
     at: (iso: string | number) => date.format(new Date(iso)),
     label: (m: UsageMeter) => {
@@ -76,8 +80,16 @@ function providerName(s: Subscription) {
 }
 
 /** Why a connected subscription shows no figures. */
-function problem(s: Subscription, t: ReturnType<typeof useUsageWords>["t"]) {
-  if (s.state === "signed_out") return t.refused;
+function claudeSignInEnded(s: Subscription) {
+  return s.provider === "claude" && s.state === "signed_out";
+}
+
+function problem(
+  s: Subscription,
+  { t, claude }: ReturnType<typeof useUsageWords>,
+) {
+  if (s.state === "signed_out")
+    return claudeSignInEnded(s) ? claude.ended : t.refused;
   if (s.state !== "unknown") return undefined;
   return s.reason === "login_unreadable" ? t.unreadable : t.noReport;
 }
@@ -212,7 +224,8 @@ function MenuUsageRing({
 
 export function useUsageMenu(active: boolean) {
   const { subscriptions, failed, known } = useSubscriptionUsage(active);
-  const { t, label, at, pct } = useUsageWords();
+  const words = useUsageWords();
+  const { t, claude, label, at, pct } = words;
   const rows = subscriptions?.toSorted(usageAttentionOrder).map((sub) => {
     const meter = followedMeter(sub);
     const pace = meter && meterPace(meter, sub.measured_at);
@@ -220,7 +233,9 @@ export function useUsageMenu(active: boolean) {
     const old = isOld(sub);
     const note =
       sub.state === "signed_out"
-        ? `${name}: ${t.refused}`
+        ? claudeSignInEnded(sub)
+          ? claude.ended
+          : `${name}: ${t.refused}`
         : old && sub.measured_at
           ? t.menuOld(name, at(sub.measured_at))
           : pace?.full
@@ -244,7 +259,7 @@ export function useUsageMenu(active: boolean) {
           .join(clauseComma());
       }),
       note ??
-        problem(sub, t) ??
+        problem(sub, words) ??
         (sub.measured_at ? t.measured(at(sub.measured_at)) : ""),
     ]
       .filter(Boolean)
@@ -278,7 +293,9 @@ export function useUsageMenu(active: boolean) {
 }
 
 function SubscriptionCard({ sub }: { sub: Subscription }) {
-  const { t, pct, at, label } = useUsageWords();
+  const words = useUsageWords();
+  const { t, claude, pct, at, label } = words;
+  const message = problem(sub, words);
   const followed = followedMeter(sub);
   const old = isOld(sub);
   const pace = followed && meterPace(followed, sub.measured_at);
@@ -308,7 +325,16 @@ function SubscriptionCard({ sub }: { sub: Subscription }) {
                   : t.paceUnknown}
         </p>
       )}
-      {problem(sub, t) && <p>{problem(sub, t)}</p>}
+      {message && <p>{message}</p>}
+      {claudeSignInEnded(sub) && (
+        <LinkRow
+          kind="inline"
+          href={settingsHref("tekoaly", "claude")}
+          data-testid="usage-claude-sign-in"
+        >
+          {claude.signInAgainClaude}
+        </LinkRow>
+      )}
       {sub.state === "fresh" && sub.meters.length === 0 && <p>{t.empty}</p>}
       {sub.meters.length > 0 && (
         <ul className="usage-meters">
