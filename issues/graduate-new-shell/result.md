@@ -101,6 +101,31 @@ their own gates and prerequisites.
   failing steps, with keyboard caret restoration and panel restoration still
   checked. The missing Workspaces restore failure message was filed separately.
 
+### Group (a): archive, rail and explain
+
+- The group passes in one run: 88 ordinary archive/rail cases (one screenshot
+  case skipped by its own guard) and 44 lab explain/Workspaces cases (one
+  skipped by its own guard), including `lab-explain-coverage`.
+- TypeScript, Biome on the touched files, the targeted component unit tests and
+  the UI-reference generation check pass. The full suites are left to the
+  conductor.
+- Product fix exposed by `server-browser-rail-phone`: `NewShellPlaces` buttons
+  now close the phone drawer before opening their panel, as the old rail rows
+  did.
+- Explain cards: Workspaces, its archive search and workspace filter, the
+  shared archive, hidden workspaces and restore, conversation rows, and the
+  Workspaces place now describe the new shell in Finnish, English, Japanese
+  and both Chinese variants. Unreachable cards S20, S41, E02 and T45 and their
+  selectors are gone; S16/T42 split the workspace filter from search.
+- Old-shell cleanup: removed the unused workspace archive panel, home-card and
+  archive-list CSS and text keys, the dead archive list helpers and their unit
+  tests (behaviour is covered by the Workspaces page browser specs and
+  `HelperArchiveFlow`). The UI reference was regenerated.
+- Left to the successor: remove the predecessor's rail-header refresh button
+  (`onRefresh` from 491f69392) and route specs that press `snapshot-refresh`
+  through another person-reachable refresh path; investigate the 390 px title
+  name box over the heading after the drawer closes.
+
 ## Open doubts for the successor
 
 - The explain cards still point at old front-page/archive selectors (for
