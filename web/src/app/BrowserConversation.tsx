@@ -3951,6 +3951,7 @@ function BrowserConversationContent({
     feed,
     following: wasAtBottom,
     skip: !!searchJump,
+    fromCreation: createdInView.current,
     hold: () => {
       wasAtBottom.current = false;
       captureAnchor();

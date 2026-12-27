@@ -71,7 +71,20 @@ afterEach(() => {
 });
 
 describe("opening a new all-unread conversation", () => {
-  it("keeps the unread rows as the opening batch without a checkpoint", async () => {
+  it.each([
+    [
+      "opens existing unread history as a return batch",
+      false,
+      "u0",
+      entries.length,
+    ],
+    [
+      "does not show a return batch on the first read from creation",
+      true,
+      undefined,
+      0,
+    ],
+  ] as const)("%s", async (_name, fromCreation, first, total) => {
     const store = new ConversationStore("person", pager);
     store.attachReadPositions("csrf");
     await flush();
@@ -91,14 +104,15 @@ describe("opening a new all-unread conversation", () => {
         following: { current: false },
         hold: vi.fn(),
         skip: false,
+        fromCreation,
       }),
     );
     await act(async () => {
       await flush();
     });
     expect(store.readPosition(id)?.checkpoint).toBeUndefined();
-    expect(result.current.first).toBe("u0");
-    expect(result.current.total).toBe(entries.length);
+    expect(result.current.first).toBe(first);
+    expect(result.current.total).toBe(total);
     unmount();
     store.dispose();
   });

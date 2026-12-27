@@ -104,6 +104,7 @@ export function useNewSinceAway({
   following,
   hold,
   skip,
+  fromCreation = false,
 }: {
   scope: string | undefined;
   id: string | undefined;
@@ -114,6 +115,7 @@ export function useNewSinceAway({
   following: RefObject<boolean>;
   hold: () => void;
   skip: boolean;
+  fromCreation?: boolean;
 }) {
   const metadata = useConversationMetadata(store);
   const position = id ? metadata.readPositions.get(id) : undefined;
@@ -296,7 +298,11 @@ export function useNewSinceAway({
     // A window opened empty has no return batch; rows that arrive while it is
     // open are followed by the ordinary new-reply control, not the divider.
     // A populated conversation with no checkpoint is all unread, not empty.
-    const batchRows = openedEmpty.current ? [] : pending;
+    // A creation already showed its opening composer in this window. A
+    // fast first history read must not turn that first visit into a return.
+    const firstVisitFromCreation = fromCreation && opened?.scope !== scope;
+    const batchRows =
+      openedEmpty.current || firstVisitFromCreation ? [] : pending;
     openedEmpty.current = false;
     const fresh = batchRows.find(({ index }) => index > endIndex);
     setPlaced(false);
