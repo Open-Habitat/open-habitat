@@ -85,16 +85,6 @@ for (const locale of ["fi-FI", "en-US"] as const)
         await expect(alice.getByTestId("account-menu-trigger")).toBeAttached();
         const session = await (await alice.request.get("/auth/session")).json();
         const headers = { Origin: app, "X-Agent-Host-CSRF": session.csrf };
-        // Preferences take one experiment at a time.
-        for (const id of ["internal-sharing", "following-shares", "site-text"])
-          expect(
-            (
-              await alice.request.put("/api/v1/account/preferences", {
-                headers,
-                data: { experimental: { [id]: true } },
-              })
-            ).status(),
-          ).toBe(200);
         // The site asks new people to acknowledge a text.
         const rules = await (
           await alice.request.get("/api/v1/site/text")

@@ -6,9 +6,8 @@ import { useText } from "../i18n";
 import { antigravityText } from "../text/antigravityConversation";
 import { newConversationModelDialogText } from "../text/newConversationModelDialog";
 import { ACPErrorText } from "./AntigravityConversation";
-import { useExperimentalFeature } from "./accountPreferences";
 import { type ACPSession, acpProblemCode, openACP } from "./antigravity";
-import { type Choice, PiModelSelector } from "./PiModelSelector";
+import type { Choice } from "./PiModelSelector";
 import { useQuickModelList } from "./quickModelList";
 
 /** A refused native default needs an explicit choice, not a dead + button. */
@@ -28,7 +27,6 @@ export function NewConversationModelDialog({
   const t = useText(newConversationModelDialogText);
   const a = useText(antigravityText);
   const quick = useQuickModelList();
-  const quickEnabled = useExperimentalFeature("quick-model-choice");
   const [choice, setChoice] = useState<Choice>();
   const [agy, setAgy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -113,30 +111,26 @@ export function NewConversationModelDialog({
               {!canStartDefault && !antigravity ? (
                 <p>{t.defaultUnavailable}</p>
               ) : null}
-              {quickEnabled ? (
-                <QuickModelPanel
-                  quick={quick}
-                  value={
-                    choice
-                      ? {
-                          provider: choice.provider ?? "openai-codex",
-                          model: choice.model,
-                          thinking: choice.thinking,
-                        }
-                      : undefined
-                  }
-                  onPick={(value) =>
-                    setChoice({
-                      provider: value.provider,
-                      model: value.model,
-                      thinking: value.thinking,
-                    })
-                  }
-                  showEnd={false}
-                />
-              ) : (
-                <PiModelSelector csrf={csrf} scope="new" onChoice={setChoice} />
-              )}
+              <QuickModelPanel
+                quick={quick}
+                value={
+                  choice
+                    ? {
+                        provider: choice.provider ?? "openai-codex",
+                        model: choice.model,
+                        thinking: choice.thinking,
+                      }
+                    : undefined
+                }
+                onPick={(value) =>
+                  setChoice({
+                    provider: value.provider,
+                    model: value.model,
+                    thinking: value.thinking,
+                  })
+                }
+                showEnd={false}
+              />
             </>
           )}
           <div className="ah-dialog-actions">

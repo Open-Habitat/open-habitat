@@ -695,7 +695,6 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		// person's sign-in now.
 		scans := []branchScan{}
 		questionDetailBudget := 512 << 10
-		questionPages := experimentOn(nativeHome, questionPagesFeature)
 		for _, raw := range agents {
 			agent := raw.(map[string]any)
 			session, ok := readable[agent["agent_id"].(string)]
@@ -715,10 +714,10 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 				scans = append(scans, scan)
 				if len(scan.questions) > 0 && agent["archive"] == "active" {
 					var pending map[string]string
-					if (questionPages || questionAnswerPendingOptIn) && controller != nil {
+					if controller != nil {
 						pending = controller.questionAnswers(session.id)
 					}
-					questions := snapshotQuestions(scan.questions, questionPages, &questionDetailBudget, pending)
+					questions := snapshotQuestions(scan.questions, true, &questionDetailBudget, pending)
 					if questionAnswerPendingOptIn {
 						markSnapshotQuestionsAnswerPending(questions, pending)
 					}
@@ -729,17 +728,11 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 					if questionBeforeTurnOptIn {
 						markSnapshotQuestions(scan, questions, running)
 					}
-					if questionPages {
-						var queued map[string][]questionExchange
-						if controller != nil {
-							queued = controller.questionClarifications(session.id)
-						}
-						running, known := agent["run_active"].(bool)
-						if !known {
-							running = live
-						}
-						projectQuestionThreads(questions, scan.questions, queued, running, &questionDetailBudget)
+					var queued map[string][]questionExchange
+					if controller != nil {
+						queued = controller.questionClarifications(session.id)
 					}
+					projectQuestionThreads(questions, scan.questions, queued, running, &questionDetailBudget)
 					if len(questions) > 0 {
 						agent["open_questions"] = questions
 					}

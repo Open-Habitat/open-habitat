@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { useQuickModelList } from "../app/quickModelList";
 import { ModelField } from "./ModelField";
-import { ModelListPicker } from "./ModelListPicker";
-import { backgroundExcluded, type ModelChoice } from "./ModelPicker";
+import type { ModelChoice } from "./ModelPicker";
+import { QuickModelPanel } from "./QuickModelPicker";
 import {
   RecapSettings,
   type RecapSettingsValue,
@@ -19,6 +20,7 @@ const models: ModelChoice[] = [
 function Section({ initial }: { initial: RecapSettingsValue }) {
   const [value, setValue] = useState(initial);
   const chosen = value.model?.split("/")[1];
+  const quick = useQuickModelList();
   return (
     <div style={{ maxWidth: 760, marginBottom: 520 }}>
       <RecapSettings
@@ -36,33 +38,34 @@ function Section({ initial }: { initial: RecapSettingsValue }) {
             models={models}
           >
             {(close) => (
-              <ModelListPicker
-                models={models}
-                ready={() => true}
-                selected={
+              <QuickModelPanel
+                quick={quick}
+                value={
                   chosen
                     ? { provider: "claude-bridge", model: chosen }
                     : undefined
                 }
-                showLinks={false}
-                unavailable={(m) =>
-                  backgroundExcluded(m) ? "Ei taustatöihin" : undefined
-                }
-                auto={{
-                  detail: "Nyt Sonnet 5.5",
-                  selected: !chosen,
-                  onSelect: () => {
-                    setValue({ ...value, model: null });
-                    close();
-                  },
-                }}
-                onSelect={(pick) => {
+                onPick={(pick) => {
                   setValue({
                     ...value,
                     model: `${pick.provider}/${pick.model}`,
                   });
                   close();
                 }}
+                unavailable={(provider, model) =>
+                  (provider === "claude-bridge" &&
+                    (model.startsWith("claude-opus") ||
+                      model.startsWith("claude-fable"))) ||
+                  !models.some(
+                    (m) =>
+                      (m.provider ?? "openai-codex") === provider &&
+                      m.id === model,
+                  )
+                    ? "Ei taustatöihin"
+                    : undefined
+                }
+                showEnd={false}
+                levelNote=""
               />
             )}
           </ModelField>

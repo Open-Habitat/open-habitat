@@ -129,6 +129,7 @@ function QuickLevel({
   level,
   note,
   onChange,
+  heading: Heading = "h3",
 }: {
   quick: QuickModelSource;
   provider: string;
@@ -136,6 +137,7 @@ function QuickLevel({
   level: string;
   note?: string;
   onChange: (level: string) => void;
+  heading?: "h2" | "h3";
 }) {
   const entry = quick.entry(provider, model);
   const levels = quick.levelsOf(provider, model, entry);
@@ -147,7 +149,7 @@ function QuickLevel({
       data-testid={`quick-level-${provider}-${model}`}
       data-level={pairOf(provider, model)}
     >
-      <h3>{txt.level}</h3>
+      <Heading>{txt.level}</Heading>
       <Segmented
         label={`${txt.level}, ${quickEntryName(provider, model, quick.models)}`}
         size="inline"
@@ -489,6 +491,7 @@ export function QuickModelPanel({
             onChange={(level) =>
               take({ ...value, provider: value.provider, thinking: level })
             }
+            heading="h2"
           />
         </div>
       ) : null}
@@ -548,7 +551,7 @@ export function QuickModelPanel({
           const old = own.filter((m) => m.older && !listed(m));
           const open = older.includes(provider);
           return (
-            <section key={provider}>
+            <section key={provider} data-testid={`model-route-${provider}`}>
               <header className="qm-sect">
                 <h3 className="qm-supplier">
                   <ModelGlyph
@@ -637,10 +640,14 @@ export function QuickModelPanel({
 
   return (
     // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Escape closes the open picker panel while focus stays on its controls.
+    // biome-ignore lint/a11y/noStaticElementInteractions: the role is dialog or group, by where the panel stands.
+    // biome-ignore lint/a11y/useAriaPropsSupportedByRole: both roles take a label.
     <div
       className={`qm-panel ${className ?? ""}`}
       ref={panel}
-      role="dialog"
+      // Part of a page unless it can be closed: page shortcuts and Escape
+      // take any dialog in the document for an open overlay.
+      role={onClose ? "dialog" : "group"}
       aria-label={txt.title}
       data-face={face}
       data-testid="quick-model-panel"
@@ -1180,7 +1187,7 @@ export function QuickModelsPage({
           const heads = !paused && cost !== saidCost;
           if (heads) saidCost = cost;
           return (
-            <section key={provider}>
+            <section key={provider} data-testid={`model-route-${provider}`}>
               <header className="qm-sect">
                 <h3 className="qm-supplier">
                   <ModelGlyph

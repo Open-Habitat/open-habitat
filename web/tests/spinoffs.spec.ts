@@ -3,7 +3,11 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Spinoffs } from "../src/app/spinoffs";
 import { hostOrigin, labOrigin } from "../test-ports.mjs";
 import { createHostTest, expect } from "./worker-host";
-import { noticeSnapshotChange, openWorkspacePage, startEmptyConversation } from "./workspaces";
+import {
+  noticeSnapshotChange,
+  openWorkspacePage,
+  startEmptyConversation,
+} from "./workspaces";
 
 const captureLab = process.env.OH_SPINOFF_CAPTURE === "1";
 const test = createHostTest(captureLab);

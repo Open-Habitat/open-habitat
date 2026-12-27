@@ -33,10 +33,6 @@ import (
 // a file and not native history because access must not depend on the
 // checked-out branch and must be writable while Pi is not running.
 
-// MultiplayerFeature is the experimental switch behind which every
-// membership route stays until the browser work lands.
-const MultiplayerFeature = "multiplayer"
-
 const (
 	// Use a fresh namespace: invitations from ordinary conversations are
 	// not migrated into the explicit Multiplayer kind.
@@ -374,11 +370,6 @@ func (c *ConversationController) addProcessStopLine(id, subject, command string)
 	return saveMembership(c.home, record) == nil
 }
 
-func multiplayerEnabled(home string) bool {
-	p, err := readPreferences(home)
-	return err == nil && p.Experimental[MultiplayerFeature]
-}
-
 func (c *ConversationController) ownerSubject() string {
 	return c.cfg.QualifiedSubject()
 }
@@ -478,9 +469,6 @@ func railPeople(conv *membershipSettings, present []map[string]any) []map[string
 // snapshot. A record that cannot be read gives none: the rail then shows no
 // faces, as it did before the fact existed.
 func (c *ConversationController) railPeopleByAgent() map[string][]map[string]any {
-	if !multiplayerEnabled(c.home) {
-		return nil
-	}
 	c.memberMu.Lock()
 	record, err := loadMembership(c.home)
 	c.memberMu.Unlock()
@@ -531,10 +519,6 @@ func (c *ConversationController) membersReply(id string, generation uint64, conv
 // which checks that an invitee is an admitted, bound person and supplies the
 // display name; the daemon still decides alone what the record says.
 func (c *ConversationController) members(w http.ResponseWriter, r *http.Request, id string) {
-	if !multiplayerEnabled(c.home) {
-		snapshotError(w, 404, "resource_not_found")
-		return
-	}
 	model, err := readMultiplayerModel(c.home, id)
 	if err != nil || model == "" {
 		snapshotError(w, 404, "resource_not_found")
@@ -605,10 +589,6 @@ func (c *ConversationController) members(w http.ResponseWriter, r *http.Request,
 // or a deletion, and is not read for them; one whose last member was removed
 // is still read, because that person's request may still wait.
 func (c *ConversationController) sharedState(w http.ResponseWriter, r *http.Request, id string) {
-	if !multiplayerEnabled(c.home) {
-		snapshotError(w, 404, "resource_not_found")
-		return
-	}
 	if r.ContentLength > 0 || len(r.TransferEncoding) != 0 {
 		snapshotError(w, 400, "invalid_request")
 		return
@@ -816,7 +796,7 @@ func (c *ConversationController) changeMember(id string, in memberControl) (map[
 // person may perform; every refusal looks the same as an unknown
 // conversation, so a guest learns nothing about what else exists.
 func (c *ConversationController) joinMember(id string, p guestParticipant) (map[string]any, bool) {
-	if c.sharedMode() == siterules.SharedOff || !multiplayerEnabled(c.home) || !validMemberSubject(p.Subject) || !validMemberName(p.DisplayName) || p.Subject == c.ownerSubject() {
+	if c.sharedMode() == siterules.SharedOff || !validMemberSubject(p.Subject) || !validMemberName(p.DisplayName) || p.Subject == c.ownerSubject() {
 		return nil, false
 	}
 	reply, joined, ok := c.joinMemberLocked(id, p)
@@ -881,7 +861,7 @@ func (c *ConversationController) authorizeGuestUnderLocked(mode siterules.Shared
 	if model, err := readMultiplayerModel(c.home, id); err != nil || model == "" {
 		return memberRecord{}, false
 	}
-	if mode == siterules.SharedOff || !multiplayerEnabled(c.home) || !validMemberSubject(p.Subject) || p.Subject == c.ownerSubject() {
+	if mode == siterules.SharedOff || !validMemberSubject(p.Subject) || p.Subject == c.ownerSubject() {
 		return memberRecord{}, false
 	}
 	if archived, err := c.shareableArchive(id); err != nil || archived {
@@ -915,7 +895,7 @@ const shareEndedHeader = "X-Open-Habitat-Share-Ended"
 // false when a record, rule or file could not be read: those are refusals,
 // not proof that sharing ended.
 func (c *ConversationController) shareMembershipEnded(id string, p guestParticipant) bool {
-	if c.sharedMode() == siterules.SharedOff || !multiplayerEnabled(c.home) || !validMemberSubject(p.Subject) || p.Subject == c.ownerSubject() {
+	if c.sharedMode() == siterules.SharedOff || !validMemberSubject(p.Subject) || p.Subject == c.ownerSubject() {
 		return false
 	}
 	if model, err := readMultiplayerModel(c.home, id); err != nil || model == "" {

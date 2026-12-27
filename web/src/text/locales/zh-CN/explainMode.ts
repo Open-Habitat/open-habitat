@@ -164,7 +164,7 @@ export default locale("zh-CN", explainModeText, {
     SA01: {
       name: "站点API密钥",
       lead: "让智能体使用共用服务，而不向它们显示密钥。",
-      know: "关闭此实验功能只会隐藏设置，已保存的密钥仍然有效。",
+      know: "已保存的密钥在删除前一直有效。",
     },
     SA02: {
       name: "站点API密钥详情",
@@ -1117,7 +1117,7 @@ export default locale("zh-CN", explainModeText, {
     T48: {
       name: "检查日期",
       lead: "经过一周等待后，最早可以检查此工作副本的日期。",
-      know: "这不是删除期限。此实验功能不会自动删除工作副本。",
+      know: "这不是删除期限。Habitat不会自动删除工作副本。",
     },
     T49: {
       name: "保留",
@@ -1148,7 +1148,7 @@ export default locale("zh-CN", explainModeText, {
     T55: {
       name: "启用规则",
       lead: "开始检查，并为每个通过本地检查的工作副本设定一周后的检查日期。",
-      know: "此实验功能不会自动删除任何内容。",
+      know: "Habitat不会自动删除任何内容。",
     },
     T56: {
       name: "预览规则",

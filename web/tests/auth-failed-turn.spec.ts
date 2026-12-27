@@ -1,7 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
 import { startEmptyConversation } from "./workspaces";
-import { openWorkspacePage } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 

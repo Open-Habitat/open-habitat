@@ -3,8 +3,6 @@ import { siteAPIKeysText } from "../../siteAPIKeys";
 
 export default locale("ja", siteAPIKeysText, {
   title: "サイトのAPIキー",
-  pausedByRule:
-    "サーバーのルールにより、サイトのAPIキーは一時停止中です。エージェントからの呼び出しは拒否され、新しいキーは保存できません。キー、上限、使用状況は残っていて、キーの削除はできます。",
   add: "キーを追加",
   edit: "キーを開く",
   empty: "サイトのAPIキーはありません。",

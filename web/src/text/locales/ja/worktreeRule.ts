@@ -3,8 +3,7 @@ import { worktreeRuleText } from "../../worktreeRule";
 
 export default locale("ja", worktreeRuleText, {
   title: "ワークツリーの整理ルール",
-  advisory:
-    "この実験では、Habitatはワークツリーを確認するだけです。自動では削除しません。",
+  advisory: "Habitatはワークツリーを確認するだけです。自動では削除しません。",
   preview: "ルールをプレビュー",
   previewIntro:
     "確認日は、早くても1週間後です。確認日が来ても、削除を許可したことにはなりません。今後、自動の整理が導入された場合、ブランチは残りますが、チェックアウトはゴミ箱に保存されません。",

@@ -346,7 +346,7 @@ they show in your conversation and leave the one that had them. Taskfleet does
 not change, so you start your own `taskfleet run wait` for them and answer
 their questions. Habitat tells the old conversation that its runs moved.
 
-**Handing the conversation on** (conversation handoff, experimental; people
+**Handing the conversation on** (conversation handoff; people
 may call it by their interface's name: *Jatkumo*, *对话交接* or *对话接续*,
 *對話交接*, *会話の引き継ぎ*).
 `handoff create` offers the person a fresh conversation in the same workspace

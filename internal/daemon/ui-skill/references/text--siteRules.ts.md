@@ -137,7 +137,7 @@ const fi = {
     browserNoSave:
       "Avoin selain sulkeutuu. Uusi istunto alkaa tyhjänä. Vain sen omat selaustiedot ja oletuskansion lataukset poistuvat istunnon päättyessä. Tavallisen istunnon kirjautumiset ja muualle itse tallennetut tiedostot säilyvät.",
     experiments:
-      "Pois jätetyt kokeilut menevät tauolle kaikilta seuraavassa turvallisessa kohdassa: käynnissä oleva vuoro saa valmistua, kansion synkronointi ei aloita uutta kierrosta, ja nimetyt jaot sekä palveluavaimet lakkaavat toimimasta. Mitään ei poisteta. Jokaisen oma valinta säilyy ja tulee taas voimaan, kun kokeilu sallitaan, eikä kokeilu kytkeydy päälle kenellekään, joka ei ole sitä valinnut. Myöhemmin tulevat kokeilut pysyvät pois, kunnes valitset ne. Tämän Säännöt-sivun kokeilua ei voi jättää pois.",
+      "Pois jätetyt kokeilut menevät tauolle kaikilta seuraavassa turvallisessa kohdassa: käynnissä oleva vuoro saa valmistua ja kansion synkronointi ei aloita uutta kierrosta. Mitään ei poisteta. Jokaisen oma valinta säilyy ja tulee taas voimaan, kun kokeilu sallitaan, eikä kokeilu kytkeydy päälle kenellekään, joka ei ole sitä valinnut. Myöhemmin tulevat kokeilut pysyvät pois, kunnes valitset ne.",
     linksOff:
       "Kaikki julkiset linkit menevät tauolle heti, myös jo lähetetyt. Linkin avaaja näkee, että linkit ovat tauolla. Omistaja voi perua linkin, ja muut toimivat taas, kun sääntö sallii, alkuperäiseen päivään asti. Palvelimen sisällä nimetyille jaettuihin tämä ei vaikuta.",
     sharedOff:
@@ -292,7 +292,7 @@ export const siteRulesText = catalog(
       editor:
         "The change applies the next time VS Code starts. Installed extensions are not removed.",
       experiments:
-        "Experiments you leave out are paused for everyone at the next safe point: a turn in progress can finish, folder sync starts no new pass, and shares with named people and site API keys stop working. Nothing is deleted. People's own choices are kept and apply again once the experiment is allowed, and nobody who hadn't chosen it is opted in. Experiments added later stay off until you choose them. The experiment that shows this Rules page can't be left out.",
+        "Experiments you leave out are paused for everyone at the next safe point: a turn in progress can finish and folder sync starts no new pass. Nothing is deleted. People's own choices are kept and apply again once the experiment is allowed, and nobody who hadn't chosen it is opted in. Experiments added later stay off until you choose them.",
       linksOff:
         "Every public link is paused at once, including links already sent. Anyone who opens one sees that links are paused. The owner can withdraw a link, and the others work again when the rule allows, until their original end date. Sharing with named people on the server is not affected.",
       sharedOff:

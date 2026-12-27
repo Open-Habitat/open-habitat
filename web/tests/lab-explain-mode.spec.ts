@@ -102,6 +102,7 @@ test("@lab explain mode suppresses hover and focus help and restores it on exit"
   await page.getByTestId("explain-stop").click();
   await expect(bar(page)).toHaveCount(0);
   await editor.hover();
+  await page.clock.fastForward(300);
   await expect(tips).toBeVisible();
   await expect(page.locator('[title]:not([title=""])').first()).toBeAttached();
 });
@@ -132,9 +133,9 @@ async function readerScrollsTo(page: Page, part: Locator) {
 
 for (const width of [1440, 390]) {
   for (const locale of ["fi-FI", "en-US"]) {
-    test.describe(`model service and region ${width} ${locale}`, () => {
+    test.describe(`quick model panel ${width} ${locale}`, () => {
       test.use({ viewport: { width, height: 900 }, locale });
-      test("@picker-explain the heading explains the account region and the chat-only mark", async ({
+      test("@picker-explain the panel and the chat-only mark explain", async ({
         page,
       }, info) => {
         await signIn(page);
@@ -149,6 +150,26 @@ for (const width of [1440, 390]) {
           });
           await route.fulfill({ response, json: body });
         });
+        await page.route("**/api/v1/pi/model-list", (route) =>
+          route.fulfill({
+            json: {
+              schema_version: 1,
+              chosen: false,
+              revision: "0".repeat(64),
+              entries: [
+                ["openai-codex", "gpt-6-astra"],
+                ["kimi-coding", "chat-test"],
+              ].map(([provider, model]) => ({
+                provider,
+                model,
+                thinking: "medium",
+                used_by: { schedules: [], workspaces: [] },
+              })),
+              kept_old: [],
+              has_unrepresented_patterns: false,
+            },
+          }),
+        );
         await newConversation(page);
         await pressHeaderRow(page, "explain");
         await expect(bar(page)).toBeVisible();
@@ -157,20 +178,19 @@ for (const width of [1440, 390]) {
         await expect(card(page)).toHaveAttribute("data-card", "A05");
         await expect(page.getByTestId("explain-state-card")).toHaveCount(0);
         await page.getByTestId("composer-model-picker").click();
-        const picker = page.getByTestId("composer-model-menu");
-        const region = picker.getByTestId("model-region-openai-codex");
-        await region.hover();
-        await expect(card(page)).toHaveAttribute("data-card", "L06");
+        const picker = page.getByTestId("quick-model-panel");
+        await picker.getByTestId("quick-pick-openai-codex-gpt-6-astra").hover();
+        await expect(card(page)).toHaveAttribute("data-card", "QM02");
         await expect(card(page)).toBeInViewport();
         await snapshot(
           page,
-          info.outputPath(`model-region-${width}-${locale}`),
+          info.outputPath(`quick-panel-${width}-${locale}`),
           {
             labOrigin: new URL(page.url()).origin,
           },
         );
         const mark = picker
-          .getByTestId("model-route-kimi-coding")
+          .getByTestId("quick-pick-kimi-coding-chat-test")
           .getByTestId("ai-interactive-only");
         await mark.hover();
         await expect(card(page)).toHaveAttribute("data-card", "M88");

@@ -22,15 +22,6 @@ async function csrfHeaders(page: Page) {
   };
 }
 
-async function selectExperiment(page: Page) {
-  await page.goto("/settings/experimental");
-  const control = page
-    .getByTestId("experimental-site-rules-choice")
-    .getByTestId("segment-on");
-  await control.click();
-  await expect(control).toHaveAttribute("aria-pressed", "true");
-}
-
 for (const width of [1440, 390]) {
   for (const locale of ["fi-FI", width === 1440 ? "en-US" : "en-GB"]) {
     test.describe(`${locale} · ${width}px`, () => {
@@ -45,7 +36,6 @@ for (const width of [1440, 390]) {
         page,
       }) => {
         await login(page);
-        await selectExperiment(page);
         await page.goto("/settings/rules");
         const google = page.getByTestId("rule-google");
         const dropbox = page.getByTestId("rule-dropbox");
@@ -100,7 +90,6 @@ for (const width of [1440, 390]) {
         page,
       }) => {
         await login(page);
-        await selectExperiment(page);
         const headers = await csrfHeaders(page);
         if (width < 800)
           await page.setViewportSize({ width: 1440, height: 900 });
@@ -199,8 +188,6 @@ for (const width of [1440, 390]) {
         await login(page);
         await page.goto("/settings/server");
         await expect(page.getByTestId("server-section-links")).toBeVisible();
-        await expect(nav(page)).toHaveCount(0);
-        await selectExperiment(page);
         await page.goto("/settings/users");
         await expect(nav(page)).toBeVisible();
         await nav(page).focus();
@@ -289,7 +276,6 @@ for (const width of [1440, 390]) {
         // Settings asks the native credential helper on each visit.
         test.setTimeout(120_000);
         await login(page);
-        await selectExperiment(page);
         const headers = await csrfHeaders(page);
         const create = async (provider: string, model: string) => {
           const snapshot = await (
@@ -380,7 +366,6 @@ for (const width of [1440, 390]) {
         // Settings asks the native credential helper on each visit.
         test.setTimeout(120_000);
         await login(page);
-        await selectExperiment(page);
         const headers = await csrfHeaders(page);
         expect(
           (
@@ -422,7 +407,6 @@ for (const width of [1440, 390]) {
         // Settings asks the native credential helper on each visit.
         test.setTimeout(120_000);
         await login(page);
-        await selectExperiment(page);
         const headers = await csrfHeaders(page);
         expect(
           (
@@ -480,7 +464,6 @@ for (const width of [1440, 390]) {
         browser,
       }, info) => {
         await login(page);
-        await selectExperiment(page);
         const context = await browser.newContext({
           baseURL: labOrigin,
           ignoreHTTPSErrors: true,
@@ -572,7 +555,6 @@ for (const width of [1440, 390]) {
         page,
       }) => {
         await login(page);
-        await selectExperiment(page);
         await page.goto("/settings/rules");
         const row = page.getByTestId("rule-microsoft");
         for (const level of ["full", "nosend", "drafts", "read", "off"]) {
@@ -616,8 +598,6 @@ for (const width of [1440, 390]) {
         page,
       }, info) => {
         await login(page);
-        await selectExperiment(page);
-        await page.getByTestId("settings-close").click();
         const menu = page.getByTestId("account-menu-trigger");
         const openMenu = async () => {
           if (width === 390 && !(await menu.isVisible()))
@@ -743,7 +723,6 @@ test.describe("rules conflicts and access", () => {
     page,
   }) => {
     await login(page);
-    await selectExperiment(page);
     await page.goto("/settings/rules");
     const offers = page.getByTestId("rule-files");
     await offers.getByTestId("segment-1073741824").click();
@@ -784,7 +763,6 @@ test.describe("rules conflicts and access", () => {
     page,
   }) => {
     await login(page);
-    await selectExperiment(page);
     await page.route(`**${path}`, (route) => route.fulfill({ status: 503 }), {
       times: 1,
     });
@@ -797,10 +775,19 @@ test.describe("rules conflicts and access", () => {
     await expect(page.getByTestId("rule-files")).toBeVisible();
   });
 
-  test("a non-administrator has no rules experiment, page or API", async ({
+  test("a non-administrator has no rules link, search, page or API", async ({
     page,
   }) => {
     await login(page, "Bob");
+    await page.goto("/settings");
+    await expect(page.getByTestId("settings-saannot")).toHaveCount(0);
+    const search = page
+      .getByRole("combobox")
+      .and(page.getByTestId("settings-search"));
+    await search.fill("sääntö");
+    await expect(
+      page.getByTestId("settings-result-row-rule-files"),
+    ).toHaveCount(0);
     await page.goto("/settings/experimental");
     await expect(page.getByTestId("experimental-features")).toBeVisible();
     await expect(page.getByTestId("experimental-site-rules")).toHaveCount(0);

@@ -22,7 +22,6 @@ import (
 )
 
 const SubscriptionUsagePath = "/api/v1/account/subscription-usage"
-const subscriptionUsageFeature = "subscription-usage"
 
 //go:embed claude_usage_helper.mjs
 var claudeUsageHelper string
@@ -277,10 +276,6 @@ func subscriptionUsageHandler(cfg transport.Config, trusted func(*http.Request) 
 		}
 		if r.Method != http.MethodGet || r.URL.Path != SubscriptionUsagePath || r.URL.EscapedPath() != SubscriptionUsagePath || r.URL.ForceQuery || r.URL.RawQuery != "" || len(r.TransferEncoding) != 0 || r.ContentLength != 0 {
 			snapshotError(w, 400, "invalid_request")
-			return
-		}
-		if !experimentOn(cfg.Home, subscriptionUsageFeature) {
-			snapshotError(w, 404, "not_found")
 			return
 		}
 		// The ordinary socket write deadline is shorter than a cold native

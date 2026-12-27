@@ -28,7 +28,7 @@ async function headers(page: Page) {
   const session = await (await page.request.get("/auth/session")).json();
   return { Origin: hostOrigin, "X-Agent-Host-CSRF": session.csrf as string };
 }
-async function setup(page: Page, enabled = true) {
+async function setup(page: Page) {
   expect((await page.request.get("/fixture/taskfleet?status=empty")).ok()).toBe(
     true,
   );
@@ -41,19 +41,6 @@ async function setup(page: Page, enabled = true) {
     data: { provider: "openai-codex", model: "gpt-6.1-sol", thinking: "high" },
   });
   expect(model.ok()).toBe(true);
-  await page.goto("/settings/experimental");
-  const setting = page.getByTestId("experimental-conversation-handoff-choice");
-  await expect(setting.getByTestId("segment-off")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  if (enabled) {
-    await setting.getByTestId("segment-on").click();
-    await expect(setting.getByTestId("segment-on")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-  }
   await page.goto("/workspaces");
   await openWorkspacePage(page, "ordinary-dir");
   await startEmptyConversation(page);
@@ -343,7 +330,7 @@ test("@handoff a stopped source still offers and starts the same continuation", 
     .toBe("archived");
 });
 
-test("@handoff stale/off actions are refused and a failed native start can be retried", async ({
+test("@handoff stale actions are refused and a failed native start can be retried", async ({
   page,
 }) => {
   test.setTimeout(90000);
@@ -363,18 +350,7 @@ test("@handoff stale/off actions are refused and a failed native start can be re
   await send(page, "fixture jatkumo toisella vuorolla");
   await expect(start(page)).toBeEnabled();
   const second = (await state(page, source)).offer.idempotency_key;
-  const change = async (value: boolean) =>
-    page.request.put("/api/v1/account/preferences", {
-      headers: await headers(page),
-      data: { experimental: { "conversation-handoff": value } },
-    });
-  expect((await change(false)).ok()).toBe(true);
-  expect((await (await post(second)).json()).error.code).toBe(
-    "handoff_unavailable",
-  );
-  expect((await state(page, source)).offer).toBeUndefined();
-  expect((await change(true)).ok()).toBe(true);
-  expect((await (await post(second)).json()).error.code).toBe("handoff_stale");
+  expect(second).toBeTruthy();
   await send(page, "fixture jatkumo kolmannella vuorolla");
   await expect(start(page)).toBeEnabled();
   await input(page).fill(draft);
@@ -395,49 +371,6 @@ test("@handoff stale/off actions are refused and a failed native start can be re
   await expect
     .poll(async () => (await state(page, source)).transition_state)
     .toBe("archived");
-});
-
-test("@handoff leaves the source usable when the experiment is disabled during an opening", async ({
-  page,
-}) => {
-  test.setTimeout(90000);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const source = await setup(page);
-  const from = page.url();
-  await send(page, "fixture jatkumo");
-  await expect(start(page)).toBeEnabled();
-  const offered = (await state(page, source)).offer;
-  await page.request.get("/fixture/handoff-hold?on=1");
-  await start(page).click();
-  await expect.poll(() => idOf(page)).not.toBe(source);
-  const dest = idOf(page);
-  const off = await page.request.put("/api/v1/account/preferences", {
-    headers: await headers(page),
-    data: { experimental: { "conversation-handoff": false } },
-  });
-  expect(off.ok()).toBe(true);
-  await expect
-    .poll(async () => (await state(page, source)).transition_state)
-    .toBe("source_kept");
-  await page.request.get("/fixture/handoff-hold?on=0");
-  await expect(
-    page.getByText("Sain jatkoehdotuksen. En julkaise mitään."),
-  ).toBeVisible();
-  await page.goto(from);
-  await expect(input(page)).toBeVisible();
-  await expect(page.getByTestId("handoff-links")).toContainText(
-    "Tämä keskustelu on avoinna",
-  );
-  await expect(start(page)).toHaveCount(0);
-  const retry = await page.request.post(endpoint(source), {
-    headers: await headers(page),
-    data: { action: "start", offer_id: offered.idempotency_key },
-  });
-  expect((await retry.json()).transition.to).toBe(dest.slice(3));
-  const history = await (
-    await page.request.get(`/api/v1/agents/${dest}/history`)
-  ).text();
-  expect(history.split(prompt)).toHaveLength(2);
 });
 
 for (const width of [1440, 390]) {
@@ -698,12 +631,6 @@ test("@handoff moves open questions to the successor and archives the source", a
 test("@handoff keeps an offer link on a moved question", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const source = await setup(page);
-  const session = await (await page.request.get("/auth/session")).json();
-  const saved = await page.request.put("/api/v1/account/preferences", {
-    headers: { Origin: hostOrigin, "X-Agent-Host-CSRF": session.csrf },
-    data: { experimental: { "open-question-pages": true } },
-  });
-  expect(saved.ok()).toBe(true);
   const target = encodeURIComponent(source);
   const viewResponse = await page.request.get(`/fixture/view?target=${target}`);
   expect(viewResponse.ok()).toBe(true);

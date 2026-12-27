@@ -25,7 +25,6 @@ for (const [width, language] of [
     const key = "SYNTHETIC-DEMO-KEY-012345";
     const scope = page.getByTestId("site-api-keys");
     let listed: Record<string, unknown>[] = [];
-    let reads = 0;
     let releaseFirstTest = () => {};
     const firstTest = new Promise<void>((resolve) => {
       releaseFirstTest = resolve;
@@ -36,7 +35,6 @@ for (const [width, language] of [
       const request = route.request();
       const endpoint = new URL(request.url()).pathname;
       if (request.method() === "GET") {
-        reads++;
         await route.fulfill({ json: { schema_version: 1, services: listed } });
       } else if (endpoint.endsWith("/test")) {
         if (++tests === 1) await firstTest;
@@ -74,15 +72,7 @@ for (const [width, language] of [
     await page.goto("/settings/server");
     await expect(page.locator("html")).toHaveAttribute("lang", language);
     await expect(page.getByTestId("server-name-input")).toBeVisible();
-    await expect(scope).toHaveCount(0);
-    expect(reads).toBe(0);
-    await page.goto("/settings/experimental");
-    const on = page
-      .getByTestId("experimental-site-api-keys-choice")
-      .getByTestId("segment-on");
-    await on.click();
-    await expect(on).toHaveAttribute("aria-pressed", "true");
-    await page.goto("/settings/server");
+    await expect(scope).toBeVisible();
     await scope
       .getByRole("button")
       .and(page.getByTestId("site-api-key-add"))

@@ -39,7 +39,7 @@ func experimentRule(t *testing.T, home string) *atomic.Value {
 func TestExperimentRuleMasksSavedChoices(t *testing.T) {
 	home := t.TempDir()
 	cfg := transport.Config{Home: home, Username: "alice", UID: os.Geteuid(), Provider: "github", Subject: "42"}
-	saved := map[string]bool{"site-text": true, "line-review": true, "subscription-usage": true, "retired-feature": true}
+	saved := map[string]bool{"site-text": true, "microsoft-folder-pin": true, "microsoft-protected": true, "taskfleet-owner-pi": true, "retired-feature": true}
 	if err := savePreferences(home, accountPreferences{Engine: "codemirror6", Experimental: saved}); err != nil {
 		t.Fatal(err)
 	}
@@ -77,9 +77,9 @@ func TestExperimentRuleMasksSavedChoices(t *testing.T) {
 		t.Fatalf("without a limit: %+v", got)
 	}
 
-	rule.Store(`["line-review","multiplayer"]`)
+	rule.Store(`["microsoft-folder-pin","microsoft-protected"]`)
 	_, got := call("")
-	if len(got.Experimental) != 1 || !got.Experimental["line-review"] {
+	if len(got.Experimental) != 2 || !got.Experimental["microsoft-folder-pin"] || !got.Experimental["microsoft-protected"] {
 		t.Fatalf("in effect: %+v", got.Experimental)
 	}
 	landed := 0
@@ -90,13 +90,10 @@ func TestExperimentRuleMasksSavedChoices(t *testing.T) {
 			t.Errorf("release-withheld experiment shown as paused: %s", feature.ID)
 		}
 	}
-	if !got.Paused["site-text"] || !got.Paused["subscription-usage"] || got.Paused["antigravity-conversations"] || len(got.Paused) != landed-4 {
-		t.Fatalf("paused: %+v", got.Paused)
+	if !got.Paused["taskfleet-owner-pi"] || got.Paused["antigravity-conversations"] || got.Paused["microsoft-folder-pin"] || got.Paused["microsoft-protected"] || len(got.Paused) != landed-3 {
+		t.Fatalf("paused: %+v (landed %d)", got.Paused, landed)
 	}
-	if _, listed := got.Paused[siterules.RulesPageExperiment]; listed {
-		t.Fatal("the rule took the page where it is lifted")
-	}
-	for id, want := range map[string]bool{"line-review": true, "multiplayer": false, "site-text": false} {
+	for id, want := range map[string]bool{"microsoft-folder-pin": true, "microsoft-protected": true, "taskfleet-owner-pi": false} {
 		if experimentOn(home, id) != want {
 			t.Errorf("%s on: %v", id, !want)
 		}
@@ -104,27 +101,27 @@ func TestExperimentRuleMasksSavedChoices(t *testing.T) {
 	if code, got := call(`{"experimental":{"antigravity-conversations":true}}`); code != 409 || got.Error.Code != siterules.CapabilityOff {
 		t.Fatalf("a stale tab: %d %+v", code, got)
 	}
-	if code, got := call(`{"experimental":{"site-text":true}}`); code != 409 || got.Error.Code != siterules.CapabilityOff {
+	if code, got := call(`{"experimental":{"taskfleet-owner-pi":true}}`); code != 409 || got.Error.Code != siterules.CapabilityOff {
 		t.Fatalf("a repeated choice: %d %+v", code, got)
 	}
 	if now, _ := os.ReadFile(file); string(now) != string(kept) {
 		t.Fatalf("the rule rewrote the choices: %s", now)
 	}
-	if code, got := call(`{"experimental":{"multiplayer":true}}`); code != 200 || !got.Experimental["multiplayer"] {
+	if code, got := call(`{"experimental":{"microsoft-protected":true}}`); code != 200 || !got.Experimental["microsoft-protected"] {
 		t.Fatalf("an allowed one: %d %+v", code, got)
 	}
 	// Turning a paused one off is the person's to do, and lasts.
-	if code, got := call(`{"experimental":{"subscription-usage":false}}`); code != 200 || got.Paused["subscription-usage"] {
+	if code, got := call(`{"experimental":{"taskfleet-owner-pi":false}}`); code != 200 || got.Paused["taskfleet-owner-pi"] {
 		t.Fatalf("turning off: %d %+v", code, got)
 	}
 
 	rule.Store("")
-	if _, got := call(""); len(got.Experimental) != 0 || !got.Paused["line-review"] {
+	if _, got := call(""); len(got.Experimental) != 0 || !got.Paused["microsoft-folder-pin"] {
 		t.Fatalf("unreadable rules: %+v", got)
 	}
 	rule.Store(`"all"`)
 	_, got = call("")
-	if len(got.Experimental) != 4 || got.Experimental["subscription-usage"] || got.Experimental["antigravity-conversations"] || !got.Experimental["site-text"] {
+	if len(got.Experimental) != 4 || got.Experimental["taskfleet-owner-pi"] || got.Experimental["antigravity-conversations"] || !got.Experimental["site-text"] || !got.Experimental["microsoft-folder-pin"] {
 		t.Fatalf("after the rule: %+v", got.Experimental)
 	}
 }
@@ -132,45 +129,39 @@ func TestExperimentRuleMasksSavedChoices(t *testing.T) {
 func TestExperimentRuleReachesTheAgentsSwitches(t *testing.T) {
 	home := t.TempDir()
 	rule := experimentRule(t, home)
-	rule.Store(`["line-review"]`)
+	rule.Store(`["microsoft-folder-pin"]`)
 	w := httptest.NewRecorder()
-	if !refuseExperiment(w, home, map[string]bool{"site-text": true}) || w.Code != 409 || !strings.Contains(w.Body.String(), siterules.CapabilityOff) {
+	if !refuseExperiment(w, home, map[string]bool{"taskfleet-owner-pi": true}) || w.Code != 409 || !strings.Contains(w.Body.String(), siterules.CapabilityOff) {
 		t.Fatalf("turned on: %d", w.Code)
 	}
-	if refuseExperiment(httptest.NewRecorder(), home, map[string]bool{"site-text": false}) || refuseExperiment(httptest.NewRecorder(), home, map[string]bool{"line-review": true}) {
+	if refuseExperiment(httptest.NewRecorder(), home, map[string]bool{"taskfleet-owner-pi": false}) || refuseExperiment(httptest.NewRecorder(), home, map[string]bool{"microsoft-folder-pin": true}) {
 		t.Fatal("refused what the rule allows")
 	}
 	rule.Store("")
 	w = httptest.NewRecorder()
-	if !refuseExperiment(w, home, map[string]bool{"site-text": true}) || w.Code != 503 || !strings.Contains(w.Body.String(), "site_rules_unavailable") {
+	if !refuseExperiment(w, home, map[string]bool{"taskfleet-owner-pi": true}) || w.Code != 503 || !strings.Contains(w.Body.String(), "site_rules_unavailable") {
 		t.Fatalf("unreadable rules were not distinguished: %d %s", w.Code, w.Body)
 	}
-	if refuseExperiment(httptest.NewRecorder(), home, map[string]bool{"site-text": false}) {
+	if refuseExperiment(httptest.NewRecorder(), home, map[string]bool{"taskfleet-owner-pi": false}) {
 		t.Fatal("an unreadable rule blocked turning an experiment off")
 	}
 }
 
-// Leaving multiplayer out closes shared conversations as their own rule does.
-func TestExperimentRuleClosesSharedConversations(t *testing.T) {
+// The experiments rule no longer reaches shared conversations; the
+// shared_conversations rule is their own limit.
+func TestExperimentRuleDoesNotReachSharedConversations(t *testing.T) {
 	c, _, _ := joinedGuest(t)
 	if _, ok := c.joinMember(memberConv, ville); !ok {
 		t.Fatal("join")
 	}
-	set := func(value string) {
-		c.siteRules = func() (siterules.Snapshot, error) {
-			return siterules.Snapshot{Revision: 1, Entries: []siterules.Fact{{Entry: siterules.Entry{Key: siterules.Key{For: siterules.Everyone, ID: siterules.ExperimentSet}, Value: json.RawMessage(value)}}}}, nil
-		}
+	c.siteRules = func() (siterules.Snapshot, error) {
+		return siterules.Snapshot{Revision: 1, Entries: []siterules.Fact{{Entry: siterules.Entry{Key: siterules.Key{For: siterules.Everyone, ID: siterules.ExperimentSet}, Value: json.RawMessage(`["site-text"]`)}}}}, nil
 	}
-	set(`["site-text"]`)
-	if _, ok := c.authorizeGuest(memberConv, ville, false); ok {
-		t.Fatal("a guest was let in")
-	}
-	if code, _, body := memberCall(t, c, "GET", nil); code != 200 || !strings.Contains(body, `"site_rule":"off"`) {
-		t.Fatalf("the owner's record: %d %s", code, body)
-	}
-	set(`["multiplayer"]`)
 	if _, ok := c.authorizeGuest(memberConv, ville, false); !ok {
-		t.Fatal("the guest did not get back")
+		t.Fatal("the experiments rule closed a shared conversation")
+	}
+	if code, _, body := memberCall(t, c, "GET", nil); code != 200 || strings.Contains(body, `"site_rule"`) {
+		t.Fatalf("the owner's record: %d %s", code, body)
 	}
 }
 
@@ -207,7 +198,7 @@ func TestExperimentRuleLetsAnAntigravityTurnEnd(t *testing.T) {
 	acpPost(t, c, path+"/prompt", prompt(), 200)
 	asked := awaitACP(t, s, "waiting", "")
 
-	rule.Store(`["line-review"]`)
+	rule.Store(`["microsoft-folder-pin"]`)
 	c.experimentsChanged()
 	acpPost(t, c, acpPath, workspace, 409)
 	acpPost(t, c, path+"/prompt", prompt(), 409)

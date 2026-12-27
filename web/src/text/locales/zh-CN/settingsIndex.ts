@@ -338,22 +338,6 @@ export default settingsIndexLocale("zh-CN", {
     label: "实验功能",
     intro: "尚未完成、但已经可以试用的功能。所作选择适用于你的所有设备。",
     rows: {
-      "quick-model-choice": {
-        label: "快速选择模型",
-        desc: "无需滚动长列表，快速选择模型及其推理强度。",
-      },
-      multiplayer: {
-        label: "让其他人加入对话",
-        desc: "邀请此服务器上的其他人加入你与智能体的对话。",
-      },
-      "subscription-usage": {
-        label: "订阅用量",
-        desc: "查看你的Claude订阅已使用多少。",
-      },
-      "conversation-handoff": {
-        label: "对话交接",
-        desc: "你的智能体可以在同一工作区的新对话中准备下一阶段的工作。",
-      },
       "microsoft-protected": {
         label: "受保护的Microsoft连接",
         desc: "登录时不让智能体看到登录信息，并限制它能做什么。",
@@ -362,49 +346,13 @@ export default settingsIndexLocale("zh-CN", {
         label: "服务器上的Microsoft文件夹",
         desc: "将一个OneDrive或SharePoint文件夹保留在服务器上。",
       },
-      "open-question-pages": {
-        label: "待答问题页面",
-        desc: "阅读智能体的说明，点击按钮或用自己的话回答。",
-      },
-      "line-review": {
-        label: "审查更改",
-        desc: "对已更改文件中的行添加评论。",
-      },
-      "internal-sharing": {
-        label: "服务器内共享",
-        desc: "与服务器上的指定人员共享产出内容。",
-      },
-      "following-shares": {
-        label: "随新版本更新的共享",
-        desc: "指定的人可从同一共享中看到智能体的新版本。",
-      },
       "antigravity-conversations": {
         label: "Antigravity对话",
         desc: "在对话中试用Antigravity。",
       },
-      "site-rules": {
-        label: "规则设置页面",
-        desc: "查看当前生效的规则及其来源。管理员可编辑规则。",
-      },
-      "site-text": {
-        label: "站点规则",
-        desc: "为管理员打开共用的站点规则编辑器。",
-      },
-      "site-api-keys": {
-        label: "站点API密钥",
-        desc: "向服务器管理员显示共用的API密钥设置。",
-      },
       "taskfleet-owner-pi": {
         label: "私人Pi试用",
         desc: "在只有你能打开的单独对话中试用Pi。",
-      },
-      "worktree-cleanup-rule": {
-        label: "工作树清理规则",
-        desc: "查看工作树的检查日期，以及工作副本为何保留。",
-      },
-      "explain-in-ordinary-use": {
-        label: "日常使用中的说明",
-        desc: "部分的名称会扩展为说明，也可以把说明固定在原处。",
       },
       "agent-show": {
         label: "让智能体显示界面",
@@ -514,6 +462,10 @@ export default settingsIndexLocale("zh-CN", {
       "onboarding-preview": {
         label: "用户看到的界面",
         desc: "以新用户的视角查看入门设置。",
+      },
+      "onboarding-site-text": {
+        label: "站点规则",
+        desc: "为管理员打开共用的站点规则编辑器。",
       },
     },
   },

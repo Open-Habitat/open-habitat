@@ -79,14 +79,7 @@ const normalizedHosts = (value: string) =>
     .filter(Boolean)
     .map((host) => host.toLowerCase());
 
-export function SiteAPIKeys({
-  csrf,
-  paused = false,
-}: {
-  csrf?: string;
-  /** A site rule has paused site API keys: they can only be removed. */
-  paused?: boolean;
-}) {
+export function SiteAPIKeys({ csrf }: { csrf?: string }) {
   const t = useText(siteAPIKeysText);
   const [services, setServices] = useState<Key[]>();
   const [loadFailed, setLoadFailed] = useState(false);
@@ -294,7 +287,7 @@ export function SiteAPIKeys({
               variant="primary"
               size="row"
               data-testid="site-api-key-add"
-              isDisabled={!csrf || paused}
+              isDisabled={!csrf}
               onPress={() => open()}
             >
               {t.add}
@@ -304,11 +297,6 @@ export function SiteAPIKeys({
       >
         {t.title}
       </SectionSubhead>
-      {paused ? (
-        <Callout tone="info" data-testid="site-api-keys-paused">
-          <p>{t.pausedByRule}</p>
-        </Callout>
-      ) : null}
       {limitsOpen ? (
         <div className="s-stack" data-testid="site-api-limits-page">
           <div className="ah-dialog-actions">
@@ -477,7 +465,7 @@ export function SiteAPIKeys({
             <ControlButton
               size="row"
               data-testid="site-api-key-test"
-              isDisabled={!csrf || !filled || !!busy || paused}
+              isDisabled={!csrf || !filled || !!busy}
               onPress={() => void submit("test")}
             >
               {t.test}
@@ -486,7 +474,7 @@ export function SiteAPIKeys({
               variant="primary"
               size="row"
               data-testid="site-api-key-save"
-              isDisabled={!csrf || !passing || !!busy || paused}
+              isDisabled={!csrf || !passing || !!busy}
               onPress={() => void submit("save")}
             >
               {t.save}

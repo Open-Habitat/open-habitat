@@ -153,7 +153,7 @@ function Feature() {
   return createElement(
     "output",
     { "data-testid": "feature" },
-    String(useExperimentalFeature("multiplayer")),
+    String(useExperimentalFeature("microsoft-folder-pin")),
   );
 }
 const feature = (identity: string, csrf: string) =>
@@ -167,24 +167,24 @@ it("switches an experimental feature only on the daemon's confirmation, one chan
     .fn()
     .mockResolvedValueOnce(reply("wid_feature", "codemirror6"))
     .mockResolvedValueOnce(
-      reply("wid_feature", "codemirror6", { multiplayer: true }),
+      reply("wid_feature", "codemirror6", { "microsoft-folder-pin": true }),
     );
   vi.stubGlobal("fetch", fetch);
   render(feature("wid_feature", "f"));
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
   expect(screen.getByTestId("feature").textContent).toBe("false");
   await act(() =>
-    setExperimentalFeature("wid_feature", "multiplayer", true, "f"),
+    setExperimentalFeature("wid_feature", "microsoft-folder-pin", true, "f"),
   );
   expect(screen.getByTestId("feature").textContent).toBe("true");
   expect(fetch.mock.calls[1][1]).toMatchObject({
     method: "PUT",
     headers: { "X-Agent-Host-CSRF": "f" },
-    body: JSON.stringify({ experimental: { multiplayer: true } }),
+    body: JSON.stringify({ experimental: { "microsoft-folder-pin": true } }),
   });
   fetch.mockRejectedValueOnce(new Error("lost reply"));
   await act(() =>
-    setExperimentalFeature("wid_feature", "multiplayer", false, "f"),
+    setExperimentalFeature("wid_feature", "microsoft-folder-pin", false, "f"),
   );
   expect(screen.getByTestId("feature").textContent).toBe("true");
 });
@@ -193,19 +193,19 @@ it("does not offer a withheld feature even when an older preferences reply says 
     "fetch",
     vi.fn().mockResolvedValueOnce(
       reply("wid_preview", "vscode", {
-        multiplayer: true,
+        "microsoft-folder-pin": true,
         "side-answer": true,
       }),
     ),
   );
   await act(() => loadAccountPreferences("wid_preview", "preview"));
   function ProbeSideAnswer() {
-    const multiplayer = useExperimentalFeature("multiplayer");
+    const replyHint = useExperimentalFeature("microsoft-folder-pin");
     const sideAnswer = useExperimentalFeature("side-answer");
     return createElement(
       "output",
       { "data-testid": "preview" },
-      `${multiplayer}/${sideAnswer}`,
+      `${replyHint}/${sideAnswer}`,
     );
   }
   render(
@@ -245,7 +245,11 @@ it("observes native changes while visible, pauses hidden reads, and disposes the
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
   const fetch = vi.fn(() =>
     Promise.resolve(
-      reply("wid_poll", "codemirror6", enabled ? { multiplayer: true } : {}),
+      reply(
+        "wid_poll",
+        "codemirror6",
+        enabled ? { "microsoft-folder-pin": true } : {},
+      ),
     ),
   );
   vi.stubGlobal("fetch", fetch);

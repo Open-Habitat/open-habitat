@@ -48,7 +48,6 @@ import {
 import { BackgroundStrip, type WorkerAsk } from "../components/BackgroundStrip";
 import { BashToolCard } from "../components/BashToolCard";
 import { CompactionNotice } from "../components/CompactionNotice";
-import { ComposerModelPicker } from "../components/ComposerModelPicker";
 import { ContextPage } from "../components/ContextPage";
 import { ContextRing } from "../components/ContextRing";
 import { ContextView } from "../components/ContextView";
@@ -128,7 +127,6 @@ import {
 } from "./AISignIn";
 import {
   useExperimentalFeature,
-  useExperimentPaused,
   useSessionPreferences,
 } from "./accountPreferences";
 import { useAgentMessageControls, useMessageLink } from "./agentMessages";
@@ -279,7 +277,6 @@ import {
   loadingHeader,
   useCreation,
 } from "./PendingConversation";
-import { PiModelList } from "./PiModelList";
 import { PiModelSelector } from "./PiModelSelector";
 import { shortModel, usePiModels } from "./PiModels";
 import { PiQuestion } from "./PiQuestion";
@@ -814,10 +811,9 @@ function BrowserConversationContent({
       : undefined);
   const selectedProvider = providerPrefix.exec(selectedModel ?? "")?.[1];
   const quick = useQuickModelList();
-  const quickModelsEnabled = useExperimentalFeature("quick-model-choice");
   useEffect(() => {
-    if (!quickModelsEnabled || !selectedModel) {
-      if (quickModelsEnabled) setModelBlocked(false);
+    if (!selectedModel) {
+      setModelBlocked(false);
       return;
     }
     const provider = selectedProvider ?? "openai-codex";
@@ -826,7 +822,7 @@ function BrowserConversationContent({
       (m) => (m.provider ?? "openai-codex") === provider && m.id === id,
     );
     setModelBlocked(refused(found));
-  }, [quickModelsEnabled, selectedModel, selectedProvider, models]);
+  }, [selectedModel, selectedProvider, models]);
   const chatOnly = models?.routes?.some(
     (r) => r.provider === selectedProvider && r.interactive_only,
   );
@@ -2328,7 +2324,6 @@ function BrowserConversationContent({
   // A request during a turn waits as a follow-up; a steer would redirect
   // the turn the person started.
   const spinoffs = useContext(SpinoffContext);
-  const questionPages = useExperimentalFeature("open-question-pages");
   const questionsSlot = useQuestionsSlot();
   const questionDraftScope = `${identity}:${id ?? ""}`;
   const [questionDrafts, setQuestionDrafts] = useState<{
@@ -2397,7 +2392,7 @@ function BrowserConversationContent({
     });
   }
   for (const q of archive?.open_questions ?? []) {
-    const pendingAnswer = questionPages ? q.pending_answer : undefined;
+    const pendingAnswer = q.pending_answer;
     const draftKey = `clarify:${q.entry_key}`;
     const draft = (key: string) =>
       questionDrafts?.scope === questionDraftScope
@@ -2437,17 +2432,16 @@ function BrowserConversationContent({
       text: q.text,
       options: q.options,
       source: "agent",
-      linkText: questionPages,
+      linkText: true,
       pendingAnswer,
       page:
-        questionPages &&
-        (q.details ||
-          q.effects?.length ||
-          q.recommended !== undefined ||
-          q.ready?.length ||
-          q.offers?.length ||
-          q.thread?.length ||
-          q.withdrawn)
+        q.details ||
+        q.effects?.length ||
+        q.recommended !== undefined ||
+        q.ready?.length ||
+        q.offers?.length ||
+        q.thread?.length ||
+        q.withdrawn
           ? {
               details: q.details,
               effects: q.effects,
@@ -3661,26 +3655,23 @@ function BrowserConversationContent({
   }, [controlled, id, entries, replyNow?.offer]);
   useProvideOfferReply(offerReplyControl);
   const agentMessageControls = useAgentMessageControls(store, id);
-  // Other people in this conversation (ADR 0038, experimental): the owner's
-  // record and the daemon's facts, read again whenever history moves.
-  const multiplayerPaused = useExperimentPaused("multiplayer");
-  const multiplayerOn =
-    useExperimentalFeature("multiplayer") || multiplayerPaused;
+  // Other people in this conversation (ADR 0038): the owner's record and
+  // the daemon's facts, read again whenever history moves.
   const sharedOwner = useSharedOwner(
     id,
     csrf,
-    multiplayerOn && !!id,
+    !!id,
     `${entries.at(-1)?.entry_key ?? ""}:${current?.run_active ?? ""}:${current?.pending_question?.request_id ?? ""}`,
     current?.run_active,
   );
   const refreshSharedOwner = sharedOwner.refresh;
   useEffect(() => {
-    if (!multiplayerOn || !id) return;
+    if (!id) return;
     return onStatusEvent((agentId, kind) => {
       if (agentId === id && kind === "snapshot.invalidated")
         void refreshSharedOwner();
     });
-  }, [multiplayerOn, id, onStatusEvent, refreshSharedOwner]);
+  }, [id, onStatusEvent, refreshSharedOwner]);
   const sharedHeld = sharedOwner.facts?.held?.filter(
     (h) =>
       !entries.some((e) => e.participant_message?.message_id === h.message_id),
@@ -4032,8 +4023,7 @@ function BrowserConversationContent({
       pending={pending}
     />
   );
-  const commitModelOnClose = useRef<(() => void) | null>(null);
-  const modelPicker = quickModelsEnabled ? (
+  const modelPicker = (
     <QuickModelPicker
       key={modelDraft}
       quick={quick}
@@ -4048,38 +4038,6 @@ function BrowserConversationContent({
       onEdit={() => navigate(`${settingsHref("tekoaly")}?from=view#models`)}
       testId="composer-model-picker"
     />
-  ) : (
-    <ComposerModelPicker
-      key={modelDraft}
-      model={selectedModel}
-      thinking={selectedThinking}
-      models={models?.models}
-      chatOnly={chatOnly}
-      commitOnClose={commitModelOnClose}
-    >
-      {(close) => (
-        <PiModelList
-          csrf={csrf}
-          conversation
-          onBlocked={setModelBlocked}
-          current={selectedModel}
-          currentThinking={selectedThinking}
-          sourceLabel={
-            modelChoice
-              ? undefined
-              : current?.startup_choice?.source === "goal"
-                ? modelText.goalSource
-                : workspaceModel ||
-                    current?.startup_choice?.source === "workspace"
-                  ? modelText.source
-                  : undefined
-          }
-          commitOnClose={commitModelOnClose}
-          onClose={close}
-          onChoice={setModelChoice}
-        />
-      )}
-    </ComposerModelPicker>
   );
   const creationBlocked =
     creation &&
@@ -4454,14 +4412,13 @@ function BrowserConversationContent({
     },
   };
 
-  const reviewEnabled = useExperimentalFeature("line-review");
   const [reviewTurn, setReviewTurn] = useState<{
     agent: string;
     turn: ReviewTurn;
   }>();
   const reviewOpener = useRef<HTMLButtonElement>(null);
   const activeReview =
-    reviewEnabled && reviewTurn?.agent === id && view === "opened"
+    reviewTurn?.agent === id && view === "opened"
       ? reviewTurn?.turn
       : undefined;
   useLayoutEffect(() => {
@@ -4481,9 +4438,9 @@ function BrowserConversationContent({
   const turnChangesScope = useMemo(
     () => ({
       path: workspace.path,
-      review: reviewEnabled && id ? openReview : undefined,
+      review: id ? openReview : undefined,
     }),
-    [workspace.path, reviewEnabled, id, openReview],
+    [workspace.path, id, openReview],
   );
   const reviewSendBlocked =
     !canSend ||
@@ -4540,43 +4497,23 @@ function BrowserConversationContent({
         <>
           <h2>{txt.conversations}</h2>
           <NoticeStack />
-          {quickModelsEnabled ? (
-            <div className="md-new" data-testid="new-conversation-model">
-              <QuickModelPicker
-                quick={quick}
-                value={quickValue}
-                onPick={(choice) =>
-                  setModelChoice({
-                    provider: choice.provider,
-                    model: choice.model,
-                    thinking: choice.thinking,
-                  })
-                }
-                onEdit={() =>
-                  navigate(`${settingsHref("tekoaly")}?from=view#models`)
-                }
-                testId="new-conversation-model-picker"
-              />
-            </div>
-          ) : (
-            <details className="md-new">
-              <summary
-                className={`md-new-toggle ${controlClassName({ size: "row", text: true })}`}
-              >
-                {displayModel}
-                {factSeparator()}
-                {selectedThinking ?? txt.agent}
-              </summary>
-              <PiModelSelector
-                csrf={csrf}
-                scope="new"
-                current={selectedModel}
-                currentThinking={selectedThinking}
-                onChoice={setModelChoice}
-                onBlocked={setModelBlocked}
-              />
-            </details>
-          )}
+          <div className="md-new" data-testid="new-conversation-model">
+            <QuickModelPicker
+              quick={quick}
+              value={quickValue}
+              onPick={(choice) =>
+                setModelChoice({
+                  provider: choice.provider,
+                  model: choice.model,
+                  thinking: choice.thinking,
+                })
+              }
+              onEdit={() =>
+                navigate(`${settingsHref("tekoaly")}?from=view#models`)
+              }
+              testId="new-conversation-model-picker"
+            />
+          </div>
           <fieldset className="ah-actions ah-conversation-actions">
             <legend className="ah-visually-hidden">{txt.actions}</legend>
             <Button
@@ -4894,7 +4831,7 @@ function BrowserConversationContent({
               }}
             />
           )}
-          {view === "opened" && id && multiplayerOn ? (
+          {view === "opened" && id ? (
             <OwnerPeopleBand
               owner={sharedOwner}
               agentId={id}

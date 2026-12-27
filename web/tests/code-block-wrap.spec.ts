@@ -29,7 +29,7 @@ const nestedMarkdown = `# Koodit
 > \`\`\`
 `;
 
-async function openConversation(page: Page, phone: boolean) {
+async function openConversation(page: Page, _phone: boolean) {
   await page.goto("/workspaces");
   await page
     .getByRole("button")

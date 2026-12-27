@@ -83,7 +83,7 @@ async function railStill(page: Page) {
   expect(c.top).toBe(0);
 }
 
-async function rowTops(page: Page) {
+async function _rowTops(page: Page) {
   return region(page)
     .locator('li[data-testid^="agent-item-"]')
     .evaluateAll((rows) =>

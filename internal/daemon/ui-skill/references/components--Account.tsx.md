@@ -35,7 +35,6 @@ import { SoundSummary } from "../app/SoundStatus";
 import { modelsText } from "../text/models";
 import { quickModelChoiceText } from "../text/quickModelChoice";
 import { serverSettingsText } from "../text/serverSettings";
-import { subscriptionUsageText } from "../text/subscriptionUsage";
 import { SubscriptionUsage, useUsageMenu } from "./SubscriptionUsage";
 import { Surface } from "./Surface";
 import "./Settings.css";
@@ -198,11 +197,8 @@ export function AccountShelf({
   const theme = useThemeChoice();
   const phone = usePhone();
   const sheet = useAccountSheet(phone);
-  const usageEnabled = useExperimentalFeature("subscription-usage");
   const [desktopMenuOpen, setDesktopMenuOpen] = useState(false);
-  const usageMenu = useUsageMenu(
-    usageEnabled && (phone ? sheet.menuOpen : desktopMenuOpen),
-  );
+  const usageMenu = useUsageMenu(phone ? sheet.menuOpen : desktopMenuOpen);
   const [feedbackDraft, setFeedbackDraft] = useState("");
   const accountButton = useRef<HTMLButtonElement>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -355,7 +351,7 @@ export function AccountShelf({
                 },
               ]
             : []),
-          ...(usageEnabled
+          ...(usageMenu.available
             ? [
                 {
                   id: "usage",
@@ -598,37 +594,18 @@ export function AccountSettings({
   const language = useLanguage();
   const t = accountText[language];
   const serverText = useText(serverSettingsText);
-  const usageEnabled = useExperimentalFeature("subscription-usage");
-  const usageText = useText(subscriptionUsageText);
   const preferences = useSessionPreferences();
   const antigravityEnabled = useExperimentalFeature(
     "antigravity-conversations",
   );
   const antigravityPaused = useExperimentPaused("antigravity-conversations");
-  // Usage also holds the person's own use of the site's API keys.
-  const serviceUsageEnabled = useExperimentalFeature("site-api-keys");
-  const usageShown = usageEnabled || serviceUsageEnabled;
-  const usagePreferenceReadFailed = preferences.error === "read";
-  const usageDisabled =
-    preferences.loaded && !usagePreferenceReadFailed && !usageShown;
-  const rulesEnabled = useExperimentalFeature("site-rules");
-  const quickEnabled = useExperimentalFeature("quick-model-choice");
   const quick = useQuickModelList();
   const microsoftProtectedEnabled = useExperimentalFeature(
     "microsoft-protected",
   );
   const microsoftProtectedPaused = useExperimentPaused("microsoft-protected");
   const allSettingsSections = shownSettingsSections(language);
-  const settingsSections = allSettingsSections.filter(
-    ({ id }) =>
-      (usageShown || id !== "kaytto") && (rulesEnabled || id !== "saannot"),
-  );
-  useEffect(() => {
-    // A failed read is not a confirmed opt-out. Keep the requested route
-    // while the account preferences provider retries the read.
-    if (routeSection === "kaytto" && usageDisabled)
-      onNavigate?.("/settings", { replace: true });
-  }, [routeSection, usageDisabled, onNavigate]);
+  const settingsSections = allSettingsSections;
   const person = profile ?? { name: name ?? "", email: "", avatar_url: "" };
   const { data: piModels, defaultPending, defaultRefusal } = usePiModels();
   const modelText = useText(modelsText);
@@ -643,7 +620,7 @@ export function AccountSettings({
   const section = onNavigate ? (routeSection ?? "tili") : localSection;
   const detail = onNavigate ? routeSection != null : localDetail;
   const row = onNavigate ? routeRow : localRow;
-  const modelsView = section === "tekoaly" && quickEnabled && row === "models";
+  const modelsView = section === "tekoaly" && row === "models";
   useEffect(() => {
     const folded = window.matchMedia("(max-width: 800px)");
     const preserveSection = (event: MediaQueryListEvent) => {
@@ -692,20 +669,9 @@ export function AccountSettings({
   }, []);
   const [admin, setAdmin] = useState<boolean | null>();
   useEffect(() => {
-    if (
-      routeSection === "saannot" &&
-      (admin === false ||
-        (preferences.loaded && !usagePreferenceReadFailed && !rulesEnabled))
-    )
+    if (routeSection === "saannot" && admin === false)
       onNavigate?.("/settings", { replace: true });
-  }, [
-    admin,
-    routeSection,
-    preferences.loaded,
-    usagePreferenceReadFailed,
-    rulesEnabled,
-    onNavigate,
-  ]);
+  }, [admin, routeSection, onNavigate]);
   const sections = settingsSections.filter((entry) => !entry.admin);
   const adminSections = settingsSections.filter((entry) => entry.admin);
   const inServerArea =
@@ -724,7 +690,6 @@ export function AccountSettings({
     searchSettings(text, {
       admin: admin === true,
       scope: inServerArea ? "server" : "personal",
-      subscriptionUsage: usageEnabled,
       experiments: preferences.experimental,
       pausedExperiments: preferences.experimentalPaused,
       language,
@@ -1186,26 +1151,24 @@ export function AccountSettings({
         {section === "tekoaly" && (
           <div className="s-stack">
             <p className="s-intro">{t.aiIntro}</p>
-            {quickEnabled ? (
-              <Surface pad="none" divided className="s-card">
-                <div className="s-row" data-settings-row="models" tabIndex={-1}>
-                  <div className="s-lbl">
-                    <strong>{quickText.title}</strong>
-                    <span className="s-desc">{quickText.listRowDesc}</span>
-                  </div>
-                  <div className="s-val">
-                    <ControlButton
-                      size="row"
-                      variant="secondary"
-                      data-testid="quick-models-open"
-                      onPress={() => go("tekoaly", "models")}
-                    >
-                      {quickText.edit}
-                    </ControlButton>
-                  </div>
+            <Surface pad="none" divided className="s-card">
+              <div className="s-row" data-settings-row="models" tabIndex={-1}>
+                <div className="s-lbl">
+                  <strong>{quickText.title}</strong>
+                  <span className="s-desc">{quickText.listRowDesc}</span>
                 </div>
-              </Surface>
-            ) : null}
+                <div className="s-val">
+                  <ControlButton
+                    size="row"
+                    variant="secondary"
+                    data-testid="quick-models-open"
+                    onPress={() => go("tekoaly", "models")}
+                  >
+                    {quickText.edit}
+                  </ControlButton>
+                </div>
+              </div>
+            </Surface>
             <Surface pad="none" divided className="s-card">
               <DefaultModelRow
                 provider={piModels?.default_provider}
@@ -1271,23 +1234,12 @@ export function AccountSettings({
             />
           </div>
         )}
-        {section === "kaytto" &&
-          (usageShown ? (
-            <div className="s-stack">
-              {usageEnabled && <SubscriptionUsage />}
-              {serviceUsageEnabled && <SiteAPIOwnUse />}
-            </div>
-          ) : usagePreferenceReadFailed ? (
-            <p
-              className="s-bad"
-              role="alert"
-              data-testid="usage-preferences-unavailable"
-            >
-              {usageText.preferencesUnavailable}
-            </p>
-          ) : !usageDisabled ? (
-            <p role="status">{usageText.checkingAvailability}</p>
-          ) : null)}
+        {section === "kaytto" && (
+          <div className="s-stack">
+            <SubscriptionUsage />
+            <SiteAPIOwnUse />
+          </div>
+        )}
         {section === "koodipalvelut" && (
           <CodeHostSettings
             githubSignIn={signInProvider === "github"}
@@ -1324,11 +1276,7 @@ export function AccountSettings({
           <EditorSettings identity={editorIdentity} csrf={csrf} />
         )}
         {section === "kokeelliset" && (
-          <ExperimentalFeatures
-            identity={editorIdentity}
-            csrf={csrf}
-            administrator={admin === true}
-          />
+          <ExperimentalFeatures identity={editorIdentity} csrf={csrf} />
         )}
         {section === "aanet" && (
           <SoundSettings
@@ -1384,7 +1332,7 @@ export function AccountSettings({
             />
           ) : admin && section === "palvelinintegraatiot" ? (
             <ServerIntegrationsSettings csrf={csrf} />
-          ) : admin && section === "saannot" && rulesEnabled ? (
+          ) : admin && section === "saannot" ? (
             <SiteRulesSettings key={editorIdentity} csrf={csrf} />
           ) : admin && section === "keskustelut" ? (
             <ServerConversations csrf={csrf} />

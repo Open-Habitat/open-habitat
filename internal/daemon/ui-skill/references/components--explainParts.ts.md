@@ -63,7 +63,7 @@ export const parts: Record<CardId, Part> = {
   },
   SA01: {
     kind: "panel",
-    sel: '[data-testid="site-api-keys"], [data-testid="experimental-site-api-keys"]',
+    sel: '[data-testid="site-api-keys"]',
   },
   SA02: {
     kind: "nav",

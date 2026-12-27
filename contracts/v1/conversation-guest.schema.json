@@ -191,7 +191,7 @@
       "properties": { "present": { "$ref": "#/$defs/presentList" } }
     },
     "ownerShared": {
-      "description": "The reply of GET /api/v1/conversations/<id>/shared on the owner's own session: the facts the owner's card and strip need, read from native history as a participant's state is. Behind the experimental feature `multiplayer`.",
+      "description": "The reply of GET /api/v1/conversations/<id>/shared on the owner's own session: the facts the owner's card and strip need, read from native history as a participant's state is.",
       "type": "object",
       "additionalProperties": false,
       "required": ["schema_version", "agent_id", "turn", "waiting_requests", "release", "present"],

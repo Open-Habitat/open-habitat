@@ -79,7 +79,7 @@ var helpSpecs = []helpSpec{
 	{"agent slack thread", "Read replies to a Slack message by timestamp", "agent slack thread --workspace TDEMO --channel CDEMO --thread 123.000001 --json", []string{"--workspace", "--channel", "--thread", "--cursor"}},
 	{"agent slack search", "Search Slack messages, channels and people as the connected Slack user", "agent slack search --workspace TDEMO --query project --json", []string{"--workspace", "--query", "--cursor"}},
 	{"agent experimental list", "List this release's experimental features and your saved switches", "agent experimental list --json", nil},
-	{"agent experimental update", "Change your own experimental switch; use an id from list and exactly one of --on or --off", "agent experimental update multiplayer --on --json", []string{"--on", "--off", "--dry-run"}},
+	{"agent experimental update", "Change your own experimental switch; use an id from list and exactly one of --on or --off", "agent experimental update microsoft-folder-pin --on --json", []string{"--on", "--off", "--dry-run"}},
 	{"agent recap-settings show", "Read the conversation recap settings Pi keeps in its settings.json", "agent recap-settings show --json", nil},
 	{"agent recap-settings update", "Replace the recap settings with a complete document (every field of show's settings)", "agent recap-settings update --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent conversation list", "List the rail's native-history conversations, including archived and not-yet-written ones, with title and lifecycle (live/resting/archived); never starts Pi", "agent conversation list --output conversations.jsonl --json", []string{"--output"}},

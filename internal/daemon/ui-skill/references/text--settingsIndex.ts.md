@@ -366,22 +366,6 @@ export const settingsIndexEnglish: SettingsIndexNames = {
     intro:
       "Unfinished features you can already try. The choices apply to all your devices.",
     rows: {
-      "quick-model-choice": {
-        label: "Quick model choice",
-        desc: "Choose a model and its thinking level quickly, without a long list.",
-      },
-      multiplayer: {
-        label: "Other people in a conversation",
-        desc: "Invite another person on this server into your conversation with the agent.",
-      },
-      "subscription-usage": {
-        label: "Subscription usage",
-        desc: "See how much of your Claude subscription you’ve used.",
-      },
-      "conversation-handoff": {
-        label: "Conversation handoff",
-        desc: "Your agent can prepare the next phase in a fresh conversation in the same workspace.",
-      },
       "microsoft-protected": {
         label: "Protected Microsoft connection",
         desc: "Sign in without the agent seeing it, and limit what the agent may do.",
@@ -390,49 +374,13 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Microsoft folder on the server",
         desc: "Keep one OneDrive or SharePoint folder on the server.",
       },
-      "open-question-pages": {
-        label: "Open question pages",
-        desc: "Read the agent’s explanation and answer with a button or in your own words.",
-      },
-      "line-review": {
-        label: "Review changes",
-        desc: "Comment on lines in changed files.",
-      },
-      "internal-sharing": {
-        label: "Sharing within the server",
-        desc: "Share an output with selected people on the server.",
-      },
-      "following-shares": {
-        label: "Shares that follow new versions",
-        desc: "Selected people see your agent’s new version from the same share.",
-      },
       "antigravity-conversations": {
         label: "Antigravity conversations",
         desc: "Try Antigravity in conversations.",
       },
-      "site-rules": {
-        label: "Rules settings page",
-        desc: "Effective rules and where they come from, with editing for administrators.",
-      },
-      "site-text": {
-        label: "Site rules",
-        desc: "Opens the shared site rules editor for an administrator.",
-      },
-      "site-api-keys": {
-        label: "Site API keys",
-        desc: "Show the shared API key settings for a server administrator.",
-      },
       "taskfleet-owner-pi": {
         label: "Private Pi trial",
         desc: "Try Pi in a separate conversation that only you can open.",
-      },
-      "worktree-cleanup-rule": {
-        label: "Worktree cleanup rule",
-        desc: "See worktree review dates and why checkouts stay.",
-      },
-      "explain-in-ordinary-use": {
-        label: "Explanations in ordinary use",
-        desc: "A control’s name grows into its explanation, and an explanation can be held in place.",
       },
       "agent-show": {
         label: "Agent can show places",
@@ -542,6 +490,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       "onboarding-preview": {
         label: "The person's view",
         desc: "Onboarding as a new person sees it.",
+      },
+      "onboarding-site-text": {
+        label: "Site rules",
+        desc: "Opens the shared site rules editor for an administrator.",
       },
     },
   },

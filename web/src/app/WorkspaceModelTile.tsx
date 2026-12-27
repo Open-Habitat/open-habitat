@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Button, Dialog, DialogTrigger, Popover } from "react-aria-components";
 import { ControlButton } from "../components/ControlElements";
 import { modelSummary } from "../components/ModelChip";
@@ -7,11 +7,7 @@ import { modelDisplayName } from "../components/modelPresentation";
 import { QuickModelPanel } from "../components/QuickModelPicker";
 import { useText } from "../i18n";
 import { workspaceModelText } from "../text/workspaceModel";
-import {
-  chooseWorkspaceModel,
-  useExperimentalFeature,
-} from "./accountPreferences";
-import { PiModelList } from "./PiModelList";
+import { chooseWorkspaceModel } from "./accountPreferences";
 import { useQuickModelList } from "./quickModelList";
 import type { useWorkspaceModel } from "./useWorkspaceModel";
 
@@ -32,7 +28,6 @@ export function WorkspaceModelTile({
 }) {
   const t = useText(workspaceModelText);
   const quick = useQuickModelList();
-  const quickEnabled = useExperimentalFeature("quick-model-choice");
   const { prefs, choice, model: qualified, thinking, models } = selection;
   const model = qualified && modelDisplayName(qualified, models);
   const summary =
@@ -44,18 +39,13 @@ export function WorkspaceModelTile({
           void chooseWorkspaceModel(identity, workspace, value, csrf)
       : undefined;
   const [open, setOpen] = useState(false);
-  const commitOnClose = useRef<(() => void) | null>(null);
-  const changeOpen = (next: boolean) => {
-    if (!next && open) commitOnClose.current?.();
-    setOpen(next);
-  };
   const saveError = prefs.error === key && (
     <p role="alert" data-testid="workspace-model-save-error">
       {t.saveFailed}
     </p>
   );
   return (
-    <DialogTrigger isOpen={open} onOpenChange={changeOpen}>
+    <DialogTrigger isOpen={open} onOpenChange={setOpen}>
       <Button
         className="ws-item ws-square ws-model-square"
         data-testid="strip-model"
@@ -87,55 +77,37 @@ export function WorkspaceModelTile({
           data-testid="workspace-model-dialog"
         >
           {open && saveError}
-          {quickEnabled ? (
-            <QuickModelPanel
-              quick={quick}
-              value={
-                qualified
-                  ? {
-                      provider: choice?.provider ?? qualified.split("/")[0],
-                      model:
-                        choice?.model ??
-                        qualified.split("/").slice(1).join("/"),
-                      thinking: thinking ?? "off",
-                    }
-                  : undefined
-              }
-              onEdit={onEdit}
-              onClose={() => setOpen(false)}
-              onPick={(value) =>
-                save?.({
-                  provider: value.provider,
-                  model: value.model,
-                  thinking: value.thinking ?? "off",
-                })
-              }
-              auto={
-                choice ? null : (
-                  <p className="qm-note" data-testid="workspace-model-personal">
-                    {t.personal}
-                  </p>
-                )
-              }
-              showEnd={false}
-              levelNote=""
-            />
-          ) : (
-            <PiModelList
-              csrf={save ? csrf : undefined}
-              current={choice && `${choice.provider}/${choice.model}`}
-              currentThinking={choice?.thinking}
-              commitOnClose={commitOnClose}
-              onClose={() => changeOpen(false)}
-              onChoice={(value) =>
-                save?.({
-                  provider: value.provider ?? "openai-codex",
-                  model: value.model,
-                  thinking: value.thinking ?? "off",
-                })
-              }
-            />
-          )}
+          <QuickModelPanel
+            quick={quick}
+            value={
+              qualified
+                ? {
+                    provider: choice?.provider ?? qualified.split("/")[0],
+                    model:
+                      choice?.model ?? qualified.split("/").slice(1).join("/"),
+                    thinking: thinking ?? "off",
+                  }
+                : undefined
+            }
+            onEdit={onEdit}
+            onClose={() => setOpen(false)}
+            onPick={(value) =>
+              save?.({
+                provider: value.provider,
+                model: value.model,
+                thinking: value.thinking ?? "off",
+              })
+            }
+            auto={
+              choice ? null : (
+                <p className="qm-note" data-testid="workspace-model-personal">
+                  {t.personal}
+                </p>
+              )
+            }
+            showEnd={false}
+            levelNote=""
+          />
           {choice && (
             <ControlButton
               variant="quiet"

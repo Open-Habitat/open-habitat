@@ -49,17 +49,6 @@ for (const width of [1440, 390]) {
       await signIn(reader, "43");
       await reader.goto("/shares");
       await expect(reader.getByTestId("received-shares")).toHaveCount(0);
-      await page.goto("/settings/experimental");
-      const choice = page.getByTestId("experimental-internal-sharing-choice");
-      await expect(choice.getByTestId("segment-off")).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
-      await choice.getByTestId("segment-on").click();
-      await expect(choice.getByTestId("segment-on")).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
       await page.goto("/workspaces");
       await openWorkspacePage(page, "ordinary-dir");
       await startEmptyConversation(page);
@@ -136,8 +125,9 @@ for (const width of [1440, 390]) {
       await expect(card.getByTestId("view-shared-with")).toHaveCount(0);
       await reader.reload();
       await expect(reader.getByTestId("received-share-detail")).toContainText(
-        "Tätä jakoa ei voi nyt avata",
+        "Alice Example lopetti jaon",
       );
+      await expect(reader.getByTestId("received-share-ended")).toBeVisible();
       await expect(reader.getByTestId("view-frame")).toHaveCount(0);
 
       const file = await page.request.get(

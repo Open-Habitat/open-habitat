@@ -5,8 +5,8 @@ Generated from web/src/text/modelListPicker.ts; do not edit.
 ```tsx
 import { catalog } from "../i18n";
 
-// The shared model picker (components/ModelListPicker.tsx) lists connected
-// routes by payment method and server world, as Settings › Tekoäly does.
+// Route names for the model picker, listed by payment method and server world
+// as Settings › Tekoäly does.
 // Route and account region come from the server's registry; model names
 // and supported thinking levels come from Pi's catalog.
 const fi = {

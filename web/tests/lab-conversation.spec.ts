@@ -546,10 +546,8 @@ test("@lab unsupported-model action remains usable when a native recap arrives",
 
     await expect(warning).toBeInViewport();
     await expect(selector).toBeInViewport();
-    await selector.getByTestId("model-openai-codex-gpt-6-astra").check();
-    await selector
-      .getByTestId(/^(model-commit|conversation-model-start)$/)
-      .click();
+    await selector.getByTestId("quick-pick-openai-codex-gpt-6-astra").click();
+    await selector.getByTestId("model-commit").click();
     await expect
       .poll(
         async () =>

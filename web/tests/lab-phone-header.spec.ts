@@ -50,7 +50,7 @@ for (const width of [390, 360]) {
     const facts = header.getByTestId("phone-header-facts");
     await expect(facts).toBeInViewport({ ratio: 1 });
     await expect(facts.locator(".ah-phone-model")).toHaveCount(0);
-    await expect(page.locator(".md-empty-picker")).toBeVisible();
+    await expect(page.getByTestId("composer-model-picker")).toBeVisible();
     const capture = async (name: string) => {
       if (!process.env.OH_HEADER_CAPTURE) return;
       for (const colorScheme of ["light", "dark"] as const) {

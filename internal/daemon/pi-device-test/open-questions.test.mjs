@@ -20,13 +20,11 @@ test('owner tool records one question per ask and closes it by native key', asyn
     const ctx = { sessionManager: { getBranch: () => branch, getLeafId: () => branch.at(-1)?.id, getSessionId: () => 'fixture' } };
     const run = async args => (await tools.get('open_questions').execute('call', args, undefined, undefined, ctx)).content[0].text;
     const args = { action: 'open', text: 'Which day?', options: ['Tuesday', 'Wednesday'] };
-    assert.equal(tools.get('open_questions').parameters.properties.details, undefined);
-    assert.match(await run({ ...args, details: 'Until the deadline.' }), /details/);
+    assert.ok(tools.get('open_questions').parameters.properties.details);
     const opened = JSON.parse(await run(args));
     assert.equal(opened.entry_key, 'entry-0');
     assert.deepEqual(JSON.parse(await run(args)), opened);
     assert.equal(branch.length, 1);
-    Object.assign(branch[0].data, { details: 'Previously available.', recommended: 0 });
     assert.deepEqual(JSON.parse(await run({ action: 'list' })), [opened]);
     assert.deepEqual(JSON.parse(await run(args)), opened);
     await run({ action: 'close', entry_key: opened.entry_key, details: 'Answered in text.', text: 'ignored', options: ['ignored'] });
@@ -46,7 +44,6 @@ test('question pages preserve legacy question keys while recording bounded optio
   const savedID = process.env.OPEN_HABITAT_CONVERSATION_ID;
   delete globalThis[key];
   process.env.OPEN_HABITAT_CONVERSATION_ID = 'pi:fixture';
-  process.env.OPEN_HABITAT_QUESTION_PAGES = 'true';
   try {
     const branch = [];
     let questions;
@@ -119,7 +116,6 @@ test('question pages preserve legacy question keys while recording bounded optio
   } finally {
     if (previous === undefined) delete globalThis[key]; else globalThis[key] = previous;
     if (savedID === undefined) delete process.env.OPEN_HABITAT_CONVERSATION_ID; else process.env.OPEN_HABITAT_CONVERSATION_ID = savedID;
-    delete process.env.OPEN_HABITAT_QUESTION_PAGES;
   }
 });
 
@@ -139,9 +135,7 @@ test('an open question with recommended null records no recommendation', async (
   const branch = [];
   const tools = new Map();
   const env = process.env.OPEN_HABITAT_CONVERSATION_ID;
-  const pages = process.env.OPEN_HABITAT_QUESTION_PAGES;
   process.env.OPEN_HABITAT_CONVERSATION_ID = 'pi:fixture';
-  process.env.OPEN_HABITAT_QUESTION_PAGES = 'true';
   try {
     load({
       on() {}, events: { on() {}, emit() {} },
@@ -159,7 +153,5 @@ test('an open question with recommended null records no recommendation', async (
     if (previous === undefined) delete globalThis[key]; else globalThis[key] = previous;
     if (env === undefined) delete process.env.OPEN_HABITAT_CONVERSATION_ID;
     else process.env.OPEN_HABITAT_CONVERSATION_ID = env;
-    if (pages === undefined) delete process.env.OPEN_HABITAT_QUESTION_PAGES;
-    else process.env.OPEN_HABITAT_QUESTION_PAGES = pages;
   }
 });

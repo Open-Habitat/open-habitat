@@ -43,22 +43,7 @@ for (const [width, locale] of [
 
       await page.goto("/settings/storage");
       await expect(page.getByTestId("cleanup-worktrees")).toBeVisible();
-      await expect(page.getByTestId("worktree-rule-panel")).toHaveCount(0);
-      await page.goto("/settings/experimental");
-      const switches = page.getByTestId(
-        "experimental-worktree-cleanup-rule-choice",
-      );
-      await expect(switches.getByTestId("segment-off")).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
-      await switches.getByTestId("segment-on").click();
-      await expect(switches.getByTestId("segment-on")).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
-
-      await page.goto("/settings/storage");
+      await expect(page.getByTestId("worktree-rule-panel")).toBeVisible();
       const preview = page.getByTestId("worktree-rule-preview");
       await expect(preview).toBeVisible();
       await expect(page.getByTestId("worktree-rule-date")).toHaveCount(0);

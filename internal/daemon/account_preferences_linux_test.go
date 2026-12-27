@@ -254,19 +254,19 @@ func TestAccountPreferencesMergeOneChange(t *testing.T) {
 	if n := len(experimental.List()); n > maxExperimentalFeatures {
 		t.Fatalf("%d features do not fit the document's %d", n, maxExperimentalFeatures)
 	}
-	put(`{"experimental":{"multiplayer":true}}`)
+	put(`{"experimental":{"microsoft-folder-pin":true}}`)
 	for i := 2; i < maxExperimentalFeatures; i++ {
 		put(fmt.Sprintf(`{"experimental":{"f%d":true}}`, i))
 	}
 	if value, err := readPreferences(home); err != nil || len(value.Experimental) != maxExperimentalFeatures {
 		t.Fatalf("full document: %d %v", len(value.Experimental), err)
 	}
-	reply = put(`{"experimental":{"new-shell":true}}`)
-	if !reflect.DeepEqual(reply["experimental"], map[string]any{"multiplayer": true, "new-shell": true}) {
+	reply = put(`{"experimental":{"agent-show":true}}`)
+	if !reflect.DeepEqual(reply["experimental"], map[string]any{"microsoft-folder-pin": true, "agent-show": true}) {
 		t.Fatalf("a full document of retired features: %v", reply["experimental"])
 	}
 	// Turning off a feature never fails on a full document.
-	put(`{"experimental":{"multiplayer":false}}`)
+	put(`{"experimental":{"microsoft-folder-pin":false}}`)
 }
 
 func TestAccountPreferencesSoundLegacyNight(t *testing.T) {

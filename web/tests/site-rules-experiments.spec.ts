@@ -53,24 +53,25 @@ for (const width of [1440, 390]) {
       }, info) => {
         test.setTimeout(120_000);
         await login(page, "Alice");
-        expect((await choose(page, "site-rules", true)).ok()).toBe(true);
         const context = await browser.newContext(options);
         const bob = await context.newPage();
         await login(bob, "Bob");
-        expect((await choose(bob, "line-review", true)).ok()).toBe(true);
-        expect((await choose(bob, "subscription-usage", true)).ok()).toBe(true);
+        expect((await choose(bob, "microsoft-folder-pin", true)).ok()).toBe(
+          true,
+        );
+        expect(
+          (await choose(bob, "antigravity-conversations", true)).ok(),
+        ).toBe(true);
 
         await page.goto("/settings/rules");
         const rule = page.getByTestId("rule-experiments");
         await rule.getByTestId("segment-chosen").click();
-        for (const id of ["line-review", "multiplayer"]) {
+        for (const id of ["microsoft-folder-pin", "microsoft-protected"]) {
           const chip = rule.getByTestId(`rule-route-${id}`);
           await expect(chip).toHaveAttribute("aria-pressed", "true");
           await chip.click();
           await expect(chip).toHaveAttribute("aria-pressed", "false");
         }
-        // The page where the rule is lifted is not one of the choices.
-        await expect(rule.getByTestId("rule-route-site-rules")).toHaveCount(0);
         await expect(rule.getByTestId("rule-save")).toBeEnabled();
         await audit(page, '[data-testid="rule-experiments"]');
         if (process.env.OH_VISUAL_CAPTURE === "1")
@@ -85,30 +86,33 @@ for (const width of [1440, 390]) {
             .getByTestId("segment-on");
         await bob.goto("/settings/experimental");
         await expect(
-          bob.getByTestId("experimental-line-review-paused"),
+          bob.getByTestId("experimental-microsoft-folder-pin-paused"),
         ).toBeVisible();
-        await expect(on("line-review")).toHaveAttribute("aria-pressed", "true");
-        await expect(card("multiplayer")).toHaveCount(0);
-        await expect(on("subscription-usage")).toHaveAttribute(
+        await expect(on("microsoft-folder-pin")).toHaveAttribute(
           "aria-pressed",
           "true",
         );
-        await audit(bob, '[data-testid="experimental-line-review"]');
+        await expect(card("microsoft-protected")).toHaveCount(0);
+        await expect(on("antigravity-conversations")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await audit(bob, '[data-testid="experimental-microsoft-folder-pin"]');
         if (process.env.OH_VISUAL_CAPTURE === "1")
           await bob.screenshot({ path: info.outputPath("paused.png") });
 
         // A tab from before the rule decides nothing.
-        const refused = await choose(bob, "multiplayer", true);
+        const refused = await choose(bob, "microsoft-protected", true);
         expect(refused.status()).toBe(409);
         expect((await refused.json()).error.code).toBe("capability_off");
         const now = await (
           await bob.request.get("/api/v1/account/preferences")
         ).json();
-        expect(now.experimental["line-review"]).toBeUndefined();
-        expect(now.experimental["subscription-usage"]).toBe(true);
+        expect(now.experimental["microsoft-folder-pin"]).toBeUndefined();
+        expect(now.experimental["antigravity-conversations"]).toBe(true);
         expect(now.experimental_paused).toEqual({
-          "line-review": true,
-          multiplayer: false,
+          "microsoft-folder-pin": true,
+          "microsoft-protected": false,
         });
 
         await page.reload();
@@ -116,11 +120,14 @@ for (const width of [1440, 390]) {
         await rule.getByTestId("rule-save").click();
         await expect(rule.getByTestId("rule-reset")).toHaveCount(0);
         await bob.reload();
-        await expect(on("line-review")).toHaveAttribute("aria-pressed", "true");
+        await expect(on("microsoft-folder-pin")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
         await expect(
-          bob.getByTestId("experimental-line-review-paused"),
+          bob.getByTestId("experimental-microsoft-folder-pin-paused"),
         ).toHaveCount(0);
-        await expect(on("multiplayer")).toHaveAttribute(
+        await expect(on("microsoft-protected")).toHaveAttribute(
           "aria-pressed",
           "false",
         );

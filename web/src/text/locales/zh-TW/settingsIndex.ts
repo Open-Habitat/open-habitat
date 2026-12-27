@@ -338,22 +338,6 @@ export default settingsIndexLocale("zh-TW", {
     label: "實驗功能",
     intro: "尚未完成，但已經可以試用的功能。這些選擇套用於你的所有裝置。",
     rows: {
-      "quick-model-choice": {
-        label: "快速選擇模型",
-        desc: "無須捲動長清單，快速選擇模型及其推理強度。",
-      },
-      multiplayer: {
-        label: "讓其他人加入對話",
-        desc: "邀請此伺服器上的其他人加入你與代理的對話。",
-      },
-      "subscription-usage": {
-        label: "訂閱用量",
-        desc: "查看你的Claude訂閱已使用多少。",
-      },
-      "conversation-handoff": {
-        label: "對話交接",
-        desc: "代理可以在同一工作區的新對話中準備下一階段的工作。",
-      },
       "microsoft-protected": {
         label: "受保護的Microsoft連線",
         desc: "登入時不讓代理看到登入資訊，並限制代理可以做什麼。",
@@ -362,49 +346,13 @@ export default settingsIndexLocale("zh-TW", {
         label: "伺服器上的Microsoft資料夾",
         desc: "將一個OneDrive或SharePoint資料夾保留在伺服器上。",
       },
-      "open-question-pages": {
-        label: "待答問題頁面",
-        desc: "閱讀代理的說明，按下按鈕或用自己的話回答。",
-      },
-      "line-review": {
-        label: "審查變更",
-        desc: "針對已變更檔案中的各行留言。",
-      },
-      "internal-sharing": {
-        label: "伺服器內共用",
-        desc: "與伺服器上選定的人共用產出。",
-      },
-      "following-shares": {
-        label: "跟隨新版本的分享",
-        desc: "選定的人可以從同一個分享看到代理的新版本。",
-      },
       "antigravity-conversations": {
         label: "Antigravity對話",
         desc: "在對話中試用Antigravity。",
       },
-      "site-rules": {
-        label: "規則設定頁面",
-        desc: "目前生效的規則及其來源，管理員可以編輯。",
-      },
-      "site-text": {
-        label: "網站規則",
-        desc: "為管理員開啟共用的網站規則編輯器。",
-      },
-      "site-api-keys": {
-        label: "網站API金鑰",
-        desc: "向伺服器管理員顯示共用的API金鑰設定。",
-      },
       "taskfleet-owner-pi": {
         label: "私人Pi試用",
         desc: "在只有你能開啟的獨立對話中試用Pi。",
-      },
-      "worktree-cleanup-rule": {
-        label: "工作樹清理規則",
-        desc: "查看工作樹的檢查日期，以及工作副本為何保留。",
-      },
-      "explain-in-ordinary-use": {
-        label: "日常使用中的說明",
-        desc: "部分的名稱會擴展為說明，也可以把說明固定在原處。",
       },
       "agent-show": {
         label: "請代理程式顯示介面",
@@ -514,6 +462,10 @@ export default settingsIndexLocale("zh-TW", {
       "onboarding-preview": {
         label: "使用者看到的畫面",
         desc: "新使用者看到的初始設定。",
+      },
+      "onboarding-site-text": {
+        label: "網站規則",
+        desc: "為管理員開啟共用的網站規則編輯器。",
       },
     },
   },

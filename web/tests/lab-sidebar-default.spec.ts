@@ -56,16 +56,11 @@ for (const surface of ["settings-sidebar", "home", "workspace"] as const) {
         r.url().endsWith("/api/v1/pi/models") &&
         r.request().method() === "POST",
     );
-    await page
-      .getByRole("radio")
-      .and(page.getByTestId("model-openai-codex-gpt-6.1-sol"))
-      .click();
+    await page.getByTestId("quick-pick-openai-codex-gpt-6.1-sol").click();
     expect((await saved).status()).toBe(200);
     await expect(
-      page
-        .getByRole("radio")
-        .and(page.getByTestId("model-openai-codex-gpt-6.1-sol")),
-    ).toBeChecked();
+      page.getByTestId("quick-pick-openai-codex-gpt-6.1-sol"),
+    ).toHaveAttribute("aria-pressed", "true");
     // No Back, navigation, reload or focus event to repair a stale observation.
     let plus = nav.getByTestId("new-conversation-plus");
     if (surface === "home") {

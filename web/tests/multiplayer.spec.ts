@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
   ).toBe(204);
 });
 
-async function signIn(page: Page, code: "42" | "43", multiplayer = true) {
+async function signIn(page: Page, code: "42" | "43") {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page
@@ -31,18 +31,9 @@ async function signIn(page: Page, code: "42" | "43", multiplayer = true) {
     .and(page.locator(`a[href*="code=${code}"]`))
     .click();
   await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
-  const session = await (await page.request.get("/auth/session")).json();
-  const response = await page.request.put("/api/v1/account/preferences", {
-    headers: {
-      Origin: new URL(page.url()).origin,
-      "X-Agent-Host-CSRF": session.csrf,
-    },
-    data: { experimental: { multiplayer } },
-  });
-  expect(response.ok()).toBe(true);
 }
 
-async function bobPage(browser: Browser, width = 1280, multiplayer = true) {
+async function bobPage(browser: Browser, width = 1280) {
   const context = await browser.newContext({
     baseURL: hostOrigin,
     ignoreHTTPSErrors: true,
@@ -50,7 +41,7 @@ async function bobPage(browser: Browser, width = 1280, multiplayer = true) {
     locale,
   });
   const page = await context.newPage();
-  await signIn(page, "43", multiplayer);
+  await signIn(page, "43");
   return page;
 }
 
@@ -203,19 +194,6 @@ test("@ketju shared question threads show delivered exchanges without answer con
   const bob = await bobPage(browser);
   await aliceConversation(alice);
   await inviteAndJoin(alice, bob);
-  const session = await (await alice.request.get("/auth/session")).json();
-  expect(
-    (
-      await alice.request.put("/api/v1/account/preferences", {
-        headers: {
-          Origin: new URL(alice.url()).origin,
-          "X-Agent-Host-CSRF": session.csrf,
-        },
-        data: { experimental: { "open-question-pages": true } },
-      })
-    ).ok(),
-  ).toBe(true);
-  await alice.reload();
   await alice
     .getByTestId("message-input")
     .fill("Fixture: open backup clarification");
@@ -1076,7 +1054,7 @@ for (const width of [1440, 390]) {
     browser,
   }) => {
     test.setTimeout(120000);
-    const bob = await bobPage(browser, width, false);
+    const bob = await bobPage(browser, width);
     await aliceConversation(alice);
     await alice.request.get("/fixture/ai-missing?user=bob");
     await alice.getByTestId("people-invite").click();

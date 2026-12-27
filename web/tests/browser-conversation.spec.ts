@@ -2737,10 +2737,10 @@ test("@browser-conversation unsupported account model is not mistaken for expire
   ).toHaveCount(0);
   await page.getByTestId("model-unavailable").getByRole("button").click();
   const picker = page.locator(".ah-actionable-notices .ah-pi-model-selector");
-  await picker.getByTestId("model-openai-codex-gpt-6-astra").check();
+  await picker.getByTestId("quick-pick-openai-codex-gpt-6-astra").click();
   await page.request.get("/fixture/scenario?value=ready");
   const oldURL = page.url();
-  await picker.getByTestId(/^(model-commit|conversation-model-start)$/).click();
+  await picker.getByTestId("model-commit").click();
   await expect(page).not.toHaveURL(oldURL);
   await expect(page.getByTestId("message-input")).toHaveValue("");
   expect(
@@ -3956,24 +3956,27 @@ test("@browser-conversation explicit new-conversation choice leaves native defau
 }) => {
   await open(page);
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-  const pill = page.locator(".md-empty-picker");
-  await pill.locator(":scope > summary").click();
-  await pill.getByTestId("model-openai-codex-gpt-6-nova").check();
-  await pill.getByTestId("segment-high").click();
+  const picker = page.getByTestId("composer-model-picker");
+  await picker.click();
+  await page.getByTestId("quick-pick-openai-codex-gpt-6-luna").click();
+  await picker.click();
+  await page
+    .getByTestId("quick-level-openai-codex-gpt-6-luna")
+    .getByTestId("segment-high")
+    .click();
   expect(
     (await (await page.request.get("/api/v1/pi/models")).json()).default_model,
   ).toBeNull();
-  await pill.getByTestId(/^(model-commit|conversation-model-start)$/).click();
   await page
     .getByTestId("message-input")
-    .fill("nova only in this conversation");
+    .fill("luna only in this conversation");
   await page
     .getByTestId("send")
     .and(page.locator('[data-mode="send"]'))
     .click();
   await expect(page.locator(".ah-agent-header .ah-set-chip")).toHaveAttribute(
     "data-model",
-    /(?:^|\/)gpt-6-nova$/,
+    /(?:^|\/)gpt-6-luna$/,
   );
   expect(
     (await (await page.request.get("/api/v1/pi/models")).json()).default_model,
@@ -3988,7 +3991,7 @@ test("@browser-conversation explicit new-conversation choice leaves native defau
   ).toHaveCount(1);
   await expect(pop.getByTestId("model-current")).toHaveAttribute(
     "data-model",
-    /(?:^|\/)gpt-6-nova$/,
+    /(?:^|\/)gpt-6-luna$/,
   );
   await expect(pop.getByTestId("thinking-current")).toHaveAttribute(
     "data-thinking",
@@ -4011,7 +4014,6 @@ test("@draft-model-choice an empty conversation keeps its model through a visit 
   await startEmptyConversation(page);
   const original = page.url();
   const picker = page.getByTestId("composer-model-picker");
-  const menu = page.getByTestId("composer-model-menu");
   const input = page.getByTestId("message-input");
   const railLink = (url: string) => {
     const { pathname, search } = new URL(url);
@@ -4020,18 +4022,21 @@ test("@draft-model-choice an empty conversation keeps its model through a visit 
       .locator(`a[href="${pathname}${search}"]`);
   };
   await picker.click();
-  await menu.getByTestId("model-openai-codex-gpt-6-nova").check();
-  await menu.getByTestId("segment-high").click();
-  await page.keyboard.press("Escape");
+  await page.getByTestId("quick-pick-openai-codex-gpt-6-luna").click();
+  await picker.click();
+  await page
+    .getByTestId("quick-level-openai-codex-gpt-6-luna")
+    .getByTestId("segment-high")
+    .click();
   const choice = {
     provider: "openai-codex",
-    model: "gpt-6-nova",
+    model: "gpt-6-luna",
     thinking: "high",
   };
   const expectChoice = async () => {
     await expect(picker).toHaveAttribute(
       "data-model",
-      "openai-codex/gpt-6-nova",
+      "openai-codex/gpt-6-luna",
     );
     await expect(picker).toHaveAttribute("data-thinking", "high");
   };
@@ -4041,7 +4046,7 @@ test("@draft-model-choice an empty conversation keeps its model through a visit 
   await expect(page).toHaveURL(alternate);
   await expect(picker).not.toHaveAttribute(
     "data-model",
-    "openai-codex/gpt-6-nova",
+    "openai-codex/gpt-6-luna",
   );
   await page.goBack(); // the selected draft, without reloading the document
   await expect(page).toHaveURL(original);
@@ -4058,7 +4063,7 @@ test("@draft-model-choice an empty conversation keeps its model through a visit 
   expect((await posted).postDataJSON()).toMatchObject({ first_choice: choice });
   await expect(picker).toHaveCount(0);
   const chip = page.getByTestId("conversation-model");
-  await expect(chip).toHaveAttribute("data-model", /(?:^|\/)gpt-6-nova$/);
+  await expect(chip).toHaveAttribute("data-model", /(?:^|\/)gpt-6-luna$/);
   await expect(chip).toHaveAttribute("data-thinking", "high");
 });
 
@@ -4161,7 +4166,8 @@ for (const width of [1280, 390]) {
     await expect(page.locator(".md-chip-picker")).toHaveCount(0);
     const draft = page.getByTestId("message-input");
     await draft.fill("Keep this draft and use Nova");
-    const pill = page.locator(".md-pill");
+    const pill = page.locator(".qm-chip .md-pill");
+    const trigger = page.getByTestId("composer-model-picker");
     const box = await pill.boundingBox();
     if (!box) throw new Error("missing pill");
     expect(box.height).toBeLessThanOrEqual(36);
@@ -4204,7 +4210,7 @@ for (const width of [1280, 390]) {
     await page.keyboard.press("Tab");
     await expect(page.getByTestId("file-picker")).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(pill).toBeFocused();
+    await expect(trigger).toBeFocused();
     // A slow background refresh must not replace preloaded choices with a spinner.
     let release!: () => void;
     const held = new Promise<void>((resolve) => {
@@ -4215,35 +4221,39 @@ for (const width of [1280, 390]) {
       await route.continue();
     });
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await pill.click();
-    const picker = page.locator(".md-empty-picker .md-pop");
+    await trigger.click();
+    const picker = page.getByTestId("quick-model-pop");
     await expect(
-      picker.getByTestId("model-openai-codex-gpt-6-nova"),
+      picker.getByTestId("quick-pick-openai-codex-gpt-6-luna"),
     ).toBeVisible({
       timeout: 1000,
     });
     await expect(
-      picker.getByTestId("model-openai-codex-gpt-6-nova"),
+      picker.getByTestId("quick-pick-openai-codex-gpt-6-luna"),
     ).toBeVisible();
     expect(
-      (await new AxeBuilder({ page }).include(".md-empty-picker").analyze())
-        .violations,
+      (
+        await new AxeBuilder({ page })
+          .include('[data-testid="quick-model-pop"]')
+          .analyze()
+      ).violations,
     ).toEqual([]);
     const panel = await picker.boundingBox();
     if (!panel) throw new Error("missing panel");
     expect(panel.x).toBeGreaterThanOrEqual(0);
     expect(panel.x + panel.width).toBeLessThanOrEqual(width);
-    await picker.getByTestId("model-openai-codex-gpt-6-nova").check();
-    await picker.getByTestId("segment-high").click();
-    await picker
-      .getByTestId(/^(model-commit|conversation-model-start)$/)
+    await picker.getByTestId("quick-pick-openai-codex-gpt-6-luna").click();
+    await trigger.click();
+    await page
+      .getByTestId("quick-level-openai-codex-gpt-6-luna")
+      .getByTestId("segment-high")
       .click();
     release();
     await expect(page).toHaveURL(original);
     await expect(draft).toHaveValue("Keep this draft and use Nova");
-    await expect(header).toHaveAttribute("data-model", /(?:^|\/)gpt-6-nova$/);
+    await expect(header).toHaveAttribute("data-model", /(?:^|\/)gpt-6-luna$/);
     await expect(header).toHaveAttribute("data-thinking", "high");
-    await expect(pill).toBeFocused();
+    await expect(trigger).toBeFocused();
     expect(
       (await (await page.request.get("/api/v1/conversations")).json()).sessions,
     ).toHaveLength(1);
@@ -4251,10 +4261,10 @@ for (const width of [1280, 390]) {
       .getByTestId("send")
       .and(page.locator('[data-mode="send"]'))
       .click();
-    await expect(pill).toHaveCount(0);
+    await expect(trigger).toHaveCount(0);
     await expect(page.locator(".ah-agent-header .ah-set-chip")).toHaveAttribute(
       "data-model",
-      /(?:^|\/)gpt-6-nova$/,
+      /(?:^|\/)gpt-6-luna$/,
     );
     const id = new URL(original).searchParams.get("conversation")?.slice(3);
     await expect
@@ -4270,7 +4280,7 @@ for (const width of [1280, 390]) {
     await page.reload();
     await expect(page.locator(".ah-agent-header .ah-set-chip")).toHaveAttribute(
       "data-model",
-      /(?:^|\/)gpt-6-nova$/,
+      /(?:^|\/)gpt-6-luna$/,
     );
     await expect(page).toHaveURL(original);
     expect(

@@ -474,7 +474,7 @@ cannot get authentic release metadata on a connected machine, stop.
 This route only replaces release downloads. It does not mirror Ubuntu package
 repositories or make other external services reachable.
 
-## Experimental multiplayer key
+## Multiplayer key
 
 To enable multiplayer, put the provider API key in a root-readable secret file
 and configure the `multiplayer` block in the site file. For example:
@@ -1230,8 +1230,8 @@ refused, and an earlier saved choice has no effect in this release. The list
 is what is allowed, so an experiment that a
 later release adds stays off until you add it. An ID this release does not have
 is refused with the plan. An experiment that ends in a later release is ignored
-in a saved browser choice, but has to be removed from `site.json` before the
-next apply. The experiment that only shows the Rules page is always available.
+in a saved browser choice and in a stored rule; an existing `site.json`
+declaration naming one is accepted and dropped at the next apply.
 
 People's own choices are kept: an experiment left out is paused for those who had
 it on, applies to them again when it is allowed, and is not turned on for anyone
@@ -1239,13 +1239,9 @@ else. It stops at the next safe point:
 
 - A Microsoft folder on the server starts no new sync pass and uploads nothing on
   the way out. The copy stays. Removing the Microsoft account ends the sync.
-- Protected Microsoft connections and site API keys refuse the next call. The
-  connections, keys, limits and counts are kept, and can be removed.
-- Named shares cannot be opened and shares that follow their output keep the
-  version people last saw. Owners can still withdraw them. Public links go on:
-  `public_links` is their rule.
+- Protected Microsoft connections refuse the next call. The connection and its
+  chosen permissions are kept, and it can be removed.
 - Antigravity finishes a turn in progress, then closes its sessions.
-- Shared conversations close as with `shared_conversations` set to `"off"`.
 
 The daemon notices a change within about half a minute; what the gateway, the
 key proxy and the secrets companion decide follows at the next request. A
@@ -1258,10 +1254,9 @@ recorded copies within a minute and repeats for people it could not reach.
 Until then such a copy is treated as a personal key.
 
 Read the current values and sources with `open-habitat admin rules list
---json` as root. An administrator can turn on **Rules settings page** under
-**Settings › Experimental features**, then set or reset an unlocked rule
-under **Server administration › Rules**. The browser never changes values
-declared in `site.json`. Hiding the page does not disable saved rules.
+--json` as root. An administrator can set or reset an unlocked rule under
+**Server administration › Rules**. The browser never changes values declared
+in `site.json`.
 
 Read `site_rules.entries` and `site_rules.unlocks` in `host plan --json` before
 applying: the plan shows the value and source that each row will have, and
@@ -1290,17 +1285,14 @@ apply through.
 
 ### Site text for people and agents
 
-Turn on **Site rules** in **Settings › Experimental features**, then save
-one short text under **Settings › Onboarding**. This exposes the editor to
-an administrator; it does not opt anyone else into an experiment. The text
-is not secret: it is readable on the host and becomes part of the native
+An administrator saves one short text under **Settings › Onboarding › Site
+rules**. The text is not secret: it is readable on the host and becomes part of the native
 prompt in newly launched or restarted Habitat Pi conversations and in
 terminal Pi sessions and Taskfleet Pi workers that resolve to Habitat’s
 shipped `pi` launcher. A personal `pi` earlier on `PATH`, an explicit path
 to another Pi, or another harness does not get the text automatically. No
 personal Pi settings are changed. Restart running Pi sessions to pick up
-edits. Turning off the editor leaves the text published; enable it again
-and save an empty field to remove the text. `site.json` does not declare
+edits. Save an empty field to remove the text. `site.json` does not declare
 this text.
 
 The gateway's security audit report includes a one-time `site_text` /
@@ -2660,20 +2652,23 @@ To let signed-in people share views and file offers with named users without
 publishing a link, set `views.internal_sharing` to `named` in `site.json`.
 It is `off` by default, independent of `views.link_max_days`, and needs the
 same `views.origin_template` as owner views. `server` also permits named
-sharing; the level for everyone is not available in this experimental slice.
-The owner then enables **Sharing within the server** in Settings › Experimental
-features. Recipients use Outputs › Shared with you without enabling the
-experiment. Turning the experiment off does not withdraw existing grants.
-Changing the site policy to `off` pauses them; restoring it resumes grants
-that the owner has not withdrawn. Named shares have no expiry in this slice.
-They use the isolated view hosts to read the recorded export from the owner’s
-daemon, never the public link host; no additional DNS or certificate is needed.
+sharing; the level for everyone is not available yet. The owner shares an
+output or view with **Selected people** in its sharing menu; recipients use
+Outputs › Shared with you without any personal switch. Choosing **Only you**
+or withdrawing a person ends that grant. Changing the site policy to `off`
+pauses grants; restoring it resumes grants that the owner has not withdrawn.
+Named shares have no expiry in this slice. They use the isolated view hosts to
+read the recorded export from the owner’s daemon, never the public link host;
+no additional DNS or certificate is needed. Internal sharing and following
+have no site rule of their own: `views.internal_sharing` controls availability
+and the `experiments` rule does not reach them.
 
-With the further experiment **Shares that follow new versions**, an owner's
-new named share shows each version their agent offers of the same output, until
-the owner goes back to an earlier one. The owner's agent can then replace
-content recipients already see, but not who sees it, and public links stay on
-their version until the owner moves them. While a person has such a share, the
+A new named share shows each version the owner's agent offers of the same
+output, until the owner goes back to an earlier one or shares only that
+version. Shares made before this feature keep their frozen promise until
+their owner turns updates on. The owner's agent can then replace content
+recipients already see, but not who sees it, and public links stay on their
+version until the owner moves them. While a person has such a share, the
 gateway keeps one request waiting at that person's daemon, so their daemon
 stays running. The share's versions and pause are kept with the addresses in
 `view-links.json`, and the digests of versions that went out in

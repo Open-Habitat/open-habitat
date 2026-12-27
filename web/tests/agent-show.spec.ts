@@ -50,7 +50,7 @@ async function open(page: Page, language: "fi" | "en") {
   ).toBe(true);
   await page.goto("/workspaces");
   await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
-  const small = (page.viewportSize()?.width ?? 1440) < 400;
+  const _small = (page.viewportSize()?.width ?? 1440) < 400;
   await openWorkspacePage(page, "ordinary-dir");
   await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);

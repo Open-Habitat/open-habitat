@@ -21,6 +21,8 @@ const response = (model: string) =>
   new Response(JSON.stringify(catalog(model)), {
     headers: { "Content-Type": "application/json" },
   });
+const isCatalog = (input: RequestInfo | URL) =>
+  String(input).endsWith("/api/v1/pi/models");
 function Probe() {
   const { data, error, refresh, update } = usePiModels();
   return (
@@ -45,15 +47,15 @@ function Probe() {
 afterEach(() => vi.restoreAllMocks());
 it("preloads once, retains rows during refresh and does not undo a confirmed default with an older read", async () => {
   let resolve!: (r: Response) => void;
-  const fetcher = vi
-    .spyOn(globalThis, "fetch")
-    .mockResolvedValueOnce(response("initial"))
-    .mockImplementationOnce(
-      () =>
-        new Promise((r) => {
-          resolve = r;
-        }),
-    );
+  let calls = 0;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    if (!isCatalog(input)) return new Response("unavailable", { status: 503 });
+    calls++;
+    if (calls === 1) return response("initial");
+    return new Promise<Response>((r) => {
+      resolve = r;
+    });
+  });
   render(
     <PiModelsProvider enabled>
       <Probe />
@@ -64,7 +66,7 @@ it("preloads once, retains rows during refresh and does not undo a confirmed def
   );
   fireEvent.click(screen.getByTestId("catalog-refresh"));
   fireEvent.click(screen.getByTestId("catalog-refresh"));
-  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(calls).toBe(2);
   expect(screen.getByTestId("catalog-model").textContent).toBe("initial");
   fireEvent.click(screen.getByTestId("catalog-save"));
   await act(async () => resolve(response("stale")));
@@ -72,21 +74,24 @@ it("preloads once, retains rows during refresh and does not undo a confirmed def
 });
 it("discards the previous identity's catalog and ignores its delayed reply", async () => {
   let resolve!: (r: Response) => void;
-  const fetcher = vi
-    .spyOn(globalThis, "fetch")
-    .mockImplementationOnce(
-      () =>
-        new Promise((r) => {
-          resolve = r;
-        }),
-    )
-    .mockResolvedValueOnce(response("Bob"));
+  let calls = 0;
+  const signals: (AbortSignal | null | undefined)[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    if (!isCatalog(input)) return new Response("unavailable", { status: 503 });
+    signals.push(init?.signal);
+    calls++;
+    if (calls === 1)
+      return new Promise<Response>((r) => {
+        resolve = r;
+      });
+    return response("Bob");
+  });
   const { rerender } = render(
     <PiModelsProvider key="Alice" enabled>
       <Probe />
     </PiModelsProvider>,
   );
-  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(calls).toBe(1));
   rerender(
     <PiModelsProvider key="Bob" enabled>
       <Probe />
@@ -98,7 +103,7 @@ it("discards the previous identity's catalog and ignores its delayed reply", asy
   await act(async () => resolve(response("Alice")));
   expect(screen.getByTestId("catalog-model").textContent).not.toBe("Alice");
   expect(screen.getByTestId("catalog-model").textContent).toBe("Bob");
-  expect(fetcher.mock.calls[0][1]?.signal?.aborted).toBe(true);
+  expect(signals[0]?.aborted).toBe(true);
 });
 function Chooser() {
   const { data, chooseDefault, defaultPending, defaultRefusal } = usePiModels();
@@ -173,7 +178,8 @@ it("shows a default choice at once, sends only the latest, and reverts a typed r
 it("never takes a catalog read begun before an uncertain write as its receipt", async () => {
   const reads: ((r: Response) => void)[] = [];
   let failReads = false;
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    if (!isCatalog(input)) return new Response("unavailable", { status: 503 });
     if (init?.method === "POST")
       return new Response("unavailable", { status: 503 });
     if (failReads) throw new TypeError("offline");
@@ -208,10 +214,15 @@ it("never takes a catalog read begun before an uncertain write as its receipt", 
 it("recovers a failed first catalog read quietly without a reload", async () => {
   vi.useFakeTimers();
   try {
-    const fetcher = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(new Response("unavailable", { status: 503 }))
-      .mockResolvedValueOnce(response("initial"));
+    let calls = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      if (!isCatalog(input))
+        return new Response("unavailable", { status: 503 });
+      calls++;
+      return calls === 1
+        ? new Response("unavailable", { status: 503 })
+        : response("initial");
+    });
     render(
       <PiModelsProvider enabled>
         <Probe />
@@ -220,13 +231,13 @@ it("recovers a failed first catalog read quietly without a reload", async () => 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(calls).toBe(1);
     expect(screen.getByTestId("catalog-model").textContent).toBe("unloaded");
     expect(screen.getByTestId("catalog-error").textContent).toBe("true");
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(calls).toBe(2);
     await act(async () => {});
     expect(screen.getByTestId("catalog-model").textContent).toBe("initial");
     expect(screen.getByTestId("catalog-error").textContent).toBe("false");
@@ -238,9 +249,11 @@ it("recovers a failed first catalog read quietly without a reload", async () => 
 it("stops retrying a failed catalog read when the page goes", async () => {
   vi.useFakeTimers();
   try {
-    const fetcher = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValue(new Response("unavailable", { status: 503 }));
+    let calls = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      if (isCatalog(input)) calls++;
+      return new Response("unavailable", { status: 503 });
+    });
     const page = render(
       <PiModelsProvider enabled>
         <Probe />
@@ -249,16 +262,16 @@ it("stops retrying a failed catalog read when the page goes", async () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(calls).toBe(1);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(calls).toBe(2);
     page.unmount();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(calls).toBe(2);
   } finally {
     vi.useRealTimers();
   }
@@ -274,28 +287,32 @@ it("does not expose unknown native ids as display names", async () => {
 it("does not poll the native catalog in an idle tab but rereads on focus and explicit refresh", async () => {
   vi.useFakeTimers();
   try {
-    const fetcher = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValue(response("initial"));
+    let calls = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      if (!isCatalog(input))
+        return new Response("unavailable", { status: 503 });
+      calls++;
+      return response("initial");
+    });
     render(
       <PiModelsProvider enabled>
         <Probe />
       </PiModelsProvider>,
     );
     await act(async () => {});
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(calls).toBe(1);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(180000);
     });
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(calls).toBe(1);
     await act(async () => {
       window.dispatchEvent(new Event("focus"));
     });
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(calls).toBe(2);
     await act(async () => {
       fireEvent.click(screen.getByTestId("catalog-refresh"));
     });
-    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(calls).toBe(3);
   } finally {
     vi.useRealTimers();
   }

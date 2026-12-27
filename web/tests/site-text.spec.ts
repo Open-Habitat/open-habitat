@@ -32,15 +32,30 @@ async function publish(page: Page, text: string) {
   await expect(status(page)).toHaveAttribute("data-state", "saved");
 }
 
-test("@site-text only an opted-in administrator publishes; onboarding acknowledges the observed text once", async ({
+test("@site-text an administrator publishes; onboarding acknowledges the observed text once", async ({
   page,
   browser,
 }) => {
   await login(page, 0);
   await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
+  // Settings search opens the editor, and opens it again after another
+  // onboarding step was selected.
+  await page.goto("/settings/onboarding");
+  const adminSearch = page
+    .getByRole("combobox")
+    .and(page.getByTestId("settings-search"));
+  await adminSearch.fill("onboarding");
+  await page.getByTestId("settings-result-row-onboarding-site-text").click();
+  await expect(editor(page)).toBeEditable();
+  await page.getByTestId("onboarding-route-repositories").click();
+  await expect(editor(page)).toHaveCount(0);
+  await adminSearch.fill("onboarding");
+  await page.getByTestId("settings-result-row-onboarding-site-text").click();
+  await expect(editor(page)).toBeEditable();
   await page.goto("/settings/onboarding");
   await expect(page.getByTestId("onboarding-settings")).toBeVisible();
-  await expect(siteRoute(page)).toHaveCount(0);
+  await expect(siteRoute(page)).toHaveCount(1);
+  await expect(siteRoute(page)).toHaveAttribute("data-shown", "false");
   const adminSession = await (await page.request.get("/auth/session")).json();
   const adminPath = "/api/v1/server/site-text";
   const sitePath = "/api/v1/site/text";
@@ -49,24 +64,6 @@ test("@site-text only an opted-in administrator publishes; onboarding acknowledg
     Origin: origin,
     "X-Agent-Host-CSRF": adminSession.csrf,
   };
-  const first = await view(page);
-  expect(
-    (
-      await page.request.put(adminPath, {
-        headers: writeHeaders,
-        data: { revision: first.revision, text: textA },
-      })
-    ).status(),
-  ).toBe(403);
-
-  await page.goto("/settings/experimental");
-  const experiment = page.getByTestId("experimental-site-text-choice");
-  await experiment.getByTestId("segment-on").click();
-  await expect(experiment.getByTestId("segment-on")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await page.goto("/settings/onboarding");
   await siteRoute(page).click();
   await expect(editor(page)).toBeEditable();
   await editor(page).fill(textA);
@@ -188,6 +185,18 @@ test("@site-text only an opted-in administrator publishes; onboarding acknowledg
     await bob.reload();
     await expect(noteEditor(bob)).toBeVisible();
     await expect(accountText(bob)).toHaveCount(0);
+    await bob.goto("/settings/onboarding");
+    await expect(bob.getByTestId("administration-denied")).toBeVisible();
+    await expect(bob.getByTestId("site-text-editor")).toHaveCount(0);
+    await bob.goto("/settings");
+    const bobSearch = bob
+      .getByRole("combobox")
+      .and(bob.getByTestId("settings-search"));
+    await bobSearch.fill("onboarding");
+    await expect(
+      bob.getByTestId("settings-result-row-onboarding-site-text"),
+    ).toHaveCount(0);
+    expect((await bob.request.get(adminPath)).status()).toBe(403);
   } finally {
     await other.close();
   }

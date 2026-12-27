@@ -6,7 +6,7 @@ Generated from web/src/text/conversationFrame.ts; do not edit.
 import { catalog } from "../i18n";
 
 // The conversation's frame (components/ConversationFrame.tsx) and the
-// model picker of a new conversation (components/ComposerModelPicker.tsx).
+// model picker of a new conversation.
 const fi = {
   conversation: "Keskustelu",
   newConversationModel: "Uuden keskustelun malli",

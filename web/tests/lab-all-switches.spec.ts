@@ -19,11 +19,7 @@ import { expect, test } from "./lab-host";
 // explanation opens on the way.
 
 const sideAnswerLanded = experimentLanded("side-answer");
-const SWITCHES = [
-  "quick-model-choice",
-  "explain-in-ordinary-use",
-  ...(sideAnswerLanded ? ["side-answer"] : []),
-];
+const SWITCHES = sideAnswerLanded ? ["side-answer"] : [];
 
 const ASTRA = "openai-codex/gpt-6-astra";
 const SIDE_ANSWER = "Sivuvastaus: 58 vastaajaa 412:sta.";

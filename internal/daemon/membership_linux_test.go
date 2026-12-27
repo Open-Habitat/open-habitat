@@ -23,12 +23,12 @@ import (
 const memberConv = "11111111-2222-4333-8444-555555555555"
 
 // membershipFixture is one settled native history in one workspace, owned by
-// github:42, with the multiplayer feature on.
+// github:42, with no saved experimental choices.
 func membershipFixture(t *testing.T) (*ConversationController, func(id string, archived bool) (int, string)) {
 	t.Helper()
 	c, archive := archiveQueueFixture(t, []string{memberConv})
 	c.cfg.Provider, c.cfg.Subject = "github", "42"
-	if err := savePreferences(c.cfg.Home, accountPreferences{Engine: "codemirror6", Experimental: map[string]bool{MultiplayerFeature: true}}); err != nil {
+	if err := savePreferences(c.cfg.Home, accountPreferences{Engine: "codemirror6"}); err != nil {
 		t.Fatal(err)
 	}
 	c.fixtureMultiplayer = func(model string) (string, string) { return model, "" }
@@ -259,7 +259,7 @@ func TestMembershipLifecycleDecidesEveryGuestAccess(t *testing.T) {
 	}
 }
 
-func TestMembershipRefusesOwnerFeatureOffAndBadInput(t *testing.T) {
+func TestMembershipRefusesOwnerAndBadInput(t *testing.T) {
 	c, _ := membershipFixture(t)
 	if code, _, _ := memberCall(t, c, "POST", control("invite", "github:42", "Owner")); code != 409 {
 		t.Fatalf("the owner invited themself: %d", code)
@@ -276,14 +276,11 @@ func TestMembershipRefusesOwnerFeatureOffAndBadInput(t *testing.T) {
 			t.Fatalf("%v: %d %s", bad, code, raw)
 		}
 	}
-	if err := savePreferences(c.cfg.Home, accountPreferences{Engine: "codemirror6", Experimental: map[string]bool{}}); err != nil {
-		t.Fatal(err)
+	if code, _, _ := memberCall(t, c, "GET", nil); code != 200 {
+		t.Fatalf("never enabled: %d", code)
 	}
-	if code, _, _ := memberCall(t, c, "GET", nil); code != 404 {
-		t.Fatalf("feature off: %d", code)
-	}
-	if code, _, _ := memberCall(t, c, "POST", control("invite", ville.Subject, "Example Participant")); code != 404 {
-		t.Fatalf("feature off invite: %d", code)
+	if code, _, _ := memberCall(t, c, "POST", control("invite", ville.Subject, "Example Participant")); code != 200 {
+		t.Fatalf("never enabled invite: %d", code)
 	}
 }
 

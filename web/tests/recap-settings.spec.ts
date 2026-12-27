@@ -76,19 +76,17 @@ test("@recap-settings levels, delay and model reach Pi's settings and survive a 
   const menu = page
     .getByRole("dialog")
     .and(page.getByTestId("recap-model-menu"));
-  await expect(
-    menu.getByRole("radio").and(page.getByTestId("model-automatic")),
-  ).toBeChecked();
+  await expect(menu.getByTestId("model-automatic")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   write = saved(page);
-  await menu
-    .getByRole("radio")
-    .and(page.getByTestId("model-openai-codex-gpt-6-nova"))
-    .click();
+  await menu.getByTestId("quick-pick-openai-codex-gpt-6-luna").click();
   await write;
   await expect(menu).toBeHidden();
   await expect(trigger).not.toHaveAttribute("data-auto");
-  await expect(trigger).toHaveAttribute("data-model", "gpt-6-nova");
-  expect((await stored(page)).model).toBe("openai-codex/gpt-6-nova");
+  await expect(trigger).toHaveAttribute("data-model", "gpt-6-luna");
+  expect((await stored(page)).model).toBe("openai-codex/gpt-6-luna");
 
   await page.reload();
   await expect(level).toHaveAttribute("data-value", "custom");
@@ -106,10 +104,7 @@ test("@recap-settings levels, delay and model reach Pi's settings and survive a 
     path: "test-results/evidence/recap-settings-model.png",
   });
   write = saved(page);
-  await menu
-    .getByRole("radio")
-    .and(page.getByTestId("model-automatic"))
-    .click();
+  await menu.getByTestId("model-automatic").click();
   await write;
   await expect(trigger).toHaveAttribute("data-auto", "true");
   expect((await stored(page)).model).toBeNull();
@@ -198,8 +193,7 @@ test("@recap-settings no row is cut by its card in a desktop window's narrow col
   await page
     .getByRole("dialog")
     .and(page.getByTestId("recap-model-menu"))
-    .getByRole("radio")
-    .and(page.getByTestId("model-openai-codex-gpt-6-nova"))
+    .getByTestId("quick-pick-openai-codex-gpt-6-luna")
     .click();
   await write;
   try {
@@ -247,8 +241,7 @@ test("@recap-settings no row is cut by its card in a desktop window's narrow col
     await page
       .getByRole("dialog")
       .and(page.getByTestId("recap-model-menu"))
-      .getByRole("radio")
-      .and(page.getByTestId("model-automatic"))
+      .getByTestId("model-automatic")
       .click();
     await write;
   }

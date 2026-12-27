@@ -211,7 +211,7 @@ function MenuUsageRing({
 }
 
 export function useUsageMenu(active: boolean) {
-  const { subscriptions, failed } = useSubscriptionUsage(active);
+  const { subscriptions, failed, known } = useSubscriptionUsage(active);
   const { t, label, at, pct } = useUsageWords();
   const rows = subscriptions?.toSorted(usageAttentionOrder).map((sub) => {
     const meter = followedMeter(sub);
@@ -253,6 +253,7 @@ export function useUsageMenu(active: boolean) {
   });
   const attention = rows?.find((x) => x.note);
   return {
+    available: !!rows?.length || known,
     displayLabel: t.usage,
     label: [
       t.usage,
@@ -384,8 +385,9 @@ function SubscriptionCard({ sub }: { sub: Subscription }) {
 }
 
 export function SubscriptionUsage() {
-  const { subscriptions, failed, refresh } = useSubscriptionUsage(true);
+  const { subscriptions, failed, known, refresh } = useSubscriptionUsage(true);
   const { t } = useUsageWords();
+  if (!subscriptions?.length && !known) return null;
   return (
     <div className="s-stack" data-testid="subscription-usage">
       <SectionLead>{t.lead}</SectionLead>
@@ -407,8 +409,6 @@ export function SubscriptionUsage() {
         </p>
       ) : !subscriptions ? (
         <p role="status">{t.loading}</p>
-      ) : !subscriptions.length ? (
-        <p data-testid="usage-none">{t.none}</p>
       ) : (
         subscriptions
           .toSorted(usageAttentionOrder)

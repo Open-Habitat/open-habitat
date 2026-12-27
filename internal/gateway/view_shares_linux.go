@@ -27,7 +27,6 @@ const (
 	viewSharesPath      = "/api/v1/view-shares"
 	viewSharePeoplePath = viewSharesPath + "/people"
 	viewShareOpenPath   = viewSharesPath + "/open"
-	viewShareExperiment = "internal-sharing"
 	viewSharePeopleMax  = 64
 	// Leave room for all ordinary address reservations even when every
 	// recipient label uses its maximum encoded length.
@@ -42,11 +41,11 @@ func (a *Auth) namedSharingConfigured() bool {
 	return a.cfg.ViewOrigin != "" && (a.cfg.ViewInternalSharing == "named" || a.cfg.ViewInternalSharing == "server")
 }
 
-// namedViewSharing: named shares are read and made now. Off, whether by the
-// operator's setting or by a site rule that leaves the experiment out, every
-// grant stays and can be withdrawn. Public links are another permission.
+// namedViewSharing: named shares are read and made now while the operator
+// enables them. Off, every grant stays and can be withdrawn. Public links are
+// another permission.
 func (a *Auth) namedViewSharing() bool {
-	return a.namedSharingConfigured() && a.experiments().Allows(viewShareExperiment)
+	return a.namedSharingConfigured()
 }
 
 // experiments is the site's limit on experiments now; each person's own choice
@@ -256,15 +255,6 @@ func (a *Auth) viewSharesHTTP(w http.ResponseWriter, r *http.Request) {
 			safe(w, 403, "view_sharing_off")
 			return
 		}
-		enabled, err := a.accountExperimentEnabled(r.Context(), s.identity, viewShareExperiment)
-		if err != nil {
-			safe(w, 503, "view_shares_unavailable")
-			return
-		}
-		if !enabled {
-			safe(w, 403, "feature_disabled")
-			return
-		}
 		people, err := a.viewShareDirectory(r.Context(), s.identity)
 		a.mu.Lock()
 		live := a.viewParentValid(key, s.id, s.identity)
@@ -386,15 +376,6 @@ func (a *Auth) replaceViewRecipients(w http.ResponseWriter, r *http.Request, s s
 			safe(w, 403, "view_sharing_off")
 			return
 		}
-		enabled, err := a.accountExperimentEnabled(r.Context(), s.identity, viewShareExperiment)
-		if err != nil {
-			safe(w, 503, "view_shares_unavailable")
-			return
-		}
-		if !enabled {
-			safe(w, 403, "feature_disabled")
-			return
-		}
 		people, err := a.viewShareDirectory(r.Context(), s.identity)
 		if err != nil {
 			safe(w, 503, "view_shares_unavailable")
@@ -426,9 +407,6 @@ func (a *Auth) replaceViewRecipients(w http.ResponseWriter, r *http.Request, s s
 			}
 			rec = &frozen
 			if in.Follow {
-				if !a.experimentOn(w, r, s, viewFollowExperiment) {
-					return
-				}
 				output, list, status := a.outputVersions(r.Context(), s.identity, old.item())
 				if status != 200 {
 					safe(w, status, "view_unavailable")

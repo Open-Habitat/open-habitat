@@ -46,11 +46,6 @@ async function write(
   expect(response.ok(), await response.text()).toBe(true);
 }
 
-const turnOn = (page: Page, experiment: string) =>
-  write(page, "PUT", "/api/v1/account/preferences", {
-    experimental: { [experiment]: true },
-  });
-
 async function setRule(page: Page, id: string, value?: unknown) {
   const path = "/api/v1/server/site-rules";
   const { revision } = await (await page.request.get(path)).json();
@@ -101,7 +96,6 @@ for (const width of [1440, 390]) {
         test.setTimeout(120_000);
         await page.request.get("/fixture/scenario?value=ready");
         await signIn(page, "42");
-        await turnOn(page, "site-rules");
         await setRule(page, "public_links", 30);
         const { workspaces } = await (
           await page.request.get("/api/v1/snapshot")
@@ -190,10 +184,8 @@ for (const width of [1440, 390]) {
         test.setTimeout(120_000);
         await page.request.get("/fixture/conversations-reset");
         await signIn(page, "42");
-        await turnOn(page, "multiplayer");
         const bob = await second(browser, width, locale);
         await signIn(bob, "43");
-        await turnOn(bob, "multiplayer");
         const snapshot = await (
           await page.request.get("/api/v1/snapshot")
         ).json();

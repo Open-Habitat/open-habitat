@@ -7,7 +7,6 @@ import { Surface } from "../components/Surface";
 import { formatNumber, useText } from "../i18n";
 import { colon } from "../i18n/facts";
 import { siteAPIKeysText } from "../text/siteAPIKeys";
-import { useExperimentalFeature } from "./accountPreferences";
 import { clockTime } from "./integrations";
 import { settingsHref } from "./settingsRoute";
 import { atLimit, useSiteAPIOwnUse } from "./siteAPIUse";
@@ -135,8 +134,7 @@ export function SiteAPIOwnUse() {
 export function SiteAPICapNotice() {
   const t = useText(siteAPIKeysText);
   const renewal = useRenewal();
-  const enabled = useExperimentalFeature("site-api-keys");
-  const own = useSiteAPIOwnUse(enabled);
+  const own = useSiteAPIOwnUse(true);
   const v = own.value;
   if (v?.counts !== "available") return null;
   const full = v.services.filter(atLimit);

@@ -3,7 +3,7 @@ import { worktreeRuleText } from "../../worktreeRule";
 
 export default locale("zh-TW", worktreeRuleText, {
   title: "工作樹清理規則",
-  advisory: "在這項實驗功能中，Habitat只會檢查工作樹，不會自動移除。",
+  advisory: "Habitat只會檢查工作樹，不會自動移除。",
   preview: "預覽規則",
   previewIntro:
     "最早的檢查日期是一週後。檢查日期不代表允許移除任何內容。如果日後推出自動清理，會保留分支，但不會將工作副本存到垃圾桶。",

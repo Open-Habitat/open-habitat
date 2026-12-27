@@ -21,7 +21,7 @@ func TestHandoffLateOpeningFinishesAfterProofDeadline(t *testing.T) {
 	defer func() { handoffProofTimeout = previous }()
 	c, stop := h.daemon()
 	defer stop()
-	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
 		t.Fatal(err)
 	}
 	from, _ := heldSettledSource(t, h, c, "Fixture: open questions")
@@ -82,7 +82,7 @@ func TestHandoffLateOpeningCarriesHeldAnswerToSuccessor(t *testing.T) {
 	defer func() { handoffProofTimeout = previous }()
 	c, stop := h.daemon()
 	defer stop()
-	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
 		t.Fatal(err)
 	}
 	from, _ := heldSettledSource(t, h, c, "Fixture: open questions")

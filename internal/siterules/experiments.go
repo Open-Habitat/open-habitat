@@ -8,11 +8,6 @@ import (
 	"github.com/open-habitat/open-habitat/internal/experimental"
 )
 
-// RulesPageExperiment only shows administrators the page where this rule is
-// changed, so the rule never takes it away: a browser choice that did could not
-// be undone in the browser. It is no member of the set.
-const RulesPageExperiment = "site-rules"
-
 // standardExperiment is a feature everybody has by now. Its entry remains only
 // for the choices people saved.
 const standardExperiment = "workspace-header-c2a"
@@ -20,7 +15,7 @@ const standardExperiment = "workspace-header-c2a"
 func experimentIDs() []string {
 	ids := []string{}
 	for _, f := range experimental.List() {
-		if f.ID != RulesPageExperiment && f.ID != standardExperiment {
+		if f.ID != standardExperiment {
 			ids = append(ids, f.ID)
 		}
 	}
@@ -72,7 +67,7 @@ func UnknownExperiment(e Entry) string {
 	}
 	unknown := []string{}
 	for id := range named {
-		if !experimental.Known(id) {
+		if !experimental.Known(id) && !experimental.Retired(id) {
 			unknown = append(unknown, id)
 		}
 	}
@@ -124,7 +119,7 @@ func ExperimentsAllowed(s Snapshot, err error) Experiments {
 }
 
 func (e Experiments) Allows(id string) bool {
-	return e.all || id == RulesPageExperiment || id == standardExperiment || slices.Contains(e.ids, id)
+	return e.all || id == standardExperiment || slices.Contains(e.ids, id)
 }
 
 // Excluded lists the catalog's experiments the rule leaves out.

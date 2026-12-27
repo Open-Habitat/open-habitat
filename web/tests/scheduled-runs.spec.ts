@@ -289,13 +289,9 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
   await page.getByTestId("schedule-resume").click();
   await expect(page.getByTestId("schedule-model-setting")).toBeVisible();
   const picker = page.getByTestId("schedule-model-choice");
-  const useDefault = picker
-    .getByRole("radio")
-    .and(picker.getByTestId("model-automatic"));
-  const astra = picker
-    .getByRole("radio")
-    .and(picker.getByTestId("model-openai-codex-gpt-6-astra"));
-  await expect(useDefault).toBeChecked();
+  const useDefault = picker.getByTestId("schedule-model-default");
+  const astra = picker.getByTestId("quick-pick-openai-codex-gpt-6-astra");
+  await expect(useDefault).toHaveAttribute("aria-pressed", "true");
   await expect(useDefault).toBeDisabled();
   expect(
     (
@@ -316,9 +312,8 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
   await edit.hover();
   await expect(card).toHaveAttribute("data-card", "SR13");
   await picker.hover();
-  await expect(card).toHaveAttribute("data-card", "SR15");
-  await expect(card).toContainText("Valinta tallentuu heti");
-  await expect(card).toContainText("Keskeytetty ajastus pysyy keskeytettynä");
+  await expect(card).toHaveAttribute("data-card", "QM02");
+  await expect(card).toContainText("Valitse mallisi ja ajattelutasonsa");
   await astra.click();
   await expect(picker).toBeVisible(); // Choosing saves at once: Explain mode waits.
   await page.getByTestId("explain-stop").click();
@@ -335,7 +330,7 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
     await astra.click();
     await expect(picker).toHaveCount(0);
     await edit.click();
-    await expect(astra).toBeChecked();
+    await expect(astra).toHaveAttribute("aria-pressed", "true");
     await close.click();
   } finally {
     releaseList();
@@ -348,7 +343,7 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
   await expect(edit).toHaveAttribute("data-explicit", "");
   await page.reload();
   await edit.click();
-  await expect(astra).toBeChecked();
+  await expect(astra).toHaveAttribute("aria-pressed", "true");
   await close.click();
   await expect(row).toContainText("Odottaa mallia");
   await page.getByTestId("schedule-resume").click();
@@ -382,9 +377,7 @@ test("@scheduled-runs a schedule-only choice runs and a later inherited default 
   }
   await page.goto(`/schedules?schedule=${id}`);
   const picker = page.getByTestId("schedule-model-choice");
-  const useDefault = picker
-    .getByRole("radio")
-    .and(picker.getByTestId("model-automatic"));
+  const useDefault = picker.getByTestId("schedule-model-default");
   const card = page.getByTestId("explain-card");
   const edit = page.getByTestId("schedule-model-edit");
   const close = page.getByTestId("schedule-model-close");
@@ -419,7 +412,7 @@ test("@scheduled-runs a schedule-only choice runs and a later inherited default 
   await expect(picker).toHaveCount(0);
   await page.reload();
   await edit.click();
-  await expect(useDefault).toBeChecked();
+  await expect(useDefault).toHaveAttribute("aria-pressed", "true");
   await expect(useDefault).toBeEnabled();
   await close.click();
   expect((await scheduleReader(page, id)()).model).toBeUndefined();

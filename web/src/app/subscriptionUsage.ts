@@ -41,10 +41,19 @@ export function useSubscriptionUsage(active: boolean) {
     value?: Subscription[];
     revision: number;
   }>();
+  // Whether this session has seen connected subscriptions. A failed refresh
+  // keeps that knowledge so the person can see the failure and retry, while
+  // someone who never had any subscriptions sees no usage place at all.
+  const [known, setKnown] = useState<{
+    identity: string;
+    csrf: string;
+    value: boolean;
+  }>();
   const refresh = () => setRevision((n) => n + 1);
   useEffect(() => {
     if (!active || !identity || !csrf) {
       setRead(undefined);
+      setKnown(undefined);
       return;
     }
     let controller: AbortController | undefined;
@@ -73,8 +82,11 @@ export function useSubscriptionUsage(active: boolean) {
         }
         if (controller === task) {
           controller = undefined;
-          if (!task.signal.aborted)
+          if (!task.signal.aborted) {
             setRead({ identity, csrf, value, revision });
+            if (value !== undefined)
+              setKnown({ identity, csrf, value: value.length > 0 });
+          }
           if (pending) fetchUsage();
         }
       })();
@@ -108,6 +120,10 @@ export function useSubscriptionUsage(active: boolean) {
   return {
     subscriptions: current?.value,
     failed: !!current && !current.value,
+    known:
+      known && known.identity === identity && known.csrf === csrf
+        ? known.value
+        : false,
     refresh,
   };
 }

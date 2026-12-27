@@ -10,8 +10,8 @@ import (
 func TestExperimentRuleValues(t *testing.T) {
 	key := Key{Everyone, ExperimentSet}
 	for in, want := range map[string]string{
-		`"all"`: `"all"`, `[]`: `[]`, `["site-text","multiplayer"]`: `["multiplayer","site-text"]`,
-		`["never-shipped"]`: "", `["multiplayer","never-shipped"]`: "", `["multiplayer","multiplayer"]`: "", `"multiplayer"`: "", `[null]`: "", `null`: "", `true`: "",
+		`"all"`: `"all"`, `[]`: `[]`, `["site-text","microsoft-folder-pin"]`: `["microsoft-folder-pin"]`, `["site-text"]`: `[]`,
+		`["never-shipped"]`: "", `["site-text","never-shipped"]`: "", `["site-text","site-text"]`: "", `"site-text"`: "", `[null]`: "", `null`: "", `true`: "",
 	} {
 		got, err := Edit{Revision: 1, Key: key, Value: json.RawMessage(in)}.EffectiveValue()
 		if string(got) != want || (err != nil) != (want == "") {
@@ -27,7 +27,7 @@ func TestExperimentRuleValues(t *testing.T) {
 // Experiments end. A rule stored when one existed keeps the rest readable.
 func TestExperimentRuleOutlivesAnExperiment(t *testing.T) {
 	d := EmptyDeclarations()
-	d.Entries = append(d.Entries, Entry{Key{Everyone, ExperimentSet}, json.RawMessage(`["ended-experiment","multiplayer"]`)})
+	d.Entries = append(d.Entries, Entry{Key{Everyone, ExperimentSet}, json.RawMessage(`["ended-experiment","site-text","microsoft-folder-pin"]`)})
 	facts, err := Resolve(d, EmptyBrowser())
 	if err != nil {
 		t.Fatal(err)
@@ -38,11 +38,16 @@ func TestExperimentRuleOutlivesAnExperiment(t *testing.T) {
 		t.Fatal(err)
 	}
 	limits := ExperimentsAllowed(s, nil)
-	if !limits.Allows("multiplayer") || limits.Allows("site-text") || limits.Allows("ended-experiment") {
+	if limits.Allows("site-text") || !limits.Allows("microsoft-folder-pin") || limits.Allows("ended-experiment") {
 		t.Fatalf("%+v", limits)
 	}
 	if UnknownExperiment(d.Entries[0]) != "ended-experiment" {
 		t.Fatal("a new declaration of an ended experiment is not named")
+	}
+	// A graduated feature's ID is accepted and dropped from a declaration.
+	configured := Edit{Revision: 1, Key: Key{Everyone, ExperimentSet}, Value: json.RawMessage(`["multiplayer","site-text","new-shell"]`)}
+	if got, err := configured.EffectiveValue(); err != nil || string(got) != `[]` {
+		t.Fatalf("graduated experiment in a declaration: %s %v", got, err)
 	}
 }
 
@@ -53,14 +58,14 @@ func TestExperimentsAllowed(t *testing.T) {
 		if !earlier.Allows(f.ID) {
 			t.Errorf("%s limited by a snapshot from before the rule", f.ID)
 		}
-		if unread.Allows(f.ID) != (f.ID == RulesPageExperiment || f.ID == standardExperiment) {
+		if unread.Allows(f.ID) != (f.ID == standardExperiment) {
 			t.Errorf("%s under unreadable rules", f.ID)
 		}
 	}
 	for _, tc := range []struct {
 		before, after string
 		narrower      bool
-	}{{`"all"`, `["multiplayer"]`, true}, {`["multiplayer"]`, `"all"`, false}, {`["multiplayer"]`, `["multiplayer","site-text"]`, false}, {`["multiplayer"]`, `["site-text"]`, true}} {
+	}{{`"all"`, `["multiplayer"]`, true}, {`["multiplayer"]`, `"all"`, false}, {`["multiplayer"]`, `["multiplayer","site-text","new-shell"]`, false}, {`["multiplayer"]`, `["site-text"]`, true}} {
 		if narrowerExperiments(json.RawMessage(tc.before), json.RawMessage(tc.after)) != tc.narrower {
 			t.Errorf("%+v", tc)
 		}

@@ -118,7 +118,7 @@ func routeName(expr ast.Expr) string {
 // embedded above, so a dropped or reordered part changes this exact text.
 func TestLaunchTextComposition(t *testing.T) {
 	home := t.TempDir()
-	if err := savePreferences(home, accountPreferences{Engine: "codemirror6", Language: "ja", Experimental: map[string]bool{MultiplayerFeature: true, questionPagesFeature: true, HandoffFeature: true}}); err != nil {
+	if err := savePreferences(home, accountPreferences{Engine: "codemirror6", Language: "ja"}); err != nil {
 		t.Fatal(err)
 	}
 	interfacePart := interfaceContext(home)
@@ -146,13 +146,13 @@ func TestLaunchContextConditions(t *testing.T) {
 	home := t.TempDir()
 	workspace := "ws_0123456789"
 	interfacePart := interfaceContext(home)
-	if got, want := personalHandoffContext(home, workspace, false), hostContext+helpersContext+agentTitleContext+interfacePart; got != want {
+	if got, want := personalHandoffContext(home, workspace, false), hostContext+helpersContext+agentTitleContext+multiplayerContext+questionPagesContext+handoffContext+interfacePart; got != want {
 		t.Fatal("default conversation launch has an unexpected part or order")
 	}
 	if got, want := personalHandoffContext(home, "", false), hostContext+interfacePart; got != want {
 		t.Fatal("auxiliary launch must carry no helper, title or feature part")
 	}
-	if strings.Contains(personalHandoffContext(home, workspace, false), handoffContext) {
-		t.Fatal("handoff guidance appears while the experiment is off")
+	if got, want := personalHandoffContext(home, workspace, true), hostContext+helpersContext+agentTitleContext+multiplayerContext+questionPagesContext+interfacePart; got != want {
+		t.Fatal("multiplayer launch carries the personal handoff part")
 	}
 }

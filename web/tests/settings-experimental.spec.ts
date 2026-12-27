@@ -11,30 +11,30 @@ test.use({
   viewport: { width: 1280, height: 900 },
 });
 const features = [
-  "quick-model-choice",
-  "multiplayer",
-  "conversation-handoff",
   "microsoft-folder-pin",
   "microsoft-protected",
-  "open-question-pages",
-  "line-review",
-  "subscription-usage",
-  "internal-sharing",
-  "following-shares",
   "antigravity-conversations",
-  "site-text",
-  "site-rules",
-  "site-api-keys",
   "taskfleet-owner-pi",
-  "worktree-cleanup-rule",
-  "explain-in-ordinary-use",
   "agent-show",
   "side-answer",
 ];
 const sideAnswerLanded = experimentLanded("side-answer");
 const retired = [
+  "multiplayer",
+  "conversation-handoff",
+  "open-question-pages",
+  "internal-sharing",
+  "following-shares",
   "reply-display-hint",
   "new-shell",
+  "quick-model-choice",
+  "explain-in-ordinary-use",
+  "line-review",
+  "subscription-usage",
+  "site-text",
+  "site-rules",
+  "site-api-keys",
+  "worktree-cleanup-rule",
   "iprally-connect",
   "agent-titles",
   "server-update-bell",
@@ -68,6 +68,12 @@ const retired = [
   "atlassian-connect",
   "trello-connect",
   "named-workers",
+  "line-review",
+  "subscription-usage",
+  "site-text",
+  "site-rules",
+  "site-api-keys",
+  "worktree-cleanup-rule",
 ];
 async function signIn(page: Page) {
   await page.goto("/workspaces");
@@ -137,26 +143,26 @@ test("@settings-experimental only remaining experiments have switches; saved ret
     (r) =>
       r.url().endsWith("/api/v1/account/preferences") && r.method() === "PUT",
   );
-  await segment(page, "multiplayer", "on").click();
+  await segment(page, "microsoft-folder-pin", "on").click();
   expect((await write).postDataJSON()).toEqual({
-    experimental: { multiplayer: true },
+    experimental: { "microsoft-folder-pin": true },
   });
-  await expect(segment(page, "multiplayer", "on")).toHaveAttribute(
+  await expect(segment(page, "microsoft-folder-pin", "on")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
   const other = await context.newPage();
   try {
     await other.goto("/settings/experimental");
-    await expect(segment(other, "multiplayer", "on")).toHaveAttribute(
+    await expect(segment(other, "microsoft-folder-pin", "on")).toHaveAttribute(
       "aria-pressed",
       "true",
     );
   } finally {
     await other.close();
   }
-  await segment(page, "multiplayer", "off").click();
-  await expect(segment(page, "multiplayer", "off")).toHaveAttribute(
+  await segment(page, "microsoft-folder-pin", "off").click();
+  await expect(segment(page, "microsoft-folder-pin", "off")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -225,27 +231,26 @@ test("@side-answer-withheld Settings shows no switch and the gateway does not of
   }
 });
 
-test("@settings-experimental a direct Usage link survives a failed preferences read", async ({
+test("@settings-experimental a direct Usage link stays open without an empty place or an error", async ({
   page,
 }) => {
   await signIn(page);
-  await page.goto("/settings/experimental");
-  const on = segment(page, "subscription-usage", "on");
-  await on.click();
-  await expect(on).toHaveAttribute("aria-pressed", "true");
-
-  await page.clock.install();
-  const preferences = "**/api/v1/account/preferences";
-  await page.route(preferences, (route) => route.fulfill({ status: 503 }));
+  const usage = "**/api/v1/account/subscription-usage";
+  await page.route(usage, (route) =>
+    route.fulfill({ json: { schema_version: 1, subscriptions: [] } }),
+  );
   await page.goto("/settings/usage");
-  await expect(page.getByTestId("usage-preferences-unavailable")).toBeVisible();
   await expect(page).toHaveURL(/\/settings\/usage$/);
   await expect(page.getByTestId("subscription-usage")).toHaveCount(0);
+  await expect(page.getByTestId("usage-none")).toHaveCount(0);
+  await expect(page.getByTestId("usage-failed")).toHaveCount(0);
 
-  await page.unroute(preferences);
-  await page.clock.runFor(5000);
-  await expect(page.getByTestId("subscription-usage")).toBeVisible();
+  await page.unroute(usage);
+  await page.route(usage, (route) => route.fulfill({ status: 503, body: "" }));
+  await page.reload();
   await expect(page).toHaveURL(/\/settings\/usage$/);
+  await expect(page.getByTestId("subscription-usage")).toHaveCount(0);
+  await expect(page.getByTestId("usage-failed")).toHaveCount(0);
 });
 
 test("@settings-experimental follows an own-user agent change without focus or reload", async ({
@@ -254,13 +259,13 @@ test("@settings-experimental follows an own-user agent change without focus or r
   await signIn(page);
   await page.clock.install();
   await page.goto("/settings/experimental");
-  await expect(segment(page, "multiplayer", "off")).toHaveAttribute(
+  await expect(segment(page, "microsoft-folder-pin", "off")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
   for (const enabled of [true, false]) {
     const response = await page.request.put("/fixture/agent-experimental", {
-      data: { id: "multiplayer", enabled },
+      data: { id: "microsoft-folder-pin", enabled },
     });
     expect(response.status()).toBe(200);
     const observed = page.waitForResponse(
@@ -271,7 +276,7 @@ test("@settings-experimental follows an own-user agent change without focus or r
     await page.clock.runFor(5000);
     await observed;
     await expect(
-      segment(page, "multiplayer", enabled ? "on" : "off"),
+      segment(page, "microsoft-folder-pin", enabled ? "on" : "off"),
     ).toHaveAttribute("aria-pressed", "true");
   }
 });
@@ -281,7 +286,7 @@ test("@settings-experimental a failed save keeps the feature off and offers to r
 }) => {
   await signIn(page);
   await page.goto("/settings/experimental");
-  await expect(segment(page, "multiplayer", "off")).toBeEnabled();
+  await expect(segment(page, "microsoft-folder-pin", "off")).toBeEnabled();
   await page.route("**/api/v1/account/preferences", async (route) => {
     if (route.request().method() === "PUT")
       await route.fulfill({
@@ -294,17 +299,19 @@ test("@settings-experimental a failed save keeps the feature off and offers to r
       });
     else await route.fallback();
   });
-  await segment(page, "multiplayer", "on").click();
+  await segment(page, "microsoft-folder-pin", "on").click();
   const alert = page
     .getByRole("alert")
-    .and(page.getByTestId("experimental-multiplayer-error"));
+    .and(page.getByTestId("experimental-microsoft-folder-pin-error"));
   await expect(alert).toBeVisible();
-  await expect(segment(page, "multiplayer", "off")).toHaveAttribute(
+  await expect(segment(page, "microsoft-folder-pin", "off")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
   await page.unroute("**/api/v1/account/preferences");
-  await page.getByTestId("experimental-multiplayer-error-reload").click();
+  await page
+    .getByTestId("experimental-microsoft-folder-pin-error-reload")
+    .click();
   await expect(alert).toBeHidden();
 });
 
@@ -313,8 +320,10 @@ test("@settings-experimental settings search finds a feature and lands on its ca
 }) => {
   await signIn(page);
   await page.goto("/settings");
-  await page.getByTestId("settings-search").fill("invite");
-  await page.getByTestId("settings-result-row-multiplayer").click();
-  await expect(page).toHaveURL(/\/settings\/experimental#multiplayer$/);
-  await expect(card(page, "multiplayer")).toBeInViewport();
+  await page.getByTestId("settings-search").fill("onedrive");
+  await page.getByTestId("settings-result-row-microsoft-folder-pin").click();
+  await expect(page).toHaveURL(
+    /\/settings\/experimental#microsoft-folder-pin$/,
+  );
+  await expect(card(page, "microsoft-folder-pin")).toBeInViewport();
 });

@@ -502,19 +502,6 @@ test.describe("@new-shell", () => {
   }) => {
     test.setTimeout(120000);
     await openNewShell(page);
-    const session = (await (
-      await page.request.get("/auth/session")
-    ).json()) as {
-      csrf: string;
-    };
-    const put = await page.request.put("/api/v1/account/preferences", {
-      headers: {
-        Origin: new URL(page.url()).origin,
-        "X-Agent-Host-CSRF": session.csrf,
-      },
-      data: { experimental: { "worktree-cleanup-rule": true } },
-    });
-    expect(put.ok()).toBe(true);
     const ws = await workspaceId(page);
     const entry = "wr_BBBBBBBBBBBBBBBBBBBBBBBB";
     await page.route("**/api/v1/workspaces", async (route) => {

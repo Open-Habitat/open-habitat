@@ -46,6 +46,23 @@ for (const [width, height] of sizes) {
       await page.route("**/api/v1/pi/claude-login", (route) =>
         route.fulfill({ json: { schema_version: 1, state: "idle" } }),
       );
+      await page.route("**/api/v1/pi/model-list", (route) =>
+        route.fulfill({
+          json: {
+            schema_version: 1,
+            chosen: false,
+            revision: "0".repeat(64),
+            entries: models.map((m) => ({
+              provider: m.provider,
+              model: m.id,
+              thinking: "medium",
+              used_by: { schedules: [], workspaces: [] },
+            })),
+            kept_old: [],
+            has_unrepresented_patterns: false,
+          },
+        }),
+      );
       await page.setViewportSize({ width, height });
       await page.goto("/workspaces");
       await page.getByTestId("github-sign-in").click();
@@ -67,14 +84,15 @@ for (const [width, height] of sizes) {
       });
       expect(box.top).toBeGreaterThanOrEqual(0);
       expect(box.bottom).toBeLessThanOrEqual(box.vh);
-      const scrolls = await popover.evaluate(
+      const scroller = popover.locator(".qm-scroll");
+      const scrolls = await scroller.evaluate(
         (el) =>
           el.scrollHeight > el.clientHeight &&
           getComputedStyle(el).overflowY !== "visible",
       );
       expect(scrolls).toBe(true);
       // A mouse wheel over the list brings the last element into view.
-      const r = await popover.boundingBox();
+      const r = await scroller.boundingBox();
       if (!r) throw new Error("pop-up has no box");
       await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
       await page.mouse.wheel(0, 5000);

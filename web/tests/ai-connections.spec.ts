@@ -363,6 +363,9 @@ test("connect Kimi Code and Qwen plans, one per region", async ({ page }) => {
   await page.getByTestId("recap-model-trigger").click();
   const recap = page.getByTestId("recap-model-menu");
   await expect(recap.getByTestId("model-automatic")).toBeVisible();
+  await recap.getByTestId("quick-all").click();
   for (const provider of providers)
-    await expect(recap.getByTestId(`model-route-${provider}`)).toHaveCount(0);
+    await expect(
+      recap.getByTestId(`quick-pick-${provider}-synthetic-model`),
+    ).toHaveCount(0);
 });

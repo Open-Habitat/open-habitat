@@ -92,15 +92,6 @@ async function signIn(page: Page, code: "42" | "43") {
     .and(page.locator(`a[href*="code=${code}"]`))
     .click();
   await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
-  const session = await (await page.request.get("/auth/session")).json();
-  const response = await page.request.put("/api/v1/account/preferences", {
-    headers: {
-      Origin: new URL(page.url()).origin,
-      "X-Agent-Host-CSRF": session.csrf,
-    },
-    data: { experimental: { multiplayer: true } },
-  });
-  expect(response.ok()).toBe(true);
 }
 
 async function bobPage(browser: Browser, lang: Lang) {

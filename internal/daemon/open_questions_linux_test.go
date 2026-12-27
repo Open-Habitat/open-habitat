@@ -249,8 +249,8 @@ func TestSnapshotQuestionAnswerPendingNeedsOptIn(t *testing.T) {
 	if got["q1"]["answer_pending"] != true || got["q2"]["answer_pending"] != nil {
 		t.Fatalf("opted snapshot question facts: %v", got)
 	}
-	if _, ok := got["q1"]["pending_answer"]; ok {
-		t.Fatalf("experiment-only answer text reached the snapshot: %v", got["q1"])
+	if got["q1"]["pending_answer"] != "Tuesday." {
+		t.Fatalf("answer text missing from the snapshot: %v", got["q1"])
 	}
 
 	// Withdrawing the answer from the queue gives the question its row back.

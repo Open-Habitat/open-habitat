@@ -35,11 +35,13 @@ test("@draft-model-choice a worktree draft keeps its model until the first messa
   await newWorktree.click();
   await expect(page).toHaveURL(/conversation=new-worktree/);
   const picker = page.getByTestId("composer-model-picker");
-  const menu = page.getByTestId("composer-model-menu");
   await picker.click();
-  await menu.getByTestId("model-openai-codex-gpt-6-nova").check();
-  await menu.getByTestId("segment-high").click();
-  await page.keyboard.press("Escape");
+  await page.getByTestId("quick-pick-openai-codex-gpt-6-luna").click();
+  await picker.click();
+  await page
+    .getByTestId("quick-level-openai-codex-gpt-6-luna")
+    .getByTestId("segment-high")
+    .click();
   const draftURL = page.url();
   const draft = page.getByTestId("message-input");
   await expect(draft).toHaveValue("");
@@ -47,7 +49,7 @@ test("@draft-model-choice a worktree draft keeps its model until the first messa
   await page.goBack();
   await expect(page).toHaveURL(draftURL);
   await expect(draft).toHaveValue("");
-  await expect(picker).toHaveAttribute("data-model", "openai-codex/gpt-6-nova");
+  await expect(picker).toHaveAttribute("data-model", "openai-codex/gpt-6-luna");
   await expect(picker).toHaveAttribute("data-thinking", "high");
 
   const created = page.waitForResponse(
@@ -63,7 +65,7 @@ test("@draft-model-choice a worktree draft keeps its model until the first messa
   const response = await created;
   const choice = {
     provider: "openai-codex",
-    model: "gpt-6-nova",
+    model: "gpt-6-luna",
     thinking: "high",
   };
   expect(response.request().postDataJSON()).toMatchObject({
@@ -74,7 +76,7 @@ test("@draft-model-choice a worktree draft keeps its model until the first messa
   await expect(page).toHaveURL(/conversation=pi:/);
   await expect(page.locator(".ah-agent-header .ah-set-chip")).toHaveAttribute(
     "data-model",
-    /(?:^|\/)gpt-6-nova$/,
+    /(?:^|\/)gpt-6-luna$/,
   );
 
   await openWorkspacePage(page, "aurinkokello");
@@ -83,7 +85,7 @@ test("@draft-model-choice a worktree draft keeps its model until the first messa
   await expect(picker).toBeVisible();
   await expect(picker).not.toHaveAttribute(
     "data-model",
-    "openai-codex/gpt-6-nova",
+    "openai-codex/gpt-6-luna",
   );
 });
 

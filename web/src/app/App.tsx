@@ -312,7 +312,6 @@ import {
   quickIds,
   resolvePlace,
 } from "./workspaceQuickChoicesState";
-import { worktreeRuleFeature } from "./workspaceWorktrees";
 import {
   readWorkspaceResult,
   sendWorkspace,
@@ -3335,11 +3334,7 @@ export function App() {
     snapshot,
     source,
     visibleCount: visible.length,
-    csrf,
-    worktreeRuleEnabled:
-      !syntheticDemo &&
-      phase === "authenticated" &&
-      !!confirmedPreferences.experimental[worktreeRuleFeature],
+    csrf: syntheticDemo || phase !== "authenticated" ? undefined : csrf,
     onRefresh: manualRefresh,
     onRestored: refresh,
     runLink: (row) => {

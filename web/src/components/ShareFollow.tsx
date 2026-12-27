@@ -120,7 +120,6 @@ export function ShareFollowLines({ follow }: { follow?: ItemFollow }) {
     const others = moment(current.created_at).from;
     if (version.state === "current") {
       const paused = share.state === "paused";
-      const ruled = share.state === "rule_paused";
       lines.push(
         <Line
           key="share"
@@ -147,15 +146,13 @@ export function ShareFollowLines({ follow }: { follow?: ItemFollow }) {
                 : null
           }
         >
-          {ruled
-            ? t.ruled
-            : paused
-              ? share.stepped_back
-                ? t.wentBack(changed)
-                : t.held
-              : previous
-                ? t.went(changed)
-                : t.follows}
+          {paused
+            ? share.stepped_back
+              ? t.wentBack(changed)
+              : t.held
+            : previous
+              ? t.went(changed)
+              : t.follows}
         </Line>,
       );
     } else if (
@@ -179,11 +176,9 @@ export function ShareFollowLines({ follow }: { follow?: ItemFollow }) {
             ? follow.link?.left
               ? t.waitingLinked
               : t.waiting
-            : share.state === "rule_paused"
-              ? t.ruledWaiting
-              : share.state === "delayed"
-                ? t.delayed
-                : t.going)(others)}
+            : share.state === "delayed"
+              ? t.delayed
+              : t.going)(others)}
         </Line>,
       );
     else

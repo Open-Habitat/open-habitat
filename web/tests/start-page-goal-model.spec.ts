@@ -76,11 +76,7 @@ for (const language of ["fi", "en-US"]) {
         available ? "low" : "medium",
       );
       await picker.click();
-      await expect(
-        page
-          .getByTestId("composer-model-menu")
-          .getByTestId("startup-model-source"),
-      ).toBeVisible();
+      await expect(page.getByTestId("quick-model-panel")).toBeVisible();
       const notice = page.getByTestId("goal-model-unavailable");
       if (available) await expect(notice).toHaveCount(0);
       else {

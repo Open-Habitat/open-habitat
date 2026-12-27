@@ -24,15 +24,14 @@ import (
 )
 
 const (
-	worktreeRuleFeature = "worktree-cleanup-rule"
-	worktreeRuleFile    = "worktree-cleanup-rule.json"
-	worktreeReviewWeek  = 7 * 24 * time.Hour
-	worktreeReviewGap   = 26 * time.Hour
+	worktreeRuleFile   = "worktree-cleanup-rule.json"
+	worktreeReviewWeek = 7 * 24 * time.Hour
+	worktreeReviewGap  = 26 * time.Hour
 )
 
 var ruleIDPattern = regexp.MustCompile(`^wr_[A-Za-z0-9_-]{24}$`)
 
-// This experiment is an observation-only service. In particular there is no
+// The rule is an observation-only service. In particular there is no
 // link from a date, an observation token or this worker to a removal command.
 // A directory rename and a /proc scan do not fence existing native writers.
 var worktreeRuleMu, worktreeRuleScan sync.Mutex
@@ -139,10 +138,6 @@ func saveRulePolicy(home string, p rulePolicy) error {
 	return writeStateFile(home, worktreeRuleFile, b)
 }
 
-func ruleExperiment(home string) bool {
-	return experimentOn(home, worktreeRuleFeature)
-}
-
 func (p *rulePolicy) stop() {
 	p.Enabled = false
 	p.Checked = time.Time{}
@@ -220,9 +215,6 @@ func serveWorktreeRule(w http.ResponseWriter, r *http.Request, cfg transport.Con
 // Called only under worktreeRuleMu. Unreadable state never turns into a new
 // policy without its Keep exceptions.
 func loadEnabledRule(home string) (rulePolicy, string) {
-	if !ruleExperiment(home) {
-		return rulePolicy{}, "worktree_rule_unavailable"
-	}
 	p, err := readRulePolicy(home)
 	if err != nil {
 		return rulePolicy{}, "worktree_rule_unavailable"

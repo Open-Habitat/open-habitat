@@ -251,7 +251,6 @@ export async function cleanMergedWorktrees(
   return value as WorktreeCleanResult;
 }
 
-export const worktreeRuleFeature = "worktree-cleanup-rule";
 export type RuleOutcome =
   | "waiting"
   | "kept"

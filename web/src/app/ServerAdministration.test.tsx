@@ -11,6 +11,8 @@ it("saves a trimmed name on blur and keeps the typed text when the save fails", 
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     if (String(input).endsWith("/ai-settings"))
       return Response.json(aiSettings);
+    if (String(input).endsWith("/site-api-keys"))
+      return Response.json({ schema_version: 1, services: [] });
     if (init?.method === "PUT") {
       writes.push(JSON.parse(String(init.body)));
       return new Response(null, { status: fail ? 503 : 204 });
@@ -73,6 +75,8 @@ it("does not let typing during a save be overwritten by its reply", async () => 
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     if (String(input).endsWith("/ai-settings"))
       return Response.json(aiSettings);
+    if (String(input).endsWith("/site-api-keys"))
+      return Response.json({ schema_version: 1, services: [] });
     if (init?.method === "PUT") {
       writes.push(JSON.parse(String(init.body)));
       await new Promise<void>((r) => {

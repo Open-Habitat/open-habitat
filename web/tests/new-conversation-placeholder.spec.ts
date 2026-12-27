@@ -218,7 +218,7 @@ for (const entry of ["workspace", "sidebar", "workspaces"] as const) {
       await expect(send).toBeDisabled();
       expect(create.posts()).toBe(0);
       const picker = page.getByTestId("composer-model-picker");
-      const menu = page.getByTestId("composer-model-menu");
+      const menu = page.getByTestId("quick-model-panel");
       await picker.click();
       await expect(menu).toBeVisible();
       await page.keyboard.press("Escape");
@@ -231,11 +231,11 @@ for (const entry of ["workspace", "sidebar", "workspaces"] as const) {
       }
       await picker.click();
       await expect(menu).toBeVisible();
+      await menu.getByTestId("quick-all").click();
       await expect(
-        menu.getByTestId("model-openai-codex-gpt-5.3-codex-spark"),
-      ).toBeDisabled();
-      await menu.getByTestId("model-openai-codex-gpt-6.1-sol").check();
-      await menu.getByTestId("model-commit").click();
+        menu.getByTestId("quick-pick-openai-codex-gpt-5.3-codex-spark"),
+      ).toHaveCount(0);
+      await menu.getByTestId("quick-pick-openai-codex-gpt-6.1-sol").click();
       await expect(send).toBeEnabled();
       await send.click();
       await expect.poll(() => create.posts()).toBe(1);

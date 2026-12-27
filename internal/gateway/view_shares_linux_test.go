@@ -223,12 +223,9 @@ func TestNamedShareOnlyYou(t *testing.T) {
 func TestNamedSharePolicy(t *testing.T) {
 	d := namedShareDesk(t)
 	addr := d.ensure(viewTestA)
+	// The personal experimental choice no longer gates named sharing.
 	d.mu.Lock()
 	d.files[accountPreferencesPath] = `{"schema_version":1,"experimental":{}}`
-	d.mu.Unlock()
-	updateNamedShare(d, addr.AddressID, "", []string{"github:43"}, appWrite, 403)
-	d.mu.Lock()
-	d.files[accountPreferencesPath] = `{"schema_version":1,"experimental":{"internal-sharing":true}}`
 	d.mu.Unlock()
 	updateNamedShare(d, addr.AddressID, "", []string{"github:43"}, appWrite, 200)
 	v := d.a.viewAddresses[addr.AddressID]

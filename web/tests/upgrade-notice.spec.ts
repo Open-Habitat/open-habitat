@@ -18,7 +18,7 @@ test("@upgrade-notice the announced upgrade shows as a banner that keeps the per
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  const nav = page.getByTestId("workspace-navigation");
+  const _nav = page.getByTestId("workspace-navigation");
   await openWorkspacePage(page, "ordinary-dir");
   await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);

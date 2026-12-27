@@ -6,7 +6,6 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { useExperimentalFeature } from "../app/accountPreferences";
 import { useText } from "../i18n";
 import { sentences } from "../i18n/facts";
 import { explainModeText } from "../text/explainMode";
@@ -25,9 +24,6 @@ import {
 } from "./pinnedState";
 import { Surface } from "./Surface";
 import "./OrdinaryExplanations.css";
-
-/** The experiment's own switch, off until the person turns it on. */
-export const ordinaryExplanationFeature = "explain-in-ordinary-use";
 
 /** The times chosen in round 2: the name, then the explanation. */
 export const ORDINARY_TIMES = {
@@ -352,7 +348,14 @@ function PointerHelp() {
       last = { x: e.clientX, y: e.clientY };
       lastPointer = { x: e.clientX, y: e.clientY };
       moved = clock();
-      if (live.current.on) return;
+      if (live.current.on) {
+        // Explain mode owns the pointer; do not keep an earlier hovered
+        // control, so ordinary help starts fresh after the mode exits.
+        quietTimers();
+        over = undefined;
+        silent = undefined;
+        return;
+      }
       const b = now.current;
       if (inBox(e.target)) {
         stay();
@@ -786,9 +789,6 @@ function HeldNote({
 /** The browser's part of explanations in ordinary use: the growing box at
  * the pointer, and the one explanation held to a control in this tab. */
 export function OrdinaryExplanations({ locationKey }: { locationKey: string }) {
-  const enabled = useExperimentalFeature(ordinaryExplanationFeature);
-  const agentShowEnabled = useExperimentalFeature("agent-show");
-  const pinnedEnabled = enabled || agentShowEnabled;
   const mode = useExplainState();
   const t = useText(ordinaryExplanationsText);
   const explain = useText(explainModeText);
@@ -799,14 +799,14 @@ export function OrdinaryExplanations({ locationKey }: { locationKey: string }) {
   const wasOn = useRef(false);
 
   useEffect(() => {
-    setPinnedEnabled(pinnedEnabled);
+    setPinnedEnabled(true);
     return () => setPinnedEnabled(false);
-  }, [pinnedEnabled]);
+  }, []);
 
   useEffect(() => {
-    if (enabled && mode.on && !wasOn.current) memory.uses += 1;
+    if (mode.on && !wasOn.current) memory.uses += 1;
     wasOn.current = mode.on;
-  }, [enabled, mode.on]);
+  }, [mode.on]);
 
   // It fades where it was, unless its control has gone.
   useEffect(() => {
@@ -838,7 +838,6 @@ export function OrdinaryExplanations({ locationKey }: { locationKey: string }) {
   // Round 3's reasons to let go, and the order of Esc: an open menu takes it
   // first, then the held explanation, then the agent's work.
   useEffect(() => {
-    if (!pinnedEnabled) return;
     const owns = (target: EventTarget | null) =>
       target instanceof Element && !!target.closest(".ah-pin");
     const onKey = (e: KeyboardEvent) => {
@@ -899,9 +898,8 @@ export function OrdinaryExplanations({ locationKey }: { locationKey: string }) {
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("click", onClick, true);
     };
-  }, [pinnedEnabled]);
+  }, []);
 
-  if (!pinnedEnabled) return null;
   const shown = mode.on ? undefined : (held ?? going);
   let said = "";
   if (held) {
@@ -929,7 +927,7 @@ export function OrdinaryExplanations({ locationKey }: { locationKey: string }) {
       {shown ? (
         <HeldNote key={shown.key} held={shown} leaving={!held} touch={touch} />
       ) : null}
-      {enabled ? <PointerHelp /> : null}
+      <PointerHelp />
     </>
   );
 }

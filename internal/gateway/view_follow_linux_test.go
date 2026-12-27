@@ -220,24 +220,16 @@ func TestFollowingShareNeedsItsOwner(t *testing.T) {
 	d.choose(id, viewTestB, false, appWrite, 409)
 	d.choose(id, viewTestB, false, appCookie, 403)
 
-	// Without the experiment a share neither starts to follow nor changes.
+	// A share made without asking to follow stays frozen; the owner can turn
+	// following on later for that share.
 	plain := newFollowDesk(t)
-	plain.files[accountPreferencesPath] = `{"schema_version":1,"experimental":{"internal-sharing":true}}`
 	addr := plain.ensure(followV1)
-	b, _ = json.Marshal(map[string]any{"id": addr.AddressID, "revision": "", "recipients": []string{"github:43"}, "follow": true})
-	if res := plain.do("POST", "host.test", viewSharesPath, string(b), appWrite); res.StatusCode != 403 {
-		t.Fatalf("following without the experiment: %d", res.StatusCode)
-	}
 	updateNamedShare(plain.viewDesk, addr.AddressID, "", []string{"github:43"}, appWrite, 200)
 	plain.offer(followV2, "second")
 	plain.sync(addr.AddressID)
 	if v := plain.a.viewAddresses[addr.AddressID]; v.Follow != nil || v.showsItem() != followV1 {
 		t.Fatalf("a frozen share followed: %+v", v.Follow)
 	}
-	plain.choose(addr.AddressID, followV1, true, appWrite, 403)
-	plain.mu.Lock()
-	plain.files[accountPreferencesPath] = `{"schema_version":1,"experimental":{"internal-sharing":true,"following-shares":true}}`
-	plain.mu.Unlock()
 	plain.choose(addr.AddressID, followV2, true, appWrite, 200)
 	if got, _ := plain.shows(addr.AddressID); got != followV2 {
 		t.Fatalf("the switched share shows %s", got)

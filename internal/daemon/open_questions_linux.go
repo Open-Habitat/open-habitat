@@ -13,7 +13,6 @@ import (
 
 const openQuestionType = "oh-open-question"
 const maxOpenQuestions = 12
-const questionPagesFeature = "open-question-pages"
 
 // questionBeforeTurnHeader opts a browser into the snapshot projection's
 // before_turn fact; an older closed snapshot schema rejects the whole reply.
