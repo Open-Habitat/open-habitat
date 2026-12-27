@@ -424,3 +424,47 @@ conversation when Resources closed.
 **Decision for later review:** keep the pending-create interleave and all
 Resources assertions; require the outgoing workspace to be gone at the
 route commit rather than resurrecting the old render race.
+
+## Text typed just before changing workspace
+
+The release browser run reached the right destination but showed an empty
+field after the third draft's workspace change. In local reproductions on
+the same path with one collision, the native `input` event held the new
+text in the focused textarea. A React commit then restored the old value
+before the event reached the bubbling `onChange`: the same textarea was
+still connected, but the edit never reached session storage. The next
+workspace press moved an empty draft. The new text was neither in the
+source nor in the destination's kept drafts; the destination's earlier
+text was kept. This rules out a remount, a delayed save and a read-only
+field in the reproduced failure. The original failure snapshot alone
+cannot establish the exact interleave in that run.
+
+At 6× CPU and 350 ms network latency, I saw the new Chromium regression
+fail before the input fix: a real composer update during native input
+cleared the new draft, leaving the correct destination empty. The test
+forces that interleaving rather than relying on slow replies. It leaves
+the original three-draft collision and its restore assertions intact.
+
+The workspace controls also used their last rendered text rather than
+the draft source. Independently, the component regression failed before
+that correction: an immediate press passed an empty string even though
+the current draft held text and an attachment reference.
+
+**Decisions for later review:** Save native edits during input capture,
+before an intervening render can restore the old controlled value. Keep
+`change` for change-only input and skip duplicate handling of `input`.
+Read the live draft on a quick button, its digit shortcut, More and Undo;
+keep the existing collision queue rather than delaying input or adding a
+second store. Self-review focused on event ordering, the unchanged `#`
+transformation, and shared composer consumers: command suggestions, other
+input sources and first-send ownership. Independent review and the
+release-gate rerun are still open.
+
+After rebasing onto main, all 44 Chromium cases in
+`new-conversation-plus`, `arrive-where-you-were` and `first-message-close`
+passed with the gate's reply settings, including the forced interleave at
+6× CPU and 350 ms network latency and the original collision tests. The
+full web check passed (3,125 tests in 354 files, plus static checks and
+regenerated UI reference). Finnish and English captures were taken at
+1440 and 390 px. A separate seeded restart check exposed the unrelated
+`@first-message-lost-reply-restart-duplicate`; no restart behavior was changed.
