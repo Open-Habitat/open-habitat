@@ -85,6 +85,29 @@ async function withCatalog(page: Page) {
         body.models.push(model);
     await route.fulfill({ response, json: body });
   });
+  await page.route("**/api/v1/pi/model-list", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    await route.fulfill({
+      json: {
+        schema_version: 1,
+        chosen: false,
+        revision: "0".repeat(64),
+        entries: [
+          ["openai-codex", "gpt-6-astra", "medium"],
+          ["openai-codex", "gpt-6-luna", "medium"],
+          ["anthropic", "claude-sonnet-5-5", "high"],
+          ["kimi-coding", "k3", "high"],
+        ].map(([provider, model, thinking]) => ({
+          provider,
+          model,
+          thinking,
+          used_by: { schedules: [], workspaces: [] },
+        })),
+        kept_old: [],
+        has_unrepresented_patterns: false,
+      },
+    });
+  });
   await page.route("**/api/v1/pi/claude-login", (route) =>
     route.fulfill({ json: { schema_version: 1, state: "completed" } }),
   );
@@ -281,22 +304,22 @@ for (const { width, theme, language } of matrix) {
     await page.getByTestId("schedule-fallback-edit").click();
     await expect(chooser).toBeVisible();
     await expect(
-      chooser.getByTestId("model-anthropic-claude-sonnet-5-5"),
+      chooser.getByTestId("quick-pick-anthropic-claude-sonnet-5-5"),
     ).toBeVisible();
-    const ownRadio = chooser.getByTestId("model-openai-codex-gpt-6-astra");
-    await expect(ownRadio).toBeDisabled();
-    await expect(
-      chooser.getByTestId("model-reason-openai-codex-gpt-6-astra"),
-    ).toBeVisible();
-    const chatOnly = chooser.getByTestId("model-kimi-coding-k3");
+    const ownRow = chooser.getByTestId("quick-pick-openai-codex-gpt-6-astra");
+    await expect(ownRow).toBeDisabled();
+    await expect(ownRow).toContainText(
+      language === "fi" ? "Ajastuksen oma malli" : "schedule’s own model",
+    );
+    const chatOnly = chooser.getByTestId("quick-pick-kimi-coding-k3");
     await expect(chatOnly).toBeDisabled();
-    await expect(
-      chooser.getByTestId("model-reason-kimi-coding-k3"),
-    ).toBeVisible();
+    await expect(chatOnly).toContainText(
+      language === "fi" ? "Vain keskusteluihin" : "Interactive chat only",
+    );
     // Choosing a metered model saves at once and says so on the row; the
     // list shows the same fact before another choice, and choosing another
     // model of the same subscription warns that the same quota may be gone.
-    await chooser.getByTestId("model-anthropic-claude-sonnet-5-5").click();
+    await chooser.getByTestId("quick-pick-anthropic-claude-sonnet-5-5").click();
     await expect(chooser).toHaveCount(0);
     await expect
       .poll(async () => (await readMorning()).fallback_model)
@@ -307,7 +330,7 @@ for (const { width, theme, language } of matrix) {
     );
     await page.getByTestId("schedule-fallback-edit").click();
     await expect(chooser.getByTestId("schedule-model-metered")).toBeVisible();
-    await chooser.getByTestId("model-openai-codex-gpt-6-luna").click();
+    await chooser.getByTestId("quick-pick-openai-codex-gpt-6-luna").click();
     await expect(chooser).toHaveCount(0);
     await expect
       .poll(async () => (await readMorning()).fallback_model)
@@ -318,7 +341,7 @@ for (const { width, theme, language } of matrix) {
     await expect(page.getByTestId("schedule-fallback-same-plan")).toBeVisible();
     await page.getByTestId("schedule-fallback-edit").click();
     await expect(chooser.getByTestId("schedule-model-same-plan")).toBeVisible();
-    await chooser.getByTestId("model-anthropic-claude-sonnet-5-5").click();
+    await chooser.getByTestId("quick-pick-anthropic-claude-sonnet-5-5").click();
     await expect(chooser).toHaveCount(0);
     await expect
       .poll(async () => (await readMorning()).fallback_model)
@@ -451,11 +474,9 @@ test("@schedule-fallback the fallback can be cleared and a fallback cannot be th
     '[data-testid="schedule-model-setting"][data-kind="model"]',
   );
   await expect(primary).toBeVisible();
-  const fallbackRadio = primary.getByTestId("model-openai-codex-gpt-6-luna");
-  await expect(fallbackRadio).toBeDisabled();
-  await expect(
-    primary.getByTestId("model-reason-openai-codex-gpt-6-luna"),
-  ).toBeVisible();
+  const fallbackRow = primary.getByTestId("quick-pick-openai-codex-gpt-6-luna");
+  await expect(fallbackRow).toBeDisabled();
+  await expect(fallbackRow).toContainText("Ajastuksen varamalli");
   await primary.getByTestId("schedule-model-close").click();
   await expect(primary).toHaveCount(0);
 
@@ -464,7 +485,7 @@ test("@schedule-fallback the fallback can be cleared and a fallback cannot be th
     '[data-testid="schedule-model-setting"][data-kind="fallback"]',
   );
   await expect(fallback).toBeVisible();
-  await fallback.getByTestId("model-automatic").click();
+  await fallback.getByTestId("schedule-fallback-none").click();
   await expect(fallback).toHaveCount(0);
   await expect.poll(async () => (await read()).fallback_model).toBeUndefined();
   await expect(page.getByTestId("schedule-fallback-value")).not.toHaveAttribute(
@@ -522,7 +543,7 @@ for (const { width, language } of [
       // A click or tap chooses and saves at once; the row keeps the warning.
       await fallbackEdit.click();
       await press(
-        chooser("fallback").getByTestId("model-openai-codex-gpt-6-luna"),
+        chooser("fallback").getByTestId("quick-pick-openai-codex-gpt-6-luna"),
       );
       await expect(chooser("fallback")).toHaveCount(0);
       await expect
@@ -535,8 +556,8 @@ for (const { width, language } of [
         page.getByTestId("schedule-fallback-same-plan"),
       ).toBeVisible();
 
-      // The list shows the warning before the next choice; arrow keys move
-      // without saving, and Space chooses the focused model.
+      // The list shows the warning before the next choice; focusing and
+      // arrowing do not save, and Space chooses the focused model.
       await fallbackEdit.click();
       const openFallback = chooser("fallback");
       await expect(
@@ -552,12 +573,14 @@ for (const { width, language } of [
       };
       page.on("request", onRequest);
       try {
-        await openFallback.getByTestId("model-openai-codex-gpt-6-luna").focus();
+        await openFallback
+          .getByTestId("quick-pick-openai-codex-gpt-6-luna")
+          .focus();
         await page.keyboard.press("ArrowDown");
         await expect(openFallback).toBeVisible();
         expect(writes).toEqual([]);
         const metered = openFallback.getByTestId(
-          "model-anthropic-claude-sonnet-5-5",
+          "quick-pick-anthropic-claude-sonnet-5-5",
         );
         await metered.focus();
         await page.keyboard.press("Space");
@@ -600,14 +623,14 @@ for (const { width, language } of [
         await expect(
           failed.getByTestId("schedule-model-metered"),
         ).toBeVisible();
-        await press(failed.getByTestId("model-openai-codex-gpt-6-luna"));
+        await press(failed.getByTestId("quick-pick-openai-codex-gpt-6-luna"));
         await expect(failed).toBeVisible();
         const error = failed.getByTestId("schedule-model-error");
         await expect(error).toBeVisible();
         expect((await error.textContent())?.trim()).not.toBe("");
         await expect(
-          failed.getByTestId("model-anthropic-claude-sonnet-5-5"),
-        ).toBeChecked();
+          failed.getByTestId("quick-pick-anthropic-claude-sonnet-5-5"),
+        ).toHaveAttribute("aria-pressed", "true");
         await expect(
           page.getByTestId("schedule-fallback-value"),
         ).toHaveAttribute("data-metered", "");
@@ -621,7 +644,9 @@ for (const { width, language } of [
       // Enter chooses the schedule's own model by keyboard too.
       await modelEdit.click();
       const modelChooser = chooser("model");
-      await modelChooser.getByTestId("model-openai-codex-gpt-6-luna").focus();
+      await modelChooser
+        .getByTestId("quick-pick-openai-codex-gpt-6-luna")
+        .focus();
       await page.keyboard.press("Enter");
       await expect(modelChooser).toHaveCount(0);
       await expect.poll(async () => (await read()).model).toBe(SAME_PLAN);

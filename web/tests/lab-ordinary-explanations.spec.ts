@@ -13,23 +13,14 @@ test.use({
   locale: "fi-FI",
 });
 
-async function signIn(page: Page, on: boolean) {
+async function signIn(page: Page) {
   expect(
     (await page.request.get("/fixture/conversations-reset")).status(),
   ).toBe(204);
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  const session = await (await page.request.get("/auth/session")).json();
-  const response = await page.request.put("/api/v1/account/preferences", {
-    headers: {
-      Origin: new URL(page.url()).origin,
-      "X-Agent-Host-CSRF": session.csrf,
-    },
-    data: { experimental: { "explain-in-ordinary-use": on } },
-  });
-  expect(response.ok()).toBe(true);
-  await page.reload();
+  await expect(page.getByTestId("workspace-navigation")).toBeAttached();
 }
 
 const box = (page: Page) => page.getByTestId("ordinary-box");
@@ -37,7 +28,7 @@ const box = (page: Page) => page.getByTestId("ordinary-box");
 test("@lab @ordinary-explain the box comes at 250 ms, explains at 1100 ms, closes on leaving, and steps into the mode", async ({
   page,
 }) => {
-  await signIn(page, true);
+  await signIn(page);
   await page.clock.install();
   const control = page.getByTestId("workspace-create").last();
   await expect(control).toBeVisible();
@@ -73,7 +64,7 @@ test("@lab @ordinary-explain the name and explanation line up when the box grows
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await signIn(page, true);
+  await signIn(page);
   await page
     .getByTestId("workspace-navigation")
     .getByTestId("workspace-aurinkokello")
@@ -101,7 +92,7 @@ test("@ordinary-explain a dialog explanation leaves its other controls clear", a
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await signIn(page, true);
+  await signIn(page);
   // Stack action buttons as in the archive warning on a narrow phone.
   await page.evaluate(() => {
     const dialog = document.createElement("div");
@@ -147,10 +138,10 @@ test.describe("touch only", () => {
     viewport: { width: 390, height: 844 },
   });
 
-  test("@ordinary-explain a touch-only screen never gets a growing box", async ({
+  test("@ordinary-explain a first visit by touch opens no explanation box by itself", async ({
     page,
   }) => {
-    await signIn(page, true);
+    await signIn(page);
     expect(await page.evaluate(() => matchMedia("(hover: none)").matches)).toBe(
       true,
     );
@@ -159,19 +150,11 @@ test.describe("touch only", () => {
     await control.hover();
     await page.clock.fastForward(1150);
     await expect(box(page)).toHaveCount(0);
+    await page.getByTestId("account-menu-trigger").tap();
+    await page.clock.fastForward(1150);
+    await expect(box(page)).toHaveCount(0);
+    await expect(page.getByTestId("pin")).toHaveCount(0);
   });
-});
-
-test("@lab the switch is off by default and stays silent when off", async ({
-  page,
-}) => {
-  await signIn(page, false);
-  await page.clock.install();
-  const control = page.getByTestId("workspace-create").last();
-  await expect(control).toBeVisible();
-  await control.hover();
-  await page.clock.fastForward(1500);
-  await expect(box(page)).toHaveCount(0);
 });
 
 const shotDir = process.env.OH_SHOTS;
@@ -180,7 +163,7 @@ for (const locale of ["fi-FI", "en-US"]) {
   test.describe(`pictures ${locale}`, () => {
     test.use({ locale });
     capture(`@lab @ordinary-explain pictures ${locale}`, async ({ page }) => {
-      await signIn(page, true);
+      await signIn(page);
       await page.clock.install();
       const control = page.getByTestId("workspace-create").last();
       for (const theme of ["light", "dark"] as const) {

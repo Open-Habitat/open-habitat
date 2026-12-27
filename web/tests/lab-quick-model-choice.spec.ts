@@ -16,21 +16,10 @@ const NOVA = "openai-codex/gpt-6-nova";
 const OLD_SOL = "openai-codex/gpt-6-sol";
 const tid = (pair: string) => pair.replace("/", "-");
 
-async function signIn(page: Page, quick = true) {
+async function signIn(page: Page) {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await expect(page.getByTestId("workspace-navigation")).toBeAttached();
-  const session = await (await page.request.get("/auth/session")).json();
-  const response = await page.request.put("/api/v1/account/preferences", {
-    headers: {
-      Origin: new URL(page.url()).origin,
-      "X-Agent-Host-CSRF": session.csrf,
-    },
-    data: { experimental: { "quick-model-choice": quick } },
-  });
-  expect(response.ok()).toBe(true);
-  await page.reload();
   await expect(page.getByTestId("workspace-navigation")).toBeAttached();
 }
 
@@ -501,22 +490,181 @@ test("@quick-model-choice recaps and recovery use the quick picker", async ({
   }
 });
 
-test("@quick-model-choice switch off keeps the old picker and no model list page", async ({
+const firstList = (models: [string, string][]) => ({
+  schema_version: 1,
+  chosen: false,
+  revision: "0".repeat(64),
+  entries: models.map(([provider, model]) => ({
+    provider,
+    model,
+    thinking: "medium",
+    used_by: { schedules: [], workspaces: [] },
+  })),
+  kept_old: [],
+  has_unrepresented_patterns: false,
+});
+
+async function readScheduleModel(page: Page, id: string) {
+  const response = await page.request.get("/api/v1/schedules", {
+    headers: { "X-Open-Habitat-Schedule-Thinking": "1" },
+  });
+  return (await response.json()).schedules.find(
+    (s: { id: string }) => s.id === id,
+  );
+}
+
+test("@quick-model-choice first visit with nothing saved works with one provider in every surface", async ({
   page,
 }) => {
-  test.setTimeout(90_000);
-  await signIn(page, false);
-  let listReads = 0;
-  page.on("request", (request) => {
-    if (new URL(request.url()).pathname === "/api/v1/pi/model-list")
-      listReads++;
+  test.setTimeout(120_000);
+  await page.route("**/api/v1/pi/model-list", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    await route.fulfill({
+      json: firstList([
+        ["openai-codex", "gpt-6-astra"],
+        ["openai-codex", "gpt-6.1-sol"],
+        ["openai-codex", "gpt-6-luna"],
+      ]),
+    });
   });
-  await openWorkspace(page);
+  await signIn(page);
+  const workspacePath = await openWorkspace(page);
+  const conversationId = await newConversation(page);
+  const trigger = page.getByTestId("composer-model-picker");
+  await trigger.click();
+  let panel = page.getByTestId("quick-model-panel");
+  await expect(panel.getByTestId(`quick-pick-${tid(ASTRA)}`)).toBeEnabled();
+  await panel.getByTestId(`quick-pick-${tid(ASTRA)}`).click();
+  await expect(trigger).toHaveAttribute("data-model", ASTRA);
+
+  const scheduleId = await schedule(page, conversationId);
+  await page.goto(`/schedules?schedule=${scheduleId}`);
+  await page.getByTestId("schedule-model-edit").click();
+  panel = page
+    .getByTestId("schedule-model-setting")
+    .getByTestId("quick-model-panel");
+  await expect(panel.getByTestId(`quick-pick-${tid(OWN)}`)).toBeEnabled();
+  await panel.getByTestId(`quick-pick-${tid(OWN)}`).click();
+  await expect
+    .poll(async () => (await readScheduleModel(page, scheduleId)).model)
+    .toBe(OWN);
+
+  await page.goto(workspacePath);
+  await page.getByTestId("strip-model").click();
+  panel = page
+    .getByTestId("workspace-model-dialog")
+    .getByTestId("quick-model-panel");
+  await expect(panel.getByTestId(`quick-pick-${tid(LUNA)}`)).toBeEnabled();
+  await panel.getByTestId(`quick-pick-${tid(LUNA)}`).click();
+  await expect(page.getByTestId("strip-model")).toHaveAttribute("data-own", "");
+  await expect
+    .poll(async () => {
+      const reply = await (
+        await page.request.get("/api/v1/account/preferences")
+      ).json();
+      return Object.values(reply.workspace_models ?? {}).some(
+        (choice) =>
+          (choice as { provider: string; model: string }).provider ===
+            "openai-codex" &&
+          (choice as { provider: string; model: string }).model ===
+            "gpt-6-luna",
+      );
+    })
+    .toBe(true);
+});
+
+test("@quick-model-choice first visit with nothing saved lists several providers in a schedule and a workspace default", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const METERED = "anthropic/claude-sonnet-5-5";
+  await page.route("**/api/v1/pi/model-list", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    await route.fulfill({
+      json: firstList([
+        ["openai-codex", "gpt-6-astra"],
+        ["anthropic", "claude-sonnet-5-5"],
+        ["deepseek", "deepseek-chat"],
+      ]),
+    });
+  });
+  await page.route("**/api/v1/pi/models", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const body = await response.json();
+    body.models.push(
+      {
+        provider: "anthropic",
+        id: "claude-sonnet-5-5",
+        name: "Claude Sonnet 5.5",
+        thinking_levels: ["off", "high"],
+        context_window: 1000000,
+        compaction_reserve_tokens: 16384,
+      },
+      {
+        provider: "deepseek",
+        id: "deepseek-chat",
+        name: "DeepSeek Chat",
+        thinking_levels: ["off", "high"],
+        context_window: 1000000,
+        compaction_reserve_tokens: 16384,
+      },
+    );
+    await route.fulfill({ response, json: body });
+  });
+  await signIn(page);
+  const workspacePath = await openWorkspace(page);
+  const conversationId = await newConversation(page);
+
+  const scheduleId = await schedule(page, conversationId);
+  await page.goto(`/schedules?schedule=${scheduleId}`);
+  await page.getByTestId("schedule-model-edit").click();
+  let panel = page
+    .getByTestId("schedule-model-setting")
+    .getByTestId("quick-model-panel");
+  await expect(panel.getByTestId(`quick-pick-${tid(OWN)}`)).toBeEnabled();
+  await expect(
+    panel.getByTestId("quick-pick-anthropic-claude-sonnet-5-5"),
+  ).toBeEnabled();
+  await expect(
+    panel.getByTestId("quick-pick-deepseek-deepseek-chat"),
+  ).toBeEnabled();
+  await panel.getByTestId("quick-pick-anthropic-claude-sonnet-5-5").click();
+  await expect
+    .poll(async () => (await readScheduleModel(page, scheduleId)).model)
+    .toBe(METERED);
+
+  await page.goto(workspacePath);
+  await page.getByTestId("strip-model").click();
+  panel = page
+    .getByTestId("workspace-model-dialog")
+    .getByTestId("quick-model-panel");
+  await expect(
+    panel.getByTestId("quick-pick-anthropic-claude-sonnet-5-5"),
+  ).toBeEnabled();
+  await expect(
+    panel.getByTestId("quick-pick-deepseek-deepseek-chat"),
+  ).toBeEnabled();
+  await panel.getByTestId("quick-pick-deepseek-deepseek-chat").click();
+  await expect
+    .poll(async () => {
+      const reply = await (
+        await page.request.get("/api/v1/account/preferences")
+      ).json();
+      return Object.values(reply.workspace_models ?? {}).some(
+        (choice) =>
+          (choice as { provider: string; model: string }).provider ===
+            "deepseek" &&
+          (choice as { provider: string; model: string }).model ===
+            "deepseek-chat",
+      );
+    })
+    .toBe(true);
+
   await newConversation(page);
   await page.getByTestId("composer-model-picker").click();
-  await expect(page.getByTestId("composer-model-menu")).toBeVisible();
-  await expect(page.getByTestId("quick-model-panel")).toHaveCount(0);
-  await page.goto("/settings/ai");
-  await expect(page.getByTestId("quick-models-open")).toHaveCount(0);
-  expect(listReads).toBe(0);
+  panel = page.getByTestId("quick-model-panel");
+  await expect(
+    page.getByTestId("quick-pick-anthropic-claude-sonnet-5-5"),
+  ).toBeEnabled();
 });

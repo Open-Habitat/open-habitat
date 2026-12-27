@@ -11,7 +11,6 @@ test.use({
   viewport: { width: 1280, height: 900 },
 });
 const features = [
-  "quick-model-choice",
   "multiplayer",
   "conversation-handoff",
   "microsoft-folder-pin",
@@ -27,7 +26,6 @@ const features = [
   "site-api-keys",
   "taskfleet-owner-pi",
   "worktree-cleanup-rule",
-  "explain-in-ordinary-use",
   "agent-show",
   "new-shell",
   "side-answer",
@@ -35,6 +33,8 @@ const features = [
 const sideAnswerLanded = experimentLanded("side-answer");
 const retired = [
   "reply-display-hint",
+  "quick-model-choice",
+  "explain-in-ordinary-use",
   "iprally-connect",
   "agent-titles",
   "server-update-bell",
