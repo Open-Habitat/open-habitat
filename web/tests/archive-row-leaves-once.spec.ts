@@ -96,7 +96,13 @@ async function trackSnapshotReads(page: Page) {
       }
       // Let the browser settle the original request and render; its body is
       // not the evidence above, and navigation may cancel its delivery.
-      await (await request.response())?.finished();
+      const pageResponse = await request.response();
+      if (pageResponse) {
+        await Promise.race([
+          pageResponse.finished().catch(() => {}),
+          page.waitForTimeout(1000),
+        ]);
+      }
       await page.evaluate(() => new Promise(requestAnimationFrame));
     };
   };
