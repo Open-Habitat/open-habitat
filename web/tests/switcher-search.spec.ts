@@ -137,10 +137,6 @@ for (const trigger of ["shortcut", "rail button"] as const) {
     await input.fill("kartta");
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("switcher")).toHaveCount(0);
-    test.fail(
-      trigger === "rail button",
-      "Pre-existing v0.2.0 new-shell focus loss: @incredibly-discreet-arithmetic",
-    );
     await expect(editor).toBeFocused();
     await page.keyboard.type("+");
     await expect(editor).toHaveValue("d+raft text");

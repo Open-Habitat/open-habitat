@@ -175,8 +175,20 @@ export function NewShellPlaces({
             aria-label={said}
             title={layout === "rows" ? undefined : said}
             data-state={p.state}
+            onMouseDown={(event) => {
+              // Search returns focus to the control it was opened from.
+              // Keep a draft's caret as that origin for a primary mouse press.
+              if (
+                p.id === "search" &&
+                event.button === 0 &&
+                document.activeElement?.matches(".ah-composer textarea")
+              )
+                event.preventDefault();
+            }}
             onClick={() => {
-              dismissDrawer();
+              // Search is a modal over the drawer and returns focus to this
+              // button when it closes. Other panels need the drawer out of the way.
+              if (p.id !== "search") dismissDrawer();
               p.onOpen?.();
             }}
           >
