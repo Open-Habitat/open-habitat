@@ -44,6 +44,17 @@ committed, the browser-spec migration is only partly done.
 - **Old shell settings card/search/texts**: removed from catalog, Settings, all
   locales and `experimentalFeatures`.
 
+## Removed specifications
+
+- `lab-adaptive-rail.spec.ts`: its subject was the old rail's adaptive
+  places steps and workspace list; the new shell's fixed place strip and
+  conversation rail are covered by `lab-rail-scroll-region`,
+  `lab-phone-rail-lists` and `railAllocation.test.ts`.
+- `workspace-count-rail.spec.ts`: its subject was the old rail's
+  one/many-workspace layout, filter and hidden group; the Workspaces page's
+  rows, hidden section and trash flow are covered by `lab-workspaces-page`,
+  `lab-workspace-trash` and `workspace-archive`.
+
 ## Site rules
 
 `new-shell` is no longer a catalog experiment, so the `experiments` rule no
