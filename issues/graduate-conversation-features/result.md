@@ -18,7 +18,7 @@ Conversation handoff, multiplayer conversations, open question pages, internal s
 
 - Focused Go runs passed for the daemon feature suites (handoff, multiplayer/membership, questions/snapshot, experiment rules, launch context, shared conversations), the complete gateway package, site rules, host, CLI, contracts and experiment catalog.
 - Contracts generation and validation passed: 151 schemas, 245 fixture files, 56 scenarios.
-- The whole web suite passed: Biome check, TypeScript typecheck, Vitest 3,137 tests, and the UI reference generator check plus its script tests.
+- The whole web suite passed: Biome check, TypeScript typecheck, Vitest 3,118 tests, and the UI reference generator check plus its script tests.
 - Browser specs passed for handoff, open questions, multiplayer, view shares, following shares, Settings experiments/search, site-rules experiments/sharing, paused capabilities, archive sharing, workspace top bar, read-shares-without-ai and server release.
 - Device tests for the question-pages tool and turn modes passed.
 
