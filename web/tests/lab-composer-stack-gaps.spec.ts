@@ -17,8 +17,10 @@ async function create(page: Page, whileCreating?: () => Promise<void>) {
     (w: { name: string }) => w.name === "aurinkokello",
   );
   await page.goto(`${labOrigin}/workspaces/${workspace.workspace_id}`);
-  let release = () => {};
-  if (whileCreating) {
+  if (!whileCreating) {
+    await startEmptyConversation(page);
+  } else {
+    let release = () => {};
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
@@ -26,12 +28,19 @@ async function create(page: Page, whileCreating?: () => Promise<void>) {
       if (route.request().method() === "POST") await held;
       await route.continue();
     });
-  }
-  await startEmptyConversation(page);
-  try {
-    await whileCreating?.();
-  } finally {
-    release();
+    const creating = page.waitForRequest(
+      (request) =>
+        request.method() === "POST" &&
+        request.url().endsWith("/api/v1/conversations"),
+    );
+    try {
+      await page.getByTestId("conversation-start").click();
+      await send(page, "Open the conversation with the draft on screen.");
+      await creating;
+      await whileCreating();
+    } finally {
+      release();
+    }
   }
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   await expect(page.getByTestId("message-input")).toBeEnabled();
@@ -180,7 +189,10 @@ for (const width of [1440, 1024, 800, 390]) {
       await expect(page.getByTestId("message-input")).toBeEnabled();
       await page.request.get("/fixture/scenario?value=pi-visual-hold");
       await send(page, "Hold the turn");
-      await expect(page.getByTestId("next-waiting")).toBeVisible();
+      if (width <= 800) {
+        await expect(page.getByTestId("phone-waiting")).toBeVisible();
+        await expect(page.getByTestId("next-waiting")).toBeHidden();
+      } else await expect(page.getByTestId("next-waiting")).toBeVisible();
       await measure("waiting");
       await send(page, "A queued steer");
       await expect(page.getByTestId("composer-queue")).toBeVisible();

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage } from "./workspaces";
+import { startEmptyConversation } from "./workspaces";
 
 // Git status in the conversation's top bar (Yläpalkissa). The lab's
 // aurinkokello is a real clone of a bare repository in the synthetic home,
@@ -18,12 +18,7 @@ for (const width of [1440, 390]) {
       .getByRole("link")
       .and(page.locator('a[href*="code=42"]'))
       .click();
-    await openWorkspacePage(page, "aurinkokello");
-    await page
-      .locator("main")
-      .getByRole("button")
-      .and(page.getByTestId("conversation-start"))
-      .click();
+    await startEmptyConversation(page, "aurinkokello");
     await page.setViewportSize({ width, height: 900 });
     const phone = width === 390;
     // On a phone the hidden chip still owns the Git layer, opened from

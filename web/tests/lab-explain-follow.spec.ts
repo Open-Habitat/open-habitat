@@ -32,7 +32,7 @@ async function answered(page: Page) {
   ).workspace_id;
   await page.goto(`/workspaces/${ws}`);
   await page.getByTestId("conversation-start").first().click();
-  await expect(page.getByTestId("start-here")).toBeVisible();
+  await expect(page).toHaveURL(/conversation=new$/);
   await page.getByTestId("message-input").fill("näytä kortit tiedosto");
   await page
     .getByTestId("send")

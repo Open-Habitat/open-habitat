@@ -72,11 +72,14 @@ for (const width of [1440, 390]) {
         await route.continue();
       });
       try {
-        await startEmptyConversation(page);
         await page.setViewportSize({ width, height: 900 });
         if (phase === "opened") {
           release();
+          await startEmptyConversation(page);
           await expect(page).toHaveURL(/conversation=pi:/);
+        } else {
+          await page.getByTestId("conversation-start").click();
+          await expect(page).toHaveURL(/conversation=new$/);
         }
         const input = page.getByTestId("message-input");
         await input.fill("Synthetic first message");

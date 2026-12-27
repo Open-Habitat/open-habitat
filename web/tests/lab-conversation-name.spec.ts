@@ -366,6 +366,13 @@ test("@lab a conversation just started is named before a snapshot lists it", asy
     await route.continue().catch(() => {});
   });
   await start.click();
+  await page
+    .getByTestId("message-input")
+    .fill("Start before discovery finishes.");
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
   await expect(page).toHaveURL(/\?conversation=pi:/);
   const agent = new URL(page.url()).searchParams.get("conversation") ?? "";
   const named = page.waitForResponse(

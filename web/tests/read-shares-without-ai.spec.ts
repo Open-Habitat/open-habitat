@@ -131,18 +131,13 @@ for (const locale of ["fi-FI", "en-US"] as const)
         const one = await version({ version: "one" });
         await shareWithBob(`[data-testid="view-offer"][data-view-id="${one}"]`);
 
-        // The share appears while he sits in onboarding, one press away.
-        await expect(offer).toBeVisible({
-          timeout: 30_000,
-        });
-        await expect(offer).toContainText(text.shared);
-        await accessible(bob, '[data-testid="shared-before-onboarding"]');
-        await fits(bob);
-        await offer.getByTestId("open-shared").click();
-
-        // The site's text comes before anything shared, also after a reload.
+        // With one shared output, arrival opens it for a guest automatically.
+        // The site's text still comes before anything shared, even on reload.
         const rule = bob.getByTestId("site-text-step");
+        await expect(bob).toHaveURL(/\/shares\?received=/, { timeout: 30_000 });
         await expect(rule).toBeVisible();
+        await accessible(bob, '[data-testid="site-text-step"]');
+        await fits(bob);
         await expect(bob.getByTestId("shares-page")).toHaveCount(0);
         await bob.reload();
         await expect(rule).toBeVisible();

@@ -1,6 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import { workspaceId } from "./workspaces";
 
 // rail-title-icon-stale-after-restart (Jari 16.11.): after the host
 // restarted, a conversation started and written in kept its placeholder title
@@ -26,7 +26,8 @@ async function open(page: Page) {
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   const nav = page.getByTestId("workspace-navigation");
-  await openWorkspacePage(page, "ordinary-dir");
+  const ordinary = await workspaceId(page, "ordinary-dir");
+  await page.getByTestId(`workspace-row-${ordinary}`).click();
   await expect(
     page.getByTestId(/^(new-conversation|conversation-start)$/),
   ).toBeEnabled();
@@ -37,11 +38,11 @@ async function open(page: Page) {
 }
 
 async function start(page: Page, text: string) {
-  await startEmptyConversation(page);
-  await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
-  const id = new URL(page.url()).searchParams.get("conversation") ?? "";
+  await page.getByTestId("conversation-start").click();
+  await expect(page).toHaveURL(/conversation=new$/);
   await send(page, text);
-  return id;
+  await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
+  return new URL(page.url()).searchParams.get("conversation") ?? "";
 }
 
 async function send(page: Page, text: string) {
