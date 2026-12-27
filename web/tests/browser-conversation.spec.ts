@@ -122,7 +122,7 @@ test("@browser-conversation new controller stays calm and shares settled state w
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   const header = page.locator(".ah-agent-header");
   await readyConversation(page);
   const conversationURL = new URL(page.url());
@@ -659,7 +659,7 @@ test("@browser-conversation transient status failure retries with healthy journa
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   const editor = page.getByTestId("message-input");
   await expect(editor).toBeVisible();
   let failures = 0;
@@ -780,7 +780,7 @@ test("@browser-conversation safe question and settled boundary require validated
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page.getByTestId("message-input")).toBeVisible();
   await page.route("**/api/v1/conversations/*/status", async (route) => {
     const response = await route.fetch();
@@ -815,7 +815,7 @@ test("@browser-conversation answers once, survives reload, and reports stale wit
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page.getByTestId("message-input")).toBeVisible();
   await page.route("**/api/v1/conversations/*/status", async (route) => {
     const response = await route.fetch();
@@ -861,7 +861,7 @@ test("@browser-conversation unknown question cancels once and a refused answer s
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page.getByTestId("message-input")).toBeVisible();
   await page.route("**/api/v1/conversations/*/status", async (route) => {
     const response = await route.fetch();
@@ -899,7 +899,7 @@ test("@browser-conversation in-flight send remains pending through missing recei
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   // Sent from the creation view the message would be held instead.
   await readyConversation(page);
   let release!: () => void;
@@ -1116,7 +1116,7 @@ test("@browser-conversation uncertain send survives reload without duplicate", a
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   // Sent from the creation view the message would be held instead.
   await readyConversation(page);
   await page.getByTestId("message-input").fill("Älä lähetä toistamiseen");
@@ -1173,7 +1173,7 @@ test("@browser-conversation malformed host status fails closed without rendering
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   // The loading view's field is usable too; wait for the opened conversation.
   await openedConversation(page);
   // Only the explicit check reads the malformed status: a background read
@@ -1752,7 +1752,7 @@ test("@browser-conversation warm controlled return reads neither status nor hist
       allStreams.push(request.url());
   });
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await readyConversation(page);
   const firstURL = page.url();
   await openWorkspacePage(page, "ordinary-dir");
@@ -1981,7 +1981,7 @@ test("@browser-conversation logout fences a pending status read and turn even wh
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   const editor = page.getByTestId("message-input");
   // Sent from the creation view the message would be held, and the status
   // read held below would keep the conversation from opening.
@@ -2272,7 +2272,7 @@ test("@browser-conversation idle controlled Pi can archive without stopping its 
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   const editor = page.getByTestId("message-input");
   await readyConversation(page);
   await editor.fill("idle archive proof");
@@ -2317,7 +2317,7 @@ test("@browser-conversation restart replaces an in-place running turn with nativ
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   // The reload below must find the created conversation, not the creation
   // view a slow host still shows.
   await readyConversation(page);
@@ -2851,7 +2851,7 @@ test("@browser-conversation 401 from actual status request opens login", async (
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   // Arm at the explicit check: an opening/background read must not log out
   // the page before the action this journey is supposed to exercise.
   await refreshConversation(page, () =>
@@ -2903,7 +2903,7 @@ test("@browser-conversation changed snapshot identity discards late previous sta
     }),
   );
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page.getByTestId("message-input")).toBeEnabled();
   await readyConversation(page);
   const check = page.getByTestId("details-recheck");
@@ -2959,7 +2959,7 @@ test("@browser-conversation a lost accepted send resolves on reload without anot
 }) => {
   test.setTimeout(90_000);
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   const editor = page.getByTestId("message-input");
   // Sent from the creation view the message would be held instead.
   await readyConversation(page);
@@ -3254,7 +3254,7 @@ test("@browser-conversation a receipt lost on daemon restart remains unknown", a
 }) => {
   test.setTimeout(90_000);
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   const editor = page.getByTestId("message-input");
   // Sent from the creation view the message would be held instead.
   await readyConversation(page);
@@ -3557,7 +3557,7 @@ test("@browser-conversation daemon restart loses controller without declaring th
 }) => {
   test.setTimeout(90_000);
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   // Creation first renders an optimistic composer, then mounts the established
   // conversation. Inject controller loss only after that conversation is ready.
   await expect(page).not.toHaveURL(/conversation=new(?:&|$)/);

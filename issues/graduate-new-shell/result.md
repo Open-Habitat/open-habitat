@@ -143,3 +143,35 @@ their own gates and prerequisites.
 ## Changelog
 
 The new shell is now the only shell: places stand beside the sidebar, Workspaces is the page for what waits, all workspaces and their shared archive, `/` opens where you were, and the old front page and rail workspace list are gone.
+
+## Group (b) conversation and turn, handover at 500,000 tokens
+
+Verified passing on this state (focused runs): browser-editor,
+browser-editor-concurrent, first-message-close, native-history, context-ring,
+quota-pressure, thread-fill, new-conversation-placeholder, process-tray,
+named-workers, worker-panel, worker-chain, worker-view, worker-model-refusal,
+spinoffs, queued-send, resilience-states, reconnect-recovery, start-here,
+start-page-request, side-answer, lab-conversation, lab-turn-stages,
+lab-open-at-end, lab-worktree-agent, lab-worktree-containers,
+lab-start-page-goal, lab-start-page-immediate, lab-composer-builtins,
+lab-composer-focus, lab-composer-lists-in-field, lab-composer-reload,
+lab-composer-bang-spacing, lab-skill-invocation, lab-slash-menu,
+lab-activity-line.
+
+Product fix made where the shell removal broke existing behaviour: the
+catalog-missing / workspaces-partial / workspaces-empty notices with their
+refresh action lived on the removed old front page; they are restored beside
+the WorkspacesPage on `/workspaces`.
+
+Suspect product regression: a first message sent from the deferred draft starts
+the conversation and flushes the message before the browser joins its event
+stream, so a live tool row / live-work preview can be missed; lab-turn-stages
+and lab-conversation now start the conversation before sending instead. Needs a
+look before release.
+
+`browser-conversation.spec.ts` is only partly migrated and was not rerun after
+the last mechanical edits (baseline: 49 passed, 42 failed). Still to migrate:
+its creation-specific cases (lost create acknowledgement, late create reply,
+workspace plus), old home/conversation-card and workspace-archive-panel cases,
+archive departure URL expectations (now next waiting or `?conversation=new`),
+and the rail server-name home test (now arrival `/`, not `/workspaces`).
