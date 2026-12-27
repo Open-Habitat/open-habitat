@@ -2591,7 +2591,7 @@ test("@browser-conversation a turn stopped in a restored conversation ends calml
   ).toBeVisible();
 });
 
-test("@browser-conversation missing archive history never appears as a confirmed empty archive", async ({
+test("@browser-conversation archive reports incomplete history or marks without a verified count", async ({
   page,
 }) => {
   await open(page);
@@ -2665,8 +2665,8 @@ test("@browser-conversation model authentication error offers sign-in without le
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-  await expect(page.getByTestId("message-input")).toBeVisible();
+  await startEmptyConversation(page);
+  await readyConversation(page);
   await page.request.get("/fixture/scenario?value=pi-auth-failure");
   await page.getByTestId("message-input").fill("kokeilu");
   await page
@@ -3248,7 +3248,7 @@ test("@browser-conversation lost accepted reply recovers on HTTP snapshot withou
   await startEmptyConversation(page);
   const editor = page.getByTestId("message-input");
   await readyConversation(page);
-  await page.clock.pauseAt(new Date());
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   let sends = 0;
   await page.route("**/api/v1/conversations/*/send", async (route) => {
     sends++;

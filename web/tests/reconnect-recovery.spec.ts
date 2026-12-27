@@ -60,7 +60,7 @@ for (const restart of [false, true]) {
     await open(page);
     // Freeze backoff, not networking: only the person's click can reopen SSE.
     await page.clock.install();
-    await page.clock.pauseAt(new Date());
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
     // Keep the outage until the actual retry click. Removing routes before
     // Playwright clicks lets a late epoch/recovery read reconnect on its own
     // and detach the very button whose action this case is meant to prove.
@@ -125,7 +125,7 @@ test("@reconnect reports progress and failure, then recovers across TLS gateway 
 }) => {
   await open(page);
   await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await page.route("**/api/v1/events*", (route) =>
     route.fulfill({ status: 503 }),
   );
@@ -461,7 +461,7 @@ test("@reconnect a failed recovery snapshot ends progress immediately, not at th
 }) => {
   await open(page);
   await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await page.route("**/api/v1/snapshot", (route) =>
     route.fulfill({ status: 503 }),
   );
