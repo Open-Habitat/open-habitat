@@ -27,7 +27,7 @@ func TestExperimentRuleValues(t *testing.T) {
 // Experiments end. A rule stored when one existed keeps the rest readable.
 func TestExperimentRuleOutlivesAnExperiment(t *testing.T) {
 	d := EmptyDeclarations()
-	d.Entries = append(d.Entries, Entry{Key{Everyone, ExperimentSet}, json.RawMessage(`["ended-experiment","site-text"]`)})
+	d.Entries = append(d.Entries, Entry{Key{Everyone, ExperimentSet}, json.RawMessage(`["ended-experiment","site-text","microsoft-folder-pin"]`)})
 	facts, err := Resolve(d, EmptyBrowser())
 	if err != nil {
 		t.Fatal(err)

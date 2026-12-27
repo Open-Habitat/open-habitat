@@ -25,11 +25,12 @@ on sees the same feature behaviour after the upgrade.
   reset.
 - **The `experiments` site rule no longer reaches these features.** A stored
   rule naming them still parses and reads; those IDs are dropped from the
-  effective list. The six features then have no site rule of their own:
+  effective list. They are recorded as retired in `internal/experimental`, so
+  an existing `site.json` declaration naming one is accepted and dropped at
+  the next apply. The six features then have no site rule of their own:
   `subscription-usage`, `line-review`, `worktree-cleanup-rule`, `site-text`,
-  `site-rules` and `site-api-keys`. As before, an ID no longer in the catalog
-  that is declared in `site.json` must be removed before the next host apply.
-  `RulesPageExperiment` is gone from `internal/siterules/experiments.go`.
+  `site-rules` and `site-api-keys`. `RulesPageExperiment` is gone from
+  `internal/siterules/experiments.go`.
 - **Open pages from the previous version keep working.** The daemon, gateway
   and CLI routes and response shapes are unchanged; only the personal gates and
   the site-rule experiment checks are removed. Saved true choices remain

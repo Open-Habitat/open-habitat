@@ -59,9 +59,9 @@ for (const width of [1440, 390]) {
         expect((await choose(bob, "microsoft-folder-pin", true)).ok()).toBe(
           true,
         );
-        expect((await choose(bob, "antigravity-conversations", true)).ok()).toBe(
-          true,
-        );
+        expect(
+          (await choose(bob, "antigravity-conversations", true)).ok(),
+        ).toBe(true);
 
         await page.goto("/settings/rules");
         const rule = page.getByTestId("rule-experiments");

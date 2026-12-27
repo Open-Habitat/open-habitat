@@ -45,11 +45,6 @@ async function write(
   expect(response.ok(), await response.text()).toBe(true);
 }
 
-const turnOn = (page: Page, experiment: string) =>
-  write(page, "PUT", "/api/v1/account/preferences", {
-    experimental: { [experiment]: true },
-  });
-
 async function setRule(page: Page, id: string, value?: unknown) {
   const path = "/api/v1/server/site-rules";
   const { revision } = await (await page.request.get(path)).json();
