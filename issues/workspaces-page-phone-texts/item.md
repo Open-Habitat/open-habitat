@@ -3,7 +3,7 @@ created: 2026-12-27
 updated: 2026-12-27
 type: bug
 reporter: agent
-status: open
+status: testing
 priority: normal
 related: ['@graduate-new-shell']
 ---
@@ -26,6 +26,6 @@ Repair the three on the phone width, and look for the same in the other language
 
 ## Acceptance Criteria
 
-- [ ] No heading of the page breaks inside a word in any shipped language at 320–430 px.
-- [ ] The search hint is whole, or a shorter one is used where it does not fit; the field's accessible name is unchanged.
-- [ ] The number and its word are apart, for the eye and for a screen reader.
+- [x] No heading of the page breaks inside a word in any shipped language at 320–430 px.
+- [x] The search hint is whole, or a shorter one is used where it does not fit; the field's accessible name is unchanged.
+- [x] The number and its word are apart, for the eye and for a screen reader.
