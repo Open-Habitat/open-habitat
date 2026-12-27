@@ -853,6 +853,7 @@ test("@lab browser renders provisional delta and tool from verified combined SSE
   const [, instance, sequence] =
     /^ev1:([0-9a-f-]{36}):(\d+)$/.exec(newSnapshot.event_cursor) ?? [];
   await page.reload();
+  await expect(page.getByTestId("message-input")).toBeEnabled();
   await expect
     .poll(async () => {
       const after = await page.evaluate(() => {
@@ -872,14 +873,29 @@ test("@lab browser renders provisional delta and tool from verified combined SSE
     const parts = /^ev1:([0-9a-f-]{36}):(\d+)$/.exec(after);
     if (!parts) throw new Error("missing cursor");
     const agent = new URL(location.href).searchParams.get("conversation");
+    // A real first turn saves the person's message before streaming a reply.
+    // Without that fact an empty conversation keeps showing its start view.
     for (const [index, kind, payload] of [
       [
         1,
+        "history.entry",
+        {
+          entry_key: "synthetic-user-entry",
+          entry_kind: "user",
+          content: {
+            media_type: "text/plain",
+            text: "Synthetic prompt",
+            complete: true,
+          },
+        },
+      ],
+      [
+        2,
         "assistant.delta",
         { text: "Synteettinen live-teksti", content_index: 0 },
       ],
       [
-        2,
+        3,
         "tool.started",
         {
           tool_call_id: "synthetic-tool",
@@ -902,6 +918,9 @@ test("@lab browser renders provisional delta and tool from verified combined SSE
             emitted_at: "2026-09-30T20:00:00Z",
             kind,
             resource: { agent_id: agent },
+            ...(kind === "history.entry"
+              ? { native_key: payload.entry_key }
+              : {}),
             payload,
           }),
         }),
@@ -937,16 +956,16 @@ test("@lab browser renders provisional delta and tool from verified combined SSE
       new URL(source.url, location.href).searchParams.get("after") ?? "";
     const parts = /^ev1:([0-9a-f-]{36}):(\d+)$/.exec(after);
     if (!parts) throw new Error("missing cursor");
-    const cursor = `ev1:${parts[1]}:${Number(parts[2]) + 3}`;
+    const cursor = `ev1:${parts[1]}:${Number(parts[2]) + 4}`;
     source.dispatchEvent(
       new MessageEvent("assistant.delta", {
         lastEventId: cursor,
         data: JSON.stringify({
           schema_version: 1,
-          event_id: "evt_abcdefgh3",
+          event_id: "evt_abcdefgh4",
           cursor,
           server_instance_id: parts[1],
-          sequence: Number(parts[2]) + 3,
+          sequence: Number(parts[2]) + 4,
           emitted_at: "2026-09-30T20:00:01Z",
           kind: "assistant.delta",
           resource: {
