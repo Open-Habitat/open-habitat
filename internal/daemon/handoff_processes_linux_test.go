@@ -295,6 +295,119 @@ func TestHandoffMoveCrashKeepsOneOwnerAndFinishes(t *testing.T) {
 	}
 }
 
+func TestHandoffMovesADueUnattemptedWakeAndDeliversItOnceAtTheSuccessor(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		wait func(*scheduledWake, time.Time)
+	}{
+		{"never attempted", func(*scheduledWake, time.Time) {}},
+		{"waited for a busy turn", func(w *scheduledWake, began time.Time) { w.LastAttempt = stamp(began) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHeldHarness(t)
+			h.setFile("background", "1")
+			h.setFile("background-state", "finished")
+			c, stop := h.daemon()
+			defer stop()
+			from, _ := heldSettledSource(t, h, c, "Jatka uuteen keskusteluun")
+			const key = "22222222-2222-4222-8222-222222222241"
+			handoffTestOffer(t, h, c, from, key)
+			began := time.Now().UTC()
+			wake := scheduledWake{ID: "wk_1234567890abcdef", AgentID: "pi:" + from, At: stamp(began.Add(-time.Minute)), SetAt: stamp(began.Add(-time.Hour)), SetBy: "agent", Status: "pending", Note: "Synthetic reminder"}
+			tc.wait(&wake, began)
+			if err := saveWakes(h.root, wakesFile{SchemaVersion: 1, Wakes: []scheduledWake{wake}}, began); err != nil {
+				t.Fatal(err)
+			}
+			started := handoffStartRequest(t, c, from, key, nil)
+			if started.Code != 200 || !strings.Contains(started.Body.String(), `"transition"`) {
+				t.Fatalf("due wake refused the handoff: %d %s", started.Code, started.Body.String())
+			}
+			h.eventually("source archived", func() bool {
+				state, err := loadVisibility(h.root)
+				return err == nil && archiveFact(state, nil, "pi:"+from) == "archived"
+			})
+			state, err := loadVisibility(h.root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			to := handoffAnnotation(state, from).To
+			value, err := readWakes(h.root)
+			if err != nil || len(value.Wakes) != 1 || value.Wakes[0].AgentID != "pi:"+to || value.Wakes[0].Status != "pending" || value.Wakes[0].LastAttempt != "" {
+				t.Fatalf("wake did not move once to the successor: %+v %v", value.Wakes, err)
+			}
+			h.eventually("successor idle", func() bool { _, v := h.status(c, to); return v.State == "idle" })
+			if fired, _ := c.processDueWakes(context.Background()); fired != 1 {
+				t.Fatalf("due wake fired %d times, want 1", fired)
+			}
+			if fired, _ := c.processDueWakes(context.Background()); fired != 0 {
+				t.Fatalf("due wake fired again: %d", fired)
+			}
+			sent := h.lines("scheduled.log")
+			if len(sent) != 1 {
+				t.Fatalf("scheduled wakes sent: %v", sent)
+			}
+			var q map[string]any
+			_ = json.Unmarshal([]byte(sent[0]), &q)
+			if q["session_id"] != to || q["wake"].(map[string]any)["note"] != "Synthetic reminder" {
+				t.Fatalf("wake did not reach the successor: %s", sent[0])
+			}
+			value, _ = readWakes(h.root)
+			if value.Wakes[0].Status != "fired" {
+				t.Fatalf("wake not recorded fired: %+v", value.Wakes[0])
+			}
+		})
+	}
+}
+
+func TestHandoffDoublePressWithDueWakeMovesAndDeliversOnce(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	h.setFile("background-state", "finished")
+	h.setFile("handoff-proof-hold", "1")
+	c, stop := h.daemon()
+	defer stop()
+	from, _ := heldSettledSource(t, h, c, "Jatka kerran")
+	const key = "22222222-2222-4222-8222-222222222242"
+	handoffTestOffer(t, h, c, from, key)
+	began := time.Now().UTC()
+	wake := scheduledWake{ID: "wk_1234567890abcdea", AgentID: "pi:" + from, At: stamp(began.Add(-time.Minute)), SetAt: stamp(began.Add(-time.Hour)), SetBy: "agent", Status: "pending", Note: "Synthetic reminder"}
+	if err := saveWakes(h.root, wakesFile{SchemaVersion: 1, Wakes: []scheduledWake{wake}}, began); err != nil {
+		t.Fatal(err)
+	}
+	first := handoffStartRequest(t, c, from, key, nil)
+	if first.Code != 200 {
+		t.Fatalf("first press: %d %s", first.Code, first.Body.String())
+	}
+	second := handoffStartRequest(t, c, from, key, nil)
+	if second.Code != 409 || !strings.Contains(second.Body.String(), `"code":"handoff_in_progress"`) {
+		t.Fatalf("second press: %d %s", second.Code, second.Body.String())
+	}
+	h.setFile("handoff-proof-hold", "")
+	h.eventually("source archived", func() bool {
+		state, err := loadVisibility(h.root)
+		return err == nil && archiveFact(state, nil, "pi:"+from) == "archived"
+	})
+	if opened := h.lines("handoff-opening.log"); len(opened) != 1 {
+		t.Fatalf("two presses dispatched %d handoffs", len(opened))
+	}
+	state, err := loadVisibility(h.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	to := handoffAnnotation(state, from).To
+	value, err := readWakes(h.root)
+	if err != nil || len(value.Wakes) != 1 || value.Wakes[0].AgentID != "pi:"+to || value.Wakes[0].Status != "pending" {
+		t.Fatalf("wake after two presses: %+v %v", value.Wakes, err)
+	}
+	h.eventually("successor idle", func() bool { _, v := h.status(c, to); return v.State == "idle" })
+	if fired, _ := c.processDueWakes(context.Background()); fired != 1 {
+		t.Fatalf("due wake fired %d times, want 1", fired)
+	}
+	if fired, _ := c.processDueWakes(context.Background()); fired != 0 || len(h.lines("scheduled.log")) != 1 {
+		t.Fatalf("due wake fired again: %d", fired)
+	}
+}
+
 func TestHandoffRecoveryFinishesMoveAndArchive(t *testing.T) {
 	home := t.TempDir()
 	cwd := filepath.Join(home, "src", "project")
@@ -354,7 +467,7 @@ func TestHandoffRecoveryFinishesMoveAndArchive(t *testing.T) {
 	if putHandoff(state, link) != nil || putHandoffOffers(state, from, handoffOffers{Offer: &offer}) != nil || saveVisibility(home, state) != nil {
 		t.Fatal("persist unfinished handoff")
 	}
-	wake := scheduledWake{ID: "wk_1234567890abcdef", AgentID: "pi:" + from, At: stamp(now.Add(time.Hour)), SetAt: stamp(now.Add(-time.Hour)), SetBy: "agent", Status: "pending", Note: "Synthetic reminder"}
+	wake := scheduledWake{ID: "wk_1234567890abcdef", AgentID: "pi:" + from, At: stamp(now.Add(-time.Minute)), SetAt: stamp(now.Add(-time.Hour)), SetBy: "agent", Status: "pending", Note: "Synthetic reminder"}
 	if err := saveWakes(home, wakesFile{SchemaVersion: 1, Wakes: []scheduledWake{wake}}, now); err != nil {
 		t.Fatal(err)
 	}
@@ -366,6 +479,54 @@ func TestHandoffRecoveryFinishesMoveAndArchive(t *testing.T) {
 	wakes, err := readWakes(home)
 	if err != nil || len(wakes.Wakes) != 1 || wakes.Wakes[0].AgentID != "pi:"+to {
 		t.Fatalf("recovery did not move the wake: %+v %v", wakes.Wakes, err)
+	}
+	var sent []scheduledWake
+	c.wakeDeliver = func(w scheduledWake, _ int64) (string, bool) {
+		sent = append(sent, w)
+		return "", false
+	}
+	if fired, _ := c.processDueWakes(context.Background()); fired != 1 || len(sent) != 1 || sent[0].AgentID != "pi:"+to {
+		t.Fatalf("recovered wake fired %d times: %+v", fired, sent)
+	}
+	if fired, _ := c.processDueWakes(context.Background()); fired != 0 || len(sent) != 1 {
+		t.Fatalf("recovered wake fired again: %d %+v", fired, sent)
+	}
+}
+
+// A wake whose delivery may have reached Pi before the daemon stopped is
+// recorded as attempted before the companion is asked, so no handoff moves
+// it; the source retries it and Pi's own id deduplication keeps it single.
+func TestWakeDeliveryIsMarkedAttemptedBeforeTheCompanionSeesIt(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	now := time.Now().UTC()
+	wake := scheduledWake{ID: "wk_1234567890abcdef", AgentID: "pi:" + heldA, At: stamp(now.Add(-time.Minute)), SetAt: stamp(now.Add(-time.Hour)), SetBy: "agent", Status: "pending", Note: "Synthetic reminder"}
+	if err := saveWakes(h.root, wakesFile{SchemaVersion: 1, Wakes: []scheduledWake{wake}}, now); err != nil {
+		t.Fatal(err)
+	}
+	marked := false
+	c.wakeDeliver = func(w scheduledWake, _ int64) (string, bool) {
+		value, err := readWakes(h.root)
+		if err == nil && len(value.Wakes) == 1 && value.Wakes[0].LastAttempt != "" {
+			marked = true
+		}
+		return "unconfirmed", true // the companion accepted it, but the receipt was lost
+	}
+	c.processDueWakes(context.Background())
+	if !marked {
+		t.Fatal("delivery began without recording the attempt first")
+	}
+	value, err := readWakes(h.root)
+	if err != nil || len(value.Wakes) != 1 {
+		t.Fatalf("wakes: %+v %v", value.Wakes, err)
+	}
+	got := value.Wakes[0]
+	if got.Status != "pending" || got.Attempts != 1 || got.LastAttempt == "" {
+		t.Fatalf("uncertain wake record: %+v", got)
+	}
+	if wakesCanFollow(value, "pi:"+heldA, now) {
+		t.Fatal("a wake whose delivery may have reached Pi was allowed to follow a handoff")
 	}
 }
 

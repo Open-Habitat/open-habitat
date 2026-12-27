@@ -471,8 +471,18 @@ func TestHandoffWakeTransferKeepsOneOwnerAndOriginalTime(t *testing.T) {
 	began := time.Now().UTC()
 	wake := scheduledWake{ID: "wk_1234567890abcdef", AgentID: from, At: stamp(began.Add(time.Second)), SetAt: stamp(began.Add(-time.Hour)), SetBy: "agent", Status: "pending", Note: "Synthetic reminder"}
 	value := wakesFile{SchemaVersion: 1, Wakes: []scheduledWake{wake}}
-	if !wakesCanFollow(value, from, began) || wakesCanFollow(value, from, began.Add(2*time.Second)) {
-		t.Fatal("a future wake may follow; a previously due wake is ambiguous")
+	if !wakesCanFollow(value, from, began) || !wakesCanFollow(value, from, began.Add(2*time.Second)) {
+		t.Fatal("an unattempted wake may follow, even after its time passed")
+	}
+	uncertain := wake
+	uncertain.Attempts = 1
+	if wakesCanFollow(wakesFile{SchemaVersion: 1, Wakes: []scheduledWake{uncertain}}, from, began) {
+		t.Fatalf("a wake whose delivery may have begun may not follow: %+v", uncertain)
+	}
+	waiting := wake
+	waiting.LastAttempt = stamp(began)
+	if !wakesCanFollow(wakesFile{SchemaVersion: 1, Wakes: []scheduledWake{waiting}}, from, began) {
+		t.Fatal("a wake that only waited for a busy turn may follow")
 	}
 	if err := saveWakes(home, value, began); err != nil {
 		t.Fatal(err)

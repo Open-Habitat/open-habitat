@@ -54,7 +54,7 @@ type handoffAttempt struct {
 	commands          int
 	starting, claimed bool
 	to                string
-	began             time.Time // existing wake delivery and transfer use this fence
+	began             time.Time // press time kept in the handoff link
 	pendingAnswers    []handoffPendingAnswer
 }
 
@@ -656,7 +656,7 @@ func handoffIdle(s *conversation) bool {
 	return s.state == "idle" && heldActivity(s) == "" && !s.compacting && !s.reloading && !s.rewinding && !s.recapping && !s.waking && len(s.queueSteering) == 0 && len(s.queueFollowUp) == 0
 }
 
-// handoffPreflight reads the source's live work processes and the wake fence
+// handoffPreflight reads the source's live work processes and pending wakes
 // before anything is created or stopped. Automatic taskfleet run waits are
 // not work: they stop with the switch without a question.
 func (c *ConversationController) handoffPreflight(ctx context.Context, s *conversation, began time.Time) ([]archiveProcessWire, string) {

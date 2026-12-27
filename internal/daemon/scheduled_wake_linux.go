@@ -296,12 +296,15 @@ func changeWakes(home string, now time.Time, change func(*wakesFile) (bool, erro
 	return saveWakes(home, value, now)
 }
 
-// Move only wakes that were unambiguously still in the future when the
-// switch began. An already due or attempted wake may have reached Pi even
-// though its receipt was lost; leave it for that Pi's native deduplication.
+// Move only wakes whose delivery never reached Pi. Delivery records its
+// attempt before the companion can receive it, so a pending wake with an
+// attempt may have reached Pi even though its receipt was lost; leave it for
+// that Pi's native deduplication. A wake that only waited for a busy turn has
+// no attempt and follows like a future one.
 func wakesCanFollow(value wakesFile, source string, began time.Time) bool {
+	_ = began // kept for callers that carry the switch fence
 	for _, w := range value.Wakes {
-		if w.AgentID == source && w.Status == "pending" && (!w.at().After(began) || w.Attempts != 0 || w.LastAttempt != "") {
+		if w.AgentID == source && w.Status == "pending" && w.Attempts != 0 {
 			return false
 		}
 	}
@@ -321,6 +324,10 @@ func transferPendingWakes(home string, now time.Time, value wakesFile, from, to 
 				w.OriginAgentID = from
 			}
 			w.AgentID = to
+			// A busy retry delay from the source does not delay the successor.
+			if w.Attempts == 0 {
+				w.LastAttempt = ""
+			}
 			moved = true
 		}
 	}
@@ -337,7 +344,7 @@ func (c *ConversationController) handoffHoldsWake(w scheduledWake) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	s := c.sessions[strings.TrimPrefix(w.AgentID, "pi:")]
-	return s != nil && s.handoff != nil && s.handoff.starting && s.handoff.current(s) && w.at().After(s.handoff.began) && w.Attempts == 0 && w.LastAttempt == ""
+	return s != nil && s.handoff != nil && s.handoff.starting && s.handoff.current(s) && w.Attempts == 0
 }
 
 func pendingWakes(value wakesFile) []scheduledWake {
@@ -644,6 +651,16 @@ func (c *ConversationController) createWake(q agentConversationQuery, at, note, 
 // changeWake moves a pending wake or changes its note. The person can only
 // move it (byPerson); the first time the agent set is kept as moved_from, and
 // the wake message tells the agent of the move.
+// resetWakeRetry clears the retry delay for a new time while keeping the
+// evidence that delivery may already have reached Pi, so a handoff still
+// leaves that wake at its source for the companion's id deduplication.
+func resetWakeRetry(w *scheduledWake) {
+	if w.Attempts > 0 {
+		w.Attempts = 1
+	}
+	w.LastAttempt = ""
+}
+
 func (c *ConversationController) changeWake(agentID, id string, at, note *string, byPerson bool) (scheduledWake, int, string) {
 	var when time.Time
 	if at != nil {
@@ -677,7 +694,7 @@ func (c *ConversationController) changeWake(agentID, id string, at, note *string
 					w.MovedFrom = w.At
 				}
 				w.At = stamp(when)
-				w.Attempts, w.LastAttempt = 0, ""
+				resetWakeRetry(w)
 			}
 			if note != nil {
 				w.Note = *note
@@ -827,7 +844,7 @@ func (c *ConversationController) restoreWakes(agentID, archivedAt string, restor
 			}
 			if restoreArchived {
 				w.Status, w.CancelReason, w.CancelledAt, w.ArchivedAt = "pending", "", "", ""
-				w.Attempts, w.LastAttempt = 0, ""
+				resetWakeRetry(w)
 			} else {
 				w.Tell = true
 			}
@@ -1212,7 +1229,23 @@ func (c *ConversationController) fireWake(ctx context.Context, w scheduledWake, 
 		}
 		return false
 	}
-	if !current() {
+	// Mark the delivery as begun before the companion can receive the wake.
+	// A daemon that stops here leaves the wake pending with an attempt, so a
+	// handoff keeps it at its source for Pi's native deduplication.
+	marked := false
+	markErr := changeWakes(c.home, now, func(value *wakesFile) (bool, error) {
+		for i := range value.Wakes {
+			x := &value.Wakes[i]
+			if x.ID == w.ID && x.Status == "pending" && x.At == w.At {
+				x.Attempts++
+				x.LastAttempt = stamp(now)
+				marked = true
+				return true, nil
+			}
+		}
+		return false, nil
+	})
+	if markErr != nil || !marked {
 		return false
 	}
 	problem, retry := c.deliverWake(ctx, w, now, late, current)
@@ -1224,7 +1257,7 @@ func (c *ConversationController) fireWake(ctx context.Context, w scheduledWake, 
 		for i := range value.Wakes {
 			x := &value.Wakes[i]
 			// A wake moved after it was sent keeps its new time.
-			if x.ID != w.ID || x.Status != "pending" || problem == "" && x.At != w.At {
+			if x.ID != w.ID || x.Status != "pending" || x.At != w.At {
 				continue
 			}
 			switch {
@@ -1233,19 +1266,23 @@ func (c *ConversationController) fireWake(ctx context.Context, w scheduledWake, 
 			case problem == "not_active":
 				// Archived meanwhile: the archive cancels; nothing is sent.
 				x.Status, x.CancelReason, x.CancelledAt = "cancelled", "archived", stamp(now)
+				if x.Attempts > 0 {
+					x.Attempts--
+				}
 				outcome = "cancelled"
 			case problem == "busy":
 				// A turn runs: the wake waits for it to end, without
 				// counting against the retries.
+				if x.Attempts > 0 {
+					x.Attempts--
+				}
 				x.LastAttempt = stamp(now)
 				outcome = "waiting"
-			case retry && x.Attempts+1 < wakeMaxAttempts:
-				x.Attempts++
+			case retry && x.Attempts < wakeMaxAttempts:
 				x.LastAttempt = stamp(now)
 				outcome = "retry"
 			default:
 				x.Status, x.LastAttempt = "failed", stamp(now)
-				x.Attempts++
 				outcome = "failed"
 			}
 			return true, nil
@@ -1448,6 +1485,31 @@ func (c *ConversationController) FixtureFireWakes(ctx context.Context) int {
 	}
 	fired, _ := c.processDueWakes(ctx)
 	return fired
+}
+
+// FixtureAttemptedWake stores a due wake whose delivery has begun, as after a
+// daemon stop following the companion's receipt. It is not mounted by the
+// product and refuses outside the browser-host controller.
+func (c *ConversationController) FixtureAttemptedWake(id, note string) int {
+	if !c.fixture || !strings.HasPrefix(id, "pi:") || !validWakeNote(note) {
+		return 400
+	}
+	now := c.wakeNow()
+	wakeID, err := newWakeID()
+	if err != nil {
+		return 503
+	}
+	if err := changeWakes(c.home, now, func(value *wakesFile) (bool, error) {
+		value.Wakes = append(value.Wakes, scheduledWake{
+			ID: wakeID, AgentID: id, At: stamp(now.Add(-time.Second)), Note: note,
+			SetBy: "agent", SetAt: stamp(now.Add(-time.Hour)), Status: "pending", Attempts: 1, LastAttempt: stamp(now),
+		})
+		return true, nil
+	}); err != nil {
+		return 503
+	}
+	c.wakesChanged(id)
+	return 204
 }
 
 // FixtureWake creates a wake for the conversation's live launch, as

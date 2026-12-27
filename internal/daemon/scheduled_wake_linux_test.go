@@ -597,6 +597,42 @@ func TestDueWakesAreReadAgainBeforeEachDelivery(t *testing.T) {
 	}
 }
 
+// Moving or restoring a wake keeps the evidence that delivery may already
+// have reached Pi, so a later handoff cannot move it to another conversation.
+func TestReschedulingOrRestoreKeepsAnAttemptedWakeFromMoving(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	agent := "pi:" + heldA
+	now := time.Now().UTC()
+	wake := scheduledWake{ID: "wk_1234567890abcdef", AgentID: agent, At: stamp(now.Add(-time.Minute)), SetAt: stamp(now.Add(-time.Hour)), SetBy: "agent", Status: "pending", Note: "Synthetic reminder", Attempts: 1, LastAttempt: stamp(now.Add(-30 * time.Second))}
+	if err := saveWakes(h.root, wakesFile{SchemaVersion: 1, Wakes: []scheduledWake{wake}}, now); err != nil {
+		t.Fatal(err)
+	}
+	later := stamp(now.Add(time.Hour))
+	if _, status, code := c.changeWake(agent, wake.ID, &later, nil, true); status != 0 {
+		t.Fatalf("move: %d %s", status, code)
+	}
+	value, err := readWakes(h.root)
+	if err != nil || len(value.Wakes) != 1 || value.Wakes[0].Attempts == 0 || wakesCanFollow(value, agent, now) {
+		t.Fatalf("rescheduling erased the attempt: %+v %v", value.Wakes, err)
+	}
+	if err := c.archiveCancelsWakes(agent, stamp(now)); err != nil {
+		t.Fatal(err)
+	}
+	value, err = readWakes(h.root)
+	if err != nil || len(value.Wakes) != 1 || value.Wakes[0].ArchivedAt == "" {
+		t.Fatalf("archive cancel: %+v %v", value.Wakes, err)
+	}
+	if _, err := c.restoreWakes(agent, value.Wakes[0].ArchivedAt, true); err != nil {
+		t.Fatal(err)
+	}
+	value, err = readWakes(h.root)
+	if err != nil || len(value.Wakes) != 1 || value.Wakes[0].Status != "pending" || value.Wakes[0].Attempts == 0 || wakesCanFollow(value, agent, now) {
+		t.Fatalf("restore erased the attempt: %+v %v", value.Wakes, err)
+	}
+}
+
 // Whatever the mix of pending wakes, cancellations still to tell and
 // history, a saved file is one the next read accepts.
 func TestSavedWakesAlwaysReadBack(t *testing.T) {
