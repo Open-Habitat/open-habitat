@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -11,6 +12,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -52,10 +55,12 @@ func newQuickFixture(t *testing.T) *quickFixture {
 	return &quickFixture{t: t, cfg: cfg, now: time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)}
 }
 
-func (f *quickFixture) handler() http.Handler {
+func (f *quickFixture) handler() *quickChoicesHandler {
 	trusted := func(*http.Request) bool { return true }
 	facts := &sessionFileFacts{files: map[string]*sessionFile{}, procs: map[string]*sessionProcesses{}}
-	return workspaceQuickChoicesHandlerWithBranch(f.cfg, trusted, Discover, facts.read, facts.branch, func() time.Time { return f.now })
+	h := newQuickChoicesHandler(context.Background(), f.cfg, trusted, Discover, facts.read, facts.branch, func() time.Time { return f.now })
+	f.t.Cleanup(h.close)
+	return h
 }
 
 func (f *quickFixture) workspace(name string) string {
@@ -154,6 +159,22 @@ func (f *quickFixture) get(h http.Handler) quickReply {
 	return reply
 }
 
+// exact waits for the background scan to replace the cheap guess.
+func (f *quickFixture) exact(h http.Handler) quickReply {
+	f.t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		reply := f.get(h)
+		if len(reply.Usage) > 0 {
+			return reply
+		}
+		if time.Now().After(deadline) {
+			f.t.Fatalf("background scan did not answer: %+v", reply)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
 func (f *quickFixture) put(h http.Handler, body string, status int) quickReply {
 	f.t.Helper()
 	w := f.request(h, "PUT", "", body)
@@ -211,11 +232,11 @@ func TestWorkspaceQuickChoicesMostUsedWithoutSavedList(t *testing.T) {
 	f.day("delta", "2026-12-11")
 	_ = epsilon
 	_ = zeta
-	first := f.get(f.handler())
+	first := f.exact(f.handler())
 	if first.List != nil || first.SchemaVersion != 1 {
 		t.Fatalf("no saved list: %+v", first)
 	}
-	want := []string{alpha, beta, gamma, delta}
+	want := []string{alpha, beta, gamma, delta, epsilon}
 	if !reflect.DeepEqual(first.Quick, want) {
 		t.Fatalf("quick %v, want %v", first.Quick, want)
 	}
@@ -229,7 +250,7 @@ func TestWorkspaceQuickChoicesMostUsedWithoutSavedList(t *testing.T) {
 		t.Fatalf("last used: %+v", first.Usage[alpha])
 	}
 	// Another browser (another handler instance) reads the same computed choices.
-	second := f.get(f.handler())
+	second := f.exact(f.handler())
 	if !reflect.DeepEqual(first, second) {
 		t.Fatalf("browsers differ: %+v vs %+v", first, second)
 	}
@@ -306,15 +327,15 @@ func TestWorkspaceQuickChoicesOfferAnsweredOnce(t *testing.T) {
 	// Two use days in four weeks are not common yet.
 	f.day("gamma", "2026-12-01")
 	f.day("gamma", "2026-12-02")
-	if got := f.get(h); got.Offer != nil {
+	if got := f.exact(h); got.Offer != nil {
 		t.Fatalf("two days offered: %+v", got)
 	}
 	f.day("gamma", "2026-12-03")
-	offered := f.get(h)
+	offered := f.exact(h)
 	if offered.Offer == nil || *offered.Offer != gamma {
 		t.Fatalf("common not offered: %+v", offered)
 	}
-	if again := f.get(h); again.Offer == nil || *again.Offer != gamma {
+	if again := f.exact(h); again.Offer == nil || *again.Offer != gamma {
 		t.Fatalf("offer not repeated before answer: %+v", again)
 	}
 	answered := f.put(h, fmt.Sprintf(`{"offer":{"workspace_id":%q,"answer":"no"}}`, gamma), 200)
@@ -328,7 +349,7 @@ func TestWorkspaceQuickChoicesOfferAnsweredOnce(t *testing.T) {
 	for _, d := range []string{"2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07"} {
 		f.day("delta", d)
 	}
-	next := f.get(h)
+	next := f.exact(h)
 	if next.Offer == nil || *next.Offer != delta {
 		t.Fatalf("next common not offered: %+v", next)
 	}
@@ -358,14 +379,14 @@ func TestWorkspaceQuickChoicesOfferWhileListIsFull(t *testing.T) {
 	for _, d := range []string{"2026-12-01", "2026-12-02", "2026-12-03"} {
 		f.day("f6", d)
 	}
-	if got := f.get(h); got.Offer == nil || *got.Offer != ids[5] {
+	if got := f.exact(h); got.Offer == nil || *got.Offer != ids[5] {
 		t.Fatalf("offer with full list: %+v", got)
 	}
 	w := f.request(h, "PUT", "", fmt.Sprintf(`{"offer":{"workspace_id":%q,"answer":"add"}}`, ids[5]))
 	if w.Code != 409 || !strings.Contains(w.Body.String(), "quick_choices_full") {
 		t.Fatalf("full add: %d %s", w.Code, w.Body.String())
 	}
-	if got := f.get(h); len(got.List) != 5 || len(got.Answered) != 0 || got.Offer == nil || *got.Offer != ids[5] {
+	if got := f.exact(h); len(got.List) != 5 || len(got.Answered) != 0 || got.Offer == nil || *got.Offer != ids[5] {
 		t.Fatalf("full add changed state: %+v", got)
 	}
 	no := f.put(h, fmt.Sprintf(`{"offer":{"workspace_id":%q,"answer":"no"}}`, ids[5]), 200)
@@ -381,7 +402,7 @@ func TestWorkspaceQuickChoicesFourWeekEdgeAndDayChange(t *testing.T) {
 	f.session("alpha", "2026-11-29T00:00:00Z", "2026-11-29T00:00:00Z") // 27 days before today: inside
 	f.session("alpha", "2026-12-26T00:00:00Z", "2026-12-26T00:00:00Z") // today
 	h := f.handler()
-	before := f.get(h)
+	before := f.exact(h)
 	if before.Usage[alpha].DaysUsed != 2 || before.Usage[alpha].LastUsedDays == nil || *before.Usage[alpha].LastUsedDays != 0 {
 		t.Fatalf("four-week edge: %+v", before.Usage[alpha])
 	}
@@ -390,14 +411,14 @@ func TestWorkspaceQuickChoicesFourWeekEdgeAndDayChange(t *testing.T) {
 	}
 	// The same cached handler crosses into the next UTC day.
 	f.now = time.Date(2026, 12, 27, 0, 0, 1, 0, time.UTC)
-	after := f.get(h)
+	after := f.exact(h)
 	if after.Usage[alpha].DaysUsed != 1 || after.Usage[alpha].LastUsedDays == nil || *after.Usage[alpha].LastUsedDays != 1 {
 		t.Fatalf("after day change: %+v", after.Usage[alpha])
 	}
 	// A session that spans midnight counts both calendar days.
 	beta := f.workspace("beta")
 	f.session("beta", "2026-12-26T23:59:59Z", "2026-12-27T00:00:01Z")
-	crossed := f.get(h)
+	crossed := f.exact(h)
 	if crossed.Usage[beta].DaysUsed != 2 || crossed.Usage[beta].LastUsedDays == nil || *crossed.Usage[beta].LastUsedDays != 0 {
 		t.Fatalf("across midnight: %+v", crossed.Usage[beta])
 	}
@@ -521,7 +542,7 @@ func TestWorkspaceQuickChoicesReadsPersonDaysFromHistoryAndCaches(t *testing.T) 
 	h := workspaceQuickChoicesHandlerWithBranch(f.cfg, func(*http.Request) bool { return true }, Discover, facts.read, branch, func() time.Time {
 		return time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
 	})
-	first := f.get(h)
+	first := f.exact(h)
 	if first.Usage[alpha].DaysUsed != 2 || first.Usage[alpha].LastUsedDays == nil || *first.Usage[alpha].LastUsedDays != 4 {
 		t.Fatalf("history use: %+v", first.Usage[alpha])
 	}
@@ -555,7 +576,7 @@ func TestWorkspaceQuickChoicesScheduledRunsAreNotPersonUse(t *testing.T) {
 		{"2026-12-06T12:00:00Z", block},
 		{"2026-12-07T12:00:00Z", "Person wrote here"},
 	})
-	reply := f.get(f.handler())
+	reply := f.exact(f.handler())
 	if reply.Usage[alpha].DaysUsed != 10 {
 		t.Fatalf("alpha days: %+v", reply.Usage[alpha])
 	}
@@ -570,8 +591,243 @@ func TestWorkspaceQuickChoicesScheduledRunsAreNotPersonUse(t *testing.T) {
 	for _, d := range []string{"2026-12-08", "2026-12-09", "2026-12-10"} {
 		f.scheduledDay("gamma", d)
 	}
-	after := f.get(f.handler())
+	after := f.exact(f.handler())
 	if after.Usage[gamma].DaysUsed != 0 || after.Usage[gamma].LastUsedDays != nil {
 		t.Fatalf("scheduled-only workspace counted: %+v", after.Usage[gamma])
+	}
+}
+
+func TestWorkspaceQuickChoicesSlowScanAnswersGuessThenExact(t *testing.T) {
+	f := newQuickFixture(t)
+	alpha, beta, gamma := f.workspace("alpha"), f.workspace("beta"), f.workspace("gamma")
+	// Alpha has more use days in the exact scan, while beta's last change is
+	// newer, so the cheap guess and the exact answer differ.
+	for _, d := range []string{"2026-12-01", "2026-12-02", "2026-12-03"} {
+		f.day("alpha", d)
+	}
+	f.day("beta", "2026-12-20")
+	_ = gamma
+	trusted := func(*http.Request) bool { return true }
+	facts := &sessionFileFacts{files: map[string]*sessionFile{}, procs: map[string]*sessionProcesses{}}
+	started := make(chan struct{}, 1)
+	release := make(chan struct{})
+	var once sync.Once
+	branch := func(path string, uid int) (branchScan, bool) {
+		once.Do(func() { started <- struct{}{} })
+		<-release
+		return facts.branch(path, uid)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	h := newQuickChoicesHandler(ctx, f.cfg, trusted, Discover, facts.read, branch, func() time.Time { return f.now })
+	defer h.close()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("background scan did not start before the first request")
+	}
+	begin := time.Now()
+	guess := f.get(h)
+	if elapsed := time.Since(begin); elapsed > time.Second {
+		t.Fatalf("first read waited for the scan: %v", elapsed)
+	}
+	if len(guess.Usage) != 0 {
+		t.Fatalf("guess carried exact use: %+v", guess.Usage)
+	}
+	if want := []string{beta, alpha, gamma}; !reflect.DeepEqual(guess.Quick, want) {
+		t.Fatalf("guess quick %v, want %v", guess.Quick, want)
+	}
+	if guess.Default == nil || *guess.Default != beta {
+		t.Fatalf("guess default: %+v", guess.Default)
+	}
+	if _, err := os.Stat(filepath.Join(f.cfg.Home, ".config", "open-habitat", "preferences.json")); !os.IsNotExist(err) {
+		t.Fatalf("a guess was saved to preferences: %v", err)
+	}
+	close(release)
+	exact := f.exact(h)
+	if want := []string{alpha, beta, gamma}; !reflect.DeepEqual(exact.Quick, want) {
+		t.Fatalf("exact quick %v, want %v", exact.Quick, want)
+	}
+	if exact.Default == nil || *exact.Default != alpha || exact.Usage[alpha].DaysUsed != 3 || exact.Usage[beta].DaysUsed != 1 {
+		t.Fatalf("exact answer: %+v", exact)
+	}
+}
+
+func TestWorkspaceQuickChoicesSlowScanRunsOneAtATime(t *testing.T) {
+	f := newQuickFixture(t)
+	alpha := f.workspace("alpha")
+	for _, d := range []string{"2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"} {
+		f.day("alpha", d)
+	}
+	trusted := func(*http.Request) bool { return true }
+	facts := &sessionFileFacts{files: map[string]*sessionFile{}, procs: map[string]*sessionProcesses{}}
+	var mu sync.Mutex
+	active, peak := 0, 0
+	var calls atomic.Int32
+	branch := func(path string, uid int) (branchScan, bool) {
+		calls.Add(1)
+		mu.Lock()
+		active++
+		if active > peak {
+			peak = active
+		}
+		mu.Unlock()
+		time.Sleep(15 * time.Millisecond)
+		scan, ok := facts.branch(path, uid)
+		mu.Lock()
+		active--
+		mu.Unlock()
+		return scan, ok
+	}
+	h := newQuickChoicesHandler(context.Background(), f.cfg, trusted, Discover, facts.read, branch, func() time.Time { return f.now })
+	defer h.close()
+	// Requests during a scan never start another concurrent scan.
+	codes := make(chan int, 8)
+	for range 8 {
+		go func() { codes <- f.request(h, "GET", "", "").Code }()
+	}
+	for range 8 {
+		if code := <-codes; code != 200 {
+			t.Fatalf("GET while scanning: %d", code)
+		}
+	}
+	first := f.exact(h)
+	if first.Usage[alpha].DaysUsed != 4 {
+		t.Fatalf("first exact: %+v", first.Usage[alpha])
+	}
+	// A changed session set asks for another scan, still one at a time.
+	f.day("alpha", "2026-12-05")
+	for range 4 {
+		go func() { codes <- f.request(h, "GET", "", "").Code }()
+	}
+	for range 4 {
+		if code := <-codes; code != 200 {
+			t.Fatalf("GET after change: %d", code)
+		}
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		got := f.get(h)
+		if got.Usage[alpha].DaysUsed == 5 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("rescan did not reach 5 days: %+v", got.Usage)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	mu.Lock()
+	gotPeak := peak
+	mu.Unlock()
+	if gotPeak != 1 {
+		t.Fatalf("concurrent scans peaked at %d", gotPeak)
+	}
+	if calls.Load() < 9 {
+		t.Fatalf("expected the sessions to be scanned again, calls=%d", calls.Load())
+	}
+}
+
+func TestWorkspaceQuickChoicesScanStopsWithDaemon(t *testing.T) {
+	f := newQuickFixture(t)
+	f.workspace("alpha")
+	for range 12 {
+		f.day("alpha", "2026-12-01")
+	}
+	trusted := func(*http.Request) bool { return true }
+	facts := &sessionFileFacts{files: map[string]*sessionFile{}, procs: map[string]*sessionProcesses{}}
+	var calls atomic.Int32
+	branch := func(path string, uid int) (branchScan, bool) {
+		calls.Add(1)
+		time.Sleep(5 * time.Millisecond)
+		return facts.branch(path, uid)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	h := newQuickChoicesHandler(ctx, f.cfg, trusted, Discover, facts.read, branch, func() time.Time { return f.now })
+	deadline := time.Now().Add(2 * time.Second)
+	for calls.Load() == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("scan did not start")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	cancel()
+	select {
+	case <-h.scanDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("scan did not stop with the daemon")
+	}
+	stopped := calls.Load()
+	time.Sleep(50 * time.Millisecond)
+	if calls.Load() != stopped {
+		t.Fatalf("scan continued after shutdown: %d -> %d", stopped, calls.Load())
+	}
+	h.close()
+}
+
+func TestWorkspaceQuickChoicesNewPersonFilledFromVisible(t *testing.T) {
+	f := newQuickFixture(t)
+	names := []string{"alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta"}
+	ids := map[string]string{}
+	for _, name := range names {
+		ids[name] = f.workspace(name)
+	}
+	want := []string{ids["alpha"], ids["beta"], ids["delta"], ids["epsilon"], ids["eta"]}
+	got := f.get(f.handler())
+	if !reflect.DeepEqual(got.Quick, want) {
+		t.Fatalf("new person with seven workspaces: %v, want %v", got.Quick, want)
+	}
+	if got.Default == nil || *got.Default != want[0] || got.List != nil {
+		t.Fatalf("new person default/list: %+v", got)
+	}
+	few := newQuickFixture(t)
+	fewIds := map[string]string{}
+	for _, name := range []string{"alpha", "beta", "gamma", "delta", "epsilon"} {
+		fewIds[name] = few.workspace(name)
+	}
+	five := []string{fewIds["alpha"], fewIds["beta"], fewIds["delta"], fewIds["epsilon"], fewIds["gamma"]}
+	gotFew := few.get(few.handler())
+	if !reflect.DeepEqual(gotFew.Quick, five) || gotFew.Default == nil || *gotFew.Default != five[0] {
+		t.Fatalf("new person with five workspaces: %+v", gotFew)
+	}
+}
+
+func TestWorkspaceQuickChoicesGuessNeverOffersAndSavedListIsNotFilled(t *testing.T) {
+	f := newQuickFixture(t)
+	alpha, beta, gamma := f.workspace("alpha"), f.workspace("beta"), f.workspace("gamma")
+	for _, d := range []string{"2026-12-01", "2026-12-02", "2026-12-03"} {
+		f.day("beta", d)
+	}
+	trusted := func(*http.Request) bool { return true }
+	facts := &sessionFileFacts{files: map[string]*sessionFile{}, procs: map[string]*sessionProcesses{}}
+	release := make(chan struct{})
+	var once sync.Once
+	started := make(chan struct{}, 1)
+	branch := func(path string, uid int) (branchScan, bool) {
+		once.Do(func() { started <- struct{}{} })
+		<-release
+		return facts.branch(path, uid)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	h := newQuickChoicesHandler(ctx, f.cfg, trusted, Discover, facts.read, branch, func() time.Time { return f.now })
+	defer h.close()
+	<-started
+	saved := f.put(h, fmt.Sprintf(`{"list":[%q]}`, alpha), 200)
+	if !reflect.DeepEqual(saved.List, []string{alpha}) || !reflect.DeepEqual(saved.Quick, []string{alpha}) || saved.Offer != nil {
+		t.Fatalf("saved list before exact scan: %+v", saved)
+	}
+	guess := f.get(h)
+	if !reflect.DeepEqual(guess.Quick, []string{alpha}) || guess.Offer != nil || len(guess.Usage) != 0 {
+		t.Fatalf("guess offered or filled a saved list: %+v", guess)
+	}
+	_ = beta
+	_ = gamma
+	close(release)
+	exact := f.exact(h)
+	if !reflect.DeepEqual(exact.List, []string{alpha}) || !reflect.DeepEqual(exact.Quick, []string{alpha}) {
+		t.Fatalf("saved list changed: %+v", exact)
+	}
+	if exact.Offer == nil || *exact.Offer != beta {
+		t.Fatalf("common workspace not offered after exact scan: %+v", exact)
 	}
 }

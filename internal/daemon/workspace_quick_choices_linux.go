@@ -3,10 +3,12 @@
 package daemon
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -205,24 +207,62 @@ type quickChoiceUsageCache struct {
 }
 
 type quickChoicesHandler struct {
-	cfg          transport.Config
-	trusted      func(*http.Request) bool
-	discover     func(transport.Config) Discovery
-	readSessions func(transport.Config) ([]nativeSession, error)
-	branch       func(string, int) (branchScan, bool)
-	now          func() time.Time
-	cacheMu      sync.Mutex
-	usage        quickChoiceUsageCache
+	cfg           transport.Config
+	trusted       func(*http.Request) bool
+	discover      func(transport.Config) Discovery
+	readSessions  func(transport.Config) ([]nativeSession, error)
+	branch        func(string, int) (branchScan, bool)
+	now           func() time.Time
+	cacheMu       sync.Mutex
+	usage         quickChoiceUsageCache
+	scanCancel    context.CancelFunc
+	scanDone      chan struct{}
+	scanMu        sync.Mutex
+	scanKick      chan struct{}
+	scanWanted    bool
+	scanWantedKey string
+	scanGen       uint64
 }
 
 func WorkspaceQuickChoicesHandler(cfg transport.Config, trusted func(*http.Request) bool, controller *ConversationController) http.Handler {
+	ctx := context.Background()
+	if controller != nil && controller.life != nil {
+		ctx = controller.life
+	}
+	return newWorkspaceQuickChoicesHandler(ctx, cfg, trusted, controller)
+}
+
+func newWorkspaceQuickChoicesHandler(ctx context.Context, cfg transport.Config, trusted func(*http.Request) bool, controller *ConversationController) *quickChoicesHandler {
 	var facts *sessionFileFacts
 	if controller != nil && controller.facts != nil {
 		facts = controller.facts.sessions
 	} else {
 		facts = &sessionFileFacts{files: map[string]*sessionFile{}, procs: map[string]*sessionProcesses{}}
 	}
-	return workspaceQuickChoicesHandlerWithBranch(cfg, trusted, Discover, facts.read, facts.branch, time.Now)
+	return newQuickChoicesHandler(ctx, cfg, trusted, Discover, facts.read, facts.branch, time.Now)
+}
+
+func newQuickChoicesHandler(ctx context.Context, cfg transport.Config, trusted func(*http.Request) bool, discover func(transport.Config) Discovery, readSessions func(transport.Config) ([]nativeSession, error), branch func(string, int) (branchScan, bool), now func() time.Time) *quickChoicesHandler {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	scanCtx, cancel := context.WithCancel(ctx)
+	h := &quickChoicesHandler{
+		cfg: cfg, trusted: trusted, discover: discover, readSessions: readSessions, branch: branch, now: now,
+		scanCancel: cancel, scanDone: make(chan struct{}), scanKick: make(chan struct{}, 1),
+	}
+	h.requestScan("")
+	go h.scanLoop(scanCtx)
+	return h
+}
+
+func (h *quickChoicesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h.serve(w, r)
+}
+
+func (h *quickChoicesHandler) close() {
+	h.scanCancel()
+	<-h.scanDone
 }
 
 func workspaceQuickChoicesHandlerWith(cfg transport.Config, trusted func(*http.Request) bool, discover func(transport.Config) Discovery, readSessions func(transport.Config) ([]nativeSession, error), now func() time.Time) http.Handler {
@@ -230,8 +270,7 @@ func workspaceQuickChoicesHandlerWith(cfg transport.Config, trusted func(*http.R
 }
 
 func workspaceQuickChoicesHandlerWithBranch(cfg transport.Config, trusted func(*http.Request) bool, discover func(transport.Config) Discovery, readSessions func(transport.Config) ([]nativeSession, error), branch func(string, int) (branchScan, bool), now func() time.Time) http.Handler {
-	h := &quickChoicesHandler{cfg: cfg, trusted: trusted, discover: discover, readSessions: readSessions, branch: branch, now: now}
-	return http.HandlerFunc(h.serve)
+	return newQuickChoicesHandler(context.Background(), cfg, trusted, discover, readSessions, branch, now)
 }
 
 func (h *quickChoicesHandler) serve(w http.ResponseWriter, r *http.Request) {
@@ -331,51 +370,81 @@ func (h *quickChoicesHandler) reply(value accountPreferences) (workspaceQuickCho
 		return reply, err
 	}
 	today := h.now().UTC().Truncate(24 * time.Hour)
-	byCwd := h.usageForDay(today, sessions)
+	byCwd, exact := h.usageForDay(today, sessions)
 	workspaceDays := map[string]map[string]bool{}
 	workspaceLatest := map[string]time.Time{}
-	for cwd, use := range byCwd {
-		id, ok := cwdToWorkspace[cwd]
+	useOf := map[string]workspaceUseView{}
+	if exact {
+		for cwd, use := range byCwd {
+			id, ok := cwdToWorkspace[cwd]
+			if !ok {
+				continue
+			}
+			if workspaceDays[id] == nil {
+				workspaceDays[id] = map[string]bool{}
+			}
+			for day := range use.days {
+				workspaceDays[id][day] = true
+			}
+			if use.has && (workspaceLatest[id].IsZero() || use.latest.After(workspaceLatest[id])) {
+				workspaceLatest[id] = use.latest
+			}
+		}
+		windowStart := today.AddDate(0, 0, -(quickUseWindowDays - 1))
+		for id := range present {
+			ys := workspaceDays[id]
+			daysUsed := 0
+			for day := range ys {
+				t, err := time.Parse("2006-01-02", day)
+				if err == nil && !t.Before(windowStart) && !t.After(today) {
+					daysUsed++
+				}
+			}
+			view := workspaceUseView{DaysUsed: daysUsed}
+			if latest := workspaceLatest[id]; !latest.IsZero() {
+				last := int(today.Sub(latest.UTC().Truncate(24*time.Hour)).Hours() / 24)
+				if last < 0 {
+					last = 0
+				}
+				view.LastUsedDays = &last
+			}
+			useOf[id] = view
+			reply.Usage[id] = view
+		}
+	}
+	// The cheap guess comes from each conversation's directory and last
+	// change. A schedule or an agent can advance that time; that only affects
+	// the guess until the background scan replaces it.
+	recentChange := map[string]time.Time{}
+	for _, session := range sessions {
+		if session.state != "readable" || session.cwd == "" || session.path == "" {
+			continue
+		}
+		id, ok := cwdToWorkspace[session.cwd]
 		if !ok {
 			continue
 		}
-		if workspaceDays[id] == nil {
-			workspaceDays[id] = map[string]bool{}
-		}
-		for day := range use.days {
-			workspaceDays[id][day] = true
-		}
-		if use.has && (workspaceLatest[id].IsZero() || use.latest.After(workspaceLatest[id])) {
-			workspaceLatest[id] = use.latest
-		}
-	}
-	windowStart := today.AddDate(0, 0, -(quickUseWindowDays - 1))
-	useOf := map[string]workspaceUseView{}
-	for id := range present {
-		ys := workspaceDays[id]
-		daysUsed := 0
-		for day := range ys {
-			t, err := time.Parse("2006-01-02", day)
-			if err == nil && !t.Before(windowStart) && !t.After(today) {
-				daysUsed++
+		if t, err := time.Parse(time.RFC3339Nano, session.changedAt); err == nil {
+			if t.After(recentChange[id]) {
+				recentChange[id] = t
 			}
 		}
-		view := workspaceUseView{DaysUsed: daysUsed}
-		if latest := workspaceLatest[id]; !latest.IsZero() {
-			last := int(today.Sub(latest.UTC().Truncate(24*time.Hour)).Hours() / 24)
-			if last < 0 {
-				last = 0
-			}
-			view.LastUsedDays = &last
-		}
-		useOf[id] = view
-		reply.Usage[id] = view
 	}
 	visible := make([]quickChoiceWorkspace, 0, len(workspaces))
 	for _, ws := range workspaces {
 		if !ws.hidden {
 			visible = append(visible, ws)
 		}
+	}
+	nameLess := func(a, b quickChoiceWorkspace) bool {
+		na, nb := strings.ToLower(a.displayName), strings.ToLower(b.displayName)
+		if na != nb {
+			return na < nb
+		}
+		if a.displayName != b.displayName {
+			return a.displayName < b.displayName
+		}
+		return a.id < b.id
 	}
 	byUse := func(a, b quickChoiceWorkspace) bool {
 		ua, ub := useOf[a.id], useOf[b.id]
@@ -392,34 +461,43 @@ func (h *quickChoicesHandler) reply(value accountPreferences) (workspaceQuickCho
 		if la != lb {
 			return la < lb
 		}
-		na, nb := strings.ToLower(a.displayName), strings.ToLower(b.displayName)
-		if na != nb {
-			return na < nb
-		}
-		if a.displayName != b.displayName {
-			return a.displayName < b.displayName
-		}
-		return a.id < b.id
+		return nameLess(a, b)
 	}
-	sort.Slice(visible, func(i, j int) bool { return byUse(visible[i], visible[j]) })
+	ranked := slices.Clone(visible)
+	sort.SliceStable(ranked, func(i, j int) bool {
+		a, b := ranked[i], ranked[j]
+		usedA, usedB := useOf[a.id].DaysUsed > 0, useOf[b.id].DaysUsed > 0
+		if usedA != usedB {
+			return usedA
+		}
+		if usedA {
+			return byUse(a, b)
+		}
+		ta, tb := recentChange[a.id], recentChange[b.id]
+		if !ta.Equal(tb) {
+			if ta.IsZero() {
+				return false
+			}
+			if tb.IsZero() {
+				return true
+			}
+			return ta.After(tb)
+		}
+		return nameLess(a, b)
+	})
+	useSorted := slices.Clone(visible)
+	sort.SliceStable(useSorted, func(i, j int) bool { return byUse(useSorted[i], useSorted[j]) })
 	usual := ""
-	if len(visible) > 0 {
-		usual = visible[0].id
+	if len(useSorted) > 0 {
+		usual = useSorted[0].id
 	}
 	if reply.List == nil {
-		if len(visible) <= maxQuickChoices {
-			for _, ws := range visible {
-				reply.Quick = append(reply.Quick, ws.id)
-			}
-		} else {
-			for _, ws := range visible {
-				if len(reply.Quick) >= maxQuickChoices {
-					break
-				}
-				if useOf[ws.id].DaysUsed > 0 {
-					reply.Quick = append(reply.Quick, ws.id)
-				}
-			}
+		limit := maxQuickChoices
+		if len(ranked) < limit {
+			limit = len(ranked)
+		}
+		for _, ws := range ranked[:limit] {
+			reply.Quick = append(reply.Quick, ws.id)
 		}
 	} else {
 		for _, id := range reply.List {
@@ -436,9 +514,9 @@ func (h *quickChoicesHandler) reply(value accountPreferences) (workspaceQuickCho
 		id := usual
 		reply.Default = &id
 	}
-	if reply.List != nil {
-		common := make([]quickChoiceWorkspace, 0, len(visible))
-		for _, ws := range visible {
+	if reply.List != nil && exact {
+		common := make([]quickChoiceWorkspace, 0, len(useSorted))
+		for _, ws := range useSorted {
 			if useOf[ws.id].DaysUsed >= quickCommonDays {
 				common = append(common, ws)
 			}
@@ -458,25 +536,90 @@ func (h *quickChoicesHandler) reply(value accountPreferences) (workspaceQuickCho
 	return reply, nil
 }
 
-func (h *quickChoicesHandler) usageForDay(today time.Time, sessions []nativeSession) map[string]quickChoiceCwdUse {
-	dayKey := today.UTC().Format("2006-01-02")
+func quickSessionsSignature(sessions []nativeSession) string {
 	lines := make([]string, 0, len(sessions))
 	for _, s := range sessions {
 		lines = append(lines, s.id+"\x00"+s.cwd+"\x00"+s.startedAt+"\x00"+s.changedAt+"\x00"+s.revision+"\x00"+s.state)
 	}
 	sort.Strings(lines)
-	signature := strings.Join(lines, "\n")
-	h.cacheMu.Lock()
-	if h.usage.valid && h.usage.day == dayKey && h.usage.sig == signature {
-		byCwd := h.usage.byCwd
-		h.cacheMu.Unlock()
-		return byCwd
+	return strings.Join(lines, "\n")
+}
+
+func (h *quickChoicesHandler) requestScan(key string) {
+	h.scanMu.Lock()
+	was := h.scanWanted
+	h.scanWanted = true
+	h.scanWantedKey = key
+	h.scanGen++
+	h.scanMu.Unlock()
+	if !was {
+		select {
+		case h.scanKick <- struct{}{}:
+		default:
+		}
 	}
-	h.cacheMu.Unlock()
+}
+
+func (h *quickChoicesHandler) scanLoop(ctx context.Context) {
+	defer close(h.scanDone)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-h.scanKick:
+		}
+		for {
+			if ctx.Err() != nil {
+				return
+			}
+			h.scanMu.Lock()
+			if !h.scanWanted {
+				h.scanMu.Unlock()
+				break
+			}
+			gen := h.scanGen
+			h.scanMu.Unlock()
+			key, ok := h.scanOnce(ctx)
+			if !ok && ctx.Err() != nil {
+				return
+			}
+			h.scanMu.Lock()
+			if h.scanWanted && (h.scanGen == gen || ok && h.scanWantedKey == key) {
+				h.scanWanted = false
+			}
+			more := h.scanWanted
+			h.scanMu.Unlock()
+			if !ok && more {
+				// A read error is tried again on the next request, not in a loop.
+				h.scanMu.Lock()
+				if h.scanGen == gen {
+					h.scanWanted = false
+					more = false
+				}
+				h.scanMu.Unlock()
+			}
+			if !more {
+				break
+			}
+		}
+	}
+}
+
+func (h *quickChoicesHandler) scanOnce(ctx context.Context) (string, bool) {
+	if ctx.Err() != nil {
+		return "", false
+	}
+	sessions, err := h.readSessions(h.cfg)
+	if err != nil {
+		return "", false
+	}
+	today := h.now().UTC().Truncate(24 * time.Hour)
+	dayKey := today.UTC().Format("2006-01-02")
+	signature := quickSessionsSignature(sessions)
 	byCwd := map[string]quickChoiceCwdUse{}
 	windowStart := today.AddDate(0, 0, -(quickUseWindowDays - 1))
-	addDay := func(cwd, dayKey string) {
-		day, err := time.Parse("2006-01-02", dayKey)
+	addDay := func(cwd, key string) {
+		day, err := time.Parse("2006-01-02", key)
 		if err != nil || day.After(today) || day.Before(windowStart) {
 			return
 		}
@@ -484,7 +627,7 @@ func (h *quickChoicesHandler) usageForDay(today time.Time, sessions []nativeSess
 		if use.days == nil {
 			use.days = map[string]bool{}
 		}
-		use.days[dayKey] = true
+		use.days[key] = true
 		byCwd[cwd] = use
 	}
 	addLatest := func(cwd string, t time.Time) {
@@ -496,6 +639,9 @@ func (h *quickChoicesHandler) usageForDay(today time.Time, sessions []nativeSess
 		byCwd[cwd] = use
 	}
 	for _, session := range sessions {
+		if ctx.Err() != nil {
+			return "", false
+		}
 		if session.state != "readable" || session.cwd == "" || session.path == "" {
 			continue
 		}
@@ -509,9 +655,30 @@ func (h *quickChoicesHandler) usageForDay(today time.Time, sessions []nativeSess
 		if scan.useLatest > 0 {
 			addLatest(session.cwd, time.UnixMilli(scan.useLatest).UTC())
 		}
+		// One file at a time, and give the snapshot and a first conversation
+		// start a chance to run between files.
+		runtime.Gosched()
+	}
+	if ctx.Err() != nil {
+		return "", false
 	}
 	h.cacheMu.Lock()
 	h.usage = quickChoiceUsageCache{day: dayKey, sig: signature, byCwd: byCwd, valid: true}
 	h.cacheMu.Unlock()
-	return byCwd
+	return dayKey + "\x00" + signature, true
+}
+
+func (h *quickChoicesHandler) usageForDay(today time.Time, sessions []nativeSession) (map[string]quickChoiceCwdUse, bool) {
+	dayKey := today.UTC().Format("2006-01-02")
+	signature := quickSessionsSignature(sessions)
+	key := dayKey + "\x00" + signature
+	h.cacheMu.Lock()
+	if h.usage.valid && h.usage.day == dayKey && h.usage.sig == signature {
+		byCwd := h.usage.byCwd
+		h.cacheMu.Unlock()
+		return byCwd, true
+	}
+	h.cacheMu.Unlock()
+	h.requestScan(key)
+	return nil, false
 }
