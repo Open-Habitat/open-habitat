@@ -8,7 +8,9 @@ The daemon uses one Pi helper per list write. The helper compares the native rev
 
 ## Verification
 
-- Before the change, the first removal took 4,123 ms on a synthetic browser host with a four-second write delay. After the change, the three removals, mouse move and three level changes painted in 9–78 ms in the same scenario. The first write was still pending through the whole burst; one subsequent write stored the remaining edits.
+- Before the change, the first removal took 4,123 ms on a synthetic browser host with a four-second write delay. In the final run, the three removals, mouse move and three level changes appeared in 7.6–22.3 ms. The rows stayed usable and a second write stored the complete arrangement.
+- Ten host-backed browser cases passed. They cover mouse, touch and repeated keyboard moves during a save, tab-close warnings, leaving Models while saving, a failed middle write and Retry outside Models, and two tabs editing the same list. They also cover repeated level changes in the picker, Undo, workspace choices retaining their scope, and accessibility and fit across the affected panels.
+- Web static checks and all 3,128 web unit and component tests passed.
 - Pinned Pi tests cover one helper invocation, concurrent first writes, stale requests, native pattern and level preservation, and an old revision staying stale after identical settings bytes are restored.
 - Astra reviewed the risk of lost or resurrected entries. Regression tests cover the resulting fixes for lost replies and intervening writes, and Undo after rebase. A separate native Pi problem—a running settings manager can overwrite newer settings with its own cached copy—is in `@ridiculously-tidy-boats`.
 
