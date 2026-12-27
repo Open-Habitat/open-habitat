@@ -5,6 +5,7 @@ import {
 } from "./workspaceQuickChoices";
 import {
   addQuickItem,
+  allPlaceWorkspaces,
   completedWorkspaceToken,
   editList,
   fold,
@@ -110,6 +111,41 @@ describe("quick choices", () => {
     expect(
       matchingWorkspaces(visible, choices(), "kesä").map((w) => w.id),
     ).toEqual(["ws_mokki"]);
+  });
+
+  it("ranks name beginnings before middles, then use, without matching opaque IDs", () => {
+    const visible = allPlaceWorkspaces([
+      { workspace_id: "ws_MO1", name: "Harbor", visibility: "visible" },
+      { workspace_id: "ws_a", name: "Summer moor", visibility: "visible" },
+      { workspace_id: "ws_b", name: "Moss", visibility: "visible" },
+      {
+        workspace_id: "ws_c",
+        name: "Moon",
+        display_name: "Cabin",
+        visibility: "visible",
+      },
+      {
+        workspace_id: "ws_d",
+        name: "Pond",
+        display_name: "Morning",
+        visibility: "visible",
+      },
+    ]);
+    const used = choices({
+      quick: ["ws_MO1", "ws_a"],
+      usage: { ws_a: { days_used: 10 }, ws_c: { days_used: 4 } },
+    });
+    expect(matchingWorkspaces(visible, used, "mo").map((w) => w.id)).toEqual([
+      "ws_c",
+      "ws_d",
+      "ws_b",
+      "ws_a",
+    ]);
+    expect(
+      matchingWorkspaces(visible, used, "")
+        .slice(0, 2)
+        .map((w) => w.id),
+    ).toEqual(used.quick);
   });
 
   it("reads # only at the very start with the caret right after it", () => {

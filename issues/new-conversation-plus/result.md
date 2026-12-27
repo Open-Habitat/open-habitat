@@ -396,3 +396,15 @@ Finnish/English captures at 1440 and 390 px. The focused web static, unit
 and component check also passed after rebase (3,107 tests). This was a
 synthetic-host trial; 0.1.26 was checked in source, not replayed on an
 installation.
+
+## Trial follow-up: workspace suggestions
+
+A typed `#` search ranks prefixes of the display or directory name before
+matches in the middle, then breaks ties by days used. The regression test
+failed before the fix: the opaque ID came first and the renamed directory
+was missing. The same test and the workspace tools unit cases now pass.
+
+**Decisions for later review:** Keep the arranged button order for bare `#`
+instead of sorting it by usage: with no text to search, the person's list
+still sets the order. Review the two name sources and the boundary between
+empty and nonempty queries first. The exact-name Space shortcut is unchanged.

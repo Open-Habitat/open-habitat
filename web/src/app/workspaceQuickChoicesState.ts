@@ -1,9 +1,10 @@
 import type { WorkspaceQuickChoices } from "./workspaceQuickChoices";
 
-/** A workspace in the place panel: id and the name a person reads. */
+/** A workspace in the place panel: id, display label and directory name. */
 export type PlaceWorkspace = {
   id: string;
   name: string;
+  directoryName?: string;
   hidden?: boolean;
   gone?: "trash" | "missing";
 };
@@ -28,6 +29,7 @@ export function visiblePlaceWorkspaces(
     .map((w) => ({
       id: w.workspace_id,
       name: w.display_name ?? w.name,
+      directoryName: w.name,
     }));
 }
 
@@ -42,6 +44,7 @@ export function allPlaceWorkspaces(
   return workspaces.map((w) => ({
     id: w.workspace_id,
     name: w.display_name ?? w.name,
+    directoryName: w.name,
     hidden: w.visibility !== "visible",
   }));
 }
@@ -240,18 +243,31 @@ export function matchingWorkspaces(
   term: string,
 ): PlaceWorkspace[] {
   const folded = fold(term.trim());
-  const quick = quickIds(choices, visible);
-  const order = new Map(quick.map((id, i) => [id, i]));
-  const matches = visible.filter(
-    (w) =>
-      !folded ||
-      fold(w.name).startsWith(folded) ||
-      fold(w.name).includes(folded) ||
-      fold(w.id).includes(folded),
-  );
-  return matches.sort(
-    (a, b) =>
-      (order.get(a.id) ?? 99) - (order.get(b.id) ?? 99) ||
-      a.name.localeCompare(b.name, "fi"),
-  );
+  if (!folded) {
+    const order = new Map(quickIds(choices, visible).map((id, i) => [id, i]));
+    return [...visible].sort(
+      (a, b) =>
+        (order.get(a.id) ?? order.size) - (order.get(b.id) ?? order.size) ||
+        a.name.localeCompare(b.name, "fi"),
+    );
+  }
+  return visible
+    .flatMap((workspace) => {
+      const names = [fold(workspace.name), fold(workspace.directoryName ?? "")];
+      const offsets = names.map((name) => name.indexOf(folded));
+      const rank = offsets.includes(0)
+        ? 0
+        : offsets.some((x) => x > 0)
+          ? 1
+          : -1;
+      return rank < 0 ? [] : [{ workspace, rank }];
+    })
+    .sort(
+      (a, b) =>
+        a.rank - b.rank ||
+        (choices?.usage[b.workspace.id]?.days_used ?? 0) -
+          (choices?.usage[a.workspace.id]?.days_used ?? 0) ||
+        a.workspace.name.localeCompare(b.workspace.name, "fi"),
+    )
+    .map(({ workspace }) => workspace);
 }
