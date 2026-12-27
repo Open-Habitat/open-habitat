@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Spinoffs } from "../src/app/spinoffs";
 import { hostOrigin } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 const test = createHostTest();
 test.use({
@@ -186,10 +186,7 @@ test("@spinoffs @a11y worker panel rows carry their own meaning: waited, not wai
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("conversation-start"))
-    .click();
+  await startEmptyConversation(page);
   const strip = page
     .getByRole("region")
     .and(page.getByTestId("background-work"));
@@ -421,10 +418,7 @@ test.describe("in English", () => {
       .and(page.locator('a[href*="code=42"]'))
       .click();
     await openWorkspacePage(page, "ordinary-dir");
-    await page
-      .getByRole("button")
-      .and(page.getByTestId("conversation-start"))
-      .click();
+    await startEmptyConversation(page);
     const strip = page
       .getByRole("region")
       .and(page.getByTestId("background-work"));

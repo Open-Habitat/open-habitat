@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import type { Spinoffs } from "../src/app/spinoffs";
 import { hostOrigin } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 const test = createHostTest();
 test.use({
@@ -112,10 +112,7 @@ async function journey(page: Page, lang: "fi" | "en") {
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("conversation-start"))
-    .click();
+  await startEmptyConversation(page);
   const strip = page
     .getByRole("region")
     .and(page.getByTestId("background-work"));

@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Spinoffs } from "../src/app/spinoffs";
 import { hostOrigin, labOrigin } from "../test-ports.mjs";
 import { createHostTest, expect } from "./worker-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 const captureLab = process.env.OH_SPINOFF_CAPTURE === "1";
 const test = createHostTest(captureLab);
@@ -128,19 +128,8 @@ test("@spinoffs @a11y follows native child rows, opens read-only and returns to 
     .and(page.getByTestId("github-sign-in"))
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(
-      page.getByTestId(
-        `workspace-${captureLab ? "aurinkokello" : "ordinary-dir"}`,
-      ),
-    )
-    .click();
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("conversation-start"))
-    .click();
+  await openWorkspacePage(page, captureLab ? "aurinkokello" : "ordinary-dir");
+  await startEmptyConversation(page);
   // The strip is the only spinoff presentation; the thread has no second one
   // above it (strip-duplicate-spinoff-ui).
   const strip = page
@@ -334,19 +323,8 @@ test("@spinoffs strip keeps a spinoff created before the loaded page, across lea
     .and(page.getByTestId("github-sign-in"))
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  const workspace = page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(
-      page.getByTestId(
-        `workspace-${captureLab ? "aurinkokello" : "ordinary-dir"}`,
-      ),
-    );
-  await workspace.click();
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("conversation-start"))
-    .click();
+  await openWorkspacePage(page, captureLab ? "aurinkokello" : "ordinary-dir");
+  await startEmptyConversation(page);
   const strip = page
     .getByRole("region")
     .and(page.getByTestId("background-work"));
@@ -359,7 +337,7 @@ test("@spinoffs strip keeps a spinoff created before the loaded page, across lea
   await expect(page.locator(".ah-bg-strip")).toHaveCount(1);
   const conversation = page.url();
   // Leave and return: the store reads the newest page again.
-  await workspace.click();
+  await openWorkspacePage(page, captureLab ? "aurinkokello" : "ordinary-dir");
   await expect(page).not.toHaveURL(conversation);
   await page.goBack();
   await expect(page).toHaveURL(conversation);
@@ -400,10 +378,7 @@ test("@spinoffs sidebar marks a working spinoff without a live wait after a daem
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("conversation-start"))
-    .click();
+  await startEmptyConversation(page);
   const editor = page
     .getByRole("textbox")
     .and(page.getByTestId("message-input"));
@@ -584,10 +559,7 @@ test("@spinoffs @a11y spinoff tab: a mark for the wait, a standing red dot until
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("conversation-start"))
-    .click();
+  await startEmptyConversation(page);
   const strip = page
     .getByRole("region")
     .and(page.getByTestId("background-work"));
@@ -723,10 +695,7 @@ test("@spinoffs a live run in another state keeps its mark on the closed pill", 
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("conversation-start"))
-    .click();
+  await startEmptyConversation(page);
   const pill = page
     .getByRole("region")
     .and(page.getByTestId("background-work"))
@@ -813,10 +782,7 @@ test("@spinoffs waits on runs the unread list misses keep the wait mark, and the
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("conversation-start"))
-    .click();
+  await startEmptyConversation(page);
   const pill = page
     .getByRole("region")
     .and(page.getByTestId("background-work"))

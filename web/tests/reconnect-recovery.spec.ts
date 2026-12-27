@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -8,10 +9,7 @@ async function open(page: Page) {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
-  await page
-    .getByRole("navigation")
-    .locator('a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]')
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await expect(page.getByTestId("conversation-start")).toBeEnabled();
 }
 
@@ -294,20 +292,21 @@ for (const created of [false, true]) {
         .getByTestId("conversation-start"),
     ).toBeVisible();
     await start.click();
-    await expect(
-      page
-        .getByRole("main")
-        .locator('[data-testid="creation-problem"][data-state="uncertain"]'),
-    ).toBeVisible();
-    const sidebarStart = page
-      .getByRole("navigation")
-      .locator(
-        '[data-testid^="workspace-start-"][data-workspace-name="ordinary-dir"]',
-      );
-    await expect(sidebarStart).toBeDisabled();
+    await expect(page).toHaveURL(/conversation=new$/);
+    await page.getByTestId("message-input").fill("epävarma luonti");
+    await page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'))
+      .click();
     const problem = page
       .getByRole("main")
       .locator('[data-testid="creation-problem"][data-state="uncertain"]');
+    await expect(problem).toBeVisible();
+    const send = page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'));
+    // The draft's send is the guarded start while the creation is uncertain.
+    await expect(send).toBeDisabled();
     const recheck = async (status: 200 | 503) => {
       const answer = page.waitForResponse(
         (response) =>
@@ -326,32 +325,34 @@ for (const created of [false, true]) {
       );
       await page.reload();
       await initialList;
-      await expect(sidebarStart).toBeDisabled();
+      await expect(send).toBeDisabled();
       await expect(problem).toBeVisible();
     }
-    // A failed recheck must retain the guard, not mistake failure for absence.
-    await recheck(503);
-    await expect(sidebarStart).toBeDisabled();
-    await expect(problem).toBeVisible();
+    if (!created) {
+      // A failed recheck must retain the guard, not mistake failure for absence.
+      await recheck(503);
+      await expect(send).toBeDisabled();
+      await expect(problem).toBeVisible();
+    }
     // The successful recheck discovers the created conversation (or, when
     // none was created, allows retry) without repeating the write.
     await recoverOnClick(page, "creation-recheck");
     await recheck(200);
-    await expect(start).toBeEnabled();
-    await expect(page.getByTestId("creation-recheck")).toHaveCount(0);
     expect(writes).toBe(1);
     // As above: a later list read may still be inside its handler.
     await page.unrouteAll({ behavior: "wait" });
     if (created) {
       expect(createdId).toMatch(/^pi:/);
-      await expect(
-        page.locator(
-          `main [data-testid^="home-conversation-"][data-agent-id="${createdId}"]`,
-        ),
-      ).toBeVisible();
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get("conversation"))
+        .toBe(createdId);
+      await expect(page.getByTestId("message-input")).toBeEnabled();
+      await expect(page.locator("main")).toContainText("epävarma luonti");
     } else {
+      await expect(start).toBeEnabled();
+      await expect(page.getByTestId("creation-recheck")).toHaveCount(0);
       await start.click();
-      await expect(page).toHaveURL(/conversation=pi/);
+      await expect(page).toHaveURL(/conversation=new$/);
     }
   });
 }
@@ -378,6 +379,7 @@ for (const landing of ["home", "workspace"]) {
     await page.evaluate(
       ({ keys, sendKey }) => {
         for (const key of keys) sessionStorage.setItem(key, "create");
+        for (const key of keys) sessionStorage.setItem(key, "create");
         sessionStorage.setItem(sendKey, "synthetic-send-command");
       },
       { keys, sendKey },
@@ -395,15 +397,22 @@ for (const landing of ["home", "workspace"]) {
         ? "/workspaces"
         : `/workspaces/${workspaces[0].workspace_id}`;
     await page.goto(path);
-    const pluses = () => page.getByTestId(/^workspace-start-/);
-    for (const workspace of workspaces) {
-      const buttons = pluses();
-      const named = buttons.and(
-        page.locator(
-          `[data-testid^="workspace-start-"][data-workspace-name="${workspace.display_name ?? workspace.name}"]`,
-        ),
-      );
-      await expect(named.first()).toBeDisabled();
+    if (landing === "home") {
+      for (const workspace of workspaces)
+        await expect(
+          page
+            .locator("main")
+            .getByTestId(`workspace-start-${workspace.workspace_id}`),
+        ).toBeDisabled();
+    } else {
+      // The workspace page still opens the empty draft, but its send keeps
+      // the uncertain guard until the first read succeeds.
+      await page.getByTestId("conversation-start").click();
+      await expect(page).toHaveURL(/conversation=new$/);
+      await page.getByTestId("message-input").fill("luonnos");
+      await expect(
+        page.getByTestId("send").and(page.locator('[data-mode="send"]')),
+      ).toBeDisabled();
     }
     expect(
       await page.evaluate(
@@ -413,7 +422,7 @@ for (const landing of ["home", "workspace"]) {
     ).toEqual(["create", "create"]);
     failList = false;
     // No toolbar refresh or workspace visit: the first successful page read
-    // must reconcile both persisted markers, including a sidebar-only row.
+    // must reconcile both persisted markers, including a hidden start row.
     await page.reload();
     await expect
       .poll(() =>
@@ -423,16 +432,20 @@ for (const landing of ["home", "workspace"]) {
         ),
       )
       .toEqual([null, null]);
-    for (const workspace of workspaces) {
-      const buttons = page.locator(
-        `[data-testid^="workspace-start-"][data-workspace-name="${workspace.display_name ?? workspace.name}"]`,
+    if (landing === "home") {
+      for (const workspace of workspaces)
+        await expect(
+          page
+            .locator("main")
+            .getByTestId(`workspace-start-${workspace.workspace_id}`),
+        ).toBeEnabled();
+    } else {
+      // The successful read retired the draft's uncertain guard and left the
+      // workspace page, whose start is usable again.
+      await expect(page).toHaveURL(
+        new RegExp(`/workspaces/${workspaces[0].workspace_id}$`),
       );
-      // The markers clear when the snapshot is read; a shown loading landing
-      // can still be holding its minimum time, so wait for the rows.
-      const count = landing === "home" ? 2 : 1;
-      await expect(buttons).toHaveCount(count);
-      for (let i = 0; i < count; i++)
-        await expect(buttons.nth(i)).toBeEnabled();
+      await expect(page.getByTestId("conversation-start")).toBeEnabled();
     }
     await page.goto(`/workspaces/${workspaces[0].workspace_id}`);
     await expect(page.getByTestId("conversation-start")).toBeEnabled();

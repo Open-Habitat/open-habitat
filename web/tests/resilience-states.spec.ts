@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page, Request, Route } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation, workspaceId } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -68,6 +69,9 @@ test("@resilience failed reads recover in place without claiming an empty catalo
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
   await expect(page.getByRole("navigation")).toBeVisible();
+  const ordinary = await workspaceId(page, "ordinary-dir");
+  const ordinaryRow = () =>
+    page.locator("main").getByTestId(`workspace-row-${ordinary}`);
   const documentStart = await page.evaluate(() => performance.timeOrigin);
   await hostDown(page, (route) =>
     route.fulfill({
@@ -82,31 +86,13 @@ test("@resilience failed reads recover in place without claiming an empty catalo
       '[data-testid^="connection-"][data-state][data-state="stale"]',
     ),
   ).toBeVisible();
-  await expect(
-    page
-      .getByRole("navigation")
-      .locator(
-        'a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]',
-      ),
-  ).toBeVisible();
+  await expect(ordinaryRow()).toBeVisible();
   await restoreHostAndWaitForRecovery(page);
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
-  await expect(
-    page
-      .getByRole("navigation")
-      .locator(
-        'a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]',
-      ),
-  ).toBeVisible();
+  await expect(ordinaryRow()).toBeVisible();
   await page.request.get("/fixture/scenario?value=malformed");
   await page.getByTestId("snapshot-refresh").click();
-  await expect(
-    page
-      .getByRole("navigation")
-      .locator(
-        'a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]',
-      ),
-  ).toBeVisible();
+  await expect(ordinaryRow()).toBeVisible();
   await expect(
     page.locator(
       '[data-testid^="connection-"][data-state][data-state="stale"]',
@@ -121,9 +107,11 @@ test("@resilience native discovery error retains previously verified content", a
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
-  const navigation = page.getByRole("navigation");
-  const workspace = navigation.getByTestId("workspace-ordinary-dir");
-  const removed = navigation.getByTestId("workspace-without-metadata");
+  const ordinary = await workspaceId(page, "ordinary-dir");
+  const withoutMetadata = await workspaceId(page, "without-metadata");
+  const row = (id: string) => page.locator("main").getByTestId(`workspace-row-${id}`);
+  const workspace = row(ordinary);
+  const removed = row(withoutMetadata);
   const interruption = page.getByTestId("connection-interrupted");
   await expect(workspace).toBeVisible();
   await expect(removed).toBeVisible();
@@ -167,13 +155,10 @@ test("@resilience verified session retains workspaces when Retry fails and the h
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
-  await expect(
-    page
-      .getByRole("navigation")
-      .locator(
-        'a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]',
-      ),
-  ).toBeVisible();
+  const ordinary = await workspaceId(page, "ordinary-dir");
+  const ordinaryRow = () =>
+    page.locator("main").getByTestId(`workspace-row-${ordinary}`);
+  await expect(ordinaryRow()).toBeVisible();
   await hostDown(page, (route) =>
     route.fulfill({ status: 500, body: "unavailable" }),
   );
@@ -183,13 +168,7 @@ test("@resilience verified session retains workspaces when Retry fails and the h
       '[data-testid^="connection-"][data-state][data-state="stale"]',
     ),
   ).toBeVisible();
-  await expect(
-    page
-      .getByRole("navigation")
-      .locator(
-        'a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]',
-      ),
-  ).toBeVisible();
+  await expect(ordinaryRow()).toBeVisible();
   await restoreHostAndWaitForRecovery(page);
   // The host may drop the transport rather than returning a 5xx.
   let respondWith503 = false;
@@ -204,13 +183,7 @@ test("@resilience verified session retains workspaces when Retry fails and the h
       '[data-testid^="connection-"][data-state][data-state="stale"]',
     ),
   ).toBeVisible();
-  await expect(
-    page
-      .getByRole("navigation")
-      .locator(
-        'a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]',
-      ),
-  ).toBeVisible();
+  await expect(ordinaryRow()).toBeVisible();
   // Retry while the outage is still in effect, with no window to recover
   // automatically between switching failure modes and pressing the button.
   respondWith503 = true;
@@ -227,13 +200,7 @@ test("@resilience verified session retains workspaces when Retry fails and the h
       '[data-testid^="connection-"][data-state][data-state="stale"]',
     ),
   ).toBeVisible();
-  await expect(
-    page
-      .getByRole("navigation")
-      .locator(
-        'a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]',
-      ),
-  ).toBeVisible();
+  await expect(ordinaryRow()).toBeVisible();
   // Hold a real snapshot to model a slow recovery without changing the
   // fixture scenario (the `delay` scenario does not serve the event stream).
   const snapshotHold = "/fixture/snapshot-hold";
@@ -263,13 +230,7 @@ test("@resilience verified session retains workspaces when Retry fails and the h
   ]);
   expect(released.status()).toBe(204);
   await expect(page.getByTestId("connection-interrupted")).toHaveCount(0);
-  await expect(
-    page
-      .getByRole("navigation")
-      .locator(
-        'a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]',
-      ),
-  ).toBeVisible();
+  await expect(ordinaryRow()).toBeVisible();
 });
 
 test("@resilience expired session ends the live stream and reaches login even during a snapshot outage", async ({
@@ -285,12 +246,9 @@ test("@resilience expired session ends the live stream and reaches login even du
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
+  const ordinary = await workspaceId(page, "ordinary-dir");
   await expect(
-    page
-      .getByRole("navigation")
-      .locator(
-        'a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]',
-      ),
+    page.locator("main").getByTestId(`workspace-row-${ordinary}`),
   ).toBeVisible();
   await stream;
   await page.route("**/api/v1/snapshot", (route) =>
@@ -320,6 +278,7 @@ test("@resilience populated native history remains readable during outage", asyn
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page
     .locator('main [data-testid^="home-conversation-"]')
     .filter({ hasText: "Synteettinen viesti 0" })
@@ -346,12 +305,8 @@ test("@resilience active conversation stays readable and blocks writes during sn
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
-  await page
-    .getByRole("navigation")
-    .locator('a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]')
-    .click();
-  await expect(page.getByTestId("conversation-start")).toBeEnabled();
-  await page.getByTestId("conversation-start").click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   const editor = page.getByTestId("message-input");
   await expect(editor).toBeVisible();
   await editor.fill("Luonnos säilyy katkossa");
@@ -422,12 +377,9 @@ test("@resilience working composer has one outage warning and the send stays in 
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
-  await page
-    .getByRole("navigation")
-    .locator('a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]')
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.request.get("/fixture/scenario?value=pi-visual-hold");
-  await page.getByTestId("conversation-start").click();
+  await startEmptyConversation(page);
   const editor = page.getByTestId("message-input");
   await editor.fill("Näytä pitkä tuloste");
   await page.getByTestId("send").click();
@@ -479,6 +431,9 @@ test("@resilience restored network retries a failed read without resending work"
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
   await expect(page.getByRole("navigation")).toBeVisible();
+  const ordinary = await workspaceId(page, "ordinary-dir");
+  const ordinaryRow = () =>
+    page.locator("main").getByTestId(`workspace-row-${ordinary}`);
   await hostDown(page, (route) => route.abort());
   await page.getByTestId("snapshot-refresh").click();
   await expect(
@@ -488,13 +443,7 @@ test("@resilience restored network retries a failed read without resending work"
   ).toBeVisible();
   await hostUp(page);
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect(
-    page
-      .getByRole("navigation")
-      .locator(
-        'a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]',
-      ),
-  ).toBeVisible();
+  await expect(ordinaryRow()).toBeVisible();
 });
 
 test("@resilience an incomplete catalog does not claim a deep-linked conversation was deleted", async ({
@@ -504,6 +453,7 @@ test("@resilience an incomplete catalog does not claim a deep-linked conversatio
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
+  await openWorkspacePage(page, "ordinary-dir");
   const agentLink = page
     .locator('main [data-testid^="home-conversation-"]')
     .filter({ hasText: "Synteettinen viesti 0" });
@@ -535,6 +485,7 @@ test("@resilience missing and partial observations can be refreshed without a re
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
+  const ordinary = await workspaceId(page, "ordinary-dir");
   for (const value of ["missing", "partial", "empty"]) {
     await page.request.get(`/fixture/scenario?value=${value}`);
     await page.getByTestId("snapshot-refresh").click();
@@ -543,10 +494,8 @@ test("@resilience missing and partial observations can be refreshed without a re
     ).toBeVisible();
     await page.request.get("/fixture/scenario?value=ready");
     const recovered = page
-      .getByRole("navigation")
-      .locator(
-        'a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]',
-      );
+      .locator("main")
+      .getByTestId(`workspace-row-${ordinary}`);
     const retry = page.getByRole("main").getByTestId("notice-action");
     if (await retry.isVisible()) {
       // A queued journal refresh can restore the catalog during the click;

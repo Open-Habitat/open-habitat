@@ -64,7 +64,7 @@ test("@process-tray @a11y a process row opens its window: bounded output, follow
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   const strip = page.getByTestId("background-work");
   await strip.getByTestId("background-processes").click();
   // A row is the name and a piece of its command; it opens a window.
@@ -145,7 +145,7 @@ test("@process-tray unavailable native inventory is not an empty list", async ({
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   const pill = page.getByTestId("background-processes");
   await expect(pill).toBeVisible();
   await pill.click();
@@ -538,7 +538,7 @@ test("@process-tray @a11y Merkit pill, panel and process window keep their layou
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   const strip = page.getByTestId("background-work");
   const pill = strip.getByTestId("background-processes");
   const composer = page.getByTestId("message-input");
@@ -691,7 +691,7 @@ test("@process-tray recognised waits stay out of the process list, and clearing 
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   const strip = page.getByTestId("background-work");
   const pill = strip.getByTestId("background-processes");
   await expect(pill).toHaveAccessibleName(

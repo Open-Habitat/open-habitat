@@ -116,12 +116,10 @@ test("@lazy-resume after a daemon restart the conversation stays writable, openi
   await expect(
     page.locator(".ah-conversation-frame").getByTestId("read-only-indicator"),
   ).toHaveCount(0);
-  // The conversation's workspace stays the sidebar's current place.
-  await expect(
-    page
-      .getByRole("navigation")
-      .locator('.ah-workspace-row a[aria-current="page"]'),
-  ).toHaveCount(1);
+  // The conversation's header still names its workspace page.
+  const workspaceLink = page.locator(".ah-conversation-frame .ah-header-workspace");
+  await expect(workspaceLink).toBeVisible();
+  await expect(workspaceLink).toHaveAttribute("href", /^\/workspaces\/ws_/);
   await expect(page.getByTestId("continue-conversation")).toHaveCount(0);
   await expectNativeContent(
     page.getByTestId("conversation-timeline"),
@@ -241,6 +239,7 @@ test("@queued-send messages written while a conversation is created reach Pi as 
   test.setTimeout(90000);
   await scenario(page, "pi-slow-start");
   await signIn(page);
+  await openWorkspacePage(page, "ordinary-dir");
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -251,10 +250,7 @@ test("@queued-send messages written while a conversation is created reach Pi as 
   });
   const posts = countSends(page);
   try {
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-start-ordinary-dir")
-      .click();
+    await page.getByTestId("conversation-start").click();
     await expect(page).toHaveURL(/conversation=new$/);
     // The field is usable while the conversation is still being created.
     await expect(editor(page)).toBeFocused();
@@ -440,10 +436,10 @@ test("@queued-send a fresh conversation shows no missed-event or spinoff notices
   test.setTimeout(60000);
   // Another conversation's events move the journal past the snapshot first.
   await answeredConversation(page, "toinen keskustelu");
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-start-ordinary-dir")
-    .click();
+  await page.getByTestId("new-conversation-plus").click();
+  await expect(page).toHaveURL(/conversation=new$/);
+  await editor(page).fill("tuore keskustelu");
+  await send(page).click();
   await expect(page).toHaveURL(/conversation=pi:/);
   await expect(editor(page)).toBeEnabled();
   await page.waitForTimeout(3500); // one spinoff refresh interval
@@ -465,15 +461,15 @@ test("@queued-send Luo työtila gives the new workspace one conversation with fo
   await expect(editor(page)).toBeFocused();
   await expect(page).toHaveURL(/conversation=pi:/, { timeout: 20000 });
   await expect(editor(page)).toBeFocused();
-  const workspace = page
-    .getByRole("navigation")
-    .getByTestId("workspace-tuore-tyotila");
-  await expect(workspace.first()).toBeVisible();
+  const wsId = new URL(page.url()).pathname.split("/").pop();
+  await page.goto("/workspaces");
+  await expect(
+    page.locator("main").getByTestId(`workspace-row-${wsId}`),
+  ).toBeVisible();
   // Exactly one conversation was created for it.
   const sessions = (
     await (await page.request.get("/api/v1/conversations")).json()
   ).sessions as { workspace_id: string }[];
-  const wsId = new URL(page.url()).pathname.split("/").pop();
   expect(sessions.filter((s) => s.workspace_id === wsId)).toHaveLength(1);
 });
 
@@ -674,7 +670,8 @@ test("@queued-send leaving the conversation drops the pending Stop and says so",
   const text = "tämä viesti jää keskusteluun";
   const { id, releaseStatus } = await stopWhileReading(page, text);
   try {
-    await openWorkspacePage(page, "without-metadata");
+    await page.getByTestId("place-spaces").filter({ visible: true }).click();
+    await expect(page).not.toHaveURL(/conversation=/);
     await expect(page.getByTestId("toast")).toHaveText(
       "Pysäytyspyyntö ei lähtenyt ennen kuin poistuit keskustelusta.",
     );
@@ -788,7 +785,8 @@ test("@queued-send leaving while half of a Stop is under way says that the rest 
     page,
     "toinen odottava viesti",
   );
-  await openWorkspacePage(page, "without-metadata");
+  await page.getByTestId("place-spaces").filter({ visible: true }).click();
+  await expect(page).not.toHaveURL(/conversation=/);
   await expect(editor(page)).toHaveCount(0);
   releaseCancel();
   await expect(page.getByTestId("toast")).toHaveText(

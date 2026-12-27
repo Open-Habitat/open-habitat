@@ -3,7 +3,7 @@ import type { Spinoffs, WorkerModelRefusal } from "../src/app/spinoffs";
 import { hostOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 const worker = "01m6r1q934veb852ke10x2r3aa";
 const helper = "01m6r1q934veb852ke10x2r3ab";
@@ -123,7 +123,7 @@ test("a chat-only worker refusal belongs to one conversation and offers only tas
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
-  await page.getByTestId("conversation-start").click();
+  await startEmptyConversation(page);
   const draft = page.getByTestId("message-input");
   await draft.fill("Fix the search filter in a worker.");
   await page.getByTestId("send").click();
@@ -166,10 +166,7 @@ test("a chat-only worker refusal belongs to one conversation and offers only tas
   const other = await page.context().newPage();
   await other.goto(conversation);
   await expect(other.getByTestId("worker-model-refusal")).toHaveCount(2);
-  await other
-    .getByRole("navigation")
-    .getByTestId("workspace-start-ordinary-dir")
-    .click();
+  await startEmptyConversation(other);
   await expect(other).not.toHaveURL(conversation);
   await expect.poll(() => otherRead).toBe(true);
   await expect(other.getByTestId("worker-model-refusal")).toHaveCount(0);
