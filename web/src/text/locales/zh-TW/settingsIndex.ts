@@ -366,7 +366,7 @@ export default settingsIndexLocale("zh-TW", {
         label: "待答問題頁面",
         desc: "閱讀代理的說明，按下按鈕或用自己的話回答。",
       },
-            "line-review": {
+      "line-review": {
         label: "審查變更",
         desc: "針對已變更檔案中的各行留言。",
       },

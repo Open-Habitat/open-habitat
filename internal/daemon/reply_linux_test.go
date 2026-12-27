@@ -132,29 +132,6 @@ for line in sys.stdin:
 	if code, out := send(reply("a1", "Mennään ensimmäisellä.")); code != 200 {
 		t.Fatalf("repeat with a retired choice: %d %s", code, out)
 	}
-	// A page of the previous version still sends the removed hint field; the
-	// message goes through and the field reaches neither Pi nor the history.
-	if code, out := send(`{"message":"Vanhalta sivulta.","command_id":"CMD","reply_display_hint":{"tip":"reply_5","window":5,"trailing_unshown":2}}`); code != 200 {
-		t.Fatalf("previous page send: %d %s", code, out)
-	}
-	deadline = time.Now().Add(5 * time.Second)
-	for {
-		data, _ := os.ReadFile(received)
-		if strings.Contains(string(data), "Vanhalta sivulta.") {
-			lines := strings.Split(strings.TrimSpace(string(data)), "\n")
-			var gotAgain string
-			if json.Unmarshal([]byte(lines[len(lines)-1]), &gotAgain) == nil && gotAgain == "Vanhalta sivulta." {
-				if strings.Contains(string(data), "reply_display") || strings.Contains(string(data), "At send time") {
-					t.Fatalf("removed hint reached Pi: %s", data)
-				}
-				break
-			}
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("previous page send did not reach Pi: %s", data)
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
 }
 
 func TestReplyNeverJoinsHeldMessages(t *testing.T) {
@@ -221,5 +198,55 @@ func TestReplyProjection(t *testing.T) {
 	}
 	if got := heldView([]heldMessage{{id: "c", text: native}}); got[0]["text"] != "Mennään ensimmäisellä." {
 		t.Fatalf("held text %q", got[0]["text"])
+	}
+}
+
+func TestSendIgnoresRemovedReplyDisplayHint(t *testing.T) {
+	home := t.TempDir()
+	id := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	received := filepath.Join(home, "received")
+	script := filepath.Join(home, "pi")
+	body := `#!/usr/bin/env python3
+import sys,json
+for line in sys.stdin:
+ r=json.loads(line)
+ if r['type'] == 'prompt':
+  open(` + fmt.Sprintf("%q", received) + `,'a').write(json.dumps(r['message'])+'\n')
+ print(json.dumps({'type':'response','id':r['id'],'command':r['type'],'success':True}),flush=True)
+ if r['type'] == 'prompt':
+  print(json.dumps({'type':'agent_settled'}),flush=True)
+`
+	if err := os.WriteFile(script, []byte(body), 0700); err != nil {
+		t.Fatal(err)
+	}
+	p, err := launchPiRPC(script, home, home, "", []string{"PATH=/usr/bin:/bin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.close()
+	c := &ConversationController{home: home, cfg: transport.Config{Home: home, UID: os.Geteuid()}, sessions: map[string]*conversation{}}
+	s := &conversation{id: id, cwd: home, rpc: p, state: "idle", settled: true, commands: map[string]bool{}}
+	c.sessions[id] = s
+	go c.drain(s)
+	req := httptest.NewRequest("POST", "http://unix/api/v1/conversations/"+id+"/send", strings.NewReader(`{"message":"Vanhalta sivulta.","command_id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","reply_display_hint":{"tip":"reply_5","window":5,"trailing_unshown":2}}`))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	c.send(w, req, id)
+	if w.Code != 200 {
+		t.Fatalf("previous page send: %d %s", w.Code, w.Body.String())
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		data, _ := os.ReadFile(received)
+		if strings.Contains(string(data), "Vanhalta sivulta.") {
+			if strings.Contains(string(data), "reply_display") || strings.Contains(string(data), "At send time") {
+				t.Fatalf("removed hint reached Pi: %s", data)
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("previous page send did not reach Pi: %s", data)
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }

@@ -89,7 +89,7 @@ export default locale("zh-CN", experimentalFeaturesText, {
       needs: "智能体会在自己的Pi下次启动时获得新字段。",
       caption: "更多详情",
     },
-        "following-shares": {
+    "following-shares": {
       name: "随新版本更新的共享",
       desc: "产出只需共享一次。你的智能体在同一对话中制作新版本后，指定的人会立即看到。",
       where: "在服务器内共享时，位于产出的卡片和共享菜单中。",

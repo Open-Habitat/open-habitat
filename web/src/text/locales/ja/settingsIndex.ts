@@ -381,7 +381,7 @@ export default settingsIndexLocale("ja", {
         label: "未回答の質問のページ",
         desc: "エージェントの説明を読み、ボタンまたは自分の言葉で回答します。",
       },
-            "line-review": {
+      "line-review": {
         label: "変更のレビュー",
         desc: "変更されたファイルの行にコメントします。",
       },

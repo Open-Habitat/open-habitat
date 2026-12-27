@@ -404,7 +404,6 @@ export function useHeldMessages({
             next.choice,
             next.reply_to,
             undefined,
-            undefined,
             next.replaces,
           );
           ownSends.current.get(next.command_id)?.("accepted");

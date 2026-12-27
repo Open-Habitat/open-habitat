@@ -90,7 +90,7 @@ export default locale("zh-TW", experimentalFeaturesText, {
       needs: "代理會在自己的Pi下次啟動時取得新欄位。",
       caption: "更多詳情",
     },
-        "internal-sharing": {
+    "internal-sharing": {
       name: "伺服器內共用",
       desc: "與這台伺服器上選定的人共用檢視畫面或檔案，不必建立公開連結。",
       where: "在產出的分享選單中。對方可以從「產出 › 與你共用」開啟。",

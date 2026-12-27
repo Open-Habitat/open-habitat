@@ -92,7 +92,7 @@ export default locale("ja", experimentalFeaturesText, {
       needs: "自分のClaudeサブスクリプションと、Claudeへの有効なサインイン。",
       caption: "使用量",
     },
-        "open-question-pages": {
+    "open-question-pages": {
       name: "未回答の質問のページ",
       desc: "エージェントが質問する理由と、それぞれの選択肢を選ぶとどうなるかを読めます。",
       where: "メッセージ欄の上の「未回答の質問」。",

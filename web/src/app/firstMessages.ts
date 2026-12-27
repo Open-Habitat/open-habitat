@@ -790,7 +790,6 @@ export async function flushFirstMessages(
                 entry.choice,
                 entry.reply_to,
                 AbortSignal.timeout(30000),
-                undefined,
                 entry.replaces,
               );
             if (!entry.posted) {

@@ -366,7 +366,7 @@ export default settingsIndexLocale("zh-CN", {
         label: "待答问题页面",
         desc: "阅读智能体的说明，点击按钮或用自己的话回答。",
       },
-            "line-review": {
+      "line-review": {
         label: "审查更改",
         desc: "对已更改文件中的行添加评论。",
       },
