@@ -354,3 +354,37 @@ After the final main rebase, the `@shell-review` browser run had one
 interactive flake in `the plus finds a kept draft after the active one was
 sent` (the place click ran before the carried text settled); the same case
 passed when rerun alone, and the other four passed.
+
+## Fast input after changing conversations
+
+The address moved before the old field because React Router scheduled the
+location change as a transition. The app's route table has no async data
+loader, and `BrowserConversation` mounts independently of the transcript
+read. In 0.1.26 the rail uses the same router configuration and ordinary
+link navigation, so the same gap exists with the experiment off.
+
+The router now commits at the normal event priority, including when a link
+or browser history chooses the destination. A new draft takes keyboard
+focus as its field commits, as the chosen round specifies. A full `#` name
+and space chooses the workspace in the draft's commit, before the next key
+can land in the old workspace. The existing field stays mounted when the
+new conversation receives its ID; send and draft storage are unchanged.
+
+**Decisions for later review:** Turn off transitions for route commits, not
+for transcript work. Adding `flushSync` to the plus alone misses links and
+Back; a separate flag on the old composer would duplicate the route's
+ownership. Keep the existing focus preference for rail links and focus an
+empty new draft at commit, not on a timer that might find another view's
+field.
+
+Review first: priority and focus on PUSH/POP, the hash and place-to-place
+draft transfer, and that the creation-to-ID change still keeps a single
+composer. The independent review and a live trial are still open.
+
+Red proof on the pre-fix bundle: at 6× CPU slowdown and 350 ms network
+latency, **plus, Alt+N, and the rail row each left the old field editable
+at the immediate paste**. Archive and Back passed that run, as did the two
+place-collision cases; archive already synchronously commits its departure.
+The regression presses and pastes without waiting for the destination,
+checks that the old field isn't editable, and verifies where the send goes.
+The initial web static, unit and component check passed (3,107 tests).
