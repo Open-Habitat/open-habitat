@@ -1,6 +1,5 @@
 import { locale } from "../../../i18n";
 import { homeWorkspacesText } from "../../homeWorkspaces";
-
 export default locale("ja", homeWorkspacesText, {
   readReply: "返信を読む",
   reply: "返信",
@@ -18,7 +17,6 @@ export default locale("ja", homeWorkspacesText, {
   recapUnreadable: "要約を読み込めませんでした",
   recapSoon: "完了したばかり · まもなく要約が届きます",
   archiveFailed: "アーカイブしていません。会話を一覧に戻しました。",
-  gitUnknown: "Gitの状態は不明",
   merged: (base) => `${base}にマージ済み`,
   ahead: (n) => `${n}コミット先行`,
   behind: (n) => `${n}コミット遅れ`,
@@ -26,12 +24,4 @@ export default locale("ja", homeWorkspacesText, {
   worktreeBranch: "ワークツリーのエージェント、ブランチ：",
   archiving: "アーカイブしています。",
   archiveUnavailable: "アーカイブできません。",
-  title: "ワークスペース",
-  summary: (workspaces, waiting, working) =>
-    `ワークスペース${workspaces}個 · ${waiting}件が返答待ち · ${working}件が実行中`,
-  summaryBackground: (n) => ` · ${n}件がバックグラウンド処理を待機中`,
-  newWorkspace: "新しいワークスペース",
-  done: (n) => `${n}件完了`,
-  noOpenWork: "進行中の作業なし",
-  noConversations: "会話なし",
 });

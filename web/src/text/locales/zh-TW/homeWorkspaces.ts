@@ -1,6 +1,5 @@
 import { locale } from "../../../i18n";
 import { homeWorkspacesText } from "../../homeWorkspaces";
-
 export default locale("zh-TW", homeWorkspacesText, {
   readReply: "查看回覆",
   reply: "回覆",
@@ -18,7 +17,6 @@ export default locale("zh-TW", homeWorkspacesText, {
   recapUnreadable: "無法讀取進展摘要",
   recapSoon: "剛完成 · 即將產生進展摘要",
   archiveFailed: "未封存。對話已放回清單。",
-  gitUnknown: "Git狀態不明",
   merged: (base) => `已合併到${base}`,
   ahead: (n) => `領先${n}個提交`,
   behind: (n) => `落後${n}個提交`,
@@ -26,12 +24,4 @@ export default locale("zh-TW", homeWorkspacesText, {
   worktreeBranch: "工作樹代理，分支",
   archiving: "正在封存。",
   archiveUnavailable: "無法使用封存功能。",
-  title: "工作區",
-  summary: (workspaces, waiting, working) =>
-    `${workspaces}個工作區 · ${waiting}個等待你回應 · ${working}個執行中`,
-  summaryBackground: (n) => ` · ${n}個正在等待背景工作`,
-  newWorkspace: "新增工作區",
-  done: (n) => `${n}個已完成`,
-  noOpenWork: "沒有未完成的工作",
-  noConversations: "沒有對話",
 });

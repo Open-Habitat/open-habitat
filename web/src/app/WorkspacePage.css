@@ -68,15 +68,10 @@
   color: var(--ah-muted);
   font-size: var(--ah-size-meta);
 }
-.ah-workspace-done summary,
-.ah-workspace-archive > summary {
+.ah-workspace-done summary {
   cursor: pointer;
   font-size: 13px;
   color: var(--ah-ink-2);
-}
-.ah-workspace-archive {
-  max-width: 860px;
-  margin: 0 auto;
 }
 .ah-workspace-rename {
   display: contents;
