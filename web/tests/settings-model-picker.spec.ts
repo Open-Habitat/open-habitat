@@ -76,7 +76,7 @@ test("opening the list and browsing older models never changes the default", asy
   await menu.getByTestId("quick-all").click();
   const claude = menu.getByTestId("quick-pick-claude-bridge-claude-fable-5-1");
   await expect(claude).toBeVisible();
-  expect(await pressed(claude)).toBeNull();
+  expect(await pressed(claude)).toBe("false");
   await expect(menu.getByTestId("quick-pick-openai-codex-gpt-5.4")).toHaveCount(
     0,
   );

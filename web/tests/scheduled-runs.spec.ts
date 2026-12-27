@@ -314,9 +314,8 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
   await edit.hover();
   await expect(card).toHaveAttribute("data-card", "SR13");
   await picker.hover();
-  await expect(card).toHaveAttribute("data-card", "SR15");
-  await expect(card).toContainText("Valinta tallentuu heti");
-  await expect(card).toContainText("Keskeytetty ajastus pysyy keskeytettynä");
+  await expect(card).toHaveAttribute("data-card", "QM02");
+  await expect(card).toContainText("Valitse mallisi ja ajattelutasonsa");
   await astra.click();
   await expect(picker).toBeVisible(); // Choosing saves at once: Explain mode waits.
   await page.getByTestId("explain-stop").click();

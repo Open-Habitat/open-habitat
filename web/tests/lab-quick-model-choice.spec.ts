@@ -583,6 +583,7 @@ test("@quick-model-choice first visit with nothing saved lists several providers
     await route.fulfill({
       json: firstList([
         ["openai-codex", "gpt-6-astra"],
+        ["openai-codex", "gpt-6.1-sol"],
         ["anthropic", "claude-sonnet-5-5"],
         ["deepseek", "deepseek-chat"],
       ]),

@@ -1,0 +1,66 @@
+# Result
+
+Quick model choice (*Mallin pikavalinta*) and explanations in ordinary use
+(*Selitys tavallisessa käytössä*) are ordinary features. Their catalog entries,
+Settings cards and settings-search rows are gone in every language; saved
+switches in account preferences remain readable and are ignored. The earlier
+model pickers (`ModelListPicker`, `PiModelList`, `ComposerModelPicker`) and
+their tests and stories are removed. The quick panel and the ordinary
+explanation box and held notes are always active.
+
+The feature rules that are their own stay in force:
+
+- The model list is still read from and written to Pi's own settings through
+  the authenticated `/api/v1/pi/model-list` route. Provider sign-in, Claude
+  sign-in, catalog availability and an administrator's AI limits still decide
+  which models can be chosen. A new account with no saved list receives the
+  starting basic list from the catalog at once.
+- Ordinary explanations need no prerequisite. The separate `agent-show`
+  switch still controls the agent's show offers and command; a held note is
+  part of ordinary explanations and is always available. The first visit on a
+  touch-only screen opens no explanation box by itself.
+
+## Site rule and upgrade
+
+`experiments` no longer reaches `quick-model-choice` or
+`explain-in-ordinary-use`; those are the two features that now have no rule
+of their own. Their prerequisites and administrator permissions stay as
+above. A site whose rule still names either ID parses and reads its rules
+unchanged: an ID the catalog no longer has is dropped rather than refused, so
+the site starts and its other experiment rules still apply.
+
+No contract, wire shape or daemon authority changed, so a page of the
+previous version still open through the upgrade keeps working against the
+new host.
+
+## Changelog
+
+Quick model choice and explanations in ordinary use are available to
+everyone; the earlier model pickers have been removed.
+
+## Evidence
+
+- Web: biome check, TypeScript and the whole Vitest suite passed (the
+  `useReadingPosition` test passed on its rerun after one timeout). UI
+  reference generator check passed. Go focused tests passed for
+  `internal/siterules`, `internal/gateway`, `internal/cli` and the affected
+  `internal/daemon` tests (account preferences, experiment rules, Pi model
+  list, basic list rule, schedule thinking). Contracts generation and
+  validation passed.
+- Browser: lab specs for quick model choice, ordinary explanations, Explain
+  mode and all switches, and ordinary specs for settings-experimental,
+  schedules, model choice, refusals, recaps, context and connected AI
+  settings. Logs are under `/var/tmp/agent-keep/graduate-models-and-explanations/`.
+- The first-use checks cover a fresh account with nothing saved, one provider
+  and several providers, in the composer, a schedule and a workspace default.
+  The touch check covers a first visit by tap with no saved preference.
+
+## Decisions for later review
+
+- The old picker components and their stories/tests were removed rather than
+  left unused, because the quick panel replaces every surface they served.
+  The route-name text module stays because the quick panel still shows the
+  same established provider names.
+- Browser specs of the removed picker were deleted or moved to the quick
+  panel; stale Explain-mode cards for the removed picker were left untouched
+  outside the two graduated features.

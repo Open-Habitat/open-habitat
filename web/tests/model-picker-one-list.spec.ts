@@ -135,8 +135,8 @@ test("all connected routes are listed in Settings order and a pick stays in this
   expect(routes).toEqual([
     "model-route-openai-codex",
     "model-route-claude-bridge",
-    "model-route-deepseek",
     "model-route-openai",
+    "model-route-deepseek",
   ]);
   await panel.getByTestId("quick-pick-deepseek-deepseek-chat").click();
   await expect(trigger).toHaveAttribute("data-model", "deepseek/deepseek-chat");

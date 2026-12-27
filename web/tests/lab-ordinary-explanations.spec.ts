@@ -145,13 +145,12 @@ test.describe("touch only", () => {
     expect(await page.evaluate(() => matchMedia("(hover: none)").matches)).toBe(
       true,
     );
-    await page.clock.install();
     const control = page.getByTestId("workspace-create").last();
     await control.hover();
-    await page.clock.fastForward(1150);
+    await page.waitForTimeout(1300);
     await expect(box(page)).toHaveCount(0);
-    await page.getByTestId("account-menu-trigger").tap();
-    await page.clock.fastForward(1150);
+    await control.tap();
+    await page.waitForTimeout(1300);
     await expect(box(page)).toHaveCount(0);
     await expect(page.getByTestId("pin")).toHaveCount(0);
   });

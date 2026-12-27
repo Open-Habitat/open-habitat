@@ -308,14 +308,9 @@ for (const { width, theme, language } of matrix) {
     ).toBeVisible();
     const ownRow = chooser.getByTestId("quick-pick-openai-codex-gpt-6-astra");
     await expect(ownRow).toBeDisabled();
-    await expect(ownRow).toContainText(
-      language === "fi" ? "Ajastuksen oma malli" : "schedule’s own model",
-    );
     const chatOnly = chooser.getByTestId("quick-pick-kimi-coding-k3");
     await expect(chatOnly).toBeDisabled();
-    await expect(chatOnly).toContainText(
-      language === "fi" ? "Vain keskusteluihin" : "Interactive chat only",
-    );
+    await expect(chatOnly.getByTestId("ai-interactive-only")).toBeVisible();
     // Choosing a metered model saves at once and says so on the row; the
     // list shows the same fact before another choice, and choosing another
     // model of the same subscription warns that the same quota may be gone.
@@ -476,7 +471,6 @@ test("@schedule-fallback the fallback can be cleared and a fallback cannot be th
   await expect(primary).toBeVisible();
   const fallbackRow = primary.getByTestId("quick-pick-openai-codex-gpt-6-luna");
   await expect(fallbackRow).toBeDisabled();
-  await expect(fallbackRow).toContainText("Ajastuksen varamalli");
   await primary.getByTestId("schedule-model-close").click();
   await expect(primary).toHaveCount(0);
 

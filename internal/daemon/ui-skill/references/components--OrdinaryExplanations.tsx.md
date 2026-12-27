@@ -353,7 +353,14 @@ function PointerHelp() {
       last = { x: e.clientX, y: e.clientY };
       lastPointer = { x: e.clientX, y: e.clientY };
       moved = clock();
-      if (live.current.on) return;
+      if (live.current.on) {
+        // Explain mode owns the pointer; do not keep an earlier hovered
+        // control, so ordinary help starts fresh after the mode exits.
+        quietTimers();
+        over = undefined;
+        silent = undefined;
+        return;
+      }
       const b = now.current;
       if (inBox(e.target)) {
         stay();

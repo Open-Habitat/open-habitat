@@ -105,6 +105,7 @@ test("@lab explain mode suppresses hover and focus help and restores it on exit"
   await page.getByTestId("explain-stop").click();
   await expect(bar(page)).toHaveCount(0);
   await editor.hover();
+  await page.clock.fastForward(300);
   await expect(tips).toBeVisible();
   await expect(page.locator('[title]:not([title=""])').first()).toBeAttached();
 });
