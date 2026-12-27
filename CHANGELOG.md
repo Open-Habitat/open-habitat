@@ -15,16 +15,6 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
-### Fixed
-
-- When you switch conversations, the previous message field can no longer take what you type or send. The plus and Alt+N put the cursor straight in the new conversation's field.
-- If the message you sent while a conversation was opening is still unconfirmed, you can send it again when the server has no receipt, or remove the attempt and keep writing. An unrelated message no longer clears an unconfirmed send just because it contains the same words.
-- Reconnecting no longer undoes a second put-back, and time in a hidden tab does not count as reading.
-- Models opens at the top of its own page, without the rest of the AI settings below it.
-- `#` in a new message searches workspace names, not hidden IDs. Matches at the start of a name come first.
-- Growing explanations keep their headings aligned with the text, leave dialog buttons uncovered, and stay off on touch.
-- On a phone, the waiting-conversation count and list open just below the conversation header.
-
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.2.0] - 2026-12-27
@@ -82,7 +72,7 @@ it carries. To upgrade, deliver the successor release and change only
 - `open-habitat agent notice list`, `view list`, `file list` and `wake list` accept `--output -` and stream JSONL records like the other list commands; a notice stream omits `has_more`. `agent recap-settings update --help` gives the accepted 60–3600 second delay and `off`.
 - **Text that Stop returns is not lost when the tab closes.** Stop clears the queue and stops the turn in one request, so a tab closed at the press still stops the turn. The daemon keeps returned messages until you send or remove them: the field shows them once in the same tab, another tab shows one not-delivered copy, and sending again replaces the stored copy once. An ordinary unsent draft stays in its tab.
 - **A message on its way outlives the tab, and Stop pressed then still stops.** Sends and queued messages use a keepalive request when the body fits the browser's budget with room for Stop (up to about 60 KiB); larger messages use an ordinary request and can be lost if the tab closes. Stop waits for a pending write, then clears the queue and stops the turn. An answer returned to an open question keeps its question in the field and in the not-delivered copy; sending it again answers that question.
-- **A first message survives a lost creation reply, even with other tabs open.** Each tab leaves another tab's unfinished send alone. After a tab closes, Habitat can deliver its saved words once to the conversation it opened. If Habitat cannot tell which conversation was opened, the words wait as an unsent draft instead. This also applies when sending creates the first workspace.
+- **A first message can be recovered when a tab closes or a reply is lost.** Tabs keep their first messages separate. After a tab closes, Habitat checks whether its message arrived rather than sending it again on its own. If Habitat cannot tell which conversation was opened, the words wait as an unsent draft. This also applies when sending creates the first workspace.
 - **Experiment: Open question pages.** Several answers Stop takes back from a running agent now say what they answer: when the field's one quote cannot carry every tie, each returned answer carries its question as a Markdown quote above it in the order sent; a single returned answer keeps the composer quote. A queued answer's row names its open question too. Sent as one text, the answers no longer identify their questions by key, so the agent may leave them open.
 - A follow-up message sent just as the agent's turn ends no longer waits behind your next message; it goes first, once.
 - The person's daemon no longer crashes when an agent's process ends while Stop is taking back its queue; the outcome is shown as uncertain instead.
@@ -100,6 +90,14 @@ it carries. To upgrade, deliver the successor release and change only
 - Pressing Archive or Restore again while an earlier request is still pending now applies in the order pressed, and returning from a restore no longer reopens a conversation that was archived in the meantime.
 - A service failure row next to affected work now fills its container and wraps in normal lines instead of collapsing, including schedule model refusals, onboarding credential read failures and Server Access batch lookup outages.
 - The host key fingerprint wraps in the Add a machine dialog on a phone, keeping the dialog inside the screen.
+- When you switch conversations, the previous message field can no longer take what you type or send. The plus and Alt+N put the cursor straight in the new conversation's field.
+- If the message you sent while a conversation was opening is still unconfirmed, you can send it again when the server has no receipt, or remove the attempt and keep writing. An unrelated message no longer clears an unconfirmed send just because it contains the same words.
+- Reconnecting no longer undoes a second put-back, and time in a hidden tab does not count as reading.
+- Models opens at the top of its own page, without the rest of the AI settings below it.
+- `#` in a new message searches workspace names, not hidden IDs. Matches at the start of a name come first.
+- Growing explanations keep their headings aligned with the text, leave dialog buttons uncovered, and stay off on touch.
+- On a phone, the waiting-conversation count and list open just below the conversation header.
+- Opening a quiet conversation no longer loses the list of slash commands if the helper exits just after sending it.
 
 ## [0.1.26] - 2026-12-24
 
