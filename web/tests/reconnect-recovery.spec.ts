@@ -291,6 +291,21 @@ for (const created of [false, true]) {
       }
       await route.fulfill({ status: 503, body: "{}" });
     });
+    if (created) {
+      // A normal snapshot read reconciles a proven creation. Hold it until
+      // the explicit check so this proves the manual recovery branch.
+      await page.route("**/api/v1/snapshot", async (route) => {
+        await page
+          .waitForFunction(
+            () =>
+              document.documentElement.dataset.fixtureRetryClicked === "true",
+            undefined,
+            { timeout: 30000 },
+          )
+          .catch(() => {});
+        return route.continue().catch(() => {});
+      });
+    }
     const start = page.getByTestId("conversation-start");
     // Creation remains singular: one start in the header's action group.
     await expect(start).toHaveCount(1);

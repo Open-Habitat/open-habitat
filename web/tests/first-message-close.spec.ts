@@ -603,9 +603,21 @@ test("@first-message-close keeps the opening message visible when storage fills 
     if (route.request().method() === "POST") creates++;
     return route.continue();
   });
+  // Hold snapshot reconciliation until the explicit check, so this proves the
+  // manual recovery path rather than a background read binding the record.
+  let holdSnapshots = false;
+  let releaseSnapshots!: () => void;
+  const snapshotsReleased = new Promise<void>((resolve) => {
+    releaseSnapshots = resolve;
+  });
+  await page.route("**/api/v1/snapshot", async (route) => {
+    if (holdSnapshots) await snapshotsReleased;
+    return route.continue().catch(() => {});
+  });
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const text = "Synthetic first words when storage is full";
   await page.getByTestId("message-input").fill(text);
+  holdSnapshots = true;
   await page
     .getByTestId("send")
     .and(page.locator('[data-mode="send"]'))
@@ -618,6 +630,7 @@ test("@first-message-close keeps the opening message visible when storage fills 
     Reflect.set(window, "allowFirstMessageBinding", true),
   );
   await check.click();
+  releaseSnapshots();
   await expect(page).toHaveURL(/conversation=pi:/);
   await expect(
     page.getByTestId("user-content").filter({ hasText: text }),
