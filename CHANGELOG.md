@@ -36,6 +36,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- On a phone the *Workspaces* heading no longer breaks inside a word, the archive's search hint fits its field, and the number of waiting conversations stands apart from its word.
 - In a narrow desktop window a schedule's model and fallback stay readable, and the names in the places strip are not cut when a file is open beside a conversation.
 - Selected text in the file editor stands out in Day and Night too, also on the line with the cursor.
 - Arranging your list of models no longer waits for the server. Removing, moving and changing thinking levels show at once and are saved in the background, and only a failed save says so. The model picker stays open while you adjust a level.
