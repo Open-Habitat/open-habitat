@@ -3,7 +3,7 @@ created: 2026-12-27
 updated: 2026-12-27
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: normal
 ---
 
@@ -19,6 +19,6 @@ Take the entry out of the catalog the way the features of this release left it, 
 
 ## Acceptance Criteria
 
-- [ ] The command, Settings and the agent's guide name only features one can really switch.
-- [ ] A stored choice or a site rule that still names it is accepted and ignored, as for the other retired names.
-- [ ] The workspace's header is unchanged for everyone, also for an account that once turned it off.
+- [x] The command, Settings and the agent's guide name only features one can really switch.
+- [x] A stored choice or a site rule that still names it is accepted and ignored, as for the other retired names.
+- [x] The workspace's header is unchanged for everyone, also for an account that once turned it off.
