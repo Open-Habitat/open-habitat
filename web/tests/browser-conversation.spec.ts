@@ -4536,6 +4536,8 @@ test("@browser-conversation account menu goes home by mouse, keyboard and from t
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("menu-settings")).toBeFocused();
   await page.keyboard.press("ArrowDown");
+  await expect(page.getByTestId("menu-administration")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
   await expect(arrivalItem).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(expectedArrival);

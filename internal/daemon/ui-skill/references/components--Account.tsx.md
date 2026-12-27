@@ -347,6 +347,16 @@ export function AccountShelf({
             icon: <Icon name="gear" />,
             section: t.groupPages,
           },
+          ...(onAdministration
+            ? [
+                {
+                  id: "administration",
+                  label: t.administration,
+                  icon: <Icon name="server" />,
+                  section: t.groupPages,
+                },
+              ]
+            : []),
           ...(onHome
             ? [
                 {
@@ -354,16 +364,6 @@ export function AccountShelf({
                   label: nav.home,
                   description: serverName,
                   icon: <Icon name="home" />,
-                  section: t.groupPages,
-                },
-              ]
-            : []),
-          ...(onAdministration
-            ? [
-                {
-                  id: "administration",
-                  label: t.administration,
-                  icon: <Icon name="server" />,
                   section: t.groupPages,
                 },
               ]
