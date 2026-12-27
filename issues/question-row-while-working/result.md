@@ -55,3 +55,19 @@ The new browser sends `X-Open-Habitat-Wire-Additions: 1` on its snapshot, histor
 - **One wire-additions opt-in for the remaining post-v0.1.26 additions, separate from the feature-specific headers.** Alternative: a dedicated header per field or per feature. Why: snapshot, history, events, rest, guest, spinoffs and process events each gained several unrelated fields; one exact-value opt-in lets the current browser accept them while every old closed schema keeps its v0.1.26 shape, without changing the established Reply-Line and Schedule-Thinking headers. The projection lives at response boundaries and strips/maps only known additions.
 - **SSE opt-in is the `additions=1` query on the event stream.** Alternative: request header. Why: `EventSource` cannot set headers; the gateway and daemon accept the one optional query key only on events, and old stream URLs without it still work unchanged.
 - **Old page ignores `read.changed` instead of needing it gated.** Choice: leave the new event kind on the stream; the old page only registers listeners for kinds from its bundled schema and never validates `read.changed`. Alternative: filter it for legacy streams. Why: no old page parser sees it and filtering would create sequence gaps for no benefit.
+
+## Schedule browser fixture at the release gate
+
+Ten `schedule-fallback.spec.ts` cases failed on `e913efa76`: the direct reader
+saw no saved fallback or fallback-run model. The trace showed that saving
+returned 200 with the new model and that the browser's subsequent list read
+had it. Only the test's own request received the legacy projection. A
+representative variant failed three times in isolation before the change;
+all 12 schedule-fallback cases then passed in the focused check.
+
+**Decision for later review:** send `X-Open-Habitat-Schedule-Thinking: 1` from
+the test reader, as the current browser does. Removing the projection or
+accepting the missing field would stop protecting the already-open v0.1.26
+page or stop checking the new browser behavior. Self-review the header and
+trace against the compatibility rule first. This was a fixture-only change;
+the independent landed-change review remains outside this run.

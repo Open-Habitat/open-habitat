@@ -163,7 +163,12 @@ async function scheduleHeaders(page: Page) {
 function scheduleReader(page: Page, id: string) {
   return async (): Promise<Schedule> => {
     const response = await page.request.get("/api/v1/schedules", {
-      headers: { "X-Open-Habitat-Schedule-Attention": "1" },
+      // Match the current browser. Old pages deliberately receive a
+      // projection without fallback or thinking fields.
+      headers: {
+        "X-Open-Habitat-Schedule-Attention": "1",
+        "X-Open-Habitat-Schedule-Thinking": "1",
+      },
     });
     expect(response.ok()).toBe(true);
     const body = await response.json();
