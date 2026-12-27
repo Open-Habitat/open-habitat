@@ -1,6 +1,6 @@
 # Result
 
-The account bar's top line now runs from the window's left edge across the places strip to the sidebar's right edge, and the places strip ends at that line and scrolls above it. The expanded desktop rail uses two columns and three rows: the strip occupies the first column above the footer, the header and scrolling conversation regions stay in the second column, and the account footer spans both while its contents keep their previous position in the sidebar column. The collapsed rail and the phone drawer are unchanged.
+The account bar's top line now runs from the window's left edge across the places strip to the sidebar's right edge, and the places strip ends at that line and scrolls above it. The expanded desktop rail uses two columns and three rows: the strip occupies the first column above the footer, the header and scrolling conversation regions stay in the second column, and the account footer spans both and the account button in it spans both as well, as the maintainer asked. The collapsed rail and the phone drawer are unchanged.
 
 ## Evidence
 
@@ -13,7 +13,3 @@ The account bar's top line now runs from the window's left edge across the place
 ## Changelog
 
 The account bar and its divider now span the places strip and the sidebar, and the places strip stops above them and scrolls in a low window.
-
-## Decisions for later review
-
-- The account control stays in the sidebar column with its existing padding; only the bar's boundary extends across the strip, so nothing else moves.

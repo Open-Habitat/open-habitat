@@ -316,7 +316,9 @@ test("@lab the account bar spans the places strip and the sidebar", async ({
     expect(Math.abs(g.footLeft - g.railLeft)).toBeLessThanOrEqual(1);
     expect(Math.abs(g.footRight - g.railRight)).toBeLessThanOrEqual(1);
     expect(g.stripBottom).toBeLessThanOrEqual(g.footTop + 1);
-    expect(g.triggerLeft).toBeGreaterThanOrEqual(g.railLeft);
+    // The button spans the bar too, with the same margin at both ends.
+    expect(g.triggerLeft - g.railLeft).toBeLessThanOrEqual(12);
+    expect(g.railRight - g.triggerRight).toBeLessThanOrEqual(12);
     expect(g.triggerRight).toBeLessThanOrEqual(g.footRight);
     expect(g.triggerTop).toBeGreaterThanOrEqual(g.footTop);
     expect(g.triggerBottom).toBeLessThanOrEqual(g.footBottom + 1);

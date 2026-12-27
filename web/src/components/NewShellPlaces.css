@@ -20,7 +20,7 @@
   padding-inline-start: 0;
 }
 /* The strip ends at the account bar's line and scrolls above it; the bar
-   spans both columns while its contents stay in the sidebar's column. */
+   and the account button in it span both columns. */
 .ah-rail-new-shell.ah-rail-adaptive > .ah-nsp-strip {
   position: static;
   grid-column: 1;
@@ -41,7 +41,6 @@
   grid-column: 1 / -1;
   grid-row: 3;
   margin-top: 0;
-  padding-inline-start: calc(76px + 10px);
 }
 .ah-rail-new-shell .ah-rail-head > .ah-places,
 .ah-rail-new-shell .ah-places-measure,
