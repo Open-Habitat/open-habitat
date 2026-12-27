@@ -68,8 +68,7 @@ function Journey({
             sessionActions={
               <AccountShelf name="Oma tili" onSettings={noop} onLogout={noop} />
             }
-          >
-          </WorkspaceRail>
+          ></WorkspaceRail>
         }
         main={
           <>

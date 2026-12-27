@@ -36,10 +36,14 @@ test("@lab home sections, workspace menu and directory creation", async ({
     .getByRole("button")
     .and(page.getByTestId("create-directory"))
     .click();
-  await expect.poll(async () => {
-    const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
-    return snapshot.workspaces.some(
-      (w: { name: string }) => w.name === "uusi-tyotila",
-    );
-  }).toBe(true);
+  await expect
+    .poll(async () => {
+      const snapshot = await (
+        await page.request.get("/api/v1/snapshot")
+      ).json();
+      return snapshot.workspaces.some(
+        (w: { name: string }) => w.name === "uusi-tyotila",
+      );
+    })
+    .toBe(true);
 });

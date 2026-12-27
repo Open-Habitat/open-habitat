@@ -45,10 +45,7 @@ test("@lab shell opens conversations from home and keeps narrow navigation reach
     .getByRole("button")
     .and(page.getByTestId("navigation-open"))
     .click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("place-spaces")
-    .click();
+  await page.getByRole("navigation").getByTestId("place-spaces").click();
   await expect(page.getByTestId("workspaces-page")).toBeVisible();
 });
 

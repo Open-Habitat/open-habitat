@@ -2,11 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { settingsSection } from "../app/settingsRoute";
 import { AccountSettings, AccountShelf } from "./Account";
-import {
-  AppShell,
-  NowSections,
-  WorkspaceRail,
-} from "./Navigation";
+import { AppShell, NowSections, WorkspaceRail } from "./Navigation";
 
 const noop = () => {};
 function RoutedSettings() {
@@ -78,8 +74,7 @@ function Example({
                   onLogout={noop}
                 />
               }
-            >
-            </WorkspaceRail>
+            ></WorkspaceRail>
           }
         />
       </div>

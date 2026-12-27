@@ -151,7 +151,10 @@ for (const [locale, scheme] of [
       const below = region(page).getByTestId("rail-beyond-below");
       await expect(below).toBeVisible();
       const quietBelow = Number(
-        await below.getByTestId("rail-beyond-below-quiet").locator("b").textContent(),
+        await below
+          .getByTestId("rail-beyond-below-quiet")
+          .locator("b")
+          .textContent(),
       );
       expect(quietBelow).toBeGreaterThan(0);
       expect(quietBelow).toBeLessThanOrEqual(CROWDED.quiet);

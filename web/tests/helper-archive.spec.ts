@@ -189,7 +189,10 @@ test("helpers confirm before archive, stay discoverable, and return without star
   await expect(page.getByTestId("helper-branch-name")).toHaveText("wt/review");
   await page.keyboard.press("Escape");
   // A later archive must remove this tab's restore marker even with helpers present.
-  await page.getByRole("button").and(page.getByTestId("header-archive")).click();
+  await page
+    .getByRole("button")
+    .and(page.getByTestId("header-archive"))
+    .click();
   await expect(rail).toHaveCount(0);
   await expect(page.getByTestId("archive-notice")).toBeVisible();
   await openWorkspacePage(page, workspaceName);

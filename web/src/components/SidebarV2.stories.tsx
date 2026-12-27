@@ -1,11 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { MemoryRouter } from "react-router";
 import { AccountShelf } from "./Account";
-import {
-  AppShell,
-  NowSections,
-  WorkspaceRail,
-} from "./Navigation";
+import { AppShell, NowSections, WorkspaceRail } from "./Navigation";
 import { QuietSection } from "./QuietSection";
 import { ReturnView } from "./ReturnView";
 
@@ -179,8 +175,7 @@ function Example({
                   onLogout={noop}
                 />
               }
-            >
-            </WorkspaceRail>
+            ></WorkspaceRail>
           }
         />
       </div>

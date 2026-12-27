@@ -270,8 +270,7 @@ function NavigationFixture() {
         />
       }
       onToggle={noop}
-    >
-    </WorkspaceRail>
+    ></WorkspaceRail>
   );
   return (
     <AppShell

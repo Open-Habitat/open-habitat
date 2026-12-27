@@ -128,8 +128,7 @@ function CatalogContents({
         />
       }
       onToggle={noop}
-    >
-    </WorkspaceRail>
+    ></WorkspaceRail>
   );
   const items = [
     {

@@ -59,7 +59,10 @@ test("rail titles have no field outline at rest, selected, hovered or focused", 
     }
     for (const selected of [true, false]) {
       if (!selected) {
-        await openWorkspacePage(page, capture ? "aurinkokello" : "ordinary-dir");
+        await openWorkspacePage(
+          page,
+          capture ? "aurinkokello" : "ordinary-dir",
+        );
         await expect(link).not.toHaveAttribute("aria-current", "page");
       }
       await page.mouse.move(0, 0);
