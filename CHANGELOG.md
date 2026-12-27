@@ -21,6 +21,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Changed
 
+- The sidebar begins with one row: *New conversation* and the button that folds it. The server's name and *Connected* are gone from there; a lost connection is told in one warning at the top of the page, and the server's name stands in the account menu.
 - *More details* of an open question has its arrow after the text, because it leads to the question's own page.
 - **Habitat has a new layout for everyone.** The places stand in a narrow strip beside the sidebar. *Workspaces* is a page of its own, with what waits for you, all your workspaces and one shared archive. `/` opens where you were, and the plus opens an empty message; no conversation exists before you send. The old front page and the workspace list in the sidebar are gone. Saved links to a workspace still work.
 - **Subscription usage**, **line comments**, **worktree cleanup advice**, **site text**, the **Rules settings page** and **site API keys** are for everyone and leave Settings › Experimental features. The administrator pages show only to administrators, usage only to someone with a subscription it can read, and the cleanup rule stays off until you turn it on in Storage.
