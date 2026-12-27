@@ -299,7 +299,9 @@ func (c *ConversationController) dropGuestQueueLocked(id, subject string) {
 	if !s.unsent.empty() {
 		var gone []string
 		for _, m := range s.unsent.Messages {
-			if m.Kind == "participant" && m.Guest.Subject == subject && (m.Sent == nil || m.Guest.Undelivered) {
+			// The bridge has its own copy of an in-flight write. There is
+			// nothing left to retry for a writer who has been removed.
+			if m.Kind == "participant" && m.Guest.Subject == subject {
 				gone = append(gone, m.ID)
 			}
 		}

@@ -546,6 +546,7 @@ func TestAParticipantsMessageSurvivesARestart(t *testing.T) {
 		}
 		f.c.mu.Lock()
 		f.c.closed = true
+		companion := f.s.rpc
 		if !crash {
 			f.s.rpc = stoppedRPC() // the planned stop already reaped its Pi
 		}
@@ -580,6 +581,19 @@ func TestAParticipantsMessageSurvivesARestart(t *testing.T) {
 			s = next.sessions[memberConv]
 			if rows := guestQueueView(s, true); len(rows) != 1 || rows[0]["state"] != "undelivered" || s.restored || len(s.guestHeld) != 0 {
 				t.Fatalf("planned stop changed undelivered: %v", rows)
+			}
+		} else {
+			// Simulate the restored wake making the successor Pi idle.
+			s.rpc, s.state, s.dead = companion, "idle", false
+			f.s, f.c = s, next
+			f.mu.Lock()
+			f.already = true // the fixture need not start a turn to prove delivery
+			f.mu.Unlock()
+			f.deliver(t)
+			f.deliver(t)
+			seen := f.seen()
+			if len(seen) != 1 || seen[0]["message"].(map[string]any)["message_id"] != rows[0]["message_id"] {
+				t.Fatalf("planned restart delivered %v", seen)
 			}
 		}
 	}

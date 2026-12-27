@@ -510,12 +510,21 @@ func TestGuestUndeliveredMessageActionsAreWriterOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// An in-flight copy belongs to the bridge, not to the next daemon.
+	inFlight, _ := uuid()
+	c.mu.Lock()
+	err = c.keepUnsentLocked(f.s, unsentMessage{ID: inFlight, Kind: "participant", Text: "Already handed over", Sent: newUnsentWrite("Already handed over", false, -1), Guest: &unsentGuest{Kind: "participant", Subject: ville.Subject}}, nil)
+	c.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
 	memberCall(t, c, "POST", control("remove", ville.Subject, ""))
 	c.mu.Lock()
 	count, pixels = guestQueueUsage(f.s)
+	retained := f.s.unsent.find(inFlight) != nil
 	c.mu.Unlock()
-	if count != 0 || pixels != 0 {
-		t.Fatalf("removed writer's message still occupies %d slots and %d bytes", count, pixels)
+	if count != 0 || pixels != 0 || retained {
+		t.Fatalf("removed writer still occupies %d slots and %d bytes; in-flight record retained: %v", count, pixels, retained)
 	}
 }
 
