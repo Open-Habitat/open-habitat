@@ -15,7 +15,7 @@ originating_run_kind: spinoff
 
 ## Description
 
-The focused web gate can report a failed editor preview even though the fixture is just waiting for the Markdown renderer. While other tests were running on the same host, `web/src/components/BrowserEditor.test.tsx` timed out looking for the link named `parent`. Its preview contained either the loading indicator or the source text `See [parent](../top.md).`, not a link.
+The focused web gate can report a failed editor preview even though the fixture is just waiting for the Markdown renderer. While other tests were running on the same host, `web/src/components/BrowserEditor.test.tsx` timed out looking for the link named `parent`. Its preview contained either the loading indicator or the Markdown source of that link, not the link itself.
 
 The failure occurred in the full web run and again when the test ran with a small subset. It also occurred when run alone on an unchanged source snapshot at `4b2450ec3` while the host was busy. The read-position trial records an earlier timing failure in the same file that passed standalone. No production preview failure was observed.
 
