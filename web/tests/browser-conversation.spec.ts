@@ -9,7 +9,11 @@ import {
 } from "./conversation-view";
 import { recordStopStates, stopStates } from "./stop-states";
 import { expect, test } from "./worker-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import {
+  openWorkspacePage,
+  startEmptyConversation,
+  workspaceId,
+} from "./workspaces";
 
 const host = hostOrigin;
 // The host shares both controller capacity and the OAuth peer admission bucket
@@ -275,16 +279,52 @@ test("@browser-conversation latest action follows expanded output", async ({
   await expect(latest).toHaveCount(0);
 });
 
-test("@browser-conversation workspace plus starts one native conversation", async ({
+async function sendFirstMessage(
+  page: import("@playwright/test").Page,
+  text: string,
+) {
+  await expect(page).toHaveURL(/\?conversation=new$/);
+  await page.getByTestId("message-input").fill(text);
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+}
+
+test("@browser-conversation Workspaces plus starts one native conversation on Send", async ({
   page,
 }) => {
   await open(page);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-start-ordinary-dir")
-    .click();
-  await expect(page).toHaveURL(/conversation=pi/);
+  const workspace = await workspaceId(page, "ordinary-dir");
+  await page.getByTestId("place-spaces").filter({ visible: true }).click();
+  let creates = 0;
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      new URL(request.url()).pathname === "/api/v1/conversations"
+    )
+      creates++;
+  });
+  await page.getByTestId(`workspace-start-${workspace}`).click();
+  await expect(page).toHaveURL(/\?conversation=new$/);
   await expect(page.getByTestId("message-input")).toBeVisible();
+  expect(creates).toBe(0);
+  await sendFirstMessage(page, "First message from Workspaces");
+  await expect(page).toHaveURL(/\?conversation=pi:/);
+  await expectNativeContent(
+    page,
+    'Selvä. Kysyit: "First message from Workspaces"',
+    { timeout: 20000 },
+  );
+  expect(creates).toBe(1);
+});
+
+test("@browser-conversation empty native conversation stays writable when the stream recovers", async ({
+  page,
+}) => {
+  await open(page);
+  await startEmptyConversation(page);
+  await readyConversation(page);
   // pilot.231: a stream recovery before the first message turned the empty,
   // unwritten conversation into "Historiaa ei saada". Drop the stream and
   // refuse its resume cursor once, then let it reconnect.
@@ -684,7 +724,7 @@ for (const outcome of ["pending", "rejected", "uncertain"] as const) {
     page,
   }) => {
     await open(page);
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await startEmptyConversation(page);
     // The creation view's field is enabled before the controller is ready,
     // and a message sent there is held for the new conversation instead;
     // this case is about the opened conversation's own send.
@@ -1102,14 +1142,18 @@ test("@browser-conversation lost create acknowledgement is rechecked on reload w
       body: "{}",
     });
   });
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await page.getByTestId("conversation-start").click();
+  await sendFirstMessage(page, "First message with an unconfirmed creation");
   await expect(
     page.getByRole("main").getByTestId("creation-problem"),
   ).toBeVisible();
+  const rechecked = page.waitForResponse(
+    (response) => response.url().endsWith("/api/v1/snapshot") && response.ok(),
+  );
   await page.reload();
-  await expect(
-    page.getByTestId(/^(new-conversation|conversation-start)$/),
-  ).toBeEnabled();
+  await rechecked;
+  await expect(page.getByTestId("message-input")).toBeVisible();
+  await expect(page).not.toHaveURL(/\?conversation=pi:/);
   expect(attempts).toBe(1);
 });
 test("@browser-conversation uncertain send survives reload without duplicate", async ({
@@ -1755,8 +1799,7 @@ test("@browser-conversation warm controlled return reads neither status nor hist
   await startEmptyConversation(page);
   await readyConversation(page);
   const firstURL = page.url();
-  await openWorkspacePage(page, "ordinary-dir");
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await readyConversation(page);
   const secondId = new URL(page.url()).searchParams.get("conversation");
   if (!secondId) throw new Error("missing second conversation");
@@ -1786,7 +1829,11 @@ test("@browser-conversation warm controlled return reads neither status nor hist
   await input.press("/");
   await expect(page.getByTestId("composer-command-review")).toBeVisible();
   await input.fill("");
-  await openWorkspacePage(page, "ordinary-dir");
+  await page
+    .getByTestId("conversation-workspace")
+    .filter({ visible: true })
+    .click();
+  await expect(page).toHaveURL(/\/workspaces\/[^?]+$/);
   // The second window's own first reads (its offers and start page; the
   // workspace list reads neither) can land after its field is enabled. They
   // are not part of the return being measured.
@@ -1881,10 +1928,17 @@ test("@browser-conversation warm controlled return reads neither status nor hist
         path !== "/api/v1/workspaces/terminals" &&
         path !== "/api/v1/account/preferences" &&
         // The workspace page shows the authored start page (file-only read).
-        path !== "/api/v1/workspaces/start_page",
+        path !== "/api/v1/workspaces/start_page" &&
+        // Entering and leaving the workspace can update its quick-place use.
+        path !== "/api/v1/account/workspace-quick-choices",
     ),
   ).toEqual([handoffPath(firstId)]);
   expect(controlledRecapReads).toEqual([]);
+  expect(
+    requests.filter(
+      (path) => path === "/api/v1/account/workspace-quick-choices",
+    ).length,
+  ).toBeLessThanOrEqual(2);
   const cardReads = requests.filter((path) => path.endsWith("/recap"));
   expect(new Set(cardReads).size).toBe(cardReads.length);
   expect(
@@ -2074,7 +2128,8 @@ test("@browser-conversation a late create reply cannot restore a cleared command
     await route.continue().catch(() => {});
   });
   try {
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await page.getByTestId("conversation-start").click();
+    await sendFirstMessage(page, "First message before sign out");
     await entered;
     const person = await page.evaluate(
       () =>
@@ -2293,10 +2348,16 @@ test("@browser-conversation idle controlled Pi can archive without stopping its 
   await refreshConversation(page);
   await expectHeaderRow(page, "archive", "enabled");
   await pressHeaderRow(page, "archive");
-  await expect(page).toHaveURL(/\/workspaces\/[^?]+$/);
+  await expect(page).toHaveURL(/\/workspaces\/[^?]+\?conversation=new$/);
 });
 
-test("@browser-conversation phone archives directly into its workspace", async ({
+async function openSharedArchive(page: import("@playwright/test").Page) {
+  await page.getByTestId("place-spaces").filter({ visible: true }).click();
+  await page.getByTestId("workspaces-archive-jump").click();
+  return page.getByTestId("workspaces-archive");
+}
+
+test("@browser-conversation phone archives directly and can reopen the archived conversation", async ({
   page,
 }) => {
   const id = await stoppedConversation(page);
@@ -2304,12 +2365,12 @@ test("@browser-conversation phone archives directly into its workspace", async (
   // The archive action is in the conversation's menu.
   await pressHeaderRow(page, "archive");
   await expect(page.getByTestId("archive-confirmation")).toHaveCount(0);
-  await expect(page).toHaveURL(/\/workspaces\/[^?]+$/);
-  await page.locator(".ah-workspace-archive > summary").click();
-  await expect(page.getByTestId("workspace-archive-panel")).toContainText(
-    "synthetic end then continue",
-  );
-  await page.goto(`/agents/${id}`);
+  await expect(page).toHaveURL(/\/workspaces\/[^?]+\?conversation=new$/);
+  await page.getByTestId("navigation-open").first().click();
+  const archive = await openSharedArchive(page);
+  const row = archive.getByTestId(`workspace-archive-${id}`);
+  await expect(row).toContainText("synthetic end then continue");
+  await row.click();
   await expectHeaderRow(page, "restore", "enabled");
 });
 
@@ -2544,11 +2605,22 @@ test("@browser-conversation missing archive history never appears as a confirmed
     await route.fulfill({ response, json: body });
   });
   await page.reload();
-  await page.locator(".ah-workspace-archive > summary").click();
-  await expect(page.getByTestId("workspace-archive-panel")).toBeVisible();
+  // With no known rows there is no jump link, but the archive still says
+  // that the empty-looking list is incomplete.
   await page.getByTestId("place-spaces").filter({ visible: true }).click();
-  await expect(page.getByTestId("archive-incomplete")).toBeVisible();
+  const archive = page.getByTestId("workspaces-archive");
+  const partial = archive.getByTestId("workspaces-archive-partial");
+  const count = archive.getByRole("heading", { level: 2 }).locator("span");
+  const warning = page.locator(
+    '[data-testid="status-item"][data-key="archive-incomplete"]',
+  );
+  await expect(partial).toBeVisible();
+  await expect(partial.getByTestId("workspaces-archive-retry")).toBeEnabled();
+  await expect(count).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByTestId("status-bell").filter({ visible: true }).click();
+  await expect(warning).toContainText("agenttihistoriaa puuttuu");
+  await page.unroute("**/api/v1/snapshot");
   await page.route("**/api/v1/snapshot", async (route) => {
     const response = await route.fetch();
     const body = await response.json();
@@ -2561,9 +2633,10 @@ test("@browser-conversation missing archive history never appears as a confirmed
     await route.fulfill({ response, json: body });
   });
   await page.reload();
-  await expect(
-    page.getByTestId("archive-incomplete").locator(".."),
-  ).toHaveAttribute("data-annotation-state", "unavailable");
+  await expect(partial).toBeVisible();
+  await expect(count).toHaveCount(0);
+  await page.getByTestId("status-bell").filter({ visible: true }).click();
+  await expect(warning).toContainText("arkistomerkintöjä ei voitu lukea");
 });
 
 test("@browser-conversation archive restore makes a stopped conversation writable again", async ({
@@ -2571,39 +2644,21 @@ test("@browser-conversation archive restore makes a stopped conversation writabl
 }) => {
   const id = await stoppedConversation(page);
   await archiveFromHeader(page);
-  await page.getByTestId("place-spaces").filter({ visible: true }).click();
   await expect(
-    await nativeConversationLink(
-      page,
-      page.getByRole("navigation"),
-      "synthetic end then continue",
-    ),
+    page
+      .getByTestId("workspace-navigation")
+      .locator(`a[href$="conversation=${id}"]`),
   ).toHaveCount(0);
-  await openWorkspacePage(page, "ordinary-dir");
-  const workspaceURL = page.url();
-  await page.locator(".ah-workspace-archive > summary").click();
-  const archive = page.getByTestId("workspace-archive-panel");
-  await expect(archive).toContainText("synthetic end then continue");
-  await archive
-    .getByTestId("restore-conversation")
-    .or(
-      archive
-        .getByTestId("archive-conversation")
-        .and(page.locator('[data-archive-state="archived"]')),
-    )
-    .click();
-  await expect(
-    archive
-      .getByTestId("restore-conversation")
-      .or(
-        archive
-          .getByTestId("archive-conversation")
-          .and(page.locator('[data-archive-state="archived"]')),
-      ),
-  ).toHaveCount(0);
-  await page.goto(`${workspaceURL}?conversation=${id}`);
+  const archive = await openSharedArchive(page);
+  const row = archive.getByTestId(`workspace-archive-${id}`);
+  await expect(row).toContainText("synthetic end then continue");
+  await row.click();
+  const restore = page.getByTestId("archived-foot-restore");
+  await expect(restore).toBeEnabled();
+  await restore.click();
+  await expect(restore).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`conversation=${id}$`));
   await expect(page.getByTestId("message-input")).toBeEnabled();
-  expect(new URL(page.url()).searchParams.get("conversation")).toBe(id);
 });
 
 test("@browser-conversation model authentication error offers sign-in without leaking provider text", async ({
@@ -3190,7 +3245,7 @@ test("@browser-conversation lost accepted reply recovers on HTTP snapshot withou
   // established: routing later would leave an existing EventSource connected.
   await page.route("**/api/v1/events?after=*", (route) => route.abort());
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   const editor = page.getByTestId("message-input");
   await readyConversation(page);
   await page.clock.pauseAt(new Date());
@@ -3319,7 +3374,7 @@ for (const mode of ["live", "reload", "forgotten", "settled"] as const)
   }) => {
     test.setTimeout(60000);
     await open(page);
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await startEmptyConversation(page);
     const editor = page.getByTestId("message-input");
     // Sent from the creation view the message would be held instead.
     await readyConversation(page);
@@ -3446,7 +3501,7 @@ for (const mode of ["live", "reload", "moved-on"] as const)
   }) => {
     test.setTimeout(90000);
     await open(page);
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await startEmptyConversation(page);
     const editor = page.getByTestId("message-input");
     await readyConversation(page);
     const id = new URL(page.url()).searchParams.get("conversation") ?? "";
@@ -3558,9 +3613,8 @@ test("@browser-conversation daemon restart loses controller without declaring th
   test.setTimeout(90_000);
   await open(page);
   await startEmptyConversation(page);
-  // Creation first renders an optimistic composer, then mounts the established
-  // conversation. Inject controller loss only after that conversation is ready.
-  await expect(page).not.toHaveURL(/conversation=new(?:&|$)/);
+  // Inject controller loss only after the established conversation is ready.
+  await readyConversation(page);
   const editor = page.getByTestId("message-input");
   await expect(editor).toBeEditable();
   const commands = new Set<string>();
@@ -3578,7 +3632,11 @@ test("@browser-conversation daemon restart loses controller without declaring th
     .getByTestId("send")
     .and(page.locator('[data-mode="send"]'))
     .click();
-  await expect(page.getByTestId("conversation-problem")).toBeVisible();
+  // A transport failure checks the daemon incarnation with backoff before
+  // giving up. No attempt may post to a controller that cannot answer.
+  await expect(page.getByTestId("conversation-problem")).toBeVisible({
+    timeout: 20000,
+  });
   await expect(page.locator(".ah-send-rejected")).toHaveCount(0);
   await expect(editor).toHaveValue("cannot prove delivery", {
     timeout: 40_000,
@@ -3638,7 +3696,7 @@ test("@browser-conversation queued command with pending ack stays pending withou
   expect(queues).toBe(1);
 });
 
-test("@browser-conversation home card blocks archive during Pi work, shows failure and removes on success", async ({
+test("@browser-conversation workspace card blocks archive during Pi work, shows failure and removes on success", async ({
   page,
 }) => {
   await open(page);
@@ -3659,8 +3717,8 @@ test("@browser-conversation home card blocks archive during Pi work, shows failu
     if (agent) agent.activity = "running";
     await route.fulfill({ response, json: body });
   });
-  await page.getByTestId("place-spaces").filter({ visible: true }).click();
-  await page.reload();
+  await openWorkspacePage(page, "ordinary-dir");
+  const workspaceURL = page.url();
   const card = page
     .getByTestId(/^conversation-card-/)
     .and(page.locator(`[data-agent-id="${agentId}"]`));
@@ -3695,12 +3753,10 @@ test("@browser-conversation home card blocks archive during Pi work, shows failu
   await archive.click();
   await expect(card).toBeVisible();
   await expect(card.getByRole("alert")).toBeVisible();
-  await page.locator(".ah-home-name").first().click();
   await expect(page.getByTestId("archive-uncertain")).toHaveCount(0);
-  await page.getByTestId("place-spaces").filter({ visible: true }).click();
   await archive.click();
   await expect(card).toHaveCount(0);
-  await expect(page).toHaveURL(/\/workspaces$/);
+  await expect(page).toHaveURL(workspaceURL);
 });
 
 test("@browser-conversation archive hides navigation before host reply and rolls back refusal", async ({
@@ -3753,13 +3809,27 @@ test("@browser-conversation new conversation keeps icon bar during archive fact 
   page,
 }) => {
   await open(page);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   await page.route("**/api/v1/snapshot", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    await held;
     await route.continue();
   });
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-  await expect(page.locator(".ah-agent-header")).toBeVisible();
-  await expectHeaderRow(page, "close", "disabled");
+  try {
+    const pending = page.waitForRequest("**/api/v1/snapshot");
+    await page.getByTestId("snapshot-refresh").click();
+    await pending;
+    await page.getByTestId("conversation-start").click();
+    await expect(page).toHaveURL(/\?conversation=new$/);
+    const header = page.locator(".ah-agent-header");
+    await expect(header.getByTestId("toggle-terminal")).toBeVisible();
+    // Nothing native exists to close yet; the workspace tools still belong here.
+    await expect(header.getByTestId("header-close")).toHaveCount(0);
+  } finally {
+    release();
+  }
 });
 
 test("@browser-conversation empty browser conversation closes without confirmation", async ({
@@ -3777,7 +3847,7 @@ test("@browser-conversation empty browser conversation closes without confirmati
   await expectHeaderRow(page, "close", "enabled");
 });
 
-test("@browser-conversation empty conversation closes after Pi's idle stop, from the page and the home card", async ({
+test("@browser-conversation empty conversation closes after Pi's idle stop, from the page and the workspace card", async ({
   page,
 }) => {
   // Pi writes no native history before the first message. After the idle
@@ -3800,7 +3870,7 @@ test("@browser-conversation empty conversation closes after Pi's idle stop, from
   const agentId = new URL(page.url()).searchParams.get("conversation");
   await expectHeaderRow(page, "close", "enabled");
   expect((await page.request.get("/fixture/idle-stop")).status()).toBe(204);
-  await page.getByTestId("place-spaces").filter({ visible: true }).click();
+  await openWorkspacePage(page, "ordinary-dir");
   const card = page
     .getByTestId(/^conversation-card-/)
     .and(page.locator(`[data-agent-id="${agentId}"]`));
@@ -3810,7 +3880,7 @@ test("@browser-conversation empty conversation closes after Pi's idle stop, from
   await archive.click();
   await expect(card).toHaveCount(0);
   await page.reload();
-  await expect(page.locator(".ah-home-name").first()).toBeVisible();
+  await expect(page.getByTestId("conversation-start")).toBeVisible();
   await expect(card).toHaveCount(0);
 });
 
@@ -3870,7 +3940,7 @@ test("@browser-conversation archive stays hidden across delayed successful host 
   await seen;
   await expect(row).toHaveCount(0);
   release();
-  await expect(page).toHaveURL(/\/workspaces\/[^?]+$/);
+  await expect(page).toHaveURL(/\/workspaces\/[^?]+\?conversation=new$/);
   await expect(row).toHaveCount(0);
 });
 
@@ -3927,20 +3997,21 @@ test("@draft-model-choice an empty conversation keeps its model through a visit 
   page,
 }) => {
   await open(page);
-  const start = page.getByTestId(/^(new-conversation|conversation-start)$/);
-  const workspace = page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir");
+  // These are two already-created but empty conversations: a different
+  // draft of the same workspace would have the same deferred route.
+  await startEmptyConversation(page);
+  const alternate = page.url();
+  await startEmptyConversation(page);
+  const original = page.url();
   const picker = page.getByTestId("composer-model-picker");
   const menu = page.getByTestId("composer-model-menu");
   const input = page.getByTestId("message-input");
-  const create = async () => {
-    await start.click();
-    await expect(page).toHaveURL(/\?conversation=pi:/);
-    await expect(picker).toBeVisible();
+  const railLink = (url: string) => {
+    const { pathname, search } = new URL(url);
+    return page
+      .getByTestId("workspace-navigation")
+      .locator(`a[href="${pathname}${search}"]`);
   };
-  await create();
-  const original = page.url();
   await picker.click();
   await menu.getByTestId("model-openai-codex-gpt-6-nova").check();
   await menu.getByTestId("segment-high").click();
@@ -3959,14 +4030,12 @@ test("@draft-model-choice an empty conversation keeps its model through a visit 
   };
   await expectChoice();
   await expect(input).toHaveValue("");
-  await workspace.click();
-  await create();
-  expect(page.url()).not.toBe(original);
+  await railLink(alternate).click();
+  await expect(page).toHaveURL(alternate);
   await expect(picker).not.toHaveAttribute(
     "data-model",
     "openai-codex/gpt-6-nova",
   );
-  await page.goBack(); // workspace
   await page.goBack(); // the selected draft, without reloading the document
   await expect(page).toHaveURL(original);
   await expect(input).toHaveValue("");
@@ -4215,7 +4284,7 @@ test("@conversation-details archive undo returns to conversation; offer pauses a
   await archiveFromHeader(page);
   const notice = page.getByTestId("archive-notice");
   await expect(notice).toBeVisible();
-  await expect(page.locator("main h1")).toBeFocused();
+  await expect(page.getByTestId("message-input")).toBeFocused();
   await expect(notice.getByTestId("restore-notice")).toBeEnabled();
   await notice.hover();
   await page.clock.fastForward(NOTICE_LIFETIME_MS + 1000);
@@ -4233,7 +4302,7 @@ test("@conversation-details archive undo returns to conversation; offer pauses a
 test("@conversation-details archive offer rides in the next header and expires unpaused", async ({
   page,
 }) => {
-  await stoppedConversation(page);
+  const id = await stoppedConversation(page);
   // Install before the notice schedules its timeout: a later installation
   // does not move already-scheduled native timers onto Playwright's clock.
   await page.clock.install();
@@ -4241,10 +4310,9 @@ test("@conversation-details archive offer rides in the next header and expires u
   const notice = page.getByTestId("archive-notice");
   await expect(notice).toBeVisible();
   await expect(notice.getByTestId("restore-notice")).toBeEnabled();
-  const workspace = page.url();
-  // The next conversation carries the offer as a row in its top bar, above
-  // the thread rather than over the composer.
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  // The new draft we landed in carries the offer as a row in its top bar,
+  // above the thread rather than over the composer.
+  await expect(page).toHaveURL(/\?conversation=new$/);
   await expect(
     page.locator(".ah-agent-header").getByTestId("archive-notice"),
   ).toBeVisible();
@@ -4262,17 +4330,9 @@ test("@conversation-details archive offer rides in the next header and expires u
   await page.clock.runFor(NOTICE_LIFETIME_MS + 100);
 
   await expect(notice).toHaveCount(0);
-  await page.goto(workspace);
-  await page.locator(".ah-workspace-archive > summary").click();
-  await expect(
-    page
-      .getByTestId("restore-conversation")
-      .or(
-        page
-          .getByTestId("archive-conversation")
-          .and(page.locator('[data-archive-state="archived"]')),
-      ),
-  ).toBeVisible();
+  const archive = await openSharedArchive(page);
+  await archive.getByTestId(`workspace-archive-${id}`).click();
+  await expect(page.getByTestId("archived-foot-restore")).toBeVisible();
 });
 
 test("@conversation-details failed bash has a cause corner and one failed tool in summary", async ({
@@ -4398,18 +4458,20 @@ test("@browser-conversation rail server name goes home by mouse, keyboard and fr
 }) => {
   await open(page);
   const rail = page.getByTestId("workspace-navigation");
-  const server = rail.locator(".ah-rail-server");
+  const server = rail.getByTestId("server-home");
+  await expect(server).toHaveAttribute("href", "/");
+  const expectedArrival = /^(?:.*\/workspaces\/first|.*\?conversation=new)$/;
   await server.click();
-  await expect(page).toHaveURL(/\/workspaces$/);
+  await expect(page).toHaveURL(expectedArrival);
   await openWorkspacePage(page, "ordinary-dir");
-  await expect(page).not.toHaveURL(/\/workspaces$/);
+  await expect(page).not.toHaveURL(expectedArrival);
   // Route focus is applied after the workspace mounts; do not race it with
   // an explicit focus of the way-home link.
   await expect(page.locator("main h1")).toBeFocused();
   await server.focus();
   await expect(server).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/workspaces$/);
+  await expect(page).toHaveURL(expectedArrival);
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     const home = rail.getByTestId("place-spaces");
@@ -4437,8 +4499,8 @@ test("@browser-conversation rail server name goes home by mouse, keyboard and fr
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("navigation-open").first().click();
   await expect(page.locator(".ah-mobile-open")).toHaveCount(1);
-  await page.locator(".ah-mobile-open .ah-rail-server").first().click();
-  await expect(page).toHaveURL(/\/workspaces$/);
+  await page.locator(".ah-mobile-open").getByTestId("server-home").click();
+  await expect(page).toHaveURL(expectedArrival);
   await expect(page.locator(".ah-mobile-open")).toHaveCount(0);
 });
 
@@ -4473,28 +4535,6 @@ test("@stream-revocation logout in another tab ends the live journal and opens l
     await other.close();
   }
 });
-
-// Resolve native conversation identity from the host, not translated link copy.
-async function nativeConversationLink(
-  page: import("@playwright/test").Page,
-  scope: import("@playwright/test").Page | import("@playwright/test").Locator,
-  title: string | RegExp,
-) {
-  const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
-  const agent = snapshot.agents.find((entry: { title: { display: string } }) =>
-    typeof title === "string"
-      ? entry.title.display.includes(title)
-      : title.test(entry.title.display),
-  );
-  if (!agent) throw new Error("Missing native conversation identity");
-  return scope
-    .getByTestId(/^(agent-link|home-conversation-.*)$/)
-    .and(
-      page.locator(
-        `a[href*="conversation=${encodeURIComponent(agent.agent_id)}"], a[href*="conversation=${agent.agent_id}"], a[href="/agents/${agent.agent_id}"]`,
-      ),
-    );
-}
 
 // Native content is asserted independently of translated controls. This helper
 // only reads rendered content; it never finds an element for an interaction.
