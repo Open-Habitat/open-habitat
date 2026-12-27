@@ -366,11 +366,7 @@ export default settingsIndexLocale("zh-CN", {
         label: "待答问题页面",
         desc: "阅读智能体的说明，点击按钮或用自己的话回答。",
       },
-      "reply-display-hint": {
-        label: "告知智能体哪些回复结尾已显示",
-        desc: "你的消息可以告诉智能体，最近有多少条回复的结尾曾在此标签页中显示。",
-      },
-      "line-review": {
+            "line-review": {
         label: "审查更改",
         desc: "对已更改文件中的行添加评论。",
       },

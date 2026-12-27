@@ -90,17 +90,7 @@ export default locale("zh-TW", experimentalFeaturesText, {
       needs: "代理會在自己的Pi下次啟動時取得新欄位。",
       caption: "更多詳情",
     },
-    "reply-display-hint": {
-      name: "告訴代理哪些回覆的結尾已顯示",
-      desc: "你傳送訊息時，代理可以得知最近有幾則回覆的結尾曾在此分頁中顯示至少一秒。",
-      where: "你的私人Pi對話，且代理正在等待你的訊息時。不適用於共用的對話。",
-      shows:
-        "這項提示能幫助代理先說明你可能還不知道的結果。曾經顯示不代表你已閱讀或核准任何內容。",
-      needs:
-        "提示會隨你的訊息傳送給模型供應商。透過Claude訂閱連線時不會使用。只是閱讀不會傳送提示，也不會讓代理開始工作。",
-      caption: "隨下一則訊息傳送的提示",
-    },
-    "internal-sharing": {
+        "internal-sharing": {
       name: "伺服器內共用",
       desc: "與這台伺服器上選定的人共用檢視畫面或檔案，不必建立公開連結。",
       where: "在產出的分享選單中。對方可以從「產出 › 與你共用」開啟。",

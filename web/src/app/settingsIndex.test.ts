@@ -207,15 +207,6 @@ describe("settings search", () => {
     },
   );
 
-  it.each([
-    ["fi", "vastauksen loppu"],
-    ["en-US", "reply ending"],
-  ] as const)("finds the reply display experiment in %s", (language, query) => {
-    expect(searchSettings(query, { admin: false, language })).toContainEqual(
-      expect.objectContaining({ row: "reply-display-hint" }),
-    );
-  });
-
   it.each(["fi", "en-US", "en-GB"] as const)(
     "uses the server tab name for Integrations in search and Explain in %s, keeping legacy queries",
     (language) => {

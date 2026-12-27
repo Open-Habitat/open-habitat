@@ -16,7 +16,6 @@ const features = [
   "conversation-handoff",
   "microsoft-folder-pin",
   "microsoft-protected",
-  "reply-display-hint",
   "open-question-pages",
   "line-review",
   "subscription-usage",
@@ -35,6 +34,7 @@ const features = [
 ];
 const sideAnswerLanded = experimentLanded("side-answer");
 const retired = [
+  "reply-display-hint",
   "iprally-connect",
   "agent-titles",
   "server-update-bell",

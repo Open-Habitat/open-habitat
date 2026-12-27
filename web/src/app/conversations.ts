@@ -34,7 +34,6 @@ import {
   WriteRefused,
   writeOutcome,
 } from "./mutations";
-import type { ReplyDisplayHint } from "./replyDisplay";
 import type { TurnMark } from "./snapshot";
 import { readFetch, readTransport } from "./transportFailure";
 
@@ -1031,7 +1030,6 @@ export async function send(
   /** The agent message or offer this one answers (reply-to-message). */
   replyTo?: ReplyTo,
   signal?: AbortSignal,
-  replyDisplay?: ReplyDisplayHint,
   replaces?: string[],
 ): Promise<"pending" | "held"> {
   if (
@@ -1048,7 +1046,6 @@ export async function send(
     message,
     command_id: commandId,
     ...(choice ? { first_choice: choice } : {}),
-    ...(replyDisplay ? { reply_display_hint: replyDisplay } : {}),
     ...(replyTo ? { reply_to: replyTo } : {}),
     ...(replaces?.length ? { replaces } : {}),
   };

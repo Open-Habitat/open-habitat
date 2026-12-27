@@ -35,7 +35,6 @@ import {
   WriteRefused,
 } from "./mutations";
 import { retryDelay, statusInstance } from "./outbox";
-import type { ReplyDisplayHint } from "./replyDisplay";
 import type { ReturnedItem } from "./returnedMessages";
 import {
   lastUserKey,
@@ -346,7 +345,6 @@ export function useConversationActions({
     choice: typeof firstChoice,
     report: boolean,
     replyTo?: ReplyTo,
-    replyDisplay?: ReplyDisplayHint,
     replaces?: string[],
     silentGone?: boolean,
   ) => {
@@ -372,7 +370,6 @@ export function useConversationActions({
             choice,
             replyTo,
             undefined,
-            replyDisplay,
             replaces,
           ),
         command,
@@ -464,7 +461,6 @@ export function useConversationActions({
     keepDraft = false,
     commandId?: string,
     replyTo?: ReplyTo,
-    replyDisplay?: ReplyDisplayHint,
     // Another editor can hand off its draft once the ordinary send path owns
     // the text, without waiting for a receipt that may never reach this view.
     onHandoff?: () => void,
@@ -504,7 +500,6 @@ export function useConversationActions({
       firstChoice,
       true,
       replyTo,
-      replyDisplay,
       replaces,
       replacesOnly,
     );

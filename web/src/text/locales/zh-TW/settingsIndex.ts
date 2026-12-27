@@ -366,11 +366,7 @@ export default settingsIndexLocale("zh-TW", {
         label: "待答問題頁面",
         desc: "閱讀代理的說明，按下按鈕或用自己的話回答。",
       },
-      "reply-display-hint": {
-        label: "告訴代理哪些回覆的結尾已顯示",
-        desc: "你的訊息可以告訴代理，最近有幾則回覆的結尾曾在此分頁中顯示。",
-      },
-      "line-review": {
+            "line-review": {
         label: "審查變更",
         desc: "針對已變更檔案中的各行留言。",
       },

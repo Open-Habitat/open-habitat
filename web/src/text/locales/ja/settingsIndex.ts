@@ -381,11 +381,7 @@ export default settingsIndexLocale("ja", {
         label: "未回答の質問のページ",
         desc: "エージェントの説明を読み、ボタンまたは自分の言葉で回答します。",
       },
-      "reply-display-hint": {
-        label: "返信の末尾が表示されたことをエージェントに伝える",
-        desc: "最近の返信のうち何件の末尾がこのタブに表示されたかを、メッセージと一緒にエージェントに伝えられます。",
-      },
-      "line-review": {
+            "line-review": {
         label: "変更のレビュー",
         desc: "変更されたファイルの行にコメントします。",
       },

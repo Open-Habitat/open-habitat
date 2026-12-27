@@ -389,10 +389,6 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Open question pages",
         desc: "Read the agent’s explanation and answer with a button or in your own words.",
       },
-      "reply-display-hint": {
-        label: "Show the agent which reply endings appeared",
-        desc: "Your message can tell the agent how many recent reply endings were visible in this tab.",
-      },
       "line-review": {
         label: "Review changes",
         desc: "Comment on lines in changed files.",

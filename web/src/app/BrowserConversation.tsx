@@ -291,7 +291,6 @@ import { useReadingLayoutSpace } from "./readingLayoutSpace";
 import { rowRead } from "./readState";
 import { useRecapHold, useRecapPresentationHold } from "./recapHold";
 import { useReload } from "./reloadView";
-import { type ReplyDisplayHint, useReplyDisplay } from "./replyDisplay";
 import { replyExcerpt, replyText } from "./replyExcerpt";
 import { useRest } from "./rest";
 import { useReturnedMessages } from "./returnedMessages";
@@ -1609,7 +1608,6 @@ function BrowserConversationContent({
     keepDraft = false,
     commandId?: string,
     replyTo?: ReplyTo,
-    replyDisplay?: ReplyDisplayHint,
     onHandoff?: () => void,
     givenReplaces?: string[],
     givenReplacesOnly?: boolean,
@@ -1623,7 +1621,6 @@ function BrowserConversationContent({
         keepDraft,
         commandId,
         replyTo,
-        replyDisplay,
         () => {
           if (!keepDraft) retireRecoveredDraft(text);
           onHandoff?.();
@@ -1873,7 +1870,6 @@ function BrowserConversationContent({
         true,
         command,
         replyTo,
-        undefined,
         undefined,
         replaces,
         replacesOnly,
@@ -3992,24 +3988,6 @@ function BrowserConversationContent({
         : undefined,
     [sharedRead, entries, store, id],
   );
-  const displayExperiment = useExperimentalFeature("reply-display-hint");
-  const replyDisplay = useReplyDisplay(
-    displayExperiment &&
-      controlled &&
-      presentTranscript &&
-      id &&
-      opened &&
-      !historyError &&
-      !historyCut &&
-      !cutOff &&
-      chatProvider !== "claude-bridge" &&
-      !sharedOwner.members?.members.length
-      ? JSON.stringify([identity, id])
-      : undefined,
-    entries,
-    timeline,
-    feed,
-  );
   const returning = useReturnToPlace({
     id,
     store,
@@ -4299,21 +4277,6 @@ function BrowserConversationContent({
           setSignedInNotice(undefined);
           const direct = () => {
             if (keeps) return keep(text);
-            // Snapshot before send handling can reposition the conversation.
-            const hint =
-              !replyNow &&
-              current?.state === "idle" &&
-              !current.run_active &&
-              !current.held?.length &&
-              !current.held_others?.length &&
-              !current.queue?.steering.length &&
-              !current.queue?.follow_up.length &&
-              current.turn_settled?.state === "settled" &&
-              !statusStale &&
-              !missedEvents &&
-              !text.trimStart().startsWith("/")
-                ? replyDisplay(current.turn_settled.native_key)
-                : undefined;
             if (text !== draftNow()) changeDraft(text);
             if (text.trim() && canSend) {
               dismissRecap();
@@ -4328,7 +4291,7 @@ function BrowserConversationContent({
                   undefined,
                   takeReply(text),
                 );
-            } else void submit(text, false, undefined, takeReply(text), hint);
+            } else void submit(text, false, undefined, takeReply(text));
           };
           if (!viaOutbox(text)) {
             // Nothing goes past the messages that wait, in order.
@@ -6113,7 +6076,7 @@ function BrowserConversationContent({
           onClose={() => setReviewTurn(undefined)}
           onSend={(text, handoff) => {
             if (reviewSendBlocked) return;
-            void submit(text, true, undefined, undefined, undefined, () => {
+            void submit(text, true, undefined, undefined, () => {
               dismissRecap();
               rest.onSend();
               handoff();
