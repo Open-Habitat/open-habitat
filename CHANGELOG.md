@@ -15,6 +15,15 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Changed
+
+- **The workspace page's tiles show their texts whole.** The sound and model tiles show only the chosen value; their pickers still say whether it is your default or the workspace's own. A long workspace name takes a row of its own. Multiplayer that is not configured on the server no longer leaves a notice on the page, and a pause or a failed start is told on its own row instead of over the description.
+
+### Fixed
+
+- A conversation leaves *Your turn* as soon as you have answered its open questions, also while the answer waits for a working agent. It returns if you take the answer back.
+- The green strip above the message field that offers the next waiting conversation no longer flashes after you send a message or return to a working conversation.
+
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.2.0] - 2026-12-27
