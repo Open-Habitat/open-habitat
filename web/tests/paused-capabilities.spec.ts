@@ -66,7 +66,7 @@ for (const width of [1440, 390]) {
         const person = await context.newPage();
         const headers = await login(person, "Bob");
         expect((await person.request.get(rules)).status()).toBe(403);
-        for (const experiment of ["antigravity-conversations"]) {
+        for (const experiment of ["antigravity-conversations", "multiplayer"]) {
           const preference = await person.request.put(
             "/api/v1/account/preferences",
             {

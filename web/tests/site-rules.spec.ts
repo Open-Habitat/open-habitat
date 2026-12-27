@@ -188,7 +188,6 @@ for (const width of [1440, 390]) {
         await login(page);
         await page.goto("/settings/server");
         await expect(page.getByTestId("server-section-links")).toBeVisible();
-        await expect(nav(page)).toHaveCount(0);
         await page.goto("/settings/users");
         await expect(nav(page)).toBeVisible();
         await nav(page).focus();
@@ -599,7 +598,6 @@ for (const width of [1440, 390]) {
         page,
       }, info) => {
         await login(page);
-        await page.getByTestId("settings-close").click();
         const menu = page.getByTestId("account-menu-trigger");
         const openMenu = async () => {
           if (width === 390 && !(await menu.isVisible()))

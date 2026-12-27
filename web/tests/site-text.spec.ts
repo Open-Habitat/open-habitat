@@ -171,6 +171,18 @@ test("@site-text an administrator publishes; onboarding acknowledges the observe
     await bob.reload();
     await expect(noteEditor(bob)).toBeVisible();
     await expect(accountText(bob)).toHaveCount(0);
+    await bob.goto("/settings/onboarding");
+    await expect(bob.getByTestId("administration-denied")).toBeVisible();
+    await expect(bob.getByTestId("site-text-editor")).toHaveCount(0);
+    await bob.goto("/settings");
+    const bobSearch = bob
+      .getByRole("combobox")
+      .and(bob.getByTestId("settings-search"));
+    await bobSearch.fill("onboarding");
+    await expect(
+      bob.getByTestId("settings-result-row-onboarding-site-text"),
+    ).toHaveCount(0);
+    expect((await bob.request.get(adminPath)).status()).toBe(403);
   } finally {
     await other.close();
   }

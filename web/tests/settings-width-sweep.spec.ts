@@ -46,7 +46,7 @@ for (const [section, path] of Object.entries(paths)) {
     await page.goto(`/settings/${path}`);
     await expect(page.getByTestId(`settings-section-${section}`)).toBeVisible();
     if (section === "kaytto") {
-      await expect(page.getByTestId("subscription-usage")).toBeVisible();
+      await expect(page.getByTestId("site-api-own-use")).toBeVisible();
     }
     if (section === "saannot") {
       await expect(page.getByTestId("site-rules-page")).toBeVisible();

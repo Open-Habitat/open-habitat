@@ -236,7 +236,11 @@ test("@settings-search does not give a non-admin the site API key settings", asy
 
   await page.goto("/settings/server#server-site-api-keys");
   await expect(page.getByTestId("administration-denied")).toBeVisible();
+  await expect(page.getByTestId("site-api-keys")).toHaveCount(0);
   await expect(row(page, "server-site-api-keys")).toHaveCount(0);
+  expect(
+    (await page.request.get("/api/v1/server/site-api-keys")).status(),
+  ).toBe(403);
 });
 
 test("@settings-search Esc in the field clears then closes; a folded row lands on the row that holds it; no match says so", async ({
