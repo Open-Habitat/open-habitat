@@ -1053,22 +1053,28 @@ test("@browser-conversation only reader scroll suspends following and returning 
       return status.state === "idle" && status.native_history === "present";
     })
     .toBe(true);
+  // The host status can answer before the browser has rendered the saved
+  // conversation. Injecting the scroll fixture during that arrival lets a
+  // later history render put a still-following view back at the tail before
+  // the fixture's scroll is handled. Wait for the opened browser view itself.
+  await openedConversation(page);
+  await expectNativeContent(page, 'Selvä. Kysyit: "Synthetic scroll test".');
   const stream = page.locator(".ah-conversation-stream");
+  await expect(stream).not.toHaveAttribute("data-positioning-history", "");
   await expect(stream.locator("[data-reading-intro]")).toHaveCount(0);
+  const gap = () =>
+    stream.evaluate(
+      (node) => node.scrollHeight - node.scrollTop - node.clientHeight,
+    );
   await page.addStyleTag({
     content: ".ah-timeline { min-height: 4000px !important; }",
   });
   await stream.evaluate((node) => {
     node.scrollTop = node.scrollHeight;
   });
-  await expect
-    .poll(() =>
-      stream.evaluate((n) => n.scrollHeight - n.scrollTop - n.clientHeight),
-    )
-    .toBeLessThan(2);
-  await stream.evaluate((node) =>
-    node.dispatchEvent(new WheelEvent("wheel", { deltaY: 200, bubbles: true })),
-  );
+  await expect.poll(gap).toBeLessThan(2);
+  await stream.hover();
+  await page.mouse.wheel(0, 200);
   const grow = () =>
     stream.evaluate((node) => {
       const li = document.createElement("li");
@@ -1076,31 +1082,15 @@ test("@browser-conversation only reader scroll suspends following and returning 
       node.querySelector(".ah-timeline")?.append(li);
     });
   await grow();
-  await expect
-    .poll(() =>
-      stream.evaluate((n) => n.scrollHeight - n.scrollTop - n.clientHeight),
-    )
-    .toBeLessThan(2);
-  await stream.evaluate((node) => {
-    node.dispatchEvent(
-      new WheelEvent("wheel", { deltaY: -400, bubbles: true }),
-    );
-    node.scrollTop = 0;
-  });
+  await expect.poll(gap).toBeLessThan(2);
+  await stream.hover();
+  await page.mouse.wheel(0, -5000);
   await expect(page.getByTestId("jump-latest")).toBeVisible();
-  await stream.evaluate((node) => {
-    node.dispatchEvent(
-      new WheelEvent("wheel", { deltaY: 4000, bubbles: true }),
-    );
-    node.scrollTop = node.scrollHeight;
-  });
+  await stream.hover();
+  await page.mouse.wheel(0, 20000);
   await expect(page.getByTestId("jump-latest")).toHaveCount(0);
   await grow();
-  await expect
-    .poll(() =>
-      stream.evaluate((n) => n.scrollHeight - n.scrollTop - n.clientHeight),
-    )
-    .toBeLessThan(2);
+  await expect.poll(gap).toBeLessThan(2);
 });
 
 test("@browser-conversation missing daemon control opens surviving native history", async ({
