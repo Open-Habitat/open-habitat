@@ -3,7 +3,7 @@ created: 2026-12-27
 updated: 2026-12-27
 type: task
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 related: ['@agent-knows-read-state']
 lane: graduate-experimental
@@ -20,7 +20,7 @@ Remove the switch, card, catalog entry, search entry, texts, the measuring in th
 
 ## Acceptance Criteria
 
-- [ ] Nothing measures or sends which replies were visible, and no agent text mentions it.
-- [ ] A page of the previous version that still sends the field can send its message; the field is ignored.
-- [ ] Old histories that hold the hint line still read as today, and the line is not shown to the person as their own text.
-- [ ] A saved choice is ignored safely.
+- [x] Nothing measures or sends which replies were visible, and no agent text mentions it.
+- [x] A page of the previous version that still sends the field can send its message; the field is ignored.
+- [x] Old histories that hold the hint line still read as today, and the line is not shown to the person as their own text.
+- [x] A saved choice is ignored safely.
