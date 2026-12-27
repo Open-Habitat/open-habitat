@@ -61,10 +61,10 @@ for (const surface of ["settings-sidebar", "home", "workspace"] as const) {
     await expect(
       page.getByTestId("quick-pick-openai-codex-gpt-6.1-sol"),
     ).toHaveAttribute("aria-pressed", "true");
-    // No Back, navigation, reload or focus event to repair a stale observation.
+    // Stay in this document: a reload could hide a stale default observation.
     let plus = nav.getByTestId("new-conversation-plus");
     if (surface === "home") {
-      await page.goto("/workspaces");
+      await page.getByTestId("place-spaces").click();
       await expect(page.getByTestId("workspaces-page")).toBeVisible();
       plus = page
         .locator("main")
