@@ -4,6 +4,7 @@ package daemon
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -13,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -100,6 +102,9 @@ type unsentWrite struct {
 	Batch  string `json:"batch"`
 	Digest string `json:"digest"`
 	Bytes  int    `json:"bytes"`
+	// Pi names a joined participant write by its head, even if a later
+	// queue edit or removal leaves only another member of the batch.
+	GuestHead string `json:"guest_head,omitempty"`
 	// Pi may append its own notes about pictures after the text.
 	Images bool `json:"images,omitempty"`
 	// Offset is the history's size before the write, -1 when unknown.
@@ -116,6 +121,8 @@ type unsentGuest struct {
 	Request     string              `json:"request,omitempty"`
 	Action      string              `json:"action,omitempty"`
 	Waited      bool                `json:"waited,omitempty"`
+	Undelivered bool                `json:"undelivered,omitempty"`
+	ResendGrant uint64              `json:"resend_grant,omitempty"` // membership generation at the writer's press
 }
 
 func (r *unsentRecord) empty() bool { return r == nil || len(r.Messages) == 0 }
@@ -338,6 +345,11 @@ func (c *ConversationController) stampSentLocked(s *conversation, ids []string, 
 		expanded = text // refused before the write (finishPrompt)
 	}
 	w := newUnsentWrite(expanded, expanded != text, nativeSize(s.historyPath))
+	if len(ids) != 0 {
+		if m := s.unsent.find(ids[0]); m != nil && m.Kind == "participant" {
+			w.GuestHead = m.ID
+		}
+	}
 	for _, id := range ids {
 		if m := s.unsent.find(id); m != nil {
 			m.Sent, m.Problem, m.acked, m.begun = w, "", false, false
@@ -346,12 +358,12 @@ func (c *ConversationController) stampSentLocked(s *conversation, ids []string, 
 }
 
 // markSentLocked records that these messages now go to Pi as one text.
-func (c *ConversationController) markSentLocked(s *conversation, ids []string, text string) {
+func (c *ConversationController) markSentLocked(s *conversation, ids []string, text string) error {
 	if s.unsent.empty() {
-		return
+		return nil
 	}
 	c.stampSentLocked(s, ids, text)
-	_ = c.saveUnsentLocked(s) // the record still has the text, as not handed over
+	return c.saveUnsentLocked(s)
 }
 
 func nativeSize(path string) int64 {
@@ -367,9 +379,9 @@ func nativeSize(path string) int64 {
 
 // dropUnsentLocked forgets messages that were given back, refused to the
 // person's face, or finished.
-func (c *ConversationController) dropUnsentLocked(s *conversation, ids ...string) {
+func (c *ConversationController) dropUnsentLocked(s *conversation, ids ...string) error {
 	if s.unsent.empty() {
-		return
+		return nil
 	}
 	kept := s.unsent.Messages[:0:0]
 	for _, m := range s.unsent.Messages {
@@ -378,10 +390,10 @@ func (c *ConversationController) dropUnsentLocked(s *conversation, ids ...string
 		}
 	}
 	if len(kept) == len(s.unsent.Messages) {
-		return
+		return nil
 	}
 	s.unsent.Messages = kept
-	_ = c.saveUnsentLocked(s)
+	return c.saveUnsentLocked(s)
 }
 
 // failUnsentLocked leaves a message in the conversation as not delivered.
@@ -662,7 +674,11 @@ func readUnsentDeliveries(path string, uid int, rec unsentRecord) (unsentDeliver
 			shown := false
 			switch m.Kind {
 			case "participant":
-				shown = e.CustomType == participantMessageType && e.Details.MessageID == m.ID
+				head := m.Sent.GuestHead
+				if head == "" {
+					head = m.ID
+				}
+				shown = e.CustomType == participantMessageType && e.Details.MessageID == head
 			case "release":
 				shown = e.CustomType == conversationLineType && e.Details.LineID == m.ID
 			case "bash":
@@ -693,6 +709,65 @@ func readUnsentDeliveries(path string, uid int, rec unsentRecord) (unsentDeliver
 		visit(tail)
 	}
 	return out, true
+}
+
+func undeliveredGuest(s *conversation, subject, messageID string) *unsentMessage {
+	if s != nil {
+		if m := s.unsent.find(messageID); m != nil && m.Kind == "participant" && m.Guest.Undelivered && m.Guest.Subject == subject {
+			return m
+		}
+	}
+	return nil
+}
+
+// recheckGuestDelivery lets a writer try again as soon as the old writer
+// fence or history becomes readable. Never split, resend or give back an
+// uncertain batch: only its head's ID appears in native history.
+func (c *ConversationController) recheckGuestDelivery(id, subject, messageID string) {
+	c.mu.Lock()
+	s := c.sessions[id]
+	m := undeliveredGuest(s, subject, messageID)
+	if c.closed || m == nil || m.Sent == nil {
+		c.mu.Unlock()
+		return
+	}
+	batch, path := m.Sent.Batch, s.historyPath
+	fenced := s.owner != nil && liveChild(s) // the successor acquired the same writer fence
+	var probe unsentRecord
+	for _, m := range s.unsent.Messages {
+		if m.Sent != nil && m.Sent.Batch == batch {
+			probe.Messages = append(probe.Messages, m)
+		}
+	}
+	c.mu.Unlock()
+	if !fenced {
+		owner, err := acquirePiOwnership(c.home, id)
+		if err != nil {
+			return
+		}
+		defer owner.release()
+	}
+	seen, ok := c.unsentDeliveries(id, path, probe)
+	if !ok {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s = c.sessions[id]
+	m = undeliveredGuest(s, subject, messageID)
+	if c.closed || m == nil || m.Sent == nil || m.Sent.Batch != batch {
+		return
+	}
+	if !c.applyDeliveriesLocked(s, seen.found) {
+		for i := range s.unsent.Messages {
+			m := &s.unsent.Messages[i]
+			if m.Kind == "participant" && m.Guest.Undelivered && m.Sent != nil && m.Sent.Batch == batch {
+				m.Sent = nil
+			}
+		}
+	}
+	_ = c.saveUnsentLocked(s)
+	c.invalidateLocked(s)
 }
 
 // unsentReadFrom moves f to the first record that can matter and returns its
@@ -901,7 +976,7 @@ func (c *ConversationController) stopUnsent(s *conversation, personal bool) {
 	c.applyDeliveriesLocked(s, seen.found)
 	for i := range s.unsent.Messages {
 		m := &s.unsent.Messages[i]
-		if m.Problem != "" {
+		if m.Problem != "" || m.Guest != nil && m.Guest.Undelivered {
 			continue
 		}
 		problem := unsentUnknown
@@ -909,6 +984,9 @@ func (c *ConversationController) stopUnsent(s *conversation, personal bool) {
 			problem = seen.absent(*m)
 		}
 		switch {
+		case m.Kind == "participant" && m.Sent != nil && !ok:
+			// An unreadable history cannot prove a batch safe to replay.
+			m.Guest.Undelivered = true
 		case m.Guest != nil:
 			m.Sent = nil // the companion knows a delivered one by its ID
 		case problem == unsentUndelivered && !personal && !m.Taken && m.Kind != "bash" && m.Kind != "answer":
@@ -1024,9 +1102,14 @@ func (c *ConversationController) restoreConversationUnsent(id string, rec *unsen
 		switch {
 		case m.Problem != "":
 			s.setReceipt(m.ID, "kept")
+		case m.Kind == "participant" && (!planned || m.Guest.Undelivered):
+			m.Guest.Undelivered = true
+			// Keep the write stamp if we couldn't check history. It may
+			// describe a batch whose head alone names the delivered text.
+			if ok {
+				m.Sent = nil
+			}
 		case m.Guest != nil:
-			// After a crash they may be days old, and start no tools.
-			m.Guest.Waited = m.Guest.Waited || !planned
 			s.guestHeld = append(s.guestHeld, m.guestItem())
 			waiting++
 		default:
@@ -1046,6 +1129,8 @@ func (c *ConversationController) restoreConversationUnsent(id string, rec *unsen
 			waiting++
 		}
 	}
+	// A resend takes a new place in the shared order without changing its ID.
+	slices.SortStableFunc(s.guestHeld, func(a, b guestHeld) int { return cmp.Compare(a.seq, b.seq) })
 	for _, m := range rec.Settled {
 		s.commands[m.ID] = true
 		s.setReceipt(m.ID, "accepted")
@@ -1062,7 +1147,7 @@ func (c *ConversationController) restoreConversationUnsent(id string, rec *unsen
 
 func (m unsentMessage) guestItem() guestHeld {
 	g := m.Guest
-	return guestHeld{seq: m.Seq, kind: g.Kind, id: m.ID, subject: g.Subject, displayName: g.DisplayName, text: m.Text, image: g.Image, at: g.At, request: g.Request, action: g.Action, waited: g.Waited}
+	return guestHeld{seq: m.Seq, kind: g.Kind, id: m.ID, subject: g.Subject, displayName: g.DisplayName, text: m.Text, image: g.Image, at: g.At, request: g.Request, action: g.Action, waited: g.Waited, resendGrant: g.ResendGrant}
 }
 
 func (s *conversation) setReceipt(id, outcome string) {

@@ -52,6 +52,7 @@ func guestOperations(c *ConversationController, identify func(*http.Request) (gu
 		"events":   guestRoute(identify, http.MethodGet, false, c.guestEvents),
 		"send":     guestRoute(identify, http.MethodPost, false, c.guestSend),
 		"cancel":   guestRoute(identify, http.MethodPost, false, c.guestCancel),
+		"resend":   guestRoute(identify, http.MethodPost, false, c.guestResend),
 		"abort":    guestRoute(identify, http.MethodPost, false, c.guestAbort),
 		"presence": guestRoute(identify, http.MethodPost, false, c.guestPresence),
 	}

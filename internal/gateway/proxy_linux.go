@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
+	"github.com/open-habitat/open-habitat/internal/guestmessage"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
 	"golang.org/x/sys/unix"
 )
@@ -235,6 +236,9 @@ func (a *Auth) proxy(w http.ResponseWriter, r *http.Request, s session, stream b
 	}
 	if r.Method == http.MethodGet && r.Header.Get(wireAdditionsHeader) == "1" {
 		req.Header.Set(wireAdditionsHeader, "1")
+	}
+	if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/conversations/") && strings.HasSuffix(r.URL.Path, "/shared") && r.Header.Get(guestmessage.UndeliveredHeader) == "1" {
+		req.Header.Set(guestmessage.UndeliveredHeader, "1")
 	}
 	if localPasskeySession(s) && (r.URL.Path == integrationGitHubPath || r.URL.Path == integrationLoginPath) {
 		req.Header.Set("X-Agent-Host-Local-Passkey", "1")

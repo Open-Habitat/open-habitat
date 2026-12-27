@@ -491,6 +491,7 @@ var guestOperations = map[string]string{
 	"events":   http.MethodGet,
 	"send":     http.MethodPost,
 	"cancel":   http.MethodPost,
+	"resend":   http.MethodPost,
 	"abort":    http.MethodPost,
 	"presence": http.MethodPost,
 }
@@ -501,6 +502,7 @@ type guestCall struct {
 	body            []byte
 	lastEventID     string
 	wireAdditions   bool
+	undelivered     bool
 }
 
 var (
@@ -575,6 +577,7 @@ func readGuestCall(r *http.Request, op, tail string) (guestCall, bool) {
 	}
 	call.query = rebuilt.Encode()
 	call.wireAdditions = r.Header.Get(wireAdditionsHeader) == "1"
+	call.undelivered = op == "state" && r.Header.Get(guestmessage.UndeliveredHeader) == "1"
 	var body any
 	switch op {
 	case "send":
@@ -588,7 +591,7 @@ func readGuestCall(r *http.Request, op, tail string) (guestCall, bool) {
 			}
 		}
 		body = in
-	case "cancel":
+	case "cancel", "resend":
 		var in struct {
 			MessageID string `json:"message_id"`
 		}
@@ -846,6 +849,9 @@ func guestRequest(ctx context.Context, s session, entry shareEntry, call guestCa
 	}
 	if call.wireAdditions {
 		req.Header.Set(wireAdditionsHeader, "1")
+	}
+	if call.undelivered {
+		req.Header.Set(guestmessage.UndeliveredHeader, "1")
 	}
 	req.Header.Set(guestParticipantHeader, participantHeader(s))
 	return req, nil

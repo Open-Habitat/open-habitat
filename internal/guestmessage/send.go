@@ -17,6 +17,9 @@ const (
 	// State adds the participant queue to the existing native facts budget.
 	MaxQueueImages = 2 * MaxEncodedImage
 	MaxState       = (4 << 20) + MaxQueueImages + 32*6*MaxText + (64 << 10)
+	// UndeliveredHeader opts shared state reads into an enum value that
+	// previous pages' closed schemas reject. It conveys no authority.
+	UndeliveredHeader = "X-Open-Habitat-Participant-Undelivered"
 )
 
 type Image struct {

@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/guestmessage"
 	"github.com/open-habitat/open-habitat/internal/testpython"
 )
 
@@ -68,7 +69,7 @@ func guestDo(t *testing.T, h http.Handler, method, path, body string, header str
 	return guestDoWith(t, h, method, path, body, header, true)
 }
 
-func guestDoWith(t *testing.T, h http.Handler, method, path, body string, header string, wireAdditions bool) (int, string) {
+func guestDoWith(t *testing.T, h http.Handler, method, path, body string, header string, wireAdditions bool, optIn ...string) (int, string) {
 	t.Helper()
 	var reader io.Reader = http.NoBody
 	if body != "" {
@@ -84,6 +85,9 @@ func guestDoWith(t *testing.T, h http.Handler, method, path, body string, header
 	}
 	if wireAdditions {
 		req.Header.Set(wireAdditionsHeader, "1")
+	}
+	for _, key := range optIn {
+		req.Header.Set(key, "1")
 	}
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
@@ -446,6 +450,75 @@ func TestGuestStreamFiltersAndEndsOnRemoval(t *testing.T) {
 
 // Participant sends are shared while held, but only their author may cancel.
 // A participant may stop a running turn and say they are present.
+func TestGuestUndeliveredMessageActionsAreWriterOnly(t *testing.T) {
+	f := newGuestTurnFixture(t)
+	c := f.c
+	sharedHistory(t, c)
+	h := guestHandlerFor(c, func(*http.Request) bool { return true })
+	other := guestParticipant{Subject: "github:1002", DisplayName: "Second Participant"}
+	memberCall(t, c, "POST", control("invite", other.Subject, other.DisplayName))
+	if _, ok := c.joinMember(memberConv, other); !ok {
+		t.Fatal("second join")
+	}
+	otherHeader := participantHeader(t, map[string]string{"subject": other.Subject, "display_name": other.DisplayName, "avatar_url": ""})
+	id, _ := uuid()
+	image := &guestmessage.Image{MediaType: "image/png", Data: toolOrderPNG}
+	c.mu.Lock()
+	f.s.runActive = true
+	err := c.keepUnsentLocked(f.s, unsentMessage{ID: id, Kind: "participant", Text: "A paper telescope", Guest: &unsentGuest{Kind: "participant", Subject: ville.Subject, DisplayName: ville.DisplayName, Image: image, At: stamp(time.Now()), Undelivered: true}}, nil)
+	count, pixels := guestQueueUsage(f.s)
+	c.mu.Unlock()
+	if err != nil || count != 1 || pixels != len(image.Data) {
+		t.Fatalf("undelivered usage %d, %d bytes: %v", count, pixels, err)
+	}
+	base := "/guest/v1/conversations/" + memberConv + "/"
+	body := `{"message_id":"` + id + `"}`
+	validateAgainstSchema(t, "conversation-guest.schema.json", "resend", []byte(body))
+	if code, out := guestDo(t, h, "GET", base+"state", "", otherHeader); code != 200 || !strings.Contains(out, `"held":[]`) {
+		t.Fatal("previous page", code, out)
+	}
+	if code, out := guestDoWith(t, h, "GET", base+"state", "", otherHeader, true, guestmessage.UndeliveredHeader); code != 200 || !strings.Contains(out, `"state":"undelivered"`) {
+		t.Fatal(code, out)
+	} else {
+		validateAgainstSchema(t, "conversation-guest.schema.json", "", []byte(out))
+	}
+	for _, optIn := range []bool{false, true} {
+		req := httptest.NewRequest("GET", "/api/v1/conversations/"+memberConv+"/shared", nil)
+		if optIn {
+			req.Header.Set(guestmessage.UndeliveredHeader, "1")
+		}
+		w := httptest.NewRecorder()
+		c.sharedState(w, req, memberConv)
+		if w.Code != 200 || strings.Contains(w.Body.String(), `"state":"undelivered"`) != optIn {
+			t.Fatalf("owner opt-in %t: %d %s", optIn, w.Code, w.Body.String())
+		}
+	}
+	for _, op := range []string{"resend", "cancel"} {
+		if code, out := guestDo(t, h, "POST", base+op, body, otherHeader); code != 409 || !strings.Contains(out, "not_held") {
+			t.Fatal(op, code, out)
+		}
+	}
+	if code, out := guestDo(t, h, "POST", base+"cancel", body, villeHeader(t)); code != 200 || !strings.Contains(out, `"text":"A paper telescope"`) {
+		t.Fatal(code, out)
+	}
+	if code, out := guestDo(t, h, "POST", base+"resend", body, villeHeader(t)); code != 409 || !strings.Contains(out, "not_held") {
+		t.Fatal(code, out)
+	}
+	c.mu.Lock()
+	err = c.keepUnsentLocked(f.s, unsentMessage{ID: id, Kind: "participant", Text: "A paper telescope", Guest: &unsentGuest{Kind: "participant", Subject: ville.Subject, Image: image, Undelivered: true}}, nil)
+	c.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	memberCall(t, c, "POST", control("remove", ville.Subject, ""))
+	c.mu.Lock()
+	count, pixels = guestQueueUsage(f.s)
+	c.mu.Unlock()
+	if count != 0 || pixels != 0 {
+		t.Fatalf("removed writer's message still occupies %d slots and %d bytes", count, pixels)
+	}
+}
+
 func TestGuestSendCancelAbortAndPresence(t *testing.T) {
 	f := newGuestTurnFixture(t)
 	f.busy = true // Pi refuses deliveries as during a run: the message stays held

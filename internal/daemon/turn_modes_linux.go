@@ -57,7 +57,8 @@ type guestHeld struct {
 	delivering bool
 	// waited: a site rule held it back (parkGuestsLocked). It may be days old
 	// when the rule is lifted, so it starts no tools by itself.
-	waited bool
+	waited      bool
+	resendGrant uint64 // a resend may not gain rights after the writer's press
 }
 
 // nextHeldSeq orders owner and participant held items as they arrived.
@@ -90,11 +91,41 @@ func validGuestImage(img *guestmessage.Image) bool {
 // guestQueueView copies only participant messages, never owner input or
 // release operations. Queued bytes are scoped to this conversation's state;
 // no attachment-store reference is created. Caller holds c.mu.
-func guestQueueView(s *conversation) []map[string]any {
+func guestQueueView(s *conversation, includeUndelivered bool) []map[string]any {
 	if s == nil {
 		return []map[string]any{}
 	}
-	return guestRows(s.guestHeld)
+	rows := guestRows(s.guestHeld)
+	if includeUndelivered && s.unsent != nil {
+		for _, m := range s.unsent.Messages {
+			if m.Kind == "participant" && m.Guest.Undelivered {
+				rows = append(rows, guestRow(m.guestItem(), "undelivered"))
+			}
+		}
+	}
+	return rows
+}
+
+// guestQueueUsage counts dispatchable and undelivered items against the
+// same limits: a crash hasn't freed their slots or their pixels.
+func guestQueueUsage(s *conversation) (count, imageBytes int) {
+	count = len(s.guestHeld)
+	for _, h := range s.guestHeld {
+		if h.image != nil {
+			imageBytes += len(h.image.Data)
+		}
+	}
+	if s.unsent != nil {
+		for _, m := range s.unsent.Messages {
+			if m.Kind == "participant" && m.Guest.Undelivered {
+				count++
+				if m.Guest.Image != nil {
+					imageBytes += len(m.Guest.Image.Data)
+				}
+			}
+		}
+	}
+	return count, imageBytes
 }
 
 func guestRows(items []guestHeld) []map[string]any {
@@ -107,13 +138,17 @@ func guestRows(items []guestHeld) []map[string]any {
 		if h.delivering {
 			state = "delivering"
 		}
-		row := map[string]any{"message_id": h.id, "subject": h.subject, "display_name": h.displayName, "text": h.text, "at": h.at, "state": state}
-		if h.image != nil {
-			row["image"] = h.image
-		}
-		held = append(held, row)
+		held = append(held, guestRow(h, state))
 	}
 	return held
+}
+
+func guestRow(h guestHeld, state string) map[string]any {
+	row := map[string]any{"message_id": h.id, "subject": h.subject, "display_name": h.displayName, "text": h.text, "at": h.at, "state": state}
+	if h.image != nil {
+		row["image"] = h.image
+	}
+	return row
 }
 
 // holdParticipantMessage admits a participant's message. The guest send
@@ -154,6 +189,7 @@ func (c *ConversationController) cancelParticipantMessage(id string, p guestPart
 	if _, ok := c.authorizeGuest(id, p, false); !ok || !sessionIDPattern.MatchString(messageID) {
 		return nil, 404, "resource_not_found"
 	}
+	c.recheckGuestDelivery(id, p.Subject, messageID)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	// Between the rule's end and the next look it may still be parked.
@@ -169,6 +205,23 @@ func (c *ConversationController) cancelParticipantMessage(id string, p guestPart
 	s := c.sessions[id]
 	if s == nil {
 		return nil, 404, "resource_not_found"
+	}
+	if m := undeliveredGuest(s, p.Subject, messageID); m != nil {
+		c.memberMu.Lock()
+		defer c.memberMu.Unlock()
+		if _, _, ok := c.joinedGuestRecordLocked(id, s.cwd, p.Subject); !ok {
+			return nil, 404, "resource_not_found"
+		}
+		if m.Sent != nil {
+			return nil, 409, "control_uncertain"
+		}
+		text, before := m.Text, *s.unsent
+		if err := c.dropUnsentLocked(s, messageID); err != nil {
+			s.unsent = &before
+			return nil, 503, "control_uncertain"
+		}
+		c.invalidateLocked(s)
+		return map[string]any{"schema_version": 1, "message_id": messageID, "state": "cancelled", "text": text}, 0, ""
 	}
 	for i, h := range s.guestHeld {
 		if h.kind == "participant" && h.id == messageID && h.subject == p.Subject {
@@ -186,6 +239,53 @@ func (c *ConversationController) cancelParticipantMessage(id string, p guestPart
 	return nil, 409, "not_held"
 }
 
+// resendParticipantMessage puts only the writer's undelivered item at the
+// back of the live queue. Commit the transition before replying or dispatching
+// so a second window (or a lost reply) cannot admit another copy.
+func (c *ConversationController) resendParticipantMessage(id string, p guestParticipant, messageID string) (map[string]any, int, string) {
+	if _, ok := c.authorizeGuest(id, p, false); !ok || !sessionIDPattern.MatchString(messageID) {
+		return nil, 404, "resource_not_found"
+	}
+	if shared, problem := c.multiplayerContinuation(context.Background(), id); problem != "" || shared.model == "" {
+		if shared.rule != "" {
+			return nil, 409, siterules.CapabilityOff
+		}
+		if problem == "" {
+			problem = multiplayerUnavailable
+		}
+		return nil, 503, problem
+	}
+	c.recheckGuestDelivery(id, p.Subject, messageID)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s := c.sessions[id]
+	if s == nil {
+		return nil, 409, "not_held"
+	}
+	c.memberMu.Lock()
+	defer c.memberMu.Unlock()
+	_, member, ok := c.joinedGuestRecordLocked(id, s.cwd, p.Subject)
+	if !ok {
+		return nil, 404, "resource_not_found"
+	}
+	m := undeliveredGuest(s, member.Subject, messageID)
+	if m == nil {
+		return nil, 409, "not_held"
+	}
+	if c.closed || c.runtime == nil || s.state == "stopping" || m.Sent != nil {
+		return nil, 409, "control_uncertain"
+	}
+	next, guest := *m, *m.Guest
+	next.Seq, next.Guest = s.nextHeldSeq(), &guest
+	guest.Undelivered, guest.Waited, guest.ResendGrant = false, member.Role != roleFullRights, member.Generation
+	guest.DisplayName = member.DisplayName
+	if err := c.keepUnsentLocked(s, next, nil); err != nil {
+		return nil, 503, "control_uncertain"
+	}
+	c.queueGuestLocked(s, next.guestItem())
+	return map[string]any{"schema_version": 1, "message_id": messageID, "state": "held"}, 0, ""
+}
+
 // Removal ends queued visibility and releases the pixels immediately. A
 // bridge operation already in flight still owns its outcome. Caller holds c.mu.
 func (c *ConversationController) dropGuestQueueLocked(id, subject string) {
@@ -199,11 +299,14 @@ func (c *ConversationController) dropGuestQueueLocked(id, subject string) {
 	if !s.unsent.empty() {
 		var gone []string
 		for _, m := range s.unsent.Messages {
-			if m.Kind == "participant" && m.Guest.Subject == subject && m.Sent == nil {
+			if m.Kind == "participant" && m.Guest.Subject == subject && (m.Sent == nil || m.Guest.Undelivered) {
 				gone = append(gone, m.ID)
 			}
 		}
 		c.dropUnsentLocked(s, gone...)
+		if len(gone) > 0 {
+			c.invalidateLocked(s)
+		}
 	}
 	before := len(s.guestHeld)
 	s.guestHeld = slices.DeleteFunc(s.guestHeld, func(h guestHeld) bool {
@@ -240,20 +343,18 @@ func (c *ConversationController) enqueueGuest(id string, item guestHeld) (int, s
 		c.mu.Unlock()
 		return 409, "read_only_history"
 	}
-	if c.closed || c.runtime == nil || s.state == "stopping" || len(s.held)+len(s.guestHeld) >= maxHeldMessages {
+	queued, _ := guestQueueUsage(s)
+	if c.closed || c.runtime == nil || s.state == "stopping" || len(s.held)+queued >= maxHeldMessages {
 		c.mu.Unlock()
 		return 409, "control_uncertain"
 	}
 	if item.image != nil {
 		local, total := len(item.image.Data), len(item.image.Data)
 		for _, session := range c.sessions {
-			for _, h := range session.guestHeld {
-				if h.image != nil {
-					total += len(h.image.Data)
-					if session == s {
-						local += len(h.image.Data)
-					}
-				}
+			_, pixels := guestQueueUsage(session)
+			total += pixels
+			if session == s {
+				local += pixels
 			}
 		}
 		if local > guestmessage.MaxQueueImages || total > maxDaemonGuestImageBytes {
@@ -274,10 +375,7 @@ func (c *ConversationController) enqueueGuest(id string, item guestHeld) (int, s
 		item.displayName = member.DisplayName
 	}
 	item.seq = s.nextHeldSeq()
-	err := c.keepUnsentLocked(s, unsentMessage{ID: item.id, Kind: item.kind, Text: item.text, Seq: item.seq, At: item.at, Guest: &unsentGuest{Kind: item.kind, Subject: item.subject, DisplayName: item.displayName, Image: item.image, At: item.at, Request: item.request, Action: item.action, Waited: item.waited}}, nil)
-	if err == nil {
-		s.guestHeld = append(s.guestHeld, item)
-	}
+	err := c.keepUnsentLocked(s, unsentMessage{ID: item.id, Kind: item.kind, Text: item.text, Seq: item.seq, At: item.at, Guest: &unsentGuest{Kind: item.kind, Subject: item.subject, DisplayName: item.displayName, Image: item.image, At: item.at, Request: item.request, Action: item.action, Waited: item.waited, ResendGrant: item.resendGrant}}, nil)
 	if item.kind == "participant" {
 		c.memberMu.Unlock()
 	}
@@ -285,6 +383,14 @@ func (c *ConversationController) enqueueGuest(id string, item guestHeld) (int, s
 		c.mu.Unlock()
 		return 503, "control_uncertain"
 	}
+	c.queueGuestLocked(s, item)
+	c.mu.Unlock()
+	return 0, ""
+}
+
+// queueGuestLocked schedules a guest item already recorded on disk.
+func (c *ConversationController) queueGuestLocked(s *conversation, item guestHeld) {
+	s.guestHeld = append(s.guestHeld, item)
 	start := (s.state == "stopped" || s.state == "start_failed" || s.dead && s.state != "starting") && !s.waking && !s.compacting
 	if start {
 		s.state = "starting"
@@ -292,16 +398,12 @@ func (c *ConversationController) enqueueGuest(id string, item guestHeld) (int, s
 		s.lazy = true
 	}
 	deliver := !start && !notRunning(s)
-	if c.journal != nil {
-		c.journal.appendInvalidation("pi:" + s.id)
-	}
-	c.mu.Unlock()
+	c.invalidateLocked(s)
 	if start {
 		go c.startHeld(s)
 	} else if deliver {
 		go c.deliverGuest(s)
 	}
-	return 0, ""
 }
 
 // holdBehindGuestLocked holds the owner's send behind a participant's
@@ -312,7 +414,8 @@ func (c *ConversationController) holdBehindGuestLocked(w http.ResponseWriter, s 
 	for _, h := range s.held {
 		size += len(h.text) + 2
 	}
-	if c.closed || s.state == "stopping" || len(s.commands) >= maxConversationCommands || len(s.held)+len(s.guestHeld) >= maxHeldMessages || size > maxHeldBytes {
+	queued, _ := guestQueueUsage(s)
+	if c.closed || s.state == "stopping" || len(s.commands) >= maxConversationCommands || len(s.held)+queued >= maxHeldMessages || size > maxHeldBytes {
 		c.mu.Unlock()
 		snapshotError(w, 409, "control_uncertain")
 		return
@@ -447,12 +550,12 @@ func (c *ConversationController) deliverGuest(s *conversation) {
 	batch := []string{head.id}
 	waited := head.waited
 	text := head.text
-	if head.kind == "participant" && head.image == nil {
+	if head.kind == "participant" && head.image == nil && head.resendGrant == 0 {
 		// Keep an image with its own caption and message ID. Consecutive
 		// text-only messages from one person are one run; never joined
 		// with the owner's held text or another person's.
 		for _, next := range s.guestHeld[1:] {
-			if next.kind != "participant" || next.image != nil || next.subject != head.subject || (len(s.held) > 0 && s.held[0].seq < next.seq) || len(text)+2+len(next.text) > maxParticipantText {
+			if next.kind != "participant" || next.image != nil || next.resendGrant != 0 || next.subject != head.subject || (len(s.held) > 0 && s.held[0].seq < next.seq) || len(text)+2+len(next.text) > maxParticipantText {
 				break
 			}
 			text += "\n\n" + next.text
@@ -460,13 +563,18 @@ func (c *ConversationController) deliverGuest(s *conversation) {
 			waited = waited || next.waited
 		}
 	}
+	// A batch uses just its head's ID in Pi. Keep that evidence on disk
+	// before any part can be delivered, including a resend of a single item.
+	if err := c.markSentLocked(s, batch, text); err != nil {
+		c.mu.Unlock()
+		return
+	}
 	for i := range s.guestHeld {
 		if containsString(batch, s.guestHeld[i].id) {
 			s.guestHeld[i].delivering = true
 		}
 	}
 	s.waking = true
-	c.markSentLocked(s, batch, text)
 	generation := s.rpc.processGeneration
 	c.mu.Unlock()
 	release := func(drop bool) {
@@ -513,7 +621,7 @@ func (c *ConversationController) deliverGuest(s *conversation) {
 			go c.deliverHeld(s)
 			return
 		}
-		if waited {
+		if waited || head.resendGrant != 0 && head.resendGrant != member.Generation {
 			member.Role = roleParticipant // the owner can still let it go on
 		}
 		message := map[string]any{"message_id": head.id, "subject": member.Subject, "display_name": member.DisplayName, "role": member.Role, "generation": member.Generation, "text": text, "at": head.at}

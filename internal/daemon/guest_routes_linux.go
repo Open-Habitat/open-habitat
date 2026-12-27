@@ -271,7 +271,7 @@ func (c *ConversationController) guestState(w http.ResponseWriter, r *http.Reque
 		snapshotError(w, 404, "resource_not_found")
 		return
 	}
-	held := guestQueueView(c.sessions[id])
+	held := guestQueueView(c.sessions[id], r.Header.Get(guestmessage.UndeliveredHeader) == "1")
 	c.memberMu.Unlock()
 	if s := c.sessions[id]; s != nil {
 		state := "idle"
@@ -431,6 +431,14 @@ func (c *ConversationController) guestSend(w http.ResponseWriter, r *http.Reques
 // guestCancel serves POST .../cancel {message_id}: a participant takes their
 // own held message back before Pi has it.
 func (c *ConversationController) guestCancel(w http.ResponseWriter, r *http.Request, id, _ string, p guestParticipant) {
+	c.guestMessageAction(w, r, id, p, c.cancelParticipantMessage)
+}
+
+func (c *ConversationController) guestResend(w http.ResponseWriter, r *http.Request, id, _ string, p guestParticipant) {
+	c.guestMessageAction(w, r, id, p, c.resendParticipantMessage)
+}
+
+func (c *ConversationController) guestMessageAction(w http.ResponseWriter, r *http.Request, id string, p guestParticipant, action func(string, guestParticipant, string) (map[string]any, int, string)) {
 	var in struct {
 		MessageID string `json:"message_id"`
 	}
@@ -442,7 +450,7 @@ func (c *ConversationController) guestCancel(w http.ResponseWriter, r *http.Requ
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
-	reply, status, code := c.cancelParticipantMessage(id, p, in.MessageID)
+	reply, status, code := action(id, p, in.MessageID)
 	if status != 0 {
 		snapshotError(w, status, code)
 		return

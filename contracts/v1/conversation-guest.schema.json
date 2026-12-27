@@ -91,7 +91,7 @@
       }
     },
     "held": {
-      "description": "Participant messages waiting for Pi, visible to everyone in the conversation. Only the author may cancel a held message. Owner input and release operations aren't included.",
+      "description": "Participant messages visible to everyone in the conversation. Held messages wait for Pi; undelivered messages never go on by themselves. State reads only include undelivered rows with X-Open-Habitat-Participant-Undelivered: 1. Only the author may cancel a held or undelivered message or resend an undelivered one. Owner input and release operations aren't included.",
       "type": "array",
       "maxItems": 32,
       "items": {
@@ -105,7 +105,7 @@
           "text": { "type": "string", "maxLength": 16000 },
           "image": { "$ref": "#/$defs/image" },
           "at": { "$ref": "common.schema.json#/$defs/timestamp" },
-          "state": { "enum": ["held", "delivering"] }
+          "state": { "enum": ["held", "delivering", "undelivered"] }
         }
       }
     },
@@ -239,7 +239,14 @@
       }
     },
     "cancel": {
-      "description": "The body of POST /api/v1/shared/<share_id>/cancel: take one's own held message back before Pi has it. Another person's or a delivered message is not_held.",
+      "description": "The body of POST /api/v1/shared/<share_id>/cancel: take one's own held or undelivered message back before Pi has it. Another person's or a delivered message is not_held.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message_id"],
+      "properties": { "message_id": { "$ref": "common.schema.json#/$defs/uuid" } }
+    },
+    "resend": {
+      "description": "The body of POST /api/v1/shared/<share_id>/resend: put one's own undelivered message back in the queue under the same ID. Replies with sendReply. A message no longer undelivered or written by someone else is not_held.",
       "type": "object",
       "additionalProperties": false,
       "required": ["message_id"],

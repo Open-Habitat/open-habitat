@@ -7,8 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/open-habitat/open-habitat/internal/siterules"
-	"github.com/open-habitat/open-habitat/internal/subject"
 	"io"
 	"io/fs"
 	"net/http"
@@ -19,6 +17,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/open-habitat/open-habitat/internal/guestmessage"
+	"github.com/open-habitat/open-habitat/internal/siterules"
+	"github.com/open-habitat/open-habitat/internal/subject"
 	"golang.org/x/sys/unix"
 )
 
@@ -647,7 +648,7 @@ func (c *ConversationController) sharedState(w http.ResponseWriter, r *http.Requ
 		}
 	}
 	c.mu.Lock()
-	held := append(guestQueueView(c.sessions[id]), guestRows(c.guestParked[id])...)
+	held := append(guestQueueView(c.sessions[id], r.Header.Get(guestmessage.UndeliveredHeader) == "1"), guestRows(c.guestParked[id])...)
 	c.mu.Unlock()
 	historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "turn": facts.Turn, "waiting_requests": facts.Waiting, "release": facts.Release, "present": c.presentIn(id), "held": held})
 }

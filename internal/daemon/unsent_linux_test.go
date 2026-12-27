@@ -533,8 +533,8 @@ func TestADeliveredAgentMessagesKeyAnswersAfterARestart(t *testing.T) {
 	}
 }
 
-// A participant's words are kept with who said them. After a crash they wait
-// for the owner's next start and give no tools.
+// A planned stop hands on what was waiting. A crash leaves that same
+// message with its writer, outside the dispatch queue.
 func TestAParticipantsMessageSurvivesARestart(t *testing.T) {
 	for _, crash := range []bool{false, true} {
 		f := newGuestTurnFixture(t)
@@ -561,12 +561,26 @@ func TestAParticipantsMessageSurvivesARestart(t *testing.T) {
 		next := &ConversationController{home: f.c.home, cfg: f.c.cfg, runtime: f.c.runtime, sessions: map[string]*conversation{}}
 		next.restoreUnsent()
 		s := next.sessions[memberConv]
-		if s == nil || len(s.guestHeld) != 1 {
+		if s == nil || s.restored == crash {
 			t.Fatalf("crash=%v: restored %+v", crash, s)
 		}
-		h := s.guestHeld[0]
-		if h.text != "Muistakaa liite" || h.subject != ville.Subject || h.waited != crash || s.restored == crash {
-			t.Fatalf("crash=%v: %+v, goes on by itself %v", crash, h, s.restored)
+		rows := guestQueueView(s, true)
+		want := "held"
+		if crash {
+			want = "undelivered"
+		}
+		if len(rows) != 1 || rows[0]["text"] != "Muistakaa liite" || rows[0]["subject"] != ville.Subject || rows[0]["state"] != want || (len(s.guestHeld) != 0) == crash {
+			t.Fatalf("crash=%v: rows=%v queue=%v", crash, rows, s.guestHeld)
+		}
+		if crash {
+			// A later planned restart must not turn it back into a send.
+			next.stopUnsent(s, false)
+			delete(next.sessions, memberConv)
+			next.restoreUnsent()
+			s = next.sessions[memberConv]
+			if rows := guestQueueView(s, true); len(rows) != 1 || rows[0]["state"] != "undelivered" || s.restored || len(s.guestHeld) != 0 {
+				t.Fatalf("planned stop changed undelivered: %v", rows)
+			}
 		}
 	}
 }

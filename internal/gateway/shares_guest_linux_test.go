@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/guestmessage"
 )
 
 // The participant operations of ADR 0038 section 6 cross the gateway only
@@ -49,6 +51,10 @@ func TestGuestOperationsCrossOnlyAsRebuilt(t *testing.T) {
 		"send empty":            f.send("b", "POST", base+"send", `{"text":""}`),
 		"send too long":         f.send("b", "POST", base+"send", `{"text":"`+strings.Repeat("a", 16001)+`"}`),
 		"cancel bad id":         f.send("b", "POST", base+"cancel", `{"message_id":"x"}`),
+		"resend bad id":         f.send("b", "POST", base+"resend", `{"message_id":"x"}`),
+		"resend role claim":     f.send("b", "POST", base+"resend", `{"message_id":"00000000-0000-4000-8000-000000000011","role":"full_rights"}`),
+		"resend wrong method":   f.send("b", "GET", base+"resend", ""),
+		"resend with query":     f.send("b", "POST", base+"resend?x=1", `{"message_id":"00000000-0000-4000-8000-000000000011"}`),
 		"presence bad state":    f.send("b", "POST", base+"presence", `{"state":"owner"}`),
 		"abort with body":       f.send("b", "POST", base+"abort", `{}`),
 		"owner-only stop":       f.send("b", "POST", base+"stop", ""),
@@ -73,6 +79,7 @@ func TestGuestOperationsCrossOnlyAsRebuilt(t *testing.T) {
 		{"POST", base + "send", `{ "text" : "Hello there" }`, "/guest/v1/conversations/" + membersConv + "/send", `{"text":"Hello there"}`},
 		{"POST", base + "send", `{"image":{"data":"AA==","media_type":"image/png"},"text":""}`, "/guest/v1/conversations/" + membersConv + "/send", `{"text":"","image":{"media_type":"image/png","data":"AA=="}}`},
 		{"POST", base + "cancel", `{"message_id":"00000000-0000-4000-8000-000000000011"}`, "/guest/v1/conversations/" + membersConv + "/cancel", `{"message_id":"00000000-0000-4000-8000-000000000011"}`},
+		{"POST", base + "resend", `{"message_id":"00000000-0000-4000-8000-000000000011"}`, "/guest/v1/conversations/" + membersConv + "/resend", `{"message_id":"00000000-0000-4000-8000-000000000011"}`},
 		{"POST", base + "presence", `{"state":"typing"}`, "/guest/v1/conversations/" + membersConv + "/presence", `{"state":"typing"}`},
 		{"POST", base + "abort", "", "/guest/v1/conversations/" + membersConv + "/abort", ""},
 	} {
@@ -93,6 +100,7 @@ func TestGuestOperationsCrossOnlyAsRebuilt(t *testing.T) {
 	wireReq.AddCookie(&http.Cookie{Name: cookieName, Value: "b"})
 	wireReq.Header.Set("Origin", "https://host.test")
 	wireReq.Header.Set(wireAdditionsHeader, "1")
+	wireReq.Header.Set(guestmessage.UndeliveredHeader, "1")
 	wireW := httptest.NewRecorder()
 	f.h.ServeHTTP(wireW, wireReq)
 	if wireW.Code != 200 {
@@ -101,7 +109,7 @@ func TestGuestOperationsCrossOnlyAsRebuilt(t *testing.T) {
 	f.daemon.mu.Lock()
 	wireGot := f.daemon.guests[len(f.daemon.guests)-1]
 	f.daemon.mu.Unlock()
-	if wireGot.Header.Get(wireAdditionsHeader) != "1" {
+	if wireGot.Header.Get(wireAdditionsHeader) != "1" || wireGot.Header.Get(guestmessage.UndeliveredHeader) != "1" {
 		t.Fatalf("wire opt-in not forwarded: %v", wireGot.Header)
 	}
 

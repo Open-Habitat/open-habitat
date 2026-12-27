@@ -233,6 +233,121 @@ func TestParticipantImageSendRechecksMembershipAtQueueCommit(t *testing.T) {
 	}
 }
 
+func TestParticipantResendClaimsOnceAndUsesTheGrantAtThePress(t *testing.T) {
+	for _, tc := range []struct {
+		name                   string
+		fullAtPress, fullLater bool
+		want                   string
+	}{
+		{"keeps full rights", true, true, roleFullRights},
+		{"no later elevation", false, true, roleParticipant},
+		{"no revoked rights", true, false, roleParticipant},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newGuestTurnFixture(t)
+			f.mu.Lock()
+			f.already = true // acknowledged immediately, no run to wait for
+			f.mu.Unlock()
+			if tc.fullAtPress {
+				memberCall(t, f.c, "POST", control("full_rights", ville.Subject, ""))
+			}
+			id, _ := uuid()
+			f.c.mu.Lock()
+			f.s.runActive = true
+			if err := f.c.keepUnsentLocked(f.s, unsentMessage{ID: id, Kind: "participant", Text: "A paper telescope", Guest: &unsentGuest{Kind: "participant", Subject: ville.Subject, Undelivered: true}}, nil); err != nil {
+				t.Fatal(err)
+			}
+			f.c.mu.Unlock()
+			f.deliver(t)
+			if len(f.seen()) != 0 {
+				t.Fatal("an undelivered message ran by itself")
+			}
+			type result struct {
+				status int
+				code   string
+			}
+			press := make(chan struct{})
+			results := make(chan result, 2)
+			for range 2 {
+				go func() {
+					<-press
+					_, status, code := f.c.resendParticipantMessage(memberConv, ville, id)
+					results <- result{status, code}
+				}()
+			}
+			close(press)
+			a, b := <-results, <-results
+			if a.status != 0 {
+				a, b = b, a
+			}
+			if a.status != 0 || b.status != 409 || b.code != "not_held" {
+				t.Fatalf("two presses: %+v %+v", a, b)
+			}
+			if tc.fullAtPress != tc.fullLater {
+				action := "take_back"
+				if tc.fullLater {
+					action = "full_rights"
+				}
+				if status, _, body := memberCall(t, f.c, "POST", control(action, ville.Subject, "")); status != 200 {
+					t.Fatal(status, body)
+				}
+			}
+			f.c.mu.Lock()
+			f.s.runActive = false
+			f.c.mu.Unlock()
+			f.deliver(t)
+			seen := f.seen()
+			if len(seen) != 1 {
+				t.Fatalf("deliveries: %v", seen)
+			}
+			m := seen[0]["message"].(map[string]any)
+			if m["message_id"] != id || m["role"] != tc.want {
+				t.Fatalf("message: %v", m)
+			}
+		})
+	}
+}
+
+func TestParticipantRecoversAnUncertainWriteBeforeActing(t *testing.T) {
+	for _, delivered := range []bool{false, true} {
+		f := newGuestTurnFixture(t)
+		path := sharedHistory(t, f.c)
+		id, _ := uuid()
+		w := newUnsentWrite("A joined batch", false, -1)
+		if delivered {
+			// The companion used the head's ID, not this remaining item's ID.
+			w.GuestHead = guestMsgA
+		}
+		old, err := acquirePiOwnership(f.c.home, memberConv)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.c.mu.Lock()
+		f.s.runActive, f.s.historyPath = true, path
+		err = f.c.keepUnsentLocked(f.s, unsentMessage{ID: id, Kind: "participant", Text: "A paper telescope", Sent: w, Guest: &unsentGuest{Kind: "participant", Subject: ville.Subject, Undelivered: true}}, nil)
+		f.c.mu.Unlock()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, status, code := f.c.cancelParticipantMessage(memberConv, ville, id); status != 409 || code != "control_uncertain" {
+			t.Fatalf("cancel while the old writer owns the fence: %d %s", status, code)
+		}
+		if _, status, code := f.c.resendParticipantMessage(memberConv, ville, id); status != 409 || code != "control_uncertain" {
+			t.Fatalf("resend while the old writer owns the fence: %d %s", status, code)
+		}
+		if err := old.release(); err != nil {
+			t.Fatal(err)
+		}
+		_, status, code := f.c.resendParticipantMessage(memberConv, ville, id)
+		if delivered && (status != 409 || code != "not_held" || len(f.held()) != 0) {
+			t.Fatalf("delivered batch was not reconciled: %d %s", status, code)
+		}
+		if !delivered && (status != 0 || len(f.held()) != 1) {
+			t.Fatalf("proven absent message could not go on: %d %s", status, code)
+		}
+	}
+}
+
 func TestParticipantAndOwnerHeldTextStayApartInOrder(t *testing.T) {
 	f := newGuestTurnFixture(t)
 	f.c.mu.Lock()
