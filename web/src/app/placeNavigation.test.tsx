@@ -198,7 +198,7 @@ it("a direct link closes to home rather than leaving the application", () => {
   );
   click("resources");
   click("resources");
-  expect(route()).toBe("/workspaces");
+  expect(route()).toBe("/");
 });
 
 it("Escape yields to fields, inner dialogs and prevented events", () => {

@@ -14,7 +14,6 @@ import { LatestMessageAge, useMinuteNow } from "./RecapCard";
 import type { ReturnConversation } from "./ReturnView";
 import { StatusMark } from "./Status";
 import { Surface } from "./Surface";
-import { WorkspaceActions } from "./WorkspaceActions";
 import "./HomeWorkspaces.css";
 import { factSeparator, listComma } from "../i18n/facts";
 
@@ -265,21 +264,6 @@ export function HomeCard({
     </Surface>
   );
 }
-function GitLine({ workspace }: { workspace: Workspace }) {
-  return (
-    <span className="ah-home-git">
-      {workspace.git_summary ? (
-        <>
-          ⑂ {workspace.git_summary.branch}
-          {workspace.git_summary.dirty_count > 0 &&
-            ` +${workspace.git_summary.dirty_count}`}
-        </>
-      ) : (
-        txt.gitUnknown
-      )}
-    </span>
-  );
-}
 /** Keep feedback in the owning page even while optimistic archive hides its last card. */
 export function useCardArchiveAction(
   onArchive?: (id: string) => Promise<boolean>,
@@ -365,118 +349,6 @@ export function HomeConversationGrid({
           }
         />
       ))}
-    </div>
-  );
-}
-
-export function HomeWorkspaces({
-  workspaces,
-  conversations,
-  turns,
-  onNew,
-  newReason,
-  onCreate,
-  onArchive,
-  archiveReason,
-}: {
-  workspaces: Workspace[];
-  conversations: HomeConversation[];
-  turns?: ConversationCounts;
-  onNew?: (id: string) => void;
-  newReason?: (id: string) => string;
-  onCreate?: () => void;
-  onArchive?: (id: string) => Promise<boolean>;
-  archiveReason?: (conversation: HomeConversation) => string;
-}) {
-  const archiveAction = useCardArchiveAction(onArchive);
-  const sections = homeSections(workspaces, conversations);
-  const {
-    yours: waiting,
-    working,
-    background,
-  } = turns ?? cardCounts(conversations);
-  return (
-    <div className="ah-home">
-      <header className="ah-home-head">
-        <div>
-          <h1 data-testid="workspaces-title">{txt.title}</h1>
-          <p>
-            {txt.summary(workspaces.length, waiting, working)}
-            {background ? txt.summaryBackground(background) : ""}
-          </p>
-        </div>
-        <ControlButton
-          data-testid="workspace-create"
-          size="row"
-          type="button"
-          variant="primary"
-          className="ah-home-primary"
-          onClick={onCreate}
-          isDisabled={!onCreate}
-        >
-          {txt.newWorkspace}
-        </ControlButton>
-      </header>
-      {sections
-        .filter((s) => s.open.length)
-        .map(({ workspace, open, done }) => (
-          <section
-            className="ah-home-section"
-            key={workspace.workspace_id}
-            aria-label={workspace.display_name ?? workspace.name}
-          >
-            <header className="ah-home-workspace-head">
-              <LinkRow
-                data-testid={`workspace-${workspace.display_name ?? workspace.name}`}
-                href={`/workspaces/${workspace.workspace_id}`}
-                className="ah-home-name"
-              >
-                {workspace.display_name ?? workspace.name}
-              </LinkRow>
-              <GitLine workspace={workspace} />
-              <span className="ah-home-grow" />
-              {done > 0 && <span>{txt.done(done)}</span>}
-              <WorkspaceActions
-                workspace={workspace}
-                newReason={newReason?.(workspace.workspace_id)}
-                onNew={onNew}
-              />
-            </header>
-            <HomeConversationGrid
-              conversations={open}
-              archiveAction={archiveAction}
-              archiveReason={archiveReason}
-            />
-          </section>
-        ))}
-      {sections.some((s) => !s.open.length) && (
-        <section data-testid="empty-workspaces" aria-label={txt.noOpenWork}>
-          <h2>{txt.noOpenWork}</h2>
-          <div className="ah-home-quiet">
-            {sections
-              .filter((s) => !s.open.length)
-              .map(({ workspace, done }) => (
-                <div className="ah-home-row" key={workspace.workspace_id}>
-                  <LinkRow
-                    data-testid={`workspace-${workspace.display_name ?? workspace.name}`}
-                    className="ah-home-name"
-                    href={`/workspaces/${workspace.workspace_id}`}
-                  >
-                    {workspace.display_name ?? workspace.name}
-                  </LinkRow>
-                  <GitLine workspace={workspace} />
-                  <span className="ah-home-grow" />
-                  {done ? txt.done(done) : txt.noConversations}
-                  <WorkspaceActions
-                    workspace={workspace}
-                    newReason={newReason?.(workspace.workspace_id)}
-                    onNew={onNew}
-                  />
-                </div>
-              ))}
-          </div>
-        </section>
-      )}
     </div>
   );
 }

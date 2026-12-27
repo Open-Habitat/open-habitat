@@ -18,7 +18,7 @@ import {
 } from "./repoCatalog";
 import { ServiceFailureRow } from "./ServiceFailureRow";
 import "./ClonePage.css";
-import { clauseComma, factSeparator } from "../i18n/facts";
+import { factSeparator } from "../i18n/facts";
 
 const txt = liveText(clonePageText);
 
@@ -1129,48 +1129,6 @@ export function CloneCard({
       {writeReason ? <p className="ah-clone-hint">{writeReason}</p> : null}
       {actions}
     </article>
-  );
-}
-
-/** The sidebar block above the workspaces: running and unfinished clones,
- * linking back to the clone page. */
-export function RailClones({
-  items,
-  current,
-}: {
-  items: { name: string; label: string; live: boolean }[];
-  current?: boolean;
-}) {
-  if (!items.length) return null;
-  return (
-    <LinkRow
-      data-testid="clone-jobs"
-      data-live={items.some((i) => i.live)}
-      href="/workspaces/new"
-      kind="nav"
-      current={current}
-      className="ah-rail-clones"
-      aria-label={txt.railLabel(
-        items.map((i) => `${i.name} ${i.label}`).join(clauseComma()),
-      )}
-    >
-      {items.map((i) => (
-        <span className="ah-rail-clone" key={i.name}>
-          {i.live ? (
-            <span
-              className="ah-clone-spin ah-clone-spin-sm"
-              aria-hidden="true"
-            />
-          ) : (
-            <span className="ah-rail-clone-warn" aria-hidden="true">
-              <Icon name="warning" width={12} height={12} />
-            </span>
-          )}
-          <span className="ah-mono">{i.name}</span>
-          <span className="ah-rail-clone-p">{i.label}</span>
-        </span>
-      ))}
-    </LinkRow>
   );
 }
 

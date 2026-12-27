@@ -6,7 +6,6 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router";
-import { useExperimentalFeature } from "./accountPreferences";
 
 export const isPlace = (path: string) =>
   path === "/shares" || path === "/schedules" || path === "/resources";
@@ -36,8 +35,7 @@ export function usePlaceNavigation(
   backdrop?: (route: Location) => Location | undefined,
   home?: string,
 ) {
-  const newShell = useExperimentalFeature("new-shell");
-  const fallback = home ?? (newShell ? "/" : "/workspaces");
+  const fallback = home ?? "/";
   const route = useLocation();
   const rendered = backdrop?.(route) ?? route;
   const router = useContext(UNSAFE_DataRouterContext)?.router;
@@ -74,7 +72,6 @@ export function usePlaceNavigation(
 
 export function usePlaceEscape(enabled: boolean, home?: string) {
   const location = useLocation();
-  const newShell = useExperimentalFeature("new-shell");
   const open = usePlaceNavigation(undefined, home);
   const previous = useRef(location);
   useLayoutEffect(() => {
@@ -89,7 +86,7 @@ export function usePlaceEscape(enabled: boolean, home?: string) {
         ?.focus({ preventScroll: true });
     } else if (isPlace(before.pathname)) {
       const background = placeBackground(before);
-      const fallback = home ?? (newShell ? "/" : "/workspaces");
+      const fallback = home ?? "/";
       if (location.pathname !== (background?.pathname ?? fallback)) return;
       document
         .querySelector<HTMLElement>(
@@ -97,7 +94,7 @@ export function usePlaceEscape(enabled: boolean, home?: string) {
         )
         ?.focus({ preventScroll: true });
     }
-  }, [enabled, location, home, newShell]);
+  }, [enabled, location, home]);
   useEffect(() => {
     if (!enabled || !isPlace(location.pathname)) return;
     const onKey = (event: KeyboardEvent) => {

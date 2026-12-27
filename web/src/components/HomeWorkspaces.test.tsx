@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Workspace } from "../app/snapshot";
 import {
   type HomeConversation,
-  HomeWorkspaces,
+  HomeConversationGrid,
   homeSections,
   useCardArchiveAction,
 } from "./HomeWorkspaces";
@@ -60,6 +60,27 @@ const conversation = (
   process: "not_observed",
   ...fields,
 });
+
+function Cards({
+  conversations,
+  onArchive,
+  archiveReason,
+}: {
+  conversations: HomeConversation[];
+  onArchive?: (id: string) => Promise<boolean>;
+  archiveReason?: (conversation: HomeConversation) => string;
+}) {
+  const archiveAction = useCardArchiveAction(onArchive);
+  return (
+    <MemoryRouter>
+      <HomeConversationGrid
+        conversations={conversations}
+        archiveAction={archiveAction}
+        archiveReason={archiveReason}
+      />
+    </MemoryRouter>
+  );
+}
 afterEach(() => vi.unstubAllGlobals());
 describe("workspace home", () => {
   it("keeps failed archive feedback on its card and blocks work with a reason", async () => {
@@ -69,21 +90,18 @@ describe("workspace home", () => {
     );
     const onArchive = vi.fn().mockResolvedValue(false);
     const show = (working: boolean) => (
-      <MemoryRouter>
-        <HomeWorkspaces
-          workspaces={[workspace("one")]}
-          conversations={[
-            conversation("one-agent", "one", {
-              title: "Työ",
-              command: working ? "accepted" : "idle",
-            }),
-          ]}
-          archiveReason={(c) =>
-            c.command === "accepted" ? "Odota agentin vuoron päättymistä." : ""
-          }
-          onArchive={onArchive}
-        />
-      </MemoryRouter>
+      <Cards
+        conversations={[
+          conversation("one-agent", "one", {
+            title: "Työ",
+            command: working ? "accepted" : "idle",
+          }),
+        ]}
+        archiveReason={(c) =>
+          c.command === "accepted" ? "Odota agentin vuoron päättymistä." : ""
+        }
+        onArchive={onArchive}
+      />
     );
     const view = render(show(true));
     const archive = screen.getByTestId("archive-conversation");
@@ -162,19 +180,16 @@ describe("workspace home", () => {
       before_turn,
     });
     const card = (waitingOn: ReturnType<typeof wait>[]) => (
-      <MemoryRouter>
-        <HomeWorkspaces
-          workspaces={[workspace("one")]}
-          conversations={[
-            conversation("example", "one", {
-              process: "daemon_managed_live",
-              command: "idle",
-              runActive: false,
-              waitingOn,
-            }),
-          ]}
-        />
-      </MemoryRouter>
+      <Cards
+        conversations={[
+          conversation("example", "one", {
+            process: "daemon_managed_live",
+            command: "idle",
+            runActive: false,
+            waitingOn,
+          }),
+        ]}
+      />
     );
     const view = render(card([wait("serve", true), wait("build")]));
     const live = () =>
@@ -206,15 +221,12 @@ describe("workspace home", () => {
     );
     vi.stubGlobal("fetch", read);
     const show = (first: string, second: string) => (
-      <MemoryRouter>
-        <HomeWorkspaces
-          workspaces={[workspace("one")]}
-          conversations={[
-            conversation("first", "one", { revision: first }),
-            conversation("second", "one", { revision: second }),
-          ]}
-        />
-      </MemoryRouter>
+      <Cards
+        conversations={[
+          conversation("first", "one", { revision: first }),
+          conversation("second", "one", { revision: second }),
+        ]}
+      />
     );
     const view = render(show("rev1", "rev1"));
     await waitFor(() =>
@@ -273,12 +285,9 @@ describe("workspace home", () => {
       ),
     );
     render(
-      <MemoryRouter>
-        <HomeWorkspaces
-          workspaces={[workspace("one")]}
-          conversations={[conversation("example", "one", { attention: "new" })]}
-        />
-      </MemoryRouter>,
+      <Cards
+        conversations={[conversation("example", "one", { attention: "new" })]}
+      />,
     );
     await waitFor(() =>
       expect(
@@ -297,7 +306,6 @@ describe("workspace home", () => {
       ),
     ).toBeTruthy();
 
-    expect(screen.getByText(/main \+2/)).toBeTruthy();
     expect(screen.getByTestId("recap-age").textContent).toBe("5 min sitten");
   });
   it("does not present a recap that later native messages outdated", async () => {
@@ -320,12 +328,9 @@ describe("workspace home", () => {
     );
     vi.stubGlobal("fetch", read);
     const view = render(
-      <MemoryRouter>
-        <HomeWorkspaces
-          workspaces={[workspace("one")]}
-          conversations={[conversation("example", "one", { attention: "new" })]}
-        />
-      </MemoryRouter>,
+      <Cards
+        conversations={[conversation("example", "one", { attention: "new" })]}
+      />,
     );
     await waitFor(() => expect(read).toHaveBeenCalled());
     const card = await screen.findByTestId("conversation-card-example");

@@ -18,7 +18,6 @@ import {
   AgentHeader,
   AppShell,
   NowSections,
-  WorkspaceNavRow,
   WorkspaceRail,
 } from "../components/Navigation";
 import { OperationProgress } from "../components/Operations";
@@ -91,7 +90,6 @@ function CatalogContents({
   scenario: "happy" | "unhappy";
   toolLayout: boolean;
 }) {
-  const [filter, setFilter] = useState("");
   const [value, setValue] = useState(
     "Tarkista vielä saavutettavuus ja pitkät suomenkieliset arvot.",
   );
@@ -107,8 +105,6 @@ function CatalogContents({
       connectionLabel={
         scenario === "unhappy" ? "Tieto vanhentunut" : "Yhteys toimii"
       }
-      filterValue={filter}
-      resultSummary="1"
       now={
         <NowSections
           yours={[]}
@@ -136,18 +132,8 @@ function CatalogContents({
           ]}
         />
       }
-      listState={scenario === "unhappy" ? "stale" : "ready"}
       onToggle={noop}
-      onFilter={setFilter}
-      onRefresh={noop}
     >
-      <WorkspaceNavRow
-        name="erittäin-pitkä-suomenkielinen-asiakasworkspace-joka-ei-saa-rikkoa-asettelua"
-        href="/workspaces/workspace-1"
-        selected
-        summary="Git-workspace"
-        hint={{ kind: "attention", count: 1, text: "1 odottaa sinua" }}
-      />
     </WorkspaceRail>
   );
   const items = [

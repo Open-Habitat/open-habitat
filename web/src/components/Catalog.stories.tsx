@@ -21,7 +21,6 @@ import {
   AgentHeader,
   AppShell,
   NowSections,
-  WorkspaceNavRow,
   WorkspaceRail,
 } from "./Navigation";
 import { CapabilityNotice, OperationProgress } from "./Operations";
@@ -240,7 +239,6 @@ function OverlayFixture() {
 export const Overlays: Story = { render: () => <OverlayFixture /> };
 
 function NavigationFixture() {
-  const [filter, setFilter] = useState("");
   const rail = (
     <WorkspaceRail
       adaptive={{
@@ -251,8 +249,6 @@ function NavigationFixture() {
       collapsed={false}
       serverLabel="server.example — Open Habitat"
       connectionLabel="Yhteys toimii"
-      filterValue={filter}
-      resultSummary="1"
       now={
         <NowSections
           yours={[]}
@@ -278,18 +274,8 @@ function NavigationFixture() {
           ]}
         />
       }
-      listState="ready"
       onToggle={noop}
-      onFilter={setFilter}
-      onRefresh={noop}
     >
-      <WorkspaceNavRow
-        name={`asiakkaan-${hostile}`}
-        href="/workspaces/w-1"
-        selected
-        summary="Git-workspace"
-        hint={{ kind: "attention", count: 1, text: "1 odottaa sinua" }}
-      />
     </WorkspaceRail>
   );
   return (

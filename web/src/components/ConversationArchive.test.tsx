@@ -1,14 +1,10 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Spinoff } from "../app/spinoffs";
 import { conversationArchiveText } from "../text/conversationArchive";
 import {
-  type ArchiveRow,
   archiveGroup,
   archiveTraces,
   archiveWhen,
-  ConversationArchiveList,
 } from "./ConversationArchive";
 
 // Jari's archive on su 8.11.2026 at 19.30 (proto-conversation-archive):
@@ -17,20 +13,6 @@ import {
 const now = new Date(2026, 10, 8, 19, 30).getTime();
 const at = (month: number, day: number, h: number, m: number) =>
   new Date(2026, month, day, h, m).toISOString();
-const row = (id: string, title: string, archivedAt?: string): ArchiveRow => ({
-  id,
-  title,
-  href: `/agents/${id}`,
-  archivedAt,
-  traces: [],
-});
-const rows = [
-  row("salutation", "Salutation en français", at(9, 28, 21, 15)),
-  row("pieni", "Pieni testiagentin testi", at(10, 8, 18, 40)),
-  row("undated", "Ilman päivää"),
-  row("pullongelma", "Git pull ongelmien selvitys", at(10, 6, 11, 52)),
-  row("lapikaynti", "Testikoneen muutosten läpikäynti", at(10, 7, 21, 40)),
-];
 const fi = conversationArchiveText.fi;
 
 const run = (over: Partial<Spinoff>): Spinoff => ({
@@ -44,80 +26,6 @@ const run = (over: Partial<Spinoff>): Spinoff => ({
   source_branch: "main",
   summary: "",
   ...over,
-});
-
-describe("ConversationArchiveList", () => {
-  it("groups newest archived first and dates each row", () => {
-    render(
-      <MemoryRouter>
-        <ConversationArchiveList
-          rows={rows}
-          count={5}
-          now={now}
-          onRestore={() => {}}
-        />
-      </MemoryRouter>,
-    );
-    const groups = screen.getAllByTestId("archive-group");
-    expect(
-      groups.map((g) => within(g).getByRole("heading").textContent),
-    ).toEqual(["Tänään", "Eilen", "Aiemmin tällä viikolla", "Vanhemmat"]);
-    expect(
-      screen.getAllByTestId("archive-row-open").map((a) => a.textContent),
-    ).toEqual([
-      "Pieni testiagentin testi",
-      "Testikoneen muutosten läpikäynti",
-      "Git pull ongelmien selvitys",
-      "Salutation en français",
-      "Ilman päivää",
-    ]);
-    expect(screen.getAllByTestId("archive-row")[0].textContent).toContain(
-      "klo 18.40",
-    );
-  });
-
-  it("filters by title and says when nothing matches", () => {
-    render(
-      <MemoryRouter>
-        <ConversationArchiveList
-          rows={rows}
-          count={5}
-          now={now}
-          onRestore={() => {}}
-        />
-      </MemoryRouter>,
-    );
-    const filter = screen.getByTestId("archive-filter");
-    fireEvent.change(filter, { target: { value: "GIT" } });
-    expect(screen.getAllByTestId("archive-row")).toHaveLength(1);
-    fireEvent.change(filter, { target: { value: "kissa" } });
-    expect(screen.queryAllByTestId("archive-row")).toHaveLength(0);
-    expect(screen.getByTestId("archive-no-match").textContent).toContain(
-      "kissa",
-    );
-  });
-
-  it("restores quietly from the row, unless a reason holds it", () => {
-    const restore = vi.fn();
-    render(
-      <MemoryRouter>
-        <ConversationArchiveList
-          rows={[
-            row("a", "Avattava", at(10, 8, 10, 0)),
-            { ...row("b", "Lukukelvoton"), restoreReason: "Ei voi" },
-          ]}
-          count={2}
-          now={now}
-          onRestore={restore}
-        />
-      </MemoryRouter>,
-    );
-    const [enabled, held] = screen.getAllByTestId("restore-conversation");
-    expect(enabled.getAttribute("aria-label")).toBe("Palauta Avattava");
-    fireEvent.click(enabled);
-    expect(restore).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }));
-    expect((held as HTMLButtonElement).disabled).toBe(true);
-  });
 });
 
 describe("archive dates", () => {

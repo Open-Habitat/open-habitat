@@ -36,10 +36,7 @@ import {
   LinkSignInNotice,
 } from "../components/ConversationLink";
 import { ExplainMode } from "../components/ExplainMode";
-import {
-  type HomeConversation,
-  HomeWorkspaces,
-} from "../components/HomeWorkspaces";
+import type { HomeConversation } from "../components/HomeWorkspaces";
 import { Landing } from "../components/Landing";
 import { LoginErrorNotice } from "../components/LoginCard";
 import { refused } from "../components/ModelPicker";
@@ -55,7 +52,7 @@ import {
   type UpgradeSchedule,
 } from "../components/UpgradeNotice";
 import { setPersonalLanguage, textNow, useLanguage, useText } from "../i18n";
-import { factSeparator, sentences } from "../i18n/facts";
+import { factSeparator } from "../i18n/facts";
 import { agentNoteText } from "../text/agentNote";
 import { agentResourcesText } from "../text/agentResources";
 import { appText } from "../text/app";
@@ -117,7 +114,6 @@ import {
   reloadForNewBundle,
   watchBundle,
 } from "./bundleRelease";
-import { WorkspaceArchive } from "./ConversationArchiveFlow";
 import { CloneJobs } from "./cloneJobs";
 import type { StartGoal } from "./composerReads";
 import { useConnectionNotice } from "./connectionNotice";
@@ -253,15 +249,14 @@ import { opensWithoutAI } from "./readingRoute";
 import { readUntilAnswered } from "./readRetry";
 import { reconnectDiagnostic, reconnectFetch } from "./reconnectDiagnostic";
 import { WorkspaceNames } from "./ScheduleLines";
-import { SchedulesPage, SchedulesRail } from "./SchedulesPage";
+import { SchedulesPage } from "./SchedulesPage";
 import {
   observeBrowserTool,
   ServerBrowserKeeper,
-  ServerBrowserRail,
   ServerBrowserRowMarks,
 } from "./ServerBrowser";
 import { SharedPage, SharedWithYouRail } from "./SharedConversation";
-import { SharesPage, SharesRail } from "./SharesPage";
+import { SharesPage } from "./SharesPage";
 import { SiteAPICapNotice } from "./SiteAPIOwnUse";
 import { SiteTextOnboarding } from "./SiteText";
 import { SwitcherHost } from "./SwitcherHost";
@@ -289,7 +284,6 @@ import {
   authenticated,
   authenticationRequired,
   clearIdentity,
-  filterChanged,
   hostChanged,
   loading,
   piRequired,
@@ -309,7 +303,6 @@ import { WorkspaceEditor } from "./WorkspaceEditor";
 import { WorkspacePage } from "./WorkspacePage";
 import { useRailNow, WorkspaceRailView } from "./WorkspaceRailView";
 import { WorkspaceArchiveLink, WorkspacesPage } from "./WorkspacesPage";
-import { WorktreeRuleNotice } from "./WorktreeRule";
 import { pendingWakeModels, wakesArchiveDetail } from "./wakesArchive";
 import { markArrivalOpen } from "./windowUse";
 import { workspaceIcons } from "./workspaceIcons";
@@ -470,7 +463,6 @@ export function App() {
     phase: hostPhase,
     snapshot: hostSnapshot,
     changes: hostChanges,
-    filter,
   } = useSelector((s: RootState) => s.connection);
   // A person without a usable AI account of their own still opens what
   // others shared with them. The snapshot then stands behind those views,
@@ -743,9 +735,7 @@ export function App() {
   const [profileSkipped, setProfileSkipped] = useState(false);
   const identity = hostSnapshot?.identity.web_identity_id ?? sessionIdentity;
   const confirmedPreferences = useConfirmedPreferences(identity, csrf);
-  const newShell =
-    !syntheticDemo && !!confirmedPreferences.experimental["new-shell"];
-  const shellHome = newShell ? "/" : "/workspaces";
+  const shellHome = "/";
   const navigatePlace = usePlaceNavigation(settingsBackdrop, shellHome);
   usePlaceEscape(
     !settingsOver && (phase === "authenticated" || phase === "stale"),
@@ -767,7 +757,6 @@ export function App() {
     binding?: string;
     ids: ReadonlySet<string>;
   }>({ ids: new Set() });
-  const [helperArchiveOpen, setHelperArchiveOpen] = useState(false);
   const conversationStore = useMemo(
     () => (identity ? new ConversationStore(identity) : undefined),
     [identity],
@@ -1848,11 +1837,6 @@ export function App() {
   const archivedWorkspaces = listedWorkspaces.filter(
     (w) => w.visibility === "hidden",
   );
-  const matches = visible.filter((w) =>
-    (w.display_name ?? w.name)
-      .toLocaleLowerCase()
-      .includes(filter.toLocaleLowerCase()),
-  );
   const source = snapshot ? sourceState(snapshot) : "unknown";
   const selectedId = /^\/workspaces\/(ws_[A-Za-z0-9_-]{8,80})$/.exec(
     location.pathname,
@@ -2033,26 +2017,6 @@ export function App() {
     snapshot?.workspaces.some((w) =>
       w.facts.some((f) => f.source === "filesystem" && f.state !== "confirmed"),
     );
-  const railState =
-    phase === "loading"
-      ? "loading"
-      : phase !== "authenticated" && phase !== "stale"
-        ? "error"
-        : source === "absent"
-          ? "source-absent"
-          : source !== "confirmed" && visible.length === 0
-            ? "unknown"
-            : visible.length === 0
-              ? "empty"
-              : matches.length === 0 &&
-                  !archivedWorkspaces.some((w) =>
-                    (w.display_name ?? w.name)
-                      .toLocaleLowerCase()
-                      .includes(filter.toLocaleLowerCase()),
-                  )
-                ? "filtered-empty"
-                : "ready";
-  const newShellEnabled = newShell;
   const visibleKey = visible
     .map((w) => `${w.workspace_id}:${w.display_name ?? w.name}`)
     .join(",");
@@ -2067,12 +2031,12 @@ export function App() {
   const quickChoices = useWorkspaceQuickChoices(
     identity,
     csrf,
-    newShellEnabled,
+    true,
     visibleKey,
     quickGuess,
   );
   const hasUnsentDraft =
-    newShellEnabled && identity
+    identity
       ? visible.some(
           (w) =>
             !!sessionStorage
@@ -2198,34 +2162,6 @@ export function App() {
     yours: sectionChoice("yours"),
     running: sectionChoice("running"),
   };
-  // With one visible workspace the rail names it instead of listing it
-  // (Jari 31.10.2026); hidden workspaces do not count, and an
-  // unconfirmed listing keeps the list, which says what is missing.
-  const onlyWorkspace =
-    (phase === "authenticated" || phase === "stale") &&
-    source === "confirmed" &&
-    visible.length === 1
-      ? visible[0]
-      : undefined;
-  // The home page is /workspaces; replace the alias, never add a history
-  // entry.
-  useEffect(() => {
-    if (!confirmedPreferences.loaded || newShell) return;
-    if (!snapshot || phase !== "authenticated" || source !== "confirmed")
-      return;
-    if (route.pathname === "/")
-      navigate(`/workspaces${route.search}${route.hash}`, { replace: true });
-  }, [
-    snapshot,
-    phase,
-    source,
-    route.pathname,
-    route.search,
-    route.hash,
-    navigate,
-    newShell,
-    confirmedPreferences.loaded,
-  ]);
   type Agent = NonNullable<typeof snapshot>["agents"][number];
   type WorkspaceRecord = NonNullable<typeof snapshot>["workspaces"][number];
   // Closing an empty conversation is a pending command: the conversation
@@ -2446,7 +2382,7 @@ export function App() {
     const wakes = archived ? pendingWakeModels(agent, snapshot) : [];
     const fromRoute = currentView();
     const departureWaiting =
-      archived && origin === "conversation" && newShellEnabled
+      archived && origin === "conversation"
         ? nextWaitingAfterArchive(
             now.yours.filter((row) => row.agentId.startsWith("pi:")),
             agent.agent_id,
@@ -2454,10 +2390,8 @@ export function App() {
         : undefined;
     const scopeRoute =
       archived && origin === "conversation"
-        ? newShellEnabled
-          ? (departureWaiting?.href ??
-            `/workspaces/${agent.workspace_id}?conversation=new`)
-          : `/workspaces/${agent.workspace_id}`
+        ? (departureWaiting?.href ??
+          `/workspaces/${agent.workspace_id}?conversation=new`)
         : currentView();
     let archiveSeq: number | undefined;
     if (archived) {
@@ -2482,7 +2416,7 @@ export function App() {
         // The refusal belongs to this workspace. Commit the departure before
         // sending: a transition can leave the old conversation on screen long
         // after the URL changes, with nowhere to show the refusal.
-        if (newShellEnabled && !departureWaiting) {
+        if (!departureWaiting) {
           if (visible.some((w) => w.workspace_id === agent.workspace_id)) {
             openNewConversation(agent.workspace_id, { flushSync: true });
           } else {
@@ -2492,10 +2426,8 @@ export function App() {
             }));
             void navigate(scopeRoute, { flushSync: true });
           }
-        } else if (newShellEnabled && departureWaiting) {
-          void navigate(departureWaiting.href, { flushSync: true });
         } else {
-          void navigate(scopeRoute, { flushSync: true });
+          void navigate(departureWaiting.href, { flushSync: true });
         }
       }
       const seq = noticeSeq.current;
@@ -2835,7 +2767,6 @@ export function App() {
         ? selectedId
         : undefined;
     const deferredNow =
-      newShellEnabled &&
       currentWs &&
       ["new", "new-worktree"].includes(conversationRoute ?? "") &&
       !!creationViews[currentWs]?.deferred &&
@@ -2987,11 +2918,11 @@ export function App() {
   // Keep where the person was: an open conversation is the next arrival's
   // destination in this browser for this person.
   useEffect(() => {
-    if (!newShellEnabled || !identity) return;
+    if (!identity) return;
     const entry = conversationAt(route.pathname, route.search);
     if (!entry) return;
     rememberConversation(identity, entry, window.localStorage);
-  }, [newShellEnabled, identity, route.pathname, route.search]);
+  }, [identity, route.pathname, route.search]);
   const arrivalResolved = useRef<string | undefined>(undefined);
   const openArrivalNewRef = useRef<() => void>(() => {});
   openArrivalNewRef.current = () =>
@@ -3002,7 +2933,7 @@ export function App() {
       recoveredArrival.current = false;
       return;
     }
-    if (!newShellEnabled || !confirmedPreferences.loaded) return;
+    if (!confirmedPreferences.loaded) return;
     if (!snapshot || (phase !== "authenticated" && phase !== "stale")) return;
     if (aiGap || recoveredArrival.current) return;
     const key = identity ?? "";
@@ -3030,7 +2961,6 @@ export function App() {
     openArrivalNewRef.current();
   }, [
     route.pathname,
-    newShellEnabled,
     confirmedPreferences.loaded,
     snapshot,
     phase,
@@ -3043,13 +2973,11 @@ export function App() {
   const startInteractive = (workspaceId: string) => {
     if (aiGap) return void navigate("/workspaces");
     if (canChooseACP(workspaceId)) setNewChoiceWorkspace(workspaceId);
-    else if (newShellEnabled) openNewConversation(workspaceId);
-    else startFromHome(workspaceId);
+    else openNewConversation(workspaceId);
   };
   const newShellOpenRef = useRef<() => void>(() => {});
   newShellOpenRef.current = () => openNewConversation();
   useEffect(() => {
-    if (!newShellEnabled) return;
     const onKey = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
@@ -3068,7 +2996,7 @@ export function App() {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [newShellEnabled]);
+  }, []);
   // A worktree agent (ADR 0025) starts like any conversation, except that
   // its first message names the branch and the daemon makes the worktree.
   const startFromHome = (
@@ -3232,9 +3160,7 @@ export function App() {
               refused: refusal || error instanceof FirstMessageStorageError,
               refusedAttempt: refusal ? creationKey : undefined,
               route: newWorktree === undefined ? "new" : "new-worktree",
-              deferred: newShellEnabled
-                ? old[workspaceId]?.deferred
-                : undefined,
+              deferred: old[workspaceId]?.deferred,
               capacity,
               tries: capacity ? (old[workspaceId]?.tries ?? 0) : undefined,
             },
@@ -3420,8 +3346,7 @@ export function App() {
   // A schedule's run, maker or "change in a conversation" opens here.
   const openScheduleConversation = (id: string, workspaceId: string) => {
     if (id === "new") {
-      if (newShellEnabled) openNewConversation(workspaceId);
-      else void navigate(`/workspaces/${workspaceId}?conversation=new`);
+      openNewConversation(workspaceId);
       return;
     }
     void navigate(ownerConversation(id)?.href ?? `/agents/${id}`);
@@ -3812,11 +3737,7 @@ export function App() {
         }
         identity={identity}
         startReason={createReason(ws.workspace_id)}
-        onNewInteractive={
-          canChooseACP(ws.workspace_id) || newShellEnabled
-            ? startInteractive
-            : undefined
-        }
+        onNewInteractive={startInteractive}
         antigravity={antigravityShown && phase === "authenticated"}
         startCatalogUnavailable={
           createBlock(ws.workspace_id) === "modelsUnconfirmed"
@@ -3852,7 +3773,7 @@ export function App() {
             (f) => f.source === "filesystem" && f.state === "confirmed",
           )
             ? (id, goal) => {
-                if (newShellEnabled && !goal) {
+                if (!goal) {
                   openNewConversation(id);
                   return true;
                 }
@@ -4067,10 +3988,6 @@ export function App() {
       );
       return () => window.clearTimeout(timer);
     }
-    // The old shell canonicalizes / to /workspaces; wait for that
-    // navigation before capturing the starter's route guard. The new shell
-    // arrives at / directly, so the starter can run there.
-    if (route.pathname === "/" && !newShell) return;
     setNoteRequest(undefined);
     void startNoteConversation(noteRequest.instruction);
   }, [noteRequest, snapshot, identity, csrf, defaultStart, phase, route]);
@@ -4399,7 +4316,7 @@ export function App() {
       </OnboardingRoute>
     ) : phase === "pi_required" ? (
       <>
-        {newShell ? <GuestArrival /> : null}
+        <GuestArrival />
         <SharedWithYouRail
           key={csrf}
           pathname={location.pathname}
@@ -4573,7 +4490,6 @@ export function App() {
         </p>
       )
     ) : location.pathname === "/workspaces" &&
-      newShell &&
       snapshot &&
       (phase === "authenticated" || phase === "stale") ? (
       <WorkspacesPage
@@ -4659,7 +4575,6 @@ export function App() {
         }}
       />
     ) : location.pathname === "/workspaces/first" &&
-      newShellEnabled &&
       snapshot &&
       conversationStore &&
       identity &&
@@ -4735,28 +4650,10 @@ export function App() {
               // creation attempt; a reload reconstructs its idle composer.
               const idleDeferredNew =
                 route === "new" &&
-                newShellEnabled &&
                 !creationViews[ws] &&
                 !createPending.has(ws) &&
                 !uncertainCreation;
               if (creationRoute && creationViews[ws]?.rechecked)
-                return (
-                  <Redirect
-                    held={!!settingsOver || !!placeOver}
-                    replace
-                    to={`/workspaces/${ws}`}
-                  />
-                );
-              // Nothing is being created and no earlier creation is uncertain
-              // (for example, it was reconciled just before a reload): there
-              // is no conversation to wait for here.
-              if (
-                route === "new" &&
-                !newShellEnabled &&
-                !creationViews[ws] &&
-                !createPending.has(ws) &&
-                !uncertainCreation
-              )
                 return (
                   <Redirect
                     held={!!settingsOver || !!placeOver}
@@ -4796,7 +4693,6 @@ export function App() {
                 // field only becomes a conversation when the person writes.
                 const deferredNew =
                   route === "new" &&
-                  newShellEnabled &&
                   (!!creationViews[ws]?.deferred || idleDeferredNew) &&
                   !creationViews[ws]?.session &&
                   !createPending.has(ws);
@@ -4877,7 +4773,6 @@ export function App() {
                 };
               }
               const newShellDeferred =
-                newShellEnabled &&
                 route === "new" &&
                 !id &&
                 (!!creationViews[selected.workspace_id]?.deferred ||
@@ -5070,87 +4965,16 @@ export function App() {
             })()
           : null}
         {!new URLSearchParams(location.search).has("conversation") ? (
-          newShell ? (
-            <WorkspaceArchiveLink
-              workspaceId={selected.workspace_id}
-              count={archivedHere.length}
-              partial={
-                snapshot?.sources.find((f) => f.source === "annotation")
-                  ?.state !== "confirmed" ||
-                snapshot?.sources.find((f) => f.source === "pi_history")
-                  ?.state !== "confirmed"
-              }
-            />
-          ) : (
-            <details
-              className="ah-workspace-archive"
-              open={helperArchiveOpen}
-              onToggle={(event) =>
-                setHelperArchiveOpen(event.currentTarget.open)
-              }
-            >
-              <summary>
-                {t.app.archive} ·{" "}
-                {snapshot?.sources.find((f) => f.source === "annotation")
-                  ?.state !== "confirmed" ||
-                snapshot?.sources.find((f) => f.source === "pi_history")
-                  ?.state !== "confirmed"
-                  ? "?"
-                  : archivedHere.length}
-              </summary>
-              {snapshot?.sources.find((f) => f.source === "annotation")
-                ?.state !== "confirmed" ? (
-                <section
-                  data-testid="workspace-archive-panel"
-                  aria-label={t.app.workspaceArchive}
-                >
-                  <h2 data-testid="archive-title">{t.app.archive}</h2>
-                  <p data-testid="archive-metadata-unavailable">
-                    {t.app.archiveMarksUnreadRefresh}
-                  </p>
-                </section>
-              ) : (
-                <WorkspaceArchive
-                  binding={csrf}
-                  open={helperArchiveOpen}
-                  count={
-                    snapshot.sources.find((f) => f.source === "pi_history")
-                      ?.state !== "confirmed"
-                      ? "?"
-                      : archivedHere.length
-                  }
-                  entries={archivedHere.map((a) => ({
-                    id: a.agent_id,
-                    title: agentTitle(a.title),
-                    href: browserOwned(a, daemonSessions)
-                      ? `/workspaces/${selected.workspace_id}?conversation=${a.agent_id}`
-                      : `/agents/${a.agent_id}`,
-                    archivedAt: a.archived_at,
-                    note:
-                      a.history !== "readable"
-                        ? t.app.historyUnreadable
-                        : undefined,
-                    restoreReason:
-                      a.history !== "readable"
-                        ? t.app.historyUnconfirmed
-                        : !csrf || phase !== "authenticated"
-                          ? t.app.restoreNeedsConnection
-                          : undefined,
-                  }))}
-                  onRestore={(agentId, confirmed) => {
-                    const a = archivedHere.find((x) => x.agent_id === agentId);
-                    if (a)
-                      void changeArchive(a, false, "conversation", confirmed);
-                  }}
-                >
-                  {snapshot.sources.find((f) => f.source === "pi_history")
-                    ?.state !== "confirmed" && (
-                    <p role="status">{t.app.archiveMaybeIncomplete}</p>
-                  )}
-                </WorkspaceArchive>
-              )}
-            </details>
-          )
+          <WorkspaceArchiveLink
+            workspaceId={selected.workspace_id}
+            count={archivedHere.length}
+            partial={
+              snapshot?.sources.find((f) => f.source === "annotation")
+                ?.state !== "confirmed" ||
+              snapshot?.sources.find((f) => f.source === "pi_history")
+                ?.state !== "confirmed"
+            }
+          />
         ) : null}
         {source !== "confirmed" ? (
           <PageNotice
@@ -5180,121 +5004,7 @@ export function App() {
           {t.app.allWorkspaces}
         </LinkRow>
       </>
-    ) : (
-      <>
-        {snapshot?.sources.some(
-          (f) =>
-            (f.source === "annotation" || f.source === "pi_history") &&
-            f.state !== "confirmed",
-        ) && (
-          <div
-            data-history-state={
-              snapshot?.sources.find((f) => f.source === "pi_history")?.state
-            }
-            data-annotation-state={
-              snapshot?.sources.find((f) => f.source === "annotation")?.state
-            }
-          >
-            <PageNotice
-              data-testid="archive-incomplete"
-              title={t.app.archiveIncompleteTitle}
-              description={sentences(
-                snapshot.sources.find((f) => f.source === "annotation")
-                  ?.state !== "confirmed"
-                  ? t.app.archiveMarksUnread
-                  : "",
-                snapshot.sources.find((f) => f.source === "pi_history")
-                  ?.state !== "confirmed"
-                  ? t.app.archiveHistoryUnread
-                  : "",
-                t.app.refreshData,
-              )}
-              tone="neutral"
-            />
-          </div>
-        )}
-        {!syntheticDemo &&
-        csrf &&
-        phase === "authenticated" &&
-        confirmedPreferences.experimental[worktreeRuleFeature] ? (
-          <WorktreeRuleNotice
-            key={`worktree-rule:${identity}`}
-            csrf={csrf}
-            onRestored={refresh}
-            runLink={(row) => {
-              if (!row.owner_conversation_id || !row.run_id) return undefined;
-              const owner = ownerConversation(row.owner_conversation_id);
-              return owner?.href.startsWith("/workspaces/")
-                ? `${owner.href}&spinoff=${encodeURIComponent(row.run_id)}`
-                : undefined;
-            }}
-          />
-        ) : null}
-        <HomeWorkspaces
-          key={identity}
-          workspaces={visible}
-          conversations={returnConversations.filter((c) =>
-            visible.some((w) => w.workspace_id === c.workspaceId),
-          )}
-          newReason={interactiveCreateReason}
-          turns={visible.reduce(
-            (total, w) => {
-              const counts = now.counts.get(w.workspace_id);
-              return counts
-                ? {
-                    yours: total.yours + counts.yours,
-                    working: total.working + counts.working,
-                    background: total.background + counts.background,
-                  }
-                : total;
-            },
-            { yours: 0, working: 0, background: 0 },
-          )}
-          archiveReason={cardArchiveReason}
-          onArchive={archiveFromCard}
-          onNew={
-            phase === "authenticated" &&
-            csrf &&
-            snapshot?.write_state !== "read_only"
-              ? startInteractive
-              : undefined
-          }
-          onCreate={
-            !syntheticDemo &&
-            phase === "authenticated" &&
-            csrf &&
-            source === "confirmed" &&
-            snapshot?.write_state !== "read_only"
-              ? () => navigate("/workspaces/new")
-              : undefined
-          }
-        />
-        {source === "absent" ? (
-          <PageNotice
-            data-testid="catalog-missing"
-            title={t.app.catalogMissingTitle}
-            description={t.app.catalogMissingDetail}
-            actions={[{ label: t.app.retry, onPress: refresh }]}
-            tone="neutral"
-          />
-        ) : source !== "confirmed" ? (
-          <PageNotice
-            data-testid="workspaces-partial"
-            title={t.app.workspacesPartialTitle}
-            description={t.app.workspacesPartialDetail}
-            actions={[{ label: t.app.retry, onPress: refresh }]}
-            tone="neutral"
-          />
-        ) : visible.length === 0 ? (
-          <PageNotice
-            data-testid="workspaces-empty"
-            title={t.app.workspacesEmptyTitle}
-            description={t.app.workspacesEmptyDetail}
-            actions={[{ label: t.app.refreshAction, onPress: refresh }]}
-          />
-        ) : null}
-      </>
-    );
+    ) : null;
   if (fixtureName?.startsWith("design") && CatalogPreview)
     return (
       <Suspense
@@ -5366,7 +5076,7 @@ export function App() {
             onRefresh={refresh}
           >
             <StatusSource
-              extra={newShell ? shellNoticeItems : undefined}
+              extra={shellNoticeItems}
               enabled={!!identity}
               identity={
                 phase === "authenticated" && !syntheticDemo
@@ -5411,9 +5121,7 @@ export function App() {
                 }
                 bell={conversationBell ? undefined : <StatusBell />}
                 navigationBadge={now.yours.length}
-                newShell={newShellEnabled}
                 newShellPlus={
-                  newShellEnabled &&
                   !syntheticDemo &&
                   phase === "authenticated" &&
                   csrf &&
@@ -5426,7 +5134,7 @@ export function App() {
                 }
                 className={landing.entering ? "ah-landing-enter" : undefined}
                 mobileTitle={
-                  (newShell && visibleRoute.pathname === "/workspaces"
+                  (visibleRoute.pathname === "/workspaces"
                     ? navigationText[language].workspaces
                     : visibleRoute.pathname === "/shares"
                       ? sharesText[language].title
@@ -5451,9 +5159,7 @@ export function App() {
                             ? t.app.newWorkspace
                             : location.pathname === "/workspaces/first"
                               ? newConversationText[language].plus
-                              : newShell
-                                ? ""
-                                : t.app.home)
+                              : "")
                 }
                 fallbackAccount={
                   profile &&
@@ -5523,7 +5229,7 @@ export function App() {
                   !landing.show ? (
                     <ServerBrowserRowMarks running={browserRunning}>
                       <AdaptiveRailPlaces
-                        on={newShell ? true : !mobileLayout && !railCompact}
+                        on={true}
                         identity={identity}
                         csrf={csrf}
                         titleOf={browserTitle}
@@ -5535,7 +5241,6 @@ export function App() {
                       >
                         {(places) => (
                           <WorkspaceRailView
-                            newShell={newShell}
                             onNewConversationQuick={
                               !syntheticDemo &&
                               phase === "authenticated" &&
@@ -5550,45 +5255,14 @@ export function App() {
                             phoneLayout={mobileLayout}
                             places={places}
                             shares={
-                              <>
-                                {places ? null : (
-                                  <SharesRail
-                                    onNavigate={navigatePlace}
-                                    current={
-                                      visibleRoute.pathname === "/shares"
-                                    }
-                                    collapsed={railCompact && !mobileLayout}
-                                  />
-                                )}
-                                {places ? null : (
-                                  <SchedulesRail
-                                    onNavigate={navigatePlace}
-                                    current={
-                                      visibleRoute.pathname === "/schedules"
-                                    }
-                                    collapsed={railCompact && !mobileLayout}
-                                  />
-                                )}
-                                {railCompact && !mobileLayout ? null : (
-                                  <SharedWithYouRail
-                                    key={identity}
-                                    pathname={location.pathname}
-                                    sessionBinding={identity}
-                                  />
-                                )}
-                              </>
-                            }
-                            browser={
-                              places ? undefined : (
-                                <ServerBrowserRail
-                                  identity={identity}
-                                  csrf={csrf}
-                                  titleOf={browserTitle}
-                                  collapsed={railCompact && !mobileLayout}
+                              railCompact && !mobileLayout ? null : (
+                                <SharedWithYouRail
+                                  key={identity}
+                                  pathname={location.pathname}
+                                  sessionBinding={identity}
                                 />
                               )
                             }
-                            only={onlyWorkspace}
                             bell={conversationBell ? undefined : <StatusBell />}
                             phase={phase}
                             snapshot={snapshot}
@@ -5598,24 +5272,6 @@ export function App() {
                             now={now}
                             quietChoice={quietChoice}
                             sectionChoices={sectionChoices}
-                            matches={matches}
-                            archived={archivedWorkspaces}
-                            onRestoreWorkspace={
-                              csrf &&
-                              phase === "authenticated" &&
-                              snapshot.write_state !== "read_only"
-                                ? (w) => void changeVisibility(w, false)
-                                : undefined
-                            }
-                            visibilityProblem={
-                              visibilityProblem &&
-                              visibilityProblem.id !== selectedId
-                                ? visibilityProblem.text
-                                : undefined
-                            }
-                            filter={filter}
-                            railState={railState}
-                            selectedId={selectedId}
                             newReason={interactiveCreateReason}
                             onNewConversation={
                               csrf &&
@@ -5624,29 +5280,17 @@ export function App() {
                                 ? startInteractive
                                 : undefined
                             }
-                            onCreateWorkspace={
-                              !syntheticDemo &&
-                              phase === "authenticated" &&
-                              csrf &&
-                              source === "confirmed" &&
-                              snapshot.write_state !== "read_only"
-                                ? () => navigate("/workspaces/new")
-                                : undefined
-                            }
-                            onFilter={(v) => dispatch(filterChanged(v))}
                             onToggle={() =>
                               editorShown
                                 ? setRailBesideEditor(!railBesideEditor)
                                 : setCollapsed(!collapsed)
                             }
-                            onRefresh={manualRefresh}
                             onSettings={openSettings}
                             onLogout={() => setLogoutPrompt(true)}
                             onAdministration={() =>
                               navigate(settingsHref("palvelin"))
                             }
                             pathname={visibleRoute.pathname}
-                            clones={cloneJobs}
                             archiveConversation={railArchive}
                             renameConversation={railRename}
                             turnConversation={railTurn}

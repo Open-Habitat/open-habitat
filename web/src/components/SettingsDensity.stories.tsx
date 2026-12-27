@@ -5,7 +5,6 @@ import { AccountSettings, AccountShelf } from "./Account";
 import {
   AppShell,
   NowSections,
-  WorkspaceNavRow,
   WorkspaceRail,
 } from "./Navigation";
 
@@ -65,10 +64,6 @@ function Example({
               serverLabel="esimerkki.test"
               connectionLabel="Yhdistetty"
               connectionTone="success"
-              homeCurrent
-              filterValue=""
-              resultSummary="1 työtila"
-              listState="ready"
               now={
                 <NowSections
                   yours={[]}
@@ -85,8 +80,6 @@ function Example({
                 />
               }
               onToggle={noop}
-              onFilter={noop}
-              onRefresh={noop}
               sessionActions={
                 <AccountShelf
                   name="Oma tili"
@@ -95,10 +88,6 @@ function Example({
                 />
               }
             >
-              <WorkspaceNavRow
-                name="esimerkki"
-                href="/workspaces/ws_example00"
-              />
             </WorkspaceRail>
           }
         />

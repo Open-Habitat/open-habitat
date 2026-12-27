@@ -410,10 +410,6 @@ export default settingsIndexLocale("zh-TW", {
         label: "請代理程式顯示介面",
         desc: "請代理程式顯示瀏覽器或說明某個按鈕。",
       },
-      "new-shell": {
-        label: "新外殼",
-        desc: "窄位置列，以及彙整等待事項、工作區和共用封存的工作區頁面。",
-      },
       "side-answer": {
         label: "旁路回答",
         desc: "在工作進行時從旁邊問一個問題；回答顯示在訊息輸入框上方。",

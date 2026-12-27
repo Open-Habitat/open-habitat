@@ -1,11 +1,10 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { liveHelper, type Spinoff } from "../app/spinoffs";
 import { activeWorkers } from "../app/workerChain";
 import { formatDate, useLanguage, useText } from "../i18n";
 import { conversationArchiveText } from "../text/conversationArchive";
-import { ControlButton, LinkRow } from "./ControlElements";
+import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
-import { TextField } from "./Primitives";
 import { DisabledTooltipTrigger, QuickTooltip } from "./QuickTooltip";
 import { WorkerMark, type WorkerMarkKind } from "./WorkerMark";
 import "./ConversationArchive.css";
@@ -156,121 +155,6 @@ export function ArchiveTraces({ traces }: { traces: ArchiveTrace[] }) {
 /** The workspace's archived conversations, grouped by when each was
  * archived and filterable by title. The title opens the conversation to
  * read; the quiet icon brings it back among the open ones. */
-export function ConversationArchiveList({
-  rows,
-  count,
-  now,
-  onRestore,
-  children,
-}: {
-  rows: ArchiveRow[];
-  /** The heading's count; "?" while the archive cannot be read. */
-  count: number | string;
-  now: number;
-  onRestore: (row: ArchiveRow) => void;
-  /** Notices above the list: an incomplete read, a restore's outcome. */
-  children?: ReactNode;
-}) {
-  const t = useText(conversationArchiveText);
-  const language = useLanguage();
-  const [query, setQuery] = useState("");
-  const needle = query.trim().toLocaleLowerCase(language);
-  const shown = [...rows]
-    .filter((r) => r.title.toLocaleLowerCase(language).includes(needle))
-    .sort(byArchivedAt);
-  const groups: [Group, ArchiveRow[]][] = [];
-  for (const row of shown) {
-    const g = archiveGroup(row.archivedAt, now);
-    const last = groups[groups.length - 1];
-    if (last && last[0] === g) last[1].push(row);
-    else groups.push([g, [row]]);
-  }
-  return (
-    <section
-      className="ah-archive"
-      data-testid="workspace-archive-panel"
-      aria-labelledby="ah-archive-heading"
-    >
-      <div className="ah-archive-head">
-        <h2 id="ah-archive-heading" data-testid="archive-title">
-          {t.heading} <span>{count}</span>
-        </h2>
-        {rows.length ? (
-          <div className="ah-archive-filter">
-            <TextField
-              data-testid="archive-filter"
-              label={t.filter}
-              value={query}
-              onChange={setQuery}
-            />
-          </div>
-        ) : null}
-      </div>
-      {children}
-      {rows.length && !shown.length ? (
-        <p className="ah-archive-empty" data-testid="archive-no-match">
-          {t.noMatch(query.trim())}
-        </p>
-      ) : null}
-      {groups.map(([g, list]) => (
-        <div key={g} className="ah-archive-group" data-testid="archive-group">
-          <h3>{t.groups[g]}</h3>
-          <ul>
-            {list.map((row) => (
-              <li
-                key={row.id}
-                className="ah-archive-row"
-                data-testid="archive-row"
-              >
-                <span className="ah-archive-row-main">
-                  <LinkRow
-                    href={row.href}
-                    kind="inline"
-                    className="ah-archive-row-open"
-                    data-testid="archive-row-open"
-                  >
-                    {row.title}
-                  </LinkRow>
-                  {row.note ? (
-                    <span className="ah-archive-row-note">{row.note}</span>
-                  ) : null}
-                  <ArchiveTraces traces={row.traces} />
-                </span>
-                {row.archivedAt ? (
-                  <time
-                    className="ah-archive-row-date"
-                    dateTime={row.archivedAt}
-                  >
-                    {archiveWhen(row.archivedAt, now, t)}
-                  </time>
-                ) : (
-                  <span className="ah-archive-row-date" />
-                )}
-                <ControlButton
-                  data-testid="restore-conversation"
-                  size="inline"
-                  variant="quiet"
-                  presentation="icon"
-                  className="ah-archive-row-restore"
-                  aria-label={t.restore(row.title)}
-                  title={row.restoreReason || t.restore(row.title)}
-                  aria-description={row.restoreReason || undefined}
-                  isDisabled={Boolean(row.restoreReason)}
-                  onPress={() => onRestore(row)}
-                >
-                  <Icon name="restore" />
-                </ControlButton>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </section>
-  );
-}
-
-/** An archived conversation's foot, in its composer's place: when it was
- * archived, what it left behind, and the one action that continues it. */
 export function ArchivedFoot({
   archivedAt,
   restoreReason,

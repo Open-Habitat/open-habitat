@@ -43,15 +43,8 @@ function Example({
               serverLabel="esimerkki.test"
               connectionLabel="Yhdistetty"
               connectionTone="success"
-              filterValue=""
-              resultSummary="1 työtila"
-              listState="ready"
               onToggle={noop}
-              onFilter={noop}
-              onRefresh={noop}
-            >
-              <p>esimerkki</p>
-            </WorkspaceRail>
+            />
           }
           main={
             document ? (

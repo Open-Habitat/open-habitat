@@ -600,7 +600,6 @@ function BrowserConversationContent({
   onNativeHistory?: (history?: string) => void;
 }) {
   const transientNotices = useAgentNotices(store, id ?? "");
-  const newShell = useExperimentalFeature("new-shell");
   const creating = !id && !!creation;
   // The first message with no workspace waits for workspace creation before
   // anything is sent; the field keeps its text on refusal.
@@ -4917,11 +4916,10 @@ function BrowserConversationContent({
               )}
             />
           ) : null}
-          {newShell &&
-          (view !== "opened" ||
-            (controlled &&
-              archive?.archive !== "archived" &&
-              !permission.open)) ? (
+          {view !== "opened" ||
+          (controlled &&
+            archive?.archive !== "archived" &&
+            !permission.open) ? (
             <PhoneWaitingRow
               waiting={(nextWaiting?.yours ?? []).filter(
                 (row) => row.agentId !== id && row.agentId.startsWith("pi:"),

@@ -410,10 +410,6 @@ export default settingsIndexLocale("zh-CN", {
         label: "让智能体显示界面",
         desc: "请智能体显示浏览器或解释某个按钮。",
       },
-      "new-shell": {
-        label: "新外壳",
-        desc: "窄位置栏，以及汇总等待事项、工作区和共用归档的工作区页面。",
-      },
       "side-answer": {
         label: "旁路回答",
         desc: "在工作进行时从旁边问一个问题；回答显示在消息输入框上方。",

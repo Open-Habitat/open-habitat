@@ -5,7 +5,6 @@ import {
   AgentHeader,
   AppShell,
   NowSections,
-  WorkspaceNavRow,
   WorkspaceRail,
 } from "./Navigation";
 import { Button } from "./Primitives";
@@ -22,24 +21,14 @@ type Story = StoryObj<typeof meta>;
 
 function Journey({
   narrow = false,
-  listState = "ready",
   connection = "online",
   collapsedInitially = false,
 }: {
   narrow?: boolean;
-  listState?:
-    | "ready"
-    | "loading"
-    | "empty"
-    | "filtered-empty"
-    | "source-absent"
-    | "error"
-    | "stale";
   connection?: ConnectionState;
   collapsedInitially?: boolean;
 }) {
   const [collapsed, setCollapsed] = useState(collapsedInitially);
-  const [filter, setFilter] = useState("");
   const [details, setDetails] = useState(false);
   return (
     <div style={narrow ? { maxWidth: 390 } : undefined}>
@@ -68,13 +57,6 @@ function Journey({
             connectionLabel={
               connection === "online" ? "Yhteys toimii" : "Tieto vanhentunut"
             }
-            filterValue={filter}
-            resultSummary={
-              listState === "ready"
-                ? "1 työtila, 1 keskustelu"
-                : "Työtiloja ei voitu vahvistaa"
-            }
-            listState={listState}
             now={
               <NowSections
                 yours={[]}
@@ -92,17 +74,10 @@ function Journey({
               />
             }
             onToggle={() => setCollapsed(!collapsed)}
-            onFilter={setFilter}
-            onRefresh={noop}
             sessionActions={
               <AccountShelf name="Oma tili" onSettings={noop} onLogout={noop} />
             }
           >
-            <WorkspaceNavRow
-              name="esimerkki-työtila"
-              href="/workspaces/w-1"
-              selected
-            />
           </WorkspaceRail>
         }
         main={
@@ -157,27 +132,15 @@ export const ExpandedRailNarrow: Story = {
   render: () => <Journey narrow />,
   parameters: { viewport: { defaultViewport: "mobile1" } },
 };
-export const EmptyWorkspaces: Story = {
-  render: () => <Journey listState="empty" />,
-};
-export const MissingWorkspaceSource: Story = {
-  render: () => <Journey listState="source-absent" />,
-};
-export const FilteredEmpty: Story = {
-  render: () => <Journey listState="filtered-empty" />,
-};
-export const WorkspaceReadError: Story = {
-  render: () => <Journey listState="error" connection="daemon-unavailable" />,
-};
 export const StaleOutageWithVerifiedContent: Story = {
-  render: () => <Journey listState="stale" connection="stale" />,
+  render: () => <Journey connection="stale" />,
 };
 export const StaleOutageNarrow: Story = {
-  render: () => <Journey narrow listState="stale" connection="stale" />,
+  render: () => <Journey narrow connection="stale" />,
   parameters: { viewport: { defaultViewport: "mobile1" } },
 };
 export const ServerUpgradedUnderOldTab: Story = {
-  render: () => <Journey listState="stale" connection="version-changed" />,
+  render: () => <Journey connection="version-changed" />,
 };
 export const SessionExpiredNoOldContent: Story = {
   render: () => (
