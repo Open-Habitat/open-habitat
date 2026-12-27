@@ -444,7 +444,14 @@ it("uses native history to settle a spent first-send command without a receipt",
     kind: "user" as const,
     content: { media_type: "text/plain" as const, text, complete: true },
   };
-  tab.confirmFirstMessagesInHistory(person, idA, [prior]);
+  tab.confirmFirstMessagesInHistory(person, idA, [
+    prior,
+    {
+      ...prior,
+      entry_key: "unrelated",
+      content: { ...prior.content, text: `Quote: ${text}` },
+    },
+  ]);
   expect(tab.recoveredCreationDraft(person, ws, idA, "")).toBe(text);
   tab.confirmFirstMessagesInHistory(person, idA, [
     prior,

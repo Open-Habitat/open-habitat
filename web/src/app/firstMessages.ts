@@ -895,14 +895,27 @@ export function confirmFirstMessagesInHistory(
     const record = parsePendingRecord(localGet(key));
     if (record?.agentId !== agent) continue;
     for (const entry of parseHeld(record.held)) {
+      const text = entry.text.trim();
       if (
         entry.posted &&
-        entries.some(
-          (native) =>
-            native.kind === "user" &&
-            !entry.preexisting?.includes(native.entry_key) &&
-            native.content?.text?.includes(entry.text),
-        )
+        text &&
+        entries.some((native) => {
+          if (
+            native.kind !== "user" ||
+            !native.content?.complete ||
+            native.agent_message ||
+            native.scheduled_run ||
+            native.participant_message ||
+            entry.preexisting?.includes(native.entry_key)
+          )
+            return false;
+          const shown = native.content.text?.trim();
+          // Native history can append attachment paths. A different prompt
+          // merely containing the first message's words is not evidence.
+          return (
+            shown === text || shown?.startsWith(`${text}\nAttachment path: `)
+          );
+        })
       )
         changeBoundMessage(key, agent, entry.command_id, null);
     }
