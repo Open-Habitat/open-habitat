@@ -227,7 +227,7 @@ local put-back if the first is observed before its write responds. Hiding a
 tab stops and resets the row and reply dwell rather than merely cancelling
 its timer.
 
-**Proof so far.** The unread-receipt model failed on the old code because the
+**Proof.** The unread-receipt model failed on the old code because the
 spent command did not become uncertain after a lost write/read. The new
 list-arrives-first test failed with the earlier checkpoint, and the dwell
 test marked a row read immediately on return; both pass with their fixes.
@@ -261,7 +261,15 @@ starter unit case verifies recovery can reopen the exact first-workspace
 starter. Static checks and all 3,115 web tests passed. The two slow-start lab
 cases kept Stop in place. The broader browser sample still reproduced the
 separate reading/position and schedule-reader failures from the pinned suite;
-those journeys are assigned separately and were not altered here.
+those journeys are assigned separately and were not altered here. After the
+composer-switch change landed, the rebased branch passed the nine closing and
+recovery cases and the live restart case together, plus 47 focused unit cases.
+The last desktop layout failure still mounted the opening bubble only once,
+but the first history read added a return divider about 30 px above it. A
+conversation created in this view cannot get a return batch on that first
+read; a later visit can. With the failing reply-delay seed, all four layout
+cases passed at 1440 and 390 px, while 19 focused read-position and dwell tests
+passed, including a first history read that already contains messages.
 
 ### Decisions for later review
 
