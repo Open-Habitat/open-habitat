@@ -3,11 +3,12 @@ created: 2026-12-27
 updated: 2026-12-27
 type: task
 reporter: jari
-status: open
+status: done
 priority: normal
 related: ['@proto-workspace-header-actions']
 lane: unlaned
 preparation: pending
+closed: 2026-12-27
 ---
 
 # Prototype: the workspace page's top bar without cut texts
@@ -23,3 +24,9 @@ One prototype round of the workspace page's top bar with genuinely different dir
 - [ ] No label in the bar is cut at any width from the phone to the desktop, in any of the product's languages, with long workspace, sound and model names.
 - [ ] Whether a value is the default or the workspace's own is still possible to find out, where the choice is made.
 - [ ] The bar's actions stay as easy to reach as today, and a notice does not collide with the content below.
+
+## Decisions
+
+### 2026-12-27T05:06:56Z · @jari
+
+(via conductor) Jari 27.12.2026, round 1: direction 1, Laatat (against the recommendation, Asetukset). Next action: implement it as workspace-top-bar-tiles.
