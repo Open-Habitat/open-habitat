@@ -3,7 +3,7 @@ created: 2026-12-27
 updated: 2026-12-27
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@editor-selection-high-contrast']
 ---
@@ -22,7 +22,7 @@ Make the selection plain to see in Day and Night with the approach High contrast
 
 ## Acceptance Criteria
 
-- [ ] In Day and Night a selection stands out from the background, also on the line with the cursor, over several lines, over changed and merged lines, and when the editor has lost the focus.
-- [ ] Selected text and syntax colours stay readable (at least 4.5:1).
-- [ ] Search matches and matching brackets are still told apart from the selection.
-- [ ] High contrast is unchanged.
+- [x] In Day and Night a selection stands out from the background, also on the line with the cursor, over several lines, over changed and merged lines, and when the editor has lost the focus.
+- [x] Selected text and syntax colours stay readable (at least 4.5:1).
+- [x] Search matches and matching brackets are still told apart from the selection.
+- [x] High contrast is unchanged.
