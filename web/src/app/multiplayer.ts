@@ -159,7 +159,7 @@ export type GuestHeld = {
   text: string;
   image?: GuestImage;
   at: string;
-  state: "held" | "delivering";
+  state: "held" | "delivering" | "undelivered";
 };
 export type Share = {
   share_id: string;
@@ -209,6 +209,7 @@ async function read<T>(
   valid: ((v: unknown) => boolean) | undefined,
   limit = 1 << 20,
   signal?: AbortSignal,
+  participantUndelivered = false,
 ): Promise<T> {
   let response: Response;
   try {
@@ -216,7 +217,12 @@ async function read<T>(
       credentials: "same-origin",
       cache: "no-store",
       signal,
-      headers: { "X-Open-Habitat-Wire-Additions": "1" },
+      headers: {
+        "X-Open-Habitat-Wire-Additions": "1",
+        ...(participantUndelivered && {
+          "X-Open-Habitat-Participant-Undelivered": "1",
+        }),
+      },
     });
   } catch (error) {
     if (signal?.aborted) throw error;
@@ -263,6 +269,7 @@ export const readOwnerShared = (id: string, signal?: AbortSignal) =>
     validOwnerShared,
     sharedStateLimit,
     signal,
+    true,
   );
 
 /** The owner's change to the record. The gateway rebuilds the body; for an
@@ -321,6 +328,7 @@ export const readGuestState = (share: string, signal?: AbortSignal) =>
     validState,
     sharedStateLimit,
     signal,
+    true,
   );
 export const readGuestHistory = (
   share: string,
@@ -387,19 +395,24 @@ export function guestImageFile(image: GuestImage) {
     type: image.media_type,
   });
 }
-export const cancelGuest = async (
+const actOnGuestMessage = async (
+  action: "cancel" | "resend",
   share: string,
   messageId: string,
   csrf: string,
 ) =>
   writeOutcome(
     await jsonWrite(
-      "shared.cancel",
-      `${shared(share)}/cancel`,
+      `shared.${action}`,
+      `${shared(share)}/${action}`,
       { message_id: messageId },
       csrf,
     ).catch(() => undefined),
   );
+export const cancelGuest = (share: string, messageId: string, csrf: string) =>
+  actOnGuestMessage("cancel", share, messageId, csrf);
+export const resendGuest = (share: string, messageId: string, csrf: string) =>
+  actOnGuestMessage("resend", share, messageId, csrf);
 export const abortGuest = (share: string, csrf: string) =>
   bare("shared.abort", `${shared(share)}/abort`, csrf);
 export const presenceGuest = async (

@@ -179,6 +179,8 @@ export default locale("ja", multiplayerText, {
   heldTitle: "エージェントの手が空くのを待っています",
   delivering: "エージェントに渡しています",
   cancelHeld: "キャンセル",
+  finishDraft: "先にメッセージ欄を空にしてください。",
+  heldChangeUnconfirmed: "サーバーから変更の確認がありませんでした。",
   queuedImage: "キューにあるメッセージの画像",
   placeholder: "エージェントへのメッセージを入力",
   loadOlder: "以前のメッセージを表示",

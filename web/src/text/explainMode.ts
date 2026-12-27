@@ -1948,6 +1948,21 @@ const fi = {
       lead: "Avaa työagenteille sopivien mallien valikoiman. Valinta lähtee vasta, kun painat Lähetä valinta.",
       know: "Valinta koskee vain estynyttä tehtävää. Oletukset eivät muutu.",
     },
+    V64: {
+      name: "Lähetä",
+      lead: "Panee toimittamatta jääneen viestin uudelleen jonoon. Agentti saa sen, kun se on vapaa.",
+      try: "Lähetä viesti",
+    },
+    V65: {
+      name: "Muokkaa",
+      lead: "Palauttaa viestin ja mahdollisen kuvan viestikenttään. Viesti ei lähde ennen kuin lähetät sen kentästä.",
+      try: "Palauta viestikenttään",
+    },
+    V66: {
+      name: "Poista",
+      lead: "Poistaa toimittamatta jääneen viestin ryhmän keskustelusta. Et voi palauttaa sitä.",
+      try: "Poista viesti",
+    },
     V60: {
       name: "Katso syy keskustelussa",
       lead: "Yliviivattu rengas kertoo, ettei avustajan seuraava kierros käynnistynyt. Painike vie keskustelussa näkyvään syyhyn.",
@@ -5429,6 +5444,21 @@ export const explainModeText = catalog(
         name: "Choose another model",
         lead: "Opens the picker for models that can run workers. Nothing is sent until you press Send choice.",
         know: "Your choice is only for the blocked task. Defaults stay as they are.",
+      },
+      V64: {
+        name: "Send",
+        lead: "Puts the undelivered message back in line. The agent gets it when it is free.",
+        try: "Send the message",
+      },
+      V65: {
+        name: "Edit",
+        lead: "Returns the message and any image to the message field. Nothing is sent until you send it from there.",
+        try: "Return to the message field",
+      },
+      V66: {
+        name: "Remove",
+        lead: "Removes the undelivered message from the shared conversation. You can't undo this.",
+        try: "Remove the message",
       },
       V60: {
         name: "See why in the conversation",

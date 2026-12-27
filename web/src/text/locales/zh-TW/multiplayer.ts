@@ -169,6 +169,8 @@ export default locale("zh-TW", multiplayerText, {
   heldTitle: "等代理有空",
   delivering: "正在交給代理",
   cancelHeld: "取消",
+  finishDraft: "請先清空訊息輸入欄。",
+  heldChangeUnconfirmed: "伺服器未確認變更。",
   queuedImage: "佇列訊息中的圖片",
   placeholder: "寫訊息給代理",
   loadOlder: "顯示較早的訊息",

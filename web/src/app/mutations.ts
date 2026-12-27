@@ -77,6 +77,7 @@ export const mutationClasses = {
   "shared.join": "confirmed",
   "shared.send": "pending",
   "shared.cancel": "pending",
+  "shared.resend": "pending",
   "shared.abort": "confirmed",
   "shared.presence": "confirmed",
   "workspace.delete": "confirmed",

@@ -170,6 +170,8 @@ export default locale("zh-CN", multiplayerText, {
   heldTitle: "正在等待智能体空闲",
   delivering: "正在交给智能体",
   cancelHeld: "取消",
+  finishDraft: "请先清空消息输入框。",
+  heldChangeUnconfirmed: "服务器未确认更改。",
   queuedImage: "排队消息中的图片",
   placeholder: "给智能体写消息",
   loadOlder: "显示更早的消息",

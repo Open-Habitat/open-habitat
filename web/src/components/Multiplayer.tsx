@@ -3,6 +3,7 @@ import "./Multiplayer.css";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { type GuestHeld, initials, personHue } from "../app/multiplayer";
 import { useText } from "../i18n";
+import { conversationText } from "../text/conversation";
 import { multiplayerText } from "../text/multiplayer";
 
 // The pieces of a shared conversation (ADR 0038) that every view draws the
@@ -126,16 +127,22 @@ export function QueuedParticipantMessage({
   children?: ReactNode;
 }) {
   const t = useText(multiplayerText);
+  const conversation = useText(conversationText);
   return (
     <div
       className="ah-mp-held"
       data-testid="shared-held"
       data-message-id={message.message_id}
+      data-state={message.state}
     >
       <p>
         <strong>
           {message.display_name} ·{" "}
-          {message.state === "delivering" ? t.delivering : t.heldTitle}
+          {message.state === "undelivered"
+            ? conversation.undelivered
+            : message.state === "delivering"
+              ? t.delivering
+              : t.heldTitle}
         </strong>
         {message.text ? `: ${message.text}` : ""}
       </p>

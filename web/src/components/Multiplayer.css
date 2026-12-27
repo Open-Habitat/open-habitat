@@ -329,6 +329,12 @@
   gap: 8px;
   justify-content: space-between;
 }
+.ah-mp-held-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
 .ah-mp-queue {
   display: grid;
   gap: 6px;

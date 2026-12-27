@@ -15,6 +15,7 @@ import {
 } from "../components/OpenQuestions";
 import { PageNotice } from "../components/PageNotice";
 import { useText } from "../i18n";
+import { conversationText } from "../text/conversation";
 import { multiplayerText } from "../text/multiplayer";
 import {
   conversationEventKinds,
@@ -25,6 +26,7 @@ import type { HistoryEntry } from "./history";
 import {
   abortGuest,
   cancelGuest,
+  type GuestHeld,
   type GuestState,
   guestEventsURL,
   guestImageFile,
@@ -37,6 +39,7 @@ import {
   readGuestState,
   readInvite,
   readShares,
+  resendGuest,
   type Share,
   sendGuest,
   Unavailable,
@@ -339,6 +342,9 @@ function SharedConversationView({
   onLogin: () => void;
 }) {
   const t = useText(multiplayerText);
+  const conversation = useText(conversationText);
+  const [resolving, setResolving] = useState(false);
+  const [resolutionFailed, setResolutionFailed] = useState(false);
   const [state, setState] = useState<GuestState>();
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
   const [revision, setRevision] = useState("");
@@ -683,7 +689,8 @@ function SharedConversationView({
   );
   const send = (text = draft) => {
     const body = text.trim();
-    if (!csrf || (!body && !draftImage) || sendState === "pending") return;
+    if (!csrf || resolving || (!body && !draftImage) || sendState === "pending")
+      return;
     clearLayoutSpace();
     setSendState("pending");
     void sendGuest(share, body, csrf, draftImage).then((outcome) => {
@@ -703,6 +710,41 @@ function SharedConversationView({
         setSendState("rejected");
       }
     });
+  };
+  const resolveHeld = async (
+    h: GuestHeld,
+    action: "send" | "edit" | "remove",
+  ) => {
+    if (!csrf || resolving || (action === "edit" && (draft || draftImage)))
+      return;
+    setResolving(true);
+    setResolutionFailed(false);
+    // Put the words back first: a lost cancel reply must not lose the draft.
+    const edit =
+      action === "edit"
+        ? { text: h.text, file: h.image ? guestImageFile(h.image) : undefined }
+        : undefined;
+    if (edit) setDraft(edit);
+    try {
+      const outcome = await (action === "send" ? resendGuest : cancelGuest)(
+        share,
+        h.message_id,
+        csrf,
+      );
+      if (outcome.kind === "refused" || outcome.kind === "login") {
+        if (edit) setDraft((d) => (d === edit ? { text: "" } : d));
+      }
+      if (outcome.kind === "login") onLogin();
+      else if (
+        outcome.kind !== "ok" &&
+        !(outcome.kind === "refused" && outcome.code === "not_held")
+      ) {
+        setResolutionFailed(true);
+      }
+    } finally {
+      setResolving(false);
+      reread();
+    }
   };
   const held = state.held.filter(
     (h) => !all.some((e) => e.participant_message?.message_id === h.message_id),
@@ -758,7 +800,33 @@ function SharedConversationView({
         <div className="ah-mp-queue">
           {held.map((h) => (
             <QueuedParticipantMessage key={h.message_id} message={h}>
-              {h.state === "held" && h.subject === state.you.subject ? (
+              {h.state === "undelivered" && h.subject === state.you.subject ? (
+                <div className="ah-mp-held-actions">
+                  {(
+                    [
+                      ["send", conversation.undeliveredSend],
+                      ["edit", conversation.edit],
+                      ["remove", conversation.undeliveredRemove],
+                    ] as const
+                  ).map(([action, label]) => (
+                    <Button
+                      key={action}
+                      data-testid={`shared-undelivered-${action}`}
+                      size="row"
+                      variant="quiet"
+                      label={label}
+                      availability={
+                        !csrf || resolving
+                          ? { state: "disabled", reason: t.busy }
+                          : action === "edit" && (draft || draftImage)
+                            ? { state: "disabled", reason: t.finishDraft }
+                            : undefined
+                      }
+                      onPress={() => void resolveHeld(h, action)}
+                    />
+                  ))}
+                </div>
+              ) : h.state === "held" && h.subject === state.you.subject ? (
                 <Button
                   data-testid="shared-held-cancel"
                   size="row"
@@ -791,6 +859,7 @@ function SharedConversationView({
           ))}
         </div>
       ) : null}
+      {resolutionFailed ? <p role="alert">{t.heldChangeUnconfirmed}</p> : null}
       {sendState === "rejected" ? (
         <p role="alert" data-testid={sendRule ? "shared-send-rule" : undefined}>
           {sendRule ? t.sendRule : t.sendFailed}
