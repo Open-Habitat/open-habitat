@@ -4534,11 +4534,15 @@ function BrowserConversationContent({
       </>
     ) : null;
 
+  const firstSendLayout = !!viewKey || startedEmpty.current;
   return (
     <section
       ref={section}
       className="ah-reading-view"
-      data-grow-down={!!viewKey || startedEmpty.current || undefined}
+      // Compaction belongs to the transcript: keep it and the preceding
+      // message next to the composer even when it happens on the first turn.
+      data-grow-down={(firstSendLayout && !compactionState) || undefined}
+      data-reserve-title={firstSendLayout || handoffIntro || undefined}
     >
       {!view ? (
         <>

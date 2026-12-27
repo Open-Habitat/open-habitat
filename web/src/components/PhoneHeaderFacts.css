@@ -105,7 +105,7 @@
   }
   /* The first message is already visible when its automatic title arrives.
      Leave it room to take a second line without moving the conversation. */
-  .ah-reading-view[data-grow-down] .ah-agent-header .ah-title-row h1 {
+  .ah-reading-view[data-reserve-title] .ah-agent-header .ah-title-row h1 {
     min-height: max(32px, 2lh);
   }
   .ah-agent-header .ah-phone-facts {
