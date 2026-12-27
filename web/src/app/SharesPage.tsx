@@ -1,10 +1,19 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Dialog as AriaDialog,
   Heading,
   Modal,
   ModalOverlay,
 } from "react-aria-components";
+import { useLocation, useNavigate } from "react-router";
 import {
   ControlButton,
   LinkRow,
@@ -131,14 +140,30 @@ export function SharesPage({
   const navigatePlace = usePlaceNavigation();
   const links = useViewLinks();
   const [params, setParams] = usePlaceSearchParams();
-  const [narrow, setNarrow] = useState(
-    () => window.matchMedia("(max-width: 760px)").matches,
-  );
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 760px)");
-    const change = () => setNarrow(media.matches);
-    media.addEventListener("change", change);
-    return () => media.removeEventListener("change", change);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const page = useRef<HTMLElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const backButton = useRef<HTMLButtonElement>(null);
+  const rowVisit = useRef<{
+    row: HTMLButtonElement;
+    from?: string;
+    scrollTop?: number;
+    entry?: string;
+  }>(null);
+  const wasSingleDetail = useRef(false);
+  const visitedSingleDetail = useRef(false);
+  const [compact, setCompact] = useState(false);
+  useLayoutEffect(() => {
+    const element = page.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    // The full list track in Shares.css and a readable preview must both fit.
+    // A rail toggle can change that without any window resize.
+    const measure = () => setCompact(element.clientWidth < 460 + 360);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
   }, []);
   const [loadedViews, setViews] = useState<{
     key: string;
@@ -246,8 +271,31 @@ export function SharesPage({
     links === "unavailable" ||
     offers.some((o) => o.state === "unavailable");
   const receivedId = params.get("received");
+  const singleDetail = compact && explicit && !receivedId;
+  useLayoutEffect(() => {
+    const opening = rowVisit.current;
+    if (
+      explicit &&
+      opening?.from &&
+      !opening.entry &&
+      opening.from !== location.key
+    )
+      opening.entry = location.key;
+    if (singleDetail && !wasSingleDetail.current) {
+      visitedSingleDetail.current = true;
+      backButton.current?.focus({ preventScroll: true });
+    } else if (!explicit && visitedSingleDetail.current) {
+      visitedSingleDetail.current = false;
+      if (opening?.scrollTop !== undefined && list.current)
+        list.current.scrollTop = opening.scrollTop;
+      const target = opening?.row.isConnected ? opening.row : list.current;
+      target?.focus({ preventScroll: true });
+    }
+    wasSingleDetail.current = singleDetail;
+  }, [explicit, singleDetail, location.key]);
+  const listParams: Record<string, string> = filter === "all" ? {} : { filter };
   return (
-    <section className="sh-page" data-testid="shares-page">
+    <section className="sh-page" data-testid="shares-page" ref={page}>
       <PlaceHeader title={t.title} onClose={() => navigatePlace("/shares")}>
         {!loading && !unavailable ? (
           <p>
@@ -276,8 +324,12 @@ export function SharesPage({
           </ControlButton>
         </div>
       ) : (
-        <div className="sh-layout" data-detail={explicit || undefined}>
-          <div className="sh-list">
+        <div
+          className="sh-layout"
+          data-compact={compact || undefined}
+          data-detail={explicit || undefined}
+        >
+          <div className="sh-list" ref={list} tabIndex={-1}>
             <ReceivedShareRows onOpen={(id) => setParams({ received: id })} />
             {unavailable ? (
               <div role="alert">
@@ -302,7 +354,7 @@ export function SharesPage({
                   .filter((id) => id !== "named" || counts.named > 0)
                   .map((id) => ({
                     id,
-                    label: narrow
+                    label: compact
                       ? t.filters[id]
                       : `${t.filters[id]} ${formatNumber(counts[id])}`,
                   }))}
@@ -376,12 +428,20 @@ export function SharesPage({
                               data-address-id={s.address?.address_id}
                               className="sh-row"
                               aria-current={selected === s ? "true" : undefined}
-                              onClick={() =>
-                                setParams({
-                                  ...(filter !== "all" ? { filter } : {}),
+                              onClick={(event) => {
+                                const next = {
+                                  ...listParams,
                                   share: outputID(s),
-                                })
-                              }
+                                };
+                                rowVisit.current = {
+                                  row: event.currentTarget,
+                                  from: compact ? location.key : undefined,
+                                  scrollTop: compact
+                                    ? list.current?.scrollTop
+                                    : undefined,
+                                };
+                                setParams(next, { replace: !compact });
+                              }}
                             >
                               <ShareThumb share={s} />
                               <span className="sh-row-text">
@@ -416,14 +476,22 @@ export function SharesPage({
             )}
             {rows.length > 0 && !filtered.length && <p>{t.noMatches}</p>}
           </div>
-          {selected && (!narrow || explicit) && (
+          {selected && (!compact || explicit) && (
             <div className="sh-detail">
               <ShareDetail
                 key={outputItemID(selected)}
+                backButton={backButton}
                 share={selected}
                 csrf={csrf}
                 maxDays={links && typeof links === "object" ? links.maxDays : 0}
-                onBack={() => setParams(filter === "all" ? {} : { filter })}
+                onRemoved={() => setParams(listParams)}
+                onBack={() => {
+                  // Deep links and reconstructed entries have no known list
+                  // behind them; an unconditional Back could leave Outputs.
+                  if (rowVisit.current?.entry === location.key)
+                    void navigate(-1);
+                  else setParams(listParams);
+                }}
               />
             </div>
           )}
@@ -524,12 +592,16 @@ function ShareDetail({
   share,
   csrf,
   maxDays,
+  backButton,
   onBack,
+  onRemoved,
 }: {
   share: Share;
   csrf?: string;
   maxDays: number;
+  backButton: Ref<HTMLButtonElement>;
   onBack: () => void;
+  onRemoved: () => void;
 }) {
   const t = useText(sharesText);
   const l = useText(viewLinksText);
@@ -563,6 +635,7 @@ function ShareDetail({
       <ControlButton
         size="row"
         className="sh-back"
+        ref={backButton}
         data-testid="shares-back"
         onPress={onBack}
       >
@@ -696,7 +769,7 @@ function ShareDetail({
                   if (csrf && share.address)
                     act(
                       deleteViewAddressForGood(csrf, share.address).then(() => {
-                        if (present.current) onBack();
+                        if (present.current) onRemoved();
                       }),
                     );
                 }}

@@ -26,8 +26,8 @@ export function placeBackground(
 export function usePlaceSearchParams() {
   const [params, update] = useSearchParams();
   const { state } = useLocation();
-  const set = (next: Parameters<typeof update>[0]) =>
-    update(next, { replace: true, state });
+  const set = (next: Parameters<typeof update>[0], { replace = true } = {}) =>
+    update(next, { replace, state });
   return [params, set] as const;
 }
 
