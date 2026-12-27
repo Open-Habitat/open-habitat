@@ -20,6 +20,8 @@ async function openDefaultModel(page: Page) {
     .and(page.getByTestId("default-model-trigger"))
     .click();
 }
+const defaultModelMenu = (page: Page) => page.getByTestId("default-model-menu");
+
 async function login(page: Page, name: "Alice" | "Bob" = "Alice") {
   await page.goto("/");
   await page
@@ -103,7 +105,7 @@ test("@account-settings verified native state, route return and explicit disconn
     fullPage: true,
   });
   await page.keyboard.press("Escape");
-  await page.locator(".ah-workspace-link").first().click();
+  await openWorkspacePage(page, "git-project");
   await expect(page.locator("main h1")).toHaveText("git-project");
   await expect(page.locator("main h1")).toBeVisible();
   const returnPath = new URL(page.url()).pathname;
@@ -194,7 +196,7 @@ test("@account-settings verified native state, route return and explicit disconn
     .getByRole("button")
     .and(page.getByTestId("settings-close"))
     .click();
-  await expect(page).toHaveURL(/\/workspaces$/);
+  await expect(page).toHaveURL(/\/workspaces\/[^?]+\?conversation=new$/);
   await expect(
     page.getByRole("button").and(page.getByTestId("account-menu-trigger")),
   ).toBeFocused();
@@ -251,7 +253,7 @@ test("@account-settings partial, unknown and logout/user switch", async ({
   await expect(
     page.getByRole("button").and(page.getByTestId("github-sign-in")),
   ).toBeVisible();
-  await expect(page).toHaveURL(/\/workspaces$/);
+  await expect(page).toHaveURL(/\/$/);
   await page
     .getByRole("button")
     .and(page.getByTestId("github-sign-in"))
@@ -280,30 +282,23 @@ test("@account-settings Pi default model is read from native models and saved", 
     .and(page.getByTestId("settings-tekoaly"))
     .click();
   await openDefaultModel(page);
-  const older = page.getByTestId("older-models-toggle");
-  await expect(
-    page.getByRole("radio").and(page.getByTestId("model-openai-codex-gpt-5.4")),
-  ).not.toBeVisible();
-  await older.click();
-  await page
+  const menu = defaultModelMenu(page);
+  const older = menu.getByTestId("older-models-toggle");
+  const model = menu
     .getByRole("radio")
-    .and(page.getByTestId("model-openai-codex-gpt-5.4"))
-    .click();
-  await expect(
-    page.getByRole("radio").and(page.getByTestId("model-openai-codex-gpt-5.4")),
-  ).toBeChecked();
+    .and(menu.getByTestId("model-openai-codex-gpt-5.4"));
+  await expect(model).not.toBeVisible();
+  await older.click();
+  await model.click();
+  await expect(model).toBeChecked();
   await page.reload();
   await page
     .getByRole("link")
     .and(page.getByTestId("settings-tekoaly"))
     .click();
   await openDefaultModel(page);
-  await expect(
-    page.getByRole("radio").and(page.getByTestId("model-openai-codex-gpt-5.4")),
-  ).toBeChecked();
-  await expect(
-    page.getByRole("radio").and(page.getByTestId("model-openai-codex-gpt-5.4")),
-  ).toBeVisible();
+  await expect(model).toBeChecked();
+  await expect(model).toBeVisible();
 });
 
 test("@account-settings OpenAI sign-in state is read again on each visit; uncertainty is not success", async ({
@@ -531,10 +526,9 @@ test("@account-settings @a11y compact phone drawer and settings separate list/de
   const nav = page
     .getByRole("navigation")
     .and(page.getByTestId("workspace-navigation"));
-  const firstWorkspace = nav.locator(".ah-workspace-row a").first();
-  await expect(firstWorkspace).toHaveAttribute("aria-describedby", /.+/);
-  await expect(firstWorkspace).toHaveAccessibleDescription(/.+/);
-  await expect(firstWorkspace).toBeVisible();
+  const workspaces = nav.getByTestId("place-spaces");
+  await expect(workspaces).toHaveAccessibleName(/Työtilat|Workspaces/);
+  await expect(workspaces).toBeVisible();
   await page
     .getByRole("button")
     .and(page.getByTestId("account-menu-trigger"))
@@ -613,10 +607,10 @@ test("@account-settings refused defaults and observation-only fallback cannot wr
     .click();
   await openDefaultModel(page);
   await expect(
-    page.getByRole("radio").and(page.getByTestId("model-openai-codex-gpt-5.5")),
+    defaultModelMenu(page).getByTestId("model-openai-codex-gpt-5.5"),
   ).toBeChecked();
   await expect(
-    page.getByRole("button").and(page.getByTestId("segment-high")),
+    defaultModelMenu(page).getByTestId("segment-high"),
   ).toBeDisabled();
   await openWorkspacePage(page, "ordinary-dir");
   await expect(
@@ -676,9 +670,7 @@ test("@account-settings refused defaults and observation-only fallback cannot wr
     .click();
   await openDefaultModel(page);
   await expect(
-    page
-      .getByRole("radio")
-      .and(page.getByTestId("model-openai-codex-gpt-6-astra")),
+    defaultModelMenu(page).getByTestId("model-openai-codex-gpt-6-astra"),
   ).toBeDisabled();
   const catalogFailure = page.getByTestId("model-catalog-unavailable");
   await expect(catalogFailure).toHaveAttribute("data-service-status", "info");
@@ -692,7 +684,12 @@ test("@account-settings refused defaults and observation-only fallback cannot wr
   await expect(blockedStart).toContainText(
     "Agentin malliluetteloa ei voitu vahvistaa",
   );
-  await expect(page.getByTestId("conversation-start")).toBeDisabled();
+  await page.getByTestId("conversation-start").click();
+  await expect(page).toHaveURL(/conversation=new$/);
+  await page.getByTestId("message-input").fill("Wait for the model catalog");
+  await expect(page.getByTestId("send")).toBeDisabled();
+  await openWorkspacePage(page, "ordinary-dir");
+  await expect(blockedStart).toBeVisible();
   await page.unroute("**/api/v1/pi/models");
   await blockedStart.getByRole("button").click();
   await expect(blockedStart).toHaveCount(0);
@@ -860,10 +857,11 @@ test.describe("credential settings", () => {
       .and(page.getByTestId("settings-tekoaly"))
       .click();
     await openDefaultModel(page);
-    await expect(page.getByTestId("model-route-openai")).toBeVisible();
-    await page
-      .getByRole("radio")
-      .and(page.getByTestId("model-openai-codex-gpt-6.1-sol"))
+    await expect(
+      defaultModelMenu(page).getByTestId("model-route-openai"),
+    ).toBeVisible();
+    await defaultModelMenu(page)
+      .getByTestId("model-openai-codex-gpt-6.1-sol")
       .click();
     await expect
       .poll(
@@ -919,9 +917,7 @@ test.describe("credential settings", () => {
       expect(JSON.stringify(credentials).includes(key)).toBe(false);
       await openDefaultModel(page);
       await expect(
-        page
-          .getByRole("radio")
-          .and(page.getByTestId("model-google-gemini-4-argon")),
+        defaultModelMenu(page).getByTestId("model-google-gemini-4-argon"),
       ).toBeVisible();
     },
   );
@@ -981,7 +977,7 @@ test.describe("credential settings", () => {
       "gemini-3.5-flash-lite",
     ])
       await expect(
-        page.getByTestId(`model-google-ai-ultra-${id}`),
+        defaultModelMenu(page).getByTestId(`model-google-ai-ultra-${id}`),
       ).toBeVisible();
 
     // A native sign-in which can no longer refresh stays repairable.

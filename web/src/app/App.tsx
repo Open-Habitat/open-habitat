@@ -711,6 +711,14 @@ export function App() {
   const returningFromSettings = useRef(false);
   useEffect(() => {
     if (!isSettingsRoute(route.pathname) && returningFromSettings.current) {
+      // Closing a deep-linked Settings page returns through arrival. Wait for
+      // its destination so the route's own entry focus cannot steal this one.
+      if (
+        route.pathname === "/" &&
+        !aiGap &&
+        (phase === "authenticated" || phase === "stale")
+      )
+        return;
       returningFromSettings.current = false;
       // Onboarding focuses its newly mounted heading in an effect; return focus afterwards.
       requestAnimationFrame(() => {
@@ -727,7 +735,7 @@ export function App() {
         )?.focus();
       });
     }
-  }, [route.pathname]);
+  }, [route.pathname, aiGap, phase]);
   const [profile, setProfile] = useState<AccountProfile>();
   const [signInProvider, setSignInProvider] = useState<
     "github" | "local" | "oidc"
@@ -2035,20 +2043,19 @@ export function App() {
     visibleKey,
     quickGuess,
   );
-  const hasUnsentDraft =
-    identity
-      ? visible.some(
-          (w) =>
-            !!sessionStorage
-              .getItem(creationKeys(identity, w.workspace_id).draft)
-              ?.trim() || readKeptDrafts(identity, w.workspace_id).length > 0,
-        ) ||
-        (visible.length === 0 &&
-          (!!sessionStorage
-            .getItem(`nah:${identity}:draft:new:muistiinpanot`)
-            ?.trim() ||
-            readKeptDrafts(identity, "muistiinpanot").length > 0))
-      : false;
+  const hasUnsentDraft = identity
+    ? visible.some(
+        (w) =>
+          !!sessionStorage
+            .getItem(creationKeys(identity, w.workspace_id).draft)
+            ?.trim() || readKeptDrafts(identity, w.workspace_id).length > 0,
+      ) ||
+      (visible.length === 0 &&
+        (!!sessionStorage
+          .getItem(`nah:${identity}:draft:new:muistiinpanot`)
+          ?.trim() ||
+          readKeptDrafts(identity, "muistiinpanot").length > 0))
+    : false;
   keepWorkflow.current =
     confirmedPreferences.github_workflow ||
     !!nativeGitHub?.scopes?.includes("workflow");
