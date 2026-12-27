@@ -196,8 +196,8 @@ describe("browser guess and locked order", () => {
         changed_at: "2026-12-21T12:00:00Z",
       },
       {
-        workspace_id: "ws_parent",
-        worktree_id: "ws_mokki",
+        workspace_id: "ws_mokki",
+        worktree_id: "wt_nested",
         started_at: "2026-12-22T12:00:00Z",
       },
     ]);

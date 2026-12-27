@@ -41,19 +41,32 @@ export function useWorkspaceQuickChoices(
     saving: false,
     loaded: false,
   });
-  const [reloadKey, setReloadKey] = useState(0);
+  const [readKey, setReadKey] = useState(0);
   const identityRef = useRef(identity);
   identityRef.current = identity;
   const generation = useRef(0);
+  const writeSeq = useRef(0);
+  const writing = useRef(false);
   const orderRef = useRef<string[] | undefined>(undefined);
-  const acceptNextRef = useRef(false);
   const previousIdentity = useRef<string | undefined>(identity);
+  const readAbortRef = useRef<AbortController | undefined>(undefined);
+  const serverRef = useRef<WorkspaceQuickChoices | undefined>(undefined);
+  serverRef.current = state.server;
+  const guessRef = useRef<WorkspaceQuickChoices | undefined>(undefined);
+  guessRef.current = guess;
 
   const reload = useCallback(() => {
-    orderRef.current = undefined;
-    acceptNextRef.current = true;
-    setState((old) => ({ ...old, order: undefined }));
-    setReloadKey((n) => n + 1);
+    // Opening a new conversation adopts the best answer already available and
+    // locks it; a later read is kept for the next opening.
+    const base = serverRef.current ?? guessRef.current;
+    let next: string[] | undefined;
+    if (base) {
+      next =
+        base.list !== null || base.quick.length ? [...base.quick] : undefined;
+    }
+    orderRef.current = next;
+    setState((old) => ({ ...old, order: next }));
+    setReadKey((n) => n + 1);
   }, []);
 
   // Read when the switch is on, the person changes, the visible workspaces
@@ -62,31 +75,39 @@ export function useWorkspaceQuickChoices(
   useEffect(() => {
     if (!enabled || !identity) {
       orderRef.current = undefined;
-      acceptNextRef.current = false;
+      readAbortRef.current = undefined;
+      writing.current = false;
       setState({ loading: false, saving: false, loaded: false });
       return;
     }
     if (previousIdentity.current !== identity) {
       previousIdentity.current = identity;
       orderRef.current = undefined;
-      acceptNextRef.current = false;
     }
     const controller = new AbortController();
+    readAbortRef.current = controller;
     const gen = ++generation.current;
     const owner = identity;
+    const seqAtStart = writeSeq.current;
     setState((old) => ({
       ...old,
       server: old.loadedFor === owner ? old.server : undefined,
       order: old.loadedFor === owner ? old.order : undefined,
       loading: true,
       loaded: false,
-      error: undefined,
+      error: old.loadedFor === owner ? old.error : undefined,
     }));
     void readUntilAnswered(
       (signal) => loadWorkspaceQuickChoices(signal),
       controller.signal,
       () => {
-        if (identityRef.current !== owner || generation.current !== gen) return;
+        if (
+          identityRef.current !== owner ||
+          generation.current !== gen ||
+          writing.current ||
+          writeSeq.current !== seqAtStart
+        )
+          return;
         setState((old) => ({
           ...old,
           loading: false,
@@ -96,32 +117,41 @@ export function useWorkspaceQuickChoices(
       },
     )
       .then((choices) => {
-        if (identityRef.current !== owner || generation.current !== gen) return;
+        if (
+          identityRef.current !== owner ||
+          generation.current !== gen ||
+          writing.current ||
+          writeSeq.current !== seqAtStart
+        )
+          return;
         let nextOrder: string[] | undefined;
         if (choices.list !== null) {
           nextOrder = [...choices.quick];
-        } else if (acceptNextRef.current || orderRef.current === undefined) {
+        } else if (orderRef.current === undefined) {
           nextOrder = choices.quick.length ? [...choices.quick] : undefined;
         } else {
           nextOrder = orderRef.current;
         }
         orderRef.current = nextOrder;
-        acceptNextRef.current = false;
-        setState({
+        setState((old) => ({
           server: choices,
           order: nextOrder,
           loading: false,
-          saving: false,
+          saving: old.saving,
           loaded: true,
           loadedFor: owner,
-        });
+          error: old.loadedFor === owner ? old.error : undefined,
+        }));
       })
       .catch(() => {
-        // Aborted by unmount, identity or a newer read; failure was reported
-        // by onFailure and the retry lives until this controller aborts.
+        // Aborted by unmount, identity, a newer read or a write; failure was
+        // reported by onFailure and the retry lives until this aborts.
       });
-    return () => controller.abort();
-  }, [enabled, identity, loadOn, reloadKey]);
+    return () => {
+      controller.abort();
+      if (readAbortRef.current === controller) readAbortRef.current = undefined;
+    };
+  }, [enabled, identity, loadOn, readKey]);
 
   // Lock the first non-empty buttons the page shows, including the browser's
   // own guess, so a later read cannot move them under the pointer.
@@ -139,14 +169,18 @@ export function useWorkspaceQuickChoices(
   const write = useCallback(
     async (change: WorkspaceQuickChoicesChange): Promise<boolean> => {
       if (!enabled || !identity || !csrf) return false;
-      const gen = generation.current;
+      const id = ++writeSeq.current;
+      writing.current = true;
+      readAbortRef.current?.abort();
+      readAbortRef.current = undefined;
       setState((old) => ({ ...old, saving: true, error: undefined }));
       try {
         const next = await writeWorkspaceQuickChoices(csrf, change);
-        if (generation.current !== gen) return true;
+        if (writeSeq.current !== id) return true;
+        writing.current = false;
+        writeSeq.current++;
         const order = [...next.quick];
         orderRef.current = order;
-        acceptNextRef.current = false;
         setState({
           server: next,
           order,
@@ -157,12 +191,16 @@ export function useWorkspaceQuickChoices(
         });
         return true;
       } catch {
-        if (generation.current !== gen) return false;
+        if (writeSeq.current !== id) return false;
+        writing.current = false;
+        writeSeq.current++;
         setState((old) => ({
           ...old,
           saving: false,
           error: "save",
         }));
+        // A read that was aborted for the save starts again quietly.
+        setReadKey((n) => n + 1);
         return false;
       }
     },

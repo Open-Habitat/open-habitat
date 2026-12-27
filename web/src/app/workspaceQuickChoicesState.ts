@@ -67,7 +67,9 @@ export function guessQuickChoices(
   if (!visible.length) return undefined;
   const changed = new Map<string, number>();
   for (const conversation of conversations) {
-    const id = conversation.worktree_id ?? conversation.workspace_id;
+    // Nested worktree places run under their workspace; the daemon attributes
+    // their activity to that workspace too.
+    const id = conversation.workspace_id;
     const at = Date.parse(
       conversation.changed_at ?? conversation.started_at ?? "",
     );
