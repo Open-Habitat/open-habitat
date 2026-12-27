@@ -160,6 +160,35 @@ async function archiveState(page: Page, id: string) {
   )?.archive;
 }
 
+async function expectMemberLine(
+  page: Page,
+  id: string,
+  event: string,
+  subject: string,
+) {
+  await expect
+    .poll(async () => {
+      const reply = await page.request.get(
+        `/api/v1/agents/${id}/history?messages=100`,
+      );
+      if (reply.status() !== 200) return false;
+      const body = await reply.json();
+      return (body.entries ?? []).some(
+        (entry: {
+          conversation_line?: {
+            kind?: string;
+            event?: string;
+            subject?: string;
+          };
+        }) =>
+          entry.conversation_line?.kind === "membership" &&
+          entry.conversation_line.event === event &&
+          entry.conversation_line.subject === subject,
+      );
+    })
+    .toBe(true);
+}
+
 for (const width of [1440, 390]) {
   for (const lang of ["fi", "en"] as const) {
     const text = wording[lang];
@@ -243,6 +272,10 @@ for (const width of [1440, 390]) {
           await bob.getByTestId("shared-with-you-item").click();
           await bob.getByTestId("shared-join").click();
           await expect(bob.getByTestId("shared-conversation")).toBeVisible();
+          // Bob's join is recorded in the native history as a membership
+          // line. Let that fixture write settle before the archive proves a
+          // settled history; the archive itself exercises the joined subject.
+          await expectMemberLine(page, id, "joined", "github:43");
           const shareId = (
             await (await bob.request.get("/api/v1/shared")).json()
           ).shares[0].share_id as string;
