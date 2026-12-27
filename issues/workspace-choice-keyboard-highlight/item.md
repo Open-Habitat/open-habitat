@@ -3,7 +3,7 @@ created: 2026-12-27
 updated: 2026-12-27
 type: bug
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 provenance: chat
 source_ref: taskfleet:01maw5at2a6fwj65jgbvz200m9/workspace-choice-keyboard-highlight
@@ -15,8 +15,6 @@ originating_run_kind: spinoff
 
 ## Description
 
-## What happened
-
 In a recording from a test installation in dark mode, typing a workspace prefix with `#` in the first message opened two matches. The workspace already chosen stayed green in the quick choices and was labelled “Now selected” in the popup; the match Enter would choose was marked only by a nearly indistinguishable darker fill. The caret stayed in the composer. After the switch, the pointer resting on a different quick button left it shaded as well.
 
 ## Cause
@@ -26,5 +24,5 @@ The `#` match uses a surface shade for both keyboard and mouse movement. Quick b
 ## Next action and acceptance
 
 - Use the existing green selection, blue composer focus and neutral pointer-hover treatments. The Enter target of `#` and the current workspace must remain distinguishable even when they are the same row.
-- A stationary pointer neither moves the keyboard target nor adds a competing hover while navigating by keyboard. Pointer movement and clicking still work; Enter alone commits the keyboard target, without changing how typed workspace names are completed.
+- A stationary pointer neither moves the keyboard target nor adds a competing hover while navigating by keyboard. Pointer movement and clicking still work; arrow keys move the target without committing it, and confirmation or typing the full name still works.
 - Verify both themes, desktop quick buttons and compact More and `#` lists. Focus remains visible when scrolling and has at least 3:1 contrast against the adjacent surface.
