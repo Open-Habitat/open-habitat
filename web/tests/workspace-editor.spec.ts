@@ -640,7 +640,7 @@ test("@workspace-editor @a11y opens beside the conversation with a remembered di
   await page.goBack();
   await expect(page).toHaveURL(conversation);
   await expect(page.getByTestId("workspace-editor")).toBeVisible();
-  await openHeaderPanel(page, "toggle-editor");
+  await page.getByTestId("editor-header").getByTestId("close-editor").click();
   // Closing the editor returns the rail to the person's own, wide choice.
   await expect(rail).toBeVisible();
   await expect(rail).not.toHaveClass(/\bah-rail-collapsed\b/);

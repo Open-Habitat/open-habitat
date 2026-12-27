@@ -181,10 +181,12 @@ test("@agent-resources lists the agent's sources by kind and browses the synced 
     .and(detail.getByTestId("resource-settings"))
     .click();
   await expect(page).toHaveURL(/\/settings\/agent-data#microsoft$/);
-  // Above the Settings breakpoint the Places strip remains reachable. It
-  // closes the underlying place to its original workspace view.
+  // Below the Settings breakpoint the rail makes room for Settings; at
+  // 1400px the Places strip can close the underlying place again.
+  await page.setViewportSize({ width: 1399, height: 1000 });
   await expect(rail).toBeHidden();
-  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.setViewportSize({ width: 1400, height: 1000 });
+  await expect(rail).toBeVisible();
   await rail.click();
   await expect(page).toHaveURL(/\/workspaces$/);
 });
