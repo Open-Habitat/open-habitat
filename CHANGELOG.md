@@ -15,6 +15,10 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Fixed
+
+- When you switch conversations, the previous message field can no longer take what you type or send. The plus and Alt+N put the cursor straight in the new conversation's field.
+
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.2.0] - 2026-12-27
