@@ -453,6 +453,7 @@ func TestBasicModelPairsRule(t *testing.T) {
 		{Provider: "claude-bridge", ID: "claude-sonnet-5-6", Name: "Sonnet"},
 		{Provider: "claude-bridge", ID: "claude-haiku-5-6", Name: "Haiku"},
 		{Provider: "claude-bridge", ID: "claude-fable-5-6", Name: "Fable"},
+		{Provider: "claude-bridge", ID: "claude-fable-5-5", Name: "Older Fable"},
 		{Provider: "anthropic", ID: "claude-opus-5-6", Name: "Opus key"},
 		{Provider: "kimi-coding", ID: "k3", Name: "Kimi"},
 		{Provider: "openai-codex", ID: "gpt-6-sol", Name: "Older Sol"},
@@ -461,11 +462,16 @@ func TestBasicModelPairsRule(t *testing.T) {
 	got := basicModelPairs(models)
 	want := []string{
 		"openai-codex/gpt-6.1-astra", "openai-codex/gpt-6.1-sol", "openai-codex/gpt-6.1-luna",
-		"claude-bridge/claude-opus-5-6", "claude-bridge/claude-sonnet-5-6",
+		"claude-bridge/claude-opus-5-6", "claude-bridge/claude-sonnet-5-6", "claude-bridge/claude-fable-5-6",
 		"kimi-coding/k3",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("basic list: got %v want %v", got, want)
+	}
+	enabled := []string{"claude-bridge/claude-sonnet-5-6"}
+	entries, chosen := modelListEntries(piModelSettingsResult{EnabledModels: &enabled}, models, nil, nil)
+	if !chosen || len(entries) != 1 || entries[0].Model != "claude-sonnet-5-6" {
+		t.Fatalf("chosen list changed: %v", entries)
 	}
 	models[0].Outcome, models[0].ObservedAt = "refused", time.Now().UTC().Format(time.RFC3339)
 	if got := basicModelPairs(models); slices.Contains(got, "openai-codex/gpt-6.1-astra") {

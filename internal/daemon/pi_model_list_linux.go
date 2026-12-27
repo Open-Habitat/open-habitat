@@ -363,10 +363,10 @@ func modelListEntries(result piModelSettingsResult, models []piModel, byPair map
 }
 
 // basicModelPairs is the one rule for the starting list: each service's basic
-// models without Haiku (or Fable), with an API-key duplicate left out while
-// the same model is on a subscription.
+// models without Haiku, with an API-key duplicate left out while the same
+// model is on a subscription. Keep the existing first choice ahead of Fable.
 func basicModelPairs(models []piModel) []string {
-	basic := map[string]bool{"astra": true, "sol": true, "luna": true, "opus": true, "sonnet": true}
+	basic := map[string]bool{"astra": true, "sol": true, "luna": true, "opus": true, "sonnet": true, "fable": true}
 	routeOrder := map[string]int{}
 	for i, route := range providerregistry.Routes() {
 		routeOrder[route.Provider] = i
@@ -401,8 +401,6 @@ func basicModelPairs(models []piModel) []string {
 		}
 		rank := 4
 		switch family {
-		case "fable":
-			rank = 0
 		case "opus", "astra":
 			rank = 1
 		case "sonnet", "sol":
