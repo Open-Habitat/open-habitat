@@ -170,13 +170,17 @@ async function createWaiting(
   return id;
 }
 
-async function archiveOpenConversation(page: Page) {
+async function archiveOpenConversation(page: Page, targetId: string) {
+  const targetView = page.url();
   for (let attempt = 0; attempt < 3; attempt++) {
+    // A refused attempt can already have opened a waiting conversation.
+    // Return to the test's target, not whichever conversation is open now.
     if (attempt) {
-      const view = page.url();
-      if (page.url() === view) await page.reload();
-      else await page.goto(view);
+      if (page.url() === targetView) await page.reload();
+      else await page.goto(targetView);
+      await openedConversation(page);
     }
+    expect(conversationId(page)).toBe(targetId);
     await prepareHeaderAction(page);
     const action = headerAction(page, "archive");
     await expect(action).toBeEnabled();
@@ -187,6 +191,10 @@ async function archiveOpenConversation(page: Page) {
     const reply = page.waitForResponse(archived);
     await action.click();
     let response = await reply;
+    expect(response.request().postDataJSON()).toMatchObject({
+      agent_id: targetId,
+      archived: true,
+    });
     const confirm = page.getByTestId("archive-confirmation");
     if (
       response.status() === 409 &&
@@ -198,6 +206,10 @@ async function archiveOpenConversation(page: Page) {
       const confirmed = page.waitForResponse(archived);
       await confirm.getByTestId("archive-process-confirm").click();
       response = await confirmed;
+      expect(response.request().postDataJSON()).toMatchObject({
+        agent_id: targetId,
+        archived: true,
+      });
     }
     if (response.status() === 200) return;
     if (attempt === 2)
@@ -229,10 +241,14 @@ for (const width of [1440, 390]) {
     };
     const notes = workspace("muistiinpanot");
     const site = workspace("kotisivu");
+    const sundial = workspace("aurinkokello");
 
-    // Two waiting conversations, in two different workspaces, so archiving
-    // the journey's conversation lands on one that waits.
-    const waitingA = await createWaiting(page, width);
+    // Seed two distinct waits outside the workspace used for the archive.
+    // One opens afterwards, and the other must still be waiting.
+    const waitingA = await createWaiting(page, width, {
+      id: sundial.workspace_id,
+      name: sundial.name,
+    });
     const waitingB = await createWaiting(page, width, {
       id: notes.workspace_id,
       name: notes.name,
@@ -367,10 +383,19 @@ for (const width of [1440, 390]) {
       )
       .toBe(true);
     const beforeArchive = page.url();
-    await archiveOpenConversation(page);
+    await archiveOpenConversation(page, archivedId);
     await expect.poll(() => waiting.has(conversationId(page))).toBe(true);
     expect(conversationId(page)).not.toBe(archivedId);
     expect(page.url()).not.toBe(beforeArchive);
+    const afterArchive = await snapshot(page);
+    expect(
+      afterArchive.agents.find((a) => a.agent_id === archivedId)?.archive,
+    ).toBe("archived");
+    for (const id of waiting) {
+      const stillWaiting = afterArchive.agents.find((a) => a.agent_id === id);
+      expect(stillWaiting?.archive).toBe("active");
+      expect(stillWaiting?.open_questions?.length).toBeGreaterThan(0);
+    }
     await openedConversation(page);
     if (width === 390)
       await expect(page.getByTestId("phone-waiting")).toBeVisible();

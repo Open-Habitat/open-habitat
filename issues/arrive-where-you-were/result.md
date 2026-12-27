@@ -228,10 +228,21 @@ with one unrelated `HistoryView` hook timeout that passed on rerun.
 
 The waiting count and its list now sit under the conversation header. The
 390 px geometry check failed before the change: the row ended at y=729 while
-the conversation timeline started at y=83.75. The browser case also exercises
-opening the list and following a waiting conversation.
+the conversation timeline started at y=83.75. After rebasing, the Chromium
+case passed three times, including opening the list and following a waiting
+conversation. Finnish and English captures at 390 px show the count under
+the header and the 1440 px controls show the unchanged desktop rail.
 
 **Decisions for later review:** Move the existing row rather than adding a
 second header control: the desktop rail, visibility rules and list links stay
 as they were. Review the conversation-frame placement and the height cap of
 the open list, especially when a phone has little vertical space.
+
+The all-switches journey sometimes reached a conversation with nobody else
+waiting. With the original bottom row restored, the same failure reproduced:
+the intended archive target was still active and the helper had archived a
+seeded wait. The retry now returns to its original target rather than acting
+on the optimistic next view. The journey checks the archive request and both
+surviving waits before its unchanged row visibility assertion. With the
+previously failing reply-jitter seed, the corrected journey passed three
+times each at 1440 and 390 px.
