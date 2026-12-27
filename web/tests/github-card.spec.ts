@@ -171,17 +171,15 @@ test("@first-login GitHub workspace creation keeps its reconnect action", async 
   // repair is where the person chooses to clone.
   for (const state of ["expired", "disconnected"]) {
     await cardState(page, state);
-    for (const region of ["main", "navigation"] as const) {
-      await page.goto("/workspaces");
-      await page.getByRole(region).getByTestId("workspace-create").click();
-      await expect(page).toHaveURL(/\/workspaces\/new$/);
-      if (state === "disconnected") {
-        await expect(page.getByTestId("directory-name")).toBeVisible();
-        await page.getByText("Kloonaa GitHubista", { exact: true }).click();
-        await expect(page).toHaveURL(/\/workspaces\/new\?source=github$/);
-      }
-      await expect(page.getByTestId("github-place-fix")).toBeVisible();
+    await page.goto("/workspaces");
+    await page.getByRole("main").getByTestId("workspace-create").click();
+    await expect(page).toHaveURL(/\/workspaces\/new$/);
+    if (state === "disconnected") {
+      await expect(page.getByTestId("directory-name")).toBeVisible();
+      await page.getByText("Kloonaa GitHubista", { exact: true }).click();
+      await expect(page).toHaveURL(/\/workspaces\/new\?source=github$/);
     }
+    await expect(page.getByTestId("github-place-fix")).toBeVisible();
   }
   const reconnect = page.waitForRequest(
     (r) =>

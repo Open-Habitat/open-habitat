@@ -180,15 +180,17 @@ for (const entry of ["workspace", "sidebar", "workspaces"] as const) {
   test(`@placeholder refused live default: ${entry} + offers a model at the first message and creates once`, async ({
     page,
   }) => {
-    // Exact model-catalog response captured through the gateway peer on
-    // pilot.163, 2026-10-16. No history, user identity or content in this fixture.
+    // Keep the refusal recent relative to the browser's real clock. The
+    // product deliberately stops acting on a week-old refusal.
     const models = JSON.parse(
       readFileSync(
         new URL("./fixtures/plus-live-models.json", import.meta.url),
         "utf8",
       ),
     );
-    await page.clock.setFixedTime(new Date("2026-10-16T14:08:36Z"));
+    for (const model of models.models as { observed_at?: string }[]) {
+      if (model.observed_at) model.observed_at = new Date().toISOString();
+    }
     await page.route("**/api/v1/pi/models", async (route) => {
       expect(route.request().method()).toBe("GET"); // never rewrite the default
       await route.fulfill({ json: models });

@@ -227,7 +227,7 @@ test("@status-bell one workspace keeps the rail's bell, and the toolbar's on a p
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
-  await expect(page.getByTestId("rail-only-workspace")).toBeVisible();
+  await expect(page.getByTestId(/^workspace-row-ws_/)).toHaveCount(1);
   await expect(
     page.getByTestId("workspace-navigation").getByTestId("status-bell"),
   ).toBeVisible();

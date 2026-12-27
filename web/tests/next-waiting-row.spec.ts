@@ -334,7 +334,12 @@ for (const viewport of sizes) {
       await hold(page);
       const prompt = positionPrompt("one line");
       await send(page, prompt);
-      await expect(line(page)).toBeVisible();
+      const phoneWaiting = page.getByTestId("phone-waiting");
+      await expect(line(page)).toHaveAttribute("data-waiting", "1");
+      if (viewport.width === 390) {
+        await expect(line(page)).toBeHidden();
+        await expect(phoneWaiting).toBeVisible();
+      } else await expect(line(page)).toBeVisible();
       await expect(
         page.getByText(positionReply("one line"), { exact: true }),
       ).toBeVisible();
@@ -346,7 +351,8 @@ for (const viewport of sizes) {
       expect(frames.some((frame) => frame.offer)).toBe(true);
       expect(frames.at(-1)?.offer).toBe(false);
       const baseline = frames[0];
-      expect(frames.at(-1)?.bottom).toBeGreaterThan(baseline.bottom + 35);
+      if (viewport.width === 390) await expect(phoneWaiting).toBeVisible();
+      else expect(frames.at(-1)?.bottom).toBeGreaterThan(baseline.bottom + 35);
       expect(largestFall(frames)).toBeLessThan(2);
     } finally {
       await writer.context().close();
@@ -354,7 +360,9 @@ for (const viewport of sizes) {
   });
 }
 
-for (const viewport of sizes) {
+// The phone has a persistent waiting row above the composer, not the
+// transient footer this test measures. Its stable position is checked above.
+for (const viewport of sizes.filter((size) => size.width !== 390)) {
   test(`@waiting-tail-checks the reading place, queue, and composer after an offer (${viewport.width})`, async ({
     page,
     browser,
@@ -741,7 +749,7 @@ for (const viewport of sizes) {
       const reply = positionReply("first answer");
       await send(page, prompt);
       await expect(page.getByText(reply, { exact: true })).toBeVisible();
-      await expect(line(page)).toBeVisible();
+      await expect(line(page)).toHaveAttribute("data-waiting", "1");
       const first = await tracePosition(page, { text: prompt, bubble: true });
       await finish(page);
       const topAligned = await first.evaluate((stop) => stop());
@@ -749,13 +757,14 @@ for (const viewport of sizes) {
       const baseline = topAligned[0];
       expect(baseline.offer).toBe(true);
       expect(topAligned.at(-1)?.offer).toBe(false);
-      expect(topAligned.at(-1)?.bottom).toBeGreaterThan(baseline.bottom + 35);
+      if (viewport.width !== 390) {
+        expect(topAligned.at(-1)?.bottom).toBeGreaterThan(baseline.bottom + 35);
+      }
       expect(
         topAligned.every((f) => f.viewportTop === baseline.viewportTop),
       ).toBe(true);
-      expect(topAligned.every((f) => f.scroll === 0 && f.retained === 0)).toBe(
-        true,
-      );
+      // A spacer may retain the released height; the reading place cannot move.
+      expect(topAligned.every((f) => f.scroll === baseline.scroll)).toBe(true);
       expect(largestFall(topAligned)).toBeLessThan(2);
 
       await page.reload();
@@ -921,9 +930,16 @@ test("@next-waiting-row acceptance opens, live list empties and reopens, finish 
       const workBox = await page.locator(".ah-bg-strip").boundingBox();
       const queueBox = await queue.boundingBox();
       const inputBox = await input.boundingBox();
-      if (!nextBox || !workBox || !queueBox || !inputBox)
+      if (!workBox || !queueBox || !inputBox)
         throw new Error("Composer stack must be visible");
       expect(queueBox.y + queueBox.height).toBeLessThanOrEqual(workBox.y);
+      if (width === 390) {
+        await expect(page.getByTestId("phone-waiting")).toBeVisible();
+        await expect(line(page)).toBeHidden();
+        expect(workBox.y + workBox.height).toBeLessThanOrEqual(inputBox.y);
+        return;
+      }
+      if (!nextBox) throw new Error("Desktop waiting offer must be visible");
       expect(workBox.y + workBox.height).toBeLessThanOrEqual(nextBox.y);
       expect(nextBox.y + nextBox.height).toBeLessThanOrEqual(inputBox.y);
       expect(workBox.y - queueBox.y - queueBox.height).toBeCloseTo(9, 0);

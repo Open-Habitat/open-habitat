@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { hostOrigin, workerHostPort } from "../test-ports.mjs";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -93,12 +94,7 @@ for (const target of ["launcher", "host"] as const) {
       await page.goto("/workspaces");
       await page.getByTestId("github-sign-in").click();
       await page.locator('a[href*="code=42"]').click();
-      await page
-        .getByRole("navigation")
-        .locator(
-          'a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]',
-        )
-        .click();
+      await openWorkspacePage(page, "ordinary-dir");
       await page.getByTestId("conversation-start").click();
       await page.getByTestId("message-input").fill("hidas lifetime test");
       await page.getByTestId("send").click();

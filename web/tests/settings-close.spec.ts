@@ -34,12 +34,18 @@ async function signIn(page: Page) {
 async function conversation(page: Page) {
   await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-  await expect(page).toHaveURL(/\?conversation=/);
-  await page.getByTestId("message-input").fill("Luonnos, jota ei lähetetä");
+  await expect(page).toHaveURL(/\?conversation=new$/);
   await page
     .locator(".ah-conversation-frame")
     .evaluate((frame) => frame.setAttribute("data-before-settings", ""));
+  const draft = page.getByTestId("message-input");
+  await draft.fill("First message before checking Settings");
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
   await openedConversation(page);
+  await draft.fill("Luonnos, jota ei lähetetä");
   return page.url();
 }
 
@@ -143,7 +149,7 @@ test("@settings-close Esc closes Settings except in a field", async ({
   await expectSameConversation(page, url);
 });
 
-test("@settings-close a link straight to Settings closes to the home view", async ({
+test("@settings-close a link straight to Settings closes to the arrival draft", async ({
   page,
 }) => {
   await signIn(page);
@@ -153,7 +159,8 @@ test("@settings-close a link straight to Settings closes to the home view", asyn
     .getByRole("button")
     .and(page.getByTestId("settings-close"))
     .click();
-  await expect(page).toHaveURL(/\/(workspaces)?$/);
+  await expect(page).toHaveURL(/\?conversation=new$/);
+  await expect(page.getByTestId("message-input")).toHaveValue("");
   await expect(page.locator(".ah-account-settings")).toHaveCount(0);
 });
 
@@ -319,8 +326,9 @@ for (const [device, viewport] of [
     for (const path of pages) {
       await page.goto(path);
       await expect(page.locator(".s-main > h2")).toBeVisible();
-      // Let the section's own reads settle into their final length.
-      await page.waitForLoadState("networkidle");
+      // The shell keeps native reads and the journal alive. Observe the
+      // mounted section and close control, not a document-wide idle network.
+      await expect(close).toBeVisible();
       expect({ path, covered: await coveredWhileScrolling(page) }).toEqual({
         path,
         covered: [],

@@ -171,12 +171,11 @@ test("@site-ai-key @a11y a person seeded with the site key walks the route witho
     .getByRole("button")
     .and(bob.getByTestId("integration-onboarding-continue"))
     .click();
-  // The note for the agent ends the route; past it he lands in his
-  // workspaces with no AI step.
+  // The note for the agent ends the route; arrival opens his first draft
+  // without showing the AI step.
   await skipAgentNote(bob);
-  await expect(
-    bob.getByRole("heading").and(bob.getByTestId("workspaces-title")),
-  ).toBeVisible();
+  await expect(bob).toHaveURL(/\?conversation=new$/);
+  await expect(bob.getByTestId("message-input")).toBeEnabled();
   await expect(bob.getByTestId("pi-sign-in-title")).toHaveCount(0);
   // The copy is Bob's own native credential, read by his daemon.
   const own = await (await bob.request.get("/api/v1/pi/credentials")).json();
@@ -187,9 +186,7 @@ test("@site-ai-key @a11y a person seeded with the site key walks the route witho
   ).json();
   expect(mark).toMatchObject({ finished: true });
   await bob.reload();
-  await expect(
-    bob.getByRole("heading").and(bob.getByTestId("workspaces-title")),
-  ).toBeVisible();
+  await expect(bob.getByTestId("message-input")).toBeEnabled();
   await expect(bob.getByTestId("git-identity-title")).toHaveCount(0);
   await bob.context().close();
 });

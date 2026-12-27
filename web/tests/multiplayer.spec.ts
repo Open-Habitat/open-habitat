@@ -1073,7 +1073,15 @@ for (const width of [1440, 390]) {
     await expect(bob.getByTestId("shared-before-onboarding")).toHaveCount(0);
     await expect(item).toHaveAttribute("data-state", "invited");
     await expect(item).toContainText("Alice Example");
-    await item.click();
+    const invitation = await item.getAttribute("href");
+    if (!invitation) throw new Error("Missing shared conversation address");
+    // Arrival can already have opened the invitation on the phone, where
+    // its rail row is otherwise behind the drawer.
+    if (new URL(bob.url()).pathname !== invitation) {
+      if (width === 390) await bob.getByTestId("navigation-open").click();
+      await item.click();
+    }
+    await expect(bob).toHaveURL(new URL(invitation, hostOrigin).href);
     await expect(bob.getByTestId("shared-feed")).toHaveCount(0);
     await bob.getByTestId("shared-join").click();
     const feed = bob.getByTestId("shared-feed");

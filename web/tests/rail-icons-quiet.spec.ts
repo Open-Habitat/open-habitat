@@ -162,8 +162,9 @@ test("@rail-quiet every other conversation as one flat list, in every layout", a
         phone ? { width: 390, height: 844 } : { width: 1280, height: 900 },
       );
       if (phone) await page.getByTestId("navigation-open").click();
-      // The icon names the workspace; the row does not repeat its name.
-      await expect(open.getByTestId("rail-row-workspace")).toHaveCount(0);
+      // The flat list keeps the workspace name beside the conversation
+      // even when a workspace icon is available.
+      await expect(open.getByTestId("rail-row-workspace")).toBeVisible();
       for (const theme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: theme });
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
@@ -427,8 +428,7 @@ test("@rail-quiet a finished native conversation remains after idle stop and dae
   test.setTimeout(120000);
   await login(page);
   const nav = page.getByTestId("workspace-navigation");
-  await nav.getByTestId(`workspace-${firstWorkspace}`).click();
-  await startEmptyConversation(page);
+  await startEmptyConversation(page, firstWorkspace);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
   await page.getByTestId("message-input").fill("Ensimmäinen viesti");

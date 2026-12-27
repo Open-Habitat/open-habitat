@@ -63,8 +63,9 @@ test("@agent-resources lists the agent's sources by kind and browses the synced 
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await signIn(page, true);
+  await page.goto("/workspaces");
+  await expect(page.getByTestId("workspaces-page")).toBeVisible();
   const rail = page.getByRole("link").and(page.getByTestId("place-resources"));
-  await expect(rail).toHaveText("Agentin käytössä");
   await rail.click();
   await expect(page).toHaveURL(/\/resources$/);
   await expect(
@@ -191,7 +192,10 @@ test("@agent-resources on a phone the list comes first and a source opens on its
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, true);
-  await page.goto("/resources");
+  await page.goto("/workspaces");
+  await expect(page.getByTestId("workspaces-page")).toBeVisible();
+  await page.getByTestId("navigation-open").click();
+  await page.getByTestId("place-resources").click();
   await expect(page.getByTestId("resource-list")).toBeVisible();
   await expect(page.getByTestId("resource-detail")).toHaveCount(0);
   await shoot(page, "phone-list");

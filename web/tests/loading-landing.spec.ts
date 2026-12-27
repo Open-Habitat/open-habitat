@@ -1,5 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { workspaceId } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -29,6 +30,21 @@ test("@landing fresh load serves a favicon and keeps the console clean", async (
 }) => {
   await page.request.get("/fixture/scenario?value=ready");
   await login(page);
+  // The synthetic host does not mount native quick-place history scans.
+  const ordinary = await workspaceId(page, "ordinary-dir");
+  await page.route("**/api/v1/account/workspace-quick-choices", (route) =>
+    route.fulfill({
+      json: {
+        schema_version: 1,
+        list: null,
+        answered: [],
+        quick: [ordinary],
+        default: ordinary,
+        offer: null,
+        usage: {},
+      },
+    }),
+  );
   // The unauthenticated login journey intentionally gets 401 replies. Observe
   // a fresh authenticated load, including module initialization and reconnect.
   const messages: string[] = [];

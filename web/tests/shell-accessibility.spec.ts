@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { confirmGitIdentity } from "./git-identity-helper";
 import { expect, test } from "./worker-host";
+import { workspaceId } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -24,14 +25,9 @@ test("@a11y keyboard navigation places focus on destination and restores account
   await page.getByRole("link").and(page.getByTestId("skip-content")).focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("main#main")).toBeFocused();
-  const workspace = page
-    .getByRole("navigation")
-    .locator(".ah-workspace-link")
-    .first();
-  // The visible text includes the workspace icon's glyph; the name is the
-  // workspace the link opens.
-  const name = await workspace.getAttribute("data-workspace-name");
-  if (!name) throw new Error("Missing workspace name");
+  const name = "ordinary-dir";
+  const id = await workspaceId(page, name);
+  const workspace = page.getByTestId(`workspace-row-${id}`);
   await workspace.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();

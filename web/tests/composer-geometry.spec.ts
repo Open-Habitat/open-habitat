@@ -1,6 +1,7 @@
 import type { Locator } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -36,15 +37,7 @@ for (const width of [1440, 390]) {
         .getByRole("link")
         .and(page.locator('a[href*="code=42"]'))
         .click();
-      // Desktop navigation supplies the route; the same workspace page is
-      // exercised on a phone without depending on the mobile menu's state.
-      const snapshot = await (
-        await page.request.get("/api/v1/snapshot")
-      ).json();
-      const workspace = snapshot.workspaces.find(
-        (w: { name: string }) => w.name === "ordinary-dir",
-      );
-      await page.goto(`/workspaces/${workspace.workspace_id}`);
+      await openWorkspacePage(page, "ordinary-dir");
       const plus = page.getByTestId(/^(new-conversation|conversation-start)$/);
       await expect(plus).toBeEnabled();
       await expectIconCentred(plus);
@@ -62,6 +55,17 @@ for (const width of [1440, 390]) {
       await plus.click();
       const editor = page.getByTestId("message-input");
       try {
+        const creating = page.waitForRequest(
+          (request) =>
+            request.method() === "POST" &&
+            request.url().endsWith("/api/v1/conversations"),
+        );
+        await editor.fill("Start a conversation to measure its editor.");
+        await page
+          .getByTestId("send")
+          .and(page.locator('[data-mode="send"]'))
+          .click();
+        await creating;
         // While the conversation is created the field is already usable, and
         // the embedded picker and textarea are one surface (no inner slab).
         await expect(editor).toBeEnabled();
@@ -72,8 +76,7 @@ for (const width of [1440, 390]) {
       } finally {
         release();
       }
-      // The created conversation replaces the placeholder's editor; measure
-      // the one that stays.
+      // Measure again once the draft becomes a native conversation.
       await expect(page).toHaveURL(/conversation=pi:/);
       await controllerReady;
       await expect(editor).toBeEnabled();

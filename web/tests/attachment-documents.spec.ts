@@ -194,10 +194,8 @@ async function dropInNewConversation(
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
-  // Hold creation and the first upload independently: an accepted drop must
-  // survive creation's redirect and snapshot, not just an already-open view.
-  // The barriers cover that lifetime; concurrent-render replay still depends
-  // on scheduling, so this also serves as a repeated load probe.
+  // Hold first-send creation and the first upload independently. A drop into
+  // the next draft while the conversation opens must survive the route swap.
   let releaseCreation!: () => void;
   const creationHeld = new Promise<void>((resolve) => {
     releaseCreation = resolve;
@@ -221,8 +219,20 @@ async function dropInNewConversation(
     await expect(
       page.locator('.ah-conversation-frame[data-view="creation"]'),
     ).toBeVisible();
+    const draft = page.getByTestId("message-input");
+    const field = await draft.elementHandle();
+    await draft.fill("I will add the supporting documents next.");
+    const creating = page.waitForRequest(
+      (request) =>
+        request.method() === "POST" &&
+        request.url().endsWith("/api/v1/conversations"),
+    );
+    await page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'))
+      .click();
+    await creating;
     await expect(page.getByTestId("attach-file")).toBeEnabled();
-    const field = await page.getByTestId("message-input").elementHandle();
     const uploading = page.waitForRequest(
       (request) =>
         request.method() === "POST" &&

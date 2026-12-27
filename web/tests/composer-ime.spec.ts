@@ -1,6 +1,7 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { openedConversation } from "./conversation-view";
 import { expect, test } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -33,14 +34,7 @@ for (const { tag, composing, text, keys } of [
       await page.goto("/workspaces");
       await page.getByTestId("github-sign-in").click();
       await page.getByRole("link", { name: "Alice", exact: true }).click();
-      const snapshot = await (
-        await page.request.get("/api/v1/snapshot")
-      ).json();
-      const workspace = snapshot.workspaces.find(
-        (w: { name: string }) => w.name === "ordinary-dir",
-      );
-      await page.goto(`/workspaces/${workspace.workspace_id}`);
-      await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+      await startEmptyConversation(page, "ordinary-dir");
       await openedConversation(page);
       await expect(page.locator("html")).toHaveAttribute("lang", tag);
 

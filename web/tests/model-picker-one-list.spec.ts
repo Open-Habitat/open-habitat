@@ -56,6 +56,11 @@ test("a workspace model starts a conversation without writing Pi's default", asy
       response.request().method() === "POST",
   );
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await page.getByTestId("message-input").fill("Use the workspace model.");
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
   expect(await (await created).json()).toMatchObject({
     startup_choice: {
       provider: "openai-codex",

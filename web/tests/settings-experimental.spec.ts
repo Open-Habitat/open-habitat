@@ -109,9 +109,11 @@ test("@settings-experimental only remaining experiments have switches; saved ret
     });
     expect(response.ok()).toBe(true);
   }
-  await page.goto("/settings/experimental");
+  await page.goto("/workspaces");
   // A saved off choice cannot restore the old shell or replace its places.
+  await expect(page.getByTestId("workspaces-page")).toBeVisible();
   await expect(page.getByTestId("place-spaces")).toBeVisible();
+  await page.goto("/settings/experimental");
   for (const id of features) {
     await expect(card(page, id)).toBeVisible();
     if (id === "side-answer" && !sideAnswerLanded) {

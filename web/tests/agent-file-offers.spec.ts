@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
+import { openedConversation } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
 import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
@@ -41,9 +42,10 @@ async function conversation(page: Page): Promise<string> {
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
-  await startEmptyConversation(page);
-  await expect(page).toHaveURL(/conversation=pi:/);
-  return new URL(page.url()).searchParams.get("conversation") ?? "";
+  const id = await startEmptyConversation(page);
+  // The URL changes before the conversation can receive a transient offer.
+  await openedConversation(page);
+  return id;
 }
 
 async function offer(page: Page, target: string, set: string) {

@@ -82,12 +82,19 @@ test("quota warning, full storage and recovery keep the conversation mounted wit
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   // Nothing is resent or written to the conversation. The page saying which
   // device the person is on (sound only on the active device) is an account
-  // fact every page reports, not such a write.
+  // fact every page reports, not such a write. Cleanup status uses POST but
+  // only reads the workspace rule's latest report.
   const writes: string[] = [];
   page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
     if (
       request.method() !== "GET" &&
-      new URL(request.url()).pathname !== "/api/v1/account/active-device"
+      path !== "/api/v1/account/active-device" &&
+      !(
+        path === "/api/v1/workspaces" &&
+        request.method() === "POST" &&
+        request.postDataJSON()?.action === "worktree_rule_status"
+      )
     )
       writes.push(request.url());
   });

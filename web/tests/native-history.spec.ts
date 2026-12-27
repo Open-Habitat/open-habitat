@@ -39,13 +39,19 @@ test("@native-history native page, continuation, unknown, reopen and no writes",
   // Reading a native history writes nothing to it. The page saying which
   // device the person is on (sound only on the active device) and the
   // person's shared read position (@read-position-across-devices) are
-  // account facts, not writes to the conversation.
+  // account facts, not writes to the conversation. Worktree cleanup status
+  // is a read carried by the workspace command endpoint.
   page.on("request", (r) => {
     const path = new URL(r.url()).pathname;
     if (
       r.method() !== "GET" &&
       path !== "/api/v1/account/active-device" &&
-      !path.startsWith("/api/v1/account/read-positions")
+      !path.startsWith("/api/v1/account/read-positions") &&
+      !(
+        path === "/api/v1/workspaces" &&
+        r.method() === "POST" &&
+        r.postDataJSON()?.action === "worktree_rule_status"
+      )
     )
       writes.push(r.url());
   });
@@ -106,19 +112,17 @@ test("@native-history unwritten terminal session can archive and restore", async
     }
     await route.fulfill({ response, json: snapshot });
   });
+  const isArchive = (request: import("@playwright/test").Request) =>
+    request.method() === "POST" &&
+    new URL(request.url()).pathname === "/api/v1/workspaces" &&
+    request.postDataJSON()?.action === "conversation_archive";
   page.on("request", (request) => {
-    if (
-      request.method() === "POST" &&
-      new URL(request.url()).pathname === "/api/v1/workspaces"
-    )
-      stale = false;
+    if (isArchive(request)) stale = false;
   });
   await login(page);
   await page.goto(`/agents/${agent}`);
-  const refused = page.waitForResponse(
-    (response) =>
-      response.request().method() === "POST" &&
-      new URL(response.url()).pathname === "/api/v1/workspaces",
+  const refused = page.waitForResponse((response) =>
+    isArchive(response.request()),
   );
   await archiveFromHeader(page);
   expect((await refused).status()).toBe(409);

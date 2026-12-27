@@ -500,7 +500,9 @@ test("@resilience missing and partial observations can be refreshed without a re
   await page.request.get("/fixture/scenario?value=ready");
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
+  const live = waitForLiveStream(page);
   await page.locator('a[href*="code=42"]').click();
+  await live;
   const ordinary = await workspaceId(page, "ordinary-dir");
   const bell = page.getByTestId("status-bell").filter({ visible: true });
   const panel = page.getByTestId("status-panel");

@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Request } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { workspaceId } from "./workspaces";
 
 // Conversation links (conversation-links-prefilled-draft): a link
 // `/new/<workspace>#n=<length>&draft=<message>` opens a new conversation in
@@ -284,11 +285,9 @@ test("@conversation-links a hidden workspace starts anyway and offers to restore
   await signIn(page);
   await allowLinks(page);
   await page.goto("/workspaces");
-  await page
-    .locator(".ah-workspace")
-    .getByRole("link")
-    .and(page.getByTestId(`workspace-${WS}`))
-    .click();
+  const id = await workspaceId(page, WS);
+  const row = page.getByTestId(`workspace-row-${id}`);
+  await row.click();
   const archived = page.waitForResponse(
     (r) =>
       new URL(r.url()).pathname === "/api/v1/workspaces" &&
@@ -306,12 +305,8 @@ test("@conversation-links a hidden workspace starts anyway and offers to restore
   await expect(notice).toBeVisible();
   await page.getByTestId("link-restore-workspace").click();
   await expect(notice).toHaveCount(0);
-  await expect(
-    page
-      .locator(".ah-workspace")
-      .getByRole("link")
-      .and(page.getByTestId(`workspace-${WS}`)),
-  ).toBeVisible();
+  await page.getByTestId("place-spaces").click();
+  await expect(row).toBeVisible();
 });
 
 test("@conversation-links a message too long or cut short is left out whole, and the conversation still opens", async ({

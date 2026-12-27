@@ -1,5 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -11,10 +12,7 @@ test("@browser-conversation repeated completed turns do not become Pi messages",
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
-  await page
-    .getByRole("navigation")
-    .locator('a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]')
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId("conversation-start").click();
   // Observe both DOM commits and painted frames: a completion row can vanish
   // before a normal locator assertion gets a chance to see it.

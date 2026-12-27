@@ -72,6 +72,11 @@ async function busyConversation(page: Page, id: string, text: string) {
 async function refused(page: Page, id: string) {
   await page.goto(`/workspaces/${id}`);
   await page.getByTestId("conversation-start").click();
+  await page.getByTestId("message-input").fill("Try starting another turn");
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
   const card = page.locator(
     '[data-testid="creation-problem"][data-reason="capacity"]',
   );

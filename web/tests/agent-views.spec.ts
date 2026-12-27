@@ -6,10 +6,10 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Route } from "@playwright/test";
 import { snapshot } from "../lab/session.mjs";
 import { workerHostPort } from "../test-ports.mjs";
-import { pressHeaderRow } from "./conversation-view";
+import { openedConversation, pressHeaderRow } from "./conversation-view";
 import { editorFile, openEditorEntry } from "./editor-path";
 import { createHostTest, expect, type Page } from "./worker-host";
-import { startEmptyConversation } from "./workspaces";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // Agent HTML views (ADR 0032) against the real gateway and daemon handlers:
 // the app and the per-view hosts are same-site sibling names on this worker's
@@ -40,7 +40,6 @@ test.use({
 async function conversation(
   page: Page,
   workspace = "ordinary-dir",
-  phone = false,
 ): Promise<string> {
   await page.request.get("/fixture/scenario?value=ready");
   await page.goto("/workspaces");
@@ -66,14 +65,11 @@ async function conversation(
     }
     await page.goto(`/workspaces/${workspace.workspace_id}`);
   } else {
-    await page
-      .getByRole(phone ? "region" : "navigation")
-      .getByTestId(`workspace-${workspace}`)
-      .click();
+    await openWorkspacePage(page, workspace);
   }
-  await startEmptyConversation(page);
-  await expect(page).toHaveURL(/conversation=pi:/);
-  return new URL(page.url()).searchParams.get("conversation") ?? "";
+  const id = await startEmptyConversation(page);
+  await openedConversation(page);
+  return id;
 }
 
 async function offer(
@@ -94,7 +90,7 @@ for (const width of [1366, 390]) {
   }) => {
     const phone = width === 390;
     await page.setViewportSize({ width, height: 844 });
-    const a = await conversation(page, "ordinary-dir", phone);
+    const a = await conversation(page);
     const workspace = new URL(page.url()).pathname;
     await page.goto(workspace);
     await startEmptyConversation(page);
@@ -207,7 +203,7 @@ for (const width of [1366, 390]) {
     const capture = process.env.OH_SLOT_CAPTURE_DIR;
     const viewport = capture && !phone ? 1440 : width;
     await page.setViewportSize({ width: viewport, height: 844 });
-    const id = await conversation(page, "git-project", phone);
+    const id = await conversation(page, "git-project");
     if (capture) {
       test.setTimeout(60_000);
       const session = await (await page.request.get("/auth/session")).json();

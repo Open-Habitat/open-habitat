@@ -1,5 +1,7 @@
 import { hostOrigin } from "../test-ports.mjs";
+import { openedConversation } from "./conversation-view";
 import { expect, type Locator, type Page, test } from "./worker-host";
+import { startEmptyConversation, workspaceId } from "./workspaces";
 
 test.use({ ignoreHTTPSErrors: true });
 
@@ -37,7 +39,7 @@ test("@control-states production navigation and menu expose hover and keyboard f
   await page.goto(`${hostOrigin}/workspaces`);
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
-  await feedback(page.locator(".ah-home-card-head a").first(), page);
+  await feedback(page.getByTestId("place-resources"), page);
   const menu = page.getByTestId("account-menu-trigger");
   await feedback(menu, page, false);
   await menu.click();
@@ -53,25 +55,27 @@ test("@control-states migrated rail, drawer and text links retain their layout",
   await page.goto(`${hostOrigin}/workspaces`);
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
-  const row = page.locator(".ah-workspace-row").first();
-  await expect(row).toBeVisible();
-  expect(
-    await row.evaluate((node) => node.getBoundingClientRect().height),
-  ).toBeLessThanOrEqual(36);
-  const workspace = row.locator(".ah-workspace-link");
-  await expect(workspace).toHaveCSS("display", "flex");
-  expect(
-    await workspace.evaluate((node) => {
-      const label = node as HTMLElement;
-      label.textContent =
-        "long-workspace-name-that-does-not-fit-in-the-sidebar";
-      return (
-        label.getBoundingClientRect().right <=
-        (label.parentElement?.getBoundingClientRect().right ?? -1)
-      );
-    }),
-  ).toBe(true);
-  await page.locator(".ah-home-card-head a").first().click();
+  const id = await workspaceId(page, "ordinary-dir");
+  const workspace = page.getByTestId(`workspace-row-${id}`);
+  const start = page.getByTestId(`workspace-start-${id}`);
+  await expect(workspace).toBeVisible();
+  const before = await workspace.boundingBox();
+  await workspace.locator(":scope > span").evaluate((name) => {
+    name.textContent = "long-workspace-name-that-must-not-cover-start".repeat(
+      8,
+    );
+  });
+  const after = await workspace.boundingBox();
+  const action = await start.boundingBox();
+  expect(before).not.toBeNull();
+  expect(after).not.toBeNull();
+  expect(action).not.toBeNull();
+  expect(after?.height).toBe(before?.height);
+  if (after && action)
+    expect(after.x + after.width).toBeLessThanOrEqual(action.x);
+  await workspace.click();
+  await startEmptyConversation(page);
+  await openedConversation(page);
   await expect(page.locator(".ah-header-workspace")).toHaveCSS(
     "padding-left",
     "0px",

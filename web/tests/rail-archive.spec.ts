@@ -25,15 +25,15 @@ test("rail titles have no field outline at rest, selected, hovered or focused", 
   await page.locator('a[href*="code=42"]').click();
   await openWorkspacePage(page, capture ? "aurinkokello" : "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-  await openedConversation(page);
-  const id = new URL(page.url()).searchParams.get("conversation") ?? "";
-  const row = page.getByRole("navigation").getByTestId(`agent-item-${id}`);
-  const link = row.getByTestId("agent-link");
   await page.getByTestId("message-input").fill("A synthetic rail title");
   await page
     .getByTestId("send")
     .and(page.locator('[data-mode="send"]'))
     .click();
+  await openedConversation(page);
+  const id = new URL(page.url()).searchParams.get("conversation") ?? "";
+  const row = page.getByRole("navigation").getByTestId(`agent-item-${id}`);
+  const link = row.getByTestId("agent-link");
   await expect(row.locator("time")).toHaveCount(1);
   // The reply ends in Sinun vuorosi, which moves the row and remounts it.
   await expect(

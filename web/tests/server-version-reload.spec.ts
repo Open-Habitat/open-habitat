@@ -2,6 +2,7 @@ import type { Request } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -100,12 +101,7 @@ for (const reload of ["bar", "bell", "browser"] as const) {
   }) => {
     await signIn(page);
     const readsFinished = settingsReads(page);
-    await page
-      .getByRole("navigation")
-      .locator(
-        'a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]',
-      )
-      .click();
+    await openWorkspacePage(page, "ordinary-dir");
     await page.getByTestId("conversation-start").click();
     const editor = page.getByTestId("message-input");
     if (reload === "bar") {
@@ -214,10 +210,7 @@ test("@version a tab whose bundle cannot read the upgraded host offers reload, n
 }) => {
   await signIn(page);
   const readsFinished = settingsReads(page);
-  await page
-    .getByRole("navigation")
-    .locator('a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]')
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId("conversation-start").click();
   const editor = page.getByTestId("message-input");
   await editor.fill("Luonnos versionvaihdon yli");

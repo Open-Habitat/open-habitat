@@ -802,19 +802,13 @@ test("@speech a new conversation dictates before it exists and keeps what was sa
   test.setTimeout(90_000);
   await signIn(page);
   await saveOwnKey(page);
-  // The creation reply waits until the dictation is under way, so the
-  // conversation is created in the middle of it.
-  let release = () => {};
-  const released = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  let replied = false;
-  await page.route("**/api/v1/conversations", async (route) => {
-    if (route.request().method() !== "POST") return route.fallback();
-    const response = await route.fetch();
-    await released;
-    await route.fulfill({ response });
-    replied = true;
+  let creates = 0;
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      request.url().endsWith("/api/v1/conversations")
+    )
+      creates++;
   });
   await page.goto("/workspaces");
   await openWorkspacePage(page, "ordinary-dir");
@@ -830,19 +824,17 @@ test("@speech a new conversation dictates before it exists and keeps what was sa
   await expect(page.getByTestId("dictation-final")).toHaveText(
     "ennen keskustelua.",
   );
-  release();
-  await expect.poll(() => replied).toBe(true);
-  // The created conversation waits for the dictation instead of ending it.
-  await page.waitForTimeout(1000);
   await expect(page).toHaveURL(/conversation=new$/);
   await expect(pill(page)).toHaveAttribute("data-phase", "live");
   await pill(page).click();
-  await expect(page).toHaveURL(/conversation=pi:/);
   await expect(page.getByTestId("message-input")).toHaveValue(
     "Alku ennen keskustelua.",
   );
   await expect.poll(async () => (await soniox(page)).ended).toBe(1);
+  expect(creates).toBe(0);
   await page.getByRole("button").and(page.getByTestId("send")).click();
+  await expect(page).toHaveURL(/conversation=pi:/);
+  expect(creates).toBe(1);
   await expect(page.locator("main")).toContainText(
     'Kysyit: "Alku ennen keskustelua."',
     { timeout: 20_000 },

@@ -1,5 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { workspaceId } from "./workspaces";
 
 // The host's edge relay breaks the browser's real connections as the world
 // does. A connection that goes silent (a laptop's sleep, a network that
@@ -21,10 +22,8 @@ async function open(page: Page) {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
-  await page
-    .getByRole("navigation")
-    .locator('a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]')
-    .click();
+  const ordinary = await workspaceId(page, "ordinary-dir");
+  await page.getByTestId(`workspace-row-${ordinary}`).click();
   await expect(page.getByTestId("conversation-start")).toBeEnabled();
   await expect
     .poll(() => trace.some((d) => d.event === "stream" && d.outcome === "open"))

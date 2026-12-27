@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { workspaceId } from "./workspaces";
 
 // Uusi työtila as a page (Kloonaussivulla, Jari 17.10.2026) through the real
 // gateway and daemon clone jobs (ADR 0024) on a synthetic home. Only the git
@@ -48,11 +49,10 @@ const card = (page: Page, name: string) =>
     .getByRole("article")
     .and(page.getByTestId("clone-job"))
     .and(page.locator(`[data-repository="${name}"]`));
-const railBlock = (page: Page) =>
-  page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("clone-jobs"));
+const hasWorkspace = async (page: Page, name: string) => {
+  const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
+  return snapshot.workspaces.some((w: { name: string }) => w.name === name);
+};
 const posts = async (page: Page) =>
   Number(await (await page.request.get("/fixture/clone-count")).text());
 
@@ -118,17 +118,15 @@ test("@lab @a11y a clone succeeds, is opened from its card and the page passes a
     .click();
   // A fresh clone gets its first conversation (Jari 16.10.2026).
   await expect(page).toHaveURL(/conversation=pi:/, { timeout: 20000 });
-  await expect(
-    page
-      .getByRole("navigation")
-      .getByRole("link")
-      .and(page.getByTestId("workspace-last")),
-  ).toBeVisible();
-  // Opening forgets the finished job; nothing is left for the rail.
-  await expect(railBlock(page)).toHaveCount(0);
+  await page.getByTestId("place-spaces").click();
+  const workspace = await workspaceId(page, "last");
+  await expect(page.getByTestId(`workspace-row-${workspace}`)).toBeVisible();
+  // Opening forgets the finished job, including on returning to its page.
+  await openPage(page);
+  await expect(job).toHaveCount(0);
 });
 
-test("@lab the person can leave during a clone and come back through the rail", async ({
+test("@lab the person can leave during a clone and come back through Workspaces", async ({
   page,
 }) => {
   await page.request.get("/fixture/clone?mode=hold");
@@ -149,19 +147,11 @@ test("@lab the person can leave during a clone and come back through the rail", 
   await expect(
     page.getByRole("button").and(page.getByTestId("repository-clone")),
   ).toBeDisabled();
-  const elsewhere = page.locator(".ah-rail-content .ah-workspace-link").first();
-  // The link's text includes its workspace icon's glyph.
-  const name = await elsewhere.getAttribute("data-workspace-name");
-  if (!name) throw new Error("Missing workspace name");
-  await elsewhere.click();
-  await expect(page.locator("main h1")).toHaveText(name);
-  await expect(railBlock(page)).toBeVisible();
-  await expect(railBlock(page)).toHaveAttribute("data-live", "true");
+  await page.getByTestId("place-spaces").click();
+  await expect(page.getByTestId("workspaces-page")).toBeVisible();
   // A reload loses nothing: the job is the daemon's.
   await page.reload();
-  await expect(railBlock(page)).toHaveAttribute("data-live", "true");
-  await railBlock(page).click();
-  await expect(page).toHaveURL(/\/workspaces\/new$/);
+  await openPage(page);
   await expect(
     card(page, "fixture/last").getByRole("progressbar"),
   ).toHaveAttribute("aria-valuenow", "14");
@@ -173,13 +163,7 @@ test("@lab the person can leave during a clone and come back through the rail", 
       timeout: 15000,
     },
   );
-  await expect(railBlock(page)).toHaveCount(0);
-  await expect(
-    page
-      .getByRole("navigation")
-      .getByRole("link")
-      .and(page.getByTestId("workspace-last")),
-  ).toBeVisible();
+  await expect.poll(() => hasWorkspace(page, "last")).toBe(true);
 });
 
 test("@lab a failed clone leaves nothing and its retry succeeds", async ({
@@ -196,7 +180,6 @@ test("@lab a failed clone leaves nothing and its retry succeeds", async ({
   const job = card(page, "fixture/last");
   await expect(job).toHaveAttribute("data-state", "failed", { timeout: 15000 });
   await expect(job).toBeVisible();
-  await expect(railBlock(page)).toBeVisible();
   const failed = job.getByTestId("clone-failed");
   await expect(failed).toHaveAttribute("data-service-status", "info");
   const before = await posts(page);
@@ -235,7 +218,6 @@ test("@lab a running clone is cancelled only after confirmation", async ({
   await job.getByRole("button").and(page.getByTestId("cancel-clone")).click();
   await job.getByRole("button").and(page.getByTestId("cancel-clone")).click();
   await expect(job).toHaveCount(0, { timeout: 15000 });
-  await expect(railBlock(page)).toHaveCount(0);
   const seen = await (
     await page.request.get(
       "/api/v1/onboarding/github/checkout?full_name=fixture%2Flast",
@@ -245,7 +227,7 @@ test("@lab a running clone is cancelled only after confirmation", async ({
 });
 
 // A clone cut by a daemon restart leaves a .git without commits. It is not a
-// workspace; the page and the rail show it, and only Aloita alusta or Poista
+// workspace; the clone page shows it, and only Aloita alusta or Poista
 // keskeneräinen act on it (Jari 17.10.2026: never by itself).
 test("@lab an interrupted clone is restarted or removed only explicitly", async ({
   page,
@@ -253,15 +235,9 @@ test("@lab an interrupted clone is restarted or removed only explicitly", async 
   await page.request.get("/fixture/checkout?name=first&mode=interrupted");
   await page.request.get("/fixture/checkout?name=second&mode=interrupted");
   await signIn(page);
-  await expect(
-    page
-      .locator("main")
-      .getByRole("link")
-      .and(page.getByTestId("workspace-first")),
-  ).toHaveCount(0);
-  await expect(railBlock(page)).toBeVisible();
+  expect(await hasWorkspace(page, "first")).toBe(false);
   const before = await posts(page);
-  await railBlock(page).click();
+  await openPage(page);
   const first = card(page, "fixture/first");
   const second = card(page, "fixture/second");
   await expect(first).toHaveAttribute("data-state", "interrupted");
@@ -282,9 +258,9 @@ test("@lab an interrupted clone is restarted or removed only explicitly", async 
     .getByRole("button")
     .and(page.getByTestId("remove-clone"))
     .click();
-  await expect(page).toHaveURL(/\/workspaces$/);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await railBlock(page).click();
+  await expect(page).toHaveURL(/\?conversation=new$/);
+  await page.getByTestId("place-spaces").click();
+  await openPage(page);
   await expect(second).toHaveCount(0);
   await first
     .getByRole("button")
@@ -298,13 +274,7 @@ test("@lab an interrupted clone is restarted or removed only explicitly", async 
     },
   );
   expect(await posts(page)).toBe(before + 2);
-  await expect(railBlock(page)).toHaveCount(0);
-  await expect(
-    page
-      .getByRole("navigation")
-      .getByRole("link")
-      .and(page.getByTestId("workspace-first")),
-  ).toBeVisible();
+  await expect.poll(() => hasWorkspace(page, "first")).toBe(true);
 });
 
 test("@lab on a phone the list and the details are shown one at a time", async ({
@@ -619,14 +589,12 @@ test("@lab a Gitea clone outlives leaving the page, is cancelled on confirmation
     .click();
   const job = card(page, "fixture/notes");
   await expect(job).toHaveAttribute("data-state", "running");
-  // Elsewhere and back through the rail, after a reload: the job is still
+  // Elsewhere and back through Workspaces, after a reload: the job is still
   // the same running clone.
-  const elsewhere = page.locator(".ah-rail-content .ah-workspace-link").first();
-  await elsewhere.click();
-  await expect(railBlock(page)).toHaveAttribute("data-live", "true");
+  await page.getByTestId("place-spaces").click();
+  await expect(page.getByTestId("workspaces-page")).toBeVisible();
   await page.reload();
-  await railBlock(page).click();
-  await expect(page).toHaveURL(/\/workspaces\/new$/);
+  await openPage(page);
   await expect(card(page, "fixture/notes")).toHaveAttribute(
     "data-state",
     "running",
@@ -638,12 +606,7 @@ test("@lab a Gitea clone outlives leaving the page, is cancelled on confirmation
   await job.getByRole("button").and(page.getByTestId("cancel-clone")).click();
   await expect(job).toHaveCount(0, { timeout: 15000 });
   await page.request.get("/fixture/gitea?action=release");
-  await expect(
-    page
-      .getByRole("navigation")
-      .getByRole("link")
-      .and(page.getByTestId("workspace-notes")),
-  ).toHaveCount(0);
+  expect(await hasWorkspace(page, "notes")).toBe(false);
 
   // The server is unwell: the start is refused before anything is written.
   await page.request.get("/fixture/gitea?action=fail");
@@ -747,15 +710,10 @@ test("@lab an interrupted Gitea clone is restarted or removed only explicitly", 
   const first = card(page, "fixture/first");
   await expect(notes).toHaveAttribute("data-state", "interrupted");
   await expect(first).toHaveAttribute("data-state", "interrupted");
-  await expect(
-    page
-      .getByRole("navigation")
-      .getByRole("link")
-      .and(page.getByTestId("workspace-notes")),
-  ).toHaveCount(0);
+  expect(await hasWorkspace(page, "notes")).toBe(false);
   expect(await posts(page)).toBe(before);
   await first.getByRole("button").and(page.getByTestId("remove-clone")).click();
-  await expect(page).toHaveURL(/\/workspaces$/);
+  await expect(page).toHaveURL(/\?conversation=new$/);
   await page.goto("/workspaces/new");
   await expect(card(page, "fixture/first")).toHaveCount(0);
   await notes

@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { openedConversation, pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 const prefill = "First line\n</textarea><img src=x>";
 const title = "Edit <script>plan</script>";
@@ -58,12 +59,7 @@ async function openQuestion(
       expect(saved.ok()).toBe(true);
     }
   }
-  const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
-  const workspace = snapshot.workspaces.find(
-    (w: { name: string }) => w.name === "ordinary-dir",
-  );
-  await page.goto(`/workspaces/${workspace.workspace_id}`);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page, "ordinary-dir");
   const question = page.getByTestId("agent-question");
   const editor = question
     .getByRole("textbox")

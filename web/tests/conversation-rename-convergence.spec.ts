@@ -33,12 +33,7 @@ test("a delayed pre-creation snapshot cannot strand a renamed conversation in th
   });
   try {
     await start.click();
-    await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
-    const id = new URL(page.url()).searchParams.get("conversation") ?? "";
-    await expect.poll(() => intercepted).toBe(1);
-    const row = nav.getByTestId(`agent-item-${id}`);
-    await expect(row).toBeVisible();
-
+    await expect(page).toHaveURL(/conversation=new$/);
     await page
       .getByTestId("message-input")
       .fill("Inspect the synthetic project");
@@ -46,6 +41,11 @@ test("a delayed pre-creation snapshot cannot strand a renamed conversation in th
       .getByTestId("send")
       .and(page.locator('[data-mode="send"]'))
       .click();
+    await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
+    const id = new URL(page.url()).searchParams.get("conversation") ?? "";
+    await expect.poll(() => intercepted).toBe(1);
+    const row = nav.getByTestId(`agent-item-${id}`);
+    await expect(row).toBeVisible();
     await expect
       .poll(async () => {
         const snapshot = await (

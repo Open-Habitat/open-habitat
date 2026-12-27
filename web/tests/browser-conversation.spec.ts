@@ -1153,8 +1153,13 @@ test("@browser-conversation lost create acknowledgement is rechecked on reload w
   );
   await page.reload();
   await rechecked;
+  // Rechecking clears the uncertain creation and returns to the workspace.
+  await expect(page).toHaveURL(/\/workspaces\/[^?]+$/);
+  const start = page.getByTestId("conversation-start");
+  await expect(start).toBeEnabled();
+  await start.click();
   await expect(page.getByTestId("message-input")).toBeVisible();
-  await expect(page).not.toHaveURL(/\?conversation=pi:/);
+  await expect(page).toHaveURL(/\?conversation=new$/);
   expect(attempts).toBe(1);
 });
 test("@browser-conversation uncertain send survives reload without duplicate", async ({

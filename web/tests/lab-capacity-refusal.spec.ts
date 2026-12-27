@@ -45,6 +45,11 @@ for (const width of [1440, 390]) {
       ).toBeVisible();
       await page.goto(`/workspaces/${ws}`);
       await page.getByTestId("conversation-start").click();
+      await page.getByTestId("message-input").fill("Try starting another turn");
+      await page
+        .getByTestId("send")
+        .and(page.locator('[data-mode="send"]'))
+        .click();
       const banner = page.getByTestId("creation-problem");
       await expect(banner).toHaveAttribute("data-tone", "danger");
       await expect(banner).toBeInViewport({ ratio: 1 });

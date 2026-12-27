@@ -1,5 +1,6 @@
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 // Turn snapshots through the real gateway and daemon (scenario pi-snapshots,
 // test/browser-host/snapshots.go): a turn changes a Git workspace only
@@ -42,10 +43,7 @@ test("@lab a script's changes are listed from the turn's snapshots and Palaa tä
       .getByRole("link")
       .and(page.locator('a[href*="code=42"]'))
       .click();
-    await page
-      .getByRole("navigation")
-      .getByTestId(`workspace-${workspace}`)
-      .click();
+    await openWorkspacePage(page, workspace);
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
     const text = "Aja skripti tilastoille";
     await page.getByTestId("message-input").fill(text);

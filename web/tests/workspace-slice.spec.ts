@@ -290,7 +290,7 @@ test("@workspace-slice identity isolation, forged headers, expiry and loading", 
     ).toMatchObject({ auth: { provider_account_id: "43" } });
     await scenario(pa, "delay");
     await pa.goto("/workspaces");
-    await expect(pa.getByRole("status")).toBeVisible();
+    await expect(pa.locator(".ah-landing").getByRole("status")).toBeVisible();
     await expect(
       pa
         .locator('[data-testid^="workspace-row-"]')

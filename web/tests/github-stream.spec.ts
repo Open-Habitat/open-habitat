@@ -73,18 +73,21 @@ test("@github-first continue starts clones in the background and reaches the AI 
     expect(await count(page)).toBe(before + 1);
     expect(await checkout(page, "fixture/first")).toBe("cloning");
 
-    // Signing in leads to the note for the agent; leaving it for later ends
-    // onboarding, and the clones carry on into the workspace view, where the
-    // rail shows them.
+    // Leaving the note for later ends onboarding. The clones continue and
+    // remain visible on the new-workspace page, not in the rail.
     await page.request.get("/fixture/pi-state?value=usable");
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await skipAgentNote(page);
     await expect(
       page.getByRole("heading").and(page.getByTestId("workspaces-title")),
     ).toBeVisible();
-    await expect(
-      page.getByRole("link").and(page.getByTestId("clone-jobs")),
-    ).toHaveAttribute("data-live", "true");
+    await page.getByTestId("workspace-create").click();
+    await expect(page).toHaveURL(/\/workspaces\/new(?:\?|$)/);
+    const jobs = page.getByTestId("clone-job");
+    await expect(jobs.filter({ hasText: "fixture/first" })).toHaveAttribute(
+      "data-state",
+      "running",
+    );
     await page.request.get("/fixture/clone?mode=release");
     // Each name then goes through native work in turn: the synthetic clone
     // notices the release on its next 1 s look, Git finishes the checkout and
@@ -99,7 +102,10 @@ test("@github-first continue starts clones in the background and reaches the AI 
       .poll(() => checkout(page, "fixture/second"), settled)
       .toBe("confirmed");
     expect(await count(page)).toBe(before + 2);
-    await expect(page.getByTestId("clone-jobs")).toHaveCount(0);
+    await expect(jobs.filter({ hasText: "fixture/second" })).toHaveAttribute(
+      "data-state",
+      "confirmed",
+    );
   } finally {
     await page.request.get("/fixture/clone?mode=normal");
     await page.request.get("/fixture/checkout?name=first&mode=absent");
