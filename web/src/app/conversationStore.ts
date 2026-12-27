@@ -1183,6 +1183,10 @@ export class ConversationStore {
   private readSeq = 0;
   private statusRequests = new Map<string, Promise<void>>();
   private statusVersions = new Map<string, number>();
+  // Counts invalidations of the cached status. A pending read compares this
+  // to tell a notification that crossed it from a newer status applied by
+  // another reader, which is fresher rather than stale.
+  private statusInvalidations = new Map<string, number>();
   private epoch = 0;
   private snapshotCursor?: string;
   private routed?: { cursor: string; instance: string; sequence: number };
@@ -1234,6 +1238,10 @@ export class ConversationStore {
   // The next view must read the daemon again, not replay the pre-login error.
   discardStatus(id: string) {
     this.statusVersions.set(id, (this.statusVersions.get(id) ?? 0) + 1);
+    this.statusInvalidations.set(
+      id,
+      (this.statusInvalidations.get(id) ?? 0) + 1,
+    );
     this.statusPositions.delete(id);
     const statuses = new Map(this.metadata.statuses);
     statuses.delete(id);
@@ -2050,8 +2058,9 @@ export class ConversationStore {
   }
   private notifyStatus(id: string) {
     if (!this.metadata.statuses.has(id)) return;
-    const version = (this.statusVersions.get(id) ?? 0) + 1;
-    this.statusVersions.set(id, version);
+    const invalidation = (this.statusInvalidations.get(id) ?? 0) + 1;
+    this.statusInvalidations.set(id, invalidation);
+    this.statusVersions.set(id, (this.statusVersions.get(id) ?? 0) + 1);
     if (!this.metadata.staleStatuses.has(id)) {
       this.metadata = {
         ...this.metadata,
@@ -2068,7 +2077,7 @@ export class ConversationStore {
       try {
         const value = await this.statusReader(id);
         if (this.disposed || this.epoch !== epoch) return;
-        if (this.statusVersions.get(id) !== version) {
+        if (this.statusInvalidations.get(id) !== invalidation) {
           // A notification crossed the read. Take one fresh observation.
           this.statusRequests.delete(id);
           this.notifyStatus(id);
@@ -2588,6 +2597,7 @@ export class ConversationStore {
     this.notices.clear();
     this.statusRequests.clear();
     this.statusVersions.clear();
+    this.statusInvalidations.clear();
     this.statusPositions.clear();
     this.retiredInstances.clear();
     this.metaListeners.forEach((listener) => {

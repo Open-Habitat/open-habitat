@@ -2339,6 +2339,58 @@ describe("status reads that come back in either order", () => {
       store.dispose();
     });
 
+  it("keeps a newer applied status fresh when its crossed read lands, and still rechecks a newer invalidation", async () => {
+    const finishes: ((value: never) => void)[] = [];
+    const statusReader = vi.fn(
+      () =>
+        new Promise<never>((resolve) => {
+          finishes.push(resolve);
+        }),
+    );
+    const store = new ConversationStore(
+      "person",
+      setup().pager,
+      50,
+      statusReader,
+    );
+    const pending = (sequence: number) =>
+      ({
+        resource: { agent_id: agent },
+        kind: "command.changed",
+        payload: { acceptance: "pending" },
+        cursor: `ev1:${life}:${sequence}`,
+        server_instance_id: life,
+        sequence,
+        event_id: `cmd_${sequence}`,
+      }) as never;
+    store.applyStatus(agent, read("accepted", 4));
+    store.routeEvent(pending(5), agent);
+    expect(store.statusStale(agent)).toBe(true);
+    expect(statusReader).toHaveBeenCalledTimes(1);
+    // The active view's fresh read wins before the store's own read lands.
+    store.applyStatus(agent, read("accepted", 6));
+    expect(store.statusStale(agent)).toBe(false);
+    finishes.shift()?.(read("accepted", 4) as never);
+    await flush();
+    expect(store.statusStale(agent)).toBe(false);
+    expect(store.status(agent)?.journal_cursor).toBe(`ev1:${life}:6`);
+    expect(statusReader).toHaveBeenCalledTimes(1);
+    // A second notification crossing an open read still asks for a fresh check.
+    store.routeEvent(pending(7), agent);
+    expect(statusReader).toHaveBeenCalledTimes(2);
+    store.routeEvent(pending(8), agent);
+    expect(statusReader).toHaveBeenCalledTimes(2);
+    finishes.shift()?.(read("accepted", 7) as never);
+    await flush();
+    expect(statusReader).toHaveBeenCalledTimes(3);
+    expect(store.statusStale(agent)).toBe(true);
+    finishes.shift()?.(read("accepted", 8) as never);
+    await flush();
+    expect(store.statusStale(agent)).toBe(false);
+    expect(store.status(agent)?.journal_cursor).toBe(`ev1:${life}:8`);
+    store.dispose();
+  });
+
   it("lets the view's own read, taken before the turn ended, not bring back Stop", async () => {
     // The tab's background read and the view's refresh both read status;
     // the refresh began while the turn ran and lands after the background
