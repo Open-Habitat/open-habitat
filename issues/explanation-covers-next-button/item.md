@@ -3,7 +3,7 @@ created: 2026-12-27
 updated: 2026-12-27
 type: bug
 reporter: agent
-status: open
+status: testing
 priority: normal
 related: ['@graduate-models-and-explanations']
 ---
@@ -20,7 +20,7 @@ A grown explanation must never stand between the pointer and a control the perso
 
 ## Acceptance Criteria
 
-- [ ] From any control with an explanation, moving to a neighbouring control and clicking it works the first time, at 1440, 1280 and 900 px.
-- [ ] The explanation can still be read and its own links pressed: moving the pointer into it on purpose keeps it open where it covers nothing.
-- [ ] Esc still closes it, and the keyboard and touch ways are unchanged.
-- [ ] A sweep test goes through the conversation's head, the message field's row, the sidebar and the workspace page, and finds no covered control that cannot be clicked.
+- [x] From any control with an explanation, moving to a neighbouring control and clicking it works the first time, at 1440, 1280 and 900 px.
+- [x] The explanation can still be read and its own links pressed: moving the pointer into it on purpose keeps it open where it covers nothing.
+- [x] Esc still closes it, and the keyboard and touch ways are unchanged.
+- [x] A sweep test goes through the conversation's head, the message field's row, the sidebar and the workspace page, and finds no covered control that cannot be clicked.
