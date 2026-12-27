@@ -909,7 +909,7 @@ export function WorkspacesPage({
     : formatNumber(allArchived.length);
   const waitingCount = now.yours.length;
   const runningCount = now.running.length;
-  const showArchiveEmpty = !allArchived.length;
+  const showArchiveEmpty = !archiveIncomplete && !allArchived.length;
   const emptyArchiveMessage = view.ws
     ? t.page.archiveEmptyWorkspace(
         workspacesById.get(view.ws)?.display_name ??

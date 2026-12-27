@@ -55,7 +55,12 @@ function addWorkspaces(body: Body) {
  * archived ones, plus the lab's own archived conversation. */
 async function rewrite(
   route: Route,
-  opts: { partial?: boolean; withArchive?: boolean; keep?: string[] } = {},
+  opts: {
+    partial?: boolean;
+    withArchive?: boolean;
+    withFixtureArchive?: boolean;
+    keep?: string[];
+  } = {},
 ) {
   expect(route.request().headers()["x-open-habitat-reply-line"]).toBe("1");
   const response = await route.fetch();
@@ -70,7 +75,8 @@ async function rewrite(
   const realOpen = body.agents.find((a) => a.archive !== "archived");
   const template = realOpen ?? realArchived[0] ?? body.agents[0];
   const now = Date.now();
-  const agents: Record<string, unknown>[] = [...realArchived];
+  const agents: Record<string, unknown>[] =
+    opts.withFixtureArchive === false ? [] : [...realArchived];
   const wsOf = (n: number) =>
     visible[n % visible.length].workspace_id as string;
 
@@ -386,8 +392,10 @@ test.describe("@new-shell", () => {
   }) => {
     test.setTimeout(60000);
     await openNewShell(page);
+    let partial = true;
+    let withArchive = false;
     await page.route("**/api/v1/snapshot", (route) =>
-      rewrite(route, { partial: true }),
+      rewrite(route, { partial, withArchive, withFixtureArchive: false }),
     );
     await page.route("**/api/v1/agents/*/recap", (route) =>
       route.fulfill({
@@ -410,10 +418,20 @@ test.describe("@new-shell", () => {
     const notice = page.getByTestId("workspaces-archive-partial");
     await expect(notice).toBeVisible();
     await expect(notice.getByTestId("workspaces-archive-retry")).toBeVisible();
-    await expect(page.getByTestId("workspace-archive-pi:1000...")).toHaveCount(
-      0,
-    );
+    const rows = page.locator('[data-testid^="workspace-archive-pi:"]');
+    await expect(rows).toHaveCount(0);
+    await expect(page.getByTestId("workspaces-archive-empty")).toHaveCount(0);
     await expect(page.getByTestId("workspaces-search")).toBeVisible();
+    partial = false;
+    await notice.getByTestId("workspaces-archive-retry").click();
+    await expect(notice).toHaveCount(0);
+    await expect(page.getByTestId("workspaces-archive-empty")).toBeVisible();
+
+    partial = true;
+    withArchive = true;
+    await page.reload();
+    await expect(notice).toBeVisible();
+    await expect(rows.first()).toBeVisible();
   });
 
   test("opens an archived conversation, restores it, and returns to the page where it was left", async ({
