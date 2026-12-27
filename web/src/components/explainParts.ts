@@ -334,19 +334,12 @@ export const parts: Record<CardId, Part> = {
   },
   S12: { kind: "once", sel: '[data-testid="rail-rename-conversation"]' },
   S13: { kind: "once", sel: '[data-testid="rail-archive-conversation"]' },
-  S14: {
-    kind: "list",
-    sel: '[data-testid="workspaces-summary"], [data-testid="workspaces-hidden"]',
-  },
+  S14: { kind: "list", sel: '[data-testid="workspaces-hidden"]' },
   S15: { kind: "once", sel: '[data-testid="workspace-create"]' },
-  S16: {
-    kind: "input",
-    sel: '[data-testid="workspaces-archive-workspace"], [data-testid="workspaces-search"]',
-  },
+  S16: { kind: "input", sel: '[data-testid="workspaces-archive-workspace"]' },
   S17: { kind: "once", sel: '[data-testid="snapshot-refresh"]' },
   S18: { kind: "nav", sel: '[data-testid^="workspace-row-"]' },
   S19: { kind: "once", sel: '[data-testid^="workspace-start-"]' },
-  S20: { kind: "nav", sel: '[data-testid="rail-all-workspaces"]' },
   S42: { kind: "nav", sel: '[data-testid="menu-feedback"]', opens: true },
   S21: { kind: "menu", sel: '[data-testid="account-menu-trigger"]' },
   S22: { kind: "nav", sel: '[data-testid="menu-settings"]' },
@@ -399,9 +392,7 @@ export const parts: Record<CardId, Part> = {
     opens: true,
   },
   S40: { kind: "menu", sel: '[data-testid^="rail-quiet-pill-"]' },
-  S41: { kind: "nav", sel: ".ah-rail-ws-edge" },
   E01: { kind: "info", sel: '[data-testid="workspaces-title"]' },
-  E02: { kind: "list", sel: ".ah-home-workspace-head" },
   E03: { kind: "info", sel: '[data-testid^="conversation-card-"]' },
   E04: { kind: "info", sel: '[data-testid="card-read-only"]' },
   E05: { kind: "info", sel: '[data-testid="recap-age"]' },
@@ -466,11 +457,6 @@ export const parts: Record<CardId, Part> = {
   T44: {
     kind: "once",
     sel: '[data-testid^="restore-hidden-workspace-"]',
-  },
-  T45: {
-    kind: "info",
-    sel: '[data-testid="archive-traces"]',
-    workerLegend: true,
   },
   T24: {
     kind: "panel",

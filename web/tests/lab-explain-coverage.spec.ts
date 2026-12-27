@@ -230,9 +230,7 @@ for (const width of [1440, 390]) {
         await page.keyboard.press("Escape");
       }
       for (const fold of await page
-        .locator(
-          ".ah-workspace-done > summary, .ah-workspace-archive > summary",
-        )
+        .locator(".ah-workspace-done > summary")
         .all())
         await fold.click();
       await survey(page, "workspace-folds");
