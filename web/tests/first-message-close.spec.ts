@@ -529,9 +529,11 @@ for (const mode of ["reconnect", "reload", "remove"] as const) {
 
 for (const restart of [false, true]) {
   test(`@first-message-close an admitted opening POST with a lost reply is not duplicated${restart ? " after tab close and daemon restarts" : ""}`, async ({
-    page,
+    page: fixturePage,
     context,
   }) => {
+    // The fixture owns its page through teardown; use another page to close.
+    const page = restart ? await context.newPage() : fixturePage;
     await signIn(page, true);
     const creating = deferred<void>();
     const admitted = deferred<{ id: string; command: string }>();
@@ -582,7 +584,12 @@ for (const restart of [false, true]) {
     const send = page
       .getByTestId("send")
       .and(page.locator('[data-mode="send"]'));
-    await editor.fill(original);
+    // Type into the focused creation composer, not the workspace draft
+    // that may still be mounted while the route changes.
+    await expect(page).toHaveURL(/conversation=new(?:&|$)/);
+    await expect(editor).toBeFocused();
+    await editor.pressSequentially(original);
+    await expect(editor).toHaveValue(original);
     await send.click();
     creating.resolve();
     const { id, command } = await admitted.promise;

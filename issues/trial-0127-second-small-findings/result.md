@@ -355,4 +355,11 @@ was left as it was, as the conductor confirmed.
 The stale-bound model made a second POST before this fix. The inherited-tab
 model also failed on the old code because it tried to post rather than check.
 Both now pass, along with the live-owner handover, held-message, draft-model
-and note-start cases (64 focused tests).
+and note-start cases (64 focused tests; 327 including language checks after
+rebase). The full first-message browser run passed 13 of 14. The restart
+case needed to type into the focused creation composer and close a page the
+fixture did not own. With those harness fixes, both admitted-POST cases passed
+on the same production build. The close-before-reply case restarted the
+real fixture daemon twice, checked that the receipt was gone, reopened in a
+new tab, and observed one native row and one POST. Finnish and English
+warning layouts were captured and inspected at 1440 and 390 px.
