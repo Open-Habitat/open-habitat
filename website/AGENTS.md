@@ -197,6 +197,9 @@ JPEG, `/blog/<slug>/share.jpg`, rendered from `video.poster` at build time
 (`src/pages/blog/[slug]/share.jpg.ts`). It is the post's `og:image`, described
 by `video.alt`, because link previews and feed readers often do not take
 WebP, and it is generated so that no second file can drift from the poster.
+A post without a demo shares the site's image unless it names its own:
+`share.image` (a reviewed PNG, JPEG or WebP in `public/`, 16:9) with
+`share.alt`, rendered to the same `share.jpg`.
 Without JavaScript the demo cannot play; a `<noscript>` line under it says so
 and links to the poster.
 

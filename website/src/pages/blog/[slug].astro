@@ -11,10 +11,11 @@ export async function getStaticPaths() {
 }
 
 const { post } = Astro.props as { post: CollectionEntry<'blog'> };
-const { title, description, date, author, draft, video } = post.data;
+const { title, description, date, author, draft, video, share } = post.data;
 const { Content } = await render(post);
-// A shared link to a post with a demo shows that demo's poster.
-const image = video && { path: sharePath(post.id), ...shareSize, alt: video.alt };
+// A shared link shows the demo's poster, or the image a post without a demo names.
+const shown = video ?? share;
+const image = shown && { path: sharePath(post.id), ...shareSize, alt: shown.alt };
 // The demo needs scripts; without them the reader is told so and keeps the still.
 const demoHtml = video && `${demo(video)}
 <noscript><p class="demo-noscript">This demo needs JavaScript to play; without it you see a still, which you can <a href="${video.poster}">open at full size</a>.</p></noscript>`;

@@ -21,6 +21,11 @@ export const collections = {
         .refine((date) => +date % 86_400_000 === 0, 'Use a calendar date (YYYY-MM-DD)'),
       author: z.string().trim().min(1).default('Jari Mustonen'),
       draft: z.boolean(),
+      // What a shared link shows when the post has no demo: a reviewed image in public/.
+      share: z.object({
+        image: publicFile(/\.(png|jpe?g|webp)$/),
+        alt: z.string().trim().min(1),
+      }).optional(),
       // A post without a demo is text and figures only.
       video: z.object({
         live: publicFile(/\.html$/),

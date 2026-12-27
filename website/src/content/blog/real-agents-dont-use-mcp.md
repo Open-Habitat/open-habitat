@@ -3,6 +3,9 @@ title: "Real Agents Don't Use MCP"
 description: "Agents work best when they can write programs and run them. The command line settled how a tool is handed to its user long before there were agents."
 date: 2026-12-27
 draft: false
+share:
+  image: /blog/real-agents-dont-use-mcp/share.png
+  alt: "The best interface for computer programs is the CLI, as God intended."
 ---
 
 Back in the good old days, that is, two years ago, an AI was a chat

@@ -388,13 +388,16 @@ async function checkBlog(browser) {
             if (Number.isNaN(+new Date(published)) || published.slice(0, 10) !== await page.locator('article time').getAttribute('datetime') || published.slice(11, 19) === '00:00:00') {
               fail(`${tag}: article:published_time must be a time on the post's date, not midnight (${published})`);
             }
-            // A shared link shows the post's own demo poster, or the site's image when it has no demo.
+            // A shared link shows the post's own demo poster; a post without a demo
+            // shows the image it names, or the site's when it names none.
             const hasDemo = await page.locator('.demo').count() === 1;
             if (url === fixture && !hasDemo || url === textFixture && hasDemo) fail(`${tag}: ${hasDemo ? 'a demo on the text-only fixture' : 'no demo on the demo fixture'}`);
             const shared = new URL(await head(page, 'meta[property="og:image"]'));
             const sharedAlt = await head(page, 'meta[property="og:image:alt"]');
             if (shared.href !== await head(page, 'meta[name="twitter:image"]') || sharedAlt !== await head(page, 'meta[name="twitter:image:alt"]')) fail(`${tag}: og:image and twitter:image disagree`);
-            if (shared.pathname !== (hasDemo ? `${url}share.jpg` : '/og.png')) fail(`${tag}: wrong share image ${shared.pathname}`);
+            const own = shared.pathname === `${url}share.jpg`;
+            if (!own && (hasDemo || shared.pathname !== '/og.png')) fail(`${tag}: wrong share image ${shared.pathname}`);
+            if (own && url === textFixture) fail(`${tag}: the text-only fixture names no share image and must show the site's`);
             if (hasDemo && sharedAlt !== await page.locator('.demo-poster').getAttribute('alt')) fail(`${tag}: the share image is not described as the demo's poster`);
             const image = await page.evaluate(async (src) => {
               const response = await fetch(src);
@@ -402,7 +405,7 @@ async function checkBlog(browser) {
               return { type: response.headers.get('content-type'), size: bitmap ? `${bitmap.width}x${bitmap.height}` : '' };
             }, shared.pathname);
             // Preview crawlers widely take JPEG and PNG, not WebP or AVIF.
-            if (image.type !== (hasDemo ? 'image/jpeg' : 'image/png') || !image.size || image.size !== `${await head(page, 'meta[property="og:image:width"]')}x${await head(page, 'meta[property="og:image:height"]')}`) {
+            if (image.type !== (own ? 'image/jpeg' : 'image/png') || !image.size || image.size !== `${await head(page, 'meta[property="og:image:width"]')}x${await head(page, 'meta[property="og:image:height"]')}`) {
               fail(`${tag}: the share image is ${image.type} ${image.size}, not the declared size in a format previews accept`);
             }
             const item = feedItems[url];

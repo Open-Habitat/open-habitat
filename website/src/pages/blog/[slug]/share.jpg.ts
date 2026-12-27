@@ -6,11 +6,12 @@ import { builtPosts, shareSize } from '../../../blog';
 // A post's demo poster as a JPEG, rendered from the reviewed poster in
 // public/ at build time. Link previews and feed readers show it; several of
 // them do not take WebP, and a second hand-made file could drift from the
-// poster. A post without a demo has no such image and shares the site's.
+// poster. A post without a demo can name its own image (`share.image`);
+// without either it has no such file and shares the site's.
 export async function getStaticPaths() {
   return (await builtPosts())
-    .filter(({ data }) => data.video)
-    .map(({ id, data }) => ({ params: { slug: id }, props: { poster: data.video!.poster } }));
+    .filter(({ data }) => data.video || data.share)
+    .map(({ id, data }) => ({ params: { slug: id }, props: { poster: data.video?.poster ?? data.share!.image } }));
 }
 
 export const GET: APIRoute = async ({ props }) => {
