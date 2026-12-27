@@ -36,6 +36,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- In a narrow desktop window a schedule's model and fallback stay readable, and the names in the places strip are not cut when a file is open beside a conversation.
 - Selected text in the file editor stands out in Day and Night too, also on the line with the cursor.
 - Arranging your list of models no longer waits for the server. Removing, moving and changing thinking levels show at once and are saved in the background, and only a failed save says so. The model picker stays open while you adjust a level.
 - In a narrow desktop window *Outputs* shows the list or the chosen output, one at a time, when they do not fit side by side. The preview is no longer squeezed into a strip too thin to read.
