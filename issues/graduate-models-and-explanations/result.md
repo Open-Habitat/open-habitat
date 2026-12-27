@@ -41,9 +41,9 @@ everyone; the earlier model pickers have been removed.
 ## Evidence
 
 - Web: biome check and TypeScript passed; the full Vitest suite passed on its
-  clean rerun (354 files, 3,125 tests after an earlier run's timing timeout).
-  The generated UI reference check passed. Contracts generation and
-  validation passed (151 schemas).
+  clean rerun after the rebase (353 files, 3,118 tests; an earlier run hit one
+  timing timeout). The generated UI reference check passed. Contracts
+  generation and validation passed (151 schemas).
 - Go: `internal/siterules`, `internal/experimental`, `internal/gateway` and
   `internal/cli` passed; the affected `internal/daemon` tests (account
   preferences, experiment rules, Pi model list, basic model list rule and
