@@ -63,8 +63,10 @@ test("renaming the selected quiet conversation does not oscillate auto-folding",
   // alternated its 40px row sample with the 34px editor and threw #185, or
   // froze the page, in a band about a dozen pixels high. Steps smaller than
   // the band find it wherever the rail's layout has moved it.
-  const down = Array.from({ length: 33 }, (_, i) => 1100 - i * 8);
-  for (const height of [...down, 1100, 924]) {
+  // With no workspace list above the conversations, the drawer only
+  // becomes crowded at a shorter height than the old rail did.
+  const down = Array.from({ length: 76 }, (_, i) => 1100 - i * 8);
+  for (const height of [...down, 1100, 500]) {
     await page.setViewportSize({ width: 390, height });
     await page.evaluate(
       () =>

@@ -61,10 +61,7 @@ for (const width of [1440, 390]) {
             request.url().endsWith("/api/v1/conversations"),
         );
         await editor.fill("Start a conversation to measure its editor.");
-        await page
-          .getByTestId("send")
-          .and(page.locator('[data-mode="send"]'))
-          .click();
+        await editor.press("Enter");
         await creating;
         // While the conversation is created the field is already usable, and
         // the embedded picker and textarea are one surface (no inner slab).

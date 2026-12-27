@@ -135,9 +135,8 @@ test("@a11y @quick-model-choice the panel fits the window on every surface", asy
     await expectPanelFits(page);
     await page.getByTestId("schedule-model-close").click();
 
-    // The message field at the bottom of a conversation.
-    await page.goto(workspacePath);
-    await page.getByTestId("conversation-start").click();
+    // The message field at the bottom of the already-open conversation.
+    await page.goto(`${workspacePath}?conversation=${conversationId}`);
     await expect(page.getByTestId("composer-model-picker")).toBeVisible();
     await page.getByTestId("composer-model-picker").click();
     await expectPanelFits(page);

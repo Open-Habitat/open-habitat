@@ -141,7 +141,7 @@ for (const width of [1440, 390]) {
         await page.setViewportSize({ width: 1440, height: 1000 });
         await page.getByTestId("account-menu-trigger").click();
         await page.getByTestId("menu-explain").click();
-        await page.getByTestId("workspace-create").hover();
+        await page.getByTestId("place-spaces").hover();
         await expect(page.getByTestId("explain-state-card")).toHaveCount(0);
         await page.setViewportSize({ width, height: 1000 });
       };

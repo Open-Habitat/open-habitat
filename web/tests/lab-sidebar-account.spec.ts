@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { rewrite } from "./rail-worlds";
 
 test.use({
   baseURL: labOrigin,
@@ -159,20 +160,30 @@ test("@lab long rail, workspace actions, drawer and four visual states", async (
       json: { ...(await response.json()), administrator: true },
     });
   });
+  await page.route("**/api/v1/snapshot", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: rewrite(await response.json(), {
+        yours: 45,
+        running: 0,
+        quiet: 0,
+        workspaces: 8,
+      }),
+    });
+  });
   await login(page, "Alice");
   const account = page
     .getByRole("button")
     .and(page.getByTestId("account-menu-trigger"));
-  const list = page.getByTestId("rail-workspace-scroll");
+  const list = page.getByTestId("rail-conversations");
+  await expect(list.getByTestId(/^agent-item-/)).toHaveCount(45);
   await list.evaluate((element) => {
-    const rows = element.querySelector(".ah-workspace-list");
-    const row = rows?.querySelector(".ah-workspace");
-    if (!rows || !row) throw new Error("Fixture has no workspace");
-    // Grow the actual list, not the rail's fixed region siblings: the
-    // adaptive allocator measures those siblings as non-scrolling overhead.
-    for (let n = 0; n < 45; n++) rows.append(row.cloneNode(true));
     element.scrollTop = element.scrollHeight;
   });
+  await expect
+    .poll(() => list.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(0);
   const positions = await page.evaluate(() => {
     const rail = document.querySelector(".ah-rail")?.getBoundingClientRect();
     const button = document
@@ -191,11 +202,7 @@ test("@lab long rail, workspace actions, drawer and four visual states", async (
   await list.evaluate((element) => {
     element.scrollTop = 0;
   });
-  const actions = page
-    .locator(".ah-rail-content .ah-rail-workspace-actions")
-    .first();
-  await expect(actions.getByRole("button")).toHaveCount(1);
-  await expect(actions.getByRole("button")).toBeVisible();
+  await expect(page.getByTestId("new-conversation-plus")).toBeVisible();
   await expect(
     page.getByRole("button").and(page.getByTestId("workspace-menu")),
   ).toHaveCount(0);
@@ -260,6 +267,6 @@ test("@lab long rail, workspace actions, drawer and four visual states", async (
       .click();
     await page.setViewportSize({ width: 1280, height: 720 });
   }
-  await actions.getByRole("button").click();
-  await expect(page).toHaveURL(/\/workspaces\/ws_.*\?conversation=pi:/);
+  await page.getByTestId("new-conversation-plus").click();
+  await expect(page).toHaveURL(/\/workspaces\/ws_.*\?conversation=new$/);
 });

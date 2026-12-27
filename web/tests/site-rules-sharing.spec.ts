@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Browser } from "@playwright/test";
 import { workerHostPort } from "../test-ports.mjs";
+import { openedConversation } from "./conversation-view";
 import { createHostTest, expect, type Page } from "./worker-host";
 import { startEmptyConversation } from "./workspaces";
 
@@ -105,7 +106,7 @@ for (const width of [1440, 390]) {
         );
         await page.goto(`/workspaces/${workspace_id}`);
         await startEmptyConversation(page);
-        await expect(page).toHaveURL(/conversation=pi:/);
+        await openedConversation(page);
         const id = new URL(page.url()).searchParams.get("conversation") ?? "";
         const offered = await page.request.get(
           `/fixture/view?target=${encodeURIComponent(id)}`,

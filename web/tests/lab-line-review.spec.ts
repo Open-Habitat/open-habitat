@@ -1,6 +1,7 @@
 import { labOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({
   baseURL: labOrigin,
@@ -26,10 +27,7 @@ for (const width of [1440, 390]) {
       .getByRole("link")
       .and(page.locator('a[href*="code=42"]'))
       .click();
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-tilastoharjoitus")
-      .click();
+    await openWorkspacePage(page, "tilastoharjoitus");
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
     const input = page.getByTestId("message-input");
     await input.fill("Aja skripti tilastoille");

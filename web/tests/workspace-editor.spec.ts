@@ -570,8 +570,8 @@ test("@workspace-editor @a11y opens beside the conversation with a remembered di
   expect(
     await page.locator(".ah-editor-pane").evaluate((el) => el.clientWidth),
   ).toBeGreaterThan(initialColumn);
-  // All compact-rail targets share a square hit area and centred contents,
-  // even though Home is a link and the account content is an avatar.
+  // Compact-rail controls keep their square hit area and centred contents:
+  // the server name is text, while the other controls use icons or avatars.
   const targets = [
     rail.getByTestId("navigation-open"),
     rail.getByTestId("server-home"),
@@ -583,14 +583,16 @@ test("@workspace-editor @a11y opens beside the conversation with a remembered di
     const geometry = await target.evaluate((element) => {
       const box = element.getBoundingClientRect();
       const content = element.querySelector(".ah-account-avatar, svg");
-      if (!content) throw new Error("Rail target has no icon or avatar");
-      const inner = content.getBoundingClientRect();
+      const text = document.createRange();
+      text.selectNodeContents(element);
+      const inner =
+        content?.getBoundingClientRect() ?? text.getBoundingClientRect();
       return {
         width: box.width,
         height: box.height,
         dx: inner.x + inner.width / 2 - (box.x + box.width / 2),
         dy: inner.y + inner.height / 2 - (box.y + box.height / 2),
-        icon: content.tagName.toLowerCase() === "svg" ? inner.width : null,
+        icon: content?.tagName.toLowerCase() === "svg" ? inner.width : null,
       };
     });
     expect(geometry.width).toBe(geometry.height);

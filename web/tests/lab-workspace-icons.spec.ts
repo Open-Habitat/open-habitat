@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./lab-host";
-import { startEmptyConversation } from "./workspaces";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // Workspace icons (workspace-icons, experimental; proto-workspace-icons'
 // Lähdeketju) through the real gateway, daemon and lab files: reseptikirja
@@ -28,16 +28,13 @@ const rail = (page: Page) => page.getByRole("navigation");
 // The conversations this test started; see the wire seam below.
 const started = new Set<string>();
 async function start(page: Page, name: string) {
-  await rail(page)
-    .getByRole("link")
-    .and(page.getByTestId(`workspace-${name}`))
-    .click();
-  await startEmptyConversation(page);
-  await expect(page).toHaveURL(/conversation=pi/);
-  started.add(new URL(page.url()).searchParams.get("conversation") ?? "");
+  await openWorkspacePage(page, name);
+  const id = await startEmptyConversation(page);
+  started.add(id);
+  return id;
 }
-const listIcon = (page: Page, name: string) =>
-  rail(page).getByTestId(`workspace-${name}`).getByTestId("workspace-icon");
+const listIcon = (page: Page, id: string) =>
+  rail(page).getByTestId(`agent-item-${id}`).getByTestId("workspace-icon");
 
 test("@workspace-icons the rail shows each workspace's icon from its repository by default", async ({
   page,
@@ -64,11 +61,11 @@ test("@workspace-icons the rail shows each workspace's icon from its repository 
     .and(page.getByTestId("github-sign-in"))
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await start(page, "aurinkokello");
-  await start(page, "reseptikirja");
+  const aurinkokello = await start(page, "aurinkokello");
+  const reseptikirja = await start(page, "reseptikirja");
+  const kotisivu = await start(page, "kotisivu");
+  await page.reload();
   const yours = rail(page).getByTestId("rail-yours");
-  const aurinkokello = [...started][0];
-  const reseptikirja = [...started][1];
   const row = yours.getByTestId(`agent-item-${aurinkokello}`);
 
   // Iconed rows are flat, without repeated workspace groups/headings.
@@ -80,23 +77,23 @@ test("@workspace-icons the rail shows each workspace's icon from its repository 
       .getByTestId("workspace-icon-button"),
   ).toHaveText("🍳");
   // The chain: the config's emoji, the logo, the derived glyph.
-  await expect(listIcon(page, "reseptikirja")).toHaveAttribute(
+  await expect(listIcon(page, reseptikirja)).toHaveAttribute(
     "data-kind",
     "emoji",
   );
-  await expect(listIcon(page, "reseptikirja")).toHaveText("🍳");
-  const logo = listIcon(page, "kotisivu");
+  await expect(listIcon(page, reseptikirja)).toHaveText("🍳");
+  const logo = listIcon(page, kotisivu);
   await expect(logo).toHaveAttribute("data-kind", "image");
   await expect
     .poll(() =>
       logo.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth),
     )
     .toBeGreaterThan(0);
-  await expect(listIcon(page, "aurinkokello")).toHaveAttribute(
+  await expect(listIcon(page, aurinkokello)).toHaveAttribute(
     "data-kind",
     "glyph",
   );
-  await expect(listIcon(page, "aurinkokello")).toHaveText("AU");
+  await expect(listIcon(page, aurinkokello)).toHaveText("AU");
   await shot(page, "tyopoyta");
 
   // The image is served as an inert image, never as a document.

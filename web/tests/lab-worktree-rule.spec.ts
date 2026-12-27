@@ -156,6 +156,7 @@ for (const [width, locale] of [
         });
       });
       await page.goto("/workspaces");
+      await page.getByTestId("status-bell").filter({ visible: true }).click();
       const notice = page.getByTestId("worktree-rule-notice");
       await expect(notice).toBeVisible();
       await notice

@@ -3,7 +3,7 @@ import { openedConversation } from "./conversation-view";
 import { expect, type Locator, type Page, test } from "./worker-host";
 import { startEmptyConversation, workspaceId } from "./workspaces";
 
-test.use({ ignoreHTTPSErrors: true });
+test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
 async function feedback(control: Locator, page: Page, press = true) {
   await expect(control).toHaveAttribute(

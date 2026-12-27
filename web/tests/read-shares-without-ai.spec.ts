@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { workerHostPort } from "../test-ports.mjs";
+import { openedConversation } from "./conversation-view";
 import { createHostTest, expect, type Page } from "./worker-host";
 import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
@@ -109,7 +110,7 @@ for (const locale of ["fi-FI", "en-US"] as const)
         await alice.goto("/workspaces");
         await openWorkspacePage(alice, "ordinary-dir");
         await startEmptyConversation(alice);
-        await expect(alice).toHaveURL(/conversation=pi:/);
+        await openedConversation(alice);
         const target =
           new URL(alice.url()).searchParams.get("conversation") ?? "";
         const version = async (query: Record<string, string>) => {

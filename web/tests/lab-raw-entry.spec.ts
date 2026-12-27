@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 
@@ -39,12 +40,7 @@ for (const width of [1440, 390]) {
       await page.goto("/workspaces");
       await page.getByTestId("github-sign-in").click();
       await page.locator('a[href*="code=42"]').click();
-      const state = await (await page.request.get("/api/v1/snapshot")).json();
-      const workspace = state.workspaces.find(
-        (w: { name: string }) => w.name === "aurinkokello",
-      );
-      await page.goto(`/workspaces/${workspace.workspace_id}`);
-      await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+      await startEmptyConversation(page, "aurinkokello");
       await expect.poll(() => injected).toBeGreaterThan(0);
       await expect.poll(() => warnings.length).toBeGreaterThan(0);
       await expect(page.getByTestId("unpresented-event")).toHaveCount(0);

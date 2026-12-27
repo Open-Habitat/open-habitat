@@ -42,7 +42,9 @@ test("@lab @ordinary-explain the box comes at 250 ms, explains at 1100 ms, close
   await page.clock.fastForward(800);
   await expect(box(page)).toHaveAttribute("data-told", "true");
   // Moving to empty space closes it after its leave time.
-  await page.mouse.move(8, 8);
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error("Missing viewport");
+  await page.mouse.move(viewport.width - 1, viewport.height - 1);
   await page.clock.fastForward(280);
   await expect(box(page)).toBeVisible();
   await page.clock.fastForward(40);

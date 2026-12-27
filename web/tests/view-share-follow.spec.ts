@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { workerHostPort } from "../test-ports.mjs";
+import { openedConversation } from "./conversation-view";
 import { createHostTest, expect, type Page } from "./worker-host";
 import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
@@ -63,7 +64,7 @@ for (const locale of ["fi-FI", "en-US"])
         await page.goto("/workspaces");
         await openWorkspacePage(page, "ordinary-dir");
         await startEmptyConversation(page);
-        await expect(page).toHaveURL(/conversation=pi:/);
+        await openedConversation(page);
         const target =
           new URL(page.url()).searchParams.get("conversation") ?? "";
         const agent = async (query: Record<string, string>) => {
@@ -225,7 +226,7 @@ test("a frozen share is switched by its owner, and a public link moves on a pres
     await page.goto("/workspaces");
     await openWorkspacePage(page, "ordinary-dir");
     await startEmptyConversation(page);
-    await expect(page).toHaveURL(/conversation=pi:/);
+    await openedConversation(page);
     const target = new URL(page.url()).searchParams.get("conversation") ?? "";
     const offer = async (version: string) =>
       (

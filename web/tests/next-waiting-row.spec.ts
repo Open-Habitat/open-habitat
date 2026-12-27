@@ -982,12 +982,14 @@ test("@next-waiting-row acceptance opens, live list empties and reopens, finish 
   await send(page, "next turn");
   await expect(line(page)).toHaveAttribute("data-waiting", "1");
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect
-    .poll(async () => (await line(page).boundingBox())?.width ?? 1000, {
-      timeout: 15000,
-    })
-    .toBeLessThanOrEqual(390);
-  await page.getByTestId("next-open").click();
+  const phoneWaiting = page.getByTestId("phone-waiting");
+  await expect(phoneWaiting).toBeVisible();
+  await expect(line(page)).toBeHidden();
+  const waitingBox = await phoneWaiting.boundingBox();
+  expect(waitingBox?.width).toBeLessThanOrEqual(390);
+  const target = new URL(another).searchParams.get("conversation");
+  await page.getByTestId("phone-waiting-toggle").click();
+  await page.getByTestId(`phone-waiting-${target}`).click();
   await expect
     .poll(() => conversationNow(page))
     .toBe(new URL(another).searchParams.get("conversation"));

@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { type AddressInfo, connect, type Socket } from "node:net";
 import AxeBuilder from "@axe-core/playwright";
 import { workerHostPort } from "../test-ports.mjs";
+import { openedConversation } from "./conversation-view";
 import { createHostTest, expect, type Frame, type Page } from "./worker-host";
 import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
@@ -75,7 +76,7 @@ async function offered(page: Page): Promise<string> {
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
   await startEmptyConversation(page);
-  await expect(page).toHaveURL(/conversation=pi:/);
+  await openedConversation(page);
   const target = new URL(page.url()).searchParams.get("conversation") ?? "";
   const res = await page.request.get(
     `/fixture/view?target=${encodeURIComponent(target)}`,

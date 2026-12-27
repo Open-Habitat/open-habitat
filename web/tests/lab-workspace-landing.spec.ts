@@ -3,6 +3,7 @@ import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { expectPhoneMenuPanel } from "./conversation-view";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 // The workspace page shows the repository's start page (Esittely), and a
 // goal chosen there lands in a new conversation with its request already in
@@ -23,21 +24,12 @@ for (const [width, theme] of [
     await page.goto("/workspaces");
     await page.getByTestId("github-sign-in").click();
     await page.locator('a[href*="code=42"]').click();
-    await page.evaluate((t) => {
-      document.documentElement.dataset.theme = t;
-    }, theme);
+    await page.emulateMedia({ colorScheme: theme });
     const writes: string[] = [];
     page.on("request", (r) => {
       if (r.method() === "POST") writes.push(new URL(r.url()).pathname);
     });
-    const openWorkspace = async (name: string) => {
-      if (phone) await page.getByTestId("navigation-open").click();
-      await page
-        .getByRole("navigation")
-        .getByTestId(`workspace-${name}`)
-        .click();
-    };
-    await openWorkspace("aurinkokello");
+    await openWorkspacePage(page, "aurinkokello");
     const landing = page.getByTestId("landing");
     await expect(landing).toBeVisible();
     // Repository-authored content is shown unchanged.
@@ -105,7 +97,7 @@ for (const [width, theme] of [
     );
 
     // Without a start page the landing offers to write one.
-    await openWorkspace("muistiinpanot");
+    await openWorkspacePage(page, "muistiinpanot");
     await expect(page.getByTestId("landing-absent")).toBeVisible();
     await expect(page.getByTestId("landing")).toHaveCount(0);
     const absentAudit = await new AxeBuilder({ page })

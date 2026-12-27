@@ -65,7 +65,8 @@ for (const width of [1440, 390]) {
           }
           if (width === 390) await close.tap();
           else await close.click();
-          await expect(page).toHaveURL(/\/workspaces$/);
+          await expect(page).toHaveURL(/\?conversation=new$/);
+          await expect(page.getByTestId("message-input")).toHaveValue("");
         }
       });
     });

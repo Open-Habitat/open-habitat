@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // Setting the workspace icon from its page (workspace-icons, experimental;
 // proto-workspace-icon-setting's Otsikko) through the real gateway, daemon
@@ -31,8 +31,8 @@ async function session(page: Page) {
   };
 }
 const rail = (page: Page) => page.getByRole("navigation");
-const railIcon = (page: Page, name: string) =>
-  rail(page).getByTestId(`workspace-${name}`).getByTestId("workspace-icon");
+const railIcon = (page: Page, id: string) =>
+  rail(page).getByTestId(`agent-item-${id}`).getByTestId("workspace-icon");
 type GitRead = {
   files: { path: string; status: string }[];
   commits: { hash: string }[];
@@ -59,7 +59,10 @@ test("@workspace-icons the heading's icon sets the workspace icon and commits on
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   const picker = page.getByTestId("workspace-icon-picker");
+  const aurinkokello = await openWorkspace(page, "aurinkokello");
+  const sunConversation = await startEmptyConversation(page);
   const id = await openWorkspace(page, "aurinkokello");
+  expect(id).toBe(aurinkokello);
   await expect(page.getByTestId("workspace-title")).toBeVisible();
   await expect(picker).toBeVisible();
   // The person's Git identity, which a commit needs; without it the page
@@ -110,7 +113,7 @@ test("@workspace-icons the heading's icon sets the workspace icon and commits on
   const head = picker.getByTestId("workspace-icon");
   await expect(head).toHaveAttribute("data-kind", "emoji");
   await expect(head).toHaveText(emoji);
-  await expect(railIcon(page, "aurinkokello")).toHaveText(emoji);
+  await expect(railIcon(page, sunConversation)).toHaveText(emoji);
   await expect(page.getByTestId("workspace-icon-note")).toHaveCount(0);
   release();
   await page.unroute("**/api/v1/snapshot");
@@ -128,14 +131,14 @@ test("@workspace-icons the heading's icon sets the workspace icon and commits on
   await dialog.getByTestId("workspace-icon-letters-input").press("Enter");
   await expect(head).toHaveAttribute("data-kind", "glyph");
   await expect(head).toHaveText("AK");
-  await expect(railIcon(page, "aurinkokello")).toHaveText("AK");
+  await expect(railIcon(page, sunConversation)).toHaveText("AK");
   await picker.click();
   await expect(dialog.getByTestId("workspace-icon-letters")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
   await dialog.getByTestId("workspace-icon-auto").click();
-  await expect(railIcon(page, "aurinkokello")).toHaveText("AU");
+  await expect(railIcon(page, sunConversation)).toHaveText("AU");
   await expect
     .poll(async () => {
       const s = await (await page.request.get("/api/v1/snapshot")).json();
@@ -152,22 +155,16 @@ test("@workspace-icons the heading's icon sets the workspace icon and commits on
   await picker.click();
   await dialog.getByTestId("workspace-icon-own").fill("🧮");
   await dialog.getByTestId("workspace-icon-own-use").click();
-  await expect(railIcon(page, "kotisivu")).toHaveText("🧮");
+  await expect(head).toHaveText("🧮");
   await picker.click();
   await dialog.getByTestId("workspace-icon-logo").click();
-  await expect(railIcon(page, "kotisivu")).toHaveAttribute(
-    "data-kind",
-    "image",
-  );
+  await expect(head).toHaveAttribute("data-kind", "image");
 
   // A directory without Git just gets the file, silently too.
   await openWorkspace(page, "muistiinpanot");
   await picker.click();
   await dialog.getByTestId("workspace-icon-emoji").first().click();
-  await expect(railIcon(page, "muistiinpanot")).toHaveAttribute(
-    "data-kind",
-    "emoji",
-  );
+  await expect(head).toHaveAttribute("data-kind", "emoji");
   await expect(page.getByTestId("workspace-icon-note")).toHaveCount(0);
 
   // On a phone the picker is a sheet along the bottom edge.

@@ -111,12 +111,8 @@ test("@idle-pi-slots running turns hold the limit and block deletion by name", a
         page.locator(".ah-turn-reply > .ah-message").last(),
       ).toContainText("Katson ensin, mitä työtilassa on.", { timeout: 20000 });
     }
-    // A fifth conversation is refused with the limit's card.
-    await page.goto(`/workspaces/${id}`);
-    await page
-      .getByRole("button")
-      .and(page.getByTestId("conversation-start"))
-      .click();
+    // A fifth Send is refused with the limit's card.
+    await startConversation(page, id, "Try starting another turn");
     await expect(
       page.locator('[data-testid="creation-problem"][data-reason="capacity"]'),
     ).toBeVisible({ timeout: 20000 });

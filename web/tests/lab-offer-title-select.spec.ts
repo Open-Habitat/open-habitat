@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { openedConversation } from "./conversation-view";
 import { expect, test } from "./lab-host";
 import { startEmptyConversation } from "./workspaces";
 
@@ -17,7 +18,7 @@ async function offers(page: Page) {
   );
   await page.goto(`/workspaces/${workspace.workspace_id}`);
   await startEmptyConversation(page);
-  await expect(page).toHaveURL(/conversation=pi:/);
+  await openedConversation(page);
   const target = new URL(page.url()).searchParams.get("conversation") ?? "";
   const response = await page.request.get(
     `/fixture/files?target=${encodeURIComponent(target)}&set=types`,
