@@ -253,6 +253,156 @@ function PickerEmblem({
   return <SoundEmblem id={id} play={usePlaying(id, where)} size={size} />;
 }
 
+/** Gives a heading that does not fit beside the tiles its own row, measured
+ * from the space the strip has rather than from a character count. The
+ * decision is made at the bar's own width, so a longer translation or a
+ * narrower container moves the heading without changing what fits. */
+function useTitleRow() {
+  const strip = useRef<HTMLElement>(null);
+  const [titleRow, setTitleRow] = useState(false);
+  useLayoutEffect(() => {
+    const root = strip.current;
+    if (!root) return;
+    let scheduled = 0;
+    let measuring = false;
+    const measure = () => {
+      if (measuring || !root.isConnected) return;
+      const container = root.closest(".ah-workspace-page");
+      if (
+        !(container instanceof HTMLElement) ||
+        !(container.getBoundingClientRect().width >= 761)
+      ) {
+        setTitleRow(false);
+        return;
+      }
+      const heading = root.querySelector<HTMLElement>(".ws-header-name");
+      const nameEl = heading?.querySelector<HTMLElement>(".ws-name:not(input)");
+      if (!heading || !nameEl) return;
+      measuring = true;
+      const undo: (() => void)[] = [];
+      const set = (element: HTMLElement, property: string, value: string) => {
+        const old = element.style.getPropertyValue(property);
+        const priority = element.style.getPropertyPriority(property);
+        element.style.setProperty(property, value);
+        undo.push(() => {
+          if (old) element.style.setProperty(property, old, priority);
+          else element.style.removeProperty(property);
+        });
+      };
+      let needed = 0;
+      try {
+        set(nameEl, "white-space", "nowrap");
+        set(nameEl, "width", "max-content");
+        set(nameEl, "max-width", "none");
+        set(nameEl, "overflow", "visible");
+        needed = Math.max(needed, nameEl.getBoundingClientRect().width);
+        const path = heading.querySelector<HTMLElement>(".ws-heading-path");
+        if (path) {
+          let pathNeeded = 0;
+          const code = path.querySelector<HTMLElement>("code");
+          if (code) {
+            set(code, "white-space", "nowrap");
+            set(code, "width", "max-content");
+            set(code, "min-width", "0");
+            set(code, "flex", "none");
+            pathNeeded = code.getBoundingClientRect().width;
+          }
+          const copy = path.querySelector<HTMLElement>(".ah-button");
+          if (copy) {
+            const gap = parseFloat(getComputedStyle(path).columnGap) || 0;
+            pathNeeded += gap + copy.getBoundingClientRect().width;
+          }
+          needed = Math.max(needed, pathNeeded);
+        }
+        const label = heading.querySelector<HTMLElement>(".ws-label");
+        if (label) {
+          set(label, "white-space", "nowrap");
+          set(label, "width", "max-content");
+          needed = Math.max(needed, label.getBoundingClientRect().width);
+        }
+      } finally {
+        for (const back of undo.reverse()) back();
+        measuring = false;
+      }
+      const headingStyle = getComputedStyle(heading);
+      const chrome = [
+        "paddingLeft",
+        "paddingRight",
+        "borderLeftWidth",
+        "borderRightWidth",
+      ]
+        .map((key) => parseFloat(headingStyle.getPropertyValue(key)) || 0)
+        .reduce((sum, value) => sum + value, 0);
+      const stripStyle = getComputedStyle(root);
+      const gap =
+        parseFloat(stripStyle.columnGap) || parseFloat(stripStyle.gap) || 0;
+      let others = 0;
+      let count = 0;
+      for (const child of Array.from(root.children)) {
+        if (child === heading || !(child instanceof HTMLElement)) continue;
+        const box = child.getBoundingClientRect();
+        if (box.width <= 0) continue;
+        others += box.width;
+        count++;
+      }
+      const available =
+        root.getBoundingClientRect().width - others - gap * count;
+      setTitleRow(needed + chrome > available + 0.5);
+    };
+    const schedule = () => {
+      if (typeof requestAnimationFrame === "function") {
+        cancelAnimationFrame(scheduled);
+        scheduled = requestAnimationFrame(measure);
+      } else measure();
+    };
+    measure();
+    const container = root.closest(".ah-workspace-page");
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? undefined
+        : new ResizeObserver(schedule);
+    observer?.observe(root);
+    if (container instanceof HTMLElement) observer?.observe(container);
+    const observed = new Set<Element>();
+    const observeChildren = () => {
+      if (!observer) return;
+      for (const child of Array.from(root.children))
+        if (!observed.has(child)) {
+          observed.add(child);
+          observer.observe(child);
+        }
+    };
+    observeChildren();
+    const mutations =
+      typeof MutationObserver === "undefined"
+        ? undefined
+        : new MutationObserver(() => {
+            observeChildren();
+            schedule();
+          });
+    mutations?.observe(root, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    let live = true;
+    document.fonts?.ready
+      .then(() => {
+        if (live) schedule();
+      })
+      .catch(() => {});
+    window.addEventListener("resize", schedule);
+    return () => {
+      live = false;
+      cancelAnimationFrame(scheduled);
+      observer?.disconnect();
+      mutations?.disconnect();
+      window.removeEventListener("resize", schedule);
+    };
+  }, []);
+  return { strip, titleRow };
+}
+
 /** Nimi edited in place (B Paikallaan, Jari 21.11.2026): the box becomes
  * the field. Enter and a click elsewhere save, Esc cancels, and focus
  * returns to Nimi. An empty name brings back the folder's name. */
@@ -444,10 +594,13 @@ export function WorkspaceStrip({
   const where = `strip-${workspaceId}`;
   const play = usePlaying(sound, where);
   const [open, setOpen] = useState(false);
+  const { strip, titleRow } = useTitleRow();
   return (
     <section
+      ref={strip}
       className="ws-strip ws-header-c2a"
       data-testid="workspace-strip"
+      data-title-row={titleRow ? "" : undefined}
       aria-label={t.strip}
     >
       {icon ? (
@@ -489,9 +642,6 @@ export function WorkspaceStrip({
           </span>
           <span className="ws-value" data-testid="strip-sound-value">
             <span className="ws-value-name">{t.sounds[sound][0]}</span>
-            {ownSound ? null : (
-              <span className="ws-value-suffix"> · {t.defaultWord}</span>
-            )}
           </span>
         </Button>
         <Popover

@@ -96,7 +96,6 @@ export default locale("zh-TW", attentionSoundText, {
   nameHint: (folder) => `資料夾${folder}不會改變。名稱留空就會改回資料夾名稱。`,
   cancel: "取消",
   save: "儲存",
-  defaultWord: "預設",
   soundLabel: (name, own) =>
     `工作區提示音：${name}${own ? "" : "，與預設相同"}。變更`,
   pickerTitle: "工作區提示音",

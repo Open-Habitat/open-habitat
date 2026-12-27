@@ -115,7 +115,6 @@ const fi = {
     `Kansio ${folder} pysyy samana. Tyhjä nimi palauttaa kansion nimen.`,
   cancel: "Peru",
   save: "Tallenna",
-  defaultWord: "oletus",
   soundLabel: (name: string, own: boolean) =>
     `Työtilan ääni: ${name}${own ? "" : ", sama kuin oletus"}. Vaihda`,
   pickerTitle: "Työtilan ääni",
@@ -234,7 +233,6 @@ export const attentionSoundText = catalog(fi, {
     `The folder ${folder} stays the same. An empty name brings back the folder's name.`,
   cancel: "Cancel",
   save: "Save",
-  defaultWord: "default",
   soundLabel: (name: string, own: boolean) =>
     `Workspace sound: ${name}${own ? "" : ", same as the default"}. Change`,
   pickerTitle: "Workspace sound",

@@ -103,7 +103,6 @@ export default locale("ja", attentionSoundText, {
     `フォルダ${folder}の名前は変わりません。空欄にすると、フォルダ名の表示に戻ります。`,
   cancel: "キャンセル",
   save: "保存",
-  defaultWord: "既定",
   soundLabel: (name: string, own: boolean) =>
     `ワークスペースの音：${name}${own ? "" : "（既定と同じ）"}。変更`,
   pickerTitle: "ワークスペースの音",

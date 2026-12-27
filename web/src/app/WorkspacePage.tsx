@@ -219,6 +219,8 @@ export function WorkspacePage({
   const deleteButton = useRef<HTMLButtonElement>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [hideNotice, setHideNotice] = useState(false);
+  const [multiplayerNoticeHost, setMultiplayerNoticeHost] =
+    useState<HTMLDivElement | null>(null);
   const hidden = workspace.visibility === "hidden";
   const isGit =
     workspace.kind === "git_main_worktree" ||
@@ -364,6 +366,7 @@ export function WorkspacePage({
             csrf={csrf}
             identity={identity}
             blocked={!!startReason}
+            noticeHost={multiplayerNoticeHost}
           />
         ) : null
       }
@@ -442,6 +445,10 @@ export function WorkspacePage({
             : undefined
         }
         onPreview={(id, where) => playSound(id, sound.length, where)}
+      />
+      <div
+        className="ah-workspace-multiplayer-notice"
+        ref={setMultiplayerNoticeHost}
       />
       {hidden ? (
         <span className="ah-workspace-hidden">{txt.hidden}</span>

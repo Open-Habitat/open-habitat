@@ -1,35 +1,76 @@
-/* C2a is scoped so the default header and strip keep their existing layout. */
+/* The workspace page's top bar (Laatat): the tiles keep the chosen values
+   whole, wrapping when the width ends, and a heading that does not fit
+   beside them takes its own row. */
 .ws-strip.ws-header-c2a {
   container-type: normal;
+  flex-wrap: nowrap;
   align-items: stretch;
   gap: var(--ah-workspace-tile-gap);
   margin: 0;
 }
 .ws-header-c2a .ws-item {
   overflow: visible;
-  height: var(--ah-workspace-tile-height);
+  height: auto;
 }
 .ws-header-c2a .ws-square {
   width: var(--ah-workspace-tile-side);
-  grid-template-rows: 16px 1fr 20px;
-  padding: 10px 12px;
+  grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: var(--ah-workspace-tile-height);
+  padding: 10px;
 }
 @container (min-width: 761px) {
   .ws-header-c2a .ws-square.ws-model-square {
-    width: 132px;
+    width: 150px;
+  }
+  .ws-strip.ws-header-c2a[data-title-row] {
+    flex-wrap: wrap;
+  }
+  .ws-header-c2a[data-title-row] .ws-header-name {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .ws-header-c2a[data-title-row] .ws-item.ws-square {
+    flex: 1 1 0;
+  }
+  .ws-header-c2a .ah-c2a-stack {
+    max-width: 218px;
   }
 }
 .ws-header-c2a .ws-value {
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
   font-size: 13px;
-  white-space: nowrap;
+}
+/* Nothing in the bar is cut: names, paths, values and button labels wrap
+   where the available space ends, in every language. */
+.ws-header-c2a
+:is(
+  .ws-name:not(input),
+  .ws-value,
+  .ws-label,
+  .ws-value-name,
+  .ws-heading-path code,
+  .ah-button span
+) {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: unset;
+  text-overflow: clip;
+  min-width: 0;
+}
+.ws-header-c2a .ws-name:not(input) {
+  display: block;
+}
+.ws-header-c2a .ah-button:not(.ah-wsip-head) {
+  height: auto;
+  min-height: var(--b-h);
+  max-width: 100%;
 }
 .ws-header-c2a .ws-header-name {
   flex: 1;
   width: auto;
-  grid-template-rows: 16px 1fr auto;
+  grid-template-rows: auto 1fr auto;
   gap: 2px;
   padding: 10px 10px 8px 14px;
   cursor: default;
@@ -63,10 +104,9 @@
 }
 .ws-header-name .ws-name {
   font-size: 24px;
-  /* Leave room for two lines and the copy-path control inside the tile. */
+  /* The name wraps rather than ending in an ellipsis. */
   line-height: 26px;
   overflow-wrap: anywhere;
-  -webkit-line-clamp: 2;
 }
 .ws-heading-path {
   display: flex;
@@ -76,9 +116,6 @@
 }
 .ws-heading-path code {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font: var(--ah-size-meta) / 1.4 var(--ah-mono);
   color: var(--ah-muted);
 }
@@ -109,13 +146,14 @@
   display: flex;
   flex: none;
   gap: var(--ah-control-gap);
-  height: var(--ah-workspace-tile-height);
+  height: auto;
 }
 .ah-c2a-stack,
 .ah-c2a-icons {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: var(--ah-control-gap);
 }
 .ah-c2a-stack {
   width: var(--ah-workspace-actions-width);
@@ -139,15 +177,20 @@
   margin-left: auto;
   opacity: 0.92;
 }
-/* A refused Moninpeli start is said under the header, not in the column. */
-.ah-c2a-problem {
-  position: absolute;
-  top: calc(100% + var(--ah-s1));
-  right: 0;
-  z-index: 1;
-  width: max-content;
-  max-width: 280px;
+/* A paused Moninpeli or a refused start sits in the page's flow, before
+   the description, and takes the space of its own row. */
+.ah-workspace-multiplayer-notice:empty {
+  display: none;
+}
+.ah-workspace-multiplayer-notice > .ah-c2a-problem {
+  width: 100%;
+  max-width: 100%;
   margin: 0;
+  padding: 14px;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-lg);
+  background: var(--ah-surface);
+  overflow-wrap: anywhere;
 }
 .ah-c2a-delete {
   --i-fg: var(--ah-err);
@@ -172,12 +215,14 @@
   .ws-header-c2a .ws-item.ws-square {
     flex: 1 1 0;
     width: auto;
-    height: var(--ah-workspace-tile-compact);
-    grid-template: "label label" 16px "box value" 1fr / auto minmax(0, 1fr);
+    height: auto;
+    min-height: var(--ah-workspace-tile-compact);
+    grid-template: "box label" auto "value value" auto / auto minmax(0, 1fr);
     justify-items: start;
     align-items: center;
-    gap: 4px 10px;
-    padding: 8px 12px;
+    align-content: center;
+    gap: 3px;
+    padding: 6px 8px;
   }
   .ws-header-c2a .ws-square > .ws-label {
     grid-area: label;
@@ -190,9 +235,11 @@
   .ws-header-c2a .ws-square > .ws-value {
     grid-area: value;
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
     font-size: 12.5px;
+    text-align: start;
+  }
+  .ws-header-c2a .ws-square > .ws-label svg {
+    display: none;
   }
   .ws-header-c2a .ws-square .se-emblem[data-size="strip"],
   .ws-header-c2a .ws-icon-square .ah-wsi[data-size="l"] {
@@ -205,7 +252,7 @@
   }
   .ws-header-c2a .ws-icon-square .ah-wsip-head.ah-button {
     place-items: start;
-    padding: 26px 0 0 12px;
+    padding: 6px 0 0 8px;
   }
   .ws-header-c2a .ws-model-square .provider-mark,
   .ws-header-c2a .ws-model-square svg.mg {
@@ -258,36 +305,11 @@
   .ah-c2a-start-glyph {
     margin-left: 4px;
   }
-  .ah-c2a-problem {
-    position: static;
-    order: 5;
-    flex-basis: 100%;
-    max-width: none;
-  }
 }
 @container (max-width: 480px) {
-  /* Put the glyph next to the label, so the value can use both columns.
-     Give model names a little more room than icon and sound names. */
-  .ws-header-c2a .ws-item.ws-square {
-    grid-template: "box label" 30px "value value" 18px / auto minmax(0, 1fr);
-    gap: 2px var(--ah-s1);
-    padding-block: 5px;
-  }
+  /* Give model names a little more room than icon and sound names. */
   .ws-header-c2a .ws-item.ws-model-square {
     flex-grow: 1.4;
-  }
-  .ws-header-c2a .ws-square > .ws-label svg {
-    display: none;
-  }
-  .ws-header-c2a .ws-icon-square .ah-wsip-head.ah-button {
-    padding-block-start: 5px;
-  }
-  .ws-header-c2a .ws-square > .ws-value {
-    text-align: start;
-  }
-  /* The buttons' accessible names still say when they use a default. */
-  .ws-header-c2a .ws-value-suffix {
-    display: none;
   }
   /* The two starts share the first row, the rest the second. */
   .ah-c2a-primary,

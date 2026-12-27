@@ -97,7 +97,6 @@ export default locale("zh-CN", attentionSoundText, {
   nameHint: (folder) => `文件夹${folder}保持不变。名称留空则恢复为文件夹名称。`,
   cancel: "取消",
   save: "保存",
-  defaultWord: "默认",
   soundLabel: (name, own) =>
     `工作区声音：${name}${own ? "" : "，与默认相同"}。更改`,
   pickerTitle: "工作区声音",

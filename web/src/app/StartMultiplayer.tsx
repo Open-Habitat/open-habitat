@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
 import { ControlButton } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
@@ -34,11 +35,15 @@ export function StartMultiplayer({
   csrf,
   identity,
   blocked,
+  noticeHost,
 }: {
   workspace: string;
   csrf: string;
   identity: string;
   blocked: boolean;
+  /** The row after the strip where a pause or a failed start is told in
+   * flow, instead of covering what follows the bar. */
+  noticeHost?: HTMLElement | null;
 }) {
   const t = useText(multiplayerText);
   const navigate = useNavigate();
@@ -112,6 +117,20 @@ export function StartMultiplayer({
       if (!controller.signal.aborted) setBusy(false);
     }
   };
+  const notice = problem ? (
+    <p
+      role="alert"
+      className="ah-c2a-problem"
+      data-testid="start-multiplayer-problem"
+      data-reason={problem.reason}
+    >
+      {problem.text}
+    </p>
+  ) : site === "paused" ? (
+    <p className="ah-c2a-problem" data-testid="start-multiplayer-unavailable">
+      {t.startRule}
+    </p>
+  ) : null;
   return (
     <>
       {(!blocked || busy || id) && site === "allowed" && (
@@ -127,24 +146,13 @@ export function StartMultiplayer({
           <span>{t.start}</span>
         </ControlButton>
       )}
-      {!problem && (site === "paused" || site === "missing") && (
-        <p
-          className="ah-c2a-problem"
-          data-testid="start-multiplayer-unavailable"
-        >
-          {site === "paused" ? t.startRule : t.startWithoutKey}
-        </p>
-      )}
-      {problem && (
-        <p
-          role="alert"
-          className="ah-c2a-problem"
-          data-testid="start-multiplayer-problem"
-          data-reason={problem.reason}
-        >
-          {problem.text}
-        </p>
-      )}
+      {notice
+        ? noticeHost === undefined
+          ? notice
+          : noticeHost
+            ? createPortal(notice, noticeHost)
+            : null
+        : null}
       {id && (
         <InviteDialog
           agentId={id}

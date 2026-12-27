@@ -72,13 +72,8 @@
   line-height: 18px;
   overflow-wrap: anywhere;
 }
-.ws-value-name,
-.ws-value-suffix {
+.ws-value-name {
   white-space: nowrap;
-}
-.ws-value-suffix {
-  color: var(--ah-ink-2);
-  font-weight: 500;
 }
 .ws-square {
   width: 128px;

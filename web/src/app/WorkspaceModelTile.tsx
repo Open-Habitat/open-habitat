@@ -74,7 +74,6 @@ export function WorkspaceModelTile({
         </span>
         <span className="ws-value">
           {model && <span className="ws-value-name">{model}</span>}
-          {!choice && <span className="ws-value-suffix">{t.personal}</span>}
         </span>
       </Button>
       <Popover
