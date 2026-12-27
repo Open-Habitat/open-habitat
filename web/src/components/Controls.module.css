@@ -273,10 +273,10 @@ span.button {
   border-radius: var(--ah-r-nav);
   font-weight: 600;
 }
-/* Collapsing removes labels, so each remaining target uses the same row
-   square, including links and the account trigger (not just icon buttons). */
+/* Icon-only links and the account trigger use a row square. The places
+   keep their labels when folded and need the whole strip. */
 :global(.ah-rail-collapsed) .account,
-:global(.ah-rail-collapsed) .home,
+:global(.ah-rail-collapsed) .home:not(:global(.ah-nsp-place)),
 :global(.ah-rail-collapsed) :global(.ah-now-expand) {
   box-sizing: border-box;
   width: var(--ah-control-row);

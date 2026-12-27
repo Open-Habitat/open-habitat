@@ -10,6 +10,7 @@ import {
   editorSegment,
   openEditorEntry,
 } from "./editor-path";
+import { capturePane, paneWidths } from "./narrow-panes";
 import { createHostTest, expect, type Page } from "./worker-host";
 import { openWorkspacePage } from "./workspaces";
 
@@ -644,6 +645,59 @@ test("@workspace-editor @a11y opens beside the conversation with a remembered di
   // Closing the editor returns the rail to the person's own, wide choice.
   await expect(rail).toBeVisible();
   await expect(rail).not.toHaveClass(/\bah-rail-collapsed\b/);
+});
+
+test("@narrow-panes Finnish place names fit beside a conversation with a file open", async ({
+  page,
+}) => {
+  await conversationWithFileLink(page);
+  await page.locator('a[href="#cmd%2Fmain.go%3A3-4"]').click();
+  await expect(editorFrame(page).locator("main")).toContainText("main.go:3-4");
+  const rail = page.getByTestId("workspace-navigation");
+  await expect(rail).toHaveClass(/ah-rail-collapsed/);
+  await page.evaluate(() => document.fonts.ready);
+  for (const expanded of [false, true]) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    if (expanded) {
+      await rail.getByTestId("navigation-open").click();
+      await expect(rail).not.toHaveClass(/ah-rail-collapsed/);
+    }
+    for (const width of paneWidths) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(page.getByTestId("workspace-editor")).toBeVisible();
+      // Below the shell's drawer boundary there is no desktop strip.
+      if (width <= 800) continue;
+      for (const [id, word] of [
+        ["place-spaces", "Työtilat"],
+        ["place-shares", "Tuotokset"],
+        ["place-schedules", "Ajastukset"],
+      ]) {
+        const name = rail.getByTestId(id).locator(".ah-nsp-name");
+        await expect(name).toHaveText(word);
+        const fits = await name.evaluate((label) => {
+          const box = label.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(label);
+          const lines = range.getClientRects();
+          return (
+            lines.length === 1 &&
+            lines[0].left >= box.left - 1 &&
+            lines[0].right <= box.right + 1 &&
+            label.scrollHeight <= label.clientHeight + 1
+          );
+        });
+        expect(
+          fits,
+          `${word} at ${width}px, rail ${expanded ? "open" : "folded"}`,
+        ).toBe(true);
+      }
+      await capturePane(page, `file-${expanded ? "open" : "folded"}`, width);
+    }
+  }
+  // The automatic fold never replaced the user's original open rail choice.
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.getByTestId("editor-header").getByTestId("close-editor").click();
+  await expect(rail).not.toHaveClass(/ah-rail-collapsed/);
 });
 
 test("@workspace-editor file links open path:line and Ctrl+Alt+K moves between editor and conversation", async ({
