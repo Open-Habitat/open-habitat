@@ -17,7 +17,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
-- **New shell:** Switching workspaces carries the latest unsent text and attachments, even if the workspace buttons have not yet updated.
+- **New shell:** Text typed as a new conversation opens stays in the draft. Changing workspaces carries the latest text and attachments with it.
 
 <!-- oss-changelog:unreleased-end -->
 

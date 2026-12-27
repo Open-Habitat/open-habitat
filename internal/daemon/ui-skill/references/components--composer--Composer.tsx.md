@@ -2160,6 +2160,12 @@ export function Composer({
     </TooltipButton>
   );
   const mic = !!speech && !!csrf && !shellOn;
+  const editField = (input: HTMLTextAreaElement) => {
+    const { value, selectionStart } = input;
+    onActivity?.();
+    onChange(value);
+    fromText(value, selectionStart);
+  };
 
   return (
     <section
@@ -2346,10 +2352,12 @@ export function Composer({
           onMouseDown={() => {
             if (open?.place === "button") setOpen(null);
           }}
+          // A render between native input and React's bubbling change can
+          // restore the old controlled value and erase the edit. Save it
+          // before the event reaches native listeners inside the composer.
+          onInputCapture={(e) => editField(e.currentTarget)}
           onChange={(e) => {
-            onActivity?.();
-            onChange(e.target.value);
-            fromText(e.target.value, e.target.selectionStart);
+            if (e.nativeEvent.type === "change") editField(e.currentTarget);
           }}
           onPaste={(event) => {
             const images = Array.from(event.clipboardData.files).filter(

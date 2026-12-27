@@ -611,6 +611,40 @@ test("@shell-review a second collision keeps every put-aside draft", async ({
   expect(seen).toEqual([beta, alpha, gamma]);
 });
 
+test("@shell-review a composer render during native input cannot erase the draft", async ({
+  page,
+}) => {
+  await signIn(page);
+  const { one, two } = await quickChoices(page);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+  await cdp.send("Network.emulateNetworkConditions", {
+    offline: false,
+    latency: 350,
+    downloadThroughput: -1,
+    uploadThroughput: -1,
+  });
+  await page.goto(`/workspaces/${one.workspace_id}`);
+  await page.getByTestId("conversation-start").click();
+  const field = page.getByTestId("message-input");
+  // Put a real composer update between native input and React's delegated
+  // bubble handler instead of racing a late response on the test machine.
+  await field.evaluate((input) => {
+    const palette = document.querySelector<HTMLButtonElement>(
+      '[data-testid="command-palette"]',
+    );
+    if (!palette) throw new Error("The composer has no command palette");
+    input.addEventListener("input", () => palette.click(), { once: true });
+  });
+  const text = "Muistiinpanoja majakalta";
+  await field.fill(text);
+  await page.getByTestId(`place-${two.workspace_id}`).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/workspaces/${two.workspace_id}\\?conversation=new$`),
+  );
+  await expect(field).toHaveValue(text);
+});
+
 test("@shell-review reloading an unfinished new conversation keeps its composer", async ({
   page,
 }) => {
