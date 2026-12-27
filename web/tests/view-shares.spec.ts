@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { workerHostPort } from "../test-ports.mjs";
+import { openedConversation } from "./conversation-view";
 import { createHostTest, expect, type Page } from "./worker-host";
 import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
@@ -51,9 +52,8 @@ for (const width of [1440, 390]) {
       await expect(reader.getByTestId("received-shares")).toHaveCount(0);
       await page.goto("/workspaces");
       await openWorkspacePage(page, "ordinary-dir");
-      await startEmptyConversation(page);
-      await expect(page).toHaveURL(/conversation=pi:/);
-      const target = new URL(page.url()).searchParams.get("conversation") ?? "";
+      const target = await startEmptyConversation(page);
+      await openedConversation(page);
       const offered = await page.request.get(
         `/fixture/view?target=${encodeURIComponent(target)}`,
       );

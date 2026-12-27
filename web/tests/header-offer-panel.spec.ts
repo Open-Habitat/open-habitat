@@ -1,5 +1,5 @@
 import { workerHostPort } from "../test-ports.mjs";
-import { pressHeaderRow } from "./conversation-view";
+import { openedConversation, pressHeaderRow } from "./conversation-view";
 import {
   expectComposerClear,
   expectSound,
@@ -32,10 +32,12 @@ test("@header-lukema the header and the composer hold at the narrowest column be
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
-  await startEmptyConversation(page);
-  await expect(page).toHaveURL(/conversation=pi:/);
-  const id = new URL(page.url()).searchParams.get("conversation") ?? "";
-  await page.request.get(`/fixture/view?target=${encodeURIComponent(id)}`);
+  const id = await startEmptyConversation(page);
+  await openedConversation(page);
+  const offered = await page.request.get(
+    `/fixture/view?target=${encodeURIComponent(id)}`,
+  );
+  expect(offered.ok()).toBe(true);
   await page.getByTestId("offer-open").click();
   await expect(page.getByTestId("view-panel")).toBeVisible();
   const divider = page.getByTestId("resize-view");

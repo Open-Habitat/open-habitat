@@ -1,4 +1,5 @@
 import { workerHostPort } from "../test-ports.mjs";
+import { openedConversation } from "./conversation-view";
 import { createHostTest, expect } from "./worker-host";
 import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
@@ -29,9 +30,8 @@ test("@ui-language-conversation a view offer and its panel read in English", asy
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
-  await startEmptyConversation(page);
-  await expect(page).toHaveURL(/conversation=pi:/);
-  const id = new URL(page.url()).searchParams.get("conversation") ?? "";
+  const id = await startEmptyConversation(page);
+  await openedConversation(page);
   const res = await page.request.get(
     `/fixture/view?target=${encodeURIComponent(id)}`,
   );
