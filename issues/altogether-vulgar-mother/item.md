@@ -2,7 +2,7 @@
 created: 2026-12-27
 updated: 2026-12-27
 type: bug
-status: untriaged
+status: testing
 priority: normal
 provenance: other
 source_ref: taskfleet:01mavbrh4c6n1mqpk16efsg97b/browser-phone-drawer
