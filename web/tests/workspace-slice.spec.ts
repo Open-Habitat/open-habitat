@@ -159,7 +159,7 @@ test("@workspace-slice login, routed details, filtering, refresh, focus and logo
   ).toBeVisible();
   await page
     .getByTestId("workspace-navigation")
-    .getByTestId("home-link")
+    .getByTestId("place-spaces")
     .click();
   await expect(page.getByTestId("workspace-create").first()).toBeVisible();
   // The create control also exists on workspace pages. Wait for home navigation

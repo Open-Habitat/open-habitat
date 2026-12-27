@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import type { Locator } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
-import { startEmptyConversation } from "./workspaces";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 const test = createHostTest(false);
 test.use({
@@ -15,10 +15,7 @@ test.use({
 const path = "reports/example.md";
 
 async function replyWithLinks(page: Page, workspace: string) {
-  await page
-    .getByRole("navigation")
-    .getByTestId(`workspace-${workspace}`)
-    .click();
+  await openWorkspacePage(page, workspace);
   await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   await page
@@ -48,9 +45,7 @@ test("relative file links use the conversation workspace and do not navigate", a
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await expect(
-    page.getByRole("navigation").getByTestId("workspace-git-project"),
-  ).toBeVisible();
+  await expect(page.getByTestId("workspaces-page")).toBeVisible();
   const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
   const root = snapshot.workspaces.find(
     (workspace: { name: string }) => workspace.name === "git-project",

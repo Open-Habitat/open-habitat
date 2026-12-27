@@ -54,7 +54,7 @@ for (const mac of [false, true]) {
         .and(page.locator('a[href*="code=42"]'))
         .click();
       await page.reload();
-      const rail = page.getByTestId("browser-rail-row");
+      const rail = page.getByTestId("place-browser");
       await expect(rail).toHaveAttribute("data-state", "stopped");
       const [started] = await Promise.all([
         page.waitForResponse(

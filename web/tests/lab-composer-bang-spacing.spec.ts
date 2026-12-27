@@ -1,5 +1,6 @@
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 // Capture-only review material, not a visual regression comparison.
 // The native edit/geometry assertions live in composer-geometry.spec.ts.
@@ -19,10 +20,7 @@ for (const width of [1440, 390]) {
         .and(page.locator('a[href*="code=42"]'))
         .click();
       if (width < 600) await page.getByTestId("navigation-open").click();
-      await page
-        .getByRole("navigation")
-        .getByTestId("workspace-start-aurinkokello")
-        .click();
+      await startEmptyConversation(page, "aurinkokello");
       await expect(page.getByTestId("command-palette")).toBeVisible();
       const editor = page.getByTestId("message-input");
       const { snapshot } = await import("../lab/session.mjs");

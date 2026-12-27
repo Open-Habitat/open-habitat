@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 async function measure(page: Page) {
   const field = page.getByTestId("message-input");
@@ -96,10 +97,7 @@ test("@lab first slash is populated and refresh does not block the menu", async 
     (response) =>
       /\/conversations\/[^/]+\/commands$/.test(response.url()) && response.ok(),
   );
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-start-aurinkokello")
-    .click();
+  await startEmptyConversation(page, "aurinkokello");
   await (await prefetched).finished();
   try {
     const first = await measure(page);

@@ -2,7 +2,7 @@ import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 
@@ -53,10 +53,7 @@ for (const guide of ["default", "none"] as const) {
           await page.reload();
         }
         if (entry === "conversation") {
-          await page
-            .getByRole("navigation")
-            .getByTestId("workspace-start-aurinkokello")
-            .click();
+          await startEmptyConversation(page, "aurinkokello");
           await expect(page).toHaveURL(/\?conversation=pi:/);
         } else {
           await openWorkspacePage(page, "aurinkokello");
@@ -166,11 +163,7 @@ for (const width of [1440, 390]) {
           ).ok(),
         ).toBe(true);
       await page.reload();
-      if (width === 390) await page.getByTestId("navigation-open").click();
-      await page
-        .getByRole("navigation")
-        .getByTestId("workspace-start-aurinkokello")
-        .click();
+      await startEmptyConversation(page, "aurinkokello");
       await expect(page).toHaveURL(/\?conversation=pi:/);
       await pressHeaderRow(page, "explain");
       const goal = page.getByTestId("starting-goal").first();

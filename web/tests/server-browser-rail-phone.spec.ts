@@ -42,7 +42,7 @@ test.describe("desktop rail", () => {
     page,
   }) => {
     await signIn(page);
-    const row = button(page, "browser-rail-row");
+    const row = button(page, "place-browser");
     await expect(row).toBeVisible();
     await row.click();
     await expect(page.getByTestId("browser-view")).toBeVisible();
@@ -59,7 +59,7 @@ test.describe("desktop rail", () => {
     await expect(rail).toHaveClass(/ah-rail-collapsed/);
     const collapsed = rail
       .getByRole("button")
-      .and(page.getByTestId("browser-rail-row"));
+      .and(page.getByTestId("place-browser"));
     await expect(collapsed).toBeVisible();
     await expect(collapsed.locator("svg").first()).toBeVisible();
     await expect(collapsed.locator(".ah-place-dot")).toHaveAttribute(
@@ -91,10 +91,10 @@ test.describe("desktop rail", () => {
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         const browser = rail
           .getByRole("button")
-          .and(page.getByTestId("browser-rail-row"));
+          .and(page.getByTestId("place-browser"));
         const shares = rail
           .getByRole("link")
-          .and(page.getByTestId("rail-shares"));
+          .and(page.getByTestId("place-shares"));
         const style = (locator: typeof browser) =>
           locator.evaluate((el) => {
             const s = getComputedStyle(el);
@@ -133,7 +133,7 @@ test.describe("phone drawer", () => {
 
     await openDrawer();
     await expect(drawer).toHaveClass(/ah-mobile-open/);
-    await button(page, "browser-rail-row").tap();
+    await button(page, "place-browser").tap();
     await expect(drawer).not.toHaveClass(/ah-mobile-open/);
     await expect(page.getByTestId("browser-view")).toBeVisible();
 
@@ -143,7 +143,7 @@ test.describe("phone drawer", () => {
     await expect(page).toHaveURL(original);
 
     await openDrawer();
-    await button(page, "browser-rail-row").tap();
+    await button(page, "place-browser").tap();
     await expect(page.getByTestId("browser-view")).toBeVisible();
     await page.goBack();
     await expect(page.getByTestId("browser-view")).toHaveCount(0);

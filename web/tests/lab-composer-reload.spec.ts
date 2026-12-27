@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 test.use({
   baseURL: labOrigin,
@@ -26,10 +27,7 @@ async function signIn(page: Page) {
 }
 
 async function start(page: Page, text = "Read the synthetic build log.") {
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-start-aurinkokello")
-    .click();
+  await startEmptyConversation(page, "aurinkokello");
   const field = page.getByTestId("message-input");
   await field.fill(text);
   await page.getByTestId("send").click();

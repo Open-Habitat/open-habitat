@@ -1,5 +1,5 @@
 import { expect, test } from "./lab-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, workspaceId } from "./workspaces";
 
 for (const surface of ["home", "workspace", "sidebar"] as const) {
   test(`@placeholder slow native startup keeps ${surface} + in its new conversation`, async ({
@@ -30,10 +30,15 @@ for (const surface of ["home", "workspace", "sidebar"] as const) {
     const button =
       surface === "workspace"
         ? page.getByRole("button").and(page.getByTestId("conversation-start"))
-        : page
-            .locator(surface === "home" ? "main" : "nav")
-            .getByRole("button")
-            .and(page.getByTestId("workspace-start-aurinkokello"));
+        : surface === "home"
+          ? page
+              .getByRole("button")
+              .and(
+                page.getByTestId(
+                  `workspace-start-${await workspaceId(page, "aurinkokello")}`,
+                ),
+              )
+          : page.getByTestId("new-conversation-plus");
     await expect(button).toBeEnabled();
     // Capture the reply on its way to the page. Chromium can drop a page
     // response's body before Playwright asks for it, even when it is read
@@ -52,6 +57,12 @@ for (const surface of ["home", "workspace", "sidebar"] as const) {
     });
     const began = Date.now();
     await button.click();
+    await expect(page).toHaveURL(/conversation=new$/);
+    await page.getByTestId("message-input").fill("Slow synthetic start");
+    await page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'))
+      .click();
     const created = await response;
     expect(created.status).toBe(200);
     const session = JSON.parse(created.body);

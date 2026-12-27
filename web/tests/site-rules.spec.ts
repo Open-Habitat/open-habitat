@@ -111,7 +111,7 @@ for (const width of [1440, 390]) {
         expect((await running.json()).state).toBe("running");
         await page
           .getByRole("button")
-          .and(page.getByTestId("browser-rail-row"))
+          .and(page.getByTestId("place-browser"))
           .click();
         await expect(page.getByTestId("browser-viewer")).toBeAttached();
         if (width < 800) await page.setViewportSize({ width, height: 900 });

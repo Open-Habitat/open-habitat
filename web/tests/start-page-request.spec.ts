@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 test.use({
   baseURL: labOrigin,
@@ -22,10 +23,7 @@ for (const width of [1440, 390]) {
       .and(page.locator('a[href*="code=42"]'))
       .click();
     if (width === 390) await page.getByTestId("navigation-open").click();
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-start-muistiinpanot")
-      .click();
+    await startEmptyConversation(page, "muistiinpanot");
     await expect(page).toHaveURL(/\?conversation=pi:/);
     await expect(page.getByTestId("start-page-create")).toBeVisible();
     const { snapshot } = await import("../lab/session.mjs");
@@ -84,10 +82,7 @@ for (const width of [1440, 390]) {
     // The same rule applies to an authored goal; Pi records just its skill.
     await page.goto("/workspaces");
     if (width === 390) await page.getByTestId("navigation-open").click();
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-start-aurinkokello")
-      .click();
+    await startEmptyConversation(page, "aurinkokello");
     await expect(page).toHaveURL(/\?conversation=pi:/);
     await page.getByTestId("starting-goal").first().click();
     await expect(page.getByTestId("goal-chip")).toBeVisible();

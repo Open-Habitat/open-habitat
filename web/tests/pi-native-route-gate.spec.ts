@@ -30,7 +30,7 @@ test("@pi-onboarding browser checks OpenAI once while direct native reads remain
     await expect(
       page.getByRole("button").and(page.getByTestId("pi-attempt-start")),
     ).toHaveCount(0);
-    await expect(page.getByTestId("workspace-git-project")).toHaveCount(0);
+    await expect(page.getByTestId("workspaces-page")).toHaveCount(0);
     for (const url of [
       "/api/v1/snapshot",
       "/api/v1/agents/pi:11111111-1111-4111-8111-111111111111/history?limit=1",
@@ -65,9 +65,7 @@ test("@pi-onboarding browser checks OpenAI once while direct native reads remain
     ).toBeVisible();
     await page.request.get("/fixture/pi-state?value=usable");
     await page.reload();
-    await expect(
-      page.getByTestId("workspace-git-project").first(),
-    ).toBeVisible();
+    await expect(page.getByTestId("workspaces-page")).toBeVisible();
   } finally {
     await page.request.get("/fixture/pi-state?value=missing");
     await page.request.get("/fixture/scenario?value=ready");

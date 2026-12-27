@@ -1,7 +1,7 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { headerAction, prepareHeaderAction } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
-import { startEmptyConversation } from "./workspaces";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -152,12 +152,9 @@ for (const action of ["plus", "Alt+N", "rail", "archive", "Back"] as const) {
     page,
   }) => {
     await signIn(page);
-    const workspace = page
-      .getByRole("navigation")
-      .getByTestId("workspace-ordinary-dir");
     const field = page.getByTestId("message-input");
     const create = async () => {
-      await workspace.click();
+      await openWorkspacePage(page, "ordinary-dir");
       await startEmptyConversation(page);
       await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
       await expect(field).toBeEnabled();

@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await expect(page.getByTestId("rail-resources")).toBeVisible();
+  await expect(page.getByTestId("place-resources")).toBeVisible();
 });
 
 async function openWorkspace(page: Page) {
@@ -80,7 +80,7 @@ test("places toggle and switch over the same conversation, including Back and Fo
       .poll(() => stream.evaluate((el) => el.scrollTop))
       .toBeCloseTo(scroll, 0);
   };
-  await page.getByTestId("rail-shares").click();
+  await page.getByTestId("place-shares").click();
   await expect(page.getByTestId("shares-page")).toBeVisible();
   await expect(frame).toBeHidden();
   if (process.env.OH_VISUAL_CAPTURE) {
@@ -92,30 +92,30 @@ test("places toggle and switch over the same conversation, including Back and Fo
     await page.screenshot({ path: `${out}/shares-desktop.png` });
     await fs.writeFile(`${out}/shares-desktop.html`, await page.content());
   }
-  await expect(page.getByTestId("rail-shares")).toHaveAttribute(
+  await expect(page.getByTestId("place-shares")).toHaveAttribute(
     "aria-current",
     "page",
   );
-  await page.getByTestId("rail-resources").click();
+  await page.getByTestId("place-resources").click();
   await expect(page.getByTestId("agent-resources")).toBeVisible();
   await page.getByTestId("place-close").click();
   await same();
-  await page.getByTestId("rail-shares").click();
+  await page.getByTestId("place-shares").click();
   await page.getByTestId("place-close").click();
   await same();
-  await page.getByTestId("rail-resources").click();
+  await page.getByTestId("place-resources").click();
   await page.goBack();
   await same();
   await page.goForward();
   await expect(page).toHaveURL(/\/resources$/);
   await page.goBack();
   await same();
-  await page.getByTestId("rail-shares").click();
+  await page.getByTestId("place-shares").click();
   await expect(page.getByTestId("shares-page")).toBeVisible();
   await expect(page.locator(".ah-place-layer")).toBeFocused();
   await page.keyboard.press("Escape");
   await same();
-  await page.getByTestId("rail-shares").click();
+  await page.getByTestId("place-shares").click();
   await expect(page.getByTestId("shares-page")).toBeVisible();
   // A settings visit must not become the place's return destination.
   await page.getByTestId("account-menu-trigger").click();
@@ -123,13 +123,13 @@ test("places toggle and switch over the same conversation, including Back and Fo
   await expect(page.getByTestId("settings-close")).toBeVisible();
   await page.getByTestId("settings-close").click();
   await expect(page.getByTestId("shares-page")).toBeVisible();
-  await page.getByTestId("rail-shares").click();
+  await page.getByTestId("place-shares").click();
   await same();
   await page.locator(".ah-agent-header").getByTestId("context-ring").click();
   await expect(page.getByTestId("context-page")).toBeVisible();
-  await page.getByTestId("rail-resources").click();
+  await page.getByTestId("place-resources").click();
   await expect(page.locator(".ah-place-layer")).toBeVisible();
-  await page.getByTestId("rail-resources").click();
+  await page.getByTestId("place-resources").click();
   await expect(page.getByTestId("context-page")).toBeVisible();
   await page.getByTestId("context-back").click();
   await expect(page).toHaveURL(
@@ -139,7 +139,7 @@ test("places toggle and switch over the same conversation, including Back and Fo
       !actual.searchParams.has("context"),
   );
   const returnURL = page.url();
-  await page.getByTestId("rail-shares").click();
+  await page.getByTestId("place-shares").click();
   await expect(page.locator(".ah-place-layer")).toBeVisible();
   const row = page.getByRole("navigation").getByTestId(`agent-item-${id}`);
   await row.hover();
@@ -162,7 +162,7 @@ test("workspace scroll survives a place; Home is not a toggle; deep links close 
   await main.evaluate((el) => {
     el.scrollTop = 40;
   });
-  await page.getByTestId("rail-resources").click();
+  await page.getByTestId("place-resources").click();
   await expect(page.getByTestId("agent-resources")).toBeVisible();
   expect(
     (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze())
@@ -178,11 +178,11 @@ test("workspace scroll survives a place; Home is not a toggle; deep links close 
   }
   await page.goto("/shares");
   await expect(page.getByTestId("shares-page")).toBeVisible();
-  await page.getByTestId("rail-shares").click();
+  await page.getByTestId("place-shares").click();
   await expect(page).toHaveURL(/\/workspaces$/);
   const home = page
     .getByTestId("workspace-navigation")
-    .getByTestId("home-link");
+    .getByTestId("place-spaces");
   await home.click();
   await home.click();
   await expect(page).toHaveURL(/\/workspaces$/);
@@ -195,7 +195,7 @@ test("phone navigation can close the open place without losing the workspace", a
   const url = page.url();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("navigation-open").click();
-  await page.getByTestId("rail-resources").click();
+  await page.getByTestId("place-resources").click();
   await expect(page.getByTestId("agent-resources")).toBeVisible();
   if (process.env.OH_VISUAL_CAPTURE) {
     const out = "/var/tmp/agent-keep/rail-place-button-toggles-back";
@@ -205,15 +205,15 @@ test("phone navigation can close the open place without losing the workspace", a
     await fs.writeFile(`${out}/resources-phone.html`, await page.content());
   }
   await page.getByTestId("navigation-open").click();
-  await expect(page.getByTestId("rail-resources")).toHaveAttribute(
+  await expect(page.getByTestId("place-resources")).toHaveAttribute(
     "aria-current",
     "page",
   );
-  await page.getByTestId("rail-resources").click();
+  await page.getByTestId("place-resources").click();
   await expect(page).toHaveURL(url);
   await expect(page.getByTestId("agent-resources")).toHaveCount(0);
   await page.getByTestId("navigation-open").click();
-  await page.getByTestId("rail-resources").click();
+  await page.getByTestId("place-resources").click();
   await page.getByTestId("place-close").click();
   await expect(page).toHaveURL(url);
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
@@ -226,7 +226,7 @@ test("phone navigation can close the open place without losing the workspace", a
   await openedConversation(page);
   await page.getByTestId("message-input").fill("Phone draft");
   await page.getByTestId("navigation-open").click();
-  await page.getByTestId("rail-shares").click();
+  await page.getByTestId("place-shares").click();
   await expect(page.getByTestId("shares-page")).toBeVisible();
   await page.getByTestId("place-close").click();
   await expect(page).toHaveURL(conversation);
@@ -252,7 +252,7 @@ test("creation finishing underneath a place does not close the visit", async ({
   try {
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
     await expect.poll(() => fetched).toBe(true);
-    await page.getByTestId("rail-resources").click();
+    await page.getByTestId("place-resources").click();
     await expect(page.locator(".ah-place-layer")).toBeVisible();
     const observed = page.waitForRequest((request) =>
       /\/api\/v1\/conversations\/[^/]+\/status/.test(request.url()),
@@ -261,7 +261,7 @@ test("creation finishing underneath a place does not close the visit", async ({
     // Binding the returned session starts its status read under the place.
     await observed;
     await expect(page.locator(".ah-place-layer")).toBeVisible();
-    await page.getByTestId("rail-resources").click();
+    await page.getByTestId("place-resources").click();
     await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
     await expect(page.getByTestId("message-input")).toBeEnabled();
   } finally {
@@ -273,7 +273,7 @@ test("a remembered place background never hides sign-in after session expiry", a
   page,
 }) => {
   await openWorkspace(page);
-  await page.getByTestId("rail-resources").click();
+  await page.getByTestId("place-resources").click();
   await expect(page.locator(".ah-place-layer")).toBeVisible();
   expect((await page.request.get("/fixture/expire")).status()).toBe(204);
   await page.reload();

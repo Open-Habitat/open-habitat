@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 for (const width of [1440, 1366, 390]) {
@@ -17,10 +18,7 @@ for (const width of [1440, 1366, 390]) {
         document.documentElement.dataset.theme = value;
       }, theme);
       if (width === 390) await page.getByTestId("navigation-open").click();
-      await page
-        .getByRole("navigation")
-        .getByTestId("workspace-start-aurinkokello")
-        .click();
+      await startEmptyConversation(page, "aurinkokello");
       await expect(page.getByTestId("start-here")).toBeVisible();
       const field = page.getByTestId("message-input");
       await field.fill("/skill:synthetic-review Tarkista myös mobiilinäkymä.");

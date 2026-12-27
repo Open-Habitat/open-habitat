@@ -2546,7 +2546,7 @@ test("@browser-conversation missing archive history never appears as a confirmed
   await page.reload();
   await page.locator(".ah-workspace-archive > summary").click();
   await expect(page.getByTestId("workspace-archive-panel")).toBeVisible();
-  await page.getByTestId("home-link").filter({ visible: true }).click();
+  await page.getByTestId("place-spaces").filter({ visible: true }).click();
   await expect(page.getByTestId("archive-incomplete")).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.route("**/api/v1/snapshot", async (route) => {
@@ -2571,7 +2571,7 @@ test("@browser-conversation archive restore makes a stopped conversation writabl
 }) => {
   const id = await stoppedConversation(page);
   await archiveFromHeader(page);
-  await page.getByTestId("home-link").filter({ visible: true }).click();
+  await page.getByTestId("place-spaces").filter({ visible: true }).click();
   await expect(
     await nativeConversationLink(
       page,
@@ -3149,7 +3149,7 @@ test("@browser-conversation cursor 409 resnapshots before reopening at the curre
   await open(page);
   await openWorkspacePage(page, "ordinary-dir");
   // The tab-wide stream stays active when returning to the catalog.
-  await page.getByTestId("home-link").filter({ visible: true }).click();
+  await page.getByTestId("place-spaces").filter({ visible: true }).click();
   let streams = 0;
   let snapshots = 0;
   let snapshotsAtReconnect = 0;
@@ -3659,7 +3659,7 @@ test("@browser-conversation home card blocks archive during Pi work, shows failu
     if (agent) agent.activity = "running";
     await route.fulfill({ response, json: body });
   });
-  await page.getByTestId("home-link").filter({ visible: true }).click();
+  await page.getByTestId("place-spaces").filter({ visible: true }).click();
   await page.reload();
   const card = page
     .getByTestId(/^conversation-card-/)
@@ -3697,7 +3697,7 @@ test("@browser-conversation home card blocks archive during Pi work, shows failu
   await expect(card.getByRole("alert")).toBeVisible();
   await page.locator(".ah-home-name").first().click();
   await expect(page.getByTestId("archive-uncertain")).toHaveCount(0);
-  await page.getByTestId("home-link").filter({ visible: true }).click();
+  await page.getByTestId("place-spaces").filter({ visible: true }).click();
   await archive.click();
   await expect(card).toHaveCount(0);
   await expect(page).toHaveURL(/\/workspaces$/);
@@ -3800,7 +3800,7 @@ test("@browser-conversation empty conversation closes after Pi's idle stop, from
   const agentId = new URL(page.url()).searchParams.get("conversation");
   await expectHeaderRow(page, "close", "enabled");
   expect((await page.request.get("/fixture/idle-stop")).status()).toBe(204);
-  await page.getByTestId("home-link").filter({ visible: true }).click();
+  await page.getByTestId("place-spaces").filter({ visible: true }).click();
   const card = page
     .getByTestId(/^conversation-card-/)
     .and(page.locator(`[data-agent-id="${agentId}"]`));
@@ -4412,7 +4412,7 @@ test("@browser-conversation rail server name goes home by mouse, keyboard and fr
   await expect(page).toHaveURL(/\/workspaces$/);
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    const home = rail.getByTestId("home-link");
+    const home = rail.getByTestId("place-spaces");
     await page.mouse.move(900, 600);
     const rest = await home.evaluate(
       (e) => getComputedStyle(e).backgroundColor,

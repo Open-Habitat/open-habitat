@@ -3,19 +3,16 @@ import { snapshot } from "../lab/session.mjs";
 import { expect, test } from "./lab-host";
 import { rewrite, type World } from "./rail-worlds";
 
-// The phone drawer is for its lists: under the places, the workspaces and
-// the conversations get the drawer's height and scroll together. The
-// desktop rail's two regions left a phone's workspaces a strip of a few
-// rows scrolling under their filter, and squeezed the conversations until
-// an edge chip covered Sinun vuorosi's own heading.
+// The phone drawer keeps the places as touch rows and gives the
+// conversations the room below them as one scroll.
 
 const WORLD: World = { yours: 2, running: 1, quiet: 3, workspaces: 6 };
 const PLACES = [
-  "home-link",
-  "rail-shares",
-  "rail-schedules",
-  "browser-rail-row",
-  "rail-resources",
+  "place-spaces",
+  "place-shares",
+  "place-schedules",
+  "place-browser",
+  "place-resources",
 ];
 
 async function open(page: Page) {
@@ -53,17 +50,17 @@ test.use({
   reducedMotion: "reduce",
 });
 
-test("@phone-rail the drawer gives its lists the room under compact places", async ({
+test("@phone-rail the drawer gives its conversations the room under compact places", async ({
   page,
 }) => {
   await open(page);
   const nav = rail(page);
-  const workspaces = nav.locator(".ah-workspace-row");
   const conversations = nav.locator('li[data-testid^="agent-item-"]');
-  await expect(workspaces).toHaveCount(WORLD.workspaces);
   await expect(conversations.first()).toBeVisible();
-  // These conversations would push Työtilat past the drawer: Hiljaiset
-  // folds itself, as the drawer's crowding rule has it.
+  // The workspaces are the page's, not the drawer's.
+  await expect(nav.locator(".ah-workspace-row")).toHaveCount(0);
+  // These conversations would push Hiljaiset past the drawer: it folds
+  // itself, as the drawer's crowding rule has it.
   await expect(nav.getByTestId("rail-quiet-fold")).toHaveAttribute(
     "aria-expanded",
     "false",
@@ -80,7 +77,7 @@ test("@phone-rail the drawer gives its lists the room under compact places", asy
     }
   }
 
-  // The places stay touch targets but do not take more than one.
+  // The places stay touch targets but do not take more than one row each.
   const boxes = [];
   for (const id of PLACES) {
     const box = await nav.getByTestId(id).boundingBox();
@@ -92,35 +89,30 @@ test("@phone-rail the drawer gives its lists the room under compact places", asy
   for (let i = 1; i < boxes.length; i++)
     expect.soft(boxes[i].y - boxes[i - 1].y).toBeLessThanOrEqual(48);
 
-  // Under them, the lists scroll as one area: neither list keeps a scroller
-  // of its own, and nothing covers a section's heading.
+  // Under them, the conversation list scrolls as one area and nothing
+  // covers a section's heading.
   const content = nav.locator(".ah-rail-content");
   const own = await nav
-    .locator(
-      '[data-testid="rail-workspace-scroll"], [data-testid="rail-conversations"]',
-    )
+    .locator('[data-testid="rail-conversations"]')
     .evaluateAll((els) =>
       els.map((el) => el.scrollHeight > el.clientHeight + 1),
     );
-  expect(own).toEqual([false, false]);
+  expect(own).toEqual([false]);
   await expect(nav.getByTestId("rail-beyond-above")).toHaveCount(0);
   await expect(nav.getByTestId("rail-beyond-below")).toHaveCount(0);
   await expect(
     nav.getByTestId("rail-yours").getByRole("heading"),
   ).toBeInViewport({ ratio: 1 });
 
-  // The lists fill the drawer under its places: the rows in sight reach
-  // its foot, the workspaces' first row among them, and no list is cut
-  // to a strip of its own. Five places leave a 390x844 drawer five rows.
-  const rows = nav.locator('.ah-workspace-row, li[data-testid^="agent-item-"]');
+  // The rows in sight reach the drawer's foot.
   let seen = 0;
-  for (const row of await rows.all()) if (await within(row, content)) seen++;
-  expect(seen).toBeGreaterThanOrEqual(5);
-  expect(await within(workspaces.first(), content)).toBe(true);
+  for (const row of await conversations.all())
+    if (await within(row, content)) seen++;
+  expect(seen).toBeGreaterThanOrEqual(3);
   const box = await content.boundingBox();
   if (!box) throw new Error("Missing rail content");
   const foot = box.y + box.height;
-  const lastSeen = await rows.evaluateAll(
+  const lastSeen = await conversations.evaluateAll(
     (els, bottom) =>
       Math.max(
         ...els
@@ -132,29 +124,17 @@ test("@phone-rail the drawer gives its lists the room under compact places", asy
   expect(foot - lastSeen).toBeLessThan(45);
 
   // The rest is one scroll away, with the places still in place.
-  const last = workspaces.last();
+  const last = conversations.last();
   await last.scrollIntoViewIfNeeded();
   expect(await within(last, content)).toBe(true);
-  await expect(nav.getByTestId("home-link")).toBeInViewport({ ratio: 1 });
+  await expect(nav.getByTestId("place-spaces")).toBeInViewport({ ratio: 1 });
 
   // A phone browser's own bars leave the drawer shorter still; there the
-  // conversations' region had shrunk to its heading and an edge chip.
+  // conversation region does not keep a scroller of its own.
   await page.setViewportSize({ width: 390, height: 640 });
   await content.evaluate((el) => el.scrollTo(0, 0));
   await expect(nav.getByTestId("rail-beyond-below")).toHaveCount(0);
   await expect
     .poll(() => within(conversations.nth(WORLD.yours - 1), content))
     .toBe(true);
-
-  // The drawer opens where the open workspace is, though it lies below
-  // the fold of the one scroll.
-  const lastWorkspace = workspaces.last();
-  const href = await lastWorkspace
-    .getByRole("link")
-    .first()
-    .getAttribute("href");
-  await page.goto(`${href}`);
-  await page.getByTestId("navigation-open").click();
-  await expect(lastWorkspace).toHaveAttribute("data-selected");
-  await expect.poll(() => within(lastWorkspace, content)).toBe(true);
 });

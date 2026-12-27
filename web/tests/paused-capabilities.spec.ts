@@ -174,7 +174,7 @@ for (const width of [1440, 390]) {
             .getByTestId("editor-choice")
             .getByRole("button", { name: "CodeMirror 6" }),
         ).toBeVisible();
-        await expect(person.getByTestId("browser-rail-row")).toHaveCount(0);
+        await expect(person.getByTestId("place-browser")).toHaveCount(0);
         const refused = await person.request.post("/api/v1/browser/start", {
           headers,
         });

@@ -483,8 +483,8 @@ test.describe("@new-shell", () => {
     await expect(page.getByTestId("archive-incomplete")).toHaveCount(0);
     const nav = page.getByRole("navigation");
     await expect(nav.getByTestId("workspace-ordinary-dir")).toHaveCount(0);
-    await expect(nav.getByTestId("rail-shares")).not.toBeVisible();
-    await expect(nav.getByTestId("rail-resources")).not.toBeVisible();
+    await expect(nav.getByTestId("place-shares")).toBeVisible();
+    await expect(nav.getByTestId("place-resources")).toBeVisible();
     await expect(nav.getByTestId("place-spaces")).toHaveAttribute(
       "aria-current",
       "page",

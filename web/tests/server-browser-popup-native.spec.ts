@@ -42,7 +42,7 @@ test("feature popups are marked, fitted in front, closed from ⋯ and close them
       .and(page.locator('a[href*="code=42"]'))
       .click();
     await page.reload();
-    await page.getByTestId("browser-rail-row").click();
+    await page.getByTestId("place-browser").click();
     const viewer = page.getByTestId("browser-viewer");
     await expect(viewer).toHaveAttribute("data-phase", "connected", {
       timeout: 60000,

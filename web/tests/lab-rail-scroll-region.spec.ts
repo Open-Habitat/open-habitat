@@ -3,14 +3,10 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./lab-host";
 import { rewrite, type World } from "./rail-worlds";
 
-// rail-scroll-region, direction 1 Työtilat (Jari 21.11.2026): the rail
-// never scrolls as a whole. The conversation sections share one region at
-// the top and Työtilat's list scrolls in its own, so browsing the
-// workspaces never moves a conversation. When the conversations do not fit
-// either, their region scrolls and its edges name the sections out of
-// sight. Desktop Hiljaiset stays open until the person folds it. The phone
-// drawer, too short for two regions under its places, scrolls the lists as
-// one.
+// The new shell's rail never scrolls as a whole. The conversation sections
+// scroll in their own region and its edges name the sections out of sight.
+// Desktop Hiljaiset stays open until the person folds it. The phone drawer,
+// too short for two regions under its places, scrolls the lists as one.
 // The lab's snapshot is rewritten on the wire into the
 // prototype's two worlds: crowded (6 waiting, 5 running, 30 quiet, 40
 // workspaces) and ordinary (2 / 1 / 5, 24 workspaces).
@@ -59,7 +55,6 @@ async function open(
 const rail = (page: Page) =>
   page.getByRole("navigation").and(page.getByTestId("workspace-navigation"));
 const region = (page: Page) => rail(page).getByTestId("rail-conversations");
-const list = (page: Page) => rail(page).getByTestId("rail-workspace-scroll");
 const content = (page: Page) => rail(page).locator(".ah-rail-content");
 const selected = (page: Page) =>
   region(page).locator(
@@ -108,7 +103,7 @@ test.use({ reducedMotion: "reduce" });
 
 test.describe("crowded 1440 × 1000", () => {
   test.use({ viewport: { width: 1440, height: 1000 } });
-  test("@rail-scroll-region workspace scrolling leaves conversations still", async ({
+  test("@rail-scroll-region the conversation region scrolls inside a still rail", async ({
     page,
   }) => {
     await open(page, CROWDED);
@@ -124,22 +119,11 @@ test.describe("crowded 1440 × 1000", () => {
     expect((await scrolling(region(page))).scrolls).toBe(true);
     await expect(region(page).getByTestId("rail-beyond-below")).toBeVisible();
     await expect(region(page).getByTestId("rail-beyond-above")).toHaveCount(0);
-    // Työtilat's heading, its new-workspace button and filter stay; its
-    // list is the region that scrolls.
-    await expect(rail(page).getByTestId("workspace-create")).toBeInViewport();
-    await expect(rail(page).getByTestId("workspace-filter")).toBeInViewport();
-    expect((await scrolling(list(page))).scrolls).toBe(true);
-    const before = await rowTops(page);
-    await list(page).hover();
-    await page.mouse.wheel(0, 4000);
-    await expect
-      .poll(async () => (await scrolling(list(page))).top)
-      .toBeGreaterThan(0);
-    await expect(list(page)).toHaveAttribute("data-above", "");
-    // The last workspace row and its + are reachable; no conversation moved.
-    const last = list(page).locator(".ah-workspace-row").last();
-    await expect(last).toBeInViewport({ ratio: 1 });
-    expect(await rowTops(page)).toEqual(before);
+    // The workspaces no longer live in the rail; places stay in the strip.
+    await expect(rail(page).locator(".ah-workspace-row")).toHaveCount(0);
+    await rail(page).getByTestId("place-spaces").click();
+    await expect(page).toHaveURL(/\/workspaces$/);
+    await page.goBack();
     await railStill(page);
     await shoot(page, "crowded-1000");
   });
@@ -252,7 +236,7 @@ test.describe("keyboard at 700", () => {
 
 test.describe("ordinary 1440 × 900", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
-  test("@rail-scroll-region nothing but Työtilat scrolls in ordinary use", async ({
+  test("@rail-scroll-region ordinary use keeps every conversation in sight", async ({
     page,
   }) => {
     await open(page, ORDINARY);
@@ -270,41 +254,6 @@ test.describe("ordinary 1440 × 900", () => {
     for (const row of await rows.all())
       expect(await inSight(row, region(page))).toBe(true);
     await expect(region(page).getByTestId("rail-beyond-below")).toHaveCount(0);
-    expect((await scrolling(list(page))).scrolls).toBe(true);
     await shoot(page, "ordinary-900");
-  });
-});
-
-test.describe("phone drawer", () => {
-  test.use({
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-    isMobile: true,
-  });
-  test("@rail-scroll-region the drawer scrolls its lists as one", async ({
-    page,
-  }) => {
-    await open(page, CROWDED, { phone: true });
-    // Under its places a phone has no room for two regions: the lists
-    // scroll together below the places (lab-phone-rail-lists.spec.ts).
-    expect((await scrolling(content(page))).overflow).toBe("auto");
-    expect((await scrolling(list(page))).scrolls).toBe(false);
-    expect((await scrolling(region(page))).scrolls).toBe(false);
-    // Unlike desktop, the crowded drawer still folds automatically, without
-    // storing that as the person's explicit choice.
-    await expect(rail(page).getByTestId("rail-quiet-fold")).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
-    expect(
-      await page.evaluate(() => localStorage.getItem("nah:rail-quiet-folded")),
-    ).toBeNull();
-    await expect(selected(page)).toBeInViewport({ ratio: 1 });
-    // The last workspace and its + are one scroll away.
-    const last = list(page).locator(".ah-workspace-row").last();
-    await last.scrollIntoViewIfNeeded();
-    await expect(last).toBeInViewport({ ratio: 1 });
-    await expect(rail(page).getByTestId("home-link")).toBeInViewport();
-    await shoot(page, "crowded-phone");
   });
 });

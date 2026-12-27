@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 test.use({
   baseURL: labOrigin,
@@ -20,10 +21,7 @@ test("@lab slash built-ins and unmatched commands keep the composer usable", asy
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-start-aurinkokello")
-    .click();
+  await startEmptyConversation(page, "aurinkokello");
   const field = page.getByTestId("message-input");
   for (const text of ["lue loki ensimmäinen", "lue loki toinen", "kolmas"]) {
     await field.fill(text);
@@ -122,10 +120,7 @@ for (const width of [1440, 390]) {
       }
       await page.reload();
       if (width === 390) await page.getByTestId("navigation-open").click();
-      await page
-        .getByRole("navigation")
-        .getByTestId("workspace-start-aurinkokello")
-        .click();
+      await startEmptyConversation(page, "aurinkokello");
       const field = page.getByTestId("message-input");
       await field.fill("Hello");
       await page.getByTestId("send").click();

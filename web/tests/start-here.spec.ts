@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
 import { expectPhoneMenuPanel } from "./conversation-view";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 // axe reads colours as painted, so text under a fade still running (a
 // banner's appear, the frame's entry) fails contrast at partial opacity.
@@ -36,10 +37,7 @@ async function openAuthoredStartPage(page: Page, width: number, theme: string) {
   const fileResponse = page.waitForResponse((r) =>
     r.url().includes("/workspaces/start_page?"),
   );
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-start-aurinkokello")
-    .click();
+  await startEmptyConversation(page, "aurinkokello");
   // The authored page is also shown during creation. Wait for the durable
   // conversation before testing focus: the handoff replaces the composer.
   await expect(page).toHaveURL(/\?conversation=pi:/);
@@ -231,10 +229,7 @@ for (const width of [1440, 390]) {
       );
       await page.goto("/workspaces");
       if (width === 390) await page.getByTestId("navigation-open").click();
-      await page
-        .getByRole("navigation")
-        .getByTestId("workspace-start-muistiinpanot")
-        .click();
+      await startEmptyConversation(page, "muistiinpanot");
       // Reload below must reopen a confirmed conversation, not abandon an
       // in-flight creation route whose page already happens to be visible.
       await expect(page).toHaveURL(/\?conversation=pi:/);

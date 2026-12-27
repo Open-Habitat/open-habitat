@@ -1,6 +1,6 @@
 import { workerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import { openWorkspacePage, startEmptyConversation, workspaceId } from "./workspaces";
 
 const test = createHostTest(false, { BROWSER_HOST_VIEWS: "1" });
 const port = workerHostPort(Number(process.env.TEST_PARALLEL_INDEX ?? 0));
@@ -68,9 +68,9 @@ test("a page loaded while the Pi status read fails shows no connection and recov
     page.getByRole("heading").and(page.getByTestId("pi-sign-in-title")),
   ).toHaveCount(0);
   fail = false;
-  await expect(
-    page.getByRole("navigation").getByTestId("workspace-ordinary-dir"),
-  ).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId("workspace-navigation")).toBeVisible({
+    timeout: 10_000,
+  });
   expect(reads).toBeGreaterThanOrEqual(2);
   await expect(page.getByTestId("workspaces-unavailable-title")).toHaveCount(0);
 });
@@ -87,9 +87,9 @@ test("the Retry button wakes a waiting Pi status read", async ({ page }) => {
   await page.clock.pauseAt(new Date());
   fail = false;
   await page.getByTestId("retry").click();
-  await expect(
-    page.getByRole("navigation").getByTestId("workspace-ordinary-dir"),
-  ).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId("workspace-navigation")).toBeVisible({
+    timeout: 5_000,
+  });
   await expect(page.getByTestId("workspaces-unavailable-title")).toHaveCount(0);
 });
 
@@ -106,9 +106,9 @@ test("a failed first model read enables the New conversation control without a r
     await route.continue();
   });
   await signIn(page);
-  const start = page
-    .getByRole("navigation")
-    .getByTestId("workspace-start-ordinary-dir");
+  const start = page.getByTestId(
+    `workspace-start-${await workspaceId(page, "ordinary-dir")}`,
+  );
   await expect(start).toBeEnabled({ timeout: 10_000 });
   await expect.poll(() => modelReads).toBeGreaterThanOrEqual(4);
 });

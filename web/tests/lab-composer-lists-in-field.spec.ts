@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 test.use({
   baseURL: labOrigin,
@@ -40,10 +41,7 @@ async function newConversation(page: Page, width: number) {
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   if (width < 600) await page.getByTestId("navigation-open").click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-start-aurinkokello")
-    .click();
+  await startEmptyConversation(page, "aurinkokello");
   await expect(page.getByTestId("command-palette")).toBeVisible();
   return page.getByTestId("message-input");
 }

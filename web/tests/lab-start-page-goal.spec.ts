@@ -3,6 +3,7 @@ import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { openHeaderPanel } from "./conversation-view";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 // Choosing a goal puts the goal's own skill call in the draft as a chip, the guide
 // stays beside the conversation across reloads. A closed guide stays closed;
@@ -28,10 +29,7 @@ for (const [width, theme] of [
       }, theme);
     await setTheme();
     if (phone) await page.getByTestId("navigation-open").click();
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-start-aurinkokello")
-      .click();
+    await startEmptyConversation(page, "aurinkokello");
     await expect(page).toHaveURL(/\?conversation=pi:/);
     const field = page.getByTestId("message-input");
     const panel = page.getByTestId("guide-panel");

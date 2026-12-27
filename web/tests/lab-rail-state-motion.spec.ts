@@ -24,7 +24,6 @@ test("simultaneous arrivals stay calm and signal the hidden destination", async 
   const rail = page
     .getByRole("navigation")
     .and(page.getByTestId("workspace-navigation"));
-  await expect(rail).toHaveAttribute("data-ready", "");
   await page.clock.install();
   await page.reload();
   await expect(
@@ -140,8 +139,7 @@ for (const mode of ["on", "reduced"] as const) {
       .and(page.getByTestId("workspace-navigation"));
     await expect(rail).toBeVisible();
     await page.reload();
-    await expect(rail).toHaveAttribute("data-ready", "");
-    await expect(rail).toHaveAttribute("data-rail-motion", "");
+      await expect(rail).toHaveAttribute("data-rail-motion", "");
     const quiet = rail
       .getByTestId("rail-quiet")
       .locator('li[data-testid^="agent-item-"]')
@@ -220,8 +218,7 @@ for (const mode of ["on", "reduced"] as const) {
     }
     // An initial view (including a refresh) never replays old changes.
     await page.reload();
-    await expect(rail).toHaveAttribute("data-ready", "");
-    expect(
+      expect(
       await rail.evaluate(
         (el) =>
           el.querySelectorAll("[data-rail-still], [data-rail-glow]").length,

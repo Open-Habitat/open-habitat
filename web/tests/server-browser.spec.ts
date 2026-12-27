@@ -77,7 +77,7 @@ const XK_Control_L = 0xffe3;
 
 /** Opens the running browser's live view from the rail, connected. */
 async function openView(page: Page) {
-  await button(page, "browser-rail-row").click();
+  await button(page, "place-browser").click();
   const viewer = page.getByTestId("browser-viewer");
   await expect(viewer).toHaveAttribute("data-phase", "connected", {
     timeout: 20000,
@@ -184,8 +184,8 @@ test("@server-browser is available despite a retired off choice", async ({
   page,
 }) => {
   await signIn(page, false);
-  await expect(page.getByTestId("workspace-git-project").first()).toBeVisible();
-  await expect(page.getByTestId("browser-rail-row")).toBeVisible();
+  await expect(page.getByTestId("workspaces-page")).toBeVisible();
+  await expect(page.getByTestId("place-browser")).toBeVisible();
 });
 
 test("@server-browser explains unavailable Chrome and notices it added without a reload", async ({
@@ -193,7 +193,7 @@ test("@server-browser explains unavailable Chrome and notices it added without a
 }) => {
   await fixture(page, "installed=off");
   await signIn(page, true);
-  const row = button(page, "browser-rail-row");
+  const row = button(page, "place-browser");
   await expect(row).toHaveAttribute("data-state", "unavailable");
   let starts = 0;
   page.on("request", (request) => {
@@ -242,7 +242,7 @@ test("@server-browser explains a Chrome preflight refusal even when the status s
     }),
   );
   await signIn(page, true);
-  const row = button(page, "browser-rail-row");
+  const row = button(page, "place-browser");
   await expect(row).toHaveAttribute("data-state", "stopped");
   await row.click();
   await expect(page.getByTestId("browser-panel-unavailable")).toBeVisible();
@@ -271,7 +271,7 @@ test("@server-browser opens in the right panel; looking sends no input, a click 
   await page.reload();
   await page.getByTestId("account-menu-trigger").click();
   await page.getByTestId("menu-explain").click();
-  const row = button(page, "browser-rail-row");
+  const row = button(page, "place-browser");
   await expect(row).toHaveAttribute("data-state", "stopped");
   await row.click();
   const view = page.getByTestId("browser-view");
@@ -696,7 +696,7 @@ test("@server-browser Sulje selain, and Chrome exiting with its last tab, close 
   await signIn(page, true);
   await openView(page);
   const view = page.getByTestId("browser-view");
-  const row = button(page, "browser-rail-row");
+  const row = button(page, "place-browser");
   await menu(page, "browser-stop");
   await expect(view).toHaveCount(0);
   await expect(page.getByTestId("browser-app-toast")).toHaveText(
@@ -927,7 +927,7 @@ test("@panel-memory leaving a conversation gives the browser back and returning 
   await page.goto(context.toString());
   await expect(page.getByTestId("context-view")).toBeVisible();
   await page.getByTestId("navigation-open").click();
-  await expect(button(page, "browser-rail-row")).toBeVisible();
+  await expect(button(page, "place-browser")).toBeVisible();
   await expect(viewer).toHaveCount(0);
   await openView(page);
   await expect(page.locator(".ah-shell-body")).not.toHaveClass(
@@ -1027,7 +1027,7 @@ test("@server-browser the agent's request: the Selain card, the conversation row
   test.setTimeout(120000);
   await signIn(page, true);
   // Start the browser from the rail and leave the look.
-  const rail = button(page, "browser-rail-row");
+  const rail = button(page, "place-browser");
   await rail.click();
   await expect(page.getByTestId("browser-view")).toBeVisible();
   await button(page, "browser-close").click();

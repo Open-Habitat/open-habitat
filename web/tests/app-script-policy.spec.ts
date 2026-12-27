@@ -33,7 +33,7 @@ test("@app-script-policy the app runs only its own scripts and pins HTTPS", asyn
     .and(page.getByTestId("github-sign-in"))
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await expect(page.getByTestId("workspace-git-project").first()).toBeVisible();
+  await expect(page.getByTestId("workspaces-page")).toBeVisible();
 
   const reported = () =>
     page.evaluate(

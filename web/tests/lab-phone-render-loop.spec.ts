@@ -51,8 +51,6 @@ test("phone navigation, section filters and conversation panels remain usable", 
       .click();
     await page.getByTestId("rail-yours-tile-all").click();
     await page.getByTestId("rail-yours-done").click();
-    await nav.getByTestId("workspace-filter").fill("aurinko");
-    await nav.getByTestId("workspace-filter").fill("");
     await nav.getByTestId("rail-conversations").evaluate((el) => {
       el.scrollTop = 0;
     });

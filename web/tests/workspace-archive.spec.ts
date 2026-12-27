@@ -1,23 +1,20 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, workspaceId } from "./workspaces";
 
 // Archiving a workspace is the host's visibility write. The browser shows the
 // result at once and lets the next snapshot confirm it; a refused write puts
-// the workspace back. Archived workspaces stay findable at the end of the rail.
+// the workspace back. Hidden workspaces stay in the page's hidden section.
 test.use({
   baseURL: hostOrigin,
   ignoreHTTPSErrors: true,
   viewport: { width: 1280, height: 800 },
 });
-const listed = (page: Page) =>
-  page
-    .locator(".ah-workspace")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-ordinary-dir"));
-const archivedGroup = (page: Page) =>
-  page.getByRole("region").and(page.getByTestId("archived-workspaces"));
-async function openWorkspace(page: Page) {
+const listed = (page: Page, id: string) =>
+  page.getByTestId(`workspace-row-${id}`);
+const hiddenRow = (page: Page, id: string) =>
+  page.getByTestId(`hidden-workspace-${id}`);
+async function openWorkspace(page: Page, name = "ordinary-dir") {
   await page.request.get("/fixture/scenario?value=ready");
   await page.goto("/workspaces");
   await page
@@ -25,20 +22,21 @@ async function openWorkspace(page: Page) {
     .and(page.getByTestId("github-sign-in"))
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await listed(page).click();
+  await openWorkspacePage(page, name);
   await expect(
     page
       .getByRole("button")
       .and(page.getByTestId(/^workspace-(archive|restore)$/)),
   ).toBeEnabled();
+  return workspaceId(page, name);
 }
 const isWrite = (url: string, method: string) =>
   new URL(url).pathname === "/api/v1/workspaces" && method === "POST";
 
-test("@workspace-archive archive shows at once, is findable and restores from the rail", async ({
+test("@workspace-archive archive shows at once, is findable and restores from the page", async ({
   page,
 }) => {
-  await openWorkspace(page);
+  const id = await openWorkspace(page);
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -55,51 +53,46 @@ test("@workspace-archive archive shows at once, is findable and restores from th
       .getByRole("button")
       .and(page.getByTestId(/^workspace-(archive|restore)$/))
       .click();
-    // Before the host has answered: gone from the list, counted in the
-    // hidden group, and the notice says nothing was deleted.
-    await expect(listed(page)).toHaveCount(0);
-    await expect(
-      archivedGroup(page)
-        .getByRole("button")
-        .and(page.getByTestId("toggle-archived")),
-    ).toBeVisible();
+    // Before the host has answered, the page's own state already shows it
+    // hidden and offers the notice saying nothing was deleted.
     await expect(
       page
         .getByRole("status")
         .filter({ has: page.getByTestId("restore-notice") }),
     ).toBeVisible();
+    await page.getByTestId("place-spaces").click();
+    await expect(page.getByTestId("workspaces-page")).toBeVisible();
+    await expect(listed(page, id)).toHaveCount(0);
+    await expect(page.getByTestId("hidden-workspaces-toggle")).toBeVisible();
+    await page.getByTestId("hidden-workspaces-toggle").click();
+    await expect(hiddenRow(page, id)).toBeVisible();
   } finally {
     release();
   }
   expect((await written).ok()).toBe(true);
   await page.unroute("**/api/v1/workspaces");
 
-  // The host keeps it archived; elsewhere the group is collapsed until opened.
+  // The host keeps it hidden; the hidden section restores it.
   await page.goto("/workspaces");
-  await expect(listed(page)).toHaveCount(0);
-  const toggle = archivedGroup(page)
-    .getByRole("button")
-    .and(page.getByTestId("toggle-archived"));
+  await expect(listed(page, id)).toHaveCount(0);
+  const toggle = page.getByTestId("hidden-workspaces-toggle");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await toggle.click();
   const restored = page.waitForResponse((r) =>
     isWrite(r.url(), r.request().method()),
   );
-  await archivedGroup(page)
-    .getByRole("button")
-    .and(page.getByTestId("restore-workspace-ordinary-dir"))
-    .click();
-  await expect(listed(page)).toBeVisible();
+  await page.getByTestId(`restore-hidden-workspace-${id}`).click();
+  await expect(listed(page, id)).toBeVisible();
   expect((await restored).ok()).toBe(true);
   await page.reload();
-  await expect(listed(page)).toBeVisible();
-  await expect(archivedGroup(page)).toHaveCount(0);
+  await expect(listed(page, id)).toBeVisible();
+  await expect(page.getByTestId("hidden-workspaces-toggle")).toHaveCount(0);
 });
 
 test("@workspace-archive a refused archive puts the workspace back and says so", async ({
   page,
 }) => {
-  await openWorkspace(page);
+  const id = await openWorkspace(page);
   await page.route("**/api/v1/workspaces", (route) =>
     route.request().method() === "POST"
       ? route.fulfill({
@@ -114,18 +107,19 @@ test("@workspace-archive a refused archive puts the workspace back and says so",
     .and(page.getByTestId(/^workspace-(archive|restore)$/))
     .click();
   await expect(page.getByRole("alert")).toBeVisible();
-  await expect(listed(page)).toBeVisible();
-  await expect(archivedGroup(page)).toHaveCount(0);
   // The header's single hide button names its state by what it does next.
   await expect(
     page.getByRole("button").and(page.getByTestId("workspace-archive")),
   ).toBeEnabled();
+  await page.getByTestId("place-spaces").click();
+  await expect(listed(page, id)).toBeVisible();
+  await expect(page.getByTestId("hidden-workspaces-toggle")).toHaveCount(0);
 });
 
 test("@workspace-archive the host's later answer wins over the overlay", async ({
   page,
 }) => {
-  await openWorkspace(page);
+  const id = await openWorkspace(page);
   // Between this tab's archive and its next read, another tab restores the
   // workspace. The overlay must yield to that read, not keep it hidden.
   await page.route("**/api/v1/workspaces", async (route) => {
@@ -155,19 +149,15 @@ test("@workspace-archive the host's later answer wins over the overlay", async (
     .getByRole("button")
     .and(page.getByTestId(/^workspace-(archive|restore)$/))
     .click();
-  await expect(listed(page)).toBeVisible();
-  await expect(archivedGroup(page)).toHaveCount(0);
-  await expect(
-    page
-      .getByRole("button")
-      .and(page.getByTestId(/^workspace-(archive|restore)$/)),
-  ).toBeEnabled();
+  await page.getByTestId("place-spaces").click();
+  await expect(listed(page, id)).toBeVisible();
+  await expect(page.getByTestId("hidden-workspaces-toggle")).toHaveCount(0);
 });
 
-test("@workspace-archive the hidden section toggles on every click and keeps its state across navigation", async ({
+test("@workspace-archive the hidden section toggles on every click and by keyboard", async ({
   page,
 }) => {
-  await openWorkspace(page);
+  const id = await openWorkspace(page);
   const written = page.waitForResponse((r) =>
     isWrite(r.url(), r.request().method()),
   );
@@ -176,41 +166,21 @@ test("@workspace-archive the hidden section toggles on every click and keeps its
     .and(page.getByTestId(/^workspace-(archive|restore)$/))
     .click();
   expect((await written).ok()).toBe(true);
-  // Hiding the open workspace leaves the section closed, and the header
-  // opens and closes it while that workspace is still the current one.
-  const toggle = archivedGroup(page)
-    .getByRole("button")
-    .and(page.getByTestId("toggle-archived"));
-  const hiddenRow = archivedGroup(page)
-    .getByRole("link")
-    .and(page.getByTestId("workspace-ordinary-dir"));
+  await page.getByTestId("place-spaces").click();
+  await expect(listed(page, id)).toHaveCount(0);
+  const toggle = page.getByTestId("hidden-workspaces-toggle");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(hiddenRow).toHaveCount(0);
+  await expect(hiddenRow(page, id)).toHaveCount(0);
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(hiddenRow).toBeVisible();
+  await expect(hiddenRow(page, id)).toBeVisible();
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(hiddenRow).toHaveCount(0);
-  // The keyboard opens and closes it as well.
+  await expect(hiddenRow(page, id)).toHaveCount(0);
   await toggle.focus();
   await page.keyboard.press("Enter");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(hiddenRow).toBeVisible();
+  await expect(hiddenRow(page, id)).toBeVisible();
   await page.keyboard.press("Space");
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-
-  // Leaving the hidden workspace while the section is open does not close
-  // it, and coming back through its row does not either.
-  await page.keyboard.press("Enter");
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  const hiddenUrl = page.url();
-  await openWorkspacePage(page, "without-metadata");
-  await expect(page).not.toHaveURL(hiddenUrl);
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await hiddenRow.click();
-  await expect(page).toHaveURL(hiddenUrl);
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
 });

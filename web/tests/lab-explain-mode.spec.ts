@@ -432,7 +432,7 @@ test("@lab explain mode starts from the account menu anywhere and from the start
   await expect(bar(page)).toBeVisible();
   // Outside a conversation there is no state to name.
   await expect(page.getByTestId("explain-state")).toHaveCount(0);
-  await pointAt(page, "home-link");
+  await pointAt(page, "place-spaces");
   await expect(card(page)).toHaveAttribute("data-card", "S03");
   await page.getByTestId("explain-stop").click();
   await expect(bar(page)).toHaveCount(0);

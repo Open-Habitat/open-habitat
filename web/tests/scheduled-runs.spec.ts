@@ -98,7 +98,7 @@ test("@scheduled-runs the place counts a new schedule, and the person pauses, re
   await signIn(page);
   const id = await agentMakes(page);
   await page.reload();
-  const place = page.getByTestId("rail-schedules");
+  const place = page.getByTestId("place-schedules");
   await expect(place).toHaveAccessibleName(/Ajastukset, 1 vaatii huomiota/, {
     timeout: 15000,
   });
@@ -520,7 +520,7 @@ for (const phone of [false, true]) {
       phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     );
     const row = page.getByTestId(`schedule-open-${id}`);
-    const rail = page.getByTestId("rail-schedules");
+    const rail = page.getByTestId("place-schedules");
     await page.goto("/schedules");
     if (phone) {
       await expect(row).toHaveAttribute("data-state", "failed");

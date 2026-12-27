@@ -53,7 +53,7 @@ test("@pi-onboarding native attempt drives the production browser, never a callb
     await expect(
       page.getByRole("heading").and(page.getByTestId("pi-sign-in-title")),
     ).toBeVisible();
-    await expect(page.getByTestId("workspace-git-project")).toHaveCount(0);
+    await expect(page.getByTestId("workspaces-page")).toHaveCount(0);
     expect((await page.request.get("/api/v1/snapshot")).status()).toBe(200);
     expect(
       (

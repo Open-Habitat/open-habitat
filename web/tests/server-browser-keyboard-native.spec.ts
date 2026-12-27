@@ -65,7 +65,7 @@ for (const mac of [true, false]) {
         .and(page.locator('a[href*="code=42"]'))
         .click();
       await page.reload();
-      await page.getByTestId("browser-rail-row").click();
+      await page.getByTestId("place-browser").click();
       const viewer = page.getByTestId("browser-viewer");
       await expect(viewer).toHaveAttribute("data-phase", "connected", {
         timeout: 60000,

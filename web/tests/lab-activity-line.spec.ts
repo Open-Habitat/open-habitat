@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 
@@ -14,10 +15,7 @@ test("@a11y activity line on a native held turn in light and dark", async ({
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-start-aurinkokello")
-    .click();
+  await startEmptyConversation(page, "aurinkokello");
   await expect(page.getByTestId("command-palette")).toBeVisible();
   await page.getByTestId("message-input").fill("Tarkista tiedostot.");
   await page

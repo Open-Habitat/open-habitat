@@ -26,9 +26,7 @@ async function openLongConversation(page: Page) {
   await page.goto("/");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await expect(
-    page.getByTestId("workspace-ordinary-dir").first(),
-  ).toBeAttached();
+  await expect(page.getByTestId("workspaces-page")).toBeVisible();
   const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
   const root = snapshot.workspaces.find(
     (w: { name: string }) => w.name === "ordinary-dir",

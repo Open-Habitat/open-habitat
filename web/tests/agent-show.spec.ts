@@ -113,7 +113,7 @@ test("a fresh active window shows the Browser without starting it or taking cont
 }) => {
   await open(page, "en");
   await page.bringToFront();
-  await expect(page.getByTestId("browser-rail-row")).toBeVisible();
+  await expect(page.getByTestId("place-browser")).toBeVisible();
   await page.route("**/show-presence", (route) =>
     route.fulfill({ json: { schema_version: 1, offer: browserOffer } }),
   );
@@ -148,7 +148,7 @@ test("an automatic Browser preview stays read-only even when the person controls
     ).ok(),
   ).toBe(true);
   await page.reload();
-  await expect(page.getByTestId("browser-rail-row")).toBeVisible();
+  await expect(page.getByTestId("place-browser")).toBeVisible();
   const field = page.getByTestId("message-input");
   await field.fill("Show the Browser beside this conversation.");
   await page.getByTestId("send").click();
@@ -175,7 +175,7 @@ test("a window that left the conversation ignores a late live offer", async ({
 }) => {
   await open(page, "en");
   await page.bringToFront();
-  await expect(page.getByTestId("browser-rail-row")).toBeVisible();
+  await expect(page.getByTestId("place-browser")).toBeVisible();
   let release!: () => void;
   const held = new Promise<void>((done) => {
     release = done;

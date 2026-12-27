@@ -1,5 +1,5 @@
 import { expect, test } from "./lab-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, workspaceId } from "./workspaces";
 
 // Settings keeps the app rail beside it only above 1400 px; below that the
 // rail gives Settings its room and its plus is not on screen.
@@ -74,7 +74,11 @@ for (const surface of ["settings-sidebar", "home", "workspace"] as const) {
       plus = page
         .locator("main")
         .getByRole("button")
-        .and(page.getByTestId("workspace-start-aurinkokello"));
+        .and(
+          page.getByTestId(
+            `workspace-start-${await workspaceId(page, "aurinkokello")}`,
+          ),
+        );
     } else if (surface === "workspace") {
       await page
         .getByRole("button")

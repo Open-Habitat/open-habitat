@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 
@@ -166,10 +167,7 @@ for (const viewport of [
         .click();
       if (viewport.width < 600)
         await page.getByTestId("navigation-open").click();
-      await page
-        .getByRole("navigation")
-        .getByTestId("workspace-start-aurinkokello")
-        .click();
+      await startEmptyConversation(page, "aurinkokello");
       // Creation first mounts a local draft; inspect the native composer only
       // after its sources arrive, rather than the field it replaces.
       await expect(page.getByTestId("command-palette")).toBeVisible();

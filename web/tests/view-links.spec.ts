@@ -226,7 +226,7 @@ test("anyone with the link opens the view without a session while it is public",
   await expect(body).toHaveAttribute("data-script", "yes");
 
   // Outputs includes the second, private view without reserving an address.
-  const outputs = page.getByTestId("rail-shares");
+  const outputs = page.getByTestId("place-shares");
   await outputs.click();
   await expect(page).toHaveURL(/\/shares$/);
   await expect(page.getByTestId("shares-row")).toHaveCount(2);
@@ -578,7 +578,7 @@ test("Outputs orders by conversation activity and copies the shown address", asy
   await firstCard.hover();
   await firstCard.getByTestId("view-public").click();
   await expect(firstCard).toHaveAttribute("data-public", "true");
-  await expect(page.getByTestId("rail-shares")).toBeVisible();
+  await expect(page.getByTestId("place-shares")).toBeVisible();
   await page.goto(workspaceRoute);
   await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
@@ -601,8 +601,8 @@ test("Outputs orders by conversation activity and copies the shown address", asy
     .click();
   await expect(page.getByTestId("message-input")).toHaveValue("");
   await page.goto("/workspaces");
-  await expect(page.getByTestId("rail-shares")).toBeVisible();
-  await page.getByTestId("rail-shares").click();
+  await expect(page.getByTestId("place-shares")).toBeVisible();
+  await page.getByTestId("place-shares").click();
   await expect(page.getByTestId("shares-conversation").first()).toHaveAttribute(
     "data-conversation-id",
     first,
@@ -711,7 +711,7 @@ test("Outputs orders by conversation activity and copies the shown address", asy
   await expect(page.getByTestId("shares-row")).toHaveCount(2);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/settings/account");
-  await expect(page.getByTestId("rail-shares")).toBeVisible();
+  await expect(page.getByTestId("place-shares")).toBeVisible();
   await expect(page.getByTestId("view-links")).toHaveCount(0);
 });
 

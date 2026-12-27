@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 
@@ -23,10 +24,7 @@ async function newConversation(
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   if (viewport && viewport.width < 600)
     await page.getByTestId("navigation-open").click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-start-aurinkokello")
-    .click();
+  await startEmptyConversation(page, "aurinkokello");
   // These journeys exercise the native composer's sources and controls, not
   // the local draft field shown while creation/status is still in flight.
   await expect(page.getByTestId("command-palette")).toBeVisible();

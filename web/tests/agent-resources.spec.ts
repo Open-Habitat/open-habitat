@@ -63,7 +63,7 @@ test("@agent-resources lists the agent's sources by kind and browses the synced 
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await signIn(page, true);
-  const rail = page.getByRole("link").and(page.getByTestId("rail-resources"));
+  const rail = page.getByRole("link").and(page.getByTestId("place-resources"));
   await expect(rail).toHaveText("Agentin käytössä");
   await rail.click();
   await expect(page).toHaveURL(/\/resources$/);
@@ -217,7 +217,7 @@ test("@agent-resources is available without an experimental choice", async ({
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page, false);
-  await expect(page.getByTestId("rail-resources")).toBeVisible();
+  await expect(page.getByTestId("place-resources")).toBeVisible();
   await page.goto("/resources");
   await expect(page.getByTestId("agent-resources")).toBeVisible();
 });

@@ -44,9 +44,7 @@ async function login(page: Page) {
     .and(page.getByTestId("github-sign-in"))
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await expect(
-    page.getByTestId("workspace-git-project").filter({ visible: true }).first(),
-  ).toBeVisible();
+  await expect(page.getByTestId("workspaces-page")).toBeVisible();
 }
 async function startConversation(page: Page, phone: boolean) {
   await login(page);
@@ -801,7 +799,7 @@ test("@browser-editor the account menu stays reachable beside an open editor", a
     if (request.method() === "PUT" && request.url().includes("/editor/file"))
       writes.push(request.url());
   });
-  for (const place of ["rail-shares", "rail-resources"]) {
+  for (const place of ["place-shares", "place-resources"]) {
     await page.getByTestId(place).click();
     await expect(page.locator(".ah-place-layer")).toBeVisible();
     await expect(doc).toBeHidden();
@@ -811,7 +809,7 @@ test("@browser-editor the account menu stays reachable beside an open editor", a
     expect(
       await page.evaluate(() => !!history.state?.usr?.placeBackground),
     ).toBe(true);
-    if (place === "rail-resources") {
+    if (place === "place-resources") {
       await page.setViewportSize({ width: 390, height: 844 });
       // The phone toolbar's opener. The rail's own collapsed toggle shares
       // the test id and stays mounted, off-canvas, behind the drawer.

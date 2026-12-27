@@ -19,7 +19,7 @@ test("Resources stays open as a pending conversation receives its native ID", as
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
   await expect(page.getByTestId("workspace-path")).toBeVisible();
-  await expect(page.getByTestId("rail-resources")).toBeVisible();
+  await expect(page.getByTestId("place-resources")).toBeVisible();
   const workspace = new URL(page.url()).pathname;
 
   let release!: () => void;
@@ -49,7 +49,7 @@ test("Resources stays open as a pending conversation receives its native ID", as
           ),
         });
         document
-          .querySelector<HTMLElement>('[data-testid="rail-resources"]')
+          .querySelector<HTMLElement>('[data-testid="place-resources"]')
           ?.click();
       });
     };

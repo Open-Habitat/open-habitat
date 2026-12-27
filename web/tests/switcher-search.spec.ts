@@ -129,7 +129,7 @@ test("@switcher-search Escape from the rail door returns to the composer and its
   await page.keyboard.press("ArrowRight");
   await expect(editor).toBeFocused();
 
-  await page.getByTestId("search-door").click();
+  await page.getByTestId("place-search").click();
   const input = page.getByTestId("switcher-input");
   await expect(input).toBeFocused();
   await input.fill("kartta");
@@ -144,7 +144,7 @@ test("@switcher-search Escape goes back to the search door without another focus
   page,
 }) => {
   await signIn(page);
-  const door = page.getByTestId("search-door");
+  const door = page.getByTestId("place-search");
   const input = page.getByTestId("switcher-input");
   await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
   await expect(page.locator("body")).toBeFocused();
@@ -168,7 +168,7 @@ test.describe("phone", () => {
     await signIn(page);
     await page.goto(`/agents/${long}`);
     await page.getByTestId("navigation-open").tap();
-    const door = page.getByTestId("search-door");
+    const door = page.getByTestId("place-search");
     await door.tap();
     const sheet = page.getByTestId("switcher");
     await expect(sheet).toBeVisible();
