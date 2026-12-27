@@ -3,7 +3,7 @@ created: 2026-12-27
 updated: 2026-12-27
 type: bug
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 provenance: chat
 source_ref: taskfleet:01maw563a201zmve918kzgq3d5/conversation-reload-tail-jump
