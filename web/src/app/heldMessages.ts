@@ -218,19 +218,25 @@ export function useHeldMessages({
       );
   }, [identity, id, csrf]);
   const uncertainOpening = first.find((entry) => entry.uncertain);
+  const [openingBusyCommand, setOpeningBusyCommand] = useState<string>();
   const [openingResolution, setOpeningResolution] = useState<
     "resend" | "remove"
   >();
   const resolveOpening = async (action: "resend" | "remove") => {
     if (!id || !csrf || !uncertainOpening || openingResolution) return;
     setOpeningResolution(action);
+    setOpeningBusyCommand(undefined);
     try {
       await flushFirstMessages(
         identity,
         csrf,
         () => latest.current.csrf === csrf && latest.current.id === id,
         id,
-        { command: uncertainOpening.command_id, action },
+        {
+          command: uncertainOpening.command_id,
+          action,
+          onBusy: () => setOpeningBusyCommand(uncertainOpening.command_id),
+        },
       );
       if (action === "resend" && latest.current.id === id) await refresh();
     } finally {
@@ -826,6 +832,8 @@ export function useHeldMessages({
     firstPending: first.length > 0,
     recheck,
     uncertainOpening,
+    openingBusyElsewhere:
+      !!uncertainOpening && openingBusyCommand === uncertainOpening.command_id,
     openingResolution,
     resolveOpening,
     /** Texts of messages whose outcome is unknown. */

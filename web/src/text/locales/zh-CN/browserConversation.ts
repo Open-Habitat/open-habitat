@@ -87,6 +87,7 @@ export default locale("zh-CN", browserConversationText, {
   sendUncertain: "无法确定智能体是否收到了消息",
   openingResend: "重新发送",
   openingRemove: "移除发送记录",
+  openingOtherTab: "请在发送消息的标签页操作，或关闭它后在这里重试。",
   openingMayHaveArrived:
     "消息可能已经送达。重发可能会产生重复消息。移除发送记录不会撤回消息。",
   sendUncertainDetail: (inField) =>

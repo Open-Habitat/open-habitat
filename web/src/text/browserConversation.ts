@@ -104,6 +104,8 @@ const fi = {
   sendUncertain: "Ei tiedossa, saiko agentti viestin",
   openingResend: "Lähetä uudelleen",
   openingRemove: "Poista lähetysyritys",
+  openingOtherTab:
+    "Käytä välilehteä, josta lähetit viestin, tai sulje se ja yritä täällä uudelleen.",
   openingMayHaveArrived:
     "Viesti on voinut jo mennä perille. Uusi lähetys voi näkyä toistamiseen. Poistaminen ei vedä viestiä takaisin.",
   // It says the text is in the field only while it is: the person may have
@@ -248,6 +250,8 @@ export const browserConversationText = catalog(fi, {
   sendUncertain: "It is not known whether the agent got the message",
   openingResend: "Send again",
   openingRemove: "Remove attempt",
+  openingOtherTab:
+    "Use the tab where you sent the message, or close it and try again here.",
   openingMayHaveArrived:
     "The message may already have arrived. Sending again may duplicate it. Removing the attempt won't recall it.",
   sendUncertainDetail: (inField) =>

@@ -97,6 +97,8 @@ export default locale("ja", browserConversationText, {
   sendUncertain: "エージェントがメッセージを受け取ったか不明です",
   openingResend: "再送する",
   openingRemove: "送信記録を削除",
+  openingOtherTab:
+    "送信したタブを使うか、そのタブを閉じてここでもう一度お試しください。",
   openingMayHaveArrived:
     "すでに届いている可能性があります。再送すると重複することがあります。削除しても届いたメッセージは取り消せません。",
   sendUncertainDetail: (inField) =>

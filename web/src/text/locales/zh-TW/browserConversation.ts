@@ -86,6 +86,7 @@ export default locale("zh-TW", browserConversationText, {
   sendUncertain: "無法得知代理是否收到訊息",
   openingResend: "重新傳送",
   openingRemove: "移除傳送紀錄",
+  openingOtherTab: "請在傳送訊息的分頁操作，或關閉該分頁後在這裡重試。",
   openingMayHaveArrived:
     "訊息可能已經送達。重傳可能會產生重複訊息。移除傳送紀錄不會收回訊息。",
   sendUncertainDetail: (inField) =>

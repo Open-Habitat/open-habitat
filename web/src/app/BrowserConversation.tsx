@@ -5738,7 +5738,10 @@ function BrowserConversationContent({
                         </>
                       }
                     >
-                      {txt.openingMayHaveArrived}
+                      {sentences(
+                        txt.openingMayHaveArrived,
+                        held.openingBusyElsewhere && txt.openingOtherTab,
+                      )}
                     </WarningBanner>
                   </div>
                 ) : connectionQuiet ? null : !statusStale &&

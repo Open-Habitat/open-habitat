@@ -434,6 +434,34 @@ it("only an explicit resend repeats a missing opening POST, with its original pa
   expect(tab.creationMessages(person, idA)).toEqual([]);
 });
 
+it("reports the other tab's ownership, then allows removal when that tab closes", async () => {
+  const locks = lockModel();
+  const owner = await fresh();
+  const entry = seed("An attempt open in another tab").held[0];
+  const key = await owner.rememberPendingCreation(person, ws, {
+    held: [entry],
+  });
+  owner.adoptCreation(person, ws, idA, key);
+  vi.mocked(send).mockRejectedValueOnce(new Error("unavailable"));
+  await owner.flushFirstMessages(person, "csrf", () => true);
+  locks.use(1);
+  const other = await fresh();
+  const busy = vi.fn();
+  const remove = () =>
+    other.flushFirstMessages(person, "csrf", () => true, idA, {
+      command: entry.command_id,
+      action: "remove",
+      onBusy: busy,
+    });
+  await remove();
+  expect(busy).toHaveBeenCalledOnce();
+  expect(other.creationMessages(person, idA)).toHaveLength(1);
+  locks.close(0);
+  await remove();
+  expect(other.creationMessages(person, idA)).toEqual([]);
+  expect(send).toHaveBeenCalledOnce();
+});
+
 it("distinguishes an unread receipt from a refusal and keeps the returned words", async () => {
   lockModel();
   const tab = await fresh();

@@ -676,7 +676,11 @@ export async function holdAfterCreateReply(
   }
 }
 
-type FirstResolution = { command: string; action: "resend" | "remove" };
+type FirstResolution = {
+  command: string;
+  action: "resend" | "remove";
+  onBusy?: () => void;
+};
 
 /** A background page can finish every proven creation, even when only one
  * of the resulting conversations is open. Only an explicit resolution may
@@ -721,9 +725,14 @@ export async function flushFirstMessages(
             owners.set(key, () => {});
             return true;
           });
-          if (!claimed) return;
+          if (!claimed) {
+            resolution?.onBusy?.();
+            return;
+          }
         }
+        let entered = false;
         await withAttempt(key, async () => {
+          entered = true;
           const bound = parsePendingRecord(localGet(key));
           if (!bound?.agentId || bound.returned || !current()) return;
           const agent = bound.agentId;
@@ -837,6 +846,7 @@ export async function flushFirstMessages(
             }
           }
         });
+        if (!entered) resolution?.onBusy?.();
       })().finally(() => inDelivery.delete(key));
       inDelivery.set(key, work);
       return work;
