@@ -270,3 +270,141 @@ test("@lab long rail, workspace actions, drawer and four visual states", async (
   await page.getByTestId("new-conversation-plus").click();
   await expect(page).toHaveURL(/\/workspaces\/ws_.*\?conversation=new$/);
 });
+
+test("@lab the account bar spans the places strip and the sidebar", async ({
+  page,
+}) => {
+  await login(page, "Alice");
+  const nav = page.getByTestId("workspace-navigation");
+  const geometry = () =>
+    page.evaluate(() => {
+      const rail = document.querySelector(
+        '[data-testid="workspace-navigation"]',
+      );
+      const foot = rail?.querySelector(".ah-rail-foot");
+      const strip = rail?.querySelector(".ah-nsp-strip");
+      const trigger = rail?.querySelector(
+        '[data-testid="account-menu-trigger"]',
+      );
+      if (!rail || !foot || !strip || !trigger)
+        throw new Error("Missing rail geometry");
+      const railBox = rail.getBoundingClientRect();
+      const footBox = foot.getBoundingClientRect();
+      const stripBox = strip.getBoundingClientRect();
+      const triggerBox = trigger.getBoundingClientRect();
+      return {
+        railLeft: railBox.left,
+        railRight: railBox.right,
+        footLeft: footBox.left,
+        footRight: footBox.right,
+        footTop: footBox.top,
+        footBottom: footBox.bottom,
+        stripBottom: stripBox.bottom,
+        stripScrolls: strip.scrollHeight > strip.clientHeight + 1,
+        triggerLeft: triggerBox.left,
+        triggerRight: triggerBox.right,
+        triggerTop: triggerBox.top,
+        triggerBottom: triggerBox.bottom,
+        viewportHeight: innerHeight,
+      };
+    });
+
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const g = await geometry();
+    expect(g.railLeft).toBeLessThanOrEqual(1);
+    expect(Math.abs(g.footLeft - g.railLeft)).toBeLessThanOrEqual(1);
+    expect(Math.abs(g.footRight - g.railRight)).toBeLessThanOrEqual(1);
+    expect(g.stripBottom).toBeLessThanOrEqual(g.footTop + 1);
+    expect(g.triggerLeft).toBeGreaterThanOrEqual(g.railLeft);
+    expect(g.triggerRight).toBeLessThanOrEqual(g.footRight);
+    expect(g.triggerTop).toBeGreaterThanOrEqual(g.footTop);
+    expect(g.triggerBottom).toBeLessThanOrEqual(g.footBottom + 1);
+    expect(g.triggerBottom).toBeLessThanOrEqual(g.viewportHeight);
+  }
+
+  // The account menu still fits whole in a 500 px high window.
+  await page.setViewportSize({ width: 1280, height: 500 });
+  const account = page
+    .getByRole("button")
+    .and(page.getByTestId("account-menu-trigger"));
+  await account.click();
+  await expect(page.locator(".ah-account-menu")).toBeVisible();
+  const menu = await page.locator(".ah-account-menu").boundingBox();
+  if (!menu) throw new Error("Account menu missing");
+  expect(menu.y).toBeGreaterThanOrEqual(0);
+  expect(menu.y + menu.height).toBeLessThanOrEqual(500);
+  await page.keyboard.press("Escape");
+
+  // In a low window the strip ends at the line and scrolls above it.
+  await page.setViewportSize({ width: 1280, height: 280 });
+  const strip = nav.locator(".ah-nsp-strip");
+  const low = await geometry();
+  expect(low.stripScrolls).toBe(true);
+  await strip.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect
+    .poll(() => strip.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0);
+  const end = await page.evaluate(() => {
+    const strip = document.querySelector(".ah-nsp-strip");
+    const foot = document.querySelector(".ah-rail-foot");
+    const places = strip?.querySelectorAll(".ah-nsp-place");
+    const last = places?.[places.length - 1];
+    if (!strip || !foot || !last) throw new Error("Missing strip geometry");
+    return {
+      lastBottom: last.getBoundingClientRect().bottom,
+      stripBottom: strip.getBoundingClientRect().bottom,
+      footTop: foot.getBoundingClientRect().top,
+    };
+  });
+  expect(end.lastBottom).toBeLessThanOrEqual(end.stripBottom + 1);
+  expect(end.stripBottom).toBeLessThanOrEqual(end.footTop + 1);
+
+  // Folded, the account control stays reachable and the bar still spans
+  // the rail.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page
+    .getByRole("button")
+    .and(page.getByTestId("close-navigation"))
+    .click();
+  await expect(nav.getByTestId("navigation-open")).toBeVisible();
+  const folded = await page.evaluate(() => {
+    const rail = document.querySelector('[data-testid="workspace-navigation"]');
+    const foot = rail?.querySelector(".ah-rail-foot");
+    const trigger = rail?.querySelector('[data-testid="account-menu-trigger"]');
+    if (!rail || !foot || !trigger) throw new Error("Missing folded geometry");
+    const railBox = rail.getBoundingClientRect();
+    const footBox = foot.getBoundingClientRect();
+    const triggerBox = trigger.getBoundingClientRect();
+    return {
+      railLeft: railBox.left,
+      railRight: railBox.right,
+      footLeft: footBox.left,
+      footRight: footBox.right,
+      footTop: footBox.top,
+      footBottom: footBox.bottom,
+      triggerLeft: triggerBox.left,
+      triggerRight: triggerBox.right,
+      triggerTop: triggerBox.top,
+      triggerBottom: triggerBox.bottom,
+      viewportHeight: innerHeight,
+    };
+  });
+  expect(Math.abs(folded.footLeft - folded.railLeft)).toBeLessThanOrEqual(1);
+  expect(Math.abs(folded.footRight - folded.railRight)).toBeLessThanOrEqual(1);
+  expect(folded.triggerLeft).toBeGreaterThanOrEqual(folded.railLeft);
+  expect(folded.triggerRight).toBeLessThanOrEqual(folded.footRight);
+  expect(folded.triggerTop).toBeGreaterThanOrEqual(folded.footTop);
+  expect(folded.triggerBottom).toBeLessThanOrEqual(folded.footBottom + 1);
+  expect(folded.triggerBottom).toBeLessThanOrEqual(folded.viewportHeight);
+  await account.click();
+  await expect(page.locator(".ah-account-menu")).toBeVisible();
+  const foldedMenu = await page.locator(".ah-account-menu").boundingBox();
+  if (!foldedMenu) throw new Error("Account menu missing");
+  expect(foldedMenu.y).toBeGreaterThanOrEqual(0);
+  expect(foldedMenu.y + foldedMenu.height).toBeLessThanOrEqual(
+    await page.evaluate(() => innerHeight),
+  );
+});
