@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/contracts"
+	"github.com/open-habitat/open-habitat/internal/experimental"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"golang.org/x/sys/unix"
 )
@@ -31,7 +32,8 @@ const maxPreferencesWrite = 512
 // the workspaces its Sinun vuorosi and Käynnissä sections are narrowed to,
 // the attention sound, and experimental
 // features they turned on. Only enabled features are kept, so
-// a feature that graduates or is removed leaves at most one stale key. A value
+// a feature that graduates or is removed leaves at most one stale key, which
+// goes when the document is full. A value
 // never chosen is absent: a language reads as "system", which leaves the
 // choice to the server default and the browser, the order as "newest", and
 // the workspace as every workspace.
@@ -679,6 +681,15 @@ func applyPreferences(home string, change preferencesWrite) (accountPreferences,
 			value.Experimental[id] = true
 		} else {
 			delete(value.Experimental, id)
+		}
+	}
+	// A graduated or removed feature has no switch the person could turn off,
+	// so its key must not take the place of one they are turning on.
+	if len(value.Experimental) > maxExperimentalFeatures {
+		for id := range value.Experimental {
+			if _, changing := change.Experimental[id]; !changing && !experimental.Known(id) {
+				delete(value.Experimental, id)
+			}
 		}
 	}
 	for id, on := range change.Risky {

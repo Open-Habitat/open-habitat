@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/experimental"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
@@ -248,23 +249,24 @@ func TestAccountPreferencesMergeOneChange(t *testing.T) {
 	if raw, _ = os.ReadFile(filepath.Join(home, ".config/open-habitat/preferences.json")); strings.Contains(string(raw), "language") {
 		t.Fatalf("system stored a key: %s", raw)
 	}
-	// The document has a bound; one past it is refused and changes nothing.
-	for i := 1; i < maxExperimentalFeatures; i++ {
+	// Features that graduated leave their keys behind. A document full of
+	// them still takes a new choice, and the current choices stay.
+	if n := len(experimental.List()); n > maxExperimentalFeatures {
+		t.Fatalf("%d features do not fit the document's %d", n, maxExperimentalFeatures)
+	}
+	put(`{"experimental":{"multiplayer":true}}`)
+	for i := 2; i < maxExperimentalFeatures; i++ {
 		put(fmt.Sprintf(`{"experimental":{"f%d":true}}`, i))
 	}
-	r := httptest.NewRequest("PUT", "http://unix"+AccountPreferencesPath, strings.NewReader(`{"experimental":{"one-too-many":true}}`))
-	r.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	handler.ServeHTTP(w, r)
-	if w.Code != 503 {
-		t.Fatalf("over the bound: %d", w.Code)
+	if value, err := readPreferences(home); err != nil || len(value.Experimental) != maxExperimentalFeatures {
+		t.Fatalf("full document: %d %v", len(value.Experimental), err)
 	}
-	value, err := readPreferences(home)
-	if err != nil || len(value.Experimental) != maxExperimentalFeatures || value.Experimental["one-too-many"] {
-		t.Fatalf("after refusal: %d %v", len(value.Experimental), err)
+	reply = put(`{"experimental":{"new-shell":true}}`)
+	if !reflect.DeepEqual(reply["experimental"], map[string]any{"multiplayer": true, "new-shell": true}) {
+		t.Fatalf("a full document of retired features: %v", reply["experimental"])
 	}
 	// Turning off a feature never fails on a full document.
-	put(`{"experimental":{"f1":false}}`)
+	put(`{"experimental":{"multiplayer":false}}`)
 }
 
 func TestAccountPreferencesSoundLegacyNight(t *testing.T) {
