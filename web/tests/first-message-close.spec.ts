@@ -528,12 +528,14 @@ for (const mode of ["reconnect", "reload", "remove"] as const) {
 }
 
 for (const restart of [false, true]) {
-  test(`@first-message-close an admitted opening POST with a lost reply is not duplicated${restart ? " across daemon restarts" : ""}`, async ({
+  test(`@first-message-close an admitted opening POST with a lost reply is not duplicated${restart ? " after tab close and daemon restarts" : ""}`, async ({
     page,
+    context,
   }) => {
     await signIn(page, true);
     const creating = deferred<void>();
-    const dropped = deferred<void>();
+    const admitted = deferred<{ id: string; command: string }>();
+    const finish = deferred<void>();
     await page.route("**/api/v1/conversations", async (route) => {
       if (route.request().method() === "POST") await creating.promise;
       await route.continue();
@@ -547,7 +549,9 @@ for (const restart of [false, true]) {
     for (const url of blockedReads)
       await page.route(url, (route) => route.abort());
     const historyCount = async (id: string) => {
-      const response = await page.request.get(`/api/v1/agents/${id}/history`);
+      const response = await context.request.get(
+        `/api/v1/agents/pi:${id}/history`,
+      );
       if (!response.ok()) return 0;
       const entries = (await response.json()).entries as {
         kind: string;
@@ -557,7 +561,7 @@ for (const restart of [false, true]) {
         (entry) => entry.kind === "user" && entry.content?.text === original,
       ).length;
     };
-    await page.route("**/api/v1/conversations/*/send", async (route) => {
+    await context.route("**/api/v1/conversations/*/send", async (route) => {
       posts++;
       if (posts !== 1) return route.continue();
       const reply = await route.fetch();
@@ -565,20 +569,13 @@ for (const restart of [false, true]) {
       const id =
         new URL(route.request().url()).pathname.split("/").at(-2) ?? "";
       await expect.poll(() => historyCount(id)).toBe(1);
-      if (restart) {
-        // The first restart can keep a settled receipt; the second has only
-        // native history. Keep both out of the browser until after the loss.
-        for (let i = 0; i < 2; i++)
-          expect(
-            (await page.request.get("/fixture/daemon-restart")).status(),
-          ).toBe(204);
-        const receipt = await page.request.get(
-          `/api/v1/conversations/${id}/receipt?command_id=${route.request().postDataJSON().command_id}`,
-        );
-        expect(receipt.status()).toBe(404);
-      }
-      await route.abort();
-      dropped.resolve();
+      if (!restart) await route.abort();
+      admitted.resolve({
+        id,
+        command: route.request().postDataJSON().command_id,
+      });
+      // In the restart case the page closes without ever receiving the reply.
+      if (restart) await finish.promise;
     });
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
     const editor = page.getByTestId("message-input");
@@ -588,20 +585,38 @@ for (const restart of [false, true]) {
     await editor.fill(original);
     await send.click();
     creating.resolve();
-    await dropped.promise;
-    for (const url of blockedReads) await page.unroute(url);
+    const { id, command } = await admitted.promise;
     await expect(page).toHaveURL(/conversation=pi:/);
-    await page.reload();
+    const url = page.url();
+    let reopened = page;
+    if (restart) {
+      await page.close();
+      finish.resolve();
+      // The first daemon can keep a settled receipt; the second has only
+      // native history. Prove the reopened tab cannot lean on a receipt.
+      for (let i = 0; i < 2; i++)
+        expect(
+          (await context.request.get("/fixture/daemon-restart")).status(),
+        ).toBe(204);
+      const receipt = await context.request.get(
+        `/api/v1/conversations/${id}/receipt?command_id=${command}`,
+      );
+      expect(receipt.status()).toBe(404);
+      reopened = await context.newPage();
+      await reopened.goto(url);
+    } else {
+      for (const pattern of blockedReads) await page.unroute(pattern);
+      await page.reload();
+    }
     await expect(
-      page
+      reopened
         .getByTestId("conversation-timeline")
         .getByTestId("user-content")
         .filter({ hasText: original }),
     ).toHaveCount(1);
-    await expect(page.getByTestId("send-uncertain")).toHaveCount(0);
-    await expect(editor).toHaveValue("");
+    await expect(reopened.getByTestId("send-uncertain")).toHaveCount(0);
+    await expect(reopened.getByTestId("message-input")).toHaveValue("");
     expect(posts).toBe(1);
-    const id = new URL(page.url()).searchParams.get("conversation") ?? "";
     expect(await historyCount(id)).toBe(1);
   });
 }

@@ -111,14 +111,15 @@ describe("a delivered message's grace", () => {
 // dashed bubble while a warning claimed its text was in the field.
 describe("an outcome learnt from the receipt", () => {
   const key = "nah:person:held:pi:outcome";
-  const setup = (receipt: string | undefined, draft = "") => {
-    writeHeld(key, [{ command_id: a, text: "isot liitteet", posted: true }]);
+  const setup = (receipt: string | undefined, draft = "", posted = true) => {
+    writeHeld(key, [{ command_id: a, text: "isot liitteet", posted }]);
     vi.spyOn(conversations, "sendReceipt").mockResolvedValue(
       receipt as conversations.Receipt | undefined,
     );
     const changeDraft = vi.fn();
     const props = {
       id: "pi:outcome",
+      csrf: "csrf",
       identity: "person",
       workspaceId: "ws",
       current: {
@@ -145,6 +146,12 @@ describe("an outcome learnt from the receipt", () => {
     );
     expect(result.current.waiting).toEqual([]);
     expect(changeDraft).toHaveBeenCalledWith("isot liitteet");
+  });
+  it("checks an inherited tab copy rather than posting it from its stale flag", async () => {
+    const post = vi.spyOn(conversations, "send").mockResolvedValue("held");
+    const { result } = setup(undefined, "", false);
+    await waitFor(() => expect(result.current.uncertain).toHaveLength(1));
+    expect(post).not.toHaveBeenCalled();
   });
   it("leaves one the conversation shows as not delivered to the daemon", async () => {
     const { result, changeDraft } = setup("kept");

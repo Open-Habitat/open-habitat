@@ -20,6 +20,7 @@ import {
   status,
 } from "./conversations";
 import {
+  canPostTabHeld,
   confirmFirstMessagesInHistory,
   creationKeys,
   creationMessages,
@@ -30,8 +31,10 @@ import {
   mirrorPendingHeld,
   parseHeld,
   recoveredCreationDraft,
+  rememberTabPress,
   restoreToDraft,
   retireFirstMessageDraft,
+  spendTabPress,
   watchFirstMessages,
 } from "./firstMessages";
 import type { HistoryEntry } from "./history";
@@ -89,7 +92,13 @@ export function piNotRunning(state?: string) {
 const DELIVERY_GRACE_MS = 10000;
 
 function readTabHeld(key: string): LocalHeld[] {
-  return parseHeld(sessionStorage.getItem(key));
+  const held = parseHeld(sessionStorage.getItem(key));
+  if (key.includes(":held:new:")) return held;
+  return held.map((entry) =>
+    entry.posted || canPostTabHeld(entry.command_id)
+      ? entry
+      : { ...entry, posted: true },
+  );
 }
 export function readHeld(key: string): LocalHeld[] {
   const match = /^nah:(.+):held:(pi:.+)$/.exec(key);
@@ -370,11 +379,20 @@ export function useHeldMessages({
       for (;;) {
         const next = readTabHeld(forKey).find((l) => !l.posted);
         if (!next) return;
-        update(forKey, (old) =>
-          old.map((l) =>
-            l.command_id === next.command_id ? { ...l, posted: true } : l,
-          ),
-        );
+        try {
+          if (
+            !update(forKey, (old) =>
+              old.map((l) =>
+                l.command_id === next.command_id ? { ...l, posted: true } : l,
+              ),
+            )
+          )
+            return;
+        } catch {
+          setNotice(txt.notSent);
+          return;
+        }
+        spendTabPress(next.command_id);
         inFlight.current.add(next.command_id);
         try {
           await send(
@@ -481,7 +499,9 @@ export function useHeldMessages({
           .catch(() => setNotice(txt.notSent));
         return;
       }
+      rememberTabPress(entry.command_id);
       if (!update(key, (old) => [...old, entry])) {
+        spendTabPress(entry.command_id);
         setNotice(txt.notSent);
         return;
       }

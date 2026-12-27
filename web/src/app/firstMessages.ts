@@ -12,13 +12,16 @@ export function parseHeld(raw: string | null): LocalHeld[] {
   try {
     const value: unknown = JSON.parse(raw ?? "[]");
     return Array.isArray(value)
-      ? value.filter(
-          (v): v is LocalHeld =>
-            !!v &&
-            typeof v.command_id === "string" &&
-            typeof v.text === "string" &&
-            typeof v.posted === "boolean",
-        )
+      ? value
+          .filter(
+            (v): v is LocalHeld =>
+              !!v &&
+              typeof v.command_id === "string" &&
+              typeof v.text === "string",
+          )
+          .map((v) =>
+            typeof v.posted === "boolean" ? v : { ...v, posted: true },
+          )
       : [];
   } catch {
     return [];
@@ -31,6 +34,12 @@ const finished = new Set<string>();
 const storageChange = "nah:first-message";
 const inDelivery = new Map<string, Promise<void>>();
 const documentId = crypto.randomUUID();
+// A reload or duplicate tab can inherit a copy before its POST mark. Only
+// this document's still-unspent presses may move as unsent tab-held copies.
+const unpostedHere = new Set<string>();
+export const rememberTabPress = (command: string) => unpostedHere.add(command);
+export const spendTabPress = (command: string) => unpostedHere.delete(command);
+export const canPostTabHeld = (command: string) => unpostedHere.has(command);
 const fallbackProbe =
   !navigator.locks && typeof window.BroadcastChannel === "function"
     ? new BroadcastChannel("nah:creation-owner")
@@ -710,8 +719,12 @@ export async function flushFirstMessages(
               flushFirstMessages(identity, csrf, current, agentId, resolution),
             )
           : running;
+      // An already bound record left by another document is not proof that
+      // its POST never started, even if a stale copy says posted: false.
+      // An orphan recovered while still unbound gets bound by this document.
+      const orphanedBound = record.owner !== documentId;
       const work = (async () => {
-        if (!navigator.locks && record.owner !== documentId) {
+        if (!navigator.locks && orphanedBound) {
           const claimed = await claimFallback(key, () => {
             const abandoned = parsePendingRecord(localGet(key));
             if (!abandoned?.agentId || !current()) return false;
@@ -782,6 +795,9 @@ export async function flushFirstMessages(
               );
             if (!entry.posted) {
               if (!changeBoundMessage(key, agent, command, "posted")) return;
+              spendTabPress(command);
+            }
+            if (!entry.posted && !orphanedBound && bound.owner === documentId) {
               try {
                 await post();
                 // A successful reply follows durable daemon admission.
@@ -865,20 +881,19 @@ function rememberAdmittedBubble(
   const key = `nah:${identity}:held:${agent}`;
   try {
     const held = parseHeld(sessionStorage.getItem(key));
-    if (!held.some((saved) => saved.command_id === entry.command_id))
-      sessionStorage.setItem(
-        key,
-        JSON.stringify([
-          ...held,
-          {
-            ...entry,
-            posted: true,
-            uncertain: false,
-            delivered: Date.now(),
-            opening: true,
-          },
-        ]),
-      );
+    sessionStorage.setItem(
+      key,
+      JSON.stringify([
+        ...held.filter((saved) => saved.command_id !== entry.command_id),
+        {
+          ...entry,
+          posted: true,
+          uncertain: false,
+          delivered: Date.now(),
+          opening: true,
+        },
+      ]),
+    );
   } catch {
     // A presentation copy is not a condition of host admission.
   }
@@ -1154,7 +1169,21 @@ export function adoptCreation(
   const held = parseHeld(sessionStorage.getItem(from.held));
   if (held.length) {
     const existing = parseHeld(sessionStorage.getItem(heldKey));
-    sessionStorage.setItem(heldKey, JSON.stringify([...existing, ...held]));
+    // With no creation key, only an unspent press in this document is
+    // eligible for dispatch. An inherited copy can only be checked.
+    const known = new Set(existing.map((entry) => entry.command_id));
+    sessionStorage.setItem(
+      heldKey,
+      JSON.stringify([
+        ...existing,
+        ...held
+          .filter((entry) => !known.has(entry.command_id))
+          .map((entry) => ({
+            ...entry,
+            posted: entry.posted || !canPostTabHeld(entry.command_id),
+          })),
+      ]),
+    );
   }
   sessionStorage.removeItem(from.held);
   const draft = sessionStorage.getItem(from.draft);

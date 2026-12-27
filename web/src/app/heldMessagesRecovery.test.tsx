@@ -402,6 +402,51 @@ it("keeps a posted command across a lost send reply; recovery never posts it aga
   expect(other.creationMessages(person, idA)).toEqual([]);
 });
 
+it("does not post an orphaned bound opening even if its copy still says unsent", async () => {
+  const locks = lockModel();
+  const owner = await fresh();
+  const entry = seed("Already admitted before the tab closed").held[0];
+  const key = await owner.rememberPendingCreation(person, ws, {
+    held: [entry],
+  });
+  owner.adoptCreation(person, ws, idA, key);
+  const storage = `nah:${person}:creating:${key}`;
+  const stale = localStorage.getItem(storage);
+  expect(stale).not.toBeNull();
+  let reply!: (result: "held") => void;
+  vi.mocked(send).mockReturnValueOnce(
+    new Promise((resolve) => {
+      reply = resolve;
+    }),
+  );
+  let open = true;
+  const posting = owner.flushFirstMessages(person, "csrf", () => open);
+  await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+  open = false;
+  locks.close(0);
+  localStorage.setItem(storage, stale ?? "");
+  locks.use(1);
+  const reopened = await fresh();
+  vi.mocked(sendReceipt).mockResolvedValueOnce(undefined);
+  await reopened.flushFirstMessages(person, "csrf", () => true, idA);
+  expect(send).toHaveBeenCalledOnce();
+  expect(reopened.creationMessages(person, idA)[0]).toMatchObject({
+    posted: true,
+    uncertain: true,
+    receiptMissing: true,
+  });
+  reopened.confirmFirstMessagesInHistory(person, idA, [
+    {
+      entry_key: "native",
+      kind: "user",
+      content: { media_type: "text/plain", text: entry.text, complete: true },
+    },
+  ]);
+  expect(reopened.creationMessages(person, idA)).toEqual([]);
+  reply("held");
+  await posting;
+});
+
 it("only an explicit resend repeats a missing opening POST, with its original payload", async () => {
   lockModel();
   const tab = await fresh();
