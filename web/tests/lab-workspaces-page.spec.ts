@@ -436,18 +436,20 @@ test.describe("@new-shell", () => {
     const ws = initial.workspaces.find(
       (w) => w.name === "aurinkokello" && w.presence === "present",
     ) as { workspace_id: string; display_name?: string };
-    await page.goto(`/workspaces/${ws.workspace_id}`);
     await openWorkspacePage(page, "aurinkokello");
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-    await openedConversation(page);
-    const archivedId =
-      new URL(page.url()).searchParams.get("conversation") ?? "";
-    expect(archivedId).toMatch(/^pi:/);
-    await page.getByTestId("message-input").fill("Synthetic restore");
+    await page.getByTestId("conversation-start").click();
+    await expect(page).toHaveURL(/conversation=new$/);
+    const field = page.getByTestId("message-input");
+    await expect(field).toBeEnabled();
+    await field.fill("Synthetic restore");
     await page
       .getByTestId("send")
       .and(page.locator('[data-mode="send"]'))
       .click();
+    await openedConversation(page);
+    const archivedId =
+      new URL(page.url()).searchParams.get("conversation") ?? "";
+    expect(archivedId).toMatch(/^pi:/);
     await expect(
       page.getByTestId("rail-yours").getByTestId(`agent-item-${archivedId}`),
     ).toBeVisible({ timeout: 30000 });

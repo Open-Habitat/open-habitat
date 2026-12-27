@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import type { Browser, Page, Request } from "@playwright/test";
+import type { Browser, Page, Request, Route } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import {
   expectHeaderRow,
@@ -266,13 +266,29 @@ for (const width of [1440, 390]) {
           await expect(dialog.getByTestId("archive-worker-row")).toHaveCount(1);
           await screenshot(page, "sharing-question-joined", width, lang);
 
-          const replyPromise = page.waitForResponse((response) =>
-            isArchive(response.request()),
-          );
+          let replyStatus: number | undefined;
+          let replyBody:
+            | {
+                stopped_workers: { run_id: string }[];
+                sharing_ended: {
+                  subject: string;
+                  display_name: string;
+                  state: string;
+                }[];
+              }
+            | undefined;
+          await page.route("**/api/v1/workspaces", async (route: Route) => {
+            if (!isArchive(route.request())) return route.continue();
+            const upstream = await route.fetch();
+            replyStatus = upstream.status();
+            replyBody = await upstream.json();
+            await route.fulfill({ response: upstream, json: replyBody });
+          });
           await dialog.getByTestId("archive-process-confirm").click();
-          const reply = await replyPromise;
-          expect(reply.status()).toBe(200);
-          const body = await reply.json();
+          await expect.poll(() => replyBody).toBeTruthy();
+          expect(replyStatus).toBe(200);
+          if (!replyBody) throw new Error("missing archive reply");
+          const body = replyBody;
           expect(body.stopped_workers).toHaveLength(1);
           expect(body.sharing_ended).toEqual([
             {
@@ -502,13 +518,26 @@ test("@archive unreadable worker state and a pending invitation share one confir
           },
         );
     });
-    const replyPromise = page.waitForResponse((response) =>
-      isArchive(response.request()),
-    );
+    let replyStatus: number | undefined;
+    let replyBody:
+      | {
+          workers_skipped?: boolean;
+          stopped_processes?: unknown[];
+          sharing_ended?: unknown[];
+        }
+      | undefined;
+    await page.route("**/api/v1/workspaces", async (route: Route) => {
+      if (!isArchive(route.request())) return route.continue();
+      const upstream = await route.fetch();
+      replyStatus = upstream.status();
+      replyBody = await upstream.json();
+      await route.fulfill({ response: upstream, json: replyBody });
+    });
     await dialog.getByTestId("archive-process-confirm").click();
-    const reply = await replyPromise;
-    expect(reply.status()).toBe(200);
-    const body = await reply.json();
+    await expect.poll(() => replyBody).toBeTruthy();
+    expect(replyStatus).toBe(200);
+    if (!replyBody) throw new Error("missing archive reply");
+    const body = replyBody;
     expect(body.workers_skipped).toBe(true);
     expect(body.stopped_processes).toHaveLength(2);
     expect(body.sharing_ended).toHaveLength(1);

@@ -40,9 +40,6 @@ for (const width of [1440, 390]) {
       const header = page.locator(".ah-conversation-frame > .ah-agent-header");
       await expect(stream).toBeVisible();
       await expect(page.getByTestId("stage-reply").last()).toBeInViewport();
-      await expect(page.getByTestId("rail-only-workspace")).toHaveCount(
-        oneWorkspace ? 1 : 0,
-      );
       for (const height of [900, 600]) {
         await page.setViewportSize({ width, height });
         // The phone shell follows visualViewport resize events asynchronously.

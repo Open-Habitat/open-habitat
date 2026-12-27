@@ -142,7 +142,10 @@ test("Archive again while a confirmed restore is returning cancels the return an
   expect((await confirmed).status()).toBe(200);
   await expect(page).toHaveURL(`${workspaceURL}?conversation=new`);
   await expect(notice(page)).toBeVisible();
-  await openWorkspacePage(page, "ordinary-dir");
+  // Move to the workspace page within the app so the undo notice stays.
+  await page.getByTestId("conversation-workspace").click();
+  await expect(page).toHaveURL(workspaceURL);
+  await expect(notice(page)).toBeVisible();
   await page.evaluate(() => {
     const push = history.pushState.bind(history);
     let fired = false;

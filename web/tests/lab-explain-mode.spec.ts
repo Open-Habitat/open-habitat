@@ -4,8 +4,8 @@ import type { Locator, Page } from "@playwright/test";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
-import { startEmptyConversation } from "./workspaces";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 // Selitystila (explain-mode): the screen dims and the part
 // under the pointer explains itself, through the real gateway and daemon
@@ -71,6 +71,8 @@ test("@lab explain mode suppresses hover and focus help and restores it on exit"
   await newConversation(page);
   const editor = page.getByTestId("toggle-editor");
   const tips = page.getByRole("tooltip");
+  await expect(editor).toBeVisible();
+  await page.mouse.move(0, 0);
   await editor.hover();
   await expect(tips).toBeVisible();
   // Keyboard activation leaves the pointer on an already open tooltip.
