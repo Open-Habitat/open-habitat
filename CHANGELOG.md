@@ -36,6 +36,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- Selected text in the file editor stands out in Day and Night too, also on the line with the cursor.
 - Arranging your list of models no longer waits for the server. Removing, moving and changing thinking levels show at once and are saved in the background, and only a failed save says so. The model picker stays open while you adjust a level.
 - In a narrow desktop window *Outputs* shows the list or the chosen output, one at a time, when they do not fit side by side. The preview is no longer squeezed into a strip too thin to read.
 - Reloading a conversation shows its end formatted and in place at once. The last reply no longer appears as raw text and then jumps.
