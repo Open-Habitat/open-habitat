@@ -640,10 +640,14 @@ export function QuickModelPanel({
 
   return (
     // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Escape closes the open picker panel while focus stays on its controls.
+    // biome-ignore lint/a11y/noStaticElementInteractions: the role is dialog or group, by where the panel stands.
+    // biome-ignore lint/a11y/useAriaPropsSupportedByRole: both roles take a label.
     <div
       className={`qm-panel ${className ?? ""}`}
       ref={panel}
-      role="dialog"
+      // Part of a page unless it can be closed: page shortcuts and Escape
+      // take any dialog in the document for an open overlay.
+      role={onClose ? "dialog" : "group"}
       aria-label={txt.title}
       data-face={face}
       data-testid="quick-model-panel"
