@@ -21,8 +21,10 @@ experiment IDs.
 - Go tests passed under `-race`: `internal/experimental` (no test files) and
   `internal/siterules`; focused `internal/daemon` preferences, agent
   experimental and experiment-rule tests.
-- Web checks passed: UI reference generation check, Biome, TypeScript and the
-  whole Vitest suite (352 files, 3120 tests).
+- Web checks passed: Biome, TypeScript and the whole Vitest suite (354 files,
+  3139 tests). UI reference generation reports the pre-existing stale
+  `text--newShell.ts.md` from main, filed unlaned as `outright-wet-trains` and
+  not changed here; the experimental catalog reference is current.
 - Browser specs `settings-experimental.spec.ts` (6 passed) and
   `lab-workspace-header-c2a.spec.ts` (6 passed) passed, including a saved
   `workspace-header-c2a: false` choice leaving the standard header in place.
