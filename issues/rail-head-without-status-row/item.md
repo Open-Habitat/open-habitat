@@ -3,7 +3,7 @@ created: 2026-12-27
 updated: 2026-12-27
 type: improvement
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 related: ['@graduate-new-shell']
 ---
