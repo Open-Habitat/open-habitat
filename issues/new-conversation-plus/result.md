@@ -411,3 +411,16 @@ rebasing. The Finnish and English captures use synthetic names at 1440 and
 instead of sorting it by usage: with no text to search, the person's list
 still sets the order. Review the two name sources and the boundary between
 empty and nonempty queries first. The exact-name Space shortcut is unchanged.
+
+### Resources during a pending creation
+
+The release browser run and three isolated runs stopped at the fixture's
+old premise: the URL had committed while the workspace was still rendered.
+The synchronous composer change already removes that workspace. With that
+intentional state asserted instead, three diagnostic runs kept Resources
+open through the held create reply and returned to a writable native
+conversation when Resources closed.
+
+**Decision for later review:** keep the pending-create interleave and all
+Resources assertions; require the outgoing workspace to be gone at the
+route commit rather than resurrecting the old render race.

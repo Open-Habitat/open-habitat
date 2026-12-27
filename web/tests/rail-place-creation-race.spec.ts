@@ -7,7 +7,7 @@ test.use({
   viewport: { width: 1280, height: 800 },
 });
 
-test("Resources opens over a committed creation route before it renders", async ({
+test("Resources stays open as a pending conversation receives its native ID", async ({
   page,
 }) => {
   await page.request.get("/fixture/conversations-reset");
@@ -34,8 +34,8 @@ test("Resources opens over a committed creation route before it renders", async 
     await held;
     await route.fulfill({ response });
   });
-  // Wait only for history to commit, not for React's transition to paint.
-  // A second Playwright click would give the workspace time to unmount.
+  // Open Resources as soon as history commits, while native creation is
+  // still held. The route commit now unmounts the outgoing workspace.
   await page.evaluate(() => {
     const pushState = history.pushState;
     history.pushState = function (...args) {
@@ -62,7 +62,7 @@ test("Resources opens over a committed creation route before it renders", async 
       "data-place-race",
       JSON.stringify({
         search: "?conversation=new",
-        workspaceStillRendered: true,
+        workspaceStillRendered: false,
       }),
     );
     await expect(page.getByTestId("agent-resources")).toBeVisible();
