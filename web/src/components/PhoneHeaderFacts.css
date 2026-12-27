@@ -21,10 +21,6 @@
     padding: var(--ah-s1);
     font-size: 0;
   }
-  .ah-agent-header .ah-header-tip {
-    left: 0;
-    transform: none;
-  }
   .ah-agent-header .ah-head-read {
     display: contents;
   }
