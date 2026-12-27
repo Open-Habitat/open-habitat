@@ -799,7 +799,7 @@ export function NewConversationTools({
             </p>
             {loading ? (
               <span role="status">{t.loading}</span>
-            ) : error && !choices ? null : (
+            ) : (
               <ControlButton
                 size="inline"
                 variant="quiet"
@@ -816,8 +816,8 @@ export function NewConversationTools({
             )}
           </div>
           {error ? (
-            <p className="ncp-error" role="status">
-              {error === "save" ? t.saveFailed : t.unavailable}
+            <p className="ncp-error" data-testid="ncp-error" role="status">
+              {t.saveFailed}
             </p>
           ) : null}
         </div>

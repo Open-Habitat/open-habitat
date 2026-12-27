@@ -9,6 +9,7 @@ import {
   completedWorkspaceToken,
   editList,
   fold,
+  guessQuickChoices,
   makeDefaultQuickItem,
   matchingWorkspaces,
   moveQuickItem,
@@ -17,6 +18,7 @@ import {
   removeQuickItem,
   resolvePlace,
   visiblePlaceWorkspaces,
+  withLockedOrder,
   withoutWorkspaceToken,
   workspaceTokenAt,
 } from "./workspaceQuickChoicesState";
@@ -173,6 +175,59 @@ describe("quick choices", () => {
       token: { start: 0, end: 8, term: "Talous" },
       id: "ws_talous",
     });
+  });
+});
+
+describe("browser guess and locked order", () => {
+  it("guesses visible workspaces from conversations, then by name, at most five", () => {
+    const visible = allPlaceWorkspaces([
+      ...workspaces,
+      { workspace_id: "ws_aave", name: "aave", visibility: "visible" },
+      { workspace_id: "ws_koivu", name: "koivu", visibility: "visible" },
+      { workspace_id: "ws_lehto", name: "lehto", visibility: "visible" },
+    ]);
+    const guess = guessQuickChoices(visible, [
+      {
+        workspace_id: "ws_koti",
+        changed_at: "2026-12-20T12:00:00Z",
+      },
+      {
+        workspace_id: "ws_talous",
+        changed_at: "2026-12-21T12:00:00Z",
+      },
+      {
+        workspace_id: "ws_parent",
+        worktree_id: "ws_mokki",
+        started_at: "2026-12-22T12:00:00Z",
+      },
+    ]);
+    expect(guess?.list).toBeNull();
+    expect(guess?.offer).toBeNull();
+    expect(guess?.usage).toEqual({});
+    expect(guess?.quick).toEqual([
+      "ws_mokki",
+      "ws_talous",
+      "ws_koti",
+      "ws_aave",
+      "ws_koivu",
+    ]);
+    expect(guess?.default).toBe("ws_mokki");
+    expect(guessQuickChoices([], [])).toBeUndefined();
+  });
+
+  it("keeps an opening order until a saved list or a new conversation replaces it", () => {
+    const locked = withLockedOrder(
+      choices({ quick: ["ws_koti", "ws_mokki"] }),
+      ["ws_talous", "ws_koti"],
+    );
+    expect(locked?.quick).toEqual(["ws_talous", "ws_koti"]);
+    expect(locked?.default).toBe("ws_talous");
+    const saved = choices({
+      list: ["ws_mokki", "ws_talous"],
+      quick: ["ws_mokki", "ws_talous"],
+      default: "ws_mokki",
+    });
+    expect(withLockedOrder(saved, ["ws_talous"])).toEqual(saved);
   });
 });
 

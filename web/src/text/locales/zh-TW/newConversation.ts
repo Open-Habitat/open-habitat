@@ -26,7 +26,6 @@ export default locale("zh-TW", newConversationText, {
   byUse: "按鈕依使用情況排序",
   edit: "編輯",
   loading: "正在讀取工作區…",
-  unavailable: "無法讀取工作區。",
   saveFailed: "無法儲存。請再試一次。",
   offer: (name) => `${name}現在很常用。要把它加到按鈕嗎？`,
   add: "新增",

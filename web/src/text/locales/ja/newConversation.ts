@@ -27,7 +27,6 @@ export default locale("ja", newConversationText, {
   byUse: "ボタンは使用頻度順",
   edit: "編集",
   loading: "ワークスペースを読み込み中…",
-  unavailable: "ワークスペースを読み込めませんでした。",
   saveFailed: "保存できませんでした。もう一度お試しください。",
   offer: (name) =>
     `${name}がよく使われるようになりました。ボタンに追加しますか？`,

@@ -320,6 +320,7 @@ import { markArrivalOpen } from "./windowUse";
 import { workspaceIcons } from "./workspaceIcons";
 import {
   allPlaceWorkspaces,
+  guessQuickChoices,
   quickIds,
   resolvePlace,
 } from "./workspaceQuickChoicesState";
@@ -2060,15 +2061,20 @@ export function App() {
   const visibleKey = visible
     .map((w) => `${w.workspace_id}:${w.display_name ?? w.name}`)
     .join(",");
+  const placeWorkspaces = useMemo(
+    () => allPlaceWorkspaces(listedWorkspaces),
+    [listedWorkspaces],
+  );
+  const quickGuess = useMemo(
+    () => guessQuickChoices(placeWorkspaces, snapshot?.agents ?? []),
+    [placeWorkspaces, snapshot?.agents],
+  );
   const quickChoices = useWorkspaceQuickChoices(
     identity,
     csrf,
     newShellEnabled,
     visibleKey,
-  );
-  const placeWorkspaces = useMemo(
-    () => allPlaceWorkspaces(listedWorkspaces),
-    [listedWorkspaces],
+    quickGuess,
   );
   const hasUnsentDraft =
     newShellEnabled && identity
@@ -2972,6 +2978,9 @@ export function App() {
         [target]: { route: "new", deferred: true },
       };
     });
+    // Opening a new conversation is the moment a better answer may replace
+    // the order this page has kept; a place change within it is not.
+    if (!options?.from) quickChoices.reload();
     navigate(`/workspaces/${target}?conversation=new`, {
       replace: options?.replace ?? false,
       flushSync: options?.flushSync,

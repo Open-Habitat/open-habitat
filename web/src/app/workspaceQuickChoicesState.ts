@@ -49,6 +49,69 @@ export function allPlaceWorkspaces(
   }));
 }
 
+export type QuickGuessConversation = {
+  workspace_id: string;
+  worktree_id?: string;
+  changed_at?: string;
+  started_at?: string;
+};
+
+/** The browser's own guess while the daemon has not answered: the most
+ * recently changed conversations' visible workspaces, then by name, five at
+ * most. It is not a saved list and never carries offers or exact use. */
+export function guessQuickChoices(
+  workspaces: readonly PlaceWorkspace[],
+  conversations: readonly QuickGuessConversation[],
+): WorkspaceQuickChoices | undefined {
+  const visible = workspaces.filter((w) => !w.hidden && !w.gone);
+  if (!visible.length) return undefined;
+  const changed = new Map<string, number>();
+  for (const conversation of conversations) {
+    const id = conversation.worktree_id ?? conversation.workspace_id;
+    const at = Date.parse(
+      conversation.changed_at ?? conversation.started_at ?? "",
+    );
+    if (!Number.isFinite(at)) continue;
+    const old = changed.get(id);
+    if (old === undefined || at > old) changed.set(id, at);
+  }
+  const sorted = [...visible].sort((a, b) => {
+    const ta = changed.get(a.id);
+    const tb = changed.get(b.id);
+    if (ta !== undefined && tb !== undefined && ta !== tb) return tb - ta;
+    if (ta !== undefined && tb === undefined) return -1;
+    if (ta === undefined && tb !== undefined) return 1;
+    const na = a.name.toLowerCase();
+    const nb = b.name.toLowerCase();
+    if (na !== nb) return na < nb ? -1 : 1;
+    if (a.name !== b.name) return a.name < b.name ? -1 : 1;
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
+  const quick = sorted.slice(0, FIVE).map((w) => w.id);
+  return {
+    schema_version: 1,
+    list: null,
+    answered: [],
+    quick,
+    default: quick[0] ?? null,
+    offer: null,
+    usage: {},
+  };
+}
+
+/** Applies the order an open page keeps; a saved list keeps its own order. */
+export function withLockedOrder(
+  base: WorkspaceQuickChoices | undefined,
+  order: readonly string[] | undefined,
+): WorkspaceQuickChoices | undefined {
+  if (!base || order === undefined || base.list !== null) return base;
+  return {
+    ...base,
+    quick: [...order],
+    default: order.length ? order[0] : base.default,
+  };
+}
+
 /** The visible quick buttons, in order. */
 export function quickIds(
   choices: WorkspaceQuickChoices | undefined,
