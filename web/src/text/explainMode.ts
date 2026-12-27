@@ -3086,6 +3086,11 @@ const fi = {
       lead: "Poistaa tämän yhteyden kirjautumisen agenttien käytöstä.",
       know: "Tauluja ja kortteja ei poisteta. Muut Trello-yhteydet säilyvät.",
     },
+    M89: {
+      name: "Käyttö",
+      lead: "Katso tekoälytilaustesi käyttö ja palvelimen avainten käyttö omissa keskusteluissasi.",
+      try: "Avaa Käyttö",
+    },
     IP01: {
       name: "IPRally",
       lead: "Yhdistä IPRally-patenttihaku agenttien käyttöön omalla IPRally-tililläsi.",
@@ -6556,6 +6561,11 @@ export const explainModeText = catalog(
         name: "Remove Trello connection",
         lead: "Removes this connection's sign-in from agents' use.",
         know: "Boards and cards are not deleted. Your other Trello connections stay.",
+      },
+      M89: {
+        name: "Usage",
+        lead: "See your AI subscription usage and the use of server keys in your conversations.",
+        try: "Open Usage",
       },
       IP01: {
         name: "IPRally",

@@ -3004,6 +3004,11 @@ export default locale("zh-CN", explainModeText, {
       lead: "移除此连接的登录，智能体将无法再使用它。",
       know: "不会删除看板和卡片。你的其他Trello连接会保留。",
     },
+    M89: {
+      name: "用量",
+      lead: "查看 AI 订阅用量，以及你的对话使用服务器密钥的情况。",
+      try: "打开用量页面",
+    },
     IP01: {
       name: "IPRally",
       lead: "用你自己的IPRally账号，为智能体连接IPRally专利检索。",

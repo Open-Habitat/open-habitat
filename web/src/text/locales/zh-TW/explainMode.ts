@@ -3001,6 +3001,11 @@ export default locale("zh-TW", explainModeText, {
       lead: "移除這項連線的登入，代理將無法再使用。",
       know: "看板和卡片不會刪除。你的其他Trello連線也會保留。",
     },
+    M89: {
+      name: "用量",
+      lead: "查看 AI 訂閱用量，以及你的對話使用伺服器金鑰的情形。",
+      try: "開啟用量頁面",
+    },
     IP01: {
       name: "IPRally",
       lead: "用你自己的IPRally帳號，將IPRally專利搜尋連接給代理使用。",

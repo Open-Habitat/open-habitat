@@ -2998,6 +2998,11 @@ export default locale("ja", explainModeText, {
       lead: "この接続のサインインを削除し、エージェントが使えないようにします。",
       know: "ボードとカードは削除されません。ほかのTrelloの接続は残ります。",
     },
+    M89: {
+      name: "使用状況",
+      lead: "AIサブスクリプションの使用量と、自分の会話で使われたサーバーキーの利用状況を確認できます。",
+      try: "使用状況を開く",
+    },
     IP01: {
       name: "IPRally",
       lead: "自分のIPRallyアカウントで、エージェントがIPRallyの特許検索を使えるようにします。",

@@ -24,7 +24,7 @@ export type Part = {
 /** A settings section: its entry in the settings navigation and the page
  * itself, whose rows describe themselves. */
 const page = (section: string) =>
-  `[data-testid="settings-${section}"], .s-main[data-settings-page="${section}"]`;
+  `[data-testid="settings-${section}"], [data-testid="rule-settings-${section}"], .s-main[data-settings-page="${section}"]`;
 /** The parts of the Git panel, by section. */
 const gs = (section: string) => `.ah-gs-sec[data-section="${section}"]`;
 const H = ".ah-agent-header";
@@ -1178,6 +1178,7 @@ export const parts: Record<CardId, Part> = {
     kind: "once",
     sel: '[data-provider="trello"] [data-testid="integration-remove-confirm"]',
   },
+  M89: { kind: "page", sel: page("kaytto") },
   IP01: {
     kind: "panel",
     sel: '[data-testid="integration-tile-iprally"], [data-testid="integration-account-iprally"]',

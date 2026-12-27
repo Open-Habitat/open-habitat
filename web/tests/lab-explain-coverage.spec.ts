@@ -48,7 +48,7 @@ async function survey(page: Page, view: string) {
   ).toEqual([]);
 }
 
-async function signIn(page: Page) {
+async function signIn(page: Page, language?: "fi" | "en-US") {
   expect(
     (await page.request.get("/fixture/conversations-reset")).status(),
   ).toBe(204);
@@ -59,6 +59,7 @@ async function signIn(page: Page) {
   for (const data of [
     { experimental: { "explain-mode": true } },
     { experimental: { "named-workers": true } },
+    ...(language ? [{ language }] : []),
   ])
     expect(
       (
@@ -377,5 +378,38 @@ for (const width of [1440, 390]) {
         await survey(page, `settings-${slug}`);
       }
     });
+
+    for (const language of ["fi", "en-US"] as const) {
+      test(`@lab explains Settings navigation at ${width} (${language})`, async ({
+        page,
+      }) => {
+        await signIn(page, language);
+        const card = page.getByTestId("explain-card");
+        await page.goto("/settings");
+        const usage = page.getByTestId("settings-kaytto");
+        await expect(usage).toBeVisible();
+        await page.keyboard.press("?");
+        await usage.hover();
+        await expect(card).toHaveAttribute("data-card", "M89");
+        await expect(card).toContainText(
+          language === "fi" ? "tekoälytilaustesi" : "AI subscription usage",
+        );
+        await expect(card).toBeInViewport({ ratio: 1 });
+        await usage.click();
+        await expect(page.getByTestId("site-api-own-use")).toBeVisible();
+
+        await page.goto(`/settings/${paths.saannot}`);
+        const rulesLink = page.getByTestId("rule-settings-keskustelut");
+        await expect(rulesLink).toBeVisible();
+        await page.keyboard.press("?");
+        await rulesLink.hover();
+        await expect(card).toHaveAttribute("data-card", "M26");
+        await expect(card).toBeInViewport({ ratio: 1 });
+        await rulesLink.click();
+        await expect(
+          page.getByTestId("settings-section-keskustelut"),
+        ).toBeVisible();
+      });
+    }
   });
 }

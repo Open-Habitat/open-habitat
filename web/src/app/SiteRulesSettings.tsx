@@ -619,7 +619,11 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
                     <span>{t.summaries[link]}</span>
                     <span className="s-desc">{t.elsewhere}</span>
                   </div>
-                  <LinkRow href={settingsHref(link)} kind="inline">
+                  <LinkRow
+                    href={settingsHref(link)}
+                    kind="inline"
+                    data-testid={`rule-settings-${link}`}
+                  >
                     {t.summaries[link]}
                   </LinkRow>
                 </div>
