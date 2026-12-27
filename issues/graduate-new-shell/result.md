@@ -1,179 +1,43 @@
 # Result
 
-The `new-shell` experiment is gone: its catalog entry, Settings card, settings
-search row and text in every shipped language are removed, and the shell no
-longer reads a switch. A saved choice stays in the preferences file and is
-ignored. The integration branch also removes the old rail's Refresh button;
-connection and incomplete-data notices retain their own retry actions.
+The new shell is the only shell. `/` opens the last conversation or an empty draft, and `/workspaces` contains what waits, the workspaces and their shared archive. Saved workspace URLs still open the workspace. Its archive link now opens the shared archive, filtered to that workspace. The plus opens a draft; no conversation is created before Send. Archiving the open conversation lands on the next waiting conversation or a new draft in that workspace.
 
-## Places only the old shell reached, and what happened to each
+## What changed for a person
 
-- **Old front page (`HomeWorkspaces` on `/workspaces`)**: removed. `/workspaces`
-  is now the Workspaces page; the old front page's open-conversation cards
-  remain only on a workspace's own page (`HomeConversationGrid`). `/` is arrival
-  (last open conversation or an empty new conversation).
-- **Old `/` → `/workspaces` redirect**: removed; `/` is arrival and the old
-  address `/workspaces` is the Workspaces page.
-- **Old rail workspace list, single-workspace row, filter, `ArchivedWorkspaces`
-  group and workspace-create/start rows**: removed. Workspaces, hidden
-  workspaces, archive and per-workspace start/new buttons live on the Workspaces
-  page. The old rail's icon-per-workspace row has no counterpart there; the
-  workspace icon picker, heading icon and conversation-row icons remain.
-- **Old rail clone block (`RailClones`)**: removed. Clone jobs remain reachable
-  on `/workspaces/new` and in onboarding; the global rail badge has no
-  counterpart in the new shell.
-- **Old rail home link (desktop and phone)**: removed. The rail's server name
-  leads to arrival (`/`); the phone's old home link is gone.
-- **Old workspace-page archive panel (`WorkspaceArchive`, `.ah-workspace-archive`
-  summary/panel)**: removed. The workspace page now links to the shared archive
-  on the Workspaces page (`workspace-archive-link`). Helper/worker traces on
-  archived rows are no longer in the shared archive list; they remain on the
-  archived conversation's foot (`ArchivedFoot`/`ArchivedHelpers`).
-- **Old workspace list/archived/clones/search/pages branches inside
-  `WorkspaceRail`/`WorkspaceRailView`**: removed; pages and places are always the
-  new-shell strip/drawer rows. The desktop adaptive places markup stays only as
-  the hidden layout measurement input while it remains needed.
-- **Old shell's immediate workspace-create / conversation-start flow**: gone;
-  the plus/start opens `?conversation=new` and creates on first message.
-- **Old archive departure to `/workspaces/<id>`**: the conversation archive now
-  lands on the next waiting conversation or an empty new conversation in that
-  workspace, as with the switch on.
-- **Old empty-creation redirect, old homes' front-page notices, old phone
-  home-link and old `GuestArrival` condition**: removed; shell notices are
-  always in the status bell and `GuestArrival` always runs in `pi_required`.
-- **Old shell settings card/search/texts**: removed from catalog, Settings, all
-  locales and `experimentalFeatures`.
+Compared with v0.2.0 **with the switch on**, no intended shell surface was removed. The Refresh button was added to the new rail during this integration, not in that release; it and its Explain card are gone. The status bell still offers retry for incomplete data, and the connection notice offers reconnection. A detected journal gap recovers automatically. For a truly silent missed update on an otherwise healthy connection there is no general in-app Refresh button; use browser reload.
 
-## Removed specifications
+The old-shell front page, its separate rail workspace list (including filter, hidden and clone rows), and its per-workspace archive panel are gone. Open-conversation cards remain on the workspace page; hidden workspaces and archive are on Workspaces; clone jobs are on the new-workspace page and in onboarding. Helper traces are on the archived conversation, not in the shared list. The old phone home link is gone; the rail server name leads to arrival. These are differences from the old shell, not from v0.2.0 with the switch on.
 
-- `lab-adaptive-rail.spec.ts`: its subject was the old rail's adaptive
-  places steps and workspace list; the new shell's fixed place strip and
-  conversation rail are covered by `lab-rail-scroll-region`,
-  `lab-phone-rail-lists` and `railAllocation.test.ts`.
-- `workspace-count-rail.spec.ts`: its subject was the old rail's
-  one/many-workspace layout, filter and hidden group; the Workspaces page's
-  rows, hidden section and trash flow are covered by `lab-workspaces-page`,
-  `lab-workspace-trash` and `workspace-archive`.
-- The classic-shell variants in `first-message-close.spec.ts` are gone with
-  immediate creation on Plus. The remaining cases cover ownership and recovery
-  across tabs through the new draft, and `browser-conversation` still covers
-  first sends into an already-created empty controller.
+- Opening Own Browser from the phone drawer closes the drawer. The title over the phone heading is the short arrival animation, not an ordinary explanation that outlives its row. It does not intercept input and clears by itself.
+- Closing Search returns the caret to the draft, or returns focus to the control that opened Search if there was no focused draft. Closing reloaded Settings restores focus after arrival resolves. An interrupted restore now reports the failure beside the returned hidden workspace row.
+- A first turn's live work is recovered when the journal has already advanced before the conversation window opens. It recovers retained live frames without rewinding the journal or clearing native-history recovery.
+- The browser-request mark can still disappear on a full-document load. The daemon knows the browser window, not the conversation that asked for it. The host attribution proposal is in @amazingly-charming-amount; no new state or contract was added.
+- The partial archive empty-state and the timing-sensitive first-send sign-in refusal are tracked separately in @totally-frequent-waste and @virtually-hysterical-move.
 
-## Site rules
+## Site rules and saved choices
 
-`new-shell` is no longer a catalog experiment, so the `experiments` rule no
-longer gates it: `new-shell` has no rule of its own any more. A site that left
-it out of an `experiments` list still starts and reads its rules; a stored list
-that once named `new-shell` drops the unknown ID on parse. Other features keep
-their own gates and prerequisites.
+`new-shell` has no site rule of its own. Leaving it out of an `experiments` allow-list cannot disable the shell. A saved preference is ignored. A site declaration that includes `new-shell` still parses and drops it like other retired IDs; remaining experiments keep their own gates and prerequisites. The Settings card, search entry, catalog copy and Explain Refresh card are removed in every shipped language.
 
-## Automated checks
+## Checks
 
-### Group (c)
+- Whole-web Biome and TypeScript passed; the last whole Vitest run passed 3,115 tests in 352 files.
+- Contract generation and validation passed (151 schemas, 245 fixtures and 56 scenarios). The regenerated UI-reference check passed. Project View failed on a stale link to the removed Pi model list, identically on `main`; filed @adequately-light-cracker without fixing it here.
+- Go race checks: `experimental` builds (no test files); `siterules` 15 passed; `gateway` 420 passed; `host` 225 passed and 28 skipped (native environments or optional fixtures); daemon preferences and experiments 20 passed. Counts are top-level tests.
+- Ordinary sweep (8 workers): 1,269 passed, 114 failed, 26 skipped, 8 interrupted and 84 not run at the time bound. Lab sweep (4 workers): 335 passed, 62 failed, 3 skipped, 4 interrupted and 19 not run at the time bound. Targeted reruns after fixture corrections: ordinary 185 passed, 26 failed, 3 skipped; lab 66 passed, 17 failed. Later focused checks cover individual fixes; these are not green whole-suite results.
+- Arrival falls back to a draft if browser storage is denied, respects an explicit return to onboarding, and lets the first onboarding note finish or report failure before navigating. The phone waiting counter does not hide the current conversation’s question or the handoff opening. Settings reclaimed the rail width 76px sooner for the Places strip; all 25 Settings width sweeps passed.
+- On `main` as well: idle handoff polling (@fairly-dependent-creator), dictation hover help (@supremely-null-fuel), schedule writes in Explain mode (@dreadfully-jolly-support), missing Explain cards (@needlessly-funny-gun), desktop activity help (@overly-cute-paste), focused workspace-header help (@somewhat-stupendous-language), tooltip accessibility (@essentially-righteous-fruit), the missing English Usage journey (@singularly-shiny-burst), and offer tooltip wrapping (@decidedly-deafening-sheet).
+- The first-message layout lab still reports movement in three cases that passed on `main`; the compact title journey also fails a one-line geometry assertion that passed on `main`. Those assertions were not removed. The integration was not merged back or marked `testing`.
+- The seven browser-conversation cases changed by the journal trigger patch passed together. Both workspace landing cases passed with the prepared placeholder selected before Send, and 22 focused goal/arrival unit tests passed.
+- Six reference views were captured for the conductor: Workspaces, conversation and first view, each at 1280px and 390px.
 
-- The combined group run passed: 129 ordinary cases (including the two
-  expected failures below) and 28 lab cases. The opt-in retained-switch
-  timing capture was not run.
-- TypeScript, Biome on the App and group (c) specs, and the web unit suite
-  (354 files, 3,127 tests) passed. The experiment catalog, site rules, gateway
-  and daemon preferences/experiment-rule checks passed. The worktree-wide
-  Biome check still reports migration files outside group (c); regenerate the
-  UI reference after the source changes from all groups have landed.
-- Captured the signed-in first view, a conversation with a reply and Workspaces
-  at 1280 and 390 px, using the synthetic host. The screenshots are not committed.
-- Closing reloaded Settings had restored focus on the transient `/` route
-  before arrival resolved and lost it on the next render. The account spec
-  passed on v0.2.0 with the switch on and exposed the regression on this
-  branch. Focus now returns to the account control after arrival resolves.
-- Running the same scenarios on v0.2.0 with the switch on verified three
-  pre-existing defects: a full-document load can lose the rail's browser
-  request mark, clicking Search can lose the draft caret on Escape, and the
-  phone drawer can stay over the browser it opened. The server-browser spec
-  uses in-app navigation to preserve its original request-attribution journey.
-  The Search and phone drawer assertions remain as known failures at their
-  failing steps, with keyboard caret restoration and panel restoration still
-  checked. The missing Workspaces restore failure message was filed separately.
+The old `lab-adaptive-rail` and `workspace-count-rail` specs checked old-shell controls that no longer exist. The fixed place strip and rail are covered by `lab-rail-scroll-region`, `lab-phone-rail-lists` and `railAllocation.test.ts`; Workspaces rows, hidden workspaces and trash are covered by `lab-workspaces-page`, `lab-workspace-trash` and `workspace-archive`. Main's quick-picker tests supersede the old picker and its declutter spec. The refused-default draft now checks that the current picker omits the unusable model rather than showing a disabled radio, then still chooses another model and proves creation happens on Send exactly once.
 
-### Group (a): archive, rail and explain
+Specs that previously pressed the removed rail Refresh control now use the synthetic host's normal journal invalidations, connection recovery, or a retry in the status bell. The catalog recovery test accepts a queued journal refresh dismissing Retry before the click, but still requires the correct notice, a recovered row and the original document. Reconnect tests separately hold the outage until the actual Retry click. The Own Browser phone regression no longer expects a failure.
 
-- The group passes in one run: 88 ordinary archive/rail cases (one screenshot
-  case skipped by its own guard) and 44 lab explain/Workspaces cases (one
-  skipped by its own guard), including `lab-explain-coverage`.
-- TypeScript, Biome on the touched files, the targeted component unit tests and
-  the UI-reference generation check pass. The full suites are left to the
-  conductor.
-- Product fix exposed by `server-browser-rail-phone`: `NewShellPlaces` buttons
-  now close the phone drawer before opening their panel, as the old rail rows
-  did.
-- Explain cards: Workspaces, its archive search and workspace filter, the
-  shared archive, hidden workspaces and restore, conversation rows, and the
-  Workspaces place now describe the new shell in Finnish, English, Japanese
-  and both Chinese variants. Unreachable cards S20, S41, E02 and T45 and their
-  selectors are gone; S16/T42 split the workspace filter from search.
-- Old-shell cleanup: removed the unused workspace archive panel, home-card and
-  archive-list CSS and text keys, the dead archive list helpers and their unit
-  tests (behaviour is covered by the Workspaces page browser specs and
-  `HelperArchiveFlow`). The UI reference was regenerated.
+The compact editor test keeps square targets, centred contents and containment, but no longer requires controls of different kinds to share identical dimensions. The server name is now text, not an icon. The phone uses its persistent waiting counter instead of the transient desktop footer. The desktop-only footer-height journey is not repeated against a hidden phone element; phone cases check the actual counter and that closing the hidden offer does not move the message. The synthetic unregistered-row test still checks retained space and a negative control independently of the exact spacer value used to close a normal offer. Clone tests now revisit or reload the clone page through Workspaces instead of testing a retired rail badge.
 
-### Last visible changes
-
-- Removed the rail-header Refresh control and Explain card S17 in every
-  language. Tests that need a fresh catalog in the same document can have the
-  synthetic host emit its normal snapshot invalidation; they do not call a
-  test-only page API. A truly silent update missed on an otherwise healthy
-  stream has no general in-app Refresh button now: browser reload remains
-  available, while a detected journal gap triggers automatic recovery.
-- The 390 px title box is the phone's arrival cue (`.ah-rail-flight`), not
-  ordinary hover help. It appears when a conversation asks for attention with
-  the drawer already closed, doesn't take pointer input and clears by itself.
-  The compact heading needs no tooltip change.
-- Clicking Search with a draft focused preserves its caret; Search without
-  an editor returns focus to the door, including the phone drawer. An
-  interrupted restore now reports the failure beside the returned hidden row.
-  The Own Browser phone regression assertion no longer expects a failure.
-
-## Remaining checks and decisions
-
-- The first-message and `browser-conversation` spec work is separate. Specs
-  intercepting `POST /api/v1/conversations` should still create on first Send.
-- The pending browser-request mark still needs an attribution decision. The
-  existing status knows the window, not the originating conversation; the
-  optional host-side attribution proposal is in @amazingly-charming-amount.
-- The already-open previous-version page through an upgrade remains a release
-  check, not something the focused browser specs or screenshots prove.
+The already-open previous-version page through an upgrade remains a release check. Synthetic browser cases and screenshots do not prove it.
 
 ## Changelog
 
 The new shell is now the only shell: places stand beside the sidebar, Workspaces is the page for what waits, all workspaces and their shared archive, `/` opens where you were, and the old front page and rail workspace list are gone.
-
-## Group (b): conversation and turn
-
-- All 38 selected specs ran together against the synthetic host: 249 ordinary
-  cases passed, 14 were skipped by their own guards, and all 72 lab cases
-  passed. TypeScript, Biome on the group files, the UI-reference check and all
-  3,125 web unit tests passed.
-- The first message from the real draft exposed missing live work on both
-  desktop and phone. The tab's journal had already advanced when the
-  conversation window took its first snapshot, so the window could draw the
-  interim reply from history but not the running tool. A later snapshot that
-  covers the window's cursor now restores the retained live frames; it does
-  not rewind the journal or clear the separate native-history recovery. The
-  stall-until-tool-output scenario alone already passed before the fix: the
-  failure was the stream getting ahead of the window, not a slow connection
-  inherently dropping the earlier work.
-- `lab-turn-stages` and the real-controller and typed-fragment journeys in
-  `lab-conversation` now send from the actual draft. The delayed-stream spec
-  confirms the host already recorded the tool start and output before it lets
-  the event connection through, then checks the interim reply, running tool
-  and its output without reloading. The existing refused-default cases still
-  select a usable model before sending the first message.
-- Creation, workspace cards, archive and arrival journeys now use the
-  graduated shell's controls and destinations. Catalog notices and their
-  refresh action remain in the status bell, as with the v0.2.0 switch on;
-  the handover's temporary duplicate notices on Workspaces were removed.
-- The Workspaces archive already showed contradictory empty-state wording
-  when it could not verify all its sources, even with the v0.2.0 switch on.
-  Filed `@totally-frequent-waste` unlaned instead of changing that behavior.
-  A separate, timing-sensitive provider sign-in refusal after the first send
-  left its text out of the composer once (`@virtually-hysterical-move`). The
-  original ready-conversation sign-in and draft assertions remain in place.
