@@ -23,3 +23,4 @@
 - The exact scan stays one file at a time with a single worker so it cannot multiply load against the snapshot or first conversation start.
 - The cheap guess can be misled by scheduled or agent activity; the next exact read replaces its order, as the issue accepts.
 - No read-failure error remains in the new-conversation copy; the landing page's own workspace-read failure wording is separate and unchanged.
+- The exact use of the last finished scan stays in force while histories keep changing, and each read asks for a refresh. Before this follow-up any changed history sent the reply back to the guess, which with a working agent meant nearly always.

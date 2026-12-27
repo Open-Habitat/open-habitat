@@ -159,17 +159,22 @@ func (f *quickFixture) get(h http.Handler) quickReply {
 	return reply
 }
 
-// exact waits for the background scan to replace the cheap guess.
+// exact asks once, waits for the background scan that asked for, and reads
+// its answer. An earlier scan's answer alone would not show the change.
 func (f *quickFixture) exact(h http.Handler) quickReply {
 	f.t.Helper()
+	quick := h.(*quickChoicesHandler)
+	f.get(h)
 	deadline := time.Now().Add(3 * time.Second)
 	for {
-		reply := f.get(h)
-		if len(reply.Usage) > 0 {
-			return reply
+		quick.scanMu.Lock()
+		wanted := quick.scanWanted
+		quick.scanMu.Unlock()
+		if !wanted {
+			return f.get(h)
 		}
 		if time.Now().After(deadline) {
-			f.t.Fatalf("background scan did not answer: %+v", reply)
+			f.t.Fatal("background scan did not answer")
 		}
 		time.Sleep(time.Millisecond)
 	}
@@ -655,6 +660,36 @@ func TestWorkspaceQuickChoicesSlowScanAnswersGuessThenExact(t *testing.T) {
 	}
 	if exact.Default == nil || *exact.Default != alpha || exact.Usage[alpha].DaysUsed != 3 || exact.Usage[beta].DaysUsed != 1 {
 		t.Fatalf("exact answer: %+v", exact)
+	}
+}
+
+// A working agent changes its history between any two reads. The use known
+// from the last scan must stay in force instead of falling back to the guess.
+func TestWorkspaceQuickChoicesKeepsExactUseWhileHistoriesChange(t *testing.T) {
+	f := newQuickFixture(t)
+	alpha, beta := f.workspace("alpha"), f.workspace("beta")
+	for _, d := range []string{"2026-12-01", "2026-12-02", "2026-12-03"} {
+		f.day("alpha", d)
+	}
+	facts := &sessionFileFacts{files: map[string]*sessionFile{}, procs: map[string]*sessionProcesses{}}
+	var hold sync.Mutex
+	branch := func(path string, uid int) (branchScan, bool) {
+		hold.Lock()
+		defer hold.Unlock()
+		return facts.branch(path, uid)
+	}
+	h := newQuickChoicesHandler(context.Background(), f.cfg, func(*http.Request) bool { return true }, Discover, facts.read, branch, func() time.Time { return f.now })
+	defer h.close()
+	f.exact(h)
+	hold.Lock()
+	f.day("beta", "2026-12-26")
+	busy := f.get(h)
+	hold.Unlock()
+	if want := []string{alpha, beta}; !reflect.DeepEqual(busy.Quick, want) || busy.Usage[alpha].DaysUsed != 3 {
+		t.Fatalf("changed history dropped the exact use: %+v", busy)
+	}
+	if after := f.exact(h); after.Usage[beta].DaysUsed != 1 {
+		t.Fatalf("next scan did not refresh: %+v", after.Usage[beta])
 	}
 }
 

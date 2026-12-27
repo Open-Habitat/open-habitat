@@ -704,7 +704,11 @@ func (h *quickChoicesHandler) usageForDay(today time.Time, sessions []nativeSess
 		h.cacheMu.Unlock()
 		return byCwd, true
 	}
+	// A working agent changes its history all the time, so the newest scan is
+	// nearly always a little old. It is still the exact use, days are counted
+	// against today by the caller, and the next scan refreshes it.
+	byCwd, valid := h.usage.byCwd, h.usage.valid
 	h.cacheMu.Unlock()
 	h.requestScan(key)
-	return nil, false
+	return byCwd, valid
 }
