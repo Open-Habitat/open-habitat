@@ -122,3 +122,58 @@ func TestOpeningMessageAcrossDaemonRestart(t *testing.T) {
 		})
 	}
 }
+
+func TestOpeningHistoryAppearsWhileRecoveryWaitsForPi(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("prompt-hold", "1")
+	h.setFile("first-flush-on-term", "1")
+	h.setFile("first-flush-hold-exit", "1")
+	first, stop := h.daemon()
+	defer stop()
+	defer h.setFile("first-flush-hold-exit", "")
+	id := h.create(first)
+	const opening = "Check the sample ledger."
+	if w := h.send(first, id, opening, heldA); w.Code != 200 {
+		t.Fatalf("send: %d %s", w.Code, w.Body.String())
+	}
+	h.eventually("Pi will flush on SIGTERM", func() bool {
+		_, err := os.Stat(filepath.Join(h.root, "term-handler-ready"))
+		return err == nil
+	})
+	rec, err := readUnsent(h.root, id)
+	if err != nil || rec == nil || rec.Stopped != "" {
+		t.Fatalf("opening prompt lacks a crash recovery record: %+v, %v", rec, err)
+	}
+	next := &ConversationController{home: h.root, cfg: h.cfg, sessions: map[string]*conversation{}}
+	next.restoreConversationUnsent(id, rec, func(id string) *piOwnership {
+		if owner, err := acquirePiOwnership(h.root, id); err == nil {
+			_ = owner.release()
+			t.Fatal("recovery should find Pi still holding its writer fence")
+		}
+		if got := h.userTexts(id); len(got) != 0 {
+			t.Fatalf("history appeared before the wait: %q", got)
+		}
+		first.mu.Lock()
+		pi := first.sessions[id].rpc
+		first.mu.Unlock()
+		if err := pi.cmd.Process.Signal(syscall.SIGTERM); err != nil {
+			t.Fatal(err)
+		}
+		h.eventually("Pi flushes while recovery waits", func() bool {
+			_, err := os.Stat(filepath.Join(h.root, "first-flush-written"))
+			return err == nil
+		})
+		h.daemonCrash(first)
+		return next.waitForUnsentOwner(id)
+	})
+	s := next.sessions[id]
+	if s == nil || s.historyPath == "" || s.created || s.restored || len(s.held) != 0 || !s.unsent.empty() {
+		t.Fatal("recovery did not restore the conversation from final native history")
+	}
+	if got := h.receipt(next, id, heldA); got != "accepted" {
+		t.Fatalf("the late flush did not settle the receipt: %q", got)
+	}
+	if got := h.prompts(); len(got) != 1 || got[0] != opening {
+		t.Fatalf("expected one submission to Pi, got %q", got)
+	}
+}

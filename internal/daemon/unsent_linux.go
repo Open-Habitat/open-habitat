@@ -950,11 +950,24 @@ func (c *ConversationController) restoreUnsent() {
 			_ = unix.Renameat(int(dir.Fd()), name, int(dir.Fd()), name+".damaged")
 			continue
 		}
-		c.restoreConversationUnsent(id, rec)
+		c.restoreConversationUnsent(id, rec, c.waitForUnsentOwner)
 	}
 }
 
-func (c *ConversationController) restoreConversationUnsent(id string, rec *unsentRecord) {
+func (c *ConversationController) waitForUnsentOwner(id string) *piOwnership {
+	deadline := time.Now().Add(unsentLockWait)
+	for {
+		if owner, err := acquirePiOwnership(c.home, id); err == nil {
+			return owner
+		}
+		if time.Now().After(deadline) {
+			return nil
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+func (c *ConversationController) restoreConversationUnsent(id string, rec *unsentRecord, waitForOwner func(string) *piOwnership) {
 	origin, err := peekBrowserOrigin(c.home, id)
 	if err != nil {
 		diagnostic.New(os.Stderr, "daemon").Warn("unsent_messages", "outcome", "no_origin", "agent_id", "pi:"+id)
@@ -962,27 +975,16 @@ func (c *ConversationController) restoreConversationUnsent(id string, rec *unsen
 	}
 	stopped := parseStamp(rec.Stopped)
 	planned := !stopped.IsZero() && time.Since(stopped) <= wakeHorizon
-	var path string
-	var native, inspected bool
-	seen, ok := unsentDeliveries{}, false
+	var owner *piOwnership
 	if stopped.IsZero() {
-		// A crash: the lock says the old Pi no longer holds the writer
-		// fence. It may have created the file while giving up ownership.
-		for deadline := time.Now().Add(unsentLockWait); ; time.Sleep(50 * time.Millisecond) {
-			if owner, err := acquirePiOwnership(c.home, id); err == nil {
-				path, native = c.rewindSessionPath(id)
-				seen, ok = c.unsentDeliveries(id, path, *rec)
-				inspected = true
-				_ = owner.release()
-				break
-			}
-			if time.Now().After(deadline) {
-				break
-			}
-		}
+		// A crash: Pi may create the file while giving up its writer fence.
+		owner = waitForOwner(id)
 	}
-	if !inspected {
-		path, native = c.rewindSessionPath(id) // for the restored handle, not delivery proof
+	path, native := c.rewindSessionPath(id)
+	seen, ok := unsentDeliveries{}, false
+	if owner != nil {
+		seen, ok = c.unsentDeliveries(id, path, *rec)
+		_ = owner.release()
 	}
 	s := &conversation{id: id, workspace: origin.Workspace, cwd: origin.Cwd, rpc: stoppedRPC(), state: "stopped", dead: true, historyPath: path, events: make([]json.RawMessage, 0, 64), commands: make(map[string]bool), unsent: rec}
 	if native {

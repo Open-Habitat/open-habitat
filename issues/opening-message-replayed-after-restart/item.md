@@ -20,4 +20,5 @@ During a new conversation’s opening turn, Pi can receive the prompt before nat
 - [x] A held prompt not yet written to Pi can go on after a planned stop.
 - [x] A prompt that may have reached Pi without a definitive native record waits for the person, with its text intact.
 - [x] A prompt saved by Pi during shutdown is recognized after Pi is gone; a timed-out stop leaves the write for recovery.
-- [ ] An independent review and a live trial confirm the daemon behavior.
+- [x] An independent review checks the daemon behavior.
+- [ ] A live trial confirms the daemon behavior.
