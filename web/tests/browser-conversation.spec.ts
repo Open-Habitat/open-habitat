@@ -10,6 +10,7 @@ import {
 import { recordStopStates, stopStates } from "./stop-states";
 import { expect, test } from "./worker-host";
 import {
+  noticeSnapshotChange,
   openWorkspacePage,
   startEmptyConversation,
   workspaceId,
@@ -2425,7 +2426,7 @@ test("@browser-conversation restart replaces an in-place running turn with nativ
         new URL(response.url()).pathname === "/api/v1/snapshot" &&
         response.ok(),
     );
-    await page.getByTestId("snapshot-refresh").click();
+    await page.getByTestId("connection-retry").click();
     await snapshotRead;
     // The event stream is down: the connection banner is the one notice.
     await expect(
@@ -2856,7 +2857,7 @@ test("@browser-conversation snapshot transport failure leaves editor mounted and
       await route.fulfill({ status: 503, body: "offline" });
     }
   });
-  await page.getByTestId("snapshot-refresh").click();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
   const notice = page.locator('[data-testid^="connection-"][data-state]');
   const retry = page.getByTestId("connection-retry");
   // Step through banner grace without running the clock during the click.
@@ -2998,7 +2999,13 @@ test("@browser-conversation changed snapshot identity discards late previous sta
     page.on("request", (request) => {
       if (new URL(request.url()).pathname === "/auth/session") sessionReads++;
     });
-    await page.getByTestId("snapshot-refresh").click();
+    // A resume cursor refused by the host makes the old document re-read
+    // the session beside its snapshot, without touching the old status read.
+    await page.unroute("**/api/v1/events*");
+    await page.route("**/api/v1/events*", (route) =>
+      route.fulfill({ status: 409 }),
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await expect(page.getByTestId("conversation-observation")).toBeVisible();
     await expect.poll(() => sessionReads).toBeGreaterThan(0);
     release();
@@ -3173,7 +3180,7 @@ test("@browser-conversation queue-clear 401 reaches login", async ({
   });
   let routeOutcome: "delivered" | "cancelled" | Error | undefined;
   try {
-    await page.getByTestId("snapshot-refresh").click();
+    await noticeSnapshotChange(page);
     await intercepted;
     await page.route("**/api/v1/conversations/*/clear_queue", (route) =>
       route.fulfill({ status: 401 }),
@@ -3278,7 +3285,7 @@ test("@browser-conversation lost accepted reply recovers on HTTP snapshot withou
   await expect.poll(() => sends).toBe(1);
   // With both transports unavailable, the connection warning takes
   // precedence over the send-only warning.
-  await page.getByTestId("snapshot-refresh").click();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(
     page.locator('[data-testid^="connection-"][data-state]'),
   ).toBeVisible();
@@ -3347,7 +3354,7 @@ test("@browser-conversation a receipt lost on daemon restart remains unknown", a
     timeout: 40_000,
   });
   await expect.poll(() => lookups).toBeGreaterThan(0);
-  await page.getByTestId("snapshot-refresh").click();
+  await refreshConversation(page);
   await expect.poll(() => lookups).toBeGreaterThan(1);
   await expect(page.locator(".ah-send-rejected")).toHaveCount(0);
   await expect(
@@ -3819,7 +3826,7 @@ test("@browser-conversation new conversation keeps icon bar during archive fact 
   });
   try {
     const pending = page.waitForRequest("**/api/v1/snapshot");
-    await page.getByTestId("snapshot-refresh").click();
+    await noticeSnapshotChange(page);
     await pending;
     await page.getByTestId("conversation-start").click();
     await expect(page).toHaveURL(/\?conversation=new$/);

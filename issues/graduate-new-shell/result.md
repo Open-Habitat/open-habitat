@@ -3,8 +3,8 @@
 The `new-shell` experiment is gone: its catalog entry, Settings card, settings
 search row and text in every shipped language are removed, and the shell no
 longer reads a switch. A saved choice stays in the preferences file and is
-ignored. The grouped checks below are focused evidence; the full gate and
-an already-open page surviving an upgrade still need release verification.
+ignored. The integration branch also removes the old rail's Refresh button;
+connection and incomplete-data notices retain their own retry actions.
 
 ## Places only the old shell reached, and what happened to each
 
@@ -114,10 +114,33 @@ their own gates and prerequisites.
   archive-list CSS and text keys, the dead archive list helpers and their unit
   tests (behaviour is covered by the Workspaces page browser specs and
   `HelperArchiveFlow`). The UI reference was regenerated.
-- Left to the successor: remove the predecessor's rail-header refresh button
-  (`onRefresh` from 491f69392) and route specs that press `snapshot-refresh`
-  through another person-reachable refresh path; investigate the 390 px title
-  name box over the heading after the drawer closes.
+
+### Last visible changes
+
+- Removed the rail-header Refresh control and Explain card S17 in every
+  language. Tests that need a fresh catalog in the same document can have the
+  synthetic host emit its normal snapshot invalidation; they do not call a
+  test-only page API. A truly silent update missed on an otherwise healthy
+  stream has no general in-app Refresh button now: browser reload remains
+  available, while a detected journal gap triggers automatic recovery.
+- The 390 px title box is the phone's arrival cue (`.ah-rail-flight`), not
+  ordinary hover help. It appears when a conversation asks for attention with
+  the drawer already closed, doesn't take pointer input and clears by itself.
+  The compact heading needs no tooltip change.
+- Clicking Search with a draft focused preserves its caret; Search without
+  an editor returns focus to the door, including the phone drawer. An
+  interrupted restore now reports the failure beside the returned hidden row.
+  The Own Browser phone regression assertion no longer expects a failure.
+
+## Remaining checks and decisions
+
+- The first-message and `browser-conversation` spec work is separate. Specs
+  intercepting `POST /api/v1/conversations` should still create on first Send.
+- The pending browser-request mark still needs an attribution decision. The
+  existing status knows the window, not the originating conversation; the
+  optional host-side attribution proposal is in @amazingly-charming-amount.
+- The already-open previous-version page through an upgrade remains a release
+  check, not something the focused browser specs or screenshots prove.
 
 ## Changelog
 
