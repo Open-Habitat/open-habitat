@@ -141,7 +141,10 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-testid="schedule-model-edit"]',
     opens: true,
   },
-  SR15: { kind: "info", sel: '[data-testid="schedule-model-choice"]' },
+  SR15: {
+    kind: "info",
+    sel: '[data-testid="schedule-model-choice"], [data-testid="schedule-model-choice"] :is([data-testid^="quick-pick-"], [data-testid^="quick-pick-"] *, [data-testid^="quick-level-"] button, [data-testid^="quick-news-swap-"], [data-testid="schedule-model-default"], [data-testid="schedule-fallback-none"])',
+  },
   SR16: { kind: "nav", sel: '[data-testid="schedule-model-close"]' },
   SR17: { kind: "nav", sel: '[data-testid="schedule-model-ai"]', opens: true },
   SR18: { kind: "info", sel: '[data-testid="schedule-run-failed"]' },

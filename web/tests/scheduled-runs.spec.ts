@@ -311,11 +311,18 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
   await expect(picker).toBeVisible();
   await edit.hover();
   await expect(card).toHaveAttribute("data-card", "SR13");
-  await picker.hover();
-  await expect(card).toHaveAttribute("data-card", "QM02");
-  await expect(card).toContainText("Valitse mallisi ja ajattelutasonsa");
+  await astra.hover();
+  await expect(card).toHaveAttribute("data-card", "SR15");
+  await expect(card).toContainText("Valinta tallentuu heti");
   await astra.click();
   await expect(picker).toBeVisible(); // Choosing saves at once: Explain mode waits.
+  await expect(astra).not.toHaveAttribute("aria-pressed", "true");
+  await astra.press("Enter");
+  await expect(picker).toBeVisible();
+  await expect(astra).not.toHaveAttribute("aria-pressed", "true");
+  await page.screenshot({
+    path: testInfo.outputPath("evidence/schedule-model-explain-1440-fi.png"),
+  });
   await page.getByTestId("explain-stop").click();
   let releaseList!: () => void;
   const heldList = new Promise<void>((resolve) => {
@@ -357,7 +364,7 @@ test("@scheduled-runs a chat-only default pauses a run and a schedule-only model
 
 test("@scheduled-runs a schedule-only choice runs and a later inherited default repairs too", async ({
   page,
-}) => {
+}, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { id, workspace, session } = await chatOnlySchedule(page);
   const headers = await scheduleWriteHeaders(page);
@@ -443,6 +450,18 @@ test("@scheduled-runs a schedule-only choice runs and a later inherited default 
     "This choice does not change your chat model.",
   );
   await expect(card).toBeInViewport();
+  await edit.click();
+  const astra = picker.getByTestId("quick-pick-openai-codex-gpt-6-astra");
+  await astra.hover();
+  await expect(card).toHaveAttribute("data-card", "SR15");
+  await expect(card).toContainText("The choice is saved at once.");
+  await expect(card).toBeInViewport();
+  await astra.click();
+  await expect(picker).toBeVisible();
+  await expect(astra).not.toHaveAttribute("aria-pressed", "true");
+  await page.screenshot({
+    path: testInfo.outputPath("evidence/schedule-model-explain-390-en-GB.png"),
+  });
 });
 
 test("@scheduled-runs on a phone the list opens one schedule with a way back", async ({
