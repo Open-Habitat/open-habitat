@@ -570,9 +570,7 @@ test("@lab real controller creates and persists a fake-Pi turn", async ({
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await expect(
-    page.getByRole("navigation").getByTestId("workspace-aurinkokello"),
-  ).toBeVisible();
+  await expect(page.getByTestId("workspaces-page")).toBeVisible();
   await openWorkspacePage(page, "aurinkokello");
   await page.goto("/agents/pi:a1a1a1a1-0000-4000-8000-000000000001");
   await expect(

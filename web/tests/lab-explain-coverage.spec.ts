@@ -5,6 +5,7 @@ import type { Spinoffs } from "../src/app/spinoffs";
 import { labOrigin } from "../test-ports.mjs";
 import { type Control, controls } from "./explain-coverage";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 // Explain-mode coverage: every control a view shows has a card in the mode,
 // its own or its region's, or a reason here why it has none. A new chip or
@@ -83,8 +84,7 @@ async function workspace(page: Page, name = "aurinkokello") {
 }
 
 async function newConversation(page: Page) {
-  await workspace(page);
-  await page.getByTestId("conversation-start").first().click();
+  await startEmptyConversation(page, "aurinkokello");
   await expect(page.getByTestId("start-here")).toBeVisible();
 }
 
@@ -236,16 +236,16 @@ for (const width of [1440, 390]) {
         .all())
         await fold.click();
       await survey(page, "workspace-folds");
-      // An archived conversation opens to read, its foot in the composer's place.
-      await page
-        .getByTestId("workspace-archive-panel")
-        .getByTestId("archive-row-open")
-        .first()
-        .click();
+      // An archived conversation opens to read from the shared archive, its
+      // foot in the composer's place.
+      await page.getByTestId("workspace-archive-link").click();
+      await expect(page.getByTestId("workspaces-page")).toBeVisible();
+      await page.locator("[data-matter] .ws-line-open").first().click();
       await expect(page.getByTestId("archived-foot")).toBeVisible();
       await survey(page, "archived-conversation");
       await page.goBack();
       if (!phone) {
+        await workspace(page);
         // In the mode Enter in the wish field waits like its send button:
         // nothing goes to the model.
         const asked: string[] = [];

@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
 import { createHostTest, expect } from "./worker-host";
-import { startEmptyConversation } from "./workspaces";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 const test = createHostTest(true);
 test.use({
@@ -17,9 +17,6 @@ const railLink = (page: Page, id: string) =>
 const feed = (page: Page) => page.locator(".ah-feed");
 const send = (page: Page) =>
   page.getByTestId("send").and(page.locator('[data-mode="send"]'));
-const workspace = (page: Page) =>
-  page.getByRole("navigation").getByTestId("workspace-aurinkokello");
-
 async function signIn(page: Page) {
   await page.goto("/");
   await page.getByTestId("github-sign-in").click();
@@ -27,7 +24,7 @@ async function signIn(page: Page) {
 }
 
 async function createConversation(page: Page, prompt: string) {
-  await workspace(page).click();
+  await openWorkspacePage(page, "aurinkokello");
   await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi/);
   await page.getByTestId("message-input").fill(prompt);

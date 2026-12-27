@@ -95,7 +95,7 @@ for (const width of [1280, 390]) {
     );
     try {
       await pressHeaderRow(page, "archive");
-      await expect(page).toHaveURL(/\/workspaces\/[^/?]+$/);
+      await expect(page).toHaveURL(/\/workspaces\/[^/?]+\?conversation=new$/);
       await expect.poll(() => writes).toBe(1);
       // Same document: return while the optimistic row is already archived,
       // but the host still has not received the write.

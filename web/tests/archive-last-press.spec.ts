@@ -3,7 +3,7 @@ import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { headerAction, prepareHeaderAction } from "./conversation-view";
 import { expect, test } from "./worker-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, workspaceId } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -76,11 +76,7 @@ async function openConversation(page: Page) {
       await page.reload();
     }
   }
-  const workspaceLink = page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir");
-  const workspacePath = (await workspaceLink.getAttribute("href")) ?? "";
-  expect(workspacePath).toMatch(/^\/workspaces\/[^/?]+$/);
+  const workspacePath = `/workspaces/${await workspaceId(page, "ordinary-dir")}`;
   return new URL(workspacePath, hostOrigin).href;
 }
 
@@ -144,8 +140,9 @@ test("Archive again while a confirmed restore is returning cancels the return an
   );
   await headerAction(page, "archive").click();
   expect((await confirmed).status()).toBe(200);
-  await expect(page).toHaveURL(workspaceURL);
+  await expect(page).toHaveURL(`${workspaceURL}?conversation=new`);
   await expect(notice(page)).toBeVisible();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.evaluate(() => {
     const push = history.pushState.bind(history);
     let fired = false;
@@ -172,7 +169,7 @@ test("Archive again while a confirmed restore is returning cancels the return an
   });
   await notice(page).getByTestId("restore-notice").click();
   expect((await again).status()).toBe(200);
-  await expect(page).toHaveURL(workspaceURL);
+  await expect(page).toHaveURL(new RegExp(`^${workspaceURL}$`));
   await expect(notice(page)).toBeVisible();
   await expect(notice(page).getByTestId("restore-notice")).toBeEnabled();
   await expect(page.getByTestId("archive-error")).toHaveCount(0);

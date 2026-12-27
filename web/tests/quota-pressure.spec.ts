@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -52,10 +53,11 @@ test("quota warning, full storage and recovery keep the conversation mounted wit
   await expect(bell(page)).toHaveAttribute("data-tone", "neutral");
   await page.keyboard.press("Escape");
   await expect(storage(page)).toHaveCount(0);
-  // A terminal history that has ended is reached through the start page.
+  // A terminal history that has ended is reached through the workspace page.
+  await openWorkspacePage(page, "ordinary-dir");
+  await page.locator(".ah-workspace-done > summary").click();
   await page
-    .locator("main")
-    .getByTestId("home-conversation-pi:11111111-1111-4111-8111-111111111111")
+    .locator('.ah-workspace-done a[href="/agents/pi:11111111-1111-4111-8111-111111111111"]')
     .click();
   await expect(page.locator(".ah-feed li")).toHaveCount(101);
   const conversationURL = page.url();

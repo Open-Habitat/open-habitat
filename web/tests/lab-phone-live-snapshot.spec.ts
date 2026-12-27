@@ -46,11 +46,7 @@ test("a phone can open the workspace list during a long streamed tool call", asy
     const opener = phone.getByTestId("navigation-open");
     await expect(opener).toBeVisible();
     await opener.click();
-    await expect(
-      phone
-        .getByTestId("workspace-navigation")
-        .getByTestId("workspace-aurinkokello"),
-    ).toBeVisible();
+    await expect(phone.getByTestId("place-spaces")).toBeVisible();
   } finally {
     await page.request.get("/fixture/scenario?value=ready");
   }

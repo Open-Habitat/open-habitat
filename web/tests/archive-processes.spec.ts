@@ -213,7 +213,7 @@ for (const width of [1440, 390]) {
           expect(process.process_token).toMatch(/^pt_\d+$/);
           expect(process).not.toHaveProperty("token");
         }
-        await expect(page).toHaveURL(/\/workspaces\/ws_[^/?]+$/);
+        await expect(page).toHaveURL(/\/workspaces\/ws_[^/?]+\?conversation=new$/);
         const notice = page.getByTestId("archive-notice");
         await expect(notice).toBeVisible();
         const detail = notice.getByTestId("archive-notice-detail");
@@ -271,7 +271,7 @@ test("@archive the home card asks without reporting an error and stays enabled",
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const { id } = await openConversationWithProcesses(page);
-  await page.goto("/workspaces");
+  await openWorkspacePage(page, "ordinary-dir");
   const card = page.getByTestId(`conversation-card-${id}`);
   await expect(card).toBeVisible();
   const archive = card.getByTestId("archive-conversation");

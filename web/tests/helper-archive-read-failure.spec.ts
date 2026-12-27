@@ -93,8 +93,9 @@ test("a failed helper read asks only when helpers may exist", async ({
     await archive.click();
     await expect(rail).toHaveCount(0);
     await expect(notice).toBeVisible();
-    // The page has left the conversation, and its composer with it.
-    await expect(page.getByTestId("message-input")).toHaveCount(0);
+    // The page has left the archived conversation for an empty field.
+    await expect(page).toHaveURL(/\?conversation=new$/);
+    await expect(page.getByTestId("message-input")).toBeVisible();
     await read;
     sent.push("archive");
     await expect.poll(() => writes).toEqual(sent);

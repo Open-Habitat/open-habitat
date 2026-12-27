@@ -19,13 +19,15 @@ test("@lab a named immediate skill goal converges across tabs during its first t
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
-  const ws = page.getByRole("navigation").getByTestId("workspace-aurinkokello");
-  const href = await ws.getAttribute("href");
-  if (!href) throw new Error("missing seeded workspace route");
-  const landingURL = new URL(href, page.url()).href;
+  const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
+  const ws = snapshot.workspaces.find(
+    (w: { name: string }) => w.name === "aurinkokello",
+  );
+  if (!ws) throw new Error("missing seeded workspace route");
+  const landingURL = new URL(`/workspaces/${ws.workspace_id}`, page.url()).href;
   const goal = (tab: Page) =>
     tab.getByTestId("landing").getByTestId("starting-goal").first();
-  await ws.click();
+  await page.goto(landingURL);
   await expect(page).toHaveURL(landingURL);
   // The URL can change before the workspace has loaded its start page.
   // Neither tab is testing cold-render latency.

@@ -34,7 +34,6 @@ async function session(page: Page) {
     "X-Agent-Host-CSRF": s.csrf as string,
   };
 }
-const rail = (page: Page) => page.getByRole("navigation");
 async function openWorkspace(page: Page, name: string) {
   await openWorkspacePage(page, name);
   await expect(page).toHaveURL(/\/workspaces\/ws_/);
@@ -175,11 +174,6 @@ test("@workspace-icons the model's suggestions under the heading, validated by t
     .getByTestId("workspace-icon-picker")
     .getByTestId("workspace-icon");
   await expect(head).toHaveText("🦉");
-  await expect(
-    rail(page)
-      .getByTestId("workspace-aurinkokello")
-      .getByTestId("workspace-icon"),
-  ).toHaveText("🦉");
   const notice = page.locator(
     "[data-testid=archive-notice][data-kind=workspace-icon]",
   );

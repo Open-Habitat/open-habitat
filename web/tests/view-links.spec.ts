@@ -3,7 +3,7 @@ import { snapshot } from "../lab/session.mjs";
 import { workerHostPort } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { createHostTest, expect, type Locator, type Page } from "./worker-host";
-import { startEmptyConversation } from "./workspaces";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // Shared view addresses (ADR 0033, ADR 0035) against the real gateway and
 // daemon handlers: the person makes a view public with its card's switch,
@@ -46,14 +46,10 @@ async function conversation(page: Page): Promise<string> {
     ).ok(),
   ).toBeTruthy();
   await page.reload();
-  await page
-    .getByRole("navigation")
-    .getByTestId(
-      process.env.OH_VISUAL_CAPTURE === "1"
-        ? "workspace-aurinkokello"
-        : "workspace-ordinary-dir",
-    )
-    .click();
+  await openWorkspacePage(
+    page,
+    process.env.OH_VISUAL_CAPTURE === "1" ? "aurinkokello" : "ordinary-dir",
+  );
   await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   return new URL(page.url()).searchParams.get("conversation") ?? "";

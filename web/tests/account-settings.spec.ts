@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Request, Response } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 const host = hostOrigin;
 test.use({
@@ -617,13 +618,7 @@ test("@account-settings refused defaults and observation-only fallback cannot wr
   await expect(
     page.getByRole("button").and(page.getByTestId("segment-high")),
   ).toBeDisabled();
-  await page.goto("/workspaces");
-  const href = await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-ordinary-dir"))
-    .getAttribute("href");
-  await page.goto(href ?? "/workspaces");
+  await openWorkspacePage(page, "ordinary-dir");
   await expect(
     page.getByRole("button").and(page.getByTestId("conversation-start")),
   ).toBeEnabled();
@@ -690,7 +685,7 @@ test("@account-settings refused defaults and observation-only fallback cannot wr
   await expect(
     catalogFailure.getByRole("link", { name: "Tekoäly" }),
   ).toBeVisible();
-  await page.goto(href ?? "/workspaces");
+  await openWorkspacePage(page, "ordinary-dir");
   const blockedStart = page.locator('[data-service-status="info"]').filter({
     has: page.getByRole("button", { name: "Päivitä oletusagentin tiedot" }),
   });

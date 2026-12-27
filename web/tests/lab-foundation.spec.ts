@@ -76,13 +76,7 @@ test("@lab conversation remains usable at desktop and phone widths", async ({
     .getByRole("button")
     .and(page.getByTestId("navigation-open"));
   await trigger.click();
-  await expect(
-    page
-      .getByRole("navigation")
-      .getByRole("link")
-      .and(page.getByTestId("workspace-aurinkokello"))
-      .first(),
-  ).toBeVisible();
+  await expect(page.getByTestId("place-spaces")).toBeVisible();
   await expect(page.locator(inventory.foundation_metrics.rail)).not.toHaveClass(
     /ah-rail-collapsed/,
   );

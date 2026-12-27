@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
+import { startEmptyConversation } from "./workspaces";
 import { expect, test } from "./lab-host";
 
 // Selitystila (explain-mode): the screen dims and the part
@@ -40,12 +41,7 @@ async function signIn(page: Page) {
 }
 
 async function newConversation(page: Page) {
-  const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
-  const ws = snapshot.workspaces.find(
-    (w: { name: string }) => w.name === "aurinkokello",
-  ).workspace_id;
-  await page.goto(`/workspaces/${ws}`);
-  await page.getByTestId("conversation-start").first().click();
+  await startEmptyConversation(page, "aurinkokello");
   await expect(page.getByTestId("start-here")).toBeVisible();
 }
 
@@ -73,7 +69,6 @@ test("@lab explain mode suppresses hover and focus help and restores it on exit"
 }) => {
   await signIn(page);
   await newConversation(page);
-  await page.clock.install();
   const editor = page.getByTestId("toggle-editor");
   const tips = page.getByRole("tooltip");
   await editor.hover();
@@ -84,17 +79,17 @@ test("@lab explain mode suppresses hover and focus help and restores it on exit"
   await expect(tips).toHaveCount(0);
   await editor.hover();
   await editor.focus();
-  await page.clock.fastForward(1000);
+  await page.waitForTimeout(1000);
   await expect(editor).toHaveAccessibleName(/.+/);
   await expect(
     page.locator('[role="tooltip"]:visible, .ah-header-tip:visible'),
   ).toHaveCount(0);
   await expect(page.locator('[title]:not([title=""])')).toHaveCount(0);
   // The rail uses the same tooltip mechanism, with right-opening placement.
-  const railButton = page.getByTestId("workspace-create");
+  const railButton = page.getByTestId("new-conversation-plus");
   await railButton.hover();
   await railButton.focus();
-  await page.clock.fastForward(1000);
+  await page.waitForTimeout(1000);
   await expect(tips).toHaveCount(0);
   if (process.env.OH_VISUAL_CAPTURE === "1")
     await snapshot(

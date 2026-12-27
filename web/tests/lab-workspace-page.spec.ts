@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { archiveFromConfirmedView } from "./archive-proof";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 answeringTaskfleet(test);
 
@@ -16,11 +16,7 @@ async function openWorkspace(
     .and(page.getByTestId("github-sign-in"))
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId(`workspace-${name}`))
-    .click();
+  await openWorkspacePage(page, name);
 }
 for (const width of [1440, 900, 390]) {
   test(`@workspace-page @a11y Git layer, icons and direct creation at ${width}px`, async ({
@@ -175,7 +171,13 @@ for (const width of [1440, 900, 390]) {
     await expect(
       page.getByRole("textbox").and(page.getByTestId("message-input")),
     ).toBeVisible();
-    expect(creates).toBe(1);
+    expect(creates).toBe(0);
+    await page.getByTestId("message-input").fill("Synthetic first message");
+    await page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'))
+      .click();
+    await expect.poll(() => creates).toBe(1);
     await expect(page.getByRole("menu")).toHaveCount(0);
   });
 }
@@ -199,32 +201,23 @@ test("@workspace-page sidebar plus creates directly; rename and hide use current
       return originalIds.length;
     })
     .toBeGreaterThan(0);
-  const created = page
-    .waitForResponse(
-      (r) =>
-        r.request().method() === "POST" &&
-        new URL(r.url()).pathname === "/api/v1/conversations",
-    )
-    .then((response) => response.json());
-  await page
-    .getByRole("navigation")
-    .getByRole("button")
-    .and(page.getByTestId("workspace-start-aurinkokello"))
-    .click();
+  await page.getByTestId("conversation-start").click();
+  await expect(page).toHaveURL(/\?conversation=new$/);
   await expect(
     page.getByRole("textbox").and(page.getByTestId("message-input")),
   ).toBeVisible();
-  const creation = await created;
-  // The placeholder is visible before creation's route replacement commits.
-  await expect(page).toHaveURL(
-    (url) => url.searchParams.get("conversation") === creation.agent_id,
+  const created = page.waitForResponse(
+    (r) =>
+      r.request().method() === "POST" &&
+      new URL(r.url()).pathname === "/api/v1/conversations",
   );
+  await page.getByTestId("message-input").fill("Synthetic first message");
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  const creation = await (await created).json();
   await openWorkspacePage(page, "aurinkokello");
-  const row = page.locator(".ah-rail-workspace-actions").first();
-  await expect(row.getByRole("button")).toHaveCount(1);
-  await expect(
-    page.getByRole("button").and(page.getByTestId("workspace-menu")),
-  ).toHaveCount(0);
   await page.getByTestId("strip-name").click();
   await page.getByTestId("strip-name-input").fill("Uusi nimi");
   const renamed = page.waitForResponse(
@@ -268,22 +261,6 @@ test("@workspace-page sidebar plus creates directly; rename and hide use current
       .and(page.getByTestId("workspace-restore")),
   ).toBeVisible();
   await expect(page.locator(".ah-workspace-hidden")).toBeVisible();
-  await expect(
-    page
-      .locator(".ah-workspace")
-      .getByRole("link")
-      .and(page.getByTestId("workspace-Uusi nimi")),
-  ).toHaveCount(0);
-  const hiddenGroup = page
-    .getByRole("region")
-    .and(page.getByTestId("archived-workspaces"));
-  await hiddenGroup
-    .getByRole("button")
-    .and(page.getByTestId("toggle-archived"))
-    .click();
-  await expect(
-    hiddenGroup.getByRole("link").and(page.getByTestId("workspace-Uusi nimi")),
-  ).toBeVisible();
   await expectSameCards();
   const undoHide = visibilityWrite(false);
   await page
@@ -293,9 +270,9 @@ test("@workspace-page sidebar plus creates directly; rename and hide use current
   expect((await undoHide).ok()).toBe(true);
   await expect(
     page
-      .locator(".ah-workspace")
-      .getByRole("link")
-      .and(page.getByTestId("workspace-Uusi nimi")),
+      .locator("main")
+      .getByRole("button")
+      .and(page.getByTestId("workspace-archive")),
   ).toBeVisible();
   await expectSameCards();
   const hidden = visibilityWrite(true);
@@ -310,11 +287,16 @@ test("@workspace-page sidebar plus creates directly; rename and hide use current
   await expectSameCards();
   await page.goto("/workspaces");
   await expect(
-    page
-      .locator("main")
-      .getByRole("link")
-      .and(page.getByTestId("workspace-Uusi nimi")),
+    page.locator('[data-testid^="workspace-row-"]').filter({
+      hasText: "Uusi nimi",
+    }),
   ).toHaveCount(0);
+  await page.getByTestId("hidden-workspaces-toggle").click();
+  await expect(
+    page.locator('[data-testid^="hidden-workspace-"]').filter({
+      hasText: "Uusi nimi",
+    }),
+  ).toBeVisible();
   await page.goto(workspaceURL);
   await expectSameCards();
   const restored = visibilityWrite(false);
@@ -325,9 +307,9 @@ test("@workspace-page sidebar plus creates directly; rename and hide use current
   expect((await restored).ok()).toBe(true);
   await expect(
     page
-      .locator(".ah-workspace")
-      .getByRole("link")
-      .and(page.getByTestId("workspace-Uusi nimi")),
+      .locator("main")
+      .getByRole("button")
+      .and(page.getByTestId("workspace-archive")),
   ).toBeVisible();
   await expectSameCards();
   await page.reload();
@@ -340,8 +322,7 @@ test("@workspace-page archive stays at the card's top right on home and workspac
 }) => {
   await openWorkspace(page);
   const workspaceURL = page.url();
-  const homeURL = new URL("/workspaces", workspaceURL).href;
-  for (const route of [workspaceURL, homeURL]) {
+  for (const route of [workspaceURL]) {
     await page.goto(route);
     const card = page
       .locator(".ah-home-card")

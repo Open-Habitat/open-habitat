@@ -178,7 +178,7 @@ test("@archive an archived conversation leaves the rail once while a snapshot re
   await pressHeaderRow(page, "archive");
   expect((await reply).status()).toBe(200);
   await releaseHeaderRead(ids);
-  await expect(page).toHaveURL(/\/workspaces\/[^/?]+$/);
+  await expect(page).toHaveURL(/\/workspaces\/[^/?]+\?conversation=new$/);
 
   for (const row of rows) await expect(row).toBeHidden();
   await expect(page.getByTestId("archive-error")).toHaveCount(0);

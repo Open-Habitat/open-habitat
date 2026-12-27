@@ -88,7 +88,7 @@ export async function archiveFromConfirmedView(
       }
       const reply = result.reply;
       if (reply.status() === 200) {
-        await expect(page).toHaveURL(/\/workspaces\/[^?]+$/);
+        await expect(page).toHaveURL(/\/workspaces\/[^?]+(?:\?conversation=new)?$/);
         return;
       }
       expect(reply.status()).toBe(409);

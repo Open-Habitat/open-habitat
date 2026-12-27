@@ -23,10 +23,7 @@ test("rail titles have no field outline at rest, selected, hovered or focused", 
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
-  await page
-    .getByRole("navigation")
-    .getByTestId(capture ? "workspace-aurinkokello" : "workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, capture ? "aurinkokello" : "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await openedConversation(page);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
@@ -62,12 +59,7 @@ test("rail titles have no field outline at rest, selected, hovered or focused", 
     }
     for (const selected of [true, false]) {
       if (!selected) {
-        await page
-          .getByRole("navigation")
-          .getByTestId(
-            capture ? "workspace-aurinkokello" : "workspace-ordinary-dir",
-          )
-          .click();
+        await openWorkspacePage(page, capture ? "aurinkokello" : "ordinary-dir");
         await expect(link).not.toHaveAttribute("aria-current", "page");
       }
       await page.mouse.move(0, 0);
@@ -361,9 +353,9 @@ test.describe("on a touch screen", () => {
     const link = await row.getByTestId("agent-link").boundingBox();
     const button = await archive.boundingBox();
     expect(link && button && button.x >= link.x + link.width - 1).toBe(true);
-    // Archiving the open conversation leaves it, as from its own page.
+    // Archiving the open conversation leaves it for an empty field.
     await archive.tap();
-    await expect(page).not.toHaveURL(/conversation=/);
+    await expect(page).toHaveURL(/\?conversation=new$/);
     await expect(page.getByTestId("archive-notice")).toBeVisible();
   });
 });

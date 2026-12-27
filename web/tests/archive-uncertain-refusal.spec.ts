@@ -3,7 +3,7 @@ import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { headerAction, prepareHeaderAction } from "./conversation-view";
 import { expect, test } from "./worker-host";
-import { startEmptyConversation } from "./workspaces";
+import { openWorkspacePage, startEmptyConversation, workspaceId } from "./workspaces";
 
 const agent = "pi:11111111-1111-4111-8111-111111111111";
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
@@ -31,13 +31,9 @@ async function openConversation(page: Page) {
       await page.reload();
     }
   }
-  const workspaceLink = page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir");
-  const workspacePath = (await workspaceLink.getAttribute("href")) ?? "";
-  expect(workspacePath).toMatch(/^\/workspaces\/[^/?]+$/);
+  const workspacePath = `/workspaces/${await workspaceId(page, "ordinary-dir")}`;
   const workspaceURL = new URL(workspacePath, hostOrigin).href;
-  return { workspaceLink, workspacePath, workspaceURL };
+  return { workspacePath, workspaceURL };
 }
 
 function isArchive(request: Request) {
@@ -63,8 +59,7 @@ test("@archive archive refusal shows in the workspace it left for and stays ther
   page,
 }) => {
   test.setTimeout(60000);
-  const { workspaceLink, workspacePath, workspaceURL } =
-    await openConversation(page);
+  const { workspacePath, workspaceURL } = await openConversation(page);
   const archives = new Set<Request>();
   let responseStatus: number | undefined;
   let responseFinished = false;
@@ -89,7 +84,7 @@ test("@archive archive refusal shows in the workspace it left for and stays ther
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 20 });
   try {
     await headerAction(page, "archive").click();
-    await expect(page).toHaveURL(workspaceURL);
+    await expect(page).toHaveURL(`${workspaceURL}?conversation=new`);
     await expect(page.getByTestId("archive-error")).toBeVisible({
       timeout: 15000,
     });
@@ -110,9 +105,9 @@ test("@archive archive refusal shows in the workspace it left for and stays ther
   // The refusal stays in the destination rather than flashing mid-transition.
   await page.waitForTimeout(1000);
   await expect(page.getByTestId("archive-error")).toBeVisible();
-  await expect(page).toHaveURL(workspaceURL);
+  await expect(page).toHaveURL(`${workspaceURL}?conversation=new`);
   // Client-side navigation, not a reload that would erase all app state.
-  await workspaceLink.click();
+  await openWorkspacePage(page, "ordinary-dir");
   await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   await expect(page.getByTestId("archive-notice")).toHaveCount(0);
@@ -235,7 +230,7 @@ test("@archive the workspace is rendered before the archive request leaves", asy
         JSON.parse(init.body).action === "conversation_archive"
       ) {
         document.body.dataset.archiveDeparted = String(
-          !!document.querySelector('[data-testid="workspace-path"]'),
+          !!document.querySelector('[data-testid="message-input"]'),
         );
       }
       return fetch(input, init);
@@ -248,7 +243,7 @@ test("@archive the workspace is rendered before the archive request leaves", asy
       "true",
       { timeout: 5000 },
     );
-    await expect(page).toHaveURL(workspaceURL);
+    await expect(page).toHaveURL(`${workspaceURL}?conversation=new`);
   } finally {
     release();
   }

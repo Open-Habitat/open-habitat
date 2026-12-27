@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { snapshot } from "../lab/session.mjs";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, workspaceId } from "./workspaces";
 
 // Real gateway/daemon, synthetic model and homes: references must preview as
 // inert images and selection must survive a reload as a repository icon.
@@ -34,16 +34,13 @@ test("@workspace-icons another workspace logo and an attached image can be selec
     new URL(page.url()).pathname.split("/").pop(),
   );
   expect(ownURL.searchParams.get("logo")).toBe("1");
-  const target = page
-    .getByRole("navigation")
-    .getByTestId("workspace-aurinkokello");
-  const targetID = (await target.getAttribute("href"))?.split("/").pop();
+  const targetID = await workspaceId(page, "aurinkokello");
   const targetAnswer = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/v1/workspaces/icon/suggestions") &&
       response.request().postDataJSON()?.workspace_id === targetID,
   );
-  await target.click();
+  await openWorkspacePage(page, "aurinkokello");
   await targetAnswer;
   await expect(row).toHaveAttribute("data-state", "done");
   await row.getByTestId("workspace-icon-wish").fill("kotisivu logo");

@@ -3,15 +3,13 @@ import type { Spinoff } from "../src/app/spinoffs";
 import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { createHostTest, expect } from "./worker-host";
-import { startEmptyConversation } from "./workspaces";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 const captureAlignment = process.env.OH_RESTORE_ALIGNMENT_CAPTURE === "1";
 const capture = process.env.OH_VISUAL_CAPTURE === "1" || captureAlignment;
 const test = createHostTest(false, capture ? { BROWSER_HOST_LAB: "1" } : {});
 answeringTaskfleet(test);
-const workspaceTestId = capture
-  ? "workspace-aurinkokello"
-  : "workspace-ordinary-dir";
+const workspaceName = capture ? "aurinkokello" : "ordinary-dir";
 
 test.use({
   baseURL: hostOrigin,
@@ -76,7 +74,7 @@ test("helpers confirm before archive, stay discoverable, and return without star
     ).ok(),
   ).toBeTruthy();
   await page.reload();
-  await page.getByRole("navigation").getByTestId(workspaceTestId).click();
+  await openWorkspacePage(page, workspaceName);
   await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
@@ -122,20 +120,14 @@ test("helpers confirm before archive, stay discoverable, and return without star
   await expect(page.getByTestId("archive-notice-detail")).toContainText(
     "reviewer",
   );
-  await page.getByRole("navigation").getByTestId(workspaceTestId).click();
-  await page.locator(".ah-workspace-archive > summary").click();
-  const archived = page.getByTestId("workspace-archive-panel");
-  // The row names the helper in two words; its own row, with the branch,
-  // is where the conversation is read.
-  const row = archived
-    .getByTestId("archive-row")
-    .filter({ has: page.getByTestId("archive-traces") });
-  await expect(row.getByTestId("archive-traces")).toContainText(
-    "avustaja reviewer",
-  );
-  await expect(row.locator("time")).toHaveCount(1);
-  await expect(archived.getByTestId("helper-archive-row")).toHaveCount(0);
-  await row.getByTestId("archive-row-open").click();
+  // The archived conversation is found through the shared archive, and its
+  // own foot names the helpers it left behind.
+  await openWorkspacePage(page, workspaceName);
+  await page.getByTestId("workspace-archive-link").click();
+  await expect(page.getByTestId("workspaces-page")).toBeVisible();
+  const row = page.locator(`[data-matter="${id}"] .ws-line-open`);
+  await expect(row).toBeVisible();
+  await row.click();
   const foot = page.getByTestId("archived-foot");
   await expect(foot.getByTestId("helper-archive-row")).toHaveCount(1);
   await expect(page.getByTestId("message-input")).toHaveCount(0);
@@ -157,14 +149,13 @@ test("helpers confirm before archive, stay discoverable, and return without star
       report: "Review completed",
     },
   }));
-  await row.getByTestId("restore-conversation").click();
-  await expect(archived.getByTestId("archive-restored")).toContainText(
-    "avustajat palasivat",
-  );
-  await expect(rail).toBeVisible();
-  await rail.getByTestId("agent-link").click();
+  await row.click();
+  await expect(foot.getByTestId("archived-foot-restore")).toBeEnabled();
+  await foot.getByTestId("archived-foot-restore").click();
   const note = page.getByTestId("helper-restore-note");
+  await expect(note).toContainText("avustajat palasivat");
   await expect(note.getByTestId("helper-archive-row")).toHaveCount(1);
+  await expect(page.getByTestId("message-input")).toBeVisible();
   await note.scrollIntoViewIfNeeded();
   if (process.env.OH_VISUAL_CAPTURE)
     await snapshot(page, "../issues/helper-archive-flow/evidence/restored", {
@@ -198,11 +189,12 @@ test("helpers confirm before archive, stay discoverable, and return without star
   await expect(page.getByTestId("helper-branch-name")).toHaveText("wt/review");
   await page.keyboard.press("Escape");
   // A later archive must remove this tab's restore marker even with helpers present.
-  await archive.click();
+  await page.getByRole("button").and(page.getByTestId("header-archive")).click();
   await expect(rail).toHaveCount(0);
   await expect(page.getByTestId("archive-notice")).toBeVisible();
-  await page.getByRole("navigation").getByTestId(workspaceTestId).click();
-  await archived.locator(`a[href*="${id}"]`).click();
+  await openWorkspacePage(page, workspaceName);
+  await page.getByTestId("workspace-archive-link").click();
+  await page.locator(`[data-matter="${id}"] .ws-line-open`).click();
   await expect(page.getByTestId("helper-restore-note")).toHaveCount(0);
   await expect.poll(() => writes).toBe(3);
 });
