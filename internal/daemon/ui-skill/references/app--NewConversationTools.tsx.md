@@ -37,6 +37,7 @@ import {
   placeRows,
   quickIds,
   removeQuickItem,
+  type WorkspaceToken,
   withoutWorkspaceToken,
   workspaceTokenAt,
 } from "./workspaceQuickChoicesState";
@@ -224,6 +225,7 @@ export function NewConversationTools({
   const quick = quickIds(choices, visible);
   const rest = visible.filter((w) => !quick.includes(w.id));
   const [dialog, setDialog] = useState<Dialog>();
+  const [pointer, setPointer] = useState(false);
   const [said, setSaid] = useState("");
   const [before, setBefore] = useState<{ list: string[] | null }>();
   const [localList, setLocalList] = useState<string[]>([]);
@@ -328,16 +330,35 @@ export function NewConversationTools({
   const moreTerm = dialog?.kind === "more" ? (dialog.begin ?? "") : "";
 
   /* ---------- # in the first message ---------- */
-  const [token, setToken] = useState<{
-    start: number;
-    end: number;
-    term: string;
+  const [token, setToken] = useState<WorkspaceToken>();
+  const [hashCursor, setHashCursor] = useState<{
+    token: WorkspaceToken;
+    index: number;
   }>();
-  const [hashIndex, setHashIndex] = useState(0);
   const hashRows = useMemo(
     () => (token ? matchingWorkspaces(visible, choices, token.term) : []),
     [token, visible, choices],
   );
+  const hashIndex = Math.min(
+    hashCursor && hashCursor.token === token ? hashCursor.index : 0,
+    Math.max(0, hashRows.length - 1),
+  );
+  const hashList = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const list = hashList.current;
+    const active = hashRows[hashIndex] && list?.children.item(hashIndex);
+    if (!list || !active) return;
+    // The caret remains in the message: the browser won't scroll the active
+    // match into view itself. Leave room for its outer ring at either edge.
+    const row = active.getBoundingClientRect();
+    const viewport = list.getBoundingClientRect();
+    const room =
+      parseFloat(getComputedStyle(list).paddingBlockStart) + list.clientTop;
+    if (row.top < viewport.top + room)
+      list.scrollTop += row.top - viewport.top - room;
+    else if (row.bottom > viewport.bottom - room)
+      list.scrollTop += row.bottom - viewport.bottom + room;
+  }, [hashIndex, hashRows]);
   const passed = useRef<{ start: number; term: string } | undefined>(undefined);
   const state = useRef({
     textarea: undefined as HTMLTextAreaElement | undefined,
@@ -428,11 +449,11 @@ export function NewConversationTools({
           old?.term === next.term
         )
           return old;
-        if (old?.term !== next.term) setHashIndex(0);
         return next;
       });
     };
     const keys = (e: globalThis.KeyboardEvent) => {
+      setPointer(false);
       const current = state.current;
       if (!current.token || e.isComposing) return;
       const list = current.hashRows;
@@ -443,10 +464,14 @@ export function NewConversationTools({
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         if (!list.length) return;
         stop();
-        setHashIndex(
-          (current.hashIndex + (e.key === "ArrowDown" ? 1 : -1) + list.length) %
+        setHashCursor({
+          token: current.token,
+          index:
+            (current.hashIndex +
+              (e.key === "ArrowDown" ? 1 : -1) +
+              list.length) %
             list.length,
-        );
+        });
       } else if (e.key === "Enter" || e.key === "Tab") {
         if (e.shiftKey) return;
         if (list[current.hashIndex]) {
@@ -610,7 +635,19 @@ export function NewConversationTools({
   const addAll = [...addRows.quick, ...addRows.usual, ...addRows.other];
 
   return (
-    <div ref={root} className="ncp-tools" data-identity={identity}>
+    <div
+      ref={root}
+      className="ncp-tools"
+      data-identity={identity}
+      data-pointer={pointer || undefined}
+      onPointerMoveCapture={(e) => {
+        if (e.pointerType === "mouse") setPointer(true);
+      }}
+      onKeyDownCapture={() => setPointer(false)}
+      onFocusCapture={(e) => {
+        if (e.target.matches(":focus-visible")) setPointer(false);
+      }}
+    >
       {resumed ? (
         <div className="ncp-line">
           <span>{t.resume}</span>
@@ -832,6 +869,7 @@ export function NewConversationTools({
 
       {token && hashRows.length && !one ? (
         <div
+          ref={hashList}
           className="ncp-hash"
           data-testid="hash-list"
           role="listbox"
@@ -847,12 +885,19 @@ export function NewConversationTools({
               role="option"
               aria-selected={i === hashIndex}
               className="ncp-hash-row"
+              data-current={w.id === workspaceId || undefined}
               data-on={i === hashIndex || undefined}
-              onMouseEnter={() => setHashIndex(i)}
+              tabIndex={-1}
+              onPointerMove={(e) => {
+                // Opening or scrolling the list can move rows under a
+                // stationary cursor. Only pointer motion changes the target.
+                if (e.pointerType === "mouse" && i !== hashIndex)
+                  setHashCursor({ token, index: i });
+              }}
               onClick={() => chooseToken(w.id)}
             >
               {iconOf(w.id)}
-              <span>{w.name}</span>
+              <span className="ncp-hash-name">{w.name}</span>
               <small>
                 {w.id === workspaceId
                   ? t.selectedNow
