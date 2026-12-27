@@ -89,6 +89,32 @@ test("@workspace-archive archive shows at once, is findable and restores from th
   await expect(page.getByTestId("hidden-workspaces-toggle")).toHaveCount(0);
 });
 
+test("@workspace-archive an interrupted restore puts the hidden row back and says so", async ({
+  page,
+}) => {
+  const id = await openWorkspace(page);
+  const written = page.waitForResponse((r) =>
+    isWrite(r.url(), r.request().method()),
+  );
+  await page.getByTestId("workspace-archive").click();
+  expect((await written).ok()).toBe(true);
+  await page.getByTestId("place-spaces").click();
+  await page.getByTestId("hidden-workspaces-toggle").click();
+  await page.route("**/api/v1/workspaces", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue(),
+  );
+  await page.getByTestId(`restore-hidden-workspace-${id}`).click();
+  await expect(hiddenRow(page, id).getByRole("alert")).toHaveText(
+    "Palautus ei tallentunut. Työtila on yhä piilotettu.",
+  );
+  await expect(listed(page, id)).toHaveCount(0);
+
+  await page.unroute("**/api/v1/workspaces");
+  await page.getByTestId(`restore-hidden-workspace-${id}`).click();
+  await expect(listed(page, id)).toBeVisible();
+  await expect(hiddenRow(page, id)).toHaveCount(0);
+});
+
 test("@workspace-archive a refused archive puts the workspace back and says so", async ({
   page,
 }) => {

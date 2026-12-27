@@ -322,6 +322,7 @@
 }
 .ws-hidden li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -329,6 +330,11 @@
   padding: 0 6px 0 28px;
   color: var(--ah-ink-2);
   font: 500 13px / 1.2 var(--ah-mono);
+}
+.ws-hidden li [role="alert"] {
+  flex-basis: 100%;
+  margin: 0 0 8px;
+  font: 400 14px / 1.35 var(--ah-font);
 }
 
 /* The archive: its head stays in sight while the rows pass. */

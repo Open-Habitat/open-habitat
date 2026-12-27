@@ -4530,6 +4530,7 @@ export function App() {
             ? (w) => void changeVisibility(w, false)
             : undefined
         }
+        restoreProblem={(id) => mutations?.problem(visibilityKey(id))}
         onRefresh={manualRefresh}
         daemonSessions={daemonSessions}
         onLogin={requireLogin}

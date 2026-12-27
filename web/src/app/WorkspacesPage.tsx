@@ -486,9 +486,11 @@ function stretchLabel(
 function HiddenWorkspaces({
   workspaces,
   onRestore,
+  restoreProblem,
 }: {
   workspaces: readonly Workspace[];
   onRestore?: (workspace: Workspace) => void;
+  restoreProblem?: (id: string) => string | undefined;
 }) {
   const t = useText(newShellText);
   const language = useLanguage();
@@ -514,6 +516,7 @@ function HiddenWorkspaces({
         <ul>
           {sorted.map((w) => {
             const name = w.display_name ?? w.name;
+            const problem = restoreProblem?.(w.workspace_id);
             return (
               <li
                 key={w.workspace_id}
@@ -531,6 +534,7 @@ function HiddenWorkspaces({
                     {t.page.restore}
                   </ControlButton>
                 ) : null}
+                {problem ? <p role="alert">{problem}</p> : null}
               </li>
             );
           })}
@@ -552,6 +556,7 @@ export function WorkspacesPage({
   newReason,
   onCreateWorkspace,
   onRestoreWorkspace,
+  restoreProblem,
   onRefresh,
   daemonSessions,
   onLogin,
@@ -565,6 +570,7 @@ export function WorkspacesPage({
   newReason?: (workspaceId: string) => string;
   onCreateWorkspace?: () => void;
   onRestoreWorkspace?: (workspace: Workspace) => void;
+  restoreProblem?: (id: string) => string | undefined;
   onRefresh: () => void;
   daemonSessions: { agent_id: string; workspace_id: string }[];
   onLogin?: () => void;
@@ -1069,6 +1075,7 @@ export function WorkspacesPage({
             <HiddenWorkspaces
               workspaces={sortedHidden}
               onRestore={onRestoreWorkspace}
+              restoreProblem={restoreProblem}
             />
           </section>
         </>
