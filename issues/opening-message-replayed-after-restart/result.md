@@ -4,9 +4,11 @@ A planned stop no longer retries a possibly received opening prompt merely becau
 
 ## Proof and limits
 
-`TestOpeningMessageAcrossDaemonRestart` failed on both v0.1.26 and `8428b4009`: a first-turn prompt without history was held for automatic replay on a planned restart, history from an unreaped writer was treated as final, and a hard kill reported certainly undelivered despite Pi receiving the prompt. The before-write and final-flush cases are controls. The fake Pi separates request receipt, native file creation, and process exit. The test also checks that the person can recover the kept text by explicitly sending it.
+`TestOpeningMessageAcrossDaemonRestart` failed on both v0.1.26 and `8428b4009`: a first-turn prompt without history was held for automatic replay on a planned restart, history from an unreaped writer was treated as final, and a hard kill reported certainly undelivered despite Pi receiving the prompt. The before-write and final-flush cases are controls. The fake Pi separates request receipt, native file creation, and process exit. The test also checks that the person can recover the kept text by explicitly sending it. The five cases pass with the fix, as do the focused daemon restart, queue, and delivery tests with the race detector. The complete daemon-package run did not finish within its time budget.
 
-This does not reproduce or fix the browser retry in the trial. The browser case has a second HTTP request after reopening; this daemon case needs just one. No installation was changed. Independent review and a live daemon trial remain open.
+A focused synthetic browser run also showed the kept prompt and its Send, Edit and Remove choices in Finnish and English at 390 and 1440 pixels. It used the real gateway and daemon, with a fake Pi that received the prompt but did not write the history.
+
+The trial’s duplicate came from its own request interception harness: it forwarded a request and later released the original, so the daemon saw two requests. That is not evidence of a browser retry, nor of this daemon replay. The daemon regression test admits the prompt once. The fix cannot recover evidence a previous daemon version already erased when marking its queue safe to hand on. No installation was changed. Independent review and a live daemon trial remain open.
 
 ## Decisions for later review
 

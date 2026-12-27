@@ -13,7 +13,7 @@ originating_run_kind: spinoff
 
 # A daemon restart can retry an opening prompt Pi already received
 
-During a new conversation’s opening turn, Pi can receive the prompt before native history can prove it. A planned daemon stop can put the prompt back in the automatic queue; a hard kill can mislabel it as certainly undelivered. A timed-out stop can also settle a prompt from a Pi it has not proven is gone. These daemon cases are separate from a browser retry that makes a second HTTP request after reopening.
+During a new conversation’s opening turn, Pi can receive the prompt before native history can prove it. A planned daemon stop can put the prompt back in the automatic queue; a hard kill can mislabel it as certainly undelivered. A timed-out stop can also settle a prompt from a Pi it has not proven is gone. These daemon cases need only one HTTP request. The trial that prompted the investigation recorded two requests because its own interception harness sent the second one.
 
 ## Acceptance criteria
 
