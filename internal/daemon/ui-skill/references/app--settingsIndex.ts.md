@@ -47,7 +47,6 @@ type SectionEntry = {
   readonly icon: IconName;
   /** Palvelimen ylläpito: listed and searched only for an administrator. */
   readonly admin?: boolean;
-  readonly experimental?: string;
   readonly kw: readonly string[];
   readonly intro?: string;
   readonly rows: readonly RowEntry[];
@@ -409,7 +408,6 @@ export const settingsSections = [
     id: "kaytto",
     label: "Käyttö",
     icon: "gauge",
-    experimental: "subscription-usage",
     kw: ["tilaukset", "kiintiö", "Claude", "subscription", "quota"],
     rows: [
       {
@@ -417,7 +415,6 @@ export const settingsSections = [
         label: "Palvelimen palvelut",
         kw: ["päiväraja", "pyyntöraja", "daily limit", "429"],
         desc: "Oma käyttösi palvelimen palveluista ja päiväraja, joka sinua koskee.",
-        requiresExperiment: "site-api-keys",
       },
     ],
   },
@@ -774,12 +771,6 @@ export const settingsSections = [
       "Keskeneräisiä ominaisuuksia, joita voit kokeilla jo nyt. Valinnat koskevat kaikkia laitteitasi.",
     rows: [
       {
-        id: "subscription-usage",
-        label: "Tilauksen käyttö",
-        kw: ["tilaus", "kiintiö", "Claude", "subscription", "quota"],
-        desc: "Katso, paljonko Claude-tilausta on käytetty.",
-      },
-      {
         id: "microsoft-protected",
         label: "Suojattu Microsoft-yhteys",
         kw: ["sharepoint", "m365", "oikeudet", "permissions"],
@@ -792,47 +783,16 @@ export const settingsSections = [
         desc: "Pidä yksi OneDrive- tai SharePoint-kansio palvelimella.",
       },
       {
-        id: "line-review",
-        label: "Muutosten katselmointi",
-        kw: ["rivikommentti", "diff", "line comment", "review"],
-        desc: "Kommentoi muuttuneiden tiedostojen rivejä.",
-      },
-      {
         id: "antigravity-conversations",
         label: "Antigravity-keskustelut",
         kw: ["Antigravity", "agy", "keskustelu", "conversation"],
         desc: "Kokeile Antigravityä keskusteluissa.",
       },
       {
-        id: "site-rules",
-        label: "Säännöt-asetussivu",
-        kw: ["rules", "säännöt", "ylläpito"],
-        desc: "Voimassa olevat säännöt, niiden lähteet ja muokkaus ylläpitäjälle.",
-        admin: true,
-      },
-      {
-        id: "site-text",
-        label: "Palvelimen säännöt",
-        kw: ["sääntöteksti", "käyttöönotto", "site rules", "onboarding"],
-        desc: "Avaa ylläpitäjälle yhteisen sääntötekstin editorin.",
-      },
-      {
-        id: "site-api-keys",
-        label: "Palveluavaimet",
-        kw: ["api-avaimet", "service keys", "shared api"],
-        desc: "Näytä yhteisten API-avainten asetukset palvelimen ylläpitäjälle.",
-      },
-      {
         id: "taskfleet-owner-pi",
         label: "Oma Pi-kokeilu",
         kw: ["Pi", "oma keskustelu", "private", "trial"],
         desc: "Kokeile Pi:tä erillisessä keskustelussa, jonka vain sinä voit avata.",
-      },
-      {
-        id: "worktree-cleanup-rule",
-        label: "Worktreiden siivoussääntö",
-        kw: ["worktree", "työkopio", "siivous", "cleanup", "review date"],
-        desc: "Katso worktreiden tarkistuspäivät ja syyt, joiden vuoksi työkopio jää paikalleen.",
       },
       {
         id: "agent-show",
@@ -903,8 +863,6 @@ export const settingsSections = [
         label: "Palveluavaimet",
         kw: ["api-avaimet", "service keys", "shared api"],
         desc: "Määritä yhteiset API-avaimet ja osoitteet, joissa niitä voi käyttää.",
-        requiresExperiment: "site-api-keys",
-        showWhenExperimentPaused: true,
       },
     ],
   },
@@ -1011,6 +969,13 @@ export const settingsSections = [
         kw: ["esikatselu", "preview"],
         desc: "Käyttöönotto sellaisena kuin uusi henkilö sen näkee.",
       },
+      {
+        id: "onboarding-site-text",
+        label: "Palvelimen säännöt",
+        kw: ["sääntöteksti", "käyttöönotto", "site rules", "onboarding"],
+        desc: "Avaa ylläpitäjälle yhteisen sääntötekstin editorin.",
+        when: "the site rules text step is open in onboarding",
+      },
     ],
   },
   {
@@ -1046,7 +1011,6 @@ export const settingsSections = [
     label: "Säännöt",
     icon: "shield",
     admin: true,
-    experimental: "site-rules",
     kw: ["rules", "site policy", "rajat", "säännöt"],
     rows: [
       {
@@ -1325,14 +1289,12 @@ export function searchSettings(
   {
     admin,
     scope = "all",
-    subscriptionUsage = false,
     experiments,
     pausedExperiments,
     language = currentLanguage(),
   }: {
     admin: boolean;
     scope?: "all" | "personal" | "server";
-    subscriptionUsage?: boolean;
     experiments?: Readonly<Record<string, true>>;
     pausedExperiments?: Readonly<Record<string, boolean>>;
     language?: Language;
@@ -1343,13 +1305,6 @@ export function searchSettings(
   const hits: SettingsHit[] = [];
   const where = settingsSearchText[language];
   for (const section of shownSettingsSections(language)) {
-    if (
-      section.id === "kaytto" &&
-      !subscriptionUsage &&
-      !experiments?.["site-api-keys"]
-    )
-      continue;
-    if (section.id === "saannot" && !experiments?.["site-rules"]) continue;
     if (section.admin ? !admin || scope === "personal" : scope === "server")
       continue;
     const entries = [

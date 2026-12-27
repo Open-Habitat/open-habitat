@@ -9,7 +9,6 @@ import { SectionCard } from "../components/ServerSection";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { liveText } from "../i18n";
 import { serverIntegrationsText } from "../text/serverIntegrations";
-import { useExperimentalFeature } from "./accountPreferences";
 import {
   type Provider,
   type ProviderId,
@@ -38,7 +37,6 @@ const txt = liveText(serverIntegrationsText);
 // uncertain until the administrator reads again; nothing is retried.
 export function ServerIntegrationsSettings({ csrf }: { csrf?: string }) {
   const navigate = useNavigate();
-  const rulesShown = useExperimentalFeature("site-rules");
   const [apps, setApps] = useState<IntegrationApps>();
   const [providers, setProviders] = useState<Provider[]>();
   const [catalogFailed, setCatalogFailed] = useState(false);
@@ -178,18 +176,12 @@ export function ServerIntegrationsSettings({ csrf }: { csrf?: string }) {
       problem={problem}
       names={names}
       canWrite={!!csrf}
-      rulesHref={rulesShown ? settingsHref("saannot", "rule-mail") : undefined}
-      microsoftRuleHref={
-        rulesShown ? settingsHref("saannot", "rule-microsoft") : undefined
-      }
-      cloudRuleHrefs={
-        rulesShown
-          ? {
-              google: settingsHref("saannot", "rule-google"),
-              dropbox: settingsHref("saannot", "rule-dropbox"),
-            }
-          : undefined
-      }
+      rulesHref={settingsHref("saannot", "rule-mail")}
+      microsoftRuleHref={settingsHref("saannot", "rule-microsoft")}
+      cloudRuleHrefs={{
+        google: settingsHref("saannot", "rule-google"),
+        dropbox: settingsHref("saannot", "rule-dropbox"),
+      }}
       onboardingHref={settingsHref("kayttoonotto")}
       onOpenOnboarding={() => navigate(settingsHref("kayttoonotto"))}
       onSave={(provider, fields) => change(provider, fields)}

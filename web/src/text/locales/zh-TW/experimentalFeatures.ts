@@ -3,23 +3,6 @@ import { experimentalFeaturesText } from "../../experimentalFeatures";
 
 export default locale("zh-TW", experimentalFeaturesText, {
   features: {
-    "line-review": {
-      name: "審查變更",
-      desc: "針對已變更檔案中的各行留言，再用一則訊息把所有留言傳送給代理。",
-      where: "在你自己對話的「變更」卡片中，有行號時就能使用。",
-      shows: "變更和留言會顯示在對話旁邊。在手機上，審查畫面會佔滿整個螢幕。",
-      needs: "代理正在等待你的訊息時，才能傳送留言。",
-      caption: "審查",
-    },
-    "worktree-cleanup-rule": {
-      name: "工作樹清理規則",
-      desc: "查看工作樹的檢查日期，以及工作副本為何保留。",
-      where: "設定 › 儲存空間，以及工作區頁面。檢查結果會顯示在首頁。",
-      shows: "檢查日期、設為「保留」的例外，以及工作樹為何保留。",
-      needs:
-        "需要另外在「儲存空間」中啟用。這項實驗功能不會自動移除任何工作樹。",
-      caption: "清理規則",
-    },
     "taskfleet-owner-pi": {
       name: "私人Pi試用",
       desc: "在只有你能開啟的獨立對話中試用Pi。",
@@ -27,34 +10,6 @@ export default locale("zh-TW", experimentalFeaturesText, {
       shows: "訊息和單次權限請求。無法邀請其他人。",
       needs: "你的伺服器必須支援這項試用。平常的Pi對話不受影響。",
       caption: "私人Pi試用",
-    },
-    "site-api-keys": {
-      name: "網站API金鑰",
-      desc: "讓網站的代理存取共用的API，但不讓它們看到金鑰。",
-      where: "設定 › 伺服器管理 › 一般，以及設定 › 用量。",
-      shows:
-        "管理員看得到金鑰、允許的主機、每日上限和用量報告。每個人都看得到自己的用量和每日上限；達到上限時，對話中會顯示通知。",
-      needs:
-        "管理金鑰和上限需要管理員權限。關閉這項實驗功能會隱藏這些畫面，但已儲存的金鑰和上限仍然有效。",
-      caption: "網站API金鑰",
-    },
-    "site-rules": {
-      name: "規則設定頁面",
-      desc: "查看Habitat允許所有人使用哪些功能，並逐項變更規則。",
-      where: "設定 › 伺服器管理 › 規則。",
-      shows: "目前生效的值及其來源。由設定檔指定的值無法在瀏覽器中變更。",
-      needs:
-        "需要管理員權限。關閉這項實驗功能會隱藏頁面，但已儲存的限制仍然有效。",
-      caption: "規則",
-    },
-    "site-text": {
-      name: "網站規則",
-      desc: "寫一份文字，讓網站的所有人閱讀，並加入代理的指示。",
-      where: "設定 › 初始設定，就在「代理指示」之前。",
-      shows: "新使用者需要確認已閱讀。發布的文字也會顯示在「帳號」頁面。",
-      needs:
-        "需要管理員權限。關閉這項實驗功能會隱藏編輯器，但不會移除已發布的文字。",
-      caption: "網站規則",
     },
     "antigravity-conversations": {
       name: "Antigravity對話",
@@ -64,14 +19,6 @@ export default locale("zh-TW", experimentalFeaturesText, {
       needs:
         "只能在你自己安裝的伺服器上，以你自己的帳號使用。請安裝Antigravity命令列工具並在該工具中登入，不是在Habitat中登入。關閉這項實驗功能會停止Antigravity對話。",
       caption: "Antigravity",
-    },
-    "subscription-usage": {
-      name: "訂閱用量",
-      desc: "開始工作前，先看看你的Claude訂閱已使用多少。",
-      where: "帳號選單，以及設定 › 用量。",
-      shows: "用量上限、重設時間，以及照目前的速度，額度夠不夠用的估算。",
-      needs: "需要你自己的Claude訂閱，並已登入Claude。",
-      caption: "用量",
     },
     "microsoft-protected": {
       name: "受保護的Microsoft連線",

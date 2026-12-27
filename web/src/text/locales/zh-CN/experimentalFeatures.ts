@@ -3,22 +3,6 @@ import { experimentalFeaturesText } from "../../experimentalFeatures";
 
 export default locale("zh-CN", experimentalFeaturesText, {
   features: {
-    "line-review": {
-      name: "审阅更改",
-      desc: "对已更改文件中的各行添加评论，并在一条消息中将所有评论发送给智能体。",
-      where: "在你自己的对话的“更改”卡片中，需有行号信息。",
-      shows: "更改和评论显示在对话旁边。在手机上，审阅视图会占满整个屏幕。",
-      needs: "智能体等待你的消息时，可以发送评论。",
-      caption: "审阅",
-    },
-    "worktree-cleanup-rule": {
-      name: "工作树清理规则",
-      desc: "查看工作树的检查日期，以及工作副本被保留的原因。",
-      where: "设置 › 存储空间，以及工作区页面。检查结果显示在首页。",
-      shows: "检查日期、“保留”例外，以及工作树被保留的原因。",
-      needs: "需在“存储空间”中单独启用规则。此实验功能不会自动移除任何工作树。",
-      caption: "清理规则",
-    },
     "taskfleet-owner-pi": {
       name: "私人Pi试用",
       desc: "在只有你能打开的单独对话中试用Pi。",
@@ -26,34 +10,6 @@ export default locale("zh-CN", experimentalFeaturesText, {
       shows: "消息和一次性权限请求。无法邀请其他人。",
       needs: "服务器必须支持此试用。你的普通Pi对话不受影响。",
       caption: "私人Pi试用",
-    },
-    "site-api-keys": {
-      name: "服务器API密钥",
-      desc: "让服务器上的智能体访问共享API，而不向它们显示密钥。",
-      where: "设置 › 服务器管理 › 通用，以及设置 › 用量。",
-      shows:
-        "管理员可以看到密钥、允许访问的主机、每日限额和用量报告。每个人都能看到自己的用量和每日限额；达到限额时，对话中会显示提示。",
-      needs:
-        "管理密钥和限额需要管理员权限。关闭此实验功能会隐藏这些页面，但已保存的密钥和限额仍然有效。",
-      caption: "服务器API密钥",
-    },
-    "site-rules": {
-      name: "规则设置页面",
-      desc: "查看Habitat向所有人开放的功能，并逐项修改规则。",
-      where: "设置 › 服务器管理 › 规则。",
-      shows: "当前生效的值及其来源。配置文件中指定的值无法在浏览器中更改。",
-      needs:
-        "需要管理员权限。关闭此实验功能会隐藏页面，但已保存的限制仍然有效。",
-      caption: "规则",
-    },
-    "site-text": {
-      name: "服务器规则",
-      desc: "撰写一份统一的文本，供服务器上的所有人阅读，并纳入智能体的指令。",
-      where: "设置 › 入门设置，位于“智能体指令”步骤之前。",
-      shows: "新用户需确认已阅读该文本。已发布的文本也会显示在“账号”页面。",
-      needs:
-        "需要管理员权限。关闭此实验功能会隐藏编辑器，但不会移除已发布的文本。",
-      caption: "服务器规则",
     },
     "antigravity-conversations": {
       name: "Antigravity对话",
@@ -63,14 +19,6 @@ export default locale("zh-CN", experimentalFeaturesText, {
       needs:
         "仅限在你自己的安装实例上使用你自己的账号。请安装Antigravity命令行工具并在其中登录，而不是在Habitat中登录。关闭此实验功能会停止Antigravity对话。",
       caption: "Antigravity",
-    },
-    "subscription-usage": {
-      name: "订阅用量",
-      desc: "开始工作前，查看你的Claude订阅已使用多少。",
-      where: "账号菜单和设置 › 用量。",
-      shows: "用量限额、重置时间，以及按当前速度额度是否够用的估算。",
-      needs: "需要你自己的Claude订阅，并已登录Claude。",
-      caption: "用量",
     },
     "microsoft-protected": {
       name: "受保护的Microsoft连接",

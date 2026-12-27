@@ -48,14 +48,6 @@ for (const width of [1440, 390]) {
         });
         expect(reply.ok(), `${id}: ${await reply.text()}`).toBe(true);
       };
-      expect(
-        (
-          await page.request.put("/api/v1/account/preferences", {
-            headers: admin,
-            data: { experimental: { "site-rules": true } },
-          })
-        ).ok(),
-      ).toBe(true);
       await page.goto("/settings/rules");
       await expect(page.getByTestId("site-rules-page")).toBeVisible();
       const mail = page.getByTestId("rule-mail");
@@ -74,7 +66,7 @@ for (const width of [1440, 390]) {
         const person = await context.newPage();
         const headers = await login(person, "Bob");
         expect((await person.request.get(rules)).status()).toBe(403);
-        for (const experiment of ["line-review"]) {
+        for (const experiment of ["antigravity-conversations"]) {
           const preference = await person.request.put(
             "/api/v1/account/preferences",
             {
@@ -154,7 +146,7 @@ for (const width of [1440, 390]) {
 
         await person.goto("/settings/experimental");
         await expect(
-          person.getByTestId("experimental-line-review-paused"),
+          person.getByTestId("experimental-antigravity-conversations-paused"),
         ).toBeVisible();
         await expect(person.getByTestId("experimental-site-rules")).toHaveCount(
           0,
@@ -236,7 +228,7 @@ for (const width of [1440, 390]) {
         await person.goto("/settings/experimental");
         await expect(
           person
-            .getByTestId("experimental-line-review-choice")
+            .getByTestId("experimental-antigravity-conversations-choice")
             .getByTestId("segment-on"),
         ).toHaveAttribute("aria-pressed", "true");
         await person.goto("/schedules");

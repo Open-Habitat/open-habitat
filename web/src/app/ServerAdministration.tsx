@@ -9,10 +9,6 @@ import {
 } from "../components/ServerSection";
 import { type LanguageChoice, textNow, useText } from "../i18n";
 import { serverAdministrationText } from "../text/serverAdministration";
-import {
-  useExperimentalFeature,
-  useExperimentPaused,
-} from "./accountPreferences";
 import { ServerAccessSettings } from "./ServerAccessSettings";
 import { ServerAISettingsCard } from "./ServerAISettings";
 import { ServerReleaseRow } from "./ServerReleaseNotice";
@@ -68,9 +64,6 @@ function GeneralSettings({
   const [error, setError] = useState("");
   const [languageSaving, setLanguageSaving] = useState(false);
   const [languageError, setLanguageError] = useState(false);
-  const serviceKeysPaused = useExperimentPaused("site-api-keys");
-  const serviceKeys =
-    useExperimentalFeature("site-api-keys") || serviceKeysPaused;
   const t = useText(serverAdministrationText);
   const reload = useCallback(async (signal?: AbortSignal) => {
     setData(await administration(signal));
@@ -150,9 +143,7 @@ function GeneralSettings({
         <ServerReleaseRow />
       </SectionCard>
       <ServerAISettingsCard csrf={csrf} />
-      {serviceKeys && (
-        <SiteAPIKeys key={csrf} csrf={csrf} paused={serviceKeysPaused} />
-      )}
+      <SiteAPIKeys key={csrf} csrf={csrf} />
     </ServerSection>
   );
 }

@@ -147,9 +147,6 @@ func TestClaudeUsageOverlappingReads(t *testing.T) {
 
 func TestSubscriptionUsageOutlivesOrdinarySocketDeadline(t *testing.T) {
 	home := t.TempDir()
-	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{subscriptionUsageFeature: true}}); err != nil {
-		t.Fatal(err)
-	}
 	const ordinary = 200 * time.Millisecond
 	srv := httptest.NewUnstartedServer(subscriptionUsageHandler(
 		transport.Config{UID: os.Geteuid(), Home: home}, func(*http.Request) bool { return true },
@@ -204,12 +201,6 @@ func TestSubscriptionUsageRoute(t *testing.T) {
 			}).ServeHTTP(w, r)
 		return w
 	}
-	if got := call("GET", SubscriptionUsagePath, "", true); got.Code != 404 || calls != 0 {
-		t.Fatalf("experiment off: %d / %d", got.Code, calls)
-	}
-	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{subscriptionUsageFeature: true}}); err != nil {
-		t.Fatal(err)
-	}
 	for _, input := range []struct{ method, suffix, body string }{{"POST", "", "{}"}, {"GET", "?uid=1", ""}, {"GET", "", "{}"}} {
 		if got := call(input.method, SubscriptionUsagePath+input.suffix, input.body, true); got.Code != 400 {
 			t.Fatalf("accepted bad request: %+v: %d", input, got.Code)
@@ -241,9 +232,6 @@ printf '%s\n' '{"id":2,"result":{"account":{"type":"apiKey"}}}'
 read -r _ || true
 `)
 	if err := os.WriteFile(filepath.Join(home, ".local/bin/agy"), []byte("#!/bin/sh\nexit 1\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{subscriptionUsageFeature: true}}); err != nil {
 		t.Fatal(err)
 	}
 	read := func() string {

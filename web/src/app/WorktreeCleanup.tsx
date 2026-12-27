@@ -46,7 +46,6 @@ export function WorktreeCleanup({
   csrf,
   workspaceId,
   hideWhenEmpty = false,
-  ruleExperiment = false,
   onChanged,
   conversation,
   onOpenConversation,
@@ -56,7 +55,6 @@ export function WorktreeCleanup({
   workspaceId?: string;
   /** The workspace page shows the section only when there is something. */
   hideWhenEmpty?: boolean;
-  ruleExperiment?: boolean;
   /** Something was removed: storage and the workspace list may differ. */
   onChanged?: () => void;
   /** On a workspace page: the conversation that started a worktree's run.
@@ -65,7 +63,7 @@ export function WorktreeCleanup({
   /** Restores an archived conversation, then opens it. */
   onOpenConversation?: (conversation: OwnerConversation) => void;
 }) {
-  const rule = useWorktreeRule(ruleExperiment ? csrf : undefined);
+  const rule = useWorktreeRule(csrf);
   const [listing, setListing] = useState<Listing>();
   const [loadProblem, setLoadProblem] = useState("");
   const [read, setRead] = useState(0);
@@ -217,9 +215,7 @@ export function WorktreeCleanup({
       <p className="ah-trash-intro">
         {attention ? attentionTxt.intro : txt.intro(!workspaceId)}
       </p>
-      {ruleExperiment ? (
-        <WorktreeRulePanel rule={rule} storage={!workspaceId} />
-      ) : null}
+      <WorktreeRulePanel rule={rule} storage={!workspaceId} />
       {status ? <p role="status">{status}</p> : null}
       {loadProblem ? (
         <p role="alert">

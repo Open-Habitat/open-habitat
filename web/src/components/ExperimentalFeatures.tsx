@@ -46,12 +46,7 @@ function Picture({ id, on }: { id: string; on: boolean }) {
   let body: ReactNode;
   if (
     id === "workspace-header-c2a" ||
-    id === "line-review" ||
-    id === "subscription-usage" ||
     id === "antigravity-conversations" ||
-    id === "site-text" ||
-    id === "site-rules" ||
-    id === "site-api-keys" ||
     id === "taskfleet-owner-pi" ||
     id === "microsoft-protected"
   )

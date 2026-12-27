@@ -21,7 +21,6 @@ export function useNewShellNoticeItems({
   source,
   visibleCount,
   csrf,
-  worktreeRuleEnabled,
   onRefresh,
   onRestored,
   runLink,
@@ -30,17 +29,13 @@ export function useNewShellNoticeItems({
   source: string;
   visibleCount: number;
   csrf?: string;
-  worktreeRuleEnabled: boolean;
   onRefresh: () => void;
   onRestored: () => void;
   runLink?: RunLink;
 }): StatusItem[] {
   const t = useText(appText) as AppText;
   const worktreeText = useText(worktreeRuleText);
-  const rule: RuleControl = useWorktreeRule(
-    csrf,
-    worktreeRuleEnabled && !!csrf,
-  );
+  const rule: RuleControl = useWorktreeRule(csrf, !!csrf);
   const items: StatusItem[] = [];
   const annotation = snapshot?.sources.find(
     (f) => f.source === "annotation",
@@ -99,7 +94,6 @@ export function useNewShellNoticeItems({
     });
   }
   if (
-    worktreeRuleEnabled &&
     csrf &&
     rule.report &&
     (rule.report.checked_at || rule.report.rows.length)

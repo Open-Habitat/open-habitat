@@ -268,12 +268,6 @@ for (const [width, language] of [
       data: { language },
     });
     expect(answer.status()).toBe(200);
-    await page.goto("/settings/experimental");
-    const on = page
-      .getByTestId("experimental-site-api-keys-choice")
-      .getByTestId("segment-on");
-    await on.click();
-    await expect(on).toHaveAttribute("aria-pressed", "true");
     const evidence = async (name: string) => {
       if (process.env.OH_SITE_API_KEY_EVIDENCE)
         await page.screenshot({

@@ -152,15 +152,6 @@ func (a *Auth) adminSiteTextHTTP(w http.ResponseWriter, r *http.Request) {
 			safe(w, 400, "invalid_request")
 			return
 		}
-		enabled, err := a.accountExperimentEnabled(r.Context(), s.identity, "site-text")
-		if err != nil {
-			safe(w, 503, "preferences_unavailable")
-			return
-		}
-		if !enabled {
-			safe(w, 403, "experimental_feature_disabled")
-			return
-		}
 		if !a.isAdministrator(id) {
 			safe(w, 403, "admin_required")
 			return

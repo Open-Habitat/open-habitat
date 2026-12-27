@@ -366,10 +366,6 @@ export const settingsIndexEnglish: SettingsIndexNames = {
     intro:
       "Unfinished features you can already try. The choices apply to all your devices.",
     rows: {
-      "subscription-usage": {
-        label: "Subscription usage",
-        desc: "See how much of your Claude subscription you’ve used.",
-      },
       "microsoft-protected": {
         label: "Protected Microsoft connection",
         desc: "Sign in without the agent seeing it, and limit what the agent may do.",
@@ -378,33 +374,13 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Microsoft folder on the server",
         desc: "Keep one OneDrive or SharePoint folder on the server.",
       },
-      "line-review": {
-        label: "Review changes",
-        desc: "Comment on lines in changed files.",
-      },
       "antigravity-conversations": {
         label: "Antigravity conversations",
         desc: "Try Antigravity in conversations.",
       },
-      "site-rules": {
-        label: "Rules settings page",
-        desc: "Effective rules and where they come from, with editing for administrators.",
-      },
-      "site-text": {
-        label: "Site rules",
-        desc: "Opens the shared site rules editor for an administrator.",
-      },
-      "site-api-keys": {
-        label: "Site API keys",
-        desc: "Show the shared API key settings for a server administrator.",
-      },
       "taskfleet-owner-pi": {
         label: "Private Pi trial",
         desc: "Try Pi in a separate conversation that only you can open.",
-      },
-      "worktree-cleanup-rule": {
-        label: "Worktree cleanup rule",
-        desc: "See worktree review dates and why checkouts stay.",
       },
       "agent-show": {
         label: "Agent can show places",
@@ -518,6 +494,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       "onboarding-preview": {
         label: "The person's view",
         desc: "Onboarding as a new person sees it.",
+      },
+      "onboarding-site-text": {
+        label: "Site rules",
+        desc: "Opens the shared site rules editor for an administrator.",
       },
     },
   },

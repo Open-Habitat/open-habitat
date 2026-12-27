@@ -184,30 +184,13 @@ test("@settings-search / finds a setting, arrows preview results beside the list
 });
 
 for (const width of [1440, 390]) {
-  test(`@settings-search finds the enabled site API key settings in the server area at ${width}px`, async ({
+  test(`@settings-search finds the site API key settings in the server area at ${width}px`, async ({
     page,
   }) => {
     await signIn(page);
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/settings/server");
     await expect(page.getByTestId("server-name-input")).toBeVisible();
-    await field(page).fill("palveluavaimet");
-    await expect(page.getByTestId("settings-search-none")).toBeVisible();
-    await expect(row(page, "server-site-api-keys")).toHaveCount(0);
-
-    await page.goto("/settings");
-    await field(page).fill("palveluavaimet");
-    await expect(option(page, "row-site-api-keys")).toBeVisible();
-    await option(page, "row-site-api-keys").click();
-    await expect(page).toHaveURL("/settings/experimental#site-api-keys");
-    await expect(row(page, "site-api-keys")).toBeFocused();
-    const on = page
-      .getByTestId("experimental-site-api-keys-choice")
-      .getByTestId("segment-on");
-    await on.click();
-    await expect(on).toHaveAttribute("aria-pressed", "true");
-
-    await page.goto("/settings/server");
     await expect(row(page, "server-site-api-keys")).toBeVisible();
     await page.keyboard.press("/");
     await expect(field(page)).toBeFocused();
@@ -228,26 +211,13 @@ for (const width of [1440, 390]) {
   });
 }
 
-test("@settings-search finds the paused site API keys row while the administrator still sees it", async ({
+test("@settings-search shows site API key settings without a paused notice", async ({
   page,
 }) => {
   await signIn(page);
-  await page.route("**/api/v1/account/preferences", async (route) => {
-    const response = await route.fetch();
-    const preferences = await response.json();
-    await route.fulfill({
-      response,
-      json: {
-        ...preferences,
-        experimental_paused: {
-          ...preferences.experimental_paused,
-          "site-api-keys": true,
-        },
-      },
-    });
-  });
   await page.goto("/settings/server");
-  await expect(page.getByTestId("site-api-keys-paused")).toBeVisible();
+  await expect(page.getByTestId("site-api-keys")).toBeVisible();
+  await expect(page.getByTestId("site-api-keys-paused")).toHaveCount(0);
   await field(page).fill("palveluavaimet");
   await expect(option(page, "row-server-site-api-keys")).toBeVisible();
   await field(page).press("Enter");
@@ -255,19 +225,14 @@ test("@settings-search finds the paused site API keys row while the administrato
   await expect(row(page, "server-site-api-keys")).toBeFocused();
 });
 
-test("@settings-search enabling the site API keys experiment does not give a non-admin a server result", async ({
+test("@settings-search does not give a non-admin the site API key settings", async ({
   page,
 }) => {
   await signIn(page, 1);
-  await page.goto("/settings/experimental");
-  const on = page
-    .getByTestId("experimental-site-api-keys-choice")
-    .getByTestId("segment-on");
-  await on.click();
-  await expect(on).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/settings");
   await field(page).fill("palveluavaimet");
-  await expect(option(page, "row-site-api-keys")).toBeVisible();
   await expect(option(page, "row-server-site-api-keys")).toHaveCount(0);
+  await expect(option(page, "row-site-api-keys")).toHaveCount(0);
 
   await page.goto("/settings/server#server-site-api-keys");
   await expect(page.getByTestId("administration-denied")).toBeVisible();

@@ -40,21 +40,7 @@ for (const width of [1440, 390]) {
     const card = page.getByTestId("turn-changes").last();
     await expect(card).toBeVisible({ timeout: 20_000 });
     const opener = card.getByTestId("turn-changes-review");
-    await expect(opener).toHaveCount(0);
-    const conversation = page.url();
-    await page.goto("/settings/experimental");
-    const setting = page.getByTestId("experimental-line-review-choice");
-    await expect(setting.getByTestId("segment-off")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await setting.getByTestId("segment-on").click();
-    await expect(setting.getByTestId("segment-on")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-
-    await page.goto(conversation);
+    await expect(opener).toBeVisible();
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await input.fill("Separate conversation draft");
     const explain = page.getByTestId("explain-card");

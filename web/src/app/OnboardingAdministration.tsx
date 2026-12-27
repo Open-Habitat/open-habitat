@@ -24,7 +24,7 @@ import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { Surface } from "../components/Surface";
 import { liveText } from "../i18n";
 import { onboardingSettingsText } from "../text/onboardingSettings";
-import { useExperimentalFeature, useSession } from "./accountPreferences";
+import { useSession } from "./accountPreferences";
 import type { NativeState } from "./CodeHostSettings";
 import { GitHubPlaceNotice } from "./GitHubConnectionNotice";
 import { catalog, GitHubError, lookup, type Repo } from "./github";
@@ -260,8 +260,7 @@ export function OnboardingAdministration({
   const location = useLocation();
   const navigate = useNavigate();
   const { identity } = useSession();
-  const textEnabled = useExperimentalFeature("site-text");
-  const siteText = useSiteTextEditor(textEnabled, identity, csrf);
+  const siteText = useSiteTextEditor(true, identity, csrf);
   const [doc, setDoc] = useState<OnboardingDocument>();
   const [siteKey, setSiteKeyView] = useState<SiteKey>();
   const [conflict, setConflict] = useState<RuleConflictKind>();
@@ -274,6 +273,9 @@ export function OnboardingAdministration({
   const [availability, setAvailability] = useState<ProviderAvailability>({});
   const [facts, setFacts] = useState<Record<string, Repo>>({});
   const [step, setStep] = useState<OnboardingStep>("repositories");
+  useEffect(() => {
+    if (location.hash === "#onboarding-site-text") setStep("site-text");
+  }, [location.hash]);
   const [save, setSave] = useState<SaveState>({ kind: "idle" });
   const [preview, setPreview] = useState(false);
   const [finder, setFinder] = useState(false);
@@ -474,21 +476,11 @@ export function OnboardingAdministration({
         doc={doc}
         signIn={signIn}
         availability={availability}
-        step={
-          step === "site-text" && !textEnabled
-            ? "instructions"
-            : step === "repositories" && signIn !== "github"
-              ? "ai"
-              : step
-        }
-        siteText={
-          textEnabled
-            ? {
-                published: siteText.published,
-                editor: <SiteTextEditor editor={siteText} />,
-              }
-            : undefined
-        }
+        step={step === "repositories" && signIn !== "github" ? "ai" : step}
+        siteText={{
+          published: siteText.published,
+          editor: <SiteTextEditor editor={siteText} />,
+        }}
         onStep={setStep}
         onChange={change}
         onAddRepository={() => setFinder(true)}

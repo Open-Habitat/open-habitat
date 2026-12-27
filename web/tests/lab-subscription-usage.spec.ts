@@ -90,9 +90,7 @@ for (const phone of [false, true]) {
     await page.getByTestId("github-sign-in").click();
     await page.locator('a[href*="code=42"]').click();
     let value = report("fresh");
-    let reads = 0;
     await page.route(path, async (route) => {
-      reads++;
       await route.fulfill({ json: value });
     });
     const openAccount = async () => {
@@ -101,26 +99,9 @@ for (const phone of [false, true]) {
       if (phone)
         await expect(page.getByTestId("account-menu-sheet")).toBeVisible();
     };
-    await openAccount();
-    await expect(page.getByTestId("menu-settings")).toBeVisible();
-    await expect(page.getByTestId("menu-usage")).toHaveCount(0);
-    expect(reads).toBe(0);
-    await page.goto("/settings/usage");
-    await expect(page).toHaveURL(/\/settings$/);
-    expect(reads).toBe(0);
-    await page.goto("/settings/experimental");
-    const choice = page.getByTestId("experimental-subscription-usage-choice");
-    await expect(choice.getByTestId("segment-off")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await choice.getByTestId("segment-on").click();
-    await expect(choice.getByTestId("segment-on")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
     await page.goto("/workspaces");
     await openAccount();
+    await expect(page.getByTestId("menu-settings")).toBeVisible();
     const menu = page.getByTestId("menu-usage");
     const rings = menu.locator(".usage-ring");
     const ring = rings.first();
@@ -196,16 +177,25 @@ for (const phone of [false, true]) {
     await expect(claude.getByRole("meter")).toHaveCount(0);
     await expect(claude.locator("time")).toHaveCount(0);
     await expect(usage.getByRole("meter")).toHaveCount(4);
-    // Only connected services have a card, and a failed read claims nothing
-    // about any service.
+    // Only connected services have a card. Someone with none sees no usage
+    // place and no error, neither in Usage nor in the account menu.
     value = { schema_version: 1, subscriptions: [] };
     await refresh.click();
-    await expect(usage.getByTestId("usage-none")).toBeVisible();
-    await expect(usage.locator(".usage-ring")).toHaveCount(0);
+    await expect(usage).toHaveCount(0);
+    await page.goto("/workspaces");
+    await openAccount();
+    await expect(page.getByTestId("menu-usage")).toHaveCount(0);
+    await page.goto("/settings/usage");
+    await expect(page.getByTestId("subscription-usage")).toHaveCount(0);
+    await expect(page.getByTestId("usage-failed")).toHaveCount(0);
+    await expect(page.getByTestId("usage-none")).toHaveCount(0);
     await page.unroute(path);
     await page.route(path, (route) => route.fulfill({ status: 503, body: "" }));
-    await refresh.click();
-    await expect(usage.getByTestId("usage-failed")).toBeVisible();
-    await expect(usage.locator(".usage-ring")).toHaveCount(0);
+    await page.goto("/workspaces");
+    await openAccount();
+    await expect(page.getByTestId("menu-usage")).toHaveCount(0);
+    await page.goto("/settings/usage");
+    await expect(page.getByTestId("subscription-usage")).toHaveCount(0);
+    await expect(page.getByTestId("usage-failed")).toHaveCount(0);
   });
 }

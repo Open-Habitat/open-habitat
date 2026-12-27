@@ -1230,9 +1230,8 @@ refused, and an earlier saved choice has no effect in this release. The list
 is what is allowed, so an experiment that a
 later release adds stays off until you add it. An ID this release does not have
 is refused with the plan. An experiment that ends in a later release is ignored
-in a saved browser choice, and an existing `site.json` declaration naming one
-is accepted and dropped at the next apply. The experiment that only shows the
-Rules page is always available.
+in a saved browser choice and in a stored rule; an existing `site.json`
+declaration naming one is accepted and dropped at the next apply.
 
 People's own choices are kept: an experiment left out is paused for those who had
 it on, applies to them again when it is allowed, and is not turned on for anyone
@@ -1240,8 +1239,8 @@ else. It stops at the next safe point:
 
 - A Microsoft folder on the server starts no new sync pass and uploads nothing on
   the way out. The copy stays. Removing the Microsoft account ends the sync.
-- Protected Microsoft connections and site API keys refuse the next call. The
-  connections, keys, limits and counts are kept, and can be removed.
+- Protected Microsoft connections refuse the next call. The connection and its
+  chosen permissions are kept, and it can be removed.
 - Antigravity finishes a turn in progress, then closes its sessions.
 
 The daemon notices a change within about half a minute; what the gateway, the
@@ -1255,10 +1254,9 @@ recorded copies within a minute and repeats for people it could not reach.
 Until then such a copy is treated as a personal key.
 
 Read the current values and sources with `open-habitat admin rules list
---json` as root. An administrator can turn on **Rules settings page** under
-**Settings › Experimental features**, then set or reset an unlocked rule
-under **Server administration › Rules**. The browser never changes values
-declared in `site.json`. Hiding the page does not disable saved rules.
+--json` as root. An administrator can set or reset an unlocked rule under
+**Server administration › Rules**. The browser never changes values declared
+in `site.json`.
 
 Read `site_rules.entries` and `site_rules.unlocks` in `host plan --json` before
 applying: the plan shows the value and source that each row will have, and
@@ -1287,17 +1285,14 @@ apply through.
 
 ### Site text for people and agents
 
-Turn on **Site rules** in **Settings › Experimental features**, then save
-one short text under **Settings › Onboarding**. This exposes the editor to
-an administrator; it does not opt anyone else into an experiment. The text
-is not secret: it is readable on the host and becomes part of the native
+An administrator saves one short text under **Settings › Onboarding › Site
+rules**. The text is not secret: it is readable on the host and becomes part of the native
 prompt in newly launched or restarted Habitat Pi conversations and in
 terminal Pi sessions and Taskfleet Pi workers that resolve to Habitat’s
 shipped `pi` launcher. A personal `pi` earlier on `PATH`, an explicit path
 to another Pi, or another harness does not get the text automatically. No
 personal Pi settings are changed. Restart running Pi sessions to pick up
-edits. Turning off the editor leaves the text published; enable it again
-and save an empty field to remove the text. `site.json` does not declare
+edits. Save an empty field to remove the text. `site.json` does not declare
 this text.
 
 The gateway's security audit report includes a one-time `site_text` /

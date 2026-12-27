@@ -61,7 +61,6 @@ import {
   previewIcon,
 } from "./workspaceIcons";
 import { commitNote, useWorkspaceIconWrite } from "./workspaceIconWrite";
-import { worktreeRuleFeature } from "./workspaceWorktrees";
 import "./WorkspacePage.css";
 import "./WorkspaceHeader.css";
 import { factSeparator, listComma } from "../i18n/facts";
@@ -207,7 +206,6 @@ export function WorkspacePage({
 }) {
   const navigate = useNavigate();
   const taskfleetOwnerTrial = useExperimentalFeature("taskfleet-owner-pi");
-  const ruleExperiment = useExperimentalFeature(worktreeRuleFeature);
   const archiveAction = useCardArchiveAction(onArchive);
   const section = homeSections([workspace], conversations)[0];
   const done = conversations.filter(
@@ -630,7 +628,6 @@ export function WorkspacePage({
         <WorktreeCleanup
           csrf={csrf}
           workspaceId={workspace.workspace_id}
-          ruleExperiment={ruleExperiment}
           hideWhenEmpty
           onChanged={refresh}
           conversation={ownerConversation}

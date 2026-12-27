@@ -10,7 +10,7 @@ import (
 func TestExperimentRuleValues(t *testing.T) {
 	key := Key{Everyone, ExperimentSet}
 	for in, want := range map[string]string{
-		`"all"`: `"all"`, `[]`: `[]`, `["site-text","microsoft-folder-pin"]`: `["microsoft-folder-pin","site-text"]`,
+		`"all"`: `"all"`, `[]`: `[]`, `["site-text","microsoft-folder-pin"]`: `["microsoft-folder-pin"]`, `["site-text"]`: `[]`,
 		`["never-shipped"]`: "", `["site-text","never-shipped"]`: "", `["site-text","site-text"]`: "", `"site-text"`: "", `[null]`: "", `null`: "", `true`: "",
 	} {
 		got, err := Edit{Revision: 1, Key: key, Value: json.RawMessage(in)}.EffectiveValue()
@@ -38,7 +38,7 @@ func TestExperimentRuleOutlivesAnExperiment(t *testing.T) {
 		t.Fatal(err)
 	}
 	limits := ExperimentsAllowed(s, nil)
-	if !limits.Allows("site-text") || limits.Allows("microsoft-folder-pin") || limits.Allows("ended-experiment") {
+	if limits.Allows("site-text") || !limits.Allows("microsoft-folder-pin") || limits.Allows("ended-experiment") {
 		t.Fatalf("%+v", limits)
 	}
 	if UnknownExperiment(d.Entries[0]) != "ended-experiment" {
@@ -46,7 +46,7 @@ func TestExperimentRuleOutlivesAnExperiment(t *testing.T) {
 	}
 	// A graduated feature's ID is accepted and dropped from a declaration.
 	configured := Edit{Revision: 1, Key: Key{Everyone, ExperimentSet}, Value: json.RawMessage(`["multiplayer","site-text"]`)}
-	if got, err := configured.EffectiveValue(); err != nil || string(got) != `["site-text"]` {
+	if got, err := configured.EffectiveValue(); err != nil || string(got) != `[]` {
 		t.Fatalf("graduated experiment in a declaration: %s %v", got, err)
 	}
 }
@@ -58,7 +58,7 @@ func TestExperimentsAllowed(t *testing.T) {
 		if !earlier.Allows(f.ID) {
 			t.Errorf("%s limited by a snapshot from before the rule", f.ID)
 		}
-		if unread.Allows(f.ID) != (f.ID == RulesPageExperiment || f.ID == standardExperiment) {
+		if unread.Allows(f.ID) != (f.ID == standardExperiment) {
 			t.Errorf("%s under unreadable rules", f.ID)
 		}
 	}

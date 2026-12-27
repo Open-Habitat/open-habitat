@@ -10,7 +10,6 @@ import {
 import { liveText } from "../i18n";
 import { colon, gapAfter, sentences } from "../i18n/facts";
 import { trashText } from "../text/trash";
-import { useExperimentalFeature } from "./accountPreferences";
 import { type CleanupWorkspace, StorageBreakdown } from "./StorageBreakdown";
 import { type OwnStorage, ownStorage } from "./storageQuota";
 import { blockerText, bytes, refusalText } from "./trashText";
@@ -26,7 +25,6 @@ import {
   restoreTrashEntry,
   WorkspaceTrashError,
 } from "./workspaceTrash";
-import { worktreeRuleFeature } from "./workspaceWorktrees";
 
 const txt = liveText(trashText);
 
@@ -55,7 +53,6 @@ export function PersonalStorage({
   /** Opens a new conversation with text in its field, unsent. */
   onAskAgent?: (workspaceId: string, text: string) => boolean;
 }) {
-  const ruleExperiment = useExperimentalFeature(worktreeRuleFeature);
   const [quota, setQuota] = useState<OwnStorage>();
   const [error, setError] = useState(false);
   const [quotaRead, setQuotaRead] = useState(0);
@@ -94,7 +91,6 @@ export function PersonalStorage({
       {csrf ? (
         <WorktreeCleanup
           csrf={csrf}
-          ruleExperiment={ruleExperiment}
           onChanged={() => {
             setQuotaRead((n) => n + 1);
             onWorkspacesChanged?.();

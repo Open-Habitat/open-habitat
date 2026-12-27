@@ -1110,6 +1110,7 @@ export function OnboardingSettings({
       <section
         className="ob-config"
         data-step="site-text"
+        data-settings-row="onboarding-site-text"
         aria-label={txt.stepSettings(siteCopy.title)}
       >
         <p className="ob-eyebrow">{txt.yourSettings}</p>

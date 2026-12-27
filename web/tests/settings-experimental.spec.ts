@@ -13,14 +13,8 @@ test.use({
 const features = [
   "microsoft-folder-pin",
   "microsoft-protected",
-  "line-review",
-  "subscription-usage",
   "antigravity-conversations",
-  "site-text",
-  "site-rules",
-  "site-api-keys",
   "taskfleet-owner-pi",
-  "worktree-cleanup-rule",
   "agent-show",
   "new-shell",
   "side-answer",
@@ -68,6 +62,12 @@ const retired = [
   "atlassian-connect",
   "trello-connect",
   "named-workers",
+  "line-review",
+  "subscription-usage",
+  "site-text",
+  "site-rules",
+  "site-api-keys",
+  "worktree-cleanup-rule",
 ];
 async function signIn(page: Page) {
   await page.goto("/workspaces");
@@ -225,27 +225,26 @@ test("@side-answer-withheld Settings shows no switch and the gateway does not of
   }
 });
 
-test("@settings-experimental a direct Usage link survives a failed preferences read", async ({
+test("@settings-experimental a direct Usage link stays open without an empty place or an error", async ({
   page,
 }) => {
   await signIn(page);
-  await page.goto("/settings/experimental");
-  const on = segment(page, "subscription-usage", "on");
-  await on.click();
-  await expect(on).toHaveAttribute("aria-pressed", "true");
-
-  await page.clock.install();
-  const preferences = "**/api/v1/account/preferences";
-  await page.route(preferences, (route) => route.fulfill({ status: 503 }));
+  const usage = "**/api/v1/account/subscription-usage";
+  await page.route(usage, (route) =>
+    route.fulfill({ json: { schema_version: 1, subscriptions: [] } }),
+  );
   await page.goto("/settings/usage");
-  await expect(page.getByTestId("usage-preferences-unavailable")).toBeVisible();
   await expect(page).toHaveURL(/\/settings\/usage$/);
   await expect(page.getByTestId("subscription-usage")).toHaveCount(0);
+  await expect(page.getByTestId("usage-none")).toHaveCount(0);
+  await expect(page.getByTestId("usage-failed")).toHaveCount(0);
 
-  await page.unroute(preferences);
-  await page.clock.runFor(5000);
-  await expect(page.getByTestId("subscription-usage")).toBeVisible();
+  await page.unroute(usage);
+  await page.route(usage, (route) => route.fulfill({ status: 503, body: "" }));
+  await page.reload();
   await expect(page).toHaveURL(/\/settings\/usage$/);
+  await expect(page.getByTestId("subscription-usage")).toHaveCount(0);
+  await expect(page.getByTestId("usage-failed")).toHaveCount(0);
 });
 
 test("@settings-experimental follows an own-user agent change without focus or reload", async ({

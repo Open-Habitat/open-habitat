@@ -4413,14 +4413,13 @@ function BrowserConversationContent({
     },
   };
 
-  const reviewEnabled = useExperimentalFeature("line-review");
   const [reviewTurn, setReviewTurn] = useState<{
     agent: string;
     turn: ReviewTurn;
   }>();
   const reviewOpener = useRef<HTMLButtonElement>(null);
   const activeReview =
-    reviewEnabled && reviewTurn?.agent === id && view === "opened"
+    reviewTurn?.agent === id && view === "opened"
       ? reviewTurn?.turn
       : undefined;
   useLayoutEffect(() => {
@@ -4440,9 +4439,9 @@ function BrowserConversationContent({
   const turnChangesScope = useMemo(
     () => ({
       path: workspace.path,
-      review: reviewEnabled && id ? openReview : undefined,
+      review: id ? openReview : undefined,
     }),
-    [workspace.path, reviewEnabled, id, openReview],
+    [workspace.path, id, openReview],
   );
   const reviewSendBlocked =
     !canSend ||

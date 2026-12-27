@@ -37,22 +37,18 @@ func (b *peopleRuleBroker) ReadSiteRulesSnapshot() (siterules.Snapshot, error) {
 
 func TestExperimentRuleAtTheGatewaysOwnWrites(t *testing.T) {
 	d := newFollowDesk(t)
-	d.files[accountPreferencesPath] = `{"schema_version":1,"experimental":{"site-text":true}}`
-	b := &peopleRuleBroker{peopleBroker: d.a.broker.(*peopleBroker), facts: without("site-text")}
+	d.files[accountPreferencesPath] = `{"schema_version":1,"experimental":{"microsoft-protected":true}}`
+	b := &peopleRuleBroker{peopleBroker: d.a.broker.(*peopleBroker), facts: without("microsoft-protected")}
 	d.a.broker = b
 	owner := d.a.sessions["browser"].identity
-	if on, err := d.a.accountExperimentEnabled(t.Context(), owner, "site-text"); on || err != nil {
+	if on, err := d.a.accountExperimentEnabled(t.Context(), owner, "microsoft-protected"); on || err != nil {
 		t.Fatalf("the daemon's word was taken over the rule: %v %v", on, err)
 	}
 	if services, status := d.a.AgentSiteAPIs(t.Context(), 0); status != http.StatusForbidden || services != nil {
 		t.Fatalf("no peer: %v %d", services, status)
 	}
-	b.facts = without(siteAPIKeysExperiment)
-	if services, status := d.a.AgentSiteAPIs(t.Context(), 32000); status != http.StatusOK || services == nil || len(services) != 0 {
-		t.Fatalf("site API keys under the rule: %v %d", services, status)
-	}
 	b.facts = without()
-	if on, err := d.a.accountExperimentEnabled(t.Context(), owner, "site-text"); !on || err != nil {
+	if on, err := d.a.accountExperimentEnabled(t.Context(), owner, "microsoft-protected"); !on || err != nil {
 		t.Fatalf("after the rule: %v %v", on, err)
 	}
 }

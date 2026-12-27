@@ -5,7 +5,6 @@ import { formatNumber, liveText } from "../i18n";
 import { siteAPIKeysText } from "../text/siteAPIKeys";
 import { statusText } from "../text/status";
 import { aiBellItem, useAISignIn } from "./AISignIn";
-import { useExperimentalFeature } from "./accountPreferences";
 import {
   dismissBundlePrompt,
   reloadForNewBundle,
@@ -230,9 +229,7 @@ function useStatusItems({
   const serverStorage = useServerStorage(administrator);
   const release = useServerReleaseItem();
   const aiSignIn = useAISignIn();
-  const siteKeys = useSiteAPIHealth(
-    useExperimentalFeature("site-api-keys") && administrator,
-  );
+  const siteKeys = useSiteAPIHealth(administrator);
   const version: StatusItem | undefined =
     bundle.status === "newer" && !bundle.dismissed
       ? {

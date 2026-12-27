@@ -9,7 +9,7 @@ export const worktreeRuleText = catalog(
   {
     title: "Worktreiden siivoussääntö",
     advisory:
-      "Tässä kokeilussa Habitat vain tarkistaa worktreet. Se ei poista niitä automaattisesti.",
+      "Habitat vain tarkistaa worktreet. Se ei poista niitä automaattisesti.",
     preview: "Esikatsele sääntöä",
     previewIntro:
       "Tarkistuspäivä on aikaisintaan viikon päästä. Tämä ei ole poistolupa. Jos automaattinen siivous joskus otetaan käyttöön, haara säilyy mutta työkopiosta ei tehdä kopiota roskakoriin.",
@@ -78,7 +78,7 @@ export const worktreeRuleText = catalog(
   {
     title: "Worktree cleanup rule",
     advisory:
-      "In this experiment Habitat only checks worktrees. It does not remove them automatically.",
+      "Habitat only checks worktrees. It does not remove them automatically.",
     preview: "Preview rule",
     previewIntro:
       "The earliest review is a week from now. A review date is not permission to remove anything. If automatic cleanup is introduced later, it will keep the branch but won't save the checkout in Trash.",

@@ -163,7 +163,7 @@ export default locale("zh-TW", explainModeText, {
     SA01: {
       name: "網站API金鑰",
       lead: "讓代理使用共用的服務，但看不到金鑰。",
-      know: "關閉這項實驗功能只會隱藏設定，已儲存的金鑰仍可使用。",
+      know: "已儲存的金鑰在移除前持續有效。",
     },
     SA02: {
       name: "網站API金鑰詳細資訊",
@@ -1138,7 +1138,7 @@ export default locale("zh-TW", explainModeText, {
     T48: {
       name: "檢查日期",
       lead: "等待一週後，最早可以檢查這個工作副本的日期。",
-      know: "這不是刪除期限。這項實驗功能不會自動移除工作副本。",
+      know: "這不是刪除期限。Habitat不會自動移除工作副本。",
     },
     T49: {
       name: "保留",
@@ -1169,7 +1169,7 @@ export default locale("zh-TW", explainModeText, {
     T55: {
       name: "啟用規則",
       lead: "開始檢查，並為每個通過本機檢查的工作副本設定一週後的檢查日期。",
-      know: "這項實驗功能不會自動移除任何內容。",
+      know: "Habitat不會自動移除任何內容。",
     },
     T56: {
       name: "預覽規則",

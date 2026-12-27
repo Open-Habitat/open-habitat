@@ -253,6 +253,7 @@ export function useUsageMenu(active: boolean) {
   });
   const attention = rows?.find((x) => x.note);
   return {
+    available: !!rows?.length,
     displayLabel: t.usage,
     label: [
       t.usage,
@@ -384,8 +385,9 @@ function SubscriptionCard({ sub }: { sub: Subscription }) {
 }
 
 export function SubscriptionUsage() {
-  const { subscriptions, failed, refresh } = useSubscriptionUsage(true);
+  const { subscriptions, refresh } = useSubscriptionUsage(true);
   const { t } = useUsageWords();
+  if (!subscriptions?.length) return null;
   return (
     <div className="s-stack" data-testid="subscription-usage">
       <SectionLead>{t.lead}</SectionLead>
@@ -395,26 +397,16 @@ export function SubscriptionUsage() {
           data-testid="usage-refresh"
           size="row"
           onPress={refresh}
-          isDisabled={!subscriptions && !failed}
+          isDisabled={!subscriptions}
         >
           <Icon name="refresh" />
           {t.refresh}
         </ControlButton>
       </div>
-      {failed ? (
-        <p role="alert" data-testid="usage-failed">
-          {t.unknown}
-        </p>
-      ) : !subscriptions ? (
-        <p role="status">{t.loading}</p>
-      ) : !subscriptions.length ? (
-        <p data-testid="usage-none">{t.none}</p>
-      ) : (
-        subscriptions
-          .toSorted(usageAttentionOrder)
-          .map((sub) => <SubscriptionCard key={sub.provider} sub={sub} />)
-      )}
-      {!!subscriptions?.length && <p className="usage-meta">{t.legend}</p>}
+      {subscriptions.toSorted(usageAttentionOrder).map((sub) => (
+        <SubscriptionCard key={sub.provider} sub={sub} />
+      ))}
+      <p className="usage-meta">{t.legend}</p>
       <details className="usage-how">
         <summary>{t.how}</summary>
         <p>{t.howBody}</p>

@@ -32,7 +32,7 @@ async function publish(page: Page, text: string) {
   await expect(status(page)).toHaveAttribute("data-state", "saved");
 }
 
-test("@site-text only an opted-in administrator publishes; onboarding acknowledges the observed text once", async ({
+test("@site-text an administrator publishes; onboarding acknowledges the observed text once", async ({
   page,
   browser,
 }) => {
@@ -40,7 +40,8 @@ test("@site-text only an opted-in administrator publishes; onboarding acknowledg
   await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
   await page.goto("/settings/onboarding");
   await expect(page.getByTestId("onboarding-settings")).toBeVisible();
-  await expect(siteRoute(page)).toHaveCount(0);
+  await expect(siteRoute(page)).toHaveCount(1);
+  await expect(siteRoute(page)).toHaveAttribute("data-shown", "false");
   const adminSession = await (await page.request.get("/auth/session")).json();
   const adminPath = "/api/v1/server/site-text";
   const sitePath = "/api/v1/site/text";
@@ -49,24 +50,6 @@ test("@site-text only an opted-in administrator publishes; onboarding acknowledg
     Origin: origin,
     "X-Agent-Host-CSRF": adminSession.csrf,
   };
-  const first = await view(page);
-  expect(
-    (
-      await page.request.put(adminPath, {
-        headers: writeHeaders,
-        data: { revision: first.revision, text: textA },
-      })
-    ).status(),
-  ).toBe(403);
-
-  await page.goto("/settings/experimental");
-  const experiment = page.getByTestId("experimental-site-text-choice");
-  await experiment.getByTestId("segment-on").click();
-  await expect(experiment.getByTestId("segment-on")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await page.goto("/settings/onboarding");
   await siteRoute(page).click();
   await expect(editor(page)).toBeEditable();
   await editor(page).fill(textA);

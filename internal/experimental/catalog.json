@@ -3,36 +3,14 @@
     { "id": "workspace-header-c2a", "landed": true },
     { "id": "microsoft-folder-pin", "landed": true },
     { "id": "microsoft-protected", "landed": true },
-    { "id": "subscription-usage", "landed": true },
     { "id": "antigravity-conversations", "landed": true },
-    { "id": "site-text", "landed": true },
-    { "id": "site-rules", "landed": true },
-    { "id": "site-api-keys", "landed": true },
     { "id": "taskfleet-owner-pi", "landed": true },
-    { "id": "line-review", "landed": true },
-    { "id": "worktree-cleanup-rule", "landed": true },
     { "id": "new-shell", "landed": true },
     { "id": "side-answer", "landed": false },
     { "id": "agent-show", "landed": true }
   ],
   "fi": {
     "features": {
-      "line-review": {
-        "name": "Muutosten katselmointi",
-        "desc": "Kommentoi muuttuneiden tiedostojen rivejä ja lähetä kaikki kohdat agentille yhdessä viestissä.",
-        "where": "Oman keskustelun Muutokset-kortissa, kun rivinumerot ovat tiedossa.",
-        "shows": "Muutokset ja kommentit keskustelun vieressä. Puhelimella näkymä avautuu koko ruudulle.",
-        "needs": "Kommentit voi lähettää, kun agentti odottaa viestiäsi.",
-        "caption": "Katselmoi"
-      },
-      "worktree-cleanup-rule": {
-        "name": "Worktreiden siivoussääntö",
-        "desc": "Katso worktreiden tarkistuspäivät ja syyt, joiden vuoksi työkopio jää paikalleen.",
-        "where": "Asetukset › Tallennustila ja työtilan sivu. Tarkistuksen tulos näkyy etusivulla.",
-        "shows": "Tarkistuspäivät, Pidä-valinnat ja syyt jättää worktree paikalleen.",
-        "needs": "Ota sääntö erikseen käyttöön Tallennustilassa. Kokeilu ei poista worktreitä automaattisesti.",
-        "caption": "Siivoussääntö"
-      },
       "taskfleet-owner-pi": {
         "name": "Oma Pi-kokeilu",
         "desc": "Kokeile Pi:tä erillisessä keskustelussa, jonka vain sinä voit avata.",
@@ -41,30 +19,6 @@
         "needs": "Palvelimen pitää tukea kokeilua. Tavalliset Pi-keskustelusi eivät muutu.",
         "caption": "Oma Pi-kokeilu"
       },
-      "site-api-keys": {
-        "name": "Palveluavaimet",
-        "desc": "Jaa palvelimen agenteille pääsy yhteisiin rajapintoihin näyttämättä niille avainta.",
-        "where": "Asetukset › Palvelin ja Asetukset › Käyttö.",
-        "shows": "Ylläpitäjälle avaimet, niiden sallitut osoitteet, päivärajat ja käyttöraportti. Jokaiselle oma käyttö ja päiväraja sekä ilmoitus keskustelussa, kun raja on täynnä.",
-        "needs": "Avainten ja rajojen hallintaan ylläpitäjän oikeudet. Kokeilun sammuttaminen piilottaa näkymät, mutta ei poista tallennettuja avaimia tai rajoja käytöstä.",
-        "caption": "Palveluavaimet"
-      },
-      "site-rules": {
-        "name": "Säännöt-asetussivu",
-        "desc": "Katso, mitä Habitat sallii kaikille, ja muuta yksittäistä sääntöä.",
-        "where": "Asetukset › Palvelimen ylläpito › Säännöt.",
-        "shows": "Voimassa olevat arvot ja niiden lähteet. Asetustiedoston arvoja ei voi muuttaa selaimessa.",
-        "needs": "Ylläpitäjän oikeudet. Kokeilun sammuttaminen piilottaa sivun, mutta tallennetut rajat pysyvät voimassa.",
-        "caption": "Säännöt"
-      },
-      "site-text": {
-        "name": "Palvelimen säännöt",
-        "desc": "Kirjoita yhteinen teksti palvelimen ihmisille ja agenttien ohjeisiin.",
-        "where": "Asetukset › Käyttöönotto, juuri ennen Ohjeet agentille -vaihetta.",
-        "shows": "Uusi henkilö kuittaa tekstin. Julkaistu teksti näkyy myös Tili-sivulla.",
-        "needs": "Ylläpitäjän oikeudet. Kokeilun sammuttaminen piilottaa editorin mutta ei poista julkaistua tekstiä.",
-        "caption": "Palvelimen säännöt"
-      },
       "antigravity-conversations": {
         "name": "Antigravity-keskustelut",
         "desc": "Kokeile Googlen Antigravity-agenttia oman työtilasi keskustelussa. Pi säilyy oletuksena.",
@@ -72,14 +26,6 @@
         "shows": "Vastaukset, työkalut ja lupapyynnöt. Keskusteluun ei voi kutsua muita.",
         "needs": "Vain omalla asennuksellasi ja omalla tililläsi. Asenna Antigravityn komentorivityökalu ja kirjaudu sillä, ei Habitatissa. Kokeilun sammuttaminen pysäyttää Antigravity-keskustelut.",
         "caption": "Antigravity"
-      },
-      "subscription-usage": {
-        "name": "Tilauksen käyttö",
-        "desc": "Katso ennen työn aloittamista, paljonko Claude-tilausta on käytetty.",
-        "where": "Tilivalikko ja Asetukset › Käyttö.",
-        "shows": "Käyttörajat, uusiutumisajat ja arvio siitä, riittääkö kiintiö tällä tahdilla.",
-        "needs": "Oma Claude-tilaus ja kirjautuminen Claudeen.",
-        "caption": "Käyttö"
       },
       "microsoft-protected": {
         "name": "Suojattu Microsoft-yhteys",
@@ -156,22 +102,6 @@
   },
   "en": {
     "features": {
-      "line-review": {
-        "name": "Review changes",
-        "desc": "Comment on lines in changed files and send all the comments to the agent in one message.",
-        "where": "In the Changes card in your own conversation when line numbers are available.",
-        "shows": "Changes and comments beside the conversation. On a phone the review takes up the whole screen.",
-        "needs": "You can send comments when the agent is waiting for your message.",
-        "caption": "Review"
-      },
-      "worktree-cleanup-rule": {
-        "name": "Worktree cleanup rule",
-        "desc": "See worktree review dates and why checkouts stay.",
-        "where": "Settings › Storage and the workspace page. The start page shows the check result.",
-        "shows": "Review dates, Keep exceptions and reasons worktrees stayed.",
-        "needs": "Opt in separately in Storage. This experiment does not remove any worktrees automatically.",
-        "caption": "Cleanup rule"
-      },
       "taskfleet-owner-pi": {
         "name": "Private Pi trial",
         "desc": "Try Pi in a separate conversation that only you can open.",
@@ -180,30 +110,6 @@
         "needs": "Your server must support the trial. Your regular Pi conversations are unchanged.",
         "caption": "Private Pi trial"
       },
-      "site-api-keys": {
-        "name": "Site API keys",
-        "desc": "Give the site's agents access to shared APIs without showing them the keys.",
-        "where": "Settings › Server and Settings › Usage.",
-        "shows": "For administrators, the keys, their allowed hosts, daily limits and a usage report. For everyone, their own use and daily limit, and a notice in the conversation when the limit is reached.",
-        "needs": "Administrator rights to manage keys and limits. Turning off the experiment hides these views, but saved keys and limits still apply.",
-        "caption": "Site API keys"
-      },
-      "site-rules": {
-        "name": "Rules settings page",
-        "desc": "See what Habitat allows for everyone and change one rule at a time.",
-        "where": "Settings › Server administration › Rules.",
-        "shows": "Effective values and where they come from. Values set in the configuration file cannot be changed in the browser.",
-        "needs": "Administrator access. Turning off the experiment hides the page but leaves saved limits in effect.",
-        "caption": "Rules"
-      },
-      "site-text": {
-        "name": "Site rules",
-        "desc": "Write one text for everyone on the site and for the agents’ instructions.",
-        "where": "Settings › Onboarding, just before Agent instructions.",
-        "shows": "New people acknowledge the text. The published text also appears on the Account page.",
-        "needs": "Administrator access. Turning the experiment off hides the editor but does not remove published text.",
-        "caption": "Site rules"
-      },
       "antigravity-conversations": {
         "name": "Antigravity conversations",
         "desc": "Try Google's Antigravity agent in a conversation in your workspace. Pi stays the default.",
@@ -211,14 +117,6 @@
         "shows": "Replies, tools, and permission requests. You can't invite other people to the conversation.",
         "needs": "Use only on your own installation with your own account. Install the Antigravity CLI and sign in there, not in Habitat. Turning off the experiment stops Antigravity conversations.",
         "caption": "Antigravity"
-      },
-      "subscription-usage": {
-        "name": "Subscription usage",
-        "desc": "See how much of your Claude subscription you’ve used before starting work.",
-        "where": "Account menu and Settings › Usage.",
-        "shows": "Usage limits, renewal times and an estimate of whether your quota will last at the current pace.",
-        "needs": "Your own Claude subscription and an active Claude sign-in.",
-        "caption": "Usage"
       },
       "microsoft-protected": {
         "name": "Protected Microsoft connection",

@@ -353,10 +353,6 @@ export default settingsIndexLocale("ja", {
     intro:
       "未完成ですが、すでに試せる機能です。選択は自分のすべてのデバイスに適用されます。",
     rows: {
-      "subscription-usage": {
-        label: "サブスクリプションの使用量",
-        desc: "Claudeのサブスクリプションをどれだけ使ったかを確認できます。",
-      },
       "microsoft-protected": {
         label: "保護されたMicrosoft接続",
         desc: "エージェントに見られずにサインインし、エージェントができることを制限します。",
@@ -365,33 +361,13 @@ export default settingsIndexLocale("ja", {
         label: "サーバー上のMicrosoftフォルダ",
         desc: "OneDriveまたはSharePointのフォルダを1つ、サーバーに置いておきます。",
       },
-      "line-review": {
-        label: "変更のレビュー",
-        desc: "変更されたファイルの行にコメントします。",
-      },
       "antigravity-conversations": {
         label: "Antigravityの会話",
         desc: "会話でAntigravityを試します。",
       },
-      "site-rules": {
-        label: "ルールの設定ページ",
-        desc: "有効なルールとその出どころ。管理者は編集もできます。",
-      },
-      "site-text": {
-        label: "サイトのルール",
-        desc: "管理者向けに、共通のサイトルールのエディターを開きます。",
-      },
-      "site-api-keys": {
-        label: "サイトのAPIキー",
-        desc: "サーバーの管理者に、共有APIキーの設定を表示します。",
-      },
       "taskfleet-owner-pi": {
         label: "自分だけのPi試用",
         desc: "自分だけが開ける別の会話でPiを試します。",
-      },
-      "worktree-cleanup-rule": {
-        label: "ワークツリーの整理ルール",
-        desc: "ワークツリーの確認日と、チェックアウトが残っている理由を確認できます。",
       },
       "agent-show": {
         label: "エージェントに表示を頼む",
@@ -505,6 +481,10 @@ export default settingsIndexLocale("ja", {
       "onboarding-preview": {
         label: "ユーザーから見た画面",
         desc: "新しいユーザーに表示される初期設定。",
+      },
+      "onboarding-site-text": {
+        label: "サイトのルール",
+        desc: "管理者向けに、共通のサイトルールのエディターを開きます。",
       },
     },
   },

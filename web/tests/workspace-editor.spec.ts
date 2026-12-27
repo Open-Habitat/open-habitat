@@ -103,11 +103,6 @@ test("@site-tool-rules the editor closes for the site rule and keeps the disconn
   await expect(workbench).toBeVisible();
   const original = await workbench.elementHandle();
   const settings = await page.context().newPage();
-  await settings.goto(new URL("/settings/experimental", page.url()).href);
-  await settings
-    .getByTestId("experimental-site-rules-choice")
-    .getByTestId("segment-on")
-    .click();
   await settings.goto(new URL("/settings/rules", page.url()).href);
   const editor = settings.getByTestId("rule-vscode");
   await editor.getByTestId("segment-false").click();
@@ -158,11 +153,6 @@ for (const width of [1440, 390]) {
     await conversationWithFileLink(page);
     await page.setViewportSize({ width, height: 900 });
     const settings = await page.context().newPage();
-    await settings.goto(new URL("/settings/experimental", page.url()).href);
-    await settings
-      .getByTestId("experimental-site-rules-choice")
-      .getByTestId("segment-on")
-      .click();
     await settings.goto(new URL("/settings/rules", page.url()).href);
     await settings
       .getByTestId("rule-vscode")

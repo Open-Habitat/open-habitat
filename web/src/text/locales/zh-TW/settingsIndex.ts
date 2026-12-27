@@ -338,10 +338,6 @@ export default settingsIndexLocale("zh-TW", {
     label: "實驗功能",
     intro: "尚未完成，但已經可以試用的功能。這些選擇套用於你的所有裝置。",
     rows: {
-      "subscription-usage": {
-        label: "訂閱用量",
-        desc: "查看你的Claude訂閱已使用多少。",
-      },
       "microsoft-protected": {
         label: "受保護的Microsoft連線",
         desc: "登入時不讓代理看到登入資訊，並限制代理可以做什麼。",
@@ -350,33 +346,13 @@ export default settingsIndexLocale("zh-TW", {
         label: "伺服器上的Microsoft資料夾",
         desc: "將一個OneDrive或SharePoint資料夾保留在伺服器上。",
       },
-      "line-review": {
-        label: "審查變更",
-        desc: "針對已變更檔案中的各行留言。",
-      },
       "antigravity-conversations": {
         label: "Antigravity對話",
         desc: "在對話中試用Antigravity。",
       },
-      "site-rules": {
-        label: "規則設定頁面",
-        desc: "目前生效的規則及其來源，管理員可以編輯。",
-      },
-      "site-text": {
-        label: "網站規則",
-        desc: "為管理員開啟共用的網站規則編輯器。",
-      },
-      "site-api-keys": {
-        label: "網站API金鑰",
-        desc: "向伺服器管理員顯示共用的API金鑰設定。",
-      },
       "taskfleet-owner-pi": {
         label: "私人Pi試用",
         desc: "在只有你能開啟的獨立對話中試用Pi。",
-      },
-      "worktree-cleanup-rule": {
-        label: "工作樹清理規則",
-        desc: "查看工作樹的檢查日期，以及工作副本為何保留。",
       },
       "agent-show": {
         label: "請代理程式顯示介面",
@@ -490,6 +466,10 @@ export default settingsIndexLocale("zh-TW", {
       "onboarding-preview": {
         label: "使用者看到的畫面",
         desc: "新使用者看到的初始設定。",
+      },
+      "onboarding-site-text": {
+        label: "網站規則",
+        desc: "為管理員開啟共用的網站規則編輯器。",
       },
     },
   },

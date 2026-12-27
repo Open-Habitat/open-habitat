@@ -12,13 +12,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func switchWorktreeRule(t *testing.T, home string, on bool) {
-	t.Helper()
-	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{worktreeRuleFeature: on}}); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestWorktreeRuleOptInAndConditions(t *testing.T) {
 	f := newWorktreeFixture(t)
 	f.add("ready", false)
@@ -69,8 +62,6 @@ func TestWorktreeRuleOptInAndConditions(t *testing.T) {
 		}
 		return reply
 	}
-	request("enable", 409)
-	switchWorktreeRule(t, f.cfg.Home, true)
 	request("enable", 400, "workspace_id", f.id)
 	request("restore", 400, "entry", "../ready")
 	if r := request("status", 200); r["enabled"] != false || r["automatic"] != false {
@@ -110,23 +101,21 @@ func TestWorktreeRuleOptInAndConditions(t *testing.T) {
 		t.Fatalf("undo not saved: %v", err)
 	}
 	request("restore", 409, "entry", id) // A scan never creates a removal receipt.
-	switchWorktreeRule(t, f.cfg.Home, false)
-	request("status", 409)
-	switchWorktreeRule(t, f.cfg.Home, true)
+	request("stop", 200)
 	if r := request("status", 200); r["enabled"] != false || r["checked_at"] != nil {
 		t.Fatal(r)
 	}
 }
 
-func TestWorktreeRuleSwitchInvalidatesInFlightEnable(t *testing.T) {
+func TestWorktreeRuleStopInvalidatesInFlightEnable(t *testing.T) {
 	f := newWorktreeFixture(t)
-	switchWorktreeRule(t, f.cfg.Home, true)
 	pending, code := loadEnabledRule(f.cfg.Home)
 	if code != "" || pending.Enabled {
 		t.Fatalf("before enable: %q %+v", code, pending)
 	}
-	switchWorktreeRule(t, f.cfg.Home, false)
-	switchWorktreeRule(t, f.cfg.Home, true)
+	if _, code := editWorktreeRule(f.cfg.Home, "worktree_rule_stop", ""); code != "" {
+		t.Fatalf("stop: %q", code)
+	}
 	latest, code := commitWorktreeRuleScan(f.cfg.Home, pending)
 	if code != "worktree_changed" || latest.Enabled {
 		t.Fatalf("stale enable committed: %q %+v", code, latest)
@@ -230,7 +219,6 @@ func TestWorktreeRuleTimingAndTaskfleet(t *testing.T) {
 func TestWorktreeRuleNeverUnlinksAfterObservation(t *testing.T) {
 	f := newWorktreeFixture(t)
 	f.add("race", false)
-	switchWorktreeRule(t, f.cfg.Home, true)
 	ctx, cancel := context.WithTimeout(context.Background(), deletionCheckLimit)
 	defer cancel()
 	rows, complete := ruleObservations(ctx, f.cfg, f.c)
@@ -268,7 +256,6 @@ func TestWorktreeRuleRestoreNativeBranch(t *testing.T) {
 	tip := f.git(f.wt("restore"), "rev-parse", "HEAD")
 	f.git(f.src("app"), "worktree", "remove", f.wt("restore"))
 	write(t, filepath.Join(f.wt("restore"), "replacement.txt"), "do not touch")
-	switchWorktreeRule(t, f.cfg.Home, true)
 	id := opaque("wr_", "receipt")
 	p := defaultRulePolicy()
 	for _, entry := range Discover(f.cfg).Entries {

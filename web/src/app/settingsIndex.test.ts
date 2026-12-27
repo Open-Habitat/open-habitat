@@ -63,7 +63,13 @@ describe("settings search", () => {
       kind: "section",
       section: "tilannekatsaus",
     });
-    expect(first("kiintiö")).toMatchObject({ row: "usage" });
+    expect(first("kiintiö")).toMatchObject({
+      kind: "section",
+      section: "kaytto",
+    });
+    expect(searchSettings("kiintiö", { admin: false })).toContainEqual(
+      expect.objectContaining({ row: "usage" }),
+    );
     expect(first("lukematon")).toBeUndefined();
     expect(searchSettings("lomake", { admin: false })).toEqual([]);
     expect(searchSettings("   ", { admin: false })).toEqual([]);
@@ -147,19 +153,16 @@ describe("settings search", () => {
     ["fi", "Tiedostotarjoukset"],
     ["en-US", "File offers"],
   ] as const)(
-    "indexes rules only for opted-in administrators in %s",
+    "indexes rules only for administrators in %s",
     (language, query) => {
-      const experiments = { "site-rules": true } as const;
-      const hasRule = (admin: boolean, enabled: boolean) =>
+      const hasRule = (admin: boolean) =>
         searchSettings(query, {
           admin,
           language,
           scope: "server",
-          experiments: enabled ? experiments : undefined,
         }).some((hit) => hit.section === "saannot" && hit.row === "rule-files");
-      expect(hasRule(true, true)).toBe(true);
-      expect(hasRule(true, false)).toBe(false);
-      expect(hasRule(false, true)).toBe(false);
+      expect(hasRule(true)).toBe(true);
+      expect(hasRule(false)).toBe(false);
     },
   );
 
@@ -167,43 +170,19 @@ describe("settings search", () => {
     ["fi", "Palveluavaimet"],
     ["en-US", "Site API keys"],
   ] as const)(
-    "keeps site API key search in the right area in %s",
+    "keeps site API key search in the server area for administrators in %s",
     (language, query) => {
-      const experiments = { "site-api-keys": true } as const;
-      const result = (
-        admin: boolean,
-        scope: "personal" | "server",
-        enabled: boolean,
-        paused?: boolean,
-      ) =>
-        searchSettings(query, {
-          admin,
-          scope,
-          experiments: enabled ? experiments : undefined,
-          pausedExperiments: { "site-api-keys": paused ?? false },
-          language,
-        });
+      const result = (admin: boolean, scope: "personal" | "server") =>
+        searchSettings(query, { admin, scope, language });
       const serverRow = expect.objectContaining({
         row: "server-site-api-keys",
         section: "palvelin",
         label: query,
       });
-      expect(result(true, "server", false)).toEqual([]);
-      expect(result(false, "server", true)).toEqual([]);
-      expect(result(false, "server", false, true)).toEqual([]);
-      expect(result(true, "server", true)).toEqual([serverRow]);
-      expect(result(true, "server", false, true)).toEqual([serverRow]);
-      for (const admin of [true, false]) {
-        for (const enabled of [true, false]) {
-          expect(result(admin, "personal", enabled)).toEqual([
-            expect.objectContaining({
-              row: "site-api-keys",
-              section: "kokeelliset",
-              label: query,
-            }),
-          ]);
-        }
-      }
+      expect(result(true, "server")).toEqual([serverRow]);
+      expect(result(false, "server")).toEqual([]);
+      expect(result(true, "personal")).toEqual([]);
+      expect(result(false, "personal")).toEqual([]);
     },
   );
 

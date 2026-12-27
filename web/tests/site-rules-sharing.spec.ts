@@ -100,7 +100,6 @@ for (const width of [1440, 390]) {
         test.setTimeout(120_000);
         await page.request.get("/fixture/scenario?value=ready");
         await signIn(page, "42");
-        await turnOn(page, "site-rules");
         await setRule(page, "public_links", 30);
         const { workspaces } = await (
           await page.request.get("/api/v1/snapshot")

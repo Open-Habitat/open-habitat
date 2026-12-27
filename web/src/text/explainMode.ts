@@ -191,7 +191,7 @@ const fi = {
     SA01: {
       name: "Palveluavaimet",
       lead: "Anna agenteille pääsy yhteisiin palveluihin näyttämättä niille avaimia.",
-      know: "Kokeilun sammuttaminen piilottaa asetukset. Tallennetut avaimet pysyvät käytössä.",
+      know: "Tallennetut avaimet toimivat, kunnes poistat ne.",
     },
     SA02: {
       name: "Palveluavaimen tiedot",
@@ -1207,7 +1207,7 @@ const fi = {
     T48: {
       name: "Tarkistuspäivä",
       lead: "Aikaisin päivä, jona tämän työkopion voisi tarkistaa viikon odotuksen jälkeen.",
-      know: "Päivä ei ole poistolupaus. Tämä kokeilu ei poista työkopioita automaattisesti.",
+      know: "Päivä ei ole poistolupaus. Habitat ei poista työkopioita automaattisesti.",
     },
     T49: {
       name: "Pidä",
@@ -1238,7 +1238,7 @@ const fi = {
     T55: {
       name: "Ota sääntö käyttöön",
       lead: "Aloittaa tarkistukset. Paikalliset tarkistukset läpäissyt työkopio saa oman tarkistuspäivän viikon päähän.",
-      know: "Kokeilu ei poista mitään automaattisesti.",
+      know: "Habitat ei poista mitään automaattisesti.",
     },
     T56: {
       name: "Esikatsele sääntöä",
@@ -3691,7 +3691,7 @@ export const explainModeText = catalog(
       SA01: {
         name: "Site API keys",
         lead: "Give agents access to shared services without showing them the keys.",
-        know: "Turning off the experiment hides the settings. Saved keys still work.",
+        know: "Saved keys keep working until you remove them.",
       },
       SA02: {
         name: "Site API key details",
@@ -4704,7 +4704,7 @@ export const explainModeText = catalog(
       T48: {
         name: "Review date",
         lead: "The earliest this checkout could be reviewed after its week-long wait.",
-        know: "This is not a removal deadline. The experiment doesn't remove checkouts automatically.",
+        know: "This is not a removal deadline. Habitat doesn't remove checkouts automatically.",
       },
       T49: {
         name: "Keep",
@@ -4735,7 +4735,7 @@ export const explainModeText = catalog(
       T55: {
         name: "Enable rule",
         lead: "Starts the checks and gives each checkout that passes the local checks a review date a week out.",
-        know: "This experiment doesn't remove anything automatically.",
+        know: "Habitat doesn't remove anything automatically.",
       },
       T56: {
         name: "Preview rule",

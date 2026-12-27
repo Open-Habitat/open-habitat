@@ -31,13 +31,6 @@ const widths = [
   ]),
 ].sort((a, b) => b - a);
 
-// Pages behind an experiment. Fresh accounts have none of them on, and opening
-// such a page then leads back to /settings once the preferences are read.
-const experiments: Partial<Record<string, string>> = {
-  kaytto: "subscription-usage",
-  saannot: "site-rules",
-};
-
 for (const [section, path] of Object.entries(paths)) {
   test(`${section}: narrowing settings never moves a value back beside its label`, async ({
     page,
@@ -50,16 +43,6 @@ for (const [section, path] of Object.entries(paths)) {
       .getByRole("link")
       .and(page.locator('a[href*="code=42"]'))
       .click();
-    const experiment = experiments[section];
-    if (experiment) {
-      await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
-      await page.goto(`/settings/${paths.kokeelliset}`);
-      const on = page
-        .getByTestId(`experimental-${experiment}-choice`)
-        .getByTestId("segment-on");
-      await on.click();
-      await expect(on).toHaveAttribute("aria-pressed", "true");
-    }
     await page.goto(`/settings/${path}`);
     await expect(page.getByTestId(`settings-section-${section}`)).toBeVisible();
     if (section === "kaytto") {
