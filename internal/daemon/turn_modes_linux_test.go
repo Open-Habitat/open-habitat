@@ -416,13 +416,14 @@ func TestOwnerReleaseIsHeldAndDeliveredAsALine(t *testing.T) {
 	if len(f.held()) != 0 {
 		t.Fatal("a release for a settled request stayed held")
 	}
-	// Off with the feature.
-	if err := savePreferences(f.c.cfg.Home, accountPreferences{Engine: "codemirror6", Experimental: map[string]bool{}}); err != nil {
+	// An absent retired experimental choice no longer turns it off.
+	if err := savePreferences(f.c.cfg.Home, accountPreferences{Engine: "codemirror6"}); err != nil {
 		t.Fatal(err)
 	}
-	if code, _ := call(map[string]string{"request": request, "subject": ville.Subject, "action": "decline"}); code != 404 {
-		t.Fatalf("release with the feature off: %d", code)
+	if code, body := call(map[string]string{"request": request, "subject": ville.Subject, "action": "decline"}); code != 200 || !strings.Contains(body, `"state":"held"`) {
+		t.Fatalf("release without the retired choice: %d %s", code, body)
 	}
+	f.deliver(t)
 }
 
 func TestApprovalQuestionKeepsCompleteArgumentsAndRefusesMalformedOnes(t *testing.T) {

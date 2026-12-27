@@ -124,3 +124,28 @@ func TestHostPlanProjectsAndBindsSiteRules(t *testing.T) {
 		t.Fatalf("approval ignored changed revision: %v", err)
 	}
 }
+
+func TestSharedConversationsRuleRequiresConfiguredMultiplayerKey(t *testing.T) {
+	base, err := ParseSite(example(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parse := func(s *Site, rules string) (Site, error) {
+		b, _ := json.Marshal(s)
+		return ParseSite(append(append(b[:len(b)-1], []byte(`,"rules":`+rules)...), '}'))
+	}
+	const rule = `{"version":1,"entries":[{"for":"everyone","id":"shared_conversations","value":"off"}]}`
+	if _, err := parse(&base, rule); err == nil || !strings.Contains(err.Error(), "shared_conversations requires the configured multiplayer key") {
+		t.Fatalf("accepted without the key: %v", err)
+	}
+	withKey := base
+	withKey.Multiplayer = &Multiplayer{Provider: "openai", APIKeyFile: "/etc/open-habitat/multiplayer.key", Models: []string{"gpt-example"}, DefaultModel: "gpt-example"}
+	site, err := parse(&withKey, rule)
+	if err != nil {
+		t.Fatalf("with the key: %v", err)
+	}
+	decls, err := site.ruleDeclarations()
+	if err != nil || len(decls.Entries) != 1 || decls.Entries[0].ID != siterules.SharedConversations || string(decls.Entries[0].Value) != `"off"` {
+		t.Fatalf("declaration with the key: %+v %v", decls, err)
+	}
+}

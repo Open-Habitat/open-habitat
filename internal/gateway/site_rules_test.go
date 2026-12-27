@@ -116,3 +116,60 @@ func TestAdminSiteRuleRoutes(t *testing.T) {
 		t.Fatalf("removed role: %d, edits %d", w.Code, b.edits)
 	}
 }
+
+// The browser cannot choose a shared_conversations rule until the operator
+// has configured the multiplayer key it needs.
+func TestSharedConversationRuleUnavailableWithoutConfiguredMultiplayer(t *testing.T) {
+	h, a, _, _, _ := fixture(t)
+	facts, err := siterules.Resolve(siterules.EmptyDeclarations(), siterules.EmptyBrowser())
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := &adminRuleBroker{adminBroker: &adminBroker{Broker: a.broker}, state: siterules.AdminState{Revision: 7}}
+	for _, f := range facts {
+		b.state.Rows = append(b.state.Rows, siterules.AdminFact{Fact: f})
+	}
+	a.broker = b
+	_, cookie := login(t, h)
+	if cookie == nil {
+		t.Fatal("login")
+	}
+	var session struct {
+		CSRF string `json:"csrf"`
+	}
+	if err := json.Unmarshal(request(h, "GET", "/auth/session", cookie).Body.Bytes(), &session); err != nil {
+		t.Fatal(err)
+	}
+	if w := request(h, "GET", adminSiteRulesPath, cookie); w.Code != 403 {
+		t.Fatalf("non-admin list: %d", w.Code)
+	}
+	if err := a.changeRole(context.Background(), "42", true); err != nil {
+		t.Fatal(err)
+	}
+	w := request(h, "GET", adminSiteRulesPath, cookie)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"id":"shared_conversations"`) || !strings.Contains(w.Body.String(), `"available":false`) {
+		t.Fatalf("row without the key: %d %s", w.Code, w.Body)
+	}
+	mutate := func(method, path, body, csrf string) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest(method, "https://host.test"+path, strings.NewReader(body))
+		r.AddCookie(cookie)
+		r.Header.Set("Origin", "https://host.test")
+		r.Header.Set("X-Agent-Host-CSRF", csrf)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	const payload = `{"revision":"7","for":"everyone","id":"shared_conversations","value":"off"}`
+	if w := mutate("PUT", adminSiteRulesPath, payload, session.CSRF); w.Code != 409 || !strings.Contains(w.Body.String(), "site_rule_prerequisite_missing") || b.edits != 0 {
+		t.Fatalf("write without the key: %d %s, edits %d", w.Code, w.Body, b.edits)
+	}
+	a.multiplayer = true
+	w = request(h, "GET", adminSiteRulesPath, cookie)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"available":true`) {
+		t.Fatalf("row with the key: %d %s", w.Code, w.Body)
+	}
+	if w := mutate("PUT", adminSiteRulesPath, payload, session.CSRF); w.Code != 200 || b.edits != 1 {
+		t.Fatalf("write with the key: %d %s, edits %d", w.Code, w.Body, b.edits)
+	}
+}

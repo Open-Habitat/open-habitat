@@ -25,9 +25,6 @@ import (
 func TestExplicitMultiplayerStartRefusesWithoutServerPolicy(t *testing.T) {
 	c, _ := archiveQueueFixture(t, nil)
 	c.runtime = &core.PiRuntimeConfig{Node: "/bin/false"}
-	if err := savePreferences(c.home, accountPreferences{Engine: "codemirror6", Experimental: map[string]bool{"multiplayer": true}}); err != nil {
-		t.Fatal(err)
-	}
 	for _, tc := range []struct {
 		fields, want string
 		code         int

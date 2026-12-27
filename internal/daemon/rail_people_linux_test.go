@@ -96,13 +96,14 @@ func TestRailPeopleEndWithTheMemberships(t *testing.T) {
 	validateAgainstSchema(t, "event.schema.json", "", []byte(frame))
 }
 
-// With the feature off the snapshot carries no people at all.
-func TestRailPeopleNeedTheFeature(t *testing.T) {
+// An absent retired multiplayer experimental choice no longer hides people.
+func TestRailPeopleIgnoreRetiredFeatureChoice(t *testing.T) {
 	c, _, _ := joinedGuest(t)
 	if err := savePreferences(c.cfg.Home, accountPreferences{Engine: "codemirror6"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := c.railPeopleByAgent(); got != nil {
-		t.Fatalf("people with the feature off: %v", got)
+	got := c.railPeopleByAgent()
+	if people := got["pi:"+memberConv]; len(people) != 1 || people[0]["state"] != "invited" {
+		t.Fatalf("people without the retired choice: %v", got)
 	}
 }
