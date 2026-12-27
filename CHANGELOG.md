@@ -15,10 +15,6 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
-### Fixed
-
-- **New shell:** Text typed as a new conversation opens stays in the draft. Changing workspaces carries the latest text and attachments with it.
-
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.2.0] - 2026-12-27
@@ -102,6 +98,8 @@ it carries. To upgrade, deliver the successor release and change only
 - Growing explanations keep their headings aligned with the text, leave dialog buttons uncovered, and stay off on touch.
 - On a phone, the waiting-conversation count and list open just below the conversation header.
 - Opening a quiet conversation no longer loses the list of slash commands if the helper exits just after sending it.
+- **New shell:** Text typed as a new conversation opens stays in the draft. Changing workspaces carries the latest text and attachments with it.
+- When the agent receives several waiting messages together at startup, the conversation removes their waiting bubbles as soon as the combined message appears in history.
 
 ## [0.1.26] - 2026-12-24
 
