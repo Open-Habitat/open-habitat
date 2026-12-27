@@ -361,10 +361,16 @@ export function TurnChangesSource({
       <span
         ref={ref}
         className="ah-turn-changes ah-tc-reserved"
+        data-opening-layout-pending
         aria-hidden="true"
       />
     ) : (
-      <span ref={ref} className="ah-tc-sentinel" aria-hidden="true" />
+      <span
+        ref={ref}
+        className="ah-tc-sentinel"
+        data-opening-layout-pending={!!agentId || undefined}
+        aria-hidden="true"
+      />
     );
   if (!read.files)
     // Only a turn that edited or wrote a file says it could not be read: a

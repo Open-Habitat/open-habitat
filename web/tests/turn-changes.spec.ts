@@ -100,6 +100,145 @@ test("@turn-changes is available without an experimental choice", async ({
   await expect(page.getByTestId("turn-changes")).toHaveCount(1);
 });
 
+test("@turn-changes a refresh first shows the formatted tail with its Changes row", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 650 });
+  await page.request.get("/fixture/scenario?value=ready");
+  await page.goto("/workspaces");
+  await page.getByTestId("github-sign-in").click();
+  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
+  const field = page.getByTestId("message-input");
+  const send = page.getByTestId("send").and(page.locator('[data-mode="send"]'));
+  const reply = page
+    .locator('[data-testid="stage-reply"][data-reply-role="final"]')
+    .last();
+  const phrase = "Kerro lopuksi tiedosto";
+  for (const prompt of ["kirjoita tiedosto eka", phrase]) {
+    await field.fill(prompt);
+    await send.click();
+    await expect(reply).toContainText(prompt, { timeout: 20_000 });
+    await expect(send).toBeVisible();
+  }
+  await expect(card(page)).toBeInViewport();
+
+  let failMarkdown = false;
+  let releaseMarkdown!: () => void;
+  const heldMarkdown = new Promise<void>((resolve) => {
+    releaseMarkdown = resolve;
+  });
+  await page.route(/\/assets\/MarkdownRenderer-[^/]+\.js$/, async (route) => {
+    if (failMarkdown) {
+      await heldMarkdown;
+      await route.abort();
+      return;
+    }
+    const [response] = await Promise.all([
+      route.fetch(),
+      new Promise((resolve) => setTimeout(resolve, 65)),
+    ]);
+    await route.fulfill({ response });
+  });
+  await page.route(/\/rewind\?turn=/, async (route) => {
+    const [response] = await Promise.all([
+      route.fetch(),
+      new Promise((resolve) => setTimeout(resolve, 100)),
+    ]);
+    await route.fulfill({ response });
+  });
+  await page.addInitScript(() => {
+    type Paint = {
+      at: number;
+      formatted: boolean;
+      changes: boolean;
+      gap: number;
+    };
+    const capture = {
+      composer: null as number | null,
+      history: null as number | null,
+      tail: null as Paint | null,
+      settled: null as Paint | null,
+      maxGap: 0,
+    };
+    Object.assign(window, { reloadPaint: capture });
+    const sample = () => {
+      const composer = document.querySelector(".ah-cbox");
+      const box = composer?.getBoundingClientRect();
+      if (capture.composer === null && box?.height)
+        capture.composer = performance.now();
+      const reply = Array.from(
+        document.querySelectorAll(
+          '[data-testid="stage-reply"][data-reply-role="final"]',
+        ),
+      ).at(-1);
+      if (reply && box) {
+        capture.history ??= performance.now();
+        if (getComputedStyle(reply).visibility === "visible") {
+          const stream = reply.closest<HTMLElement>(".ah-conversation-stream");
+          const paint = {
+            at: performance.now(),
+            formatted: !!reply.querySelector(".ah-markdown p"),
+            changes: !!stream?.querySelector('[data-testid="turn-changes"]'),
+            gap: box.top - reply.getBoundingClientRect().bottom,
+          };
+          capture.tail ??= paint;
+          capture.maxGap = Math.max(capture.maxGap, paint.gap);
+          if (
+            paint.formatted &&
+            paint.changes &&
+            !Number.parseFloat(
+              stream?.style.getPropertyValue("--ah-stream-hold") ?? "",
+            )
+          )
+            capture.settled ??= paint;
+        }
+      }
+      if (!capture.settled) requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  const measurement = async (after: "tail" | "settled") => {
+    await page.waitForFunction(
+      (key) => Reflect.get(window, "reloadPaint")?.[key],
+      after,
+    );
+    return page.evaluate(() => Reflect.get(window, "reloadPaint"));
+  };
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const promptLoad = await measurement("settled");
+  console.log("Reload with delayed reads:", JSON.stringify(promptLoad));
+  expect(promptLoad).toMatchObject({
+    composer: expect.any(Number),
+    tail: { formatted: true, changes: true },
+  });
+  expect(promptLoad.composer).toBeLessThanOrEqual(promptLoad.tail.at);
+  await expect(reply).toContainText(phrase);
+  expect(promptLoad.maxGap).toBeCloseTo(promptLoad.settled.gap, 0);
+
+  // Do not wait for a connection that cannot serve the Markdown chunk.
+  failMarkdown = true;
+  try {
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const slowLoad = await measurement("tail");
+    console.log("Reload with a stalled renderer:", JSON.stringify(slowLoad));
+    expect(slowLoad.tail.formatted).toBe(false);
+    expect(slowLoad.tail.at - slowLoad.history).toBeLessThan(450);
+    await expect(reply).toContainText(phrase);
+    const failed = page.waitForEvent("requestfailed", {
+      predicate: (req) =>
+        /\/assets\/MarkdownRenderer-[^/]+\.js$/.test(req.url()),
+    });
+    releaseMarkdown();
+    await failed;
+    await expect(reply).toBeVisible();
+    await expect(field).toBeEditable();
+  } finally {
+    releaseMarkdown();
+  }
+});
+
 test("@turn-changes a finished turn's changes open in place, file by file and on the timeline", async ({
   page,
 }) => {

@@ -1421,6 +1421,12 @@ details[open] > summary:not([class])::before {
   inset-block-start: 0;
   display: block;
 }
+[data-positioning-history="tail"]
+  .ah-timeline:has(.ah-feed > li)
+  > .ah-position-status {
+  inset-block-start: auto;
+  inset-block-end: 0;
+}
 .ah-feed:empty {
   display: none;
 }

@@ -541,6 +541,21 @@ export function giveOpeningToReader(
   viewport.removeAttribute("data-positioning-history");
 }
 
+// Give the first visible tail a short chance to lay out; a slow dependency
+// must not keep the words off screen. This is not the live-tail shrink hold.
+const initialTailBudget = 220;
+
+function pendingInView(viewport: HTMLElement) {
+  const { top, bottom } = viewport.getBoundingClientRect();
+  for (const node of viewport.querySelectorAll(
+    ".ah-feed [data-opening-layout-pending]",
+  )) {
+    const rect = node.getBoundingClientRect();
+    if (rect.height > 0 && rect.bottom > top && rect.top < bottom) return true;
+  }
+  return false;
+}
+
 /** Pick the first visible position before followers or anchors take over.
  * Returning to a saved native row runs first; only a view still following
  * can be placed at the new-since-away divider instead of the tail. */
@@ -552,6 +567,7 @@ export function useOpeningPosition({
   returning,
   findingHit,
   sinceAway,
+  settleTail = false,
 }: {
   feed: RefObject<HTMLElement | null>;
   opening: RefObject<boolean>;
@@ -560,13 +576,30 @@ export function useOpeningPosition({
   returning: RefObject<unknown>;
   findingHit: boolean;
   sinceAway: { ready: boolean; place: () => void };
+  settleTail?: boolean;
 }) {
+  const cancelSettling = useRef<(() => void) | undefined>(undefined);
+  useLayoutEffect(() => () => cancelSettling.current?.(), []);
   useLayoutEffect(() => {
     const viewport = feed.current;
-    if (!viewport) return;
+    if (!viewport) {
+      cancelSettling.current?.();
+      return;
+    }
     const waiting =
       !historyReady || !!returning.current || !sinceAway.ready || findingHit;
     const intro = isReadingIntro(viewport);
+    if (cancelSettling.current) {
+      if (
+        settleTail &&
+        opening.current &&
+        following.current &&
+        !waiting &&
+        !intro
+      )
+        return;
+      cancelSettling.current();
+    }
     // Lay out intermediate pages without painting their unchosen position.
     viewport.toggleAttribute(
       "data-positioning-history",
@@ -575,8 +608,47 @@ export function useOpeningPosition({
     if (waiting || intro) return;
     sinceAway.place();
     if (!opening.current) return;
-    opening.current = false;
     if (following.current) scrollToEnd(viewport);
+    if (!settleTail || !following.current || !pendingInView(viewport)) {
+      opening.current = false;
+      return;
+    }
+
+    viewport.setAttribute("data-positioning-history", "tail");
+    // Keep the follower's shrink hold out of the provisional layout. A read
+    // whose result moves above the viewport needn't keep the tail hidden.
+    let frame = 0;
+    const input = new AbortController();
+    const reveal = () => {
+      cancelSettling.current?.();
+      if (following.current) scrollToEnd(viewport);
+      opening.current = false;
+    };
+    const check = () => {
+      scrollToEnd(viewport);
+      if (pendingInView(viewport)) frame = requestAnimationFrame(check);
+      else reveal();
+    };
+    const timer = window.setTimeout(reveal, initialTailBudget);
+    cancelSettling.current = () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      input.abort();
+      viewport.removeAttribute("data-positioning-history");
+      cancelSettling.current = undefined;
+    };
+    const options = { signal: input.signal, passive: true };
+    viewport.addEventListener("wheel", reveal, options);
+    viewport.addEventListener("touchmove", reveal, options);
+    viewport.addEventListener("pointerdown", reveal, options);
+    viewport.addEventListener(
+      "keydown",
+      (event) => {
+        if (isReadingScrollKey(event.key)) reveal();
+      },
+      options,
+    );
+    frame = requestAnimationFrame(check);
   });
 }
 

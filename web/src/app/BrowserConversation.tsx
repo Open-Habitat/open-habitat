@@ -67,6 +67,7 @@ import { FileToolCard, fileStat } from "../components/FileToolCard";
 import type { MarkState } from "../components/HabitatMark";
 import { Icon } from "../components/Icon";
 import { LineReview } from "../components/LineReview";
+import { preloadMarkdown } from "../components/Markdown";
 import { ModelChip } from "../components/ModelChip";
 import { providerPrefix, refused } from "../components/ModelPicker";
 import { QueuedParticipantMessage } from "../components/Multiplayer";
@@ -671,6 +672,7 @@ function BrowserConversationContent({
     onStatusEvent,
     onLogin,
   });
+  const coldHistory = useRef(entries.length === 0);
   const presentTranscript = useTranscriptOpening(entries.length > 0);
   const storagePressure = useStoragePressure();
   // One object per page, so the composer keeps its dictation engine.
@@ -4039,11 +4041,21 @@ function BrowserConversationContent({
       captureAnchor();
     },
   });
+  useEffect(() => {
+    if (id && coldHistory.current && positioningHistory.current)
+      preloadMarkdown();
+  }, [id, positioningHistory]);
   useOpeningPosition({
     feed,
     opening: positioningHistory,
     following: wasAtBottom,
     historyReady: presentTranscript && (opened || !!historyError),
+    settleTail:
+      coldHistory.current &&
+      !liveWorking &&
+      !openingMessage &&
+      !handoffPending &&
+      !searchJump,
     returning,
     findingHit:
       !!searchJump &&
