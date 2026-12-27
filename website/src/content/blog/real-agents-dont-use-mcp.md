@@ -6,8 +6,8 @@ draft: false
 ---
 
 Back in the good old days, that is, two years ago, an AI was a chat
-window. Then AI got tools and became an agent. Then somebody had to
-decide how a tool is handed to an agent. A lot of new things were invented
+window. Then AI got tools and became an agent, and somebody had to decide
+how a tool is handed to an agent. A lot of new things were invented
 for that.
 
 A good rule for agentic work is to use agents as little as possible.
@@ -27,7 +27,7 @@ computer programs is the CLI, as God intended.
 Real agents don't need newly invented solutions such as MCP. They
 need CLI programs.
 
-They have multiple advantages over MCP:
+CLI programs have multiple advantages over MCP:
 
 - CLI programs can provide the agent with information when it is needed.
   A properly implemented `--help` flag can provide information in a
