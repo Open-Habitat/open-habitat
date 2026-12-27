@@ -7,7 +7,7 @@ status: open
 priority: normal
 related: ['@proto-workspace-header-actions']
 lane: unlaned
-preparation: ready
+preparation: pending
 ---
 
 # Prototype: the workspace page's top bar without cut texts
