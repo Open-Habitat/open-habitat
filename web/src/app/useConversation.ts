@@ -565,6 +565,7 @@ export function useConversation({
       const startedQuiet = quiet.current;
       const version = generation.current;
       let receiptPending = false;
+      let firstSendAccepted = false;
       // A command sent after these reads started, or not yet answered when
       // they did, may be newer than what they saw: not finding it there
       // proves nothing.
@@ -652,9 +653,13 @@ export function useConversation({
               outcome === "accepted" ||
               outcome === "rejected" ||
               outcome === "undelivered"
-            )
+            ) {
+              // The receipt can arrive before reconnect's stream and settle
+              // the send in an empty view; read the now-present history too.
+              firstSendAccepted =
+                outcome === "accepted" && !store.read(id)?.entries.length;
               settleCommand(command, outcome);
-            else if (outcome === "kept") endUnknown(command);
+            } else if (outcome === "kept") endUnknown(command);
             else {
               sessionStorage.setItem(uncertainKey, command);
               const state = outcome === "pending" ? "pending" : "uncertain";
@@ -685,7 +690,7 @@ export function useConversation({
           latest.state === "idle" &&
           latest.native_history === "present";
         if (
-          (readHistory || reconcileContinuation) &&
+          (readHistory || reconcileContinuation || firstSendAccepted) &&
           latest.native_history === "present"
         ) {
           await store.reconnect(id);
