@@ -779,7 +779,6 @@ function BrowserConversationContent({
   const [draftChoice, setModelChoice] = useDraftModelChoice(
     modelDraft && draftModelKey(identity, workspace.workspace_id, modelDraft),
   );
-  const [modelBlocked, setModelBlocked] = useState(false);
   const { data: models } = usePiModels();
   const emptyConversation = !next && !entries.some((e) => e.kind === "user");
   const modelChoice = emptyConversation ? draftChoice : undefined;
@@ -811,18 +810,13 @@ function BrowserConversationContent({
       : undefined);
   const selectedProvider = providerPrefix.exec(selectedModel ?? "")?.[1];
   const quick = useQuickModelList();
-  useEffect(() => {
-    if (!selectedModel) {
-      setModelBlocked(false);
-      return;
-    }
-    const provider = selectedProvider ?? "openai-codex";
-    const id = selectedModel.replace(providerPrefix, "");
-    const found = models?.models?.find(
-      (m) => (m.provider ?? "openai-codex") === provider && m.id === id,
-    );
-    setModelBlocked(refused(found));
-  }, [selectedModel, selectedProvider, models]);
+  const selectedCatalogModel = models?.models?.find(
+    (model) =>
+      (model.provider ?? "openai-codex") ===
+        (selectedProvider ?? "openai-codex") &&
+      model.id === selectedModel?.replace(providerPrefix, ""),
+  );
+  const modelBlocked = refused(selectedCatalogModel);
   const chatOnly = models?.routes?.some(
     (r) => r.provider === selectedProvider && r.interactive_only,
   );
@@ -896,7 +890,6 @@ function BrowserConversationContent({
     : undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: only the picker's UI resets on route change, not the draft choice.
   useEffect(() => {
-    setModelBlocked(false);
     setModelExpanded(false);
   }, [workspace.workspace_id, id]);
   const { get: draftNow, change: changeDraft } = draftSource;
@@ -2366,6 +2359,12 @@ function BrowserConversationContent({
     csrf,
     `${current?.command_id ?? ""}:${current?.state ?? ""}:${current?.run_active ?? ""}`,
   );
+  // While a continuation opens, its source is on the way out. A stale rail
+  // row for it should not add and remove a phone header row above the reply.
+  const departingSource =
+    handoff.previousState === "opening" || handoff.previousState === "archived"
+      ? handoff.previous
+      : undefined;
   const questionConversations = [
     ...(id ? [id] : []),
     ...(handoff.previous ? [handoff.previous] : []),
@@ -4859,7 +4858,10 @@ function BrowserConversationContent({
             !permission.open) ? (
             <PhoneWaitingRow
               waiting={(nextWaiting?.yours ?? []).filter(
-                (row) => row.agentId !== id && row.agentId.startsWith("pi:"),
+                (row) =>
+                  row.agentId !== id &&
+                  row.agentId !== departingSource &&
+                  row.agentId.startsWith("pi:"),
               )}
             />
           ) : null}
