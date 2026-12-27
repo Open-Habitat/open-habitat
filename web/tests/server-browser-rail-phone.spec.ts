@@ -62,13 +62,13 @@ test.describe("desktop rail", () => {
       .and(page.getByTestId("place-browser"));
     await expect(collapsed).toBeVisible();
     await expect(collapsed.locator("svg").first()).toBeVisible();
-    await expect(collapsed.locator(".ah-place-dot")).toHaveAttribute(
+    await expect(collapsed.locator(".ah-nsp-dot")).toHaveAttribute(
       "data-state",
       "ask",
     );
   });
 
-  test("@server-browser-rail the icon and tile steps give the browser the same surface as its neighbours", async ({
+  test("@server-browser-rail the strip and collapsed rail give the browser the same surface as its neighbours", async ({
     page,
   }) => {
     await page.route("**/api/v1/snapshot", async (route) => {
@@ -80,34 +80,37 @@ test.describe("desktop rail", () => {
     });
     await signIn(page);
     const rail = page.getByTestId("workspace-navigation");
-    for (const [height, step] of [
-      [720, "0"],
-      [1000, "1"],
-    ] as const) {
-      await page.setViewportSize({ width: 1280, height });
-      await expect(rail).toHaveAttribute("data-step", step);
+    const style = (locator: ReturnType<Page["getByTestId"]>) =>
+      locator.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return {
+          background: s.backgroundColor,
+          border: `${s.borderTopWidth} ${s.borderTopStyle} ${s.borderTopColor}`,
+          color: s.color,
+        };
+      });
+    for (const collapsed of [false, true]) {
+      if (collapsed) {
+        await rail.getByTestId("close-navigation").click();
+        await expect(rail).toHaveClass(/ah-rail-collapsed/);
+      }
       for (const theme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: theme });
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-        const browser = rail
-          .getByRole("button")
-          .and(page.getByTestId("place-browser"));
-        const shares = rail
-          .getByRole("link")
-          .and(page.getByTestId("place-shares"));
-        const style = (locator: typeof browser) =>
-          locator.evaluate((el) => {
-            const s = getComputedStyle(el);
-            return {
-              background: s.backgroundColor,
-              border: `${s.borderTopWidth} ${s.borderTopStyle} ${s.borderTopColor}`,
-            };
-          });
-        const b = await style(browser);
-        const o = await style(shares);
-        expect(b.background).toBe(o.background);
-        expect(b.background).not.toBe("rgba(0, 0, 0, 0)");
-        expect(b.border).toBe(o.border);
+        const browser = rail.getByTestId("place-browser");
+        const shares = rail.getByTestId("place-shares");
+        await expect(browser).toHaveClass(/ah-nsp-place/);
+        await expect(shares).toHaveClass(/ah-nsp-place/);
+        await page.mouse.move(0, 0);
+        expect(await style(browser)).toEqual(await style(shares));
+        await browser.hover();
+        const browserHover = await style(browser);
+        await page.mouse.move(0, 0);
+        await shares.hover();
+        const sharesHover = await style(shares);
+        expect(browserHover).toEqual(sharesHover);
+        expect(browserHover.background).not.toBe("rgba(0, 0, 0, 0)");
+        await page.mouse.move(0, 0);
       }
     }
   });
@@ -125,8 +128,8 @@ test.describe("phone drawer", () => {
   }) => {
     await signIn(page);
     const original = page.url();
-    const home = page.locator(".ah-home");
-    await expect(home).toBeVisible();
+    const pageView = page.getByTestId("workspaces-page");
+    await expect(pageView).toBeVisible();
     const openDrawer = () =>
       page.locator("#main").getByTestId("navigation-open").tap();
     const drawer = page.locator(".ah-shell-body");
@@ -139,7 +142,7 @@ test.describe("phone drawer", () => {
 
     await button(page, "browser-close").click();
     await expect(page.getByTestId("browser-view")).toHaveCount(0);
-    await expect(home).toBeVisible();
+    await expect(pageView).toBeVisible();
     await expect(page).toHaveURL(original);
 
     await openDrawer();
@@ -147,7 +150,7 @@ test.describe("phone drawer", () => {
     await expect(page.getByTestId("browser-view")).toBeVisible();
     await page.goBack();
     await expect(page.getByTestId("browser-view")).toHaveCount(0);
-    await expect(home).toBeVisible();
+    await expect(pageView).toBeVisible();
     await expect(page).toHaveURL(original);
   });
 });

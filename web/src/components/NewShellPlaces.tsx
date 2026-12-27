@@ -4,6 +4,7 @@ import { newShellText } from "../text/newShell";
 import { LinkRow } from "./ControlElements";
 import { Icon } from "./Icon";
 import { QuickTooltip } from "./QuickTooltip";
+import { useDismissRailDrawer } from "./railDrawer";
 import "./NewShellPlaces.css";
 
 /** One place in the new shell's edge strip, or a row in the phone drawer. */
@@ -106,6 +107,7 @@ export function NewShellPlaces({
   layout: "strip" | "flow" | "rows";
 }) {
   const t = useText(newShellText);
+  const dismissDrawer = useDismissRailDrawer();
   const picture = (p: NewShellPlace) => (
     <span className="ah-nsp-pic">
       {p.icon}
@@ -168,7 +170,10 @@ export function NewShellPlaces({
             aria-label={said}
             title={layout === "rows" ? undefined : said}
             data-state={p.state}
-            onClick={() => p.onOpen?.()}
+            onClick={() => {
+              dismissDrawer();
+              p.onOpen?.();
+            }}
           >
             {body(p)}
           </button>
