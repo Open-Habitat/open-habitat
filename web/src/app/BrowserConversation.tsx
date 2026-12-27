@@ -1873,6 +1873,13 @@ function BrowserConversationContent({
   useOpenConversation(id);
   const [, signedInTick] = useState(0);
   const chatProvider = conversationProvider(entries, current?.startup_choice);
+  const refusedCommand =
+    current?.auth_error === "pi_auth_failed" && current.command_id
+      ? `cmd:${current.command_id}`
+      : undefined;
+  const openingWords = refusedCommand
+    ? held.local.find((entry) => entry.command_id === current?.command_id)?.text
+    : undefined;
   const ownFailure = useMemo(() => {
     const turn = refusedTurn(entries);
     if (turn)
@@ -1895,14 +1902,16 @@ function BrowserConversationContent({
     const asked =
       sendObservation && sendObservation.command === current.command_id
         ? sendObservation.text
-        : (entries.findLast((e) => e.kind === "user")?.content.text ?? "");
+        : (openingWords ??
+          entries.findLast((e) => e.kind === "user")?.content.text ??
+          "");
     return {
       provider: chatProvider ?? ("openai-codex" as const),
       key: `cmd:${current.command_id ?? ""}`,
       text: asked.trim(),
       at: undefined,
     };
-  }, [entries, current, sendObservation, chatProvider]);
+  }, [entries, current, sendObservation, chatProvider, openingWords]);
   useEffect(() => {
     if (id && ownFailure)
       failuresSeen.set(id, {
@@ -1942,9 +1951,13 @@ function BrowserConversationContent({
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per failed reply.
   useEffect(() => {
     if (!id || !ownRefused || !ownFailure?.text) return;
-    if (restoredFrom(identity, id) === ownFailure.key) return;
-    markRestored(identity, id, ownFailure.key);
     const { key, text, provider } = ownFailure;
+    const restored = restoredFrom(identity, id);
+    if (restored === key) return;
+    markRestored(identity, id, key);
+    // The failed native reply can arrive after the live command refusal.
+    // It is the same message, not a reason to undo an edit or a clear.
+    if (refusedCommand && restored === refusedCommand) return;
     const field = draftNow();
     const next = field.includes(text) ? field : restoreToDraft([text], field);
     if (next !== field) changeDraft(next);
@@ -1957,7 +1970,14 @@ function BrowserConversationContent({
       text,
       ...(key.startsWith("cmd:") ? {} : { from: key }),
     });
-  }, [id, identity, ownRefused, ownFailure?.key]);
+  }, [
+    id,
+    identity,
+    ownRefused,
+    ownFailure?.key,
+    ownFailure?.text,
+    refusedCommand,
+  ]);
   // A send while refused waits in the field, as it is.
   const holdForSignIn = (text: string) => {
     if (!id || !refusedHere || !text.trim()) return false;
@@ -1970,10 +1990,12 @@ function BrowserConversationContent({
     });
     return true;
   };
-  // An emptied field stops the wait.
+  // An emptied field stops the wait. Read the field again in case the
+  // restoration effect above just filled it in the same commit.
   useEffect(() => {
-    if (id && waiting && !drafting) clearWaiting(identity, id);
-  }, [id, identity, waiting, drafting]);
+    if (id && waiting && !drafting && !draftNow().trim())
+      clearWaiting(identity, id);
+  }, [id, identity, waiting, drafting, draftNow]);
   // Once the provider takes the person back the waiting message goes, as
   // the field holds it then. The host must have been heard from: a view
   // still opening does not know yet whether the refusal is over.

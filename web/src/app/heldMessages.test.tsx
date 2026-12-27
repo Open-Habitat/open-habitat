@@ -104,41 +104,61 @@ describe("a delivered message's grace", () => {
     expect(result.current.waiting).toHaveLength(0);
     sessionStorage.clear();
   });
-  it("ends at an absolute deadline however often history changes", () => {
-    vi.useFakeTimers();
-    try {
-      const key = "nah:person:held:pi:grace";
-      writeHeld(key, [
-        { command_id: a, text: "perillä", posted: true, delivered: Date.now() },
-      ]);
-      const props = {
-        id: "pi:grace",
-        identity: "person",
-        workspaceId: "ws",
-        current: undefined,
-        entries: [] as never[],
-        draftNow: () => "",
-        changeDraft: () => {},
-        refresh: async () => {},
-        onLogin: () => {},
-      };
-      const { result, rerender } = renderHook((p) => useHeldMessages(p), {
-        initialProps: props,
-      });
-      expect(result.current.waiting).toHaveLength(1);
-      act(() => {
-        vi.advanceTimersByTime(9000);
-      });
-      rerender({ ...props, entries: [] as never[] });
-      act(() => {
-        vi.advanceTimersByTime(1000);
-      });
-      expect(result.current.waiting).toHaveLength(0);
-    } finally {
-      vi.useRealTimers();
-      sessionStorage.clear();
-    }
-  });
+  it.each([false, true])(
+    "expires an ordinary delivery but keeps an opening until history (opening=%s)",
+    (opening) => {
+      vi.useFakeTimers();
+      try {
+        const key = "nah:person:held:pi:grace";
+        writeHeld(key, [
+          {
+            command_id: a,
+            text: "perillä",
+            posted: true,
+            delivered: Date.now(),
+            opening,
+          },
+        ]);
+        const props = {
+          id: "pi:grace",
+          identity: "person",
+          workspaceId: "ws",
+          current: undefined,
+          entries: [] as HistoryEntry[],
+          draftNow: () => "",
+          changeDraft: () => {},
+          refresh: async () => {},
+          onLogin: () => {},
+        };
+        const { result, rerender } = renderHook((p) => useHeldMessages(p), {
+          initialProps: props,
+        });
+        expect(result.current.waiting).toHaveLength(1);
+        act(() => {
+          vi.advanceTimersByTime(9000);
+        });
+        rerender({ ...props, entries: [] });
+        act(() => {
+          vi.advanceTimersByTime(1000);
+        });
+        expect(result.current.waiting).toHaveLength(opening ? 1 : 0);
+        rerender({
+          ...props,
+          entries: [
+            {
+              entry_key: "u1",
+              kind: "user",
+              content: { complete: true, text: "perillä" },
+            } as unknown as HistoryEntry,
+          ],
+        });
+        expect(result.current.waiting).toHaveLength(0);
+      } finally {
+        vi.useRealTimers();
+        sessionStorage.clear();
+      }
+    },
+  );
 });
 
 // Jari 9.11.2026: a held message whose outcome turned unknown stayed as a

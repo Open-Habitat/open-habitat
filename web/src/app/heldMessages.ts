@@ -123,8 +123,9 @@ export function writeHeld(key: string, value: LocalHeld[]) {
 /** The waiting bubbles: the daemon's held list first (it is authoritative and
  * includes other tabs), then this tab's messages it has not reported yet. A
  * message Pi accepted stays until native history shows it (or the delivery
- * grace ends): the native message replaces the bubble, with no gap between.
- * A message whose outcome is unknown is not drawn: its text is back in the
+ * grace ends for a non-opening send): the native message replaces the
+ * bubble, with no gap between. A message whose outcome is unknown is not
+ * drawn: its text is back in the
  * field, and one warning says so (Jari 9.11.2026). */
 export function waitingMessages(
   local: LocalHeld[],
@@ -687,10 +688,12 @@ export function useHeldMessages({
             !!l.text.trim() &&
             (u.content?.text ?? "").includes(l.text.trim())),
       );
-    const gone = settled.filter(
-      (l) =>
-        shown(l) || (!!l.delivered && now - l.delivered >= DELIVERY_GRACE_MS),
-    );
+    // A provider can refuse the opening turn before history is readable.
+    // Keep its visible, non-posting bubble until history replaces it, so
+    // the composer can still recover the refused command's exact words.
+    const expired = (l: LocalHeld, at: number) =>
+      !l.opening && !!l.delivered && at - l.delivered >= DELIVERY_GRACE_MS;
+    const gone = settled.filter((l) => shown(l) || expired(l, now));
     if (gone.length)
       update(key, (old) =>
         old.filter((l) => !gone.some((g) => g.command_id === l.command_id)),
@@ -701,17 +704,12 @@ export function useHeldMessages({
     // The grace ends at an absolute deadline: re-renders do not extend it.
     const due = Math.min(
       ...settled
-        .filter((l) => !!l.delivered && !gone.includes(l))
+        .filter((l) => !l.opening && !!l.delivered && !gone.includes(l))
         .map((l) => (l.delivered as number) + DELIVERY_GRACE_MS),
     );
     if (!Number.isFinite(due)) return;
     const timer = window.setTimeout(
-      () =>
-        update(key, (old) =>
-          old.filter(
-            (l) => !l.delivered || Date.now() - l.delivered < DELIVERY_GRACE_MS,
-          ),
-        ),
+      () => update(key, (old) => old.filter((l) => !expired(l, Date.now()))),
       Math.max(0, due - now),
     );
     return () => window.clearTimeout(timer);

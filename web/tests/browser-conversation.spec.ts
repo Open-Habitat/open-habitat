@@ -2700,6 +2700,45 @@ test("@browser-conversation model authentication error offers sign-in without le
   await expect(warning).toHaveCount(0);
 });
 
+test("@browser-conversation provider refusal returns the first message from Plus", async ({
+  page,
+}) => {
+  await open(page);
+  await page
+    .getByTestId("new-conversation-plus")
+    .filter({ visible: true })
+    .click();
+  await expect(page).toHaveURL(/conversation=new$/);
+  expect(
+    (await page.request.get("/fixture/scenario?value=pi-auth-failure")).ok(),
+  ).toBe(true);
+  const input = page.getByTestId("message-input");
+  const text = "A synthetic first message";
+  await input.fill(text);
+  const history = "**/api/v1/agents/*/history*";
+  await page.route(history, async (route) => {
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const body = await response.json();
+    return route.fulfill({ response, json: { ...body, entries: [] } });
+  });
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
+  // The host can report the refusal before the history window has its words.
+  await expect(page.getByTestId("ai-sign-in-warning")).toHaveAttribute(
+    "data-state",
+    "openai-codex",
+  );
+  await expect(input).toHaveValue(text);
+  await input.fill("An edited first message");
+  await page.unroute(history);
+  await page.reload();
+  await expect(input).toHaveValue("An edited first message");
+});
+
 test("@browser-conversation @server-model-key-refused a refused server key is reported without asking the person to sign in again", async ({
   page,
 }) => {
