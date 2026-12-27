@@ -194,10 +194,14 @@ test("@quick-model-choice composer and new conversation send the chosen model an
   await panel.getByTestId(`quick-pick-${tid(LUNA)}`).click();
   await newPicker.click();
   panel = page.getByTestId("quick-model-panel");
-  await panel
+  const low = panel
     .getByTestId(`quick-level-${tid(LUNA)}`)
-    .getByTestId("segment-low")
-    .click();
+    .getByTestId("segment-low");
+  await low.click();
+  await expect(low).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(newPicker).toHaveAttribute("data-thinking", "low");
   const created = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
