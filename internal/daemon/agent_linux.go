@@ -130,7 +130,7 @@ func agentHandlerAtFence(fencePath string, cfg transport.Config, controller *Con
 			controller.agentConversations(w, r)
 			return
 		}
-		if (r.Method != "GET" && !(r.Method == "POST" && (r.URL.Path == AgentNoticesPath || r.URL.Path == AgentModelsPath || r.URL.Path == AgentSectionPath || r.URL.Path == AgentTitlePath || r.URL.Path == AgentHandoffPath || r.URL.Path == AgentRunsPath))) || r.URL.RawPath != "" || r.RequestURI != r.URL.RequestURI() {
+		if (r.Method != "GET" && !(r.Method == "POST" && (r.URL.Path == AgentNoticesPath || r.URL.Path == AgentModelsPath || r.URL.Path == AgentSectionPath || r.URL.Path == AgentShowPath || r.URL.Path == AgentTitlePath || r.URL.Path == AgentHandoffPath || r.URL.Path == AgentRunsPath))) || r.URL.RawPath != "" || r.RequestURI != r.URL.RequestURI() {
 			snapshotError(w, 404, "route_not_found")
 			return
 		}
@@ -155,6 +155,12 @@ func agentHandlerAtFence(fencePath string, cfg transport.Config, controller *Con
 				return
 			}
 			controller.agentTitleSet(w, r)
+		case AgentShowPath:
+			if r.Method != http.MethodPost || controller == nil {
+				snapshotError(w, 404, "route_not_found")
+				return
+			}
+			controller.agentShow(w, r)
 		case AgentSectionPath:
 			if r.Method != "POST" {
 				snapshotError(w, 404, "route_not_found")

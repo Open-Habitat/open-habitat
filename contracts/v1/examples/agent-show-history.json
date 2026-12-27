@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "offers": [
+    {
+      "id": "41414141-4444-4444-8444-414141414141",
+      "target": "attach-file",
+      "prompt": "user-example"
+    }
+  ]
+}

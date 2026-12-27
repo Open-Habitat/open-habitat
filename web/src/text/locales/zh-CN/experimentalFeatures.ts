@@ -193,6 +193,14 @@ export default locale("zh-CN", experimentalFeaturesText, {
         "使用该对话的模型和思考级别，并与原来的工作一起使用你自己的额度。只读取文件、不做修改；原智能体看不到问题和回答。",
       caption: "旁路回答",
     },
+    "agent-show": {
+      name: "让智能体显示界面",
+      desc: "请智能体显示浏览器或解释某个按钮。",
+      where: "在你自己的对话中。",
+      shows: "回复中会保留“显示”按钮。如果你正在看这段对话，也可以直接显示。",
+      needs: "无需开启其他实验功能。智能体不会代你按按钮。",
+      caption: "显示",
+    },
   },
   picture: {
     waiting: "3项等待你回应",

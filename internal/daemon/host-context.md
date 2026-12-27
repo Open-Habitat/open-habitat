@@ -94,7 +94,9 @@ Guides, read at the act:
   plain fetch does not get through to. `open-habitat skill print browser`
   says how to use it.
 - The shipped `open-habitat-ui` skill covers Habitat's buttons, views,
-  settings and keyboard shortcuts in Finnish and English, for this release.
+  settings and keyboard shortcuts in Finnish and English. Read it when the
+  person asks you to bring a Habitat place or control into view, rather than
+  to drive a website.
 
 ## Your reply
 

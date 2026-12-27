@@ -2090,6 +2090,11 @@ const fi = {
       name: "Käynnistä selain",
       lead: "Käynnistää palvelimen selaimen tässä avoimessa paneelissa.",
     },
+    B14: {
+      name: "Näytä",
+      lead: "Näyttää kohdan, johon agentti viittasi vastauksessaan.",
+      know: "Selain avautuu katseltavaksi. Jos kohta on painike, sen viereen avautuu selitys eikä painike tee mitään.",
+    },
     H01: {
       name: "Keskustelun avustaja",
       lead: "Näyttää avustajan kierroksen tilan ja onko työ yhdistetty.",
@@ -5566,6 +5571,11 @@ export const explainModeText = catalog(
       B13: {
         name: "Start browser",
         lead: "Starts the server browser in this open panel.",
+      },
+      B14: {
+        name: "Show",
+        lead: "Shows the place the agent pointed to in its reply.",
+        know: "The Browser opens for viewing. If the item is a button, an explanation opens beside it without pressing it.",
       },
       H01: {
         name: "Conversation's helper",

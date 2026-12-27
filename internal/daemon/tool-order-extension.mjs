@@ -21,8 +21,24 @@
 // no way to unregister a tool or to make its built-ins sequential otherwise.
 import { SettingsManager, createBashToolDefinition, createEditToolDefinition, createWriteToolDefinition } from '@earendil-works/pi-coding-agent';
 
+function foregroundBash(cwd, settings) {
+  let invocation;
+  const native = createBashToolDefinition(cwd, {
+    commandPrefix: settings().getShellCommandPrefix(), shellPath: settings().getShellPath(),
+    // Use Pi's own process creation, timeout and settings. The ticket is
+    // delivered only to the root process of this native shell invocation.
+    spawnHook: spawn => invocation ? { ...spawn, env: { ...spawn.env, OPEN_HABITAT_SHOW_TICKET: invocation.ticket } } : spawn,
+  });
+  return { ...native, async execute(...args) {
+    const lease = globalThis[Symbol.for('open-habitat:show-bash-ticket')]?.();
+    invocation = lease;
+    try { return await native.execute(...args); }
+    finally { invocation = undefined; lease?.end(); }
+  } };
+}
+
 const mutating = {
-  bash: (cwd, settings) => createBashToolDefinition(cwd, { commandPrefix: settings().getShellCommandPrefix(), shellPath: settings().getShellPath() }),
+  bash: foregroundBash,
   edit: cwd => createEditToolDefinition(cwd),
   write: cwd => createWriteToolDefinition(cwd),
 };

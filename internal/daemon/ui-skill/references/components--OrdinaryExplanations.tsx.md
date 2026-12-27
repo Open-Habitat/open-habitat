@@ -792,6 +792,8 @@ function HeldNote({
  * the pointer, and the one explanation held to a control in this tab. */
 export function OrdinaryExplanations({ locationKey }: { locationKey: string }) {
   const enabled = useExperimentalFeature(ordinaryExplanationFeature);
+  const agentShowEnabled = useExperimentalFeature("agent-show");
+  const pinnedEnabled = enabled || agentShowEnabled;
   const mode = useExplainState();
   const t = useText(ordinaryExplanationsText);
   const explain = useText(explainModeText);
@@ -802,9 +804,9 @@ export function OrdinaryExplanations({ locationKey }: { locationKey: string }) {
   const wasOn = useRef(false);
 
   useEffect(() => {
-    setPinnedEnabled(enabled);
+    setPinnedEnabled(pinnedEnabled);
     return () => setPinnedEnabled(false);
-  }, [enabled]);
+  }, [pinnedEnabled]);
 
   useEffect(() => {
     if (enabled && mode.on && !wasOn.current) memory.uses += 1;
@@ -841,7 +843,7 @@ export function OrdinaryExplanations({ locationKey }: { locationKey: string }) {
   // Round 3's reasons to let go, and the order of Esc: an open menu takes it
   // first, then the held explanation, then the agent's work.
   useEffect(() => {
-    if (!enabled) return;
+    if (!pinnedEnabled) return;
     const owns = (target: EventTarget | null) =>
       target instanceof Element && !!target.closest(".ah-pin");
     const onKey = (e: KeyboardEvent) => {
@@ -902,9 +904,9 @@ export function OrdinaryExplanations({ locationKey }: { locationKey: string }) {
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("click", onClick, true);
     };
-  }, [enabled]);
+  }, [pinnedEnabled]);
 
-  if (!enabled) return null;
+  if (!pinnedEnabled) return null;
   const shown = mode.on ? undefined : (held ?? going);
   let said = "";
   if (held) {
@@ -932,7 +934,7 @@ export function OrdinaryExplanations({ locationKey }: { locationKey: string }) {
       {shown ? (
         <HeldNote key={shown.key} held={shown} leaving={!held} touch={touch} />
       ) : null}
-      <PointerHelp />
+      {enabled ? <PointerHelp /> : null}
     </>
   );
 }

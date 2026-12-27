@@ -450,16 +450,24 @@ func (s Sink) deliver(ctx context.Context, m gateway.Identity, id, token string,
 	return v, nil
 }
 func peerUID(c *net.UnixConn) int {
-	raw, e := c.SyscallConn()
-	if e != nil {
-		return -1
-	}
-	var peer *unix.Ucred
-	var pe error
-	if raw.Control(func(fd uintptr) { peer, pe = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED) }) != nil || pe != nil || peer == nil {
+	peer := peerCredentials(c)
+	if peer == nil {
 		return -1
 	}
 	return int(peer.Uid)
+}
+
+func peerCredentials(c *net.UnixConn) *unix.Ucred {
+	raw, e := c.SyscallConn()
+	if e != nil {
+		return nil
+	}
+	var peer *unix.Ucred
+	var pe error
+	if raw.Control(func(fd uintptr) { peer, pe = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED) }) != nil || pe != nil {
+		return nil
+	}
+	return peer
 }
 func setDeadline(ctx context.Context, c net.Conn, within time.Duration) (func() bool, error) {
 	if e := ctx.Err(); e != nil {

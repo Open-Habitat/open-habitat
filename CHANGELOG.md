@@ -15,6 +15,10 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Added
+
+- **Experiment: Agent can show places.** Ask the agent to bring the Browser into view or point to a control. If you are still using that conversation, it can show the place in one window; otherwise, use **Show** in the reply. Showing a place never presses a control or takes over the Browser.
+
 ### Changed
 
 - **The workspace page's tiles show their texts whole.** The sound and model tiles show only the chosen value; their pickers still say whether it is your default or the workspace's own. A long workspace name takes a row of its own. Multiplayer that is not configured on the server no longer leaves a notice on the page, and a pause or a failed start is told on its own row instead of over the description.

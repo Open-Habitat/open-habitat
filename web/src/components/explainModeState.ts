@@ -34,5 +34,6 @@ export const stop = () => set({ on: false, at: null });
 export const toggle = () => (current.on ? stop() : start());
 export const showState = () => set({ stateShown: true, at: null });
 export const hideState = () => set({ stateShown: false });
+export const explainIsOn = () => current.on;
 export const useExplainState = () =>
   useSyncExternalStore(subscribe, () => current);

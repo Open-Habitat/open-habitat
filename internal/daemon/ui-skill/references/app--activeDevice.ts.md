@@ -69,6 +69,7 @@ type Running = {
   csrf: string;
   /** performance.now() of the latest input, undefined before any. */
   input?: number;
+  foregroundInput?: number;
   /** The latest input a report was sent for, by when it was sent: the
    * throttle counts from sending, not from an answer that may be slow. */
   reported?: number;
@@ -130,10 +131,16 @@ function report(r: Running) {
   void send(r, true).catch(() => undefined);
 }
 
-function onInput() {
+function onInput(event: Event) {
   const r = running;
   if (!r) return;
   const now = performance.now();
+  if (
+    event.isTrusted &&
+    document.visibilityState === "visible" &&
+    document.hasFocus()
+  )
+    r.foregroundInput = now;
   r.input = now;
   // Leading edge after a pause, then at most one report per interval that
   // carries the latest input.
@@ -147,11 +154,22 @@ function onInput() {
 
 const inputs = ["keydown", "pointerdown", "touchstart", "wheel"] as const;
 
+/** A click opening a conversation counts as input in its newly mounted view. */
+export function recentForegroundInput(csrf: string): number | undefined {
+  return running?.csrf === csrf ? running.foregroundInput : undefined;
+}
+
 /** Starts this tab's reports for the session; returns their stop. */
 export function startActiveDevice(csrf: string): () => void {
   const r: Running = { csrf, queue: Promise.resolve(), waiting: false };
   running = r;
-  const visibility = () => report(r);
+  const blur = () => {
+    r.foregroundInput = undefined;
+  };
+  const visibility = () => {
+    blur();
+    report(r);
+  };
   const leave = () => {
     // keepalive lets the last word outlive the page; it is only a speed-up,
     // since the daemon forgets a silent tab anyway.
@@ -165,6 +183,7 @@ export function startActiveDevice(csrf: string): () => void {
   };
   for (const name of inputs)
     window.addEventListener(name, onInput, { capture: true, passive: true });
+  window.addEventListener("blur", blur);
   document.addEventListener("visibilitychange", visibility);
   window.addEventListener("pagehide", leave);
   window.addEventListener("pageshow", show);
@@ -173,6 +192,7 @@ export function startActiveDevice(csrf: string): () => void {
   return () => {
     for (const name of inputs)
       window.removeEventListener(name, onInput, { capture: true });
+    window.removeEventListener("blur", blur);
     document.removeEventListener("visibilitychange", visibility);
     window.removeEventListener("pagehide", leave);
     window.removeEventListener("pageshow", show);

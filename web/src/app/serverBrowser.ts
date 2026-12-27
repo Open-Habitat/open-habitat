@@ -52,7 +52,7 @@ export function browserViewURL(origin = window.location.origin) {
 }
 
 /** How the panel shows the browser: looking never takes control. */
-export type SheetMode = "view" | "control";
+export type SheetMode = "view" | "control" | "preview";
 
 /** What Habitat says once the view has closed, in the app rather than the
  * panel that is gone. */
@@ -288,7 +288,9 @@ export function giveBrowserBack() {
 }
 
 function releaseControl() {
-  if (state.status?.control !== "person") return Promise.resolve(true);
+  // Preview never owns browser control, even if a different tab does.
+  if (state.sheet === "preview" || state.status?.control !== "person")
+    return Promise.resolve(true);
   return release ? release() : giveBrowserBack();
 }
 
@@ -311,10 +313,17 @@ export async function takeBrowserControl(
   stillShown = browserViewIntent(),
 ) {
   const key = state.key;
+  const preview = state.sheet === "preview";
+  const alreadyPerson = state.status?.control === "person";
   if (!(await setBrowserControl("person", window)) || state.key !== key)
     return false;
-  if (stillShown()) return true;
+  if (stillShown()) {
+    if (preview && state.sheet === "preview") openBrowserView("control");
+    return true;
+  }
   // The host can grant control after the initiating viewer has gone away.
+  // A preview did not own any control that was already held elsewhere.
+  if (preview && alreadyPerson) return false;
   if (!(await giveBrowserBack())) reportFailedReturn(key);
   return false;
 }

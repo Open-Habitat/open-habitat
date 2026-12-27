@@ -32,6 +32,11 @@ type toolOrderResult struct {
 // calls as one assistant message, and returns each call's tool_execution_end.
 func runToolOrderTurn(t *testing.T, home, cwd string, extensions []string, calls []toolOrderCall) map[string]toolOrderResult {
 	t.Helper()
+	return runNativeToolTurn(t, home, cwd, extensions, calls, nil)
+}
+
+func runNativeToolTurn(t *testing.T, home, cwd string, extensions []string, calls []toolOrderCall, prompt func(*piRPC, string)) map[string]toolOrderResult {
+	t.Helper()
 	var requests atomic.Int32
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -82,7 +87,9 @@ func runToolOrderTurn(t *testing.T, home, cwd string, extensions []string, calls
 		t.Fatal(err)
 	}
 	defer p.close()
-	if ok, err := p.request("prompt", "Render the still and look at it.", 15*time.Second); !ok || err != nil {
+	if prompt != nil {
+		prompt(p, id)
+	} else if ok, err := p.request("prompt", "Render the still and look at it.", 15*time.Second); !ok || err != nil {
 		t.Fatalf("prompt: %v %v", ok, err)
 	}
 	results := map[string]toolOrderResult{}

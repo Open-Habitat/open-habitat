@@ -1,6 +1,6 @@
 ---
 name: open-habitat-ui
-description: Explain the Open Habitat browser interface, its buttons, views, settings and keyboard shortcuts in Finnish or English. Use when the person asks where something is, what a control means, or how to use Habitat. For host operations use open-habitat skill print agent; for authoring a repository start page use open-habitat-start-page.
+description: Explain the Open Habitat interface in Finnish or English, or bring a place or control into view when asked. For host operations use open-habitat skill print agent; for authoring a repository start page use open-habitat-start-page.
 ---
 
 # Help with Open Habitat
@@ -16,6 +16,16 @@ person mentions, in either language. They retain TypeScript/JSX notation so
 conditional messages, placeholders and platform differences are not flattened
 into misleading examples; explain their meaning, not their source syntax.
 Read only the relevant modules rather than loading the whole catalog.
+
+When asked to show a Habitat place or point at a control, call
+`open-habitat agent place show --current --target NAME --json` once, from
+foreground bash in the conversation whose owner asked. Names: `server-browser`
+(view only), `server-browser-button`, `attach-file`, `model-picker`. The reply
+keeps a Show (Näytä) button; `active_window` means Habitat queued a show for the
+window the person was just using, not that they saw it. On refusal, an unlisted
+or hidden control, or an uncertain result, explain where it is in words. Do not
+retry an uncertain result. Never do this in a wake, schedule, worker, or turn
+started by someone else.
 
 For settings, `app/settingsIndex.ts` supplies section and row IDs, descriptions,
 search terms and visibility conditions; `text/settingsIndex.ts` supplies English

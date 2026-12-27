@@ -27,7 +27,8 @@ Entries with `landed: false` are not available in this release and cannot be tur
     { "id": "worktree-cleanup-rule", "landed": true },
     { "id": "explain-in-ordinary-use", "landed": true },
     { "id": "new-shell", "landed": true },
-    { "id": "side-answer", "landed": false }
+    { "id": "side-answer", "landed": false },
+    { "id": "agent-show", "landed": true }
   ],
   "fi": {
     "features": {
@@ -198,6 +199,14 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "shows": "Kysymys, odotus ja vastaus kortissa kentän yllä. Vie vastauksen viestikenttään tai sulje kortti; avaa suljettu vastaus uudelleen ennen seuraavaa viestiä.",
         "needs": "Käyttää keskustelun mallia ja tasoa sekä henkilön omaa kiintiötä alkuperäisen työn rinnalla. Lukee tiedostoja eikä muuta niitä, eikä alkuperäinen agentti näe kysymystä tai vastausta.",
         "caption": "Sivuvastaus"
+      },
+      "agent-show": {
+        "name": "Agentti näyttää",
+        "desc": "Pyydä agenttia näyttämään Selain tai selittämään painike.",
+        "where": "Omassa keskustelussasi.",
+        "shows": "Näytä-painike jää vastaukseen. Jos katsot juuri tätä keskustelua, kohta voi myös avautua heti.",
+        "needs": "Ei muita kokeiluja. Agentti ei paina painikkeita puolestasi.",
+        "caption": "Näytä"
       }
     },
     "picture": {
@@ -393,6 +402,14 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "shows": "The question, waiting and answer in a card above the field. Carry the answer into the field or close the card; reopen a closed answer until the next message.",
         "needs": "Uses the conversation's model and level and your own allowance beside the original work. Reads files and changes nothing; the original agent never sees the question or the answer.",
         "caption": "Side answer"
+      },
+      "agent-show": {
+        "name": "Agent can show places",
+        "desc": "Ask the agent to show the Browser or explain a button.",
+        "where": "In your own conversation.",
+        "shows": "A Show button stays with the reply. If you're still looking at that conversation, the agent can bring the place into view right away.",
+        "needs": "No other experiments. The agent doesn't press buttons for you.",
+        "caption": "Show"
       }
     },
     "picture": {

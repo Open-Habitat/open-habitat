@@ -88,6 +88,9 @@ func agentCommand(args []string) (any, error) {
 	if len(args) > 0 && args[0] == "section" {
 		return agentSectionCommand(args[1:])
 	}
+	if len(args) > 0 && args[0] == "place" {
+		return agentPlaceCommand(args[1:])
+	}
 	if len(args) > 0 && args[0] == "wake" {
 		return agentWakeCommand(args[1:])
 	}
@@ -444,6 +447,18 @@ func agentResponseError(method, path string, status int, code string) error {
 	}
 	if path == daemon.AgentRunsPath && code == "conversation_archived" {
 		return &cliError{code: code, message: "this conversation is archived; take over the run in an active conversation; nothing was changed", exit: 1}
+	}
+	if path == daemon.AgentShowPath {
+		switch code {
+		case "experiment_off":
+			return &cliError{code: code, message: "the person's Agent can show places experiment is off; answer in words", exit: 1}
+		case "owner_turn_required":
+			return &cliError{code: code, message: "only the current foreground tool in a turn begun by the person's own message can show a place; answer in words", exit: 1}
+		case "show_already_offered":
+			return &cliError{code: code, message: "this turn already recorded one Show button; answer in words", exit: 1}
+		case "show_outcome_unknown":
+			return system(code, "the Show button may already be recorded; do not retry or claim it opened; answer in words")
+		}
 	}
 	if path == daemon.AgentSectionPath && code == "conversation_not_running" {
 		return &cliError{code: code, message: "the conversation's turn is not running; choose the section during your own turn, after writing the reply it describes", exit: 1}

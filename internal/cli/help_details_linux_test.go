@@ -407,6 +407,8 @@ func TestHelpClosedValueListsMatchContracts(t *testing.T) {
 	}
 	section := readContract(t, "agent-section.schema.json")
 	checkFlagValues("agent section update", "--section", walkMap(section, "$defs", "request", "properties", "section", "enum"))
+	show := readContract(t, "agent-show.schema.json")
+	checkFlagValues("agent place show", "--target", walkMap(show, "$defs", "target", "enum"))
 	message := readContract(t, "agent-message-sent.schema.json")
 	checkFlagValues("agent message create", "--delivery", walkMap(message, "properties", "delivery", "enum"))
 	schedule := readContract(t, "agent-schedule.schema.json")

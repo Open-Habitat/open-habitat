@@ -56,33 +56,49 @@ func nativeNotice(e nativeEntry) (agentNotice, bool) {
 	return v.Data, true
 }
 
-// Read the current branch, not abandoned branches or another session with the
-// same display ID. The open-file identity/size fence refuses a moving target.
 func readNativeNotices(path string, uid int, id, cwd string) ([]agentNotice, error) {
+	notices := make([]agentNotice, 0)
+	err := walkNativeTail(path, uid, id, cwd, func(e nativeEntry) {
+		if n, ok := nativeNotice(e); ok {
+			notices = append(notices, n)
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	for i, j := 0, len(notices)-1; i < j; i, j = i+1, j-1 {
+		notices[i], notices[j] = notices[j], notices[i]
+	}
+	return notices, nil
+}
+
+// Read the current branch, newest first, not abandoned branches or another
+// session with the same display ID. Discard visited facts on any error: the
+// open-file identity/size fence refuses a moving target.
+func walkNativeTail(path string, uid int, id, cwd string, visit func(nativeEntry)) error {
 	h := readNativeHeader(path, uid)
 	if h.state != "readable" || h.id != id || h.cwd != cwd {
-		return nil, errors.New("native unavailable")
+		return errors.New("native unavailable")
 	}
 	before, err := os.Lstat(path)
 	if err != nil || !before.Mode().IsRegular() {
-		return nil, errors.New("native unavailable")
+		return errors.New("native unavailable")
 	}
 	if uid >= 0 {
 		owner, ok := fileOwner(before)
 		if !ok || owner != uid {
-			return nil, errors.New("native unavailable")
+			return errors.New("native unavailable")
 		}
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer f.Close()
 	opened, err := f.Stat()
 	if err != nil || !os.SameFile(before, opened) {
-		return nil, errors.New("native changed")
+		return errors.New("native changed")
 	}
-	notices := make([]agentNotice, 0)
 	target := ""
 	first := true
 	broken := false
@@ -107,9 +123,7 @@ func readNativeNotices(path string, uid int, id, cwd string) ([]agentNotice, err
 			return true
 		}
 		e.Raw = line
-		if n, ok := nativeNotice(e); ok {
-			notices = append(notices, n)
-		}
+		visit(e)
 		if e.ParentID == nil {
 			target = ""
 			return false
@@ -119,14 +133,9 @@ func readNativeNotices(path string, uid int, id, cwd string) ([]agentNotice, err
 	})
 	after, statErr := os.Lstat(path)
 	if err != nil || broken || target != "" || statErr != nil || !os.SameFile(before, after) || before.Size() != after.Size() || !before.ModTime().Equal(after.ModTime()) {
-		return nil, errors.New("native changed")
+		return errors.New("native changed")
 	}
-	// Native chronological order; the list adapter bounds the wire response.
-
-	for i, j := 0, len(notices)-1; i < j; i, j = i+1, j-1 {
-		notices[i], notices[j] = notices[j], notices[i]
-	}
-	return notices, nil
+	return nil
 }
 func (c *ConversationController) noticeSource(id string) (*nativeSession, error) {
 	sessions, err := nativeSessions(c.nativeCfg())

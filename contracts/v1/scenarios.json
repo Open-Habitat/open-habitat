@@ -1067,5 +1067,18 @@
       "when older history was left out, the side run is told it can read files and the result says limited; with the experiment off or paused, and for participants of shared conversations, the route or control is absent"
     ],
     "fixtures": ["examples/side-answer-request.json", "examples/side-answer-result.json"]
+  },
+  {
+    "id": "CT-060",
+    "covers": ["agent shows a place"],
+    "given": ["the conversation owner asked where a control is and enabled Agent can show places"],
+    "when": ["the agent offers a named target in the foreground of that turn"],
+    "then": [
+      "at most one recent window of the same conversation receives the live offer, and only while it is still looking at that conversation does it show the target",
+      "the Show button remains with the reply on the active native branch even if there is no eligible window",
+      "a client not using the show routes receives no new history field or event kind",
+      "a wake, schedule, worker, participant or another conversation cannot originate a show in this conversation"
+    ],
+    "fixtures": ["examples/agent-show-history.json", "examples/agent-show-delivery.json"]
   }
 ]

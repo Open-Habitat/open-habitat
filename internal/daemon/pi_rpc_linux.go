@@ -296,7 +296,7 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 	for _, entry := range env {
 		key, _, _ := strings.Cut(entry, "=")
 		switch key {
-		case "OPEN_HABITAT_CONVERSATION_ID", "OPEN_HABITAT_WORKSPACE_ID", "OPEN_HABITAT_LAUNCH_GENERATION", "TASKFLEET_PI_TRUST_DEFAULT", "TASKFLEET_MODEL_RESOLVER", "OH_TASKFLEET_ROUTER":
+		case "OPEN_HABITAT_CONVERSATION_ID", "OPEN_HABITAT_WORKSPACE_ID", "OPEN_HABITAT_LAUNCH_GENERATION", "OPEN_HABITAT_SHOW_TICKET", "TASKFLEET_PI_TRUST_DEFAULT", "TASKFLEET_MODEL_RESOLVER", "OH_TASKFLEET_ROUTER":
 			continue
 		}
 		cmd.Env = append(cmd.Env, entry)
@@ -872,6 +872,10 @@ func (p *piRPC) requestReceipt(kind, message string, timeout time.Duration, allo
 }
 
 func (p *piRPC) requestReceiptWithDisplay(kind, message string, timeout time.Duration, allowDialog bool, abortDialogs *piAbortDialogs, display promptReplyDisplay, images ...piAttachmentImage) (piReply, error) {
+	return p.requestReceiptWithContext(kind, message, timeout, allowDialog, abortDialogs, display, "", images...)
+}
+
+func (p *piRPC) requestReceiptWithContext(kind, message string, timeout time.Duration, allowDialog bool, abortDialogs *piAbortDialogs, display promptReplyDisplay, showSession string, images ...piAttachmentImage) (piReply, error) {
 	if kind != "get_state" && kind != "prompt" && kind != "steer" && kind != "follow_up" && kind != "clear_queue" && kind != "abort" && kind != "abort_bash" && kind != "set_session_name" && kind != "get_commands" && kind != "set_model" && kind != "set_thinking_level" {
 		return piReply{}, errors.New("unsupported Pi RPC request")
 	}
@@ -895,6 +899,10 @@ func (p *piRPC) requestReceiptWithDisplay(kind, message string, timeout time.Dur
 	}
 	if display.replyDisplayHint != nil {
 		clear := p.stageReplyDisplay(display, message, id, deadline)
+		defer clear()
+	}
+	if kind == "prompt" && showSession != "" && p.processSocket != "" {
+		clear := p.stageShowPrompt(showSession, message, id, deadline)
 		defer clear()
 	}
 	wire := map[string]any{"id": id, "type": kind}

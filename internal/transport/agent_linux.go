@@ -24,7 +24,17 @@ type agentPeerKey struct{}
 // AgentPeer is deliberately not TrustedPeer: own-user requests never acquire
 // the gateway's authority, even when an adapter is accidentally shared.
 func AgentPeer(r *http.Request) bool {
-	return r.Context().Value(agentPeerKey{}) == os.Geteuid() && os.Geteuid() > 0
+	peer, _ := r.Context().Value(agentPeerKey{}).(*unix.Ucred)
+	return peer != nil && int(peer.Uid) == os.Geteuid() && os.Geteuid() > 0
+}
+
+// AgentPeerPID is kernel-supplied on the agent listener, never from HTTP.
+func AgentPeerPID(r *http.Request) int {
+	peer, _ := r.Context().Value(agentPeerKey{}).(*unix.Ucred)
+	if peer == nil || int(peer.Uid) != os.Geteuid() || os.Geteuid() == 0 {
+		return 0
+	}
+	return int(peer.Pid)
 }
 
 // ValidateAgentListener proves the pathname reaches this descriptor without
@@ -148,7 +158,7 @@ func ServeAgent(ctx context.Context, ln *net.UnixListener, c Config, handler htt
 	srv := &http.Server{Handler: handler, ReadHeaderTimeout: deadline, ReadTimeout: deadline, WriteTimeout: deadline, IdleTimeout: deadline, MaxHeaderBytes: maxHeaders,
 		ConnContext: func(ctx context.Context, conn net.Conn) context.Context {
 			if s, ok := conn.(*slotConn); ok {
-				return context.WithValue(ctx, agentPeerKey{}, peerUID(s.UnixConn))
+				return context.WithValue(ctx, agentPeerKey{}, peerCredentials(s.UnixConn))
 			}
 			return ctx
 		}}

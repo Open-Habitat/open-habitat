@@ -236,8 +236,9 @@ function selectionOf(resident?: Resident): PanelSelection | undefined {
       };
     case "file":
       return { kind: "file", id: resident.offer.offer_id, path: resident.path };
-    case "editor":
     case "browser":
+      return resident.mode === "preview" ? undefined : { kind: "browser" };
+    case "editor":
     case "questions":
       return { kind: resident.kind };
     case "guide":
@@ -376,7 +377,10 @@ export function ViewHost({
   const browser = useServerBrowserState();
   const browserShown =
     !!browser.sheet && !!csrf && browser.key === `${identity}\u0000${csrf}`;
-  const browserDrives = browserShown && browser.status?.control === "person";
+  const browserDrives =
+    browserShown &&
+    browser.sheet !== "preview" &&
+    browser.status?.control === "person";
   // On a phone the browser covers the page like a sheet. A same-URL history
   // entry lets the phone's Back dismiss it, returning to the page beneath,
   // and closing it drops that entry again.
@@ -802,7 +806,10 @@ export function ViewHost({
         transition({ kind: "browser", mode: live.sheet });
       } else if (current.mode !== live.sheet) {
         setPanelOverContext(true);
-        updateResident({ kind: "browser", mode: live.sheet });
+        const next = { kind: "browser", mode: live.sheet } as const;
+        if (current.mode === "preview")
+          patchPanel(key, { selection: selectionOf(next) });
+        updateResident(next);
       }
     } else if (residentRef.current?.kind === "browser") {
       // Give-back can publish a closed sheet before the waiting replacement
@@ -822,7 +829,8 @@ export function ViewHost({
     updateResident,
   ]);
   useLayoutEffect(() => {
-    if (resident?.kind === "browser") title.current?.focus();
+    if (resident?.kind === "browser" && resident.mode !== "preview")
+      title.current?.focus();
   }, [resident]);
   // The person driving widens it; the strip narrows it again.
   useEffect(() => {

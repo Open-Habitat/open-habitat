@@ -554,6 +554,16 @@ var helpDetailsByPath = map[string]helpDetail{
 			"Look at agent conversation show; a spent key is refused and never replayed, so act on what you see.",
 		},
 	},
+	"agent place show": {
+		Input: []string{
+			"When asked, call once from foreground bash in the conversation whose owner started this turn. --current and one named --target are required. No participant, scheduled, wake or worker turns.",
+		},
+		Reply: []string{
+			"offer_id is the Show button recorded with the reply. delivery is active_window when queued for the recently used window of this conversation or button_only otherwise. Neither confirms the person saw it. The command never starts the Browser, presses a control, or leaves the conversation.",
+		},
+		Lost:     []string{"The button may already be recorded. Do not retry; explain in words."},
+		Refusals: []string{"experiment_off, owner_turn_required, show_already_offered and dry_run_unsupported mean this request did not record a button."},
+	},
 	"agent section update": {
 		Input: []string{
 			"--current and exactly one --section yours|running|quiet. yours is for a separate offer or result the person should read when a wait or wake would keep the row elsewhere, and for a question you had to ask in prose because the question tool is unavailable. running keeps the row with your work while Habitat sees it running or a wake of yours is pending. quiet is for when the person asks for it, and it also hides an open question from Your turn. The person's own Raise to Your turn or Not now wins.",

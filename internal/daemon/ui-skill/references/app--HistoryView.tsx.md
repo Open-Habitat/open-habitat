@@ -1604,6 +1604,7 @@ export function prepareSavedTimeline(
   /** The conversation is shared with other people (snapshot fact). */
   sharedConversation?: boolean,
   workspaceId?: string,
+  showOffers?: ReadonlyMap<string, React.ReactNode>,
 ) {
   // An older page can arrive before recovery, and the resolving reply can
   // arrive separately through the journal. Reconcile only the named attempts.
@@ -1858,6 +1859,13 @@ export function prepareSavedTimeline(
       }),
     ]);
     attachments.clear();
+    const show = userKey ? showOffers?.get(userKey) : undefined;
+    if (show)
+      savedSteps.push({
+        kind: "attachment",
+        key: `show:${userKey}`,
+        node: show,
+      });
     const notices = group.flatMap((entry): TurnStep[] =>
       entry.provider_limit
         ? [

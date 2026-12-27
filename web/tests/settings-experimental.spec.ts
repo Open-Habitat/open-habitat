@@ -29,6 +29,7 @@ const features = [
   "taskfleet-owner-pi",
   "worktree-cleanup-rule",
   "explain-in-ordinary-use",
+  "agent-show",
   "new-shell",
   "side-answer",
 ];

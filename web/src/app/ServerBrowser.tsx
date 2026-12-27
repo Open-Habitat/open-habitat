@@ -279,6 +279,7 @@ export function ServerBrowserPanel({
           titleRef={titleRef}
           status={browser.status}
           busy={!!browser.busy}
+          preview={browser.sheet === "preview"}
           onTake={() => takeBrowserControl(undefined, browserSheetIntent())}
           onGiveBack={giveBrowserBack}
           onDone={(cleared) =>

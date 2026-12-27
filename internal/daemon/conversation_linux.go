@@ -37,6 +37,7 @@ type ConversationController struct {
 	// listener; nil where the daemon offers none (tests).
 	browser  *browserHost
 	outputs  outputWatch // offers and the gateway's waiting request
+	showTabs showTabs    // foreground, opt-in browser windows; native history holds offers
 	life     context.Context
 	viewMu   sync.Mutex // serialize view and file offer idempotency observation and export
 	noticeMu sync.Mutex // serialize native notice idempotency observation and append
@@ -797,6 +798,10 @@ func (c *ConversationController) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		c.reload(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "recap":
 		c.requestRecap(w, r, parts[0])
+	case r.Method == http.MethodPost && parts[1] == "show-presence":
+		c.showPresence(w, r, parts[0])
+	case r.Method == http.MethodPost && parts[1] == "show-history":
+		c.showHistory(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "presence":
 		c.notePresence(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "turn":
@@ -1848,11 +1853,19 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 			// with the person's message, never as a turn of its own.
 			if rpcKind == "prompt" {
 				told = c.tellCancelledWakes(s)
+				var hint promptReplyDisplay
 				if len(display) == 1 && display[0] != nil && expanded == message && len(images) == 0 {
-					reply, err = s.rpc.requestReceiptWithDisplay("prompt", expanded, timeout, true, nil, promptReplyDisplay{display[0], s.id})
-				} else {
-					reply, err = s.rpc.requestInteractivePrompt(expanded, timeout, images...)
+					hint = promptReplyDisplay{display[0], s.id}
 				}
+				showSession := ""
+				if experimentOn(c.home, agentShowFeature) {
+					c.mu.Lock()
+					if showOwnerPrompt(s, ids) {
+						showSession = s.id
+					}
+					c.mu.Unlock()
+				}
+				reply, err = s.rpc.requestReceiptWithContext("prompt", expanded, timeout, true, nil, hint, showSession, images...)
 			} else {
 				reply, err = s.rpc.requestQueue(rpcKind, expanded, timeout, images...)
 			}

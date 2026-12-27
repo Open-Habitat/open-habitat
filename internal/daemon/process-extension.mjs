@@ -3,7 +3,7 @@ import net from 'node:net';
 import { open, opendir } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { appendFileSync, chmodSync, closeSync, constants, fstatSync, ftruncateSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 
@@ -1858,6 +1858,54 @@ export default function (pi) {
   });
   const ownerSource = s => s === 'rpc' || s === 'interactive';
   let stagedDisplay, startingDisplay, providerDisplay;
+  let stagedShow, startingShow, ownerShow;
+  const showBash = Symbol.for('open-habitat:show-bash-ticket');
+  // Only an invocation of native bash receives its own ticket. It is not
+  // in Pi's environment, which process tools and workers inherit.
+  const beginShowBash = () => {
+    const turn = ownerShow;
+    if (!turn || turn.spent || turn.invocation) return undefined;
+    const invocation = { ticket: randomBytes(16).toString('hex'), root: undefined };
+    turn.invocation = invocation;
+    return { ticket: invocation.ticket, end: () => { if (turn.invocation === invocation) turn.invocation = undefined; } };
+  };
+  globalThis[showBash] = beginShowBash;
+  const showTargets = new Set(['server-browser', 'server-browser-button', 'attach-file', 'model-picker']);
+  const processFact = pid => {
+    if (!Number.isSafeInteger(pid) || pid <= 1) return undefined;
+    try {
+      const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+      const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+      const parent = Number(fields[1]), session = Number(fields[3]), start = fields[19];
+      if (fields[0] !== 'Z' && parent > 0 && session > 0 && /^\d+$/.test(start ?? '')) return { pid, parent, session, start };
+    } catch {} // No process, no permission, or no usable identity.
+    return undefined;
+  };
+  const sameProcess = (a, b) => !!a && !!b && a.pid === b.pid && a.parent === b.parent && a.session === b.session && a.start === b.start;
+  const inForegroundBash = (pid, invocation) => {
+    const caller = processFact(pid);
+    if (!caller) return false;
+    let root = caller;
+    for (let depth = 0; root.parent !== process.pid; depth++) {
+      if (depth >= 64) return false;
+      root = processFact(root.parent);
+      if (!root || root.session !== caller.session) return false; // setsid detached from this invocation
+    }
+    // Pi starts its built-in bash as its own session leader. Its spawn hook
+    // supplies the ticket to THAT root, not to the Pi process. Verify it from
+    // the root's initial environment; wrappers may add parents or process
+    // groups, but must stay in the session that actually got the ticket.
+    if (root.pid !== root.session || (invocation.root && !sameProcess(root, invocation.root))) return false;
+    if (!invocation.root) {
+      try {
+        const env = readFileSync(`/proc/${root.pid}/environ`, 'utf8');
+        if (!env.split('\0').includes(`OPEN_HABITAT_SHOW_TICKET=${invocation.ticket}`)) return false;
+      } catch { return false; }
+    }
+    if (!sameProcess(root, processFact(root.pid)) || !sameProcess(caller, processFact(caller.pid))) return false;
+    invocation.root = root;
+    return true;
+  };
   const displayDigest = text => typeof text === 'string' && createHash('sha256').update(text).digest('hex');
   const privateDisplay = () => {
     if (!membersRecord || shared || !conversationKey()) return false;
@@ -2177,6 +2225,41 @@ export default function (pi) {
       participantDelivery = q.message;
       pi.sendMessage(participantMessage(q.message), { triggerTurn: true });
       return { delivered: true };
+    }
+    if (q.op === 'show_clear') {
+      if (stagedShow?.rpc_id === q.rpc_id) stagedShow = undefined;
+      if (startingShow?.rpc_id === q.rpc_id) startingShow = undefined;
+      return { cleared: true };
+    }
+    if (q.op === 'show_stage' || q.op === 'show_offer') {
+      const here = context && !shuttingDown && conversationKey() === `pi:${q.session_id}` &&
+        process.env.OPEN_HABITAT_CONVERSATION_ID === `pi:${q.session_id}` &&
+        process.env.OPEN_HABITAT_LAUNCH_GENERATION === q.generation;
+      if (q.op === 'show_stage') {
+        const { digest, expires_ms: expires } = q;
+        const staged = !!(here && context.isIdle() && /^[0-9a-f]{64}$/.test(digest ?? '') &&
+          Number.isSafeInteger(expires) && expires > Date.now() && expires <= Date.now() + 2000);
+        stagedShow = staged ? q : undefined;
+        return { staged };
+      }
+      const invocation = ownerShow?.invocation;
+      if (!here || !invocation || q.ticket !== invocation.ticket ||
+          context.isIdle() || context.signal?.aborted || !showTargets.has(q.target) ||
+          !/^[0-9a-f-]{36}$/.test(q.id ?? '') || !inForegroundBash(q.pid, invocation)) {
+        return { reason: 'owner_turn_required' };
+      }
+      if (ownerShow.spent) return { reason: 'show_already_offered' };
+      const branch = context.sessionManager.getBranch();
+      const after = ownerShow.tip == null ? -1 : branch.findIndex(e => e.id === ownerShow.tip);
+      if (after < 0 && ownerShow.tip != null) return { reason: 'owner_turn_required' };
+      // Pi can persist a system patch ahead of the admitted starting message.
+      const starting = branch.slice(after + 1).find(e => e.type === 'message' && e.message?.role !== 'system');
+      const prompt = starting?.id;
+      if (starting?.message?.role !== 'user' || !/^[A-Za-z0-9_-]{1,128}$/.test(prompt ?? '')) return { reason: 'owner_turn_required' };
+      ownerShow.spent = true; // An append error does not prove it did not write.
+      try { pi.appendEntry('oh-agent-show', { id: q.id, target: q.target, prompt }); }
+      catch { return { reason: 'native_write_uncertain' }; }
+      return { prompt };
     }
     if (q.op === 'reply_display_clear') {
       if (stagedDisplay?.rpc_id === q.rpc_id) stagedDisplay = undefined;
@@ -2524,6 +2607,10 @@ export default function (pi) {
   pi.on('input', (event, ctx) => {
     const hint = stagedDisplay;
     stagedDisplay = startingDisplay = undefined;
+    const show = stagedShow;
+    stagedShow = startingShow = undefined;
+    if (show && Date.now() < show.expires_ms && event.source === 'rpc' &&
+        !event.streamingBehavior && displayDigest(event.text) === show.digest) startingShow = show;
     if (hint && Date.now() < hint.expires_ms && event.source === 'rpc' && !event.streamingBehavior &&
         displayDigest(event.text) === hint.digest && privateDisplay() && displayTipMatches(ctx, hint)) {
       startingDisplay = hint;
@@ -2566,8 +2653,14 @@ export default function (pi) {
   pi.on('agent_settled', () => {
     clearSilent(); queuedInputs.length = 0; startPending = false;
     stagedDisplay = startingDisplay = providerDisplay = undefined;
+    stagedShow = startingShow = ownerShow = undefined;
   });
   pi.on('before_agent_start', (event, ctx) => {
+    const show = startingShow;
+    startingShow = ownerShow = undefined;
+    if (show && event.messageType === 'user' && Date.now() < show.expires_ms && displayDigest(event.prompt) === show.digest) {
+      ownerShow = { tip: ctx.sessionManager.getLeafId(), spent: false, invocation: undefined };
+    }
     const hint = startingDisplay;
     startingDisplay = providerDisplay = undefined;
     if (hint && event.messageType === 'user' && Date.now() < hint.expires_ms &&
@@ -2873,6 +2966,7 @@ export default function (pi) {
   }
   pi.on('session_shutdown', event => {
     if (globalThis[usageWarningHook] === bridgeUsageWarning) delete globalThis[usageWarningHook];
+    if (globalThis[showBash] === beginShowBash) delete globalThis[showBash];
     if (event?.reason === 'reload') reloadState.catchUp = catchUp;
     if (reloadState.ready === instance) reloadState.ready = null;
     for (const socket of sockets) socket.destroy();

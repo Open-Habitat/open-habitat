@@ -194,6 +194,14 @@ export default locale("zh-TW", experimentalFeaturesText, {
         "使用該對話的模型和思考等級，並與原來的工作一起使用你自己的額度。只讀取檔案、不做修改；原代理看不到問題和回答。",
       caption: "旁路回答",
     },
+    "agent-show": {
+      name: "請代理程式顯示介面",
+      desc: "請代理程式顯示瀏覽器或說明某個按鈕。",
+      where: "在你自己的對話中。",
+      shows: "回覆中會保留「顯示」按鈕。如果你正在看這段對話，也可以直接顯示。",
+      needs: "不必開啟其他實驗功能。代理程式不會代你按按鈕。",
+      caption: "顯示",
+    },
   },
   picture: {
     waiting: "3個等待你回應",

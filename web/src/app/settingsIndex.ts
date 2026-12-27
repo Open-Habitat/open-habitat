@@ -913,6 +913,12 @@ export const settingsSections = [
         desc: "Kohdan nimi kasvaa selitykseksi ja selityksen voi kiinnittää kohtaansa.",
       },
       {
+        id: "agent-show",
+        label: "Agentti näyttää",
+        kw: ["näytä", "selain", "selitys", "show", "browser", "explain"],
+        desc: "Pyydä agenttia näyttämään Selain tai selittämään painike.",
+      },
+      {
         id: "new-shell",
         label: "Uusi kuori",
         kw: ["paikat", "reuna", "työtilat", "arkisto", "places", "workspaces"],

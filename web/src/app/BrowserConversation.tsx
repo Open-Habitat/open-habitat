@@ -132,6 +132,7 @@ import {
   useSessionPreferences,
 } from "./accountPreferences";
 import { useAgentMessageControls, useMessageLink } from "./agentMessages";
+import { agentShowFeature, useShowOffers } from "./agentShow";
 import {
   type AIProvider,
   clearWaiting,
@@ -3738,6 +3739,20 @@ function BrowserConversationContent({
     live?.finishedTools,
     liveItems,
   );
+  const showOn = useExperimentalFeature(agentShowFeature);
+  const showOffers = useShowOffers(
+    showOn && presentTranscript && opened ? id : undefined,
+    identity,
+    csrf,
+    entries.flatMap((entry) =>
+      entry.kind === "user" &&
+      !entry.entry_type &&
+      /^[A-Za-z0-9_-]{1,128}$/.test(entry.entry_key)
+        ? [entry.entry_key]
+        : [],
+    ),
+    historyRevision ?? newestKey,
+  );
   // biome-ignore lint/correctness/useExhaustiveDependencies: prepareSavedTimeline uses live catalog labels directly.
   const saved = useMemo(
     () =>
@@ -3755,9 +3770,11 @@ function BrowserConversationContent({
           : undefined,
         sharedBySnapshot,
         workspace.workspace_id,
+        showOffers,
       ),
     [
       entries,
+      showOffers,
       handoff.previous,
       workspace.workspace_id,
       historyRevision,

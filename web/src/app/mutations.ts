@@ -67,6 +67,8 @@ export const mutationClasses = {
   // One side answer beside the running work spends model allowance; nothing is written.
   "conversation.side_answer": "confirmed",
   "conversation.presence": "confirmed",
+  "conversation.show_presence": "confirmed",
+  "conversation.show_history": "confirmed",
   // Other people in a conversation (ADR 0038): the owner's record changes
   // and releases, and a participant's writes through their share. Each view
   // rereads the daemon's facts after the reply rather than guessing them.

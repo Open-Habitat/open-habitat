@@ -795,6 +795,7 @@ export const parts: Record<CardId, Part> = {
   B11: { kind: "once", sel: '[data-testid="browser-keys"]' },
   B12: { kind: "info", sel: '[data-testid="browser-turn"]' },
   B13: { kind: "once", sel: '[data-testid="browser-panel-start"]' },
+  B14: { kind: "panel", sel: '[data-testid="agent-show-button"]', opens: true },
   H01: {
     kind: "info",
     sel: '[data-testid="helper-archive-row"]',

@@ -88,6 +88,7 @@ export default function BrowserViewer({
   csrf,
   status,
   busy,
+  preview = false,
   titleRef,
   onTake,
   onGiveBack,
@@ -100,6 +101,8 @@ export default function BrowserViewer({
   csrf: string;
   status: BrowserStatus;
   busy: boolean;
+  /** Opened by Show, not by a person taking control in this tab. */
+  preview?: boolean;
   titleRef?: Ref<HTMLHeadingElement>;
   onTake: () => Promise<boolean>;
   onGiveBack: () => Promise<boolean>;
@@ -115,14 +118,20 @@ export default function BrowserViewer({
   const rfb = useRef<RFB | undefined>(undefined);
   useImperativeHandle(
     ref,
-    () => ({ focus: () => rfb.current?.focus({ preventScroll: true }) }),
-    [],
+    () => ({
+      focus: () => {
+        if (!preview) rfb.current?.focus({ preventScroll: true });
+      },
+    }),
+    [preview],
   );
   const [phase, setPhase] = useState<"connecting" | "connected" | "lost">(
     "connecting",
   );
   const [attempt, setAttempt] = useState(0);
-  const control = status.control === "person" ? "person" : "agent";
+  // Global control may belong to a different window. Opening a preview
+  // never enables input or transfers focus; the person must take it here.
+  const control = !preview && status.control === "person" ? "person" : "agent";
   const viewOnly = control !== "person";
   const mid = agentMidStep(status);
   const asked = !!status.request;

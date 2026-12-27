@@ -63,13 +63,17 @@ func (p *piRPC) stageReplyDisplay(h promptReplyDisplay, message, rpcID string, d
 		return func() {}
 	}
 	expires := time.Now().Add(2 * time.Second)
-	stage, cancel := context.WithTimeout(context.Background(), min(time.Until(deadline), 350*time.Millisecond))
-	var result struct{ Staged bool }
-	err := p.processRequest(stage, map[string]any{
+	return p.stagePromptLease(map[string]any{
 		"op": "reply_display_stage", "session_id": h.session, "generation": p.processGeneration,
 		"rpc_id": rpcID, "tip": h.Tip, "window": h.Window, "trailing_unshown": *h.Unshown,
 		"digest": fmt.Sprintf("%x", sha256.Sum256([]byte(message))), "expires_ms": expires.UnixMilli(),
-	}, &result)
+	}, "reply_display_clear", rpcID, deadline, expires)
+}
+
+func (p *piRPC) stagePromptLease(request map[string]any, clearOp, rpcID string, deadline, expires time.Time) func() {
+	stage, cancel := context.WithTimeout(context.Background(), min(time.Until(deadline), 350*time.Millisecond))
+	var result struct{ Staged bool }
+	err := p.processRequest(stage, request, &result)
 	cancel()
 	if err == nil && !result.Staged {
 		return func() {}
@@ -81,7 +85,7 @@ func (p *piRPC) stageReplyDisplay(h promptReplyDisplay, message, rpcID string, d
 		ctx, cancel := context.WithTimeout(context.Background(), min(time.Until(expires), 350*time.Millisecond))
 		defer cancel()
 		var clear struct{ Cleared bool }
-		if p.processRequest(ctx, map[string]any{"op": "reply_display_clear", "rpc_id": rpcID}, &clear) != nil || !clear.Cleared {
+		if p.processRequest(ctx, map[string]any{"op": clearOp, "rpc_id": rpcID}, &clear) != nil || !clear.Cleared {
 			time.Sleep(time.Until(expires))
 		}
 	}

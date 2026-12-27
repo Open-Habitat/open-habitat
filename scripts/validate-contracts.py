@@ -120,6 +120,8 @@ checks = {
     "read-position-stale.json": "read-position.schema.json",
     "read-position-list.json": "read-position.schema.json",
     "agent-section.json": "agent-section.schema.json",
+    "agent-show-history.json": "agent-show.schema.json",
+    "agent-show-delivery.json": "agent-show.schema.json",
     "agent-runs.json": "agent-runs.schema.json",
     "agent-wake.json": "agent-wake.schema.json",
     "agent-wake-list.json": "agent-wake.schema.json",
@@ -1027,6 +1029,10 @@ must_reject("compaction.schema.json", {"instructions": "x", "keep_recent_tokens"
 must_reject("side-answer.schema.json", {"question": ""})
 must_reject("side-answer.schema.json", {"question": "x" * 4001})
 must_reject("side-answer.schema.json", {"question": "x", "extra": True})
+show = json.loads((BASE / "examples" / "agent-show-delivery.json").read_text())
+must_reject("agent-show.schema.json", {**show, "offer": {**show["offer"], "target": "#selector"}})
+must_reject("agent-show.schema.json", {**show, "offer": {**show["offer"], "press": True}})
+must_reject("agent-show.schema.json", {"prompts": ["duplicate", "duplicate"]})
 must_reject("reload.schema.json", {"confirm_jobs": "true"})
 must_reject("reload.schema.json", {"workspace_id": "ws_example123"})
 experimental = json.loads((BASE / "examples" / "experimental-features.json").read_text())
