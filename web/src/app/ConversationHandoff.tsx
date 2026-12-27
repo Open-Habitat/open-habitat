@@ -5,7 +5,6 @@ import { ArchiveProcessDialog } from "../components/ArchiveProcessDialog";
 import { ControlButton } from "../components/ControlElements";
 import { useText } from "../i18n";
 import { conversationHandoffText as copy } from "../text/conversationHandoff";
-import { useExperimentalFeature } from "./accountPreferences";
 import {
   type ArchiveProcessInstance,
   archiveProcessNames,
@@ -132,7 +131,6 @@ export function useConversationHandoff(
   csrf: string | undefined,
   observation?: string,
 ) {
-  const enabled = useExperimentalFeature("conversation-handoff");
   const [read, setRead] = useState<{
     id: string;
     csrf: string;
@@ -153,15 +151,7 @@ export function useConversationHandoff(
   if (id && observed.opening) openings.set(id, observed.opening);
   const known = id ? openings.get(id) : undefined;
   const current = known ? { ...observed, opening: known } : observed;
-  const watching =
-    enabled ||
-    current.nextState === "opening" ||
-    current.previousState === "opening" ||
-    current.nextState === "source_kept" ||
-    current.previousState === "source_kept";
-  // Native turn state can invalidate an offer, not an existing link. When
-  // opted out, a status read must not restart this read (or a transition poll).
-  const offerObservation = enabled ? observation : undefined;
+  const watching = true;
   // biome-ignore lint/correctness/useExhaustiveDependencies: revision explicitly requests a new observation after a browser action.
   useEffect(() => {
     if (!isConversation(id) || !csrf) return;
@@ -206,8 +196,7 @@ export function useConversationHandoff(
         startedFrom.delete(id);
       }
     },
-    offer:
-      enabled && read?.observation === observation ? current.offer : undefined,
+    offer: read?.observation === observation ? current.offer : undefined,
     recheck: () => setRevision((n) => n + 1),
   };
 }
@@ -315,7 +304,6 @@ export function HandoffCard({
   disabled?: boolean;
 }) {
   const t = useText(copy);
-  const enabled = useExperimentalFeature("conversation-handoff");
   const [pending, setPending] = useState<"start" | "dismiss">();
   // The press keeps the card's size: one quiet state until the successor
   // replaces this view, never a card that grows, shrinks or comes back.
@@ -481,7 +469,7 @@ export function HandoffCard({
     }
   }
   const visible = offer && dismissed !== offer.idempotency_key;
-  if (!enabled || (!visible && !pending && !problem && !rule)) return null;
+  if (!visible && !pending && !problem && !rule) return null;
   if (pending === "start")
     return (
       <section

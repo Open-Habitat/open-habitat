@@ -12,7 +12,7 @@ type lateHandoff struct {
 }
 
 func (c *ConversationController) rememberLateHandoff(link handoffLink) {
-	if link.To == "" || !handoffEnabled(c.home) {
+	if link.To == "" {
 		return
 	}
 	c.mu.Lock()

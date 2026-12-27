@@ -75,9 +75,6 @@ func TestHandoffStopsAgreedRealProcessAndTellsSuccessorAndSource(t *testing.T) {
 	h.setFile("background-real", "1")
 	c, stop := h.daemon()
 	defer stop()
-	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
-		t.Fatal(err)
-	}
 	from, source := heldSettledSource(t, h, c, "Käynnistä palvelin")
 	var pid int
 	h.eventually("real child started", func() bool {
@@ -166,7 +163,7 @@ func TestHandoffStopsAutomaticWaitWithoutQuestion(t *testing.T) {
 	h.setFile("background-wait", "1")
 	c, stop := h.daemon()
 	defer stop()
-	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
 		t.Fatal(err)
 	}
 	from, _ := heldSettledSource(t, h, c, "Odota workeria")
@@ -194,7 +191,7 @@ func TestHandoffFailedOpeningKeepsSourceActiveAndReportsStopped(t *testing.T) {
 	defer func() { handoffProofTimeout = previous }()
 	c, stop := h.daemon()
 	defer stop()
-	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
 		t.Fatal(err)
 	}
 	from, _ := heldSettledSource(t, h, c, "Käynnistä palvelin")
@@ -307,7 +304,7 @@ func TestHandoffRecoveryFinishesMoveAndArchive(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
 		t.Fatal(err)
 	}
 	from := "11111111-1111-4111-8111-111111111111"
@@ -378,7 +375,7 @@ func TestHandoffRefusesAFailedStopAndLetsTheSameOfferRetry(t *testing.T) {
 	h.setFile("background-ignore", "1")
 	c, stop := h.daemon()
 	defer stop()
-	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
 		t.Fatal(err)
 	}
 	from, _ := heldSettledSource(t, h, c, "Käynnistä kestävä")
@@ -414,7 +411,7 @@ func TestHandoffNamesAProcessThatArrivedAfterTheQuestion(t *testing.T) {
 	h.setFile("background", "1")
 	c, stop := h.daemon()
 	defer stop()
-	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
 		t.Fatal(err)
 	}
 	from, _ := heldSettledSource(t, h, c, "Käynnistä kaksi")
@@ -450,7 +447,7 @@ func TestHandoffRecoveryLeavesAKeptSourceAfterItsOfferRetired(t *testing.T) {
 	if err := os.MkdirAll(root, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
 		t.Fatal(err)
 	}
 	from := "11111111-1111-4111-8111-111111111112"
@@ -508,7 +505,7 @@ func TestHandoffRefusalBeforeClaimStopsNoProcess(t *testing.T) {
 	h.setFile("start-delay", "2")
 	c, stop := h.daemon()
 	defer stop()
-	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
 		t.Fatal(err)
 	}
 	from, source := heldSettledSource(t, h, c, "Käynnistä palvelin")
@@ -533,9 +530,16 @@ func TestHandoffRefusalBeforeClaimStopsNoProcess(t *testing.T) {
 		}
 		return false
 	})
-	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: false}}); err != nil {
+	// The source becomes shared while the successor is starting: a shared
+	// conversation no longer offers a personal handoff.
+	c.memberMu.Lock()
+	record := emptyMembership()
+	record.Conversations["pi:"+from] = &membershipSettings{Cwd: source.cwd, Members: []memberRecord{}}
+	if err := saveMembership(c.home, record); err != nil {
+		c.memberMu.Unlock()
 		t.Fatal(err)
 	}
+	c.memberMu.Unlock()
 	h.setFile("start-delay", "")
 	var started *httptest.ResponseRecorder
 	select {
@@ -544,7 +548,7 @@ func TestHandoffRefusalBeforeClaimStopsNoProcess(t *testing.T) {
 		t.Fatal("handoff start did not finish")
 	}
 	if started.Code != 409 || !strings.Contains(started.Body.String(), `"code":"handoff_unavailable"`) {
-		t.Fatalf("disabled handoff was not refused: %d %s", started.Code, started.Body.String())
+		t.Fatalf("shared-source handoff was not refused: %d %s", started.Code, started.Body.String())
 	}
 	if strings.Contains(started.Body.String(), "stopped_processes") {
 		t.Fatalf("refusal reported stopped processes: %s", started.Body.String())

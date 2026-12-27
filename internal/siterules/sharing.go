@@ -15,19 +15,13 @@ const (
 	SharedOff  SharedMode = "off"  // nobody but the owner; memberships are kept
 )
 
-const multiplayerExperiment = "multiplayer"
-
 var sharedModes = []SharedMode{SharedFull, SharedTalk, SharedOff}
 
 // SharedConversationsMode reads the rule from what the runtime reader returned.
 // Unreadable rules allow nobody; a snapshot from before the rule existed does
-// not list it, and its default applies. Leaving the multiplayer experiment out
-// closes shared conversations as "off" does.
+// not list it, and its default applies.
 func SharedConversationsMode(s Snapshot, err error) SharedMode {
 	if err != nil {
-		return SharedOff
-	}
-	if !ExperimentsAllowed(s, nil).Allows(multiplayerExperiment) {
 		return SharedOff
 	}
 	for _, f := range s.Entries {

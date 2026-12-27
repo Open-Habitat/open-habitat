@@ -315,18 +315,16 @@ func (c *ConversationController) resume(id string, old *conversation, kind start
 	// Reconcile under the ownership fence. Unknown offer state blocks handoff,
 	// not an ordinary continuation that does not act on the offer.
 	handoffUnknown := false
-	if handoffEnabled(c.home) {
-		state, stateErr := loadVisibility(c.home)
-		stored, offerErr := readHandoffOffers(state, id)
-		handoffUnknown = stateErr != nil || offerErr != nil
-		if !handoffUnknown && stored.Offer != nil && handoffAnnotation(state, id).To == "" {
-			newer, proved := handoffNativeTurnAfter(path, c.cfg.UID, id, stored.OfferedAt)
-			handoffUnknown = !proved
-			if newer {
-				c.mu.Lock()
-				handoffUnknown = c.retireHandoffLocked(id) != nil
-				c.mu.Unlock()
-			}
+	state, stateErr := loadVisibility(c.home)
+	stored, offerErr := readHandoffOffers(state, id)
+	handoffUnknown = stateErr != nil || offerErr != nil
+	if !handoffUnknown && stored.Offer != nil && handoffAnnotation(state, id).To == "" {
+		newer, proved := handoffNativeTurnAfter(path, c.cfg.UID, id, stored.OfferedAt)
+		handoffUnknown = !proved
+		if newer {
+			c.mu.Lock()
+			handoffUnknown = c.retireHandoffLocked(id) != nil
+			c.mu.Unlock()
 		}
 	}
 	if kind == startHandoffSource && handoffUnknown {

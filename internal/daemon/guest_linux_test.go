@@ -111,11 +111,14 @@ func TestGuestInviteMarksOnlyDefiniteEndedMembership(t *testing.T) {
 	if code, _, raw := memberCall(t, c, "POST", control("invite", ville.Subject, ville.DisplayName)); code != 200 {
 		t.Fatalf("reinstate: %d %s", code, raw)
 	}
-	if err := savePreferences(c.cfg.Home, accountPreferences{Engine: "codemirror6"}); err != nil {
-		t.Fatal(err)
-	}
+	rule := ruledBy(c)
+	rule.mode.Store("off")
 	if code, ended := invite(); code != 404 || ended != "" {
-		t.Fatalf("paused experiment marked ended: %d ended=%q", code, ended)
+		t.Fatalf("paused rule marked ended: %d ended=%q", code, ended)
+	}
+	rule.mode.Store("full")
+	if code, ended := invite(); code != 200 || ended != "" {
+		t.Fatalf("restored invitation: %d ended=%q", code, ended)
 	}
 }
 

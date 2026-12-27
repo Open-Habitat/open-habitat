@@ -206,7 +206,6 @@ export function WorkspacePage({
   onRestoreConversation?: (id: string) => Promise<boolean>;
 }) {
   const navigate = useNavigate();
-  const multiplayer = useExperimentalFeature("multiplayer");
   const taskfleetOwnerTrial = useExperimentalFeature("taskfleet-owner-pi");
   const ruleExperiment = useExperimentalFeature(worktreeRuleFeature);
   const archiveAction = useCardArchiveAction(onArchive);
@@ -359,7 +358,7 @@ export function WorkspacePage({
         models: startChoice.models,
       }}
       multiplayer={
-        multiplayer && csrf && identity && !hidden ? (
+        csrf && identity && !hidden ? (
           <StartMultiplayer
             key={`${identity}:${csrf}:${workspace.workspace_id}`}
             workspace={workspace.workspace_id}

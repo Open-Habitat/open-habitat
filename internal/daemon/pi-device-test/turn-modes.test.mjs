@@ -828,13 +828,12 @@ test('a site rule that limits shared conversations takes the tools of full right
   assert.equal(siteAllowsFullRights('/x', facts(rule('off'))), false);
   assert.equal(siteAllowsFullRights('/x', facts({ for: 'everyone', id: 'ai.own_keys', value: true, source: 'default' })), true, 'a snapshot from before the rule');
   const left = ids => ({ for: 'everyone', id: 'experiments', value: ids, source: 'browser' });
-  assert.equal(siteAllowsFullRights('/x', facts(rule('full'), left(['site-text']))), false, 'multiplayer left out of the experiments');
-  assert.equal(siteAllowsFullRights('/x', facts(rule('full'), left(['multiplayer']))), true);
+  assert.equal(siteAllowsFullRights('/x', facts(rule('full'), left([]))), true, 'the experiments rule does not limit shared conversations');
   assert.equal(siteAllowsFullRights('/x', missing), true, 'a site where no rules were ever published');
   assert.equal(siteAllowsFullRights('/x', path => path.endsWith('.json') ? missing() : 'required'), false, 'a lost snapshot');
   assert.equal(siteAllowsFullRights('/x', () => 'not json'), false);
   assert.equal(siteAllowsFullRights('/x', () => '{"entries":[]}'), false, 'parseable damage');
   assert.equal(siteAllowsFullRights('/x', () => JSON.stringify({ version: 1, revision: 2, entries: [] })), false, 'no rules at all');
-  assert.equal(siteAllowsFullRights('/x', facts(left(['multiplayer']))), false, 'a rule lost from this catalog');
+  assert.equal(siteAllowsFullRights('/x', facts(left(['site-text']))), false, 'a rule lost from this catalog');
   assert.equal(siteAllowsFullRights('/x', () => { throw Object.assign(new Error('no'), { code: 'EACCES' }); }), false);
 });

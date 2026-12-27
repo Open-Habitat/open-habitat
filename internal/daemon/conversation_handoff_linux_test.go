@@ -21,24 +21,12 @@ func TestHandoffLaunchGuidance(t *testing.T) {
 	home := t.TempDir()
 	workspace := "ws_example123"
 	guidance := "## Conversation handoff"
-	if strings.Contains(personalHandoffContext(home, workspace, false), guidance) {
-		t.Fatal("off by default")
-	}
-	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
-		t.Fatal(err)
-	}
 	personal := personalHandoffContext(home, workspace, false)
 	if !strings.HasSuffix(personal, handoffContext+interfaceContext(home)) || !strings.Contains(personal, guidance) {
-		t.Fatal("conditional launch is missing the shipped handoff instructions")
+		t.Fatal("personal launch is missing the shipped handoff instructions")
 	}
 	if strings.Contains(personalHandoffContext(home, "", false), guidance) || strings.Contains(personalHandoffContext(home, workspace, true), guidance) {
 		t.Fatal("auxiliary or multiplayer launch was taught to offer handoffs")
-	}
-	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{HandoffFeature: false}}); err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(personalHandoffContext(home, workspace, false), guidance) {
-		t.Fatal("disable did not remove the guidance")
 	}
 }
 
@@ -48,9 +36,6 @@ func TestHandoffOfferSurvivesPiRestart(t *testing.T) {
 	const nextKey = "33333333-3333-4333-8333-333333333333"
 	const workspace = "ws_example123"
 	home := t.TempDir()
-	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
-		t.Fatal(err)
-	}
 	controller := func(generation string) *ConversationController {
 		s := &conversation{id: id, workspace: workspace, state: "idle", rpc: &piRPC{processGeneration: generation, exited: make(chan struct{})}}
 		return &ConversationController{home: home, cfg: transport.Config{UID: os.Geteuid()}, sessions: map[string]*conversation{id: s}}
@@ -73,11 +58,8 @@ func TestHandoffOfferSurvivesPiRestart(t *testing.T) {
 	c := controller(first)
 	rule := experimentRule(t, home)
 	rule.Store(`[]`)
-	call(c, first, "POST", body(key, "Next"), 409, `"code":"capability_off"`)
-	rule.Store("")
-	call(c, first, "POST", body(key, "Next"), 503, `"code":"site_rules_unavailable"`)
-	rule.Store(`"all"`)
 	call(c, first, "GET", "", 200, `"reason":"not_offered"`)
+	rule.Store(`"all"`)
 	call(c, first, "POST", body(key, "Next"), 200, key)
 	s := c.sessions[id]
 	close(s.rpc.exited)
@@ -128,13 +110,6 @@ func TestHandoffOfferSurvivesPiRestart(t *testing.T) {
 	}
 	call(c, second, "POST", body(nextKey, "Second"), 200, nextKey)
 	call(c, second, "POST", body(key, "Next"), 409, `"code":"handoff_stale"`)
-	for _, enabled := range []bool{false, true} {
-		if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{HandoffFeature: enabled}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	call(c, second, "GET", "", 200, `"reason":"experiment_reset"`)
-	call(c, second, "POST", body(nextKey, "Changed"), 409, `"idempotency_conflict"`)
 }
 
 func TestHandoffModelChoice(t *testing.T) {
@@ -170,7 +145,7 @@ func TestHandoffModelChoice(t *testing.T) {
 				}
 				return "Synthetic Example", true, nil
 			})
-			if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+			if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
 				t.Fatal(err)
 			}
 			from := h.create(c)
@@ -526,7 +501,7 @@ func TestHandoffMovesStoppedWaitWorkers(t *testing.T) {
 	c, home := takeoverFixture(t)
 	c.cfg.UID = os.Geteuid()
 	c.discover = func(transport.Config) Discovery { return Discovery{State: "absent"} }
-	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
 		t.Fatal(err)
 	}
 	link := handoffLink{From: takeoverOld, To: turnTestID, Key: "33333333-3333-4333-8333-333333333333"}

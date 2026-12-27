@@ -233,14 +233,12 @@ func (c *ConversationController) guestState(w http.ResponseWriter, r *http.Reque
 	}
 	var questions []openQuestion
 	if source != nil {
-		if experimentOn(c.home, questionPagesFeature) {
-			if branch, ok := scanBranchFile(source.path, c.cfg.UID); ok {
-				budget := 512 << 10
-				questions = snapshotQuestions(branch.questions, true, &budget, nil)
-				projectQuestionThreads(questions, branch.questions, nil, true, &budget)
-				for i := range questions {
-					questions[i].Offers = nil // Owner offer actions never cross the share.
-				}
+		if branch, ok := scanBranchFile(source.path, c.cfg.UID); ok {
+			budget := 512 << 10
+			questions = snapshotQuestions(branch.questions, true, &budget, nil)
+			projectQuestionThreads(questions, branch.questions, nil, true, &budget)
+			for i := range questions {
+				questions[i].Offers = nil // Owner offer actions never cross the share.
 			}
 		}
 		read, ok := readSharedFacts(source.path, c.cfg.UID)

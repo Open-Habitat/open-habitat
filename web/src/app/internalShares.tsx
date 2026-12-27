@@ -11,10 +11,7 @@ import commonSchema from "../../../contracts/v1/common.schema.json";
 import membersSchema from "../../../contracts/v1/conversation-members.schema.json";
 import viewSchema from "../../../contracts/v1/view.schema.json";
 import shareSchema from "../../../contracts/v1/view-share.schema.json";
-import {
-  AccountPreferencesProvider,
-  useExperimentalFeature,
-} from "./accountPreferences";
+import { AccountPreferencesProvider } from "./accountPreferences";
 import { LazyAjv } from "./lazyAjv";
 import { jsonWrite, writeOutcome } from "./mutations";
 import { readJSON } from "./readJSON";
@@ -242,16 +239,14 @@ export type ItemSharing = {
   save: (recipients: readonly string[], privateOnly?: boolean) => Promise<void>;
 };
 export function useItemSharing(itemId: string): ItemSharing | undefined {
-  const enabled = useExperimentalFeature("internal-sharing");
   const context = useContext(SharingContext);
-  const followOn = useExperimentalFeature("following-shares");
   const links = useViewLinks();
   // Grants made on this very version stay manageable here even when another
   // share of the output follows it.
   const owned =
     frozenShareOf(context?.list, itemId) ?? ownedShareOf(context?.list, itemId);
   const version = owned?.follow?.versions.find((v) => v.item_id === itemId);
-  const named = enabled && !!context?.list?.named;
+  const named = !!context?.list?.named;
   if (!context || (!named && !owned)) return undefined;
   // The output's share is managed on the version people see and on the
   // newest one; the versions between them have no share of their own.
@@ -270,7 +265,7 @@ export function useItemSharing(itemId: string): ItemSharing | undefined {
     available: !!context.list?.named,
     recipients: live?.recipients ?? [],
     shown: owned?.item_id === itemId,
-    follows: owned?.follow ? true : fresh && followOn,
+    follows: owned?.follow ? true : fresh,
     async directory(signal) {
       if (!named) return [];
       const response = await fetch(`${path}/people`, {
@@ -294,9 +289,7 @@ export function useItemSharing(itemId: string): ItemSharing | undefined {
               revision: owned?.address_id === addressId ? owned.revision : "",
               recipients,
               private: privateOnly,
-              ...(fresh && followOn && recipients.length
-                ? { follow: true }
-                : {}),
+              ...(fresh && recipients.length ? { follow: true } : {}),
             },
             csrf,
           ),
@@ -373,8 +366,6 @@ export type ItemFollow =
 /** What the owner is told of one item of a share that follows its output,
  * undefined when there is nothing to say. */
 export function useItemFollow(itemId: string): ItemFollow | undefined {
-  const enabled = useExperimentalFeature("internal-sharing");
-  const followOn = useExperimentalFeature("following-shares");
   const context = useContext(SharingContext);
   const links = useViewLinks();
   const list = context?.list;
@@ -411,9 +402,7 @@ export function useItemFollow(itemId: string): ItemFollow | undefined {
   if (owned.ended_at)
     return { kind: "ended", at: owned.ended_at, isPublic: shown };
   if (!owned.follow)
-    return enabled &&
-      followOn &&
-      owned.recipients.some((person) => !person.removed)
+    return owned.recipients.some((person) => !person.removed)
       ? { kind: "frozen", start: () => show(itemId, true) }
       : undefined;
   const { versions } = owned.follow;

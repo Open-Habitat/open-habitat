@@ -938,12 +938,8 @@ func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
-	if multiplayer && multiplayerEnabled(c.home) && c.sharedMode() == siterules.SharedOff {
+	if multiplayer && c.sharedMode() == siterules.SharedOff {
 		snapshotError(w, 409, siterules.CapabilityOff)
-		return
-	}
-	if multiplayer && !multiplayerEnabled(c.home) {
-		snapshotError(w, 404, "resource_not_found")
 		return
 	}
 	if body.Provider == "" {
@@ -1398,7 +1394,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	// the very start of the text.
 	excerpt, questionSource := "", ""
 	clarify := body.ReplyTo != nil && body.ReplyTo.Clarify
-	if clarify && (!clarificationID.MatchString(body.CommandID) || body.ReplyTo.Path != "" || body.FirstChoice != nil || !boundedQuestionText(body.Message, clarificationLimit) || !experimentOn(c.home, questionPagesFeature)) {
+	if clarify && (!clarificationID.MatchString(body.CommandID) || body.ReplyTo.Path != "" || body.FirstChoice != nil || !boundedQuestionText(body.Message, clarificationLimit)) {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}

@@ -74,3 +74,37 @@ func Known(id string) bool {
 	}
 	return false
 }
+
+// retired names experiments an earlier release catalogued. An existing site
+// rule or saved choice that names one stays readable and is ignored.
+var retired = map[string]bool{
+	"adaptive-rail":           true,
+	"agent-agent-messages":    true,
+	"agent-instructions":      true,
+	"agent-titles":            true,
+	"attention-sound":         true,
+	"conversation-handoff":    true,
+	"conversation-times":      true,
+	"explain-follow":          true,
+	"following-shares":        true,
+	"internal-sharing":        true,
+	"iprally-connect":         true,
+	"model-picker-one-list":   true,
+	"multiplayer":             true,
+	"new-since-away":          true,
+	"open-question-pages":     true,
+	"own-machines-ssh-config": true,
+	"rail-state-motion":       true,
+	"remote-browser":          true,
+	"reply-to-message":        true,
+	"rewind-conversation":     true,
+	"scheduled-runs":          true,
+	"server-update-bell":      true,
+	"sounds-active-device":    true,
+	"terminal-copy-on-select": true,
+	"wake-as-chip":            true,
+	"web-search-protected":    true,
+	"worker-chain-row":        true,
+}
+
+func Retired(id string) bool { return retired[id] }

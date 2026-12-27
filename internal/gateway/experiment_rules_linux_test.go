@@ -35,82 +35,6 @@ type peopleRuleBroker struct {
 
 func (b *peopleRuleBroker) ReadSiteRulesSnapshot() (siterules.Snapshot, error) { return b.facts, b.err }
 
-// Leaving following shares out keeps the version recipients see and lets the
-// owner end the share; lifting it takes up the newest version. The owner's
-// daemon still says the person has the experiment on, and is not believed.
-func TestExperimentRuleHoldsFollowingShares(t *testing.T) {
-	d := newFollowDesk(t)
-	b := &peopleRuleBroker{peopleBroker: d.a.broker.(*peopleBroker), facts: without()}
-	d.a.broker = b
-	id := d.share("github:43")
-	reader := d.open(id, shareBrowser("43"))
-
-	b.facts = without(viewFollowExperiment)
-	d.offer(followV2, "second")
-	d.sync(id)
-	if got, _ := d.shows(id); got != followV1 {
-		t.Fatalf("a new version went out under the rule: %q", got)
-	}
-	d.a.mu.Lock()
-	state, owners := d.a.ownedFollowLocked(d.a.viewAddresses[id]).State, len(d.a.followedSharesLocked())
-	d.a.mu.Unlock()
-	if state != "rule_paused" || owners != 0 {
-		t.Fatalf("the owner sees %q, %d owners still waited for", state, owners)
-	}
-	d.read(reader, "/site/app.js", 200, "")
-
-	b.facts = without()
-	d.sync(id)
-	if got, _ := d.shows(id); got != followV2 {
-		t.Fatalf("lifting the rule did not take up the newest version: %q", got)
-	}
-}
-
-// Named sharing left out: recipients' reads end, grants stay and can be
-// withdrawn, no new ones are made, and a public link goes on.
-func TestExperimentRulePausesNamedSharingAlone(t *testing.T) {
-	d := newFollowDesk(t)
-	b := &peopleRuleBroker{peopleBroker: d.a.broker.(*peopleBroker), facts: without()}
-	d.a.broker = b
-	id := d.share("github:43", "github:44")
-	public := d.publish(id, 7)
-	reader := d.open(id, shareBrowser("43"))
-	link := func() int {
-		return d.do("GET", hostOf(t, public.ContentURL), pathOf(t, public.ContentURL)+"site/app.js", "", nil).StatusCode
-	}
-
-	b.facts = without(viewShareExperiment)
-	d.read(reader, "/site/app.js", 401, "")
-	if got := d.received(shareBrowser("43")); len(got.Received) != 0 {
-		t.Fatalf("still offered: %+v", got)
-	}
-	mintReceived(d.viewDesk, id, shareBrowser("43"), 404)
-	if link() != 200 {
-		t.Fatal("the public link stopped with named sharing")
-	}
-	if res := d.do("GET", "host.test", viewSharePeoplePath, "", appCookie); res.StatusCode != 403 {
-		t.Fatalf("the picker under the rule: %d", res.StatusCode)
-	}
-	d.a.mu.Lock()
-	revision := viewShareRevision(d.a.viewAddresses[id].Recipients)
-	d.a.mu.Unlock()
-	if got := updateNamedShare(d.viewDesk, id, revision, []string{"github:43"}, appWrite, 200); len(got.Recipients) != 1 {
-		t.Fatalf("withdrawing under the rule: %+v", got)
-	}
-
-	b.facts = without()
-	if got := d.received(shareBrowser("43")); len(got.Received) != 1 {
-		t.Fatalf("the grant was not kept: %+v", got)
-	}
-	if got := d.received(shareBrowser("44")); len(got.Received) != 0 {
-		t.Fatalf("a withdrawn grant came back: %+v", got)
-	}
-	b.err = siterules.ErrUnavailable
-	if got := d.received(shareBrowser("43")); len(got.Received) != 0 {
-		t.Fatal("unreadable rules left sharing open")
-	}
-}
-
 func TestExperimentRuleAtTheGatewaysOwnWrites(t *testing.T) {
 	d := newFollowDesk(t)
 	d.files[accountPreferencesPath] = `{"schema_version":1,"experimental":{"site-text":true}}`
@@ -163,26 +87,22 @@ func TestExperimentRuleAndMicrosoftSignIn(t *testing.T) {
 	}
 }
 
-// The owner's own press under the rule: an old tab cannot put a newer version
-// out or start updates again, and a step back from a mistake is still possible.
-func TestExperimentRuleRefusesANewVersionByHand(t *testing.T) {
+// The experiments rule no longer reaches named sharing or shares that follow
+// new versions: both keep working when every current experiment is left out.
+func TestExperimentRuleDoesNotReachShares(t *testing.T) {
 	d := newFollowDesk(t)
 	b := &peopleRuleBroker{peopleBroker: d.a.broker.(*peopleBroker), facts: without()}
+	b.facts.Entries[0].Value = json.RawMessage(`[]`)
 	d.a.broker = b
 	id := d.share("github:43")
+	reader := d.open(id, shareBrowser("43"))
 	d.offer(followV2, "second")
 	d.sync(id)
-	d.offer(followV3, "third")
-	for _, left := range []string{viewFollowExperiment, viewShareExperiment} {
-		b.facts = without(left)
-		d.choose(id, followV3, false, appWrite, 409)
-		d.choose(id, followV2, true, appWrite, 409)
-		if got, _ := d.shows(id); got != followV2 {
-			t.Fatalf("without %s: %q", left, got)
-		}
+	if got, _ := d.shows(id); got != followV2 {
+		t.Fatalf("a following share stopped under the experiments rule: %q", got)
 	}
-	d.choose(id, followV1, false, appWrite, 200)
-	if got, paused := d.shows(id); got != followV1 || !paused {
-		t.Fatalf("stepping back under the rule: %q %v", got, paused)
+	d.read(reader, "/site/app.js", 200, "")
+	if got := d.received(shareBrowser("43")); len(got.Received) != 1 {
+		t.Fatalf("named sharing stopped under the experiments rule: %+v", got)
 	}
 }

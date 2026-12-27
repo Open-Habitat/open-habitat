@@ -72,7 +72,7 @@ func UnknownExperiment(e Entry) string {
 	}
 	unknown := []string{}
 	for id := range named {
-		if !experimental.Known(id) {
+		if !experimental.Known(id) && !experimental.Retired(id) {
 			unknown = append(unknown, id)
 		}
 	}

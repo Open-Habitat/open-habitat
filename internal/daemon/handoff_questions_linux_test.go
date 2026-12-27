@@ -73,7 +73,7 @@ func TestHandoffMovesOpenQuestionsAndArchivesSource(t *testing.T) {
 	h.setFile("background-state", "finished")
 	c, stop := h.daemon()
 	defer stop()
-	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
 		t.Fatal(err)
 	}
 	from, _ := heldSettledSource(t, h, c, "Fixture: open questions")
@@ -144,7 +144,7 @@ func TestHandoffFailedOpeningLeavesQuestionsOnSource(t *testing.T) {
 	defer func() { handoffProofTimeout = previous }()
 	c, stop := h.daemon()
 	defer stop()
-	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
 		t.Fatal(err)
 	}
 	from, _ := heldSettledSource(t, h, c, "Fixture: open questions")
@@ -191,7 +191,7 @@ func TestHandoffRecoveryMovesQuestionsWithoutLivePi(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+	if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
 		t.Fatal(err)
 	}
 	const from = "11111111-1111-4111-8111-111111111121"
@@ -268,7 +268,7 @@ func TestHandoffAnswerReachesSuccessorOnceAcrossTheSwitch(t *testing.T) {
 	h.setFile("handoff-proof-hold", "1")
 	c, stop := h.daemon()
 	defer stop()
-	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
 		t.Fatal(err)
 	}
 	from, _ := heldSettledSource(t, h, c, "Fixture: open questions")
@@ -345,7 +345,7 @@ func TestPendingHandoffAnswerFallsBackToSourceWhenSuccessorRefuses(t *testing.T)
 	h.setFile("background-state", "finished")
 	c, stop := h.daemon()
 	defer stop()
-	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
 		t.Fatal(err)
 	}
 	from, _ := heldSettledSource(t, h, c, "Fixture: open questions")
@@ -382,7 +382,7 @@ func TestHandoffHoldsAnswerWhileSuccessorStarts(t *testing.T) {
 	h.setFile("start-delay", "2")
 	c, stop := h.daemon()
 	defer stop()
-	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{HandoffFeature: true}}); err != nil {
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
 		t.Fatal(err)
 	}
 	from, _ := heldSettledSource(t, h, c, "Fixture: open questions")

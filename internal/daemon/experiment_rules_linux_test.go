@@ -77,7 +77,7 @@ func TestExperimentRuleMasksSavedChoices(t *testing.T) {
 		t.Fatalf("without a limit: %+v", got)
 	}
 
-	rule.Store(`["line-review","multiplayer"]`)
+	rule.Store(`["line-review","reply-display-hint"]`)
 	_, got := call("")
 	if len(got.Experimental) != 1 || !got.Experimental["line-review"] {
 		t.Fatalf("in effect: %+v", got.Experimental)
@@ -90,13 +90,13 @@ func TestExperimentRuleMasksSavedChoices(t *testing.T) {
 			t.Errorf("release-withheld experiment shown as paused: %s", feature.ID)
 		}
 	}
-	if !got.Paused["site-text"] || !got.Paused["subscription-usage"] || got.Paused["antigravity-conversations"] || len(got.Paused) != landed-4 {
+	if !got.Paused["site-text"] || !got.Paused["subscription-usage"] || got.Paused["antigravity-conversations"] || got.Paused["reply-display-hint"] || len(got.Paused) != landed-4 {
 		t.Fatalf("paused: %+v", got.Paused)
 	}
 	if _, listed := got.Paused[siterules.RulesPageExperiment]; listed {
 		t.Fatal("the rule took the page where it is lifted")
 	}
-	for id, want := range map[string]bool{"line-review": true, "multiplayer": false, "site-text": false} {
+	for id, want := range map[string]bool{"line-review": true, "reply-display-hint": false, "site-text": false} {
 		if experimentOn(home, id) != want {
 			t.Errorf("%s on: %v", id, !want)
 		}
@@ -110,7 +110,7 @@ func TestExperimentRuleMasksSavedChoices(t *testing.T) {
 	if now, _ := os.ReadFile(file); string(now) != string(kept) {
 		t.Fatalf("the rule rewrote the choices: %s", now)
 	}
-	if code, got := call(`{"experimental":{"multiplayer":true}}`); code != 200 || !got.Experimental["multiplayer"] {
+	if code, got := call(`{"experimental":{"reply-display-hint":true}}`); code != 200 || !got.Experimental["reply-display-hint"] {
 		t.Fatalf("an allowed one: %d %+v", code, got)
 	}
 	// Turning a paused one off is the person's to do, and lasts.
@@ -150,27 +150,21 @@ func TestExperimentRuleReachesTheAgentsSwitches(t *testing.T) {
 	}
 }
 
-// Leaving multiplayer out closes shared conversations as their own rule does.
-func TestExperimentRuleClosesSharedConversations(t *testing.T) {
+// The experiments rule no longer reaches shared conversations; the
+// shared_conversations rule is their own limit.
+func TestExperimentRuleDoesNotReachSharedConversations(t *testing.T) {
 	c, _, _ := joinedGuest(t)
 	if _, ok := c.joinMember(memberConv, ville); !ok {
 		t.Fatal("join")
 	}
-	set := func(value string) {
-		c.siteRules = func() (siterules.Snapshot, error) {
-			return siterules.Snapshot{Revision: 1, Entries: []siterules.Fact{{Entry: siterules.Entry{Key: siterules.Key{For: siterules.Everyone, ID: siterules.ExperimentSet}, Value: json.RawMessage(value)}}}}, nil
-		}
+	c.siteRules = func() (siterules.Snapshot, error) {
+		return siterules.Snapshot{Revision: 1, Entries: []siterules.Fact{{Entry: siterules.Entry{Key: siterules.Key{For: siterules.Everyone, ID: siterules.ExperimentSet}, Value: json.RawMessage(`["site-text"]`)}}}}, nil
 	}
-	set(`["site-text"]`)
-	if _, ok := c.authorizeGuest(memberConv, ville, false); ok {
-		t.Fatal("a guest was let in")
-	}
-	if code, _, body := memberCall(t, c, "GET", nil); code != 200 || !strings.Contains(body, `"site_rule":"off"`) {
-		t.Fatalf("the owner's record: %d %s", code, body)
-	}
-	set(`["multiplayer"]`)
 	if _, ok := c.authorizeGuest(memberConv, ville, false); !ok {
-		t.Fatal("the guest did not get back")
+		t.Fatal("the experiments rule closed a shared conversation")
+	}
+	if code, _, body := memberCall(t, c, "GET", nil); code != 200 || strings.Contains(body, `"site_rule"`) {
+		t.Fatalf("the owner's record: %d %s", code, body)
 	}
 }
 

@@ -594,7 +594,7 @@ func (c *ConversationController) transferHandoffMove(source, dest *conversation,
 	wakesLock.Lock()
 	defer wakesLock.Unlock()
 	if c.closed || c.sessions[source.id] != source || !o.current(source) || c.sessions[dest.id] != dest ||
-		dest.handoff != nil && dest.handoff.starting || !handoffEnabled(c.home) || !handoffPersonal(c.home, source.id) || !handoffPersonal(c.home, dest.id) {
+		dest.handoff != nil && dest.handoff.starting || !handoffPersonal(c.home, source.id) || !handoffPersonal(c.home, dest.id) {
 		return false
 	}
 	state, err := loadVisibility(c.home)

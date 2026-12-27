@@ -1347,9 +1347,7 @@ export function siteAllowsFullRights(dir = '/opt/open-habitat', read = p => read
     if (new Set(ids).size !== ids.length || ids.includes(undefined) || !['editor.extensions', 'public_links', 'scheduled_runs'].every(id => ids.includes(id)) ||
         ids.includes('experiments') && !ids.includes('shared_conversations')) return false;
     const value = id => entries.find(e => e.id === id)?.value;
-    const experiments = value('experiments') ?? 'all';
-    return (value('shared_conversations') ?? 'full') === 'full' &&
-      (experiments === 'all' || Array.isArray(experiments) && experiments.includes('multiplayer'));
+    return (value('shared_conversations') ?? 'full') === 'full';
   } catch { return false; }
 }
 // The approval question: the call's ID, tool and complete arguments, which
@@ -1656,10 +1654,8 @@ export default function (pi) {
   trackProviderRetries(pi);
   const launchFacts = globalThis[launchFactsKey] ??= Object.freeze({
     at: Date.now(), membersRecord: process.env.OPEN_HABITAT_MEMBERS_RECORD || null,
-    questionPages: process.env.OPEN_HABITAT_QUESTION_PAGES === 'true',
   });
   delete process.env.OPEN_HABITAT_MEMBERS_RECORD;
-  delete process.env.OPEN_HABITAT_QUESTION_PAGES;
   // Registered at load, so a hook in an extension loaded before or after this
   // one finds it when its first tool call comes.
   globalThis[permissionApiKey] = Object.freeze({ ask: askPermission, block: permissionBlock });
@@ -1752,33 +1748,30 @@ export default function (pi) {
       return { content: [{ type: 'text', text: 'Cannot finish silently on this turn. Answer normally.' }], details: null };
     },
   });
-  const { questionPages } = launchFacts;
-  const visibleQuestion = q => questionPages ? q : { entry_key: q.entry_key, text: q.text, options: q.options };
+  const visibleQuestion = q => q;
   const optionLabel = { type: 'string', maxLength: 160 };
   const optionWithEffect = { type: 'object', required: ['label', 'effect'],
     properties: { label: optionLabel, effect: { type: 'string', maxLength: 60 } } };
   pi.registerTool?.({
     name: 'open_questions', label: 'Open questions', exposure: 'model-only',
-    description: 'List, ask or close non-blocking questions for the conversation owner. Use open to ask once, with optional choices. Close when answered in ordinary text. An answer quoting the question in Habitat already closes it.' + (questionPages ? ' Use clarify to answer a question-clarification request in the conversation and on the question page.' : ''),
+    description: 'List, ask or close non-blocking questions for the conversation owner. Use open to ask once, with optional choices. Close when answered in ordinary text. An answer quoting the question in Habitat already closes it. Use clarify to answer a question-clarification request in the conversation and on the question page.',
     parameters: {
       type: 'object', required: ['action'],
       properties: {
-        action: { type: 'string', enum: ['list', 'open', 'close', ...(questionPages ? ['clarify'] : [])] },
+        action: { type: 'string', enum: ['list', 'open', 'close', 'clarify'] },
         entry_key: { type: 'string', maxLength: 128 }, text: { type: 'string', maxLength: 480 },
-        options: { type: 'array', maxItems: 6, items: questionPages ? { anyOf: [optionLabel, optionWithEffect] } : optionLabel },
-        ...(questionPages ? {
-          clarification_id: { type: 'string', maxLength: 36, description: 'The request ID from the question-clarification message.' },
-          reply: { type: 'string', maxLength: 4000, description: 'Your Markdown reply to that request.' },
-          withdrawal: { type: 'string', maxLength: 1000, description: 'Reason for withdrawing; replaces reply and recommended.' },
-          details: { type: 'string', maxLength: 4000, description: 'Free-form Markdown explaining the decision.' },
-          recommended: { anyOf: [{ type: 'integer', minimum: 0, maximum: 5 }, { type: 'null' }],
-            description: 'Zero-based option index; for clarification of an open question with choices, required (null for no recommendation).' },
-          offers: { type: 'array', maxItems: 3, uniqueItems: true, description: 'IDs of views or file offers from this conversation that the owner needs for this question.', items: { type: 'string', pattern: '^[fv][a-z2-7]{26}$' } },
-          ready: { type: 'array', maxItems: 3, items: {
-            type: 'object', required: ['question', 'answer'],
-            properties: { question: { type: 'string', maxLength: 480 }, answer: { type: 'string', maxLength: 1600 } },
-          } },
-        } : {}),
+        options: { type: 'array', maxItems: 6, items: { anyOf: [optionLabel, optionWithEffect] } },
+        clarification_id: { type: 'string', maxLength: 36, description: 'The request ID from the question-clarification message.' },
+        reply: { type: 'string', maxLength: 4000, description: 'Your Markdown reply to that request.' },
+        withdrawal: { type: 'string', maxLength: 1000, description: 'Reason for withdrawing; replaces reply and recommended.' },
+        details: { type: 'string', maxLength: 4000, description: 'Free-form Markdown explaining the decision.' },
+        recommended: { anyOf: [{ type: 'integer', minimum: 0, maximum: 5 }, { type: 'null' }],
+          description: 'Zero-based option index; for clarification of an open question with choices, required (null for no recommendation).' },
+        offers: { type: 'array', maxItems: 3, uniqueItems: true, description: 'IDs of views or file offers from this conversation that the owner needs for this question.', items: { type: 'string', pattern: '^[fv][a-z2-7]{26}$' } },
+        ready: { type: 'array', maxItems: 3, items: {
+          type: 'object', required: ['question', 'answer'],
+          properties: { question: { type: 'string', maxLength: 480 }, answer: { type: 'string', maxLength: 1600 } },
+        } },
       },
     },
     async execute(_id, args, signal, _update, ctx) {
@@ -1798,8 +1791,8 @@ export default function (pi) {
       };
       const invalid = (field, why, example = Object.hasOwn(examples, action) ? examples[action] : examples.list) =>
         fail(`${field}: ${why}. Example: ${JSON.stringify(example)}`);
-      if (!Object.hasOwn(examples, action) || action === 'clarify' && !questionPages) {
-        return invalid('action', questionPages ? 'use list, open, close or clarify' : 'use list, open or close', examples.list);
+      if (!Object.hasOwn(examples, action)) {
+        return invalid('action', 'use list, open, close or clarify', examples.list);
       }
       if (action === 'clarify') {
         if (typeof entry_key !== 'string' || !questionKey.test(entry_key)) return invalid('entry_key', 'copy the question key from the clarification request');
@@ -1830,7 +1823,6 @@ export default function (pi) {
       }
       const openOnly = ['text', 'options', 'details', 'recommended', 'ready', 'offers'];
       const unused = ['clarification_id', 'reply', 'withdrawal',
-        ...(action === 'open' && !questionPages ? ['details', 'recommended', 'ready', 'offers'] : []),
         ...(action !== 'open' && action !== 'close' ? openOnly : []),
         ...(action === 'list' ? ['entry_key'] : [])];
       const wrong = unused.find(key => args[key] !== undefined);
@@ -1838,7 +1830,7 @@ export default function (pi) {
       if (action === 'list') return result(JSON.stringify(open.map(visibleQuestion)));
       if (action === 'open') {
         if (!questionText(args.text, 480)) return invalid('text', 'use a non-empty question of at most 480 bytes');
-        const choices = questionChoices(args.options === undefined ? [] : args.options, questionPages);
+        const choices = questionChoices(args.options === undefined ? [] : args.options, true);
         if (!choices) return invalid('options', 'use up to six short choices and a single short line for each effect', { ...examples.open, options: ['Tuesday', 'Wednesday'] });
         const { options, effects } = choices;
         const wrongDetail = questionDetailsError(args, options);

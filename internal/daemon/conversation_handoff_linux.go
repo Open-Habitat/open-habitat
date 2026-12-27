@@ -16,12 +16,9 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 const AgentHandoffPath = "/agent/v1/handoff"
-const HandoffFeature = "conversation-handoff"
 const MaxHandoffPrompt = 12000
 const handoffRecordKey = "conversation_handoff"
 
@@ -101,34 +98,6 @@ func putHandoffOffers(state workspaceVisibility, id string, value handoffOffers)
 	return putHandoffField(state, id, handoffOfferKey, b)
 }
 
-func invalidateHandoffOffers(home string) error {
-	visibilityWriter.Lock()
-	defer visibilityWriter.Unlock()
-	state, err := loadVisibility(home)
-	if err != nil {
-		return err
-	}
-	changed := false
-	for key := range state.Conversations {
-		id := strings.TrimPrefix(key, "pi:")
-		o, err := readHandoffOffers(state, id)
-		if err != nil {
-			return err
-		}
-		if o.Offer != nil || o.Reason == "dismissed" {
-			o.Offer, o.Reason = nil, "experiment_reset"
-			if err := putHandoffOffers(state, id, o); err != nil {
-				return err
-			}
-			changed = true
-		}
-	}
-	if changed {
-		return saveVisibility(home, state)
-	}
-	return nil
-}
-
 // The caller holds c.mu. A person prompt retires the offer before admission,
 // including a held message sent while Pi is stopped. Idempotency survives it.
 func (c *ConversationController) retireHandoffLocked(id string) (err error) {
@@ -137,9 +106,6 @@ func (c *ConversationController) retireHandoffLocked(id string) (err error) {
 			s.handoffTurnUnknown = false
 		}
 	}()
-	if !handoffEnabled(c.home) {
-		return nil
-	}
 	visibilityWriter.Lock()
 	defer visibilityWriter.Unlock()
 	state, err := loadVisibility(c.home)
@@ -207,10 +173,6 @@ func ValidHandoffText(preview, prompt string) bool {
 	return len(preview) <= 360 && utf8.ValidString(preview) && strings.TrimSpace(preview) == preview && preview != "" && strings.IndexFunc(preview, func(r rune) bool { return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' }) < 0 && len(prompt) <= MaxHandoffPrompt && utf8.ValidString(prompt) && strings.TrimSpace(prompt) != "" && !strings.ContainsRune(prompt, 0)
 }
 
-func handoffEnabled(home string) bool {
-	return experimentOn(home, HandoffFeature)
-}
-
 func handoffPersonal(home, id string) bool {
 	model, err := readMultiplayerModel(home, id)
 	if err != nil || model != "" {
@@ -236,9 +198,6 @@ func (o *handoffAttempt) current(s *conversation) bool {
 
 func (c *ConversationController) handoffViewLocked(state workspaceVisibility, id string) (*handoffOffer, string) {
 	s := c.sessions[id]
-	if !handoffEnabled(c.home) {
-		return nil, "disabled"
-	}
 	if !handoffPersonal(c.home, id) || archiveFact(state, nil, "pi:"+id) != "active" ||
 		s != nil && (s.scheduledModel || s.recapOnly || s.handoffOpening) {
 		return nil, "unavailable"
@@ -406,17 +365,7 @@ func (c *ConversationController) recordHandoffOffer(w http.ResponseWriter, q age
 		handoffObservation(w, 200, "", visible, reason)
 		return nil
 	}
-	if reason == "disabled" || reason == "unavailable" {
-		if reason == "disabled" && experimentChosen(c.home, HandoffFeature) {
-			switch code := experimentRefusal(c.home, HandoffFeature); code {
-			case siterules.CapabilityOff:
-				writeSnapshotProblem(w, 409, code, "The administrator has paused conversation handoff; you can continue in this conversation.", nil)
-				return nil
-			case "site_rules_unavailable":
-				writeSnapshotProblem(w, 503, code, "The conversation handoff limit could not be checked; you can continue in this conversation.", nil)
-				return nil
-			}
-		}
+	if reason == "unavailable" {
 		snapshotError(w, 409, "handoff_unavailable")
 		return nil
 	}
@@ -559,7 +508,7 @@ func (c *ConversationController) browserHandoff(w http.ResponseWriter, r *http.R
 			snapshotError(w, 409, "handoff_in_progress")
 			return
 		}
-		if o.Offer != nil && o.Offer.Key == in.Key && handoffEnabled(c.home) && handoffAnnotation(state, id).To == "" {
+		if o.Offer != nil && o.Offer.Key == in.Key && handoffAnnotation(state, id).To == "" {
 			o.Offer, o.Reason = nil, "dismissed"
 			if putHandoffOffers(state, id, o) != nil || saveVisibility(c.home, state) != nil {
 				snapshotError(w, 503, "native_source_unavailable")
@@ -839,14 +788,14 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		c.handoffResult(w, link)
 		return
 	}
-	if !handoffEnabled(c.home) || !handoffPersonal(c.home, id) {
+	if !handoffPersonal(c.home, id) {
 		c.mu.Unlock()
 		snapshotError(w, 409, "handoff_unavailable")
 		return
 	}
 	current, reason := c.handoffViewLocked(state, id)
 	stored, readErr := readHandoffOffers(state, id)
-	if readErr != nil || link.To != "" || stored.Offer == nil || stored.Offer.Key != key || reason == "unavailable" || reason == "disabled" {
+	if readErr != nil || link.To != "" || stored.Offer == nil || stored.Offer.Key != key || reason == "unavailable" {
 		c.mu.Unlock()
 		handoffObservation(w, 409, "handoff_stale", current, reason)
 		return
@@ -1208,7 +1157,7 @@ func (c *ConversationController) claimHandoff(ctx context.Context, source, dest 
 	}
 	c.memberMu.Lock()
 	defer c.memberMu.Unlock()
-	if !handoffEnabled(c.home) || !handoffPersonal(c.home, source.id) || !handoffPersonal(c.home, dest.id) {
+	if !handoffPersonal(c.home, source.id) || !handoffPersonal(c.home, dest.id) {
 		return "handoff_unavailable"
 	}
 	stored, err := readHandoffOffers(state, source.id)
@@ -1307,7 +1256,7 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 		c.mu.Lock()
 		stop := c.closed || !o.current(s) || dest.dead || dest.authError != ""
 		c.mu.Unlock()
-		if stop || !handoffEnabled(c.home) {
+		if stop {
 			c.forgetLateHandoff(link.To)
 			return
 		}
@@ -1352,7 +1301,7 @@ func (c *ConversationController) finishHandoff(s, dest *conversation, o *handoff
 // The link is the durable record; the successor's native opening is the proof
 // that the move may finish. A source whose opening is not proven stays open.
 func (c *ConversationController) recoverHandoffs(ctx context.Context) {
-	if c.home == "" || !handoffEnabled(c.home) {
+	if c.home == "" {
 		return
 	}
 	state, err := loadVisibility(c.home)
@@ -1480,7 +1429,7 @@ func (c *ConversationController) recoverHandoff(ctx context.Context, link handof
 	sourceLive := c.sessions[link.From] != nil && liveChild(c.sessions[link.From])
 	valid := err == nil && handoffAnnotation(state, link.From).same(link) &&
 		archiveFact(state, nil, "pi:"+link.To) == "active" && archiveFact(state, nil, "pi:"+link.From) == "active" &&
-		link.ContinuedTitle == "" && handoffEnabled(c.home) && handoffPersonal(c.home, link.From) && handoffPersonal(c.home, link.To) &&
+		link.ContinuedTitle == "" && handoffPersonal(c.home, link.From) && handoffPersonal(c.home, link.To) &&
 		(!sourceLive || c.sessions[link.From].handoff == nil && !c.sessions[link.From].handoffTurnUnknown && handoffIdle(c.sessions[link.From]))
 	if valid {
 		stored, readErr := readHandoffOffers(state, link.From)
@@ -1553,7 +1502,7 @@ func (c *ConversationController) quietHandoffSource(source *conversation, o *han
 	state, err := loadVisibility(c.home)
 	key := "pi:" + link.From
 	if err != nil || c.closed || c.sessions[source.id] != source || !o.current(source) || !handoffIdle(source) ||
-		!handoffEnabled(c.home) || !handoffPersonal(c.home, link.From) || !handoffPersonal(c.home, link.To) ||
+		!handoffPersonal(c.home, link.From) || !handoffPersonal(c.home, link.To) ||
 		archiveFact(state, nil, key) != "active" || !handoffAnnotation(state, link.From).same(link) {
 		return
 	}

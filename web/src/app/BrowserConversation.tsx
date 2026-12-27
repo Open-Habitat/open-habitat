@@ -127,7 +127,6 @@ import {
 } from "./AISignIn";
 import {
   useExperimentalFeature,
-  useExperimentPaused,
   useSessionPreferences,
 } from "./accountPreferences";
 import { useAgentMessageControls, useMessageLink } from "./agentMessages";
@@ -2326,7 +2325,6 @@ function BrowserConversationContent({
   // A request during a turn waits as a follow-up; a steer would redirect
   // the turn the person started.
   const spinoffs = useContext(SpinoffContext);
-  const questionPages = useExperimentalFeature("open-question-pages");
   const questionsSlot = useQuestionsSlot();
   const questionDraftScope = `${identity}:${id ?? ""}`;
   const [questionDrafts, setQuestionDrafts] = useState<{
@@ -2395,7 +2393,7 @@ function BrowserConversationContent({
     });
   }
   for (const q of archive?.open_questions ?? []) {
-    const pendingAnswer = questionPages ? q.pending_answer : undefined;
+    const pendingAnswer = q.pending_answer;
     const draftKey = `clarify:${q.entry_key}`;
     const draft = (key: string) =>
       questionDrafts?.scope === questionDraftScope
@@ -2435,17 +2433,16 @@ function BrowserConversationContent({
       text: q.text,
       options: q.options,
       source: "agent",
-      linkText: questionPages,
+      linkText: true,
       pendingAnswer,
       page:
-        questionPages &&
-        (q.details ||
-          q.effects?.length ||
-          q.recommended !== undefined ||
-          q.ready?.length ||
-          q.offers?.length ||
-          q.thread?.length ||
-          q.withdrawn)
+        q.details ||
+        q.effects?.length ||
+        q.recommended !== undefined ||
+        q.ready?.length ||
+        q.offers?.length ||
+        q.thread?.length ||
+        q.withdrawn
           ? {
               details: q.details,
               effects: q.effects,
@@ -3659,26 +3656,23 @@ function BrowserConversationContent({
   }, [controlled, id, entries, replyNow?.offer]);
   useProvideOfferReply(offerReplyControl);
   const agentMessageControls = useAgentMessageControls(store, id);
-  // Other people in this conversation (ADR 0038, experimental): the owner's
-  // record and the daemon's facts, read again whenever history moves.
-  const multiplayerPaused = useExperimentPaused("multiplayer");
-  const multiplayerOn =
-    useExperimentalFeature("multiplayer") || multiplayerPaused;
+  // Other people in this conversation (ADR 0038): the owner's record and
+  // the daemon's facts, read again whenever history moves.
   const sharedOwner = useSharedOwner(
     id,
     csrf,
-    multiplayerOn && !!id,
+    !!id,
     `${entries.at(-1)?.entry_key ?? ""}:${current?.run_active ?? ""}:${current?.pending_question?.request_id ?? ""}`,
     current?.run_active,
   );
   const refreshSharedOwner = sharedOwner.refresh;
   useEffect(() => {
-    if (!multiplayerOn || !id) return;
+    if (!id) return;
     return onStatusEvent((agentId, kind) => {
       if (agentId === id && kind === "snapshot.invalidated")
         void refreshSharedOwner();
     });
-  }, [multiplayerOn, id, onStatusEvent, refreshSharedOwner]);
+  }, [id, onStatusEvent, refreshSharedOwner]);
   const sharedHeld = sharedOwner.facts?.held?.filter(
     (h) =>
       !entries.some((e) => e.participant_message?.message_id === h.message_id),
@@ -4839,7 +4833,7 @@ function BrowserConversationContent({
               }}
             />
           )}
-          {view === "opened" && id && multiplayerOn ? (
+          {view === "opened" && id ? (
             <OwnerPeopleBand
               owner={sharedOwner}
               agentId={id}
