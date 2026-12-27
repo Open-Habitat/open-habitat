@@ -290,6 +290,10 @@ export function WorkspaceRailView({
     <WorkspaceRail
       newShellPlaces={newShellPlaces}
       onNew={onNewConversationQuick}
+      showNew={
+        !!onNewConversationQuick ||
+        (phase === "stale" && snapshot.write_state !== "read_only")
+      }
       unsentDraft={unsentDraft}
       motion={{
         enabled: true,

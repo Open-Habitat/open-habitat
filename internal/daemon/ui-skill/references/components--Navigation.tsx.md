@@ -1661,14 +1661,16 @@ export function WorkspaceRail({
   crowding,
   pages,
   onNew,
+  showNew = true,
   unsentDraft = false,
   sessionActions,
   onToggle,
 }: {
   collapsed: boolean;
   newShellPlaces?: readonly NewShellPlace[];
-  /** A missing action keeps the control in place but disabled. */
   onNew?: () => void;
+  /** Keep a temporarily unavailable action in place, but omit an unsupported one. */
+  showNew?: boolean;
   unsentDraft?: boolean;
   /** Sinun vuorosi and Käynnissä (NowSections). */
   now?: ReactNode;
@@ -1724,31 +1726,33 @@ export function WorkspaceRail({
       <TooltipSide.Provider value="end">
         <header className="ah-rail-head">
           <div className="ah-rail-actions">
-            <ControlButton
-              data-testid="new-conversation-plus"
-              data-unsent={unsentDraft || undefined}
-              size="row"
-              variant="primary"
-              className="ncp-rail-plus"
-              aria-label={newLabel}
-              aria-keyshortcuts="Alt+N"
-              title={`${newLabel} · ${altKey("N")}`}
-              isDisabled={!onNew}
-              onPress={onNew}
-            >
-              <Icon name="plus" />
-              {!collapsed ? (
-                <>
-                  <span className="ncp-rail-plus-label">{newT.plus}</span>
-                  {unsentDraft ? (
-                    <small className="ncp-rail-unsent">{newT.unsent}</small>
-                  ) : null}
-                  {!phoneLayout ? (
-                    <kbd className="ncp-rail-kbd">{altKey("N")}</kbd>
-                  ) : null}
-                </>
-              ) : null}
-            </ControlButton>
+            {showNew ? (
+              <ControlButton
+                data-testid="new-conversation-plus"
+                data-unsent={unsentDraft || undefined}
+                size="row"
+                variant="primary"
+                className="ncp-rail-plus"
+                aria-label={newLabel}
+                aria-keyshortcuts="Alt+N"
+                title={`${newLabel} · ${altKey("N")}`}
+                isDisabled={!onNew}
+                onPress={onNew}
+              >
+                <Icon name="plus" />
+                {!collapsed ? (
+                  <>
+                    <span className="ncp-rail-plus-label">{newT.plus}</span>
+                    {unsentDraft ? (
+                      <small className="ncp-rail-unsent">{newT.unsent}</small>
+                    ) : null}
+                    {!phoneLayout ? (
+                      <kbd className="ncp-rail-kbd">{altKey("N")}</kbd>
+                    ) : null}
+                  </>
+                ) : null}
+              </ControlButton>
+            ) : null}
             {!phoneLayout ? (
               <ControlButton
                 data-testid={collapsed ? "navigation-open" : "close-navigation"}

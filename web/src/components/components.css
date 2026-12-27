@@ -1994,6 +1994,9 @@ details[open] > summary:not([class])::before {
   border-top: 1px solid var(--ah-line-soft);
   margin: var(--ah-s1) 0;
 }
+.ah-account-menu [data-menu-item="home"] > small {
+  overflow-wrap: anywhere;
+}
 .ah-account-quick {
   border-top: 1px solid var(--ah-line-soft);
   margin-top: var(--ah-s1);
