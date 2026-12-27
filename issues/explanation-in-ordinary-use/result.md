@@ -147,3 +147,18 @@ and green controls. The generated UI reference was refreshed.
   first. Why: the round 3 rule and the phone's own drawer/menu behaviour.
 - **Review level: self-review.** No contract, daemon, authority or data
   boundary changed; the change is browser UI state, geometry and tests.
+
+## Trial follow-up: aligned explanations that leave dialogs operable
+
+The grown name starts at the same left edge as the explanation. The Editor
+case failed before the fix with a 185.5 px difference. The narrow dialog
+case also failed: Cancel's explanation intersected Archive anyway. The
+emulated touch-only case and the matching pointer unit case both got a
+box when they should not have.
+
+**Decisions for later review:** Move the name with the box instead of
+preserving its absolute pointer position when the box expands left. In a
+dialog prefer a box outside its bounds, or no box if space is unavailable,
+rather than letting help cover another action or animate across it. Check
+the dialog fallback and input-mode transitions first; these rules apply to
+ordinary help, not to pinned cards or explicitly requested Explain mode.

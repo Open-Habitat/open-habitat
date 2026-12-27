@@ -71,6 +71,7 @@ const hush = (id: CardId) =>
 const CONTROL =
   'button, a[href], summary, [role="button"], [role="menuitem"], [role="tab"], [role="switch"], [role="option"]';
 const OWN = ".ah-ordinary-box, .ah-explain-ui, .ah-explain-bar, .ah-pin";
+const DIALOG = "dialog, [role='dialog'], [role='alertdialog']";
 const entries = Object.entries(parts) as [CardId, (typeof parts)[CardId]][];
 
 /** The control under the pointer or focus, and its card. Text fields do not
@@ -113,6 +114,34 @@ const touchScreen = () => window.matchMedia?.("(hover: none)").matches ?? false;
 
 type Point = { x: number; y: number };
 let lastPointer: Point | undefined;
+
+/** A dialog's own controls take precedence over unsolicited help. Put the
+ * whole box outside the dialog, or leave it out if the viewport is full. */
+function placeOutsideDialog(
+  box: HTMLElement,
+  control: HTMLElement,
+  dialog: Element,
+) {
+  const gap = 8;
+  const anchor = control.getBoundingClientRect();
+  const bounds = dialog.getBoundingClientRect();
+  const w = box.offsetWidth;
+  const h = box.offsetHeight;
+  const maxX = window.innerWidth - w - gap;
+  const maxY = window.innerHeight - h - gap;
+  const x = Math.max(gap, Math.min(anchor.left + (anchor.width - w) / 2, maxX));
+  const y = Math.max(gap, Math.min(anchor.top, maxY));
+  const position = [
+    { x, y: bounds.bottom + gap },
+    { x, y: bounds.top - h - gap },
+    { x: bounds.right + gap, y },
+    { x: bounds.left - w - gap, y },
+  ].find((p) => p.x >= gap && p.x <= maxX && p.y >= gap && p.y <= maxY);
+  box.style.visibility = position ? "" : "hidden";
+  if (!position) return;
+  box.style.left = `${position.x}px`;
+  box.style.top = `${position.y}px`;
+}
 
 /** Turns from the box into Explain mode at the same control. */
 export function stepIntoExplain(el?: Element) {
@@ -166,6 +195,9 @@ function PointerHelp() {
     let tellT = 0;
     let leaveT = 0;
     let candT = 0;
+    const noHover = window.matchMedia?.("(hover: none)");
+    const touch = (event: PointerEvent) =>
+      event.pointerType === "touch" || noHover?.matches;
     const clock = () => performance.now();
     const quietTimers = () => {
       clearTimeout(nameT);
@@ -300,8 +332,21 @@ function PointerHelp() {
     };
     const inBox = (target: EventTarget | null) =>
       target instanceof Node && !!frame.current?.contains(target);
+    const clearHover = () => {
+      quietTimers();
+      over = undefined;
+      silent = undefined;
+      close(true);
+      document.documentElement.removeAttribute("data-ordinary-part");
+    };
+    const onHoverChange = () => {
+      if (noHover?.matches && !live.current.on) clearHover();
+    };
     const onMove = (e: PointerEvent) => {
-      if (e.pointerType === "touch") return;
+      if (touch(e)) {
+        if (!live.current.on) clearHover();
+        return;
+      }
       const from = last;
       if (e.clientX === from.x && e.clientY === from.y) return;
       last = { x: e.clientX, y: e.clientY };
@@ -342,7 +387,7 @@ function PointerHelp() {
     };
     // Keyboard focus names at once, as today, and explains like the pointer.
     const onFocus = (e: FocusEvent) => {
-      if (live.current.on || touchScreen() || inBox(e.target)) return;
+      if (live.current.on || noHover?.matches || inBox(e.target)) return;
       const el = e.target;
       if (!(el instanceof Element)) return;
       const part = partOf(el);
@@ -362,11 +407,15 @@ function PointerHelp() {
       }
     };
     const onDown = (e: PointerEvent) => {
-      if (live.current.on || inBox(e.target)) return;
+      if (live.current.on) return;
+      if (touch(e)) {
+        clearHover();
+        return;
+      }
+      if (inBox(e.target)) return;
       quietTimers();
       const part = partOf(e.target);
       close(true);
-      if (e.pointerType === "touch") return;
       // The control does its own thing at once and says no more this time.
       silent = part?.el;
       over = part?.el;
@@ -455,6 +504,7 @@ function PointerHelp() {
     });
     goneObserver.observe(document.body, { childList: true, subtree: true });
 
+    noHover?.addEventListener?.("change", onHoverChange);
     window.addEventListener("pointermove", onMove, true);
     window.addEventListener("focusin", onFocus);
     window.addEventListener("pointerdown", onDown, true);
@@ -466,6 +516,7 @@ function PointerHelp() {
       quietTimers();
       stay();
       goneObserver.disconnect();
+      noHover?.removeEventListener?.("change", onHoverChange);
       window.removeEventListener("pointermove", onMove, true);
       window.removeEventListener("focusin", onFocus);
       window.removeEventListener("pointerdown", onDown, true);
@@ -487,9 +538,8 @@ function PointerHelp() {
       put(undefined);
   }, [mode.on, put]);
 
-  // The box is placed once and grows around the name, which stays where it
-  // was: where the box has no room to the right it opens to the left and the
-  // name keeps its own place in it. Only a box that opens upward moves it.
+  // Keep the near corner where it was when there is room. At a viewport
+  // edge, move the name with the growing box so it lines up with the lead.
   const place = useRef({ x: 0, y: 0 });
   const before = useRef<
     | {
@@ -516,9 +566,25 @@ function PointerHelp() {
           : []),
       ])
         animation.cancel();
-    word.style.marginLeft = "";
     const r = box.el.getBoundingClientRect();
     place.current = { x: r.left, y: r.top };
+    const dialog = box.el.closest(DIALOG);
+    if (dialog) {
+      before.current = undefined;
+      setExplainRoom("hover", null);
+      // Do not grow across the dialog between two otherwise safe positions.
+      const align = () => placeOutsideDialog(el, box.el, dialog);
+      align();
+      const size = new ResizeObserver(align);
+      size.observe(dialog);
+      size.observe(el);
+      window.addEventListener("resize", align);
+      return () => {
+        size.disconnect();
+        window.removeEventListener("resize", align);
+      };
+    }
+    el.style.visibility = "";
     const w = el.offsetWidth;
     const h = el.offsetHeight;
     const was = before.current?.el === box.el ? before.current : undefined;
@@ -545,12 +611,7 @@ function PointerHelp() {
     const r2 = { left, top, width: w, height: h };
     const x = left + word.offsetLeft;
     const y = top + word.offsetTop;
-    const wide = word.querySelector("b")?.offsetWidth ?? 0;
-    const aside = was
-      ? Math.max(0, Math.min(was.name.x - x, w - 2 * word.offsetLeft - wide))
-      : 0;
-    word.style.marginLeft = `${aside}px`;
-    before.current = { el: box.el, r: r2, name: { x: x + aside, y } };
+    before.current = { el: box.el, r: r2, name: { x, y } };
     setExplainRoom(
       "hover",
       box.told &&
@@ -582,7 +643,7 @@ function PointerHelp() {
     word.animate(
       [
         {
-          transform: `translate(${was.name.x - x - aside}px, ${was.name.y - y}px)`,
+          transform: `translate(${was.name.x - x}px, ${was.name.y - y}px)`,
         },
         { transform: "none" },
       ],
@@ -595,7 +656,7 @@ function PointerHelp() {
   // The mode's bar pushes the page down; the box goes with its control until
   // the mode's own card takes its place.
   useEffect(() => {
-    if (!box || !mode.on) return;
+    if (!box || !mode.on || box.el.closest(DIALOG)) return;
     let id = 0;
     const from = place.current;
     const follow = () => {

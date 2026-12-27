@@ -191,6 +191,19 @@ describe("the box at the pointer", () => {
     expect(screen.queryByTestId("ordinary-box")).toBeNull();
   });
 
+  it("does not open from mouse events on a touch-only screen", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(hover: none)",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const { control } = setup();
+    hover(control);
+    tick(ORDINARY_TIMES.tell);
+    expect(screen.queryByTestId("ordinary-box")).toBeNull();
+  });
+
   it("does not explain a text field", () => {
     const { control } = setup();
     render(<textarea data-testid="message-input" />);
