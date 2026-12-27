@@ -20,6 +20,10 @@ it carries. To upgrade, deliver the successor release and change only
 - When you switch conversations, the previous message field can no longer take what you type or send. The plus and Alt+N put the cursor straight in the new conversation's field.
 - Once a new conversation is ready, its first send works like any other send. If delivery is uncertain, Send stays unavailable until a receipt or the conversation’s history settles the outcome.
 - Reconnecting no longer undoes a second put-back, and time in a hidden tab does not count as reading.
+- Models opens at the top of its own page, without the rest of the AI settings below it.
+- `#` in a new message searches workspace names, not hidden IDs. Matches at the start of a name come first.
+- Growing explanations keep their headings aligned with the text, leave dialog buttons uncovered, and stay off on touch.
+- On a phone, the waiting-conversation count and list open just below the conversation header.
 
 <!-- oss-changelog:unreleased-end -->
 
