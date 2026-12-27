@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { archiveFromConfirmedView } from "./archive-proof";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import { openWorkspacePage } from "./workspaces";
 
 answeringTaskfleet(test);
 
@@ -380,7 +380,7 @@ test("@workspace-page copy uses the full native path and GitHub opens the observ
 }) => {
   // aurinkokello's origin is a local bare repository (Hae etärepo); kotisivu
   // keeps a GitHub origin.
-  await openWorkspacePage(page, "kotisivu");
+  await openWorkspace(page, "kotisivu");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const response = await page.request.get("/api/v1/snapshot");
   const body = await response.json();
