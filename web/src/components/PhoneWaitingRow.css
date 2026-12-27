@@ -1,5 +1,5 @@
-/* A phone-only line above the field: how many conversations wait, and their
- * list when opened. On a desktop the rail already shows them. */
+/* A phone-only line below the conversation header. On a desktop the rail
+ * already shows these conversations. */
 .ah-phone-waiting {
   display: none;
 }
@@ -37,7 +37,7 @@
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
-  max-height: 220px;
+  max-height: min(220px, 30dvh);
   overflow-y: auto;
   border: 1px solid var(--ah-line);
   border-radius: var(--ah-r-md);
@@ -75,7 +75,7 @@
   .ah-phone-waiting {
     display: grid;
     gap: 0;
-    padding: 0 var(--ah-column-pad-inline) 6px;
+    padding: var(--ah-s2) var(--ah-column-pad-inline) 0;
   }
   .ah-phone-waiting > * {
     width: min(

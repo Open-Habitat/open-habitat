@@ -4937,6 +4937,17 @@ function BrowserConversationContent({
               )}
             />
           ) : null}
+          {newShell &&
+          (view !== "opened" ||
+            (controlled &&
+              archive?.archive !== "archived" &&
+              !permission.open)) ? (
+            <PhoneWaitingRow
+              waiting={(nextWaiting?.yours ?? []).filter(
+                (row) => row.agentId !== id && row.agentId.startsWith("pi:"),
+              )}
+            />
+          ) : null}
           <ConversationStream
             streamRef={feed}
             onScroll={() => {
@@ -5901,17 +5912,6 @@ function BrowserConversationContent({
                     beforeField={
                       <>
                         {newShellPlace?.(draftSource)}
-                        <PhoneWaitingRow
-                          waiting={
-                            newShell
-                              ? (nextWaiting?.yours ?? []).filter(
-                                  (row) =>
-                                    row.agentId !== id &&
-                                    row.agentId.startsWith("pi:"),
-                                )
-                              : []
-                          }
-                        />
                         {view === "opened" && controlled ? (
                           <>
                             {linkNotices}

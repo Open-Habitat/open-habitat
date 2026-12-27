@@ -6,8 +6,8 @@ import { Icon } from "./Icon";
 import type { AgentNavModel } from "./Navigation";
 import "./PhoneWaitingRow.css";
 
-/** On a phone the rail is behind the menu, so a line above the field says
- * how many conversations wait for the person and opens their list. */
+/** On a phone the rail is behind the menu, so the conversation header is
+ * followed by a line that counts the waiting conversations and opens them. */
 export function PhoneWaitingRow({
   waiting,
 }: {

@@ -223,3 +223,15 @@ Final focused checks after rebase: `@arrival-default` browser cases 2 passed
 full focused web command was blocked by main's pre-existing biome lint in
 `web/src/app/SwitcherHost.tsx`; the direct web suite passed 353/354 files
 with one unrelated `HistoryView` hook timeout that passed on rerun.
+
+## Trial follow-up: the phone's waiting row
+
+The waiting count and its list now sit under the conversation header. The
+390 px geometry check failed before the change: the row ended at y=729 while
+the conversation timeline started at y=83.75. The browser case also exercises
+opening the list and following a waiting conversation.
+
+**Decisions for later review:** Move the existing row rather than adding a
+second header control: the desktop rail, visibility rules and list links stay
+as they were. Review the conversation-frame placement and the height cap of
+the open list, especially when a phone has little vertical space.

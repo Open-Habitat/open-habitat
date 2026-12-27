@@ -349,7 +349,7 @@ test.describe("@new-shell", () => {
     await expect(page.getByTestId("message-input")).toHaveValue("");
   });
 
-  test("on a phone a row says how many wait and opens their list", async ({
+  test("on a phone the top row says how many wait and opens their list", async ({
     page,
   }) => {
     test.setTimeout(180000);
@@ -378,6 +378,12 @@ test.describe("@new-shell", () => {
     const toggle = page.getByTestId("phone-waiting-toggle");
     await expect(toggle).toBeVisible();
     await expect(toggle).toContainText(/\d+ odottaa sinua/);
+    const stream = page.getByTestId("conversation-stream");
+    const rowBounds = await toggle.boundingBox();
+    const streamBounds = await stream.boundingBox();
+    if (!rowBounds || !streamBounds)
+      throw new Error("Waiting row or timeline missing");
+    expect(rowBounds.y + rowBounds.height).toBeLessThanOrEqual(streamBounds.y);
     await toggle.click();
     const list = page.getByTestId("phone-waiting-list");
     await expect(list).toBeVisible();
