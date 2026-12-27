@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // A new conductor takes over the workers of the conversation it continues
 // (open-habitat agent run update --current --run …): the run is then listed
@@ -36,11 +37,8 @@ const workers = (page: Page) =>
 
 async function answeredConversation(page: Page, text: string) {
   await page.goto("/workspaces");
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
   await editor(page).fill(text);
@@ -150,13 +148,8 @@ for (const width of [1440, 390])
           .and(page.locator('a[href*="code=42"]'))
           .click();
         await expect(page.getByRole("navigation")).toBeVisible();
-        await page
-          .getByRole("navigation")
-          .getByTestId("workspace-ordinary-dir")
-          .click();
-        await page
-          .getByTestId(/^(new-conversation|conversation-start)$/)
-          .click();
+        await openWorkspacePage(page, "ordinary-dir");
+        await startEmptyConversation(page);
         await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
         const old = new URL(page.url()).searchParams.get("conversation") ?? "";
         await editor(page).fill("fixture taskfleet wait");

@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 // The ⌘K / Ctrl+K switcher (prototype round 3, 1 Keskustelut) against the
 // real gateway and daemon: the person's daemon builds its search index over
@@ -120,10 +121,7 @@ test("@switcher-search Escape from the rail door returns to the composer and its
   page,
 }) => {
   await signIn(page);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const editor = page.getByTestId("message-input");
   await editor.fill("draft text");
@@ -194,10 +192,7 @@ test("@switcher-search a hit in a browser conversation opens it at the message",
   page,
 }) => {
   await signIn(page);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await page.getByTestId("message-input").fill("Tarkista sanaston tilikartat");
   await page

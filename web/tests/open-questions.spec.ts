@@ -1,6 +1,7 @@
 import { workerHostPort } from "../test-ports.mjs";
 import { openHeaderPanel, pressHeaderRow } from "./conversation-view";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 const test = createHostTest(false, { BROWSER_HOST_VIEWS: "1" });
 const port = workerHostPort(Number(process.env.TEST_PARALLEL_INDEX ?? 0));
@@ -34,7 +35,7 @@ async function open(page: Page, explainLanguage?: "fi" | "en-US") {
     (w: { name: string }) => w.name === "ordinary-dir",
   );
   await page.goto(`/workspaces/${workspace.workspace_id}`);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
 }
 
@@ -164,7 +165,7 @@ for (const width of [1440, 390]) {
     };
     const other = await offerFile();
     await page.goto(new URL(page.url()).pathname);
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await startEmptyConversation(page);
     await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
     const file = await offerFile();
     const viewResponse = await page.request.get(

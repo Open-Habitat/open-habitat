@@ -1,5 +1,7 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -16,10 +18,7 @@ for (const credential of ["oauth", "key"]) {
       .and(page.locator('a[href*="code=42"]'))
       .click();
     const nav = page.getByTestId("workspace-navigation");
-    await nav.getByTestId("workspace-ordinary-dir").click();
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-    await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
-    const id = new URL(page.url()).searchParams.get("conversation");
+    const id = await startEmptyConversation(page);
     await page.getByTestId("message-input").fill(`auth-failure-${credential}`);
     await page
       .getByTestId("send")

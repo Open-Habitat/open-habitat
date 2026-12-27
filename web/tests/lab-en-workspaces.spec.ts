@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 // The workspace views in English (en-workspaces): an English browser with
 // the server default on System gets home, the workspace page, its Git
@@ -34,11 +35,7 @@ test("@lab @ui-language the workspace views speak English to an English browser"
   ).toHaveText("New workspace");
   await expect(main).not.toContainText(finnish);
 
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-aurinkokello"))
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await expect(page.getByTestId("workspace-title")).toBeVisible();
   await expect(page.getByTestId("open-conversations")).toContainText("Open");
   await expect(

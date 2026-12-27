@@ -1,4 +1,5 @@
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 for (const surface of ["home", "workspace", "sidebar"] as const) {
   test(`@placeholder slow native startup keeps ${surface} + in its new conversation`, async ({
@@ -15,11 +16,7 @@ for (const surface of ["home", "workspace", "sidebar"] as const) {
       .click();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     if (surface === "workspace") {
-      await page
-        .getByRole("navigation")
-        .getByRole("link")
-        .and(page.getByTestId("workspace-aurinkokello"))
-        .click();
+      await openWorkspacePage(page, "aurinkokello");
     }
     await page.request.get("/fixture/scenario?value=pi-slow-start");
     let posts = 0;

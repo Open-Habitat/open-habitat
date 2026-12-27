@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { createHostTest, expect } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 const capture = process.env.OH_VISUAL_CAPTURE === "1";
 const captureDir = process.env.OH_VISUAL_CAPTURE_DIR;
@@ -216,7 +217,7 @@ for (const held of [false, true]) {
         capture ? "workspace-aurinkokello" : "workspace-ordinary-dir",
       )
       .click();
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await startEmptyConversation(page);
     await expect(page.getByTestId("message-input")).toBeEnabled();
     if (held) {
       await expect(page).toHaveURL(/conversation=pi:/);

@@ -2,6 +2,7 @@ import { writeFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 const nativeId = "pi:11111111-1111-4111-8111-111111111111";
 test.use({
@@ -54,11 +55,8 @@ test("nonpersistent notice arrives live only in its conversation and disappears 
 }, info) => {
   await page.request.get("/fixture/scenario?value=ready");
   await login(page);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   const originalURL = page.url();
   const id = new URL(originalURL).searchParams.get("conversation") ?? "";

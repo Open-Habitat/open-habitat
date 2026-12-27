@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { snapshot } from "../lab/session.mjs";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 // Real gateway/daemon, synthetic model and homes: references must preview as
 // inert images and selection must survive a reload as a repository icon.
@@ -15,7 +16,7 @@ test("@workspace-icons another workspace logo and an attached image can be selec
   await page.waitForURL(/\/workspaces/);
   // The repository logo must reach the tool-free model as content and
   // return through the ordinary logo preview, not another workspace's image.
-  await page.getByRole("navigation").getByTestId("workspace-kotisivu").click();
+  await openWorkspacePage(page, "kotisivu");
   await page.getByTestId("workspace-icon-picker").click();
   await page.getByTestId("workspace-icon-ask-model").click();
   const row = page.getByTestId("workspace-icon-suggestions");

@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 // Workspace icons (workspace-icons, experimental; proto-workspace-icons'
 // Lähdeketju) through the real gateway, daemon and lab files: reseptikirja
@@ -31,10 +32,7 @@ async function start(page: Page, name: string) {
     .getByRole("link")
     .and(page.getByTestId(`workspace-${name}`))
     .click();
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("conversation-start"))
-    .click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi/);
   started.add(new URL(page.url()).searchParams.get("conversation") ?? "");
 }

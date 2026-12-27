@@ -3,6 +3,7 @@ import { hostOrigin } from "../test-ports.mjs";
 import { openHeaderPanel } from "./conversation-view";
 import { editorFile } from "./editor-path";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 // The context view through the real gateway and daemon: the
 // list comes from Pi's own reading of the synthetic Pi's session (the
@@ -55,10 +56,7 @@ test("@context-view lists what fills the context, opens a file by its name and c
     ).ok(),
   ).toBe(true);
   await page.reload();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-git-project")
-    .click();
+  await openWorkspacePage(page, "git-project");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const pill = page.locator(".md-empty-picker");
   await pill.locator(":scope > summary").click();

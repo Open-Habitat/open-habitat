@@ -6,6 +6,7 @@ import {
   expectWholeWords,
 } from "./header-geometry";
 import { createHostTest, expect } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // An offered view opens beside the conversation and leaves it the narrowest
 // column the layout allows (360 px): the header keeps its title and reading
@@ -30,11 +31,8 @@ test("@header-lukema the header and the composer hold at the narrowest column be
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
   await page.request.get(`/fixture/view?target=${encodeURIComponent(id)}`);

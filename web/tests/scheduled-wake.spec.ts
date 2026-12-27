@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // Scheduled wake: the agent's wake (here created by the
 // fixture as the conversation's Pi would run agent wake create --current
@@ -39,11 +40,8 @@ async function start(page: Page, language = "fi"): Promise<string> {
     ).toBe(true);
   }
   await page.reload();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   return new URL(page.url()).searchParams.get("conversation") ?? "";
 }

@@ -1,5 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -28,7 +29,7 @@ test("@thread-fill a short conversation sits on the composer and a tall thread s
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   const nav = page.getByTestId("workspace-navigation");
-  await nav.getByTestId("workspace-ordinary-dir").click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const stream = page.locator(".ah-conversation-stream");
   const gapBelow = (selector: string) =>
@@ -145,7 +146,7 @@ test("@thread-fill a short conversation sits on the composer and a tall thread s
   // Tall: the native page is taller than the view; its first child is
   // reachable at the top of the scroll range.
   // A terminal history that has ended is reached through the start page.
-  await nav.getByTestId("home-link").click();
+  await openWorkspacePage(page, "ordinary-dir");
   await (
     await nativeConversationLink(
       page,

@@ -5,6 +5,7 @@ import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 // A conversation started from a start-page goal is named after the goal,
 // and the person can name any conversation by hand from its header and from
@@ -22,10 +23,7 @@ async function signIn(page: Page) {
 
 async function startFromGoal(page: Page, phone = false) {
   if (phone) await page.getByTestId("navigation-open").click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   const goal = page.getByTestId("landing").getByTestId("starting-goal").first();
   // The goal's authored title is repository content, shown unchanged.
   const goalTitle = (await goal.locator("strong").textContent()) ?? "";
@@ -356,10 +354,7 @@ test("@lab a conversation just started is named before a snapshot lists it", asy
   // no request to the host, while the snapshot that lists it was on its way.
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   const start = page.getByTestId(/^(new-conversation|conversation-start)$/);
   await expect(start).toBeVisible();
   let release!: () => void;

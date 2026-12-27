@@ -1,5 +1,6 @@
 import { workerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 const port = workerHostPort(Number(process.env.TEST_PARALLEL_INDEX ?? 0));
 const app = `https://app.oh.localhost:${port}`;
@@ -21,10 +22,7 @@ async function signIn(page: Page) {
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await expect(
     page.getByTestId(/^(new-conversation|conversation-start)$/),
   ).toBeVisible();
@@ -34,7 +32,7 @@ test("@phone-view-back Back closes an open view on a phone and keeps the convers
   page,
 }) => {
   await signIn(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
   const res = await page.request.get(

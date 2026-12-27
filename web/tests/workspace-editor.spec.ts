@@ -11,6 +11,7 @@ import {
   openEditorEntry,
 } from "./editor-path";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 // The workspace editor (Rinnakkain) against the real gateway and daemon
 // handlers, with the app and the editor on two same-site host names and a
@@ -72,12 +73,7 @@ async function conversationWithFileLink(
   });
   expect(preference.status()).toBe(200);
   await page.reload();
-  await page
-    .getByRole(phone ? "region" : "navigation")
-    .filter(phone ? { has: page.getByTestId("workspace-git-project") } : {})
-    .getByRole("link")
-    .and(page.getByTestId("workspace-git-project"))
-    .click();
+  await openWorkspacePage(page, "git-project");
   await page
     .getByRole("button")
     .and(page.getByTestId("conversation-start"))
@@ -588,8 +584,7 @@ test("@workspace-editor @a11y opens beside the conversation with a remembered di
   // even though Home is a link and the account content is an avatar.
   const targets = [
     rail.getByTestId("navigation-open"),
-    rail.getByTestId("home-link"),
-    rail.getByTestId("rail-all-workspaces"),
+    rail.getByTestId("server-home"),
     rail.locator("[data-account-controls] button").first(),
   ];
   const boxes = [];
@@ -653,7 +648,7 @@ test("@workspace-editor @a11y opens beside the conversation with a remembered di
   await expect(page.getByTestId("workspace-editor")).toBeVisible();
   await expect.poll(() => columnWidth(page)).toBe(adjustedColumn);
   const conversation = page.url();
-  await rail.getByTestId("home-link").click();
+  await page.goto("/workspaces");
   await expect(page.getByTestId("workspace-editor")).toHaveCount(0);
   await page.goBack();
   await expect(page).toHaveURL(conversation);

@@ -2,6 +2,7 @@ import { writeFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
 import { createHostTest, expect } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 const test = createHostTest(true);
 test.use({
@@ -27,7 +28,7 @@ async function signIn(page: Page) {
 
 async function createConversation(page: Page, prompt: string) {
   await workspace(page).click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi/);
   await page.getByTestId("message-input").fill(prompt);
   await send(page).click();

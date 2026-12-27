@@ -3,6 +3,7 @@ import { snapshot } from "../lab/session.mjs";
 import { hostOrigin } from "../test-ports.mjs";
 import { openHeaderPanel } from "./conversation-view";
 import { createHostTest, expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 // The person's server browser (experimental) through the real gateway and
 // the real daemon routes and viewer relay. The browser host is the synthetic
@@ -872,10 +873,7 @@ test("@server-browser the panel fits a phone: one bar row, the keyboard button t
 
 /** A new conversation in the git project, with the synthetic model. */
 async function converse(page: Page, words: string) {
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-git-project")
-    .click();
+  await openWorkspacePage(page, "git-project");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const pill = page.locator(".md-empty-picker");
   await pill.locator(":scope > summary").click();
@@ -900,7 +898,7 @@ test("@panel-memory leaving a conversation gives the browser back and returning 
   const conversation = page.url();
   const viewer = await openView(page);
   await takeFromMenu(page);
-  await page.getByRole("navigation").getByTestId("home-link").click();
+  await page.goto("/workspaces");
   await expect(page.getByTestId("browser-view")).toHaveCount(0);
   await expect
     .poll(

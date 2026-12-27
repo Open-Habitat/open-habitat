@@ -2,6 +2,7 @@ import { writeFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true, deviceScaleFactor: 2 });
 
@@ -26,7 +27,7 @@ async function create(page: Page, whileCreating?: () => Promise<void>) {
       await route.continue();
     });
   }
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   try {
     await whileCreating?.();
   } finally {

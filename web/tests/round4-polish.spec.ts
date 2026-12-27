@@ -1,6 +1,7 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { confirmGitIdentity } from "./git-identity-helper";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -14,15 +15,7 @@ test("@workspace-slice home labels history honestly and route focus keeps keyboa
   await page.goto("/workspaces");
   const heading = page.getByTestId("workspaces-title");
   await expect(heading).toBeFocused();
-  await expect(page.getByTestId("workspaces-title")).toBeVisible();
-  const links = page.locator(".ah-home-card-head a");
-  await expect(links.first()).toBeVisible();
-  for (const link of await links.all()) {
-    if ((await link.getAttribute("href"))?.startsWith("/agents/"))
-      await expect(
-        link.locator("..").locator('[data-testid="card-read-only"]'),
-      ).toBeVisible();
-  }
+  await expect(heading).toBeVisible();
   // Mouse navigation moves screen-reader focus, but does not draw the UA's black frame.
   await expect
     .poll(() => heading.evaluate((el) => getComputedStyle(el).outlineStyle))
@@ -36,6 +29,15 @@ test("@workspace-slice home labels history honestly and route focus keeps keyboa
   expect(
     await focused.evaluate((el) => getComputedStyle(el).outlineWidth),
   ).toBe("2px");
+  await openWorkspacePage(page, "ordinary-dir");
+  const links = page.locator(".ah-home-card-head a");
+  await expect(links.first()).toBeVisible();
+  for (const link of await links.all()) {
+    if ((await link.getAttribute("href"))?.startsWith("/agents/"))
+      await expect(
+        link.locator("..").locator('[data-testid="card-read-only"]'),
+      ).toBeVisible();
+  }
   await page.setViewportSize({ width: 390, height: 844 });
   // Stress the real list CSS with a synthetic long title; the host fixture's
   // short title cannot expose clipping.

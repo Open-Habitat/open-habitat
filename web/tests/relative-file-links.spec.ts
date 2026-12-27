@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import type { Locator } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 const test = createHostTest(false);
 test.use({
@@ -18,7 +19,7 @@ async function replyWithLinks(page: Page, workspace: string) {
     .getByRole("navigation")
     .getByTestId(`workspace-${workspace}`)
     .click();
-  await page.getByTestId("conversation-start").click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   await page
     .getByTestId("message-input")

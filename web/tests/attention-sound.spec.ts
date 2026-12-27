@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { settingsSections } from "../src/app/settingsIndex";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // The attention sound:
 // Settings › Äänet, the account menu's mute, the workspace strip, and one
@@ -46,10 +47,7 @@ async function sound(page: Page) {
 const plays = (page: Page) =>
   page.evaluate(() => (window.__ohSoundPlays ?? []).map((p) => p.id));
 const openWorkspace = async (page: Page, name: string) => {
-  await page
-    .getByTestId("workspace-navigation")
-    .getByTestId(`workspace-${name}`)
-    .click();
+  await openWorkspacePage(page, name);
   await expect(page.getByTestId("workspace-title")).toBeVisible();
   return new URL(page.url()).pathname.split("/").pop() ?? "";
 };
@@ -319,7 +317,7 @@ for (const target of [
       .toEqual({ sound: ["running"], othersRunning: 0 });
     await page.getByTestId("settings-close").click();
     await openWorkspace(page, "ordinary-dir");
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await startEmptyConversation(page);
     await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
     const agent = new URL(page.url()).searchParams.get("conversation") ?? "";
     await page.request.get("/fixture/scenario?value=pi-visual-hold");
@@ -378,7 +376,7 @@ for (const nightStart of [20, 22] as const) {
     await page.clock.install({ time: new Date("2026-11-23T20:45:00+02:00") });
     await page.goto("/workspaces");
     await openWorkspace(page, "ordinary-dir");
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await startEmptyConversation(page);
     await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
     const agent = new URL(page.url()).searchParams.get("conversation") ?? "";
     await page.request.get("/fixture/scenario?value=pi-visual-hold");

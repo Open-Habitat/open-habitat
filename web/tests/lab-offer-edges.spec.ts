@@ -3,6 +3,7 @@ import { snapshot } from "../lab/session.mjs";
 import { labWorkerHostPort } from "../test-ports.mjs";
 import { fetchHistoryForRewrite } from "./history-rewrite";
 import { createHostTest, expect } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 const test = createHostTest(true, { BROWSER_HOST_VIEWS: "1" });
 const port = labWorkerHostPort(Number(process.env.TEST_PARALLEL_INDEX ?? 0));
@@ -20,11 +21,8 @@ test("offers from a work row share its rail; standalone offers use the full feed
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "aurinkokello");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
   await page.getByTestId("message-input").fill("Check the sample.");

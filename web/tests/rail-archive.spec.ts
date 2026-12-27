@@ -4,6 +4,7 @@ import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { openedConversation } from "./conversation-view";
 import { createHostTest, expect } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 const capture = Boolean(process.env.OH_RAIL_TITLE_EVIDENCE);
 const test = createHostTest(false, capture ? { BROWSER_HOST_LAB: "1" } : {});
@@ -147,11 +148,8 @@ test("a rail conversation archives from its row on hover or by keyboard, without
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
   await openedConversation(page);
@@ -173,10 +171,7 @@ test("a rail conversation archives from its row on hover or by keyboard, without
     })
     .toBe(true);
   // Away from the conversation: archiving from the rail leaves this page be.
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await expect(page).not.toHaveURL(/conversation=/);
   await page.request.get("/fixture/scenario?value=ready");
   const here = page.url();
@@ -299,10 +294,7 @@ test("a rail conversation archives from its row on hover or by keyboard, without
   // Settings overlays the current view. A refusal arriving while it is
   // open must remain available when the person returns to the view.
   await notice.getByTestId("notice-close").click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await expect(notice).toHaveCount(0);
   await page.unroute("**/api/v1/workspaces");
   let release!: () => void;
@@ -345,11 +337,8 @@ test.describe("on a touch screen", () => {
       .and(page.locator('a[href*="code=42"]'))
       .click();
     await page.getByTestId("navigation-open").click();
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-ordinary-dir")
-      .click();
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await openWorkspacePage(page, "ordinary-dir");
+    await startEmptyConversation(page);
     await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
     const id = new URL(page.url()).searchParams.get("conversation") ?? "";
     // A settled failed turn is still listed and can be archived.

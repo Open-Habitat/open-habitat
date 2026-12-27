@@ -3,6 +3,7 @@ import { type AddressInfo, connect, type Socket } from "node:net";
 import AxeBuilder from "@axe-core/playwright";
 import { workerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect, type Frame, type Page } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // A view's frames (ADR 0032) against the real gateway and daemon: a view may
 // frame its own pages by URL and data:/blob: documents, in the panel, the own
@@ -72,11 +73,8 @@ async function offered(page: Page): Promise<string> {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   const target = new URL(page.url()).searchParams.get("conversation") ?? "";
   const res = await page.request.get(

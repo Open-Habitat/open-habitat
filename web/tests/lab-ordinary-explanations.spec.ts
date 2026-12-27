@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 // The experiment in ordinary use: the box that grows at the pointer, and
 // stepping from it into Explain mode at the same control.
@@ -74,10 +75,7 @@ test("@lab @ordinary-explain the name and explanation line up when the box grows
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await signIn(page, true);
-  await page
-    .getByTestId("workspace-navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await page.getByTestId("conversation-start").click();
   const control = page.getByTestId("toggle-editor");
   await expect(control).toBeVisible();

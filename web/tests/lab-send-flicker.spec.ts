@@ -1,5 +1,6 @@
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 for (const width of [1440, 390]) {
@@ -19,10 +20,7 @@ for (const width of [1440, 390]) {
         .getByRole("link")
         .and(page.locator('a[href*="code=42"]'))
         .click();
-      await page
-        .getByRole("navigation")
-        .getByTestId("workspace-aurinkokello")
-        .click();
+      await openWorkspacePage(page, "aurinkokello");
       // Throttle actual response chunks, including the journal, independently of
       // the seeded per-path API jitter in the host.
       const cdp = await context.newCDPSession(page);
@@ -32,7 +30,7 @@ for (const width of [1440, 390]) {
         downloadThroughput: 80000,
         uploadThroughput: 80000,
       });
-      await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+      await startEmptyConversation(page);
       await expect(page).toHaveURL(/conversation=pi:/);
       await page.setViewportSize({ width, height: width === 390 ? 760 : 900 });
       const input = page.getByTestId("message-input");

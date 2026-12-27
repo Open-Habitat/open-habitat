@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 // The browser shell (Paneeli) against the real gateway relay, the real daemon
 // terminal routes and a real tmux and bash, all as the test's own UID in an
@@ -21,10 +22,7 @@ async function conversation(page: Page) {
     (w: { name: string }) => w.name === "ordinary-dir",
   );
   await page.goto(`/workspaces/${workspace.workspace_id}`);
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("conversation-start"))
-    .click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   return workspace.workspace_id as string;
 }

@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { openedConversation } from "./conversation-view";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // What a person has sent is never lost silently: a message that waits in the
 // agent's queue when Habitat restarts for an upgrade goes on by itself, and
@@ -44,11 +45,8 @@ async function queuedBehindATurn(
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
   await editor(page).fill("hidas työ");

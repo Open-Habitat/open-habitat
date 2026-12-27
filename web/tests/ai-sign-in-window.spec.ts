@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -18,11 +19,8 @@ async function signIn(page: Page) {
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
 }
 async function newConversation(page: Page) {
-  await page
-    .getByTestId("workspace-navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   return page.url();
 }

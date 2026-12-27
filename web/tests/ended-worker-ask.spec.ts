@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Spinoffs } from "../src/app/spinoffs";
 import { hostOrigin } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 const test = createHostTest();
 test.use({
@@ -122,15 +123,8 @@ async function signIn(page: Page) {
 }
 async function startConversation(page: Page) {
   await signIn(page);
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-ordinary-dir"))
-    .click();
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("conversation-start"))
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi/);
 }
 /** The person's messages as the browser posted them, by route. */

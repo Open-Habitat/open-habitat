@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 // Replying to one agent message through the
 // real gateway and daemon. The synthetic Pi answers with the exact text it
@@ -55,10 +56,7 @@ for (const width of [1280, 390]) {
     await open(page, width);
     await page.reload();
     if (width === 390) await page.getByTestId("navigation-open").click();
-    await page
-      .getByTestId("workspace-navigation")
-      .getByTestId("workspace-ordinary-dir")
-      .click();
+    await openWorkspacePage(page, "ordinary-dir");
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
     await send(page, "Ensimmäinen kysymys");
     await expect(answer(page, "Ensimmäinen kysymys")).toBeVisible({
@@ -137,10 +135,7 @@ test("a retired off choice keeps the reply control and a sent quote", async ({
   test.setTimeout(90000);
   await open(page, 1280);
   await page.reload();
-  await page
-    .getByTestId("workspace-navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await send(page, "Kysymys");
   await expect(answer(page, "Kysymys")).toBeVisible({ timeout: 20000 });

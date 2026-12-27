@@ -3,6 +3,7 @@ import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { headerAction, prepareHeaderAction } from "./conversation-view";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -38,10 +39,7 @@ async function openRail(page: Page) {
   await page.goto("/");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   const rows = quietIds.map((id) =>
     page.getByRole("navigation").getByTestId(`agent-item-${id}`),
   );

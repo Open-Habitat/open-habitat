@@ -4,6 +4,7 @@ import type { Spinoff } from "../src/app/spinoffs";
 import { labOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({
   baseURL: labOrigin,
@@ -132,10 +133,7 @@ test("worker balls keep state and wait independent, with an explain legend", asy
     ).ok(),
   ).toBe(true);
   await page.reload();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await page.getByTestId("conversation-start").first().click();
   const rail = page.getByRole("navigation");
   // Sub-agents are dots orbiting the row mark's resident (Jari 14.11.2026);

@@ -1,6 +1,7 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { headerAction, prepareHeaderAction } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -17,12 +18,6 @@ type Choices = {
   offer: string | null;
   usage: Record<string, { days_used: number; last_used_days?: number }>;
 };
-
-async function session(page: Page) {
-  return (await (await page.request.get("/auth/session")).json()) as {
-    csrf: string;
-  };
-}
 
 async function signIn(page: Page) {
   await page.request.get("/fixture/scenario?value=ready");
@@ -110,15 +105,6 @@ async function quickChoices(page: Page) {
       await route.fulfill({ json: choices });
     },
   );
-  const csrf = (await session(page)).csrf;
-  const response = await page.request.put("/api/v1/account/preferences", {
-    headers: {
-      Origin: new URL(page.url()).origin,
-      "X-Agent-Host-CSRF": csrf,
-    },
-    data: { experimental: { "new-shell": true } },
-  });
-  expect(response.ok()).toBe(true);
   return { visible, one, two, three, writes };
 }
 
@@ -172,7 +158,7 @@ for (const action of ["plus", "Alt+N", "rail", "archive", "Back"] as const) {
     const field = page.getByTestId("message-input");
     const create = async () => {
       await workspace.click();
-      await page.getByTestId("conversation-start").click();
+      await startEmptyConversation(page);
       await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
       await expect(field).toBeEnabled();
       return page.url();

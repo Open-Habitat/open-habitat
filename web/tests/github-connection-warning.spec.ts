@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // The person's own GitHub connection in the common warning
 // (proto-github-connection-warning round 2, direction 2): above the composer
@@ -85,11 +86,8 @@ const bell = (page: Page) =>
 const bellGitHub = (page: Page) =>
   page.locator('[data-testid="status-item"][data-key="github"]');
 async function openConversation(page: Page) {
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await page.getByTestId("message-input").fill("Pushaa haara");
   await page
     .getByTestId("send")
@@ -147,10 +145,7 @@ test("@github-connection an expired login is said above the composer and app-wid
 }) => {
   await nativeGitHub(page, "expired");
   await signIn(page);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   const workspacePath = new URL(page.url()).pathname;
   // Without a conversation open, the bell says it in words; no strip.
   await expect(bell(page)).toHaveAttribute("data-tone", "danger");
@@ -164,7 +159,7 @@ test("@github-connection an expired login is said above the composer and app-wid
   await evidence(page, "workspace", "[data-testid=status-panel]");
   await page.keyboard.press("Escape");
 
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await page.getByTestId("message-input").fill("Pushaa haara");
   await page
     .getByTestId("send")

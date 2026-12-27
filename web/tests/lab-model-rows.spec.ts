@@ -3,6 +3,7 @@ import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { fetchHistoryForRewrite } from "./history-rewrite";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({
   baseURL: labOrigin,
@@ -52,10 +53,7 @@ test("@a11y native settings omit startup and no-ops; real changes use display na
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await page.getByTestId("message-input").fill("Synthetic metadata regression");
   await page

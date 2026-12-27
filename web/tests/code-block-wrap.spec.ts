@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { hostOrigin } from "../test-ports.mjs";
 import { editorFile, openEditorEntry } from "./editor-path";
 import { createHostTest, expect, type Locator, type Page } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // The shared code block (OutputBox) in every place it is used: a reply's
 // fenced code in each shape, nested fences in a Markdown file's editor preview.
@@ -35,16 +36,8 @@ async function openConversation(page: Page, phone: boolean) {
     .and(page.getByTestId("github-sign-in"))
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole(phone ? "region" : "navigation")
-    .filter(phone ? { has: page.getByTestId("workspace-git-project") } : {})
-    .getByRole("link")
-    .and(page.getByTestId("workspace-git-project"))
-    .click();
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("conversation-start"))
-    .click();
+  await openWorkspacePage(page, "git-project");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   await expect(page.getByTestId("message-input")).toBeEnabled();
   await page.getByTestId("message-input").fill("koodilohkot ja tiedosto");

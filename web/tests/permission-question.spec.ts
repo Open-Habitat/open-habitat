@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // The agent asks the person's permission before an account action (2 Kenttä,
 // Jari 21.11.2026). The fake Pi asks exactly as the companion's askPermission
@@ -23,11 +24,8 @@ async function ask(page: Page, prompt: string) {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await page.getByTestId("message-input").fill(prompt);
   await page
     .getByTestId("send")

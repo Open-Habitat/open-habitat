@@ -3,6 +3,7 @@ import type { Spinoffs, WorkerModelRefusal } from "../src/app/spinoffs";
 import { hostOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 const worker = "01m6r1q934veb852ke10x2r3aa";
 const helper = "01m6r1q934veb852ke10x2r3ab";
@@ -121,11 +122,7 @@ test("a chat-only worker refusal belongs to one conversation and offers only tas
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-ordinary-dir"))
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId("conversation-start").click();
   const draft = page.getByTestId("message-input");
   await draft.fill("Fix the search filter in a worker.");

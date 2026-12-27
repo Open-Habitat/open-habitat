@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Schedule } from "../src/app/schedules";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // Scheduled agent runs: an agent makes a schedule (here the fixture, as the
 // conversation's Pi running open-habitat agent schedule create would), the
@@ -55,11 +56,8 @@ async function agentMakes(
   page: Page,
   input: Omit<typeof schedule, "model"> & { model?: string } = schedule,
 ): Promise<string> {
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
   await page.getByTestId("message-input").fill("Set up recurring work");

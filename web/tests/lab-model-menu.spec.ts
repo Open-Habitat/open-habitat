@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({
   baseURL: labOrigin,
@@ -69,10 +70,7 @@ test("@a11y model metadata names and capability order agree with the header at d
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await page
     .getByTestId("message-input")

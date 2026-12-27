@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 const path = "**/api/v1/server/release";
 const bell = (page: Page) =>
@@ -90,10 +91,7 @@ test("@server-release the bell is on without opting in, preserves a draft, wakes
   await signIn(page);
   await preferences(page, { language: "fi" });
   await page.goto("/workspaces");
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const draft = page.getByTestId("message-input");
   await draft.fill("Työn alla oleva luonnos.");

@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { archiveFromConfirmedView } from "./archive-proof";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 answeringTaskfleet(test);
 
@@ -113,11 +114,7 @@ test("@worktree-agent @a11y create, converse, ask to merge and see it merged", a
     ).ok(),
   ).toBeTruthy();
   await page.reload();
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-aurinkokello"))
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await page
     .locator("main")
     .getByRole("button")
@@ -262,10 +259,7 @@ test("@worktree-agent @a11y create, converse, ask to merge and see it merged", a
   });
 
   // The workspace page's card says the same.
-  await rail
-    .getByRole("link")
-    .and(page.getByTestId("workspace-aurinkokello"))
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   const card = main.locator(".ah-home-card", {
     has: page.locator(".ah-home-card-worktree"),
   });

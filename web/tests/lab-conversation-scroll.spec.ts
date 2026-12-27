@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 
@@ -126,10 +127,7 @@ async function openConversation(page: Page, work = "hidden") {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await page.getByTestId("message-input").waitFor();
 }

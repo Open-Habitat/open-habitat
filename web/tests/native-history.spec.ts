@@ -49,13 +49,7 @@ test("@native-history native page, continuation, unknown, reopen and no writes",
       writes.push(r.url());
   });
   await login(page);
-  await (
-    await nativeConversationLink(
-      page,
-      page.locator("main"),
-      /Synteettinen viesti 0/,
-    )
-  ).click();
+  await page.goto(`/agents/${agent}`);
   await expect(page).toHaveURL(`/agents/${agent}`);
   await expect(page.locator(".ah-feed li")).toHaveCount(101);
   await expectNativeContent(
@@ -345,13 +339,7 @@ test("@native-history cut-off tail preserves readable pages and offers a new con
 }) => {
   await fixture(page, "cut-off");
   await login(page);
-  await (
-    await nativeConversationLink(
-      page,
-      page.locator("main"),
-      /Synteettinen viesti 0/,
-    )
-  ).click();
+  await page.goto(`/agents/${agent}`);
   await expect(page.getByTestId("history-cut-off")).toBeVisible();
   await expect(page.locator(".ah-feed li")).toHaveCount(101);
   await expect(page.getByTestId("new-conversation-link")).toBeVisible();

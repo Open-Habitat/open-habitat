@@ -4,6 +4,7 @@ import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 test.use({
   baseURL: labOrigin,
@@ -49,7 +50,7 @@ for (const language of ["fi", "en-US"] as const) {
       (w: { name: string }) => w.name === "aurinkokello",
     );
     await page.goto(`/workspaces/${ws.workspace_id}`);
-    await page.getByTestId("conversation-start").first().click();
+    await startEmptyConversation(page);
     await expect(page).toHaveURL(/conversation=pi:/);
     await expect(page.getByTestId("start-here")).toBeVisible();
     const composer = page.locator(".ah-composer");

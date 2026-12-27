@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Spinoffs } from "../src/app/spinoffs";
 import { hostOrigin, labOrigin } from "../test-ports.mjs";
 import { createHostTest, expect } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 const captureLab = process.env.OH_SPINOFF_CAPTURE === "1";
 const test = createHostTest(captureLab);
@@ -398,11 +399,7 @@ test("@spinoffs sidebar marks a working spinoff without a live wait after a daem
     .and(page.getByTestId("github-sign-in"))
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-ordinary-dir"))
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page
     .getByRole("button")
     .and(page.getByTestId("conversation-start"))
@@ -586,11 +583,7 @@ test("@spinoffs @a11y spinoff tab: a mark for the wait, a standing red dot until
     .and(page.getByTestId("github-sign-in"))
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-ordinary-dir"))
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page
     .getByRole("button")
     .and(page.getByTestId("conversation-start"))
@@ -729,11 +722,7 @@ test("@spinoffs a live run in another state keeps its mark on the closed pill", 
     .and(page.getByTestId("github-sign-in"))
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-ordinary-dir"))
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page
     .getByRole("button")
     .and(page.getByTestId("conversation-start"))
@@ -823,11 +812,7 @@ test("@spinoffs waits on runs the unread list misses keep the wait mark, and the
     .and(page.getByTestId("github-sign-in"))
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-ordinary-dir"))
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page
     .getByRole("button")
     .and(page.getByTestId("conversation-start"))

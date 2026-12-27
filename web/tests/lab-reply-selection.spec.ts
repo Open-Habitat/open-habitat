@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 
@@ -50,10 +51,7 @@ test("@lab a selection in a live and in a settled reply survives updates and set
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   // The synthetic answer has a code block and a long paragraph that keeps
   // growing word by word for about twelve seconds.

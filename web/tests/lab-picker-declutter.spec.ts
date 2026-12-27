@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 const capture = process.env.OH_VISUAL_CAPTURE === "1";
 
@@ -46,10 +47,7 @@ test("@a11y new conversation picker fits and applies on dismissal without changi
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const trigger = page.getByTestId("composer-model-picker");
   const menu = page.getByTestId("composer-model-menu");

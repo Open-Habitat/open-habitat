@@ -13,11 +13,11 @@ test("@lab home sections, workspace menu and directory creation", async ({
     .and(page.getByTestId("github-sign-in"))
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.locator(".ah-home-section").first()).toBeVisible();
+  await expect(page.getByTestId("workspaces-page")).toBeVisible();
+  await expect(page.getByTestId("workspaces-title")).toBeVisible();
   await expect(
-    page.getByRole("button").and(page.getByTestId("workspace-menu")),
-  ).toHaveCount(0);
+    page.locator('[data-testid^="workspace-row-ws_"]').first(),
+  ).toBeVisible();
   await page
     .locator("main")
     .getByRole("button")
@@ -36,10 +36,10 @@ test("@lab home sections, workspace menu and directory creation", async ({
     .getByRole("button")
     .and(page.getByTestId("create-directory"))
     .click();
-  await expect(
-    page
-      .getByRole("link")
-      .and(page.getByTestId("workspace-uusi-tyotila"))
-      .first(),
-  ).toBeVisible();
+  await expect.poll(async () => {
+    const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
+    return snapshot.workspaces.some(
+      (w: { name: string }) => w.name === "uusi-tyotila",
+    );
+  }).toBe(true);
 });

@@ -9,6 +9,7 @@ import {
 } from "./conversation-view";
 import { recordStopStates, stopStates } from "./stop-states";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 const host = hostOrigin;
 // The host shares both controller capacity and the OAuth peer admission bucket
@@ -112,10 +113,7 @@ async function open(page: import("@playwright/test").Page) {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await expect(
     page.getByTestId(/^(new-conversation|conversation-start)$/),
   ).toBeEnabled();
@@ -319,7 +317,7 @@ test("@browser-conversation failing history read says why and shows its check", 
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi/);
   const id = new URL(page.url()).searchParams.get("conversation");
   if (!id) throw new Error("missing conversation");
@@ -383,7 +381,7 @@ test("@browser-conversation a momentary history refusal is read again without a 
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi/);
   await page.getByTestId("message-input").fill("muista tämä historia");
   await page
@@ -428,7 +426,7 @@ test("@browser-conversation a history a full quota cut names storage", async ({
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi/);
   await page.getByTestId("message-input").fill("muista tämä historia");
   await page
@@ -466,7 +464,7 @@ test("@browser-conversation own message shows every line it fits; a clipped one 
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi/);
   const editor = page.getByTestId("message-input");
   const replies = page
@@ -591,7 +589,7 @@ test("@browser-conversation create, send once, reconnect and old history stays r
   await expect(page.getByTestId("check-conversation-list")).toHaveCount(0);
   // The identity-wide stream was opened before creating a conversation.
   // Creating it must not open a second stream (measured in the warm-switch test).
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi%3A|conversation=pi:/);
   await expect(page.getByTestId("message-input")).toBeVisible();
   await expect(page.getByTestId("conversation-recheck")).toHaveCount(0);
@@ -948,7 +946,7 @@ test("@browser-conversation settled turn uses its native strip without a duplica
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page.getByTestId("message-input")).toBeVisible();
   await expect(page).toHaveURL(/conversation=pi:/);
   const agentId = new URL(page.url()).searchParams.get("conversation");
@@ -995,7 +993,7 @@ test("@browser-conversation only reader scroll suspends following and returning 
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   // An empty session is an authored intro, which intentionally does not follow
   // a conversation tail. Exercise scrolling after native history is present.
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
@@ -1068,7 +1066,7 @@ test("@browser-conversation missing daemon control opens surviving native histor
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi%3A|conversation=pi:/);
   const id = new URL(page.url()).searchParams.get("conversation");
   if (!id) throw new Error("missing created conversation");
@@ -1243,7 +1241,7 @@ test("@browser-conversation late steering is marked undelivered and can be resto
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   const editor = page.getByTestId("message-input");
   const send = page.getByTestId("send");
   await editor.fill("fixture late steer");
@@ -1757,7 +1755,7 @@ test("@browser-conversation warm controlled return reads neither status nor hist
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await readyConversation(page);
   const firstURL = page.url();
-  await page.getByTestId("workspace-ordinary-dir").last().click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await readyConversation(page);
   const secondId = new URL(page.url()).searchParams.get("conversation");
@@ -1788,7 +1786,7 @@ test("@browser-conversation warm controlled return reads neither status nor hist
   await input.press("/");
   await expect(page.getByTestId("composer-command-review")).toBeVisible();
   await input.fill("");
-  await page.getByTestId("workspace-ordinary-dir").last().click();
+  await openWorkspacePage(page, "ordinary-dir");
   // The second window's own first reads (its offers and start page; the
   // workspace list reads neither) can land after its field is enabled. They
   // are not part of the return being measured.
@@ -1906,7 +1904,7 @@ test("@browser-conversation separate streaming drafts survive agent switches and
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi/);
   const firstURL = page.url();
   const editor = page.getByTestId("message-input");
@@ -1918,8 +1916,8 @@ test("@browser-conversation separate streaming drafts survive agent switches and
     .click();
   await expect(editor).toHaveValue("");
   await editor.fill("ensimmäisen oma luonnos");
-  await page.getByTestId("workspace-ordinary-dir").last().click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi/);
   const secondURL = page.url();
   expect(secondURL).not.toBe(firstURL);
@@ -1954,7 +1952,7 @@ test("@browser-conversation a draft written while the conversation loads goes on
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi/);
   const conversation = page.url();
   // A document load reads the conversation's status cold; holding it keeps
@@ -2217,7 +2215,7 @@ test("@browser-conversation expiry across reload clears unknown prior person's d
 
 async function stoppedConversation(page: import("@playwright/test").Page) {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi/);
   const id = new URL(page.url()).searchParams.get("conversation");
   if (!id) throw new Error("missing conversation");
@@ -2581,10 +2579,7 @@ test("@browser-conversation archive restore makes a stopped conversation writabl
       "synthetic end then continue",
     ),
   ).toHaveCount(0);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   const workspaceURL = page.url();
   await page.locator(".ah-workspace-archive > summary").click();
   const archive = page.getByTestId("workspace-archive-panel");
@@ -2718,7 +2713,7 @@ test("@browser-conversation cold open waits for status before reading history", 
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   await expect(page.getByTestId("message-input")).toBeEnabled();
   let releaseStatus!: () => void;
@@ -3152,10 +3147,7 @@ test("@browser-conversation cursor 409 resnapshots before reopening at the curre
   page,
 }) => {
   await open(page);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   // The tab-wide stream stays active when returning to the catalog.
   await page.getByTestId("home-link").filter({ visible: true }).click();
   let streams = 0;
@@ -3774,13 +3766,13 @@ test("@browser-conversation empty browser conversation closes without confirmati
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expectHeaderRow(page, "close", "enabled");
   await pressHeaderRow(page, "close");
   await expect(page).toHaveURL(/\/workspaces\/ws_/);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.locator(".ah-agent-header")).toHaveCount(0);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/\?conversation=pi:[0-9a-f-]+$/);
   await expectHeaderRow(page, "close", "enabled");
 });
@@ -3793,7 +3785,7 @@ test("@browser-conversation empty conversation closes after Pi's idle stop, from
   // stuck in the lists with a close and an archive that both refuse.
   await open(page);
   const header = page.locator(".ah-agent-header");
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/\?conversation=pi:[0-9a-f-]+$/);
   await expectHeaderRow(page, "close", "enabled");
   expect((await page.request.get("/fixture/idle-stop")).status()).toBe(204);
@@ -3803,7 +3795,7 @@ test("@browser-conversation empty conversation closes after Pi's idle stop, from
   await expect(page).toHaveURL(/\/workspaces\/ws_[^?]*$/);
   await expect(header).toHaveCount(0);
 
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/\?conversation=pi:[0-9a-f-]+$/);
   const agentId = new URL(page.url()).searchParams.get("conversation");
   await expectHeaderRow(page, "close", "enabled");
@@ -3826,7 +3818,7 @@ test("@browser-conversation failed close restores the conversation", async ({
   page,
 }) => {
   await open(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/\?conversation=pi:[0-9a-f-]+$/);
   const before = page.url();
   await page.route("**/api/v1/conversations/*/close", (route) =>
@@ -4011,7 +4003,7 @@ test("@model-controls an empty session keeps Pi's actual model when its global d
   };
   await saveDefault("gpt-6.1-sol");
   await page.reload();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/\?conversation=pi:/);
   await expect(page.locator(".ah-agent-header .ah-set-chip")).toHaveAttribute(
     "data-model",
@@ -4084,7 +4076,7 @@ for (const width of [1280, 390]) {
     await expect(
       page.getByTestId(/^(new-conversation|conversation-start)$/),
     ).toBeEnabled();
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await startEmptyConversation(page);
     await expect(page).toHaveURL(/\?conversation=pi:/);
     const original = page.url();
     const header = page.locator(".ah-agent-header .ah-set-chip");
@@ -4409,7 +4401,7 @@ test("@browser-conversation rail server name goes home by mouse, keyboard and fr
   const server = rail.locator(".ah-rail-server");
   await server.click();
   await expect(page).toHaveURL(/\/workspaces$/);
-  await rail.getByTestId("workspace-ordinary-dir").click();
+  await openWorkspacePage(page, "ordinary-dir");
   await expect(page).not.toHaveURL(/\/workspaces$/);
   // Route focus is applied after the workspace mounts; do not race it with
   // an explicit focus of the way-home link.
@@ -4441,7 +4433,7 @@ test("@browser-conversation rail server name goes home by mouse, keyboard and fr
     expect(tint).not.toBe(rest);
   }
   await page.emulateMedia({ colorScheme: "light" });
-  await rail.getByTestId("workspace-ordinary-dir").click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("navigation-open").first().click();
   await expect(page.locator(".ah-mobile-open")).toHaveCount(1);

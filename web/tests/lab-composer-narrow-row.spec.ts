@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
 import { openBlankEditor, openEditorEntry } from "./editor-path";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 
@@ -103,7 +104,7 @@ for (const width of [1280, 1440, 390]) {
       (w: { name: string }) => w.name === "aurinkokello",
     );
     await page.goto(`/workspaces/${workspace.workspace_id}`);
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await startEmptyConversation(page);
     await expect(page).toHaveURL(/conversation=pi:/);
     await expect(page.getByTestId("dictation-mic")).toBeVisible();
     await page.evaluate(() => document.fonts.ready);

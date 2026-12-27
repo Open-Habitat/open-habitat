@@ -1,6 +1,7 @@
 import { createSocket } from "node:dgram";
 import { workerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // A view's script has no fetch, socket or worker (connect-src 'none'). These
 // cases check its other ways out of the page: peer connections and steering
@@ -26,11 +27,8 @@ async function openView(page: Page) {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   const target = new URL(page.url()).searchParams.get("conversation") ?? "";
   const res = await page.request.get(

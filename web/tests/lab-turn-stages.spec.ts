@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 // Interim replies as stages (Vaiheet without the turn head, Jari 19.10.2026)
 // against the host-backed synthetic lab: invented history and a fake Pi.
@@ -15,15 +16,16 @@ async function signIn(page: Page) {
 
 async function openStagedHistory(page: Page) {
   await signIn(page);
-  await (
-    await nativeConversationLink(
-      page,
-      page.locator("main"),
-      "Miksi CI epäonnistuu macOS:llä?",
-    )
-  )
-    .first()
-    .click();
+  const snapshot = (await (
+    await page.request.get("/api/v1/snapshot")
+  ).json()) as {
+    agents: { agent_id: string; title: { display: string } }[];
+  };
+  const agent = snapshot.agents.find((entry) =>
+    entry.title.display.includes("Miksi CI epäonnistuu macOS:llä?"),
+  );
+  if (!agent) throw new Error("Missing staged conversation");
+  await page.goto(`/agents/${agent.agent_id}`);
   // Turns are found by their native replies, which the fixture wrote.
   const sync = page
     .getByTestId("agent-turn")
@@ -197,7 +199,7 @@ for (const width of [1440, 390]) {
     ).toBe(204);
     try {
       await signIn(page);
-      await page.locator("main").getByTestId("workspace-aurinkokello").click();
+      await openWorkspacePage(page, "aurinkokello");
       await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
       await page.getByTestId("message-input").fill("synthetic live output");
       await page

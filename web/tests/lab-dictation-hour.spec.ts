@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 test.use({
   baseURL: labOrigin,
@@ -57,7 +58,7 @@ for (const width of [1440, 390]) {
         (w: { name: string }) => w.name === "aurinkokello",
       );
       await page.goto(`/workspaces/${workspace.workspace_id}`);
-      await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+      await startEmptyConversation(page);
       await expect(page).toHaveURL(/conversation=pi:/);
       await page.clock.install();
       await page.getByTestId("dictation-mic").click();

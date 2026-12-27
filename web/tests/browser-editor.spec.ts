@@ -21,6 +21,7 @@ import {
   openEditorEntry,
 } from "./editor-path";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 const test = createHostTest(false, {
   BROWSER_HOST_LAB: process.env.OH_VISUAL_CAPTURE === "1" ? "1" : "0",
@@ -56,16 +57,8 @@ async function startConversation(page: Page, phone: boolean) {
         .some((entry) => /CodeMirrorEditor/.test(entry.name)),
     ),
   ).toBe(false);
-  await page
-    .getByRole(phone ? "region" : "navigation")
-    .filter(phone ? { has: page.getByTestId("workspace-git-project") } : {})
-    .getByRole("link")
-    .and(page.getByTestId("workspace-git-project"))
-    .click();
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("conversation-start"))
-    .click();
+  await openWorkspacePage(page, "git-project");
+  await startEmptyConversation(page);
   // Creation exposes an optimistic composer too. Wait for the native route
   // before typing so its replacement cannot race this editor-only setup.
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
@@ -1884,23 +1877,15 @@ test("@browser-editor switching conversation in the same workspace asks nothing 
   page,
 }) => {
   await login(page);
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-git-project"))
-    .click();
-  await page.getByTestId("conversation-start").click();
+  await openWorkspacePage(page, "git-project");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const first = new URL(page.url()).searchParams.get("conversation") ?? "";
   await expect(page.getByTestId("message-input")).toBeEnabled();
   await page.getByTestId("message-input").fill("Hei");
   await page.getByTestId("send").click();
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-git-project"))
-    .click();
-  await page.getByTestId("conversation-start").click();
+  await openWorkspacePage(page, "git-project");
+  await startEmptyConversation(page);
   await expect(page).not.toHaveURL(new RegExp(first.replace(":", "(?:%3A|:)")));
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   await expect(page.getByTestId("message-input")).toBeEnabled();

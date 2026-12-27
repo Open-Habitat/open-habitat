@@ -3,6 +3,7 @@ import { snapshot } from "../lab/session.mjs";
 import { workerHostPort } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { createHostTest, expect, type Locator, type Page } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 // Shared view addresses (ADR 0033, ADR 0035) against the real gateway and
 // daemon handlers: the person makes a view public with its card's switch,
@@ -53,7 +54,7 @@ async function conversation(page: Page): Promise<string> {
         : "workspace-ordinary-dir",
     )
     .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   return new URL(page.url()).searchParams.get("conversation") ?? "";
 }
@@ -579,7 +580,7 @@ test("Outputs orders by conversation activity and copies the shown address", asy
   await expect(firstCard).toHaveAttribute("data-public", "true");
   await expect(page.getByTestId("rail-shares")).toBeVisible();
   await page.goto(workspaceRoute);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   const second = new URL(page.url()).searchParams.get("conversation") ?? "";
   const newerView = await offer(page, second);

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 // The composer's model picker as one list through the real gateway, daemon and preference
 // store. The model catalog and Claude's sign-in are routed in the page, so
@@ -95,10 +96,7 @@ async function newConversation(
   }
   await page.reload();
   if (width < 760) await page.getByTestId("navigation-open").click();
-  await page
-    .getByTestId("workspace-navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
 }
 
@@ -109,10 +107,7 @@ test("a workspace model starts a conversation without writing Pi's default", asy
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByTestId("workspace-navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   const tile = page.getByTestId("strip-model");
   await tile.click();
   const dialog = page.getByTestId("workspace-model-dialog");
@@ -147,10 +142,7 @@ test("a failed workspace model save is visible after outside dismissal", async (
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByTestId("workspace-navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   let attempts = 0;
   await page.route("**/api/v1/account/preferences", (route) => {
     if (route.request().method() !== "PUT") return route.fallback();

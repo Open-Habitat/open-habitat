@@ -6,16 +6,14 @@ import {
   pressHeaderRow,
 } from "./conversation-view";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 async function openConversation(page: Page) {
   await page.request.get("/fixture/scenario?value=ready");
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await openedConversation(page);
 }

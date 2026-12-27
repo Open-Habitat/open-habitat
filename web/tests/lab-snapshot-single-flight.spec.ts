@@ -1,5 +1,6 @@
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 // Through the live route a snapshot read takes seconds (a remote gateway,
 // 2026-10-23..30: about 2.9 s), longer than a running turn's invalidations
@@ -24,10 +25,7 @@ test("@lab @reconnect a running turn does not cancel slow snapshot reads", async
       .getByRole("link")
       .and(page.locator('a[href*="code=42"]'))
       .click();
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-aurinkokello")
-      .click();
+    await openWorkspacePage(page, "aurinkokello");
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
     await page.route("**/api/v1/snapshot*", async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 2500));

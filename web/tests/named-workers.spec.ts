@@ -3,6 +3,7 @@ import type { Spinoff, Spinoffs } from "../src/app/spinoffs";
 import { hostOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 // Avustajat (named-workers-in-habitat): Taskfleet's named
 // workers get one chip beside the Workers pill with the Botit icon, a mark
@@ -121,11 +122,7 @@ test("@named-workers @a11y named workers have their own chip beside the Workers 
     .and(page.getByTestId("github-sign-in"))
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-ordinary-dir"))
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page
     .getByRole("button")
     .and(page.getByTestId("conversation-start"))

@@ -1,6 +1,7 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { openedConversation } from "./conversation-view";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // Jari 9.11.2026 (large-send-stuck-uncertain): six large pictures sent on
 // the test server never reached Pi. Taking in a frame of a hundred megabytes
@@ -24,11 +25,8 @@ async function openConversation(page: import("@playwright/test").Page) {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   await openedConversation(page);
   await expect(page.getByTestId("message-input")).toBeEnabled();

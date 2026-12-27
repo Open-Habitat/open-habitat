@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { archiveFromConfirmedView } from "./archive-proof";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 answeringTaskfleet(test);
 
@@ -218,11 +219,7 @@ test("@workspace-page sidebar plus creates directly; rename and hide use current
   await expect(page).toHaveURL(
     (url) => url.searchParams.get("conversation") === creation.agent_id,
   );
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-aurinkokello"))
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   const row = page.locator(".ah-rail-workspace-actions").first();
   await expect(row.getByRole("button")).toHaveCount(1);
   await expect(
@@ -402,7 +399,7 @@ test("@workspace-page copy uses the full native path and GitHub opens the observ
 }) => {
   // aurinkokello's origin is a local bare repository (Hae etärepo); kotisivu
   // keeps a GitHub origin.
-  await openWorkspace(page, "kotisivu");
+  await openWorkspacePage(page, "kotisivu");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const response = await page.request.get("/api/v1/snapshot");
   const body = await response.json();

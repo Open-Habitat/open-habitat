@@ -2,6 +2,7 @@ import type { Spinoff } from "../src/app/spinoffs";
 import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { createHostTest, expect } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 const test = createHostTest(false);
 answeringTaskfleet(test);
@@ -55,11 +56,8 @@ test("a failed helper read asks only when helpers may exist", async ({
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
   await page.getByTestId("message-input").fill("Review this page");

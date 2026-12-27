@@ -4,10 +4,11 @@ import { answeringTaskfleet } from "./answering-taskfleet";
 import { archiveFromHeader } from "./archive-proof";
 import { openedConversation } from "./conversation-view";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 answeringTaskfleet(test);
 
-// The page of workspaces and its shared archive, behind the new-shell switch.
+// The page of workspaces and its shared archive.
 // The snapshot is rewritten on the wire with synthetic waiting and archived
 // conversations; the lab's own archived conversation is kept for restoring.
 
@@ -191,15 +192,6 @@ async function openNewShell(page: Page) {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  const session = await (await page.request.get("/auth/session")).json();
-  const put = await page.request.put("/api/v1/account/preferences", {
-    headers: {
-      Origin: new URL(page.url()).origin,
-      "X-Agent-Host-CSRF": session.csrf,
-    },
-    data: { experimental: { "new-shell": true } },
-  });
-  expect(put.ok()).toBe(true);
 }
 
 test.describe("@new-shell", () => {
@@ -268,7 +260,7 @@ test.describe("@new-shell", () => {
     await expect(
       page.locator('[data-testid^="workspace-row-ws_"]'),
     ).toHaveCount(15);
-    await expect(page.getByTestId("workspaces-new")).toBeVisible();
+    await expect(page.getByTestId("workspace-create")).toBeVisible();
     await expect(
       page.locator('[data-testid^="workspace-start-"]').first(),
     ).toBeEnabled();
@@ -445,11 +437,7 @@ test.describe("@new-shell", () => {
       (w) => w.name === "aurinkokello" && w.presence === "present",
     ) as { workspace_id: string; display_name?: string };
     await page.goto(`/workspaces/${ws.workspace_id}`);
-    await page
-      .getByRole("navigation")
-      .getByRole("link")
-      .and(page.getByTestId("workspace-aurinkokello"))
-      .click();
+    await openWorkspacePage(page, "aurinkokello");
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
     await openedConversation(page);
     const archivedId =
@@ -464,16 +452,6 @@ test.describe("@new-shell", () => {
       page.getByTestId("rail-yours").getByTestId(`agent-item-${archivedId}`),
     ).toBeVisible({ timeout: 30000 });
     await archiveFromHeader(page);
-    const session = await (await page.request.get("/auth/session")).json();
-    const put = await page.request.put("/api/v1/account/preferences", {
-      headers: {
-        Origin: new URL(page.url()).origin,
-        "X-Agent-Host-CSRF": session.csrf,
-      },
-      data: { experimental: { "new-shell": true } },
-    });
-    expect(put.ok()).toBe(true);
-
     await page.route("**/api/v1/snapshot", (route) => rewrite(route));
     await page.route("**/api/v1/agents/*/recap", (route) =>
       route.fulfill({
@@ -582,18 +560,13 @@ test.describe("@new-shell", () => {
     await expect(nav.getByTestId("place-spaces")).toBeVisible();
   });
 
-  test("with the switch off nothing changes; with it on / is arrival", async ({
+  test("/ is arrival and /workspaces the page; the old front page and rail are gone", async ({
     page,
   }) => {
     test.setTimeout(90000);
     await openNewShell(page);
-    const session = await (await page.request.get("/auth/session")).json();
-    const headers = {
-      Origin: new URL(page.url()).origin,
-      "X-Agent-Host-CSRF": session.csrf,
-    };
     await page.route("**/api/v1/snapshot", (route) => rewrite(route));
-    // On: / is arrival to an empty new conversation, /workspaces the page.
+    // / is arrival to an empty new conversation, /workspaces the page.
     await page.goto("/");
     await expect(page.getByTestId("workspaces-page")).toHaveCount(0);
     await expect(page).toHaveURL(/\/workspaces\/[^?]+\?conversation=new$/);
@@ -601,19 +574,11 @@ test.describe("@new-shell", () => {
     await expect(page.locator(".ah-home")).toHaveCount(0);
     await page.goto("/workspaces");
     await expect(page.getByTestId("workspaces-page")).toBeVisible();
-    // Off: the present front page and rail remain, and no strip appears.
-    const off = await page.request.put("/api/v1/account/preferences", {
-      headers,
-      data: { experimental: { "new-shell": false } },
-    });
-    expect(off.ok()).toBe(true);
-    await page.goto("/workspaces");
-    await expect(page.getByTestId("workspaces-page")).toHaveCount(0);
-    await expect(page.locator(".ah-home")).toBeVisible();
-    await expect(page.getByTestId("place-spaces")).toHaveCount(0);
+    await expect(page.locator(".ah-home")).toHaveCount(0);
+    await expect(page.getByTestId("place-spaces")).toBeVisible();
     await expect(
       page.getByRole("navigation").getByTestId("home-link"),
-    ).toBeVisible();
+    ).toHaveCount(0);
   });
 
   test("screenshots 1440 and 390, fi and en, light and dark", async ({

@@ -1,6 +1,7 @@
 import type { Route } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 // While an agent turn runs, its interim reply, tool end and final reply each
 // make the page read the snapshot again. A read that fails in the browser
@@ -25,10 +26,7 @@ test("@lab failed snapshot refreshes during a live turn show no connection loss"
       .getByRole("link")
       .and(page.locator('a[href*="code=42"]'))
       .click();
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-aurinkokello")
-      .click();
+    await openWorkspacePage(page, "aurinkokello");
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
     // Record every connection notice the page shows from now on.
     await page.evaluate(() => {

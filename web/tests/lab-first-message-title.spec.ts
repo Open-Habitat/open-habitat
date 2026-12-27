@@ -1,4 +1,5 @@
 import { expect, test } from "./lab-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 test("the first accepted message titles a new conversation before Pi saves history", async ({
   page,
@@ -11,12 +12,9 @@ test("the first accepted message titles a new conversation before Pi saves histo
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
-  await page
-    .getByTestId("workspace-navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await expect(page.getByTestId("landing")).toBeVisible();
-  await page.getByTestId("conversation-start").click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/\?conversation=pi:/);
   const id = new URL(page.url()).searchParams.get("conversation");
   const header = page.getByTestId("workspace-title");

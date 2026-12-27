@@ -1,6 +1,7 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 // The conversation in English (en-conversation): a browser whose language is
 // English, with nothing chosen, sees a turn, its work and the details in
@@ -26,10 +27,7 @@ test("@ui-language-conversation a conversation, its turn and details read in Eng
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en-GB");
   await page.getByTestId("message-input").fill("Check the files");

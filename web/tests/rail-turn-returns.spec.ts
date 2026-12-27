@@ -2,6 +2,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { openQuietOnDevice } from "./quiet-open";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -68,11 +69,8 @@ test("every finished turn returns a quiet conversation to Sinun vuorosi until se
   await openQuietOnDevice(context);
   await page.request.get("/fixture/scenario?value=ready");
   await signIn(page);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const href = new URL(page.url()).pathname + new URL(page.url()).search;
   const agent = new URL(page.url()).searchParams.get("conversation");

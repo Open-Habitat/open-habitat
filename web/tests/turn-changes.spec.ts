@@ -8,6 +8,7 @@ import workers from "../../contracts/v1/examples/spinoffs.json" with {
 import { hostOrigin } from "../test-ports.mjs";
 import { editorFile } from "./editor-path";
 import { expect, type Locator, type Page, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // Muutokset (turn-changes) against the synthetic host: the
 // daemon serves a seeded native session (test/browser-host's turn-changes
@@ -463,11 +464,8 @@ test("@turn-changes every live turn that changed files keeps its card", async ({
     ).ok(),
   ).toBe(true);
   await page.reload();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   // Long replies ("pitkä") keep the earlier turns off screen.
   const prompts = [
@@ -532,10 +530,7 @@ for (const width of [1440, 390]) {
       .getByRole("link")
       .and(page.locator('a[href*="code=42"]'))
       .click();
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-ordinary-dir")
-      .click();
+    await openWorkspacePage(page, "ordinary-dir");
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
     const prompt = "kirjoita tiedosto geometria pitkä";
     await page.getByTestId("message-input").fill(prompt);

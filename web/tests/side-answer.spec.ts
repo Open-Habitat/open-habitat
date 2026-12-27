@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { hostOrigin } from "../test-ports.mjs";
 import { experimentLanded } from "./experiment-catalog";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // A side answer (ADR 0055) through the real gateway and daemon against the
 // synthetic Pi. The feature is off by default; when on, one question beside a
@@ -55,11 +56,8 @@ async function openConversation(page: Page) {
   });
   expect(model.ok()).toBe(true);
   const width = page.viewportSize()?.width ?? 1440;
-  await page
-    .getByRole(width < 400 ? "region" : "navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
 }
 

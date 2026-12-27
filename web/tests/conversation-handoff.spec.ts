@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { workerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 const test = createHostTest(false, { BROWSER_HOST_VIEWS: "1" });
 const port = workerHostPort(Number(process.env.TEST_PARALLEL_INDEX ?? 0));
@@ -54,13 +55,8 @@ async function setup(page: Page, enabled = true) {
     );
   }
   await page.goto("/workspaces");
-  await page
-    .getByRole(
-      (page.viewportSize()?.width ?? 1440) < 400 ? "region" : "navigation",
-    )
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   return idOf(page);
 }

@@ -3,6 +3,7 @@ import type { Spinoff } from "../src/app/spinoffs";
 import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { createHostTest, expect } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 const captureAlignment = process.env.OH_RESTORE_ALIGNMENT_CAPTURE === "1";
 const capture = process.env.OH_VISUAL_CAPTURE === "1" || captureAlignment;
@@ -76,7 +77,7 @@ test("helpers confirm before archive, stay discoverable, and return without star
   ).toBeTruthy();
   await page.reload();
   await page.getByRole("navigation").getByTestId(workspaceTestId).click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
   await page.getByTestId("message-input").fill("Review this page");

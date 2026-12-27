@@ -8,6 +8,7 @@ import outputFixture from "../../contracts/v1/examples/process-output.json" with
 import type { ProcessInventory } from "../src/app/processes";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -62,10 +63,7 @@ test("@process-tray @a11y a process row opens its window: bounded output, follow
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const strip = page.getByTestId("background-work");
   await strip.getByTestId("background-processes").click();
@@ -146,10 +144,7 @@ test("@process-tray unavailable native inventory is not an empty list", async ({
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const pill = page.getByTestId("background-processes");
   await expect(pill).toBeVisible();
@@ -310,11 +305,8 @@ test("@process-tray waiting facts flow through header, recap, home and typed com
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   const header = page.locator(".ah-agent-header");
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const agentId = new URL(page.url()).searchParams.get("conversation");
@@ -482,8 +474,8 @@ test("@process-tray waiting facts flow through header, recap, home and typed com
   const homeCard = page
     .getByTestId(/^conversation-card-/)
     .and(page.locator(`[data-agent-id="${agentId}"]`));
-  await page.getByTestId("home-link").filter({ visible: true }).click();
-  await expect(page.locator(".ah-home-head")).toBeVisible();
+  await openWorkspacePage(page, "ordinary-dir");
+  await expect(page.locator(".ah-home-card").first()).toBeVisible();
   await expect(homeCard).toBeVisible();
   phase = "question";
   await page.getByRole("navigation").getByTestId("snapshot-refresh").click();
@@ -545,10 +537,7 @@ test("@process-tray @a11y Merkit pill, panel and process window keep their layou
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const strip = page.getByTestId("background-work");
   const pill = strip.getByTestId("background-processes");
@@ -701,10 +690,7 @@ test("@process-tray recognised waits stay out of the process list, and clearing 
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const strip = page.getByTestId("background-work");
   const pill = strip.getByTestId("background-processes");
@@ -758,10 +744,7 @@ test("@process-tray a process cut off by a daemon restart shows as ended by the 
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const editor = page.getByTestId("message-input");
   await editor.fill("käynnistä taustaprosessi");

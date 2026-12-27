@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 // Setting the workspace icon from its page (workspace-icons, experimental;
 // proto-workspace-icon-setting's Otsikko) through the real gateway, daemon
@@ -42,10 +43,7 @@ async function git(page: Page, id: string): Promise<GitRead> {
   return r.json();
 }
 async function openWorkspace(page: Page, name: string) {
-  await rail(page)
-    .getByRole("link")
-    .and(page.getByTestId(`workspace-${name}`))
-    .click();
+  await openWorkspacePage(page, name);
   await expect(page).toHaveURL(/\/workspaces\/ws_/);
   return new URL(page.url()).pathname.split("/").pop() ?? "";
 }

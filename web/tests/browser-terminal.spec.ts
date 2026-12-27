@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { snapshot as captureSnapshot } from "../lab/session.mjs";
 import { hostOrigin } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 // The browser terminal against the real gateway relay, the real daemon
 // terminal routes and a real tmux and bash, as the test's own UID in an
@@ -48,10 +49,7 @@ async function signIn(page: Page, experimental: Record<string, boolean>) {
       w.name === (shots ? "aurinkokello" : "ordinary-dir"),
   );
   await page.goto(`/workspaces/${workspace.workspace_id}`);
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("conversation-start"))
-    .click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
 }
 

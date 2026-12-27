@@ -1,4 +1,5 @@
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -19,10 +20,7 @@ test("a phone can open the workspace list during a long streamed tool call", asy
     await page.getByTestId("github-sign-in").click();
     await page.locator('a[href*="code=42"]').click();
     await page.getByTestId("navigation-open").click();
-    await page
-      .getByTestId("workspace-navigation")
-      .getByTestId("workspace-aurinkokello")
-      .click();
+    await openWorkspacePage(page, "aurinkokello");
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
     await page.getByTestId("message-input").fill("Hold a long tool call");
     await page

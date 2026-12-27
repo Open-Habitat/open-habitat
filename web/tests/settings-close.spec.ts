@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { openedConversation } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 // Settings closes from its corner X, and with Esc outside a field, back to
 // exactly what was open before it: the same conversation, not remounted.
@@ -31,10 +32,7 @@ async function signIn(page: Page) {
 /** A new conversation with an unsent draft; its frame carries a mark that
  * a remount would lose, from before the conversation was created. */
 async function conversation(page: Page) {
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await expect(page).toHaveURL(/\?conversation=/);
   await page.getByTestId("message-input").fill("Luonnos, jota ei lähetetä");
@@ -202,10 +200,7 @@ test("@settings-close the page under Settings keeps its scroll position", async 
 }) => {
   await page.setViewportSize({ width: 1280, height: 360 });
   await signIn(page);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   const main = page.locator("#main");
   await expect
     .poll(() => main.evaluate((m) => m.scrollHeight - m.clientHeight))

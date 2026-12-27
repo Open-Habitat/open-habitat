@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 // The status bell (proto-notification-bell, direction Tila): present only
 // while an account- or server-wide condition holds, one bell per screen in
@@ -127,10 +128,7 @@ test("@status-bell several conditions behind one bell on desktop and phone, the 
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
 
   // Desktop without a top bar: the bell is in the rail head, the expired
   // GitHub connection on it in words, and no strip above the shell.

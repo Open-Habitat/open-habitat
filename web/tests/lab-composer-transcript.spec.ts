@@ -1,6 +1,7 @@
 import { labOrigin } from "../test-ports.mjs";
 import { fetchHistoryForRewrite } from "./history-rewrite";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 
@@ -21,7 +22,7 @@ for (const width of [1440, 390]) {
       return page.getByRole("navigation");
     };
     const newChat = async () => {
-      await (await navigation()).getByTestId("workspace-aurinkokello").click();
+      await openWorkspacePage(page, "aurinkokello");
       await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
     };
     await newChat();

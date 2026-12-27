@@ -1,6 +1,7 @@
 import type { Browser } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -46,11 +47,8 @@ test("@raise-to-your-turn Ei nyt and Nosta hold on every device until the person
   test.setTimeout(150000);
   await page.request.get("/fixture/scenario?value=ready");
   await signIn(page);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
   await page.getByTestId("message-input").fill("first");

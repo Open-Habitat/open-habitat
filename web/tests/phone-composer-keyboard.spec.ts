@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { devices, type Locator } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 const host = hostOrigin;
 // The host shares both controller capacity and the OAuth peer admission bucket
@@ -23,10 +24,7 @@ async function open(page: import("@playwright/test").Page) {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await expect(
     page.getByTestId(/^(new-conversation|conversation-start)$/),
   ).toBeEnabled();

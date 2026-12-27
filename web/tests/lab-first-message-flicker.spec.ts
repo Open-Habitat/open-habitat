@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 type Shift = PerformanceEntry & {
   value: number;
@@ -61,10 +62,7 @@ for (const width of [1440, 390]) {
         .getByRole("link")
         .and(page.locator('a[href*="code=42"]'))
         .click();
-      await page
-        .getByRole("navigation")
-        .getByTestId("workspace-aurinkokello")
-        .click();
+      await openWorkspacePage(page, "aurinkokello");
       let release!: () => void;
       const held = new Promise<void>((resolve) => {
         release = resolve;
@@ -74,9 +72,7 @@ for (const width of [1440, 390]) {
         await route.continue();
       });
       try {
-        await page
-          .getByTestId(/^(new-conversation|conversation-start)$/)
-          .click();
+        await startEmptyConversation(page);
         await page.setViewportSize({ width, height: 900 });
         if (phase === "opened") {
           release();

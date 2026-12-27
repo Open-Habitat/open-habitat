@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // The composer's row and its dictation bar (proto-composer-actions round 2,
 // Palkki; the default since dictation-bar-default): Sanele and Send anchored
@@ -86,11 +87,8 @@ async function setUp(page: Page) {
     "own",
   );
   await page.goto("/workspaces");
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   await expect(mic(page)).toBeVisible();
 }

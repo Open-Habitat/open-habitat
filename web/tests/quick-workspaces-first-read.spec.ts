@@ -19,17 +19,6 @@ test("@new-conversation-plus a failed first quick-choice read still has buttons 
   page,
 }) => {
   await signIn(page);
-  const csrf = (await (await page.request.get("/auth/session")).json()) as {
-    csrf: string;
-  };
-  const put = await page.request.put("/api/v1/account/preferences", {
-    headers: {
-      Origin: new URL(page.url()).origin,
-      "X-Agent-Host-CSRF": csrf.csrf,
-    },
-    data: { experimental: { "new-shell": true } },
-  });
-  expect(put.ok()).toBe(true);
   const snapshot = (await (
     await page.request.get("/api/v1/snapshot")
   ).json()) as {

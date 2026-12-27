@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 // Kortti (Jari 27.10.2026, proto-wake-stopped-agent round 2): a resting
 // conversation shows Habitat's own report before anything starts; typing
@@ -54,13 +55,7 @@ async function answeredConversation(page: Page, text: string) {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-  await expect(page).toHaveURL(/conversation=pi:/);
-  const id = new URL(page.url()).searchParams.get("conversation") ?? "";
+  const id = await startEmptyConversation(page);
   await editor(page).fill(text);
   await send(page).click();
   await expect(page.locator("main")).toContainText(`Kysyit: "${text}"`, {

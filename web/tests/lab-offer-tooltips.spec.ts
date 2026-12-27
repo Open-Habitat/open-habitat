@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { snapshot } from "../lab/session.mjs";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 test.use({ deviceScaleFactor: 2, reducedMotion: "reduce" });
 
@@ -20,10 +21,7 @@ for (const width of [1440, 390]) {
       (w: { name: string }) => w.name === "aurinkokello",
     );
     await page.goto(`/workspaces/${workspace.workspace_id}`);
-    await page
-      .getByTestId(/^(new-conversation|conversation-start)$/)
-      .first()
-      .click();
+    await startEmptyConversation(page);
     await expect(page).toHaveURL(/conversation=pi:/);
     const target = new URL(page.url()).searchParams.get("conversation") ?? "";
     for (const set of ["types", "folder"]) {

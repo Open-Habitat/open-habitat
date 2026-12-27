@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { openHeaderPanel } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 // The agent (the synthetic Pi) changes cmd/main.go while the person has
 // unsaved text in the browser editor. The fixture file is
@@ -20,12 +21,7 @@ async function openMain(page: Page, phone: boolean) {
     .and(page.getByTestId("github-sign-in"))
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole(phone ? "region" : "navigation")
-    .filter(phone ? { has: page.getByTestId("workspace-git-project") } : {})
-    .getByRole("link")
-    .and(page.getByTestId("workspace-git-project"))
-    .click();
+  await openWorkspacePage(page, "git-project");
   await page
     .getByRole("button")
     .and(page.getByTestId("conversation-start"))

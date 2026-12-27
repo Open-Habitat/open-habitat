@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { hostOrigin } from "../test-ports.mjs";
 import { openedConversation } from "./conversation-view";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 const test = createHostTest();
 
@@ -19,57 +20,26 @@ test.use({
   viewport: { width: 1280, height: 900 },
 });
 
-async function signIn(page: Page, newShell = false) {
+async function signIn(page: Page) {
   await page.request.get("/fixture/conversations-reset");
   await page.request.get("/fixture/scenario?value=ready");
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
-  if (newShell) {
-    const { csrf } = (await (
-      await page.request.get("/auth/session")
-    ).json()) as {
-      csrf: string;
-    };
-    const put = await page.request.put("/api/v1/account/preferences", {
-      headers: {
-        Origin: new URL(page.url()).origin,
-        "X-Agent-Host-CSRF": csrf,
-      },
-      data: { experimental: { "new-shell": true } },
-    });
-    expect(put.ok()).toBe(true);
-    await page.goto("/workspaces");
-    await expect(page.getByTestId("workspaces-page")).toBeVisible();
-    const snapshot = (await (
-      await page.request.get("/api/v1/snapshot")
-    ).json()) as { workspaces: { workspace_id: string; name: string }[] };
-    const ordinary = snapshot.workspaces.find((w) => w.name === "ordinary-dir");
-    expect(ordinary).toBeTruthy();
-    if (!ordinary) return;
-    await page
-      .locator(
-        `[data-testid="workspace-row-${ordinary.workspace_id}"] a, a[data-testid="workspace-row-${ordinary.workspace_id}"]`,
-      )
-      .first()
-      .click();
-  } else
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-ordinary-dir")
-      .click();
+  await expect(page.getByTestId("workspaces-page")).toBeVisible();
+  await openWorkspacePage(page, "ordinary-dir");
   await expect(
     page.getByTestId(/^(new-conversation|conversation-start)$/),
   ).toBeVisible();
 }
 
-for (const newShell of [false, true]) {
-  test(`@first-message-close a new conversation's first message survives closing the tab while it opens${
-    newShell ? " with the new shell" : ""
-  }`, async ({ page, context }) => {
+test("@first-message-close a new conversation's first message survives closing the tab while it opens", async ({
+  page,
+  context,
+}) => {
     test.setTimeout(60000);
-    await signIn(page, newShell);
+    await signIn(page);
     const workspaceUrl = page.url();
     // Keep the fixture page out of the app while the creation tab lives.
     await page.goto("about:blank");
@@ -132,15 +102,13 @@ for (const newShell of [false, true]) {
     expect(copies).toBeLessThanOrEqual(1);
     expect(copies === 1 && draft).toBe(false);
     expect(copies === 1 || draft).toBe(true);
-  });
-}
+});
 
-for (const { newShell, withoutLocks } of [
-  { newShell: false, withoutLocks: false },
-  { newShell: true, withoutLocks: false },
-  { newShell: true, withoutLocks: true },
+for (const { withoutLocks } of [
+  { withoutLocks: false },
+  { withoutLocks: true },
 ]) {
-  test(`@first-message-close two tabs never take each other's first message (${newShell ? "new" : "classic"} shell${withoutLocks ? ", no Web Locks" : ""})`, async ({
+  test(`@first-message-close two tabs never take each other's first message${withoutLocks ? ", no Web Locks" : ""}`, async ({
     page,
     context,
   }) => {
@@ -148,7 +116,7 @@ for (const { newShell, withoutLocks } of [
       await context.addInitScript(() => {
         Object.defineProperty(navigator, "locks", { value: undefined });
       });
-    await signIn(page, newShell);
+    await signIn(page);
     const workspace = page.url();
     await page.goto("about:blank");
     const a = await context.newPage();
@@ -250,14 +218,7 @@ for (const { newShell, withoutLocks } of [
     await expect(
       b.getByTestId("user-content").filter({ hasText: words[1] }),
     ).toHaveCount(1);
-    if (newShell) await b.getByTestId("new-conversation-plus").click();
-    else {
-      await b
-        .getByRole("navigation")
-        .getByTestId("workspace-ordinary-dir")
-        .click();
-      await start(b).click();
-    }
+    await b.getByTestId("new-conversation-plus").click();
     await expect(b.getByTestId("message-input")).toHaveValue("");
     expect(posts).toEqual([{ agent: idB, message: words[1] }]);
     await a.close();
@@ -295,7 +256,7 @@ for (const { newShell, withoutLocks } of [
       { agent: idA, message: words[0] },
     ]);
     const shots = process.env.OH_FIRST_MESSAGE_SHOTS;
-    if (shots && newShell && !withoutLocks) {
+    if (shots && !withoutLocks) {
       const { csrf } = await (
         await reopened.request.get("/auth/session")
       ).json();
@@ -330,38 +291,11 @@ for (const { newShell, withoutLocks } of [
   });
 }
 
-test("@first-message-close a ready classic conversation treats its first send like any other send", async ({
-  page,
-}) => {
-  await signIn(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-  await expect(page).toHaveURL(/conversation=pi:/);
-  await openedConversation(page);
-  const field = page.getByTestId("message-input");
-  const send = page.getByTestId("send").and(page.locator('[data-mode="send"]'));
-  let posts = 0;
-  await page.route("**/api/v1/conversations/*/send", async (route) => {
-    posts++;
-    await route.fulfill({ status: 503, json: {} }); // No delivery evidence.
-  });
-  const text = "Synthetic first words after an acknowledged create";
-  await field.fill(text);
-  await send.click();
-  await expect(page.getByTestId("send-uncertain")).toBeVisible();
-  await expect(send).toBeDisabled();
-  await page.reload();
-  await expect(field).toHaveValue(text);
-  await expect(page.getByTestId("send-uncertain")).toBeVisible();
-  await expect(send).toBeDisabled();
-  await expect(page.getByTestId("user-content")).toHaveCount(0);
-  expect(posts).toBe(1);
-});
-
 test("@first-message-close an unread receipt offers a check, not a resend", async ({
   page,
   context,
 }) => {
-  await signIn(page, true);
+  await signIn(page);
   const opening = deferred<void>();
   await page.route("**/api/v1/conversations", async (route) => {
     if (route.request().method() !== "POST") return route.continue();
@@ -426,7 +360,7 @@ for (const mode of ["reconnect", "reload", "remove"] as const) {
   test(`@first-message-close an opening POST that never arrived can be resolved (${mode})`, async ({
     page,
   }) => {
-    await signIn(page, true);
+    await signIn(page);
     const creating = deferred<void>();
     const dropped = deferred<void>();
     await page.route("**/api/v1/conversations", async (route) => {
@@ -534,7 +468,7 @@ for (const restart of [false, true]) {
   }) => {
     // The fixture owns its page through teardown; use another page to close.
     const page = restart ? await context.newPage() : fixturePage;
-    await signIn(page, true);
+    await signIn(page);
     const creating = deferred<void>();
     const admitted = deferred<{ id: string; command: string }>();
     await page.route("**/api/v1/conversations", async (route) => {
@@ -667,7 +601,7 @@ test("@first-message-close keeps the opening message visible when storage fills 
       write.call(this, key, value);
     };
   });
-  await signIn(page, true);
+  await signIn(page);
   let creates = 0;
   await page.route("**/api/v1/conversations", (route) => {
     if (route.request().method() === "POST") creates++;
@@ -700,7 +634,7 @@ test("@first-message-close a first message with no workspace survives closing th
   context,
 }) => {
   test.setTimeout(90000);
-  await signIn(page, true);
+  await signIn(page);
   await page.goto("about:blank");
   const tab = await context.newPage();
   let workspaceCreated = false;

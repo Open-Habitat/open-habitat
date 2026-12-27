@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Browser } from "@playwright/test";
 import { workerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 // The sharing rules on both sides: Alice administers the server and owns what
 // is shared, an anonymous browser has the link she sent, and Bob is in her
@@ -109,9 +110,7 @@ for (const width of [1440, 390]) {
           (w: { name: string }) => w.name === "ordinary-dir",
         );
         await page.goto(`/workspaces/${workspace_id}`);
-        await page
-          .getByTestId(/^(new-conversation|conversation-start)$/)
-          .click();
+        await startEmptyConversation(page);
         await expect(page).toHaveURL(/conversation=pi:/);
         const id = new URL(page.url()).searchParams.get("conversation") ?? "";
         const offered = await page.request.get(

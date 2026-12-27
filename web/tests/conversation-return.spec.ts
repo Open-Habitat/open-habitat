@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 // Returning to a conversation opens it where the reader left it: the same
 // native row at the same height, not the end. A conversation left at its end
@@ -609,10 +610,7 @@ test("@conversation-return a controlled conversation keeps its place, and its en
   page,
 }) => {
   await signIn(page);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const send = async (text: string) => {
     await page.getByTestId("message-input").fill(text);
@@ -764,10 +762,7 @@ test("@since-away writing is not reading: typing and sending keep the unseen mar
   page,
 }) => {
   await signIn(page);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const input = page.getByTestId("message-input");
   const sendButton = page

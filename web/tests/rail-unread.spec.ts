@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { openedConversation } from "./conversation-view";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -32,11 +33,8 @@ test("@a11y unread replies wait in Sinun vuorosi, open by keyboard, and leave it
   const urls: string[] = [];
   for (const message of ["first unseen reply", "second unseen reply"]) {
     await writer.goto(`${hostOrigin}/workspaces`);
-    await writer
-      .getByRole("navigation")
-      .getByTestId("workspace-ordinary-dir")
-      .click();
-    await writer.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await openWorkspacePage(page, "ordinary-dir");
+    await startEmptyConversation(writer);
     await expect(writer).toHaveURL(/conversation=pi(?:%3A|:)/);
     await openedConversation(writer);
     urls.push(new URL(writer.url()).pathname + new URL(writer.url()).search);

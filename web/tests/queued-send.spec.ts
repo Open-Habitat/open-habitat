@@ -6,6 +6,7 @@ import {
   pressHeaderRow,
 } from "./conversation-view";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // Sending before Pi runs (Jari 16.10.2026, proto-queued-send): the field is
 // always usable, a message waits as a dashed bubble that the daemon holds,
@@ -44,10 +45,7 @@ async function signIn(page: Page) {
 
 async function openWorkspace(page: Page) {
   await signIn(page);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await expect(
     page.getByTestId(/^(new-conversation|conversation-start)$/),
   ).toBeEnabled();
@@ -90,7 +88,7 @@ function countSends(page: Page) {
 /** A browser conversation with one answered turn. */
 async function answeredConversation(page: Page, text: string) {
   await openWorkspace(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   const id = conversationId(page);
   await editor(page).fill(text);
@@ -294,7 +292,7 @@ test("@queued-send a failed start keeps the message and a retry delivers it once
   test.setTimeout(90000);
   await scenario(page, "pi-start-fail");
   await openWorkspace(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   const id = conversationId(page);
   await expect(editor(page)).toBeEnabled();
@@ -325,7 +323,7 @@ test("@queued-send a never-started conversation holding another agent's message 
   test.setTimeout(90000);
   await scenario(page, "pi-start-fail");
   await openWorkspace(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   const id = conversationId(page);
   await expect
@@ -676,10 +674,7 @@ test("@queued-send leaving the conversation drops the pending Stop and says so",
   const text = "tämä viesti jää keskusteluun";
   const { id, releaseStatus } = await stopWhileReading(page, text);
   try {
-    await page
-      .getByTestId("workspace-navigation")
-      .getByTestId("workspace-without-metadata")
-      .click();
+    await openWorkspacePage(page, "without-metadata");
     await expect(page.getByTestId("toast")).toHaveText(
       "Pysäytyspyyntö ei lähtenyt ennen kuin poistuit keskustelusta.",
     );
@@ -793,10 +788,7 @@ test("@queued-send leaving while half of a Stop is under way says that the rest 
     page,
     "toinen odottava viesti",
   );
-  await page
-    .getByTestId("workspace-navigation")
-    .getByTestId("workspace-without-metadata")
-    .click();
+  await openWorkspacePage(page, "without-metadata");
   await expect(editor(page)).toHaveCount(0);
   releaseCancel();
   await expect(page.getByTestId("toast")).toHaveText(
@@ -861,7 +853,7 @@ test("@queued-send a waiting message stays until native history replaces it", as
   test.setTimeout(90000);
   await scenario(page, "pi-slow-start");
   await openWorkspace(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   await expect(editor(page)).toBeEnabled();
   await liveLatency(page);
@@ -921,7 +913,7 @@ test("@lazy-resume a stopped conversation resumes on send without a process pill
 // model request can; Pi's own events decide what was delivered.
 async function workingTurn(page: Page) {
   await openWorkspace(page);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   const id = conversationId(page);
   await editor(page).fill("hidas päätyö");

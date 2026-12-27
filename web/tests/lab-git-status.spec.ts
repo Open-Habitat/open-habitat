@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 // Git status in the conversation's top bar (Yläpalkissa). The lab's
 // aurinkokello is a real clone of a bare repository in the synthetic home,
@@ -17,11 +18,7 @@ for (const width of [1440, 390]) {
       .getByRole("link")
       .and(page.locator('a[href*="code=42"]'))
       .click();
-    await page
-      .getByRole("navigation")
-      .getByRole("link")
-      .and(page.getByTestId("workspace-aurinkokello"))
-      .click();
+    await openWorkspacePage(page, "aurinkokello");
     await page
       .locator("main")
       .getByRole("button")

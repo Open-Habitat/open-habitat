@@ -5,6 +5,7 @@ import type { Spinoffs } from "../src/app/spinoffs";
 import type { SpinoffWork } from "../src/app/spinoffWork";
 import { hostOrigin } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // Lause (proto-worker-row-work-facts, Jari 29.10.2026), behind its
 // Kokeelliset ominaisuudet switch: the worker row says in words what the
@@ -167,15 +168,8 @@ async function signIn(page: Page) {
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
 }
 async function startConversation(page: Page) {
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-ordinary-dir"))
-    .click();
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("conversation-start"))
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi/);
 }
 const strip = (page: Page) =>

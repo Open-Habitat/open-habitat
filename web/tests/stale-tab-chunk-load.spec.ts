@@ -1,5 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -9,11 +10,8 @@ test("a missing lazy editor chunk without a release offers reload, not an update
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-git-project")
-    .click();
-  await page.getByTestId("conversation-start").click();
+  await openWorkspacePage(page, "git-project");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   await page
     .getByTestId("message-input")

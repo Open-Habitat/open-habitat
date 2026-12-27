@@ -1,5 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -34,8 +35,8 @@ test("@rail-interrupted-turn a turn cut by a daemon restart stays in the rail as
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   const nav = page.getByTestId("workspace-navigation");
   const running = nav.getByTestId("rail-running");
-  await nav.getByTestId("workspace-ordinary-dir").click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
   const url = page.url();
@@ -108,8 +109,8 @@ test("@rail-interrupted-turn an answered conversation keeps its section across a
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   const nav = page.getByTestId("workspace-navigation");
-  await nav.getByTestId("workspace-ordinary-dir").click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
   await page.getByTestId("message-input").fill("vastaa heti");

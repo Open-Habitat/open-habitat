@@ -5,6 +5,7 @@ import { answeringTaskfleet } from "./answering-taskfleet";
 import { archiveFromHeader } from "./archive-proof";
 import { headerAction, prepareHeaderAction } from "./conversation-view";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 const agent = "pi:11111111-1111-4111-8111-111111111111";
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
@@ -89,11 +90,8 @@ for (const width of [390, 1280]) {
       await refuse();
       // Client-side navigation, not a reload that would erase all app state.
       if (width < 760) await page.getByTestId("navigation-open").click();
-      await page
-        .getByRole("navigation")
-        .getByTestId("workspace-ordinary-dir")
-        .click();
-      await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+      await openWorkspacePage(page, "ordinary-dir");
+      await startEmptyConversation(page);
       await expect(page).toHaveURL(/conversation=pi:/);
       await expect(page.getByTestId("archive-notice")).toHaveCount(0);
       await expect(page.getByTestId("archive-error")).toHaveCount(0);

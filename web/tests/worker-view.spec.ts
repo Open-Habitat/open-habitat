@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 const test = createHostTest();
 test.use({
@@ -61,11 +62,7 @@ test("@worker-view @a11y a Claude worker's conversation replaces its terminal ca
     .and(page.getByTestId("github-sign-in"))
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-ordinary-dir"))
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page
     .getByRole("button")
     .and(page.getByTestId("conversation-start"))
@@ -242,11 +239,7 @@ test("@worker-view @a11y a worker's header carries its Git, pull request, contex
     .and(page.getByTestId("github-sign-in"))
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-ordinary-dir"))
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page
     .getByRole("button")
     .and(page.getByTestId("conversation-start"))

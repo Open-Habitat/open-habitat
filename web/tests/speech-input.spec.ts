@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // Speech input in the composer (speech-input-composer) through the real
 // gateway and daemon routes against the browser host's synthetic Soniox:
@@ -54,11 +55,8 @@ async function signIn(page: Page) {
 
 async function openConversation(page: Page) {
   await page.goto("/workspaces");
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
 }
 
@@ -819,10 +817,7 @@ test("@speech a new conversation dictates before it exists and keeps what was sa
     replied = true;
   });
   await page.goto("/workspaces");
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await expect(page).toHaveURL(/conversation=new$/);
   await page.getByTestId("message-input").fill("Alku");
@@ -861,10 +856,7 @@ test("@speech a worktree agent's first message can be dictated and is the messag
   await signIn(page);
   await saveOwnKey(page);
   await page.goto("/workspaces");
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-git-project")
-    .click();
+  await openWorkspacePage(page, "git-project");
   await page
     .locator("main")
     .getByRole("button")

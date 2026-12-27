@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { workerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // Real gateway handoffs and real daemon exports in the disposable TLS host.
 // This proves two Habitat sessions; the fixture doesn't use separate UIDs.
@@ -60,11 +61,8 @@ for (const width of [1440, 390]) {
         "true",
       );
       await page.goto("/workspaces");
-      await page
-        .getByRole(width === 390 ? "region" : "navigation")
-        .getByTestId("workspace-ordinary-dir")
-        .click();
-      await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+      await openWorkspacePage(page, "ordinary-dir");
+      await startEmptyConversation(page);
       await expect(page).toHaveURL(/conversation=pi:/);
       const target = new URL(page.url()).searchParams.get("conversation") ?? "";
       const offered = await page.request.get(

@@ -1,5 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { createHostTest, expect } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 const test = createHostTest(false, { BROWSER_HOST_CONTEXT_CATALOG: "1" });
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
@@ -11,7 +12,7 @@ test("the ring reads the native catalog for the current conversation's model", a
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   const rail = page.getByRole("navigation");
-  await rail.getByTestId("workspace-ordinary-dir").click();
+  await openWorkspacePage(page, "ordinary-dir");
   await expect(page).toHaveURL(/\/workspaces\/ws_/);
   const workspacePath = new URL(page.url()).pathname;
   const { csrf } = await (await page.request.get("/auth/session")).json();
@@ -117,10 +118,7 @@ test("a resumed conversation keeps its provider when the model ID is shared", as
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await expect(page).toHaveURL(/\/workspaces\/ws_/);
   const workspacePath = new URL(page.url()).pathname;
   const { csrf } = await (await page.request.get("/auth/session")).json();

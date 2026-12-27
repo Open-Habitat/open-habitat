@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 // Everyone has the same layout and rail, whatever the number of workspaces
 // (Jari 31.10.2026). With one visible workspace the rail has no list of one:
@@ -158,10 +159,7 @@ test("@workspace-count two workspaces keep the list, and the rail follows the co
   await serious(page);
 
   // Two to one: the second goes to the Trash, the list gives way.
-  await rail(page)
-    .getByRole("link")
-    .and(page.getByTestId("workspace-without-metadata"))
-    .click();
+  await openWorkspacePage(page, "without-metadata");
   await page
     .getByRole("button")
     .and(page.getByTestId("delete-workspace"))
@@ -190,10 +188,7 @@ test("@workspace-count a hidden workspace does not count and is restored from th
   page,
 }) => {
   await signIn(page, ["ordinary-dir", "without-metadata"]);
-  await rail(page)
-    .getByRole("link")
-    .and(page.getByTestId("workspace-without-metadata"))
-    .click();
+  await openWorkspacePage(page, "without-metadata");
   await page
     .getByRole("button")
     .and(page.getByTestId(/^workspace-(archive|restore)$/))

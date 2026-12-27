@@ -3,6 +3,7 @@ import { hostOrigin } from "../test-ports.mjs";
 import { openHeaderPanel, pressHeaderRow } from "./conversation-view";
 import { expectComposerClear, expectSound } from "./header-geometry";
 import { createHostTest, expect } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 const test = createHostTest(false);
 test.use({
@@ -22,10 +23,7 @@ async function conversation(page: Page) {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await expect(page.getByTestId("message-input")).toBeEnabled();
   const pill = page.locator(".md-empty-picker");

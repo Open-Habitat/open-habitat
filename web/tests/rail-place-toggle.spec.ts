@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { openedConversation } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -22,10 +23,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function openWorkspace(page: Page) {
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   // In the phone case, a pending workspace transition would close the drawer
   // just after the test opens it. Start these visits from the mounted page.
   await expect(page.getByTestId("workspace-path")).toBeVisible();

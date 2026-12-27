@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // The page holds the conversations it has shown. While another agent of the
 // person writes, each write is answered by a snapshot, and the page used to
@@ -71,11 +72,8 @@ test("@browser-conversation a held conversation is not read while another agent 
   await page.goto(`/agents/${held}`);
   const feed = page.locator(".ah-feed");
   await expect(feed).toContainText("Synthetic reply 149.");
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi/);
   await page.getByTestId("message-input").fill("toinen keskustelu");
   await page

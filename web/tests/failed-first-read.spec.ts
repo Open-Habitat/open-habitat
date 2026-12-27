@@ -1,5 +1,6 @@
 import { workerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 const test = createHostTest(false, { BROWSER_HOST_VIEWS: "1" });
 const port = workerHostPort(Number(process.env.TEST_PARALLEL_INDEX ?? 0));
@@ -24,11 +25,8 @@ test("a failed first view list read recovers without a reload", async ({
   page,
 }) => {
   await signIn(page);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
   const offered = await page.request.get(
@@ -125,10 +123,7 @@ test("a lasting model read failure explains itself and can be rechecked", async 
     await route.continue();
   });
   await signIn(page);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   const blocked = page.locator('[data-service-status="info"]');
   await expect(blocked).toBeVisible({ timeout: 10_000 });
   fail = false;

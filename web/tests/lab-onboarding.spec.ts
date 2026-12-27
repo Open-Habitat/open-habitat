@@ -1,6 +1,7 @@
 import { labOrigin } from "../test-ports.mjs";
 import { confirmGitIdentity } from "./git-identity-helper";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 
@@ -21,36 +22,22 @@ test("@lab shell opens conversations from home and keeps narrow navigation reach
     page.locator('[data-testid^="connection-"][data-state]'),
   ).toHaveCount(0);
   await expect(page.locator("main .ah-workspace-card")).toHaveCount(0);
-  // The return view keeps all observed rows instead of dropping everything
-  // beyond an arbitrary three-item cutoff.
-  expect(await page.locator(".ah-home-card").count()).toBeGreaterThan(3);
-  await expect(
-    page.locator(".ah-home-card-head a[href^='/agents/']").first(),
-  ).toBeVisible();
+  await expect
+    .poll(() => page.locator('[data-testid^="workspace-row-ws_"]').count())
+    .toBeGreaterThan(3);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await expect(
     page.getByRole("button").and(page.getByTestId("navigation-open")),
   ).toBeVisible();
-  await expect(
-    page
-      .getByRole("navigation")
-      .and(page.getByTestId("workspace-navigation"))
-      .getByRole("link")
-      .and(page.getByTestId("home-link")),
-  ).toHaveCount(0);
   await page
     .getByRole("button")
     .and(page.getByTestId("navigation-open"))
     .click();
   await expect(
-    page
-      .getByRole("navigation")
-      .and(page.getByTestId("workspace-navigation"))
-      .getByRole("link")
-      .and(page.getByTestId("home-link")),
+    page.getByRole("navigation").getByTestId("place-spaces"),
   ).toBeVisible();
-  await page.locator(".ah-rail .ah-workspace-link").first().click();
+  await openWorkspacePage(page, "aurinkokello");
   await expect(
     page.getByRole("button").and(page.getByTestId("navigation-open")),
   ).toBeVisible();
@@ -60,12 +47,9 @@ test("@lab shell opens conversations from home and keeps narrow navigation reach
     .click();
   await page
     .getByRole("navigation")
-    .and(page.getByTestId("workspace-navigation"))
-    .getByRole("link")
-    .and(page.getByTestId("home-link"))
+    .getByTestId("place-spaces")
     .click();
-  await page.locator(".ah-home-card-head a[href^='/agents/']").first().click();
-  await expect(page).toHaveURL(/\/agents\/pi:/);
+  await expect(page.getByTestId("workspaces-page")).toBeVisible();
 });
 
 test("@lab long native title keeps the original accessible at 390px", async ({
@@ -75,14 +59,16 @@ test("@lab long native title keeps the original accessible at 390px", async ({
     "Pitkä keskustelun otsikko, jossa selvitetään aamun tapahtumia ja suunnitellaan seuraavia vaiheita, jotta koko sisältö löytyy tarvittaessa lukijalle";
   await page.request.get("/fixture/scenario?value=ready");
   let targetId = "";
+  let targetWorkspace = "";
   await page.route("**/api/v1/snapshot", async (route) => {
     const response = await route.fetch();
     const snapshot = await response.json();
-    // Archived conversations are in the snapshot but not on the home page.
+    // Archived conversations are in the snapshot but not on the open list.
     const target = snapshot.agents.find(
       (agent: { archive?: string }) => agent.archive !== "archived",
     );
     targetId = target.agent_id;
+    targetWorkspace = target.workspace_id;
     target.title.display = title;
     await route.fulfill({ response, json: snapshot });
   });
@@ -95,6 +81,7 @@ test("@lab long native title keeps the original accessible at 390px", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   // Grouping follows observed state, so the target is not necessarily first.
   await expect.poll(() => targetId).not.toBe("");
+  await page.goto(`/workspaces/${targetWorkspace}`);
   const titledLink = page
     .getByRole("link")
     .and(page.getByTestId(`home-conversation-${targetId}`));
@@ -215,9 +202,6 @@ test("@lab cloned GitHub checkout hides publication; local Git checkout keeps it
     .getByRole("button")
     .and(page.getByTestId("cloned-workspace-open"))
     .click();
-  await expect(
-    page.getByRole("link").and(page.getByTestId("workspace-last")).first(),
-  ).toBeVisible();
   // The new workspace gets its first conversation (Jari 16.10.2026).
   await expect(page).toHaveURL(/conversation=pi:/, { timeout: 20000 });
   const workspaces = (await (await page.request.get("/api/v1/snapshot")).json())

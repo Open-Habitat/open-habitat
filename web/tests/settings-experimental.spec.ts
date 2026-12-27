@@ -29,12 +29,12 @@ const features = [
   "worktree-cleanup-rule",
   "explain-in-ordinary-use",
   "agent-show",
-  "new-shell",
   "side-answer",
 ];
 const sideAnswerLanded = experimentLanded("side-answer");
 const retired = [
   "reply-display-hint",
+  "new-shell",
   "iprally-connect",
   "agent-titles",
   "server-update-bell",

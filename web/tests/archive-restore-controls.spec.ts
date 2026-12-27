@@ -2,6 +2,7 @@ import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { expectHeaderRow, pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -23,10 +24,7 @@ for (const width of [1280, 390]) {
       .getByRole("link")
       .and(page.locator('a[href*="code=42"]'))
       .click();
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-ordinary-dir")
-      .click();
+    await openWorkspacePage(page, "ordinary-dir");
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
     const input = page.getByTestId("message-input");
     await input.fill("Synthetic archive geometry");

@@ -1,5 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 // Archiving a workspace is the host's visibility write. The browser shows the
 // result at once and lets the next snapshot confirm it; a refused write puts
@@ -204,11 +205,7 @@ test("@workspace-archive the hidden section toggles on every click and keeps its
   await page.keyboard.press("Enter");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   const hiddenUrl = page.url();
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-without-metadata"))
-    .click();
+  await openWorkspacePage(page, "without-metadata");
   await expect(page).not.toHaveURL(hiddenUrl);
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await hiddenRow.click();

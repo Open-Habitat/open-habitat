@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 // Settings › Omat koneet (direction Ohjattu) against the real gateway and the
 // real daemon handler. The person's user manager, tailscaled and machines are
@@ -415,10 +416,7 @@ test("@own-machines a command run on the person's machine names it, and the head
   await fixture(page, "do=open&name=alice-macbook");
 
   await page.goto("/workspaces");
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await page
     .getByTestId("message-input")

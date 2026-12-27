@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { workerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // Two people on the real gateway and the real export route of the disposable
 // TLS host: one shares an output that follows new versions, the other reads.
@@ -72,13 +73,8 @@ for (const locale of ["fi-FI", "en-US"])
         await turnOn(page, "internal-sharing");
         await turnOn(page, "following-shares");
         await page.goto("/workspaces");
-        await page
-          .getByRole(width === 390 ? "region" : "navigation")
-          .getByTestId("workspace-ordinary-dir")
-          .click();
-        await page
-          .getByTestId(/^(new-conversation|conversation-start)$/)
-          .click();
+        await openWorkspacePage(page, "ordinary-dir");
+        await startEmptyConversation(page);
         await expect(page).toHaveURL(/conversation=pi:/);
         const target =
           new URL(page.url()).searchParams.get("conversation") ?? "";
@@ -241,11 +237,8 @@ test("a frozen share is switched by its owner, and a public link moves on a pres
     await page.goto("/settings/experimental");
     await turnOn(page, "internal-sharing");
     await page.goto("/workspaces");
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-ordinary-dir")
-      .click();
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await openWorkspacePage(page, "ordinary-dir");
+    await startEmptyConversation(page);
     await expect(page).toHaveURL(/conversation=pi:/);
     const target = new URL(page.url()).searchParams.get("conversation") ?? "";
     const offer = async (version: string) =>

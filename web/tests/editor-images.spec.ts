@@ -10,6 +10,7 @@ import {
   openBlankEditor,
 } from "./editor-path";
 import { createHostTest, expect } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 const test = createHostTest(false, { BROWSER_HOST_LAB: "1" });
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
@@ -201,7 +202,7 @@ for (const width of [1366, 390])
         (w: { path: string }) => w.path === root,
       );
       await page.goto(`/workspaces/${workspace.workspace_id}`);
-      await page.getByTestId("conversation-start").click();
+      await startEmptyConversation(page);
       await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
       const target = new URL(page.url()).searchParams.get("conversation") ?? "";
       const offered = await page.request.get(

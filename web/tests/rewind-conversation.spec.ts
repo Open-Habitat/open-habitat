@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 // Palaa tähän through the real gateway and daemon with the
 // synthetic Pi standing in for the daemon's rewind extension (scenario
@@ -33,10 +34,7 @@ for (const width of [1440, 390]) {
         .and(page.locator('a[href*="code=42"]'))
         .click();
       if (width === 390) await page.getByTestId("navigation-open").click();
-      await page
-        .getByRole("navigation")
-        .getByTestId("workspace-aurinkokello")
-        .click();
+      await openWorkspacePage(page, "aurinkokello");
       await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
       const field = page.getByTestId("message-input");
       const send = async (text: string) => {
@@ -202,7 +200,7 @@ for (const width of [1440, 390]) {
     };
     const field = page.getByTestId("message-input");
     const create = async (text: string) => {
-      await (await navigation()).getByTestId("workspace-aurinkokello").click();
+      await openWorkspacePage(page, "aurinkokello");
       await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
       await field.fill(text);
       await page

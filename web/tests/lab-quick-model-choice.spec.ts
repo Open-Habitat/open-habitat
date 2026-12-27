@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 test.use({
   baseURL: labOrigin,
@@ -35,16 +36,13 @@ async function signIn(page: Page, quick = true) {
 }
 
 async function openWorkspace(page: Page) {
-  await page
-    .getByTestId("workspace-navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await expect(page.getByTestId("strip-model")).toBeVisible();
   return new URL(page.url()).pathname;
 }
 
 async function newConversation(page: Page) {
-  await page.getByTestId("conversation-start").click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   await expect(page.getByTestId("composer-model-picker")).toBeVisible();
   return new URL(page.url()).searchParams.get("conversation") ?? "";

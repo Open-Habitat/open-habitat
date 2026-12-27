@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 // Agent messages between the person's conversations through the real gateway and daemon. The synthetic history
 // is two conversations of the same person that exchanged six messages
@@ -265,10 +266,7 @@ for (const width of [1440, 390]) {
     await signIn(page, false);
     const start = async (text: string) => {
       await page.goto("/workspaces");
-      await page
-        .getByRole("navigation")
-        .getByTestId("workspace-ordinary-dir")
-        .click();
+      await openWorkspacePage(page, "ordinary-dir");
       await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
       const editor = page.getByTestId("message-input");
       await editor.fill(text);

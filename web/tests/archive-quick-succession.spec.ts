@@ -2,6 +2,7 @@ import type { Route } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -38,10 +39,7 @@ test("three conversations archived in quick succession all archive without an er
   await page.goto("/");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   const rows = ids.map((id) =>
     page.getByRole("navigation").getByTestId(`agent-item-${id}`),
   );

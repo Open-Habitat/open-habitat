@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { workerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // Two people on the real gateway of the disposable TLS host: Alice shares,
 // Bob has signed in but has no AI account. The fixture's daemons share one
@@ -116,13 +117,8 @@ for (const locale of ["fi-FI", "en-US"] as const)
         await expect(offer).toHaveCount(0);
 
         await alice.goto("/workspaces");
-        await alice
-          .getByRole(width === 390 ? "region" : "navigation")
-          .getByTestId("workspace-ordinary-dir")
-          .click();
-        await alice
-          .getByTestId(/^(new-conversation|conversation-start)$/)
-          .click();
+        await openWorkspacePage(alice, "ordinary-dir");
+        await startEmptyConversation(alice);
         await expect(alice).toHaveURL(/conversation=pi:/);
         const target =
           new URL(alice.url()).searchParams.get("conversation") ?? "";

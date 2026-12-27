@@ -9,6 +9,7 @@ import { workerHostPort } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { editorFile, openEditorEntry } from "./editor-path";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 // Agent HTML views (ADR 0032) against the real gateway and daemon handlers:
 // the app and the per-view hosts are same-site sibling names on this worker's
@@ -70,7 +71,7 @@ async function conversation(
       .getByTestId(`workspace-${workspace}`)
       .click();
   }
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   return new URL(page.url()).searchParams.get("conversation") ?? "";
 }
@@ -96,7 +97,7 @@ for (const width of [1366, 390]) {
     const a = await conversation(page, "ordinary-dir", phone);
     const workspace = new URL(page.url()).pathname;
     await page.goto(workspace);
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await startEmptyConversation(page);
     await expect(page).toHaveURL(/conversation=pi:/);
     const b = new URL(page.url()).searchParams.get("conversation") ?? "";
     expect(b).not.toBe(a);

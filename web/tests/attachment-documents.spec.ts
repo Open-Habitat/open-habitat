@@ -9,6 +9,7 @@ import {
 import { hostOrigin } from "../test-ports.mjs";
 import { dropFiles, openedConversation } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -192,10 +193,7 @@ async function dropInNewConversation(
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   // Hold creation and the first upload independently: an accepted drop must
   // survive creation's redirect and snapshot, not just an already-open view.
   // The barriers cover that lifetime; concurrent-render replay still depends

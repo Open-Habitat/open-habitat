@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { snapshot } from "../lab/session.mjs";
 import { labWorkerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 const test = createHostTest(true, {
   BROWSER_HOST_VIEWS: "1",
@@ -35,10 +36,7 @@ for (const hasTouch of [false, true]) {
         (w: { name: string }) => w.name === "aurinkokello",
       );
       await page.goto(`/workspaces/${workspace.workspace_id}`);
-      await page
-        .getByTestId(/^(new-conversation|conversation-start)$/)
-        .first()
-        .click();
+      await startEmptyConversation(page);
       await expect(page).toHaveURL(/conversation=pi:/);
       const id = new URL(page.url()).searchParams.get("conversation") ?? "";
       for (const set of ["types", "folder"]) {

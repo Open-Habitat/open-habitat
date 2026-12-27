@@ -1,5 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -35,13 +36,7 @@ async function openConversation(page: Page) {
   await page.goto(`${hostOrigin}/workspaces`);
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-  await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
-  return new URL(page.url()).searchParams.get("conversation") ?? "";
+  return await startEmptyConversation(page);
 }
 
 test("@agent-section a progress reply defaults to running until its wait wakes the agent", async ({

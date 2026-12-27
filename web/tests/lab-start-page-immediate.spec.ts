@@ -2,6 +2,7 @@ import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 
@@ -58,10 +59,7 @@ for (const guide of ["default", "none"] as const) {
             .click();
           await expect(page).toHaveURL(/\?conversation=pi:/);
         } else {
-          await page
-            .getByRole("navigation")
-            .getByTestId("workspace-aurinkokello")
-            .click();
+          await openWorkspacePage(page, "aurinkokello");
           if (entry === "worktree") {
             await page.locator("main").getByTestId("new-worktree").click();
             await expect(page).toHaveURL(/conversation=new-worktree/);

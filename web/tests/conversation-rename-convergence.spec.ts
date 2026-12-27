@@ -1,5 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { createHostTest, expect } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 const test = createHostTest(false);
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
@@ -13,7 +14,7 @@ test("a delayed pre-creation snapshot cannot strand a renamed conversation in th
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
   const nav = page.getByTestId("workspace-navigation");
-  await nav.getByTestId("workspace-ordinary-dir").click();
+  await openWorkspacePage(page, "ordinary-dir");
   const start = page.getByTestId(/^(new-conversation|conversation-start)$/);
   await expect(start).toBeEnabled();
 

@@ -1,6 +1,7 @@
 import inventory from "../lab/inventory.json" with { type: "json" };
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 
@@ -105,11 +106,7 @@ test("@lab conversation remains usable at desktop and phone widths", async ({
     node.scrollTop = node.scrollHeight;
   });
   expect(await content.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-aurinkokello"))
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await expect(
     page.locator(inventory.foundation_metrics.main),
   ).not.toHaveAttribute("inert");

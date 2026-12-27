@@ -1,6 +1,7 @@
 import type { Browser, Request } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // The attention sound on the device in use: the same person has Habitat
 // open on two devices, here two
@@ -108,11 +109,8 @@ async function twoDevices(browser: Browser, page: Page, feature: boolean) {
   await laptop.clock.install();
   await signIn(laptop);
 
-  await page
-    .getByTestId("workspace-navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const agent = new URL(page.url()).searchParams.get("conversation") ?? "";
   await page.request.get("/fixture/scenario?value=pi-visual-hold");

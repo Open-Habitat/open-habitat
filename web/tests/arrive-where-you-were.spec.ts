@@ -37,17 +37,6 @@ async function signIn(page: Page) {
 
 async function openNewShell(page: Page) {
   await signIn(page);
-  const session = (await (await page.request.get("/auth/session")).json()) as {
-    csrf: string;
-  };
-  const put = await page.request.put("/api/v1/account/preferences", {
-    headers: {
-      Origin: new URL(page.url()).origin,
-      "X-Agent-Host-CSRF": session.csrf,
-    },
-    data: { experimental: { "new-shell": true } },
-  });
-  expect(put.ok()).toBe(true);
   await page.goto("/workspaces");
   await expect(page.getByTestId("workspaces-page")).toBeVisible();
 }

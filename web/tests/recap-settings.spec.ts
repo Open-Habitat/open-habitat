@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -276,11 +277,8 @@ test("@recap-settings the recap card opens its settings over the conversation an
     // The browser holds a card back until the person pauses (recapHold.ts).
     await page.clock.install();
     await page.goto("/workspaces");
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-ordinary-dir")
-      .click();
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await openWorkspacePage(page, "ordinary-dir");
+    await startEmptyConversation(page);
     await expect(page).toHaveURL(/conversation=pi:/);
     const editor = page.getByTestId("message-input");
     await editor.fill("katsaus ja asetukset");

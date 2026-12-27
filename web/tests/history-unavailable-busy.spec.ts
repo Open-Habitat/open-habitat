@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // A long conductor conversation that once failed to read stayed at "history
 // unavailable" while the person's other agents worked: each of their writes
@@ -84,11 +85,8 @@ test("@browser-conversation an unreadable long history's check waits for its rea
 }) => {
   test.setTimeout(120_000);
   await login(page);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi/);
   await page.getByTestId("message-input").fill("pitkä keskustelu");
   await page

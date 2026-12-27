@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 // The end of a streamed reply: the live tail ends, Pi's saved reply replaces
 // the streamed one, and the run's status ends the turn. Pi saves the reply
@@ -48,10 +49,7 @@ for (const width of [1440, 390]) {
         .getByRole("link")
         .and(page.locator('a[href*="code=42"]'))
         .click();
-      await page
-        .getByRole("navigation")
-        .getByTestId("workspace-aurinkokello")
-        .click();
+      await openWorkspacePage(page, "aurinkokello");
       await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
       await page.setViewportSize({ width, height: 900 });
       const input = page.getByTestId("message-input");

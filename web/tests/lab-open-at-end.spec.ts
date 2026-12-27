@@ -1,5 +1,6 @@
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({
   baseURL: labOrigin,
@@ -47,7 +48,7 @@ test("@lab a conversation left at its end opens at latest from home and workspac
           .evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight),
       )
       .toBeLessThan(2);
-    await page.getByTestId("home-link").filter({ visible: true }).click();
+    await openWorkspacePage(page, "aurinkokello");
   };
   const card = (
     await nativeConversationLink(
@@ -63,10 +64,7 @@ test("@lab a conversation left at its end opens at latest from home and workspac
   await leave();
   // An ended terminal conversation is not in the sidebar's Nyt lists; its
   // workspace page leads to it.
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await (
     await nativeConversationLink(
       page,
@@ -111,10 +109,7 @@ test("@lab a controlled conversation left at its end reopens at latest, not an e
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await page
     .getByTestId("message-input")
@@ -153,7 +148,7 @@ test("@lab a controlled conversation left at its end reopens at latest, not an e
         ),
       )
       .toBeLessThan(2);
-    await page.getByTestId("home-link").filter({ visible: true }).click();
+    await openWorkspacePage(page, "aurinkokello");
     if (from === "home") {
       await (
         await nativeConversationLink(
@@ -170,10 +165,7 @@ test("@lab a controlled conversation left at its end reopens at latest, not an e
     } else if (from === "sidebar") {
       await page.getByRole("navigation").locator(`a[href="${href}"]`).click();
     } else {
-      await page
-        .getByRole("navigation")
-        .getByTestId("workspace-aurinkokello")
-        .click();
+      await openWorkspacePage(page, "aurinkokello");
       await page.locator("main").locator(`a[href="${href}"]`).first().click();
     }
     await expect

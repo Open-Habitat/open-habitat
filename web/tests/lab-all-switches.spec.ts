@@ -20,7 +20,6 @@ import { expect, test } from "./lab-host";
 
 const sideAnswerLanded = experimentLanded("side-answer");
 const SWITCHES = [
-  "new-shell",
   "quick-model-choice",
   "explain-in-ordinary-use",
   ...(sideAnswerLanded ? ["side-answer"] : []),

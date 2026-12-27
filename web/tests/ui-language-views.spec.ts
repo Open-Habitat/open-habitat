@@ -1,5 +1,6 @@
 import { workerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // An agent's view offer and the view panel in English (en-conversation), on
 // a host that offers views, as in agent-views.spec.ts. OH_VISUAL_CAPTURE=1
@@ -27,11 +28,8 @@ test("@ui-language-conversation a view offer and its panel read in English", asy
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
   const res = await page.request.get(

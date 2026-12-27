@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -284,11 +285,8 @@ for (const [width, language] of [
 
     // The conversation where the limit is met: one notice above the
     // composer, with the way to Usage and nothing to request.
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-ordinary-dir")
-      .click();
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await openWorkspacePage(page, "ordinary-dir");
+    await startEmptyConversation(page);
     await page.getByTestId("message-input").fill("Make three cover images");
     await page
       .getByTestId("send")

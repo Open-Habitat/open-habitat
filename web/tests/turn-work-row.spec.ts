@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { fetchHistoryForRewrite } from "./history-rewrite";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -26,10 +27,7 @@ async function openConversation(page: Page, narrow = false) {
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   if (narrow) await page.getByTestId("navigation-open").click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
 }
 

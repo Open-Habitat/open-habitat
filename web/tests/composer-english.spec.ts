@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 // The composer in English (en-composer): an English browser on System sees
 // the field, its row, the command list, the picker and a `!` command in
@@ -23,7 +24,7 @@ async function newConversation(page: Page) {
     (w: { name: string }) => w.name === "ordinary-dir",
   );
   await page.goto(`/workspaces/${workspace.workspace_id}`);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   return page.getByTestId("message-input");
 }

@@ -1,6 +1,7 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -50,11 +51,8 @@ async function open(page: Page, language: "fi" | "en") {
   await page.goto("/workspaces");
   await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
   const small = (page.viewportSize()?.width ?? 1440) < 400;
-  await page
-    .getByRole(small ? "region" : "navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
 }
 
@@ -206,7 +204,7 @@ test("a window that left the conversation ignores a late live offer", async ({
     .fill("Show the Browser beside this conversation.");
   await page.getByTestId("send").click();
   await arrived;
-  await page.getByTestId("home-link").filter({ visible: true }).click();
+  await page.goto("/workspaces");
   await expect(page).not.toHaveURL(/conversation=pi:/);
   release();
   await finished;

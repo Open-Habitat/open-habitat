@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { snapshot } from "../lab/session.mjs";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 test.use({ deviceScaleFactor: 2, reducedMotion: "reduce" });
 
@@ -21,10 +22,7 @@ for (const touch of [false, true]) {
         (w: { name: string }) => w.name === "aurinkokello",
       );
       await page.goto(`/workspaces/${workspace.workspace_id}`);
-      await page
-        .getByTestId(/^(new-conversation|conversation-start)$/)
-        .first()
-        .click();
+      await startEmptyConversation(page);
       await expect(page).toHaveURL(/conversation=pi:/);
       const target = new URL(page.url()).searchParams.get("conversation") ?? "";
       const response = await page.request.get(

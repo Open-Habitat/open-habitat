@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./lab-host";
+import { startEmptyConversation } from "./workspaces";
 
 // The offer card's title is text to select and copy, without aiming
 // (offer-card-title-copy). The rest of the card still opens the item.
@@ -15,10 +16,7 @@ async function offers(page: Page) {
     (w: { name: string }) => w.name === "aurinkokello",
   );
   await page.goto(`/workspaces/${workspace.workspace_id}`);
-  await page
-    .getByTestId(/^(new-conversation|conversation-start)$/)
-    .first()
-    .click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi:/);
   const target = new URL(page.url()).searchParams.get("conversation") ?? "";
   const response = await page.request.get(

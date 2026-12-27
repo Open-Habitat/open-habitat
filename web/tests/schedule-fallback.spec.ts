@@ -5,6 +5,7 @@ import type { Request, Route } from "@playwright/test";
 import type { Schedule } from "../src/app/schedules";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Locator, type Page, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // A schedule's fallback model: choosing it from a failed run (Valinta), the
 // schedule's Model and Fallback rows and list row (Ajastus), and a morning
@@ -114,11 +115,8 @@ type ScheduleInput = typeof base & {
 };
 
 async function agentMakesSchedules(page: Page, inputs: ScheduleInput[]) {
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
   await page.getByTestId("message-input").fill("Set up recurring work");

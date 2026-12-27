@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expectHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -59,8 +60,8 @@ test("@rail-now @a11y workspaces stay alphabetical, the filter finds archived on
   // A conversation at work is live work: it shows in Käynnissä, not under
   // its workspace, and stays reachable from the narrow rail. The slow turn
   // lasts long enough for these checks.
-  await nav.getByTestId("workspace-ordinary-dir").click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   await page.getByTestId("message-input").fill("hidas työ");
   await page
@@ -232,14 +233,14 @@ test("@rail-now an unsent conversation is reachable before creation replies and 
     await page.getByTestId("message-input").fill("my unsent draft");
     const pending = nav.locator('[data-testid^="agent-item-new:"]');
     await expect(pending).toHaveCount(1);
-    await nav.getByTestId("workspace-ordinary-dir").click();
+    await openWorkspacePage(page, "ordinary-dir");
     await pending.getByTestId("agent-link").click();
     await expect(page.getByTestId("message-input")).toHaveValue(
       "my unsent draft",
     );
     // Creation may finish while elsewhere: the native row must adopt the
     // draft, not require the original creation view to remain mounted.
-    await nav.getByTestId("workspace-ordinary-dir").click();
+    await openWorkspacePage(page, "ordinary-dir");
     const created = page
       .waitForResponse(
         (reply) =>
@@ -303,7 +304,7 @@ test("@rail-now closing a refused creation removes its row and draft", async ({
   try {
     await nav.getByTestId("workspace-start-ordinary-dir").click();
     await page.getByTestId("message-input").fill("discarded draft");
-    await nav.getByTestId("workspace-ordinary-dir").click();
+    await openWorkspacePage(page, "ordinary-dir");
     release();
     const row = nav.locator('[data-testid^="agent-item-new:"]');
     await expect(row.getByTestId("rail-close-conversation")).toBeEnabled();

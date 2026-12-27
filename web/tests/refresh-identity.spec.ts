@@ -1,5 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 // A refresh reads the session beside the snapshot, not around it. These cases
 // pin that shape and the fences that replace the serialized session reads:
@@ -27,10 +28,7 @@ async function login(page: Page, user: "Alice" | "Bob" = "Alice") {
 async function openWorkspace(page: Page) {
   await page.request.get("/fixture/scenario?value=ready");
   await login(page);
-  await rail(page)
-    .getByRole("link")
-    .and(page.getByTestId("workspace-ordinary-dir"))
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await expect(
     page.getByRole("button").and(page.getByTestId("workspace-archive")),
   ).toBeEnabled();
@@ -67,12 +65,7 @@ test("@refresh-identity a refresh reads the session beside the snapshot", async 
   } finally {
     release();
   }
-  await expect(
-    page
-      .locator(".ah-workspace")
-      .getByRole("link")
-      .and(page.getByTestId("workspace-ordinary-dir")),
-  ).toBeVisible();
+  await expect(page.getByTestId("workspace-path")).toBeVisible();
   await expect(
     page.getByRole("button").and(page.getByTestId("account-menu-trigger")),
   ).toBeVisible();
@@ -126,10 +119,7 @@ test("@refresh-identity a snapshot for another identity than the session never r
     // Pairing Alice's session with Bob's snapshot would keep Alice's profile
     // and CSRF beside Bob's cookie: the account would name Alice and this
     // write would be refused.
-    await rail(page)
-      .getByRole("link")
-      .and(page.getByTestId("workspace-ordinary-dir"))
-      .click();
+    await openWorkspacePage(page, "ordinary-dir");
     const write = page.waitForResponse(
       (r) =>
         new URL(r.url()).pathname === "/api/v1/workspaces" &&
@@ -140,11 +130,12 @@ test("@refresh-identity a snapshot for another identity than the session never r
       .and(page.getByTestId("workspace-archive"))
       .click();
     expect((await write).ok()).toBe(true);
+    await page.goto("/workspaces");
+    await expect(page.getByTestId("workspaces-page")).toBeVisible();
     await expect(
-      page
-        .locator(".ah-workspace")
-        .getByRole("link")
-        .and(page.getByTestId("workspace-ordinary-dir")),
+      page.locator('[data-testid^="workspace-row-"]').filter({
+        hasText: "ordinary-dir",
+      }),
     ).toHaveCount(0);
   } finally {
     await other.close();
@@ -165,7 +156,9 @@ test("@refresh-identity a 401 session read beside a good snapshot opens login", 
   await expect(
     page.getByRole("button").and(page.getByTestId("github-sign-in")),
   ).toBeVisible();
-  await expect(page.getByTestId("workspace-ordinary-dir")).toHaveCount(0);
+  await expect(
+    page.getByTestId("workspace-navigation"),
+  ).toHaveCount(0);
 });
 
 test("@refresh-identity workspace navigation does not reread the model catalog", async ({
@@ -186,10 +179,7 @@ test("@refresh-identity workspace navigation does not reread the model catalog",
   const atEntry = catalog.length;
   expect(atEntry).toBeGreaterThan(0);
   for (const name of ["git-project", "ordinary-dir"]) {
-    await rail(page)
-      .getByRole("link")
-      .and(page.getByTestId(`workspace-${name}`))
-      .click();
+    await openWorkspacePage(page, name);
     await expect(page).toHaveURL(/\/workspaces\/ws_/);
   }
   await page.waitForTimeout(300);
@@ -211,7 +201,9 @@ test("@refresh-identity a 401 session read wins over a failed snapshot read", as
   await expect(
     page.getByRole("button").and(page.getByTestId("github-sign-in")),
   ).toBeVisible();
-  await expect(page.getByTestId("workspace-ordinary-dir")).toHaveCount(0);
+  await expect(
+    page.getByTestId("workspace-navigation"),
+  ).toHaveCount(0);
 });
 
 test("@refresh-identity reads that keep disagreeing on identity end unavailable", async ({
@@ -237,7 +229,9 @@ test("@refresh-identity reads that keep disagreeing on identity end unavailable"
       .getByRole("heading")
       .and(page.getByTestId("workspaces-unavailable-title")),
   ).toBeVisible();
-  await expect(page.getByTestId("workspace-ordinary-dir")).toHaveCount(0);
+  await expect(
+    page.getByTestId("workspace-navigation"),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("button").and(page.getByTestId("account-menu-trigger")),
   ).toHaveCount(0);

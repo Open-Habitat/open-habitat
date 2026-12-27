@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // Jari 27.10.2026 (0.1.0-pilot.12): back at a conversation after about
 // an hour, the field no longer took his message; switching conversations did
@@ -40,11 +41,8 @@ for (const stream of ["survives", "drops"] as const)
       .getByRole("link")
       .and(page.locator('a[href*="code=42"]'))
       .click();
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-ordinary-dir")
-      .click();
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await openWorkspacePage(page, "ordinary-dir");
+    await startEmptyConversation(page);
     await expect(page).toHaveURL(/conversation=pi:/);
     await editor(page).fill("ennen taukoa");
     await editor(page).press("Enter");

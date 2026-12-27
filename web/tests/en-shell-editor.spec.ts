@@ -1,5 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // The editor, the context page and the shell around them in English
 // (en-shell-editor): an English browser with no choice of its own gets the
@@ -31,11 +32,8 @@ async function send(page: Page, text: string) {
 
 test("@en-shell-editor the browser editor speaks English", async ({ page }) => {
   await signIn(page);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-git-project")
-    .click();
-  await page.getByTestId("conversation-start").click();
+  await openWorkspacePage(page, "git-project");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   await expect(page.getByTestId("toggle-editor")).toHaveAccessibleName(
     "Editor",
@@ -94,10 +92,7 @@ test("@en-shell-editor the context page speaks English", async ({ page }) => {
   ).toBe(204);
   await page.request.get("/fixture/scenario?value=ready");
   await signIn(page);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const pill = page.locator(".md-empty-picker");
   await pill.locator(":scope > summary").click();

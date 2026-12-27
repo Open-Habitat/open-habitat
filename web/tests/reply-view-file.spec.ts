@@ -2,6 +2,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { workerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect, type Locator, type Page } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 // Replying to a view or file offer card through the real gateway and daemon.
 // The fixture freezes synthetic offers through the real export and writes
@@ -65,10 +66,7 @@ async function startConversation(page: Page, width: number) {
   await expect(page.getByTestId("workspace-navigation")).toBeAttached();
   await page.reload();
   if (width < 800) await page.getByTestId("navigation-open").click();
-  await page
-    .getByTestId("workspace-navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await send(page, "Tee raportti");
   await expect(answer(page, "Tee raportti")).toBeVisible({ timeout: 20000 });

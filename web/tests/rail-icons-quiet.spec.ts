@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { snapshot } from "../lab/session.mjs";
 import { hostOrigin } from "../test-ports.mjs";
 import { createHostTest, expect, type Locator, type Page } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 const capture = process.env.OH_VISUAL_CAPTURE === "1";
 const firstWorkspace = capture ? "aurinkokello" : "ordinary-dir";
@@ -427,7 +428,7 @@ test("@rail-quiet a finished native conversation remains after idle stop and dae
   await login(page);
   const nav = page.getByTestId("workspace-navigation");
   await nav.getByTestId(`workspace-${firstWorkspace}`).click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
   await page.getByTestId("message-input").fill("Ensimmäinen viesti");

@@ -4,6 +4,7 @@ import { labOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./lab-host";
 import { recordStopStates, stopStates } from "./stop-states";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 async function openTurnWork(page: import("@playwright/test").Page) {
@@ -30,10 +31,7 @@ test("@lab browser Pi resolves the user's own executable", async ({ page }) => {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await page.getByTestId("message-input").fill("agent path probe");
   await page
@@ -70,10 +68,7 @@ test("@lab recap is separate, persisted, hidden once outdated and regenerated af
       .getByRole("link")
       .and(page.locator('a[href*="code=42"]'))
       .click();
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-aurinkokello")
-      .click();
+    await openWorkspacePage(page, "aurinkokello");
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
     const editor = page.getByTestId("message-input");
     await editor.fill("Tutki synteettinen työtila");
@@ -346,10 +341,7 @@ for (const firstRead of [false, true]) {
         .getByRole("link")
         .and(page.locator('a[href*="code=42"]'))
         .click();
-      await page
-        .getByRole("navigation")
-        .getByTestId("workspace-aurinkokello")
-        .click();
+      await openWorkspacePage(page, "aurinkokello");
       await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
       const editor = page.getByTestId("message-input");
       await editor.fill("Tutki synteettinen työtila");
@@ -446,10 +438,7 @@ test("@lab a failed recap shows its reason, automatic and on request", async ({
       .getByRole("link")
       .and(page.locator('a[href*="code=42"]'))
       .click();
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-aurinkokello")
-      .click();
+    await openWorkspacePage(page, "aurinkokello");
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
     await page.getByTestId("message-input").fill("Tutki synteettinen työtila");
     await page
@@ -526,10 +515,7 @@ test("@lab unsupported-model action remains usable when a native recap arrives",
       .getByRole("link")
       .and(page.locator('a[href*="code=42"]'))
       .click();
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-aurinkokello")
-      .click();
+    await openWorkspacePage(page, "aurinkokello");
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
     await page.getByTestId("message-input").fill("kokeilu");
     await page
@@ -587,10 +573,7 @@ test("@lab real controller creates and persists a fake-Pi turn", async ({
   await expect(
     page.getByRole("navigation").getByTestId("workspace-aurinkokello"),
   ).toBeVisible();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await page.goto("/agents/pi:a1a1a1a1-0000-4000-8000-000000000001");
   await expect(
     page.locator("main").getByRole("heading", { level: 1 }),
@@ -625,7 +608,7 @@ test("@lab real controller creates and persists a fake-Pi turn", async ({
       .click();
   }
   await expect(page).toHaveURL(/\/workspaces\/[^/?]+$/);
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page);
   const editor = page.getByTestId("message-input");
   await expect(editor).toBeVisible();
   // The field is usable before creation replies; the route then names Pi's ID.
@@ -703,7 +686,7 @@ test("@lab real controller creates and persists a fake-Pi turn", async ({
     "href",
     new RegExp(`conversation=${agent}`),
   );
-  await page.getByTestId("workspace-aurinkokello").last().click();
+  await openWorkspacePage(page, "aurinkokello");
   await navLink.click();
   await expect(page.getByTestId("message-input")).toBeVisible();
   const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
@@ -728,10 +711,7 @@ test("@lab typed Pi fragments converge to saved blocks across paging, reconnect 
       .getByRole("link")
       .and(page.locator('a[href*="code=42"]'))
       .click();
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-aurinkokello")
-      .click();
+    await openWorkspacePage(page, "aurinkokello");
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
     const editor = page.getByTestId("message-input");
     await editor.fill("hidas typed-journey");
@@ -792,10 +772,7 @@ test("@lab typed Pi fragments converge to saved blocks across paging, reconnect 
     });
     await expect(page.locator(".ah-live-tool-row")).toHaveCount(0);
     const conversation = page.url();
-    await page
-      .getByRole("navigation")
-      .getByTestId("workspace-aurinkokello")
-      .click();
+    await openWorkspacePage(page, "aurinkokello");
     await page.goto(conversation);
     await openTurnWork(page);
     await expectNativeContent(page, "Synteettinen pohdinta", {
@@ -856,11 +833,8 @@ test("@lab browser renders provisional delta and tool from verified combined SSE
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "aurinkokello");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/\?conversation=pi:/);
   // Request our own body: Chromium may discard an in-page snapshot response
   // when the creation action navigates to the new conversation.
@@ -1009,10 +983,7 @@ test("@lab expired combined cursor waits for a newer snapshot without another se
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await expect(page.getByTestId("message-input")).toBeVisible();
   // The local creation draft is visible before the native conversation has a
@@ -1054,10 +1025,7 @@ test("@lab combined stream reconciles a forced gap without reposting", async ({
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const editor = page.getByTestId("message-input");
   // Recovery is injected only after the native answer has settled. This case
@@ -1195,10 +1163,7 @@ test("@lab fresh replies and exhausted older history survive paging and recovery
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByTestId("workspace-navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const editor = page.getByTestId("message-input");
   for (let i = 1; i <= 8; i++) {
@@ -1341,10 +1306,7 @@ test("@lab fake-Pi crash leaves the turn readable and the next send starts Pi ag
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByTestId("workspace-navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const editor = page.getByTestId("message-input");
   await editor.fill("kaadu nyt");
@@ -1396,10 +1358,7 @@ test("@lab slow turn explains work and stops in one calm step", async ({
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByTestId("workspace-navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
+  await openWorkspacePage(page, "aurinkokello");
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await page.getByTestId("message-input").fill("katso työtila");
   await page

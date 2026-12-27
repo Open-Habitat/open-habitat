@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage } from "./workspaces";
 
 const host = hostOrigin;
 test.use({
@@ -97,11 +98,7 @@ test("@workspace-slice login, routed details, filtering, refresh, focus and logo
   expect(providerRequests).toHaveLength(1);
   await page.goto("/");
   await expect(page).toHaveURL(/\/workspaces$/);
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-git-project"))
-    .click();
+  await openWorkspacePage(page, "git-project");
   await expect(page.locator("main h1")).toContainText("git-project");
   expect(
     await page
@@ -137,15 +134,9 @@ test("@workspace-slice login, routed details, filtering, refresh, focus and logo
     .getByRole("button")
     .and(page.getByTestId("navigation-open"))
     .click();
-  await page
-    .getByRole("link")
-    .and(page.getByTestId("workspace-ordinary-dir"))
-    .click();
+  await openWorkspacePage(page, "ordinary-dir");
   await expect(page.locator("main h1")).toHaveText("ordinary-dir");
-  await page
-    .getByRole("link")
-    .and(page.getByTestId("workspace-without-metadata"))
-    .click();
+  await openWorkspacePage(page, "without-metadata");
   await expect(
     page.getByTestId("workspace-path").locator("code"),
   ).toContainText("/src/without-metadata");
@@ -248,11 +239,7 @@ test("@workspace-slice confirmed empty, missing, failure, partial and deep link 
   await login(page);
   await page.goto("/");
   await expect(page).toHaveURL(/\/workspaces$/);
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-git-project"))
-    .click();
+  await openWorkspacePage(page, "git-project");
   const deep = new URL(page.url()).pathname;
   await scenario(page, "empty");
   await page.goto("/workspaces");

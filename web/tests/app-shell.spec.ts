@@ -1,6 +1,7 @@
 import type { HistoryPage } from "../src/app/history";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // The installable app shell: a root service worker that lets the page be
 // reloaded without a connection, and nothing more.
@@ -32,11 +33,8 @@ async function openConversation(page: Page, firstMessage = true) {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const editor = page.getByTestId("message-input");
   await expect(editor).toBeEnabled();

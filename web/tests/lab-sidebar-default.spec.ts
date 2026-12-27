@@ -1,4 +1,5 @@
 import { expect, test } from "./lab-host";
+import { openWorkspacePage } from "./workspaces";
 
 // Settings keeps the app rail beside it only above 1400 px; below that the
 // rail gives Settings its room and its plus is not on screen.
@@ -32,10 +33,7 @@ for (const surface of ["settings-sidebar", "home", "workspace"] as const) {
       ).status(),
     ).toBe(200);
     const nav = page.getByRole("navigation");
-    await nav
-      .getByRole("link")
-      .and(page.getByTestId("workspace-aurinkokello"))
-      .click();
+    await openWorkspacePage(page, "aurinkokello");
     const workspaceURL = page.url();
     await page
       .getByRole("button")
@@ -68,14 +66,11 @@ for (const surface of ["settings-sidebar", "home", "workspace"] as const) {
         .getByRole("radio")
         .and(page.getByTestId("model-openai-codex-gpt-6.1-sol")),
     ).toBeChecked();
-    const sidebarPlus = nav
-      .getByRole("button")
-      .and(page.getByTestId("workspace-start-aurinkokello"));
     // No Back, navigation, reload or focus event to repair a stale observation.
-    await expect(sidebarPlus).toBeEnabled();
-    let plus = sidebarPlus;
+    let plus = nav.getByTestId("new-conversation-plus");
     if (surface === "home") {
-      await nav.getByRole("link").and(page.getByTestId("home-link")).click();
+      await page.goto("/workspaces");
+      await expect(page.getByTestId("workspaces-page")).toBeVisible();
       plus = page
         .locator("main")
         .getByRole("button")
@@ -102,12 +97,6 @@ for (const surface of ["settings-sidebar", "home", "workspace"] as const) {
           .and(page.getByTestId("copy-path")),
       ).toBeVisible();
     }
-    await expect(
-      nav
-        .locator(".ah-workspace-row")
-        .getByRole("button")
-        .and(page.getByTestId("workspace-menu")),
-    ).toHaveCount(0);
     const creates: unknown[] = [];
     page.on("request", (request) => {
       if (
@@ -116,11 +105,20 @@ for (const surface of ["settings-sidebar", "home", "workspace"] as const) {
       )
         creates.push(request.postDataJSON());
     });
+    await expect(plus).toBeEnabled();
     await plus.click();
-    await expect(
-      page.getByRole("textbox").and(page.getByTestId("message-input")),
-    ).toBeEnabled();
-    expect(creates).toHaveLength(1);
+    const field = page
+      .getByRole("textbox")
+      .and(page.getByTestId("message-input"));
+    await expect(field).toBeEnabled();
+    expect(creates).toHaveLength(0);
+    await field.fill("Synthetic default choice");
+    await page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'))
+      .click();
+    await expect.poll(() => creates.length).toBe(1);
+    await expect(field).toBeEnabled();
     if (surface === "workspace") {
       // Conversation-header return and direct-load routes use the same page.
       await page.locator(".ah-header-workspace").click();
