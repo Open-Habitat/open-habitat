@@ -301,7 +301,7 @@ export const settingsIndexEnglish: SettingsIndexNames = {
     rows: {
       "attention-sound-on": {
         label: "Sounds",
-        desc: "A short sound when the agent finishes or wants your attention. Off by default; applies to all your devices.",
+        desc: "A short sound when the agent finishes or wants your attention. Off by default; applies to all your devices, but only the device used last plays it.",
       },
       "attention-sound-default": {
         label: "Sound",

@@ -2826,7 +2826,7 @@ const fi = {
     },
     M29: {
       name: "Äänet",
-      lead: "Huomioääni: soiko se, millä äänellä ja pituudella, milloin se on hiljaa, työtilojen omat äänet ja tämän laitteen mykistys ja voimakkuus.",
+      lead: "Huomioääni: soiko se, millä äänellä ja pituudella, milloin se on hiljaa, työtilojen omat äänet ja tämän laitteen mykistys ja voimakkuus. Usealla laitteella ääni soi vain siinä, jota käytit viimeksi.",
       know: "Kokeellinen. Ääni soi kerran, kun keskustelu siirtyy Sinun vuorosi -osioon. Laatan painallus soittaa äänen ja valitsee sen; kuuntelu soi myös, kun äänet ovat pois.",
     },
     M30: {
@@ -6318,7 +6318,7 @@ export const explainModeText = catalog(
       },
       M29: {
         name: "Sounds",
-        lead: "The attention sound: whether it plays, which sound and length, when it stays quiet, workspaces' own sounds and this device's mute and volume.",
+        lead: "The attention sound: whether it plays, which sound and length, when it stays quiet, workspaces' own sounds and this device's mute and volume. With several devices, it plays only on the device used last.",
         know: "Experimental. The sound plays once when a conversation moves to Your turn. Pressing a tile plays the sound and chooses it; listening plays even when sounds are off.",
       },
       M30: {

@@ -22,7 +22,7 @@ const fi = {
   } as Record<SoundId, [string, string]>,
   // Settings › Äänet
   intro:
-    "Kun äänet ovat päällä, Habitat soittaa lyhyen äänen, kun agentti on valmis tai haluaa huomiosi. Ääni soi avoimessa Habitat-välilehdessä; suljettu selain ei soi.",
+    "Kun äänet ovat päällä, Habitat soittaa lyhyen äänen, kun agentti on valmis tai haluaa huomiosi. Jos Habitat on auki usealla laitteella, ääni soi vain siinä, jota käytit viimeksi, kunnes käytät toista laitetta tai sen välilehti suljetaan tai nukahtaa. Ennen kuin mitään laitetta on käytetty, kaikki avoimet laitteet soivat. Suljettu selain ei soi.",
   on: "Äänet",
   onDesc: "Oletuksena pois. Koskee kaikkia laitteitasi.",
   off: "Pois",
@@ -140,7 +140,7 @@ export const attentionSoundText = catalog(fi, {
     jaapuikot: ["Icicles", "Three icicles ring."],
   },
   intro:
-    "When sounds are on, Habitat plays a short sound when the agent finishes or wants your attention. The sound plays in an open Habitat tab; a closed browser stays silent.",
+    "When sounds are on, Habitat plays a short sound when the agent finishes or wants your attention. With Habitat open on several devices, the sound plays only on the device you used last, until you use another device or that device's tab closes or sleeps. Before any device is used, every open device plays. A closed browser stays silent.",
   on: "Sounds",
   onDesc: "Off by default. Applies to all your devices.",
   off: "Off",

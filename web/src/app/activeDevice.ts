@@ -1,11 +1,10 @@
-// The attention sound only on the device the person is using
-// (sounds-active-device; Jari 23.11.2026). Each open tab tells
-// the person's own daemon whether it is visible and how long ago it last had
-// keyboard, pointer or touch input; when a sound is due, the tab asks the
-// daemon whether it is the one to play. The daemon picks the freshest input
-// within five minutes, and every tab plays when nobody has touched any of
-// them for that long. A tab that cannot get an answer plays: a missed sound
-// is worse than one too many.
+// The attention sound only on the device the person used last
+// (sounds-active-device). Each open tab tells the person's own daemon whether
+// it is visible and how long ago it last had keyboard, pointer or touch
+// input; when a sound is due, the tab asks the daemon whether it is the one
+// to play. The daemon picks the latest input across the tabs it still hears
+// from, and every tab plays when no open tab has had any input. A tab that
+// cannot get an answer plays: a missed sound is worse than one too many.
 import { useEffect } from "react";
 import schema from "../../../contracts/v1/active-device.schema.json";
 import { LazyAjv } from "./lazyAjv";

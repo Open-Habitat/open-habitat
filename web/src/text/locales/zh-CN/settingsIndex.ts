@@ -274,7 +274,7 @@ export default settingsIndexLocale("zh-CN", {
     rows: {
       "attention-sound-on": {
         label: "声音",
-        desc: "智能体完成工作或需要你注意时，播放短促的提示音。默认关闭；适用于你的所有设备。",
+        desc: "智能体完成工作或需要你注意时，播放短促的提示音。默认关闭；适用于你的所有设备，但只有最后使用的设备会播放。",
       },
       "attention-sound-default": {
         label: "提示音",
