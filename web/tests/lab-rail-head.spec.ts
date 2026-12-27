@@ -218,6 +218,15 @@ for (const width of [1440, 390]) {
           await page.getByTestId("navigation-open").tap();
           await account.tap();
           await entry.tap();
+          // The drawer starts below the mode bar; it doesn't add a second inset.
+          const modeBar = page.getByTestId("explain-bar");
+          await expect(modeBar).toBeVisible();
+          const bar = await modeBar.boundingBox();
+          const drawer = await page
+            .getByTestId("workspace-navigation")
+            .boundingBox();
+          if (!bar || !drawer) throw new Error("Missing mode bar or drawer");
+          expect(drawer.y).toBeCloseTo(bar.y + bar.height, 0);
           await account.tap();
           await account.tap();
           await home.tap();

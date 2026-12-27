@@ -373,14 +373,6 @@ html[data-explain-mode] {
   }
 }
 
-/* The phone's navigation drawer is fixed to the viewport; in the mode it
-   starts below the bar, so its head and its close stay in reach. */
-@media (max-width: 800px) {
-  html[data-explain-mode] .ah-shell-body.ah-mobile-open > .ah-rail-slot {
-    top: var(--ah-explain-bar);
-  }
-}
-
 /* A card takes the pointer only while reporting or just after a handoff. */
 .ah-explain-card[data-pinned],
 .ah-explain-card[data-held] {
