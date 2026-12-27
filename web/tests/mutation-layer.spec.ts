@@ -184,16 +184,17 @@ test("@mutation-layer a lost reply stays pending until the next read decides", a
   await page.unroute("**/api/v1/workspaces");
 
   // Now a reply lost before the host wrote anything: the receipt reverts it.
-  await page.goto("/workspaces");
-  await page.getByTestId("hidden-workspaces-toggle").click();
-  await expect(page.getByTestId(`hidden-workspace-${id}`)).toBeVisible();
   await page.route("**/api/v1/workspaces", (route) =>
     route.request().method() === "POST"
       ? route.abort("failed")
       : route.continue(),
   );
-  await page.getByTestId(`restore-hidden-workspace-${id}`).click();
-  await expect(page.getByRole("alert")).toBeVisible();
+  await page.getByTestId("workspace-restore").click();
+  await expect(page.getByRole("alert")).toContainText(
+    /yhä piilotettu|still hidden/i,
+  );
+  await expect(page.getByTestId("workspace-restore")).toBeVisible();
+  await page.getByTestId("place-spaces").click();
   await expect(page.getByTestId(`workspace-row-${id}`)).toHaveCount(0);
 });
 
