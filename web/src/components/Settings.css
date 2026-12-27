@@ -890,7 +890,8 @@
 /* Settings needs its content room before the ordinary phone breakpoint.
    The close control returns to the unchanged workspace navigation. Otherwise
    a row can stack beside the app rail and widen again when that rail hides. */
-@media (min-width: 801px) and (max-width: 1400px) {
+/* Include the 76px Places strip in the room the rail takes. */
+@media (min-width: 801px) and (max-width: 1476px) {
   .ah-shell-body:has(.s-page) {
     grid-template-columns: minmax(0, 1fr);
   }

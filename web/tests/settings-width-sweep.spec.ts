@@ -18,6 +18,8 @@ const widths = [
   ...new Set([
     ...Array.from({ length: 61 }, (_, i) => 1600 - i * 20),
     ...Array.from({ length: 31 }, (_, i) => 1065 - i),
+    1477,
+    1476,
     1401,
     1101,
     801,
