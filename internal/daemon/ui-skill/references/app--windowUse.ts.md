@@ -40,10 +40,10 @@ function ensureInstalled() {
     window.addEventListener(name, onInput, { capture: true, passive: true });
 }
 
-/** The moment of the latest input on this page, -Infinity before any. */
-export function lastWindowUseAt(): number {
+/** The latest input on this page, with at = -Infinity before any. */
+export function lastWindowUse(): Readonly<WindowUse> {
   ensureInstalled();
-  return lastUse.at;
+  return lastUse;
 }
 
 /** The shell opened a conversation on arrival, not by the person's press. */
@@ -58,7 +58,7 @@ export function windowUsedWithin(
   ms = windowUseFreshMs,
   now = Date.now(),
 ): boolean {
-  const last = lastWindowUseAt();
+  const last = lastWindowUse().at;
   return last > arrivalAt && now - last <= ms;
 }
 

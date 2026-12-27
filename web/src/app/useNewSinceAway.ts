@@ -28,6 +28,7 @@ import {
 import { isReadingIntro } from "./useReadingPosition";
 import { useViewOfferAvailability } from "./ViewHost";
 import {
+  lastWindowUse,
   subscribeWindowUse,
   type WindowUse,
   windowUsedWithin,
@@ -48,6 +49,13 @@ type Visit = {
   openingEntry?: string;
   openPosition: ReadPosition;
 };
+
+// Home and the menu that leads to it are navigation, not a reading gesture.
+const isArrivalNavigation = (use: Readonly<WindowUse>) =>
+  use.target instanceof Element &&
+  !!use.target.closest(
+    'a[href="/"], [data-testid="account-menu-trigger"], .ah-account-menu',
+  );
 
 function candidates(
   entries: readonly HistoryEntry[],
@@ -482,7 +490,7 @@ export function useNewSinceAway({
           .filter((row) => !seen.has(versionKey(versionOf(row))))
           .map((row) => [row.key, versionOf(row)] as const),
       );
-      const using = windowUsedWithin();
+      const using = windowUsedWithin() && !isArrivalNavigation(lastWindowUse());
       const now = performance.now();
       let retry = Infinity;
       const readVersions: RowVersion[] = [];
@@ -556,15 +564,7 @@ export function useNewSinceAway({
       if (retry < Infinity) timer = window.setTimeout(check, retry + 15);
     };
     const onUse = (use: WindowUse) => {
-      // Going through the account menu to Home opens the arrival
-      // conversation; using the menu does not read it.
-      if (
-        use.target instanceof Element &&
-        use.target.closest(
-          'a[href="/"], [data-testid="account-menu-trigger"], .ah-account-menu',
-        )
-      )
-        return;
+      if (isArrivalNavigation(use)) return;
       if (held.current.size && Date.now() > putBackAt.current)
         held.current.clear();
       interrupted = false;

@@ -608,6 +608,9 @@ test.describe("@new-shell", () => {
     // arrived before the arrival rule would mark them read.
     await page.waitForTimeout(1100);
     await page.getByTestId("account-menu-trigger").click();
+    await expect(page.getByTestId("menu-home")).toBeVisible();
+    await page.waitForTimeout(1100);
+    expect((await positions())?.checkpoint).toBe("search159-reply");
     await page.getByTestId("menu-home").click();
     await expect(page).toHaveURL(new RegExp(`/agents/${long}`));
     await expect(page.locator(".ah-feed")).toContainText(
