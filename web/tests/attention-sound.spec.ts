@@ -602,7 +602,9 @@ test("@attention-sound night explanation maps its actions and prevents permanent
       headers: await headers(page),
       data: { language },
     });
-    await page.setViewportSize({ width: 1440, height: 900 });
+    // Open Explain with the rail visible, then exercise the settings layout
+    // both below the rail breakpoint and on a phone.
+    await page.setViewportSize({ width: 1600, height: 900 });
     await page.goto("/settings/sounds");
     await page
       .getByTestId("sound-device-mute")

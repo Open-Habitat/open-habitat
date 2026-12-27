@@ -1,6 +1,6 @@
 import { workerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import { openWorkspacePage } from "./workspaces";
 
 const port = workerHostPort(Number(process.env.TEST_PARALLEL_INDEX ?? 0));
 const app = `https://app.oh.localhost:${port}`;
@@ -32,12 +32,18 @@ test("@phone-view-back Back closes an open view on a phone and keeps the convers
   page,
 }) => {
   await signIn(page);
-  await startEmptyConversation(page);
-  await expect(page).toHaveURL(/conversation=pi:/);
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await page.getByTestId("message-input").fill("Show a synthetic view");
+  await page.getByTestId("send").click();
+  await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
+  await expect(page.locator(".ah-feed")).toContainText(
+    'Kysyit: "Show a synthetic view"',
+  );
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
   const res = await page.request.get(
     `/fixture/view?target=${encodeURIComponent(id)}`,
   );
+  expect(res.ok()).toBe(true);
   const viewId = ((await res.json()) as { view_id: string }).view_id;
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(

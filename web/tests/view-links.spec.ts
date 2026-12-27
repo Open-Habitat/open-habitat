@@ -722,6 +722,8 @@ test("Outputs orders by conversation activity and copies the shown address", asy
   await expect(page.getByTestId("shares-row")).toHaveCount(2);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/settings/account");
+  await expect(page.getByTestId("place-shares")).toBeHidden();
+  await page.setViewportSize({ width: 1600, height: 900 });
   await expect(page.getByTestId("place-shares")).toBeVisible();
   await expect(page.getByTestId("view-links")).toHaveCount(0);
 });

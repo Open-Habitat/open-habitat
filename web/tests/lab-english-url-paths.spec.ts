@@ -33,6 +33,7 @@ test("@a11y English settings links survive OAuth, reload and browser history", a
     "ai",
     "recap",
     "speech",
+    "usage",
     "code-hosts",
     "agent-data",
     "machines",
@@ -50,6 +51,7 @@ test("@a11y English settings links survive OAuth, reload and browser history", a
     "speech-key",
     "onboarding",
     "users",
+    "rules",
     "conversations",
     "disk",
   ];
