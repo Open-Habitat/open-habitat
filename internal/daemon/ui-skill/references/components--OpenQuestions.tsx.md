@@ -163,8 +163,8 @@ export function OpenQuestionsList({
                   select(question.id);
                 }}
               >
-                <Icon name="forward" />
                 {t.details}
+                <Icon name="forward" />
               </ControlButton>
             </>
           ) : question.options?.length ? (
@@ -186,8 +186,9 @@ export function OpenQuestionsList({
               }
               onPress={question.act}
             >
-              <Icon name={question.source === "agent" ? "reply" : "forward"} />
+              {question.source === "agent" && <Icon name="reply" />}
               {question.source === "agent" ? t.answer : t.jump}
+              {question.source !== "agent" && <Icon name="forward" />}
             </ControlButton>
           ) : null}
         </li>
