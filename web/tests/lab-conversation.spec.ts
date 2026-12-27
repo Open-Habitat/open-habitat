@@ -710,7 +710,7 @@ test("@lab typed Pi fragments converge to saved blocks across paging, reconnect 
       .and(page.locator('a[href*="code=42"]'))
       .click();
     await openWorkspacePage(page, "aurinkokello");
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    await startEmptyConversation(page, "aurinkokello");
     const editor = page.getByTestId("message-input");
     await editor.fill("hidas typed-journey");
     await page
@@ -982,13 +982,10 @@ test("@lab expired combined cursor waits for a newer snapshot without another se
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "aurinkokello");
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await startEmptyConversation(page, "aurinkokello");
   await expect(page.getByTestId("message-input")).toBeVisible();
-  // The local creation draft is visible before the native conversation has a
-  // route. Reload the durable conversation, not that temporary workspace page.
-  await expect
-    .poll(() => new URL(page.url()).searchParams.get("conversation"))
-    .toMatch(/^pi:/);
+  // Reload the durable conversation, not the workspace page.
+  expect(new URL(page.url()).searchParams.get("conversation")).toMatch(/^pi:/);
   // Tear down the old EventSource before arming the interception. Otherwise an
   // old-page reconnect can consume one of the two forced 409s before return.
   const conversationURL = page.url();

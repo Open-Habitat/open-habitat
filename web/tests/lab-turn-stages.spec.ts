@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // Interim replies as stages (Vaiheet without the turn head, Jari 19.10.2026)
 // against the host-backed synthetic lab: invented history and a fake Pi.
@@ -200,7 +200,7 @@ for (const width of [1440, 390]) {
     try {
       await signIn(page);
       await openWorkspacePage(page, "aurinkokello");
-      await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+      await startEmptyConversation(page, "aurinkokello");
       await page.getByTestId("message-input").fill("synthetic live output");
       await page
         .getByTestId("send")
