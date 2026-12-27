@@ -21,6 +21,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Changed
 
+- **Habitat has a new layout for everyone.** The places stand in a narrow strip beside the sidebar. *Workspaces* is a page of its own, with what waits for you, all your workspaces and one shared archive. `/` opens where you were, and the plus opens an empty message; no conversation exists before you send. The old front page and the workspace list in the sidebar are gone. Saved links to a workspace still work.
 - **Subscription usage**, **line comments**, **worktree cleanup advice**, **site text**, the **Rules settings page** and **site API keys** are for everyone and leave Settings › Experimental features. The administrator pages show only to administrators, usage only to someone with a subscription it can read, and the cleanup rule stays off until you turn it on in Storage.
 - **Conversation handoff**, **other people in a conversation**, **open question pages**, **sharing within the server** and **shares that follow new versions** are for everyone and leave Settings › Experimental features. A new share with named people follows the output's new versions, as the sharing dialog says; shares made earlier and public links stay as they are. Sharing still needs `views.internal_sharing`, and shared conversations their server key and the `shared_conversations` rule.
 - **For administrators:** the site rule `experiments` no longer reaches features that have become ordinary. A declaration that still names one is accepted and the name is ignored. If you used the rule to keep other people out of conversations, set `shared_conversations` to `off`; for sharing within the server, turn off `views.internal_sharing`.
@@ -33,6 +34,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- A conversation no longer misses new events when its page catches up with the server at the same moment.
 - A conversation leaves *Your turn* as soon as you have answered its open questions, also while the answer waits for a working agent. It returns if you take the answer back.
 - The green strip above the message field that offers the next waiting conversation no longer flashes after you send a message or return to a working conversation.
 - If a server restart leaves an opening message’s delivery uncertain, the conversation keeps it for you to resend or discard instead of sending it again automatically.
@@ -40,7 +42,7 @@ it carries. To upgrade, deliver the successor release and change only
 - An interactive Taskfleet run (`run create --interactive`) starts again instead of being refused with `invalid_model_request`. A refused request now names the field that was not accepted.
 - After a server crash, a participant’s waiting message in a shared conversation is marked *Not delivered* for everyone, and its writer can send, edit or remove it. It no longer looks as if it were still waiting for the agent.
 - You can turn on experiments again after having tried many over the releases. Experiments that had become standard features used up the room for new choices.
-- The new conversation page (experiment: New shell) shows workspace buttons at once, also right after a server restart. With no use to go by, it fills the buttons with the workspaces that changed last instead of leaving them out.
+- The new conversation page shows workspace buttons at once, also right after a server restart. With no use to go by, it fills the buttons with the workspaces that changed last instead of leaving them out.
 
 <!-- oss-changelog:unreleased-end -->
 
