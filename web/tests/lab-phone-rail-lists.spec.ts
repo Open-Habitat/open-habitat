@@ -60,10 +60,8 @@ test("@phone-rail the drawer gives its conversations the room under compact plac
   // The workspaces are the page's, not the drawer's.
   await expect(nav.locator(".ah-workspace-row")).toHaveCount(0);
   // Without the old workspace list the drawer has room for Hiljaiset.
-  await expect(nav.getByTestId("rail-quiet-fold")).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  );
+  const quiet = nav.getByTestId("rail-quiet-fold");
+  await expect(quiet).toHaveAttribute("aria-expanded", "true");
 
   if (capture) {
     for (const height of [640, 844]) {
@@ -103,7 +101,29 @@ test("@phone-rail the drawer gives its conversations the room under compact plac
     nav.getByTestId("rail-yours").getByRole("heading"),
   ).toBeInViewport({ ratio: 1 });
 
-  // The rows in sight reach the drawer's foot.
+  // The shorter head can leave room below the last row at 844 px. Test
+  // the footer gap with real overflow: keep Quiet open by choice in a
+  // drawer shortened by the phone browser's bars.
+  await quiet.click();
+  await expect(quiet).toHaveAttribute("aria-expanded", "false");
+  await quiet.click();
+  await expect(quiet).toHaveAttribute("aria-expanded", "true");
+  await page.setViewportSize({ width: 390, height: 640 });
+  await content.evaluate((el) => el.scrollTo(0, 0));
+  await expect
+    .poll(() => content.evaluate((el) => el.scrollHeight > el.clientHeight))
+    .toBe(true);
+  await expect
+    .poll(() =>
+      nav
+        .getByTestId("rail-conversations")
+        .evaluate((el) => el.scrollHeight > el.clientHeight + 1),
+    )
+    .toBe(false);
+  await expect(nav.getByTestId("rail-beyond-below")).toHaveCount(0);
+  await expect
+    .poll(() => within(conversations.nth(WORLD.yours - 1), content))
+    .toBe(true);
   let seen = 0;
   for (const row of await conversations.all())
     if (await within(row, content)) seen++;
@@ -124,16 +144,8 @@ test("@phone-rail the drawer gives its conversations the room under compact plac
 
   // The rest is one scroll away, with the places still in place.
   const last = conversations.last();
+  expect(await within(last, content)).toBe(false);
   await last.scrollIntoViewIfNeeded();
   expect(await within(last, content)).toBe(true);
   await expect(nav.getByTestId("place-spaces")).toBeInViewport({ ratio: 1 });
-
-  // A phone browser's own bars leave the drawer shorter still; there the
-  // conversation region does not keep a scroller of its own.
-  await page.setViewportSize({ width: 390, height: 640 });
-  await content.evaluate((el) => el.scrollTo(0, 0));
-  await expect(nav.getByTestId("rail-beyond-below")).toHaveCount(0);
-  await expect
-    .poll(() => within(conversations.nth(WORLD.yours - 1), content))
-    .toBe(true);
 });
