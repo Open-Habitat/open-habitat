@@ -15,6 +15,14 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+<!-- oss-changelog:unreleased-end -->
+
+## [0.3.0] - 2026-12-28
+
+### Upgrade from 0.2.0
+
+- Deliver the release for your server and update `site.release` with version `0.3.0` and the approved manifest digest. Taskfleet remains at 0.36.0.
+
 ### Added
 
 - **Experiment: Agent can show places.** Ask the agent to bring the Browser into view or point to a control. If you are still using that conversation, it can show the place in one window; otherwise, use **Show** in the reply. Showing a place never presses a control or takes over the Browser.
@@ -58,8 +66,13 @@ it carries. To upgrade, deliver the successor release and change only
 - After a server crash, a participant’s waiting message in a shared conversation is marked *Not delivered* for everyone, and its writer can send, edit or remove it. It no longer looks as if it were still waiting for the agent.
 - You can turn on experiments again after having tried many over the releases. Experiments that had become standard features used up the room for new choices.
 - The new conversation page shows workspace buttons at once, also right after a server restart. With no use to go by, it fills the buttons with the workspaces that changed last instead of leaving them out.
-
-<!-- oss-changelog:unreleased-end -->
+- While a first message is being sent, it stays in place. If the send is refused, its draft comes back without waiting for history; live updates that arrived during the send catch up in the opened conversation.
+- If a workspace cannot be restored, the failure appears beside its row. If its archive cannot be read, Habitat no longer says the archive is empty.
+- On phones, the current conversation's question stays within reach, a place closes the drawer when it opens a panel, and the handoff controls open where expected. Guests can explicitly return to onboarding.
+- Keyboard focus returns after using Search or Settings. Help stays available by keyboard and pointer, and immediate schedule model changes are blocked while Explain mode is active.
+- Usage keeps its last known values if a refresh fails, and settings search can reopen the site text editor at the matching step.
+- Compaction and handoff controls keep their places while work changes. Conversation rows describe what is happening without repeating the workspace or inventing a next step.
+- Hover help opens clear of the message field and sidebar rows. The schedule model chooser fits short windows and scrolls its options inside the panel.
 
 ## [0.2.0] - 2026-12-27
 
@@ -880,6 +893,7 @@ pre-releases. Its runtime archives are those of the last pilot pre-release.
 Published without GitHub's release immutability and replaced by 0.1.1 with
 the same content. Do not install it.
 
+[0.3.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.2.0
 [0.1.26]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.26
 [0.1.25]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.25
