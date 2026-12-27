@@ -36,6 +36,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- With Habitat open on several devices, the sound stays on the one you used last until you use another. After five minutes without input it no longer plays on all of them; the others play only when the last one is closed or asleep.
 - An explanation that has grown at the pointer no longer covers the next button and takes its click.
 - On a phone the *Workspaces* heading no longer breaks inside a word, the archive's search hint fits its field, and the number of waiting conversations stands apart from its word.
 - In a narrow desktop window a schedule's model and fallback stay readable, and the names in the places strip are not cut when a file is open beside a conversation.
