@@ -58,19 +58,19 @@ defects, both confirmed and fixed:
 
 ## Verification
 
-- Focused Go runs passed: `internal/siterules`, `internal/gateway`, and the full
-  `internal/daemon` package under `-race` (1173.807 s). Contract generation and
-  `scripts/validate-contracts.py` passed (151 schemas, 245 fixture files, 56
-  scenarios).
+- Focused Go runs passed after the final rebase: `internal/siterules`, full
+  `internal/gateway` and focused `internal/daemon` suites (experiment rules,
+  account preferences, subscription usage, worktree rule, Claude usage) under
+  `-race`. Contract generation and `scripts/validate-contracts.py` passed (151
+  schemas, 245 fixture files, 56 scenarios).
 - Whole web unit/component suite and static checks passed: Biome check,
-  TypeScript typecheck, 354 files / 3130 tests. `generate-ui-reference.py
+  TypeScript typecheck, 353 files / 3118 tests. `generate-ui-reference.py
   --check` passed.
-- Browser specs of the six features plus affected settings suites passed:
-  6 lab cases and 105 ordinary cases across `lab-subscription-usage`,
-  `lab-line-review`, `lab-worktree-rule`, `site-text`, `site-rules`,
-  `site-rules-experiments`, `site-rules-sharing`, `site-api-keys`,
-  `site-api-limits`, `site-api-report`, `settings-experimental`,
-  `settings-search`, `paused-capabilities` and `settings-width-sweep`.
+- Browser specs of the six features passed with the lab cases (6 lab + 102
+  ordinary passed across the feature and Settings/paused suites). One
+  unrelated Settings search Escape case now fails because a closed
+  quick-model dialog swallows Escape; it is filed unlaned as
+  `settings-search-quick-panel-escape` and not changed here.
 - Removed switched-off assertions only where that path is gone; the remaining
   specs cover administrator boundaries, own site API use, retired choices, the
   worktree opt-in and refresh failure/retry. `validate-project-view.py` still
