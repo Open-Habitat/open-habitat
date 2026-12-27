@@ -5586,6 +5586,14 @@ h2.ah-rail-section-head {
   outline: 1px solid var(--ah-line);
 }
 
+/* Selecting text in the read-only viewer or a file preview uses the editor's
+   selection pair, so the region stays visible and readable in every theme. */
+:is(.ah-browser-preview, .ah-file-viewer-text)::selection,
+:is(.ah-browser-preview, .ah-file-viewer-text) ::selection {
+  background: var(--ah-editor-selection);
+  color: var(--ah-editor-selection-ink);
+}
+
 /* Forced colours: the browser replaces the palette and drops backgrounds
    and shadows, so a selection told by a fill alone gets an outline. The
    state mark draws with currentColor and keeps its own rule

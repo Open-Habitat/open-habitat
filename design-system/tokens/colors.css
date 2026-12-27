@@ -62,6 +62,12 @@
   --ah-accent-soft: #e3f1e1;
   --ah-accent-line: #6a9272;
   --ah-on-accent: #ffffff;
+  /* Editor selection stands apart from the surface and merge-line fills;
+     its paired ink overrides syntax colours so selected text stays readable
+     (Day fill 6.2:1 on surface and 5.4:1 on merge fills, ink 6.2:1; Night
+     11.2:1, 10.1:1 and 11.5:1). */
+  --ah-editor-selection: var(--ah-accent);
+  --ah-editor-selection-ink: var(--ah-on-accent);
   /* Terminal selection must stand apart from the canvas, even unfocused.
      Override ANSI text too: its original colour may match the selection. */
   --ah-terminal-selection: var(--ah-accent);
@@ -152,6 +158,8 @@
   --ah-accent-soft: #17301b;
   --ah-accent-line: #4c8447;
   --ah-on-accent: #0a1a0b;
+  --ah-editor-selection: var(--ah-accent);
+  --ah-editor-selection-ink: var(--ah-on-accent);
   --ah-terminal-selection: var(--ah-accent);
   --ah-terminal-selection-ink: var(--ah-on-accent);
 

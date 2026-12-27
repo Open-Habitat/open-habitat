@@ -119,6 +119,17 @@ describe.each(Object.entries(themes))("%s theme boundaries", (name, theme) => {
     ).toBeGreaterThanOrEqual(name === "contrast" ? 7 : 4.5);
   });
 
+  it("editor selection stands out over the surface and merge fills", () => {
+    for (const fill of ["--ah-surface", "--ah-ok-soft", "--ah-err-soft"])
+      expect(
+        ratio(theme["--ah-editor-selection"], theme[fill]),
+        `--ah-editor-selection on ${fill}`,
+      ).toBeGreaterThanOrEqual(minimum[name]);
+    expect(
+      ratio(theme["--ah-editor-selection-ink"], theme["--ah-editor-selection"]),
+    ).toBeGreaterThanOrEqual(name === "contrast" ? 7 : 4.5);
+  });
+
   it("a disabled line is quieter than an enabled control's", () => {
     for (const fill of backgrounds)
       expect(ratio(theme["--ah-disabled-line"], theme[fill])).toBeLessThan(

@@ -293,9 +293,23 @@ const theme = EditorView.theme({
     outline: "2px solid var(--ah-focus)",
     outlineOffset: "-2px",
   },
-  "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection":
-    { backgroundColor: "var(--ah-accent-soft)" },
-  ".cm-activeLine": { backgroundColor: "var(--ah-hover)" },
+  "&.cm-focused .cm-selectionBackground, .cm-selectionBackground": {
+    backgroundColor: "var(--ah-editor-selection) !important",
+  },
+  ".ah-cm-selected": { backgroundColor: "var(--ah-editor-selection)" },
+  ".ah-cm-selected, .ah-cm-selected *": {
+    color: "var(--ah-editor-selection-ink)",
+  },
+  // Native selection remains where CM leaves it (iOS); use the same palette.
+  ".cm-content .cm-line::selection, .cm-content .cm-line ::selection": {
+    backgroundColor: "var(--ah-editor-selection)",
+    color: "var(--ah-editor-selection-ink)",
+  },
+  // A solid active-line fill would cover the selection's background layer.
+  ".cm-activeLine": { boxShadow: "inset 2px 0 var(--ah-current-line)" },
+  ".cm-activeLine:not(.ah-merge-incoming, .ah-merge-mine)": {
+    backgroundColor: "transparent",
+  },
   ".cm-foldGutter .cm-gutterElement": {
     cursor: "pointer",
     padding: "0 var(--ah-s1)",
@@ -311,7 +325,7 @@ const theme = EditorView.theme({
 // Draw the fill behind whitespace, and on the text itself so it stays visible
 // over merge-line backgrounds and on iOS, where CM leaves the main range native.
 const selectedText = Decoration.mark({ class: "ah-cm-selected" });
-const contrastSelection = [
+const selectionDrawing = [
   EditorState.allowMultipleSelections.of(true),
   drawSelection(),
   EditorView.decorations.compute(["selection"], ({ selection }) =>
@@ -321,24 +335,6 @@ const contrastSelection = [
       ),
     ),
   ),
-  EditorView.theme({
-    "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .ah-cm-selected":
-      { backgroundColor: "var(--ah-editor-selection)" },
-    ".ah-cm-selected, .ah-cm-selected *": {
-      color: "var(--ah-editor-selection-ink)",
-    },
-    // CM makes the native fill transparent where it draws the primary range;
-    // the native highlight that remains on iOS uses the same palette.
-    ".cm-content .cm-line::selection, .cm-content .cm-line ::selection": {
-      backgroundColor: "var(--ah-editor-selection)",
-      color: "var(--ah-editor-selection-ink)",
-    },
-    // A solid active-line fill would cover the selection's background layer.
-    ".cm-activeLine": { boxShadow: "inset 2px 0 var(--ah-current-line)" },
-    ".cm-activeLine:not(.ah-merge-incoming, .ah-merge-mine)": {
-      backgroundColor: "transparent",
-    },
-  }),
 ];
 
 // CodeMirror's own words for fold markers, in the language of the moment
@@ -407,16 +403,12 @@ export default function CodeMirrorEditor({
   useEffect(() => {
     if (!parent.current) return;
     const language = new Compartment();
-    const selectionTheme = new Compartment();
-    const root = document.documentElement;
-    const highContrast = () => root.dataset.theme === "contrast";
-    let contrast = highContrast();
     const editor = new EditorView({
       parent: parent.current,
       state: EditorState.create({
         doc: content,
         extensions: [
-          selectionTheme.of(contrast ? contrastSelection : []),
+          selectionDrawing,
           theme,
           EditorView.lineWrapping,
           syntax,
@@ -471,18 +463,6 @@ export default function CodeMirrorEditor({
           }),
         ],
       }),
-    });
-    const themeObserver = new MutationObserver(() => {
-      const next = highContrast();
-      if (next === contrast) return;
-      contrast = next;
-      editor.dispatch({
-        effects: selectionTheme.reconfigure(contrast ? contrastSelection : []),
-      });
-    });
-    themeObserver.observe(root, {
-      attributes: true,
-      attributeFilter: ["data-theme"],
     });
     view.current = editor;
     if (mergeApi)
@@ -605,7 +585,6 @@ export default function CodeMirrorEditor({
       .catch(() => {});
     return () => {
       active = false;
-      themeObserver.disconnect();
       view.current = undefined;
       if (mergeApi) mergeApi.current = undefined;
       if (place) place.current = undefined;

@@ -80,91 +80,117 @@ test("@lab editor opening measurement", async ({ page }, testInfo) => {
   console.log("EDITOR_MOUNT_MS", JSON.stringify(mountTimings));
 });
 
-for (const width of [1440, 390]) {
-  test(`@lab high contrast editor selection at ${width}px`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.addInitScript(() =>
-      localStorage.setItem("nah:theme", "contrast"),
-    );
-    await page.goto("/workspaces");
-    await page.getByTestId("github-sign-in").click();
-    await page.locator('a[href*="code=42"]').click();
-    await page.goto("/agents/pi:a1a1a1a1-0000-4000-8000-000000000001");
-    await expect(page.locator("html")).toHaveAttribute(
-      "data-theme",
-      "contrast",
-    );
-    await openBlankEditor(page);
-    await openEditorEntry(page, "cmd/main.go");
+for (const width of [1440, 390])
+  for (const theme of ["light", "dark", "contrast"]) {
+    test(`@lab ${theme} editor selection at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript(
+        (value) => localStorage.setItem("nah:theme", value),
+        theme,
+      );
+      await page.goto("/workspaces");
+      await page.getByTestId("github-sign-in").click();
+      await page.locator('a[href*="code=42"]').click();
+      await page.goto("/agents/pi:a1a1a1a1-0000-4000-8000-000000000001");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await openBlankEditor(page);
+      await openEditorEntry(page, "cmd/main.go");
 
-    const editor = page.locator(".cm-editor");
-    const doc = page.getByTestId("editor-document");
-    const selectWord = (text: string) =>
-      doc
-        .locator("span")
-        .filter({ hasText: new RegExp(`^${text}$`) })
-        .first();
-    await selectWord("package").dblclick();
-    await selectWord("import").dblclick({ modifiers: ["ControlOrMeta"] });
-    const words = editor.locator(".ah-cm-selected");
-    const ranges = editor.locator(".cm-selectionBackground");
-    async function checkHighlight() {
-      await expect(words).toHaveText(["package", "import"]);
-      await expect(ranges).toHaveCount(2);
-      const colors = await editor.evaluate((el) => {
-        const canvas = getComputedStyle(el).backgroundColor;
-        const luminance = (rgb: string) => {
-          const channels = rgb.match(/\d+/g)?.map((v) => Number(v) / 255);
-          if (channels?.length !== 3)
-            throw new Error(`Expected an opaque RGB colour: ${rgb}`);
-          return channels.reduce(
-            (sum, n, i) =>
-              sum +
-              [0.2126, 0.7152, 0.0722][i] *
-                (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4),
-            0,
-          );
-        };
-        const ratio = (a: string, b: string) => {
-          const x = luminance(a);
-          const y = luminance(b);
-          return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
-        };
-        const marks = [...el.querySelectorAll(".ah-cm-selected")];
-        const drawing = [...el.querySelectorAll(".cm-selectionBackground")];
-        return {
-          fills: [...marks, ...drawing].map((node) =>
-            ratio(getComputedStyle(node).backgroundColor, canvas),
-          ),
-          ink: marks.map((mark) =>
-            ratio(
-              getComputedStyle(mark.querySelector("span") ?? mark).color,
-              getComputedStyle(mark).backgroundColor,
+      const editor = page.locator(".cm-editor");
+      const doc = page.getByTestId("editor-document");
+      const selectWord = (text: string) =>
+        doc
+          .locator("span")
+          .filter({ hasText: new RegExp(`^${text}$`) })
+          .first();
+      await selectWord("package").dblclick();
+      await selectWord("import").dblclick({ modifiers: ["ControlOrMeta"] });
+      const words = editor.locator(".ah-cm-selected");
+      const ranges = editor.locator(".cm-selectionBackground");
+      async function checkHighlight() {
+        await expect(words).toHaveText(["package", "import"]);
+        await expect(ranges).toHaveCount(2);
+        const colors = await editor.evaluate((el) => {
+          const canvas = getComputedStyle(el).backgroundColor;
+          const channels = (rgb: string) => {
+            const values = rgb.match(/[\d.]+/g)?.map(Number);
+            if (!values || values.length < 3)
+              throw new Error(`Expected an RGB colour: ${rgb}`);
+            return values;
+          };
+          const luminance = (rgb: string) => {
+            const parts = channels(rgb)
+              .slice(0, 3)
+              .map((v) => v / 255);
+            return parts.reduce(
+              (sum, n, i) =>
+                sum +
+                [0.2126, 0.7152, 0.0722][i] *
+                  (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4),
+              0,
+            );
+          };
+          const ratio = (a: string, b: string) => {
+            const x = luminance(a);
+            const y = luminance(b);
+            return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+          };
+          const over = (rgb: string, backdrop: string) => {
+            const [r, g, b, a = 1] = channels(rgb);
+            const under = channels(backdrop);
+            return `rgb(${Math.round(r * a + under[0] * (1 - a))}, ${Math.round(
+              g * a + under[1] * (1 - a),
+            )}, ${Math.round(b * a + under[2] * (1 - a))})`;
+          };
+          const marks = [...el.querySelectorAll(".ah-cm-selected")];
+          const drawing = [...el.querySelectorAll(".cm-selectionBackground")];
+          const activeMark = el.querySelector(".cm-activeLine .ah-cm-selected");
+          const activeLine = activeMark?.closest(".cm-activeLine");
+          return {
+            fills: [...marks, ...drawing].map((node) =>
+              ratio(getComputedStyle(node).backgroundColor, canvas),
             ),
-          ),
-          activeLines: [...el.querySelectorAll(".cm-activeLine")].map(
-            (line) => {
-              const color =
-                getComputedStyle(line).boxShadow.match(/rgb\([^)]*\)/)?.[0];
-              return color ? ratio(color, canvas) : 0;
-            },
-          ),
-        };
-      });
-      expect(Math.min(...colors.fills)).toBeGreaterThanOrEqual(3);
-      expect(Math.min(...colors.ink)).toBeGreaterThanOrEqual(7);
-      expect(colors.activeLines.length).toBeGreaterThan(0);
-      expect(Math.min(...colors.activeLines)).toBeGreaterThanOrEqual(4.5);
-    }
-    await expect(doc).toBeFocused();
-    await checkHighlight();
-    await page.getByTestId("editor-picker").focus();
-    await expect(doc).not.toBeFocused();
-    await checkHighlight();
-  });
-}
+            ink: marks.map((mark) =>
+              ratio(
+                getComputedStyle(mark.querySelector("span") ?? mark).color,
+                getComputedStyle(mark).backgroundColor,
+              ),
+            ),
+            activeLines: [...el.querySelectorAll(".cm-activeLine")].map(
+              (line) => {
+                const color =
+                  getComputedStyle(line).boxShadow.match(/rgb\([^)]*\)/)?.[0];
+                return color ? ratio(color, canvas) : 0;
+              },
+            ),
+            activeSelection: activeMark
+              ? ratio(
+                  getComputedStyle(activeMark).backgroundColor,
+                  over(
+                    getComputedStyle(activeLine ?? el).backgroundColor,
+                    canvas,
+                  ),
+                )
+              : 0,
+          };
+        });
+        expect(Math.min(...colors.fills)).toBeGreaterThanOrEqual(3);
+        expect(Math.min(...colors.ink)).toBeGreaterThanOrEqual(
+          theme === "contrast" ? 7 : 4.5,
+        );
+        expect(colors.activeLines.length).toBeGreaterThan(0);
+        expect(Math.min(...colors.activeLines)).toBeGreaterThanOrEqual(
+          theme === "contrast" ? 4.5 : 3,
+        );
+        expect(colors.activeSelection).toBeGreaterThanOrEqual(3);
+      }
+      await expect(doc).toBeFocused();
+      await checkHighlight();
+      await page.getByTestId("editor-picker").focus();
+      await expect(doc).not.toBeFocused();
+      await checkHighlight();
+    });
+  }
 
 const samples = [
   {
