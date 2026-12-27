@@ -88,6 +88,9 @@ test("a hard crash leaves a participant's message for its writer to send once", 
     // Lab gateway and daemons share a process. SIGKILL it without any stop
     // hooks, then open both views against a new process with the same files.
     await hostProcess.hardRestart();
+    expect(
+      (await owner.request.get("/fixture/scenario?value=ready")).status(),
+    ).toBe(204);
     await Promise.all([owner.goto(ownerURL), writer.goto(writerURL)]);
     for (const page of [owner, writer]) {
       await expect(row(page)).toHaveAttribute("data-state", "undelivered", {
