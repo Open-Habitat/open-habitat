@@ -20,6 +20,7 @@ import { startAt, stop, useExplainState } from "./explainModeState";
 import { type CardId, parts } from "./explainParts";
 import { setExplainRoom } from "./explainRoom";
 import { isImeKey } from "./ime";
+import { type Box as PlacedBox, placeBox } from "./ordinaryPlace";
 import { PinnedNote } from "./PinnedNote";
 import {
   getPinnedHeld,
@@ -74,6 +75,8 @@ const CONTROL =
   'button, a[href], summary, [role="button"], [role="menuitem"], [role="tab"], [role="switch"], [role="option"]';
 const OWN = ".ah-ordinary-box, .ah-explain-ui, .ah-explain-bar, .ah-pin";
 const DIALOG = "dialog, [role='dialog'], [role='alertdialog']";
+const OBSTACLE =
+  'button, a[href], input, textarea, select, summary, [role="button"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="tab"], [role="switch"], [role="option"], [role="checkbox"], [role="radio"], [contenteditable="true"]';
 const entries = Object.entries(parts) as [CardId, (typeof parts)[CardId]][];
 
 /** The control under the pointer or focus, and its card. Text fields do not
@@ -122,32 +125,30 @@ const touchScreen = () => window.matchMedia?.("(hover: none)").matches ?? false;
 type Point = { x: number; y: number };
 let lastPointer: Point | undefined;
 
-/** A dialog's own controls take precedence over unsolicited help. Put the
- * whole box outside the dialog, or leave it out if the viewport is full. */
-function placeOutsideDialog(
-  box: HTMLElement,
-  control: HTMLElement,
-  dialog: Element,
-) {
-  const gap = 8;
-  const anchor = control.getBoundingClientRect();
-  const bounds = dialog.getBoundingClientRect();
-  const w = box.offsetWidth;
-  const h = box.offsetHeight;
-  const maxX = window.innerWidth - w - gap;
-  const maxY = window.innerHeight - h - gap;
-  const x = Math.max(gap, Math.min(anchor.left + (anchor.width - w) / 2, maxX));
-  const y = Math.max(gap, Math.min(anchor.top, maxY));
-  const position = [
-    { x, y: bounds.bottom + gap },
-    { x, y: bounds.top - h - gap },
-    { x: bounds.right + gap, y },
-    { x: bounds.left - w - gap, y },
-  ].find((p) => p.x >= gap && p.x <= maxX && p.y >= gap && p.y <= maxY);
-  box.style.visibility = position ? "" : "hidden";
-  if (!position) return;
-  box.style.left = `${position.x}px`;
-  box.style.top = `${position.y}px`;
+const rectOf = (el: Element): PlacedBox => {
+  const r = el.getBoundingClientRect();
+  return { left: r.left, top: r.top, width: r.width, height: r.height };
+};
+
+/** Visible controls other than the one explained, with its own box left
+ * out. The trigger itself is added by placeBox, so the help stays off it. */
+function obstaclesFor(control: HTMLElement, frame: HTMLElement): PlacedBox[] {
+  const out: PlacedBox[] = [];
+  for (const c of document.querySelectorAll<HTMLElement>(OBSTACLE)) {
+    if (c === control || control.contains(c) || c.contains(control)) continue;
+    if (c.closest(".ah-ordinary-box") || frame.contains(c)) continue;
+    const r = c.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) continue;
+    const style = getComputedStyle(c);
+    if (
+      style.display === "none" ||
+      style.visibility === "hidden" ||
+      style.visibility === "collapse"
+    )
+      continue;
+    out.push({ left: r.left, top: r.top, width: r.width, height: r.height });
+  }
+  return out;
 }
 
 /** Turns from the box into Explain mode at the same control. */
@@ -223,6 +224,7 @@ function PointerHelp() {
     ask: () => {},
     close: () => {},
   });
+  const coveredRef = useRef<PlacedBox[]>([]);
 
   useEffect(() => {
     let over: HTMLElement | undefined;
@@ -401,7 +403,38 @@ function PointerHelp() {
         silent = undefined;
         return;
       }
-      const b = now.current;
+      let b = now.current;
+      const covered = coveredRef.current;
+      if (b && covered.length) {
+        const r = frame.current?.getBoundingClientRect();
+        const overBox =
+          !!r &&
+          e.clientX >= r.left &&
+          e.clientX <= r.right &&
+          e.clientY >= r.top &&
+          e.clientY <= r.bottom;
+        const overCovered = covered.some(
+          (c) =>
+            e.clientX >= c.left &&
+            e.clientX <= c.left + c.width &&
+            e.clientY >= c.top &&
+            e.clientY <= c.top + c.height,
+        );
+        // With nowhere clear to stand, the box goes as soon as the pointer
+        // turns toward or reaches what it covers, so the control gets its
+        // click.
+        if (
+          overBox ||
+          overCovered ||
+          away(e.clientX, e.clientY) < away(from.x, from.y) - 0.4
+        ) {
+          quietTimers();
+          over = undefined;
+          silent = undefined;
+          close(true);
+          b = now.current;
+        }
+      }
       if (inBox(e.target)) {
         stay();
         quietTimers();
@@ -459,7 +492,10 @@ function PointerHelp() {
         clearHover();
         return;
       }
-      if (inBox(e.target)) return;
+      if (inBox(e.target)) {
+        if (coveredRef.current.length) close(true);
+        return;
+      }
       quietTimers();
       const part = partOf(e.target);
       close(true);
@@ -614,46 +650,78 @@ function PointerHelp() {
         animation.cancel();
     const r = box.el.getBoundingClientRect();
     place.current = { x: r.left, y: r.top };
-    const dialog = box.el.closest(DIALOG);
-    if (dialog) {
+    const bounds = { width: window.innerWidth, height: window.innerHeight };
+    const size = { width: el.offsetWidth, height: el.offsetHeight };
+    const avoid = obstaclesFor(box.el, el);
+    const dialogEl = box.el.closest(DIALOG);
+    const dialog = dialogEl ? rectOf(dialogEl) : undefined;
+    const was = before.current?.el === box.el ? before.current : undefined;
+    const old = was?.r;
+    if (dialogEl && dialog) {
       before.current = undefined;
       setExplainRoom("hover", null);
-      // Do not grow across the dialog between two otherwise safe positions.
-      const align = () => placeOutsideDialog(el, box.el, dialog);
+      coveredRef.current = [];
+      delete el.dataset.covered;
+      // Do not grow across the dialog between two otherwise safe positions:
+      // the box stays outside it, or is left out when there is no clear room.
+      const align = () => {
+        const next = placeBox({
+          control: rectOf(box.el),
+          dialog: rectOf(dialogEl),
+          size: { width: el.offsetWidth, height: el.offsetHeight },
+          bounds: { width: window.innerWidth, height: window.innerHeight },
+          told: box.told,
+          railOrMenu: false,
+          old,
+          avoid: obstaclesFor(box.el, el),
+        });
+        el.style.visibility = next ? "" : "hidden";
+        if (!next) return;
+        el.style.left = `${next.left}px`;
+        el.style.top = `${next.top}px`;
+      };
       align();
-      const size = new ResizeObserver(align);
-      size.observe(dialog);
-      size.observe(el);
+      const observer = new ResizeObserver(align);
+      observer.observe(dialogEl);
+      observer.observe(el);
       window.addEventListener("resize", align);
       return () => {
-        size.disconnect();
+        observer.disconnect();
         window.removeEventListener("resize", align);
       };
     }
-    el.style.visibility = "";
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    const was = before.current?.el === box.el ? before.current : undefined;
-    const old = was?.r;
-    let left: number;
-    let top: number;
-    if (box.el.closest(".ah-rail, [role='menu']")) {
-      left = r.right + 8;
-      top = old?.top ?? r.top + Math.min(0, (r.height - 34) / 2);
-      if (left + w > window.innerWidth - 8) left = r.left - w - 8;
-    } else {
-      // The name sits under the middle of the control; the explanation
-      // starts from the same corner.
-      left =
-        old?.left ?? r.left + (r.width - (box.told ? Math.min(w, 120) : w)) / 2;
-      top = r.bottom + 8;
-      const above = r.top - h - 8;
-      if (top + h > window.innerHeight - 8) top = above;
+    const spot = placeBox({
+      control: rectOf(box.el),
+      size,
+      bounds,
+      told: box.told,
+      railOrMenu: !!box.el.closest(".ah-rail, [role='menu']"),
+      old,
+      avoid,
+    });
+    if (!spot) {
+      el.style.visibility = "hidden";
+      coveredRef.current = [];
+      delete el.dataset.covered;
+      return;
     }
-    left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
-    top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+    el.style.visibility = "";
+    const { left, top, width: w, height: h } = spot;
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
+    const all = [...avoid, rectOf(box.el)];
+    const covered = spot.covered
+      ? all.filter(
+          (c) =>
+            left < c.left + c.width &&
+            left + w > c.left &&
+            top < c.top + c.height &&
+            top + h > c.top,
+        )
+      : [];
+    coveredRef.current = covered;
+    if (covered.length) el.dataset.covered = "";
+    else delete el.dataset.covered;
     const r2 = { left, top, width: w, height: h };
     const x = left + word.offsetLeft;
     const y = top + word.offsetTop;

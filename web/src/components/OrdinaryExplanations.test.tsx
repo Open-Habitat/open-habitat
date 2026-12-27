@@ -200,6 +200,37 @@ describe("the box at the pointer", () => {
     );
   });
 
+  it("stays open while the pointer crosses a box that covers no control", () => {
+    vi.useFakeTimers();
+    const { control } = setup();
+    hover(control);
+    tick(ORDINARY_TIMES.tell);
+    const box = screen.getByTestId("ordinary-box");
+    fireEvent.pointerMove(box, {
+      pointerType: "mouse",
+      clientX: 130,
+      clientY: 160,
+    });
+    tick(2000);
+    expect(screen.getByTestId("ordinary-box").hasAttribute("data-told")).toBe(
+      true,
+    );
+    fireEvent.pointerDown(box, {
+      pointerType: "mouse",
+      button: 0,
+      clientX: 130,
+      clientY: 160,
+    });
+    expect(screen.getByTestId("ordinary-box")).toBeTruthy();
+    fireEvent.pointerMove(document.body, {
+      pointerType: "mouse",
+      clientX: 500,
+      clientY: 500,
+    });
+    tick(ORDINARY_TIMES.leave);
+    expect(screen.queryByTestId("ordinary-box")).toBeNull();
+  });
+
   it("steps into Explain mode at the same control", () => {
     vi.useFakeTimers();
     const { control } = setup();

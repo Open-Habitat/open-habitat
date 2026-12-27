@@ -16,6 +16,11 @@ html:has(.ah-ordinary-box)
 .ah-ordinary-box[data-told] {
   width: 290px;
 }
+/* With no clear place to stand, the box must not take a press meant for the
+   control under it. */
+.ah-ordinary-box[data-covered] {
+  pointer-events: none;
+}
 .ah-ordinary-surface {
   width: 100%;
   height: 100%;
