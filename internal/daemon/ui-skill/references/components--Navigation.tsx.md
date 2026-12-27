@@ -4,7 +4,6 @@ Generated from web/src/components/Navigation.tsx; do not edit.
 
 ```tsx
 import {
-  type CSSProperties,
   createContext,
   type ReactNode,
   useCallback,
@@ -15,12 +14,7 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  Input,
-  Label,
-  type PressEvent,
-  TextField,
-} from "react-aria-components";
+import type { PressEvent } from "react-aria-components";
 import {
   UNSAFE_DataRouterContext,
   useLocation,
@@ -35,14 +29,6 @@ import { scheduledWakeText } from "../text/scheduledWake";
 import { sectionFilterText } from "../text/sectionFilter";
 import { serverBrowserText } from "../text/serverBrowser";
 import { statusText } from "../text/status";
-import {
-  type RailPlace,
-  RailPlaces,
-  RailPlacesMeasure,
-  type RailSearch,
-  useAdaptiveRail,
-  WorkspaceEdgeChips,
-} from "./AdaptiveRail";
 import { type ArchiveControlsProps, archiveAction } from "./ArchiveControls";
 import { type AgentPresentation, waitSinceCaption } from "./agentPresentation";
 import { altKey } from "./altKey";
@@ -99,7 +85,7 @@ import {
 import type { StatusKind } from "./Status";
 import { Badge, kindMark, StatusMark } from "./Status";
 import { StatusBell } from "./StatusBell";
-import type { AsyncState, Availability, Tone } from "./types";
+import type { Availability, Tone } from "./types";
 import { useDetailsPopover } from "./useDetailsPopover";
 import {
   type WorkspaceCardActions,
@@ -133,12 +119,9 @@ function Shell({
   fallbackAccount,
   bell,
   navigationBadge = 0,
-  newShell = false,
   newShellPlus,
 }: {
   className?: string;
-  /** The new shell: the old home link and front-page entry are gone. */
-  newShell?: boolean;
   /** The new shell's plus in the phone's upper corner. */
   newShellPlus?: { onPress: () => void; unsent: boolean };
   /** A mode's bar above everything else (the explain mode). */
@@ -374,20 +357,6 @@ function Shell({
                 {mobileTitle ?? t.home}
               </span>
               {bell}
-              {rail &&
-              !newShell &&
-              location.pathname !== "/workspaces" &&
-              (!/^\/workspaces\/ws_/.test(location.pathname) ||
-                new URLSearchParams(location.search).has("conversation")) ? (
-                <LinkRow
-                  data-testid="home-link"
-                  href="/workspaces"
-                  aria-label={t.home}
-                  tooltip={t.home}
-                >
-                  <Icon name="home" />
-                </LinkRow>
-              ) : null}
               {rail && newShellPlus ? (
                 <ControlButton
                   data-testid="new-conversation-plus-phone"
@@ -1411,7 +1380,6 @@ function NowDot(agent: AgentNavModel) {
 function RunningGroups({
   running,
   iconed,
-  newShell = false,
   now,
   archive,
   rename,
@@ -1419,7 +1387,6 @@ function RunningGroups({
 }: {
   running: AgentNavModel[];
   iconed: boolean;
-  newShell?: boolean;
   now: number;
   archive?: RailArchive;
   rename?: RailRename;
@@ -1442,7 +1409,7 @@ function RunningGroups({
     <AgentNavItem
       key={agent.agentId}
       {...agent}
-      workspaceTag={newShell && iconed ? "always" : false}
+      workspaceTag={iconed ? "always" : false}
       now={now}
       archive={archive}
       rename={rename}
@@ -1499,13 +1466,9 @@ export function NowSections({
   rename,
   turn,
   card,
-  newShell = false,
 }: {
   yours: AgentNavModel[];
   running: AgentNavModel[];
-  /** Sinun vuorosi rows name their workspace in the new shell, where the
-   * rail no longer lists the workspaces under them. */
-  newShell?: boolean;
   /** Each section's own workspace narrowing, as Hiljaiset's; absent where
    * the section offers none (a story). The narrow rail shows every row:
    * it has no heading to show the narrowing in. */
@@ -1619,7 +1582,7 @@ export function NowSections({
               <AgentNavItem
                 key={agent.agentId}
                 {...agent}
-                workspaceTag={newShell ? "always" : false}
+                workspaceTag="always"
                 now={now}
                 archive={archive}
                 rename={rename}
@@ -1677,7 +1640,6 @@ export function NowSections({
           <RunningGroups
             running={withKept(runningView.shown)}
             iconed={iconed}
-            newShell={newShell}
             now={now}
             archive={archive}
             rename={rename}
@@ -1692,128 +1654,50 @@ export function NowSections({
 export function WorkspaceRail({
   motion,
   phoneLayout = false,
-  newShell = false,
   newShellPlaces = [],
   bell,
   collapsed,
   serverLabel,
   connectionLabel,
   connectionTone,
-  homeCurrent = false,
-  search,
   now,
   crowding,
   pages,
-  adaptive,
   topAction,
-  filterValue,
-  resultSummary,
-  onCreateWorkspace,
-  listState,
-  children,
-  only,
-  archived,
-  clones,
   sessionActions,
-  onToggle,
-  onFilter,
   onRefresh,
+  onToggle,
 }: {
   collapsed: boolean;
-  newShell?: boolean;
   newShellPlaces?: readonly NewShellPlace[];
   /** The new shell's plus above the rail's title. */
   topAction?: ReactNode;
   serverLabel: string;
   connectionLabel: string;
   connectionTone?: Tone;
-  homeCurrent?: boolean;
-  /** The search door, above the conversations; it never scrolls. */
-  search?: ReactNode;
-  /** Sinun vuorosi and Käynnissä, above the workspaces (NowSections). In
-   * the wide rail they share one region, which scrolls only when they do
-   * not fit above Työtilat's floor. */
+  /** Sinun vuorosi and Käynnissä (NowSections). */
   now?: ReactNode;
   /** Hiljaiset's rows when open, and who hears whether the conversations
    * with Hiljaiset open would crowd the rail (it then folds itself). */
   crowding?: { quietRows: number; onChange: (crowded: boolean) => void };
-  /** Rows under Etusivu that lead to pages of their own (Agentin käytössä).
-   * In the adaptive rail, what stays under its places (Jaettu kanssasi). */
+  /** Rows under the places (Jaettu kanssasi). */
   pages?: ReactNode;
   /** Optional state-change presentation; no animation when absent/off. */
   motion?: RailMotionState;
   /** The phone drawer keeps full rows; desktop shares the available height. */
   phoneLayout?: boolean;
-  /** Desktop places, search and workspace filter visibility. */
-  adaptive: {
-    places: readonly RailPlace[];
-    search: RailSearch;
-    filter: boolean;
-  };
-  filterValue: string;
-  /** The number of listed workspaces, said beside the heading. */
-  resultSummary: string;
-  onCreateWorkspace?: () => void;
-  listState: AsyncState | "source-absent" | "filtered-empty";
-  /** WorkspaceNavRow items, alphabetically. */
-  children?: ReactNode;
-  /**
-   * The person's only visible workspace (Jari 31.10.2026): a
-   * list of one says nothing, so the rail names it quietly at its foot,
-   * with the way to add more, instead of the Työtilat section. Adding is
-   * offered while onCreateWorkspace is.
-   */
-  only?: { name: string; href: string; current: boolean; adding: boolean };
-  archived?: ReactNode;
-  /** Running and unfinished clones, above the workspaces. */
-  clones?: ReactNode;
   sessionActions?: ReactNode;
+  onRefresh?: () => void;
   onToggle: () => void;
-  onFilter: (value: string) => void;
-  onRefresh: () => void;
   /** The status bell on a page without a top bar of its own. */
   bell?: ReactNode;
 }) {
   const t = useText(navigationText);
-  const newT = useText(newConversationText);
   const content = useRef<HTMLDivElement>(null);
   const region = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const nav = useRef<HTMLElement>(null);
-  const fit = !phoneLayout && !collapsed ? adaptive : undefined;
-  const alloc = useAdaptiveRail(nav, !!fit);
-  const filterInput = (
-    <>
-      <TextField
-        className="ah-rail-search"
-        value={filterValue}
-        onChange={onFilter}
-      >
-        <Label className="ah-visually-hidden">{t.filterWorkspaces}</Label>
-        <Input
-          data-testid="workspace-filter"
-          placeholder={t.filterWorkspaces}
-          autoComplete="off"
-        />
-      </TextField>
-      {filterValue ? (
-        <Button
-          data-testid="clear-filter"
-          label="×"
-          ariaLabel={t.clearSearch}
-          variant="quiet"
-          size="row"
-          onPress={() => onFilter("")}
-        />
-      ) : null}
-    </>
-  );
-  const filterField = <div className="ah-rail-filter">{filterInput}</div>;
-  const refresh = (
-    <span className="ah-rail-refresh">
-      <RefreshIconButton onPress={onRefresh} />
-    </span>
-  );
+  const desktop = !phoneLayout && !collapsed;
   const regions = useRailRegions({
     content,
     region,
@@ -1832,40 +1716,27 @@ export function WorkspaceRail({
       ref={nav}
       className={
         collapsed
-          ? `ah-rail ah-rail-collapsed${newShell ? " ah-rail-new-shell" : ""}`
-          : fit
-            ? `ah-rail ah-rail-adaptive${newShell ? " ah-rail-new-shell" : ""}`
-            : `ah-rail${newShell ? " ah-rail-new-shell" : ""}`
-      }
-      data-step={fit ? (alloc?.step ?? 0) : undefined}
-      data-ready={alloc ? "" : undefined}
-      style={
-        alloc
-          ? ({
-              "--ah-rail-conv-h": `${alloc.convPx}px`,
-              "--ah-rail-ws-h": `${alloc.wsPx}px`,
-            } as CSSProperties)
-          : undefined
+          ? "ah-rail ah-rail-collapsed ah-rail-new-shell"
+          : desktop
+            ? "ah-rail ah-rail-adaptive ah-rail-new-shell"
+            : "ah-rail ah-rail-new-shell"
       }
     >
-      {newShell && !phoneLayout && !collapsed ? (
+      {!phoneLayout && !collapsed ? (
         <NewShellPlaces places={newShellPlaces} layout="strip" />
       ) : null}
       <TooltipSide.Provider value="end">
         <header className="ah-rail-head">
           {topAction}
           <div className="ah-rail-title">
-            {/* The server name leads to arrival in the new shell, and to the
-                front page in the old one. */}
+            {/* The server name leads to arrival. */}
             <strong>
               <LinkRow
-                href={newShell ? "/" : "/workspaces"}
+                href="/"
                 kind="header"
                 data-testid="server-home"
-                aria-label={
-                  newShell ? serverLabel : `${serverLabel} · ${t.home}`
-                }
-                tooltip={newShell ? serverLabel : `${serverLabel} · ${t.home}`}
+                aria-label={serverLabel}
+                tooltip={serverLabel}
                 className="ah-rail-server"
               >
                 {collapsed ? "NAH" : serverLabel}
@@ -1877,13 +1748,11 @@ export function WorkspaceRail({
             <span title={connectionLabel}>
               <StatusMark
                 label={connectionLabel}
-                tone={
-                  connectionTone ??
-                  (listState === "stale" ? "warning" : "neutral")
-                }
+                tone={connectionTone ?? "neutral"}
               />
             </span>
-            {fit ? bell : null}
+            {desktop ? bell : null}
+            {onRefresh ? <RefreshIconButton onPress={onRefresh} /> : null}
             <Button
               data-testid={collapsed ? "navigation-open" : "close-navigation"}
               ariaLabel={collapsed ? t.openNavigation : t.closeNavigation}
@@ -1894,34 +1763,8 @@ export function WorkspaceRail({
               onPress={onToggle}
             />
           </div>
-          {fit ? (
-            <>
-              <RailPlaces
-                step={alloc?.step ?? 0}
-                places={fit.places}
-                search={fit.search}
-              />
-              <RailPlacesMeasure places={fit.places} search={fit.search} />
-            </>
-          ) : (
-            <div className="ah-rail-home-row">
-              <LinkRow
-                href="/workspaces"
-                data-testid="home-link"
-                kind="home"
-                current={homeCurrent}
-                className="ah-rail-home"
-                aria-label={collapsed ? t.home : undefined}
-                tooltip={collapsed ? t.home : undefined}
-              >
-                <Icon name="home" />
-                <span className="ah-rail-home-label">{t.home}</span>
-              </LinkRow>
-              {bell}
-            </div>
-          )}
           {pages}
-          {newShell && (phoneLayout || collapsed) ? (
+          {phoneLayout || collapsed ? (
             <NewShellPlaces
               places={newShellPlaces}
               layout={phoneLayout ? "rows" : "flow"}
@@ -1934,7 +1777,6 @@ export function WorkspaceRail({
           }
           ref={content}
         >
-          {newShell ? null : search}
           {collapsed ? (
             now
           ) : (
@@ -1956,119 +1798,6 @@ export function WorkspaceRail({
               />
             </div>
           )}
-          {newShell ? null : only && !collapsed ? (
-            <section
-              data-testid="rail-only-workspace"
-              className="ah-rail-only"
-              aria-label={t.yourWorkspace}
-            >
-              {clones}
-              <LinkRow
-                href={only.href}
-                data-testid="rail-only-workspace-link"
-                current={only.current}
-                className="ah-rail-only-link"
-              >
-                <Icon name="folder" aria-hidden="true" />
-                <span>{only.name}</span>
-              </LinkRow>
-              {onCreateWorkspace ? (
-                <LinkRow
-                  href="/workspaces/new"
-                  data-testid="workspace-create"
-                  current={only.adding}
-                  className="ah-rail-only-add"
-                >
-                  {newShell ? null : <Icon name="plus" aria-hidden="true" />}
-                  <span>{newShell ? newT.addWorkspace : t.addWorkspaces}</span>
-                </LinkRow>
-              ) : null}
-              {archived}
-            </section>
-          ) : only ? null : collapsed ? (
-            <ControlButton
-              data-testid="rail-all-workspaces"
-              size="row"
-              variant="quiet"
-              className="ah-now-expand"
-              aria-label={t.showAllWorkspaces}
-              onPress={onToggle}
-            >
-              <Icon name="folder" />
-            </ControlButton>
-          ) : (
-            <section className="ah-rail-workspaces" aria-labelledby="rail-ws">
-              <div className="ah-rail-section-head">
-                <h2 id="rail-ws">
-                  {t.workspaces}
-                  <span
-                    data-testid="workspace-summary"
-                    className="ah-rail-count"
-                    role="status"
-                  >
-                    {resultSummary}
-                  </span>
-                </h2>
-                {fit ? (
-                  <>
-                    {fit.filter ? filterField : null}
-                    {refresh}
-                  </>
-                ) : null}
-                {onCreateWorkspace ? (
-                  <ControlButton
-                    data-testid="workspace-create"
-                    size="row"
-                    variant="quiet"
-                    className={newShell ? "ah-rail-add-word" : undefined}
-                    aria-label={t.newWorkspace}
-                    title={t.newWorkspace}
-                    onPress={onCreateWorkspace}
-                  >
-                    {newShell ? (
-                      <span>{newT.addWorkspace}</span>
-                    ) : (
-                      <Icon name="folderPlus" />
-                    )}
-                  </ControlButton>
-                ) : null}
-              </div>
-              {fit ? null : (
-                <div className="ah-rail-filter">
-                  {filterInput}
-                  {refresh}
-                </div>
-              )}
-              {/* Työtilat's own scrolling region: the heading, the new
-                  workspace button and the filter above it stay put. */}
-              <div
-                className="ah-rail-ws-scroll"
-                data-testid="rail-workspace-scroll"
-                ref={list}
-              >
-                {clones}
-                {listState === "loading" ? <p>{t.loadingWorkspaces}</p> : null}
-                {listState === "empty" ? <p>{t.noWorkspaces}</p> : null}
-                {listState === "filtered-empty" ? (
-                  <p data-testid="filter-empty">{t.filterEmpty}</p>
-                ) : null}
-                {listState === "source-absent" ? (
-                  <p>{t.folderMissing}</p>
-                ) : null}
-                {listState === "error" || listState === "unknown" ? (
-                  <p>{t.workspacesUnavailable}</p>
-                ) : (
-                  <ul className="ah-workspace-list">{children}</ul>
-                )}
-                {listState === "error" || listState === "loading"
-                  ? null
-                  : archived}
-              </div>
-              {fit ? (
-                <WorkspaceEdgeChips list={list} watch={alloc?.wsPx} />
-              ) : null}
-            </section>
-          )}
         </div>
         {sessionActions ? (
           <footer className="ah-rail-foot">{sessionActions}</footer>
@@ -2080,107 +1809,6 @@ export function WorkspaceRail({
     <RailStateMotion root={nav} state={motion}>
       {rail}
     </RailStateMotion>
-  );
-}
-/** Archived (hidden) workspaces, collapsed at the end of the rail like finished conversations. */
-export function ArchivedWorkspaces({
-  workspaces,
-  onRestore,
-  restoreReason,
-  problem,
-  forceOpen = false,
-}: {
-  workspaces: {
-    id: string;
-    name: string;
-    href: string;
-    selected?: boolean;
-    pending?: boolean;
-  }[];
-  onRestore?: (id: string) => void;
-  restoreReason?: string;
-  problem?: string;
-  /** Open while a filter is narrowing the list, so it finds them too. */
-  forceOpen?: boolean;
-}) {
-  const t = useText(navigationText);
-  // The header alone opens and closes the section, with one exception: going
-  // to a workspace that was already hidden opens it so the current row is in
-  // view. Hiding the current workspace does not, and leaving it never closes
-  // the section; the hide notice says where the workspace went. Deriving
-  // "open" from the selection on every render kept the header from closing
-  // it while that workspace was current, and closed it by itself on
-  // navigation.
-  const selectedId = workspaces.find((w) => w.selected)?.id ?? null;
-  const ids = workspaces.map((w) => w.id).join("\n");
-  const [show, setShow] = useState(false);
-  const [seen, setSeen] = useState({ selectedId, ids });
-  if (seen.selectedId !== selectedId || seen.ids !== ids) {
-    setSeen({ selectedId, ids });
-    if (
-      selectedId !== null &&
-      selectedId !== seen.selectedId &&
-      seen.ids.split("\n").includes(selectedId)
-    )
-      setShow(true);
-  }
-  if (!workspaces.length && !problem) return null;
-  const open = show || forceOpen;
-  return (
-    <section
-      data-testid="archived-workspaces"
-      className="ah-rail-archived"
-      aria-label={t.hiddenWorkspaces}
-    >
-      {workspaces.length ? (
-        <ControlButton
-          data-testid="toggle-archived"
-          size="inline"
-          className="ah-rail-group-toggle"
-          variant="quiet"
-          aria-expanded={open}
-          onPress={() => setShow(!open)}
-        >
-          <span aria-hidden="true" className="ah-disclosure-chevron" />
-          {t.hidden}
-          <span className="ah-rail-count">{workspaces.length}</span>
-        </ControlButton>
-      ) : null}
-      {open && workspaces.length ? (
-        <ul>
-          {workspaces.map((w) => (
-            <li key={w.id} className="ah-archived-row">
-              <LinkRow
-                data-workspace-name={w.name}
-                current={w.selected}
-                kind="workspace"
-                data-testid={`workspace-${w.name}`}
-                className="ah-workspace-link"
-                href={w.href}
-              >
-                {w.name}
-              </LinkRow>
-              <ControlButton
-                data-testid={`restore-workspace-${w.name}`}
-                variant="quiet"
-                size="inline"
-                aria-label={t.restoreNamed(w.name)}
-                title={restoreReason || t.restoreHint}
-                isDisabled={!onRestore || !!restoreReason || w.pending}
-                onPress={() => onRestore?.(w.id)}
-              >
-                {w.pending ? t.restoring : t.restore}
-              </ControlButton>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {problem ? (
-        <p className="ah-inline-error" role="alert">
-          {problem}
-        </p>
-      ) : null}
-    </section>
   );
 }
 export function AgentHeader({

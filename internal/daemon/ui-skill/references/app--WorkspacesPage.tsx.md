@@ -923,7 +923,7 @@ export function WorkspacesPage({
     >
       <header className="ah-ws-head">
         <div>
-          <h1>{t.page.title}</h1>
+          <h1 data-testid="workspaces-title">{t.page.title}</h1>
           {!noWorkspaces ? (
             <p data-testid="workspaces-summary">
               {t.page.summary(waitingCount, runningCount)}
@@ -945,7 +945,7 @@ export function WorkspacesPage({
           <ControlButton
             size="row"
             variant="secondary"
-            data-testid="workspaces-new"
+            data-testid="workspace-create"
             onPress={onCreateWorkspace}
           >
             <Icon name="folderPlus" />

@@ -24,7 +24,6 @@ const fi = {
   recapUnreadable: "Katsausta ei voitu lukea",
   recapSoon: "valmistui juuri · katsaus syntyy pian",
   archiveFailed: "Arkistointia ei tehty. Keskustelu palautettiin listaan.",
-  gitUnknown: "Git-tila ei tiedossa",
   merged: (base: string) => `yhdistetty ${base}-haaraan`,
   ahead: (n: number) => `${n} edellä`,
   behind: (n: number) => `${n} jäljessä`,
@@ -32,16 +31,7 @@ const fi = {
   worktreeBranch: "Worktree-agentti, haara ",
   archiving: "Arkistointi kesken.",
   archiveUnavailable: "Arkistointi ei ole käytettävissä.",
-  title: "Työtilat",
-  summary: (workspaces: number, waiting: number, working: number) =>
-    `${workspaces} työtilaa · ${waiting} odottaa sinua · ${working} käynnissä`,
-  summaryBackground: (n: number) => ` · ${n} odottaa taustatyötä`,
-  newWorkspace: "Uusi työtila",
-  done: (n: number) => `${n} valmista`,
-  noOpenWork: "Ei avointa työtä",
-  noConversations: "ei keskusteluja",
 };
-
 export const homeWorkspacesText = catalog(fi, {
   readReply: "Read the reply",
   reply: "Reply",
@@ -59,7 +49,6 @@ export const homeWorkspacesText = catalog(fi, {
   recapUnreadable: "The recap could not be read",
   recapSoon: "just finished · the recap is coming",
   archiveFailed: "Not archived. The conversation was put back in the list.",
-  gitUnknown: "Git state unknown",
   merged: (base) => `merged into ${base}`,
   ahead: (n) => `${n} ahead`,
   behind: (n) => `${n} behind`,
@@ -68,14 +57,6 @@ export const homeWorkspacesText = catalog(fi, {
   worktreeBranch: "Worktree agent, branch ",
   archiving: "Archiving in progress.",
   archiveUnavailable: "Archiving is not available.",
-  title: "Workspaces",
-  summary: (workspaces, waiting, working) =>
-    `${workspaces} ${plural("en", workspaces, { one: "workspace", other: "workspaces" })} · ${waiting} waiting for you · ${working} running`,
-  summaryBackground: (n) => ` · ${n} waiting for background work`,
-  newWorkspace: "New workspace",
-  done: (n) => `${n} done`,
-  noOpenWork: "No open work",
-  noConversations: "no conversations",
 });
 
 ```

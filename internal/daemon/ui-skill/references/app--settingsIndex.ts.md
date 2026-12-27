@@ -918,12 +918,6 @@ export const settingsSections = [
         desc: "Pyydä agenttia näyttämään Selain tai selittämään painike.",
       },
       {
-        id: "new-shell",
-        label: "Uusi kuori",
-        kw: ["paikat", "reuna", "työtilat", "arkisto", "places", "workspaces"],
-        desc: "Paikat reunassa ja Työtilat-sivu, jolla odottavat, työtilat ja yhteinen arkisto.",
-      },
-      {
         id: "side-answer",
         label: "Sivuvastaus",
         kw: ["sivu", "sivukysymys", "kysy sivussa", "side answer", "aside"],

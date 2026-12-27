@@ -1129,11 +1129,12 @@ function ExplainLayer({
     if (shown) {
       // Keep the report anchored unless growth or a smaller viewport would
       // hide its controls. Long previews scroll inside the bounded card.
-      if (pinned && el.dataset.placed === shown.id) {
+      if (pinned) {
         const box = el.getBoundingClientRect();
         el.style.left = `${Math.round(Math.max(8, Math.min(box.left, vw - w - 8)))}px`;
-        if (box.top < top || box.bottom > vh - 8) {
-          el.style.top = `${Math.round(Math.max(top, Math.min(box.top, vh - h - 8)))}px`;
+        if (box.top < top || box.bottom > vh - 8 || !el.dataset.placed) {
+          const y0 = el.dataset.placed ? box.top : top;
+          el.style.top = `${Math.round(Math.max(top, Math.min(y0, vh - h - 8)))}px`;
           el.style.bottom = "auto";
         }
         return;

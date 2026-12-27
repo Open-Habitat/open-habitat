@@ -625,7 +625,7 @@ const fi = {
     Y11: {
       name: "Arkistoi",
       lead: "Siirtää keskustelun pois listoilta. Mitään ei poisteta.",
-      know: "Arkistoidun keskustelun saat takaisin työtilan sivun arkistosta.",
+      know: "Arkistoidun keskustelun saat takaisin Työtilat-sivun yhteisestä arkistosta tai avaamalla sen ja painamalla Palauta.",
       grey: "Harmaa, kun agentin vuoro on kesken: odota, että se päättyy.",
     },
     Y12: {
@@ -653,7 +653,7 @@ const fi = {
     },
     Y16: {
       name: "Avaa navigaatio",
-      lead: "Avaa sivupalkin, jossa ovat kaikki keskustelusi ja työtilasi.",
+      lead: "Avaa sivupalkin, jossa ovat paikat ja keskustelusi.",
       know: "Kun jokin odottaa sinua, se näkyy merkkinä tässä painikkeessa.",
       try: "Avaa sivupalkki",
     },
@@ -835,12 +835,12 @@ const fi = {
     },
     S03: {
       name: "Työtilat",
-      lead: "Näyttää kaikki työtilasi, mitä niissä odottaa ja työtilojen yhteisen arkiston.",
+      lead: "Avaa Työtilat-sivun: siellä odottavat keskustelut, kaikki työtilat ja yhteinen arkisto.",
       try: "Avaa Työtilat",
     },
     S04: {
       name: "Sulje navigaatio",
-      lead: "Kaventaa sivupalkin kuvakeriviksi, jotta keskustelulle jää enemmän tilaa.",
+      lead: "Kaventaa sivupalkin kapeaksi palkiksi, jotta keskustelulle jää enemmän tilaa.",
       know: "Samasta kohdasta saat sivupalkin takaisin; puhelimella se sulkee laatikon.",
     },
     S05: {
@@ -868,8 +868,8 @@ const fi = {
     },
     S09: {
       name: "Keskustelurivi",
-      lead: "Avaa keskustelun. Rivillä ovat tila, työtilan kuvake, nimi ja milloin siinä viimeksi tapahtui.",
-      know: "Auki olevan keskustelun rivillä on kehys. Työtilan nimen näet viemällä osoittimen rivin tai kuvakkeen päälle.",
+      lead: "Avaa keskustelun. Rivillä ovat tila, työtilan nimi, otsikko ja milloin siinä viimeksi tapahtui.",
+      know: "Auki olevan keskustelun rivillä on kehys; työtilan nimi näkyy aina rivillä.",
     },
     S10: {
       name: "Tilamerkki",
@@ -889,12 +889,12 @@ const fi = {
     S13: {
       name: "Arkistoi",
       lead: "Siirtää keskustelun pois listoilta. Mitään ei poisteta.",
-      know: "Arkistoidun keskustelun saat takaisin työtilan sivun arkistosta.",
+      know: "Arkistoidun keskustelun saat takaisin Työtilat-sivun yhteisestä arkistosta tai avaamalla sen ja painamalla Palauta.",
     },
     S14: {
-      name: "Työtilat",
-      lead: "Kaikki työtilasi; luku kertoo, montako niitä on.",
-      know: "Piilotetut työtilat ovat listan lopussa omana ryhmänään.",
+      name: "Piilotetut",
+      lead: "Näyttää piilotetut työtilat; niiden tiedostot ja keskustelut säilyvät.",
+      know: "Palauta tuo työtilan takaisin työtilojen listaan. Keskustelut säilyvät ennallaan.",
     },
     S15: {
       name: "Uusi työtila",
@@ -902,9 +902,9 @@ const fi = {
       know: "Työtila tulee kotihakemistosi src-kansioon, ja agentti voi aloittaa siinä heti.",
     },
     S16: {
-      name: "Suodata työtiloja",
-      lead: "Rajaa sivupalkin työtilat ja keskustelut kirjoittamasi nimen mukaan.",
-      know: "Tyhjennä kenttä, niin kaikki näkyvät taas.",
+      name: "Työtila",
+      lead: "Rajaa arkiston ja haun tulokset yhteen työtilaan.",
+      know: "Valitse Kaikki työtilat, niin näet kaikkien työtilojen keskustelut. Piilotetut työtilat näkyvät valinnassa merkinnällä.",
     },
     S17: {
       name: "Päivitä",
@@ -915,7 +915,7 @@ const fi = {
     S18: {
       name: "Työtilarivi",
       lead: "Avaa työtilan sivun: esittely, Git-tila ja avoimet keskustelut.",
-      know: "Merkki rivin lopussa kertoo, että työtilassa on käynnissä työtä.",
+      know: "Rivin lopussa näet, odottaako työtila sinua, onko siellä työtä käynnissä vai milloin siellä viimeksi tapahtui.",
       try: "Avaa työtila",
     },
     S19: {
@@ -923,11 +923,6 @@ const fi = {
       lead: "Aloittaa uuden keskustelun suoraan tähän työtilaan.",
       know: "Uusi keskustelu alkaa työtilan aloitussivulta, jossa on valmiita tavoitteita.",
       try: "Aloita keskustelu",
-    },
-    S20: {
-      name: "Kaikki työtilat",
-      lead: "Avaa kavennetun sivupalkin takaisin täyteen leveyteen.",
-      know: "Kavennettuna sivupalkki näyttää vain kuvakkeet ja tilapisteet.",
     },
     S42: {
       name: "Palaute Habitatista…",
@@ -1031,7 +1026,7 @@ const fi = {
     S38: {
       name: "Piilossa olevat keskustelut",
       lead: "Kertoo, missä osioissa on keskusteluja ylempänä tai alempana ja kuinka monta. Napautus vierittää osioon.",
-      know: "Keskustelut vierivät omassa alueessaan vain, kun ne eivät mahdu näkyviin. Työtilat vierivät aina omassaan, joten niitä selatessa keskustelut pysyvät paikallaan. Kun sivupalkki on täynnä, Hiljaiset taittuu itsestään, kunnes avaat tai taitat sen itse.",
+      know: "Keskustelut vierivät omassa alueessaan vain, kun ne eivät mahdu näkyviin. Kun sivupalkki on täynnä, Hiljaiset taittuu itsestään, kunnes avaat tai taitat sen itse.",
     },
     S39: {
       name: "Agentin käytössä",
@@ -1045,20 +1040,10 @@ const fi = {
       know: "Luku kertoo, montako hiljaista keskustelua työtilassa on. Rajaus säilyy kaikilla laitteillasi.",
       try: "Avaa työtilan Hiljaiset",
     },
-    S41: {
-      name: "Piilossa olevat työtilat",
-      lead: "Kertoo, montako työtilaa on listassa ylempänä tai alempana. Napautus vierittää listaa sivun verran.",
-      know: "Mukautuvassa sivupalkissa Työtilat saa niin monta riviä kuin sille riittää korkeutta, ja loput vierivät listan omassa alueessa.",
-    },
     E01: {
       name: "Työtilat",
-      lead: "Työtilat kokoaa kaikki työtilasi ja niiden avoimen työn yhdelle sivulle.",
+      lead: "Työtilat kokoaa odottavat keskustelut, kaikki työtilasi ja yhteisen arkiston yhdelle sivulle.",
       know: "Yläreunan yhteenveto kertoo, moniko keskustelu odottaa sinua ja moniko on käynnissä.",
-    },
-    E02: {
-      name: "Työtilan otsake",
-      lead: "Työtilan nimi ja haara; alla sen avoimet keskustelut kortteina.",
-      know: "Nimestä pääset työtilan sivulle, +:sta aloitat uuden keskustelun.",
     },
     E03: {
       name: "Keskustelukortti",
@@ -1080,9 +1065,9 @@ const fi = {
       try: "Avaa keskustelu",
     },
     E07: {
-      name: "Ei avointa työtä",
-      lead: "Työtilat, joissa ei ole nyt avoimia keskusteluja.",
-      know: "Aloita uusi keskustelu rivin +:sta.",
+      name: "Ei vielä työtiloja",
+      lead: "Työtilat-sivu silloin, kun yhtään työtilaa ei vielä ole.",
+      know: "Lisää ensimmäinen työtila luo työtilan: kloonaa repositorion tai luo tyhjän kansion.",
     },
     E08: {
       name: "Sulje katsaus",
@@ -1114,7 +1099,7 @@ const fi = {
     },
     T05: {
       name: "Piilota työtila",
-      lead: "Siirtää työtilan sivupalkin Piilotetut-ryhmään. Tiedostot ja keskustelut säilyvät.",
+      lead: "Piilottaa työtilan Työtilat-sivun Piilotetut-ryhmään. Tiedostot ja keskustelut säilyvät.",
       know: "Sieltä saat sen takaisin näkyviin Palauta-painikkeella.",
     },
     T06: {
@@ -1158,9 +1143,9 @@ const fi = {
       lead: "Tämän työtilan keskustelut, joita ei ole arkistoitu, kortteina.",
     },
     T14: {
-      name: "Työtilan arkisto",
-      lead: "Tämän työtilan arkistoidut keskustelut, uusin arkistoitu ensin ja päivittäin ryhmiteltyinä.",
-      know: "Mitään ei ole poistettu: avaa keskustelu luettavaksi tai palauta se avoimiin.",
+      name: "Arkisto",
+      lead: "Kaikkien työtilojen arkistoidut keskustelut, ryhmiteltynä ajan mukaan.",
+      know: "Avaa arkisto tai siirry siihen. Keskustelun voi lukea tai palauttaa sen alareunasta; mitään ei ole poistettu.",
     },
     T15: {
       name: "Worktreet",
@@ -1332,25 +1317,20 @@ const fi = {
       lead: "Pyytää mallilta ehdotuksia uudelleen, kun edellinen pyyntö epäonnistui.",
     },
     T42: {
-      name: "Etsi otsikosta",
-      lead: "Rajaa arkiston keskustelut otsikon perusteella.",
-      know: "Haku katsoo vain otsikoita, ei sitä, mitä keskusteluissa sanottiin.",
+      name: "Hae keskusteluista",
+      lead: "Hae sanoja keskustelujen nimistä ja viesteistä.",
+      know: "Haku katsoo sekä avoimet että arkistoidut keskustelut; Enter avaa ensimmäisen osuman.",
     },
     T43: {
       name: "Arkistoitu keskustelu",
-      lead: "Avaa keskustelun luettavaksi sellaisena kuin se jäi.",
-      know: "Arkistoituun keskusteluun ei voi kirjoittaa; palauta se jatkaaksesi. Rivin päivä kertoo, milloin se arkistoitiin.",
+      lead: "Avaa arkistoidun keskustelun luettavaksi sellaisena kuin se jäi.",
+      know: "Arkistoituun keskusteluun ei voi kirjoittaa; palauta se avaamalla keskustelu ja painamalla Palauta. Rivin päivä kertoo arkistointipäivän.",
       try: "Avaa keskustelu",
     },
     T44: {
-      name: "Palauta",
-      lead: "Palauttaa keskustelun arkistosta avoimiin keskusteluihin.",
-      know: "Sen avustajat palaavat mukana käynnistämättä. Keskustelun voi arkistoida uudelleen.",
-    },
-    T45: {
-      name: "Jäljet",
-      lead: "Kertoo, mitä keskustelusta jäi: avustaja nimeltä tai workerien työ ja sen tila.",
-      know: "Tumma teksti on työtä, joka odottaa yhä jotakuta. Tarkan tilan ja haaran näet, kun avaat keskustelun.",
+      name: "Palauta työtila",
+      lead: "Palauttaa piilotetun työtilan takaisin työtilojen listaan.",
+      know: "Työtilan tiedostot ja keskustelut ovat säilyneet koko ajan; arkistoituja keskusteluja ei palauteta tällä.",
     },
     T47: {
       name: "Poista roskakorista",
@@ -1701,7 +1681,7 @@ const fi = {
     },
     CL07: {
       name: "Palauta työtila näkyviin",
-      lead: "Palauttaa piilotetun työtilan sivupalkkiin.",
+      lead: "Palauttaa piilotetun työtilan takaisin työtilojen listaan.",
       know: "Keskustelu toimii samoin, vaikka työtila pysyisi piilotettuna.",
     },
     CL08: {
@@ -3395,7 +3375,7 @@ const fi = {
     N10: {
       name: "Kloonaukset",
       lead: "Käynnissä, jonossa ja äskettäin päättyneet kloonaukset.",
-      know: "Sivupalkin rivi näkyy kloonauksen ajan ja vie tälle sivulle.",
+      know: "Kloonaus jatkuu, vaikka poistut sivulta; valmistuttuaan työtila ilmestyy työtiloihin.",
     },
     N11: {
       name: "Keskeytä tai poista",
@@ -4125,7 +4105,7 @@ export const explainModeText = catalog(
       Y11: {
         name: "Archive",
         lead: "Moves the conversation off the lists. Nothing is deleted.",
-        know: "Bring an archived conversation back from the workspace page's archive.",
+        know: "Bring an archived conversation back from the shared archive on the Workspaces page, or open it and press Restore.",
         grey: "Grey while the agent's turn is on: wait for it to end.",
       },
       Y12: {
@@ -4153,8 +4133,8 @@ export const explainModeText = catalog(
       },
       Y16: {
         name: "Open navigation",
-        lead: "Opens the sidebar with all your conversations and workspaces.",
-        know: "When something waits for you, a mark shows on this button.",
+        lead: "Opens the sidebar with the places and your conversations.",
+        know: "When something waits for you, it shows as a mark on this button.",
         try: "Open the sidebar",
       },
       Y17: {
@@ -4335,12 +4315,12 @@ export const explainModeText = catalog(
       },
       S03: {
         name: "Workspaces",
-        lead: "Shows all your workspaces, what waits in them and their shared archive.",
+        lead: "Opens the Workspaces page: waiting conversations, all your workspaces and the shared archive.",
         try: "Open Workspaces",
       },
       S04: {
         name: "Close navigation",
-        lead: "Narrows the sidebar to a row of icons so the conversation gets more room.",
+        lead: "Narrows the sidebar to a slim edge so the conversation gets more room.",
         know: "The same spot brings the sidebar back; on a phone it closes the drawer.",
       },
       S05: {
@@ -4368,8 +4348,8 @@ export const explainModeText = catalog(
       },
       S09: {
         name: "Conversation row",
-        lead: "Opens the conversation. The row shows state, the workspace's icon, name and when something last happened.",
-        know: "The open conversation's row has a frame around it. Point at the row or its icon to see the workspace's name.",
+        lead: "Opens the conversation. The row shows its state, workspace name, title and when something last happened.",
+        know: "The open conversation's row has a frame around it; the workspace name always shows on the row.",
       },
       S10: {
         name: "State mark",
@@ -4389,12 +4369,12 @@ export const explainModeText = catalog(
       S13: {
         name: "Archive",
         lead: "Moves the conversation off the lists. Nothing is deleted.",
-        know: "Bring an archived conversation back from the workspace page's archive.",
+        know: "Bring an archived conversation back from the shared archive on the Workspaces page, or open it and press Restore.",
       },
       S14: {
-        name: "Workspaces",
-        lead: "All your workspaces; the number is how many there are.",
-        know: "Hidden workspaces are a group of their own at the end of the list.",
+        name: "Hidden",
+        lead: "Shows hidden workspaces; their files and conversations are kept.",
+        know: "Restore brings the workspace back to the workspaces list. Its conversations stay as they were.",
       },
       S15: {
         name: "New workspace",
@@ -4402,9 +4382,9 @@ export const explainModeText = catalog(
         know: "It goes in your home directory's src folder, and an agent can start in it at once.",
       },
       S16: {
-        name: "Filter workspaces",
-        lead: "Narrows the sidebar's workspaces and conversations to the name you type.",
-        know: "Clear the field to see everything again.",
+        name: "Workspace",
+        lead: "Narrows the archive and search results to one workspace.",
+        know: "Choose All workspaces to see every workspace's conversations. Hidden workspaces carry a note in the list.",
       },
       S17: {
         name: "Refresh",
@@ -4414,8 +4394,8 @@ export const explainModeText = catalog(
       },
       S18: {
         name: "Workspace row",
-        lead: "Opens the workspace page: introduction, Git state and open conversations.",
-        know: "A mark at the end of the row means work is running in that workspace.",
+        lead: "Opens the workspace page: its introduction, Git state and open conversations.",
+        know: "The end of the row shows whether a conversation waits for you, work is running there, or when something last happened.",
         try: "Open the workspace",
       },
       S19: {
@@ -4423,11 +4403,6 @@ export const explainModeText = catalog(
         lead: "Starts a new conversation right in this workspace.",
         know: "It opens on the workspace's start page, with ready-made goals.",
         try: "Start a conversation",
-      },
-      S20: {
-        name: "All workspaces",
-        lead: "Opens the narrowed sidebar back to full width.",
-        know: "Narrowed, the sidebar shows only icons and state dots.",
       },
       S42: {
         name: "Feedback about Habitat…",
@@ -4531,7 +4506,7 @@ export const explainModeText = catalog(
       S38: {
         name: "Conversations out of sight",
         lead: "Says which sections have conversations further up or down, and how many. A press scrolls to the section.",
-        know: "The conversations scroll in their own area only when they do not fit. Workspaces always scroll in theirs, so browsing them never moves a conversation. When the rail is full, Quiet folds itself until you open or fold it yourself.",
+        know: "The conversations scroll in their own area only when they do not fit. When the rail is full, Quiet folds itself until you open or fold it yourself.",
       },
       S39: {
         name: "Agent resources",
@@ -4545,20 +4520,10 @@ export const explainModeText = catalog(
         know: "The number is how many quiet conversations the workspace has. The choice stays on all your devices.",
         try: "Open this workspace's Quiet",
       },
-      S41: {
-        name: "Workspaces out of sight",
-        lead: "Says how many workspaces lie further up or down the list. A press scrolls the list by a page.",
-        know: "In the adaptive sidebar Workspaces gets as many rows as the height allows, and the rest scroll in the list's own area.",
-      },
       E01: {
         name: "Workspaces",
-        lead: "Workspaces gathers all your workspaces and their open work on one page.",
-        know: "The summary at the top says how many conversations wait for you and how many run.",
-      },
-      E02: {
-        name: "Workspace heading",
-        lead: "The workspace's name and branch; its open conversations follow as cards.",
-        know: "The name opens the workspace page; + starts a new conversation.",
+        lead: "Workspaces gathers waiting conversations, all your workspaces and the shared archive on one page.",
+        know: "The summary at the top says how many conversations wait for you and how many are running.",
       },
       E03: {
         name: "Conversation card",
@@ -4577,9 +4542,9 @@ export const explainModeText = catalog(
         try: "Open the conversation",
       },
       E07: {
-        name: "No open work",
-        lead: "Workspaces with no open conversations right now.",
-        know: "Start a new conversation with the row's +.",
+        name: "No workspaces yet",
+        lead: "The Workspaces page when there is no workspace yet.",
+        know: "Add the first workspace creates one: clone a repository or make an empty folder.",
       },
       E08: {
         name: "Close recap",
@@ -4611,8 +4576,8 @@ export const explainModeText = catalog(
       },
       T05: {
         name: "Hide workspace",
-        lead: "Moves the workspace to the sidebar's Hidden group. Files and conversations stay.",
-        know: "Bring it back from there with Restore.",
+        lead: "Hides the workspace in the Hidden group on the Workspaces page. Files and conversations stay.",
+        know: "Bring it back into view there with Restore.",
       },
       T06: {
         name: "Delete workspace…",
@@ -4655,9 +4620,9 @@ export const explainModeText = catalog(
         lead: "This workspace's conversations that are not archived, as cards.",
       },
       T14: {
-        name: "Workspace archive",
-        lead: "This workspace's archived conversations, newest archived first and grouped by day.",
-        know: "Nothing is deleted: open a conversation to read it, or restore it to the open ones.",
+        name: "Archive",
+        lead: "Archived conversations from every workspace, grouped by time.",
+        know: "Opens the archive or jumps to it. Read a conversation or restore it from its foot; nothing is deleted.",
       },
       T15: {
         name: "Worktrees",
@@ -4829,25 +4794,20 @@ export const explainModeText = catalog(
         lead: "Asks the model for suggestions again after the last request failed.",
       },
       T42: {
-        name: "Find by title",
-        lead: "Narrows the archived conversations by their titles.",
-        know: "It looks at titles only, not at what was said in the conversations.",
+        name: "Search conversations",
+        lead: "Searches the words of conversation names and messages.",
+        know: "It looks in both open and archived conversations; Enter opens the first hit.",
       },
       T43: {
         name: "Archived conversation",
-        lead: "Opens the conversation to read, as it was left.",
-        know: "You cannot write in an archived conversation; restore it to continue. The row's date says when it was archived.",
+        lead: "Opens an archived conversation to read, as it was left.",
+        know: "You cannot write in an archived conversation; open it and press Restore to continue. The row's date says when it was archived.",
         try: "Open conversation",
       },
       T44: {
-        name: "Restore",
-        lead: "Brings the conversation back from the archive to the open conversations.",
-        know: "Its helpers come back with it without starting. You can archive the conversation again.",
-      },
-      T45: {
-        name: "Traces",
-        lead: "Says what the conversation left behind: a helper by name, or its workers' work and its state.",
-        know: "Darker text is work that still waits for someone. Open the conversation to see the exact state and branch.",
+        name: "Restore workspace",
+        lead: "Brings a hidden workspace back to the workspaces list.",
+        know: "Its files and conversations were kept all along; this does not restore archived conversations.",
       },
       T47: {
         name: "Delete from Trash",
@@ -5198,7 +5158,7 @@ export const explainModeText = catalog(
       },
       CL07: {
         name: "Show the workspace again",
-        lead: "Brings the hidden workspace back to the sidebar.",
+        lead: "Brings the hidden workspace back to the workspaces list.",
         know: "The conversation works the same even if the workspace stays hidden.",
       },
       CL08: {
@@ -6892,7 +6852,7 @@ export const explainModeText = catalog(
       N10: {
         name: "Clones",
         lead: "Clones under way, queued and recently ended.",
-        know: "The sidebar row shows while a clone runs and leads to this page.",
+        know: "Cloning continues if you leave the page; the finished workspace appears among your workspaces.",
       },
       N11: {
         name: "Cancel or remove",
