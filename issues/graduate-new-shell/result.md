@@ -3,8 +3,8 @@
 The `new-shell` experiment is gone: its catalog entry, Settings card, settings
 search row and text in every shipped language are removed, and the shell no
 longer reads a switch. A saved choice stays in the preferences file and is
-ignored. Work is handed over unfinished: the product source changes are
-committed, the browser-spec migration is only partly done.
+ignored. The grouped checks below are focused evidence; the full gate and
+an already-open page surviving an upgrade still need release verification.
 
 ## Places only the old shell reached, and what happened to each
 
@@ -54,6 +54,10 @@ committed, the browser-spec migration is only partly done.
   one/many-workspace layout, filter and hidden group; the Workspaces page's
   rows, hidden section and trash flow are covered by `lab-workspaces-page`,
   `lab-workspace-trash` and `workspace-archive`.
+- The classic-shell variants in `first-message-close.spec.ts` are gone with
+  immediate creation on Plus. The remaining cases cover ownership and recovery
+  across tabs through the new draft, and `browser-conversation` still covers
+  first sends into an already-created empty controller.
 
 ## Site rules
 
@@ -64,17 +68,6 @@ that once named `new-shell` drops the unknown ID on parse. Other features keep
 their own gates and prerequisites.
 
 ## Automated checks
-
-- `web` TypeScript (`npx tsc --noEmit`) passes after the WIP test commit.
-- Unit suite passed before the WIP test migration (355 files, 3,137 tests) and
-  has not been rerun since the mechanical spec edits.
-- Browser suite has not passed on this state. Before the spec migration a full
-  run stopped at 1,150 s with 67 passed, 132 failed and 1,309 not run, mostly
-  from old-shell selectors and waits. Focused runs are queued behind sibling
-  browser suites; `auth-failed-turn` passed after the API-start migration, while
-  the rest of the moved specs are unverified.
-- Go tests, UI-reference regeneration/check, screenshots and final lint have not
-  been run on the final state.
 
 ### Group (c)
 
@@ -126,52 +119,38 @@ their own gates and prerequisites.
   through another person-reachable refresh path; investigate the 390 px title
   name box over the heading after the drawer closes.
 
-## Open doubts for the successor
-
-- The explain cards still point at old front-page/archive selectors (for
-  example `T14` `.ah-workspace-archive`, archive rows, `home-link`), and
-  `lab-explain-coverage` still drives the old workspace archive panel.
-- Old archive/rail specs still need real migration: archive tests now land on
-  `?conversation=new` or the next waiting conversation; old workspace archive
-  panel tests must move to the Workspaces page archive/archived conversation
-  foot; rail workspace-list/count/adaptive-rail specs need rewriting or trim to
-  the new shell's strip and Workspaces page.
-- Tests that route/intercept `POST /api/v1/conversations` need to stay on the UI
-  first-message flow instead of the `startEmptyConversation` API helper.
-- UI reference under `internal/daemon/ui-skill/references` must be regenerated.
-
 ## Changelog
 
 The new shell is now the only shell: places stand beside the sidebar, Workspaces is the page for what waits, all workspaces and their shared archive, `/` opens where you were, and the old front page and rail workspace list are gone.
 
-## Group (b) conversation and turn, handover at 500,000 tokens
+## Group (b): conversation and turn
 
-Verified passing on this state (focused runs): browser-editor,
-browser-editor-concurrent, first-message-close, native-history, context-ring,
-quota-pressure, thread-fill, new-conversation-placeholder, process-tray,
-named-workers, worker-panel, worker-chain, worker-view, worker-model-refusal,
-spinoffs, queued-send, resilience-states, reconnect-recovery, start-here,
-start-page-request, side-answer, lab-conversation, lab-turn-stages,
-lab-open-at-end, lab-worktree-agent, lab-worktree-containers,
-lab-start-page-goal, lab-start-page-immediate, lab-composer-builtins,
-lab-composer-focus, lab-composer-lists-in-field, lab-composer-reload,
-lab-composer-bang-spacing, lab-skill-invocation, lab-slash-menu,
-lab-activity-line.
-
-Product fix made where the shell removal broke existing behaviour: the
-catalog-missing / workspaces-partial / workspaces-empty notices with their
-refresh action lived on the removed old front page; they are restored beside
-the WorkspacesPage on `/workspaces`.
-
-Suspect product regression: a first message sent from the deferred draft starts
-the conversation and flushes the message before the browser joins its event
-stream, so a live tool row / live-work preview can be missed; lab-turn-stages
-and lab-conversation now start the conversation before sending instead. Needs a
-look before release.
-
-`browser-conversation.spec.ts` is only partly migrated and was not rerun after
-the last mechanical edits (baseline: 49 passed, 42 failed). Still to migrate:
-its creation-specific cases (lost create acknowledgement, late create reply,
-workspace plus), old home/conversation-card and workspace-archive-panel cases,
-archive departure URL expectations (now next waiting or `?conversation=new`),
-and the rail server-name home test (now arrival `/`, not `/workspaces`).
+- All 38 selected specs ran together against the synthetic host: 249 ordinary
+  cases passed, 14 were skipped by their own guards, and all 72 lab cases
+  passed. TypeScript, Biome on the group files, the UI-reference check and all
+  3,125 web unit tests passed.
+- The first message from the real draft exposed missing live work on both
+  desktop and phone. The tab's journal had already advanced when the
+  conversation window took its first snapshot, so the window could draw the
+  interim reply from history but not the running tool. A later snapshot that
+  covers the window's cursor now restores the retained live frames; it does
+  not rewind the journal or clear the separate native-history recovery. The
+  stall-until-tool-output scenario alone already passed before the fix: the
+  failure was the stream getting ahead of the window, not a slow connection
+  inherently dropping the earlier work.
+- `lab-turn-stages` and the real-controller and typed-fragment journeys in
+  `lab-conversation` now send from the actual draft. The delayed-stream spec
+  confirms the host already recorded the tool start and output before it lets
+  the event connection through, then checks the interim reply, running tool
+  and its output without reloading. The existing refused-default cases still
+  select a usable model before sending the first message.
+- Creation, workspace cards, archive and arrival journeys now use the
+  graduated shell's controls and destinations. Catalog notices and their
+  refresh action remain in the status bell, as with the v0.2.0 switch on;
+  the handover's temporary duplicate notices on Workspaces were removed.
+- The Workspaces archive already showed contradictory empty-state wording
+  when it could not verify all its sources, even with the v0.2.0 switch on.
+  Filed `@totally-frequent-waste` unlaned instead of changing that behavior.
+  A separate, timing-sensitive provider sign-in refusal after the first send
+  left its text out of the composer once (`@virtually-hysterical-move`). The
+  original ready-conversation sign-in and draft assertions remain in place.
