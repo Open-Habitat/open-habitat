@@ -2,13 +2,14 @@
 created: 2026-12-27
 updated: 2026-12-27
 type: bug
-status: untriaged
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: Observed while validating Project View on local main
 source_ref: taskfleet:01mav59naahmj7vgw3hvkcrj7q/local-check:adr-0056-project-view-index
 originating_run: 01mav59naahmj7vgw3hvkcrj7q
 originating_run_kind: spinoff
+closed: 2026-12-27
 ---
 
 # Project View cannot validate an unindexed agent-show decision
