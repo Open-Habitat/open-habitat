@@ -338,17 +338,9 @@ export default settingsIndexLocale("zh-TW", {
     label: "實驗功能",
     intro: "尚未完成，但已經可以試用的功能。這些選擇套用於你的所有裝置。",
     rows: {
-      multiplayer: {
-        label: "讓其他人加入對話",
-        desc: "邀請此伺服器上的其他人加入你與代理的對話。",
-      },
       "subscription-usage": {
         label: "訂閱用量",
         desc: "查看你的Claude訂閱已使用多少。",
-      },
-      "conversation-handoff": {
-        label: "對話交接",
-        desc: "代理可以在同一工作區的新對話中準備下一階段的工作。",
       },
       "microsoft-protected": {
         label: "受保護的Microsoft連線",
@@ -358,21 +350,9 @@ export default settingsIndexLocale("zh-TW", {
         label: "伺服器上的Microsoft資料夾",
         desc: "將一個OneDrive或SharePoint資料夾保留在伺服器上。",
       },
-      "open-question-pages": {
-        label: "待答問題頁面",
-        desc: "閱讀代理的說明，按下按鈕或用自己的話回答。",
-      },
       "line-review": {
         label: "審查變更",
         desc: "針對已變更檔案中的各行留言。",
-      },
-      "internal-sharing": {
-        label: "伺服器內共用",
-        desc: "與伺服器上選定的人共用產出。",
-      },
-      "following-shares": {
-        label: "跟隨新版本的分享",
-        desc: "選定的人可以從同一個分享看到代理的新版本。",
       },
       "antigravity-conversations": {
         label: "Antigravity對話",

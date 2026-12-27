@@ -199,7 +199,7 @@ test("@server-release a non-administrator with a saved switch makes no check", a
   await preferences(page, { experimental: { "server-update-bell": true } });
   await page.goto("/settings/experimental");
   await expect(
-    page.getByTestId("experimental-conversation-handoff"),
+    page.getByTestId("experimental-reply-display-hint"),
   ).toBeVisible();
   await expect(page.getByTestId("experimental-server-update-bell")).toHaveCount(
     0,

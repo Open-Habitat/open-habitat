@@ -353,17 +353,9 @@ export default settingsIndexLocale("ja", {
     intro:
       "未完成ですが、すでに試せる機能です。選択は自分のすべてのデバイスに適用されます。",
     rows: {
-      multiplayer: {
-        label: "会話へのほかの人の参加",
-        desc: "このサーバーのほかのユーザーを、エージェントとの会話に招待します。",
-      },
       "subscription-usage": {
         label: "サブスクリプションの使用量",
         desc: "Claudeのサブスクリプションをどれだけ使ったかを確認できます。",
-      },
-      "conversation-handoff": {
-        label: "会話の引き継ぎ",
-        desc: "エージェントが、同じワークスペースの新しい会話に次の段階を準備できます。",
       },
       "microsoft-protected": {
         label: "保護されたMicrosoft接続",
@@ -373,21 +365,9 @@ export default settingsIndexLocale("ja", {
         label: "サーバー上のMicrosoftフォルダ",
         desc: "OneDriveまたはSharePointのフォルダを1つ、サーバーに置いておきます。",
       },
-      "open-question-pages": {
-        label: "未回答の質問のページ",
-        desc: "エージェントの説明を読み、ボタンまたは自分の言葉で回答します。",
-      },
       "line-review": {
         label: "変更のレビュー",
         desc: "変更されたファイルの行にコメントします。",
-      },
-      "internal-sharing": {
-        label: "サーバー内での共有",
-        desc: "サーバーの特定のユーザーに成果物を共有します。",
-      },
-      "following-shares": {
-        label: "新しいバージョンを反映する共有",
-        desc: "選んだユーザーは、同じ共有からエージェントの新しいバージョンを見られます。",
       },
       "antigravity-conversations": {
         label: "Antigravityの会話",

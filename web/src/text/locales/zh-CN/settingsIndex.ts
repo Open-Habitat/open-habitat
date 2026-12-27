@@ -338,17 +338,9 @@ export default settingsIndexLocale("zh-CN", {
     label: "实验功能",
     intro: "尚未完成、但已经可以试用的功能。所作选择适用于你的所有设备。",
     rows: {
-      multiplayer: {
-        label: "让其他人加入对话",
-        desc: "邀请此服务器上的其他人加入你与智能体的对话。",
-      },
       "subscription-usage": {
         label: "订阅用量",
         desc: "查看你的Claude订阅已使用多少。",
-      },
-      "conversation-handoff": {
-        label: "对话交接",
-        desc: "你的智能体可以在同一工作区的新对话中准备下一阶段的工作。",
       },
       "microsoft-protected": {
         label: "受保护的Microsoft连接",
@@ -358,21 +350,9 @@ export default settingsIndexLocale("zh-CN", {
         label: "服务器上的Microsoft文件夹",
         desc: "将一个OneDrive或SharePoint文件夹保留在服务器上。",
       },
-      "open-question-pages": {
-        label: "待答问题页面",
-        desc: "阅读智能体的说明，点击按钮或用自己的话回答。",
-      },
       "line-review": {
         label: "审查更改",
         desc: "对已更改文件中的行添加评论。",
-      },
-      "internal-sharing": {
-        label: "服务器内共享",
-        desc: "与服务器上的指定人员共享产出内容。",
-      },
-      "following-shares": {
-        label: "随新版本更新的共享",
-        desc: "指定的人可从同一共享中看到智能体的新版本。",
       },
       "antigravity-conversations": {
         label: "Antigravity对话",

@@ -3,7 +3,7 @@ created: 2026-12-27
 updated: 2026-12-27
 type: improvement
 reporter: jari
-status: open
+status: in-progress
 priority: normal
 lane: graduate-experimental
 preparation: ready

@@ -361,17 +361,9 @@ export const settingsIndexEnglish: SettingsIndexNames = {
     intro:
       "Unfinished features you can already try. The choices apply to all your devices.",
     rows: {
-      multiplayer: {
-        label: "Other people in a conversation",
-        desc: "Invite another person on this server into your conversation with the agent.",
-      },
       "subscription-usage": {
         label: "Subscription usage",
         desc: "See how much of your Claude subscription you’ve used.",
-      },
-      "conversation-handoff": {
-        label: "Conversation handoff",
-        desc: "Your agent can prepare the next phase in a fresh conversation in the same workspace.",
       },
       "microsoft-protected": {
         label: "Protected Microsoft connection",
@@ -381,21 +373,9 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Microsoft folder on the server",
         desc: "Keep one OneDrive or SharePoint folder on the server.",
       },
-      "open-question-pages": {
-        label: "Open question pages",
-        desc: "Read the agent’s explanation and answer with a button or in your own words.",
-      },
       "line-review": {
         label: "Review changes",
         desc: "Comment on lines in changed files.",
-      },
-      "internal-sharing": {
-        label: "Sharing within the server",
-        desc: "Share an output with selected people on the server.",
-      },
-      "following-shares": {
-        label: "Shares that follow new versions",
-        desc: "Selected people see your agent’s new version from the same share.",
       },
       "antigravity-conversations": {
         label: "Antigravity conversations",

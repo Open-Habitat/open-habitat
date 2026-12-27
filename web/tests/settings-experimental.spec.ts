@@ -11,15 +11,10 @@ test.use({
   viewport: { width: 1280, height: 900 },
 });
 const features = [
-  "multiplayer",
-  "conversation-handoff",
   "microsoft-folder-pin",
   "microsoft-protected",
-  "open-question-pages",
   "line-review",
   "subscription-usage",
-  "internal-sharing",
-  "following-shares",
   "antigravity-conversations",
   "site-text",
   "site-rules",
@@ -32,6 +27,11 @@ const features = [
 ];
 const sideAnswerLanded = experimentLanded("side-answer");
 const retired = [
+  "microsoft-folder-pin",
+  "conversation-handoff",
+  "open-question-pages",
+  "internal-sharing",
+  "following-shares",
   "reply-display-hint",
   "quick-model-choice",
   "explain-in-ordinary-use",
@@ -137,26 +137,26 @@ test("@settings-experimental only remaining experiments have switches; saved ret
     (r) =>
       r.url().endsWith("/api/v1/account/preferences") && r.method() === "PUT",
   );
-  await segment(page, "multiplayer", "on").click();
+  await segment(page, "microsoft-folder-pin", "on").click();
   expect((await write).postDataJSON()).toEqual({
-    experimental: { multiplayer: true },
+    experimental: { microsoft-folder-pin: true },
   });
-  await expect(segment(page, "multiplayer", "on")).toHaveAttribute(
+  await expect(segment(page, "microsoft-folder-pin", "on")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
   const other = await context.newPage();
   try {
     await other.goto("/settings/experimental");
-    await expect(segment(other, "multiplayer", "on")).toHaveAttribute(
+    await expect(segment(other, "microsoft-folder-pin", "on")).toHaveAttribute(
       "aria-pressed",
       "true",
     );
   } finally {
     await other.close();
   }
-  await segment(page, "multiplayer", "off").click();
-  await expect(segment(page, "multiplayer", "off")).toHaveAttribute(
+  await segment(page, "microsoft-folder-pin", "off").click();
+  await expect(segment(page, "microsoft-folder-pin", "off")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -254,13 +254,13 @@ test("@settings-experimental follows an own-user agent change without focus or r
   await signIn(page);
   await page.clock.install();
   await page.goto("/settings/experimental");
-  await expect(segment(page, "multiplayer", "off")).toHaveAttribute(
+  await expect(segment(page, "microsoft-folder-pin", "off")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
   for (const enabled of [true, false]) {
     const response = await page.request.put("/fixture/agent-experimental", {
-      data: { id: "multiplayer", enabled },
+      data: { id: "microsoft-folder-pin", enabled },
     });
     expect(response.status()).toBe(200);
     const observed = page.waitForResponse(
@@ -271,7 +271,7 @@ test("@settings-experimental follows an own-user agent change without focus or r
     await page.clock.runFor(5000);
     await observed;
     await expect(
-      segment(page, "multiplayer", enabled ? "on" : "off"),
+      segment(page, "microsoft-folder-pin", enabled ? "on" : "off"),
     ).toHaveAttribute("aria-pressed", "true");
   }
 });
@@ -281,7 +281,7 @@ test("@settings-experimental a failed save keeps the feature off and offers to r
 }) => {
   await signIn(page);
   await page.goto("/settings/experimental");
-  await expect(segment(page, "multiplayer", "off")).toBeEnabled();
+  await expect(segment(page, "microsoft-folder-pin", "off")).toBeEnabled();
   await page.route("**/api/v1/account/preferences", async (route) => {
     if (route.request().method() === "PUT")
       await route.fulfill({
@@ -294,17 +294,17 @@ test("@settings-experimental a failed save keeps the feature off and offers to r
       });
     else await route.fallback();
   });
-  await segment(page, "multiplayer", "on").click();
+  await segment(page, "microsoft-folder-pin", "on").click();
   const alert = page
     .getByRole("alert")
-    .and(page.getByTestId("experimental-multiplayer-error"));
+    .and(page.getByTestId("experimental-microsoft-folder-pin-error"));
   await expect(alert).toBeVisible();
-  await expect(segment(page, "multiplayer", "off")).toHaveAttribute(
+  await expect(segment(page, "microsoft-folder-pin", "off")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
   await page.unroute("**/api/v1/account/preferences");
-  await page.getByTestId("experimental-multiplayer-error-reload").click();
+  await page.getByTestId("experimental-microsoft-folder-pin-error-reload").click();
   await expect(alert).toBeHidden();
 });
 
@@ -313,8 +313,8 @@ test("@settings-experimental settings search finds a feature and lands on its ca
 }) => {
   await signIn(page);
   await page.goto("/settings");
-  await page.getByTestId("settings-search").fill("invite");
-  await page.getByTestId("settings-result-row-multiplayer").click();
-  await expect(page).toHaveURL(/\/settings\/experimental#multiplayer$/);
-  await expect(card(page, "multiplayer")).toBeInViewport();
+  await page.getByTestId("settings-search").fill("onedrive");
+  await page.getByTestId("settings-result-row-microsoft-folder-pin").click();
+  await expect(page).toHaveURL(/\/settings\/experimental#microsoft-folder-pin$/);
+  await expect(card(page, "microsoft-folder-pin")).toBeInViewport();
 });

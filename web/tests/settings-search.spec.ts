@@ -183,31 +183,6 @@ test("@settings-search / finds a setting, arrows preview results beside the list
   await expect(page.locator(".ah-account-settings")).toHaveCount(0);
 });
 
-for (const administrator of [true, false]) {
-  test(`@settings-search handoff remains searchable (administrator: ${administrator})`, async ({
-    page,
-  }) => {
-    await signIn(page, administrator ? 0 : 1);
-    // Use the signed-in cookies without borrowing a response from an app
-    // bootstrap fetch, which can be aborted even after its headers arrive.
-    const server = await page.request.get("/api/v1/server");
-    await expect(server).toBeOK();
-    expect(await server.json()).toMatchObject({ administrator });
-
-    await page.goto("/settings");
-    // Settings renders the version from the same read that sets its role.
-    await expect(page.getByTestId("version-value")).toHaveText(
-      "0.0.0-lab (0000000)",
-    );
-
-    await field(page).fill("handoff");
-    await expect(option(page, "row-conversation-handoff")).toBeVisible();
-    await expect(page).toHaveURL("/settings/experimental#conversation-handoff");
-    await field(page).press("Enter");
-    await expect(row(page, "conversation-handoff")).toBeFocused();
-  });
-}
-
 for (const width of [1440, 390]) {
   test(`@settings-search finds the enabled site API key settings in the server area at ${width}px`, async ({
     page,

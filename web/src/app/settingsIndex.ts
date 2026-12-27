@@ -775,33 +775,6 @@ export const settingsSections = [
         desc: "Katso, paljonko Claude-tilausta on käytetty.",
       },
       {
-        id: "multiplayer",
-        label: "Muut ihmiset keskustelussa",
-        kw: [
-          "kutsu",
-          "invite",
-          "osallistuja",
-          "participant",
-          "jaettu",
-          "shared",
-          "täydet oikeudet",
-          "full rights",
-        ],
-        desc: "Kutsu toinen tämän palvelimen käyttäjä mukaan keskusteluusi agentin kanssa.",
-      },
-      {
-        id: "conversation-handoff",
-        label: "Jatkumo",
-        kw: [
-          "jatka",
-          "uusi keskustelu",
-          "handoff",
-          "continue",
-          "new conversation",
-        ],
-        desc: "Agentti voi ehdottaa seuraavaa työvaihetta uudessa keskustelussa samassa työtilassa.",
-      },
-      {
         id: "microsoft-protected",
         label: "Suojattu Microsoft-yhteys",
         kw: ["sharepoint", "m365", "oikeudet", "permissions"],
@@ -814,33 +787,10 @@ export const settingsSections = [
         desc: "Pidä yksi OneDrive- tai SharePoint-kansio palvelimella.",
       },
       {
-        id: "open-question-pages",
-        label: "Avoimen kysymyksen sivu",
-        kw: [
-          "avoimet kysymykset",
-          "lisätietoa",
-          "open questions",
-          "answer options",
-        ],
-        desc: "Lue agentin selitys ja vastaa napilla tai omin sanoin.",
-      },
-      {
         id: "line-review",
         label: "Muutosten katselmointi",
         kw: ["rivikommentti", "diff", "line comment", "review"],
         desc: "Kommentoi muuttuneiden tiedostojen rivejä.",
-      },
-      {
-        id: "internal-sharing",
-        label: "Jakaminen palvelimen sisällä",
-        kw: ["tuotokset", "jako", "valitut henkilöt", "outputs", "sharing"],
-        desc: "Jaa tuotos valitsemillesi palvelimen käyttäjille.",
-      },
-      {
-        id: "following-shares",
-        label: "Jako seuraa uusia versioita",
-        kw: ["tuotokset", "jako", "päivitys", "versio", "update", "version"],
-        desc: "Valitut henkilöt näkevät agentin uuden version samasta jaosta.",
       },
       {
         id: "antigravity-conversations",

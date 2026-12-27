@@ -45,13 +45,9 @@ export function experimentalFeatureCards(): readonly ExperimentalFeature[] {
 function Picture({ id, on }: { id: string; on: boolean }) {
   let body: ReactNode;
   if (
-    id === "multiplayer" ||
     id === "workspace-header-c2a" ||
-    id === "open-question-pages" ||
     id === "line-review" ||
     id === "subscription-usage" ||
-    id === "internal-sharing" ||
-    id === "following-shares" ||
     id === "antigravity-conversations" ||
     id === "site-text" ||
     id === "site-rules" ||
