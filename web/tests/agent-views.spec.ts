@@ -93,9 +93,8 @@ for (const width of [1366, 390]) {
     const a = await conversation(page);
     const workspace = new URL(page.url()).pathname;
     await page.goto(workspace);
-    await startEmptyConversation(page);
-    await expect(page).toHaveURL(/conversation=pi:/);
-    const b = new URL(page.url()).searchParams.get("conversation") ?? "";
+    const b = await startEmptyConversation(page);
+    await openedConversation(page);
     expect(b).not.toBe(a);
     const viewId = await offer(page, a);
     const files = await (

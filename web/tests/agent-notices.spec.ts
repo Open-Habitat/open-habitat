@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
+import { openedConversation } from "./conversation-view";
 import { expect, test } from "./worker-host";
 import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
@@ -56,10 +57,9 @@ test("nonpersistent notice arrives live only in its conversation and disappears 
   await page.request.get("/fixture/scenario?value=ready");
   await login(page);
   await openWorkspacePage(page, "ordinary-dir");
-  await startEmptyConversation(page);
-  await expect(page).toHaveURL(/conversation=pi:/);
+  const id = await startEmptyConversation(page);
+  await openedConversation(page);
   const originalURL = page.url();
-  const id = new URL(originalURL).searchParams.get("conversation") ?? "";
   const text = "Quota full <script>alert(1)</script>";
   expect(
     (

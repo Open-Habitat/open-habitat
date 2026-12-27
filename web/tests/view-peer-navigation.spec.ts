@@ -1,5 +1,6 @@
 import { createSocket } from "node:dgram";
 import { workerHostPort } from "../test-ports.mjs";
+import { openedConversation } from "./conversation-view";
 import { createHostTest, expect, type Page } from "./worker-host";
 import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
@@ -28,9 +29,10 @@ async function openView(page: Page) {
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
-  await startEmptyConversation(page);
-  await expect(page).toHaveURL(/conversation=pi:/);
-  const target = new URL(page.url()).searchParams.get("conversation") ?? "";
+  const target = await startEmptyConversation(page);
+  // The fixture publishes a transient offer: open the receiving page before
+  // the agent shares, rather than expecting it in a later initial snapshot.
+  await openedConversation(page);
   const res = await page.request.get(
     `/fixture/view?target=${encodeURIComponent(target)}`,
   );
