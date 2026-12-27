@@ -641,7 +641,6 @@ func (c *ConversationController) shutdown() {
 			defer wg.Done()
 			_ = s.rpc.close()
 			_ = s.owner.release()
-			// Pi writes nothing more: what its history lacks was not sent.
 			c.stopUnsent(s, personal[s])
 		}()
 	}

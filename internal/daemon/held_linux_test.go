@@ -343,6 +343,17 @@ for line in sys.stdin:
         defer_ack=os.path.exists(ack_hold)
         if not defer_ack: out(dict(type="response",id=r["id"],command="prompt",success=True))
         out(dict(type="agent_start"))
+        if os.path.exists(os.path.join(home,"first-flush-on-term")):
+            import signal
+            def flush_on_term(_signal, _frame):
+                append(dict(type="message",message=dict(role="user",content=r["message"])))
+                append(dict(type="message",message=dict(role="assistant",content=[],stopReason="aborted")))
+                open(os.path.join(home,"first-flush-written"),"w").close()
+                block=os.path.join(home,"first-flush-hold-exit")
+                while os.path.exists(block): time.sleep(.02)
+                sys.exit(0)
+            signal.signal(signal.SIGTERM, flush_on_term)
+            open(os.path.join(home,"term-handler-ready"),"w").close()
         while os.path.exists(os.path.join(home,"prompt-hold")): time.sleep(.02)
         ms=int(time.time()*1000)
         append(dict(type="message",message=dict(role="user",content=r["message"],timestamp=ms)))

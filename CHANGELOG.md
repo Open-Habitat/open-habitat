@@ -23,6 +23,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 - A conversation leaves *Your turn* as soon as you have answered its open questions, also while the answer waits for a working agent. It returns if you take the answer back.
 - The green strip above the message field that offers the next waiting conversation no longer flashes after you send a message or return to a working conversation.
+- If a server restart leaves an opening message’s delivery uncertain, the conversation keeps it for you to resend or discard instead of sending it again automatically.
 
 <!-- oss-changelog:unreleased-end -->
 

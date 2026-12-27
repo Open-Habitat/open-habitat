@@ -1,0 +1,15 @@
+# Result
+
+A planned stop no longer retries a possibly received opening prompt merely because there is no matching native user row. If Pi may have received it, the conversation keeps the text with uncertain delivery. The person can send it or discard it. An opening prompt still held by Habitat before its first write can go on automatically. A matching row saved during shutdown settles the receipt, so it does not come back as an undelivered message.
+
+## Proof and limits
+
+`TestOpeningMessageAcrossDaemonRestart` failed on both v0.1.26 and `8428b4009`: a first-turn prompt without history was held for automatic replay on a planned restart, history from an unreaped writer was treated as final, and a hard kill reported certainly undelivered despite Pi receiving the prompt. The before-write and final-flush cases are controls. The fake Pi separates request receipt, native file creation, and process exit. The test also checks that the person can recover the kept text by explicitly sending it.
+
+This does not reproduce or fix the browser retry in the trial. The browser case has a second HTTP request after reopening; this daemon case needs just one. No installation was changed. Independent review and a live daemon trial remain open.
+
+## Decisions for later review
+
+- **Keep the text when a prompt was handed off without a pre-write history offset.** An alternative was to retry when Pi and its file were both gone. A missing row does not prove that the opening prompt did not begin. Neither a missing RPC acknowledgement nor a missing turn event proves that Pi did not read the prompt. A native match positively settles it; a prompt that never left Habitat remains safe to hand on.
+- **Preserve write stamps if shutdown cannot prove reaping.** An alternative was to mark the write unknown during shutdown and clear its stamp. Retaining the stamp lets startup recognize a late flush under the existing writer fence. The crash path discovers the history under that fence instead of relying on a path observed while Pi could still be writing.
+- **Review first:** the distinction between an unstamped held message, a stamped opening prompt without a positive match, and a native match after reaping; the bounded close and writer-fence ordering; that existing queues for established sessions can still proceed.

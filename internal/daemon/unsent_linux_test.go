@@ -358,11 +358,19 @@ func TestAMessageThatCannotBeKeptIsRefused(t *testing.T) {
 // conversation too.
 func TestAPiThatEndsLeavesItsMessageInTheConversation(t *testing.T) {
 	h := newHeldHarness(t)
-	h.setFile("prompt-exit", "1")
 	c, stop := h.daemon()
 	defer stop()
 	id := h.create(c)
-	h.eventually("idle", func() bool { _, v := h.status(c, id); return v.State == "idle" })
+	if w := h.send(c, id, "Aloita", heldB); w.Code != 200 {
+		t.Fatalf("opening prompt: %d %s", w.Code, w.Body.String())
+	}
+	// Use established history here: the first-write uncertainty cases
+	// have their own restart test.
+	h.eventually("idle with history", func() bool {
+		_, v := h.status(c, id)
+		return v.State == "idle" && len(h.userTexts(id)) == 1
+	})
+	h.setFile("prompt-exit", "1")
 	h.send(c, id, "Katoava", heldA)
 	h.eventually("shown as undelivered", func() bool {
 		left := h.undelivered(c, id)
@@ -538,6 +546,9 @@ func TestAParticipantsMessageSurvivesARestart(t *testing.T) {
 		}
 		f.c.mu.Lock()
 		f.c.closed = true
+		if !crash {
+			f.s.rpc = stoppedRPC() // the planned stop already reaped its Pi
+		}
 		f.c.mu.Unlock()
 		if !crash {
 			f.c.stopUnsent(f.s, false)

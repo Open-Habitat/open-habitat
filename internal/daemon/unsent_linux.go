@@ -34,13 +34,11 @@ import (
 // history has them, and nothing longer: the file goes when its last message
 // does.
 //
-// Native history decides delivery. Pi writes a user message before it asks
-// the model, so once the Pi that had a message is reaped, a message its
-// history lacks never reached the agent and one it has did. That is what lets
-// a planned stop hand the queue on without a double send. Where history
-// cannot tell (the person's own extension rewrote a text, a slash command
-// leaves no trace), the message is shown as not delivered and only the
-// person sends it.
+// After Pi is gone, native history can confirm delivery. Its absence is not
+// enough for an opening prompt: Pi can begin processing it before a session
+// file exists. A planned stop hands on only what it can prove did not arrive.
+// Where history cannot tell (including when an extension rewrote a text or a
+// slash command left no trace), the message is kept for the person to decide.
 const (
 	unsentSuffix      = ".unsent"
 	maxUnsentFileSize = 32 << 20
@@ -61,9 +59,9 @@ type unsentRecord struct {
 	Launch    *piStartupChoice `json:"launch,omitempty"`
 	Scheduled bool             `json:"scheduled,omitempty"`
 	Name      string           `json:"name,omitempty"`
-	// Stopped is when a planned daemon stop finished with this record: every
-	// message was compared with history after Pi was reaped, and what waits
-	// goes on by itself. A crash leaves it empty.
+	// Stopped is when a planned daemon stop finished with this record. Only
+	// messages proven safe to hand on go on by themselves. A crash leaves it
+	// empty.
 	Stopped  string          `json:"stopped,omitempty"`
 	Messages []unsentMessage `json:"messages"`
 	// Settled are messages history showed while others still waited: they
@@ -727,6 +725,12 @@ func (d unsentDeliveries) absent(m unsentMessage) string {
 		return unsentUndelivered // named by its ID
 	case "bash", "answer":
 		return unsentUnknown
+	case "send":
+		// With no established file at the write, Pi may have begun this
+		// prompt without ever recording it, even if it is now gone.
+		if m.Sent.Offset <= 0 {
+			return unsentUnknown
+		}
 	}
 	for _, u := range d.unexplained {
 		if m.Sent.after(u.offset, u.at) {
@@ -869,15 +873,17 @@ func (c *ConversationController) endUnsent(id string, writes map[string]bool) {
 
 // ---- The daemon's own stop and start ----
 
-// stopUnsent is the last step of a planned stop for one conversation, after
-// its Pi was closed. personal: the person's own Stop was under way, which a
-// restart does not turn into a send.
+// stopUnsent is the last step of a planned stop for one conversation. A
+// close attempt can time out; only read final history if it reaped Pi.
+// personal: the person's own Stop was under way, which a restart does not
+// turn into a send.
 func (c *ConversationController) stopUnsent(s *conversation, personal bool) {
-	reaped := false
 	select {
 	case <-s.rpc.exited:
-		reaped = true
 	default:
+		// Leave the write stamps intact for crash recovery to compare
+		// after it can take the old Pi's writer fence.
+		return
 	}
 	c.mu.Lock()
 	if s.unsent.empty() {
@@ -899,7 +905,7 @@ func (c *ConversationController) stopUnsent(s *conversation, personal bool) {
 			continue
 		}
 		problem := unsentUnknown
-		if reaped && ok {
+		if ok {
 			problem = seen.absent(*m)
 		}
 		switch {
@@ -954,15 +960,19 @@ func (c *ConversationController) restoreConversationUnsent(id string, rec *unsen
 		diagnostic.New(os.Stderr, "daemon").Warn("unsent_messages", "outcome", "no_origin", "agent_id", "pi:"+id)
 		return
 	}
-	path, native := c.rewindSessionPath(id)
 	stopped := parseStamp(rec.Stopped)
 	planned := !stopped.IsZero() && time.Since(stopped) <= wakeHorizon
+	var path string
+	var native, inspected bool
 	seen, ok := unsentDeliveries{}, false
 	if stopped.IsZero() {
-		// A crash: the lock says that the Pi which had them is gone.
+		// A crash: the lock says the old Pi no longer holds the writer
+		// fence. It may have created the file while giving up ownership.
 		for deadline := time.Now().Add(unsentLockWait); ; time.Sleep(50 * time.Millisecond) {
 			if owner, err := acquirePiOwnership(c.home, id); err == nil {
+				path, native = c.rewindSessionPath(id)
 				seen, ok = c.unsentDeliveries(id, path, *rec)
+				inspected = true
 				_ = owner.release()
 				break
 			}
@@ -970,6 +980,9 @@ func (c *ConversationController) restoreConversationUnsent(id string, rec *unsen
 				break
 			}
 		}
+	}
+	if !inspected {
+		path, native = c.rewindSessionPath(id) // for the restored handle, not delivery proof
 	}
 	s := &conversation{id: id, workspace: origin.Workspace, cwd: origin.Cwd, rpc: stoppedRPC(), state: "stopped", dead: true, historyPath: path, events: make([]json.RawMessage, 0, 64), commands: make(map[string]bool), unsent: rec}
 	if native {
