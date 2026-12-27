@@ -7,6 +7,8 @@ status: open
 priority: normal
 related: ['@question-row-while-working']
 lane: unlaned
+collision: [web/src/app/railNow.ts, internal/daemon/open_questions_linux.go]
+preparation: ready
 ---
 
 # A conversation stays under Your turn while the answer waits in the queue
