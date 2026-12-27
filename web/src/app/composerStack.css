@@ -1,7 +1,7 @@
 /* A conversation started in this view grows down from its first message.
    Bottom-aligning a short transcript moves that message on every status,
    history and streamed-reply update, before there is anything to scroll. */
-.ah-reading-view[data-created-here] .ah-conversation-stream > :first-child {
+.ah-reading-view[data-grow-down] .ah-conversation-stream > :first-child {
   margin-top: 0;
 }
 

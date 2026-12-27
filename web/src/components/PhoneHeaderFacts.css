@@ -65,7 +65,10 @@
     min-width: 32px;
     padding: 0;
     font-size: 0;
-    margin-inline-start: calc(100px - var(--ah-topbar-pad-inline));
+    margin-inline-start: calc(
+      var(--ah-phone-nav-end) -
+      var(--ah-topbar-pad-inline)
+    );
   }
   .ah-agent-header .ah-agent-topline:has(> .ah-process-waiting) {
     flex-wrap: wrap;
@@ -103,6 +106,11 @@
     padding-block: 0;
     box-sizing: border-box;
     -webkit-box-pack: center;
+  }
+  /* The first message is already visible when its automatic title arrives.
+     Leave it room to take a second line without moving the conversation. */
+  .ah-reading-view[data-grow-down] .ah-agent-header .ah-title-row h1 {
+    min-height: max(32px, 2lh);
   }
   .ah-agent-header .ah-phone-facts {
     display: flex;

@@ -1,5 +1,17 @@
 /* The plus's workspace place, its list dialogs and the # list. Production
    tokens only: the same surfaces, lines and focus ring as the rest. */
+/* Draft navigation leaves with the draft. It isn't part of the composer
+   stack, whose position and height should stay stable on Send. On a short
+   screen the navigation scrolls rather than covering the field. */
+.ncp-draft-tools {
+  flex: 0 1 auto;
+  width: min(100%, var(--ah-conversation-width));
+  min-height: 0;
+  box-sizing: border-box;
+  margin-inline: auto;
+  padding-inline: var(--ah-column-pad-inline);
+  overflow: auto;
+}
 .ncp-tools {
   width: min(100%, var(--ah-conversation-width));
   margin-inline: auto;

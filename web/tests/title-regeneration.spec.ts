@@ -116,7 +116,12 @@ test("@a11y compact header keeps the title on its phone row and model facts read
       await header.locator("h1").evaluate((el) => {
         el.textContent = "Muistutuksen testaus";
       });
-      expect(await measure()).toEqual({ unshortened: true, oneLine: true });
+      expect(await measure(), `bounded title at ${width}px (${theme})`).toEqual(
+        {
+          unshortened: true,
+          oneLine: true,
+        },
+      );
       // A phone reaches the model card from the facts line's model row.
       const pill =
         width === 390

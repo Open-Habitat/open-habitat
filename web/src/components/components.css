@@ -1293,7 +1293,7 @@ details[open] > summary:not([class])::before {
     .ah-conversation-notices
   ):not(.ah-floating-controls):not(.ah-terminal-dock):not(.ah-worker-band):not(
     .ah-worker-termview
-  ) {
+  ):not(.ncp-draft-tools) {
   flex: none;
   width: min(100%, var(--ah-conversation-width));
   margin-inline: auto;
@@ -2442,9 +2442,15 @@ details[open] > summary:not([class])::before {
   .ah-app-shell:has(.ah-rail) .ah-state:has(.ah-conversation-frame) {
     height: 100%;
   }
-  /* Only the first row sits beside the floating menu and home buttons. */
+  /* Only the first row sits beside the floating navigation button. */
+  .ah-conversation-frame {
+    --ah-phone-nav-end: calc(var(--ah-s2) + var(--ah-touch) + var(--ah-s1));
+  }
   .ah-conversation-frame > .ah-agent-header .ah-title-row {
-    margin-inline-start: calc(100px - var(--ah-topbar-pad-inline));
+    margin-inline-start: calc(
+      var(--ah-phone-nav-end) -
+      var(--ah-topbar-pad-inline)
+    );
   }
   .ah-conversation-frame .ah-composer {
     padding: var(--ah-composer-pad-block) var(--ah-column-pad-inline);

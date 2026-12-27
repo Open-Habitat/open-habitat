@@ -40,7 +40,7 @@ function layout() {
     });
     acknowledgeAction = acknowledgeLayoutAction;
     return (
-      <section data-created-here={first || undefined}>
+      <section data-grow-down={first || undefined}>
         <div ref={feed} data-testid="reader">
           <ol className="ah-feed">
             <li>Prompt</li>

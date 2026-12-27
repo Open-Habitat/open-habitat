@@ -384,8 +384,10 @@ export function NewConversationTools({
   // Bind the token controls before the new field takes its first key.
   // biome-ignore lint/correctness/useExhaustiveDependencies: listeners follow the mounted field and its place.
   useLayoutEffect(() => {
-    const host = root.current?.closest(".ah-composer");
-    const textarea = host?.querySelector<HTMLTextAreaElement>("textarea");
+    const host = root.current?.closest(".ah-conversation-frame");
+    const textarea = host?.querySelector<HTMLTextAreaElement>(
+      '[data-testid="message-input"]',
+    );
     if (!textarea || one) return;
     state.current.textarea = textarea;
     const look = () => {

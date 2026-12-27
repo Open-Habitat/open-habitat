@@ -48,7 +48,7 @@ function Harness({
 }) {
   const draft = useConversationDraft("person", workspaceId);
   return (
-    <div className="ah-composer">
+    <div className="ah-conversation-frame">
       <NewConversationTools
         identity="person"
         draft={draft}
@@ -259,7 +259,7 @@ describe("the new conversation place", () => {
       const draft = useConversationDraft("person", "ws_talous");
       draftSource = draft;
       return (
-        <div className="ah-composer">
+        <div className="ah-conversation-frame">
           <NewConversationTools
             identity="person"
             draft={draft}
@@ -301,7 +301,7 @@ describe("the new conversation place", () => {
       const draft = useConversationDraft("person", "ws_talous");
       draftSource = draft;
       return (
-        <div className="ah-composer">
+        <div className="ah-conversation-frame">
           <NewConversationTools
             identity="person"
             draft={draft}

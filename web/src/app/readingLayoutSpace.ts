@@ -152,7 +152,7 @@ export function useReadingLayoutSpace({
       replyText: reply?.text ?? previous?.replyText,
       windowHeight: window.innerHeight,
       maxScroll: viewport.scrollHeight - viewport.clientHeight,
-      topAligned: !!viewport.closest("[data-created-here]"),
+      topAligned: !!viewport.closest("[data-grow-down]"),
       contentKey: latest.current.contentKey,
     };
     s.layout = next;
