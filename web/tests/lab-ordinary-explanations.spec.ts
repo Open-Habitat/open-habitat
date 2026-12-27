@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // The experiment in ordinary use: the box that grows at the pointer, and
 // stepping from it into Explain mode at the same control.
@@ -184,5 +184,170 @@ for (const locale of ["fi-FI", "en-US"]) {
         }
       }
     });
+  });
+}
+
+const SWEEP_CONTROLS =
+  'button, a[href], input:not([type="hidden"]), textarea, select, summary, [role="button"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="slider"], [contenteditable="true"]';
+
+async function emptyPoint(page: Page) {
+  return page.evaluate((sel) => {
+    for (let y = 12; y < window.innerHeight; y += 32) {
+      for (let x = 12; x < window.innerWidth; x += 32) {
+        const hit = document.elementFromPoint(x, y);
+        if (
+          hit &&
+          !hit.closest(sel) &&
+          !hit.closest(".ah-ordinary-box, .ah-pin")
+        )
+          return { x, y };
+      }
+    }
+    return { x: window.innerWidth - 1, y: window.innerHeight - 1 };
+  }, SWEEP_CONTROLS);
+}
+
+/** Hover every visible control in the region until its explanation is told,
+ * then check no control under the box is blocked from a press. */
+async function sweepRegion(page: Page, region: string, label: string) {
+  const away = await emptyPoint(page);
+  const targets = await page.evaluate(
+    ({ region, sel }) => {
+      const root = document.querySelector(region);
+      if (!root) throw new Error(`missing region ${region}`);
+      const out: { x: number; y: number; where: string }[] = [];
+      for (const el of root.querySelectorAll<HTMLElement>(sel)) {
+        if (el.closest(".ah-ordinary-box, .ah-pin")) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width < 3 || r.height < 3) continue;
+        const style = getComputedStyle(el);
+        if (
+          style.display === "none" ||
+          style.visibility === "hidden" ||
+          style.visibility === "collapse" ||
+          style.pointerEvents === "none"
+        )
+          continue;
+        const x = r.left + r.width / 2;
+        const y = r.top + r.height / 2;
+        if (x < 1 || y < 1 || x >= innerWidth || y >= innerHeight) continue;
+        out.push({
+          x,
+          y,
+          where:
+            el.getAttribute("data-testid") ??
+            `${el.tagName.toLowerCase()}.${el.className}`,
+        });
+      }
+      return out;
+    },
+    { region, sel: SWEEP_CONTROLS },
+  );
+  let told = 0;
+  for (const point of targets) {
+    await page.mouse.move(away.x, away.y);
+    await page.clock.fastForward(400);
+    await page.mouse.move(point.x, point.y);
+    await page.clock.fastForward(1150);
+    const box = page.getByTestId("ordinary-box");
+    if (!(await box.count())) continue;
+    if ((await box.getAttribute("data-told")) !== "true") continue;
+    told += 1;
+    const bad = await page.evaluate(
+      ({ sel, where }) => {
+        const box = document.querySelector<HTMLElement>(
+          '[data-testid="ordinary-box"]',
+        );
+        if (!box) return [];
+        const b = box.getBoundingClientRect();
+        const out: string[] = [];
+        for (const el of document.querySelectorAll<HTMLElement>(sel)) {
+          if (el.closest(".ah-ordinary-box")) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width < 3 || r.height < 3) continue;
+          const style = getComputedStyle(el);
+          if (
+            style.display === "none" ||
+            style.visibility === "hidden" ||
+            style.visibility === "collapse"
+          )
+            continue;
+          const left = Math.max(b.left, r.left);
+          const right = Math.min(b.right, r.right);
+          const top = Math.max(b.top, r.top);
+          const bottom = Math.min(b.bottom, r.bottom);
+          if (right - left < 0.5 || bottom - top < 0.5) continue;
+          const x = (left + right) / 2;
+          const y = (top + bottom) / 2;
+          if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+          const hit = document.elementFromPoint(x, y);
+          // A control may have its own overlay (row actions under the
+          // pointer); only the explanation box itself must not stand there.
+          if (!hit || hit.closest(".ah-ordinary-box")) {
+            out.push(
+              `${where} -> ${el.getAttribute("data-testid") ?? el.tagName.toLowerCase()} blocked by ${hit?.closest(".ah-ordinary-box") ? "explanation box" : "nothing"}`,
+            );
+          }
+        }
+        return out;
+      },
+      { sel: SWEEP_CONTROLS, where: point.where },
+    );
+    expect(bad, `${label}: explanation blocked a control`).toEqual([]);
+    // Let this read end past the hasty window and before the twice-read
+    // silence, so the sweep's own schedule does not hush the next control.
+    await page.clock.fastForward(400);
+  }
+  expect(told, `${label}: no explanation opened`).toBeGreaterThan(0);
+}
+
+for (const width of [1440, 1280, 900]) {
+  test(`@lab @ordinary-explain sweep leaves every covered control clickable at ${width}`, async ({
+    page,
+  }) => {
+    test.setTimeout(120000);
+    await page.setViewportSize({ width, height: 900 });
+    await signIn(page);
+    await openWorkspacePage(page, "aurinkokello");
+    await expect(page.getByTestId("workspace-strip")).toBeVisible();
+    await page.clock.install();
+    await sweepRegion(page, ".ah-workspace-page", `workspace page ${width}`);
+  });
+
+  test(`@lab @ordinary-explain sweep covers the conversation and its rail at ${width}`, async ({
+    page,
+  }) => {
+    test.setTimeout(120000);
+    await page.setViewportSize({ width, height: 900 });
+    await signIn(page);
+    await startEmptyConversation(page, "aurinkokello");
+    await expect(page.getByTestId("toggle-editor")).toBeVisible();
+    await page.clock.install();
+    await sweepRegion(page, ".ah-agent-header", `conversation head ${width}`);
+    await sweepRegion(page, ".ah-composer", `message field ${width}`);
+    await sweepRegion(page, ".ah-rail", `sidebar ${width}`);
+    // From Editor to the Explain button below it: the first press works.
+    const away = await emptyPoint(page);
+    await page.mouse.move(away.x, away.y);
+    await page.clock.fastForward(400);
+    const editor = await page.getByTestId("toggle-editor").boundingBox();
+    const explain = await page.getByTestId("header-explain").boundingBox();
+    if (!editor || !explain) throw new Error("header controls missing");
+    await page.mouse.move(
+      editor.x + editor.width / 2,
+      editor.y + editor.height / 2,
+    );
+    await page.clock.fastForward(1150);
+    await expect(box(page)).toHaveAttribute("data-told", "true");
+    await page.mouse.move(
+      explain.x + explain.width / 2,
+      explain.y + explain.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(page.getByTestId("header-explain")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 }
