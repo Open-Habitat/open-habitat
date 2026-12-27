@@ -537,7 +537,6 @@ for (const restart of [false, true]) {
     await signIn(page, true);
     const creating = deferred<void>();
     const admitted = deferred<{ id: string; command: string }>();
-    const finish = deferred<void>();
     await page.route("**/api/v1/conversations", async (route) => {
       if (route.request().method() === "POST") await creating.promise;
       await route.continue();
@@ -563,22 +562,47 @@ for (const restart of [false, true]) {
         (entry) => entry.kind === "user" && entry.content?.text === original,
       ).length;
     };
-    await context.route("**/api/v1/conversations/*/send", async (route) => {
-      posts++;
-      if (posts !== 1) return route.continue();
-      const reply = await route.fetch();
-      expect(reply.ok()).toBe(true);
-      const id =
-        new URL(route.request().url()).pathname.split("/").at(-2) ?? "";
-      await expect.poll(() => historyCount(id)).toBe(1);
-      if (!restart) await route.abort();
-      admitted.resolve({
-        id,
-        command: route.request().postDataJSON().command_id,
+    if (restart) {
+      // Hold only the reply of the page's own request. Answering the route with
+      // `route.fetch()` would leave that keepalive request paused, and closing
+      // the tab would then let it reach the host as a second send.
+      context.on("request", (request) => {
+        if (request.method() === "POST" && request.url().endsWith("/send"))
+          posts++;
       });
-      // In the restart case the page closes without ever receiving the reply.
-      if (restart) await finish.promise;
-    });
+      const cdp = await context.newCDPSession(page);
+      cdp.on("Fetch.requestPaused", async ({ request, responseStatusCode }) => {
+        expect(responseStatusCode).toBe(200);
+        const id = new URL(request.url).pathname.split("/").at(-2) ?? "";
+        await expect.poll(() => historyCount(id)).toBe(1);
+        admitted.resolve({
+          id,
+          command: JSON.parse(request.postData ?? "{}").command_id,
+        });
+      });
+      await cdp.send("Fetch.enable", {
+        patterns: [
+          {
+            urlPattern: "*/api/v1/conversations/*/send",
+            requestStage: "Response",
+          },
+        ],
+      });
+    } else
+      await context.route("**/api/v1/conversations/*/send", async (route) => {
+        posts++;
+        if (posts !== 1) return route.continue();
+        const reply = await route.fetch();
+        expect(reply.ok()).toBe(true);
+        const id =
+          new URL(route.request().url()).pathname.split("/").at(-2) ?? "";
+        await expect.poll(() => historyCount(id)).toBe(1);
+        await route.abort();
+        admitted.resolve({
+          id,
+          command: route.request().postDataJSON().command_id,
+        });
+      });
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
     const editor = page.getByTestId("message-input");
     const send = page
@@ -598,7 +622,6 @@ for (const restart of [false, true]) {
     let reopened = page;
     if (restart) {
       await page.close();
-      finish.resolve();
       // The first daemon can keep a settled receipt; the second has only
       // native history. Prove the reopened tab cannot lean on a receipt.
       for (let i = 0; i < 2; i++)
