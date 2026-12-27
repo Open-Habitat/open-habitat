@@ -132,11 +132,11 @@ func PiModelListHandler(cfg transport.Config, trusted func(*http.Request) bool, 
 				snapshotError(w, 400, "invalid_request")
 				return
 			}
-			var providers []string
-			for _, route := range providerregistry.Routes() {
-				providers = append(providers, route.Provider)
-			}
-			payload, _ := json.Marshal(modelListUpdateInput{input, scheduleModel.String(), providers})
+			payload, _ := json.Marshal(modelListUpdateInput{
+				modelListWrite: input,
+				PairPattern:    scheduleModel.String(),
+				Providers:      providerregistry.IDs(),
+			})
 			result, err := pi.modelListSettingsAt(r.Context(), pi.Home, "model-list-update", payload)
 			if errors.Is(err, errModelListStale) {
 				snapshotError(w, 409, "model_list_stale")

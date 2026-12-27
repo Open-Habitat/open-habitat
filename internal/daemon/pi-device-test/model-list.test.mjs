@@ -125,6 +125,26 @@ test('a stale revision is refused without changing Pi settings', async t => {
   assert.equal(await readFile(file, 'utf8'), before);
 });
 
+test('restoring identical settings bytes does not revive an old revision', async t => {
+  const {home, file} = await homeFixture(t);
+  const original = JSON.stringify({
+    enabledModels: ['openai-codex/one', 'openai-codex/two'],
+    modelThinkingLevels: {'openai-codex/one': 'medium', 'openai-codex/two': 'high'},
+  });
+  await writeFile(file, original, {mode: 0o600});
+  const read = runHelper(home, 'model-list');
+  const revision = JSON.parse(read.stdout).model_list_revision;
+  const edit = {revision, entries: [{provider: 'openai-codex', model: 'one', thinking: 'medium'}]};
+  const removed = runHelper(home, 'model-list-update', edit);
+  assert.equal(removed.status, 0, removed.stdout);
+  // Another native writer adds the removed model back in the same position
+  // and at the same level. The edit's original request must now be stale.
+  await writeFile(file, original);
+  const retry = runHelper(home, 'model-list-update', edit);
+  assert.equal(JSON.parse(retry.stdout).error, 'model_list_stale');
+  assert.equal(await readFile(file, 'utf8'), original);
+});
+
 function startHelper(home, action, input, extraArgs = [], extraEnv = {}) {
   return new Promise((resolvePromise) => {
     const child = spawn(process.execPath, [

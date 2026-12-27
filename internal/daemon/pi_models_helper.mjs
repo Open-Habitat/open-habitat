@@ -1,6 +1,6 @@
 // Invoked by the mapped-UID daemon with trusted Pi paths. Never print Pi errors or credentials.
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 
@@ -16,14 +16,16 @@ const reportStorage = error => {
   if (code) process.stderr.write(code + '\n');
 };
 let rejection;
-const modelListRevision = settings => {
-  const models = Array.isArray(settings.enabledModels) ? settings.enabledModels : [];
-  const raw = settings.modelThinkingLevels && typeof settings.modelThinkingLevels === 'object' && !Array.isArray(settings.modelThinkingLevels) ? settings.modelThinkingLevels : {};
-  const levels = {};
-  for (const key of Object.keys(raw).sort()) levels[key] = raw[key];
-  const defaultLevel = settings.defaultThinkingLevel ?? null;
-  return createHash('sha256').update(JSON.stringify({ models, levels, defaultLevel })).digest('hex');
-};
+function modelListRevision(path, contents) {
+  // Identical settings can return after another client undoes a write whose
+  // reply we lost. Include the native file's write identity, not just its bytes.
+  const stamp = contents === undefined ? 'absent' : (() => {
+    const { dev, ino, ctimeNs, mtimeNs } = statSync(path, { bigint: true });
+    return `${dev}:${ino}:${ctimeNs}:${mtimeNs}`;
+  })();
+  return createHash('sha256').update(stamp).update('\0').update(contents ?? '').digest('hex');
+}
+const parseModelSettings = contents => contents ? JSON.parse(contents.replace(/^\uFEFF/, '')) : {};
 const thinkingLevels = ['off','minimal','low','medium','high','xhigh','max'];
 
 // Keep patterns the browser cannot represent in the slot after the same
@@ -45,7 +47,21 @@ function mergeModelListPatterns(previous, desired, input) {
   return desired.flatMap((pair, i) => [...slots[i], pair]).concat(slots[desired.length]);
 }
 
-async function updateModelList() {
+async function modelListSettings() {
+  const { FileSettingsStorage, SettingsManager } = await import(new URL('./core/settings-manager.js', pathToFileURL(entry)).href);
+  const storage = new FileSettingsStorage(process.env.HOME, join(process.env.HOME, '.pi', 'agent'));
+  const path = storage.globalSettingsPath;
+  const reply = (saved, revision) => ({
+    settings: SettingsManager.inMemory(saved, { projectTrusted: false }), revision,
+  });
+  if (action === 'model-list') {
+    let contents, revision;
+    storage.withLock('global', current => {
+      contents = current;
+      revision = modelListRevision(path, contents);
+    });
+    return reply(parseModelSettings(contents), revision);
+  }
   const input = JSON.parse(readFileSync(0, 'utf8'));
   if (!input || !Array.isArray(input.entries) || input.entries.length < 1 || input.entries.length > 200 || typeof input.revision !== 'string' || !/^[0-9a-f]{64}$/.test(input.revision)) throw Error('input');
   const desired = new Map();
@@ -58,19 +74,17 @@ async function updateModelList() {
   // Pi's withLock calls its callback before acquiring the lock for a missing
   // file. Lock first even on an empty account so two initial writes cannot
   // both pass the revision check.
-  const { FileSettingsStorage, SettingsManager } = await import(new URL('./core/settings-manager.js', pathToFileURL(entry)).href);
-  const storage = new FileSettingsStorage(process.env.HOME, join(process.env.HOME, '.pi', 'agent'));
-  const path = storage.globalSettingsPath;
   mkdirSync(dirname(path), { recursive: true });
   const release = storage.acquireLockSyncWithRetry(path);
-  let saved;
+  let saved, revision;
   try {
-    const current = existsSync(path) ? readFileSync(path, 'utf8') : '';
-    saved = current ? SettingsManager.migrateSettings(JSON.parse(current.replace(/^\uFEFF/, ''))) : {};
-    if (modelListRevision(saved) !== input.revision) {
+    let contents = existsSync(path) ? readFileSync(path, 'utf8') : undefined;
+    revision = modelListRevision(path, contents);
+    if (revision !== input.revision) {
       rejection = 'model_list_stale';
       throw Error('stale');
     }
+    saved = SettingsManager.migrateSettings(parseModelSettings(contents));
     const oldPatterns = Array.isArray(saved.enabledModels) ? saved.enabledModels : [];
     const enabledModels = mergeModelListPatterns(oldPatterns, [...desired.keys()], input);
     const modelThinkingLevels = { ...saved.modelThinkingLevels };
@@ -79,14 +93,16 @@ async function updateModelList() {
     if (changed) {
       for (const [pair, level] of desired) modelThinkingLevels[pair] = level;
       saved = { ...saved, enabledModels, modelThinkingLevels };
-      writeFileSync(path, JSON.stringify(saved, null, 2), 'utf8');
+      contents = JSON.stringify(saved, null, 2);
+      writeFileSync(path, contents, 'utf8');
+      revision = modelListRevision(path, contents);
     }
   } finally {
     release();
   }
   // Return this write's receipt. A reread could acknowledge someone else's
   // edit made after the lock was released as if it were the caller's own.
-  return SettingsManager.inMemory(saved, { projectTrusted: false });
+  return reply(saved, revision);
 }
 
 async function main() {
@@ -139,7 +155,7 @@ async function main() {
   }
   // A stale request needs no catalog at all. Successful writes need it only
   // to decorate the receipt, so never hold Pi's settings lock for this work.
-  const written = action === 'model-list-update' ? await updateModelList() : undefined;
+  const list = action === 'model-list-update' || action === 'model-list' ? await modelListSettings() : undefined;
   // Load Pi's native provider configuration and cached catalog, without refreshing
   // unrelated providers or executing their configured API-key resolvers.
   let catalogStatus = 'native_cached';
@@ -195,7 +211,7 @@ async function main() {
     return;
   }
   const readSettings = () => SettingsManager.create(process.env.HOME, join(process.env.HOME, '.pi', 'agent'), { projectTrusted: false });
-  const settings = written ?? readSettings();
+  const settings = list?.settings ?? readSettings();
   for (const failure of settings.drainErrors()) { reportStorage(failure.error); throw Error('settings'); }
   // Native settings outlive release generations. Only rewrite this installation's
   // managed bridge entries; never resolve the old path (it may already be pruned).
@@ -252,7 +268,7 @@ async function main() {
     await settings.flush();
     for (const failure of settings.drainErrors()) { reportStorage(failure.error); throw Error('write'); }
   }
-  const stored = action === 'model-list-update' || action === 'model-list' ? settings : readSettings();
+  const stored = list?.settings ?? readSettings();
   for (const failure of stored.drainErrors()) { reportStorage(failure.error); throw Error('readback'); }
   // The context indicator's limits: the window and Pi's own compaction
   // threshold. An invalid compaction setting omits them; it is Pi's to report.
@@ -285,7 +301,7 @@ async function main() {
   const result = { schema_version: 1, provider_defaults: providerDefaults, background_models: backgroundModels, default_provider: defaultProvider ?? null, default_model: defaultModel ?? null,
     default_thinking: stored.getModelThinkingLevel(defaultProvider, defaultModel) ?? stored.getDefaultThinkingLevel() ?? 'off',
     enabled_models: enabledModels ?? null, model_thinking_levels: modelThinkingLevels,
-    model_list_revision: modelListRevision({ enabledModels, modelThinkingLevels, defaultThinkingLevel: stored.getDefaultThinkingLevel() }),
+    model_list_revision: list?.revision,
     default_thinking_level: stored.getDefaultThinkingLevel() ?? null,
     effective_default_thinking: stored.getModelThinkingLevel(defaultProvider, defaultModel) ?? stored.getDefaultThinkingLevel() ?? 'medium',
     catalog_status: catalogStatus, auto_compaction: autoCompaction,
