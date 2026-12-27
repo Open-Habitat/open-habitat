@@ -4499,7 +4499,6 @@ export function App() {
     ) : location.pathname === "/workspaces" &&
       snapshot &&
       (phase === "authenticated" || phase === "stale") ? (
-      <>
       <WorkspacesPage
         key={identity}
         binding={identity ?? ""}
@@ -4535,31 +4534,6 @@ export function App() {
         daemonSessions={daemonSessions}
         onLogin={requireLogin}
       />
-      {source === "absent" ? (
-        <PageNotice
-          data-testid="catalog-missing"
-          title={t.app.catalogMissingTitle}
-          description={t.app.catalogMissingDetail}
-          actions={[{ label: t.app.retry, onPress: refresh }]}
-          tone="neutral"
-        />
-      ) : source !== "confirmed" ? (
-        <PageNotice
-          data-testid="workspaces-partial"
-          title={t.app.workspacesPartialTitle}
-          description={t.app.workspacesPartialDetail}
-          actions={[{ label: t.app.retry, onPress: refresh }]}
-          tone="neutral"
-        />
-      ) : visible.length === 0 ? (
-        <PageNotice
-          data-testid="workspaces-empty"
-          title={t.app.workspacesEmptyTitle}
-          description={t.app.workspacesEmptyDetail}
-          actions={[{ label: t.app.refreshAction, onPress: refresh }]}
-        />
-      ) : null}
-      </>
     ) : location.pathname === "/workspaces/new" ? (
       <NewWorkspacePage
         localSignIn={signInProvider !== "github"}

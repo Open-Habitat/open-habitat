@@ -2,7 +2,11 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page, Request, Route } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
-import { openWorkspacePage, startEmptyConversation, workspaceId } from "./workspaces";
+import {
+  openWorkspacePage,
+  startEmptyConversation,
+  workspaceId,
+} from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -109,7 +113,8 @@ test("@resilience native discovery error retains previously verified content", a
   await page.locator('a[href*="code=42"]').click();
   const ordinary = await workspaceId(page, "ordinary-dir");
   const withoutMetadata = await workspaceId(page, "without-metadata");
-  const row = (id: string) => page.locator("main").getByTestId(`workspace-row-${id}`);
+  const row = (id: string) =>
+    page.locator("main").getByTestId(`workspace-row-${id}`);
   const workspace = row(ordinary);
   const removed = row(withoutMetadata);
   const interruption = page.getByTestId("connection-interrupted");
@@ -486,23 +491,32 @@ test("@resilience missing and partial observations can be refreshed without a re
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
   const ordinary = await workspaceId(page, "ordinary-dir");
-  for (const value of ["missing", "partial", "empty"]) {
+  const bell = page.getByTestId("status-bell").filter({ visible: true });
+  const panel = page.getByTestId("status-panel");
+  const recovered = page.getByTestId(`workspace-row-${ordinary}`);
+  const documentStart = await page.evaluate(() => performance.timeOrigin);
+  for (const [value, key] of [
+    ["missing", "catalog-missing"],
+    ["partial", "workspaces-partial"],
+    ["empty", "workspaces-empty"],
+  ]) {
     await page.request.get(`/fixture/scenario?value=${value}`);
     await page.getByTestId("snapshot-refresh").click();
-    await expect(
-      page.getByRole("main").getByTestId("notice-action"),
-    ).toBeVisible();
+    await bell.click();
+    const notice = panel.locator(
+      `[data-testid="status-item"][data-key="${key}"]`,
+    );
+    const retry = notice.getByRole("button");
+    await expect(retry).toBeVisible();
     await page.request.get("/fixture/scenario?value=ready");
-    const recovered = page
-      .locator("main")
-      .getByTestId(`workspace-row-${ordinary}`);
-    const retry = page.getByRole("main").getByTestId("notice-action");
     if (await retry.isVisible()) {
       // A queued journal refresh can restore the catalog during the click;
       // disappearance is fine, but the final state must be recovered.
       await retry.click({ timeout: 2500 }).catch(() => {});
     }
-    await expect(retry).toHaveCount(0);
+    await expect(notice).toHaveCount(0);
     await expect(recovered).toBeVisible();
+    if (await panel.isVisible()) await page.keyboard.press("Escape");
   }
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
 });
