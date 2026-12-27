@@ -685,8 +685,15 @@ function PointerHelp() {
         window.removeEventListener("resize", align);
       };
     }
+    const railRowEl = box.el.closest(".ah-rail li");
+    const composerEl =
+      box.el.closest(".ah-composer-stack") ??
+      box.el.closest(".ah-composer") ??
+      box.el.closest(".ah-cbox");
     const spot = placeBox({
       control: rectOf(box.el),
+      railRow: railRowEl ? rectOf(railRowEl) : undefined,
+      above: composerEl ? rectOf(composerEl) : undefined,
       size,
       bounds,
       told: box.told,
@@ -704,7 +711,12 @@ function PointerHelp() {
     const { left, top, width: w, height: h } = spot;
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
-    const all = [...avoid, rectOf(box.el)];
+    const all = [
+      ...avoid,
+      rectOf(box.el),
+      ...(railRowEl ? [rectOf(railRowEl)] : []),
+      ...(composerEl ? [rectOf(composerEl)] : []),
+    ];
     const covered = spot.covered
       ? all.filter(
           (c) =>
