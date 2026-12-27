@@ -2874,8 +2874,6 @@ function BrowserConversationContent({
     !held.waiting.length
       ? goalRequest(startedGoal).placeholder
       : undefined;
-  // A goal chosen before this conversation existed keeps its selection.
-  usePreparedField(guide, section);
   // What a conversation link left for this new conversation
   // (app/conversationLink.ts). A message held while links were not allowed
   // is released by App once they are and Settings has closed; it then goes
@@ -3113,6 +3111,8 @@ function BrowserConversationContent({
     field.focus({ preventScroll: true });
     field.setSelectionRange(field.value.length, field.value.length);
   }, [id, opened && !controlled, controlled, focusNewDraft]);
+  // The prepared placeholder wins over the ordinary draft's end-of-text caret.
+  usePreparedField(guide, section);
   const presentation = agentPresentation({
     process: statusStale ? "stale" : "daemon_managed_live",
     command: current && !statusStale ? current.state : undefined,

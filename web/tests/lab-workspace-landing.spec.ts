@@ -108,7 +108,7 @@ for (const [width, theme] of [
       labOrigin,
     });
     await page.getByTestId("landing-create").click();
-    await expect(page).toHaveURL(/\?conversation=pi:/);
+    await expect(page).toHaveURL(/\?conversation=new$/);
     await expect(page.getByTestId("goal-chip")).toBeVisible();
     await expect(field).toBeFocused();
     const prepared = await field.evaluate((node: HTMLTextAreaElement) => ({
@@ -126,5 +126,6 @@ for (const [width, theme] of [
     expect((await outgoing).postDataJSON().message).toBe(
       `/skill:open-habitat-start-page ${prepared.before.trimEnd()}`,
     );
+    await expect(page).toHaveURL(/\?conversation=pi:/);
   });
 }
