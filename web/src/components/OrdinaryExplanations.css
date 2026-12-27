@@ -1,6 +1,6 @@
 /* The box at the pointer (round 2's Kasvaa). Production's own name help
    gives way to it where a part has a card. */
-html[data-ordinary-part]
+html:has(.ah-ordinary-box)
 :is([role="tooltip"]:not(.ah-ordinary-box), .ah-header-tip) {
   visibility: hidden;
 }
@@ -25,6 +25,8 @@ html[data-ordinary-part]
 .ah-ordinary-in {
   position: relative;
   width: max-content;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 5px 10px;
 }
 .ah-ordinary-box[data-told] .ah-ordinary-in {
@@ -36,7 +38,7 @@ html[data-ordinary-part]
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 22px;
+  overflow-wrap: anywhere;
 }
 .ah-ordinary-box b {
   font-weight: 500;

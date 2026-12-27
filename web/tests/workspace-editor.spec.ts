@@ -834,10 +834,11 @@ for (const width of [1366, 390]) {
         const tip = page.getByRole("tooltip");
         await expect(tip).toBeVisible();
         const helpTrigger = save.locator("..");
-        await expect(helpTrigger).toHaveAttribute(
-          "aria-describedby",
-          (await tip.getAttribute("id")) ?? "missing-tooltip-id",
-        );
+        const tipId = await tip.getAttribute("id");
+        expect(tipId).toBeTruthy();
+        expect(
+          (await helpTrigger.getAttribute("aria-describedby"))?.split(/\s+/),
+        ).toContain(tipId);
         expect(
           (await new AxeBuilder({ page }).exclude("iframe").analyze())
             .violations,

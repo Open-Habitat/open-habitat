@@ -144,7 +144,8 @@ for (const width of [860, 1000, 1280, 1600]) {
     const tip = activity.locator(".ah-header-tip");
     await expect(tip).toBeHidden();
     await activity.hover();
-    await expect(tip).toBeVisible();
+    await expect(tip).toBeVisible({ timeout: 600 });
+    await expect(tip).toBeInViewport({ ratio: 1 });
     // One read: the duration in both ticks while the turn runs.
     const [tipText, label] = await activity.evaluate((el) => [
       el.querySelector(".ah-header-tip")?.textContent,
@@ -223,11 +224,11 @@ for (const width of [860, 1000, 1280, 1600]) {
       await page.keyboard.press("Tab");
       await expect(help).toBeFocused();
       await expect(page.getByRole("tooltip")).toBeVisible();
-      await expect(help).toHaveAttribute(
-        "aria-describedby",
-        (await page.getByRole("tooltip").getAttribute("id")) ??
-          "missing-tooltip",
-      );
+      const tipId = await page.getByRole("tooltip").getAttribute("id");
+      expect(tipId).toBeTruthy();
+      expect(
+        (await help.getAttribute("aria-describedby"))?.split(/\s+/),
+      ).toContain(tipId);
       await page.keyboard.press("Escape");
       await shoot(page, header, `${width}-working`);
 

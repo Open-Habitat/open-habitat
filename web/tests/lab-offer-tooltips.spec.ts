@@ -44,13 +44,20 @@ for (const width of [1440, 390]) {
           const tip = page.getByRole("tooltip");
           await expect(tip).toBeVisible();
           const geometry = await tip.evaluate((el) => {
-            const style = getComputedStyle(el);
+            // Ordinary help puts its name and padding inside a surface;
+            // measure those nodes, not the unpadded portal wrapper.
+            const name = el.querySelector(".ah-ordinary-head b") ?? el;
+            const inset = el.querySelector(".ah-ordinary-in") ?? el;
+            const style = getComputedStyle(name);
+            const padding = getComputedStyle(inset);
+            const range = document.createRange();
+            range.selectNodeContents(name);
             const canvas = document.createElement("canvas");
             const context = canvas.getContext("2d");
             if (!context)
               throw new Error("Canvas text measurement unavailable");
             context.font = style.font;
-            const textWidth = context.measureText(el.textContent ?? "").width;
+            const textWidth = context.measureText(name.textContent ?? "").width;
             const box = el.getBoundingClientRect();
             return {
               width: box.width,
@@ -58,13 +65,16 @@ for (const width of [1440, 390]) {
               left: box.left,
               right: box.right,
               textWidth,
+              lines: range.getClientRects().length,
               lineHeight: parseFloat(style.lineHeight),
               paddingY:
-                parseFloat(style.paddingTop) + parseFloat(style.paddingBottom),
+                parseFloat(padding.paddingTop) +
+                parseFloat(padding.paddingBottom),
             };
           });
           // These short action labels fit on one line, independently of the
           // card's containing block and the trigger's distance from its edge.
+          expect(geometry.lines).toBe(1);
           expect(geometry.width).toBeGreaterThanOrEqual(geometry.textWidth);
           expect(geometry.height).toBeLessThanOrEqual(
             geometry.lineHeight + geometry.paddingY + 3,

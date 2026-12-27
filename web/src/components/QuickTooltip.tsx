@@ -38,7 +38,12 @@ export function DisabledTooltipTrigger({
   return (
     <Focusable>
       {/* biome-ignore lint/a11y/useSemanticElements: inline help trigger, not a form fieldset */}
-      <span className={styles.disabledTrigger} role="group" aria-label={label}>
+      <span
+        className={styles.disabledTrigger}
+        data-disabled-tooltip-trigger
+        role="group"
+        aria-label={label}
+      >
         {children}
       </span>
     </Focusable>

@@ -56,10 +56,11 @@ test("@a11y header icons explain themselves promptly without covering controls",
   await page.keyboard.press("Tab");
   await editor.focus();
   await expect(tip).toBeVisible();
-  await expect(editor).toHaveAttribute(
-    "aria-describedby",
-    (await tip.getAttribute("id")) ?? "missing-tooltip-id",
-  );
+  const tipId = await tip.getAttribute("id");
+  expect(tipId).toBeTruthy();
+  expect(
+    (await editor.getAttribute("aria-describedby"))?.split(/\s+/),
+  ).toContain(tipId);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.keyboard.press("Tab");
   await expect(editor).not.toBeFocused();

@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -83,14 +84,19 @@ export function partOf(
       !["checkbox", "radio", "range", "button"].includes(target.type))
   )
     return;
-  const control = target.closest<HTMLElement>(CONTROL);
+  const disabledTrigger = target.closest<HTMLElement>(
+    "[data-disabled-tooltip-trigger]",
+  );
+  const part = disabledTrigger?.querySelector<HTMLElement>(CONTROL);
+  const control = disabledTrigger ?? target.closest<HTMLElement>(CONTROL);
   if (!control || !document.body.contains(control)) return;
+  const start = part ?? control;
   for (
-    let n: HTMLElement | null = control;
+    let n: HTMLElement | null = start;
     n && n !== document.body;
     n = n.parentElement
   ) {
-    if (n !== control && n.offsetWidth * n.offsetHeight > 30_000) return;
+    if (n !== start && n.offsetWidth * n.offsetHeight > 30_000) return;
     for (const [id, part] of entries)
       if (n.matches(part.sel)) return { id, el: control };
   }
@@ -168,6 +174,35 @@ function PointerHelp() {
     at: number;
   }>();
   const frame = useRef<HTMLDivElement>(null);
+  const descriptionId = useId();
+  const descriptionOwner = box?.el;
+  useLayoutEffect(() => {
+    if (!descriptionOwner) return;
+    const attribute = "aria-describedby";
+    const ids = () =>
+      (descriptionOwner.getAttribute(attribute) ?? "")
+        .split(/\s+/)
+        .filter(Boolean);
+    const add = () => {
+      const current = ids();
+      if (!current.includes(descriptionId))
+        descriptionOwner.setAttribute(
+          attribute,
+          [...current, descriptionId].join(" "),
+        );
+    };
+    add();
+    // React Aria can attach or detach its own description after the name opens.
+    const observer = new MutationObserver(add);
+    observer.observe(descriptionOwner, { attributeFilter: [attribute] });
+    return () => {
+      observer.disconnect();
+      const remaining = ids().filter((id) => id !== descriptionId);
+      if (remaining.length)
+        descriptionOwner.setAttribute(attribute, remaining.join(" "));
+      else descriptionOwner.removeAttribute(attribute);
+    };
+  }, [descriptionOwner, descriptionId]);
   const now = useRef<typeof box>(undefined);
   const live = useRef({ on: mode.on, held: pinned.held });
   live.current = { on: mode.on, held: pinned.held };
@@ -242,6 +277,8 @@ function PointerHelp() {
     ) => {
       if (!part.el.isConnected || live.current.on) return;
       if (now.current) close();
+      // Its own short cue shows the live phase and duration, not a card title.
+      if (part.id === "Y03") return;
       put({
         ...part,
         told: false,
@@ -333,7 +370,6 @@ function PointerHelp() {
       over = undefined;
       silent = undefined;
       close(true);
-      document.documentElement.removeAttribute("data-ordinary-part");
     };
     const onHoverChange = () => {
       if (noHover?.matches && !live.current.on) clearHover();
@@ -363,8 +399,6 @@ function PointerHelp() {
         return;
       }
       const part = partOf(e.target);
-      // The page's own help keeps its place where there is no card.
-      document.documentElement.toggleAttribute("data-ordinary-part", !!part);
       if (part && part.el === over) {
         if (cand) {
           clearTimeout(candT);
@@ -401,7 +435,8 @@ function PointerHelp() {
         visible = false;
       }
       if (part && visible) {
-        document.documentElement.setAttribute("data-ordinary-part", "");
+        // A fresh keyboard stop is not the previous pointer press.
+        silent = undefined;
         enter(part, true);
       } else if (now.current?.focus) {
         quietTimers();
@@ -527,7 +562,6 @@ function PointerHelp() {
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("ordinary-landed", landed);
       document.documentElement.removeEventListener("pointerleave", out);
-      document.documentElement.removeAttribute("data-ordinary-part");
     };
   }, [put]);
 
@@ -679,8 +713,9 @@ function PointerHelp() {
     grey?: string;
   };
   const disabled =
-    box.el.matches('[disabled], [aria-disabled="true"], [data-disabled]') ||
-    !!box.el.closest('[aria-disabled="true"]');
+    box.el.matches(
+      '[disabled], [aria-disabled="true"], [data-disabled], [data-disabled-tooltip-trigger]',
+    ) || !!box.el.closest('[aria-disabled="true"]');
   const grey = disabled ? card.grey : undefined;
   const typing = isTyping(document.activeElement);
   const row = box.told && (memory.uses < ROW_USES || box.asked);
@@ -691,6 +726,7 @@ function PointerHelp() {
     // biome-ignore lint/a11y/useKeyWithClickEvents: only click propagation is stopped; the box itself has no click action.
     <div
       ref={frame}
+      id={descriptionId}
       className="ah-ordinary-box"
       data-told={box.told || undefined}
       data-card={box.id}
@@ -733,7 +769,9 @@ function PointerHelp() {
         </div>
       </Surface>
     </div>,
-    document.body,
+    box.el.closest(
+      "main, nav, aside:not([role]), [role='main'], [role='navigation'], [role='complementary']",
+    ) ?? document.body,
   );
 }
 

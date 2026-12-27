@@ -4,7 +4,7 @@ import { snapshot } from "../lab/session.mjs";
 import { expectTileValueFits } from "./header-geometry";
 import { expect, test } from "./lab-host";
 
-for (const width of [1280, 390]) {
+for (const width of [1600, 1280, 390]) {
   for (const locale of ["fi-FI", "en-US"]) {
     test.describe(`${width} ${locale}`, () => {
       test.use({
@@ -155,7 +155,9 @@ for (const width of [1280, 390]) {
           );
         expect(tiles.x).toBeGreaterThanOrEqual(0);
         expect(tiles.x + tiles.width).toBeLessThanOrEqual(width);
-        if (width === 1280) {
+        // The Places strip takes room from the workspace column. At 1280px
+        // the actions use the compact row, not the wide side column.
+        if (width === 1600) {
           expect(actions.x).toBeGreaterThan(sound.x + sound.width);
           expect(actions.y).toBeCloseTo(icon.y, 0);
         } else {
@@ -202,18 +204,25 @@ for (const width of [1280, 390]) {
             ).toBe(true);
           }
           await page.keyboard.press("Tab");
-          await ((await button.isDisabled())
+          const trigger = (await button.isDisabled())
             ? button.locator("..")
-            : button
-          ).focus();
-          await expect(page.getByRole("tooltip")).toBeVisible();
+            : button;
+          await trigger.focus();
+          await expect(trigger).toBeFocused();
+          const tip = page.getByRole("tooltip");
+          await expect(tip).toBeVisible();
+          const tipId = await tip.getAttribute("id");
+          expect(tipId).toBeTruthy();
+          expect(
+            (await trigger.getAttribute("aria-describedby"))?.split(/\s+/),
+          ).toContain(tipId);
           await page.keyboard.press("Escape");
         }
         const archiveBox = boxes[2],
           deleteBox = boxes[3];
         // Sarake: the small buttons are a column on the desktop, and Poista
         // is set apart from the others in the phone row.
-        if (width === 1280)
+        if (width === 1600)
           expect(deleteBox.y).toBeGreaterThan(archiveBox.y + archiveBox.height);
         else
           expect(

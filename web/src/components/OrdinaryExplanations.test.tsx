@@ -95,6 +95,29 @@ describe("the box at the pointer", () => {
     expect(screen.queryByTestId("ordinary-box")).toBeNull();
   });
 
+  it("adds the visible explanation to the control's descriptions and removes only its own ID", async () => {
+    vi.useFakeTimers();
+    const { control } = setup();
+    Object.defineProperty(control, "offsetWidth", { value: 120 });
+    control.setAttribute("aria-describedby", "existing-help");
+    hover(control);
+    tick(ORDINARY_TIMES.name);
+    const box = screen.getByRole("tooltip");
+    expect(box.id).toBeTruthy();
+    expect(control.getAttribute("aria-describedby")).toBe(
+      `existing-help ${box.id}`,
+    );
+    await act(async () => {
+      control.setAttribute("aria-describedby", "updated-help");
+    });
+    expect(control.getAttribute("aria-describedby")).toBe(
+      `updated-help ${box.id}`,
+    );
+    fireEvent.keyDown(control, { key: "Escape" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(control.getAttribute("aria-describedby")).toBe("updated-help");
+  });
+
   it("replaces the name at once on the next control and waits for still pointer", () => {
     vi.useFakeTimers();
     const { control } = setup();
