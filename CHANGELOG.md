@@ -21,6 +21,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Changed
 
+- *More details* of an open question has its arrow after the text, because it leads to the question's own page.
 - **Habitat has a new layout for everyone.** The places stand in a narrow strip beside the sidebar. *Workspaces* is a page of its own, with what waits for you, all your workspaces and one shared archive. `/` opens where you were, and the plus opens an empty message; no conversation exists before you send. The old front page and the workspace list in the sidebar are gone. Saved links to a workspace still work.
 - **Subscription usage**, **line comments**, **worktree cleanup advice**, **site text**, the **Rules settings page** and **site API keys** are for everyone and leave Settings › Experimental features. The administrator pages show only to administrators, usage only to someone with a subscription it can read, and the cleanup rule stays off until you turn it on in Storage.
 - **Conversation handoff**, **other people in a conversation**, **open question pages**, **sharing within the server** and **shares that follow new versions** are for everyone and leave Settings › Experimental features. A new share with named people follows the output's new versions, as the sharing dialog says; shares made earlier and public links stay as they are. Sharing still needs `views.internal_sharing`, and shared conversations their server key and the `shared_conversations` rule.
