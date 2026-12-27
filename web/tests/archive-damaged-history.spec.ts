@@ -29,6 +29,9 @@ for (const width of [390, 1280]) {
         .and(page.locator('a[href*="code=42"]'))
         .click();
       await page.goto(`/agents/${agent}`);
+      await expect(page.locator(".ah-agent-header")).toBeVisible({
+        timeout: 15000,
+      });
       await archiveFromHeader(page);
       await page.goto(`/agents/${agent}`);
       await page.setViewportSize({ width, height: 900 });
@@ -38,15 +41,38 @@ for (const width of [390, 1280]) {
         (await page.request.get("/fixture/history?mode=corrupt")).status(),
       ).toBe(204);
       const refuse = async (action = restore) => {
-        const reply = page.waitForResponse(
-          (r) =>
-            r.request().method() === "POST" &&
-            new URL(r.url()).pathname === "/api/v1/workspaces",
-        );
+        const reply = page.waitForResponse((r) => {
+          const request = r.request();
+          if (
+            request.method() !== "POST" ||
+            new URL(request.url()).pathname !== "/api/v1/workspaces"
+          )
+            return false;
+          const body = request.postDataJSON();
+          return (
+            body?.action === "conversation_archive" &&
+            body.agent_id === agent &&
+            body.archived === false
+          );
+        });
         await action.click();
         const response = await reply;
+        expect(response.request().postDataJSON()).toMatchObject({
+          action: "conversation_archive",
+          agent_id: agent,
+          archived: false,
+          previous_archive: "archived",
+        });
         expect(response.status()).toBe(409);
         expect((await response.json()).error.code).toBe("history_damaged");
+        const snapshot = await (
+          await page.request.get("/api/v1/snapshot")
+        ).json();
+        expect(
+          snapshot.agents.find(
+            (row: { agent_id: string }) => row.agent_id === agent,
+          )?.archive,
+        ).toBe("archived");
         await expect(page.getByTestId("archive-error")).toBeVisible();
       };
       await refuse();
