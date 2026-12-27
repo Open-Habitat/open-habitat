@@ -85,6 +85,10 @@ export default locale("zh-CN", browserConversationText, {
     "智能体报告称，此ChatGPT账号不支持所选模型。请选择其他模型并开始新对话。消息不会重复发送；草稿已保留。",
   recheck: "检查对话的状态",
   sendUncertain: "无法确定智能体是否收到了消息",
+  openingResend: "重新发送",
+  openingRemove: "移除发送记录",
+  openingMayHaveArrived:
+    "消息可能已经送达。重发可能会产生重复消息。移除发送记录不会撤回消息。",
   sendUncertainDetail: (inField) =>
     inField
       ? "消息的文本在输入框中。如果确认智能体没有收到消息，系统会自动重新发送一次；否则不会重新发送。消息显示在对话中后，此通知就会消失。"

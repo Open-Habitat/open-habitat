@@ -95,6 +95,10 @@ export default locale("ja", browserConversationText, {
     "選んだモデルはこのChatGPTアカウントでは使えないと、エージェントから報告がありました。別のモデルを選んで、新しい会話を開始してください。メッセージは再送信されません。下書きは残ります。",
   recheck: "会話の状態を確認",
   sendUncertain: "エージェントがメッセージを受け取ったか不明です",
+  openingResend: "再送する",
+  openingRemove: "送信記録を削除",
+  openingMayHaveArrived:
+    "すでに届いている可能性があります。再送すると重複することがあります。削除しても届いたメッセージは取り消せません。",
   sendUncertainDetail: (inField) =>
     `${inField ? "テキストはメッセージ欄にあります。" : ""}エージェントが受け取っていないと確認できた場合は、自動で1回だけ再送信します。それ以外の場合は再送信しません。メッセージが会話に表示されると、このお知らせは消えます。`,
   sendUncertainHeld: (inField) =>

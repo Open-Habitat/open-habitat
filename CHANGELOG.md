@@ -18,7 +18,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Fixed
 
 - When you switch conversations, the previous message field can no longer take what you type or send. The plus and Alt+N put the cursor straight in the new conversation's field.
-- Once a new conversation is ready, its first send works like any other send. If delivery is uncertain, Send stays unavailable until a receipt or the conversation’s history settles the outcome.
+- If the message you sent while a conversation was opening is still unconfirmed, you can send it again when the server has no receipt, or remove the attempt and keep writing. An unrelated message no longer clears an unconfirmed send just because it contains the same words.
 - Reconnecting no longer undoes a second put-back, and time in a hidden tab does not count as reading.
 - Models opens at the top of its own page, without the rest of the AI settings below it.
 - `#` in a new message searches workspace names, not hidden IDs. Matches at the start of a name come first.

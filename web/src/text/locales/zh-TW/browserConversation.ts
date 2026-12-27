@@ -84,6 +84,10 @@ export default locale("zh-TW", browserConversationText, {
     "代理回報，這個ChatGPT帳號不支援所選的模型。請選擇其他模型，再開始新對話。訊息不會重複傳送；草稿已保留。",
   recheck: "檢查對話狀態",
   sendUncertain: "無法得知代理是否收到訊息",
+  openingResend: "重新傳送",
+  openingRemove: "移除傳送紀錄",
+  openingMayHaveArrived:
+    "訊息可能已經送達。重傳可能會產生重複訊息。移除傳送紀錄不會收回訊息。",
   sendUncertainDetail: (inField) =>
     inField
       ? "訊息文字在輸入框中。如果確認代理沒有收到，系統會自動重新傳送一次；否則不會重新傳送。訊息出現在對話中後，這則通知就會消失。"

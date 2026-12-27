@@ -25,6 +25,7 @@ import {
   creationMessages,
   flushFirstMessages,
   forgetFirstMessages,
+  heldTextAppears,
   holdAfterCreateReply,
   mirrorPendingHeld,
   parseHeld,
@@ -46,10 +47,12 @@ export { creationKeys, restoreToDraft };
 export type LocalHeld = {
   command_id: string;
   text: string;
-  /** The POST was attempted. Its command ID is spent and never posted again. */
+  /** The POST was attempted; background recovery checks it, not repeats it. */
   posted: boolean;
   /** No daemon evidence remains (for example after a daemon restart). */
   uncertain?: boolean;
+  /** The most recent opening receipt request returned 404. */
+  receiptMissing?: boolean;
   /** The person edited the projected draft, not the command's outcome. */
   draftEdited?: boolean;
   /** This tab projected an uncertain held send ahead of this exact draft. */
@@ -58,7 +61,7 @@ export type LocalHeld = {
   delivered?: number;
   /** An admitted opening message, still shown as the conversation's first row. */
   opening?: boolean;
-  /** Native user entries that already contained this text when it was sent;
+  /** Native user entries that already showed these words when it was sent;
    * they cannot show that this message arrived. */
   preexisting?: string[];
   /** The first message's model intent for a still-empty new conversation. */
@@ -214,6 +217,26 @@ export function useHeldMessages({
         id,
       );
   }, [identity, id, csrf]);
+  const uncertainOpening = first.find((entry) => entry.uncertain);
+  const [openingResolution, setOpeningResolution] = useState<
+    "resend" | "remove"
+  >();
+  const resolveOpening = async (action: "resend" | "remove") => {
+    if (!id || !csrf || !uncertainOpening || openingResolution) return;
+    setOpeningResolution(action);
+    try {
+      await flushFirstMessages(
+        identity,
+        csrf,
+        () => latest.current.csrf === csrf && latest.current.id === id,
+        id,
+        { command: uncertainOpening.command_id, action },
+      );
+      if (action === "resend" && latest.current.id === id) await refresh();
+    } finally {
+      setOpeningResolution(undefined);
+    }
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: new daemon status can resolve a spent first-message ID.
   useEffect(() => {
     void recheck();
@@ -623,15 +646,8 @@ export function useHeldMessages({
   useEffect(() => {
     const settled = local.filter((l) => l.delivered || l.uncertain);
     if (!settled.length) return;
-    const users = entries.filter((e) => e.kind === "user");
     const now = Date.now();
-    // Only a native user entry that appeared after the send shows it arrived.
-    const shown = (l: LocalHeld) =>
-      users.some(
-        (u) =>
-          !l.preexisting?.includes(u.entry_key) &&
-          (u.content?.text ?? "").includes(l.text),
-      );
+    const shown = (l: LocalHeld) => entries.some((u) => heldTextAppears(l, u));
     const gone = settled.filter(
       (l) =>
         shown(l) || (!!l.delivered && now - l.delivered >= DELIVERY_GRACE_MS),
@@ -809,6 +825,9 @@ export function useHeldMessages({
     waiting: waitingMessages(displayed, current?.held, current?.state),
     firstPending: first.length > 0,
     recheck,
+    uncertainOpening,
+    openingResolution,
+    resolveOpening,
     /** Texts of messages whose outcome is unknown. */
     uncertain: displayed.filter((l) => l.uncertain).map((l) => l.text),
     local: displayed,

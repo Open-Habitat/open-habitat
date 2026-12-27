@@ -23,7 +23,11 @@ recovery binds it only to the same creation key and keeps it durable until
 server admission or removal from a returned draft. A ready conversation uses
 its ordinary send path even when it has no history yet. An uncertain command
 is not a returned draft: it holds Send until the outcome is known, so a lost
-reply cannot turn one press into two messages. This is not a cache of
+reply cannot turn one press into two messages. For an opening message the
+person may remove the attempt, or explicitly repeat its original command
+when the daemon has no receipt. Check native history before repeating and
+warn that the message may already have arrived: a restart or record eviction
+can leave the daemon without its ID. This is not a cache of
 conversation history. Attachments, `!` commands, answers to questions and Stop are not queued in the outbox:
 Stop and answers are time-sensitive, and the others depend on state that
 does not survive being written down.
@@ -37,9 +41,9 @@ Delivery stays exactly-once because the daemon answers a repeated command ID
 as the same message: a second tab, a reload or a repeated request cannot
 double it. A daemon that restarts remembers only the IDs of messages that
 had not reached the agent, so a request that left and got no reply is repeated
-in place only while the same daemon incarnation is answering and the connection
-looks fine; after anything else the receipt and history decide (the
-unknown-outcome path), never a blind second request. What the daemon holds or
+in place automatically only while the same daemon incarnation is answering
+and the connection looks fine; after anything else the receipt and history
+decide (the unknown-outcome path), never a blind second request. What the daemon holds or
 shows as not delivered is its own: the page draws it from the status and drops
 its own copy, so a message is never both in the field and in the conversation.
 

@@ -107,6 +107,10 @@ const fi = {
   // or once it proves undelivered and is sent again (once) or the
   // conversation has moved on.
   sendUncertain: "Ei tiedossa, saiko agentti viestin",
+  openingResend: "Lähetä uudelleen",
+  openingRemove: "Poista lähetysyritys",
+  openingMayHaveArrived:
+    "Viesti on voinut jo mennä perille. Uusi lähetys voi näkyä toistamiseen. Poistaminen ei vedä viestiä takaisin.",
   // It says the text is in the field only while it is: the person may have
   // edited it away or sent it again (Jari 9.11.2026).
   sendUncertainDetail: (inField: boolean): string =>
@@ -247,6 +251,10 @@ export const browserConversationText = catalog(fi, {
     "The agent reported that the chosen model is not supported on this ChatGPT account. Choose another model and start a new conversation. The message is not repeated; your draft is kept.",
   recheck: "Check the conversation's status",
   sendUncertain: "It is not known whether the agent got the message",
+  openingResend: "Send again",
+  openingRemove: "Remove attempt",
+  openingMayHaveArrived:
+    "The message may already have arrived. Sending again may duplicate it. Removing the attempt won't recall it.",
   sendUncertainDetail: (inField) =>
     inField
       ? "Its text is in the field. If it turns out the agent did not get the message, it is sent again once by itself; otherwise it is not resent. This notice goes away once the message shows in the conversation."

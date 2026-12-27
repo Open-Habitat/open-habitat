@@ -1506,6 +1506,16 @@ const fi = {
       lead: "Kysyy palvelimelta keskustelun tilan uudelleen, kun se näyttää jääneen jumiin.",
       know: "Tarkistus ei itse lähetä mitään. Jos se osoittaa, ettei agentti saanut viestiäsi, Habitat lähettää viestin kerran uudelleen.",
     },
+    K39: {
+      name: "Lähetä uudelleen",
+      lead: "Tarkistaa saapuiko viesti ja yrittää lähettää sen uudelleen, jos sitä ei löydy.",
+      know: "Viesti voi silti olla jo perillä. Lähetys ei käytä luonnoksen muokkauksia.",
+    },
+    K40: {
+      name: "Poista lähetysyritys",
+      lead: "Poistaa epävarman yrityksen, jotta voit jatkaa kirjoittamista ja lähettää uuden viestin.",
+      know: "Perille mennyttä viestiä ei vedetä takaisin. Muokattu luonnos säilyy.",
+    },
     K26: {
       name: "Keskustelun koko",
       lead: "Kertoo, kun keskustelu on kasvanut niin suureksi, että se alkaa hidastua.",
@@ -4972,6 +4982,16 @@ export const explainModeText = catalog(
         name: "Check the conversation's state",
         lead: "Asks the server for the conversation's state again when it seems stuck.",
         know: "The check itself sends nothing. If it shows that the agent never got your message, Habitat sends it once more.",
+      },
+      K39: {
+        name: "Send again",
+        lead: "Checks whether the message arrived and tries sending it again if it isn't found.",
+        know: "The message may already have arrived. This sends the original, not your edited draft.",
+      },
+      K40: {
+        name: "Remove attempt",
+        lead: "Clears the uncertain attempt so you can write and send a new message.",
+        know: "This won't recall a message that arrived. Your edited draft stays.",
       },
       K26: {
         name: "Conversation size",

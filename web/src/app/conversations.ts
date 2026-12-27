@@ -984,7 +984,7 @@ export type Receipt =
   | "cancelled"
   | "undelivered"
   | "kept";
-// A 404 is absence of evidence, not rejection. Never re-issue the send.
+// A 404 is absence of evidence, not rejection or proof that a repeat is safe.
 export async function sendReceipt(
   id: string,
   commandId: string,

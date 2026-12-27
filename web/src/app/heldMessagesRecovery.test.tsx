@@ -65,7 +65,7 @@ afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.unstubAllGlobals();
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
 it("does not adopt a proven creation while its originating tab is still alive", async () => {
@@ -402,6 +402,38 @@ it("keeps a posted command across a lost send reply; recovery never posts it aga
   expect(other.creationMessages(person, idA)).toEqual([]);
 });
 
+it("only an explicit resend repeats a missing opening POST, with its original payload", async () => {
+  lockModel();
+  const tab = await fresh();
+  const entry = seed("Original opening words").held[0];
+  const key = await tab.rememberPendingCreation(person, ws, { held: [entry] });
+  tab.adoptCreation(person, ws, idA, key);
+  vi.mocked(send).mockRejectedValueOnce(new Error("unavailable"));
+  vi.mocked(sendReceipt)
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce(undefined);
+  await tab.flushFirstMessages(person, "csrf", () => true);
+  await tab.flushFirstMessages(person, "csrf", () => true);
+  expect(send).toHaveBeenCalledTimes(1);
+  tab.editRecoveredCreationDraft(person, ws, idA, "An edited draft");
+  const history = vi
+    .fn()
+    .mockResolvedValue(new Response(null, { status: 404 }));
+  vi.stubGlobal("fetch", history);
+  vi.mocked(send).mockResolvedValueOnce("held");
+  await tab.flushFirstMessages(person, "csrf", () => true, idA, {
+    command: entry.command_id,
+    action: "resend",
+  });
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(history).toHaveBeenCalledOnce();
+  expect(vi.mocked(send).mock.calls[1].slice(0, 6)).toEqual(
+    vi.mocked(send).mock.calls[0].slice(0, 6),
+  );
+  expect(tab.creationMessages(person, idA)).toEqual([]);
+});
+
 it("distinguishes an unread receipt from a refusal and keeps the returned words", async () => {
   lockModel();
   const tab = await fresh();
@@ -411,7 +443,10 @@ it("distinguishes an unread receipt from a refusal and keeps the returned words"
   vi.mocked(send).mockRejectedValueOnce(new Error("unavailable"));
   vi.mocked(sendReceipt).mockRejectedValueOnce(new Error("unavailable"));
   await tab.flushFirstMessages(person, "csrf", () => true);
-  expect(tab.creationMessages(person, idA)[0]?.uncertain).toBe(true);
+  expect(tab.creationMessages(person, idA)[0]).toMatchObject({
+    uncertain: true,
+    receiptMissing: false,
+  });
   vi.mocked(sendReceipt).mockResolvedValueOnce("rejected");
   await tab.flushFirstMessages(person, "csrf", () => true);
   expect(tab.creationMessages(person, idA)).toEqual([]);
@@ -460,6 +495,44 @@ it("uses native history to settle a spent first-send command without a receipt",
   expect(tab.creationMessages(person, idA)).toEqual([]);
   expect(tab.recoveredCreationDraft(person, ws, idA, "")).toBe("");
   expect(send).toHaveBeenCalledTimes(1);
+});
+
+it("settles exact joined opening words even when one sibling already has a receipt", async () => {
+  const locks = lockModel();
+  const tab = await fresh();
+  const first = seed("A quiet morning.").held[0];
+  const second = seed("The owl is still awake.").held[0];
+  const key = await tab.rememberPendingCreation(person, ws, {
+    held: [first, second],
+  });
+  tab.adoptCreation(person, ws, idA, key);
+  vi.mocked(send)
+    .mockResolvedValueOnce("held")
+    .mockRejectedValueOnce(new Error("unavailable"));
+  vi.mocked(sendReceipt).mockResolvedValueOnce(undefined);
+  await tab.flushFirstMessages(person, "csrf", () => true);
+  locks.close(0);
+  locks.use(1);
+  const reopened = await fresh();
+  const joined = [first.text, second.text].join("\n\n");
+  const native = {
+    entry_key: "native",
+    kind: "user" as const,
+    content: {
+      media_type: "text/plain" as const,
+      text: joined,
+      complete: true,
+    },
+  };
+  reopened.confirmFirstMessagesInHistory(person, idA, [
+    { ...native, content: { ...native.content, text: `Note: ${joined}` } },
+  ]);
+  expect(reopened.creationMessages(person, idA)).toMatchObject([
+    { command_id: second.command_id, uncertain: true },
+  ]);
+  reopened.confirmFirstMessagesInHistory(person, idA, [native]);
+  expect(reopened.creationMessages(person, idA)).toEqual([]);
+  expect(send).toHaveBeenCalledTimes(2);
 });
 
 it("lets the living owner recover binding after a storage quota failure", async () => {

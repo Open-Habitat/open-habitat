@@ -1,8 +1,9 @@
 // Opening: the creating document owns its attempt lock and mirrors unsent words.
 // Bound: a create reply or a matching creation key binds the shared record to
 // one conversation. The record itself moves, not its text into a tab's store.
-// Posting: the lock holder spends each command ID before POST; only server
-// evidence removes it. Unproven or refused words can instead be edited as a draft.
+// Posting: the lock holder records each command ID before POST. An unknown
+// outcome is checked, never replayed without the person's explicit choice.
+import { ConversationPager } from "./conversationPager";
 import { NotAdmitted, send, sendReceipt } from "./conversations";
 import type { LocalHeld } from "./heldMessages";
 import type { HistoryEntry } from "./history";
@@ -55,6 +56,8 @@ type PendingRecord = {
   returned?: boolean;
   held: string | null;
   draft: string | null;
+  /** Attempted parts in POST order, including ones already admitted. */
+  posted?: string;
 };
 export class FirstMessageStorageError extends Error {}
 
@@ -100,6 +103,7 @@ function parsePendingRecord(raw: string | null): PendingRecord | null {
       returned: record.returned === true ? true : undefined,
       held: typeof record.held === "string" ? record.held : null,
       draft: typeof record.draft === "string" ? record.draft : null,
+      posted: typeof record.posted === "string" ? record.posted : undefined,
     };
   } catch {
     return null;
@@ -672,14 +676,17 @@ export async function holdAfterCreateReply(
   }
 }
 
+type FirstResolution = { command: string; action: "resend" | "remove" };
+
 /** A background page can finish every proven creation, even when only one
- * of the resulting conversations is open. An ID is spent before the network
- * write; a lost send reply is reconciled, never replayed. */
+ * of the resulting conversations is open. Only an explicit resolution may
+ * remove or repeat an unresolved attempt without proof of its outcome. */
 export async function flushFirstMessages(
   identity: string,
   csrf: string,
   current: () => boolean,
   agentId?: string,
+  resolution?: FirstResolution,
 ) {
   await Promise.all(
     records(identity).map((key) => {
@@ -687,11 +694,18 @@ export async function flushFirstMessages(
       if (
         !record?.agentId ||
         (agentId && record.agentId !== agentId) ||
-        !parseHeld(record.held).length
+        !parseHeld(record.held).some(
+          (entry) => !resolution || entry.command_id === resolution.command,
+        )
       )
         return undefined;
       const running = inDelivery.get(key);
-      if (running) return running;
+      if (running)
+        return resolution
+          ? running.then(() =>
+              flushFirstMessages(identity, csrf, current, agentId, resolution),
+            )
+          : running;
       const work = (async () => {
         if (!navigator.locks && record.owner !== documentId) {
           const claimed = await claimFallback(key, () => {
@@ -718,12 +732,19 @@ export async function flushFirstMessages(
             const latest = parsePendingRecord(localGet(key));
             if (latest?.agentId !== agent || !current()) return;
             const entry = parseHeld(latest.held).find(
-              (candidate) => !attempted.has(candidate.command_id),
+              (candidate) =>
+                !attempted.has(candidate.command_id) &&
+                (!resolution || candidate.command_id === resolution.command),
             );
             if (!entry) return;
             const command = entry.command_id;
             attempted.add(command);
             const forget = () => changeBoundMessage(key, agent, command, null);
+            if (resolution && !entry.uncertain) return;
+            if (resolution?.action === "remove") {
+              forget();
+              return;
+            }
             const admitted = () => {
               if (
                 current() &&
@@ -738,20 +759,22 @@ export async function flushFirstMessages(
               changeBoundMessage(key, agent, command, "draft");
             const unknown = () =>
               changeBoundMessage(key, agent, command, "uncertain");
+            const post = () =>
+              send(
+                agent,
+                entry.text,
+                command,
+                csrf,
+                entry.choice,
+                entry.reply_to,
+                AbortSignal.timeout(30000),
+                undefined,
+                entry.replaces,
+              );
             if (!entry.posted) {
               if (!changeBoundMessage(key, agent, command, "posted")) return;
               try {
-                await send(
-                  agent,
-                  entry.text,
-                  command,
-                  csrf,
-                  entry.choice,
-                  entry.reply_to,
-                  AbortSignal.timeout(30000),
-                  undefined,
-                  entry.replaces,
-                );
+                await post();
                 // A successful reply follows durable daemon admission.
                 admitted();
                 continue;
@@ -782,10 +805,34 @@ export async function flushFirstMessages(
                 receipt === "undelivered"
               )
                 refused();
-              else unknown();
+              else if (receipt === undefined) {
+                if (!changeBoundMessage(key, agent, command, "missing")) return;
+                if (resolution?.action !== "resend") continue;
+                // A restart or eviction can lose the ID. Read native history
+                // before trying again, and keep the original ID and payload.
+                try {
+                  const page = await new ConversationPager().tail(
+                    agent,
+                    AbortSignal.timeout(15000),
+                  );
+                  confirmFirstMessagesInHistory(identity, agent, page.entries);
+                } catch (error) {
+                  if ((error as Error).message !== "history_missing")
+                    throw error;
+                }
+                if (
+                  !current() ||
+                  !parseHeld(
+                    parsePendingRecord(localGet(key))?.held ?? null,
+                  ).some((saved) => saved.command_id === command)
+                )
+                  return;
+                await post();
+                admitted();
+              } else unknown();
             } catch (error) {
               if ((error as Error).message === "identity_lost") return;
-              // A failed read and an absent receipt both leave the outcome unknown.
+              // A refusal of a repeat cannot tell us whether the original ran.
               unknown();
             }
           }
@@ -839,6 +886,7 @@ function saveBoundRecord(
       ? JSON.stringify({
           ...record,
           held: held.length ? JSON.stringify(held) : null,
+          posted: held.length ? record.posted : undefined,
           draft,
         })
       : null,
@@ -851,20 +899,35 @@ function changeBoundMessage(
   key: string,
   agent: string,
   command: string,
-  to: "posted" | "uncertain" | "draft" | null,
+  to: "posted" | "uncertain" | "missing" | "draft" | null,
 ) {
   const record = parsePendingRecord(localGet(key));
   if (record?.agentId !== agent) return false;
   const held = parseHeld(record.held);
   const entry = held.find((candidate) => candidate.command_id === command);
   if (!entry) return false;
-  if (to === "uncertain" && entry.uncertain) return true;
+  const missing = to === "missing";
+  if (
+    (to === "uncertain" || missing) &&
+    entry.uncertain &&
+    !!entry.receiptMissing === missing
+  )
+    return true;
   const next = held.flatMap((candidate) => {
     if (candidate !== entry) return [candidate];
     if (to === "posted") return [{ ...entry, posted: true }];
-    if (to === "uncertain") return [{ ...entry, uncertain: true }];
+    if (to === "uncertain" || missing)
+      return [{ ...entry, uncertain: true, receiptMissing: missing }];
     return [];
   });
+  if (to === "posted" || to === "draft") {
+    const parts = postedParts(record);
+    record.posted = JSON.stringify(
+      to === "posted"
+        ? [...parts, { command_id: command, text: entry.text, posted: true }]
+        : parts.filter((part) => part.command_id !== command),
+    );
+  }
   const draft =
     to === "draft" && !entry.draftEdited && !record.draft?.includes(entry.text)
       ? restoreToDraft([entry.text], record.draft ?? "")
@@ -887,6 +950,51 @@ export function forgetFirstMessages(
   }
 }
 
+function postedParts(record: PendingRecord) {
+  return parseHeld(record.posted ?? record.held).filter((part) => part.posted);
+}
+
+/** An unrelated prompt that merely contains this text is not evidence. */
+export function heldTextAppears(
+  entry: LocalHeld,
+  native: HistoryEntry,
+  text = entry.text,
+) {
+  const wanted = text.trim();
+  if (
+    !wanted ||
+    native.kind !== "user" ||
+    !native.content?.complete ||
+    native.agent_message ||
+    native.scheduled_run ||
+    native.participant_message ||
+    entry.preexisting?.includes(native.entry_key)
+  )
+    return false;
+  const shown = native.content.text?.trim();
+  return shown === wanted || shown?.startsWith(`${wanted}\nAttachment path: `);
+}
+
+function joinedOpeningAppears(
+  parts: LocalHeld[],
+  entry: LocalHeld,
+  native: HistoryEntry,
+) {
+  const at = parts.findIndex((part) => part.command_id === entry.command_id);
+  for (let first = 0; first <= at; first++) {
+    for (let end = Math.max(at + 1, first + 2); end <= parts.length; end++) {
+      // The daemon joins consecutive held messages in POST order, with two
+      // newlines. A known sibling remains proof even after its own receipt.
+      const joined = parts
+        .slice(first, end)
+        .map((part) => part.text)
+        .join("\n\n");
+      if (heldTextAppears(entry, native, joined)) return true;
+    }
+  }
+  return false;
+}
+
 export function confirmFirstMessagesInHistory(
   identity: string,
   agent: string,
@@ -895,28 +1003,15 @@ export function confirmFirstMessagesInHistory(
   for (const key of records(identity)) {
     const record = parsePendingRecord(localGet(key));
     if (record?.agentId !== agent) continue;
+    const parts = postedParts(record);
     for (const entry of parseHeld(record.held)) {
-      const text = entry.text.trim();
       if (
         entry.posted &&
-        text &&
-        entries.some((native) => {
-          if (
-            native.kind !== "user" ||
-            !native.content?.complete ||
-            native.agent_message ||
-            native.scheduled_run ||
-            native.participant_message ||
-            entry.preexisting?.includes(native.entry_key)
-          )
-            return false;
-          const shown = native.content.text?.trim();
-          // Native history can append attachment paths. A different prompt
-          // merely containing the first message's words is not evidence.
-          return (
-            shown === text || shown?.startsWith(`${text}\nAttachment path: `)
-          );
-        })
+        entries.some(
+          (native) =>
+            heldTextAppears(entry, native) ||
+            joinedOpeningAppears(parts, entry, native),
+        )
       )
         changeBoundMessage(key, agent, entry.command_id, null);
     }

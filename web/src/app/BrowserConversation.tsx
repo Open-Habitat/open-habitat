@@ -5678,7 +5678,70 @@ function BrowserConversationContent({
                     />
                   ) : null}
                 </div>
-                {connectionQuiet ? null : !statusStale &&
+                {held.uncertainOpening ? (
+                  <div className="ah-status-check">
+                    <WarningBanner
+                      data-testid="send-uncertain"
+                      data-reason="held"
+                      data-state={recheckState}
+                      subject="send"
+                      tone="neutral"
+                      title={txt.sendUncertain}
+                      actions={
+                        <>
+                          {!connectionQuiet && csrf && (
+                            <Button
+                              data-testid={
+                                held.uncertainOpening.receiptMissing
+                                  ? "opening-resend"
+                                  : "conversation-recheck"
+                              }
+                              size="row"
+                              variant="secondary"
+                              label={
+                                held.uncertainOpening.receiptMissing
+                                  ? txt.openingResend
+                                  : txt.recheck
+                              }
+                              pending={
+                                held.openingResolution === "resend" ||
+                                recheckState === "running"
+                              }
+                              availability={
+                                held.openingResolution === "remove"
+                                  ? {
+                                      state: "disabled",
+                                      reason: txt.openingRemove,
+                                    }
+                                  : undefined
+                              }
+                              onPress={
+                                held.uncertainOpening.receiptMissing
+                                  ? () => void held.resolveOpening("resend")
+                                  : runRecheck
+                              }
+                            />
+                          )}
+                          <Button
+                            data-testid="opening-remove"
+                            size="row"
+                            variant="quiet"
+                            label={txt.openingRemove}
+                            pending={held.openingResolution === "remove"}
+                            availability={
+                              !csrf || held.openingResolution === "resend"
+                                ? { state: "disabled", reason: txt.rechecking }
+                                : undefined
+                            }
+                            onPress={() => void held.resolveOpening("remove")}
+                          />
+                        </>
+                      }
+                    >
+                      {txt.openingMayHaveArrived}
+                    </WarningBanner>
+                  </div>
+                ) : connectionQuiet ? null : !statusStale &&
                   historyCard &&
                   historyCut ? (
                   <div className="ah-status-check">

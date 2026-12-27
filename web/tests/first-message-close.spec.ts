@@ -357,7 +357,7 @@ test("@first-message-close a ready classic conversation treats its first send li
   expect(posts).toBe(1);
 });
 
-test("@first-message-close an opening send with no receipt cannot be sent again until checked", async ({
+test("@first-message-close an unread receipt offers a check, not a resend", async ({
   page,
   context,
 }) => {
@@ -384,7 +384,7 @@ test("@first-message-close an opening send with no receipt cannot be sent again 
     if (command_id !== openingCommand) return route.continue();
     if (state)
       await route.fulfill({ json: { schema_version: 1, command_id, state } });
-    else await route.fulfill({ status: 404 });
+    else await route.fulfill({ status: 503 });
   });
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const text = "Synthetic words sent while creation was pending";
@@ -421,6 +421,190 @@ test("@first-message-close an opening send with no receipt cannot be sent again 
   await expect(editor).toHaveValue("");
   expect(posts).toBe(2);
 });
+
+for (const mode of ["reconnect", "reload", "remove"] as const) {
+  test(`@first-message-close an opening POST that never arrived can be resolved (${mode})`, async ({
+    page,
+  }) => {
+    await signIn(page, true);
+    const creating = deferred<void>();
+    const dropped = deferred<void>();
+    await page.route("**/api/v1/conversations", async (route) => {
+      if (route.request().method() === "POST") await creating.promise;
+      await route.continue();
+    });
+    const posts: { command_id: string; message: string }[] = [];
+    await page.route("**/api/v1/conversations/*/send", async (route) => {
+      posts.push(route.request().postDataJSON());
+      if (posts.length === 1) {
+        await route.abort(); // Do not forward the POST to the daemon.
+        dropped.resolve();
+      } else await route.continue();
+    });
+    const receiptUrl = "**/api/v1/conversations/*/receipt?*";
+    await page.route(receiptUrl, (route) => route.abort());
+    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    const original = "A kite is caught on the fence.";
+    const edited = "The kite is free now.";
+    const editor = page.getByTestId("message-input");
+    const send = page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'));
+    await editor.fill(original);
+    await send.click();
+    creating.resolve();
+    await dropped.promise;
+    await expect(page).toHaveURL(/conversation=pi:/);
+    const warning = page.getByTestId("send-uncertain");
+    await expect(warning.getByTestId("conversation-recheck")).toBeVisible();
+    await expect(warning.getByTestId("opening-resend")).toHaveCount(0);
+    await page.unroute(receiptUrl);
+    if (mode === "reload") await page.reload();
+    else {
+      expect(
+        (
+          await page.request.get("/fixture/daemon-restart?transport_only=1")
+        ).status(),
+      ).toBe(204);
+    }
+    await expect(warning.getByTestId("opening-resend")).toBeVisible();
+    const shots = process.env.OH_FIRST_MESSAGE_SHOTS;
+    if (shots && mode === "reload") {
+      const { csrf } = await (await page.request.get("/auth/session")).json();
+      for (const language of ["fi", "en-US"]) {
+        const preference = await page.request.put(
+          "/api/v1/account/preferences",
+          {
+            headers: {
+              Origin: new URL(page.url()).origin,
+              "X-Agent-Host-CSRF": csrf,
+            },
+            data: { language },
+          },
+        );
+        expect(preference.ok()).toBe(true);
+        await page.reload();
+        await expect(page.locator("html")).toHaveAttribute("lang", language);
+        await expect(warning.getByTestId("opening-resend")).toBeVisible();
+        for (const width of [1440, 390]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.screenshot({
+            path: join(shots, `opening-uncertain-${language}-${width}.png`),
+          });
+        }
+      }
+      await page.setViewportSize({ width: 1280, height: 900 });
+    }
+    await expect(editor).toHaveValue(original);
+    await editor.fill(edited);
+    await expect(send).toBeDisabled();
+    expect(posts).toHaveLength(1);
+    await warning
+      .getByTestId(mode === "remove" ? "opening-remove" : "opening-resend")
+      .click();
+    await expect(warning).toHaveCount(0);
+    await expect(editor).toHaveValue(edited);
+    const timeline = page.getByTestId("conversation-timeline");
+    const opened = timeline
+      .getByTestId("user-content")
+      .filter({ hasText: original });
+    if (mode === "remove") {
+      expect(posts).toHaveLength(1);
+      await expect(opened).toHaveCount(0);
+    } else {
+      await expect(opened).toHaveCount(1);
+      expect(posts).toHaveLength(2);
+      expect(posts[1]).toEqual(posts[0]);
+    }
+    // The edit is a separate command only when the person presses Send.
+    await expect(send).toBeEnabled();
+    await send.click();
+    await expect(
+      timeline.getByTestId("user-content").filter({ hasText: edited }),
+    ).toHaveCount(1);
+    expect(posts.at(-1)?.message).toBe(edited);
+    expect(posts.at(-1)?.command_id).not.toBe(posts[0].command_id);
+  });
+}
+
+for (const restart of [false, true]) {
+  test(`@first-message-close an admitted opening POST with a lost reply is not duplicated${restart ? " across daemon restarts" : ""}`, async ({
+    page,
+  }) => {
+    await signIn(page, true);
+    const creating = deferred<void>();
+    const dropped = deferred<void>();
+    await page.route("**/api/v1/conversations", async (route) => {
+      if (route.request().method() === "POST") await creating.promise;
+      await route.continue();
+    });
+    const original = "The badger sleeps under the old shed.";
+    let posts = 0;
+    const blockedReads = [
+      "**/api/v1/conversations/*/status*",
+      "**/api/v1/agents/*/history*",
+    ];
+    for (const url of blockedReads)
+      await page.route(url, (route) => route.abort());
+    const historyCount = async (id: string) => {
+      const response = await page.request.get(`/api/v1/agents/${id}/history`);
+      if (!response.ok()) return 0;
+      const entries = (await response.json()).entries as {
+        kind: string;
+        content?: { text?: string };
+      }[];
+      return entries.filter(
+        (entry) => entry.kind === "user" && entry.content?.text === original,
+      ).length;
+    };
+    await page.route("**/api/v1/conversations/*/send", async (route) => {
+      posts++;
+      if (posts !== 1) return route.continue();
+      const reply = await route.fetch();
+      expect(reply.ok()).toBe(true);
+      const id =
+        new URL(route.request().url()).pathname.split("/").at(-2) ?? "";
+      await expect.poll(() => historyCount(id)).toBe(1);
+      if (restart) {
+        // The first restart can keep a settled receipt; the second has only
+        // native history. Keep both out of the browser until after the loss.
+        for (let i = 0; i < 2; i++)
+          expect(
+            (await page.request.get("/fixture/daemon-restart")).status(),
+          ).toBe(204);
+        const receipt = await page.request.get(
+          `/api/v1/conversations/${id}/receipt?command_id=${route.request().postDataJSON().command_id}`,
+        );
+        expect(receipt.status()).toBe(404);
+      }
+      await route.abort();
+      dropped.resolve();
+    });
+    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    const editor = page.getByTestId("message-input");
+    const send = page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'));
+    await editor.fill(original);
+    await send.click();
+    creating.resolve();
+    await dropped.promise;
+    for (const url of blockedReads) await page.unroute(url);
+    await expect(page).toHaveURL(/conversation=pi:/);
+    await page.reload();
+    await expect(
+      page
+        .getByTestId("conversation-timeline")
+        .getByTestId("user-content")
+        .filter({ hasText: original }),
+    ).toHaveCount(1);
+    await expect(page.getByTestId("send-uncertain")).toHaveCount(0);
+    await expect(editor).toHaveValue("");
+    expect(posts).toBe(1);
+    const id = new URL(page.url()).searchParams.get("conversation") ?? "";
+    expect(await historyCount(id)).toBe(1);
+  });
+}
 
 test("@first-message-close keeps the opening message visible when storage fills at the create reply", async ({
   page,

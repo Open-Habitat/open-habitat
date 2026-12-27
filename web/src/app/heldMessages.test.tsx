@@ -187,6 +187,24 @@ describe("an outcome learnt from the receipt", () => {
     await waitFor(() => expect(result.current.uncertain).toEqual([]));
     expect(changeDraft).toHaveBeenLastCalledWith("Draft after the send");
   });
+  it("does not settle an unknown send from a later prompt containing its words", async () => {
+    const { result, rerender, changeDraft, props } = setup(undefined);
+    await waitFor(() => expect(result.current.uncertain).toHaveLength(1));
+    changeDraft.mockClear();
+    rerender({
+      ...props,
+      draftNow: () => "isot liitteet",
+      entries: [
+        {
+          entry_key: "u1",
+          kind: "user",
+          content: { complete: true, text: "Do not send isot liitteet yet." },
+        } as unknown as HistoryEntry,
+      ],
+    });
+    expect(result.current.uncertain).toEqual(["isot liitteet"]);
+    expect(changeDraft).not.toHaveBeenCalled();
+  });
   it("clears the field once history shows the unknown one arrived", async () => {
     const { result, rerender, changeDraft, props } = setup(undefined);
     await waitFor(() => expect(result.current.uncertain).toHaveLength(1));
@@ -198,7 +216,10 @@ describe("an outcome learnt from the receipt", () => {
         {
           entry_key: "u1",
           kind: "user",
-          content: { text: "isot liitteet\nAttachment path: /x" },
+          content: {
+            complete: true,
+            text: "isot liitteet\nAttachment path: /x",
+          },
         } as unknown as HistoryEntry,
       ],
     });
