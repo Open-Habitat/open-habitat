@@ -35,6 +35,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- *Continue in a new conversation* works also in the minute when a reminder the agent has set comes due; the reminder moves to the new conversation and fires once. If a handoff is refused, its card keeps the reason in view until you act.
 - When a Claude sign-in has ended, *Usage* and Settings › AI models say so and lead to signing in again, instead of a question mark and advice to try again shortly.
 - A conversation no longer misses new events when its page catches up with the server at the same moment.
 - A conversation leaves *Your turn* as soon as you have answered its open questions, also while the answer waits for a working agent. It returns if you take the answer back.
