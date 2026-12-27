@@ -14,6 +14,15 @@ The old-shell front page, its separate rail workspace list (including filter, hi
 - The browser-request mark can still disappear on a full-document load. The daemon knows the browser window, not the conversation that asked for it. The host attribution proposal is in @amazingly-charming-amount; no new state or contract was added.
 - The partial archive empty-state and the timing-sensitive first-send sign-in refusal are tracked separately in @totally-frequent-waste and @virtually-hysterical-move.
 
+## Last browser cases, part 2
+
+- A provider refusal can arrive after the first command is admitted but before native history supplies its words. The opening bubble stays visible until history can replace it. The composer takes the words from the matching opening send and leaves subsequent edits alone when the native reply appears. The browser regression withholds the history entries and checks the editable text and its persistence across reload.
+- Workspaces shows the retry warning and any known archive rows when either source is incomplete. It says the archive is empty only when both sources are confirmed.
+- A warm return reads the handoff once when no transition is underway. Native invalidations still refresh an offer, and unresolved transitions keep updating. Sharing and Usage read their own data on entry; the case still forbids rereading controlled status, history or recap and checks that the journal stays open.
+- Picking a schedule model immediately writes the choice, so the schedule-specific Explain card now blocks both clicking and keyboard selection. The English settings-path journey now checks the graduated Usage and Rules entries.
+- The Resources and Outputs tests verify the Places strip above the Settings breakpoint; below it, Settings reclaims that room. The night-sound test enters Explain before narrowing to 1440 and 390 pixels. The phone Back test now takes its view offer from a conversation that has sent a real first message to the synthetic host, not from an unstarted fixture.
+- The three-repeat run of the six ordinary spec files passed 362 tests. The one failure was outside the assigned cases: an intermittent reader-scroll assertion, filed unlaned as @wholly-purring-friends. The two lab files passed 21 tests with three screenshot-only skips. Every assigned case passed three repeats on the final fixes, including the schedule card at desktop and phone width. The handoff suite's late-confirmation check now asserts the interim state before releasing the fixture; both widths passed all three repeats. Biome, TypeScript and the generated UI reference passed; Vitest passed 3,117 tests in 352 files.
+
 ## Site rules and saved choices
 
 `new-shell` has no site rule of its own. Leaving it out of an `experiments` allow-list cannot disable the shell. A saved preference is ignored. A site declaration that includes `new-shell` still parses and drops it like other retired IDs; remaining experiments keep their own gates and prerequisites. The Settings card, search entry, catalog copy and Explain Refresh card are removed in every shipped language.
