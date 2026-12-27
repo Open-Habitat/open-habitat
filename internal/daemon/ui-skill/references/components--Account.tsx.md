@@ -612,7 +612,6 @@ export function AccountSettings({
   const usageDisabled =
     preferences.loaded && !usagePreferenceReadFailed && !usageShown;
   const rulesEnabled = useExperimentalFeature("site-rules");
-  const quickEnabled = useExperimentalFeature("quick-model-choice");
   const quick = useQuickModelList();
   const microsoftProtectedEnabled = useExperimentalFeature(
     "microsoft-protected",
@@ -643,7 +642,7 @@ export function AccountSettings({
   const section = onNavigate ? (routeSection ?? "tili") : localSection;
   const detail = onNavigate ? routeSection != null : localDetail;
   const row = onNavigate ? routeRow : localRow;
-  const modelsView = section === "tekoaly" && quickEnabled && row === "models";
+  const modelsView = section === "tekoaly" && row === "models";
   useEffect(() => {
     const folded = window.matchMedia("(max-width: 800px)");
     const preserveSection = (event: MediaQueryListEvent) => {
@@ -1186,26 +1185,24 @@ export function AccountSettings({
         {section === "tekoaly" && (
           <div className="s-stack">
             <p className="s-intro">{t.aiIntro}</p>
-            {quickEnabled ? (
-              <Surface pad="none" divided className="s-card">
-                <div className="s-row" data-settings-row="models" tabIndex={-1}>
-                  <div className="s-lbl">
-                    <strong>{quickText.title}</strong>
-                    <span className="s-desc">{quickText.listRowDesc}</span>
-                  </div>
-                  <div className="s-val">
-                    <ControlButton
-                      size="row"
-                      variant="secondary"
-                      data-testid="quick-models-open"
-                      onPress={() => go("tekoaly", "models")}
-                    >
-                      {quickText.edit}
-                    </ControlButton>
-                  </div>
+            <Surface pad="none" divided className="s-card">
+              <div className="s-row" data-settings-row="models" tabIndex={-1}>
+                <div className="s-lbl">
+                  <strong>{quickText.title}</strong>
+                  <span className="s-desc">{quickText.listRowDesc}</span>
                 </div>
-              </Surface>
-            ) : null}
+                <div className="s-val">
+                  <ControlButton
+                    size="row"
+                    variant="secondary"
+                    data-testid="quick-models-open"
+                    onPress={() => go("tekoaly", "models")}
+                  >
+                    {quickText.edit}
+                  </ControlButton>
+                </div>
+              </div>
+            </Surface>
             <Surface pad="none" divided className="s-card">
               <DefaultModelRow
                 provider={piModels?.default_provider}

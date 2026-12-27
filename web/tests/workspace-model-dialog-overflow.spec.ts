@@ -45,6 +45,23 @@ for (const [width, height] of sizes) {
       await page.route("**/api/v1/pi/claude-login", (route) =>
         route.fulfill({ json: { schema_version: 1, state: "idle" } }),
       );
+      await page.route("**/api/v1/pi/model-list", (route) =>
+        route.fulfill({
+          json: {
+            schema_version: 1,
+            chosen: false,
+            revision: "0".repeat(64),
+            entries: models.map((m) => ({
+              provider: m.provider,
+              model: m.id,
+              thinking: "medium",
+              used_by: { schedules: [], workspaces: [] },
+            })),
+            kept_old: [],
+            has_unrepresented_patterns: false,
+          },
+        }),
+      );
       await page.setViewportSize({ width, height });
       await page.goto("/workspaces");
       await page.getByTestId("github-sign-in").click();

@@ -246,7 +246,6 @@ export const settingsSections = [
           "pikavalinta",
         ],
         desc: "Oma lista malleista ja niiden oletustasot.",
-        requiresExperiment: "quick-model-choice",
       },
       {
         id: "agent-work",
@@ -775,19 +774,6 @@ export const settingsSections = [
       "Keskeneräisiä ominaisuuksia, joita voit kokeilla jo nyt. Valinnat koskevat kaikkia laitteitasi.",
     rows: [
       {
-        id: "quick-model-choice",
-        label: "Pikavalinta",
-        kw: [
-          "malli",
-          "mallit",
-          "model",
-          "mallin valinta",
-          "pikavalinta",
-          "quick",
-        ],
-        desc: "Valitse malli ja sen ajattelutaso nopeasti ilman pitkää listaa.",
-      },
-      {
         id: "subscription-usage",
         label: "Tilauksen käyttö",
         kw: ["tilaus", "kiintiö", "Claude", "subscription", "quota"],
@@ -897,19 +883,6 @@ export const settingsSections = [
         label: "Worktreiden siivoussääntö",
         kw: ["worktree", "työkopio", "siivous", "cleanup", "review date"],
         desc: "Katso worktreiden tarkistuspäivät ja syyt, joiden vuoksi työkopio jää paikalleen.",
-      },
-      {
-        id: "explain-in-ordinary-use",
-        label: "Selitys tavallisessa käytössä",
-        kw: [
-          "selitys",
-          "vihje",
-          "osoitin",
-          "kiinnitetty",
-          "explain",
-          "tooltip",
-        ],
-        desc: "Kohdan nimi kasvaa selitykseksi ja selityksen voi kiinnittää kohtaansa.",
       },
       {
         id: "agent-show",

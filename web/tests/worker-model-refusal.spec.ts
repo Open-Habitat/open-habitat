@@ -190,10 +190,13 @@ test("a chat-only worker refusal belongs to one conversation and offers only tas
   const more = create.getByRole("button", { name: "Valitse muu malli" });
   await more.click();
   const picker = page.getByRole("dialog", { name: "Valitse muu malli" });
+  await picker.getByTestId("quick-all").click();
   await expect(
-    picker.getByTestId("model-openai-codex-gpt-5.6-terra"),
-  ).toBeAttached();
-  await expect(picker.getByTestId("model-openai-codex-gpt-5.5")).toHaveCount(0);
+    picker.getByTestId("quick-pick-openai-codex-gpt-5.6-terra"),
+  ).toBeEnabled();
+  await expect(
+    picker.getByTestId("quick-pick-openai-codex-gpt-5.5"),
+  ).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(picker).toHaveCount(0);
   const axe = await new AxeBuilder({ page })

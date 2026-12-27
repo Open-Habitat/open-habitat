@@ -548,7 +548,7 @@ export function QuickModelPanel({
           const old = own.filter((m) => m.older && !listed(m));
           const open = older.includes(provider);
           return (
-            <section key={provider}>
+            <section key={provider} data-testid={`model-route-${provider}`}>
               <header className="qm-sect">
                 <h3 className="qm-supplier">
                   <ModelGlyph
@@ -1180,7 +1180,7 @@ export function QuickModelsPage({
           const heads = !paused && cost !== saidCost;
           if (heads) saidCost = cost;
           return (
-            <section key={provider}>
+            <section key={provider} data-testid={`model-route-${provider}`}>
               <header className="qm-sect">
                 <h3 className="qm-supplier">
                   <ModelGlyph

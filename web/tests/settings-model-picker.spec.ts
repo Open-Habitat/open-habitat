@@ -16,11 +16,11 @@ async function settings(page: Page) {
     .click();
   await openDefault(page);
   await expect(
-    page
-      .getByRole("radio")
-      .and(page.getByTestId("model-openai-codex-gpt-6.1-sol")),
+    page.getByTestId("quick-pick-openai-codex-gpt-6.1-sol"),
   ).toBeVisible();
 }
+const pressed = (locator: ReturnType<Page["getByTestId"]>) =>
+  locator.getAttribute("aria-pressed");
 /** The default model's chooser opens from its settings row. */
 async function openDefault(page: Page) {
   await page
@@ -65,18 +65,25 @@ test("opening the list and browsing older models never changes the default", asy
     await route.fulfill({ response, json: body });
   });
   await settings(page);
-  const sol = page
-    .getByRole("radio")
-    .and(page.getByTestId("model-openai-codex-gpt-6.1-sol"));
-  await expect(sol).toBeChecked();
-  const older = page.locator("details.md-more");
-  await expect(older).not.toHaveAttribute("open");
-  const claude = page.getByTestId("model-claude-bridge-claude-fable-5-1");
+  const menu = page
+    .getByRole("dialog")
+    .and(page.getByTestId("default-model-menu"));
+  const sol = menu.getByTestId("quick-pick-openai-codex-gpt-6.1-sol");
+  expect(await pressed(sol)).toBe("true");
+  await expect(menu.getByTestId("quick-pick-openai-codex-gpt-5.4")).toHaveCount(
+    0,
+  );
+  await menu.getByTestId("quick-all").click();
+  const claude = menu.getByTestId("quick-pick-claude-bridge-claude-fable-5-1");
   await expect(claude).toBeVisible();
-  await expect(claude).not.toBeChecked();
-  await page.getByTestId("older-models-toggle").click();
-  await expect(older).toHaveAttribute("open");
-  await expect(sol).toBeChecked();
+  expect(await pressed(claude)).toBeNull();
+  await expect(menu.getByTestId("quick-pick-openai-codex-gpt-5.4")).toHaveCount(
+    0,
+  );
+  await menu.getByTestId("quick-older-openai-codex").click();
+  const older = menu.getByTestId("quick-pick-openai-codex-gpt-5.4");
+  await expect(older).toBeVisible();
+  expect(await pressed(sol)).toBe("true");
   expect(writes).toBe(0);
   initial = "gpt-5.4";
   await page.reload();
@@ -85,23 +92,23 @@ test("opening the list and browsing older models never changes the default", asy
     .and(page.getByTestId("settings-tekoaly"))
     .click();
   await openDefault(page);
-  await expect(
-    page.getByRole("radio").and(page.getByTestId("model-openai-codex-gpt-5.4")),
-  ).toBeChecked();
-  await expect(older).toHaveAttribute("open");
+  expect(
+    await pressed(menu.getByTestId("quick-pick-openai-codex-gpt-5.4")),
+  ).toBe("true");
 });
 
 test("a model choice shows at once with its thinking levels, Pi confirms in the background, and a refusal reverts it", async ({
   page,
 }) => {
   await settings(page);
-  const sol = page
-    .getByRole("radio")
-    .and(page.getByTestId("model-openai-codex-gpt-6.1-sol"));
-  const nova = page
-    .getByRole("radio")
-    .and(page.getByTestId("model-openai-codex-gpt-6-nova"));
-  const high = page.getByRole("button").and(page.getByTestId("segment-high"));
+  const menu = page
+    .getByRole("dialog")
+    .and(page.getByTestId("default-model-menu"));
+  const sol = menu.getByTestId("quick-pick-openai-codex-gpt-6.1-sol");
+  const luna = menu.getByTestId("quick-pick-openai-codex-gpt-6-luna");
+  const solHigh = menu
+    .getByTestId("quick-level-openai-codex-gpt-6.1-sol")
+    .getByTestId("segment-high");
   const releases: (() => void)[] = [];
   let fail = false;
   let writes = 0;
@@ -125,11 +132,10 @@ test("a model choice shows at once with its thinking levels, Pi confirms in the 
   await sol.click();
   // The choice and its thinking levels are usable before Pi answers
   // (Jari 17.10.2026: levels are known with the catalog).
-  await expect(sol).toBeChecked();
-  await expect(nova).toBeEnabled();
-  await expect(high).toBeEnabled();
-  await high.click();
-  await expect(high).toHaveAttribute("aria-pressed", "true");
+  expect(await pressed(sol)).toBe("true");
+  await expect(luna).toBeEnabled();
+  await solHigh.click();
+  await expect(solHigh).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("alert")).toHaveCount(0);
   // Only one write is outstanding; the newer choice waits and supersedes.
   expect(writes).toBe(1);
@@ -157,17 +163,17 @@ test("a model choice shows at once with its thinking levels, Pi confirms in the 
     "data-pending",
     "false",
   );
-  await expect(sol).toBeChecked();
-  await expect(high).toHaveAttribute("aria-pressed", "true");
+  expect(await pressed(sol)).toBe("true");
+  await expect(solHigh).toHaveAttribute("aria-pressed", "true");
   expect(writes).toBe(2);
   fail = true;
-  await nova.click();
-  await expect(nova).toBeChecked();
+  await luna.click();
+  expect(await pressed(luna)).toBe("true");
   await release(3);
   // An unconfirmed reply rereads Pi's default: Pi kept Sol, so it reverts.
   await expect(page.getByTestId("model-save-refused")).toBeVisible();
-  await expect(sol).toBeChecked();
-  await expect(high).toHaveAttribute("aria-pressed", "true");
+  expect(await pressed(sol)).toBe("true");
+  await expect(solHigh).toHaveAttribute("aria-pressed", "true");
   expect(writes).toBe(3);
   const saved = await (await page.request.get("/api/v1/pi/models")).json();
   expect(saved.default_model).toBe("gpt-6.1-sol");
@@ -178,8 +184,8 @@ test("a model choice shows at once with its thinking levels, Pi confirms in the 
     .and(page.getByTestId("settings-tekoaly"))
     .click();
   await openDefault(page);
-  await expect(sol).toBeChecked();
-  await expect(high).toHaveAttribute("aria-pressed", "true");
+  expect(await pressed(sol)).toBe("true");
+  await expect(solHigh).toHaveAttribute("aria-pressed", "true");
 });
 
 test("a chat-only default previews schedules, discards a dismissed draft and shows a refusal", async ({
@@ -249,9 +255,33 @@ test("a chat-only default previews schedules, discards a dismissed draft and sho
     });
     await route.fulfill({ response, json: body });
   });
+  await page.route("**/api/v1/pi/model-list", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    await route.fulfill({
+      json: {
+        schema_version: 1,
+        chosen: false,
+        revision: "0".repeat(64),
+        entries: [
+          ["openai-codex", "gpt-6.1-sol"],
+          ["kimi-coding", "chat-fixture"],
+        ].map(([provider, model]) => ({
+          provider,
+          model,
+          thinking: "off",
+          used_by: { schedules: [], workspaces: [] },
+        })),
+        kept_old: [],
+        has_unrepresented_patterns: false,
+      },
+    });
+  });
   await settings(page);
+  const menu = page
+    .getByRole("dialog")
+    .and(page.getByTestId("default-model-menu"));
   const trigger = page.getByTestId("default-model-trigger");
-  const restricted = page.getByTestId("model-kimi-coding-chat-fixture");
+  const restricted = menu.getByTestId("quick-pick-kimi-coding-chat-fixture");
   const preview = page.getByTestId("default-model-impact");
   const confirm = preview.getByTestId("default-model-impact-confirm");
   await restricted.click();
@@ -310,7 +340,13 @@ test("unsigned Claude is hidden despite catalog entries", async ({ page }) => {
     await route.fulfill({ response, json: body });
   });
   await settings(page);
-  await expect(page.getByTestId("model-route-claude-bridge")).toHaveCount(0);
+  const menu = page
+    .getByRole("dialog")
+    .and(page.getByTestId("default-model-menu"));
+  await menu.getByTestId("quick-all").click();
+  await expect(
+    menu.getByTestId("quick-pick-claude-bridge-claude-fable-5-1"),
+  ).toHaveCount(0);
 });
 
 for (const [device, viewport] of [
@@ -371,14 +407,12 @@ for (const [device, viewport] of [
     await page.screenshot({
       path: testInfo.outputPath(`evidence/default-model-${device}-open.png`),
     });
-    const nova = menu
-      .getByRole("radio")
-      .and(page.getByTestId("model-openai-codex-gpt-6-nova"));
-    await nova.click();
-    await expect(nova).toBeChecked();
-    await expect(trigger).toHaveAttribute("data-model", "gpt-6-nova");
+    const luna = menu.getByTestId("quick-pick-openai-codex-gpt-6-luna");
+    await luna.click();
+    expect(await pressed(luna)).toBe("true");
+    await expect(trigger).toHaveAttribute("data-model", "gpt-6-luna");
     // The row names the model, its route and the thinking level.
-    await expect(trigger).toContainText("Nova");
+    await expect(trigger).toContainText("Luna");
     await expect(trigger).toContainText("ChatGPT-tilaus");
     await expect(
       trigger.locator('.provider-mark[data-provider="openai"]'),
@@ -389,9 +423,9 @@ for (const [device, viewport] of [
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await expect(trigger).toBeFocused();
-    // Reopened, focus starts on the current default, as in a select.
+    // Reopened, the chooser keeps the current default.
     await trigger.click();
-    await expect(nova).toBeFocused();
+    expect(await pressed(luna)).toBe("true");
     // The close button closes as Escape does.
     await menu
       .getByRole("button")
@@ -406,7 +440,7 @@ for (const [device, viewport] of [
     await expect(menu).toBeHidden();
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
     const saved = await (await page.request.get("/api/v1/pi/models")).json();
-    expect(saved.default_model).toBe("gpt-6-nova");
+    expect(saved.default_model).toBe("gpt-6-luna");
     await page.screenshot({
       path: testInfo.outputPath(`evidence/default-model-${device}-row.png`),
     });

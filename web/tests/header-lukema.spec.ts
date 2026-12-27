@@ -28,10 +28,9 @@ async function conversation(page: Page) {
     .click();
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await expect(page.getByTestId("message-input")).toBeEnabled();
-  const pill = page.locator(".md-empty-picker");
-  await pill.locator(":scope > summary").click();
-  await pill.getByTestId("model-openai-codex-gpt-6-nova").check();
-  await pill.getByTestId(/^(model-commit|conversation-model-start)$/).click();
+  const modelPicker = page.getByTestId("composer-model-picker");
+  await modelPicker.click();
+  await page.getByTestId("quick-pick-openai-codex-gpt-6-luna").click();
   await page.getByTestId("message-input").fill("konteksti 205300");
   await page
     .getByTestId("send")

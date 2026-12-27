@@ -279,18 +279,16 @@ test("@account-settings Pi default model is read from native models and saved", 
     .and(page.getByTestId("settings-tekoaly"))
     .click();
   await openDefaultModel(page);
-  const older = page.getByTestId("older-models-toggle");
+  const menu = page.getByTestId("default-model-menu");
+  await menu.getByTestId("quick-all").click();
+  await expect(menu.getByTestId("quick-pick-openai-codex-gpt-5.4")).toHaveCount(
+    0,
+  );
+  await menu.getByTestId("quick-older-openai-codex").click();
+  await menu.getByTestId("quick-pick-openai-codex-gpt-5.4").click();
   await expect(
-    page.getByRole("radio").and(page.getByTestId("model-openai-codex-gpt-5.4")),
-  ).not.toBeVisible();
-  await older.click();
-  await page
-    .getByRole("radio")
-    .and(page.getByTestId("model-openai-codex-gpt-5.4"))
-    .click();
-  await expect(
-    page.getByRole("radio").and(page.getByTestId("model-openai-codex-gpt-5.4")),
-  ).toBeChecked();
+    menu.getByTestId("quick-pick-openai-codex-gpt-5.4"),
+  ).toHaveAttribute("aria-pressed", "true");
   await page.reload();
   await page
     .getByRole("link")
@@ -298,10 +296,10 @@ test("@account-settings Pi default model is read from native models and saved", 
     .click();
   await openDefaultModel(page);
   await expect(
-    page.getByRole("radio").and(page.getByTestId("model-openai-codex-gpt-5.4")),
-  ).toBeChecked();
+    page.getByTestId("quick-pick-openai-codex-gpt-5.4"),
+  ).toHaveAttribute("aria-pressed", "true");
   await expect(
-    page.getByRole("radio").and(page.getByTestId("model-openai-codex-gpt-5.4")),
+    page.getByTestId("quick-pick-openai-codex-gpt-5.4"),
   ).toBeVisible();
 });
 
@@ -612,10 +610,10 @@ test("@account-settings refused defaults and observation-only fallback cannot wr
     .click();
   await openDefaultModel(page);
   await expect(
-    page.getByRole("radio").and(page.getByTestId("model-openai-codex-gpt-5.5")),
-  ).toBeChecked();
+    page.getByTestId("quick-pick-openai-codex-gpt-5.5"),
+  ).toHaveAttribute("aria-pressed", "true");
   await expect(
-    page.getByRole("button").and(page.getByTestId("segment-high")),
+    page.getByTestId("quick-pick-openai-codex-gpt-5.5"),
   ).toBeDisabled();
   await page.goto("/workspaces");
   const href = await page
@@ -632,12 +630,9 @@ test("@account-settings refused defaults and observation-only fallback cannot wr
     .and(page.getByTestId("model-picker-open"))
     .click();
   await expect(
-    page.getByRole("button").and(page.getByTestId("segment-high")),
-  ).toBeDisabled();
-  await page
-    .getByRole("radio")
-    .and(page.getByTestId("model-openai-codex-gpt-6-astra"))
-    .check();
+    page.getByTestId("quick-pick-openai-codex-gpt-6-astra"),
+  ).toBeEnabled();
+  await page.getByTestId("quick-pick-openai-codex-gpt-6-astra").click();
   await page
     .getByRole("button")
     .and(page.getByTestId("conversation-model-start"))
@@ -681,10 +676,8 @@ test("@account-settings refused defaults and observation-only fallback cannot wr
     .click();
   await openDefaultModel(page);
   await expect(
-    page
-      .getByRole("radio")
-      .and(page.getByTestId("model-openai-codex-gpt-6-astra")),
-  ).toBeDisabled();
+    page.getByTestId("quick-pick-openai-codex-gpt-6-astra"),
+  ).toBeVisible();
   const catalogFailure = page.getByTestId("model-catalog-unavailable");
   await expect(catalogFailure).toHaveAttribute("data-service-status", "info");
   await expect(
@@ -865,11 +858,12 @@ test.describe("credential settings", () => {
       .and(page.getByTestId("settings-tekoaly"))
       .click();
     await openDefaultModel(page);
-    await expect(page.getByTestId("model-route-openai")).toBeVisible();
-    await page
-      .getByRole("radio")
-      .and(page.getByTestId("model-openai-codex-gpt-6.1-sol"))
-      .click();
+    const menu = page.getByTestId("default-model-menu");
+    await menu.getByTestId("quick-all").click();
+    await expect(
+      menu.getByTestId("quick-pick-openai-gpt-6.1-sol"),
+    ).toBeVisible();
+    await menu.getByTestId("quick-pick-openai-codex-gpt-6.1-sol").click();
     await expect
       .poll(
         async () =>
@@ -1017,15 +1011,11 @@ test.describe("credential settings", () => {
       .and(page.getByTestId("settings-tekoaly"))
       .click();
     await openDefaultModel(page);
+    const menu = page.getByTestId("default-model-menu");
     await expect(
-      page
-        .getByTestId("model-route-anthropic")
-        .getByRole("radio", { checked: true }),
-    ).toBeVisible();
-    await page
-      .getByRole("radio")
-      .and(page.getByTestId("model-anthropic-claude-opus-5-5"))
-      .click();
+      menu.getByTestId("quick-pick-anthropic-claude-opus-5-5"),
+    ).toHaveAttribute("aria-pressed", "true");
+    await menu.getByTestId("quick-pick-anthropic-claude-opus-5-5").click();
     await expect
       .poll(async () => {
         const models = await (
@@ -1034,7 +1024,9 @@ test.describe("credential settings", () => {
         return `${models.default_provider}/${models.default_model}`;
       })
       .toBe("anthropic/claude-opus-5-5");
-    await expect(page.getByTestId("model-route-deepseek")).toHaveCount(0);
+    await expect(
+      page.getByTestId("quick-pick-deepseek-deepseek-chat"),
+    ).toHaveCount(0);
     await page
       .getByRole("navigation")
       .and(page.getByTestId("settings-navigation"))
@@ -1256,12 +1248,13 @@ test("@account-settings Claude native code sign-in and provider-qualified picker
   await page.reload();
   await openDefaultModel(page);
   await expect(
-    page
-      .getByRole("radio")
-      .and(page.getByTestId("model-claude-bridge-claude-fable-5-1")),
-  ).toBeChecked();
+    page.getByTestId("quick-pick-claude-bridge-claude-fable-5-1"),
+  ).toHaveAttribute("aria-pressed", "true");
   expect(writes).toEqual([]);
-  await page.getByRole("button").and(page.getByTestId("segment-high")).click();
+  await page
+    .getByTestId("quick-level-claude-bridge-claude-fable-5-1")
+    .getByTestId("segment-high")
+    .click();
   await expect
     .poll(() => writes)
     .toEqual([

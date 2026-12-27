@@ -877,10 +877,9 @@ async function converse(page: Page, words: string) {
     .getByTestId("workspace-git-project")
     .click();
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-  const pill = page.locator(".md-empty-picker");
-  await pill.locator(":scope > summary").click();
-  await pill.getByTestId("model-openai-codex-gpt-6-nova").check();
-  await pill.getByTestId(/^(model-commit|conversation-model-start)$/).click();
+  const modelPicker = page.getByTestId("composer-model-picker");
+  await modelPicker.click();
+  await page.getByTestId("quick-pick-openai-codex-gpt-6-luna").click();
   await page.getByTestId("message-input").fill(words);
   await page
     .getByTestId("send")

@@ -48,10 +48,9 @@ test("@context-ring the ring follows Pi's usage, compaction and reload", async (
   // Nothing to show before Pi's first reply.
   await expect(page.getByTestId("message-input")).toBeEnabled();
   await expect(ring).toHaveCount(0);
-  const pill = page.locator(".md-empty-picker");
-  await pill.locator(":scope > summary").click();
-  await pill.getByTestId("model-openai-codex-gpt-6-nova").check();
-  await pill.getByTestId(/^(model-commit|conversation-model-start)$/).click();
+  const modelPicker = page.getByTestId("composer-model-picker");
+  await modelPicker.click();
+  await page.getByTestId("quick-pick-openai-codex-gpt-6-luna").click();
   await send(page, "konteksti 205300");
   await expect(ring).toHaveAttribute("data-tokens", "205300");
   await expect(ring).toHaveAttribute("data-window", "272000");

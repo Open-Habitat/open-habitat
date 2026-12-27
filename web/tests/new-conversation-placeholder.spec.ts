@@ -203,12 +203,10 @@ for (const entry of ["home", "sidebar", "workspace"] as const) {
         await plus.click();
       }
       await expect(
-        dialog.getByTestId("model-openai-codex-gpt-5.3-codex-spark"),
-      ).toBeDisabled();
-      await dialog.getByTestId("model-openai-codex-gpt-6.1-sol").check();
-      await dialog
-        .getByTestId(/^(model-commit|conversation-model-start)$/)
-        .click();
+        dialog.getByTestId("quick-pick-openai-codex-gpt-5.3-codex-spark"),
+      ).toHaveCount(0);
+      await dialog.getByTestId("quick-pick-openai-codex-gpt-6.1-sol").click();
+      await dialog.getByTestId("conversation-model-start").click();
       await expect(page).toHaveURL(/conversation=new$/);
       // The field is usable while the chosen-model conversation is created.
       await expect(page.getByTestId("message-input")).toBeEnabled();

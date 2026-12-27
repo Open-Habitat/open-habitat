@@ -7,7 +7,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
 ```json
 {
   "features": [
-    { "id": "quick-model-choice", "landed": true },
     { "id": "multiplayer", "landed": true },
     { "id": "workspace-header-c2a", "landed": true },
     { "id": "conversation-handoff", "landed": true },
@@ -24,21 +23,12 @@ Entries with `landed: false` are not available in this release and cannot be tur
     { "id": "taskfleet-owner-pi", "landed": true },
     { "id": "line-review", "landed": true },
     { "id": "worktree-cleanup-rule", "landed": true },
-    { "id": "explain-in-ordinary-use", "landed": true },
     { "id": "new-shell", "landed": true },
     { "id": "side-answer", "landed": false },
     { "id": "agent-show", "landed": true }
   ],
   "fi": {
     "features": {
-      "quick-model-choice": {
-        "name": "Mallin pikavalinta",
-        "desc": "Valitse malli ja sen ajattelutaso nopeasti ilman pitkää listaa.",
-        "where": "Viestikentässä, uuden keskustelun mallissa, työtilan oletuksessa, ajastuksissa ja Asetukset › Tekoäly › Mallit -sivulla.",
-        "shows": "Oma lista tasoineen, kaikki mallit yhdellä painalluksella ja uuden version vaihto Kumoa-painikkeella.",
-        "needs": "Ei muuta. Pois kytkeminen palauttaa entiset mallivalitsimet eikä muuta Pi:n asetuksia.",
-        "caption": "Pikavalinta"
-      },
       "line-review": {
         "name": "Muutosten katselmointi",
         "desc": "Kommentoi muuttuneiden tiedostojen rivejä ja lähetä kaikki kohdat agentille yhdessä viestissä.",
@@ -167,14 +157,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "needs": "Ohje tulee henkilökohtaisen keskustelun agentille sen käynnistyessä.",
         "caption": "Jatka uudessa keskustelussa"
       },
-      "explain-in-ordinary-use": {
-        "name": "Selitys tavallisessa käytössä",
-        "desc": "Kohdan nimi kasvaa selitykseksi, kun osoitin viipyy sen päällä, ja selityksen voi kiinnittää kohtaansa.",
-        "where": "Kaikkialla, missä kohteella on selitys.",
-        "shows": "Nimi 250 ms:n ja selitys 1,1 sekunnin kuluttua. Kiinnitetty selitys piirtyy kohdan ympärille ja viereen.",
-        "needs": "Ei muita kokeiluja. Pois kytkeminen piilottaa laatikon ja kiinnitetyt selitykset.",
-        "caption": "Selitys kohdallaan"
-      },
       "new-shell": {
         "name": "Uusi kuori",
         "desc": "Paikat kapeassa reunassa ja Työtilat-sivu, jolla näkyvät odottavat keskustelut, työtilat ja yhteinen arkisto.",
@@ -226,14 +208,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
   },
   "en": {
     "features": {
-      "quick-model-choice": {
-        "name": "Quick model choice",
-        "desc": "Choose a model and its thinking level quickly, without a long list.",
-        "where": "In the message field, a new conversation's model, a workspace's default, schedules and the Settings › AI › Models page.",
-        "shows": "Your own list with its levels, all models in one press, and a new version with one press and Undo.",
-        "needs": "Nothing else. Turning it off restores the previous model choices and does not change Pi's settings.",
-        "caption": "Quick choice"
-      },
       "line-review": {
         "name": "Review changes",
         "desc": "Comment on lines in changed files and send all the comments to the agent in one message.",
@@ -361,14 +335,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "shows": "Read the opening prompt before switching. Earlier conversations and their material remain accessible.",
         "needs": "Your personal conversation's agent gets the instructions when it starts.",
         "caption": "Continue in a new conversation"
-      },
-      "explain-in-ordinary-use": {
-        "name": "Explanations in ordinary use",
-        "desc": "A control's name grows into its explanation when the pointer rests on it, and an explanation can be held to its control.",
-        "where": "Everywhere a control has an explanation.",
-        "shows": "The name after 250 ms and the explanation after 1.1 seconds. A held explanation is drawn around and beside its control.",
-        "needs": "No other experiments. Turning it off hides the box and held explanations.",
-        "caption": "Explanation in place"
       },
       "new-shell": {
         "name": "New shell",

@@ -99,10 +99,9 @@ test("@en-shell-editor the context page speaks English", async ({ page }) => {
     .getByTestId("workspace-ordinary-dir")
     .click();
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-  const pill = page.locator(".md-empty-picker");
-  await pill.locator(":scope > summary").click();
-  await pill.getByTestId("model-openai-codex-gpt-6-nova").check();
-  await pill.getByTestId(/^(model-commit|conversation-model-start)$/).click();
+  const modelPicker = page.getByTestId("composer-model-picker");
+  await modelPicker.click();
+  await page.getByTestId("quick-pick-openai-codex-gpt-6-luna").click();
   await send(page, "konteksti 205300");
   const ring = page.locator(".ah-agent-header").getByTestId("context-ring");
   await expect(ring).toHaveAttribute("data-tokens", "205300");
