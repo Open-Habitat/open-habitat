@@ -274,12 +274,11 @@ describe("account presentation", () => {
     // A desktop: results and the previewed section side by side.
     // jsdom lays nothing out.
     Element.prototype.scrollIntoView = () => {};
-    window.history.replaceState(null, "", "/settings/recap#recap-model");
+    window.history.replaceState(null, "", "/settings/ai");
     try {
       render(
         <AccountSettings
-          routeSection="tilannekatsaus"
-          routeRow="recap-model"
+          routeSection="tekoaly"
           onNavigate={onNavigate}
           onClose={() => {}}
         />,
@@ -289,16 +288,17 @@ describe("account presentation", () => {
       const ids = [...document.querySelectorAll("[role='option']")].map(
         (o) => o.id,
       );
-      expect(ids.slice(0, 2)).toEqual([
+      expect(ids.slice(0, 3)).toEqual([
+        "settings-search-results-row-models",
         "settings-search-results-row-recap-model",
         "settings-search-results-row-default-model",
       ]);
-      // The first result is the place already shown: nothing to navigate.
+      // The first result previews the section already shown: nothing to navigate.
       expect(onNavigate).not.toHaveBeenCalled();
       fireEvent.keyDown(field, { key: "ArrowDown" });
       fireEvent.keyDown(field, { key: "ArrowUp" });
       expect(field.getAttribute("aria-activedescendant")).toBe(ids[0]);
-      expect(window.location.hash).toBe("#recap-model");
+      expect(window.location.pathname).toBe("/settings/ai");
       expect(onNavigate).toHaveBeenCalledTimes(2);
     } finally {
       vi.unstubAllGlobals();

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -117,6 +117,8 @@ describe("App", () => {
         </MemoryRouter>
       </Provider>,
     );
-    expect(screen.getByRole("status")).toBeTruthy();
+    expect(
+      document.querySelector(".ah-landing-say[role='status']"),
+    ).toBeTruthy();
   });
 });
