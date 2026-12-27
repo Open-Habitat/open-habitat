@@ -669,3 +669,31 @@ with that fixture (light, dark, reduced motion and no experimental choice).
   snapshot key and displayed reply match and that the two-second assertion
   starts when the reply is actually visible. No production read-position
   change and no claim of independent review or live-device acceptance.
+
+## Release browser journeys after the read-position change
+
+Three cases were red on `e913efa76` and each failed three times in isolation
+with tracing enabled. In the Latest-action case, Shift used the window but
+never brought the prompt above the long reply into view. The rail journey
+opened the conversation at the unread divider and showed the beginning, not
+the end, of the latest reply. The controlled-return case compared the first
+list item, which can be a new divider rather than a message; the trace still
+showed the same native message at the same place.
+
+The corrected Latest-action case, four return/reading cases (including
+phone and writing without reading), and the rail journey all passed in
+focused runs. The rail mark still has to clear in the second tab as well.
+
+### Decisions for later review
+
+- **Read the fixture as a person would.** Bring both native rows into view
+  before isolating the Latest action; in the rail journey, bring the actual
+  reply into view in the foreground tab before requiring the read mark to
+  clear in both tabs. Alternative: acknowledge on opening the conversation;
+  that would read replies that are still off screen.
+- **Measure the existing reading-place contract by native row key.** Keep
+  the offset tolerance and exclude synthetic dividers from the probe. Using
+  the first visible list item's text treated a new divider as a jump.
+- **Self-review of the three changed browser probes.** Review the viewport
+  and foreground assumptions and the unchanged offset tolerance first. No
+  production change, longer timeout, retry, or independent acceptance.

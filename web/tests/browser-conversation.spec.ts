@@ -241,11 +241,15 @@ test("@browser-conversation latest action follows expanded output", async ({
   await expect(page.locator(".ah-agent-turn .ah-markdown[style]")).toHaveCount(
     0,
   );
-  // The reload came moments after the reply, before it had been on screen
-  // long enough to count as read, so it opens as new since away. Use the
-  // window and read it at the end first: its own jump would otherwise stand
-  // in for the latest one.
+  // Take the unread jump out of the way by reading both native rows. The
+  // long reply may fill the viewport on reload, so using the window alone
+  // does not make the prompt above it read.
   await page.keyboard.press("Shift");
+  for (const kind of ["user", "assistant"]) {
+    const row = page.locator(`li[data-kind="${kind}"][data-away-entry]`).last();
+    await row.evaluate((element) => element.scrollIntoView({ block: "end" }));
+    await expect(row).not.toHaveAttribute("data-away-unread", "");
+  }
   await expect(page.locator("[data-away-unread]")).toHaveCount(0);
   await page.getByTestId("history-stage-toggle").click();
   const bash = page

@@ -89,30 +89,31 @@ async function back(page: Page, previous: string) {
   await page.keyboard.press("Enter");
 }
 
-/** The first native row in view, by its own content, and its height. */
+/** The first native row and its offset; a new date or unread divider is
+ * not a change of reading place. */
 const place = (page: Page) =>
   stream(page).evaluate((el) => {
     const top = el.getBoundingClientRect().top;
-    for (const row of el.querySelectorAll<HTMLElement>(".ah-feed > li")) {
+    for (const row of el.querySelectorAll<HTMLElement>(
+      ".ah-feed > li[data-away-entry]",
+    )) {
       const box = row.getBoundingClientRect();
-      if (box.bottom > top)
-        return {
-          text: (row.textContent ?? "").replace(/\s+/g, " ").slice(0, 80),
-          offset: Math.round(box.top - top),
-        };
+      const key = row.dataset.awayEntry;
+      if (key && box.bottom > top)
+        return { key, offset: Math.round(box.top - top) };
     }
     return undefined;
   });
 
 async function expectPlace(
   page: Page,
-  left: { text: string; offset: number } | undefined,
+  left: { key: string; offset: number } | undefined,
 ) {
   if (!left) throw new Error("no place was left");
   await expect
     .poll(async () => {
       const now = await place(page);
-      return now?.text === left.text && Math.abs(now.offset - left.offset) < 3;
+      return now?.key === left.key && Math.abs(now.offset - left.offset) < 3;
     })
     .toBe(true);
 }
@@ -737,7 +738,7 @@ test("@conversation-return a search hit wins over the remembered place", async (
   await expect(target).toBeInViewport();
   await expect(page.getByTestId("jump-band")).toBeVisible();
   await expect(target).toBeInViewport();
-  expect((await place(page))?.text).not.toBe(left?.text);
+  expect((await place(page))?.key).not.toBe(left?.key);
 });
 
 test("@since-away writing is not reading: typing and sending keep the unseen marks", async ({
