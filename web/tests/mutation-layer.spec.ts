@@ -1,5 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
+import { openWorkspacePage, workspaceId } from "./workspaces";
 
 // ADR 0023 in the browser: optimistic workspace commands show at once at the
 // live route's latency, confirm from the reply without a snapshot read, say
@@ -10,11 +11,6 @@ test.use({
   ignoreHTTPSErrors: true,
   viewport: { width: 1280, height: 800 },
 });
-const listed = (page: Page, name = "ordinary-dir") =>
-  page.locator(
-    `.ah-workspace a[data-testid^="workspace-"][data-workspace-name="${name}"]`,
-  );
-const archivedGroup = (page: Page) => page.getByTestId("archived-workspaces");
 const isWrite = (url: string, method: string) =>
   new URL(url).pathname === "/api/v1/workspaces" && method === "POST";
 
@@ -23,7 +19,7 @@ async function openWorkspace(page: Page, latency = 0) {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
-  await listed(page).click();
+  await openWorkspacePage(page, "ordinary-dir");
   await expect(page.getByTestId("workspace-archive")).toBeEnabled();
   if (latency) {
     // The live route costs ~0.2 s per round trip through the tunnel.
@@ -67,25 +63,22 @@ test("@mutation-layer archive, undo and rename show before the host answers, at 
       snapshots.push(r.url());
   });
   await page.getByTestId("workspace-archive").click();
-  await expect(listed(page)).toHaveCount(0);
-  // In the hidden group, which stays closed until its header is used.
-  await expect(
-    archivedGroup(page).getByTestId("toggle-archived"),
-  ).toBeVisible();
+  await expect(page.getByTestId("workspace-restore")).toBeVisible();
+  await expect(page.locator(".ah-workspace-hidden")).toBeVisible();
   // Undo while the archive is still unconfirmed: shown at once, queued
   // behind it rather than sent alongside or refused.
   await page
     .getByTestId("archive-notice")
     .getByTestId("restore-notice")
     .click();
-  await expect(listed(page)).toBeVisible();
+  await expect(page.getByTestId("workspace-archive")).toBeVisible();
   expect(held.writes).toBe(1);
   held.release();
   await expect.poll(() => held.writes).toBe(2);
   held.release();
   await page.unroute("**/api/v1/workspaces");
   // The replies confirmed both commands; no snapshot was the confirmation.
-  await expect(listed(page)).toBeVisible();
+  await expect(page.getByTestId("workspace-archive")).toBeVisible();
   expect(snapshots).toEqual([]);
 
   // Rename: the inline editor closes and the name shows before the reply.
@@ -95,7 +88,6 @@ test("@mutation-layer archive, undo and rename show before the host answers, at 
   await page.getByTestId("strip-name-input").press("Enter");
   await expect(page.getByTestId("strip-name-input")).toHaveCount(0);
   await expect(page.locator("main h1")).toHaveText("Tavallinen");
-  await expect(listed(page, "Tavallinen")).toBeVisible();
   const renamed = page.waitForResponse(
     (r) =>
       isWrite(r.url(), r.request().method()) &&
@@ -112,7 +104,7 @@ test("@mutation-layer archive, undo and rename show before the host answers, at 
   expect(snapshots).toEqual([]);
   await page.unroute("**/api/v1/workspaces");
   await page.reload();
-  await expect(listed(page, "Tavallinen")).toBeVisible();
+  await expect(page.locator("main h1")).toHaveText("Tavallinen");
 });
 
 test("@mutation-layer a refused rename reverts in place with its reason", async ({
@@ -136,7 +128,7 @@ test("@mutation-layer a refused rename reverts in place with its reason", async 
   await page.getByTestId("strip-name-input").press("Enter");
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(page.locator("main h1")).toHaveText("ordinary-dir");
-  await expect(listed(page)).toBeVisible();
+  await expect(page.getByTestId("workspace-path")).toBeVisible();
 });
 
 test("@mutation-layer a slow confirmation says so and then settles", async ({
@@ -145,7 +137,7 @@ test("@mutation-layer a slow confirmation says so and then settles", async ({
   await openWorkspace(page);
   const held = await holdWrites(page);
   await page.getByTestId("workspace-archive").click();
-  await expect(listed(page)).toHaveCount(0);
+  await expect(page.getByTestId("workspace-restore")).toBeVisible();
   const note = page.locator(
     '[data-testid="mutation-pending"][data-phase="slow"]',
   );
@@ -153,16 +145,18 @@ test("@mutation-layer a slow confirmation says so and then settles", async ({
   await expect(note).toBeVisible({ timeout: 4000 });
   held.release();
   await expect(note).toHaveCount(0);
-  await expect(listed(page)).toHaveCount(0);
+  await expect(page.getByTestId("workspace-restore")).toBeVisible();
+  await expect(page.locator(".ah-workspace-hidden")).toBeVisible();
   await page.unroute("**/api/v1/workspaces");
   await page.reload();
-  await expect(listed(page)).toHaveCount(0);
+  await expect(page.getByTestId("workspace-restore")).toBeVisible();
 });
 
 test("@mutation-layer a lost reply stays pending until the next read decides", async ({
   page,
 }) => {
   await openWorkspace(page);
+  const id = await workspaceId(page, "ordinary-dir");
   // The host archives the workspace, but its reply never reaches the browser.
   let replyLost!: () => void;
   const lostReply = new Promise<void>((resolve) => {
@@ -176,17 +170,14 @@ test("@mutation-layer a lost reply stays pending until the next read decides", a
     replyLost();
   });
   await page.getByTestId("workspace-archive").click();
-  await expect(listed(page)).toHaveCount(0);
+  await expect(page.getByTestId("workspace-restore")).toBeVisible();
   // Optimistic archive visibility is not proof that fetch/abort has settled.
   // Keep this page and route alive until the deliberate lost reply is complete.
   await lostReply;
   // Uncertain is not refused: no rollback, no "done"; the next read is the
   // receipt and shows the archive happened.
   await expect(page.getByRole("alert")).toHaveCount(0);
-  // In the hidden group, which stays closed until its header is used.
-  await expect(
-    archivedGroup(page).getByTestId("toggle-archived"),
-  ).toBeVisible();
+  await expect(page.getByTestId("workspace-restore")).toBeVisible();
   await expect(
     page.locator('[data-testid="mutation-pending"][data-phase="uncertain"]'),
   ).toHaveCount(0);
@@ -194,17 +185,16 @@ test("@mutation-layer a lost reply stays pending until the next read decides", a
 
   // Now a reply lost before the host wrote anything: the receipt reverts it.
   await page.goto("/workspaces");
-  await archivedGroup(page).getByTestId("toggle-archived").click();
+  await page.getByTestId("hidden-workspaces-toggle").click();
+  await expect(page.getByTestId(`hidden-workspace-${id}`)).toBeVisible();
   await page.route("**/api/v1/workspaces", (route) =>
     route.request().method() === "POST"
       ? route.abort("failed")
       : route.continue(),
   );
-  await archivedGroup(page)
-    .getByTestId("restore-workspace-ordinary-dir")
-    .click();
+  await page.getByTestId(`restore-hidden-workspace-${id}`).click();
   await expect(page.getByRole("alert")).toBeVisible();
-  await expect(listed(page)).toHaveCount(0);
+  await expect(page.getByTestId(`workspace-row-${id}`)).toHaveCount(0);
 });
 
 test("@mutation-layer record exhaustion is a refusal, not the live-limit card", async ({
@@ -229,6 +219,12 @@ test("@mutation-layer record exhaustion is a refusal, not the live-limit card", 
       : route.continue(),
   );
   await page.getByTestId("conversation-start").click();
+  await expect(page).toHaveURL(/conversation=new$/);
+  await page.getByTestId("message-input").fill("Synthetic first message");
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
   // Creation feedback sits above the composer, outside the history.
   const conversation = page.getByRole("main");
   await expect(
@@ -253,11 +249,7 @@ test("@mutation-layer record exhaustion is a refusal, not the live-limit card", 
   ).toHaveCount(0);
   // + stays usable: nothing marks the creation uncertain.
   await expect(
-    page
-      .getByRole("navigation")
-      .locator(
-        '[data-testid^="workspace-start-"][data-workspace-name="ordinary-dir"]',
-      ),
+    page.getByRole("navigation").getByTestId("new-conversation-plus"),
   ).toBeEnabled();
   await page.unroute("**/api/v1/conversations");
   await conversation.getByTestId("retry").click();

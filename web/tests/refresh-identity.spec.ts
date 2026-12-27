@@ -1,6 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, workspaceId } from "./workspaces";
 
 // A refresh reads the session beside the snapshot, not around it. These cases
 // pin that shape and the fences that replace the serialized session reads:
@@ -156,9 +156,7 @@ test("@refresh-identity a 401 session read beside a good snapshot opens login", 
   await expect(
     page.getByRole("button").and(page.getByTestId("github-sign-in")),
   ).toBeVisible();
-  await expect(
-    page.getByTestId("workspace-navigation"),
-  ).toHaveCount(0);
+  await expect(page.getByTestId("workspace-navigation")).toHaveCount(0);
 });
 
 test("@refresh-identity workspace navigation does not reread the model catalog", async ({
@@ -171,15 +169,20 @@ test("@refresh-identity workspace navigation does not reread the model catalog",
   });
   await openWorkspace(page);
   await expect(
-    rail(page)
-      .getByRole("button")
-      .and(page.getByTestId("workspace-start-ordinary-dir")),
+    page.getByRole("button").and(page.getByTestId("conversation-start")),
   ).toBeEnabled();
   // Entry reads it for the sidebar's default and for the shared catalog.
   const atEntry = catalog.length;
   expect(atEntry).toBeGreaterThan(0);
   for (const name of ["git-project", "ordinary-dir"]) {
-    await openWorkspacePage(page, name);
+    await page
+      .getByTestId("workspace-navigation")
+      .getByTestId("place-spaces")
+      .click();
+    await expect(page.getByTestId("workspaces-page")).toBeVisible();
+    await page
+      .getByTestId(`workspace-row-${await workspaceId(page, name)}`)
+      .click();
     await expect(page).toHaveURL(/\/workspaces\/ws_/);
   }
   await page.waitForTimeout(300);
@@ -201,9 +204,7 @@ test("@refresh-identity a 401 session read wins over a failed snapshot read", as
   await expect(
     page.getByRole("button").and(page.getByTestId("github-sign-in")),
   ).toBeVisible();
-  await expect(
-    page.getByTestId("workspace-navigation"),
-  ).toHaveCount(0);
+  await expect(page.getByTestId("workspace-navigation")).toHaveCount(0);
 });
 
 test("@refresh-identity reads that keep disagreeing on identity end unavailable", async ({
@@ -229,9 +230,7 @@ test("@refresh-identity reads that keep disagreeing on identity end unavailable"
       .getByRole("heading")
       .and(page.getByTestId("workspaces-unavailable-title")),
   ).toBeVisible();
-  await expect(
-    page.getByTestId("workspace-navigation"),
-  ).toHaveCount(0);
+  await expect(page.getByTestId("workspace-navigation")).toHaveCount(0);
   await expect(
     page.getByRole("button").and(page.getByTestId("account-menu-trigger")),
   ).toHaveCount(0);

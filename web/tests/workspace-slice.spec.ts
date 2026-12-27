@@ -97,7 +97,8 @@ test("@workspace-slice login, routed details, filtering, refresh, focus and logo
   await login(page);
   expect(providerRequests).toHaveLength(1);
   await page.goto("/");
-  await expect(page).toHaveURL(/\/workspaces$/);
+  await expect(page).toHaveURL(/\/workspaces\/ws_[^?]+\?conversation=new$/);
+  await expect(page.getByTestId("message-input")).toBeVisible();
   await openWorkspacePage(page, "git-project");
   await expect(page.locator("main h1")).toContainText("git-project");
   expect(
@@ -108,14 +109,10 @@ test("@workspace-slice login, routed details, filtering, refresh, focus and logo
   await expect(
     page.getByTestId("workspace-path").locator("code"),
   ).toContainText("/src/git-project");
-  await expect(
-    page.getByRole("link").and(page.getByTestId("workspace-git-project")),
-  ).toHaveAttribute("aria-current", "page");
-  const selectedRow = page.locator(".ah-workspace-row[data-selected]");
-  await expect(selectedRow).toContainText("git-project");
-  expect(
-    await selectedRow.evaluate((el) => el.getBoundingClientRect().height),
-  ).toBeLessThanOrEqual(36);
+  await expect(page.getByTestId("place-spaces")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   await expect(
     page
       .locator("main")
@@ -140,27 +137,34 @@ test("@workspace-slice login, routed details, filtering, refresh, focus and logo
   await expect(
     page.getByTestId("workspace-path").locator("code"),
   ).toContainText("/src/without-metadata");
-  // A short desktop list needs no filter; the phone drawer keeps it.
+  // The phone drawer carries the places, not the workspace list.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("navigation-open").click();
-  await page
-    .getByRole("textbox")
-    .and(page.getByTestId("workspace-filter"))
-    .fill("not-found");
-  await expect(page.getByTestId("filter-empty")).toBeVisible();
-  await page.getByRole("button").and(page.getByTestId("clear-filter")).click();
+  const nav = page
+    .getByRole("navigation")
+    .and(page.getByTestId("workspace-navigation"));
+  await expect(nav.getByTestId("place-spaces")).toBeVisible();
+  await expect(nav.locator(".ah-workspace-row")).toHaveCount(0);
+  await nav.getByTestId("close-navigation").click();
   await page.setViewportSize({ width: 1280, height: 900 });
+  const refreshed = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/api/v1/snapshot",
+  );
   await page
     .getByRole("button")
     .and(page.getByTestId("snapshot-refresh"))
     .click();
-  await expect(
-    page.getByRole("link").and(page.getByTestId("workspace-ordinary-dir")),
-  ).toBeVisible();
+  await refreshed;
   await page
     .getByTestId("workspace-navigation")
     .getByTestId("place-spaces")
     .click();
+  await expect(page.getByTestId("workspaces-page")).toBeVisible();
+  await expect(
+    page
+      .locator('[data-testid^="workspace-row-"]')
+      .filter({ hasText: "ordinary-dir" }),
+  ).toBeVisible();
   await expect(page.getByTestId("workspace-create").first()).toBeVisible();
   // The create control also exists on workspace pages. Wait for home navigation
   // to commit its entry focus before exercising the skip link's own focus.
@@ -192,44 +196,16 @@ test("@workspace-slice login, routed details, filtering, refresh, focus and logo
   await expect(page.locator("body")).not.toContainText("git-project");
   await expect((await page.request.get("/api/v1/snapshot")).status()).toBe(401);
 });
-test("@workspace-slice signing in at / keeps the focus a person moved once the view showed", async ({
+test("@workspace-slice signing in at / opens the new conversation field focused", async ({
   page,
 }) => {
-  // A person who reaches for the account menu the moment the signed-in view
-  // shows: the page focuses it as it appears and notes any later move.
-  await page.addInitScript(() => {
-    const seen = window as { focusLeft?: string };
-    new MutationObserver((_, observer) => {
-      const trigger = document.querySelector<HTMLElement>(
-        "[data-testid=account-menu-trigger]",
-      );
-      if (!trigger) return;
-      observer.disconnect();
-      trigger.focus();
-      document.addEventListener("focusin", (event) => {
-        seen.focusLeft ??= (event.target as HTMLElement).tagName;
-      });
-    }).observe(document, { subtree: true, childList: true });
-  });
   await scenario(page, "ready");
   await page.goto("/");
   await login(page);
-  await expect(page).toHaveURL(/\/workspaces$/);
-  // Replacing / with /workspaces is not a navigation, so the heading does not
-  // take the focus back; frames for the router's own render to commit.
-  await page.evaluate(
-    () =>
-      new Promise((done) =>
-        requestAnimationFrame(() => requestAnimationFrame(done)),
-      ),
-  );
-  expect(
-    await page.evaluate(() => (window as { focusLeft?: string }).focusLeft),
-  ).toBeUndefined();
-  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/workspaces\/ws_[^?]+\?conversation=new$/);
   await expect(
-    page.getByRole("menuitem").and(page.getByTestId("menu-settings")),
-  ).toBeVisible();
+    page.getByRole("textbox").and(page.getByTestId("message-input")),
+  ).toBeFocused();
 });
 test("@workspace-slice confirmed empty, missing, failure, partial and deep link truth", async ({
   page,
@@ -238,12 +214,12 @@ test("@workspace-slice confirmed empty, missing, failure, partial and deep link 
   await page.goto("/workspaces");
   await login(page);
   await page.goto("/");
-  await expect(page).toHaveURL(/\/workspaces$/);
+  await expect(page).toHaveURL(/\/workspaces\/ws_[^?]+\?conversation=new$/);
   await openWorkspacePage(page, "git-project");
   const deep = new URL(page.url()).pathname;
   await scenario(page, "empty");
   await page.goto("/workspaces");
-  await expect(page.getByTestId("workspaces-empty")).toBeVisible();
+  await expect(page.getByTestId("workspaces-page-empty")).toBeVisible();
   await shot(page, "empty");
   await page.goto(deep);
   await expect(page.locator("main h1")).toHaveAttribute(
@@ -263,20 +239,13 @@ test("@workspace-slice confirmed empty, missing, failure, partial and deep link 
   await shot(page, "error");
   await scenario(page, "partial");
   await page.goto("/workspaces");
-  await expect(page.getByTestId("workspaces-partial")).toBeVisible();
-  await expect(
-    page
-      .getByRole("navigation")
-      .getByRole("link")
-      .and(page.getByTestId("workspace-uncertain")),
-  ).toBeVisible();
-  await expect(page.getByTestId("workspace-summary")).toBeVisible();
+  const partialRow = page
+    .locator('[data-testid^="workspace-row-"]')
+    .filter({ hasText: "uncertain" });
+  await expect(partialRow).toBeVisible();
+  await expect(page.getByTestId("workspaces-summary")).toBeVisible();
   await shot(page, "partial");
-  await page
-    .getByRole("navigation")
-    .getByRole("link")
-    .and(page.getByTestId("workspace-uncertain"))
-    .click();
+  await partialRow.click();
   await expect(
     page
       .getByRole("main")
@@ -327,9 +296,8 @@ test("@workspace-slice identity isolation, forged headers, expiry and loading", 
     await expect(pa.getByRole("status")).toBeVisible();
     await expect(
       pa
-        .getByRole("navigation")
-        .getByRole("link")
-        .and(pa.getByTestId("workspace-ordinary-dir")),
+        .locator('[data-testid^="workspace-row-"]')
+        .filter({ hasText: "ordinary-dir" }),
     ).toBeVisible();
     await pa.request.get("/fixture/expire");
     await pa.reload();
