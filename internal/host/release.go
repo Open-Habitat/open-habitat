@@ -34,13 +34,14 @@ type ReleaseManifest struct {
 	// VerificationContract is the writer's verification semantics, not an
 	// authorization or a substitute for this verifier's checks. Older manifests
 	// omit it; unfamiliar identifiers still receive full verification.
-	VerificationContract string            `json:"verification_contract,omitempty"`
-	SchemaVersion        int               `json:"schema_version"`
-	Version              string            `json:"version"`
-	Commit               string            `json:"commit"`
-	Platform             string            `json:"platform"`
-	Artifacts            []ReleaseArtifact `json:"artifacts"`
-	Upgrade              *ReleaseUpgrade   `json:"upgrade,omitempty"`
+	VerificationContract         string                        `json:"verification_contract,omitempty"`
+	SchemaVersion                int                           `json:"schema_version"`
+	Version                      string                        `json:"version"`
+	Commit                       string                        `json:"commit"`
+	Platform                     string                        `json:"platform"`
+	Artifacts                    []ReleaseArtifact             `json:"artifacts"`
+	Upgrade                      *ReleaseUpgrade               `json:"upgrade,omitempty"`
+	TaskfleetRouterQualification *TaskfleetRouterQualification `json:"taskfleet_router_qualification,omitempty"`
 }
 
 // ReleaseUpgrade authenticates the exact supported transition and all product
@@ -263,6 +264,9 @@ func validRelease(m ReleaseManifest) bool {
 			return false
 		}
 	}
+	if q := m.TaskfleetRouterQualification; q != nil && !q.matches(m) {
+		return false
+	}
 	if !profiles["core"] {
 		return false
 	}
@@ -419,6 +423,12 @@ func exactReleaseFields(b []byte) bool {
 			if _, ok := keys(cutover, []string{"contract_version", "policy", "owner_protocol", "predecessor_taskfleet_sha256", "successor_taskfleet_sha256"}); !ok {
 				return false
 			}
+		}
+	}
+	if q, present := raw["taskfleet_router_qualification"]; present {
+		allowed = append(allowed, "taskfleet_router_qualification")
+		if _, ok := keys(q, []string{"contract_version", "predecessor_version", "predecessor_sha256", "successor_version", "successor_sha256"}); !ok {
+			return false
 		}
 	}
 	m, ok := keys(b, allowed)

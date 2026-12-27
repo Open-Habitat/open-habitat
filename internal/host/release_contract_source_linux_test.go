@@ -20,6 +20,7 @@ func TestVerificationContractSource(t *testing.T) {
 	files := []string{
 		"cmd/runtime-release/main.go",
 		"internal/host/release.go",
+		"internal/host/release_taskfleet_qualification.go",
 		"internal/host/release_closure_linux.go",
 		"internal/host/release_stage_linux.go",
 		"internal/host/platform.go",
@@ -44,8 +45,8 @@ func TestVerificationContractSource(t *testing.T) {
 			fmt.Fprintf(h, "%s %q\n", tok, literal)
 		}
 	}
-	const reviewedContract = "runtime-release-v13"
-	const reviewedSource = "e10bb4daff80afdd978bce089a2e6bc6c4eae4bda7b977cb6d8b16abc17a5e2c"
+	const reviewedContract = "runtime-release-v14"
+	const reviewedSource = "a3df9fbf30010021b9e60a7dc910ec960d84b16dd5e872b973a3551db4479f26"
 	got := fmt.Sprintf("%x", h.Sum(nil))
 	if RuntimeVerificationContract != reviewedContract || got != reviewedSource {
 		t.Fatalf("verification code changed: contract=%q source=%s; review verify semantics and helper coverage, bump RuntimeVerificationContract only for semantic changes, then deliberately update both goldens (see internal/host/AGENTS.md)", RuntimeVerificationContract, got)

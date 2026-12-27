@@ -50,6 +50,10 @@ func taskfleetEdge(old, next AuthenticatedRelease) (*TaskfleetCutover, error) {
 		}
 		return nil, nil
 	}
+	if q := next.manifest.TaskfleetRouterQualification; q != nil &&
+		(!q.matches(next.manifest) || q.PredecessorVersion != from || q.PredecessorSHA != a) {
+		return nil, ErrTaskfleetCutover
+	}
 	var qualified bool
 	switch t.OwnerProtocol {
 	case "staged-per-home-v1":

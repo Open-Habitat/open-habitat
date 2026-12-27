@@ -116,6 +116,7 @@ func run() error {
 			}
 			m.Upgrade = &u
 		}
+		m.TaskfleetRouterQualification = host.QualifyTaskfleetRouter(m)
 		manifest, e := host.EncodeRelease(m)
 		if e != nil {
 			return e
