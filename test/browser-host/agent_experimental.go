@@ -16,11 +16,11 @@ import (
 
 // An own-UID agent socket against the invented home. This exercises production
 // peer and preference handling, not systemd socket trust or distinct-UID isolation.
-func experimentalAgentClient(home string, cfg transport.Config, routes http.Handler) (*http.Client, error) {
+func experimentalAgentClient(home string, cfg transport.Config, routes http.Handler, resume bool) (*http.Client, error) {
 	cfg.Home, cfg.UID = home, os.Geteuid()
 	cfg.Socket = filepath.Join(home, "daemon.sock")
 	path := transport.AgentPath(cfg)
-	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	ln, err := listenFixtureSocket(path, resume)
 	if err != nil {
 		return nil, err
 	}

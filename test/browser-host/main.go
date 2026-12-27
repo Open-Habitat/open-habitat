@@ -203,7 +203,9 @@ func main() {
 	if e != nil {
 		log.Fatal(e)
 	}
-	tmp, e := os.MkdirTemp("/tmp", "oh-browser-")
+	marker := os.Getenv("BROWSER_HOST_MARKER")
+	resume := os.Getenv("BROWSER_HOST_RESUME") == "1"
+	tmp, e := browserHostHome(marker, uid, resume)
 	if e != nil {
 		log.Fatal(e)
 	}
@@ -286,7 +288,7 @@ func main() {
 	// The synthetic helper validates HOME as a daemon would; this process uses
 	// one UID, so this is not distinct-UID evidence.
 	os.Setenv("HOME", tmp)
-	if marker := os.Getenv("BROWSER_HOST_MARKER"); marker != "" {
+	if marker != "" {
 		if e := os.MkdirAll(filepath.Dir(marker), 0700); e != nil {
 			log.Fatal(e)
 		}
@@ -472,7 +474,7 @@ esac
 			log.Fatal(e)
 		}
 		for _, name := range []string{"git-project", "ordinary-dir", "without-metadata"} {
-			if e := os.Mkdir(filepath.Join(home, "src", name), 0700); e != nil {
+			if e := os.MkdirAll(filepath.Join(home, "src", name), 0700); e != nil {
 				log.Fatal(e)
 			}
 		}
@@ -489,10 +491,12 @@ esac
 		}
 		historyPath := filepath.Join(sessionRoot, "synthetic.jsonl")
 		histories[m.Username] = historyPath
-		if e := seedBrowserHistory(historyPath, filepath.Join(home, "src", "ordinary-dir"), 251); e != nil {
-			log.Fatal(e)
+		if !resume {
+			if e := seedBrowserHistory(historyPath, filepath.Join(home, "src", "ordinary-dir"), 251); e != nil {
+				log.Fatal(e)
+			}
 		}
-		if lab {
+		if lab && !resume {
 			seed := seedLab
 			if story && m.Username == "alice" {
 				seed = seedReadmeStory
@@ -502,7 +506,7 @@ esac
 			}
 		}
 		path := filepath.Join(tmp, m.Username+".sock")
-		ln, e := net.Listen("unix", path)
+		ln, e := listenFixtureSocket(path, resume)
 		if e != nil {
 			log.Fatal(e)
 		}
@@ -739,7 +743,7 @@ esac
 			agentRoutes := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				current.Load().(*daemon.ConversationController).FixtureAgentHandler(fixtureWorkspaceCfg).ServeHTTP(w, r)
 			})
-			experimentalAgent, err = experimentalAgentClient(home, fixtureWorkspaceCfg, agentRoutes)
+			experimentalAgent, err = experimentalAgentClient(home, fixtureWorkspaceCfg, agentRoutes, resume)
 			if err != nil {
 				log.Fatal(err)
 			}
@@ -894,7 +898,7 @@ esac
 		// table, reached only by the gateway when another person participates
 		// in one of this person's conversations. Only the gateway dials it.
 		guestPath := filepath.Join(tmp, m.Username+"-guest.sock")
-		gln, e := net.Listen("unix", guestPath)
+		gln, e := listenFixtureSocket(guestPath, resume)
 		if e != nil {
 			log.Fatal(e)
 		}

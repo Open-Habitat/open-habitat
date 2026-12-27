@@ -15,7 +15,7 @@ export function createHostTest(
   lab = false,
   extraEnv: Record<string, string> = {},
 ) {
-  return base.extend<{ hostProcess: undefined }>({
+  return base.extend<{ hostProcess: { hardRestart: () => Promise<void> } }>({
     // A route handler still between route.fetch() and its body when the
     // case ends (a poll that fired after the last assertion) would read a
     // response the closing context has disposed and fail a passing case.
@@ -81,32 +81,35 @@ export function createHostTest(
         );
         const replySeed =
           process.env.OH_REPLY_SEED ?? randomBytes(8).toString("hex");
-        const child = spawn(
-          fileURLToPath(new URL("../../.cache/browser-host", import.meta.url)),
-          [fileURLToPath(new URL("../dist", import.meta.url))],
-          {
-            env: {
-              ...process.env,
-              BROWSER_HOST_OWNER_PID: String(process.pid),
-              BROWSER_HOST_LAB: lab ? "1" : "0",
-              BROWSER_HOST_PORT: String(port),
-              BROWSER_HOST_MARKER: marker,
-              ...extraEnv,
-              // Synthetic shells must address their own tmux server, never
-              // inherit the terminal identity of the shell running the tests.
-              TMUX: undefined,
-              TMUX_PANE: undefined,
-              OH_REPLY_SEED: replySeed,
+        const start = (resume: boolean) => {
+          const child = spawn(
+            fileURLToPath(
+              new URL("../../.cache/browser-host", import.meta.url),
+            ),
+            [fileURLToPath(new URL("../dist", import.meta.url))],
+            {
+              env: {
+                ...process.env,
+                BROWSER_HOST_OWNER_PID: String(process.pid),
+                BROWSER_HOST_LAB: lab ? "1" : "0",
+                BROWSER_HOST_PORT: String(port),
+                BROWSER_HOST_MARKER: marker,
+                ...extraEnv,
+                BROWSER_HOST_RESUME: resume ? "1" : undefined,
+                // Synthetic shells must address their own tmux server, never
+                // inherit the terminal identity of the shell running the tests.
+                TMUX: undefined,
+                TMUX_PANE: undefined,
+                OH_REPLY_SEED: replySeed,
+              },
+              stdio: ["ignore", "pipe", "pipe"],
             },
-            stdio: ["ignore", "pipe", "pipe"],
-          },
-        );
-        let errors = "";
-        child.stderr?.on("data", (chunk: Buffer) => {
-          errors = (errors + chunk.toString()).slice(-2000);
-        });
-        try {
-          await new Promise<void>((done, fail) => {
+          );
+          let errors = "";
+          child.stderr?.on("data", (chunk: Buffer) => {
+            errors = (errors + chunk.toString()).slice(-2000);
+          });
+          const ready = new Promise<void>((done, fail) => {
             const timer = setTimeout(
               () => fail(new Error(`Host readiness timeout: ${errors}`)),
               30000,
@@ -127,13 +130,35 @@ export function createHostTest(
               fail(new Error(`Host exited ${code}: ${errors}`));
             });
           });
-          await use(undefined);
+          return { child, ready };
+        };
+        let host = start(false);
+        try {
+          await host.ready;
+          await use({
+            hardRestart: async () => {
+              if (!lab) throw new Error("Hard restart needs a lab host");
+              const child = host.child;
+              const exited = new Promise<void>((done, fail) => {
+                child.once("exit", (_, signal) => {
+                  if (signal === "SIGKILL") done();
+                  else fail(new Error(`Expected SIGKILL, got ${signal}`));
+                });
+              });
+              if (!child.kill("SIGKILL"))
+                throw new Error("Lab host not running");
+              await exited;
+              host = start(true);
+              await host.ready;
+            },
+          });
         } finally {
           if (testInfo.status !== testInfo.expectedStatus) {
             console.error(
               `Replay jitter: OH_REPLY_SEED=${replySeed} OH_REPLY_DELAY_MS=${process.env.OH_REPLY_DELAY_MS ?? 0}`,
             );
           }
+          const { child } = host;
           child.kill("SIGTERM");
           if (child.exitCode === null && child.signalCode === null)
             await new Promise<void>((done) => {
