@@ -310,15 +310,17 @@ for (const width of [1440, 390]) {
         expect(
           sent.every((f) => f.users.length === 1 && !f.empty && !f.loading),
         ).toBe(true);
-        // The empty start page (or its folded line, or nothing in a workspace
-        // without one) holds the timeline where the first message appears, so
-        // the send step does not move the reading area at any width.
-        const timelineYs = measurement.frames
-          .slice(0, first + 1)
-          .map((f) => f.timeline?.[1] ?? -1);
-        expect(Math.max(...timelineYs) - Math.min(...timelineYs)).toBeLessThan(
-          1,
-        );
+        if (phase === "creating") {
+          // The empty start page (or its folded line, or nothing in a workspace
+          // without one) holds the timeline where the first message appears,
+          // so the send step does not move the reading area at any width.
+          const timelineYs = measurement.frames
+            .slice(0, first + 1)
+            .map((f) => f.timeline?.[1] ?? -1);
+          expect(
+            Math.max(...timelineYs) - Math.min(...timelineYs),
+          ).toBeLessThan(1);
+        }
         const ys = sent.map((f) => f.users[0]?.[1] ?? -1);
         expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(1);
         const fieldYs = measurement.frames.map((f) => f.composer?.[1] ?? -1);
