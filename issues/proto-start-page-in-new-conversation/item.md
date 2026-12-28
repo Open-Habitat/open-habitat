@@ -1,12 +1,13 @@
 ---
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 type: feature
 reporter: jari
-status: open
+status: done
 priority: normal
 related: ['@graduate-new-shell']
 preparation: ready
+closed: 2026-12-28
 ---
 
 # The chosen workspace's start page in a new conversation
@@ -34,3 +35,9 @@ The maintainer chose *Koko sivu* (2, the whole start page) of round `2026-12-27-
 What the round proposed in every direction holds: a goal's message comes to the field to be edited and is not sent; text already typed is only added to, and only when the person says so; the content steps aside behind a line when one begins to write and returns when the field is emptied; a workspace without a start page shows nothing in its place.
 
 Next: implementation, for the version after v0.3.0. In the round the heading *Mitä haluat tehdä?* stands too close to the button above it.
+
+## Comments
+
+### 2026-12-28T00:46:15Z · @worker
+
+Implemented in @start-page-in-new-conversation: the chosen Koko sivu direction ships as an ordinary feature with the start page above the new conversation's workspace name, tests and screenshots. Closing the prototype.

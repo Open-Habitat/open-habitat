@@ -16,3 +16,5 @@ Missään ehdotuksessa tavoite ei lähetä viestiä. Jos olet jo kirjoittanut, s
 Toteutus tarvitsee nykyisen työtilakohtaisen aloitussivun ja tavoitteen tiedot. Suunnassa 3 tarvitaan lisäksi avausvalinta työtiloittain. Kierroksessa tiedot ovat esimerkkejä ja muisti kestää saman hetken ajan. Tuotetta ei muutettu.
 
 `build-round.mjs` ja `check-round.mjs` läpäisty (96 kuvaa). Lisäksi katsottu neljä suuntaa × kymmenen hetkeä × 390, 760, 900 ja 1280 px × vaalea ja tumma Habitatin sisältörajauksilla eristetyssä Chromium-kehyksessä. Kokeiltu myös vähennetty liike, vaihto napilla ja `#`-valinnalla, kohdistus, painikkeiden ja kentän sijainti, pitkän sivun vieritys, rivin muisti sekä luonnoksen säilyminen. Kuvat jäivät tarkistusajon tilapäiseen `start.wPjhq7`-hakemistoon versionhallinnan ulkopuolelle.
+
+Valittu suunta oli **Koko sivu** (2). Toteutus on @start-page-in-new-conversation; kierroksen kuvat ja havainnot jäivät sellaisenaan.
