@@ -161,6 +161,74 @@ browser cases with seeded reply jitter. At 4× browser CPU throttle and
 observed six 30-second timeouts without the A changes. This is not a browser
 race fix.
 
+## Slice C: admission and handing the conversation back
+
+Continuation still has **no public setting, schema or request**. Only a fixture
+can select it. A continued occurrence reserves its ID in the existing v2
+store before looking for a writer. A busy target keeps that one reservation
+until the next due time or 24 hours, whichever comes first. The ordinary-only
+store still uses the tagged v0.3.0 bytes. A missed or unstarted attempt does
+not replace the latest started conversation.
+
+The lease covers preparation, start, retry and hand-back. It is checked
+against native ownership, workspace, archive, handoff and membership in the
+same admission that receives people’s sends. A person already admitted goes
+first. Later Send, Steer and Follow-up commands wait with their existing IDs
+and use the ordinary durable unsent path; a blocking question’s answer stays
+on its separate path. A reaped writer releases its own lease. No composer or
+draft feature changed.
+
+On Pi 1.11, temporarily calling its setter is not enough: Pi writes the live
+thinking level at prompt start and otherwise resumes the model named by the
+last physical reply. The companion saves the owner’s effective selection
+before borrowing it, suppresses the schedule’s selection writes, and restores
+before Pi announces settlement or starts deferred work. Assistant records
+keep the model that actually produced each reply. A crash before restoration
+is repaired before RPC input on the next managed launch; a rewind does not
+reinstate a snapshot over later ordinary input or a later owner choice.
+
+**D integration:** replace the no-op `prepareContinuedSchedule` in
+`internal/daemon/schedule_continue_linux.go`. It receives the leased writer,
+resolved route and exact prompt before `dispatchScheduleAttempt` on a reused
+conversation. A note error cannot be treated as permission to dispatch. The
+adapter must carry D’s typed result and keep its failure/usage evidence; before
+supporting a provider fallback during preparation, distinguish it from a
+retry of a natively admitted start. The latter requires the existing start
+and settle anchors. Neither operation may replay a lost native send receipt.
+
+**E contract handoff:** use an optional schedule `conversation_mode` of
+`fresh` (also the absent default) or `continue`. Keep waiting distinct from
+native running in the run projection and surface a skipped `conversation_busy`
+reason. Group by `agent_id` and link to the native attempt’s `start_entry_key`;
+a missing start stays unavailable, not linked to another turn. Use a separate
+active-run model fact (provider, model, thinking), not `startup_choice`, for
+the live badge: last history reply alone cannot name the route about to answer.
+Keep owner model choice separate so a later person choice wins after the run.
+No live model-switch control is added here. The share confirmation must say
+that earlier scheduled reports become visible and the next run moves to a
+private conversation. An invitation cannot publish during admission; explicit
+owner confirmation afterward shares settled history as before.
+
+**F qualification:** exercise real opt-in and draft preservation only after
+E is wired. Repeat the busy/send and invite/claim orderings under load; qualify
+an upgrade and old-reader refusal with a waiting occurrence and a retry. The
+managed fit-after-cut and real Claude transport conditions below still gate
+enablement.
+
+Checks: the native owner-model fixture covers success, fallback, abort, loss
+of the writer before restoration, a later choice after rewind, and starting
+fresh rather than importing a shared conversation. Claim races exercise sends,
+sharing, archive, handoff, compaction and rewind. The ordering matrix passed
+five times under Go’s race detector on a contended CPU with 250 ms seeded
+provider jitter. An ordinary native start, send, settle, wake and restart
+produce byte-identical JSONL with the embedded scope present, missing or
+replaced by a module that throws on import. The ordinary v0.3.0 store replay,
+focused Go regressions, 39 pinned Pi cases, 67 browser cases at standard
+budgets and `scripts/test-web-fast.sh` (3,170 tests) passed. Under 4× browser
+CPU throttle with 200 ms jitter, 12 of 15 passed; all three runs of the held
+history spec reached its unchanged 5-second first-render budget. Pre-C main
+reproduced the same failure on the same assertion in all three repetitions.
+
 ## Slice D: the guarded native checkpoint
 
 Nothing is enabled. `internal/daemon/schedule-memory.mjs` runs in the pinned
@@ -221,7 +289,7 @@ the focused Go repeat passed after rebasing. No browser race fix is claimed.
 
 ## Changelog
 
-No entry for dormant slices A/D or the offline qualification. For the later implementation:
+No entry for dormant slices A/C/D or the offline qualification. For the later implementation:
 “Schedules can continue in the same open conversation. When it grows long,
 older history becomes a note you can read and correct.”
 
