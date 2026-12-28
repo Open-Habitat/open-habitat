@@ -33,8 +33,8 @@ function Stop({ onPress }: { onPress: () => void }) {
   );
 }
 
-/** The one presentation point for moving to a new step. Today the next
- * anchor gets PinnedNote's ordinary enter; the step does not move focus. */
+/** Subsequent steps use the short closing frame. PinnedNote plays it only
+ * once the real control is in view, without moving focus. */
 function TaskStepNote({
   root,
   step,
@@ -68,6 +68,7 @@ function TaskStepNote({
           count={<span>{count}</span>}
           foot={<Stop onPress={stop} />}
           keepClear={root.current ?? undefined}
+          motion={step === "attach" ? undefined : { near: true }}
           onClose={stop}
           onLost={() => onLost(true)}
         >

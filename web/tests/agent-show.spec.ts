@@ -770,6 +770,24 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await open(page, "en");
     const button = await offerAttachmentGuide(page);
+    if (width === 1440) {
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.evaluate(() => {
+        document.body.dataset.testGuideFrames = "";
+        new MutationObserver((changes) => {
+          for (const change of changes) {
+            for (const node of change.addedNodes) {
+              if (
+                node instanceof HTMLElement &&
+                node.dataset.testid === "closing-frame"
+              )
+                document.body.dataset.testGuideFrames +=
+                  node.dataset.near === "true" ? "n" : "f";
+            }
+          }
+        }).observe(document.body, { childList: true });
+      });
+    }
     const capture = async (name: string) => {
       const dir = process.env.OH_CAPTURE_DIR;
       if (dir) mkdirSync(dir, { recursive: true });
@@ -783,6 +801,11 @@ for (const width of [1440, 390]) {
     await button.press("Enter");
     await step(page, 1, "attach-file");
     await expect(button).toBeFocused();
+    if (width === 1440)
+      await expect(page.locator("body")).toHaveAttribute(
+        "data-test-guide-frames",
+        "",
+      );
     await capture("1-attach");
     const choose = page.waitForEvent("filechooser");
     await page.getByTestId("attach-file").click();
@@ -796,10 +819,22 @@ for (const width of [1440, 390]) {
     await step(page, 2, "message-input");
     const field = page.getByTestId("message-input");
     await expect(field).toBeFocused();
+    if (width === 1440)
+      await expect(page.locator("body")).toHaveAttribute(
+        "data-test-guide-frames",
+        "n",
+      );
+    await expect(page.getByTestId("closing-frame")).toHaveCount(0);
     await capture("2-question");
     await field.fill("What does this example say?");
     await step(page, 3, "send");
     await expect(field).toBeFocused();
+    if (width === 1440)
+      await expect(page.locator("body")).toHaveAttribute(
+        "data-test-guide-frames",
+        "nn",
+      );
+    await expect(page.getByTestId("closing-frame")).toHaveCount(0);
     await capture("3-send");
     await expect(page.getByTestId("agent-guide-done")).toHaveCount(0);
     let release!: () => void;
