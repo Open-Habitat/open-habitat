@@ -65,7 +65,10 @@ export function setGuide(owner: string, guide: Guide | undefined) {
       ...guide,
       open: guide.goal.guide === "none" ? false : guide.open,
     });
-  else guides.delete(owner);
+  else {
+    guides.delete(owner);
+    preparedFields.delete(owner);
+  }
   notify();
 }
 
@@ -273,6 +276,28 @@ export function prepareInvocation(
  * the goal's own `name`, else its title. */
 export function goalConversationName(goal: StartGoal) {
   return conversationName(goal.name ?? goal.title) || undefined;
+}
+
+const words = (text: string) =>
+  text.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** Whether the field still holds the goal it was chosen for: its skill
+ * invocation, or its request words in order. An edited request keeps the
+ * goal; emptying the field or replacing the request with other text gives it
+ * up. */
+export function draftKeepsGoal(goal: StartGoal, draft: string) {
+  if (goal.skill && draft.startsWith(`/skill:${goal.skill} `)) return true;
+  const { request, placeholder } = goalRequest(goal);
+  const wanted = words(request);
+  if (wanted.length) {
+    let at = 0;
+    for (const word of words(draft)) {
+      if (word === wanted[at]) at++;
+      if (at === wanted.length) return true;
+    }
+    return false;
+  }
+  return !!placeholder && draft.includes(placeholder);
 }
 
 export function useGuide(owner: string | undefined) {

@@ -209,6 +209,7 @@ import {
   composerGoals,
   conversationGoal,
   creationGuideOwner,
+  draftKeepsGoal,
   goalConversationName,
   guideOpensItself,
   guideOwner,
@@ -784,6 +785,12 @@ function BrowserConversationContent({
   const nativeSettings = latestSettings(entries);
   const openMachines = useOpenMachines();
   const [modelExpanded, setModelExpanded] = useState(false);
+  const guide = id
+    ? guideOwner(identity, id)
+    : creating
+      ? creationGuideOwner(identity, workspace.workspace_id)
+      : undefined;
+  const startedGoal = useGuide(guide)?.goal;
   const modelDraft =
     id ?? (creation ? (creation.worktree ? "new-worktree" : "new") : undefined);
   const [draftChoice, setModelChoice] = useDraftModelChoice(
@@ -804,6 +811,18 @@ function BrowserConversationContent({
   const modelChoice = emptyConversation
     ? (draftChoice ?? recoveredChoice)
     : undefined;
+  const goalModel = startedGoal?.model
+    ? /^([a-z0-9][a-z0-9._-]{0,39})\/(.+)$/.exec(startedGoal.model)
+    : undefined;
+  const goalChoice =
+    !id && emptyConversation && goalModel
+      ? {
+          provider: goalModel[1],
+          model: goalModel[2],
+          thinking: startedGoal?.thinking,
+        }
+      : undefined;
+  const selectedChoice = modelChoice ?? goalChoice;
   useEffect(() => {
     // Once native history contains a message, the draft intent is spent.
     if (!emptyConversation && draftChoice) setModelChoice(undefined);
@@ -817,8 +836,8 @@ function BrowserConversationContent({
   const modelText = useText(workspaceModelText);
   const newShellText = useText(newConversationText);
   const selectedModel =
-    (modelChoice
-      ? `${modelChoice.provider ?? "openai-codex"}/${modelChoice.model}`
+    (selectedChoice
+      ? `${selectedChoice.provider ?? "openai-codex"}/${selectedChoice.model}`
       : undefined) ??
     nativeSettings.model ??
     (current?.startup_choice
@@ -838,7 +857,10 @@ function BrowserConversationContent({
         (selectedProvider ?? "openai-codex") &&
       model.id === selectedModel?.replace(providerPrefix, ""),
   );
-  const modelBlocked = refused(selectedCatalogModel);
+  // A goal's model is a suggestion with a daemon fallback; only an applied
+  // choice can block this send.
+  const modelBlocked =
+    refused(selectedCatalogModel) && (!goalChoice || !!modelChoice);
   const chatOnly = models?.routes?.some(
     (r) => r.provider === selectedProvider && r.interactive_only,
   );
@@ -898,7 +920,7 @@ function BrowserConversationContent({
     contextWasOpen.current = contextOpen;
   }, [contextOpen]);
   const selectedThinking =
-    modelChoice?.thinking ??
+    selectedChoice?.thinking ??
     nativeSettings.thinking ??
     current?.startup_choice?.thinking ??
     workspaceModel?.thinking ??
@@ -2963,12 +2985,6 @@ function BrowserConversationContent({
     runWorkspace,
   ]);
   const goals = composerGoals(page);
-  const guide = id
-    ? guideOwner(identity, id)
-    : creating
-      ? creationGuideOwner(identity, workspace.workspace_id)
-      : undefined;
-  const startedGoal = useGuide(guide)?.goal;
   const preparedPlaceholder =
     startedGoal &&
     !startedGoal.skill &&
@@ -4135,6 +4151,11 @@ function BrowserConversationContent({
       pending={pending}
     />
   );
+  const editDraft = (value: string) => {
+    draftSource.edit(value);
+    if (!id && guide && startedGoal && !draftKeepsGoal(startedGoal, value))
+      setGuide(guide, undefined);
+  };
   const modelPicker = (
     <QuickModelPicker
       key={modelDraft}
@@ -4207,7 +4228,7 @@ function BrowserConversationContent({
           ? newShellText.writeTo(workspace.display_name ?? workspace.name)
           : undefined,
         sources: composerSources,
-        onChange: draftSource.edit,
+        onChange: editDraft,
         activity: "idle",
         selectedWorkingMode: "follow_up",
         editorAvailability: { state: "enabled" },
@@ -4266,7 +4287,7 @@ function BrowserConversationContent({
         goals,
         preparedPlaceholder,
         onChange: (value) => {
-          draftSource.edit(value);
+          editDraft(value);
           typed(value);
         },
         idlePlaceholder:

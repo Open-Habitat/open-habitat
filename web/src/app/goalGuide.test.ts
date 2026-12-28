@@ -5,6 +5,7 @@ import {
   composerGoals,
   conversationGoal,
   creationGuideOwner,
+  draftKeepsGoal,
   guideOwner,
   readFirstSkill,
   readGuide,
@@ -112,6 +113,31 @@ describe("the goal a conversation is about", () => {
     adoptGuide("person", "ws", "pi:second");
     expect(readGuide(guideOwner("person", "pi:second"))).toBeUndefined();
   });
+});
+
+it("keeps a goal while the field still carries its invocation or request", () => {
+  const plain: StartGoal = {
+    title: "Suunnitelma",
+    prompt: "Tee suunnitelma.\n\n[aihe]",
+  };
+  expect(draftKeepsGoal(plain, "Tee suunnitelma.\n\n[aihe]")).toBe(true);
+  expect(draftKeepsGoal(plain, "Tee hyvä suunnitelma tästä aiheesta.")).toBe(
+    true,
+  );
+  expect(draftKeepsGoal(plain, "")).toBe(false);
+  expect(draftKeepsGoal(plain, "Jotain muuta.")).toBe(false);
+
+  const skilled: StartGoal = {
+    title: "Korjaa",
+    prompt: "Fix [x]",
+    skill: "korjaa",
+  };
+  expect(draftKeepsGoal(skilled, "/skill:korjaa Fix [x]")).toBe(true);
+  // The chip still names the goal even when its text was replaced.
+  expect(draftKeepsGoal(skilled, "/skill:korjaa jotain muuta")).toBe(true);
+  // A goal appended to one's own text carries its request without the chip.
+  expect(draftKeepsGoal(skilled, "Oma teksti\n\nFix [x]")).toBe(true);
+  expect(draftKeepsGoal(skilled, "Oma teksti")).toBe(false);
 });
 
 afterEach(() => {
