@@ -1440,28 +1440,23 @@ test("@queued-send Stop pressed while a queued send is on its way holds after th
   const tab = await context.newPage();
   await tab.request.get("/fixture/scenario?value=pi-visual-hold");
   const id = await workingTurn(tab);
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await tab.route("**/api/v1/conversations/*/steer", async (route) => {
-    const response = await route.fetch();
-    await held;
-    try {
-      await route.fulfill({ response });
-    } catch {
-      /* the tab closed while its reply was held */
-    }
-  });
+  const steerHold = "/fixture/steer-hold";
+  expect((await tab.request.get(`${steerHold}?action=arm`)).status()).toBe(204);
   const text = "pysäytys keskellä lähetystä";
   await editor(tab).fill(text);
   await tab.getByTestId("send").and(tab.locator('[data-mode="steer"]')).click();
   await expect
+    .poll(async () => (await (await tab.request.get(steerHold)).json()).state)
+    .toBe("held");
+  await expect
     .poll(async () => (await status(tab, id)).queue?.steering)
     .toContain(text);
+  const url = tab.url();
   await stopAgent(tab).click();
   await tab.close();
-  release();
+  expect(
+    (await context.request.get(`${steerHold}?action=release`)).status(),
+  ).toBe(204);
   const next = await context.newPage();
   await expect
     .poll(async () => (await status(next, id)).state, { timeout: 30000 })
@@ -1471,6 +1466,26 @@ test("@queued-send Stop pressed while a queued send is on its way holds after th
   expect(
     (await nativeUserTexts(next, id)).filter((t) => t === text),
   ).toHaveLength(0);
+  await next.goto(url);
+  const card = next.getByTestId("undelivered-message");
+  await expect(card).toHaveCount(1, { timeout: 20000 });
+  await expect(card).toContainText(text);
+  await scenario(next, "ready");
+  await card.getByTestId("undelivered-send").click();
+  await expect(card).toHaveCount(0, { timeout: 20000 });
+  await expect
+    .poll(
+      async () =>
+        (await nativeUserTexts(next, id)).filter((t) => t === text).length,
+      { timeout: 30000 },
+    )
+    .toBe(1);
+  await expect
+    .poll(async () => (await status(next, id)).state, { timeout: 30000 })
+    .toBe("idle");
+  expect(
+    (await nativeUserTexts(next, id)).filter((t) => t === text),
+  ).toHaveLength(1);
 });
 
 // Native content is asserted independently of translated controls. This helper

@@ -328,6 +328,7 @@ esac
 	var scenario atomic.Value
 	scenario.Store("ready")
 	var snapshotHeld snapshotHold
+	var steerHeld steerHold
 	var aiMissing sync.Map
 	fakePiScenario := filepath.Join(tmp, "fakepi-scenario")
 	// The pi-snapshots scenario runs the recorder's module with this node,
@@ -1636,6 +1637,11 @@ esac
 				controller := conversationHandlers[0].Load().(*daemon.ConversationController)
 				snapshotHeld.serve(w, r, controller.FixtureSetSnapshotGate, controller.FixtureSnapshotNotice)
 				return
+			case "/fixture/steer-hold":
+				// Hold one steer reply after the real gateway and daemon have
+				// handled it, without intercepting the browser request (steer_hold.go).
+				steerHeld.serve(w, r)
+				return
 			case "/fixture/notice":
 				if !conversationHandlers[0].Load().(*daemon.ConversationController).FixtureNotice(r.URL.Query().Get("id"), r.URL.Query().Get("text")) {
 					http.Error(w, "fixture failed", 400)
@@ -2256,7 +2262,7 @@ esac
 			serveSilenceable(w, r, product)
 			return
 		}
-		product.ServeHTTP(w, r)
+		steerHeld.hold(w, r, product)
 	})
 	ts.Config.Handler = handler
 	ts.TLS = &tls.Config{MinVersion: tls.VersionTLS12}
