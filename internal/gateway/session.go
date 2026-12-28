@@ -14,6 +14,16 @@ import (
 // authenticated resolves the cookie locally. The broker authorizes the binding at
 // login; RevokeSubject deletes sessions under this same lock.
 func (a *Auth) authenticated(r *http.Request) (session, bool) {
+	return a.authenticatedMode(r, true)
+}
+
+// authenticatedNoRenew validates a polling read without extending the
+// session's idle deadline.
+func (a *Auth) authenticatedNoRenew(r *http.Request) (session, bool) {
+	return a.authenticatedMode(r, false)
+}
+
+func (a *Auth) authenticatedMode(r *http.Request, renew bool) (session, bool) {
 	c, err := r.Cookie(cookieName)
 	if err != nil {
 		return session{}, false
@@ -36,19 +46,21 @@ func (a *Auth) authenticated(r *http.Request) (session, bool) {
 	if s.accessEmail != accessEmail(r) {
 		return session{}, false
 	}
-	renewed := newIdleDeadline(now, s.idleDays, s.absolute)
-	if renewed.Sub(s.idle) >= idleRenewalStep(s.idleDays) {
-		updated := false
-		err := a.changedSessions(func(next map[string]session) {
-			if _, ok := next[key]; !ok {
-				return
+	if renew {
+		renewed := newIdleDeadline(now, s.idleDays, s.absolute)
+		if renewed.Sub(s.idle) >= idleRenewalStep(s.idleDays) {
+			updated := false
+			err := a.changedSessions(func(next map[string]session) {
+				if _, ok := next[key]; !ok {
+					return
+				}
+				s.idle = renewed
+				next[key] = s
+				updated = true
+			})
+			if err != nil || !updated {
+				return session{}, false
 			}
-			s.idle = renewed
-			next[key] = s
-			updated = true
-		})
-		if err != nil || !updated {
-			return session{}, false
 		}
 	}
 	if ar := requestAudit(r.Context()); ar != nil {

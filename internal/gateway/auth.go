@@ -278,6 +278,8 @@ type AuthOptions struct {
 	// protected Microsoft applications and their certificate keys
 	// (microsoft_apps_linux.go); a missing file means there are none.
 	MicrosoftAppsFile string
+	// ServerResourcesFixture replaces machine sampling in the synthetic browser host.
+	ServerResourcesFixture ServerResourcesFixture
 }
 type pending struct {
 	verifier, nonce, browser, returnTo, attempt, accessEmail string
@@ -431,6 +433,13 @@ type Auth struct {
 	snapshotPeerUID     func(*net.UnixConn) int
 	multiplayer         bool // configured; the shared_conversations rule applies
 	access              *accessVerifier
+	resourcesFixture    ServerResourcesFixture
+	resourcesProcRoot   string
+	resourcesClock      serverResourcesClock
+	resources           *serverResourcesSampler
+	resourcesOnce       sync.Once
+	prefMu              sync.Mutex
+	prefChecks          map[string]*serverResourcesPrefCheck
 }
 type admission struct {
 	tokens float64
@@ -522,7 +531,7 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 	if err != nil {
 		return nil, errors.New("oauth.sign_in_client_ip: " + err.Error())
 	}
-	a := &Auth{serverReleases: serverrelease.NewCache(opts.ReleaseTransport), messagingFixture: opts.MessagingFixture, microsoft: microsoftSignIns{call: opts.MicrosoftFixture, appsFile: opts.MicrosoftAppsFile}, githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, multiplayer: opts.Multiplayer, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, rechecker: opts.AdmissionRechecker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[netip.Addr]*admission{}, signInClientIP: signInClientIP, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access}
+	a := &Auth{serverReleases: serverrelease.NewCache(opts.ReleaseTransport), messagingFixture: opts.MessagingFixture, microsoft: microsoftSignIns{call: opts.MicrosoftFixture, appsFile: opts.MicrosoftAppsFile}, githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, multiplayer: opts.Multiplayer, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, rechecker: opts.AdmissionRechecker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[netip.Addr]*admission{}, signInClientIP: signInClientIP, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access, resourcesFixture: opts.ServerResourcesFixture}
 	a.absoluteTTL = sessionAbsolute
 	if cfg.SessionAbsoluteDays != nil {
 		a.absoluteTTL = time.Duration(*cfg.SessionAbsoluteDays) * sessionDay
@@ -788,7 +797,7 @@ func settingsUIRoute(path string) bool {
 // A view's entry address (/n/<secret>) returns to it: the pending flow keeps
 // it server-side, so the provider never sees it.
 func uiReturn(path string) bool {
-	if path == "/" || path == "/workspaces" || settingsUIRoute(path) || path == "/administration" || path == "/resources" || path == "/shares" || path == "/schedules" {
+	if path == "/" || path == "/workspaces" || settingsUIRoute(path) || path == "/administration" || path == "/server" || path == "/resources" || path == "/shares" || path == "/schedules" {
 		return true
 	}
 	if entry, ok := strings.CutPrefix(path, viewEntryPrefix); ok {
