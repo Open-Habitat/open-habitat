@@ -1,14 +1,13 @@
 ---
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-28
 type: improvement
 reporter: conductor
 status: done
 priority: normal
-related: ['@proto-wide-header']
+closed: 2026-12-13
 lane: unlaned
 preparation: ready
-closed: 2026-12-13
 ---
 
 # Wide conversation header: Arkistoi and Selitä as words, no ⋯ menu

@@ -1,15 +1,14 @@
 ---
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-28
 type: feature
 reporter: jari
 status: done
 priority: high
-related: ['@proto-open-question-answers']
+closed: 2026-12-24
 preparation: ready
 provenance: maintainer
 lane: open-questions
-closed: 2026-12-24
 ---
 
 # Open questions get their own page, answer buttons and a thread for asking more
