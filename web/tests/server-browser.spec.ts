@@ -1137,6 +1137,29 @@ test("@server-browser the agent's request: the Selain card, the conversation row
   await expect(rail).toHaveAttribute("data-state", "ask");
 });
 
+test("@server-browser an unavailable browser rule gives the reason and no action", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/browser", (route) =>
+    route.fulfill({
+      json: {
+        schema_version: 1,
+        state: "unavailable",
+        rule: "browser_site_off",
+        survives_restart: false,
+        agent_connected: false,
+        windows: [],
+      },
+    }),
+  );
+  await signIn(page, true);
+  await converse(page, "selaimen käynti");
+  const card = page.getByTestId("browser-card");
+  await expect(card).toHaveAttribute("data-state", "done");
+  await expect(card.getByTestId("browser-card-reason")).toBeVisible();
+  await expect(card.getByTestId("browser-card-open")).toHaveCount(0);
+});
+
 test("@server-browser the newest browser card keeps the browser action after its turn ends", async ({
   page,
 }, testInfo) => {

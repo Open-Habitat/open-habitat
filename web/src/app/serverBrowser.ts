@@ -263,6 +263,9 @@ export function openBrowserView(mode: SheetMode) {
  * interrupts an agent or loads an old address. */
 export async function openBrowserFromCard(): Promise<boolean> {
   const stillHere = browserViewIntent();
+  // A read already in flight began before the press; let it finish, then read
+  // again so the press acts on the state as it is now.
+  if (reading) await reading;
   await read();
   if (!stillHere()) return false;
   const status = state.status;
