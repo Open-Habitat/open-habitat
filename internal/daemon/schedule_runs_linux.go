@@ -43,6 +43,7 @@ type scheduleInput struct {
 	FallbackModel    *string   `json:"fallback_model"`
 	FallbackThinking *string   `json:"fallback_thinking"`
 	Notify           *string   `json:"notify"`
+	ConversationMode *string   `json:"conversation_mode"`
 	State            *string   `json:"state"`
 	IdempotencyKey   string    `json:"idempotency_key"`
 }
@@ -105,6 +106,11 @@ func (c *ConversationController) createSchedule(ctx context.Context, q agentConv
 	if in.Notify != nil {
 		s.Notify = *in.Notify
 	}
+	mode, status, code := c.scheduleConversationMode(in.ConversationMode)
+	if status != 0 {
+		return nil, status, code
+	}
+	s.ConversationMode = mode
 	s.ID = "sch_0000000000000000"
 	if !s.valid() {
 		return nil, 400, "invalid_arguments"
@@ -121,12 +127,11 @@ func (c *ConversationController) createSchedule(ctx context.Context, q agentConv
 	modelStatus := scheduleModelStatus(modelCode)
 	var made schedule
 	replayed := false
-	status, code := 0, ""
 	err := changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
 		if s.IdempotencyKey != "" {
 			for _, old := range value.Schedules {
 				if old.IdempotencyKey == s.IdempotencyKey {
-					if old.Name != s.Name || old.Prompt != s.Prompt || old.WorkspaceID != s.WorkspaceID || old.Every != s.Every || old.Time != s.Time || old.Zone != s.Zone || old.Day != s.Day || strings.Join(old.On, ",") != strings.Join(s.On, ",") || old.Model != s.Model || old.Thinking != s.Thinking || old.FallbackModel != s.FallbackModel || old.FallbackThinking != s.FallbackThinking || old.Notify != s.Notify {
+					if old.Name != s.Name || old.Prompt != s.Prompt || old.WorkspaceID != s.WorkspaceID || old.Every != s.Every || old.Time != s.Time || old.Zone != s.Zone || old.Day != s.Day || strings.Join(old.On, ",") != strings.Join(s.On, ",") || old.Model != s.Model || old.Thinking != s.Thinking || old.FallbackModel != s.FallbackModel || old.FallbackThinking != s.FallbackThinking || old.Notify != s.Notify || old.ConversationMode != s.ConversationMode {
 						status, code = 409, "idempotency_conflict"
 						return false, nil
 					}
@@ -179,6 +184,10 @@ func (c *ConversationController) updateSchedule(ctx context.Context, agentID, id
 	if in.IdempotencyKey != "" {
 		return nil, 400, "invalid_arguments"
 	}
+	mode, status, code := c.scheduleConversationMode(in.ConversationMode)
+	if status != 0 {
+		return nil, status, code
+	}
 	now := c.wakeNow()
 	if in.WorkspaceID != nil && !c.workspaceUsable(*in.WorkspaceID) {
 		return nil, 404, "workspace_not_found"
@@ -219,7 +228,6 @@ func (c *ConversationController) updateSchedule(ctx context.Context, agentID, id
 	}
 	var out schedule
 	action := "updated"
-	status, code := 0, ""
 	err := changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
 		for i := range value.Schedules {
 			s := &value.Schedules[i]
@@ -227,6 +235,9 @@ func (c *ConversationController) updateSchedule(ctx context.Context, agentID, id
 				continue
 			}
 			next := *s
+			if in.ConversationMode != nil {
+				next.ConversationMode = mode
+			}
 			if in.WorkspaceID != nil {
 				next.WorkspaceID = *in.WorkspaceID
 			}
@@ -637,6 +648,7 @@ func (c *ConversationController) processDueSchedules(ctx context.Context) int {
 	}
 	now := c.wakeNow()
 	var plans []plannedRun
+	selectContinuation := c.continuationSelector()
 	err := changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
 		changed := false
 		for i := range value.Schedules {
@@ -692,7 +704,7 @@ func (c *ConversationController) processDueSchedules(ctx context.Context) int {
 			}
 			s.RunCount++
 			run := scheduleRun{N: s.RunCount, DueAt: stamp(last), StartedAt: stamp(now), State: "running", Trigger: "schedule", Model: new(s.Model)}
-			if err := c.reserveContinuation(*s, &run); err != nil {
+			if err := reserveContinuation(*s, &run, selectContinuation); err != nil {
 				return false, err
 			}
 			s.Runs = append(s.Runs, run)
@@ -745,6 +757,7 @@ func (c *ConversationController) runNow(id, trigger string) (map[string]any, int
 	c.settleRuns()
 	now := c.wakeNow()
 	var plan *plannedRun
+	selectContinuation := c.continuationSelector()
 	status, code := 0, ""
 	err := changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
 		for i := range value.Schedules {
@@ -764,7 +777,7 @@ func (c *ConversationController) runNow(id, trigger string) (map[string]any, int
 			s.RunCount++
 			s.New = s.New && trigger != "person"
 			run := scheduleRun{N: s.RunCount, DueAt: stamp(now), StartedAt: stamp(now), State: "running", Trigger: trigger, Model: new(s.Model)}
-			if err := c.reserveContinuation(*s, &run); err != nil {
+			if err := reserveContinuation(*s, &run, selectContinuation); err != nil {
 				return false, err
 			}
 			s.Runs = append(s.Runs, run)
@@ -877,7 +890,7 @@ func (c *ConversationController) recordRunStart(plan plannedRun, agentID, proble
 }
 
 func skippedBySiteRule(code string) bool {
-	return code == siterules.CapabilityOff || code == "site_disabled" || code == "site_rules_unavailable"
+	return code == siterules.CapabilityOff || code == "site_disabled" || code == "site_rules_unavailable" || code == "continuation_paused"
 }
 
 func (c *ConversationController) pauseAfterFailures(s *schedule, now time.Time) {
@@ -1063,7 +1076,7 @@ func (c *ConversationController) settleRuns() {
 			}
 			key := runKey(s.ID, r.N)
 			if r.continued() {
-				if c.scheduleContinues != nil && !c.isStarting(key) {
+				if !c.isStarting(key) {
 					c.starting(true, key)
 					c.workContinuedRun(s, r)
 				}
@@ -1356,7 +1369,7 @@ func (c *ConversationController) agentSchedules(w http.ResponseWriter, r *http.R
 	if q.current && reply["kind"] == "schedule_changed" && reply["replayed"] != true {
 		reply["history_recorded"] = c.recordScheduleChange(r.Context(), q, reply)
 	}
-	historyJSON(w, reply)
+	historyJSON(w, scheduleContinuationView(reply, c.scheduleContinuationEnabled()))
 }
 
 func (c *ConversationController) showSchedule(id string, includeThinking ...bool) (map[string]any, int, string) {
@@ -1464,7 +1477,7 @@ func (c *ConversationController) agentScheduleRuns(w http.ResponseWriter, r *htt
 				}
 			}
 			if match {
-				historyJSON(w, map[string]any{"schema_version": 1, "schedule_id": s.ID, "name": s.Name, "runs": runsView(s, limit, false)})
+				historyJSON(w, scheduleContinuationView(map[string]any{"schema_version": 1, "schedule_id": s.ID, "name": s.Name, "runs": runsView(s, limit, false)}, c.scheduleContinuationEnabled()))
 				return
 			}
 		}
@@ -1483,7 +1496,7 @@ func (c *ConversationController) agentScheduleRuns(w http.ResponseWriter, r *htt
 			scheduleHTTPError(w, status, code, reply)
 			return
 		}
-		historyJSON(w, reply)
+		historyJSON(w, scheduleContinuationView(reply, c.scheduleContinuationEnabled()))
 	default:
 		snapshotError(w, 404, "route_not_found")
 	}
@@ -1511,6 +1524,7 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 			return
 		}
 		includeThinking := r.Header.Get(scheduleThinkingHeader) == "1"
+		includeContinuation := r.Header.Get(scheduleContinuationHeader) == "1" && c.scheduleContinuationEnabled()
 		if r.URL.Path == SchedulesPath {
 			if r.Method != http.MethodGet || r.ContentLength > 0 {
 				snapshotError(w, 400, "invalid_request")
@@ -1524,7 +1538,13 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 				snapshotError(w, status, code)
 				return
 			}
-			historyJSONLegacy(w, reply, !includeThinking)
+			if r.Header.Get(scheduleContinuationHeader) == "1" {
+				w.Header().Add("Vary", scheduleContinuationHeader)
+			}
+			if includeContinuation {
+				reply["continuation_enabled"] = true
+			}
+			historyJSONLegacy(w, scheduleContinuationView(reply, includeContinuation), !includeThinking)
 			return
 		}
 		id := strings.TrimPrefix(r.URL.Path, SchedulesPath+"/")
@@ -1562,8 +1582,9 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 			FallbackModel    json.RawMessage `json:"fallback_model"`
 			FallbackThinking json.RawMessage `json:"fallback_thinking"`
 			Run              json.RawMessage `json:"run"`
+			ConversationMode json.RawMessage `json:"conversation_mode"`
 		}
-		if decodeControl(r, &body, 512) != nil || body.Action != "set_model" && (body.Model != nil || body.Thinking != nil) || body.Action != "set_fallback_model" && (body.FallbackModel != nil || body.FallbackThinking != nil) || body.Action != "acknowledge_run" && body.Run != nil {
+		if decodeControl(r, &body, 512) != nil || body.Action != "set_model" && (body.Model != nil || body.Thinking != nil) || body.Action != "set_fallback_model" && (body.FallbackModel != nil || body.FallbackThinking != nil) || body.Action != "acknowledge_run" && body.Run != nil || body.Action != "set_conversation_mode" && body.ConversationMode != nil {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
@@ -1587,6 +1608,13 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 				return
 			}
 			reply, status, code = c.acknowledgeScheduleRun(id, n)
+		case "set_conversation_mode":
+			var mode *string
+			if json.Unmarshal(body.ConversationMode, &mode) != nil || mode == nil {
+				snapshotError(w, 400, "invalid_request")
+				return
+			}
+			reply, status, code = c.updateSchedule(r.Context(), "", id, scheduleInput{ConversationMode: mode}, includeThinking)
 		case "set_model":
 			var model *string
 			if json.Unmarshal(body.Model, &model) != nil || model == nil || *model != "" && !scheduleModel.MatchString(*model) {
@@ -1627,7 +1655,7 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 			scheduleHTTPError(w, status, code, reply)
 			return
 		}
-		historyJSONLegacy(w, reply, !includeThinking)
+		historyJSONLegacy(w, scheduleContinuationView(reply, includeContinuation), !includeThinking)
 	})
 }
 

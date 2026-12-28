@@ -36,10 +36,10 @@ func agentScheduleCommand(args []string) (any, error) {
 	verb, rest := args[0], args[1:]
 	cadence := []string{"--every", "--days", "--day", "--time", "--zone"}
 	allowed := map[string][]string{
-		"create": append([]string{"--name", "--prompt-file", "--workspace", "--model", "--fallback-model", "--notify", "--idempotency-key"}, cadence...),
+		"create": append([]string{"--name", "--prompt-file", "--workspace", "--model", "--fallback-model", "--notify", "--conversation-mode", "--idempotency-key"}, cadence...),
 		"list":   {"--workspace", "--output"},
 		"show":   {},
-		"update": append([]string{"--name", "--prompt-file", "--workspace", "--model", "--fallback-model", "--notify", "--state"}, cadence...),
+		"update": append([]string{"--name", "--prompt-file", "--workspace", "--model", "--fallback-model", "--notify", "--conversation-mode", "--state"}, cadence...),
 		"delete": {},
 		"due":    {},
 	}
@@ -236,6 +236,12 @@ func scheduleBody(verb string, values map[string]string) (map[string]any, error)
 			return nil, usage(fmt.Sprintf("invalid --fallback-model %q; expected PROVIDER/MODEL from model list, or an empty value to clear it", fallback))
 		}
 		body["fallback_model"] = fallback
+	}
+	if mode, ok := values["--conversation-mode"]; ok {
+		if mode != "fresh" && mode != "continue" {
+			return nil, usage(fmt.Sprintf("invalid --conversation-mode %q; expected fresh or continue", mode))
+		}
+		body["conversation_mode"] = mode
 	}
 	if notify, ok := values["--notify"]; ok {
 		if notify != "always" && notify != "attention" {

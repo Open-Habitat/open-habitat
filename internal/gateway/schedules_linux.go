@@ -10,6 +10,7 @@ import (
 const schedulesPath = "/api/v1/schedules"
 const scheduleAttentionHeader = "X-Open-Habitat-Schedule-Attention"
 const scheduleThinkingHeader = "X-Open-Habitat-Schedule-Thinking"
+const scheduleContinuationHeader = "X-Open-Habitat-Schedule-Continuation"
 
 var scheduleActionPath = regexp.MustCompile(`^/api/v1/schedules/sch_[0-9a-f]{16}$`)
 
@@ -42,6 +43,9 @@ func (a *Auth) schedules(w http.ResponseWriter, r *http.Request) {
 	if list {
 		w.Header().Add("Vary", scheduleAttentionHeader)
 		w.Header().Add("Vary", scheduleThinkingHeader)
+		if r.Header.Get(scheduleContinuationHeader) == "1" {
+			w.Header().Add("Vary", scheduleContinuationHeader)
+		}
 	}
 	a.proxy(w, r, s, false)
 }

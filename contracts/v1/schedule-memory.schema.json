@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/schedule-memory.schema.json",
+  "title": "Correction of a continued schedule's memory note",
+  "description": "POST /api/v1/conversations/<uuid>/schedule-memory. Correct one row or remove it with null. A stale base is refused rather than overwriting another tab's change. Success proves native readback; on an uncertain answer read history before making another change.",
+  "$ref": "#/$defs/result",
+  "$defs": {
+    "entryKey": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" },
+    "request": {
+      "type": "object", "additionalProperties": false,
+      "required": ["base_checkpoint", "row", "text"],
+      "properties": {
+        "base_checkpoint": { "$ref": "#/$defs/entryKey" },
+        "row": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+        "text": { "oneOf": [{ "type": "string", "minLength": 1, "maxLength": 512 }, { "type": "null" }] }
+      }
+    },
+    "result": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "checkpoint"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "checkpoint": { "$ref": "#/$defs/entryKey" }
+      }
+    }
+  }
+}

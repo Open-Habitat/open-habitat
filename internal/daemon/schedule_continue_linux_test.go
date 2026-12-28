@@ -64,9 +64,10 @@ func continuedReplyJitter(n int) time.Duration {
 }
 
 func TestContinuedScheduleNativeRestoresAndDrains(t *testing.T) {
-	for _, mode := range []string{"success", "fallback", "abort", "restart", "owner-unavailable", "shared", "rewind", "memory", "note-failed", "overflow"} {
+	for _, mode := range []string{"success", "fallback", "abort", "restart", "owner-unavailable", "owner-replacement", "shared", "rewind", "memory", "note-failed", "overflow"} {
 		t.Run(mode, func(t *testing.T) {
 			h := newHeldHarness(t)
+			ownerUnavailable := mode == "owner-unavailable" || mode == "owner-replacement"
 			pkg, _ := filepath.Abs("pi-device-test/node_modules/@earendil-works/pi-coding-agent")
 			if _, err := os.Stat(filepath.Join(pkg, "dist/bundle/cli.js")); err != nil {
 				t.Fatalf("pinned Pi test dependency unavailable: %v; run scripts/prepare-pi-test-deps.sh", err)
@@ -81,7 +82,7 @@ func TestContinuedScheduleNativeRestoresAndDrains(t *testing.T) {
 			}
 			wrapper := filepath.Join(h.root, "pi-fixture")
 			args := fmt.Sprintf("#!/bin/sh\nexec '%s' \"$@\" --extension '%s'", node, ext)
-			if mode == "restart" || mode == "owner-unavailable" {
+			if mode == "restart" || ownerUnavailable {
 				fault := filepath.Join(h.root, "restart-fault.mjs")
 				if err := os.WriteFile(fault, []byte(`import {existsSync, writeFileSync} from 'node:fs';
 export default pi => pi.on('session_start', (_event, ctx) => {
@@ -231,6 +232,7 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 			defer stop()
 			c.FixtureSetCatalogModel(func(_, _, _ string) (string, bool, error) { return "available", true, nil })
 			c.scheduleContinues = func(schedule) bool { return true }
+			c.FixtureEnableScheduleContinuation()
 			id := h.create(c)
 			readProvider := func(want string) request {
 				t.Helper()
@@ -289,6 +291,19 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 				}
 			}
 			scheduled := readProvider("scheduled")
+			if mode != "shared" {
+				r := httptest.NewRequest(http.MethodGet, "http://unix/status", nil)
+				r.Header.Set(scheduleContinuationHeader, "1")
+				w := httptest.NewRecorder()
+				c.observe(w, r, id)
+				var models struct {
+					Owner  *piStartupChoice `json:"startup_choice"`
+					Active *piStartupChoice `json:"active_schedule_model"`
+				}
+				if err := json.Unmarshal(w.Body.Bytes(), &models); err != nil || models.Active == nil || models.Active.Model != "scheduled" || models.Active.Thinking != "high" || models.Owner == nil || models.Owner.Model != "owner" {
+					t.Fatalf("scoped status changed the owner choice or hid the working model: %s (%v)", w.Body, err)
+				}
+			}
 			if mode == "overflow" || mode == "memory" || mode == "note-failed" {
 				end()
 				h.eventually("continued attempt settled", func() bool { return latestContinued(t, h).State != "running" })
@@ -315,6 +330,30 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 					wantNote := mode == "memory"
 					if seenNote != wantNote || (memory.Checkpoint != "") != wantNote || (memory.State == "note_failed") == wantNote {
 						t.Fatalf("wrong model projection or memory receipt: note=%t memory=%+v", seenNote, memory)
+					}
+					if wantNote {
+						h.eventually("note writer released", func() bool {
+							c.mu.Lock()
+							defer c.mu.Unlock()
+							return c.continuedIdleLocked(c.sessions[id])
+						})
+						note := c.scheduleNoteAt(id, memory.Checkpoint)
+						if note == nil || len(note.Rows) != 1 || len(note.Rows[0].Sources) == 0 {
+							t.Fatalf("managed note was not projected: %+v", note)
+						}
+						body, _ := json.Marshal(map[string]string{"base_checkpoint": memory.Checkpoint, "row": note.Rows[0].ID, "text": "The owner corrected the record."})
+						revise := func(w http.ResponseWriter, r *http.Request) { c.reviseScheduleNote(w, r, id) }
+						w := h.post(revise, string(body))
+						var saved struct{ Checkpoint string }
+						if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &saved) != nil {
+							t.Fatalf("native correction: %d %s", w.Code, w.Body)
+						}
+						if corrected := c.scheduleNoteAt(id, saved.Checkpoint); corrected == nil || corrected.Revision != note.Revision+1 || corrected.Rows[0].Origin != "owner" || corrected.Rows[0].Text != "The owner corrected the record." || corrected.Rows[0].Sources[0] != note.Rows[0].Sources[0] {
+							t.Fatalf("incorrect correction: %+v", corrected)
+						}
+						if w := h.post(revise, string(body)); w.Code != 409 || !strings.Contains(w.Body.String(), "stale_checkpoint") {
+							t.Fatalf("another tab overwrote the new note: %d %s", w.Code, w.Body)
+						}
 					}
 				}
 				return
@@ -400,7 +439,7 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 				}
 				return
 			}
-			if mode == "restart" || mode == "owner-unavailable" {
+			if mode == "restart" || ownerUnavailable {
 				// Freeze only daemon settlement: the real Pi may write its
 				// finished reply but cannot receive a restoration RPC.
 				c.wakeWork.Wait()
@@ -427,7 +466,7 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 				if _, err := os.Stat(filepath.Join(h.root, "restore-write-interrupted")); err != nil {
 					t.Fatalf("restart fault never fired: %v", err)
 				}
-				if mode == "owner-unavailable" {
+				if ownerUnavailable {
 					h.setFile(".pi/agent/models.json", strings.Replace(modelJSON, ownerCatalog, "", 1))
 				}
 				reopened, stopReopened := h.daemon()
@@ -442,7 +481,8 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 				if w := h.post(func(w http.ResponseWriter, r *http.Request) { reopened.send(w, r, id) }, string(input)); w.Code != 200 {
 					t.Fatalf("restart resend: %s", w.Body.String())
 				}
-				if mode == "owner-unavailable" {
+				wantModel, wantThinking := "owner", seed.Thinking
+				if ownerUnavailable {
 					h.eventually("startup names the unavailable owner model and preserves the send", func() bool {
 						reopened.mu.Lock()
 						defer reopened.mu.Unlock()
@@ -455,14 +495,20 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 						t.Fatalf("unavailable owner route sent on %q", unexpected.Model)
 					default:
 					}
-					h.setFile(".pi/agent/models.json", modelJSON)
-					if w := h.post(func(w http.ResponseWriter, r *http.Request) { reopened.continueEnded(w, r, id) }, ""); w.Code != 200 {
+					body := ""
+					if mode == "owner-replacement" {
+						wantModel, wantThinking = "alternate", "medium"
+						body = `{"schedule_owner_choice":{"provider":"openai","model":"alternate","thinking":"medium"}}`
+					} else {
+						h.setFile(".pi/agent/models.json", modelJSON)
+					}
+					if w := h.post(func(w http.ResponseWriter, r *http.Request) { reopened.continueEnded(w, r, id) }, body); w.Code != 200 {
 						t.Fatalf("retry after owner route returns: %s", w.Body.String())
 					}
 				}
-				got := readProvider("owner")
-				if got.Thinking != seed.Thinking {
-					t.Fatalf("restart kept schedule thinking: %q, wanted %q", got.Thinking, seed.Thinking)
+				got := readProvider(wantModel)
+				if got.Thinking != wantThinking {
+					t.Fatalf("restart kept schedule thinking: %q, wanted %q", got.Thinking, wantThinking)
 				}
 				encoded, _ := json.Marshal(got.Messages)
 				if strings.Count(string(encoded), heldText) != 1 {

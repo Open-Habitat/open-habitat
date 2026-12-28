@@ -230,6 +230,7 @@ func (c *ConversationController) startHeld(s *conversation) {
 	c.mu.Lock()
 	failed := c.sessions[s.id] == s && s.state == "starting"
 	if failed {
+		s.scheduleRecovery = nil
 		s.state = "start_failed"
 		s.startProblem = problem
 		c.heldFailed(s)

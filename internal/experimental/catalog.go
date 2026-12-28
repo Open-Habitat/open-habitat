@@ -11,6 +11,7 @@ import (
 var source []byte
 
 const SideAnswerID = "side-answer"
+const ScheduleContinuationID = "schedule-continuation"
 
 type Text struct {
 	FI string `json:"fi"`

@@ -72,6 +72,7 @@ type nativeSession struct {
 	entries                      []historyEntry
 	boundaryFound, olderComplete bool
 	cutOff                       bool
+	lastCompaction               string
 	// refusal names, as a fixed code, which check made a read unreadable;
 	// the request record carries it (never content).
 	refusal string
@@ -146,6 +147,8 @@ type historyEntry struct {
 	TruncatedBlocks    bool                    `json:"truncated_blocks,omitempty"`
 	NativeRevision     string                  `json:"native_revision,omitempty"`
 	Timestamp          string                  `json:"timestamp,omitempty"`
+	ScheduleMemory     *scheduleMemoryNote     `json:"schedule_memory,omitempty"`
+	scheduleMemory     *scheduleMemoryNote
 	full               string
 
 	// A retry result can arrive separately from the page with its attempts.
@@ -428,6 +431,7 @@ func decodeNativeStream(r io.Reader, path string, keep retainEntry) (result nati
 	seen := map[string]bool{}
 	parents := map[string]*string{}
 	var leaf string
+	var compactions []string
 	silentFacts := map[string]silentNative{}
 	var silentMarks []silentNative
 	var lastAssistant nativeEntry
@@ -470,6 +474,9 @@ func decodeNativeStream(r io.Reader, path string, keep retainEntry) (result nati
 		seen[tree.ID] = true
 		parents[tree.ID] = tree.ParentID
 		leaf = tree.ID
+		if tree.Type == "compaction" {
+			compactions = append(compactions, tree.ID)
+		}
 		if tree.Type == "message" || tree.Type == "custom_message" || tree.Type == "custom" || tree.Type == "usage" {
 			var e nativeEntry
 			if json.Unmarshal(record, &e) == nil {
@@ -581,6 +588,12 @@ func decodeNativeStream(r io.Reader, path string, keep retainEntry) (result nati
 		result.entries = filtered
 	}
 	if result.state == "readable" {
+		for i := len(compactions) - 1; i >= 0; i-- {
+			if result.active == nil || result.active[compactions[i]] {
+				result.lastCompaction = compactions[i]
+				break
+			}
+		}
 		var retries providerRetryLimits
 		for id, proof := range retryProofs {
 			if result.active == nil || result.active[id] && result.active[proof.Reply] {
@@ -782,9 +795,9 @@ func HistoryHandler(cfg transport.Config, trusted func(*http.Request) bool) http
 }
 
 // HistoryHandlerWithNativeRoot confines a browser-host fixture to a disposable root.
-func HistoryHandlerWithNativeRoot(cfg transport.Config, trusted func(*http.Request) bool, root string) http.Handler {
+func HistoryHandlerWithNativeRoot(cfg transport.Config, trusted func(*http.Request) bool, root string, fixtureContinuation ...bool) http.Handler {
 	cfg.Home = root
-	return historyHandlerWithReader(cfg, trusted, func(c transport.Config) ([]nativeSession, error) { c.Home = root; return nativeSessions(c) })
+	return historyHandlerFor(cfg, trusted, nativeSessions, historyPageBudget, historyBlockBudget, false, fixtureContinuation...)
 }
 
 // A browser page is bounded three ways. The browser asks for a number of
@@ -857,7 +870,7 @@ func guestHidden(e historyEntry) bool {
 // historyHandlerFor serves the history page and block reads. guest serves a
 // participant's read of one conversation (guest_routes_linux.go): only pages
 // and blocks, without the owner's process-run details or `!!` commands.
-func historyHandlerFor(cfg transport.Config, trusted func(*http.Request) bool, sessionsReader func(transport.Config) ([]nativeSession, error), pageBudget, blockBudget int, guest bool) http.Handler {
+func historyHandlerFor(cfg transport.Config, trusted func(*http.Request) bool, sessionsReader func(transport.Config) ([]nativeSession, error), pageBudget, blockBudget int, guest bool, fixtureContinuation ...bool) http.Handler {
 	enrich := func(ctx context.Context, home string, s nativeSession, e *historyEntry) {
 		if !guest {
 			enrichProcessEntry(ctx, home, s, e)
@@ -903,6 +916,8 @@ func historyHandlerFor(cfg transport.Config, trusted func(*http.Request) bool, s
 				snapshotError(w, 400, "invalid_request")
 				return
 			}
+			includeNote := !guest && r.Header.Get(scheduleContinuationHeader) == "1" &&
+				(len(fixtureContinuation) > 0 && fixtureContinuation[0] || scheduleContinuationChosen(cfg.Home))
 			q := r.URL.Query()
 			for k := range q {
 				if k != "after" && k != "before" && k != "limit" && k != "messages" && k != "if_revision" {
@@ -972,7 +987,7 @@ func historyHandlerFor(cfg transport.Config, trusted func(*http.Request) bool, s
 				// Parsing an image-heavy tail takes about 20 ms per MB, and a
 				// page held in the browser is read again whenever its
 				// conversation is opened or its history may have changed.
-				if q.Has("if_revision") && unchangedNativeRevision(s.path, cfg.UID, q.Get("if_revision")) {
+				if !includeNote && q.Has("if_revision") && unchangedNativeRevision(s.path, cfg.UID, q.Get("if_revision")) {
 					diagnostic.Reason(r.Context(), "unchanged")
 					w.Header().Set("Cache-Control", "no-store")
 					w.WriteHeader(http.StatusNotModified)
@@ -1007,6 +1022,9 @@ func historyHandlerFor(cfg transport.Config, trusted func(*http.Request) bool, s
 				start := len(entries)
 				for i := len(entries) - 1; i >= 0; i-- {
 					inline(&loaded, &entries[i])
+					if includeNote && entries[i].Key == loaded.lastCompaction {
+						entries[i].ScheduleMemory = entries[i].scheduleMemory
+					}
 					enrich(processProjectionCtx, cfg.Home, *s, &entries[i])
 					wire, err := json.Marshal(entries[i])
 					if err != nil {
@@ -1058,6 +1076,9 @@ func historyHandlerFor(cfg transport.Config, trusted func(*http.Request) bool, s
 					continue
 				}
 				inline(s, &e)
+				if includeNote && e.Key == loaded.lastCompaction {
+					e.ScheduleMemory = e.scheduleMemory
+				}
 				enrich(processProjectionCtx, cfg.Home, *s, &e)
 				wire, err := json.Marshal(e)
 				if err != nil {

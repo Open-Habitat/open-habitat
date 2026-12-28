@@ -278,7 +278,7 @@ func (c *ConversationController) changeScheduleAttempt(s schedule, r scheduleRun
 				continue
 			}
 			if len(currentSelection) != 0 && currentSelection[0] && (stored.WorkspaceID != s.WorkspaceID || stored.Model != s.Model || stored.Thinking != s.Thinking ||
-				stored.FallbackModel != s.FallbackModel || stored.FallbackThinking != s.FallbackThinking || stored.Prompt != s.Prompt || stored.Name != s.Name || r.Trigger == "schedule" && stored.State != "active") {
+				stored.FallbackModel != s.FallbackModel || stored.FallbackThinking != s.FallbackThinking || stored.ConversationMode != s.ConversationMode || stored.Prompt != s.Prompt || stored.Name != s.Name || r.Trigger == "schedule" && stored.State != "active") {
 				return false, nil
 			}
 			for j := range stored.Runs {
@@ -346,6 +346,9 @@ func (c *ConversationController) dispatchScheduleAttempt(ctx context.Context, s 
 			return false
 		}
 		current.AgentID, current.Model = r.AgentID, r.Model
+		if r.continued() && len(r.Admission.Attempts) == 1 {
+			current.StartedAt = r.StartedAt
+		}
 		a.DispatchAt = stamp(c.wakeNow())
 		if r.FallbackModel != nil {
 			a.Model, a.FallbackReason = *r.FallbackModel, r.FallbackReason

@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -147,7 +148,8 @@ type ConversationController struct {
 	// unit tests.
 	scheduleFire sync.Mutex
 	// Only synthetic tests select continuation until its public option is ready.
-	scheduleContinues func(schedule) bool
+	scheduleContinues           func(schedule) bool
+	fixtureScheduleContinuation atomic.Bool
 	// Serialize selection edits while native model validation runs outside the file lock.
 	scheduleEdit sync.Mutex
 	// scheduleStarting holds the runs reserved and still being started
@@ -290,13 +292,14 @@ type conversation struct {
 	held []heldMessage
 	// The words of this conversation that native history does not show yet, as
 	// they are on disk (unsent_linux.go), and that one of them may be there now.
-	unsent        *unsentRecord
-	unsentSeen    bool
-	unsentRead    *sync.Mutex              // taken before c.mu, never under it
-	running       map[string]bool          // tool calls under way, by Pi's events
-	runAborted    bool                     // the last run ended by a Stop, as Pi said when it settled
-	scheduleTurn  *scheduleNativeAdmission // only the native attempt this process is admitting
-	scheduleLease *continuedScheduleLease  // admission through owner-model restoration
+	unsent           *unsentRecord
+	unsentSeen       bool
+	unsentRead       *sync.Mutex              // taken before c.mu, never under it
+	running          map[string]bool          // tool calls under way, by Pi's events
+	runAborted       bool                     // the last run ended by a Stop, as Pi said when it settled
+	scheduleTurn     *scheduleNativeAdmission // only the native attempt this process is admitting
+	scheduleRecovery *scheduleModelRecovery   // one explicit retry after a refused owner choice
+	scheduleLease    *continuedScheduleLease  // admission through owner-model restoration
 	// restored: a planned stop left messages waiting here, which go on by
 	// themselves. wakeFirst: this Pi was started to finish a turn the stop
 	// cut, which comes before them.
@@ -800,6 +803,8 @@ func (c *ConversationController) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		c.sideAnswer(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "compact":
 		c.compact(w, r, parts[0])
+	case r.Method == http.MethodPost && parts[1] == "schedule-memory":
+		c.reviseScheduleNote(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "reload":
 		c.reload(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "recap":
@@ -2078,6 +2083,12 @@ func (c *ConversationController) observe(w http.ResponseWriter, r *http.Request,
 		recapFailed = map[string]string{"reason": f.Reason, "through": f.Through, "trigger": f.Trigger}
 	}
 	startupChoice, authError := s.startupChoice, s.authError
+	var activeScheduleModel *piStartupChoice
+	if s.scheduleTurn != nil && s.scheduleLease != nil && s.scheduleTurn.ID == s.scheduleLease.id &&
+		(s.state == "accepted" || runActive) && s.scheduleLease.model != nil {
+		choice := *s.scheduleLease.model
+		activeScheduleModel = &choice
+	}
 	state, command, ack, cursor, lost := s.state, s.command, s.ack, s.cursor, s.lost
 	settlement := s.settlement
 	question := s.question
@@ -2188,7 +2199,11 @@ func (c *ConversationController) observe(w http.ResponseWriter, r *http.Request,
 		continuation = "unproven"
 	}
 	c.mu.Unlock()
-	historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "workspace_id": s.workspace, "state": state, "run_active": runActive, "presence_available": hasHandle, "startup_choice": startupChoice, "goal_model_unavailable": s.goalModelUnavailable, "continuation": continuation, "command_id": command, "ack": ack, "send_receipt": receipt, "turn_settled": settlement, "auth_error": authError, "pending_question": question, "event_cursor": cursor, "journal_cursor": position, "events": events, "event_loss": lost, "native_history": history, "native_revision": revision, "history_query": "/api/v1/agents/pi:" + id + "/history", "queue": map[string]any{"revision": queueRevision, "steering": queueSteering, "follow_up": queueFollowUp}, "held": held, "held_others": heldOthers, "undelivered": undelivered, "start_problem": startProblem, "interrupted": interrupted, "interrupted_turn": interruptedTurn, "bash": bash, "recap_failure": recapFailed})
+	reply := map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "workspace_id": s.workspace, "state": state, "run_active": runActive, "presence_available": hasHandle, "startup_choice": startupChoice, "goal_model_unavailable": s.goalModelUnavailable, "continuation": continuation, "command_id": command, "ack": ack, "send_receipt": receipt, "turn_settled": settlement, "auth_error": authError, "pending_question": question, "event_cursor": cursor, "journal_cursor": position, "events": events, "event_loss": lost, "native_history": history, "native_revision": revision, "history_query": "/api/v1/agents/pi:" + id + "/history", "queue": map[string]any{"revision": queueRevision, "steering": queueSteering, "follow_up": queueFollowUp}, "held": held, "held_others": heldOthers, "undelivered": undelivered, "start_problem": startProblem, "interrupted": interrupted, "interrupted_turn": interruptedTurn, "bash": bash, "recap_failure": recapFailed}
+	if hasHandle && activeScheduleModel != nil && r.Header.Get(scheduleContinuationHeader) == "1" && c.scheduleContinuationEnabled() {
+		reply["active_schedule_model"] = activeScheduleModel
+	}
+	historyJSON(w, reply)
 }
 
 // answerQuestion spends the native request ID before touching Pi. This uncorrelated

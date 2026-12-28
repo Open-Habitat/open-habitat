@@ -2397,6 +2397,14 @@ export default function (pi) {
       const { scheduleModelScope } = await import('./schedule-model-scope.mjs');
       return scheduleModelScope(pi, context, q);
     }
+    if (q.op === 'schedule_memory_revise') {
+      if (!ownsScheduleWriter() || schedulePreparation || !context.isIdle() || context.hasPendingMessages()) return { state: 'busy' };
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(q.base ?? '') || !/^[0-9a-f-]{36}$/.test(q.change?.id ?? '') ||
+          !(q.change.text === null || typeof q.change.text === 'string')) throw Error('invalid_request');
+      const { reviseScheduleMemory } = await import('./schedule-memory.mjs');
+      if (!ownsScheduleWriter() || schedulePreparation) return { state: 'busy' };
+      return reviseScheduleMemory(context, q.base, [q.change]);
+    }
     if (q.op === 'schedule_memory_prepare') {
       if (!ownsScheduleWriter() || schedulePreparation || !context.isIdle() || context.hasPendingMessages()) return { state: 'busy' };
       const a = q.admission;
@@ -2924,16 +2932,24 @@ export default function (pi) {
           if (active) selection = owner;
         }
       } catch {} // No proved scope: ordinary startup has its own native validation.
-      if (selection) {
-        const recovered = await import('./schedule-model-scope.mjs')
-          .then(scope => scope.recoverScheduleSelection(pi, ctx, selection)).catch(() => false);
+      let explicit;
+      if (process.env.OH_SCHEDULE_OWNER_RECOVERY) {
+        explicit = JSON.parse(process.env.OH_SCHEDULE_OWNER_RECOVERY);
+        delete process.env.OH_SCHEDULE_OWNER_RECOVERY;
+      }
+      if (selection || explicit) {
+        const sameOwner = selection && (!explicit || explicit.previous?.provider === selection.provider && explicit.previous?.model === selection.model);
+        const chosen = sameOwner && explicit ? { ...selection, ...explicit.choice, thinking: explicit.choice.thinking || selection.thinking } : selection;
+        const recovered = sameOwner && await import('./schedule-model-scope.mjs')
+          .then(scope => scope.recoverScheduleSelection(pi, ctx, chosen)).catch(() => false);
         if (!recovered) {
+          const unavailable = selection ?? explicit.previous;
           // This is a startup receipt in this child's private bridge, not a
           // second model selection store. The daemon must not feed its sends
           // to the route the SDK picked from the scheduled reply.
           try {
             writeFileSync(`${process.env.OH_PROCESS_SOCKET}.owner-unavailable`, JSON.stringify({
-              provider: selection.provider, model: selection.model, thinking: selection.thinking,
+              provider: unavailable.provider, model: unavailable.model, thinking: unavailable.thinking,
             }), { mode: 0o600, flag: 'wx' });
           } catch {}
           console.error(JSON.stringify({ component: 'companion', event: 'schedule_model_recovery_failed', outcome: 'stopping' }));

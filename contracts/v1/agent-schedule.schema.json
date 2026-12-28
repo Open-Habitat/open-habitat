@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/agent-schedule.schema.json",
   "title": "A person's scheduled agent runs",
-  "description": "Root: the reply of the agent socket's /agent/v1/schedules and /agent/v1/schedule-runs routes (open-habitat agent schedule create|list|show|update|delete|due, schedule-run list|create) and of the browser's GET /api/v1/schedules and POST /api/v1/schedules/<id> (personRequest). An agent makes a schedule from the conversation where the person asked for recurring work; at each due time the person's daemon starts a new conversation in the schedule's workspace whose first message is the prompt (history scheduled_run). Schedules belong to the person and live in their own state directory; any of their agents may change them, and every change records its conversation. Refusals: capability_off when the administrator turned scheduled runs off, site_rules_unavailable when the scheduled-run limit could not be checked, schedule_limit_reached at limits.max_active active schedules, idempotency_conflict for a reused key with another schedule, run_in_progress for a run now while the previous run still goes.",
+  "description": "Root: the reply of the agent socket's /agent/v1/schedules and /agent/v1/schedule-runs routes (open-habitat agent schedule create|list|show|update|delete|due, schedule-run list|create) and of the browser's GET /api/v1/schedules and POST /api/v1/schedules/<id> (personRequest). An agent makes a schedule from the conversation where the person asked for recurring work; at each due time the person's daemon starts a new conversation in the schedule's workspace or returns to the previous eligible conversation. The run starts with the prompt (history scheduled_run). Schedules belong to the person and live in their own state directory; any of their agents may change them, and every change records its conversation. Refusals: capability_off when the administrator turned scheduled runs off, site_rules_unavailable when the scheduled-run limit could not be checked, schedule_limit_reached at limits.max_active active schedules, idempotency_conflict for a reused key with another schedule, run_in_progress for a run now while the previous run still goes.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version"],
@@ -39,6 +39,7 @@
       "description": "Whether scheduled runs are available to the person now: the site's switch and the person's experimental switch. Existing schedules stay listed while off and no run starts.",
       "type": "boolean"
     },
+    "continuation_enabled": { "const": true, "description": "The viewer can choose to continue a schedule. Present in the browser list only when the experiment is effective and the reader requested X-Open-Habitat-Schedule-Continuation: 1." },
     "disabled_reason": { "enum": ["site_disabled", "site_rules_unavailable"] },
     "limits": {
       "type": "object",
@@ -66,6 +67,7 @@
       "type": "string",
       "pattern": "^[^\"<>\\u0000-\\u001f\\u007f]{1,80}$"
     },
+    "conversationMode": { "enum": ["fresh", "continue"] },
     "weekday": { "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] },
     "change": {
       "description": "Who made or last changed the schedule: the conversation (null for a command from the person's own terminal), when, and what.",
@@ -92,6 +94,21 @@
         "thinking": { "enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"], "description": "Present with the X-Open-Habitat-Schedule-Thinking: 1 header; a model's own default level otherwise." }
       }
     },
+    "activeRunModel": {
+      "description": "GET /api/v1/conversations/<id>/status, active_schedule_model: the route borrowed by the admitted scheduled attempt, including a retry. Absent outside that attempt or without the continuation experiment. It does not replace startup_choice.",
+      "type": "object", "additionalProperties": false,
+      "required": ["provider", "model", "thinking"],
+      "properties": {
+        "provider": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,39}$" },
+        "model": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "thinking": { "enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"] }
+      }
+    },
+    "ownerRecoveryRequest": {
+      "description": "POST /api/v1/conversations/<id>/continue, optional body for an explicit replacement after schedule_owner_model_unavailable. An ordinary wake still has no body. The pending owner scope must be retired on the chosen route before any held words are sent.",
+      "type": "object", "additionalProperties": false, "required": ["schedule_owner_choice"],
+      "properties": { "schedule_owner_choice": { "$ref": "#/$defs/activeRunModel" } }
+    },
     "modelRefusal": {
       "description": "An interactive-only route was refused before launch. A route that a site rule pauses is refused with HTTP 409 capability_off in the same way, but is never stored here. The HTTP error carries the same code and message, with choice in error.details.",
       "type": "object", "additionalProperties": false,
@@ -112,8 +129,11 @@
         "due_at": { "$ref": "common.schema.json#/$defs/timestamp" },
         "started_at": { "$ref": "common.schema.json#/$defs/timestamp" },
         "ended_at": { "$ref": "common.schema.json#/$defs/timestamp" },
-        "state": { "enum": ["running", "done", "asks", "failed", "skipped"] },
-        "reason": { "enum": ["missed", "previous_running", "start_failed", "turn_error", "interrupted", "workspace_missing", "model_unavailable", "schedule_model_required", "model_interactive_only", "capacity", "start_unavailable", "capability_off", "site_disabled", "site_rules_unavailable"] },
+        "state": { "enum": ["waiting", "running", "done", "asks", "failed", "skipped"] },
+        "continued": { "const": true, "description": "A continued occurrence. No start locator is available until native input is proven." },
+        "start_entry_key": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" },
+        "memory": { "$ref": "#/$defs/memoryPreparation" },
+        "reason": { "enum": ["conversation_busy", "schedule_paused", "continuation_paused", "smaller_loadout_or_larger_window", "missed", "previous_running", "start_failed", "turn_error", "interrupted", "workspace_missing", "model_unavailable", "schedule_model_required", "model_interactive_only", "capacity", "start_unavailable", "capability_off", "site_disabled", "site_rules_unavailable"] },
         "refusal": { "$ref": "#/$defs/modelRefusal" },
         "failure_evidence": { "$ref": "#/$defs/failureEvidence" },
         "agent_id": { "$ref": "common.schema.json#/$defs/agentId" },
@@ -143,6 +163,27 @@
         "if": { "anyOf": [{ "required": ["fallback_model"] }, { "required": ["fallback_reason"] }] },
         "then": { "required": ["fallback_model", "fallback_reason"] }
       }]
+    },
+    "memoryPreparation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state"],
+      "properties": {
+        "state": { "enum": ["condensed", "unchanged", "note_failed", "writer_uncertain", "writer_unavailable", "superseded", "busy", "route_changed"] },
+        "reason": { "enum": ["working_limit", "kept_less_than_three_days", "cannot_make_room_for_ordinary_run", "no_more_history", "loadout_alone_exceeds_window", "note_input_too_large", "provider", "invalid_note", "note_too_large"] },
+        "short_tail": { "const": true },
+        "limit": { "$ref": "#/$defs/memoryLimit" },
+        "remedy": { "const": "smaller_loadout_or_larger_window" }
+      }
+    },
+    "memoryLimit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["cost", "route_headroom", "run_forecast"] },
+        "route": { "$ref": "#/$defs/modelId" }
+      }
     },
     "failureEvidence": {
       "type": "object",
@@ -178,6 +219,7 @@
         "fallback_model": { "$ref": "#/$defs/modelId", "description": "Optional model used when the schedule's own model cannot be used at the start: missing, sign-in ended, or the provider refuses the first empty turn. Must differ from the schedule's own model." },
         "fallback_thinking": { "enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"], "description": "The fallback's own thinking level, present with the X-Open-Habitat-Schedule-Thinking: 1 header." },
         "notify": { "enum": ["always", "attention"] },
+        "conversation_mode": { "$ref": "#/$defs/conversationMode", "description": "Absent means each run starts a new conversation. Present only with the continuation experiment." },
         "state": { "enum": ["active", "paused", "paused_after_failures"] },
         "paused_by": { "enum": ["person", "agent", "failures", "workspace", "model"] },
         "model_refusal": { "$ref": "#/$defs/modelRefusal", "description": "Why this schedule stopped; retained until explicit resume, even after its model is repaired." },
@@ -211,7 +253,8 @@
       "additionalProperties": false,
       "required": ["action"],
       "properties": {
-        "action": { "enum": ["run_now", "pause", "resume", "delete", "seen", "set_model", "set_fallback_model", "acknowledge_run"] },
+        "action": { "enum": ["run_now", "pause", "resume", "delete", "seen", "set_model", "set_fallback_model", "set_conversation_mode", "acknowledge_run"] },
+        "conversation_mode": { "$ref": "#/$defs/conversationMode" },
         "model": { "oneOf": [{ "$ref": "#/$defs/modelId" }, { "const": "" }], "description": "Set this schedule's own pair, or use the empty string to inherit. Does not resume the schedule." },
         "thinking": { "enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"], "description": "With set_model and the X-Open-Habitat-Schedule-Thinking: 1 header: the schedule's own thinking level. Absent clears it." },
         "fallback_model": { "oneOf": [{ "$ref": "#/$defs/modelId" }, { "const": "" }], "description": "Set this schedule's fallback pair, or use the empty string to clear it. Does not resume the schedule." },
@@ -223,6 +266,7 @@
         { "if": { "properties": { "action": { "const": "set_model" } } }, "then": true, "else": { "not": { "required": ["thinking"] } } },
         { "if": { "properties": { "action": { "const": "set_fallback_model" } } }, "then": { "required": ["fallback_model"] }, "else": { "not": { "required": ["fallback_model"] } } },
         { "if": { "properties": { "action": { "const": "set_fallback_model" } } }, "then": true, "else": { "not": { "required": ["fallback_thinking"] } } },
+        { "if": { "properties": { "action": { "const": "set_conversation_mode" } } }, "then": { "required": ["conversation_mode"] }, "else": { "not": { "required": ["conversation_mode"] } } },
         { "if": { "properties": { "action": { "const": "acknowledge_run" } } }, "then": { "required": ["run"] }, "else": { "not": { "required": ["run"] } } }
       ]
     }

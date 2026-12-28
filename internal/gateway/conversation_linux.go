@@ -10,7 +10,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/experimental"
 )
 
-var conversationPath = regexp.MustCompile(`^/api/v1/conversations(?:/capacity|/([0-9a-fA-F-]{36})/(send|steer|follow_up|clear_queue|name|recap|presence|show-presence|show-history|turn|wake|question|abort|status|eligibility|rest|receipt|stop|continue|cancel_held|undelivered|close|commands|bash|abort_bash|rewind|compact|reload|side-answer|requests|shared|handoff))?$`)
+var conversationPath = regexp.MustCompile(`^/api/v1/conversations(?:/capacity|/([0-9a-fA-F-]{36})/(send|steer|follow_up|clear_queue|name|recap|presence|show-presence|show-history|turn|wake|question|abort|status|eligibility|rest|receipt|stop|continue|cancel_held|undelivered|close|commands|bash|abort_bash|rewind|compact|schedule-memory|reload|side-answer|requests|shared|handoff))?$`)
 var conversationStreamCursor = regexp.MustCompile(`^ev1:[0-9a-fA-F-]{36}:[0-9]{1,20}$`)
 var conversationUUID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 

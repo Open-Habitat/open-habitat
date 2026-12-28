@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/open-habitat/open-habitat/internal/experimental"
 	"github.com/open-habitat/open-habitat/internal/integrationapps"
 	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
@@ -173,10 +174,10 @@ var helpSpecs = []helpSpec{
 	{"agent wake update", "Move a pending wake of your own conversation or change its note", "agent wake update wk_0123456789abcdef --current --at 2026-11-20T09:00:00+02:00 --json", []string{"--current", "--at", "--note"}},
 	{"agent wake delete", "Cancel a pending wake of your own conversation, for example when the conversation made it moot", "agent wake delete wk_0123456789abcdef --current --json", []string{"--current"}},
 	{"agent wake due", "Fire the person's wakes that are due; the person's own systemd timer runs this, and it fires nothing that is not due", "agent wake due --json", nil},
-	{"agent schedule create", "Make a recurring scheduled run for the person from the conversation where they asked for it", "agent schedule create --name README-tarkistus --prompt-file - --every weekly --days mon --time 06:00 --zone Europe/Helsinki --idempotency-key 00000000-0000-4000-8000-000000000004 --json", []string{"--current", "--name", "--prompt-file", "--every", "--days", "--day", "--time", "--zone", "--workspace", "--model", "--fallback-model", "--notify", "--idempotency-key", "--dry-run"}},
+	{"agent schedule create", "Make a recurring scheduled run for the person from the conversation where they asked for it", "agent schedule create --name README-tarkistus --prompt-file - --every weekly --days mon --time 06:00 --zone Europe/Helsinki --idempotency-key 00000000-0000-4000-8000-000000000004 --json", []string{"--current", "--name", "--prompt-file", "--every", "--days", "--day", "--time", "--zone", "--workspace", "--model", "--fallback-model", "--notify", "--conversation-mode", "--idempotency-key", "--dry-run"}},
 	{"agent schedule list", "List the person's schedules as the Schedules page shows them: cadence in fields and words, next run, state, new, maker, last change and last run", "agent schedule list --json", []string{"--workspace", "--output"}},
 	{"agent schedule show", "Show one schedule with its runs, newest first", "agent schedule show sch_0123456789abcdef --json", []string{"--current"}},
-	{"agent schedule update", "Change one of the person's schedules when they ask; the change records this conversation", "agent schedule update sch_0123456789abcdef --every weekly --days tue --time 06:00 --json", []string{"--current", "--name", "--prompt-file", "--every", "--days", "--day", "--time", "--zone", "--workspace", "--model", "--fallback-model", "--notify", "--state", "--dry-run"}},
+	{"agent schedule update", "Change one of the person's schedules when they ask; the change records this conversation", "agent schedule update sch_0123456789abcdef --every weekly --days tue --time 06:00 --json", []string{"--current", "--name", "--prompt-file", "--every", "--days", "--day", "--time", "--zone", "--workspace", "--model", "--fallback-model", "--notify", "--conversation-mode", "--state", "--dry-run"}},
 	{"agent schedule delete", "Delete one of the person's schedules when they ask; its runs stay as ordinary conversations", "agent schedule delete sch_0123456789abcdef --json", []string{"--current", "--dry-run"}},
 	{"agent schedule due", "Start the person's scheduled runs that are due; the person's own systemd timer runs agent wake due, which does the same", "agent schedule due --json", nil},
 	{"agent schedule-run list", "List a schedule's runs newest first: number, due and start time, state (running, done, asks, failed, skipped), reason and conversation; --current lists the runs of the schedule this conversation is a run of, to compare with earlier runs", "agent schedule-run list --current --limit 5 --json", []string{"--schedule", "--current", "--limit", "--output"}},
@@ -267,7 +268,14 @@ func commandHelp(args []string) (any, error) {
 			commandFlags = directHelpFlags(commandFlags)
 		}
 		for _, f := range commandFlags {
+			if f == "--conversation-mode" && experimental.Withheld(experimental.ScheduleContinuationID) {
+				continue
+			}
 			flag := helpFlag(f)
+			if f == "--conversation-mode" {
+				flag["description"] = "fresh starts a new conversation each run; continue returns to the latest eligible conversation. Requires the continuing schedules experiment. Omit on update to keep the current choice."
+				flag["possible_values"] = []string{"fresh", "continue"}
+			}
 			if key == "host upgrade" && directUpgradeAvailable {
 				switch f {
 				case "--direct":

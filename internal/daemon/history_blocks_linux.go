@@ -268,6 +268,9 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 			out.Kind, out.full = "", ""
 			return
 		}
+		if e.Type == "compaction" {
+			out.scheduleMemory = parseScheduleMemoryNote(top.Details)
+		}
 		if e.Type == "custom_message" && top.CustomType == "oh-ai-rule" {
 			out.aiRule = true
 			out.AIRule = aiRuleFactOf(top.Details)

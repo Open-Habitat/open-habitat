@@ -368,6 +368,9 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 				target = *parent
 			}
 		}
+		if e.Type == "compaction" && result.lastCompaction == "" {
+			result.lastCompaction = e.ID
+		}
 		if e.ID == beforeKey {
 			result.boundaryFound = true
 		}

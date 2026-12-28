@@ -11,13 +11,51 @@ import (
 	"strings"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/experimental"
 	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
-// There is deliberately no public or on-disk opt-in yet. Slice E wires the
-// selection; these reservations and the native boundary also run in fixtures.
-func (c *ConversationController) reserveContinuation(s schedule, r *scheduleRun) error {
-	if c.scheduleContinues == nil || !c.scheduleContinues(s) {
+func (c *ConversationController) scheduleContinuationEnabled() bool {
+	return c.fixtureScheduleContinuation.Load() || scheduleContinuationChosen(c.home)
+}
+
+func scheduleContinuationChosen(home string) bool {
+	return experimentOn(home, experimental.ScheduleContinuationID)
+}
+
+// Only the synthetic browser host can bypass the release's experiment mask.
+func (c *ConversationController) FixtureEnableScheduleContinuation() {
+	if c.fixture {
+		c.fixtureScheduleContinuation.Store(true)
+	}
+}
+
+func (c *ConversationController) scheduleConversationMode(mode *string) (string, int, string) {
+	if mode == nil {
+		return "", 0, ""
+	}
+	if *mode != "fresh" && *mode != "continue" {
+		return "", 400, "invalid_arguments"
+	}
+	if !c.scheduleContinuationEnabled() {
+		return "", 409, "experiment_off"
+	}
+	if *mode == "fresh" {
+		return "", 0, "" // omit the default from the v1 store
+	}
+	return *mode, 0, ""
+}
+
+func (c *ConversationController) continuationSelector() func(schedule) bool {
+	if c.scheduleContinues != nil {
+		return c.scheduleContinues // native fixture selector
+	}
+	on := c.scheduleContinuationEnabled()
+	return func(s schedule) bool { return on && s.ConversationMode == "continue" }
+}
+
+func reserveContinuation(s schedule, r *scheduleRun, selectContinuation func(schedule) bool) error {
+	if !selectContinuation(s) {
 		return nil
 	}
 	a, err := reserveScheduleAdmission()
@@ -378,6 +416,9 @@ func (c *ConversationController) startContinuedRun(ctx context.Context, s schedu
 	if r.Admission.latest().Memory != nil {
 		return c.recoverPreparedSchedule(s, r)
 	}
+	if !c.continuationSelector()(s) {
+		return c.recordRunStart(plannedRun{schedule: s, run: r}, "", "continuation_paused")
+	}
 	if !c.wakeNow().Before(parseStamp(r.Admission.ExpiresAt)) {
 		return c.changeScheduleAttempt(s, r, func(current *scheduleRun) bool { return current.expireContinuation(c.wakeNow()) })
 	}
@@ -424,6 +465,9 @@ func (c *ConversationController) startContinuedRun(ctx context.Context, s schedu
 		return false
 	}
 	r.AgentID = "pi:" + live.id
+	// The reservation may have waited for hours. Date the prompt from
+	// actual admission, not from the scheduler's first attempt to claim it.
+	r.StartedAt = stamp(c.wakeNow())
 	prompt, ok := scheduleRunPrompt(s, r, previous)
 	if !ok || !c.changeContinuedModel(ctx, live, lease, &choice) {
 		return c.recordRunStart(plannedRun{schedule: s, run: r}, "", "start_unavailable")
@@ -432,7 +476,11 @@ func (c *ConversationController) startContinuedRun(ctx context.Context, s schedu
 		return c.recordRunStart(plannedRun{schedule: s, run: r}, "", problem)
 	}
 	if reused {
-		if problem := c.prepareContinuedSchedule(ctx, s, &r, live, choice, prompt); problem != "" {
+		switch problem := c.prepareContinuedSchedule(ctx, s, &r, live, choice, prompt); problem {
+		case "preparation_not_reserved":
+			return false // read the claim again, without repeating a saved intent
+		case "":
+		default:
 			return c.failPreparedSchedule(s, r, problem)
 		}
 	}
@@ -474,6 +522,9 @@ func continuedBackgroundIdle(ctx context.Context, live *conversation) bool {
 }
 
 func (c *ConversationController) continuedRunPolicy(ctx context.Context, s schedule, choice scheduleModelChoice) string {
+	if !c.continuationSelector()(s) {
+		return "continuation_paused"
+	}
 	if ok, reason, _ := c.scheduleGate(); !ok {
 		return reason
 	}

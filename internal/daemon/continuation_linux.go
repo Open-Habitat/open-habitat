@@ -153,7 +153,44 @@ func continuationView(proof string) string {
 // racing wake never starts a second child or a turn. The daemon requires its
 // native ownership lock and browser-origin marker; a terminal history alone
 // cannot grant control.
+type scheduleModelRecovery struct {
+	Previous piStartupChoice `json:"previous"`
+	Choice   piStartupChoice `json:"choice"`
+}
+
 func (c *ConversationController) continueEnded(w http.ResponseWriter, r *http.Request, id string) {
+	if r.ContentLength > 0 && len(r.TransferEncoding) == 0 {
+		var body struct {
+			ScheduleOwnerChoice *piStartupChoice `json:"schedule_owner_choice"`
+		}
+		if decodeControl(r, &body, 1024) != nil || body.ScheduleOwnerChoice == nil || body.ScheduleOwnerChoice.Provider == "" ||
+			body.ScheduleOwnerChoice.Source != "" || !c.validFirstChoice(r.Context(), body.ScheduleOwnerChoice) {
+			snapshotError(w, 400, "invalid_request")
+			return
+		}
+		if refusal := c.turnRefusal(r.Context(), id, body.ScheduleOwnerChoice); refusal != nil {
+			writeAIRuleRefusal(w, refusal)
+			return
+		}
+		c.mu.Lock()
+		old := c.sessions[id]
+		if old == nil || c.closed || old.state != "start_failed" || old.startProblem != "schedule_owner_model_unavailable" ||
+			old.startupChoice == nil || liveChild(old) || c.continuedVisibilityLocked(id) != "" {
+			c.mu.Unlock()
+			snapshotError(w, 409, "control_uncertain")
+			return
+		}
+		old.scheduleRecovery = &scheduleModelRecovery{Previous: *old.startupChoice, Choice: *body.ScheduleOwnerChoice}
+		old.state, old.startProblem, old.lazy = "starting", "", len(old.held) > 0
+		workspace := old.workspace
+		if c.journal != nil {
+			c.journal.appendInvalidation("pi:" + id)
+		}
+		c.mu.Unlock()
+		go c.startHeld(old)
+		historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "workspace_id": workspace, "state": "starting", "prior_outcome": "uncertain"})
+		return
+	}
 	if r.ContentLength != 0 || len(r.TransferEncoding) != 0 {
 		snapshotError(w, 400, "invalid_request")
 		return
@@ -384,6 +421,11 @@ func (c *ConversationController) resume(id string, old *conversation, kind start
 		return nil, "source_unavailable"
 	}
 	env := append([]string{agentPath(c.home), "USER=" + c.cfg.Username}, restEnv(woke)...)
+	if kind == startHeldSend && old != nil && old.scheduleRecovery != nil {
+		choice, _ := json.Marshal(old.scheduleRecovery)
+		env = append(env, "OH_SCHEDULE_OWNER_RECOVERY="+string(choice))
+		old.scheduleRecovery = nil
+	}
 	p, err := launchPiRPCSessionWithHolder(c.runtime.Node, prefix, c.home, cwd, env, owner, ws, path, origin.Workspace, policy, c.siteTextForLaunch())
 	if err != nil {
 		c.mu.Unlock()

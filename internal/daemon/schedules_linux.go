@@ -135,6 +135,7 @@ type schedule struct {
 	FallbackModel    string   `json:"-"`
 	FallbackThinking string   `json:"-"`
 	Notify           string   `json:"notify"`
+	ConversationMode string   `json:"conversation_mode,omitempty"`
 	// active, paused or paused_after_failures.
 	State string `json:"state"`
 	// PausedBy: person, agent, failures, workspace or model.
@@ -394,6 +395,9 @@ func (c scheduleChange) valid() bool {
 }
 
 func (s schedule) valid() bool {
+	if s.ConversationMode != "" && s.ConversationMode != "continue" {
+		return false
+	}
 	if !scheduleIDPattern.MatchString(s.ID) || !validScheduleName(s.Name) || !idPattern.MatchString(s.WorkspaceID) || !validSchedulePrompt(s.Prompt) || !s.cadence().valid() || s.Model != "" && !scheduleModel.MatchString(s.Model) || s.Thinking != "" && (s.Model == "" || !validThinking(s.Thinking)) || s.FallbackModel != "" && !scheduleModel.MatchString(s.FallbackModel) || s.FallbackThinking != "" && (s.FallbackModel == "" || !validThinking(s.FallbackThinking)) || s.RunCount < 0 || len(s.Runs) > maxScheduleRuns+maxSkippedRecords+1 {
 		return false
 	}
@@ -504,7 +508,7 @@ func readSchedules(home string) (schedulesFile, error) {
 	}
 	seen := map[string]bool{}
 	for _, s := range value.Schedules {
-		if !s.valid() || seen[s.ID] {
+		if !s.valid() || seen[s.ID] || s.ConversationMode != "" && value.SchemaVersion != 2 {
 			return result, errors.New("invalid schedules file")
 		}
 		seen[s.ID] = true
@@ -600,6 +604,9 @@ func saveSchedules(home string, value schedulesFile) error {
 	fallbacks := scheduleFallbacksFile{SchemaVersion: 1, Schedules: []scheduleFallbackRecord{}}
 	thinking := scheduleThinkingFile{SchemaVersion: 1, Schedules: []scheduleThinkingRecord{}}
 	for _, s := range value.Schedules {
+		if s.ConversationMode == "continue" {
+			value.SchemaVersion = 2
+		}
 		rec := scheduleFallbackRecord{ScheduleID: s.ID, Model: s.FallbackModel}
 		for _, r := range s.Runs {
 			if r.Admission != nil {
@@ -780,6 +787,25 @@ func runView(r scheduleRun) map[string]any {
 	if r.N > 0 {
 		v["n"] = r.N
 	}
+	if r.continued() {
+		v["continued"] = true
+		if r.State == "running" && r.Admission.latest().DispatchAt == "" {
+			v["state"] = "waiting"
+		}
+		// A retry is still the same occurrence. Its link begins at the
+		// first proven native input, even when the answer used the fallback.
+		for _, attempt := range r.Admission.Attempts {
+			if attempt.Start != "" && v["start_entry_key"] == nil {
+				v["start_entry_key"] = attempt.Start
+			}
+			if m := attempt.Memory; m != nil && m.State != "preparing" {
+				// A retry's fit check must not replace the first attempt's note.
+				if _, prior := v["memory"]; !prior {
+					v["memory"] = scheduleMemoryView(m)
+				}
+			}
+		}
+	}
 	for k, s := range map[string]string{"started_at": r.StartedAt, "ended_at": r.EndedAt, "reason": r.Reason, "agent_id": r.AgentID, "trigger": r.Trigger} {
 		if s != "" {
 			v[k] = s
@@ -800,7 +826,9 @@ func runView(r scheduleRun) map[string]any {
 	if r.Refusal != nil {
 		v["refusal"] = r.Refusal
 	}
-	if r.StartedAt != "" {
+	if r.continued() && v["state"] == "waiting" {
+		delete(v, "started_at")
+	} else if r.StartedAt != "" {
 		if late := parseStamp(r.StartedAt).Sub(parseStamp(r.DueAt)); late > scheduleLate {
 			v["late_seconds"] = int64(late / time.Second)
 		}
@@ -841,6 +869,9 @@ func scheduleView(s schedule, includeThinking ...bool) map[string]any {
 		"every": s.Every, "time": s.Time, "zone": s.Zone, "cadence_text": k.words(),
 		"notify": s.Notify, "state": s.State, "new": s.New, "run_count": s.RunCount,
 		"created_by": changeView(s.CreatedBy),
+	}
+	if s.ConversationMode != "" {
+		v["conversation_mode"] = s.ConversationMode
 	}
 	if s.Every == "weekly" {
 		v["on"] = sortedWeekdays(s.On)

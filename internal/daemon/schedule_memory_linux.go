@@ -137,8 +137,8 @@ func (c *ConversationController) prepareContinuedSchedule(ctx context.Context, s
 		current.AgentID = r.AgentID
 		a.Memory = &scheduleMemoryResult{State: "preparing"}
 		return true
-	}) {
-		return "start_unavailable"
+	}, len(r.Admission.Attempts) == 1) {
+		return "preparation_not_reserved"
 	}
 	result := scheduleMemoryResult{State: "writer_uncertain"}
 	growth, loadout := scheduleMemoryMeasurements(s, *r)

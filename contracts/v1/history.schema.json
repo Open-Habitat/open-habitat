@@ -317,6 +317,37 @@
         "truncated_blocks": {
           "type": "boolean"
         },
+        "schedule_memory": {
+          "description": "The latest compaction in the selected branch, when it is a managed schedule note. Owner reads only, with the continuation experiment.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["revision", "rows", "reason", "limit"],
+          "properties": {
+            "revision": { "type": "integer", "minimum": 1 },
+            "shortTail": { "const": true },
+            "reason": { "enum": ["working_limit", "kept_less_than_three_days", "cannot_make_room_for_ordinary_run", "no_more_history"] },
+            "limit": {
+              "type": "object", "additionalProperties": false, "required": ["kind"],
+              "properties": {
+                "kind": { "enum": ["cost", "route_headroom", "run_forecast"] },
+                "route": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,39}/[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$" }
+              }
+            },
+            "rows": {
+              "type": "array", "maxItems": 128,
+              "items": {
+                "type": "object", "additionalProperties": false,
+                "required": ["id", "origin", "text", "sources"],
+                "properties": {
+                  "id": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+                  "origin": { "enum": ["model", "owner"] },
+                  "text": { "type": "string", "minLength": 1, "maxLength": 512 },
+                  "sources": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" } }
+                }
+              }
+            }
+          }
+        },
         "entry_type": {
           "enum": [
             "model_change",
