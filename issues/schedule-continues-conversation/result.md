@@ -362,19 +362,24 @@ contains the shortened-tail note and can exercise the correction and invitation
 screens. Only the lab uses a synthetic note writer; the pinned-Pi checks use
 the production companion and native readback. The lab switch is not installed.
 
-### Proof in progress
+### Proof
 
-The old v0.3.0 store replay, fixture gate and waiting-stop check, pinned-Pi
-correction/stale-base, owner recovery and live-model checks, focused CLI and
-gateway tests, typed catalogs, generated reference and contract checks pass.
-The focused pinned-Pi runs also passed three repetitions with seeded 200 ms
-jitter under Go's race detector and a two-CPU affinity. No whole browser or Go
-suite was run by this worker. The first focused browser pass found an invalid
-ID when waking a resting writer and locator/assertion problems; the fix is
-committed and the second focused pass is queued behind the shared browser lock.
-Finish the desktop/phone run, inspect and hand off its pictures, verify the
-existing scheduled-runs journey, then ask for permission to land. F still owns
-the subscription proof and the product switch.
+- The v0.3.0 store replay, withheld gate and reserved-run stop, and pinned-Pi
+  correction/readback, stale base, owner recovery and scoped-model checks pass.
+  The focused pinned-Pi checks passed three repetitions under Go's race detector
+  with two-CPU affinity and seeded 200 ms reply jitter.
+- `schedule-continuation.spec.ts`: all four cases pass at 1440 and 390 CSS pixels.
+  Two more passes at 2× browser CPU throttle with 200 ms seeded reply jitter
+  passed at the unchanged budgets. The cases cover the saved choice, grouping,
+  native run and source locators, correction, removal, draft and warning.
+  The synthetic lab shows those six moments at both widths. The older
+  `scheduled-runs` and `schedule-fallback` specs passed all 21 cases.
+- Focused CLI and gateway checks, 393 focused web tests, type checking,
+  generated UI reference and contract validation pass. The full suites were
+  left to the conductor as requested.
+
+F still owns the subscription proof, managed compaction at the next-request
+boundary, and the product switch.
 
 ### Original brief for the remaining E work
 
@@ -423,9 +428,9 @@ moments and the A/C/D handoffs above.
 
 ## Changelog
 
-No entry for dormant slices A/C/D/E runtime or the offline qualification. For the later implementation:
-“Schedules can continue in the same open conversation. When it grows long,
-older history becomes a note you can read and correct.”
+For the release that enables the experiment: “Schedules can continue in the
+same open conversation. When it grows long, older history becomes a note you
+can read and correct.” No changelog entry while the experiment is withheld.
 
 # Prototype round 2: a full conversation
 
