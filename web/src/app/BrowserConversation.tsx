@@ -3993,6 +3993,14 @@ function BrowserConversationContent({
   const refreshRewind = useCallback(() => {
     if (id) void store.reconnect(id);
   }, [id, store]);
+  const [openScheduleNote, setOpenScheduleNote] = useState<string>();
+  const setScheduleNoteOpen = useCallback(
+    (open: boolean) => {
+      setOpenScheduleNote(open ? id : undefined);
+    },
+    [id],
+  );
+  const scheduleNoteOpen = !!id && openScheduleNote === id;
   const sharedBySnapshot = !!archive?.people?.some(
     (person) => person.state === "joined",
   );
@@ -4088,15 +4096,20 @@ function BrowserConversationContent({
         sharedBySnapshot,
         workspace.workspace_id,
         showOffers,
-        controlled && csrf && !sharedOwner.members?.members.length
-          ? {
-              csrf,
-              workspace: runWorkspace,
-              stopped: notStarted,
-              busy: turnUnderway(current?.state, current?.run_active),
-              refresh: refreshRewind,
-            }
-          : undefined,
+        {
+          open: scheduleNoteOpen,
+          setOpen: setScheduleNoteOpen,
+          control:
+            controlled && csrf && !sharedOwner.members?.members.length
+              ? {
+                  csrf,
+                  workspace: runWorkspace,
+                  stopped: notStarted,
+                  busy: turnUnderway(current?.state, current?.run_active),
+                  refresh: refreshRewind,
+                }
+              : undefined,
+        },
       ),
     [
       entries,
@@ -4109,6 +4122,8 @@ function BrowserConversationContent({
       runWorkspace,
       notStarted,
       refreshRewind,
+      scheduleNoteOpen,
+      setScheduleNoteOpen,
       handoff.previous,
       workspace.workspace_id,
       historyRevision,

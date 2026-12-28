@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { Link, useLocation } from "react-router";
 import schema from "../../../contracts/v1/schedule-memory.schema.json";
-import { ControlButton } from "../components/ControlElements";
+import { ControlButton, controlClassName } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
 import { useText } from "../i18n";
 import { scheduleMemoryText } from "../text/scheduleMemory";
@@ -18,6 +19,12 @@ export type ScheduleMemoryControl = {
   stopped: boolean;
   busy: boolean;
   refresh: () => void;
+};
+
+export type ScheduleMemoryState = {
+  control?: ScheduleMemoryControl;
+  open: boolean;
+  setOpen: (open: boolean) => void;
 };
 
 const validResult = new LazyAjv({ strict: false }).compile<{
@@ -68,15 +75,23 @@ export function ScheduleMemoryNote({
   checkpoint,
   note,
   entries,
-  control,
+  state,
 }: {
   agentId: string;
   checkpoint: string;
   note: ScheduleMemory;
   entries: readonly HistoryEntry[];
-  control?: ScheduleMemoryControl;
+  state?: ScheduleMemoryState;
 }) {
+  const control = state?.control;
   const t = useText(scheduleMemoryText);
+  const location = useLocation();
+  const sourceHref = (entry: string) => {
+    const query = new URLSearchParams(location.search);
+    query.delete("message");
+    query.set("entry", entry);
+    return `${location.pathname}?${query}`;
+  };
   const [editing, edit] = useState<{
     id: string;
     text: string;
@@ -106,8 +121,23 @@ export function ScheduleMemoryNote({
     }
   };
   return (
-    <details className="ah-schedule-memory" data-testid="schedule-memory">
-      <summary data-testid="schedule-memory-open">
+    <details
+      className="ah-schedule-memory"
+      data-testid="schedule-memory"
+      open={state?.open}
+    >
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: summary is the native disclosure's interactive keyboard and pointer control. */}
+      <summary
+        data-testid="schedule-memory-open"
+        onClick={
+          state
+            ? (event) => {
+                event.preventDefault();
+                state.setOpen(!state.open);
+              }
+            : undefined
+        }
+      >
         <Icon name="file" /> {t.title}
       </summary>
       <div className="ah-schedule-memory-body">
@@ -137,15 +167,33 @@ export function ScheduleMemoryNote({
                       (entry) => entry.entry_key === key,
                     )?.timestamp;
                     return (
-                      <ControlButton
+                      <Link
                         key={key}
-                        size="inline"
-                        variant="quiet"
+                        to={sourceHref(key)}
+                        state={location.state}
+                        preventScrollReset
+                        onClick={(event) => {
+                          if (
+                            event.defaultPrevented ||
+                            event.button !== 0 ||
+                            event.metaKey ||
+                            event.ctrlKey ||
+                            event.shiftKey ||
+                            event.altKey
+                          )
+                            return;
+                          event.preventDefault();
+                          jumpToEntry(agentId, key);
+                        }}
+                        className={controlClassName({
+                          size: "inline",
+                          variant: "quiet",
+                          text: true,
+                        })}
                         data-testid="schedule-memory-source"
-                        onPress={() => jumpToEntry(agentId, key)}
                       >
                         {t.source(index + 1, at ? shortDay(at) : undefined)}
-                      </ControlButton>
+                      </Link>
                     );
                   })}
                   {control && (

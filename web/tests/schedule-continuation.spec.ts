@@ -89,7 +89,8 @@ for (const device of ["desktop", "phone"] as const) {
       const s = await example(page);
       const agent = s.runs?.find((r) => r.agent_id)?.agent_id;
       expect(agent).toBeTruthy();
-      await page.goto(`/workspaces/${s.workspace_id}?conversation=${agent}`);
+      const conversation = `/workspaces/${s.workspace_id}?conversation=${agent}`;
+      await page.goto(conversation);
       const note = page.getByTestId("schedule-memory");
       const open = page.getByTestId("schedule-memory-open");
       const rows = page.getByTestId("schedule-memory-row");
@@ -102,7 +103,13 @@ for (const device of ["desktop", "phone"] as const) {
       await short.scrollIntoViewIfNeeded();
       await picture(page, device, "shortened-tail");
       await rows.first().getByTestId("schedule-memory-source").click();
-      await expect(page.locator(".ah-search-target")).toContainText("37 euroa");
+      await expect(
+        page.locator('.ah-search-target[data-reply-entry="report-1"]'),
+      ).toContainText("37 euroa");
+      // The note is a separate stop in the history. Return to it before
+      // editing instead of asking the test pointer to cross the reader's jump.
+      await page.goto(conversation);
+      await open.click();
       await rows.first().getByTestId("schedule-memory-correct").click();
       const correction = page
         .getByTestId("schedule-memory-edit")
@@ -114,14 +121,18 @@ for (const device of ["desktop", "phone"] as const) {
       await expect(rows.first().locator("p").first()).toHaveText(
         "Koulun huoltotarjous on 42 euroa.",
       );
-      if (!(await rows.first().isVisible())) await open.click();
+      await expect(note).toHaveAttribute("open", "");
       await rows.last().getByTestId("schedule-memory-remove").click();
       await page.getByTestId("schedule-memory-save").click();
       await expect(rows).toHaveCount(2);
+      const draft = page.getByTestId("message-input");
+      await draft.fill("Pidä tämä luonnos tallessa.");
       await page.getByTestId("people-invite").click();
       const invite = page.getByTestId("invite-dialog");
       await expect(invite.getByTestId("schedule-share-warning")).toBeVisible();
       await picture(page, device, "sharing-warning");
+      await invite.getByTestId("invite-dialog-close").click();
+      await expect(draft).toContainText("Pidä tämä luonnos tallessa.");
     });
   });
 }

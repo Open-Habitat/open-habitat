@@ -114,8 +114,8 @@ import { rowRead } from "./readState";
 import { ChooseRewindContext, RewindEntryRow } from "./rewindView";
 import { ScheduleChangeLine, ScheduledRunLine } from "./ScheduleLines";
 import {
-  type ScheduleMemoryControl,
   ScheduleMemoryNote,
+  type ScheduleMemoryState,
 } from "./ScheduleMemoryNote";
 import { SpinoffProvider } from "./SpinoffConversation";
 import { useStoragePressure } from "./StoragePressure";
@@ -1604,7 +1604,7 @@ export function prepareSavedTimeline(
   sharedConversation?: boolean,
   workspaceId?: string,
   showOffers?: ReadonlyMap<string, React.ReactNode>,
-  scheduleMemoryControl?: ScheduleMemoryControl,
+  scheduleMemoryState?: ScheduleMemoryState,
 ) {
   // An older page can arrive before recovery, and the resolving reply can
   // arrive separately through the journal. Reconcile only the named attempts.
@@ -2135,7 +2135,11 @@ export function prepareSavedTimeline(
               checkpoint={entry.entry_key}
               note={entry.schedule_memory}
               entries={entries}
-              control={shared ? undefined : scheduleMemoryControl}
+              state={
+                shared && scheduleMemoryState
+                  ? { ...scheduleMemoryState, control: undefined }
+                  : scheduleMemoryState
+              }
             />
           ) : (
             <SessionSettingsRow marker={marker} />
