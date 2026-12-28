@@ -925,6 +925,14 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 	emit(map[string]any{"type": "message_start", "message": map[string]any{"role": "user", "content": []map[string]any{{"type": "text", "text": prompt}}}})
 	s.append(message("user", []map[string]any{{"type": "text", "text": recordedPrompt}}, nil))
 	emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "user"}})
+	if strings.HasPrefix(prompt, `<reply-to entry="`) && strings.HasSuffix(prompt, "\n\nFixture: wait after recording the answer") {
+		// The queued answer is in native history; Stop can still return it
+		// because Pi has yet to produce any output in this turn.
+		for !s.pause(run, 100*time.Millisecond) {
+		}
+		emit(map[string]any{"type": "agent_end"})
+		return
+	}
 	if fields := strings.Fields(prompt); len(fields) == 4 && fields[0] == "Fixture:" && fields[1] == "close" && fields[2] == "question" {
 		s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": map[string]any{
 			"schema_version": 1, "action": "close", "entry_key": fields[3],

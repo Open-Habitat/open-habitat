@@ -567,12 +567,42 @@ test("@open-question-restore a restored answer can be sent again while the agent
   await expect(panel(page)).toHaveCount(0);
   await expect.poll(queued, { timeout: 15000 }).toContain(answer);
 
-  await page.getByTestId("composer-restore-queue").click();
-  await expect(page.getByTestId("message-input")).toHaveValue(answer);
-  await expect(page.getByTestId("composer-quote")).toContainText(
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await expect(other.getByTestId("composer-restore-queue")).toBeVisible();
+  await expect(notice(other)).toHaveCount(0);
+  const yours = (p: Page) =>
+    p.getByTestId("rail-yours").getByTestId(`agent-item-${conversation}`);
+  await expect(yours(page)).toHaveCount(0);
+  await expect(yours(other)).toHaveCount(0);
+  // The pending answer belongs to the host now. Leaving the conversation
+  // must not restore its row, and another tab can still take the answer back.
+  const url = page.url();
+  await page.evaluate((id) => {
+    const selector = `[data-testid="rail-yours"] [data-testid="agent-item-${id}"]`;
+    const observer = new MutationObserver(() => {
+      if (document.querySelector(selector)) {
+        document.documentElement.dataset.questionRowFlashed = "yes";
+        observer.disconnect();
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  }, conversation);
+  await page.getByTestId("new-conversation-plus").click();
+  await expect(page).toHaveURL(/conversation=new/);
+  await expect(yours(page)).toHaveCount(0);
+  expect(
+    await page.locator("html").getAttribute("data-question-row-flashed"),
+  ).toBeNull();
+  await other.getByTestId("composer-restore-queue").click();
+  await expect(yours(page)).toBeVisible();
+  await expect(yours(other)).toBeVisible();
+  await page.goto(url);
+  await expect(notice(page)).toBeVisible();
+  await expect(other.getByTestId("message-input")).toHaveValue(answer);
+  await expect(other.getByTestId("composer-quote")).toContainText(
     "May I delete the old backups?",
   );
-  await expect(notice(page)).toBeVisible();
   await notice(page).click();
   await expect(pending).toHaveCount(0);
   await panel(page).getByTestId("open-question-details").click();
@@ -587,9 +617,10 @@ test("@open-question-restore a restored answer can be sent again while the agent
       .getByTestId("open-question-own"),
   ).toBeVisible();
 
-  await page.getByTestId("send").click();
-  await expect(page.getByTestId("message-input")).toHaveValue("");
+  await other.getByTestId("send").click();
+  await expect(other.getByTestId("message-input")).toHaveValue("");
   await expect.poll(queued, { timeout: 15000 }).toContain(answer);
+  await other.close();
   expect((await page.request.get("/fixture/scenario?value=ready")).ok()).toBe(
     true,
   );
@@ -694,6 +725,88 @@ test("an escalated worker question is shown in the conversation and disappears w
   await expect(notice(page)).toHaveCount(0, { timeout: 15000 });
 });
 
+for (const kind of ["agent", "worker"] as const) {
+  test(`@question-recovery a timed-out ${kind} answer releases its question before receipt reconciliation`, async ({
+    page,
+  }) => {
+    await open(page);
+    await openQuestionsAndSettle(
+      page,
+      kind === "agent"
+        ? "Fixture: open backup clarification"
+        : "Start comparing the alternatives.",
+    );
+    const conversation =
+      new URL(page.url()).searchParams.get("conversation") ?? "";
+    if (kind === "worker") {
+      const worker = `/fixture/taskfleet?parent=${conversation.slice(3)}&workspace=ordinary-dir&harness=claude&status=running&history=ready&ask=escalated`;
+      expect((await page.request.get(worker)).status()).toBe(204);
+    }
+    await expect(notice(page)).toContainText(/1 (avoin|open)/);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let command = "";
+    let refused = false;
+    await page.route("**/api/v1/conversations/*/send", async (route) => {
+      command = route.request().postDataJSON().command_id;
+      await gate;
+      await route.fulfill({
+        status: 504,
+        json: { error: { code: "upstream_timeout" } },
+      });
+    });
+    await page.route("**/api/v1/conversations/*/receipt?*", (route) =>
+      route.fulfill({
+        json: {
+          schema_version: 1,
+          command_id: command,
+          state: refused ? "rejected" : "uncertain",
+        },
+      }),
+    );
+    await notice(page).click();
+    const answer = kind === "agent" ? "Keep the backups" : "Keep it for now.";
+    if (kind === "agent") {
+      await panel(page).getByTestId("open-question-details").click();
+      await panel(page).getByTestId("open-question-choice").first().click();
+    } else {
+      await panel(page).getByTestId("open-question-reply").click();
+      await page.getByTestId("message-input").fill(answer);
+      await page.getByTestId("send").click();
+    }
+    await expect.poll(() => command).not.toBe("");
+    await expect(notice(page)).toHaveCount(0);
+    release();
+    await expect(notice(page)).toContainText(/1 (avoin|open)/);
+    await expect(page.getByTestId("message-input")).toHaveValue(answer);
+    if (kind === "agent") {
+      await expect(
+        page
+          .getByTestId("rail-yours")
+          .getByTestId(`agent-item-${conversation}`),
+      ).toBeVisible();
+    }
+    // Uncertain is not permission to send another answer. A later receipt
+    // proving refusal makes the question genuinely answerable again.
+    refused = true;
+    await page.unroute("**/api/v1/conversations/*/send");
+    await page.reload();
+    await notice(page).click();
+    if (kind === "agent") {
+      await panel(page).getByTestId("open-question-details").click();
+      await expect(
+        panel(page).getByTestId("open-question-choice").first(),
+      ).toBeEnabled();
+    } else {
+      await panel(page).getByTestId("open-question-reply").click();
+      await expect(page.getByTestId("composer-quote")).toBeVisible();
+      await expect(page.getByTestId("send")).toBeEnabled();
+    }
+  });
+}
+
 test("a blocking Pi question is named and opens the existing response control", async ({
   page,
 }) => {
@@ -776,6 +889,10 @@ test("@open-question-stop Stop returns an open question's answer with its questi
   const quote = page.getByTestId("composer-quote");
   await expect(quote).toBeVisible();
   await expect(quote).toContainText("May I delete the old backups?");
+  await expect(notice(page)).toContainText(/1 (avoin|open)/);
+  await expect(
+    page.getByTestId("rail-yours").getByTestId(`agent-item-${conversation}`),
+  ).toBeVisible();
   await page.reload();
   await expect(page.getByTestId("message-input")).toHaveValue(answer, {
     timeout: 20000,
@@ -813,6 +930,100 @@ test("@open-question-stop Stop returns an open question's answer with its questi
     )
     .toBe(true);
 });
+
+for (const kind of ["agent", "worker"] as const) {
+  test(`@question-recovery Stop returns a delivered ${kind} answer without overriding native question state`, async ({
+    page,
+  }) => {
+    await open(page);
+    await openQuestionsAndSettle(
+      page,
+      kind === "agent"
+        ? "Fixture: open backup clarification"
+        : "Start comparing the alternatives.",
+    );
+    const conversation =
+      new URL(page.url()).searchParams.get("conversation") ?? "";
+    if (kind === "worker") {
+      const worker = `/fixture/taskfleet?parent=${conversation.slice(3)}&workspace=ordinary-dir&harness=claude&status=running&history=ready&ask=escalated`;
+      expect((await page.request.get(worker)).status()).toBe(204);
+    }
+    await page.request.get("/fixture/scenario?value=pi-visual-hold");
+    const input = page.getByTestId("message-input");
+    await input.fill("Hold before answering");
+    await page.getByTestId("send").click();
+    await expect(page.getByTestId("composer-stop")).toBeVisible();
+    await notice(page).click();
+    const answer = "Fixture: wait after recording the answer";
+    if (kind === "agent") {
+      await panel(page).getByTestId("open-question-details").click();
+      await panel(page).getByTestId("open-question-own").click();
+      await panel(page).getByTestId("open-question-answer-input").fill(answer);
+      await panel(page).getByTestId("open-question-send-answer").click();
+    } else {
+      await panel(page).getByTestId("open-question-reply").click();
+      await input.fill(answer);
+      await page.getByTestId("send").click();
+    }
+    await expect(page.getByTestId("composer-queue")).toContainText(answer);
+    await expect(panel(page)).toHaveCount(0);
+    await expect(notice(page)).toHaveCount(0);
+    await expect
+      .poll(async () => {
+        const status = await (
+          await page.request.get(
+            `/api/v1/conversations/${conversation.slice(3)}/status`,
+          )
+        ).json();
+        return [...status.queue.steering, ...status.queue.follow_up];
+      })
+      .toContain(answer);
+    if (kind === "worker") {
+      await page.getByTestId("composer-restore-queue").click();
+      await expect(notice(page)).toContainText(/1 (avoin|open)/);
+      await expect(input).toHaveValue(answer);
+      await expect(page.getByTestId("composer-quote")).toBeVisible();
+      await page.getByTestId("send").click();
+      await expect(input).toHaveValue("");
+      await expect(notice(page)).toHaveCount(0);
+    }
+    await page.request.get("/fixture/scenario?value=ready");
+    // Observe the stored reply, not the queue or optimistic send bubble.
+    await expect
+      .poll(async () => {
+        const history = await (
+          await page.request.get(
+            `/api/v1/agents/${conversation}/history?limit=100`,
+          )
+        ).json();
+        return history.entries.some(
+          (e: {
+            kind: string;
+            content?: { text?: string };
+            reply_to?: unknown;
+          }) => e.kind === "user" && e.content?.text === answer && e.reply_to,
+        );
+      })
+      .toBe(true);
+    await page.getByTestId("composer-stop").click();
+    await expect(input).toHaveValue(answer);
+    await expect(page.getByTestId("composer-quote")).toBeVisible();
+    await expect(page.getByTestId("composer-stop")).toHaveCount(0);
+    if (kind === "agent") {
+      // The daemon closes a recorded agent answer even though Stop returns
+      // its text. Do not invent a browser-only reopened question.
+      await expect(notice(page)).toHaveCount(0);
+    } else {
+      // Taskfleet still lists the worker's question as open. Its old reply
+      // in Pi's transcript must not keep it hidden after Stop returns it.
+      await expect(notice(page)).toContainText(/1 (avoin|open)/);
+      await notice(page).click();
+      await expect(
+        panel(page).getByTestId("open-question-reply"),
+      ).toBeEnabled();
+    }
+  });
+}
 
 test("@open-question-stop Stop returns several open answers with their questions", async ({
   page,
@@ -1104,6 +1315,122 @@ test("@question-panel-close unsent text keeps the panel open when the agent clos
     panel(page).getByTestId("open-question-answer-input"),
   ).toHaveValue("Keep both archives for now.", { timeout: 20000 });
   await expect(panel(page)).toBeVisible();
+  await expect(
+    panel(page).getByTestId("open-question-answer-input"),
+  ).toHaveJSProperty("readOnly", true);
+  await expect(
+    panel(page).getByTestId("open-question-send-answer"),
+  ).toHaveCount(0);
+});
+
+test("@open-question-answer a stored clarification remains open when its thread preview is missing", async ({
+  page,
+}) => {
+  await open(page);
+  await openQuestionsAndSettle(page, "Fixture: open backup clarification");
+  const { conversation, key } = await openQuestion(page);
+  await notice(page).click();
+  await panel(page).getByTestId("open-question-details").click();
+  await panel(page).getByTestId("open-question-ask").click();
+  const text = "What is in the backups?";
+  await panel(page).getByTestId("open-question-clarification-input").fill(text);
+  await panel(page).getByTestId("open-question-send-clarification").click();
+  await expect(panel(page).getByTestId("open-question-thread")).toContainText(
+    "One has the only copy",
+  );
+  // The host can omit an exchange from its separately budgeted preview,
+  // but the same clarification remains in native history with reply_to.
+  const history = await (
+    await page.request.get(`/api/v1/agents/${conversation}/history?limit=100`)
+  ).json();
+  expect(history.entries).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        kind: "user",
+        reply_to: expect.objectContaining({ entry_key: key }),
+        content: expect.objectContaining({ text }),
+      }),
+    ]),
+  );
+  await page.route("**/api/v1/snapshot", async (route) => {
+    const response = await route.fetch();
+    const snapshot = await response.json();
+    for (const agent of snapshot.agents) {
+      if (agent.agent_id !== conversation) continue;
+      for (const q of agent.open_questions ?? []) delete q.thread;
+    }
+    await route.fulfill({ response, json: snapshot });
+  });
+  await page.reload();
+  await expect(notice(page)).toContainText(/1 (avoin|open)/);
+  await expect(
+    page.getByTestId("rail-yours").getByTestId(`agent-item-${conversation}`),
+  ).toBeVisible();
+  await panel(page).getByTestId("open-question-details").click();
+  await expect(
+    panel(page).getByTestId("open-question-choice").first(),
+  ).toBeEnabled();
+});
+
+test("@question-panel-close answering the last open question keeps a draft from another page", async ({
+  page,
+}) => {
+  await open(page);
+  await openQuestionsAndSettle(page, "Fixture: open two backup questions");
+  const { key } = await openQuestion(page);
+  await notice(page).click();
+  const details = panel(page).getByTestId("open-question-details");
+  await details.first().click();
+  await panel(page).getByTestId("open-question-own").click();
+  await panel(page)
+    .getByTestId("open-question-answer-input")
+    .fill("Keep both archives for now.");
+  await panel(page).getByTestId("open-question-list-back").click();
+  await sendForFixture(page, `Fixture: close question ${key}`);
+  await expect(notice(page)).toContainText(/1 (avoin|open)/);
+  await details.first().click();
+  await expect(panel(page).getByTestId("open-question-page")).toContainText(
+    "Should I check the new backup?",
+  );
+  await panel(page).getByTestId("open-question-choice").first().click();
+  await expect(notice(page)).toContainText(/0 (avointa|open)/);
+  await details.last().click();
+  const field = panel(page).getByTestId("open-question-answer-input");
+  await expect(field).toHaveValue("Keep both archives for now.");
+  await expect(field).toHaveJSProperty("readOnly", true);
+  await expect(
+    panel(page).getByTestId("open-question-send-answer"),
+  ).toHaveCount(0);
+});
+
+test("@question-panel-close new questions arrive while the last answer is on its way", async ({
+  page,
+}) => {
+  await open(page);
+  await openQuestionsAndSettle(page, "Fixture: open backup clarification");
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/conversations/*/send", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await notice(page).click();
+  await panel(page).getByTestId("open-question-details").click();
+  await panel(page).getByTestId("open-question-choice").first().click();
+  await expect(panel(page)).toHaveCount(0);
+  await sendForFixture(page, "Fixture: open two questions");
+  await expect(notice(page)).toContainText(/2 (avointa|open)/);
+  await expect(
+    page
+      .getByTestId("rail-yours")
+      .getByTestId(`agent-item-${(await openQuestion(page)).conversation}`),
+  ).toBeVisible();
+  await notice(page).click();
+  await expect(panel(page)).toContainText("Which day should we meet?");
+  await expect(panel(page)).toContainText("What budget should we use?");
+  release();
 });
 
 test("@question-panel-close the agent closing the last question closes the panel", async ({

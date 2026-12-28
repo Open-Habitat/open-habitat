@@ -656,6 +656,43 @@ test("@handoff moves open questions to the successor and archives the source", a
   await expect(page.getByTestId("open-questions-panel")).toContainText(
     "What budget should we use?",
   );
+  // A stale tab can still address the moved question to the source ID.
+  // The host queues it in the successor, whose count must follow that queue.
+  const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
+  const { entry_key } = snapshot.agents.find(
+    (agent: { agent_id: string }) => agent.agent_id === dest,
+  ).open_questions[0];
+  await expect(page.getByTestId("composer-stop")).toHaveCount(0);
+  await page.request.get("/fixture/scenario?value=pi-visual-hold");
+  await input(page).fill("Hold before the moved answer");
+  await page.getByTestId("send").click();
+  await expect(page.getByTestId("composer-stop")).toBeVisible();
+  const answer = await page.request.post(
+    `/api/v1/conversations/${source.slice(3)}/send`,
+    {
+      headers: await headers(page),
+      data: {
+        message: "Tuesday",
+        command_id: crypto.randomUUID(),
+        reply_to: { entry_key },
+      },
+    },
+  );
+  expect(answer.ok(), await answer.text()).toBe(true);
+  const notice = page.getByTestId("open-questions-notice");
+  await expect(notice).toContainText(/1 (avoin|open)/);
+  await page.getByTestId("composer-restore-queue").click();
+  await expect(notice).toContainText(/2 (avointa|open)/);
+  await expect(page.getByTestId("composer-quote")).toContainText(
+    "Which day should we meet?",
+  );
+  await expect(
+    page.getByTestId("rail-yours").getByTestId(`agent-item-${dest}`),
+  ).toBeVisible();
+  const questionPanel = page.getByTestId("open-questions-panel");
+  await expect(
+    questionPanel.getByTestId("open-question-reply").first(),
+  ).toBeEnabled();
   // The archived source's own transcript shows that the questions moved.
   const workspace = new URL(page.url()).pathname;
   await page.goto(`${workspace}?conversation=${source}`);
