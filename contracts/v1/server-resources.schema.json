@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/server-resources.schema.json",
+  "title": "Machine readings and the server warning now",
+  "description": "All machine figures are optional independently: null means missing, stale or invalid, never zero. Source times are read completion times and never later than sampled_at. Timestamps are UTC RFC3339 with exactly millisecond precision and Z. The warning is always present and its reasons are an ordered unique subset of memory_low, disk_low and cpu_wait.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "sampled_at", "memory", "cpu", "memory_pressure", "cpu_pressure", "disk", "warning"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "sampled_at": {"$ref": "#/$defs/timestamp"},
+    "memory": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["observed_at", "total_bytes", "available_bytes"],
+          "properties": {
+            "observed_at": {"$ref": "#/$defs/timestamp"},
+            "total_bytes": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+            "available_bytes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+          }
+        }
+      ]
+    },
+    "cpu": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["observed_at", "busy_bp", "logical_cpus", "per_cpu_bp"],
+          "properties": {
+            "observed_at": {"$ref": "#/$defs/timestamp"},
+            "busy_bp": {"type": "integer", "minimum": 0, "maximum": 10000},
+            "logical_cpus": {"type": "integer", "minimum": 1, "maximum": 65536},
+            "per_cpu_bp": {
+              "oneOf": [
+                {"type": "null"},
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 256,
+                  "items": {"type": "integer", "minimum": 0, "maximum": 10000}
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "memory_pressure": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["observed_at", "some_avg10_bp"],
+          "properties": {
+            "observed_at": {"$ref": "#/$defs/timestamp"},
+            "some_avg10_bp": {"type": "integer", "minimum": 0, "maximum": 10000}
+          }
+        }
+      ]
+    },
+    "cpu_pressure": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["observed_at", "some_avg10_bp"],
+          "properties": {
+            "observed_at": {"$ref": "#/$defs/timestamp"},
+            "some_avg10_bp": {"type": "integer", "minimum": 0, "maximum": 10000}
+          }
+        }
+      ]
+    },
+    "disk": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["observed_at", "capacity_bytes", "free_bytes"],
+          "properties": {
+            "observed_at": {"$ref": "#/$defs/timestamp"},
+            "capacity_bytes": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+            "free_bytes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+          }
+        }
+      ]
+    },
+    "warning": {"$ref": "#/$defs/warning"}
+  },
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+    },
+    "warning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["since", "reasons"],
+      "properties": {
+        "since": {
+          "oneOf": [
+            {"type": "null"},
+            {"$ref": "#/$defs/timestamp"}
+          ]
+        },
+        "reasons": {
+          "type": "array",
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {"enum": ["memory_low", "disk_low", "cpu_wait"]}
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"reasons": {"maxItems": 0}}},
+          "then": {"properties": {"since": {"type": "null"}}}
+        },
+        {
+          "if": {"properties": {"reasons": {"minItems": 1}}},
+          "then": {"properties": {"since": {"$ref": "#/$defs/timestamp"}}}
+        }
+      ]
+    }
+  }
+}

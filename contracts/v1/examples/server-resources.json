@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "sampled_at": "2026-01-01T10:00:02.000Z",
+  "memory": {"observed_at": "2026-01-01T10:00:02.000Z", "total_bytes": 8589934592, "available_bytes": 1073741824},
+  "cpu": {"observed_at": "2026-01-01T10:00:02.000Z", "busy_bp": 7250, "logical_cpus": 2, "per_cpu_bp": [5000, 9500]},
+  "memory_pressure": {"observed_at": "2026-01-01T10:00:02.000Z", "some_avg10_bp": 30},
+  "cpu_pressure": {"observed_at": "2026-01-01T10:00:02.000Z", "some_avg10_bp": 400},
+  "disk": {"observed_at": "2026-01-01T10:00:00.000Z", "capacity_bytes": 107374182400, "free_bytes": 53687091200},
+  "warning": {"since": "2026-01-01T10:00:02.000Z", "reasons": ["memory_low"]}
+}

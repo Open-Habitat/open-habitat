@@ -148,6 +148,8 @@ checks = {
     "server-release.json": "server-release.schema.json",
     "server-storage-not-in-use.json": "server-storage.schema.json",
     "server-conversations.json": "server-conversations.schema.json",
+    "server-resources.json": "server-resources.schema.json",
+    "server-resources-unavailable.json": "server-resources.schema.json",
     "conversation-capacity.json": "conversation-capacity.schema.json",
     "server-access.json": "server-access.schema.json",
     "server-invites.json": "server-invites.schema.json",
@@ -1391,5 +1393,37 @@ clones["interrupted"][-1]["source"] = {"provider": "gitea"}
 must_reject("github-clone.schema.json", clones)
 clones["interrupted"][-1]["source"] = {"provider": "gitlab", "connection_id": "gitea_0123456789abcdef01234567"}
 must_reject("github-clone.schema.json", clones)
+
+# Server resources: every reading is independently nullable, timestamps are
+# exactly millisecond UTC, the warning carries its episode and closes every
+# object to unknown fields.
+resources = json.loads((BASE / "examples" / "server-resources.json").read_text())
+for reading in ("memory", "cpu", "memory_pressure", "cpu_pressure", "disk"):
+    must_accept("server-resources.schema.json", {**resources, reading: None})
+for change in (
+    {"schema_version": 2},
+    {"sampled_at": "2026-01-01T10:00:02Z"},
+    {"sampled_at": "2026-01-01T10:00:02.000+00:00"},
+    {"sampled_at": "2026-01-01T10:00:02.0000Z"},
+    {"extra": True},
+    {"memory": {**resources["memory"], "total_bytes": 0}},
+    {"memory": {**resources["memory"], "available_bytes": -1}},
+    {"memory": {**resources["memory"], "observed_at": "2026-01-01T10:00:02Z"}},
+    {"memory": {k: v for k, v in resources["memory"].items() if k != "observed_at"}},
+    {"cpu": {**resources["cpu"], "busy_bp": 10001}},
+    {"cpu": {**resources["cpu"], "logical_cpus": 0}},
+    {"cpu": {**resources["cpu"], "per_cpu_bp": [5000] * 257}},
+    {"cpu": {**resources["cpu"], "per_cpu_bp": [-1, 1]}},
+    {"memory_pressure": {**resources["memory_pressure"], "some_avg10_bp": 10001}},
+    {"cpu_pressure": {**resources["cpu_pressure"], "some_avg10_bp": 1.5}},
+    {"disk": {**resources["disk"], "capacity_bytes": 0}},
+    {"disk": {**resources["disk"], "free_bytes": 9007199254740992}},
+    {"warning": {"since": None, "reasons": ["memory_low"]}},
+    {"warning": {"since": "2026-01-01T10:00:02.000Z", "reasons": []}},
+    {"warning": {"since": "2026-01-01T10:00:02.000Z", "reasons": ["memory_low", "memory_low"]}},
+    {"warning": {"since": "2026-01-01T10:00:02.000Z", "reasons": ["memory_low", "gpu_hot"]}},
+    {"warning": {"since": "2026-01-01T10:00:02.000Z", "reasons": ["memory_low"], "extra": True}},
+):
+    must_reject("server-resources.schema.json", {**resources, **change})
 
 print(f"Host contracts valid: {len(SCHEMA_FILES)} schemas, {len(checks) + 2} fixture files, {len(scenarios)} scenarios, negative checks including Microsoft login phases.")
