@@ -1,0 +1,342 @@
+html,
+body,
+#root {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+}
+body {
+	font: var(--ah-size-body) / 1.45 var(--ah-font);
+	color: var(--ah-ink);
+	background: var(--ah-bg);
+}
+#root {
+	display: flex;
+	flex-direction: column;
+}
+.product {
+	position: relative;
+	min-height: 0;
+	flex: 1;
+	isolation: isolate;
+}
+.product .ah-app-shell:has(.ah-rail) {
+	position: absolute;
+	inset: 0;
+	height: 100%;
+}
+.proto-picker {
+	top: 10px;
+	right: 14px;
+	left: auto;
+	bottom: auto;
+	transform: none;
+}
+.review {
+	flex: none;
+	padding: 10px 325px 10px 16px;
+	min-height: 56px;
+	background: var(--ah-rail);
+	border-bottom: 1px solid var(--ah-line);
+	font-size: var(--ah-size-ui);
+	display: flex;
+	gap: 6px 16px;
+	align-items: center;
+	flex-wrap: wrap;
+}
+.review div,
+.pair,
+.context,
+.payer {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+.review span,
+.sheet small,
+.identity span,
+.context button,
+.payer {
+	color: var(--ah-muted);
+	font-size: var(--ah-size-ui);
+}
+:is(.sheet, .review, .notice, .empty, .hint) :is(button, input, select) {
+	border: 1px solid var(--ah-control-line);
+	border-radius: 8px;
+	background: var(--ah-surface);
+	color: var(--ah-ink);
+	padding: 7px 12px;
+	font: 550 var(--ah-size-ui) / 1.4 var(--ah-font);
+	min-height: 36px;
+	max-width: 100%;
+	cursor: pointer;
+}
+.sheet button:disabled {
+	opacity: 0.55;
+	cursor: default;
+}
+.sheet button.primary {
+	background: var(--ah-accent);
+	color: var(--ah-on-accent);
+	border-color: transparent;
+}
+.sheet button.quiet {
+	border-color: transparent;
+	background: none;
+	color: var(--ah-accent-ink);
+	padding-inline: 0;
+}
+.sheet input {
+	cursor: text;
+}
+.sheet :is(input, select) {
+	display: block;
+	width: 100%;
+	margin-top: 7px;
+	font-size: var(--ah-size-body);
+}
+.sheet label {
+	font-weight: 600;
+}
+.sheet button:not(:disabled):hover,
+.review button:hover,
+.context button:hover,
+.payer:hover,
+.notice button:hover {
+	background: var(--ah-hover);
+	color: var(--ah-ink);
+}
+.sheet button.primary:hover:not(:disabled) {
+	background: var(--ah-accent-hover);
+	color: var(--ah-on-accent);
+}
+.product #main:has(.sheet) {
+	padding: 0;
+	overflow: hidden;
+	min-height: 0;
+}
+.sheet {
+	height: 100%;
+	overflow: auto;
+	container-type: inline-size;
+	overflow-wrap: anywhere;
+}
+.leaf,
+.paper,
+.identity,
+.choices,
+.cards {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	align-content: start;
+	gap: 14px;
+}
+.leaf {
+	margin: auto;
+	max-width: 660px;
+	padding: 20px 24px 56px;
+	gap: 18px;
+}
+.leaf:has(.cards) {
+	max-width: 880px;
+}
+.leaf > button.primary {
+	justify-self: end;
+}
+.pair {
+	justify-content: space-between;
+}
+.sheet :is(h1, h2, h3, p, ul),
+.notice p {
+	margin: 0;
+}
+.sheet h1 {
+	font-size: var(--ah-size-h1);
+	line-height: 1.26;
+}
+.sheet h2,
+.empty h2,
+.identity strong {
+	font-size: var(--ah-size-h2);
+}
+.sheet h3 {
+	font-size: var(--ah-size-ui);
+	margin-top: 8px;
+}
+.sheet code,
+.empty h2 {
+	font-family: var(--ah-mono);
+}
+.paper {
+	border: 1px solid var(--ah-line);
+	border-radius: 14px;
+	padding: 18px;
+	background: var(--ah-surface);
+	gap: 10px;
+}
+.identity {
+	gap: 3px;
+}
+.sheet aside,
+.notice {
+	border-inline-start: 3px solid var(--ah-accent-line);
+	background: var(--ah-accent-soft);
+	padding: 12px 16px;
+	font-size: var(--ah-size-ui);
+}
+.sheet aside b {
+	display: block;
+	margin-bottom: 4px;
+}
+.meter {
+	height: 5px;
+	background: var(--ah-line);
+	border-radius: 6px;
+	margin-block: 8px 3px;
+}
+.meter i {
+	height: 100%;
+	background: var(--ah-accent);
+	border-radius: inherit;
+	display: block;
+}
+.choices button {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	text-align: left;
+	padding: 14px;
+}
+.sheet button[aria-pressed="true"] {
+	border-color: var(--ah-accent-line);
+	background: var(--ah-accent-soft);
+}
+.sheet button[aria-pressed="true"] strong {
+	color: var(--ah-accent-ink);
+}
+.cards .pair {
+	border-top: 1px solid var(--ah-line);
+	padding-top: 10px;
+}
+.cards .pair button {
+	font-size: var(--ah-size-meta);
+}
+@container (min-width: 630px) {
+	.cards {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+.payer,
+.context button {
+	background: none;
+	border: none;
+	cursor: pointer;
+	font: 550 var(--ah-size-ui) var(--ah-font);
+	padding: 5px 7px;
+	border-radius: 8px;
+	max-width: 100%;
+	min-width: 0;
+}
+.payer > span:not(.ah-set-chip) {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 12ch;
+	white-space: nowrap;
+}
+.payer {
+	flex-wrap: nowrap;
+	gap: 4px;
+}
+.context {
+	gap: 3px;
+	margin: 0 auto;
+	width: 100%;
+	max-width: 850px;
+	padding: 4px 12px;
+}
+.context:empty {
+	display: none;
+}
+.context .payer {
+	margin-right: auto;
+	color: var(--ah-accent-ink);
+}
+.context small {
+	font-size: inherit;
+}
+.empty {
+	padding: 10vh 18px;
+	text-align: center;
+}
+.notice {
+	margin: 6px auto;
+	max-width: 820px;
+}
+.notice button {
+	margin-top: 6px;
+}
+.hint {
+	position: absolute;
+	inset: auto 12px 16px;
+	max-width: 420px;
+	padding: 14px;
+	background: var(--ah-surface);
+	border: 1px solid var(--ah-line);
+	border-radius: 10px;
+	z-index: 10;
+	margin: auto;
+}
+.hint textarea {
+	display: block;
+	width: 100%;
+}
+@media (max-width: 800px) {
+	.ah-agent-header .ah-head-read > button.payer {
+		display: none;
+	}
+}
+@media (max-width: 640px) {
+	.proto-picker {
+		top: 8px;
+		left: 50%;
+		right: auto;
+		transform: translateX(-50%);
+	}
+	.review {
+		padding: 52px 12px 8px;
+		justify-content: center;
+		text-align: center;
+	}
+	.review span {
+		font-size: var(--ah-size-meta);
+	}
+	.leaf {
+		padding: 12px 16px 32px;
+		gap: 14px;
+	}
+	.paper {
+		padding: 14px;
+	}
+	.context {
+		padding-inline: 4px;
+	}
+	.context button {
+		font-size: var(--ah-size-meta);
+	}
+	.notice {
+		margin: 4px 8px;
+	}
+	.payer > span:not(.ah-set-chip) {
+		max-width: 8ch;
+	}
+	.sheet button {
+		min-height: 40px;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.choices button,
+	.paper {
+		transition: background-color 140ms ease-out;
+	}
+}
