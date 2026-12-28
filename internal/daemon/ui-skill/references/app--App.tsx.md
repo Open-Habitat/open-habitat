@@ -70,6 +70,7 @@ import { navigationText } from "../text/navigation";
 import { newConversationText } from "../text/newConversation";
 import { newShellText } from "../text/newShell";
 import { schedulesText } from "../text/schedules";
+import { serverResourcesText } from "../text/serverResources";
 import { sharesText } from "../text/shares";
 import { signInText } from "../text/signIn";
 import { statusText } from "../text/status";
@@ -266,6 +267,10 @@ import {
   ServerBrowserKeeper,
   ServerBrowserRowMarks,
 } from "./ServerBrowser";
+import {
+  ServerResourcesPage,
+  ServerResourcesProvider,
+} from "./ServerResources";
 import { SharedPage, SharedWithYouRail } from "./SharedConversation";
 import { SharesPage } from "./SharesPage";
 import { SiteAPICapNotice } from "./SiteAPIOwnUse";
@@ -495,6 +500,7 @@ export function App() {
     newShellFirst: newShellText[language].first,
   };
   const resourcesTitle = agentResourcesText[language];
+  const serverResourcesTitle = serverResourcesText[language];
   // Signed out, the language is the server default's and the browser's;
   // signed in, AccountPreferencesProvider names the person's.
   useEffect(() => {
@@ -571,7 +577,6 @@ export function App() {
     setEditorShown(shown);
     if (!shown) setRailBesideEditor(false);
   }, []);
-  const railCompact = editorShown ? !railBesideEditor : collapsed;
   const [mobileLayout, setMobileLayout] = useState(
     () => window.matchMedia?.("(max-width: 800px)").matches ?? false,
   );
@@ -582,6 +587,24 @@ export function App() {
     query.addEventListener("change", change);
     return () => query.removeEventListener("change", change);
   }, []);
+  // Palvelin gives the machine page the room at <=1100 px, as the chosen
+  // prototype does; the rail toggle still lets the person widen it back.
+  const [narrowServer, setNarrowServer] = useState(
+    () => window.matchMedia?.("(max-width: 1100px)").matches ?? false,
+  );
+  const [serverRailWidened, setServerRailWidened] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia?.("(max-width: 1100px)");
+    if (!query) return;
+    const change = () => setNarrowServer(query.matches);
+    query.addEventListener("change", change);
+    return () => query.removeEventListener("change", change);
+  }, []);
+  const serverRailNarrow =
+    visibleRoute.pathname === "/server" && narrowServer && !mobileLayout;
+  const railCompact =
+    (editorShown ? !railBesideEditor : collapsed) ||
+    (serverRailNarrow && !serverRailWidened);
   const [logoutError, setLogoutError] = useState(false);
   const archiveFocusPending = useRef<string | undefined>(undefined);
   // Leaving the editor saved its text: the notice offers Kumoa to the person
@@ -728,6 +751,9 @@ export function App() {
   const [logoutPrompt, setLogoutPrompt] = useState(false);
   const [settingsFromMenu, setSettingsFromMenu] = useState(false);
   const returningFromSettings = useRef(false);
+  useEffect(() => {
+    if (visibleRoute.pathname !== "/server") setServerRailWidened(false);
+  }, [visibleRoute.pathname]);
   useEffect(() => {
     if (!isSettingsRoute(route.pathname) && returningFromSettings.current) {
       // Closing a deep-linked Settings page returns through arrival. Wait for
@@ -4567,6 +4593,9 @@ export function App() {
         key={identity}
         github={snapshot?.auth?.native_github}
       />
+    ) : location.pathname === "/server" &&
+      (phase === "authenticated" || phase === "stale") ? (
+      <ServerResourcesPage key={identity} />
     ) : isLinkRoute(location.pathname) ? (
       linkMissing?.path === location.pathname ? (
         <LinkMissingWorkspace
@@ -5166,514 +5195,546 @@ export function App() {
   };
   return (
     <AccountWithSharingProvider identity={identity} csrf={csrf}>
-      <WorkspaceNames.Provider value={workspaceNameOf}>
-        <PiModelsProvider key={identity} enabled={!!identity}>
-          <AISignInProvider
-            key={identity}
-            identity={identity ?? ""}
-            csrf={csrf}
-            reported={
-              phase === "authenticated" || phase === "stale"
-                ? snapshot?.auth?.ai_refused
-                : undefined
-            }
-            titles={aiSignInTitle}
-            onRefresh={refresh}
-          >
-            <StatusSource
-              extra={shellNoticeItems}
-              enabled={!!identity}
-              identity={
-                phase === "authenticated" && !syntheticDemo
-                  ? identity
+      <ServerResourcesProvider
+        enabled={
+          (phase === "authenticated" || phase === "stale") && !syntheticDemo
+        }
+        identity={identity}
+        csrf={csrf}
+      >
+        <WorkspaceNames.Provider value={workspaceNameOf}>
+          <PiModelsProvider key={identity} enabled={!!identity}>
+            <AISignInProvider
+              key={identity}
+              identity={identity ?? ""}
+              csrf={csrf}
+              reported={
+                phase === "authenticated" || phase === "stale"
+                  ? snapshot?.auth?.ai_refused
                   : undefined
               }
-              pathname={location.pathname}
-              github={
-                (phase === "authenticated" || phase === "stale") &&
-                concerns(githubWarning, { provider: snapshot?.auth?.provider })
-                  ? githubWarning
-                  : undefined
-              }
-              onReconnect={syntheticDemo ? undefined : reconnectGitHub}
+              titles={aiSignInTitle}
+              onRefresh={refresh}
             >
-              <AppShell
-                modeBar={
-                  <>
-                    <ExplainMode />
-                    <OrdinaryExplanations
-                      locationKey={`${location.pathname}${location.search}`}
-                    />
-                    {identity && abandonedStop === identity ? (
-                      <ToastRegion
-                        message={textNow(heldMessagesText).stopLeft}
-                      />
-                    ) : null}
-                    <ServerBrowserKeeper identity={identity} csrf={csrf} />
-                    <SwitcherHost
-                      snapshot={snapshot}
-                      daemonSessions={daemonSessions}
-                      now={now}
-                      current={
-                        selectedAgentId ??
-                        (openConversation?.startsWith("pi:")
-                          ? openConversation
-                          : undefined)
-                      }
-                      onLogin={requireLogin}
-                    />
-                  </>
-                }
-                bell={conversationBell ? undefined : <StatusBell />}
-                navigationBadge={now.yours.length}
-                newShellPlus={
-                  !syntheticDemo &&
-                  phase === "authenticated" &&
-                  csrf &&
-                  snapshot?.write_state !== "read_only"
-                    ? {
-                        onPress: () => openNewConversation(),
-                        unsent: hasUnsentDraft,
-                      }
+              <StatusSource
+                extra={shellNoticeItems}
+                enabled={!!identity}
+                identity={
+                  phase === "authenticated" && !syntheticDemo
+                    ? identity
                     : undefined
                 }
-                className={landing.entering ? "ah-landing-enter" : undefined}
-                mobileTitle={
-                  (visibleRoute.pathname === "/workspaces"
-                    ? navigationText[language].workspaces
-                    : visibleRoute.pathname === "/shares"
-                      ? sharesText[language].title
-                      : visibleRoute.pathname === "/schedules"
-                        ? schedulesText[language].title
-                        : visibleRoute.pathname === "/resources"
-                          ? resourcesTitle.title
-                          : undefined) ??
-                  (selectedAgent && agentTitle(selectedAgent.title)) ??
-                  (selected
-                    ? (selected.display_name ?? selected.name)
-                    : undefined) ??
-                  (isSettingsRoute(location.pathname)
-                    ? t.app.settings
-                    : sharedRoute.test(location.pathname)
-                      ? multiplayerText[language].sharedWithYou
-                      : location.pathname === "/shares"
-                        ? sharesText[language].title
-                        : location.pathname === "/resources"
-                          ? resourcesTitle.title
-                          : location.pathname === "/workspaces/new"
-                            ? t.app.newWorkspace
-                            : location.pathname === "/workspaces/first"
-                              ? newConversationText[language].plus
-                              : "")
-                }
-                fallbackAccount={
-                  profile &&
-                  (phase === "pi_required" ||
-                    phase === "daemon_unavailable") ? (
-                    <FallbackAccount
-                      profile={profile}
-                      onSettings={openSettings}
-                      onAdministration={() =>
-                        navigate(settingsHref("palvelin"))
-                      }
-                      onLogout={() => setLogoutPrompt(true)}
-                    />
-                  ) : undefined
-                }
-                connection={
-                  <>
-                    <StreamAnnouncer
-                      summaryText={
-                        connectionNotice.recovered &&
-                        !recoveredUpdate &&
-                        phase === "authenticated"
-                          ? statusText[language].connectionRestored
-                          : ""
-                      }
-                    />
-                    {syntheticDemo ? (
-                      <div className="ah-demo-banner" role="status">
-                        {language !== "fi"
-                          ? "SYNTHETIC DEMO · Simulated identity and workspace data · No real sign-in, agents or host connection"
-                          : "SYNTEETTINEN DEMO · Simuloitu identiteetti ja workspace-data · Ei oikeaa kirjautumista, agentteja eikä host-yhteyttä"}
-                      </div>
-                    ) : null}
-                    {phase === "authentication_required" ? null : (
-                      <UpgradeBanner schedule={upgradeSchedule} />
-                    )}
-                    {csrf && (
-                      <DefaultModelUpdateBanner
-                        csrf={csrf}
-                        writable={snapshot?.write_state !== "read_only"}
-                      />
-                    )}
-                    <ModelListSaveBanner />
-                    {phase === "authentication_required" ||
-                    phase === "pi_required" ||
-                    phase === "daemon_unavailable" ||
-                    landing.show ? null : (
-                      <ConnectionBanner
-                        onRetry={
-                          connectionDegraded || connectionNotice.shown
-                            ? manualRefresh
-                            : undefined
-                        }
-                        onReload={reloadForNewBundle}
-                        connectionDetail={
-                          versionChanged ? undefined : lastOutage.current.reason
-                        }
-                        state={
-                          recoveredUpdate ||
-                          (connectionDegraded && versionChanged)
-                            ? "version-changed"
-                            : connectionDegraded || connectionNotice.shown
-                              ? connectionNotice.shown
-                                ? lastOutage.current.state
-                                : "online"
-                              : phase === "authenticated"
-                                ? "online"
-                                : "loading"
-                        }
-                        hostWriteState={
-                          snapshot?.write_state === "read_only"
-                            ? "read_only"
-                            : "writable"
-                        }
-                      />
-                    )}
-                  </>
-                }
-                rail={
+                pathname={location.pathname}
+                github={
                   (phase === "authenticated" || phase === "stale") &&
-                  snapshot &&
-                  conversationStore &&
-                  !landing.show ? (
-                    <ServerBrowserRowMarks running={browserRunning}>
-                      <AdaptiveRailPlaces
-                        on={true}
-                        identity={identity}
-                        csrf={csrf}
-                        titleOf={browserTitle}
-                        sharesCurrent={visibleRoute.pathname === "/shares"}
-                        schedulesCurrent={
-                          visibleRoute.pathname === "/schedules"
-                        }
-                        onNavigate={navigatePlace}
-                      >
-                        {(places) => (
-                          <WorkspaceRailView
-                            server={server}
-                            onNewConversationQuick={
-                              !syntheticDemo &&
-                              phase === "authenticated" &&
-                              csrf &&
-                              snapshot?.write_state !== "read_only"
-                                ? () => openNewConversation()
-                                : undefined
-                            }
-                            unsentDraft={hasUnsentDraft}
-                            settingsOpen={isSettingsRoute(location.pathname)}
-                            onPlaceNavigate={navigatePlace}
-                            phoneLayout={mobileLayout}
-                            places={places}
-                            shares={
-                              railCompact && !mobileLayout ? null : (
-                                <SharedWithYouRail
-                                  key={identity}
-                                  pathname={location.pathname}
-                                  sessionBinding={identity}
-                                />
-                              )
-                            }
-                            bell={conversationBell ? undefined : <StatusBell />}
-                            phase={phase}
-                            snapshot={snapshot}
-                            profile={profile}
-                            source={source}
-                            collapsed={railCompact && !mobileLayout}
-                            now={now}
-                            quietChoice={quietChoice}
-                            sectionChoices={sectionChoices}
-                            newReason={interactiveCreateReason}
-                            onNewConversation={
-                              csrf &&
-                              phase === "authenticated" &&
-                              snapshot.write_state !== "read_only"
-                                ? startInteractive
-                                : undefined
-                            }
-                            onToggle={() =>
-                              editorShown
-                                ? setRailBesideEditor(!railBesideEditor)
-                                : setCollapsed(!collapsed)
-                            }
-                            onSettings={openSettings}
-                            onLogout={() => setLogoutPrompt(true)}
-                            onAdministration={() =>
-                              navigate(settingsHref("palvelin"))
-                            }
-                            pathname={visibleRoute.pathname}
-                            archiveConversation={railArchive}
-                            renameConversation={railRename}
-                            turnConversation={railTurn}
-                            icons={icons}
-                          />
-                        )}
-                      </AdaptiveRailPlaces>
-                    </ServerBrowserRowMarks>
-                  ) : undefined
+                  concerns(githubWarning, {
+                    provider: snapshot?.auth?.provider,
+                  })
+                    ? githubWarning
+                    : undefined
                 }
-                overlays={
-                  <>
-                    {trashOutcome ? (
-                      <TrashNotice
-                        key={`${trashOutcome.result.workspace_id}:${trashOutcome.result.entry ?? ""}`}
-                        outcome={trashOutcome}
-                        csrf={csrf}
-                        refresh={refresh}
-                        onClose={() => setTrashOutcome(undefined)}
+                onReconnect={syntheticDemo ? undefined : reconnectGitHub}
+              >
+                <AppShell
+                  modeBar={
+                    <>
+                      <ExplainMode />
+                      <OrdinaryExplanations
+                        locationKey={`${location.pathname}${location.search}`}
                       />
-                    ) : null}
-                    {editorSave &&
+                      {identity && abandonedStop === identity ? (
+                        <ToastRegion
+                          message={textNow(heldMessagesText).stopLeft}
+                        />
+                      ) : null}
+                      <ServerBrowserKeeper identity={identity} csrf={csrf} />
+                      <SwitcherHost
+                        snapshot={snapshot}
+                        daemonSessions={daemonSessions}
+                        now={now}
+                        current={
+                          selectedAgentId ??
+                          (openConversation?.startsWith("pi:")
+                            ? openConversation
+                            : undefined)
+                        }
+                        onLogin={requireLogin}
+                      />
+                    </>
+                  }
+                  bell={conversationBell ? undefined : <StatusBell />}
+                  navigationBadge={now.yours.length}
+                  newShellPlus={
+                    !syntheticDemo &&
+                    phase === "authenticated" &&
                     csrf &&
-                    editorSave.csrf === csrf &&
-                    editorSave.identity === identity ? (
-                      <EditorSaveNotice
-                        key={editorSave.id}
-                        save={editorSave}
-                        csrf={csrf}
-                        onClose={() => setEditorSave(undefined)}
+                    snapshot?.write_state !== "read_only"
+                      ? {
+                          onPress: () => openNewConversation(),
+                          unsent: hasUnsentDraft,
+                        }
+                      : undefined
+                  }
+                  className={landing.entering ? "ah-landing-enter" : undefined}
+                  mobileTitle={
+                    (visibleRoute.pathname === "/workspaces"
+                      ? navigationText[language].workspaces
+                      : visibleRoute.pathname === "/shares"
+                        ? sharesText[language].title
+                        : visibleRoute.pathname === "/schedules"
+                          ? schedulesText[language].title
+                          : visibleRoute.pathname === "/server"
+                            ? serverResourcesTitle.title
+                            : visibleRoute.pathname === "/resources"
+                              ? resourcesTitle.title
+                              : undefined) ??
+                    (selectedAgent && agentTitle(selectedAgent.title)) ??
+                    (selected
+                      ? (selected.display_name ?? selected.name)
+                      : undefined) ??
+                    (isSettingsRoute(location.pathname)
+                      ? t.app.settings
+                      : sharedRoute.test(location.pathname)
+                        ? multiplayerText[language].sharedWithYou
+                        : location.pathname === "/shares"
+                          ? sharesText[language].title
+                          : location.pathname === "/server"
+                            ? serverResourcesTitle.title
+                            : location.pathname === "/resources"
+                              ? resourcesTitle.title
+                              : location.pathname === "/workspaces/new"
+                                ? t.app.newWorkspace
+                                : location.pathname === "/workspaces/first"
+                                  ? newConversationText[language].plus
+                                  : "")
+                  }
+                  fallbackAccount={
+                    profile &&
+                    (phase === "pi_required" ||
+                      phase === "daemon_unavailable") ? (
+                      <FallbackAccount
+                        profile={profile}
+                        onSettings={openSettings}
+                        onAdministration={() =>
+                          navigate(settingsHref("palvelin"))
+                        }
+                        onLogout={() => setLogoutPrompt(true)}
                       />
-                    ) : null}
-                    {archiveNotice?.placement !== "foot"
-                      ? archiveFeedback
-                      : null}
-                    {archiveQuestion && phase === "authenticated" ? (
-                      <ArchiveProcessDialog
-                        key={`${archiveQuestion.agent.agent_id}:${archiveQuestion.unreadableWorkers ? "unreadable" : ""}:${archiveQuestion.processes.map((p) => `${p.id}:${p.process_token}`).join(",")}:${archiveQuestion.workers.map((w) => `${w.run_id}:${w.round}`).join(",")}:${archiveQuestion.participants.map((p) => `${p.subject}:${p.state}`).join(",")}`}
-                        processes={archiveQuestion.processes}
-                        workers={archiveQuestion.workers}
-                        participants={archiveQuestion.participants}
-                        unreadableWorkers={archiveQuestion.unreadableWorkers}
-                        onCancel={() => setArchiveQuestion(undefined)}
-                        onConfirm={() => {
-                          const question = archiveQuestion;
-                          setArchiveQuestion(undefined);
-                          void changeArchive(
-                            question.agent,
-                            true,
-                            question.origin,
-                            undefined,
-                            false,
-                            question.onLeave,
-                            question.processes.map(({ id, process_token }) => ({
-                              id,
-                              process_token,
-                            })),
-                            question.workers.map(({ run_id, round }) => ({
-                              run_id,
-                              round,
-                            })),
-                            question.unreadableWorkers
-                              ? true
-                              : (question.skipWorkers ?? false),
-                            question.participants.map(({ subject }) => subject),
-                          );
-                        }}
+                    ) : undefined
+                  }
+                  connection={
+                    <>
+                      <StreamAnnouncer
+                        summaryText={
+                          connectionNotice.recovered &&
+                          !recoveredUpdate &&
+                          phase === "authenticated"
+                            ? statusText[language].connectionRestored
+                            : ""
+                        }
                       />
-                    ) : null}
-                    <AccountLogoutDialog
-                      open={
-                        logoutPrompt &&
-                        (phase === "authenticated" ||
-                          phase === "pi_required" ||
-                          phase === "daemon_unavailable")
-                      }
-                      onClose={() => setLogoutPrompt(false)}
-                      onConfirm={logout}
-                    />
-                    {newChoiceWorkspace &&
-                      phase === "authenticated" &&
-                      csrf && (
-                        <NewConversationModelDialog
-                          key={`${identity}:${newChoiceWorkspace}`}
+                      {syntheticDemo ? (
+                        <div className="ah-demo-banner" role="status">
+                          {language !== "fi"
+                            ? "SYNTHETIC DEMO · Simulated identity and workspace data · No real sign-in, agents or host connection"
+                            : "SYNTEETTINEN DEMO · Simuloitu identiteetti ja workspace-data · Ei oikeaa kirjautumista, agentteja eikä host-yhteyttä"}
+                        </div>
+                      ) : null}
+                      {phase === "authentication_required" ? null : (
+                        <UpgradeBanner schedule={upgradeSchedule} />
+                      )}
+                      {csrf && (
+                        <DefaultModelUpdateBanner
                           csrf={csrf}
-                          onClose={() => setNewChoiceWorkspace(undefined)}
-                          canStartDefault={
-                            canChooseACP(newChoiceWorkspace) &&
-                            !createReason(newChoiceWorkspace) &&
-                            (!defaultStart?.blocked ||
-                              !!confirmedPreferences.workspaceModels[
-                                newChoiceWorkspace
-                              ])
-                          }
-                          antigravity={
-                            canChooseACP(newChoiceWorkspace)
-                              ? {
-                                  workspace: newChoiceWorkspace,
-                                  onOpened: (session) => {
-                                    if (currentIdentity.current !== identity)
-                                      return;
-                                    setNewChoiceWorkspace(undefined);
-                                    navigate(
-                                      acpHref(session.workspace_id, session.id),
-                                    );
-                                  },
-                                }
+                          writable={snapshot?.write_state !== "read_only"}
+                        />
+                      )}
+                      <ModelListSaveBanner />
+                      {phase === "authentication_required" ||
+                      phase === "pi_required" ||
+                      phase === "daemon_unavailable" ||
+                      landing.show ? null : (
+                        <ConnectionBanner
+                          onRetry={
+                            connectionDegraded || connectionNotice.shown
+                              ? manualRefresh
                               : undefined
                           }
-                          onCreate={(choice) =>
-                            startFromHome(newChoiceWorkspace, choice)
+                          onReload={reloadForNewBundle}
+                          connectionDetail={
+                            versionChanged
+                              ? undefined
+                              : lastOutage.current.reason
+                          }
+                          state={
+                            recoveredUpdate ||
+                            (connectionDegraded && versionChanged)
+                              ? "version-changed"
+                              : connectionDegraded || connectionNotice.shown
+                                ? connectionNotice.shown
+                                  ? lastOutage.current.state
+                                  : "online"
+                                : phase === "authenticated"
+                                  ? "online"
+                                  : "loading"
+                          }
+                          hostWriteState={
+                            snapshot?.write_state === "read_only"
+                              ? "read_only"
+                              : "writable"
                           }
                         />
                       )}
-                  </>
-                }
-                main={
-                  <>
-                    {settingsLayer ? (
-                      <div className="ah-settings-layer">
-                        <div className="ah-state">{settingsView}</div>
-                      </div>
-                    ) : null}
-                    {placeLayer ? (
-                      <Routes location={visibleRoute}>
+                    </>
+                  }
+                  rail={
+                    (phase === "authenticated" || phase === "stale") &&
+                    snapshot &&
+                    conversationStore &&
+                    !landing.show ? (
+                      <ServerBrowserRowMarks running={browserRunning}>
+                        <AdaptiveRailPlaces
+                          on={true}
+                          identity={identity}
+                          csrf={csrf}
+                          titleOf={browserTitle}
+                          sharesCurrent={visibleRoute.pathname === "/shares"}
+                          schedulesCurrent={
+                            visibleRoute.pathname === "/schedules"
+                          }
+                          serverCurrent={visibleRoute.pathname === "/server"}
+                          onNavigate={navigatePlace}
+                        >
+                          {(places) => (
+                            <WorkspaceRailView
+                              server={server}
+                              onNewConversationQuick={
+                                !syntheticDemo &&
+                                phase === "authenticated" &&
+                                csrf &&
+                                snapshot?.write_state !== "read_only"
+                                  ? () => openNewConversation()
+                                  : undefined
+                              }
+                              unsentDraft={hasUnsentDraft}
+                              settingsOpen={isSettingsRoute(location.pathname)}
+                              onPlaceNavigate={navigatePlace}
+                              phoneLayout={mobileLayout}
+                              places={places}
+                              shares={
+                                railCompact && !mobileLayout ? null : (
+                                  <SharedWithYouRail
+                                    key={identity}
+                                    pathname={location.pathname}
+                                    sessionBinding={identity}
+                                  />
+                                )
+                              }
+                              bell={
+                                conversationBell ? undefined : <StatusBell />
+                              }
+                              phase={phase}
+                              snapshot={snapshot}
+                              profile={profile}
+                              source={source}
+                              collapsed={railCompact && !mobileLayout}
+                              now={now}
+                              quietChoice={quietChoice}
+                              sectionChoices={sectionChoices}
+                              newReason={interactiveCreateReason}
+                              onNewConversation={
+                                csrf &&
+                                phase === "authenticated" &&
+                                snapshot.write_state !== "read_only"
+                                  ? startInteractive
+                                  : undefined
+                              }
+                              onToggle={() => {
+                                if (editorShown)
+                                  setRailBesideEditor(!railBesideEditor);
+                                else if (serverRailNarrow)
+                                  setServerRailWidened((wide) => !wide);
+                                else setCollapsed(!collapsed);
+                              }}
+                              onSettings={openSettings}
+                              onLogout={() => setLogoutPrompt(true)}
+                              onAdministration={() =>
+                                navigate(settingsHref("palvelin"))
+                              }
+                              pathname={visibleRoute.pathname}
+                              archiveConversation={railArchive}
+                              renameConversation={railRename}
+                              turnConversation={railTurn}
+                              icons={icons}
+                            />
+                          )}
+                        </AdaptiveRailPlaces>
+                      </ServerBrowserRowMarks>
+                    ) : undefined
+                  }
+                  overlays={
+                    <>
+                      {trashOutcome ? (
+                        <TrashNotice
+                          key={`${trashOutcome.result.workspace_id}:${trashOutcome.result.entry ?? ""}`}
+                          outcome={trashOutcome}
+                          csrf={csrf}
+                          refresh={refresh}
+                          onClose={() => setTrashOutcome(undefined)}
+                        />
+                      ) : null}
+                      {editorSave &&
+                      csrf &&
+                      editorSave.csrf === csrf &&
+                      editorSave.identity === identity ? (
+                        <EditorSaveNotice
+                          key={editorSave.id}
+                          save={editorSave}
+                          csrf={csrf}
+                          onClose={() => setEditorSave(undefined)}
+                        />
+                      ) : null}
+                      {archiveNotice?.placement !== "foot"
+                        ? archiveFeedback
+                        : null}
+                      {archiveQuestion && phase === "authenticated" ? (
+                        <ArchiveProcessDialog
+                          key={`${archiveQuestion.agent.agent_id}:${archiveQuestion.unreadableWorkers ? "unreadable" : ""}:${archiveQuestion.processes.map((p) => `${p.id}:${p.process_token}`).join(",")}:${archiveQuestion.workers.map((w) => `${w.run_id}:${w.round}`).join(",")}:${archiveQuestion.participants.map((p) => `${p.subject}:${p.state}`).join(",")}`}
+                          processes={archiveQuestion.processes}
+                          workers={archiveQuestion.workers}
+                          participants={archiveQuestion.participants}
+                          unreadableWorkers={archiveQuestion.unreadableWorkers}
+                          onCancel={() => setArchiveQuestion(undefined)}
+                          onConfirm={() => {
+                            const question = archiveQuestion;
+                            setArchiveQuestion(undefined);
+                            void changeArchive(
+                              question.agent,
+                              true,
+                              question.origin,
+                              undefined,
+                              false,
+                              question.onLeave,
+                              question.processes.map(
+                                ({ id, process_token }) => ({
+                                  id,
+                                  process_token,
+                                }),
+                              ),
+                              question.workers.map(({ run_id, round }) => ({
+                                run_id,
+                                round,
+                              })),
+                              question.unreadableWorkers
+                                ? true
+                                : (question.skipWorkers ?? false),
+                              question.participants.map(
+                                ({ subject }) => subject,
+                              ),
+                            );
+                          }}
+                        />
+                      ) : null}
+                      <AccountLogoutDialog
+                        open={
+                          logoutPrompt &&
+                          (phase === "authenticated" ||
+                            phase === "pi_required" ||
+                            phase === "daemon_unavailable")
+                        }
+                        onClose={() => setLogoutPrompt(false)}
+                        onConfirm={logout}
+                      />
+                      {newChoiceWorkspace &&
+                        phase === "authenticated" &&
+                        csrf && (
+                          <NewConversationModelDialog
+                            key={`${identity}:${newChoiceWorkspace}`}
+                            csrf={csrf}
+                            onClose={() => setNewChoiceWorkspace(undefined)}
+                            canStartDefault={
+                              canChooseACP(newChoiceWorkspace) &&
+                              !createReason(newChoiceWorkspace) &&
+                              (!defaultStart?.blocked ||
+                                !!confirmedPreferences.workspaceModels[
+                                  newChoiceWorkspace
+                                ])
+                            }
+                            antigravity={
+                              canChooseACP(newChoiceWorkspace)
+                                ? {
+                                    workspace: newChoiceWorkspace,
+                                    onOpened: (session) => {
+                                      if (currentIdentity.current !== identity)
+                                        return;
+                                      setNewChoiceWorkspace(undefined);
+                                      navigate(
+                                        acpHref(
+                                          session.workspace_id,
+                                          session.id,
+                                        ),
+                                      );
+                                    },
+                                  }
+                                : undefined
+                            }
+                            onCreate={(choice) =>
+                              startFromHome(newChoiceWorkspace, choice)
+                            }
+                          />
+                        )}
+                    </>
+                  }
+                  main={
+                    <>
+                      {settingsLayer ? (
+                        <div className="ah-settings-layer">
+                          <div className="ah-state">{settingsView}</div>
+                        </div>
+                      ) : null}
+                      {placeLayer ? (
+                        <Routes location={visibleRoute}>
+                          <Route
+                            path="*"
+                            element={
+                              <div
+                                className="ah-place-layer"
+                                tabIndex={-1}
+                                inert={settingsLayer}
+                                data-under-settings={settingsLayer || undefined}
+                              >
+                                {visibleRoute.pathname === "/shares" &&
+                                snapshot ? (
+                                  <SharesPage
+                                    key={identity}
+                                    snapshot={snapshot}
+                                    csrf={csrf}
+                                    notice={
+                                      aiGap === "missing" ? (
+                                        <OnboardingOffer />
+                                      ) : undefined
+                                    }
+                                  />
+                                ) : visibleRoute.pathname === "/schedules" &&
+                                  snapshot ? (
+                                  <SchedulesPage
+                                    key={identity}
+                                    snapshot={snapshot}
+                                    csrf={csrf}
+                                    identity={identity}
+                                    onOpenConversation={
+                                      openScheduleConversation
+                                    }
+                                  />
+                                ) : visibleRoute.pathname === "/server" ? (
+                                  <ServerResourcesPage key={identity} />
+                                ) : (
+                                  <AgentResourcesPage
+                                    key={identity}
+                                    github={snapshot?.auth?.native_github}
+                                  />
+                                )}
+                              </div>
+                            }
+                          />
+                        </Routes>
+                      ) : null}
+                      {/* The view keeps its own location under Settings and places, also for the
+                  components that read it themselves. */}
+                      <Routes location={location}>
                         <Route
                           path="*"
                           element={
                             <div
-                              className="ah-place-layer"
-                              tabIndex={-1}
-                              inert={settingsLayer}
+                              className={
+                                phase === "authentication_required"
+                                  ? "ah-login-view"
+                                  : "ah-state"
+                              }
+                              inert={settingsLayer || placeLayer}
                               data-under-settings={settingsLayer || undefined}
+                              data-under-place={placeLayer || undefined}
                             >
-                              {visibleRoute.pathname === "/shares" &&
-                              snapshot ? (
-                                <SharesPage
-                                  key={identity}
-                                  snapshot={snapshot}
-                                  csrf={csrf}
-                                  notice={
-                                    aiGap === "missing" ? (
-                                      <OnboardingOffer />
-                                    ) : undefined
+                              {railStartError ? (
+                                <PageNotice
+                                  data-testid="rail-creation-problem"
+                                  title={t.app.railCreateUncertain}
+                                  description={railStartError}
+                                  tone="neutral"
+                                />
+                              ) : null}
+                              <ViewHost
+                                identity={identity}
+                                scope={panelScope}
+                                contextPage={contextPage}
+                                preserveForward={traversingHistory}
+                                questionsAllowed={
+                                  !conversationQuery.has("spinoff")
+                                }
+                                csrf={
+                                  phase === "authenticated" || phase === "stale"
+                                    ? csrf
+                                    : undefined
+                                }
+                              >
+                                <HelperRestoreContext.Provider
+                                  value={
+                                    helperRestores.binding === csrf
+                                      ? helperRestores.ids
+                                      : new Set()
                                   }
-                                />
-                              ) : visibleRoute.pathname === "/schedules" &&
-                                snapshot ? (
-                                <SchedulesPage
-                                  key={identity}
-                                  snapshot={snapshot}
-                                  csrf={csrf}
-                                  identity={identity}
-                                  onOpenConversation={openScheduleConversation}
-                                />
-                              ) : (
-                                <AgentResourcesPage
-                                  key={identity}
-                                  github={snapshot?.auth?.native_github}
-                                />
-                              )}
+                                >
+                                  {editorRoute ? (
+                                    <WorkspaceEditor
+                                      journal={journal}
+                                      workspaceId={editorWorkspaceId}
+                                      workspaces={snapshot?.workspaces}
+                                      identity={identity}
+                                      onShownChange={showEditor}
+                                      onLeaveSaved={(save) =>
+                                        setEditorSave({
+                                          ...save,
+                                          id: ++editorSaveId.current,
+                                          identity,
+                                          csrf,
+                                        })
+                                      }
+                                      csrf={
+                                        phase === "authenticated" ||
+                                        phase === "stale"
+                                          ? csrf
+                                          : undefined
+                                      }
+                                    >
+                                      {main}
+                                    </WorkspaceEditor>
+                                  ) : (
+                                    main
+                                  )}
+                                </HelperRestoreContext.Provider>
+                              </ViewHost>
                             </div>
                           }
                         />
                       </Routes>
-                    ) : null}
-                    {/* The view keeps its own location under Settings and places, also for the
-                  components that read it themselves. */}
-                    <Routes location={location}>
-                      <Route
-                        path="*"
-                        element={
-                          <div
-                            className={
-                              phase === "authentication_required"
-                                ? "ah-login-view"
-                                : "ah-state"
-                            }
-                            inert={settingsLayer || placeLayer}
-                            data-under-settings={settingsLayer || undefined}
-                            data-under-place={placeLayer || undefined}
-                          >
-                            {railStartError ? (
-                              <PageNotice
-                                data-testid="rail-creation-problem"
-                                title={t.app.railCreateUncertain}
-                                description={railStartError}
-                                tone="neutral"
-                              />
-                            ) : null}
-                            <ViewHost
-                              identity={identity}
-                              scope={panelScope}
-                              contextPage={contextPage}
-                              preserveForward={traversingHistory}
-                              questionsAllowed={
-                                !conversationQuery.has("spinoff")
-                              }
-                              csrf={
-                                phase === "authenticated" || phase === "stale"
-                                  ? csrf
-                                  : undefined
-                              }
-                            >
-                              <HelperRestoreContext.Provider
-                                value={
-                                  helperRestores.binding === csrf
-                                    ? helperRestores.ids
-                                    : new Set()
-                                }
-                              >
-                                {editorRoute ? (
-                                  <WorkspaceEditor
-                                    journal={journal}
-                                    workspaceId={editorWorkspaceId}
-                                    workspaces={snapshot?.workspaces}
-                                    identity={identity}
-                                    onShownChange={showEditor}
-                                    onLeaveSaved={(save) =>
-                                      setEditorSave({
-                                        ...save,
-                                        id: ++editorSaveId.current,
-                                        identity,
-                                        csrf,
-                                      })
-                                    }
-                                    csrf={
-                                      phase === "authenticated" ||
-                                      phase === "stale"
-                                        ? csrf
-                                        : undefined
-                                    }
-                                  >
-                                    {main}
-                                  </WorkspaceEditor>
-                                ) : (
-                                  main
-                                )}
-                              </HelperRestoreContext.Provider>
-                            </ViewHost>
-                          </div>
-                        }
-                      />
-                    </Routes>
-                  </>
-                }
-              />
-              {(phase === "authenticated" || phase === "stale") &&
-              identity &&
-              csrf &&
-              !syntheticDemo ? (
-                <AdminConfirmation
-                  identity={identity}
-                  csrf={csrf}
-                  profile={profile}
+                    </>
+                  }
                 />
-              ) : null}
-            </StatusSource>
-          </AISignInProvider>
-        </PiModelsProvider>
-      </WorkspaceNames.Provider>
+                {(phase === "authenticated" || phase === "stale") &&
+                identity &&
+                csrf &&
+                !syntheticDemo ? (
+                  <AdminConfirmation
+                    identity={identity}
+                    csrf={csrf}
+                    profile={profile}
+                  />
+                ) : null}
+              </StatusSource>
+            </AISignInProvider>
+          </PiModelsProvider>
+        </WorkspaceNames.Provider>
+      </ServerResourcesProvider>
     </AccountWithSharingProvider>
   );
 }

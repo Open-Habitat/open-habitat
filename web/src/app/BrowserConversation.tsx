@@ -96,6 +96,7 @@ import {
   type ReplyOffer,
 } from "../components/ReplyQuote";
 import { automaticWakeExpected, RestCard } from "../components/RestartNotice";
+import { ServerResourcesAdvice } from "../components/ServerResources";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import {
   SideAnswerAsk,
@@ -290,6 +291,7 @@ import { PiModelSelector } from "./PiModelSelector";
 import { shortModel, usePiModels } from "./PiModels";
 import { PiQuestion } from "./PiQuestion";
 import { usePermissionQuestion } from "./permissionQuestion";
+import { usePlaceNavigation } from "./placeNavigation";
 import { useBridgeExpected } from "./processWarmup";
 import { loadedPrompts } from "./promptRecall";
 import { useQuickModelList } from "./quickModelList";
@@ -301,6 +303,7 @@ import { replyExcerpt, replyText } from "./replyExcerpt";
 import { useRest } from "./rest";
 import { useReturnedMessages } from "./returnedMessages";
 import { RewindProvider, useRewind } from "./rewindView";
+import { useServerResources } from "./ServerResources";
 import { SpinoffProvider } from "./SpinoffConversation";
 import { StartPageRead } from "./StartPageRead";
 import { useStoragePressure } from "./StoragePressure";
@@ -690,6 +693,8 @@ function BrowserConversationContent({
   const coldHistory = useRef(entries.length === 0);
   const presentTranscript = useTranscriptOpening(entries.length > 0);
   const storagePressure = useStoragePressure();
+  const serverResources = useServerResources();
+  const openServerPlace = usePlaceNavigation();
   // One object per page, so the composer keeps its dictation engine.
   const speech = useMemo(
     () => ({ onOpenSettings: () => navigate(settingsHref("sanelu")) }),
@@ -6376,6 +6381,10 @@ function BrowserConversationContent({
                     {sideNode}
                   </>
                 ) : null}
+                <ServerResourcesAdvice
+                  state={serverResources.state}
+                  onOpen={() => openServerPlace("/server")}
+                />
                 {/* Kept mounted under the question, so a draft or an upload
                     under way carries on once it is answered. */}
                 <div

@@ -11,7 +11,7 @@ Entries with `landed: false` are not available in this release and cannot be tur
     { "id": "microsoft-protected", "landed": true },
     { "id": "antigravity-conversations", "landed": true },
     { "id": "taskfleet-owner-pi", "landed": true },
-    { "id": "server-resources", "landed": false },
+    { "id": "server-resources", "landed": true },
     { "id": "side-answer", "landed": false },
     { "id": "schedule-continuation", "landed": false },
     { "id": "agent-show", "landed": true }

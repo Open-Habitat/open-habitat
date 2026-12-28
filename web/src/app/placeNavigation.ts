@@ -14,7 +14,10 @@ import {
 } from "react-router";
 
 export const isPlace = (path: string) =>
-  path === "/shares" || path === "/schedules" || path === "/resources";
+  path === "/shares" ||
+  path === "/schedules" ||
+  path === "/server" ||
+  path === "/resources";
 
 /** The return location is navigation state, not a second selected conversation. */
 export function placeBackground(

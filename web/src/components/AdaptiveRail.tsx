@@ -35,6 +35,7 @@ export type RailPlaceId =
   | "shares"
   | "schedules"
   | "browser"
+  | "server"
   | "resources";
 
 /** The places' icons, in one place: an icon round for them waits for Jari,
@@ -44,6 +45,7 @@ export const PLACE_ICONS: Record<RailPlaceId, IconName> = {
   shares: "outputs",
   schedules: "clock",
   browser: "browser",
+  server: "server",
   resources: "access",
 };
 
@@ -64,6 +66,8 @@ export type RailPlace = {
   /** Oma selain's state (data-state), its short words and its sentence. */
   state?: string;
   stateText?: ReactNode;
+  /** A red warning dot on the place, with the reason in its accessible name. */
+  alert?: string;
   said?: string;
 };
 export type RailSearch = {
@@ -125,6 +129,7 @@ export function RailPlaces({
       {marked(p.state) ? (
         <span className="ah-place-dot" data-state={p.state} />
       ) : null}
+      {p.alert ? <span className="alarm-dot" aria-hidden="true" /> : null}
       {step < 2 && p.count ? (
         <span className="ah-place-count">{p.count}</span>
       ) : null}

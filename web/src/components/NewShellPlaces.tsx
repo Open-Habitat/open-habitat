@@ -24,6 +24,8 @@ export type NewShellPlace = {
   state?: string;
   /** The browser's short state, shown at the end of a phone row. */
   stateText?: ReactNode;
+  /** A warning worth a red dot, with its words in the accessible name. */
+  alert?: string;
   said?: string;
 };
 
@@ -115,6 +117,7 @@ export function NewShellPlaces({
       {marked(p.state) ? (
         <span className="ah-nsp-dot" data-state={p.state} />
       ) : null}
+      {p.alert ? <span className="alarm-dot" aria-hidden="true" /> : null}
     </span>
   );
   const body = (p: NewShellPlace) =>
@@ -206,6 +209,7 @@ export function NewShellPlaces({
 export function placeIcon(id: string): ReactNode {
   if (id === "spaces") return <SpacesIcon />;
   if (id === "browser") return <BrowserWindowIcon />;
+  if (id === "server") return <Icon name="server" />;
   if (id === "search") return <Icon name="search" />;
   if (id === "shares") return <Icon name="outputs" />;
   if (id === "schedules") return <Icon name="clock" />;

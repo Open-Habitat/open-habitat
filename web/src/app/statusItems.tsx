@@ -1,7 +1,9 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { StatusBellProvider, type StatusItem } from "../components/StatusBell";
-import { formatNumber, liveText } from "../i18n";
+import { formatNumber, liveText, useText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
+import { serverResourcesText } from "../text/serverResources";
 import { siteAPIKeysText } from "../text/siteAPIKeys";
 import { statusText } from "../text/status";
 import { aiBellItem, useAISignIn } from "./AISignIn";
@@ -11,10 +13,12 @@ import {
   useBundleState,
 } from "./bundleRelease";
 import type { GitHubWarning } from "./githubConnection";
+import { usePlaceNavigation } from "./placeNavigation";
 import {
   ServerReleaseProvider,
   useServerReleaseItem,
 } from "./ServerReleaseNotice";
+import { useServerResources } from "./ServerResources";
 import { openSiteAPIKey } from "./SiteAPIKeys";
 import { sinceTime } from "./SiteAPIReport";
 import { StoragePressureProvider, useStorageStatus } from "./StoragePressure";
@@ -23,6 +27,7 @@ import {
   serverInfo,
   serverInformationChanges,
 } from "./serverAdministration";
+import { readingReasons } from "./serverResources";
 import { settingsHref } from "./settingsRoute";
 import { type Health, useSiteAPIHealth } from "./siteAPIUse";
 import {
@@ -209,6 +214,44 @@ function githubItem(
   };
 }
 
+function serverResourcesItem(
+  state: ReturnType<typeof useServerResources>["state"],
+  administrator: boolean,
+  open: () => void,
+  t: (typeof serverResourcesText)["fi"],
+): StatusItem | undefined {
+  if (
+    !administrator ||
+    state.outcome === "login" ||
+    state.outcome === "disabled"
+  )
+    return undefined;
+  const reasons = readingReasons(state.reading);
+  const since = state.reading?.warning.since;
+  if (!reasons.length || !since) return undefined;
+  const reasonText = reasons
+    .map((reason) => t.warningReason[reason])
+    .join(factSeparator());
+  return {
+    key: `server-resources:${since}`,
+    data: { notice: "server-resources" },
+    tone: "warning",
+    icon: "server",
+    group: "server",
+    short: t.admin.short,
+    title: t.admin.title(reasonText),
+    body: t.admin.body,
+    actions: [
+      {
+        testId: "status-server-resources",
+        label: t.admin.open,
+        primary: true,
+        onPress: open,
+      },
+    ],
+  };
+}
+
 /** Everything the bell holds now, most serious first. */
 function useStatusItems({
   administrator,
@@ -224,6 +267,9 @@ function useStatusItems({
   extra?: StatusItem[];
 }): StatusItem[] {
   const navigate = useNavigate();
+  const openPlace = usePlaceNavigation();
+  const resources = useServerResources();
+  const resourcesTxt = useText(serverResourcesText);
   const storage = useStorageStatus();
   const bundle = useBundleState();
   const serverStorage = useServerStorage(administrator);
@@ -267,6 +313,12 @@ function useStatusItems({
       navigate(settingsHref("palvelin", "server-site-api-keys"));
     }),
     overcommitItem(serverStorage, () => navigate(settingsHref("levy"))),
+    serverResourcesItem(
+      resources.state,
+      administrator,
+      () => openPlace("/server"),
+      resourcesTxt,
+    ),
     release,
     ...extra,
   ].filter((i): i is StatusItem => !!i);

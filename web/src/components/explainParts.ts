@@ -217,6 +217,15 @@ export const parts: Record<CardId, Part> = {
   },
   J02: { kind: "panel", sel: '[data-testid="shares-page"]' },
   J10: { kind: "nav", sel: '[data-testid="place-close"]' },
+  J11: { kind: "panel", sel: '[data-testid="server-resources-page"]' },
+  J12: { kind: "nav", sel: '[data-testid="server-back"]' },
+  J13: { kind: "nav", sel: '[data-testid="server-advice"]' },
+  J14: { kind: "once", sel: '[data-testid="server-retry"]' },
+  J15: {
+    kind: "nav",
+    sel: '[data-testid="server-open-settings"]',
+    opens: true,
+  },
   J03: {
     kind: "nav",
     sel: '[data-testid="shares-conversation-heading"]',
@@ -410,6 +419,11 @@ export const parts: Record<CardId, Part> = {
   S39: {
     kind: "nav",
     sel: '[data-testid="place-resources"], [data-testid="rail-resources"]',
+    opens: true,
+  },
+  S45: {
+    kind: "nav",
+    sel: '[data-testid="place-server"]',
     opens: true,
   },
   S40: { kind: "menu", sel: '[data-testid^="rail-quiet-pill-"]' },

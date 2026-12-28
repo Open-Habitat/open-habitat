@@ -539,6 +539,34 @@ const fi = {
       know: "Keskustelu ja kirjoittamasi luonnos säilyvät. Suoraan avattu näkymä palaa tuloon.",
       try: "Sulje näkymä",
     },
+    J11: {
+      name: "Palvelin",
+      lead: "Näyttää palvelimen muistin, suorittimen, levytilan ja oman tallennuskiintiösi.",
+      know: "Varoitus ja ohje kertovat, mitä kannattaa tehdä. Puuttuva lukema näytetään puuttuvana, ei nollana.",
+    },
+    J12: {
+      name: "Keskusteluun",
+      lead: "Sulkee palvelimen sivun ja palaa keskusteluun.",
+      know: "Kirjoittamasi luonnos säilyy sellaisenaan.",
+      try: "Palaa keskusteluun",
+    },
+    J13: {
+      name: "Palvelimen ohje",
+      lead: "Kertoo, kannattaako uutta isoa työtä odottaa, ja avaa palvelimen sivun.",
+      know: "Ohje kertoo vain, mitä voit tehdä; luvut ovat palvelimen sivulla.",
+      try: "Avaa palvelimen sivu",
+    },
+    J14: {
+      name: "Yritä uudelleen",
+      lead: "Pyytää palvelimen lukemat heti uudelleen.",
+      know: "Sivu yrittää myös itse uudelleen.",
+      try: "Yritä uudelleen",
+    },
+    J15: {
+      name: "Avaa kokeilujen asetukset",
+      lead: "Avaa kokeellisten ominaisuuksien asetukset, joista Palvelimen tila kytketään päälle.",
+      try: "Avaa asetukset",
+    },
     J01: {
       name: "Tuotokset",
       lead: "Avaa agentin antamat näkymät ja tiedostot keskusteluittain.",
@@ -1058,6 +1086,12 @@ const fi = {
       lead: "Avaa luettelon palveluista ja kansioista, joita agenttisi käyttävät, lajeittain.",
       know: "Kunkin kohdalla lukee, mitä on mukana ja mitä agentti saa tehdä. Kaikki tehdään sinun tunnuksillasi.",
       try: "Avaa Agentin käytössä",
+    },
+    S45: {
+      name: "Palvelin",
+      lead: "Avaa palvelimen tilan: muistin, suorittimen, levytilan ja varoituksen.",
+      know: "Punainen piste ja sen keroma syy näkyvät vain, kun palvelin varoittaa. Oma kiintiösi on erillinen palvelimen levystä.",
+      try: "Avaa Palvelin",
     },
     S40: {
       name: "Työtilan ruutu",
@@ -4121,6 +4155,34 @@ export const explainModeText = catalog(
         know: "Your conversation and draft stay intact. A view opened directly returns to where you arrive.",
         try: "Close view",
       },
+      J11: {
+        name: "Server",
+        lead: "Shows the server's memory, processor, disk space and your own storage quota.",
+        know: "The warning and advice say what to do. A missing reading is shown as missing, not as zero.",
+      },
+      J12: {
+        name: "Conversation",
+        lead: "Closes the server page and returns to the conversation.",
+        know: "Your draft stays as you wrote it.",
+        try: "Return to conversation",
+      },
+      J13: {
+        name: "Server advice",
+        lead: "Tells you whether to wait before new heavy work and opens the server page.",
+        know: "The advice says only what to do; the readings are on the server page.",
+        try: "Open the server page",
+      },
+      J14: {
+        name: "Try again",
+        lead: "Asks for the server readings again at once.",
+        know: "The page also tries again by itself.",
+        try: "Try again",
+      },
+      J15: {
+        name: "Open experiment settings",
+        lead: "Opens the experimental features, where Server state is turned on.",
+        try: "Open settings",
+      },
       J01: {
         name: "Outputs",
         lead: "Opens views and files the agent gave you, grouped by conversation.",
@@ -4640,6 +4702,12 @@ export const explainModeText = catalog(
         lead: "Opens the services and folders your agents use, by kind.",
         know: "Each one says what is included and what the agent may do. Everything is done with your own accounts.",
         try: "Open Agent resources",
+      },
+      S45: {
+        name: "Server",
+        lead: "Opens the server's state: memory, processor, disk space and the warning.",
+        know: "The red dot and its reason show only when the server warns. Your quota is separate from the server's disk.",
+        try: "Open Server",
       },
       S40: {
         name: "Workspace tile",
