@@ -5,7 +5,7 @@ export default locale("zh-CN", scheduleMemoryText, {
   title: "早期对话笔记",
   lead: "这是智能体记住的内容。原始消息仍保留在对话中。",
   empty: "笔记中没有条目。",
-  shortTail: "智能体的记忆中逐字保留的内容不足三天。",
+  shortTail: "逐字保留的内容不足三天，更早的消息已汇总成笔记。",
   noRoom: "没能为一次常规运行腾出足够空间。",
   limit: {
     cost: () => "为了避免早期消息让后续运行费用过高，缩短了记忆。",
@@ -14,9 +14,7 @@ export default locale("zh-CN", scheduleMemoryText, {
         ? `模型 ${model} 需要为下次运行留出空间。`
         : "模型需要为下次运行留出空间。",
     run_forecast: (model) =>
-      model
-        ? `根据以往运行的大小，在 ${model} 中为下次运行留出了空间。`
-        : "根据以往运行的大小，为下次运行留出了空间。",
+      model ? `在 ${model} 中为下次运行留出了空间。` : "为下次运行留出了空间。",
   },
   source: (number, date) => (date ? `原文（${date}）` : `原始条目 ${number}`),
   entryMissing: "无法打开原始条目。",
@@ -26,6 +24,7 @@ export default locale("zh-CN", scheduleMemoryText, {
   correctPrompt: "更正智能体记住的内容",
   removePrompt: "从智能体的笔记中移除这条内容？原始消息会保留。",
   save: "保存更正",
+  saving: "正在保存…",
   cancel: "取消",
   result: {
     saved: "已保存更正。",

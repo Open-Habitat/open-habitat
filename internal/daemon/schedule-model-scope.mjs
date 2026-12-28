@@ -53,20 +53,21 @@ async function select(pi, ctx, model, thinking, call, restore) {
 }
 
 function recordRestoration(pi, ctx, scope) {
-  const { model, id } = scope;
-  // Reassert the unchanged owner selection for Pi's native resume. Don't
-  // invent a model change when the last reply or native choice already names
-  // it; don't write thinking at all, preserving native inheritance.
+  const { model, id, replacementThinking } = scope;
+  // Reassert the owner selection for Pi's native resume. An ordinary
+  // restoration preserves inheritance; an explicit replacement saves both
+  // choices even when no prompt will follow this startup.
   const manager = ctx.sessionManager;
   const previous = manager.getBranch().findLast(e => e.type === 'model_change' || e.message?.role === 'assistant');
   if ((previous?.provider ?? previous?.message?.provider) !== model.provider ||
       (previous?.modelId ?? previous?.message?.model) !== model.id) {
     manager.appendModelChange(model.provider, model.id);
   }
+  if (replacementThinking) manager.appendThinkingLevelChange(replacementThinking);
   pi.appendEntry(restoredType, { admission_id: id });
 }
 
-export async function recoverScheduleSelection(pi, ctx, owner) {
+export async function recoverScheduleSelection(pi, ctx, owner, explicitReplacement = false) {
   if (!owner || !admissionId(owner.admission_id) || !levels.has(owner.thinking)) return false;
   const manager = ctx.sessionManager;
   const model = ctx.modelRegistry.find(owner.provider, owner.model);
@@ -79,7 +80,7 @@ export async function recoverScheduleSelection(pi, ctx, owner) {
     } finally {
       call.active = false;
     }
-    recordRestoration(pi, ctx, { id: owner.admission_id, model });
+    recordRestoration(pi, ctx, { id: owner.admission_id, model, replacementThinking: explicitReplacement ? owner.thinking : undefined });
     return true;
   } catch {
     return false;

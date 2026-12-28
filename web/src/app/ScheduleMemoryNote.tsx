@@ -3,12 +3,15 @@ import { Link, useLocation } from "react-router";
 import schema from "../../../contracts/v1/schedule-memory.schema.json";
 import { ControlButton, controlClassName } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
+import { chosenModelName } from "../components/modelPresentation";
+import { TextArea } from "../components/Primitives";
 import { useText } from "../i18n";
 import { scheduleMemoryText } from "../text/scheduleMemory";
 import { CompactionFailed, wakeForCompaction } from "./compaction";
 import type { HistoryEntry, ScheduleMemory } from "./history";
 import { LazyAjv } from "./lazyAjv";
 import { jsonWrite, writeOutcome } from "./mutations";
+import { usePiModels } from "./PiModels";
 import { shortDay } from "./scheduleWords";
 import { jumpToEntry } from "./searchJump";
 import "./ScheduleMemoryNote.css";
@@ -85,6 +88,10 @@ export function ScheduleMemoryNote({
 }) {
   const control = state?.control;
   const t = useText(scheduleMemoryText);
+  const { data: models } = usePiModels();
+  const limitingModel = note.limit.route
+    ? chosenModelName(note.limit.route, models?.models)
+    : undefined;
   const location = useLocation();
   const sourceHref = (entry: string) => {
     const query = new URLSearchParams(location.search);
@@ -101,7 +108,10 @@ export function ScheduleMemoryNote({
   const [message, setMessage] = useState<
     "saved" | "stale" | "busy" | "failed" | "uncertain"
   >();
-  const [checked, setChecked] = useState(false);
+  // A fresh history page can prove the same checkpoint still governs. The
+  // pending-receipt guard applies only to the projection we submitted from.
+  const [submittedNote, setSubmittedNote] = useState<ScheduleMemory>();
+  const checked = submittedNote === note;
   const save = async () => {
     if (!editing || !control || saving || control.busy || checked) return;
     setSaving(true);
@@ -115,7 +125,7 @@ export function ScheduleMemoryNote({
     setSaving(false);
     setMessage(result);
     if (["saved", "stale", "uncertain"].includes(result)) {
-      setChecked(true);
+      setSubmittedNote(note);
       if (result === "saved") edit(undefined);
       control.refresh();
     }
@@ -138,7 +148,10 @@ export function ScheduleMemoryNote({
             : undefined
         }
       >
-        <Icon name="file" /> {t.title}
+        <span className="ah-schedule-memory-title">
+          <Icon name="file" />
+          {t.title}
+        </span>
       </summary>
       <div className="ah-schedule-memory-body">
         <p>{t.lead}</p>
@@ -147,7 +160,7 @@ export function ScheduleMemoryNote({
             className="ah-schedule-memory-warning"
             data-testid="schedule-memory-short-tail"
           >
-            {t.shortTail} {t.limit[note.limit.kind](note.limit.route)}
+            {t.shortTail} {t.limit[note.limit.kind](limitingModel)}
           </p>
         )}
         {!note.shortTail &&
@@ -229,20 +242,17 @@ export function ScheduleMemoryNote({
                     {editing.remove ? (
                       <p>{t.removePrompt}</p>
                     ) : (
-                      <label>
-                        {t.correctPrompt}
-                        <textarea
-                          rows={3}
-                          value={editing.text}
-                          disabled={saving}
-                          onChange={(event) =>
-                            edit({
-                              id: row.id,
-                              text: event.currentTarget.value,
-                            })
-                          }
-                        />
-                      </label>
+                      <TextArea
+                        rows={3}
+                        label={t.correctPrompt}
+                        value={editing.text}
+                        availability={
+                          saving
+                            ? { state: "read_only", reason: t.saving }
+                            : undefined
+                        }
+                        onChange={(text) => edit({ id: row.id, text })}
+                      />
                     )}
                     <div className="ah-schedule-memory-actions">
                       <ControlButton

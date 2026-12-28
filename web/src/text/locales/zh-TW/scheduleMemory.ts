@@ -5,7 +5,7 @@ export default locale("zh-TW", scheduleMemoryText, {
   title: "早期對話筆記",
   lead: "這是代理程式記住的內容。原始訊息仍保留在對話中。",
   empty: "筆記中沒有項目。",
-  shortTail: "代理程式的記憶中逐字保留的內容不到三天。",
+  shortTail: "逐字保留的內容不到三天，更早的訊息已整理成筆記。",
   noRoom: "沒能為一次一般執行騰出足夠空間。",
   limit: {
     cost: () => "為了避免早期訊息讓後續執行費用太高，縮短了記憶。",
@@ -14,9 +14,7 @@ export default locale("zh-TW", scheduleMemoryText, {
         ? `模型 ${model} 需要為下次執行留出空間。`
         : "模型需要為下次執行留出空間。",
     run_forecast: (model) =>
-      model
-        ? `根據以往執行的大小，在 ${model} 中為下次執行留出了空間。`
-        : "根據以往執行的大小，為下次執行留出了空間。",
+      model ? `在 ${model} 中為下次執行留出了空間。` : "為下次執行留出了空間。",
   },
   source: (number, date) => (date ? `原文（${date}）` : `原始項目 ${number}`),
   entryMissing: "無法開啟原始項目。",
@@ -26,6 +24,7 @@ export default locale("zh-TW", scheduleMemoryText, {
   correctPrompt: "更正代理程式記住的內容",
   removePrompt: "從代理程式的筆記中移除這項內容？原始訊息會保留。",
   save: "儲存更正",
+  saving: "正在儲存…",
   cancel: "取消",
   result: {
     saved: "已儲存更正。",

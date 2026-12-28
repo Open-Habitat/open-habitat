@@ -2941,7 +2941,7 @@ export default function (pi) {
         const sameOwner = selection && (!explicit || explicit.previous?.provider === selection.provider && explicit.previous?.model === selection.model);
         const chosen = sameOwner && explicit ? { ...selection, ...explicit.choice, thinking: explicit.choice.thinking || selection.thinking } : selection;
         const recovered = sameOwner && await import('./schedule-model-scope.mjs')
-          .then(scope => scope.recoverScheduleSelection(pi, ctx, chosen)).catch(() => false);
+          .then(scope => scope.recoverScheduleSelection(pi, ctx, chosen, !!explicit)).catch(() => false);
         if (!recovered) {
           const unavailable = selection ?? explicit.previous;
           // This is a startup receipt in this child's private bridge, not a

@@ -214,6 +214,10 @@ section.sc-model-setting {
   min-width: 0;
   border: 0;
 }
+.sc-conversation-question {
+  margin: 0 0 var(--ah-s1);
+  font-weight: 600;
+}
 .sc-conversation-choice label {
   display: flex;
   align-items: flex-start;

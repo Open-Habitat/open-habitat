@@ -4,7 +4,8 @@ const fi = {
   title: "Muistiinpano aiemmasta keskustelusta",
   lead: "Näin agentti muistaa aiemmat asiat. Alkuperäiset viestit ovat yhä keskustelussa.",
   empty: "Muistiinpanossa ei ole rivejä.",
-  shortTail: "Alle kolme päivää jäi agentin muistiin sanasta sanaan.",
+  shortTail:
+    "Alle kolme päivää jäi muistiin sanasta sanaan. Vanhempia viestejä tiivistettiin.",
   noRoom: "Tavalliselle ajolle ei saatu riittävästi tilaa.",
   limit: {
     cost: (_model?: string) =>
@@ -15,8 +16,8 @@ const fi = {
         : "Malli tarvitsee tilaa seuraavalle ajolle.",
     run_forecast: (model?: string) =>
       model
-        ? `Malliin ${model} jätettiin tilaa aiempien ajojen koon perusteella.`
-        : "Seuraavalle ajolle jätettiin tilaa aiempien ajojen koon perusteella.",
+        ? `Mallille ${model} jätettiin tilaa seuraavaa ajoa varten.`
+        : "Seuraavalle ajolle jätettiin tilaa.",
   },
   source: (number: number, date?: string) =>
     date ? `Alkuperäinen · ${date}` : `Alkuperäinen kohta ${number}`,
@@ -28,6 +29,7 @@ const fi = {
   removePrompt:
     "Poista rivi agentin muistiinpanosta? Alkuperäiset viestit jäävät.",
   save: "Tallenna korjaus",
+  saving: "Tallennetaan…",
   cancel: "Peruuta",
   result: {
     saved: "Korjaus tallennettiin.",
@@ -49,7 +51,7 @@ export const scheduleMemoryText = catalog(fi, {
   lead: "This is what the agent remembers. The original messages are still in the conversation.",
   empty: "There are no rows in the note.",
   shortTail:
-    "Less than three days were kept word for word in the agent's memory.",
+    "Less than three days were kept word for word. Older messages were condensed.",
   noRoom: "There wasn't enough room for a typical run.",
   limit: {
     cost: () =>
@@ -60,10 +62,8 @@ export const scheduleMemoryText = catalog(fi, {
         : "The model needs room for the next run.",
     run_forecast: (model) =>
       model
-        ? "Room was left for the next run on " +
-          model +
-          " based on the size of earlier runs."
-        : "Room was left for the next run based on the size of earlier runs.",
+        ? `Room was left for the next run on ${model}.`
+        : "Room was left for the next run.",
   },
   source: (number, date) =>
     date ? `Original · ${date}` : `Original entry ${number}`,
@@ -75,6 +75,7 @@ export const scheduleMemoryText = catalog(fi, {
   removePrompt:
     "Remove this row from the agent's note? The original messages stay.",
   save: "Save correction",
+  saving: "Saving…",
   cancel: "Cancel",
   result: {
     saved: "Correction saved.",

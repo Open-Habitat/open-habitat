@@ -771,7 +771,12 @@ function Detail({
               data-testid="schedule-conversation-choice"
               disabled={busy}
             >
-              <legend>{t.conversation.question}</legend>
+              <legend className="ah-visually-hidden">
+                {t.conversation.question}
+              </legend>
+              <p className="sc-conversation-question" aria-hidden="true">
+                {t.conversation.question}
+              </p>
               {(["fresh", "continue"] as const).map((mode) => (
                 <label key={mode}>
                   <input
@@ -1348,7 +1353,11 @@ function RunsPane({
             )}
             {r.memory?.reason === "cannot_make_room_for_ordinary_run" && (
               <span className="sc-run-model">
-                {t.conversation.noRoom(r.memory.limit?.route)}
+                {t.conversation.noRoom(
+                  r.memory.limit?.route
+                    ? display.name(r.memory.limit.route)
+                    : undefined,
+                )}
               </span>
             )}
             {showModel ? (
