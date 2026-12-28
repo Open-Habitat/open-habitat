@@ -4919,18 +4919,16 @@ button.ah-markdown-attachment {
   height: 100%;
   overflow: visible;
   pointer-events: none;
+  mix-blend-mode: multiply;
 }
 .ah-attachment-page-hit {
-  fill: var(--ah-accent-soft);
-  fill-opacity: 0.55;
-  stroke: var(--ah-accent);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
+  fill: var(--ah-pdf-hit);
 }
 .ah-attachment-page-hit[data-active="true"] {
-  fill: var(--ah-accent);
-  fill-opacity: 0.35;
+  fill: var(--ah-pdf-hit-current);
+  stroke: var(--ah-pdf-hit-current-line);
   stroke-width: 2;
+  vector-effect: non-scaling-stroke;
 }
 .ah-attachment-markdown {
   max-width: 72ch;

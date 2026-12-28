@@ -138,6 +138,8 @@ type SearchHit = {
   key: string;
   page: number;
   match: PageMatch;
+  /** Page rank in the search's reading order, starting at the page in view. */
+  order: number;
 };
 
 const NO_MATCHES: PageMatch[] = [];
@@ -250,7 +252,7 @@ function PdfPages({ doc, name }: { doc: PDFDocumentProxy; name: string }) {
     doneFlag: false,
   });
   const hasTextRef = useRef(false);
-  const [selected, setSelected] = useState(-1);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const scrolledKey = useRef("");
   const scrollIntent = useRef(0);
   const previousFocus = useRef<HTMLElement | null>(null);
@@ -505,12 +507,18 @@ function PdfPages({ doc, name }: { doc: PDFDocumentProxy; name: string }) {
       progress: { ...progressRef.current },
       hasText: hasTextRef.current,
     }));
-    setSelected(-1);
+    setSelectedKey(null);
   }, [query, searchOpen, measureText]);
 
   const hits = useMemo<SearchHit[]>(() => {
+    const pageOrder = new Map<number, number>();
+    for (const [index, page] of snapshot.order.entries())
+      pageOrder.set(page, index);
     const out: SearchHit[] = [];
-    for (const page of snapshot.order) {
+    // Hits are numbered in the document's order, while pageOrder remembers
+    // which page the background search read first.
+    const pages = [...snapshot.matches.keys()].sort((a, b) => a - b);
+    for (const page of pages) {
       const found = snapshot.matches.get(page);
       if (!found) continue;
       for (const match of found)
@@ -518,6 +526,7 @@ function PdfPages({ doc, name }: { doc: PDFDocumentProxy; name: string }) {
           key: `${page}:${match.start}:${match.end}`,
           page,
           match,
+          order: pageOrder.get(page) ?? page,
         });
     }
     return out;
@@ -571,17 +580,29 @@ function PdfPages({ doc, name }: { doc: PDFDocumentProxy; name: string }) {
   useEffect(() => {
     if (!searchOpen) return;
     if (!hits.length) {
-      if (selected !== -1) setSelected(-1);
+      if (selectedKey !== null) setSelectedKey(null);
       return;
     }
-    if (selected < 0 || selected >= hits.length) {
-      setSelected(0);
+    let active = selectedKey
+      ? hits.find((hit) => hit.key === selectedKey)
+      : undefined;
+    if (!active) {
+      // Keep the first hit found from the page in view. Hits from earlier
+      // pages may arrive later and move its number, not the present hit.
+      active = hits[0];
+      for (const hit of hits) {
+        if (
+          hit.order < active.order ||
+          (hit.order === active.order && hit.match.start < active.match.start)
+        )
+          active = hit;
+      }
+      setSelectedKey(active.key);
       return;
     }
-    const hit = hits[selected];
-    if (scrolledKey.current === hit.key) return;
-    scrollToHit(hit);
-  }, [searchOpen, hits, selected, scrollToHit]);
+    if (scrolledKey.current === active.key) return;
+    scrollToHit(active);
+  }, [searchOpen, hits, selectedKey, scrollToHit]);
 
   const openSearch = useCallback(() => {
     if (searchOpenRef.current) {
@@ -607,7 +628,7 @@ function PdfPages({ doc, name }: { doc: PDFDocumentProxy; name: string }) {
     };
     hasTextRef.current = false;
     setQuery("");
-    setSelected(-1);
+    setSelectedKey(null);
     setSnapshot(emptySnapshot(doc.numPages));
     setSearchOpen(true);
   }, [doc.numPages]);
@@ -623,7 +644,7 @@ function PdfPages({ doc, name }: { doc: PDFDocumentProxy; name: string }) {
     extractedRef.current = new Map();
     orderRef.current = [];
     setQuery("");
-    setSelected(-1);
+    setSelectedKey(null);
     setSnapshot(emptySnapshot(doc.numPages));
     setSearchOpen(false);
   }, [doc.numPages]);
@@ -662,9 +683,12 @@ function PdfPages({ doc, name }: { doc: PDFDocumentProxy; name: string }) {
 
   const moveHit = (delta: number) => {
     if (!hits.length) return;
-    const base = selected < 0 ? 0 : selected;
+    const at = selectedKey
+      ? hits.findIndex((hit) => hit.key === selectedKey)
+      : -1;
+    const base = at < 0 ? 0 : at;
     const next = (base + delta + hits.length) % hits.length;
-    setSelected(next);
+    setSelectedKey(hits[next].key);
     scrollToHit(hits[next]);
   };
 
@@ -697,17 +721,16 @@ function PdfPages({ doc, name }: { doc: PDFDocumentProxy; name: string }) {
     }
   };
 
-  const activeHit =
-    selected >= 0 && selected < hits.length ? hits[selected] : undefined;
+  const activeHit = selectedKey
+    ? hits.find((hit) => hit.key === selectedKey)
+    : undefined;
+  const selectedIndex = activeHit ? hits.indexOf(activeHit) : -1;
   const normalized = normalizeQuery(query);
   const reading =
     searchOpen && normalized !== "" && !snapshot.progress.doneFlag;
   const hitPosition =
     hits.length > 0
-      ? txt.hitPosition(
-          Math.min(Math.max(1, selected + 1), hits.length),
-          hits.length,
-        )
+      ? txt.hitPosition(selectedIndex >= 0 ? selectedIndex + 1 : 1, hits.length)
       : undefined;
 
   return (
@@ -784,7 +807,7 @@ function PdfPages({ doc, name }: { doc: PDFDocumentProxy; name: string }) {
                 scrollIntent.current++;
                 scrolledKey.current = "";
                 setQuery(next);
-                setSelected(-1);
+                setSelectedKey(null);
                 setSnapshot((previous) => ({
                   ...previous,
                   matches: new Map(),

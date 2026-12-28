@@ -142,7 +142,8 @@ test("finds, jumps, marks, searches and fits a long PDF on a phone", async ({
   await page.keyboard.press("Control+f");
   await expect(bar.getByTestId("attachment-pdf-search-input")).toHaveCount(0);
 
-  // Start from page 100: the first hit is the later page, then the earlier.
+  // Start from page 100: page 237 is found first and stays the present hit,
+  // numbered in document order as more hits are found.
   await pageInput.fill("100");
   await pageInput.press("Enter");
   await expect(pageInput).toHaveValue("100");
@@ -153,7 +154,7 @@ test("finds, jumps, marks, searches and fits a long PDF on a phone", async ({
   await expect(searchInput).toBeFocused();
   await searchInput.fill("KIRJAVA");
   const count = bar.getByTestId("attachment-pdf-search-count");
-  await expect(count).toHaveText("1 / 2", { timeout: 60_000 });
+  await expect(count).toHaveText("2 / 2", { timeout: 60_000 });
   await expect.poll(() => pageInput.inputValue()).toBe("237");
   const page237 = scroller.locator('[data-page-number="237"]');
   await expect(page237.getByTestId("attachment-pdf-hit-active")).toHaveCount(1);
@@ -168,10 +169,10 @@ test("finds, jumps, marks, searches and fits a long PDF on a phone", async ({
   expect(ink237.dark).toBeGreaterThan(20);
   expect(ink237.markWidth).toBeLessThan(ink237.pageWidth * 0.4);
 
-  // Enter moves to the next hit, Shift+Enter back, Esc closes the search
-  // and gives focus back without closing the preview.
+  // Enter moves to the next hit (wrapping from 2 to 1), Shift+Enter back,
+  // Esc closes the search and gives focus back without closing the preview.
   await searchInput.press("Enter");
-  await expect(count).toHaveText("2 / 2");
+  await expect(count).toHaveText("1 / 2");
   await expect.poll(() => pageInput.inputValue()).toBe("73");
   await expect(
     scroller
@@ -179,7 +180,7 @@ test("finds, jumps, marks, searches and fits a long PDF on a phone", async ({
       .getByTestId("attachment-pdf-hit-active"),
   ).toHaveCount(1);
   await searchInput.press("Shift+Enter");
-  await expect(count).toHaveText("1 / 2");
+  await expect(count).toHaveText("2 / 2");
   await expect.poll(() => pageInput.inputValue()).toBe("237");
   await searchInput.press("Escape");
   await expect(searchInput).toHaveCount(0);
@@ -198,11 +199,14 @@ test("finds, jumps, marks, searches and fits a long PDF on a phone", async ({
 
   // The phone fits the bar and keeps it above the pages, never over them.
   await page.setViewportSize({ width: 390, height: 844 });
+  await pageInput.fill("100");
+  await pageInput.press("Enter");
+  await expect(pageInput).toHaveValue("100");
   await bar.getByTestId("attachment-pdf-search-open").click();
   const phoneSearch = bar.getByTestId("attachment-pdf-search-input");
   await phoneSearch.fill("kirjava");
   await expect(bar.getByTestId("attachment-pdf-search-count")).toHaveText(
-    "1 / 2",
+    "2 / 2",
   );
   const box = await preview.boundingBox();
   expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
@@ -251,6 +255,46 @@ test("finds, jumps, marks, searches and fits a long PDF on a phone", async ({
       .locator('[data-page-number="1"]')
       .getByTestId("attachment-pdf-hit-active"),
   ).not.toHaveCount(0);
+  // Every hit is yellow and the present one orange, multiplied onto white
+  // paper so black text stays readable in both themes.
+  await search.fill("a");
+  const firstPage = scroller.locator('[data-page-number="1"]');
+  await expect
+    .poll(() =>
+      firstPage
+        .getByTestId("attachment-pdf-page")
+        .evaluate((c: HTMLCanvasElement) => c.width > 0),
+    )
+    .toBe(true);
+  const activeMark = firstPage.getByTestId("attachment-pdf-hit-active").first();
+  const otherMark = firstPage.getByTestId("attachment-pdf-hit").first();
+  await expect(activeMark).toBeVisible();
+  await expect(otherMark).toBeVisible();
+  const lightActive = await markContrast(page, activeMark);
+  const lightOther = await markContrast(page, otherMark);
+  expect(lightActive.contrast).toBeGreaterThanOrEqual(7);
+  expect(lightOther.contrast).toBeGreaterThanOrEqual(7);
+  expect(lightActive.background[0]).toBeGreaterThan(
+    lightActive.background[2] + 80,
+  );
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const darkActive = await markContrast(page, activeMark);
+  const darkOther = await markContrast(page, otherMark);
+  expect(darkActive.contrast).toBeGreaterThanOrEqual(7);
+  expect(darkOther.contrast).toBeGreaterThanOrEqual(7);
+  for (let channel = 0; channel < 3; channel++) {
+    expect(
+      Math.abs(
+        darkActive.background[channel] - lightActive.background[channel],
+      ),
+    ).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(darkOther.background[channel] - lightOther.background[channel]),
+    ).toBeLessThanOrEqual(2);
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await search.fill("hyfenoitu");
   await expect(bar.getByTestId("attachment-pdf-search-count")).toHaveText(
     "1 / 1",
@@ -333,6 +377,71 @@ test("finds, jumps, marks, searches and fits a long PDF on a phone", async ({
   await expect(bar.getByTestId("attachment-pdf-page-total")).toHaveCount(0);
   await expect(bar.getByTestId("attachment-pdf-search-open")).toBeVisible();
 });
+
+type PixelColor = [number, number, number];
+
+async function markContrast(
+  page: Page,
+  mark: Locator,
+): Promise<{ text: PixelColor; background: PixelColor; contrast: number }> {
+  const box = await mark.boundingBox();
+  if (!box) throw new Error("mark is not visible");
+  const inset = Math.min(4, box.width / 4, box.height / 4);
+  const clip = {
+    x: box.x + inset,
+    y: box.y + inset,
+    width: Math.max(1, box.width - 2 * inset),
+    height: Math.max(1, box.height - 2 * inset),
+    scale: 1,
+  };
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const { data } = await cdp.send("Page.captureScreenshot", {
+      format: "png",
+      clip,
+    });
+    return await page.evaluate(async (png) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("no canvas context");
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+      const linear = (channel: number) => {
+        const value = channel / 255;
+        return value <= 0.03928
+          ? value / 12.92
+          : ((value + 0.055) / 1.055) ** 2.4;
+      };
+      const pixels: { r: number; g: number; b: number; l: number }[] = [];
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        pixels.push({
+          r,
+          g,
+          b,
+          l: 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b),
+        });
+      }
+      pixels.sort((left, right) => left.l - right.l);
+      const dark = pixels[Math.floor(pixels.length * 0.03)];
+      const bright = pixels[Math.floor(pixels.length * 0.97)];
+      return {
+        text: [dark.r, dark.g, dark.b] as PixelColor,
+        background: [bright.r, bright.g, bright.b] as PixelColor,
+        contrast: (bright.l + 0.05) / (dark.l + 0.05),
+      };
+    }, data);
+  } finally {
+    await cdp.detach();
+  }
+}
 
 async function markOnInk(holder: Locator) {
   return holder.evaluate((node) => {

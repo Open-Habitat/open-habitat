@@ -48,6 +48,11 @@
   /* Agent HTML views draw their own page on a browser tab's canvas, in every
      themes, so content that assumes a white page stays legible. */
   --ah-content-canvas: #ffffff;
+  /* PDF search hits sit on white paper in every theme and blend with multiply,
+     so fixed yellow and orange keep the printed black text black. */
+  --ah-pdf-hit: #ffe45c;
+  --ah-pdf-hit-current: #ff9f43;
+  --ah-pdf-hit-current-line: #7c2d12;
   --ah-rail: #eef2e8;
   --ah-line: #dde4d5;
   --ah-line-soft: #e9eee2;

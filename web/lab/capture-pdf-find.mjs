@@ -194,7 +194,7 @@ for (const width of [1440, 390]) {
         const count = document.querySelector(
           '[data-testid="attachment-pdf-search-count"]',
         );
-        return count?.textContent?.includes("1 / 2");
+        return count?.textContent?.includes("2 / 2");
       });
       await scroller.getByTestId("attachment-pdf-hit-active").first().waitFor();
       await page.waitForFunction(() => {
@@ -217,6 +217,17 @@ for (const width of [1440, 390]) {
           region: '[data-testid="attachment-preview"]',
         });
       }
+      await search.fill("ja");
+      await page.waitForFunction(() => {
+        const count = document.querySelector(
+          '[data-testid="attachment-pdf-search-count"]',
+        );
+        return count?.textContent?.includes("3 / 4");
+      });
+      await snapshot(page, resolve(out, `search-hits-${key}`), {
+        region: '[data-testid="attachment-preview"]',
+      });
+      geometry[`search-hits-${key}`] = await measure(page);
       await page.getByTestId("attachment-preview-close").click();
       await long.waitFor({ state: "detached" });
 
