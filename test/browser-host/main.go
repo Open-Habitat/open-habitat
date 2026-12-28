@@ -973,6 +973,7 @@ esac
 		}
 	}
 	sonioxBase.Store(&origin)
+	serverResources := newServerResourcesFixture()
 	fixtureProvider := &provider{origin: origin}
 	adminPath := filepath.Join(tmp, "administration.json")
 	siteName := "Synthetic lab"
@@ -1025,7 +1026,7 @@ esac
 			cfg.OIDC = &gateway.OIDCConfig{Issuer: oidcFixture.Issuer, ClientID: testoidc.ClientID, ClientSecret: testoidc.ClientSecret, OrganisationRestricted: true, MigrationEmails: map[string]string{"42": "alice@example.invalid"}}
 			oidcHTTP = oidcFixture.Client()
 		}
-		auth, err := gateway.NewAuth(cfg, gateway.AuthOptions{Multiplayer: true, IdentityFile: filepath.Join(tmp, "sign-in-identities.json"), OIDCHTTPClient: oidcHTTP, MessagingFixture: messaging, MicrosoftFixture: microsoftProtected.call, MicrosoftAppsFile: microsoftProtected.apps, Version: version, ReleaseTransport: noFixtureReleases{}, Commit: strings.Repeat(strconv.Itoa(int(release.Load())%10), 40), Provider: provider, Random: random, Sink: sink{&scenario, planTargets, seedTargets, piStateFile, &seedFail}, Broker: gatewayBroker, AdminFile: adminPath, AuditDir: tmp, LocalFile: filepath.Join(tmp, "local-identities.json"), SiteKeyFile: filepath.Join(tmp, "site-ai-key.json"), SessionFile: filepath.Join(tmp, "sessions.json"), Now: now, SnapshotDial: func(ctx context.Context, p string) (net.Conn, error) {
+		auth, err := gateway.NewAuth(cfg, gateway.AuthOptions{Multiplayer: true, IdentityFile: filepath.Join(tmp, "sign-in-identities.json"), OIDCHTTPClient: oidcHTTP, MessagingFixture: messaging, MicrosoftFixture: microsoftProtected.call, MicrosoftAppsFile: microsoftProtected.apps, ServerResourcesFixture: serverResources, Version: version, ReleaseTransport: noFixtureReleases{}, Commit: strings.Repeat(strconv.Itoa(int(release.Load())%10), 40), Provider: provider, Random: random, Sink: sink{&scenario, planTargets, seedTargets, piStateFile, &seedFail}, Broker: gatewayBroker, AdminFile: adminPath, AuditDir: tmp, LocalFile: filepath.Join(tmp, "local-identities.json"), SiteKeyFile: filepath.Join(tmp, "site-ai-key.json"), SessionFile: filepath.Join(tmp, "sessions.json"), Now: now, SnapshotDial: func(ctx context.Context, p string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", paths[p])
 		}, SnapshotPeerUID: func(c *net.UnixConn) int { return peers[c.RemoteAddr().String()] }})
 		if err != nil {
@@ -1464,6 +1465,9 @@ esac
 					return
 				}
 				w.WriteHeader(204)
+				return
+			case "/fixture/server-resources":
+				serverResources.serve(w, r)
 				return
 			case "/fixture/own-machines":
 				ownMachinesFixture(w, r)
