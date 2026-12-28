@@ -21,9 +21,9 @@ Close the panel when its last question goes, and give the space and the focus ba
 
 ## Acceptance Criteria
 
-- [ ] Answering the last question closes the panel, on a desktop and on a phone, and in a conversation seen by an invited person.
-- [ ] With questions left, the panel stays open and shows them; an answer given on a question's own page returns to the list.
-- [ ] The panel also closes when the agent closes the last question, but never while the person is reading a withdrawn question's reason or has unsent text in it.
-- [ ] The panel does not close because of a reload, a lost connection or a history that has not been read yet.
-- [ ] If the answer was refused or taken back, the question is offered above the field again and no text is lost.
-- [ ] Focus goes to the conversation, not to the start of the page, and closing does not open the phone's keyboard.
+- [x] Answering the last question closes the panel, on a desktop and on a phone, and in a conversation seen by an invited person.
+- [x] With questions left, the panel stays open and shows them; an answer given on a question's own page returns to the list.
+- [x] The panel also closes when the agent closes the last question, but never while the person is reading a withdrawn question's reason or has unsent text in it.
+- [x] The panel does not close because of a reload, a lost connection or a history that has not been read yet.
+- [x] If the answer was refused or taken back, the question is offered above the field again and no text is lost.
+- [x] Focus goes to the conversation, not to the start of the page, and closing does not open the phone's keyboard.
