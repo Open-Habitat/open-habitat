@@ -21,6 +21,16 @@ const response = async (page: Page) => {
 };
 
 async function signIn(page: Page) {
+  // The background check starts several native helpers one after another, so
+  // its length follows the machine. Wait for the catalog that has its answer.
+  const settled = page.waitForResponse(
+    async (res) =>
+      res.ok() &&
+      res.url().endsWith(models) &&
+      res.request().method() === "GET" &&
+      !(await res.json()).default_check_pending,
+    { timeout: 25_000 },
+  );
   const firstCatalog = page.waitForResponse(
     (res) =>
       res.ok() &&
@@ -34,15 +44,17 @@ async function signIn(page: Page) {
   expect(initial.default_model).toBe(before);
   expect(initial.default_check_pending).toBe(true);
   expect(initial.default_update).toBeUndefined();
+  return { settled };
 }
 
 managed(
   "tabs get the same move, and a stale undo cannot reverse a later choice",
   async ({ page }) => {
-    await signIn(page);
+    const { settled } = await signIn(page);
     const second = await page.context().newPage();
     try {
       await second.goto("/workspaces");
+      await settled;
       await expect(notice(page)).toHaveAttribute("data-state", "moved");
       await expect(notice(second)).toHaveAttribute("data-state", "moved");
       await expect(notice(page)).toContainText("Opus 5.5 → Opus 5.6");
@@ -86,7 +98,8 @@ managed(
 personal(
   "the open page picks up a background offer and can switch in one press",
   async ({ page }) => {
-    await signIn(page);
+    const { settled } = await signIn(page);
+    await settled;
     // The visible page gets the offer without navigation or a focus change.
     await expect(notice(page)).toHaveAttribute("data-state", "offer");
     await expect(notice(page)).toContainText("Opus 5.6 is available");
@@ -105,7 +118,8 @@ personal(
 personal(
   "a dismissed offer stays gone even when its reply is lost",
   async ({ page }) => {
-    await signIn(page);
+    const { settled } = await signIn(page);
+    await settled;
     await expect(notice(page)).toHaveAttribute("data-state", "offer");
     let writes = 0;
     await page.route(`**${models}`, async (route) => {
