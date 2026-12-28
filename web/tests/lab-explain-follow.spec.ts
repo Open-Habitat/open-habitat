@@ -88,8 +88,10 @@ for (const locale of ["fi-FI", "en-US"]) {
       await expect(field).toBeFocused();
       await field.fill("Synthetic general feedback");
       const outside = await centre(page, "message-input");
-      await page.mouse.click(outside.x, outside.y);
-      await expect(page.getByTestId("general-nudge")).toBeVisible();
+      await Promise.all([
+        expect(page.getByTestId("general-nudge")).toBeVisible(),
+        page.mouse.click(outside.x, outside.y),
+      ]);
       await expect(field).toHaveValue("Synthetic general feedback");
       await expect(card(page)).toHaveCount(0);
       expect(
