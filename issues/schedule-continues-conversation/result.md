@@ -325,11 +325,61 @@ runs in a different conversation. No sample means no forecast. A stubbed first
 provider request refused for length fails with the smaller-loadout/larger-window
 remedy and does not compact and replay. No managed in-turn hook is enabled.
 
-### Brief for the remaining E work
+## Slice E: continuation choice, run starts and the memory note
+
+The Settings experiment, **Continuing schedules**, is withheld in the shared
+release catalog. A saved or hand-edited choice cannot turn it on until F opens
+the mask. A legacy reader still gets the old run projection, and a store with
+only fresh schedules keeps v1. Turning off effective continuation leaves the
+choice saved, settles an unstarted reservation as skipped and never interrupts
+an admitted turn. The run lists acknowledge the reservation separately from
+native activity and link to that run's first proven entry. Note failures and
+capacity warnings do not stand in for the answer's outcome.
+
+The owner can open the latest managed note at its history mark, go to the
+original messages, correct a row or remove it. Only a readback from the same
+native branch confirms a correction. While a scheduled attempt works, its
+actual model and thinking appear in the model disclosure; the owner's model
+stays separate. If the owner model is unavailable after a restart, the normal
+picker offers a replacement and Retry sends held words only after the native
+owner scope has been retired on that route.
+
+The parent confirmed the existing sharing boundary: do not convert an
+ordinary conversation to Multiplayer. The warning is part of the existing
+owner invitation, shown with a synthetic Multiplayer binding in the lab.
+Publication still waits for admission, and the next scheduled run does not
+enter the shared history. No additional sharing entitlement is introduced.
+
+### Try the withheld UI in the synthetic lab
+
+```sh
+BROWSER_HOST_SCHEDULE_CONTINUATION=1 scripts/lab.sh
+```
+
+Open **Schedules → Pyöräpajan aamukatsaus**. Its three grouped run rows open
+their starts; a fourth occurrence missed the deadline. The seeded conversation
+contains the shortened-tail note and can exercise the correction and invitation
+screens. Only the lab uses a synthetic note writer; the pinned-Pi checks use
+the production companion and native readback. The lab switch is not installed.
+
+### Proof in progress
+
+The old v0.3.0 store replay, fixture gate and waiting-stop check, pinned-Pi
+correction/stale-base, owner recovery and live-model checks, focused CLI and
+gateway tests, typed catalogs, generated reference and contract checks pass.
+The focused pinned-Pi runs also passed three repetitions with seeded 200 ms
+jitter under Go's race detector and a two-CPU affinity. No whole browser or Go
+suite was run by this worker. The first focused browser pass found an invalid
+ID when waking a resting writer and locator/assertion problems; the fix is
+committed and the second focused pass is queued behind the shared browser lock.
+Finish the desktop/phone run, inspect and hand off its pictures, verify the
+existing scheduled-runs journey, then ask for permission to land. F still owns
+the subscription proof and the product switch.
+
+### Original brief for the remaining E work
 
 Implement the contract and UI together, using the chosen Jatkaa and Tiivistyy
-moments and the A/C/D handoffs above. This branch does not add a public gate,
-new wire fields, CLI changes, history editing, or a browser control.
+moments and the A/C/D handoffs above.
 
 - **Choice and run list.** Start in `contracts/v1/agent-schedule.schema.json`
   and generate both bindings. Expose optional `conversation_mode` on browser
