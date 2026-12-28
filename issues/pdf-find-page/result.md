@@ -26,11 +26,11 @@ attachment dialog and the offer panel alike:
   a line-end hyphen, a textless scan, rotated pages, mixed page sizes, and a
   500-page document with a word on pages 73 and 237. Unit matching and geometry
   tests are in `web/src/app/pdfSearch.test.ts` (10 passed).
-- `./scripts/test-web-fast.sh`: biome, typecheck and 360 test files / 3,198
-  tests passed. `python3 scripts/generate-ui-reference.py --check` passes after
+- `./scripts/test-web-fast.sh` after rebasing onto `main`: biome,
+  typecheck and 360 test files / 3,204 tests passed. `python3 scripts/generate-ui-reference.py --check` passes after
   regenerating the UI reference for the changed component and catalog.
 - `./scripts/test-focused.sh --area browser --spec pdf-find.spec.ts` passed
-  (31.1 s): jump to page 73 and 450 of 500, far canvases freed, search from
+  after rebasing onto `main` (41.3 s): jump to page 73 and 450 of 500, far canvases freed, search from
   page 100 finds page 237 first, next/previous, Esc focus return, Ctrl/Cmd+F
   outside the document, split-run and hyphen hits, rotated and resized marks,
   phone 390 px fit, axe with search open, no-text scan and one-page field
