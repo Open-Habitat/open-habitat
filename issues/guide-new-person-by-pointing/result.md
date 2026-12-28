@@ -60,7 +60,28 @@ Daemonin ja CLI:n kohdistetut Go-testit (`-race`), sopimus- ja viitetarkistukset
 käännösten kattavuus sekä `scripts/test-web-fast.sh` (3 191 testiä) läpäistiin.
 Oikeaa asennusta tai ruudunlukijan ääntä ei testattu.
 
+## Pienet korjaukset jakamisen opastukseen
+
+Jakovalikon viimeinen ohje lisää "Myös uudet versiot." vain, kun painallus
+todella jättää uudet versiot jakoon: ensimmäinen jako ja tiedostotarjous
+seuraavat, kun palvelin pystyy nimeämään tuotoksen; jäädytetty jako ei muutu
+seuraavaksi eikä pysäytetty jako lupaa automaattista päivitystä. Päätös seuraa
+palvelimen `startFollow`-sääntöä ja välittää tarjouksen tietolähteen
+`ViewHost`- ja `SharesPage`-kutsupisteistä.
+
+Tehtävän valmis tulos asettuu omalle rivilleen kaikilla leveydillä sekä
+liite- että jakamistehtävässä, joten otsikko ja tulos eivät enää liity
+toisiinsa ilman välimerkkiä tai rivinvaihtoa.
+
+Kohdistetut yksikkötestit (`internalShares.test.tsx`,
+`ViewSharingMenu.test.tsx`) ja selainajot (`guide-share.spec.ts` 7 tapausta,
+`agent-show.spec.ts` 26 tapausta joista 12 vapaaehtoista kuvaotosta ohitettiin)
+läpäistiin. `scripts/test-web-fast.sh` (3 194 testiä) sekä
+`python3 scripts/generate-ui-reference.py --check` ja
+`bash scripts/check-generated.sh` läpäistiin. Go- tai sopimuskoodia ei muutettu.
+
 ## Changelog
 
 - Behind **Agent can show places**, the agent can point out how to send a question with a file, one step at a time.
 - Behind the same experiment, the agent can guide the owner through sharing a conversation output with a chosen person, with a consequence note before the final press.
+- Behind the same experiment, the sharing guide says when new versions are shared too, and task results sit on their own line.
