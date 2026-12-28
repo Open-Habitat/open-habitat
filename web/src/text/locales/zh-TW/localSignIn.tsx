@@ -14,7 +14,7 @@ export default locale("zh-TW", localSignInText, {
   recoveryHelp: (command) => (
     <>
       遺失通行金鑰？維運人員可以使用{command}
-      恢復擁有者的帳號。如果你是透過邀請加入，請試試儲存在其他裝置上的通行金鑰。
+      恢復擁有者的帳號。如果你是受邀加入的，而且其他裝置上也沒有通行金鑰，請向伺服器維運人員索取復原連結。
     </>
   ),
   setup: "首次設定",
@@ -43,7 +43,7 @@ export default locale("zh-TW", localSignInText, {
   expires: (at) => `連結在${at}前有效，建立通行金鑰後才算使用過。`,
   sync: "已同步的通行金鑰，可以在使用同一個Apple或Google帳號的裝置上使用。",
   recovery: "恢復存取權",
-  recoveryTitle: "為擁有者新增通行金鑰",
+  recoveryTitle: "為你的帳號建立新的通行金鑰",
   oldTitle: "要移除舊的通行金鑰嗎？",
   oldHint: "如果通行金鑰遺失或裝置遭竊，請將它移除，之後就無法再用來登入。",
   oldNext: "舊的通行金鑰仍然有效。你可以在下一步移除遺失的通行金鑰。",

@@ -1060,7 +1060,7 @@ esac
 			return
 		}
 		if r.URL.Path == "/fixture/sign-in-link" && localBroker != nil {
-			localBroker.mint(w)
+			localBroker.mint(w, r)
 			return
 		}
 		if r.URL.Path == "/fixture/soniox" || strings.HasPrefix(r.URL.Path, "/fixture/soniox/") {

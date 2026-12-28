@@ -14,7 +14,7 @@ export default locale("zh-CN", localSignInText, {
   recoveryHelp: (command) => (
     <>
       通行密钥丢失？服务器运维人员可以使用{command}
-      恢复所有者账号。如果你是通过邀请加入的，请尝试使用保存在其他设备上的通行密钥。
+      恢复所有者账号。如果你是受邀加入的，而且其他设备上也没有通行密钥，请向服务器运维人员索取恢复链接。
     </>
   ),
   setup: "首次设置",
@@ -43,7 +43,7 @@ export default locale("zh-CN", localSignInText, {
   expires: (at) => `链接在${at}之前有效，只有创建通行密钥后才算已使用。`,
   sync: "已同步的通行密钥可在使用同一Apple或Google账号的设备上使用。",
   recovery: "恢复访问权限",
-  recoveryTitle: "为所有者添加新的通行密钥",
+  recoveryTitle: "为你的账号创建新的通行密钥",
   oldTitle: "移除旧的通行密钥？",
   oldHint: "如果通行密钥丢失或设备被盗，请将其移除，使其无法再用于登录。",
   oldNext: "旧的通行密钥仍然有效。你可以在下一步移除丢失的通行密钥。",

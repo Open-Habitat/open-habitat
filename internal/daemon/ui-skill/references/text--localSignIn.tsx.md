@@ -21,8 +21,9 @@ const fi = {
     `Kirjaudu palvelimelle ${host} pääsyavaimella.`,
   recoveryHelp: (command: ReactNode) => (
     <>
-      Kadonnut pääsyavain? Omistajan tilin voi palauttaa komennolla {command}.
-      Jos tulit kutsulla, kokeile toiselle laitteelle tallennettua pääsyavainta.
+      Kadonnut pääsyavain? Omistaja voi palauttaa pääsyn komennolla {command}.
+      Jos liityit kutsulla etkä löydä pääsyavainta toiselta laitteelta, pyydä
+      palvelimen ylläpitäjältä palautuslinkki.
     </>
   ),
   setup: "Ensimmäinen käyttöönotto",
@@ -53,7 +54,7 @@ const fi = {
     `Linkki toimii ${at} asti ja kuluu vasta, kun pääsyavain on luotu.`,
   sync: "Synkronoidut pääsyavaimet kulkevat mukana saman Apple- tai Google-tilin laitteisiin.",
   recovery: "Pääsyn palautus",
-  recoveryTitle: "Lisää omistajalle uusi pääsyavain",
+  recoveryTitle: "Luo uusi pääsyavain tilillesi",
   oldTitle: "Poistetaanko vanhat pääsyavaimet?",
   oldHint:
     "Jos pääsyavain katosi tai laite varastettiin, poista se: sillä ei voi enää kirjautua.",
@@ -126,9 +127,9 @@ export const localSignInText = catalog(
     ),
     recoveryHelp: (command: ReactNode) => (
       <>
-        Lost your passkey? The operator can recover the owner’s account with{" "}
-        {command}. If you joined by invitation, try a passkey saved on another
-        device.
+        Lost your passkey? The owner can recover access with {command}. If you
+        joined by invitation and have no passkey on another device, ask the
+        server operator for a recovery link.
       </>
     ),
     setup: "First setup",
@@ -159,7 +160,7 @@ export const localSignInText = catalog(
       `The link works until ${at} and is used only when the passkey is created.`,
     sync: "Synced passkeys follow you to devices using the same Apple or Google account.",
     recovery: "Recover access",
-    recoveryTitle: "Add a new passkey for the owner",
+    recoveryTitle: "Create a new passkey for your account",
     oldTitle: "Remove the old passkeys?",
     oldHint:
       "If a passkey was lost or a device stolen, remove it so it can no longer sign in.",

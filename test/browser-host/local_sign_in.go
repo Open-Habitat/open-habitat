@@ -46,6 +46,8 @@ type localFixtureBroker struct {
 	used, boundOwner bool
 	invites          []fixtureInvitation
 	invitee          gateway.AccessRow
+	guestSecret      string
+	guestRecovery    gateway.SignInGrant
 }
 
 type fixtureInvitation struct {
@@ -88,12 +90,25 @@ func (b *localFixtureBroker) Invites(_ context.Context, actor, operation string,
 	return out, nil
 }
 
-func (b *localFixtureBroker) mint(w http.ResponseWriter) {
+func (b *localFixtureBroker) mint(w http.ResponseWriter, r *http.Request) {
 	b.lock.Lock()
 	defer b.lock.Unlock()
 	raw := make([]byte, 32)
 	_, _ = rand.Read(raw)
-	b.secret = base64.RawURLEncoding.EncodeToString(raw)
+	secret := base64.RawURLEncoding.EncodeToString(raw)
+	person := r.URL.Query().Get("person")
+	if person != "" {
+		if b.invitee.ID == "" || person != b.invitee.Username {
+			http.NotFound(w, r)
+			return
+		}
+		b.guestSecret = secret
+		b.guestRecovery = gateway.SignInGrant{Kind: gateway.GrantRecovery, Subject: b.invitee.ID, Account: person, Expires: b.now().Add(30 * time.Minute)}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{"secret": secret})
+		return
+	}
+	b.secret = secret
 	b.used = false
 	b.grant = gateway.SignInGrant{Kind: gateway.GrantSetup, Suggested: "alice", Expires: b.now().Add(30 * time.Minute)}
 	if b.boundOwner {
@@ -105,6 +120,15 @@ func (b *localFixtureBroker) mint(w http.ResponseWriter) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"secret": b.secret})
 }
 func (b *localFixtureBroker) describe(secret string) (gateway.SignInGrant, error) {
+	if secret != "" && secret == b.guestSecret {
+		if b.guestRecovery.Redeemed {
+			return gateway.SignInGrant{}, gateway.GrantUsed
+		}
+		if !b.now().Before(b.guestRecovery.Expires) {
+			return gateway.SignInGrant{}, gateway.GrantExpired
+		}
+		return b.guestRecovery, nil
+	}
 	if secret == "" || secret != b.secret {
 		for _, g := range b.invites {
 			if secret != g.secret {
@@ -172,6 +196,13 @@ func (b *localFixtureBroker) GrantRedeem(_ context.Context, secret, subject, acc
 		}
 		grant.Subject, grant.Account, grant.Redeemed = subject, account, true
 		return grant, nil
+	}
+	if secret == b.guestSecret {
+		if subject != grant.Subject || account != "" {
+			return gateway.SignInGrant{}, gateway.GrantRequest
+		}
+		b.guestRecovery.Redeemed = true
+		return b.guestRecovery, nil
 	}
 	if subject != fixtureLocalSubject || (grant.Kind == gateway.GrantSetup && account != "alice-habitat") {
 		return gateway.SignInGrant{}, gateway.GrantRequest
