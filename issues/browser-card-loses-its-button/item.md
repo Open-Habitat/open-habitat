@@ -6,7 +6,7 @@ reporter: jari
 status: open
 priority: high
 related: ['@server-browser-hard-to-find', '@shown-place-goes-unnoticed']
-preparation: pending
+preparation: ready
 ---
 
 # The way to the browser goes from the conversation when the turn ends
@@ -29,3 +29,9 @@ A prototype round on how the way to the browser stays in the conversation.
 - [ ] The button says truthfully what opens: the page the agent left, the browser as it is now, or that it has to be started.
 - [ ] A long conversation with many browser turns does not fill with buttons that all do the same.
 - [ ] A finished visit does not look as if it waited for the person.
+
+## Decisions
+
+### 2026-12-28T12:39:18Z · @jari
+
+28.12.2026, round 1: direction 2, **Uusin**, alone: only the newest browser card of the conversation has the button; older cards are records. No button in the message field. (The recommendation was the field together with the newest card.)
