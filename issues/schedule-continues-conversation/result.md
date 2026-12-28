@@ -381,6 +381,26 @@ the production companion and native readback. The lab switch is not installed.
 F still owns the subscription proof, managed compaction at the next-request
 boundary, and the product switch.
 
+### Final polish and review handoff
+
+The conductor approved the six pictured moments and asked for five visual
+fixes: put the choice question below its rule, align the note icon and the
+source and edit controls, use the standard text field, and simplify the
+shortened-tail explanation using the display model name. Those edits are
+committed; rerun the continuation spec at both widths and replace the captures
+in the conductor's requested directory before asking `ready to land` again.
+
+Astra's independent review found two real issues: an explicit replacement
+could fail to persist thinking before its first prompt, and a fresh read of
+an unchanged note could leave correction controls disabled after an uncertain
+receipt. The fixes are committed: the explicit route saves the chosen level,
+and the receipt latch now belongs to the submitted note projection, not the
+checkpoint key. Verify thinking before the restoration marker and verify the
+same-checkpoint readback re-enables editing without replay. Astra requested
+an immutable diff attachment to settle range coverage; the wrapped finder
+returned but the follow-up, review receipt, and final focused checks remain.
+Keep the gate withheld; no permission to merge these last edits was given.
+
 ### Original brief for the remaining E work
 
 Implement the contract and UI together, using the chosen Jatkaa and Tiivistyy
