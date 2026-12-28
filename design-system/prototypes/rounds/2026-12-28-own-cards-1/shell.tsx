@@ -1,3 +1,4 @@
+import { speech } from "./offline";
 import { useEffect, useState, type ReactNode } from "react";
 import {
 	AgentHeader,
@@ -172,6 +173,8 @@ function Field({
 			<div className="ah-composer-stack">
 				<div className="ah-composer-hold">
 					<Composer
+						csrf="demo"
+						speech={{ deps: speech, onOpenSettings: () => {} }}
 						value={s.draft}
 						onChange={(draft) => set({ draft })}
 						activity="idle"
