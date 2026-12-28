@@ -6,7 +6,7 @@ reporter: jari
 status: open
 priority: high
 related: ['@agent-shows-a-place', '@guide-new-person-by-pointing', '@explain-mode-unnoticed']
-preparation: pending
+preparation: ready
 ---
 
 # The place the agent shows goes unnoticed at the edge of the screen
@@ -28,3 +28,9 @@ A prototype round on how the eye is led there. The chosen motion also serves the
 - [ ] A person who looks at the reply or the message field sees that something happened and where, at any distance and edge of the screen, on a desktop and on a phone.
 - [ ] With reduced motion the same is told in another way, without movement across the screen.
 - [ ] Typing, focus and what is being pressed are not disturbed, and the person can act at once.
+
+## Decisions
+
+### 2026-12-28T12:41:23Z · @jari
+
+28.12.2026, round 1: direction 2, **Rajaus**: the rest of the view dims for a moment and a frame closes in on the control. (The recommendation was *Jälki*.)
