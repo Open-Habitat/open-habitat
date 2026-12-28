@@ -18,9 +18,11 @@ import {
 import type { SectionChoice } from "../components/SectionFilter";
 import type { WorkspaceIconModel } from "../components/WorkspaceIcon";
 import { liveText, useText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { agentResourcesText } from "../text/agentResources";
 import { navigationText } from "../text/navigation";
 import { newShellText } from "../text/newShell";
+import { serverResourcesText } from "../text/serverResources";
 import {
   type ConversationStore,
   useConversationMetadata,
@@ -33,12 +35,14 @@ import {
 } from "./quietFold";
 import { railKeyboardOrder, useRailKeyboard } from "./railKeyboard";
 import { type RailNow, type RailProjection, railNow } from "./railNow";
+import { useServerResources } from "./ServerResources";
 import { openSwitcher } from "./SwitcherHost";
 import {
   type ServerInfo,
   serverInfo,
   serverInformationChanges,
 } from "./serverAdministration";
+import { readingReasons } from "./serverResources";
 import { isListedWorkspace, type Snapshot } from "./snapshot";
 import type { RootState } from "./store";
 import { resetWorkspacesView } from "./workspacesPageState";
@@ -188,6 +192,12 @@ export function WorkspaceRailView({
   const resourcesText = useText(agentResourcesText);
   const navText = useText(navigationText);
   const shellText = liveText(newShellText);
+  const serverTxt = useText(serverResourcesText);
+  const serverResources = useServerResources();
+  const serverReasons = readingReasons(serverResources.state.reading);
+  const serverReason = serverReasons
+    .map((reason) => serverTxt.warningReason[reason])
+    .join(factSeparator());
   const navigate = useNavigate();
   const adaptive = !phoneLayout && !collapsed;
   // The phone drawer still folds Hiljaiset when crowded, unless the person
@@ -286,6 +296,25 @@ export function WorkspaceRailView({
       onOpen: openSwitcher,
       said: shellText.places.searchSaid,
     },
+    ...(serverResources.featureOn
+      ? [
+          {
+            id: "server",
+            testId: "place-server",
+            label: serverTxt.place,
+            shortLabel: serverTxt.place,
+            icon: placeIcon("server"),
+            href: "/server",
+            onNavigate: onPlaceNavigate,
+            current: pathname === "/server",
+            stateText: serverReasons.length ? serverTxt.warningOnly : undefined,
+            alert: serverReasons.length ? serverTxt.warningOnly : undefined,
+            said: serverReasons.length
+              ? serverTxt.placeSaid(serverReason)
+              : serverTxt.place,
+          } satisfies NewShellPlace,
+        ]
+      : []),
   ];
   return (
     <WorkspaceRail

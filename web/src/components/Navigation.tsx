@@ -45,6 +45,7 @@ import { HeaderActivity, useHeaderLayout } from "./HeaderLayout";
 import { Icon } from "./Icon";
 import { isImeKey } from "./ime";
 import { agentMark, markWorkers } from "./markState";
+import { MobileNavigationContext } from "./mobileNav";
 import { NameEditor } from "./NameEditor";
 import { type NewShellPlace, NewShellPlaces } from "./NewShellPlaces";
 import { NoticeAreaProvider, NoticeSlot } from "./NoticeArea";
@@ -254,132 +255,145 @@ function Shell({
   const t = useText(navigationText);
   const closeMobile = () => {
     setMobileOpen(false);
-    requestAnimationFrame(() => mobileTrigger.current?.focus());
+    requestAnimationFrame(() =>
+      (
+        mobileTrigger.current ??
+        document.querySelector<HTMLElement>('[data-testid="navigation-open"]')
+      )?.focus(),
+    );
+  };
+  const openMobile = () => {
+    setOpenedAtKey(currentKey());
+    setMobileOpen(true);
   };
   const dismissDrawer = useCallback(() => setMobileOpen(false), []);
   return (
-    <div
-      ref={shell}
-      className={`ah-app-shell${className ? ` ${className}` : ""}`}
+    <MobileNavigationContext.Provider
+      value={{ open: openMobile, close: closeMobile, expanded: drawerActive }}
     >
-      <ExternalLink
-        data-testid="skip-content"
-        className="ah-skip"
-        href="#main"
-        onClick={(event) => {
-          // A native fragment entry drops router state (including the view
-          // beneath an open place). This link only moves keyboard focus.
-          event.preventDefault();
-          document.getElementById("main")?.focus();
-        }}
-      >
-        {t.skip}
-      </ExternalLink>
-      {modeBar}
-      {connection}
       <div
-        className={`ah-shell-body${rail ? "" : " ah-shell-no-rail"}${drawerActive ? " ah-mobile-open" : ""}`}
+        ref={shell}
+        className={`ah-app-shell${className ? ` ${className}` : ""}`}
       >
-        {drawerActive ? (
-          <ControlButton
-            size="row"
-            variant="quiet"
-            className="ah-mobile-scrim"
-            aria-label={t.closeMenu}
-            onPress={closeMobile}
-          />
-        ) : null}
-        {rail ? (
-          <div className="ah-rail-slot" ref={mobileNav}>
-            <RailDrawerContext.Provider value={dismissDrawer}>
-              {rail}
-            </RailDrawerContext.Provider>
-            {drawerActive ? (
-              <ControlButton
-                data-testid="close-navigation"
-                size="row"
-                variant="quiet"
-                className="ah-mobile-close"
-                aria-label={t.closeNavigation}
-                onPress={closeMobile}
-              >
-                <Icon name="back" />
-              </ControlButton>
-            ) : null}
-          </div>
-        ) : null}
-        {fallbackAccount && !rail ? (
-          <aside className="ah-fallback-account" aria-label={t.account}>
-            {bell}
-            {fallbackAccount}
-          </aside>
-        ) : null}
-        <main id="main" tabIndex={-1} inert={drawerActive}>
-          {rail || fallbackAccount ? (
-            <div className="ah-mobile-toolbar">
-              {rail ? (
+        <ExternalLink
+          data-testid="skip-content"
+          className="ah-skip"
+          href="#main"
+          onClick={(event) => {
+            // A native fragment entry drops router state (including the view
+            // beneath an open place). This link only moves keyboard focus.
+            event.preventDefault();
+            document.getElementById("main")?.focus();
+          }}
+        >
+          {t.skip}
+        </ExternalLink>
+        {modeBar}
+        {connection}
+        <div
+          className={`ah-shell-body${rail ? "" : " ah-shell-no-rail"}${drawerActive ? " ah-mobile-open" : ""}`}
+        >
+          {drawerActive ? (
+            <ControlButton
+              size="row"
+              variant="quiet"
+              className="ah-mobile-scrim"
+              aria-label={t.closeMenu}
+              onPress={closeMobile}
+            />
+          ) : null}
+          {rail ? (
+            <div className="ah-rail-slot" ref={mobileNav}>
+              <RailDrawerContext.Provider value={dismissDrawer}>
+                {rail}
+              </RailDrawerContext.Provider>
+              {drawerActive ? (
                 <ControlButton
-                  data-testid="navigation-open"
+                  data-testid="close-navigation"
                   size="row"
                   variant="quiet"
-                  ref={mobileTrigger}
-                  aria-label={
-                    navigationBadge
-                      ? t.openNavigationWaiting(navigationBadge)
-                      : t.openNavigation
-                  }
-                  tooltip={t.openNavigation}
-                  aria-expanded={drawerActive}
-                  className="ah-navigation-open"
-                  onPress={() => {
-                    setOpenedAtKey(currentKey());
-                    setMobileOpen(true);
-                  }}
+                  className="ah-mobile-close"
+                  aria-label={t.closeNavigation}
+                  onPress={closeMobile}
                 >
-                  <Icon name="menu" />
-                  {navigationBadge ? (
-                    <span
-                      data-testid="navigation-badge"
-                      className="ah-navigation-badge"
-                      aria-hidden="true"
-                    >
-                      {navigationBadge}
-                    </span>
-                  ) : null}
-                </ControlButton>
-              ) : null}
-              <span className="ah-mobile-title" title={mobileTitle}>
-                {mobileTitle ?? t.home}
-              </span>
-              {bell}
-              {rail && newShellPlus ? (
-                <ControlButton
-                  data-testid="new-conversation-plus-phone"
-                  data-unsent={newShellPlus.unsent || undefined}
-                  size="row"
-                  variant="primary"
-                  presentation="icon"
-                  className="ncp-phone-plus"
-                  aria-label={newShellPlus.unsent ? newT.unsentAria : newT.plus}
-                  aria-keyshortcuts="Alt+N"
-                  title={`${newShellPlus.unsent ? newT.unsentAria : newT.plus} · ${altKey("N")}`}
-                  onPress={() => {
-                    setMobileOpen(false);
-                    newShellPlus.onPress();
-                  }}
-                >
-                  <Icon name="plus" />
+                  <Icon name="back" />
                 </ControlButton>
               ) : null}
             </div>
           ) : null}
-          <NoticeSlot className="ah-notice-area-page" />
-          {main}
-        </main>
+          {fallbackAccount && !rail ? (
+            <aside className="ah-fallback-account" aria-label={t.account}>
+              {bell}
+              {fallbackAccount}
+            </aside>
+          ) : null}
+          <main id="main" tabIndex={-1} inert={drawerActive}>
+            {(rail || fallbackAccount) &&
+            !(rail && location.pathname === "/server") ? (
+              <div className="ah-mobile-toolbar">
+                {rail ? (
+                  <ControlButton
+                    data-testid="navigation-open"
+                    size="row"
+                    variant="quiet"
+                    ref={mobileTrigger}
+                    aria-label={
+                      navigationBadge
+                        ? t.openNavigationWaiting(navigationBadge)
+                        : t.openNavigation
+                    }
+                    tooltip={t.openNavigation}
+                    aria-expanded={drawerActive}
+                    className="ah-navigation-open"
+                    onPress={openMobile}
+                  >
+                    <Icon name="menu" />
+                    {navigationBadge ? (
+                      <span
+                        data-testid="navigation-badge"
+                        className="ah-navigation-badge"
+                        aria-hidden="true"
+                      >
+                        {navigationBadge}
+                      </span>
+                    ) : null}
+                  </ControlButton>
+                ) : null}
+                <span className="ah-mobile-title" title={mobileTitle}>
+                  {mobileTitle ?? t.home}
+                </span>
+                {bell}
+                {rail && newShellPlus ? (
+                  <ControlButton
+                    data-testid="new-conversation-plus-phone"
+                    data-unsent={newShellPlus.unsent || undefined}
+                    size="row"
+                    variant="primary"
+                    presentation="icon"
+                    className="ncp-phone-plus"
+                    aria-label={
+                      newShellPlus.unsent ? newT.unsentAria : newT.plus
+                    }
+                    aria-keyshortcuts="Alt+N"
+                    title={`${newShellPlus.unsent ? newT.unsentAria : newT.plus} · ${altKey("N")}`}
+                    onPress={() => {
+                      setMobileOpen(false);
+                      newShellPlus.onPress();
+                    }}
+                  >
+                    <Icon name="plus" />
+                  </ControlButton>
+                ) : null}
+              </div>
+            ) : null}
+            <NoticeSlot className="ah-notice-area-page" />
+            {main}
+          </main>
+        </div>
+        <div id="overlays">{overlays}</div>
+        {toast}
       </div>
-      <div id="overlays">{overlays}</div>
-      {toast}
-    </div>
+    </MobileNavigationContext.Provider>
   );
 }
 /** Whether a status word, produced in either language, is one of these. */

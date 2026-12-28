@@ -181,10 +181,13 @@ test("@server-resources the lab tells silence from 503 and keeps the last readin
   await fixture(page, "normal");
   await page.clock.runFor(2000);
   await expect(server).toHaveAttribute("data-state", "ok");
-  const stamp = await page.getByTestId("server-stamp").innerText();
+  const before = await page.getByTestId("server-stamp").innerText();
   await fixture(page, "silence");
   await page.clock.runFor(20000);
   await expect(server).toHaveAttribute("data-state", "silent");
-  await expect(page.getByTestId("server-notice-body")).toContainText(stamp);
+  expect(await page.getByTestId("server-stamp").innerText()).not.toBe(before);
+  expect(await page.getByTestId("server-notice-body").innerText()).toMatch(
+    /\d{1,2}[.:]\d{2}/,
+  );
   await expect(page.getByTestId("server-memory")).toBeVisible();
 });

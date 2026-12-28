@@ -145,26 +145,35 @@ process reader, no machine history, no new authority or routes).
   and the site experiment rule still masks it). With it off, no timer or
   request starts and the interface is unchanged; `/server` as a deep link
   explains the switch and polls nothing.
-- **Palvelin** is in the desktop rail, the collapsed rail and the phone menu.
-  A red dot and localized accessible warning reason appear only while the
-  accepted reading's `warning.reasons` is non-empty; a 503 or silence alone
-  never lights it. Pressing it opens `/server` in the main content as a place
-  (no dialog or floating panel). Pressing it again, the page's back control or
-  the browser's Back returns to the underlying conversation with its unsent
-  draft intact; `/server` closes the rail to 76 px at ≤1100 px as the chosen
-  prototype does, with the rail toggle still available to widen it.
+- **Palvelin** is last in the desktop rail, the collapsed rail and the phone
+  menu (after Haku), matching the chosen round. A red dot and localized
+  accessible warning reason appear in the rail only while the accepted
+  reading's `warning.reasons` is non-empty; a 503 or silence alone never lights
+  the rail dot. Pressing it opens `/server` in the main content as a place (no
+  dialog or floating panel). Pressing it again, the page's back control or the
+  browser's Back returns to the underlying conversation with its unsent draft
+  intact; `/server` closes the rail to 76 px at ≤1100 px as the chosen
+  prototype does, with the rail toggle still available to widen it. On the
+  phone the page carries the one header — menu, Palvelin, time and
+  Keskusteluun — and the toolbar row is omitted.
 - **`/server`** follows the chosen round 3 *Yksi sivu* page: the plain sentence
-  of how things are, then the processor with its threads and the two dials
-  (memory, server disk), using the prototype's markup proportions and shared
-  tokens. The process list, footer and totals are absent with no placeholder.
-  Missing readings are shown as "no reading", never zero; an active warning
-  reason whose source is null is marked unconfirmed. The account's own storage
-  quota, when the installation enforces one, is a separate section below the
-  machine and says it is separate from the server disk. Advice never shows a
-  percentage or PSI figure.
+  of how things are, then the processor with its threads (four bars share the
+  full row, as sixteen do in the round) and the two dials (memory, server
+  disk), using the prototype's markup proportions and shared tokens. The
+  process list, footer and totals are absent with no placeholder. Missing
+  readings are shown as "no reading", never zero; an active warning reason
+  whose source is null is marked unconfirmed. Missing readings and 503 use a
+  neutral notice without a dot; silence uses the warning box with the red dot
+  and the header "Viimeksi …", and the requested plain texts. The account's
+  own storage quota, when the installation enforces one, is a separate section
+  below the machine and says it is separate from the server disk. Finnish uses
+  Gt throughout the page; advice never shows a percentage or PSI figure. The
+  page heading and container show no programmatic focus outline while real
+  controls keep theirs.
 - **Advice beside the message field** appears for warning reasons, missing
   readings, 503, unreadable replies and silence, in plain words without
-  percentages, and opens the same `/server` place.
+  percentages, followed by the visible link "Katso palvelimen tila", and opens
+  the same `/server` place.
 - **Polling and contact** live in one `ServerResourcesPoller` per signed-in
   shell, started only after preferences are loaded and the landed experiment
   is on and unmasked: one 2 s request at a time (5 s abort), paused while the
@@ -193,7 +202,10 @@ process reader, no machine history, no new authority or routes).
   prototype state and product `/server` at 1280, 900 and 390 px in light and
   dark: 0 unresolved differences; the report records the content/harness gaps
   (prototype review bar and page height, absent slice-5 history row, four
-  prototype dials vs two contract dials, phone toolbar row).
+  prototype dials vs two contract dials). Its extra checks confirm no container
+  focus outline with solid control outline, four thread bars spanning 100 % of
+  the row at 101/101/101/101 (1280), 97.8 each (900) and 89.3 each (390) px,
+  and one phone header with menu, title and no toolbar row.
 - Device-scale-2 screenshots for ordinary day, memory low, disk low, waiting
   processor, missing reading, 503, silence, advice at the message field and the
   phone menu, at 1280 and 390 px in light and dark, are in

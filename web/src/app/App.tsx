@@ -5398,7 +5398,6 @@ export function App() {
                           schedulesCurrent={
                             visibleRoute.pathname === "/schedules"
                           }
-                          serverCurrent={visibleRoute.pathname === "/server"}
                           onNavigate={navigatePlace}
                         >
                           {(places) => (

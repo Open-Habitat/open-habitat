@@ -233,6 +233,51 @@ for (const width of [1280, 900, 390]) {
       );
       await page.evaluate(() => document.fonts.ready);
       product = await measure(page, productSelectors);
+      product.extra = await page.evaluate(() => {
+        const main = document.getElementById("main");
+        main?.focus();
+        const mainOutline = main ? getComputedStyle(main).outlineStyle : null;
+        const threadEls = [...document.querySelectorAll(".srv-threads i")].map(
+          (el) => el.getBoundingClientRect(),
+        );
+        const box = document
+          .querySelector(".srv-threads")
+          ?.getBoundingClientRect();
+        const toolbar = document.querySelector(".ah-mobile-toolbar");
+        const visibleToolbar =
+          !!toolbar && getComputedStyle(toolbar).display !== "none";
+        const titles = [
+          ...document.querySelectorAll(".srv-header .srv-title"),
+        ].filter((el) => getComputedStyle(el).display !== "none").length;
+        const menu = !!document.querySelector(".srv-header .srv-menu");
+        const ret = document.querySelector(".srv-return");
+        ret?.focus();
+        const controlOutline = ret ? getComputedStyle(ret).outlineStyle : null;
+        return {
+          mainOutline,
+          controlOutline,
+          threadCount: threadEls.length,
+          threadWidths: threadEls.map((r) => +r.width.toFixed(1)),
+          threadCoverage:
+            box && threadEls.length
+              ? +(
+                  (box.width - (threadEls.length - 1) * 4) /
+                  threadEls.length /
+                  (threadEls[0].width || 1)
+                ).toFixed(2)
+              : null,
+          threadSpan:
+            box && threadEls.length
+              ? +(
+                  ((threadEls.at(-1).right - threadEls[0].left) / box.width) *
+                  100
+                ).toFixed(1)
+              : null,
+          visibleToolbar,
+          titles,
+          menu,
+        };
+      });
     } finally {
       await page.context().close();
       await productBrowser.close();
@@ -243,6 +288,21 @@ for (const width of [1280, 900, 390]) {
       `Panel: prototype ${proto.panel.w}×${proto.panel.h}; product ${product.panel.w}×${product.panel.h}`,
       "",
     );
+    const extra = product.extra;
+    if (extra) {
+      const headerOk =
+        width !== 390 ||
+        (!extra.visibleToolbar && extra.titles === 1 && extra.menu);
+      const threadsOk =
+        extra.threadCount === 4 && (extra.threadSpan ?? 0) >= 99;
+      const focusOk =
+        extra.mainOutline === "none" && extra.controlOutline !== "none";
+      if (!headerOk || !threadsOk || !focusOk) unresolved++;
+      lines.push(
+        `Checks: main outline ${extra.mainOutline}; control outline ${extra.controlOutline}; thread bars ${extra.threadCount} at ${extra.threadWidths.join("/")} px spanning ${extra.threadSpan}% of the row; phone header toolbar ${extra.visibleToolbar ? "visible" : "absent"}, titles ${extra.titles}, menu ${extra.menu ? "present" : "missing"} — ${headerOk && threadsOk && focusOk ? "pass" : "UNRESOLVED"}`,
+        "",
+      );
+    }
     lines.push(
       "| Landmark | Box prototype | Box product | Style differences |",
     );

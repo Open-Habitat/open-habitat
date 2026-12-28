@@ -157,15 +157,18 @@ test("@server-resources missing reading, 503 and silence are different states", 
   await fixture(page, "normal");
   await page.clock.runFor(2000);
   await expect(server).toHaveAttribute("data-state", "ok");
-  const contact = await page.getByTestId("server-stamp").innerText();
-  expect(contact.length).toBeGreaterThan(0);
+  const before = await page.getByTestId("server-stamp").innerText();
+  expect(before.length).toBeGreaterThan(0);
 
   // Silence: no reply for 15 seconds, with last contact, last reading kept.
   await fixture(page, "silence");
   await page.clock.runFor(20000);
   await expect(server).toHaveAttribute("data-state", "silent");
   await expect(page.getByTestId("server-memory")).toBeVisible();
-  await expect(page.getByTestId("server-notice-body")).toContainText(contact);
+  expect(await page.getByTestId("server-stamp").innerText()).not.toBe(before);
+  expect(await page.getByTestId("server-notice-body").innerText()).toMatch(
+    /\d{1,2}[.:]\d{2}/,
+  );
   await expect(page.getByTestId("server-retry")).toBeVisible();
 });
 
@@ -309,7 +312,8 @@ test("@server-resources a 403 stops polling and clears the rail warning", async 
   await expect(server).toHaveAttribute("data-state", "disabled");
   await expect(page.getByTestId("server-machine")).toHaveCount(0);
   const settled = requests;
-  await page.clock.runFor(8000);
+  // Before the next fresh preference confirmation, no two-second retry runs.
+  await page.clock.runFor(4000);
   expect(requests).toBe(settled);
 });
 
@@ -400,6 +404,10 @@ test("@server-resources the phone menu carries Palvelin with its dot and opens t
   await page.getByTestId("navigation-open").click();
   const place = page.getByTestId("place-server");
   await expect(place).toBeVisible();
+  const order = await page
+    .locator('.ah-nsp-rows [data-testid^="place-"]')
+    .evaluateAll((els) => els.map((el) => el.getAttribute("data-testid")));
+  expect(order.at(-1)).toBe("place-server");
   await expect(place.locator(".alarm-dot")).toBeVisible();
   const warningLabel = await place.getAttribute("aria-label");
   expect(warningLabel).toBeTruthy();
@@ -407,6 +415,8 @@ test("@server-resources the phone menu carries Palvelin with its dot and opens t
   await expect(page).toHaveURL(/\/server$/);
   await expect(page.getByTestId("server-resources-page")).toBeVisible();
   await expect(page.getByTestId("server-memory")).toBeVisible();
+  await expect(page.locator(".ah-mobile-toolbar")).toHaveCount(0);
+  await expect(page.locator("h1", { hasText: "Palvelin" })).toHaveCount(1);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

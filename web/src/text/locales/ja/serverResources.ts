@@ -23,17 +23,11 @@ export default locale("ja", serverResourcesText, {
   loginEndedTitle: "セッションが終了しました",
   loginEndedBody: "続けるにはもう一度サインインしてください。",
   silentTitle: "サーバーが応答しません",
-  silentNoContact: "15秒間応答がありません。下書きは残ります。",
-  silentContact: (contact) => `最後の応答は${contact}です。`,
-  silentNoReading: (contact) =>
-    `最後の応答は${contact}です。以前の数値はありません。`,
-  silentWithReading: (contact, reading) =>
-    `最後の応答は${contact}です。最新の数値は${reading}です。`,
-  unavailableTitle: "サービスは現在応答できません",
-  unavailableBody: (reading) =>
-    reading
-      ? `サービスは応答しましたが、数値は返されませんでした。最新の数値は${reading}です。`
-      : "サービスは応答しましたが、数値は返されませんでした。",
+  silentBody: (reading) =>
+    `15秒間応答がありません。最新の数値は${reading}です。作業の状態は不明です。下書きは残ります。`,
+  silentNoReading:
+    "15秒間応答がありません。作業の状態は不明です。下書きは残ります。",
+  unavailableTitle: "サーバーは応答しましたが、現在は数値を取得できません。",
   unreadableTitle: "数値を取得できませんでした",
   unreadableBody:
     "サービスは応答しましたが、数値を利用できませんでした。もう一度試します。",
@@ -58,8 +52,6 @@ export default locale("ja", serverResourcesText, {
   },
   unconfirmed: "数値が欠けているため、未確認です。",
   missingTitle: "一部の数値が欠けています",
-  missingBody:
-    "サーバーは応答しましたが、欠けた数値はゼロではなく欠落として表示します。",
   missingValue: "数値なし",
   memory: "メモリ",
   disk: "サーバーのディスク",
@@ -82,24 +74,22 @@ export default locale("ja", serverResourcesText, {
   quotaNote: "自分の割り当ては、サーバーのディスクとは別です。",
   quotaAria: (percent, used, limit) =>
     `自分のストレージ割り当て ${percent}%、${used} / ${limit}`,
-  lastContact: (time) => `最後の接続は${time}です。`,
-  lastReading: (time) => `最新の数値は${time}です。`,
-  draftKept: "下書きは残ります。",
+  headerLast: (time) => `最後の応答 ${time}`,
   retry: "再試行",
   composeAdvice: {
-    memory_low:
-      "メモリが不足しています。新しい重い作業の前に待ってください。サーバーを見る。",
+    memory_low: "メモリが不足しています。新しい重い作業の前に待ってください。",
     disk_low:
-      "サーバーのディスクの空き容量が不足しています。新しいファイルを保存する前に待ってください。サーバーを見る。",
+      "サーバーのディスクの空き容量が不足しています。新しいファイルを保存する前に待ってください。",
     cpu_wait:
-      "作業がプロセッサを待っています。新しい重い作業の前に待ってください。サーバーを見る。",
+      "作業がプロセッサを待っています。新しい重い作業の前に待ってください。",
     multiple:
-      "サーバーの空きが少なくなっています。新しい重い作業の前に待ってください。サーバーを見る。",
-    missing: "サーバーの数値の一部が欠けています。サーバーを見る。",
-    silent: "サーバーが応答しません。下書きは残ります。サーバーを見る。",
-    unavailable: "サービスは現在応答できません。サーバーを見る。",
-    unreadable: "サーバーの数値を取得できませんでした。サーバーを見る。",
+      "サーバーの空きが少なくなっています。新しい重い作業の前に待ってください。",
+    missing: "サーバーの数値の一部が欠けています。",
+    silent: "サーバーが応答しません。下書きは残ります。",
+    unavailable: "サーバーは応答しましたが、現在は数値を取得できません。",
+    unreadable: "サーバーの数値を取得できませんでした。",
   },
+  composeOpen: "サーバーの状態を見る",
   admin: {
     short: "サーバーの状態",
     title: (reasons) => `サーバーが警告しています：${reasons}`,

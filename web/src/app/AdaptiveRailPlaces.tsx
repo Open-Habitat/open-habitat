@@ -2,17 +2,13 @@ import type { ReactNode } from "react";
 import type { RailPlace } from "../components/AdaptiveRail";
 import { browserRailWords } from "../components/ServerBrowser";
 import { formatNumber, useText } from "../i18n";
-import { factSeparator } from "../i18n/facts";
 import { schedulesText } from "../text/schedules";
 import { serverBrowserText } from "../text/serverBrowser";
-import { serverResourcesText } from "../text/serverResources";
 import { shareFollowText } from "../text/shareFollow";
 import { sharesText } from "../text/shares";
 import { useFreshShares } from "./internalShares";
 import { useServerBrowserRail } from "./ServerBrowser";
-import { useServerResources } from "./ServerResources";
 import { useSchedulesCount } from "./schedules";
-import { readingReasons } from "./serverResources";
 
 /** The desktop rail's middle places:
  * Tuotokset, Ajastukset when enabled, and Oma selain while the person's
@@ -27,7 +23,6 @@ export function AdaptiveRailPlaces({
   titleOf,
   sharesCurrent,
   schedulesCurrent = false,
-  serverCurrent = false,
   onNavigate,
   children,
 }: {
@@ -38,18 +33,10 @@ export function AdaptiveRailPlaces({
   sharesCurrent: boolean;
   /** Ajastukset is the open place. */
   schedulesCurrent?: boolean;
-  /** Palvelin is the open place. */
-  serverCurrent?: boolean;
   onNavigate?: (href: string) => void;
   children: (places: readonly RailPlace[] | undefined) => ReactNode;
 }) {
   const shares = useText(sharesText);
-  const resources = useServerResources();
-  const serverTxt = useText(serverResourcesText);
-  const serverReasons = readingReasons(resources.state.reading);
-  const serverReason = serverReasons
-    .map((reason) => serverTxt.warningReason[reason])
-    .join(factSeparator());
   const news = useFreshShares();
   const newsText = useText(shareFollowText).news(shares.title, news);
   const browserTxt = useText(serverBrowserText);
@@ -81,21 +68,6 @@ export function AdaptiveRailPlaces({
     count: schedules ? formatNumber(schedules) : undefined,
     said: schedules ? scheduleWords.placeSaid(schedules) : undefined,
   });
-  if (resources.featureOn) {
-    places.push({
-      id: "server",
-      testId: "place-server",
-      label: serverTxt.place,
-      href: "/server",
-      onNavigate,
-      current: serverCurrent,
-      stateText: serverReasons.length ? serverTxt.warningOnly : undefined,
-      alert: serverReasons.length ? serverTxt.warningOnly : undefined,
-      said: serverReasons.length
-        ? serverTxt.placeSaid(serverReason)
-        : serverTxt.place,
-    });
-  }
   if (browser && browser.summary.kind !== "off") {
     const words = browserRailWords(
       browserTxt,

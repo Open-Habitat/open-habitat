@@ -31,17 +31,11 @@ const fi = {
   loginEndedTitle: "Istunto on päättynyt",
   loginEndedBody: "Kirjaudu uudelleen jatkaaksesi.",
   silentTitle: "Palvelin ei vastaa",
-  silentNoContact: "Ei vastausta 15 sekuntiin. Luonnos säilyy.",
-  silentContact: (contact: string) => `Viimeksi yhteys ${contact}.`,
-  silentNoReading: (contact: string) =>
-    `Viimeksi yhteys ${contact}. Ei aikaisempaa lukemaa.`,
-  silentWithReading: (contact: string, reading: string) =>
-    `Viimeksi yhteys ${contact}. Viimeisin lukema ${reading}.`,
-  unavailableTitle: "Palvelu ei voi nyt vastata",
-  unavailableBody: (reading?: string) =>
-    reading
-      ? `Palvelu vastasi, mutta lukemia ei saatu. Viimeisin lukema ${reading}.`
-      : "Palvelu vastasi, mutta lukemia ei saatu.",
+  silentBody: (reading: string) =>
+    `Ei vastausta 15 sekuntiin. Viimeinen lukema klo ${reading}. Työn tila ei ole tiedossa. Luonnos säilyy.`,
+  silentNoReading:
+    "Ei vastausta 15 sekuntiin. Työn tila ei ole tiedossa. Luonnos säilyy.",
+  unavailableTitle: "Palvelin vastaa, mutta lukemia ei saada nyt.",
   unreadableTitle: "Lukemaa ei saatu",
   unreadableBody:
     "Palvelu vastasi, mutta lukemaa ei voitu käyttää. Yritämme uudelleen.",
@@ -66,8 +60,6 @@ const fi = {
   },
   unconfirmed: "Lukema puuttuu, joten tieto on vahvistamaton.",
   missingTitle: "Osa lukemista puuttuu",
-  missingBody:
-    "Palvelin vastasi, mutta puuttuvat lukemat näytetään puuttuvina.",
   missingValue: "Ei lukemaa",
   memory: "Muisti",
   disk: "Palvelimen levy",
@@ -83,7 +75,7 @@ const fi = {
   threadsMissing: "Säiekohtaiset lukemat puuttuvat.",
   free: (amount: string) => `${amount} vapaana`,
   ofLimit: (used: string, limit: string) => `${used} / ${limit}`,
-  gib: (amount: string) => `${amount} GiB`,
+  gib: (amount: string) => `${amount} Gt`,
   percent: (value: string) => `${value} %`,
   memoryAria: (percent: string, detail: string) =>
     `Muisti ${percent} %, ${detail}`,
@@ -94,24 +86,20 @@ const fi = {
   quotaNote: "Oma kiintiösi on erillinen palvelimen levystä.",
   quotaAria: (percent: string, used: string, limit: string) =>
     `Oma tallennuskiintiö ${percent} %, ${used} / ${limit}`,
-  lastContact: (time: string) => `Viimeksi yhteys ${time}.`,
-  lastReading: (time: string) => `Viimeisin lukema ${time}.`,
-  draftKept: "Luonnos säilyy.",
+  headerLast: (time: string) => `Viimeksi ${time}`,
   retry: "Yritä uudelleen",
   composeAdvice: {
-    memory_low:
-      "Muisti on vähissä. Odota ennen uutta isoa työtä. Katso palvelin.",
+    memory_low: "Muisti on vähissä. Odota ennen uutta isoa työtä.",
     disk_low:
-      "Palvelimen levyllä on vähän tilaa. Odota ennen uusien tiedostojen tallentamista. Katso palvelin.",
-    cpu_wait:
-      "Työt odottavat suoritinta. Odota ennen uutta isoa työtä. Katso palvelin.",
-    multiple:
-      "Palvelimella on vähän tilaa. Odota ennen uutta isoa työtä. Katso palvelin.",
-    missing: "Osa palvelimen lukemista puuttuu. Katso palvelin.",
-    silent: "Palvelin ei vastaa. Luonnos säilyy. Katso palvelin.",
-    unavailable: "Palvelu ei voi nyt vastata. Katso palvelin.",
-    unreadable: "Palvelimen lukemaa ei saatu. Katso palvelin.",
+      "Palvelimen levyllä on vähän tilaa. Odota ennen uusien tiedostojen tallentamista.",
+    cpu_wait: "Työt odottavat suoritinta. Odota ennen uutta isoa työtä.",
+    multiple: "Palvelimella on vähän tilaa. Odota ennen uutta isoa työtä.",
+    missing: "Osa palvelimen lukemista puuttuu.",
+    silent: "Palvelin ei vastaa. Luonnos säilyy.",
+    unavailable: "Palvelin vastaa, mutta lukemia ei saada nyt.",
+    unreadable: "Palvelimen lukemaa ei saatu.",
   },
+  composeOpen: "Katso palvelimen tila",
   admin: {
     short: "Palvelimen tila",
     title: (reasons: string) => `Palvelin varoittaa: ${reasons}`,
@@ -142,17 +130,11 @@ export const serverResourcesText = catalog(fi, {
   loginEndedTitle: "Your session has ended",
   loginEndedBody: "Sign in again to continue.",
   silentTitle: "The server is not answering",
-  silentNoContact: "No answer for 15 seconds. Your draft stays.",
-  silentContact: (contact) => `Last contact at ${contact}.`,
-  silentNoReading: (contact) =>
-    `Last contact at ${contact}. No earlier reading.`,
-  silentWithReading: (contact, reading) =>
-    `Last contact at ${contact}. Latest reading at ${reading}.`,
-  unavailableTitle: "The service cannot answer now",
-  unavailableBody: (reading) =>
-    reading
-      ? `The service answered but gave no readings. Latest reading at ${reading}.`
-      : "The service answered but gave no readings.",
+  silentBody: (reading) =>
+    `No answer for 15 seconds. Latest reading at ${reading}. The state of the work is unknown. Your draft stays.`,
+  silentNoReading:
+    "No answer for 15 seconds. The state of the work is unknown. Your draft stays.",
+  unavailableTitle: "The server answered, but readings cannot be fetched now.",
   unreadableTitle: "No reading was received",
   unreadableBody:
     "The service answered, but the reading could not be used. We will try again.",
@@ -177,8 +159,6 @@ export const serverResourcesText = catalog(fi, {
   },
   unconfirmed: "The reading is missing, so this is unconfirmed.",
   missingTitle: "Some readings are missing",
-  missingBody:
-    "The server answered, but missing readings are shown as missing, not as zero.",
   missingValue: "No reading",
   memory: "Memory",
   disk: "Server disk",
@@ -201,24 +181,19 @@ export const serverResourcesText = catalog(fi, {
   quotaNote: "Your quota is separate from the server's disk.",
   quotaAria: (percent, used, limit) =>
     `Your storage quota ${percent}%, ${used} / ${limit}`,
-  lastContact: (time) => `Last contact ${time}.`,
-  lastReading: (time) => `Latest reading ${time}.`,
-  draftKept: "Your draft stays.",
+  headerLast: (time) => `Last contact ${time}`,
   retry: "Try again",
   composeAdvice: {
-    memory_low:
-      "Memory is running low. Wait before new heavy work. See server.",
-    disk_low:
-      "The server's disk is running low. Wait before saving new files. See server.",
-    cpu_wait:
-      "Work is waiting for the processor. Wait before new heavy work. See server.",
-    multiple:
-      "There is little room on the server. Wait before new heavy work. See server.",
-    missing: "Some server readings are missing. See server.",
-    silent: "The server is not answering. Your draft stays. See server.",
-    unavailable: "The service cannot answer now. See server.",
-    unreadable: "No server reading was received. See server.",
+    memory_low: "Memory is running low. Wait before new heavy work.",
+    disk_low: "The server's disk is running low. Wait before saving new files.",
+    cpu_wait: "Work is waiting for the processor. Wait before new heavy work.",
+    multiple: "There is little room on the server. Wait before new heavy work.",
+    missing: "Some server readings are missing.",
+    silent: "The server is not answering. Your draft stays.",
+    unavailable: "The server answered, but readings cannot be fetched now.",
+    unreadable: "No server reading was received.",
   },
+  composeOpen: "See the server's state",
   admin: {
     short: "Server state",
     title: (reasons) => `The server warns: ${reasons}`,

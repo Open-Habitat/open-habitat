@@ -10,7 +10,10 @@ import {
 } from "../app/serverResources";
 import { formatDate, formatNumber, useText } from "../i18n";
 import { sentences } from "../i18n/facts";
+import { navigationText } from "../text/navigation";
 import { serverResourcesText } from "../text/serverResources";
+import { Icon } from "./Icon";
+import { useMobileNavigation } from "./mobileNav";
 import "./ServerResources.css";
 
 const clock = (value: number | string) =>
@@ -312,6 +315,8 @@ export function ServerResourcesPageView({
   onRetry: () => void;
 }) {
   const txt = useText(serverResourcesText);
+  const navTxt = useText(navigationText);
+  const mobileNav = useMobileNavigation();
   const reasons = readingReasons(state.reading);
   const unconfirmed = unconfirmedReasons(state.reading);
   const missing = missingReadings(state.reading);
@@ -342,16 +347,10 @@ export function ServerResourcesPageView({
     body = txt.loadingBody;
   } else if (state.outcome === "silent") {
     title = txt.silentTitle;
-    body = contactTime
-      ? readingTime
-        ? txt.silentWithReading(contactTime, readingTime)
-        : txt.silentNoReading(contactTime)
-      : txt.silentNoContact;
-    if (contactTime) body = sentences(body, txt.draftKept);
+    body = readingTime ? txt.silentBody(readingTime) : txt.silentNoReading;
     retry = true;
   } else if (state.outcome === "unavailable") {
     title = txt.unavailableTitle;
-    body = txt.unavailableBody(readingTime);
     retry = true;
   } else if (state.outcome === "unreadable") {
     title = txt.unreadableTitle;
@@ -364,10 +363,32 @@ export function ServerResourcesPageView({
     if (unconfirmed.length) body = sentences(body, txt.unconfirmed);
   } else if (missing.length) {
     title = txt.missingTitle;
-    body = txt.missingBody;
   }
 
-  const stamp = contactTime ?? readingTime ?? "";
+  const neutral =
+    state.outcome === "unavailable" ||
+    state.outcome === "unreadable" ||
+    (state.outcome === "ok" && missing.length > 0 && !warning);
+  const warn =
+    state.outcome === "silent" || (state.outcome === "ok" && warning);
+  const showDot =
+    state.outcome === "silent" ||
+    (reasons.length > 0 &&
+      state.outcome !== "login" &&
+      state.outcome !== "disabled" &&
+      state.outcome !== "unavailable" &&
+      state.outcome !== "unreadable");
+  const now = contactTime ?? readingTime ?? "";
+  const stamp =
+    state.outcome === "silent"
+      ? contactTime || readingTime
+        ? txt.headerLast(contactTime ?? readingTime ?? "")
+        : ""
+      : state.outcome === "unavailable" || state.outcome === "unreadable"
+        ? readingTime || contactTime
+          ? txt.headerLast(readingTime ?? contactTime ?? "")
+          : ""
+        : now;
   const shownState = !ready
     ? "loading"
     : !featureOn
@@ -385,18 +406,28 @@ export function ServerResourcesPageView({
     >
       <div className="srv-panel">
         <header className="srv-header">
-          <strong className="srv-title">
+          {mobileNav ? (
+            <button
+              type="button"
+              className="srv-menu"
+              data-testid="navigation-open"
+              aria-label={navTxt.openNavigation}
+              aria-expanded={mobileNav.expanded}
+              onClick={mobileNav.open}
+            >
+              <Icon name="menu" />
+            </button>
+          ) : null}
+          <h1 className="srv-title">
             {txt.title}
-            {reasons.length > 0 &&
-            state.outcome !== "login" &&
-            state.outcome !== "disabled" ? (
+            {showDot ? (
               <span
                 className="alarm-dot"
                 role="img"
                 aria-label={txt.warningLabel}
               />
             ) : null}
-          </strong>
+          </h1>
           <span className="srv-stamp" data-testid="server-stamp">
             {stamp}
           </span>
@@ -411,7 +442,7 @@ export function ServerResourcesPageView({
         </header>
         <div className="srv-inside">
           <div
-            className={`srv-notice${warning ? " warn" : ""}`}
+            className={`srv-notice${warn ? " warn" : ""}${neutral ? " neutral" : ""}`}
             role="status"
             data-testid="server-notice"
             data-reason={reasons.join(" ")}
@@ -474,7 +505,8 @@ export function ServerResourcesAdvice({
       data-reason={key}
       onClick={onOpen}
     >
-      {txt.composeAdvice[key]}
+      <span>{txt.composeAdvice[key]}</span>{" "}
+      <span className="srv-advice-link">{txt.composeOpen}</span>
     </button>
   );
 }
