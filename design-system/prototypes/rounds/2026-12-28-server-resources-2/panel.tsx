@@ -291,6 +291,10 @@ export function Panel(props: Props) {
 										<strong>{value}</strong>
 									</div>
 								))}
+								<div className="wait">
+									Muistia odotettu · 10 s{" "}
+									<strong>{m.offline ? "18" : "0,1"} %</strong>
+								</div>
 							</div>
 						)}
 						<Work {...props} />

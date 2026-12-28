@@ -10,7 +10,7 @@ Odota ensin 20 sekuntia. Avaa *Kuvien käsittely* ja `magick`, kokeile pysäytys
 
 Ylläpitäjä näkee tilit ja prosessit, muut vain omat työnsä ja muun käytön summan. Kokeilun yläpalkista voi verrata kahta väljempää rajaa: muiden komennot ja otsikot ylläpitäjälle tai tilisummat kaikille. En suosita kumpaakaan. Päättäkää myös, riittääkö vuorokausi koneen historiaa ja säilyykö se käynnistyksen yli.
 
-Kierros tarvitsee yhteiset mittaukset, tilin ja prosessin turvallisen kohdistuksen sekä oman työn päättymisen kuittauksen. Se ei anna oikeuksia, käynnistä päätettä tai muuta tuotetta. [Kierroksen muistiinpanot](../../design-system/prototypes/rounds/2026-12-28-server-resources-2/NOTES.md) kuvaavat tietorajat, pisteen syttymisen ja poistumisen, videon ohjauksen ja kuvien tuottamisen (`$OUT/round`, `$OUT/view`). Kokeiltu molemmissa teemoissa eristetyssä näkymässä leveyksillä 390, 760, 900 ja 1280, myös liike vähennettynä.
+Kierros tarvitsee yhteiset mittaukset, tilin ja prosessin turvallisen kohdistuksen sekä oman työn päättymisen kuittauksen. Se ei anna oikeuksia, käynnistä päätettä tai muuta tuotetta. [Kierroksen muistiinpanot](../../design-system/prototypes/rounds/2026-12-28-server-resources-2/NOTES.md) kuvaavat tietorajat, pisteen syttymisen ja poistumisen, videon ohjauksen ja kuvien tuottamisen (`$OUT/round`, `$OUT/view`). Kokeiltu molemmissa teemoissa eristetyssä näkymässä leveyksillä 390, 760, 900, 1280 ja 1600, myös liike vähennettynä.
 
 ## Kierros 1 · aiemmat vaihtoehdot ennen päätöstä paikasta ja ylläpidon näkyvyydestä
 

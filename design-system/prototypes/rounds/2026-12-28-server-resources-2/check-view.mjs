@@ -11,7 +11,7 @@ const csp = `sandbox allow-scripts; default-src 'none'; script-src ${self} 'unsa
 const browser = await requireWeb("playwright").chromium.launch();
 const errors = [];
 try {
-	for (const width of [760, 900, 1280, 390])
+	for (const width of [760, 900, 1280, 1600, 390])
 		for (const theme of ["light", "dark"]) {
 			const page = await browser.newPage({
 				viewport: { width, height: width === 390 ? 844 : 800 },
@@ -99,6 +99,30 @@ try {
 						const state = { v, at, admin };
 						await show(state);
 						await fit(state);
+						if (width > 800 && v === 3 && admin && at === "other") {
+							await shot("board");
+							assert.deepEqual(
+								await el(".board").boundingBox(),
+								await el("#main").boundingBox(),
+							);
+							assert.ok((await el(".usage.process").count()) >= 10);
+							assert.equal(
+								await el(".usage.process .pid:visible").count(),
+								await el(".usage.process").count(),
+							);
+							await page.setViewportSize({ width, height: 630 });
+							const header = await el(".heads").boundingBox();
+							const scroll = await el(".roster").evaluate((e) => {
+								e.scrollTop = e.scrollHeight;
+								return e.scrollTop;
+							});
+							assert.ok(scroll > 0);
+							assert.equal((await el(".heads").boundingBox()).y, header.y);
+							await page.setViewportSize({ width, height: 800 });
+							await el(".roster").evaluate((e) => {
+								e.scrollTop = 0;
+							});
+						}
 						const txt = await el(".panel").innerText();
 						if (!admin) {
 							assert.doesNotMatch(txt, /havu|kuura|postgres|rsync|retki/);

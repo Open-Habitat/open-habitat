@@ -97,7 +97,9 @@ export function start(change: Partial<Scene>): Scene {
 						"video",
 						"loose",
 					]
-				: [],
+				: v === 3 && matchMedia("(min-width:801px)").matches
+					? ["kajo", "havu", "kuura", "system"]
+					: [],
 		rank: change.tick ?? 0,
 		...change,
 	};

@@ -114,8 +114,35 @@ export function Work({ s, set }: Props) {
 			expanded = s.expanded.includes(id),
 			leaf = kind === "process";
 		const share = s.sort === "cpu" || s.sort === "io" ? s.sort : "memory";
+		const p = ps[0];
+		const summary = kind === "account" || kind === "rest";
+		const label =
+			kind === "rest" ? name : p.account === "system" ? "Palvelut" : p.account;
+		const topic = summary
+			? kind === "account" && own(p)
+				? `Oma tili · ${note}`
+				: note
+			: title(s, p);
 		const body = (
 			<>
+				{s.v === 3 && (
+					<>
+						<span className="wide account-name">
+							{action && !leaf && (expanded ? "⌄ " : "› ")}
+							{label}
+						</span>
+						<span className="wide topic" title={topic}>
+							{leaf && p.parent ? "↳ " : ""}
+							{topic}
+						</span>
+						<span className="wide program">
+							{leaf ? program(p) : kind === "job" ? note : ""}
+						</span>
+						<span className="wide pid">{leaf && p.id}</span>
+						<span className="wide elapsed">{leaf && age(p.age)}</span>
+						<span className="wide relation">{leaf && p.kind}</span>
+					</>
+				)}
 				<span className="identity">
 					<span className="chev" aria-hidden="true">
 						{action ? (leaf ? "›" : expanded ? "⌄" : "›") : ""}
@@ -266,63 +293,91 @@ export function Work({ s, set }: Props) {
 					/>
 				)}
 			</div>
-			<div className="usage heads">
-				{(["name", "memory", "cpu", "io"] as const).map((id, i) => (
-					<button
-						key={id}
-						aria-label={`Järjestä: ${id === "name" && showAccounts ? "Tili" : sorts[id]}`}
-						aria-pressed={s.sort === id}
-						onClick={() => changeSort(id)}
-					>
-						{
-							[
-								showAccounts
-									? "Tili"
-									: s.group === "jobs"
-										? "Keskustelu"
-										: "Ohjelma",
-								"Gt",
-								"Ytimiä",
-								"Mt/s",
-							][i]
-						}
-					</button>
-				))}
+			<div className="roster">
+				<div className="usage heads">
+					{s.v === 3 && (
+						<>
+							<span className="wide account-name">
+								{showAccounts ? "" : "Tili"}
+							</span>
+							<span className="wide topic">
+								{s.group === "jobs" ? "" : "Keskustelu"}
+							</span>
+							<span className="wide program">
+								{s.group === "processes" ? "" : "Ohjelma"}
+							</span>
+							<span className="wide pid">Nro</span>
+							<span className="wide elapsed">Ikä</span>
+							<span className="wide relation">Työ</span>
+							<span className="wide trend">Suoritin</span>
+						</>
+					)}
+					{(["name", "memory", "cpu", "io"] as const).map((id, i) => (
+						<button
+							key={id}
+							className={
+								id === "name"
+									? showAccounts
+										? "by-account"
+										: s.group === "jobs"
+											? "by-topic"
+											: "by-program"
+									: id
+							}
+							aria-label={`Järjestä: ${id === "name" && showAccounts ? "Tili" : sorts[id]}`}
+							aria-pressed={s.sort === id}
+							onClick={() => changeSort(id)}
+						>
+							{
+								[
+									showAccounts
+										? "Tili"
+										: s.group === "jobs"
+											? "Keskustelu"
+											: "Ohjelma",
+									"Gt",
+									"Ytimiä",
+									"Mt/s",
+								][i]
+							}
+						</button>
+					))}
+				</div>
+				{showAccounts
+					? accountGroups.map((ps) => {
+							const p = ps[0],
+								inspect = canInspect(s, p);
+							return (
+								<Fragment key={p.account}>
+									{row(
+										ps,
+										p.account,
+										account(p),
+										inspect
+											? `${ps.length} ${ps.length === 1 ? "prosessi" : "prosessia"}`
+											: "Vain yhteensä",
+										0,
+										"account",
+										inspect ? () => toggle(p.account) : undefined,
+									)}
+									{inspect && s.expanded.includes(p.account) && jobs(ps, 1)}
+								</Fragment>
+							);
+						})
+					: jobs(visible, 0)}
+				{!visible.length && s.filter && <p>Ei osumia.</p>}
+				{!s.admin &&
+					!showAccounts &&
+					!s.filter &&
+					row(
+						m.rows.filter((p) => !own(p)),
+						"rest",
+						"Muu käyttö",
+						"Yhteensä",
+						0,
+						"rest",
+					)}
 			</div>
-			{showAccounts
-				? accountGroups.map((ps) => {
-						const p = ps[0],
-							inspect = canInspect(s, p);
-						return (
-							<Fragment key={p.account}>
-								{row(
-									ps,
-									p.account,
-									account(p),
-									inspect
-										? `${ps.length} ${ps.length === 1 ? "prosessi" : "prosessia"}`
-										: "Vain yhteensä",
-									0,
-									"account",
-									inspect ? () => toggle(p.account) : undefined,
-								)}
-								{inspect && s.expanded.includes(p.account) && jobs(ps, 1)}
-							</Fragment>
-						);
-					})
-				: jobs(visible, 0)}
-			{!visible.length && s.filter && <p>Ei osumia.</p>}
-			{!s.admin &&
-				!showAccounts &&
-				!s.filter &&
-				row(
-					m.rows.filter((p) => !own(p)),
-					"rest",
-					"Muu käyttö",
-					"Yhteensä",
-					0,
-					"rest",
-				)}
 			<div className="legend">
 				Muisti · suorittimen ytimet · levyn luku ja kirjoitus. Käyrä näyttää
 				suorittimen käytön.

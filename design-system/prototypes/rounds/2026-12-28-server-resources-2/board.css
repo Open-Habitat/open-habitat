@@ -1,0 +1,255 @@
+.work .wide,
+.board .totals .wait {
+	display: none;
+}
+.roster {
+	display: contents;
+}
+@media (min-width: 801px) {
+	.product #main:has(> .board) {
+		padding: 0;
+		gap: 0;
+		min-height: 0;
+		overflow: hidden;
+	}
+	.board .panel .inside {
+		max-width: none;
+		padding: 9px 16px;
+	}
+	.board .panel header {
+		padding: 7px 18px;
+	}
+	.board .panel:has(.work) {
+		display: grid;
+		grid-template-rows: auto minmax(0, 1fr);
+		overflow: hidden;
+	}
+	.board .panel:has(.work) .inside {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		width: 100%;
+		margin: 0;
+		box-sizing: border-box;
+		overflow: auto;
+		min-height: 0;
+	}
+	.board .panel:has(.work) .inside > * {
+		flex: none;
+	}
+	.board .panel:has(.work) .inside .work {
+		flex: 1;
+		display: grid;
+		grid-template-rows: auto minmax(0, 1fr);
+		min-height: 170px;
+		gap: 8px;
+	}
+	.board .panel .notice {
+		min-height: 0;
+		padding: 7px 12px;
+	}
+	.board .notice strong {
+		display: inline;
+		margin-right: 5px;
+	}
+	.board .machine {
+		grid-template-columns: minmax(220px, 1fr) minmax(310px, 1.15fr);
+		gap: 18px;
+	}
+	.board .machine .dials {
+		gap: 7px;
+		margin: 0;
+	}
+	.board .machine .cpu {
+		gap: 5px;
+	}
+	.board .machine .lights {
+		height: 44px;
+		gap: 2px;
+	}
+	.board .machine .lights span {
+		gap: 1px;
+	}
+	.board .machine .threads i {
+		height: 9px;
+	}
+	.board .machine:has(> .dials + span) > span {
+		grid-column: 2;
+		grid-row: 2;
+	}
+	.board .totals .wait {
+		display: block;
+		margin-left: auto;
+	}
+	.board .totals {
+		display: flex;
+		gap: 24px;
+		padding: 5px 0;
+	}
+	.board .totals strong {
+		display: inline;
+		margin-left: 6px;
+		font-size: var(--ah-size-ui);
+	}
+	.board .roster {
+		display: block;
+		position: relative;
+		overflow: auto;
+		overscroll-behavior: contain;
+		scroll-padding-top: 34px;
+	}
+	.board .roster .usage {
+		display: grid;
+		grid-template-columns: minmax(80px, 1.1fr) minmax(112px, 2fr) minmax(
+				74px,
+				1.3fr
+			) 44px 55px minmax(62px, 1fr) 49px 54px 52px;
+		grid-template-areas: "account topic program pid elapsed trend memory cpu io";
+		column-gap: 8px;
+		align-items: center;
+		padding: 2px 6px;
+		font-size: var(--ah-size-meta);
+		min-height: 24px;
+		border-radius: 0;
+	}
+	.board .roster .usage.account,
+	.board .roster .usage.job {
+		min-height: 28px;
+	}
+	.board .roster .usage.account {
+		background: var(--ah-rail);
+	}
+	.board .roster .usage.account[aria-expanded="true"] {
+		background: var(--ah-accent-soft);
+	}
+	.board .roster .usage .identity,
+	.board .work .legend {
+		display: none;
+	}
+	.board .roster .usage .wide {
+		display: block;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		min-width: 0;
+	}
+	.board .roster .usage .relation {
+		display: none;
+		grid-area: relation;
+		text-align: left;
+	}
+	.board .roster .usage .account-name,
+	.board .roster .heads button.by-account {
+		grid-area: account;
+		text-align: left;
+		justify-self: stretch;
+		justify-content: start;
+	}
+	.board .roster .usage .topic,
+	.board .roster .heads button.by-topic {
+		grid-area: topic;
+		text-align: left;
+		justify-self: stretch;
+		justify-content: start;
+	}
+	.board .roster .usage .program,
+	.board .roster .heads button.by-program {
+		grid-area: program;
+		text-align: left;
+		justify-self: stretch;
+		justify-content: start;
+	}
+	.board .roster .usage .pid {
+		grid-area: pid;
+	}
+	.board .roster .usage .elapsed {
+		grid-area: elapsed;
+	}
+	.board .roster .usage .trend,
+	.board .roster .spark {
+		grid-area: trend;
+		text-align: center;
+	}
+	.board .roster .usage .memory {
+		grid-area: memory;
+	}
+	.board .roster .usage .cpu {
+		grid-area: cpu;
+	}
+	.board .roster .usage .io {
+		grid-area: io;
+	}
+	.board .roster .spark {
+		height: 15px;
+		width: 100%;
+	}
+	.board .roster .usage.process :is(.program, .pid),
+	.board .roster .account-name {
+		font-family: var(--ah-mono);
+	}
+	.board .roster .usage.process :is(.pid, .account-name, .elapsed, .relation) {
+		color: var(--ah-muted);
+	}
+	.board .roster .usage.account .topic {
+		font-weight: 500;
+		color: var(--ah-muted);
+	}
+	.board .roster .usage .share {
+		height: 2px;
+	}
+	.board .roster .usage.heads {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		background: var(--ah-surface);
+		color: var(--ah-muted);
+		font-weight: 550;
+		padding-block: 2px;
+		border-block: 1px solid var(--ah-line);
+	}
+	.board .roster .heads button {
+		padding: 0;
+		font: inherit;
+	}
+	.board .roster .heads button[aria-pressed="true"] {
+		padding: 0 4px;
+	}
+	.board .roster .usage:hover:not(.heads, .rest) {
+		background: var(--ah-surface-hover);
+	}
+	.board .panel footer {
+		padding-top: 7px;
+	}
+	@container (max-width: 740px) {
+		.board .totals .wait {
+			display: none;
+		}
+		.board .roster .usage {
+			column-gap: 4px;
+			grid-template-columns: 70px minmax(94px, 1.8fr) minmax(62px, 1fr) 40px 48px 55px 42px 45px 43px;
+		}
+	}
+	@container (min-width: 940px) {
+		.board .machine {
+			grid-template-columns: minmax(290px, 1fr) minmax(590px, 1.9fr);
+		}
+		.board .machine .dials {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
+		.board .roster .usage {
+			grid-template-columns: minmax(90px, 1fr) minmax(145px, 1.9fr) minmax(
+					96px,
+					1.1fr
+				) 56px 66px 90px minmax(92px, 1.1fr) 65px 65px 65px;
+			grid-template-areas: "account topic program pid elapsed relation trend memory cpu io";
+			gap: 10px;
+		}
+		.board .roster .usage .relation {
+			display: block;
+		}
+		.board .roster .usage .spark {
+			width: 92px;
+			justify-self: center;
+		}
+	}
+}

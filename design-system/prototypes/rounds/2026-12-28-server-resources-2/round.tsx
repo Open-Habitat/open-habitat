@@ -13,6 +13,7 @@ import { Panel } from "./panel";
 import { Shell } from "./shell";
 import "./round.css";
 import "./panel.css";
+import "./board.css";
 
 export const title = "Palvelimen tila · 2";
 export const check = {
