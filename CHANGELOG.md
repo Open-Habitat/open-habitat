@@ -15,6 +15,14 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+<!-- oss-changelog:unreleased-end -->
+
+## [0.4.0] - 2026-12-28
+
+### Upgrade from 0.3.0
+
+- Deliver the release for your server and update `site.release` with version `0.4.0` and the approved manifest digest. Taskfleet remains at 0.36.0.
+
 ### Added
 
 - On a server with its own passkey sign-in, an invited person who has lost their last passkey can get back into their account. Root makes a one-time link for that person with `host sign-in-link --person <account>`.
@@ -31,8 +39,6 @@ it carries. To upgrade, deliver the successor release and change only
 - When the check of a first message sent offline finds that nothing had started, the message returns to the field at once with its attachments and the model you chose.
 - The end of a conversation no longer moves after a reload when its Changes rows come late.
 - An output no longer offers its sharing menu when sharing is off on the server. A share that is still in force can be ended.
-
-<!-- oss-changelog:unreleased-end -->
 
 ## [0.3.0] - 2026-12-28
 
@@ -910,6 +916,7 @@ pre-releases. Its runtime archives are those of the last pilot pre-release.
 Published without GitHub's release immutability and replaced by 0.1.1 with
 the same content. Do not install it.
 
+[0.4.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.2.0
 [0.1.26]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.26
