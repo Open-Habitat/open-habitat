@@ -133,7 +133,9 @@ function show(
     const place =
       offer?.querySelector<HTMLElement>('[data-testid="agent-show-place"]') ??
       offer;
-    const from = pointOf(place);
+    const from =
+      pointOf(place) ??
+      pointOf(document.querySelector('[data-testid="message-input"]'));
     if (from && !writing()) motion = { from };
   }
   return holdExplanation(card, element, motion);

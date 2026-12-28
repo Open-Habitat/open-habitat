@@ -284,11 +284,24 @@ test("the reply's place line follows the control on resize and scroll and drops 
       '[data-testid="place-browser"]',
     );
     if (!el) throw new Error("missing browser place");
+    const keep = window as unknown as {
+      __keepRect?: typeof el.getBoundingClientRect;
+    };
+    if (keep.__keepRect) el.getBoundingClientRect = keep.__keepRect;
+    window.dispatchEvent(new Event("resize"));
+  });
+  await expect.poll(async () => place.textContent()).not.toBe(second);
+  const restored = await place.textContent();
+  await page.evaluate(() => {
+    const el = document.querySelector<HTMLElement>(
+      '[data-testid="place-browser"]',
+    );
+    if (!el) throw new Error("missing browser place");
     el.getBoundingClientRect = () =>
       new DOMRect(window.innerWidth - 120, -100, 80, 30);
     window.dispatchEvent(new Event("resize"));
   });
-  await expect.poll(async () => place.textContent()).not.toBe(second);
+  await expect.poll(async () => place.textContent()).not.toBe(restored);
   await expect(place.locator("i")).toHaveCount(0);
   await page.evaluate(() => {
     const el = document.querySelector<HTMLElement>(
@@ -391,17 +404,20 @@ test.describe("an automatic offer", () => {
     const field = page.getByTestId("message-input");
     await field.fill("Show where the browser button is.");
     let deliver = true;
+    let sent = false;
     const live = {
       id: offerId,
       target: "server-browser-button",
       prompt: "synthetic-prompt",
     };
     await page.unroute("**/show-presence");
-    await page.route("**/show-presence", (route) =>
-      route.fulfill({
-        json: { schema_version: 1, offer: deliver ? live : null },
-      }),
-    );
+    await page.route("**/show-presence", (route) => {
+      const offer = deliver && !sent ? live : null;
+      if (offer) sent = true;
+      return route.fulfill({
+        json: { schema_version: 1, offer },
+      });
+    });
     await page.evaluate(() => {
       const w = window as unknown as { __frames?: number };
       w.__frames = 0;
@@ -432,6 +448,7 @@ test.describe("an automatic offer", () => {
     await expect(page.getByTestId("pin")).toHaveCount(0);
     await page.waitForTimeout(2000);
     await field.fill("I am already writing another message.");
+    sent = false;
     deliver = true;
     await expect(page.getByTestId("pin")).toBeVisible({ timeout: 10000 });
     expect(
@@ -454,7 +471,7 @@ test.describe("the closing frame under load", () => {
 
   for (const theme of ["light", "dark"] as const) {
     for (const { width, height, target } of sizes) {
-      test(`a press in the middle of the motion ends it and reaches the field (${theme}, ${width})`, async ({
+      test(`a press in the middle of the motion ends it and reaches the control (${theme}, ${width})`, async ({
         page,
       }) => {
         await page.setViewportSize({ width, height });
@@ -463,7 +480,7 @@ test.describe("the closing frame under load", () => {
           reducedMotion: "no-preference",
         });
         await open(page, "fi");
-        const { field, show } = await deferredOffer(page, target);
+        const { show } = await deferredOffer(page, target);
         await page.evaluate(() => {
           const seen: boolean[] = [];
           (
@@ -471,18 +488,45 @@ test.describe("the closing frame under load", () => {
           ).__pressSawFrame = seen;
           window.addEventListener(
             "pointerdown",
-            () => {
+            (event) => {
+              if (
+                event.target instanceof Element &&
+                event.target.closest('[data-testid="agent-show-button"]')
+              )
+                return;
               seen.push(document.querySelector(".ah-closing-frame") !== null);
             },
             true,
           );
         });
+        await pauseFrame(page);
         await show.click();
+        await page.waitForFunction(
+          () =>
+            !!(window as unknown as { __pausedFrame?: boolean }).__pausedFrame,
+        );
+        await setFrameTime(page, 0.5);
         const frame = page.getByTestId("closing-frame");
         await expect(frame).toBeVisible();
-        await field.click();
+        const selector =
+          target === "server-browser-button"
+            ? '[data-testid="place-browser"]'
+            : `[data-testid="${target}"]`;
+        expect(
+          await page.evaluate((sel) => {
+            const targetEl = document.querySelector<HTMLElement>(sel);
+            if (!targetEl) return false;
+            const r = targetEl.getBoundingClientRect();
+            const hit = document.elementFromPoint(
+              r.left + r.width / 2,
+              r.top + r.height / 2,
+            );
+            return !!hit && targetEl.contains(hit);
+          }, selector),
+        ).toBe(true);
+        await page.getByTestId("pin-close").click();
         await expect(frame).toHaveCount(0);
-        await expect(field).toBeFocused();
+        await expect(page.getByTestId("pin")).toHaveCount(0);
         expect(
           await page.evaluate(
             () =>
@@ -490,7 +534,6 @@ test.describe("the closing frame under load", () => {
                 .__pressSawFrame,
           ),
         ).toEqual([true]);
-        await expect(page.getByTestId("pin")).toBeVisible();
       });
     }
   }
