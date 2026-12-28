@@ -10,7 +10,7 @@ import http from 'node:http';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -65,7 +65,7 @@ function provider() {
 }
 
 // One Pi in RPC mode, as the daemon runs it, with the companion's bridge.
-async function launch(t, f, { sessionId = randomUUID(), membersRecord, silentContinuation = false, checkpoints = false, reloadProbe = false, processes = false } = {}) {
+async function launch(t, f, { sessionId = randomUUID(), membersRecord, silentContinuation = false, checkpoints = false, reloadProbe = false, processes = false, holdSettle = false } = {}) {
   const generation = randomUUID();
   const socket = join(f.root, `b-${generation.slice(0, 8)}.sock`);
   const child = spawn(process.execPath, [cli, '--mode', 'rpc', '--provider', 'fixture', '--model', 'fixture-model',
@@ -81,6 +81,7 @@ async function launch(t, f, { sessionId = randomUUID(), membersRecord, silentCon
       OPEN_HABITAT_CONVERSATION_ID: `pi:${sessionId}`, OPEN_HABITAT_LAUNCH_GENERATION: generation,
       ...(membersRecord ? { OPEN_HABITAT_MEMBERS_RECORD: membersRecord } : {}),
       ...(silentContinuation ? { FIXTURE_SILENT_CONTINUATION: '1' } : {}),
+      ...(holdSettle ? { FIXTURE_HOLD_SETTLE: '1' } : {}),
       ...(reloadProbe ? { TMPDIR: f.root } : {}),
     },
   });
@@ -170,16 +171,76 @@ const marks = async f => (await readFile(f.marks, 'utf8')).split('\n').filter(Bo
 const hostileSaw = async f => (await readFile(f.hostile, 'utf8')).split('\n').filter(Boolean);
 // The tool results of the latest provider request, as the model reads them.
 const toolResults = body => body.messages.filter(m => m.role === 'tool').map(m => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content)));
-const branchOf = (f, sessionId) => {
-  const file = readdirSync(f.sessions, { recursive: true }).map(String).find(n => n.endsWith('.jsonl') && n.includes(sessionId));
-  return readFileSync(join(f.sessions, file), 'utf8').trim().split('\n').map(l => JSON.parse(l));
-};
+const sessionFileOf = (f, sessionId) => join(f.sessions, readdirSync(f.sessions, { recursive: true }).map(String).find(n => n.endsWith('.jsonl') && n.includes(sessionId)));
+const branchOf = (f, sessionId) => readFileSync(sessionFileOf(f, sessionId), 'utf8').trim().split('\n').map(l => JSON.parse(l));
 const codemode = labels => ({ name: 'codemode', args: { code: labels.map(l => `await tools.mark({ label: ${JSON.stringify(l)} });`).join('\n') + '\nreturn "ok";' } });
 const record = async (f, role, generation) => {
   const path = join(f.root, 'conversation-members.json');
   await writeFile(path, JSON.stringify({ schema_version: 1, generation, conversations: { [`pi:${f.sessionId}`]: { cwd: f.cwd, members: [{ subject, display_name: 'Example Guest', role, state: 'joined', generation, invited_at: stamp(), joined_at: stamp(), updated_at: stamp() }] } } }), { mode: 0o600 });
   return path;
 };
+
+test('scheduled admission is on disk before the first provider call and its settlement precedes idle', { timeout: 30000 }, async t => {
+  const f = await fixture(t);
+  const sessionId = randomUUID();
+  let pi = await launch(t, f, { sessionId });
+  const key = { schema_version: 1, schedule_id: 'sch_0123456789abcdef', run: 2, admission_id: randomUUID(), attempt: 1 };
+  const request = { op: 'schedule_attempt', admission: key, prompt: 'Count the bicycles.' };
+  let reached;
+  let release;
+  const io = new Promise(r => { reached = r; });
+  const gate = new Promise(r => { release = r; });
+  f.provider.queue.push({ received: reached, wait: gate });
+  try {
+    const result = await pi.bridge(request);
+    assert.deepEqual(result, { ok: true, data: { accepted: true } });
+    await pi.until(e => e.type === 'message_end' && e.message?.role === 'user', 'the scheduled input');
+    await io;
+    const branch = branchOf(f, sessionId);
+    const start = branch.find(e => e.message?.role === 'user');
+    assert.deepEqual(start?.message.oh_schedule_admission, key);
+    assert.equal(branch.some(e => e.customType === 'oh-schedule-settled'), false);
+    assert.deepEqual(await pi.bridge(request), { ok: true, data: { accepted: false } });
+    await pi.stop(); // receipt may be lost, but no restart may resend attempt 1
+    const written = branchOf(f, sessionId);
+    assert.equal(written.filter(e => e.message?.role === 'user').length, 1);
+    await appendFile(sessionFileOf(f, sessionId), JSON.stringify({ type: 'custom', customType: 'oh-open-question',
+      id: 'old-question', parentId: written.at(-1).id, timestamp: stamp(),
+      data: { schema_version: 1, action: 'open', text: 'Order a spare wheel?', options: [] } }) + '\n');
+  } finally { release(); }
+
+  pi = await launch(t, f, { sessionId, holdSettle: true });
+  assert.deepEqual(await pi.bridge(request), { ok: true, data: { accepted: false } });
+  const next = { ...key, run: 3, admission_id: randomUUID() };
+  assert.deepEqual(await pi.bridge({ ...request, admission: next }), { ok: true, data: { accepted: true } });
+  await pi.until(e => e.type === 'entry_appended' && e.entry?.customType === 'fixture-reply-written', 'a durable reply before settlement');
+  await pi.stop();
+  const cut = branchOf(f, sessionId);
+  assert.equal(cut.find(e => e.id === cut.at(-1).parentId)?.message?.role, 'assistant');
+  assert.equal(cut.some(e => e.customType === 'oh-schedule-settled'), false);
+  const inherited = f.provider.requests[1].messages.flatMap(m => typeof m.content === 'string' ? [m.content] : (m.content ?? []).map(b => b.text)).find(s => s?.includes('Open questions before this run'));
+  assert.match(inherited ?? '', /"entry_key":"old-question","text":"Order a spare wheel\?"/);
+
+  pi = await launch(t, f, { sessionId });
+  assert.deepEqual(await pi.bridge({ ...request, admission: next }), { ok: true, data: { accepted: false } });
+  const last = { ...key, run: 4, admission_id: randomUUID() };
+  assert.deepEqual(await pi.bridge({ ...request, admission: last }), { ok: true, data: { accepted: true } });
+  await pi.waitSettled(0);
+  const rows = branchOf(f, sessionId);
+  const start = rows.find(e => e.message?.oh_schedule_admission?.admission_id === last.admission_id);
+  const end = rows.find(e => e.customType === 'oh-schedule-settled');
+  assert.deepEqual(end?.data, { ...last, start_entry: start?.id, aborted: false });
+  assert.equal(rows.find(e => e.id === end.parentId)?.message?.role, 'assistant');
+  await pi.stop(); // a fresh reader must find the already settled attempt
+  pi = await launch(t, f, { sessionId });
+  assert.deepEqual(await pi.bridge({ ...request, admission: last }), { ok: true, data: { accepted: false } });
+  assert.equal((await pi.rpc({ type: 'prompt', message: request.prompt })).success, true);
+  await pi.waitSettled(0);
+  const final = branchOf(f, sessionId);
+  assert.equal(final.filter(e => e.customType === 'oh-schedule-settled').length, 1);
+  assert.equal(final.filter(e => e.message?.role === 'user').at(-1).message.oh_schedule_admission, undefined);
+  assert.equal(f.provider.requests.length, 4);
+});
 
 test('provider retry evidence binds the pinned Pi retry, not a later prompt', async t => {
   const f = await fixture(t);

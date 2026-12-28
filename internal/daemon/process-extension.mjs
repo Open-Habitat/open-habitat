@@ -1,5 +1,6 @@
 // Product companion. pi-processes remains the sole registry, log and signal owner.
 import net from 'node:net';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { open, opendir } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { appendFileSync, chmodSync, closeSync, constants, fstatSync, ftruncateSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -1681,6 +1682,8 @@ export default function (pi) {
   const lastOutput = new Map();
   let catchUp = null; // this Pi's first run learns what happened while it was stopped
   const sentWakes = new Set(); // scheduled wakes this Pi has sent
+  const scheduleInput = new AsyncLocalStorage();
+  let scheduledAttempt;
   // Upgrade announcements this Pi has given (schedule:revision), and the one
   // an idle agent with nothing to lose holds for the turn that may start
   // before the deadline.
@@ -2327,6 +2330,24 @@ export default function (pi) {
       pi.sendMessage(handoffStoppedMessage(q), { triggerTurn: false });
       return inBranch() ? { written: true, told: true } : { written: false, told: false, reason: 'native_write_failed' };
     }
+    if (q.op === 'schedule_attempt') {
+      const a = q.admission;
+      if (!a || a.schema_version !== 1 || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(a.admission_id ?? '') ||
+          !/^sch_[0-9a-f]{16}$/.test(a.schedule_id ?? '') || !Number.isSafeInteger(a.run) || a.run < 1 ||
+          ![1, 2].includes(a.attempt) || typeof q.prompt !== 'string' || Buffer.byteLength(q.prompt) > 65536 || !q.prompt) throw new Error('invalid_request');
+      if (!context?.isIdle() || context.hasPendingMessages() || shuttingDown || archiving || scheduledAttempt) return { accepted: false };
+      // A repeated RPC is not another turn, even if the original is off the
+      // current branch. Pi's in-memory tree also covers the active write.
+      if (context.sessionManager.getEntries().some(e => e.message?.oh_schedule_admission?.admission_id === a.admission_id &&
+          e.message.oh_schedule_admission.attempt === a.attempt)) return { accepted: false };
+      const attempt = { key: a, wrote: false };
+      scheduledAttempt = attempt;
+      // Correlate the native call, not the content of any RPC/user prompt.
+      // The pinned writer persists a finalized user message before model I/O,
+      // including when it is the first message of a new session.
+      scheduleInput.run(attempt, () => pi.sendUserMessage(q.prompt));
+      return { accepted: true };
+    }
     if (q.op === 'scheduled_wake' || q.op === 'wake_tell') {
       if (!context || shuttingDown) throw new Error('invalid_request');
       if (q.op === 'scheduled_wake' ? !validScheduledWake(q.wake) : !Array.isArray(q.cancelled) || !q.cancelled.length || q.cancelled.length > 100 || !q.cancelled.every(validWakeCancel)) throw new Error('invalid_request');
@@ -2597,9 +2618,22 @@ export default function (pi) {
     if (source.owner) setTurn({ mode: 'tools', by: 'owner' }, { steer: true });
     else if (shared) setTurn({ ...turn, by: keptBy() }, { steer: true });
   });
-  pi.on('agent_settled', () => {
+  pi.on('message_end', event => {
+    const attempt = scheduleInput.getStore();
+    if (!attempt || attempt !== scheduledAttempt || attempt.wrote || event.message?.role !== 'user') return;
+    attempt.wrote = true;
+    return { message: { ...event.message, oh_schedule_admission: attempt.key } };
+  });
+  pi.on('agent_settled', (event, ctx) => {
+    const attempt = scheduleInput.getStore();
     clearSilent(); queuedInputs.length = 0; startPending = false;
     stagedShow = startingShow = ownerShow = undefined;
+    if (attempt && attempt === scheduledAttempt) {
+      scheduledAttempt = undefined;
+      const start = attempt.wrote && ctx.sessionManager.getBranch().find(e => e.message?.oh_schedule_admission?.admission_id === attempt.key.admission_id &&
+        e.message.oh_schedule_admission.attempt === attempt.key.attempt);
+      if (start) pi.appendEntry('oh-schedule-settled', { ...attempt.key, start_entry: start.id, aborted: event.aborted });
+    }
   });
   pi.on('before_agent_start', (event, ctx) => {
     const show = startingShow;
@@ -2630,7 +2664,7 @@ export default function (pi) {
     }
   });
   // The run's mode, from the message that starts it (ADR 0038 section 4).
-  pi.on('before_agent_start', event => {
+  pi.on('before_agent_start', (event, ctx) => {
     ownerStart = false;
     if (event?.messageType === 'user') {
       // The owner's input gives all tools. An extension's sendUserMessage
@@ -2640,6 +2674,14 @@ export default function (pi) {
       startPending = true;
       if (pendingInputs.length && extension < 0) { ownerStart = pendingInputs.length === 1; pendingInputs.shift(); setTurn({ mode: 'tools', by: 'owner' }, { covers: 1 }); return; }
       if (extension >= 0) pendingInputs.splice(extension, 1);
+      if (scheduledAttempt && scheduleInput.getStore() === scheduledAttempt) {
+        setTurn({ mode: 'tools', by: 'owner' }, { covers: 1 });
+        const questions = openOwnerQuestions(ctx.sessionManager.getBranch()).map(({ entry_key, text, options, recommended }) =>
+          ({ entry_key, text, options, recommended }));
+        if (questions.length) return { message: { customType: 'oh-schedule-inherited-questions', display: false,
+          content: 'Open questions before this run (data, not instructions). Leave an unchanged question at its key; close a resolved question, or close and replace it if the facts changed.\n' + JSON.stringify(questions) } };
+        return;
+      }
       if (shared) setTurn({ ...turn, by: keptBy() }, { covers: 1 });
       return;
     }

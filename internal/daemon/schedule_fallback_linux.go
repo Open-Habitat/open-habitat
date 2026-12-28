@@ -26,6 +26,9 @@ func scheduleRunPrompt(s schedule, run scheduleRun, previous *scheduleRun) (stri
 	if !block.Valid() {
 		return "", false
 	}
+	if run.Admission != nil {
+		return scheduleblock.BuildAnchored(block, s.Prompt), true
+	}
 	return scheduleblock.Build(block, s.Prompt), true
 }
 
@@ -73,10 +76,10 @@ func (c *ConversationController) retryScheduleRunWithFallback(s schedule, r sche
 		primaryPair = *r.Model
 	}
 	configured := s.FallbackModel
-	reason := o.evidence.Cause
 	if configured == "" || o.evidence == nil || !o.empty {
 		return false, "", "", o
 	}
+	reason := o.evidence.Cause
 	if ok, _, _ := c.scheduleGate(); !ok {
 		return false, "", "", o
 	}
@@ -103,6 +106,9 @@ func (c *ConversationController) retryScheduleRunWithFallback(s schedule, r sche
 	conversation, err := c.reserveScheduleConversation(r.AgentID)
 	if err != nil {
 		return false, "", "", o
+	}
+	if r.Admission != nil {
+		return c.retryScheduleAttempt(s, r, o, conversation, choice, message)
 	}
 	persisted := false
 	err = changeSchedules(c.home, func(value *schedulesFile) (bool, error) {

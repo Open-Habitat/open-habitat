@@ -288,11 +288,12 @@ type conversation struct {
 	held []heldMessage
 	// The words of this conversation that native history does not show yet, as
 	// they are on disk (unsent_linux.go), and that one of them may be there now.
-	unsent     *unsentRecord
-	unsentSeen bool
-	unsentRead *sync.Mutex     // taken before c.mu, never under it
-	running    map[string]bool // tool calls under way, by Pi's events
-	runAborted bool            // the last run ended by a Stop, as Pi said when it settled
+	unsent       *unsentRecord
+	unsentSeen   bool
+	unsentRead   *sync.Mutex              // taken before c.mu, never under it
+	running      map[string]bool          // tool calls under way, by Pi's events
+	runAborted   bool                     // the last run ended by a Stop, as Pi said when it settled
+	scheduleTurn *scheduleNativeAdmission // only the native attempt this process is admitting
 	// restored: a planned stop left messages waiting here, which go on by
 	// themselves. wakeFirst: this Pi was started to finish a turn the stop
 	// cut, which comes before them.

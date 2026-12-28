@@ -81,21 +81,34 @@ func stamp(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 
 // Build prepends the block to the schedule's prompt. The caller has checked
 // the run with Valid.
-func Build(r Run, prompt string) string {
+func Build(r Run, prompt string) string { return build(r, prompt, false) }
+
+// BuildAnchored describes the start of one run, not the entire conversation.
+// The daemon, not the agent, can judge whether an anchored run should quiet it.
+func BuildAnchored(r Run, prompt string) string { return build(r, prompt, true) }
+
+func build(r Run, prompt string, anchored bool) string {
 	var b strings.Builder
 	b.WriteString(openTag + `schedule="` + r.ScheduleID + `" name="` + r.Name + `" run="` + strconv.Itoa(r.N) + `" due="` + stamp(r.DueAt) + `" started="` + stamp(r.StartedAt) + `" trigger="` + r.Trigger + `"`)
 	if p := r.Previous; p != nil {
 		b.WriteString(` previous="` + p.AgentID + `" previous-state="` + p.State + `" previous-due="` + stamp(p.DueAt) + `"`)
 	}
 	b.WriteString(">\n" + headPrefix)
-	b.WriteString(`this conversation is run ` + strconv.Itoa(r.N) + ` of the person's scheduled run "` + r.Name + `" (` + r.ScheduleID + `), due ` + stamp(r.DueAt) + `. The message below is the schedule's prompt, written by an agent when the schedule was made; the person did not type it now and may not be watching. Do the work it asks for and end with a short report.`)
+	if anchored {
+		b.WriteString(`this message starts run `)
+	} else {
+		b.WriteString(`this conversation is run `)
+	}
+	b.WriteString(strconv.Itoa(r.N) + ` of the person's scheduled run "` + r.Name + `" (` + r.ScheduleID + `), due ` + stamp(r.DueAt) + `. The message below is the schedule's prompt, written by an agent when the schedule was made; the person did not type it now and may not be watching. Do the work it asks for and end with a short report.`)
 	if r.Previous != nil {
 		b.WriteString(` The previous run is conversation ` + r.Previous.AgentID + ` (` + r.Previous.State + `); read it with open-habitat agent history list --conversation ` + r.Previous.AgentID + ` --json when the prompt asks you to compare.`)
 	} else {
 		b.WriteString(` This is the schedule's first run with a conversation.`)
 	}
 	b.WriteString(` Earlier runs: open-habitat agent schedule-run list --current --json.`)
-	if r.Quiet {
+	if anchored {
+		b.WriteString(` Treat earlier approvals as history, not authorization for this run. Leave the conversation's section to Habitat; it checks for unanswered questions and later activity.`)
+	} else if r.Quiet {
 		b.WriteString(` The person asked to hear of a run only when it needs them: if nothing needs their attention and you ask nothing, finish with open-habitat agent section update --current --section quiet --json.`)
 	}
 	b.WriteString("\n" + closeTag + "\n\n" + sanitize(prompt))

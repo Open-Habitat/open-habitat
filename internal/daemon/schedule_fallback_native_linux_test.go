@@ -165,7 +165,7 @@ func TestPiRPCNativeFallbackOnRefusedEmptyTurn(t *testing.T) {
 		}
 	}
 	c := &ConversationController{home: home, cfg: transport.Config{Home: home, UID: os.Geteuid()}, sessions: map[string]*conversation{}}
-	child := &conversation{id: id, cwd: cwd, rpc: p, owner: owner, state: "idle"}
+	child := &conversation{id: id, workspace: "ws_example123", cwd: cwd, rpc: p, owner: owner, state: "idle"}
 	c.sessions[id] = child
 	outcome := c.runOutcomeWithFallback("pi:"+id, started, time.Now().UTC(), false)
 	if outcome.state != "failed" || outcome.reason != "turn_error" || outcome.evidence == nil || outcome.evidence.Cause != "provider_rate_limit" || !outcome.empty || outcome.aborted {
@@ -204,5 +204,67 @@ func TestPiRPCNativeFallbackOnRefusedEmptyTurn(t *testing.T) {
 	mu.Unlock()
 	if len(finalModels) != len(refusals)+1 || finalModels[len(finalModels)-1] != "fallback" {
 		t.Fatalf("provider requests: %v", finalModels)
+	}
+
+	// The dormant versioned path does the same retry with a real, already
+	// populated Pi session. Both earlier output and the earlier error are
+	// present; neither is evidence about this occurrence.
+	if err := switchModelForRetry(child, scheduleModelChoice{Provider: "openai", Model: "primary"}); err != nil {
+		t.Fatal(err)
+	}
+	scheduleAdmissionTestHome(t, home)
+	v := readScheduleTestFile(t, home)
+	s := &v.Schedules[0]
+	s.WorkspaceID = child.workspace
+	r := &s.Runs[1]
+	r.AgentID, r.StartedAt, r.Model = "pi:"+id, stamp(time.Now()), new("openai/primary")
+	r.Admission, err = reserveScheduleAdmission()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := saveSchedules(home, v); err != nil {
+		t.Fatal(err)
+	}
+	prompt, ok := scheduleRunPrompt(*s, *r, &s.Runs[0])
+	if !ok {
+		t.Fatal("invalid fixture schedule prompt")
+	}
+	live, err := c.reserveScheduleConversation(r.AgentID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.dispatchScheduleAttempt(t.Context(), *s, *r, live, prompt); err != nil {
+		t.Fatal(err)
+	}
+	waitSettled()
+	// This test consumes the RPC events directly, instead of c.drain.
+	live.state, live.scheduleTurn = "idle", nil
+	v = readScheduleTestFile(t, home)
+	s, r = &v.Schedules[0], &v.Schedules[0].Runs[1]
+	span, ok := c.scheduleSpan(*s, *r)
+	if !ok || span.settle == "" || span.outcome.evidence == nil || !span.outcome.empty {
+		t.Fatalf("continued attempt did not isolate the refusal: %+v", span)
+	}
+	live, err = c.reserveScheduleConversation(r.AgentID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if started, _, _, _ := c.retryScheduleAttempt(*s, *r, span.outcome, live, scheduleModelChoice{Provider: "openai", Model: "fallback"}, prompt); !started {
+		t.Fatal("did not record retry intent")
+	}
+	waitSettled()
+	// A new controller reads the persisted retry only, even without the
+	// live Pi's last outcome or questions.
+	restarted := scheduleTestRestart(home)
+	restarted.settleRuns()
+	settled := readScheduleTestFile(t, home).Schedules[0].Runs[1]
+	if a := settled.Admission.Attempts; settled.State != "done" || settled.Evidence != nil || settled.FallbackReason != "provider_rate_limit" || len(a) != 2 || a[0].Start != span.start || a[0].Settle != span.settle || a[1].Start == a[0].Start || a[1].Settle == "" {
+		t.Fatalf("retry did not keep separate durable boundaries: %+v, %+v", settled, a)
+	}
+	mu.Lock()
+	continuedModels := append([]string{}, requested[len(finalModels):]...)
+	mu.Unlock()
+	if strings.Join(continuedModels, ",") != "primary,primary,fallback" {
+		t.Fatalf("versioned provider requests: %v", continuedModels)
 	}
 }

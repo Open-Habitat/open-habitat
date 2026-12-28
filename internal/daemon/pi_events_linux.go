@@ -584,6 +584,7 @@ func (c *ConversationController) drain(s *conversation) {
 		queueChanged := frame.Type == "queue_update"
 		turn := s.turnGeneration
 		if settled {
+			s.scheduleTurn = nil
 			// Settlement retires the Stop target even if a queue write is
 			// still pending and a native extension starts the next turn.
 			s.promptStopTurn = false

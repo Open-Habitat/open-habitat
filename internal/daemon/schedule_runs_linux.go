@@ -998,6 +998,8 @@ type scheduleSettlement struct {
 	outcome        scheduleOutcome
 	fallbackModel  string
 	fallbackReason string
+	span           scheduleSpan
+	admission      *scheduleAdmission
 }
 
 func (c *ConversationController) settleRuns() {
@@ -1018,6 +1020,16 @@ func (c *ConversationController) settleRuns() {
 				continue
 			}
 			key := runKey(s.ID, r.N)
+			if r.Admission != nil {
+				if c.isStarting(key) {
+					continue
+				}
+				st := c.settleScheduleAttempt(s, r, now)
+				if st.outcome.state != "running" {
+					found[key] = st
+				}
+				continue
+			}
 			if r.AgentID == "" {
 				// Reserved but never recorded: this daemon stopped while
 				// starting it, unless it is starting it still.
@@ -1047,7 +1059,8 @@ func (c *ConversationController) settleRuns() {
 		return
 	}
 	var quiet []string
-	_ = changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
+	var quietAttempts []plannedRun
+	err = changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
 		changed := false
 		for i := range value.Schedules {
 			s := &value.Schedules[i]
@@ -1057,6 +1070,15 @@ func (c *ConversationController) settleRuns() {
 				if !ok || r.State != "running" {
 					continue
 				}
+				if st.admission != nil {
+					if r.Admission == nil || r.Admission.ID != st.admission.ID || len(r.Admission.Attempts) != len(st.admission.Attempts) {
+						continue
+					}
+					if st.span.start != "" && !st.span.ambiguous {
+						a := r.Admission.latest()
+						a.Start, a.Settle = st.span.start, st.span.settle
+					}
+				}
 				o := st.outcome
 				r.State, r.Reason, r.EndedAt, r.Evidence = o.state, o.reason, o.ended, o.evidence
 				if st.fallbackModel != "" {
@@ -1064,14 +1086,23 @@ func (c *ConversationController) settleRuns() {
 					r.FallbackReason = st.fallbackReason
 				}
 				changed = true
-				if o.state == "done" && s.Notify == "attention" && r.AgentID != "" {
-					quiet = append(quiet, r.AgentID)
+				if o.state == "done" && !o.attention && s.Notify == "attention" && r.AgentID != "" {
+					if r.Admission == nil {
+						quiet = append(quiet, r.AgentID)
+					} else {
+						quietAttempts = append(quietAttempts, plannedRun{schedule: *s, run: *r})
+					}
 				}
 			}
 			c.pauseAfterFailures(s, now)
 		}
 		return changed, nil
 	})
+	if err == nil {
+		for _, plan := range quietAttempts {
+			c.quietScheduleAttempt(plan.schedule, plan.run, now)
+		}
+	}
 	for _, id := range quiet {
 		if _, changed, err := setAgentSection(c.home, id, "quiet", now); err == nil && changed && c.journal != nil {
 			c.journal.appendInvalidation(id)
@@ -1090,6 +1121,8 @@ type scheduleOutcome struct {
 	// aborted says Pi's last settled turn was stopped, not a provider failure
 	// to continue from.
 	aborted bool
+	// attention protects inherited questions and activity outside this attempt.
+	attention bool
 }
 
 // runOutcome reads one run's state from its conversation.

@@ -117,6 +117,7 @@ type scheduleRun struct {
 	// Acknowledgment dismisses attention, never the recorded outcome.
 	Acknowledged bool                 `json:"acknowledged,omitempty"`
 	Evidence     *scheduleFailureFact `json:"failure_evidence,omitempty"`
+	Admission    *scheduleAdmission   `json:"admission,omitempty"`
 }
 
 type schedule struct {
@@ -340,6 +341,9 @@ func parseStamp(s string) time.Time {
 }
 
 func (r scheduleRun) valid() bool {
+	if r.Admission != nil && !r.Admission.valid(r) {
+		return false
+	}
 	if !validStamp(r.DueAt) || r.N < 0 || r.CatchUp < 0 || r.Acknowledged && r.State != "failed" ||
 		r.Evidence != nil && (r.State != "failed" || r.Reason != "turn_error" || !r.Evidence.valid()) {
 		return false
@@ -452,7 +456,7 @@ func readSchedules(home string) (schedulesFile, error) {
 	var value schedulesFile
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&value) != nil || dec.Decode(new(any)) != io.EOF || value.SchemaVersion != 1 || len(value.Schedules) > maxStoredSchedules {
+	if dec.Decode(&value) != nil || dec.Decode(new(any)) != io.EOF || (value.SchemaVersion != 1 && value.SchemaVersion != 2) || len(value.Schedules) > maxStoredSchedules {
 		return result, errors.New("invalid schedules file")
 	}
 	fallbacks, err := readScheduleFallbacks(dir)
@@ -469,12 +473,24 @@ func readSchedules(home string) (schedulesFile, error) {
 			s.FallbackModel = rec.Model
 			for j := range s.Runs {
 				for _, r := range rec.Runs {
-					if s.Runs[j].N == r.N {
+					if s.Runs[j].N == r.N && s.Runs[j].Admission == nil {
 						s.Runs[j].FallbackModel = new(r.Model)
 						s.Runs[j].FallbackReason = r.Reason
 						break
 					}
 				}
+			}
+		}
+		for j := range s.Runs {
+			r := &s.Runs[j]
+			if r.Admission == nil {
+				continue
+			}
+			if value.SchemaVersion != 2 {
+				return result, errors.New("unversioned schedule admission")
+			}
+			if a := r.Admission.latest(); a != nil && a.FallbackReason != "" {
+				r.FallbackModel, r.FallbackReason = new(a.Model), a.FallbackReason
 			}
 		}
 		if rec, ok := thinking[s.ID]; ok {
@@ -575,12 +591,26 @@ func saveSchedules(home string, value schedulesFile) error {
 			s.Runs = s.Runs[len(s.Runs)-maxScheduleRuns:]
 		}
 	}
-	value.SchemaVersion = 1
+	if value.SchemaVersion == 0 {
+		value.SchemaVersion = 1
+	}
+	if value.SchemaVersion != 1 && value.SchemaVersion != 2 {
+		return errors.New("invalid schedules version")
+	}
 	fallbacks := scheduleFallbacksFile{SchemaVersion: 1, Schedules: []scheduleFallbackRecord{}}
 	thinking := scheduleThinkingFile{SchemaVersion: 1, Schedules: []scheduleThinkingRecord{}}
 	for _, s := range value.Schedules {
 		rec := scheduleFallbackRecord{ScheduleID: s.ID, Model: s.FallbackModel}
 		for _, r := range s.Runs {
+			if r.Admission != nil {
+				if !r.Admission.valid(r) {
+					return errors.New("invalid schedule admission")
+				}
+				value.SchemaVersion = 2
+				// Attempt intent must be committed with the run, not ahead
+				// of it in the compatibility sidecar.
+				continue
+			}
 			if r.FallbackModel == nil && r.FallbackReason == "" {
 				continue
 			}

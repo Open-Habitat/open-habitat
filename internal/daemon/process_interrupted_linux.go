@@ -70,6 +70,7 @@ type interruptedProcess struct {
 // what the agent has already been told: the same facts process-extension.mjs
 // (branchFacts) reads from Pi's own branch when Pi starts.
 type branchScan struct {
+	schedule  scheduleSpan
 	open      []branchProcess
 	questions []openQuestion
 	// runs holds the `run_id:state` keys of the Taskfleet runs earlier
@@ -215,6 +216,10 @@ func messageProduced(content json.RawMessage, errorMessage string, failed bool) 
 }
 
 func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
+	return scanBranchStreamForSchedule(r, runEvidence, nil, scheduleAttempt{})
+}
+
+func scanBranchStreamForSchedule(r io.Reader, runEvidence bool, admission *scheduleNativeAdmission, saved scheduleAttempt) branchScan {
 	type fact struct {
 		id, parent   string
 		start        *branchProcess
@@ -250,6 +255,8 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 	}
 	facts := []fact{}
 	parents := map[string]string{}
+	var spanFacts []scheduleSpanFact
+	badSpanRecord := false
 	leaf := ""
 	visit := func(line []byte) bool {
 		var e struct {
@@ -272,9 +279,14 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 				CustomType   string          `json:"customType"`
 				Content      json.RawMessage `json:"content"`
 				Details      json.RawMessage `json:"details"`
+				Admission    json.RawMessage `json:"oh_schedule_admission"`
 			} `json:"message"`
 		}
-		if json.Unmarshal(line, &e) != nil || e.Type == "session" || !entryIDPattern.MatchString(e.ID) {
+		if json.Unmarshal(line, &e) != nil || !entryIDPattern.MatchString(e.ID) {
+			badSpanRecord = true
+			return true
+		}
+		if e.Type == "session" {
 			return true
 		}
 		f := fact{id: e.ID}
@@ -465,7 +477,22 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 				}
 			}
 		}
-		facts = append(facts, f)
+		if admission != nil {
+			x := scheduleSpanFact{id: f.id, parent: f.parent, at: f.at, activity: !f.activityAt.IsZero() || e.CustomType == rewindMarkerType,
+				input: f.person || scheduleForeignInput(customType, details), produced: f.produced, reply: f.answer, refused: f.ruleReply,
+				failed: f.failed, aborted: f.halted && !f.failed, incomplete: f.open, failure: f.failure,
+				stop: f.personStop || f.restartStop || f.restartEnd, question: f.question,
+				closesQuestions: f.answer || f.halted || f.personStop || f.catchUp}
+			if e.Type == "message" && e.Message != nil && e.Message.Role == "user" {
+				x.admission = decodeScheduleNative[scheduleNativeAdmission](e.Message.Admission)
+			}
+			if e.Type == "custom" && e.CustomType == scheduleSettleType {
+				x.settle = decodeScheduleNative[scheduleNativeSettle](e.Data)
+			}
+			spanFacts = append(spanFacts, x)
+		} else {
+			facts = append(facts, f)
+		}
 		return true
 	}
 	// As a line scanner would, read up to an unreadable record and also try
@@ -473,6 +500,18 @@ func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 	tail, err := eachNativeLine(r, visit)
 	if err != nil {
 		return branchScan{incomplete: true}
+	}
+	if admission != nil {
+		if badSpanRecord {
+			return branchScan{incomplete: true}
+		}
+		// Use only complete lines. A torn settlement proves no completion;
+		// a torn write after a complete one might be another person's turn.
+		span := readScheduleSpan(spanFacts, leaf, *admission, saved)
+		if len(tail) != 0 {
+			span.later, span.outcome.attention = true, true
+		}
+		return branchScan{schedule: span}
 	}
 	if len(tail) > 0 {
 		visit(tail)
