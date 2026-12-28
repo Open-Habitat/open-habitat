@@ -366,6 +366,10 @@ export default settingsIndexLocale("zh-CN", {
         label: "服务器状态",
         desc: "查看服务器的内存、处理器、磁盘空间和负载，并及时收到警告。",
       },
+      "server-work": {
+        label: "我的工作明细",
+        desc: "查看自己的对话、工作进程和进程，以及一份“其他占用”合计。",
+      },
       "side-answer": {
         label: "旁路回答",
         desc: "在工作进行时从旁边问一个问题；回答显示在消息输入框上方。",

@@ -5,6 +5,7 @@
     { "id": "antigravity-conversations", "landed": true },
     { "id": "taskfleet-owner-pi", "landed": true },
     { "id": "server-resources", "landed": true },
+    { "id": "server-work", "landed": false },
     { "id": "side-answer", "landed": false },
     { "id": "schedule-continuation", "landed": false },
     { "id": "agent-show", "landed": true }
@@ -58,6 +59,14 @@
         "shows": "Koneen lukemat ja varoitus syineen. Puuttuva lukema näytetään puuttuvana, ei nollana.",
         "needs": "Kokeilu pitää kytkeä itse päälle, ja palvelimen pitää sallia se. Sammuttaminen pysäyttää mittaamisen.",
         "caption": "Palvelimen tila"
+      },
+      "server-work": {
+        "name": "Oman työn erittely",
+        "desc": "Näe omat keskustelusi, työntekijät ja muut prosessisi sekä yksi arvio muusta käytöstä.",
+        "where": "Palvelin-sivulla kuvaajien alla, kun Palvelimen tila ja tämä kokeilu ovat päällä.",
+        "shows": "Omat työt keskusteluittain ja työntekijöittäin, ohjelma, prosessinumero, ikä, muisti, suoritin ja levyn käyttö sekä yksi Muu käyttö -summa. Käyttöliittymä on tulossa myöhemmin.",
+        "needs": "Kokeilu pitää kytkeä itse päälle, ja palvelimen pitää sallia se. Pysäytys tulee myöhemmin; tämä näkymä vain lukee.",
+        "caption": "Oma työ"
       },
       "side-answer": {
         "name": "Sivuvastaus",
@@ -149,6 +158,14 @@
         "shows": "The machine's readings and a warning with its reasons. A missing reading is shown as missing, not zero.",
         "needs": "You must turn the experiment on yourself, and the server must allow it. Turning it off stops the sampling.",
         "caption": "Server state"
+      },
+      "server-work": {
+        "name": "Own work breakdown",
+        "desc": "See your own conversations, workers and other processes, and one estimate of other use.",
+        "where": "On the Server page below the gauges, with Server state and this experiment on.",
+        "shows": "Your work by conversation and worker, with program, process number, age, memory, processor and disk activity, and one Other use total. The interface follows later.",
+        "needs": "You must turn the experiment on yourself, and the server must allow it. Stopping comes later; this view only reads.",
+        "caption": "Own work"
       },
       "side-answer": {
         "name": "Side answer",

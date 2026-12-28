@@ -817,6 +817,19 @@ export const settingsSections = [
         desc: "Näe palvelimen muisti, suoritin, levytila ja kuormitus sekä varoitus ajoissa.",
       },
       {
+        id: "server-work",
+        label: "Oman työn erittely",
+        kw: [
+          "palvelin",
+          "oma työ",
+          "prosessit",
+          "muisti",
+          "own work",
+          "processes",
+        ],
+        desc: "Näe omat keskustelusi, työntekijät ja prosessit sekä yksi Muu käyttö -summa.",
+      },
+      {
         id: "schedule-continuation",
         label: "Jatkuvat ajastukset",
         kw: ["ajastus", "keskustelu", "schedule", "continuation"],

@@ -366,6 +366,10 @@ export default settingsIndexLocale("zh-TW", {
         label: "伺服器狀態",
         desc: "查看伺服器的記憶體、處理器、磁碟空間和負載，並及早收到警告。",
       },
+      "server-work": {
+        label: "我的工作明細",
+        desc: "查看自己的對話、工作程序與程序，以及一份「其他使用」合計。",
+      },
       "side-answer": {
         label: "旁路回答",
         desc: "在工作進行時從旁邊問一個問題；回答顯示在訊息輸入框上方。",
