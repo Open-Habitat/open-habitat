@@ -377,6 +377,10 @@ export default settingsIndexLocale("ja", {
         label: "同じ会話で続けるスケジュール",
         desc: "スケジュールの実行を同じ会話で続けます。",
       },
+      "server-resources": {
+        label: "サーバーの状態",
+        desc: "サーバーのメモリ、プロセッサ、ディスク容量、負荷と、早めの警告を確認します。",
+      },
       "side-answer": {
         label: "補足回答",
         desc: "作業の途中で横から1つ質問します。回答はメッセージ欄の上に表示されます。",

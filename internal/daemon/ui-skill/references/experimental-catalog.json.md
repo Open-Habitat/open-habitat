@@ -11,6 +11,7 @@ Entries with `landed: false` are not available in this release and cannot be tur
     { "id": "microsoft-protected", "landed": true },
     { "id": "antigravity-conversations", "landed": true },
     { "id": "taskfleet-owner-pi", "landed": true },
+    { "id": "server-resources", "landed": false },
     { "id": "side-answer", "landed": false },
     { "id": "schedule-continuation", "landed": false },
     { "id": "agent-show", "landed": true }
@@ -56,6 +57,14 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "shows": "Ajot keskusteluittain ja vanhoista viesteistä koottu muistiinpano, jota voit korjata.",
         "needs": "Jatkaminen pitää valita erikseen kullekin ajastukselle. Jaettu tai arkistoitu keskustelu ei saa uusia ajoja.",
         "caption": "Jatka samassa keskustelussa"
+      },
+      "server-resources": {
+        "name": "Palvelimen tila",
+        "desc": "Näe palvelimen muisti, suoritin, levytila ja kuormitus ajoissa ennen kuin työ pysähtyy.",
+        "where": "Vasemman reunan Palvelin-kohdassa ja viestikentän ohjeessa.",
+        "shows": "Koneen lukemat ja varoitus syineen. Puuttuva lukema näytetään puuttuvana, ei nollana.",
+        "needs": "Kokeilu pitää kytkeä itse päälle, ja palvelimen pitää sallia se. Sammuttaminen pysäyttää mittaamisen.",
+        "caption": "Palvelimen tila"
       },
       "side-answer": {
         "name": "Sivuvastaus",
@@ -139,6 +148,14 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "shows": "Runs grouped by conversation, and a note from older messages that you can correct.",
         "needs": "Choose continuation for each schedule separately. New runs don't enter shared or archived conversations.",
         "caption": "Continue in the same conversation"
+      },
+      "server-resources": {
+        "name": "Server state",
+        "desc": "See the server's memory, processor, disk space and load in time, before work stops.",
+        "where": "The Server entry in the left rail and the advice by the message field.",
+        "shows": "The machine's readings and a warning with its reasons. A missing reading is shown as missing, not zero.",
+        "needs": "You must turn the experiment on yourself, and the server must allow it. Turning it off stops the sampling.",
+        "caption": "Server state"
       },
       "side-answer": {
         "name": "Side answer",

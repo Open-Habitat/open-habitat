@@ -3,6 +3,15 @@ import { experimentalFeaturesText } from "../../experimentalFeatures";
 
 export default locale("zh-TW", experimentalFeaturesText, {
   features: {
+    "server-resources": {
+      name: "伺服器狀態",
+      desc: "在工作停止之前，及早查看伺服器的記憶體、處理器、磁碟空間和負載。",
+      where: "左側的「伺服器」項目，以及訊息欄旁的提示。",
+      shows: "機器的讀數與附有原因的警告。缺少的讀數會顯示為缺少，而不是零。",
+      needs:
+        "需要你自行開啟這項實驗功能，而且伺服器必須允許使用。關閉後會停止取樣。",
+      caption: "伺服器狀態",
+    },
     "taskfleet-owner-pi": {
       name: "私人Pi試用",
       desc: "在只有你能開啟的獨立對話中試用Pi。",

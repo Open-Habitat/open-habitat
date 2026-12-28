@@ -362,6 +362,10 @@ export default settingsIndexLocale("zh-CN", {
         label: "在同一对话中继续运行计划",
         desc: "让计划回到同一个对话中继续运行。",
       },
+      "server-resources": {
+        label: "服务器状态",
+        desc: "查看服务器的内存、处理器、磁盘空间和负载，并及时收到警告。",
+      },
       "side-answer": {
         label: "旁路回答",
         desc: "在工作进行时从旁边问一个问题；回答显示在消息输入框上方。",

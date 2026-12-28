@@ -16,7 +16,9 @@ const features = [
   "antigravity-conversations",
   "taskfleet-owner-pi",
   "agent-show",
+  "server-resources",
   "side-answer",
+  "schedule-continuation",
 ];
 const sideAnswerLanded = experimentLanded("side-answer");
 const retired = [
@@ -116,7 +118,7 @@ test("@settings-experimental only remaining experiments have switches; saved ret
   await page.goto("/settings/experimental");
   for (const id of features) {
     await expect(card(page, id)).toBeVisible();
-    if (id === "side-answer" && !sideAnswerLanded) {
+    if (!experimentLanded(id)) {
       await expect(
         card(page, id).getByTestId(`experimental-${id}-coming`),
       ).toBeVisible();

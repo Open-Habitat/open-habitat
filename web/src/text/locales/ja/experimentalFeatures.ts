@@ -3,6 +3,16 @@ import { experimentalFeaturesText } from "../../experimentalFeatures";
 
 export default locale("ja", experimentalFeaturesText, {
   features: {
+    "server-resources": {
+      name: "サーバーの状態",
+      desc: "作業が止まる前に、サーバーのメモリ、プロセッサ、ディスク容量、負荷を早めに確認します。",
+      where: "左側の「サーバー」項目と、メッセージ欄の案内。",
+      shows:
+        "マシンの数値と、理由付きの警告。欠けている数値はゼロではなく欠落として表示します。",
+      needs:
+        "実験的機能を自分でオンにし、サーバーがそれを許可している必要があります。オフにすると計測は停止します。",
+      caption: "サーバーの状態",
+    },
     "taskfleet-owner-pi": {
       name: "自分だけのPi試用",
       desc: "自分だけが開ける別の会話でPiを試します。",

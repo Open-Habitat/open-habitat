@@ -7,6 +7,7 @@
     "/shared/*",
     "/settings/*",
     "/administration",
+    "/server",
     "/resources",
     "/shares",
     "/schedules"

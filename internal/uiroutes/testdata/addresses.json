@@ -12,6 +12,7 @@
     "/settings/account",
     "/settings/not-a-section",
     "/administration",
+    "/server",
     "/resources",
     "/shares",
     "/schedules"
@@ -21,6 +22,7 @@
     "/api",
     "/shares/x",
     "/resources/x",
+    "/server/x",
     "/sharedx",
     "/workspacesx",
     "/view/x",

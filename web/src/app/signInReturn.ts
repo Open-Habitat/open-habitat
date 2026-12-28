@@ -9,6 +9,7 @@ export function safeRoute(path: string) {
     path === "/workspaces" ||
     settingsSection(path) !== undefined ||
     path === "/administration" ||
+    path === "/server" ||
     path === "/resources" ||
     path === "/shares" ||
     path === "/schedules" ||
