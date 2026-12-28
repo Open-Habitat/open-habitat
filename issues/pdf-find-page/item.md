@@ -3,7 +3,7 @@ created: 2026-12-28
 updated: 2026-12-28
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 ---
 
@@ -22,8 +22,8 @@ In the PDF preview, wherever it opens (an output, an attachment, a file link):
 
 ## Acceptance Criteria
 
-- [ ] "Go to page 73" takes one press and the number, by mouse, touch and keyboard, and the page number follows scrolling.
-- [ ] Search finds text on a page that has not been drawn yet, ignores case, finds a word that was split in the file's text runs or hyphenated at a line's end where the file allows it, and shows which hit of how many is shown. Next and previous move to it and mark it. Esc closes the search and gives the focus back.
-- [ ] A document without text (scanned pages) says so instead of "no hits"; a search still reading the document says how far it is.
-- [ ] Every page can be reached, also after page 200, without drawing them all.
-- [ ] A document of several hundred pages stays responsive, and nothing in the document runs.
+- [x] "Go to page 73" takes one press and the number, by mouse, touch and keyboard, and the page number follows scrolling.
+- [x] Search finds text on a page that has not been drawn yet, ignores case, finds a word that was split in the file's text runs or hyphenated at a line's end where the file allows it, and shows which hit of how many is shown. Next and previous move to it and mark it. Esc closes the search and gives the focus back.
+- [x] A document without text (scanned pages) says so instead of "no hits"; a search still reading the document says how far it is.
+- [x] Every page can be reached, also after page 200, without drawing them all.
+- [x] A document of several hundred pages stays responsive, and nothing in the document runs.
