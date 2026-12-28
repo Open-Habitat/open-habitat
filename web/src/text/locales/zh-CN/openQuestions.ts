@@ -41,6 +41,7 @@ export default locale("zh-CN", openQuestionsText, {
   close: "关闭",
   answer: "回答",
   jump: "前往问题",
+  worker: "工作智能体提问",
   waiting: "Pi正在等待你回答",
   empty: "没有待回答的问题。",
   asked: "智能体的问题",

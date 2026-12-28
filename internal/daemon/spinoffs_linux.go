@@ -91,10 +91,15 @@ type nativeSpinoff struct {
 	Model               string                   `json:"model"`
 	ModelRefusal        *taskfleetModelRefusal   `json:"model_refusal"`
 	ModelRefusalHistory []*taskfleetModelRefusal `json:"model_refusal_history"`
-	// Only the state is needed to classify worker activity. The question
-	// itself is for the parent agent to read from Taskfleet.
+	// The worker's open blocking question to its parent (taskfleet node
+	// ask): the parent agent answers it, or passes it on to the person.
 	OpenAsk *struct {
-		State string `json:"state"`
+		AskID     uint64   `json:"ask_id"`
+		State     string   `json:"state"`
+		Question  string   `json:"question"`
+		Options   []string `json:"options"`
+		Default   string   `json:"default"`
+		ExpiresAt string   `json:"expires_at"`
 	} `json:"open_ask"`
 	Manifest struct {
 		Selection struct {
@@ -145,6 +150,18 @@ type spinoffRow struct {
 	Summary       string `json:"summary"`
 	// A named support worker's rounds (resident_linux.go).
 	Resident *spinoffResident `json:"resident,omitempty"`
+	// A live question its parent passed on to the person. Present only
+	// while Taskfleet reports the ask escalated and the worker live, so an
+	// answered, expired or withdrawn one disappears on the next read.
+	OpenAsk *spinoffOpenAsk `json:"open_ask,omitempty"`
+}
+
+type spinoffOpenAsk struct {
+	AskID     uint64   `json:"ask_id"`
+	Question  string   `json:"question"`
+	Options   []string `json:"options,omitempty"`
+	Default   string   `json:"default"`
+	ExpiresAt string   `json:"expires_at"`
 }
 
 // askingParent says whether the worker blocks on a question its parent can
@@ -152,6 +169,30 @@ type spinoffRow struct {
 // default and Taskfleet accepts no answer, so nobody is waited for.
 func askingParent(r nativeSpinoff) bool {
 	return r.OpenAsk != nil && (r.OpenAsk.State == "open" || r.OpenAsk.State == "escalated") && (r.Status == "pending" || r.Status == "running")
+}
+
+// openAskRow is the question the person may answer in the parent
+// conversation: only a live ask Taskfleet records as escalated. Everything
+// is bounded and re-read from Taskfleet, never stored here.
+func openAskRow(r nativeSpinoff, state string) *spinoffOpenAsk {
+	if state != "waiting_parent" || !askingParent(r) || r.OpenAsk == nil || r.OpenAsk.State != "escalated" {
+		return nil
+	}
+	ask := r.OpenAsk
+	expires := nativeTimestamp(ask.ExpiresAt)
+	question := strings.TrimSpace(prefixBytes(ask.Question, 8192))
+	def := strings.TrimSpace(prefixBytes(ask.Default, 4096))
+	if ask.AskID == 0 || expires == "" || question == "" || def == "" || len(ask.Options) > 16 {
+		return nil
+	}
+	options := make([]string, 0, len(ask.Options))
+	for _, option := range ask.Options {
+		if strings.TrimSpace(option) == "" || len(option) > 256 || strings.ContainsAny(option, "\r\n\x00") {
+			return nil
+		}
+		options = append(options, option)
+	}
+	return &spinoffOpenAsk{AskID: ask.AskID, Question: question, Options: options, Default: def, ExpiresAt: expires}
 }
 
 type spinoffView struct {
@@ -502,6 +543,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 			row := spinoffRow{ID: r.ID, Title: prefixBytes(r.Title, 200), CreatedAt: nativeTimestamp(r.CreatedAt), State: "unknown", Harness: workerHarness(r.Harness), AwaitingInput: r.AwaitingInput, OtherRepo: otherRepository(r.SourceRepo, parent.cwd), Resident: residentRow(r), Model: workerLaunchedModel(r.Model), Status: r.Status, PredecessorID: r.PredecessorRunID, SuccessorID: r.SuccessorRunID}
 			if runID == "" && spinoffFromList(r) {
 				row.State, row.AwaitingInput = liveWorkerState(home, cfg.UID, r, now)
+				row.OpenAsk = openAskRow(r, row.State)
 				row.SourceBranch = prefixBytes(r.SourceBranch, 200)
 				live = append(live, len(rows))
 				rows = append(rows, row)
@@ -573,6 +615,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 					availability = "partial"
 					row.State, row.AwaitingInput = "unknown", false
 				}
+				row.OpenAsk = openAskRow(detail, row.State)
 				if runID == "" && !row.Preserved {
 					// Bound history separately from working and retained rows.
 					if handledFailure && len(handledFailures) < rowLimit {
@@ -673,6 +716,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 							row.State, row.AwaitingInput = "failed", false
 							row.Branch, row.Worktree = "", ""
 						}
+						row.OpenAsk = openAskRow(detail, row.State)
 						rows = append(rows, row)
 						present[member.ID] = true
 						continue
@@ -687,6 +731,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 							SourceBranch: prefixBytes(member.SourceBranch, 200),
 						}
 						row.State, row.AwaitingInput = liveWorkerState(home, cfg.UID, member, now)
+						row.OpenAsk = openAskRow(member, row.State)
 						rows = append(rows, row)
 						present[member.ID] = true
 						continue

@@ -471,6 +471,118 @@ func TestSpinoffAskingParentWaitsForParent(t *testing.T) {
 	}
 }
 
+func TestOpenAskRowOnlyForLiveEscalatedAsk(t *testing.T) {
+	base := `{"status":"running","created_by_session":{"harness":"pi","session_id":"` + spinoffParent + `"},"open_ask":{"ask_id":7,"state":"escalated","question":"Can we drop the v1 API?","options":["keep","drop"],"default":"keep","expires_at":"2026-12-28T12:00:00Z"}}`
+	run := func(raw string) nativeSpinoff {
+		var r nativeSpinoff
+		if err := json.Unmarshal([]byte(raw), &r); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	got := openAskRow(run(base), "waiting_parent")
+	if got == nil || got.AskID != 7 || got.Question != "Can we drop the v1 API?" || got.Default != "keep" || got.ExpiresAt != "2026-12-28T12:00:00Z" || len(got.Options) != 2 {
+		t.Fatalf("live escalated ask: %+v", got)
+	}
+	for _, tc := range []struct{ name, raw, state string }{
+		{"not waiting", base, "working"},
+		{"answered without an ask", `{"status":"running"}`, "waiting_parent"},
+		{"not yet escalated", strings.Replace(base, `"escalated"`, `"open"`, 1), "waiting_parent"},
+		{"expired", strings.Replace(base, `"escalated"`, `"expired"`, 1), "waiting_parent"},
+		{"missing ask id", strings.Replace(base, `"ask_id":7,`, "", 1), "waiting_parent"},
+		{"missing deadline", strings.Replace(base, `,"expires_at":"2026-12-28T12:00:00Z"`, "", 1), "waiting_parent"},
+		{"bad deadline", strings.Replace(base, `2026-12-28T12:00:00Z`, `later`, 1), "waiting_parent"},
+		{"too many options", strings.Replace(base, `"options":["keep","drop"]`, `"options":["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q"]`, 1), "waiting_parent"},
+		{"blank option", strings.Replace(base, `"drop"`, `" "`, 1), "waiting_parent"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := openAskRow(run(tc.raw), tc.state); got != nil {
+				t.Fatalf("unexpected ask: %+v", got)
+			}
+		})
+	}
+}
+
+func TestSpinoffsProjectEscalatedAskAdditively(t *testing.T) {
+	cfg, _ := spinoffFixture(t)
+	parent := nativeSession{id: spinoffParent, cwd: "/invented/source", state: "readable"}
+	run := nativeSpinoff{ID: spinoffFixtureID, Kind: "spinoff", Title: "Decision", Status: "running", SourceRepo: "/invented/source", CreatedAt: "2026-10-16T10:00:00Z"}
+	if err := json.Unmarshal([]byte(`{"status":"running","created_by_session":{"harness":"pi","session_id":"`+spinoffParent+`"},"open_ask":{"ask_id":7,"state":"escalated","question":"Can we drop the v1 API?","options":["keep","drop"],"default":"keep","expires_at":"2026-12-28T12:00:00Z"}}`), &run); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := json.Marshal(map[string]any{"schema_version": 1, "data": map[string]any{"runs": []nativeSpinoff{run}}})
+	detail, _ := json.Marshal(map[string]any{"schema_version": 1, "data": run})
+	bin := filepath.Join(cfg.Home, ".local", "bin", "taskfleet")
+	if err := os.MkdirAll(filepath.Dir(bin), 0700); err != nil {
+		t.Fatal(err)
+	}
+	script := fmt.Sprintf("#!/bin/sh\ncase \"$1 $2\" in\nversion*) printf '%%s' '{\"schema_version\":1,\"data\":{\"version\":\"0.15.0\"}}';;\n'run list') printf '%%s' '%s';;\n'run show') printf '%%s' '%s';;\n*) exit 1;;\nesac\n", list, detail)
+	if err := os.WriteFile(bin, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		header bool
+		want   bool
+	}{{"opted in", true, true}, {"older page", false, false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:"+spinoffParent+"/spinoffs", nil)
+			if tc.header {
+				req.Header.Set(wireAdditionsHeader, "1")
+			}
+			w := httptest.NewRecorder()
+			serveSpinoffs(w, req, cfg, []nativeSession{parent})
+			body := w.Body.String()
+			if w.Code != 200 || strings.Contains(body, `"open_ask":[`) {
+				t.Fatalf("%d %s", w.Code, body)
+			}
+			has := strings.Contains(body, `"open_ask":{`)
+			if has != tc.want || tc.want && (!strings.Contains(body, `"ask_id":7`) || !strings.Contains(body, `"question":"Can we drop the v1 API?"`) || !strings.Contains(body, `"default":"keep"`) || !strings.Contains(body, `"expires_at":"2026-12-28T12:00:00Z"`)) {
+				t.Fatalf("open_ask present=%v: %s", has, body)
+			}
+		})
+	}
+}
+
+func TestTaskfleetReplyTargetReadsLiveEscalatedAsk(t *testing.T) {
+	cfg, _ := spinoffFixture(t)
+	creator := `{"harness":"pi","session_id":"` + spinoffParent + `"}`
+	run := func(state string, askID int) string {
+		return fmt.Sprintf(`{"schema_version":1,"data":{"run_id":"%s","kind":"spinoff","source_repo":"/invented/source","created_by_session":%s,"title":"Decision","status":"running","open_ask":{"ask_id":%d,"state":"%s","question":"Can we drop the v1 API?","options":["keep","drop"],"default":"keep","expires_at":"2026-12-28T12:00:00Z"}}}`, spinoffFixtureID, creator, askID, state)
+	}
+	bin := filepath.Join(cfg.Home, ".local", "bin", "taskfleet")
+	if err := os.MkdirAll(filepath.Dir(bin), 0700); err != nil {
+		t.Fatal(err)
+	}
+	c := &ConversationController{home: cfg.Home, cfg: cfg}
+	for _, tc := range []struct {
+		name string
+		body string
+		key  string
+		want string
+	}{
+		{"escalated", run("escalated", 7), taskfleetReplyKey(spinoffFixtureID, 7), "Can we drop the v1 API?"},
+		{"not escalated", run("open", 7), taskfleetReplyKey(spinoffFixtureID, 7), ""},
+		{"expired", run("expired", 7), taskfleetReplyKey(spinoffFixtureID, 7), ""},
+		{"another ask", run("escalated", 8), taskfleetReplyKey(spinoffFixtureID, 7), ""},
+		{"malformed key", run("escalated", 7), "tf_" + spinoffFixtureID + "_07", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			script := "#!/bin/sh\nif [ \"$1 $2\" = \"run show\" ]; then printf '%s' '" + tc.body + "'; exit 0; fi\nexit 1\n"
+			if err := os.WriteFile(bin, []byte(script), 0700); err != nil {
+				t.Fatal(err)
+			}
+			excerpt, ok, source := c.replyTarget(spinoffParent, tc.key, "")
+			if (tc.want == "" && ok) || (tc.want != "" && (!ok || excerpt != tc.want)) || source != "" {
+				t.Fatalf("replyTarget(%q) = %q, %v, %q", tc.key, excerpt, ok, source)
+			}
+		})
+	}
+	if runID, askID, ok := parseTaskfleetReplyKey(taskfleetReplyKey(spinoffFixtureID, 7)); !ok || runID != spinoffFixtureID || askID != 7 {
+		t.Fatalf("parse key: %q %d %v", runID, askID, ok)
+	}
+}
+
 func TestSpinoffArchivePreferredAndLiveFallback(t *testing.T) {
 	cfg, n := spinoffFixture(t)
 	archive := filepath.Join("runs", spinoffFixtureID, *n.Original.Path)

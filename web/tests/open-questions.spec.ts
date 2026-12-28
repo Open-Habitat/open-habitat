@@ -684,7 +684,7 @@ for (const language of ["fi", "en-US"] as const) {
   }
 }
 
-test("an escalated worker ask stays hidden while the agent's own questions show", async ({
+test("an escalated worker question is shown in the conversation and disappears when it ends", async ({
   page,
 }) => {
   await open(page);
@@ -698,29 +698,32 @@ test("an escalated worker ask stays hidden while the agent's own questions show"
   const question = "Pudotetaanko v1-rajapinta?";
   const pill = page.getByTestId("background-spinoffs");
   await expect(pill).toHaveAttribute("data-count", "1");
-  await expect(notice(page)).toHaveCount(0);
-  await pill.click();
-  const row = page.getByTestId("spinoff-ui-test-ok");
-  const state = row.locator(".ah-bg-word");
-  await expect(state).toHaveText(
-    /odottaa pääagenttia|waiting for the main agent/,
-  );
-  await expect(state).toHaveAttribute("data-tone", "muted");
-  await expect(row).not.toContainText(question);
-  await row.click();
-  const view = page.locator(".ah-worker-frame");
-  await expect(view).toContainText("Kesäajan vaihde puuttuu testeistä.");
-  await expect(view).not.toContainText(question);
-  await expect(view.getByTestId("worker-parent-ask")).toHaveCount(0);
-  await page.getByTestId("parent-top").click();
-
-  await send(page, "Fixture: open two questions");
-  await expect(notice(page)).toContainText(/2 (avointa|open)/);
+  await expect(notice(page)).toContainText(/1 (avoin|open)/, {
+    timeout: 10000,
+  });
   await notice(page).click();
-  await expect(panel(page)).toContainText("What budget should we use?");
-  await expect(panel(page)).not.toContainText(question);
-  await expect(panel(page).locator('[data-source="agent"]')).toHaveCount(2);
-  await expect(panel(page).getByTestId("open-question-jump")).toHaveCount(0);
+  const workerRow = panel(page).locator('[data-source="worker"]');
+  await expect(workerRow).toBeVisible();
+  await expect(workerRow).toContainText(question);
+  await expect(workerRow).toContainText(/Työntekijä kysyy|Worker asks/);
+  await expect(
+    workerRow.getByRole("button", { name: /Vastaa|Reply/ }),
+  ).toBeVisible();
+  await workerRow.getByRole("button", { name: /Vastaa|Reply/ }).click();
+  await expect(page.getByTestId("message-input")).toBeFocused();
+  await expect(page.getByTestId("composer-quote")).toContainText(question);
+  await send(page, "Keep it for now.");
+  await expect(
+    panel(page).locator(
+      '[data-source="worker"] [data-testid="open-question-pending-answer"]',
+    ),
+  ).toBeVisible();
+
+  // Taskfleet records the answer: the row disappears on the next read,
+  // with no Habitat-side copy left behind.
+  const settled = `/fixture/taskfleet?parent=${parent}&workspace=ordinary-dir&harness=claude&status=running&history=ready`;
+  expect((await page.request.get(settled)).status()).toBe(204);
+  await expect(notice(page)).toHaveCount(0, { timeout: 15000 });
 });
 
 test("a blocking Pi question is named and opens the existing response control", async ({

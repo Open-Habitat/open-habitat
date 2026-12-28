@@ -21,7 +21,7 @@ import "./OpenQuestions.css";
 export type PanelQuestion = {
   id: string;
   text: string;
-  source: "agent" | "live";
+  source: "agent" | "worker" | "live";
   options?: readonly string[];
   act?: () => void;
   linkText?: boolean;
@@ -131,8 +131,10 @@ export function OpenQuestionsList({
           className="ah-question-item"
           data-source={question.source}
         >
-          {question.source === "live" ? (
-            <span className="ah-question-source">{t.waiting}</span>
+          {question.source !== "agent" ? (
+            <span className="ah-question-source">
+              {question.source === "live" ? t.waiting : t.worker}
+            </span>
           ) : null}
           <p>
             <QuestionText question={question} />
@@ -175,15 +177,15 @@ export function OpenQuestionsList({
               variant="quiet"
               size="row"
               data-testid={
-                question.source === "agent"
-                  ? "open-question-reply"
-                  : "open-question-jump"
+                question.source === "live"
+                  ? "open-question-jump"
+                  : "open-question-reply"
               }
               onPress={question.act}
             >
-              {question.source === "agent" && <Icon name="reply" />}
-              {question.source === "agent" ? t.answer : t.jump}
-              {question.source !== "agent" && <Icon name="forward" />}
+              {question.source !== "live" && <Icon name="reply" />}
+              {question.source === "live" ? t.jump : t.answer}
+              {question.source === "live" && <Icon name="forward" />}
             </ControlButton>
           ) : null}
         </li>

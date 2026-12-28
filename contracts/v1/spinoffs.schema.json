@@ -306,6 +306,19 @@
               }
             }
           },
+          "open_ask": {
+            "description": "The live Taskfleet question the parent agent passed on to the person (taskfleet run escalate). Present only while Taskfleet reports the ask escalated and the worker live; absent once answered, expired or withdrawn, and sent only to a browser opting into newer additive fields.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ask_id", "question", "default", "expires_at"],
+            "properties": {
+              "ask_id": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+              "question": { "type": "string", "minLength": 1, "maxLength": 8192 },
+              "options": { "type": "array", "maxItems": 16, "items": { "type": "string", "minLength": 1, "maxLength": 256 } },
+              "default": { "type": "string", "minLength": 1, "maxLength": 4096 },
+              "expires_at": { "type": "string", "minLength": 1, "maxLength": 64 }
+            }
+          },
           "parent_ask": {
             "description": "Legacy optional field accepted for v1 compatibility. Current hosts do not send it: the parent agent handles the question in Taskfleet and asks the person separately if needed.",
             "deprecated": true,

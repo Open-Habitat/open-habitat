@@ -3,10 +3,13 @@
 package daemon
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"os"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/agentblock"
 	"github.com/open-habitat/open-habitat/internal/replyblock"
@@ -53,11 +56,59 @@ func (c *ConversationController) replyBody(id, key, path string) (string, bool) 
 	return text, ok
 }
 
+// taskfleetReplyKey names a worker's escalated Taskfleet question in a
+// quoted reply. It carries no authority: answering reads Taskfleet's own
+// open ask again and refuses one no longer waiting for the person.
+func taskfleetReplyKey(runID string, askID uint64) string {
+	return "tf_" + runID + "_" + strconv.FormatUint(askID, 10)
+}
+
+func parseTaskfleetReplyKey(key string) (runID string, askID uint64, ok bool) {
+	rest, found := strings.CutPrefix(key, "tf_")
+	if !found {
+		return "", 0, false
+	}
+	at := strings.LastIndexByte(rest, '_')
+	if at <= 0 {
+		return "", 0, false
+	}
+	runID, digits := rest[:at], rest[at+1:]
+	if !taskfleetIDPattern.MatchString(runID) {
+		return "", 0, false
+	}
+	askID, err := strconv.ParseUint(digits, 10, 64)
+	if err != nil || askID == 0 || strconv.FormatUint(askID, 10) != digits {
+		return "", 0, false
+	}
+	return runID, askID, true
+}
+
+// taskfleetAskExcerpt reads the still-escalated question from Taskfleet.
+// Answered, expired or withdrawn questions have no excerpt and refuse the
+// reply, just as a gone native entry does.
+func (c *ConversationController) taskfleetAskExcerpt(id, runID string, askID uint64) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 900*time.Millisecond)
+	defer cancel()
+	detail, ok := showSpinoff(ctx, c.home, runID, nativeSession{id: id})
+	if !ok || detail.OpenAsk == nil || detail.OpenAsk.AskID != askID ||
+		detail.OpenAsk.State != "escalated" || spinoffState(detail) != "waiting_parent" {
+		return ""
+	}
+	return replyblock.Excerpt(detail.OpenAsk.Question)
+}
+
 // The source path is returned only for open questions: their admission must
 // check the current branch again at the same fence as Pi's queue.
 func (c *ConversationController) replyTarget(id, key, path string) (text string, ok bool, questionSource string) {
 	if !replyblock.ValidKey(key) || path != "" && !validViewPath(path) {
 		return "", false, ""
+	}
+	if runID, askID, isTaskfleet := parseTaskfleetReplyKey(key); isTaskfleet {
+		if path != "" {
+			return "", false, ""
+		}
+		excerpt := c.taskfleetAskExcerpt(id, runID, askID)
+		return excerpt, excerpt != "", ""
 	}
 	s, ok := c.rewindSource(id)
 	if !ok {

@@ -2643,7 +2643,7 @@ func writeFakeTaskfleet(home, parent, workspace, status string, extra ...string)
 		if status != "running" || ask != "open" && ask != "escalated" {
 			return fmt.Errorf("invalid taskfleet ask fixture")
 		}
-		run["open_ask"] = map[string]any{"ask_id": 1, "node_id": "n-0001", "state": ask, "question": "Pudotetaanko v1-rajapinta?\nOhje sallii kumman tahansa.", "options": []string{"pidä", "pudota"}, "default": "pidä"}
+		run["open_ask"] = map[string]any{"ask_id": 1, "node_id": "n-0001", "state": ask, "question": "Pudotetaanko v1-rajapinta?\nOhje sallii kumman tahansa.", "options": []string{"pidä", "pudota"}, "default": "pidä", "asked_at": "2026-12-27T10:00:00Z", "expires_at": "2999-01-01T00:00:00Z"}
 	}
 	if resident != "" {
 		if status != "running" || resident != "waiting" && resident != "working" {

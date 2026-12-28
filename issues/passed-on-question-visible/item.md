@@ -1,9 +1,9 @@
 ---
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@escalated-ask-hides-live-waits']
 lane: unlaned
@@ -22,5 +22,5 @@ Decide the smallest way that the person always sees such a question: for example
 
 ## Acceptance Criteria
 
-- [ ] A question passed on to the person can be seen and answered in the conversation.
-- [ ] The conversation does not stand under *Your turn* for a question that is shown nowhere.
+- [x] A question passed on to the person can be seen and answered in the conversation.
+- [x] The conversation does not stand under *Your turn* for a question that is shown nowhere.

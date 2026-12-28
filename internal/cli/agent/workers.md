@@ -67,18 +67,22 @@ If it has no successor, create one with `taskfleet run create
 
 A wait that settles with `asked: true` is the worker asking you a blocking
 question (`open_ask`, with its default and deadline). Habitat does not show
-it to the person. When the brief or the conversation settles it, answer with
-`taskfleet run answer <run-id> --ask <id>`; an offered option that also
-needs a value takes both `--choice OPTION --text VALUE` in the same command.
+an un-escalated question to the person. When the brief or the conversation
+settles it, answer with `taskfleet run answer <run-id> --ask <id>`; an
+offered option that also needs a value takes both `--choice OPTION --text
+VALUE` in the same command.
+
 When you cannot settle it yourself, `taskfleet run escalate <run-id> --ask
-<id> --extend 4h` keeps the worker waiting while you ask the person in your
-own words with `open_questions`, with the deadline and default beside the
-question. Once they decide, answer the worker with `--decided-by person`.
-The worker may meanwhile have continued on its default; then the person
-hears what happened and your question is closed. Start the fresh wait only
-once `run answer` has returned, not in the same batch of tool calls: a wait
-started alongside the answer reads the question before the answer lands and
-returns it again as open.
+<id> --extend 4h` keeps the worker waiting and shows the question to the
+person in the conversation, read from Taskfleet's own state. It disappears
+once answered, expired or withdrawn. The person's answer arrives as a quoted
+reply; answer the worker with `taskfleet run answer <run-id> --ask <id>` and
+`--decided-by person`. Do not copy the same question into `open_questions`
+unless you must add context the worker's words lack. The worker may meanwhile
+have continued on its default; then the person hears what happened and your
+question is closed. Start the fresh wait only once `run answer` has returned,
+not in the same batch of tool calls: a wait started alongside the answer reads
+the question before the answer lands and returns it again as open.
 
 ## Helpers
 

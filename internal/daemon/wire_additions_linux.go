@@ -25,6 +25,7 @@ var legacyRemovedKeys = []string{
 	"ai_rule", "question_moved", "runs_moved", "wakes_itself", "old_waits",
 	"predecessor_run_id", "successor_run_id", "landed_method", "handoff_message",
 	"fallback_model", "fallback_reason", "fallback_thinking", "thinking",
+	"open_ask",
 }
 
 // projectLegacyWire returns the same JSON with post-v0.1.26 additions removed

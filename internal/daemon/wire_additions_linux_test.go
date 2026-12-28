@@ -26,9 +26,9 @@ func TestProjectLegacyWireStripsPostReleaseAdditions(t *testing.T) {
 			{"entry_key":"p","kind":"unknown","blocks":[{"type":"process_event","process_event":{"kind":"success","spinoff":[{"run_id":"01m53wnktnxb4w2xgdd79a66de","title":"x","status":"handed-over","landed":false,"commit":null,"state":"handed_over","preserved":false,"predecessor_run_id":"01m53wnktnxb4w2xgdd79a66df","successor_run_id":"01m53wnktnxb4w2xgdd79a66dg","landed_method":"git-verified"}]}}]}
 		]
 	}`
-	raw = raw[:len(raw)-1] + `,"runs":[{"run_id":"01m53wnktnxb4w2xgdd79a66de","title":"x","state":"handed_over","status":"handed-over","source_branch":"main","worktree":"","preserved":false,"branch":"","summary":"x","created_at":"2026-01-01T00:00:00Z"}]}`
+	raw = raw[:len(raw)-1] + `,"runs":[{"run_id":"01m53wnktnxb4w2xgdd79a66de","title":"x","state":"handed_over","status":"handed-over","source_branch":"main","worktree":"","preserved":false,"branch":"","summary":"x","created_at":"2026-01-01T00:00:00Z","open_ask":{"ask_id":7,"question":"q","default":"keep","expires_at":"2026-12-28T12:00:00Z"}}]}`
 	projected := projectLegacyWire([]byte(raw))
-	for _, gone := range []string{"question_moved", "runs_moved", "ai_rule", "wakes_itself", "predecessor_run_id", "successor_run_id", "landed_method", "handed_over", "handed-over"} {
+	for _, gone := range []string{"question_moved", "runs_moved", "ai_rule", "wakes_itself", "predecessor_run_id", "successor_run_id", "landed_method", "handed_over", "handed-over", "open_ask"} {
 		if strings.Contains(string(projected), `"`+gone+`"`) || strings.Contains(string(projected), gone) {
 			t.Fatalf("legacy wire kept %q: %s", gone, projected)
 		}

@@ -308,6 +308,7 @@ import { latestSettings } from "./sessionSettings";
 import { settingsHref } from "./settingsRoute";
 import { requestSideAnswer, SideAnswerFailed } from "./sideAnswer";
 import type { Agent, Snapshot, Workspace } from "./snapshot";
+import { taskfleetReplyKey } from "./spinoffs";
 import { TurnChangesRoot } from "./TurnChangesSource";
 import { useTurnIdentity } from "./turnIdentity";
 import { historyCardDelay, useConversation } from "./useConversation";
@@ -2568,6 +2569,48 @@ function BrowserConversationContent({
             }
           : undefined,
     });
+  }
+  const answeredWorkerAsks = new Set(
+    entries.flatMap((entry) =>
+      entry.kind === "user" && entry.reply_to?.entry_key?.startsWith("tf_")
+        ? [entry.reply_to.entry_key]
+        : [],
+    ),
+  );
+  const spinoffsData = spinoffs?.data;
+  if (spinoffsData && spinoffsData.parent_id === id) {
+    for (const run of spinoffsData.runs) {
+      const ask = run.open_ask;
+      if (!ask) continue;
+      const key = taskfleetReplyKey(run.run_id, ask.ask_id);
+      const pending = answeredWorkerAsks.has(key);
+      panelQuestions.push({
+        id: `worker:${run.run_id}:${ask.ask_id}`,
+        text: ask.question,
+        options: ask.options,
+        source: "worker",
+        pendingAnswer: pending ? "" : undefined,
+        act:
+          id && controlled && !offline && !permission.open && !pending
+            ? () => {
+                setReplyTarget({
+                  agent: id,
+                  key,
+                  excerpt: ask.question,
+                  question: true,
+                });
+                questionsSlot?.revealConversation();
+                requestAnimationFrame(() => {
+                  section.current
+                    ?.querySelector<HTMLTextAreaElement>(
+                      '[data-testid="message-input"]',
+                    )
+                    ?.focus();
+                });
+              }
+            : undefined,
+      });
+    }
   }
   const questionsNotice = questionsSlot && (
     <OpenQuestionsNotice

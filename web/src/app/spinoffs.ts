@@ -62,6 +62,15 @@ export interface Spinoff {
   model?: string;
   /** A named support worker (Taskfleet resident run): its rounds. */
   resident?: Resident;
+  /** The live Taskfleet question its parent passed on to the person. */
+  open_ask?: OpenAsk;
+}
+export interface OpenAsk {
+  ask_id: number;
+  question: string;
+  options?: string[];
+  default: string;
+  expires_at: string;
 }
 /** Taskfleet's round state of a named worker (avustaja). */
 export interface Resident {
@@ -76,6 +85,10 @@ export interface Resident {
   landed_round?: number;
   /** Idle expiry kept work not yet landed on its branch. */
   unlanded?: boolean;
+}
+/** The reply key a quoted answer to a worker's escalated question carries. */
+export function taskfleetReplyKey(runId: string, askId: number) {
+  return `tf_${runId}_${askId}`;
 }
 /** A named worker that still works in rounds: its run is live. */
 export function liveHelper(run: Spinoff) {
