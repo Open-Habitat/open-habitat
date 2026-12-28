@@ -1,0 +1,154 @@
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useNavigate } from "react-router";
+import { ServerResourcesPageView } from "../components/ServerResources";
+import {
+  experimentalFeatureIds,
+  useConfirmedPreferences,
+  useExperimentalFeature,
+} from "./accountPreferences";
+import { usePlaceNavigation } from "./placeNavigation";
+import { useStoragePressure } from "./StoragePressure";
+import {
+  initialServerResourcesState,
+  ServerResourcesPoller,
+  type ServerResourcesState,
+} from "./serverResources";
+import { settingsHref } from "./settingsRoute";
+
+type ServerResourcesContextValue = {
+  /** The preferences read has finished (or there is no session yet). */
+  ready: boolean;
+  /** The person turned the landed experiment on and no site rule paused it. */
+  featureOn: boolean;
+  /** The poller may run: signed in, experiment on and preferences loaded. */
+  active: boolean;
+  state: ServerResourcesState;
+  requestNow: () => void;
+};
+
+const fallback: ServerResourcesContextValue = {
+  ready: true,
+  featureOn: false,
+  active: false,
+  state: initialServerResourcesState,
+  requestNow: () => {},
+};
+
+const ServerResourcesContext =
+  createContext<ServerResourcesContextValue>(fallback);
+
+const supported = experimentalFeatureIds.includes("server-resources");
+
+export function useServerResources(): ServerResourcesContextValue {
+  return useContext(ServerResourcesContext);
+}
+
+/** One poller for the signed-in shell, switched on only by the person's
+ * landed and unmasked experiment choice. Off means no timer and no request. */
+export function ServerResourcesProvider({
+  enabled,
+  identity,
+  csrf,
+  children,
+}: {
+  enabled: boolean;
+  identity?: string;
+  csrf?: string;
+  children: ReactNode;
+}) {
+  const prefs = useConfirmedPreferences(identity, csrf);
+  const featureOn = useExperimentalFeature("server-resources", {
+    identity,
+    csrf,
+  });
+  const [state, setState] = useState(initialServerResourcesState);
+  const pollerRef = useRef<ServerResourcesPoller | undefined>(undefined);
+  const active = !!(
+    enabled &&
+    supported &&
+    identity &&
+    csrf &&
+    prefs.loaded &&
+    featureOn
+  );
+  const sessionKey = active && identity && csrf ? `${identity}:${csrf}` : "";
+  useEffect(() => {
+    if (!sessionKey) {
+      pollerRef.current = undefined;
+      setState(initialServerResourcesState);
+      return;
+    }
+    const poller = new ServerResourcesPoller();
+    pollerRef.current = poller;
+    const unsubscribe = poller.subscribe(() => setState(poller.getState()));
+    const updateVisibility = () =>
+      poller.setVisible(document.visibilityState === "visible");
+    const updateOnPageShow = () => updateVisibility();
+    document.addEventListener("visibilitychange", updateVisibility);
+    window.addEventListener("pageshow", updateOnPageShow);
+    poller.start();
+    setState(poller.getState());
+    return () => {
+      document.removeEventListener("visibilitychange", updateVisibility);
+      window.removeEventListener("pageshow", updateOnPageShow);
+      unsubscribe();
+      poller.destroy();
+      if (pollerRef.current === poller) pollerRef.current = undefined;
+    };
+  }, [sessionKey]);
+  const value = useMemo<ServerResourcesContextValue>(
+    () => ({
+      ready: !identity || !csrf || prefs.loaded,
+      featureOn: supported && featureOn,
+      active,
+      state: active ? state : initialServerResourcesState,
+      requestNow: () => pollerRef.current?.requestNow(),
+    }),
+    [identity, csrf, prefs.loaded, featureOn, active, state],
+  );
+  return (
+    <ServerResourcesContext.Provider value={value}>
+      {children}
+    </ServerResourcesContext.Provider>
+  );
+}
+
+/** /server in the main content: the chosen round's page, with the person's
+ * quota read from the storage pressure observation beside the server disk. */
+export function ServerResourcesPage() {
+  const view = useServerResources();
+  const navigate = useNavigate();
+  const navigatePlace = usePlaceNavigation();
+  const storage = useStoragePressure();
+  const quota =
+    storage.quota?.limits === "enforced"
+      ? {
+          used: storage.quota.usage_bytes,
+          limit: storage.quota.limit_bytes,
+        }
+      : undefined;
+  // A place visit opened from a conversation closes back to it; a direct
+  // address returns to the app's home, as the other places do.
+  const onBack = () => navigatePlace("/server");
+  const openSettings = () =>
+    navigate(settingsHref("kokeelliset", "server-resources"));
+  return (
+    <ServerResourcesPageView
+      state={view.state}
+      ready={view.ready}
+      featureOn={view.featureOn}
+      quota={quota}
+      onBack={onBack}
+      onOpenSettings={openSettings}
+      onRetry={view.requestNow}
+    />
+  );
+}
