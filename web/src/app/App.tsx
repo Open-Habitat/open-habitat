@@ -150,6 +150,7 @@ import {
   worktreeNameFrom,
 } from "./conversations";
 import { useCreationDiagnostic } from "./creationDiagnostic";
+import { DefaultModelUpdateBanner } from "./DefaultModelUpdateBanner";
 import { EditorSaveNotice } from "./EditorSaveNotice";
 import { conversationLocation } from "./editorRoute";
 import { FallbackAccount } from "./FallbackAccount";
@@ -5285,6 +5286,12 @@ export function App() {
                     ) : null}
                     {phase === "authentication_required" ? null : (
                       <UpgradeBanner schedule={upgradeSchedule} />
+                    )}
+                    {csrf && (
+                      <DefaultModelUpdateBanner
+                        csrf={csrf}
+                        writable={snapshot?.write_state !== "read_only"}
+                      />
                     )}
                     <ModelListSaveBanner />
                     {phase === "authentication_required" ||

@@ -91,6 +91,7 @@ export const mutationClasses = {
   "github.clone_action": "confirmed",
   "github.disconnect": "confirmed",
   "process.control": "confirmed",
+  "pi.default_update": "confirmed",
   "pi.credentials": "confirmed",
   "pi.claude_login": "confirmed",
   "pi.google_login": "confirmed",

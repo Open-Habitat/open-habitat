@@ -3468,7 +3468,7 @@ const fi = {
     QM02: {
       name: "Oma lista",
       lead: "Valitse mallisi ja ajattelutasonsa yhdellä painalluksella.",
-      know: "Oma lista pysyy juuri sellaisena kuin sen itse teit. Kaikki mallit löytyvät sen lopusta.",
+      know: "Oma lista säilyy valitsemassasi järjestyksessä. Kaikki mallit löytyvät sen lopusta.",
     },
     QM03: {
       name: "Nopeus ja kulutus",
@@ -3490,6 +3490,26 @@ const fi = {
       lead: "Jättää odottavat muutokset lähettämättä ja näyttää tallennetun listan.",
       know: "Ei kumoa muutoksia, jotka ovat jo tallentuneet.",
       try: "Hylkää odottavat muutokset",
+    },
+    QM07: {
+      name: "Oletusmallin päivitys",
+      lead: "Kertoo uudesta oletusmallista tai tarjoaa uudempaa versiota nykyisestä mallistasi.",
+      know: "Habitat päivittää vain itse asettamansa oletuksen. Käynnissä olevien keskustelujen, työtilojen ja ajastusten omat mallivalinnat säilyvät.",
+    },
+    QM08: {
+      name: "Vaihda oletusmalli",
+      lead: "Valitsee uudemman mallin uusien keskustelujen oletukseksi.",
+      try: "Vaihda oletusmalli",
+    },
+    QM09: {
+      name: "Palauta aiempi malli",
+      lead: "Palauttaa aiemman oletusmallin uutena omana valintanasi. Habitat ei enää päivitä sitä automaattisesti.",
+      try: "Palauta aiempi malli",
+    },
+    QM10: {
+      name: "Sulje ilmoitus",
+      lead: "Sulkee ilmoituksen muuttamatta oletusmallia. Jos suljet tarjouksen, samaa versiota ei tarjota uudelleen.",
+      try: "Sulje ilmoitus",
     },
   },
   states: {
@@ -6982,7 +7002,7 @@ export const explainModeText = catalog(
       QM02: {
         name: "My list",
         lead: "Choose one of your models and its thinking level in one press.",
-        know: "Your list stays exactly as you made it. All models are at its end.",
+        know: "Your list stays in the order you set. All models are at its end.",
       },
       QM03: {
         name: "Speed and usage",
@@ -7004,6 +7024,26 @@ export const explainModeText = catalog(
         lead: "Leaves pending edits unsent and shows the saved list.",
         know: "Does not undo changes that were already saved.",
         try: "Discard pending edits",
+      },
+      QM07: {
+        name: "Default model update",
+        lead: "Tells you about a new default or offers a newer version of your model.",
+        know: "Habitat only updates a default it set itself. It keeps existing conversation models and any choices made for workspaces or schedules.",
+      },
+      QM08: {
+        name: "Switch default model",
+        lead: "Makes the newer model the default for new conversations.",
+        try: "Switch default model",
+      },
+      QM09: {
+        name: "Restore previous model",
+        lead: "Makes the previous model your own choice. Habitat won't update it automatically.",
+        try: "Restore previous model",
+      },
+      QM10: {
+        name: "Dismiss notice",
+        lead: "Closes the notice without changing your default. If you dismiss an offer, you won't see it for the same version again.",
+        try: "Dismiss notice",
       },
     },
     states: {

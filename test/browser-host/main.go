@@ -638,7 +638,15 @@ esac
 		mux.Handle(daemon.RepoCloneEventsPath, cloneJobs.Events())
 		mux.Handle(daemon.RepoObservePath, daemon.RepoObserveHandlerWithFixtureGit(cfg, trusted, home, gitProgram, cloneJobs))
 		mux.Handle("GET /api/v1/onboarding/pi/status", daemon.PiStatusHandler(cfg, trusted, status))
-		if os.Getenv("BROWSER_HOST_CONTEXT_CATALOG") == "1" {
+		nativePkg, _ := filepath.Abs(filepath.Join(os.Args[1], "../..", "internal/daemon/pi-device-test/node_modules/@earendil-works/pi-coding-agent"))
+		nativeNode, _ := exec.LookPath("node")
+		credentialDevice := &daemon.PiDevice{Home: home, Node: nativeNode, Entry: filepath.Join(nativePkg, "dist/index.js"), Manifest: filepath.Join(nativePkg, "package.json"), FixtureHome: true, SiteRules: readRules}
+		if mode := os.Getenv("BROWSER_HOST_DEFAULT_UPDATE"); mode != "" {
+			if err := defaultModelUpdateFixture(credentialDevice, mode); err != nil {
+				log.Fatal(err)
+			}
+			mux.Handle("/api/v1/pi/models", daemon.PiModelsHandler(cfg, trusted, credentialDevice))
+		} else if os.Getenv("BROWSER_HOST_CONTEXT_CATALOG") == "1" {
 			catalogHandler, err := contextCatalogFixture(cfg, trusted, home)
 			if err != nil {
 				log.Fatal(err)
@@ -648,9 +656,6 @@ esac
 			mux.Handle("/api/v1/pi/models", piModelsFixture(home, trusted, readRules))
 		}
 		mux.Handle(daemon.PiModelListPath, modelListFixture(home, trusted))
-		nativePkg, _ := filepath.Abs(filepath.Join(os.Args[1], "../..", "internal/daemon/pi-device-test/node_modules/@earendil-works/pi-coding-agent"))
-		nativeNode, _ := exec.LookPath("node")
-		credentialDevice := &daemon.PiDevice{Home: home, Node: nativeNode, Entry: filepath.Join(nativePkg, "dist/index.js"), Manifest: filepath.Join(nativePkg, "package.json"), FixtureHome: true, SiteRules: readRules}
 		seedTargets[m.Subject] = credentialDevice
 		attachmentCfg := cfg
 		attachmentCfg.Home = home
@@ -673,8 +678,7 @@ esac
 		// search extension's own list of providers that search by themselves.
 		daemon.NewWebSearchWithFixture(speechCfg, trusted, brave.endpoint, brave.client(), nativeSearch).Mount(mux)
 		brave.homes[m.Username] = home
-		// Exercise native Claude availability through the same handler as the daemon.
-		// This synthetic host intentionally has no installed Claude runtime.
+		// The daemon's real availability handler, without an installed Claude runtime.
 		mux.Handle("/api/v1/pi/claude-login", daemon.ClaudeLoginHandler(cfg, trusted, credentialDevice))
 		// The real Google plan sign-in through the pinned Pi, against a synthetic
 		// Google token endpoint: no real sign-in happens.

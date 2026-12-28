@@ -34,6 +34,7 @@ export type Models = {
   default_provider: PiProvider | null;
   default_model: string | null;
   default_thinking?: string;
+  default_managed?: boolean;
   catalog_status?: "native_cached" | "unavailable";
   auto_compaction?: boolean;
   /** The recap's automatic model for a conversation of each provider. */
@@ -42,6 +43,13 @@ export type Models = {
   routes?: RegisteredModelRoute[];
   /** The saved default while a site rule pauses it (provider/model). */
   paused_default?: string;
+  default_update?: {
+    id: string;
+    kind: "offer" | "moved";
+    from: string;
+    to: string;
+    can_undo?: boolean;
+  };
 };
 export async function readModels(response: Response): Promise<Models> {
   if (
@@ -113,6 +121,7 @@ type DefaultCommand = {
 };
 const confirms = (value: Models, choice: DefaultChoice) =>
   !value.paused_default &&
+  !value.default_managed &&
   value.default_provider === choice.provider &&
   value.default_model === choice.model &&
   (!choice.thinking || value.default_thinking === choice.thinking);
@@ -130,6 +139,7 @@ const Context = createContext<{
   data?: Models;
   error: boolean;
   refresh: () => void;
+  refreshAfterWrite: () => void;
   update: (value: Models) => void;
   chooseDefault: (
     choice: DefaultChoice,
@@ -141,6 +151,7 @@ const Context = createContext<{
 }>({
   error: false,
   refresh: () => {},
+  refreshAfterWrite: () => {},
   update: () => {},
   chooseDefault: async () => "refused",
   defaultPending: false,
@@ -342,6 +353,12 @@ export function PiModelsProvider({
   const readCatalogRef = useRef(readCatalog);
   readCatalogRef.current = readCatalog;
   const refresh = useCallback(() => readCatalogRef.current(true), []);
+  const refreshAfterWrite = useCallback(() => {
+    ++version.current;
+    pending.current?.abort();
+    pending.current = undefined;
+    refresh();
+  }, [refresh]);
   reread.current = refresh;
   useEffect(() => {
     active.current = true;
@@ -375,6 +392,7 @@ export function PiModelsProvider({
             ...data,
             default_provider: overlay.choice.provider,
             default_model: overlay.choice.model,
+            default_managed: undefined,
             paused_default: undefined,
             default_thinking: overlay.choice.thinking ?? data.default_thinking,
           }
@@ -403,6 +421,7 @@ export function PiModelsProvider({
         data: shown,
         error,
         refresh,
+        refreshAfterWrite,
         update,
         chooseDefault,
         defaultPending: !!overlay,

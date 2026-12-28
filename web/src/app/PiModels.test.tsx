@@ -105,7 +105,11 @@ it("discards the previous identity's catalog and ignores its delayed reply", asy
   expect(screen.getByTestId("catalog-model").textContent).toBe("Bob");
   expect(signals[0]?.aborted).toBe(true);
 });
-function Chooser() {
+function Chooser({
+  provider = "openai-codex",
+}: {
+  provider?: "openai-codex" | "claude-bridge";
+}) {
   const { data, chooseDefault, defaultPending, defaultRefusal } = usePiModels();
   const [outcome, setOutcome] = useState("");
   return (
@@ -120,10 +124,9 @@ function Chooser() {
           data-testid={`choose-${model}`}
           type="button"
           onClick={() =>
-            void chooseDefault(
-              { provider: "openai-codex", model },
-              "csrf",
-            ).then((o) => setOutcome((v) => `${v}${model}:${o} `))
+            void chooseDefault({ provider, model }, "csrf").then((o) =>
+              setOutcome((v) => `${v}${model}:${o} `),
+            )
           }
         >
           {model}
@@ -209,6 +212,32 @@ it("never takes a catalog read begun before an uncertain write as its receipt", 
   await act(async () => reads[2](response("second")));
   await waitFor(() => expect(field("pending").textContent).toBe("false"));
   expect(field("outcome").textContent).toBe("second:confirmed ");
+});
+
+it("does not confirm a lost same-model write while the default is still Habitat's", async () => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    if (!isCatalog(input) || init?.method === "POST")
+      return new Response("unavailable", { status: 503 });
+    return new Response(
+      JSON.stringify({
+        ...catalog("first"),
+        default_provider: "claude-bridge",
+        default_managed: true,
+      }),
+      { headers: { "Content-Type": "application/json" } },
+    );
+  });
+  render(
+    <PiModelsProvider enabled>
+      <Chooser provider="claude-bridge" />
+    </PiModelsProvider>,
+  );
+  await waitFor(() => expect(field("default").textContent).toBe("first"));
+  fireEvent.click(screen.getByTestId("choose-first"));
+  await waitFor(() =>
+    expect(field("outcome").textContent).toBe("first:refused "),
+  );
+  expect(field("default").textContent).toBe("first");
 });
 
 it("recovers a failed first catalog read quietly without a reload", async () => {
