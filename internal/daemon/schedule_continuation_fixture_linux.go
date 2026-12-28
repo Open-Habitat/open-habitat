@@ -16,17 +16,19 @@ import (
 // FixtureSeedScheduleContinuation sets up a small, stopped native history for
 // the browser lab. Preparing real notes and sending real runs are covered by
 // the pinned-Pi tests, not by the lab's synthetic Pi.
-func (c *ConversationController) FixtureSeedScheduleContinuation(workspace string) (string, error) {
+func (c *ConversationController) FixtureSeedScheduleContinuation() (string, error) {
 	if !c.fixture || !c.fixtureScheduleContinuation.Load() {
 		return "", errors.New("continuation fixture unavailable")
 	}
-	if workspace == "" {
-		for _, place := range c.discover(c.cfg).Entries {
-			if place.Name == "ordinary-dir" {
-				workspace = workspaceID(c.cfg, place)
-				break
-			}
+	workspace := ""
+	for _, place := range c.discover(c.cfg).Entries {
+		if place.Name == "ordinary-dir" || place.Name == "muistiinpanot" {
+			workspace = workspaceID(c.cfg, place)
+			break
 		}
+	}
+	if workspace == "" {
+		return "", errors.New("synthetic continuation workspace missing")
 	}
 	ws, cwd, err := c.workspaceFD(workspace)
 	if err != nil {

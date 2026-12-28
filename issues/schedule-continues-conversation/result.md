@@ -353,7 +353,7 @@ enter the shared history. No additional sharing entitlement is introduced.
 ### Try the withheld UI in the synthetic lab
 
 ```sh
-BROWSER_HOST_SCHEDULE_CONTINUATION=1 scripts/lab.sh
+BROWSER_HOST_SCHEDULE_CONTINUATION=1 scripts/lab.sh start
 ```
 
 Open **Schedules → Pyöräpajan aamukatsaus**. Its three grouped run rows open

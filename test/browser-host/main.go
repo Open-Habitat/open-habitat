@@ -737,7 +737,7 @@ esac
 		}
 		conversations, cancel := newConversations()
 		if !resume && m.Username == "alice" && os.Getenv("BROWSER_HOST_SCHEDULE_CONTINUATION") == "1" {
-			if _, err := conversations.(*daemon.ConversationController).FixtureSeedScheduleContinuation(""); err != nil {
+			if _, err := conversations.(*daemon.ConversationController).FixtureSeedScheduleContinuation(); err != nil {
 				log.Fatal(err)
 			}
 		}
