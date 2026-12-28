@@ -267,6 +267,7 @@ export type OfferDownload = { href: string; name: string; label: string };
  * host cannot publish carry no globe. */
 export function OfferActions({
   label,
+  itemId,
   publish,
   onTab,
   download,
@@ -274,6 +275,7 @@ export function OfferActions({
 }: {
   /** The item's title, for the controls' accessible names. */
   label: string;
+  itemId?: string;
   publish?: ViewVisibility;
   onTab?: () => void;
   download?: OfferDownload;
@@ -286,11 +288,14 @@ export function OfferActions({
     <span
       className="ah-offer-icons"
       data-testid="offer-actions"
+      data-share-guide-title={itemId ? label : undefined}
       role="group"
       aria-label={txt.actions(label)}
     >
       {publish?.sharing ? (
         <ViewSharingMenu
+          itemId={itemId}
+          title={label}
           sharing={publish.sharing}
           isPublic={shown}
           paused={!!publish.paused && !publish.unknown}

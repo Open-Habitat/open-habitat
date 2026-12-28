@@ -47,7 +47,59 @@ const fi = {
         "Lähetä kysymys ja tiedosto agentille nuolesta tai Enterillä.",
     },
   },
+  share: {
+    findOutput: "Etsi tuotos keskustelusta tai avaa se tuotosten luettelosta.",
+    openOutput: (title: string) => `Avaa tuotoksen ”${title}” jakovalikko.`,
+    publicNote: "Kuka tahansa linkin saanut näkee tuotoksen.",
+    publicChoice:
+      "Jos valitset julkisen jaon, kuka tahansa linkin saanut näkee tuotoksen.",
+    effect: (title: string, names: string) =>
+      `Painamalla Jaa annat näille henkilöille pääsyn tuotokseen ”${title}”: ${names}.`,
+    saveEffect: (title: string, names: string) =>
+      `Painamalla Tallenna annat näille henkilöille pääsyn tuotokseen ”${title}”: ${names}.`,
+    laterVersions: "Jako voi seurata myös tuotoksen myöhempiä versioita.",
+    done: (names: string) => `Jako vahvistettu. Tuotoksen näkevät ${names}.`,
+    already: (names: string) =>
+      `Tuotos on jo jaettu näille henkilöille: ${names}.`,
+    waiting: "Odotetaan vahvistusta jaosta.",
+    steps: {
+      open: {
+        name: "Avaa jakovalikko",
+        instruction: "Avaa tuotoksen jakovalikko.",
+      },
+      named: {
+        name: "Valitut henkilöt",
+        instruction: "Avaa Valitut henkilöt nähdäksesi nimet.",
+      },
+      choose: {
+        name: "Valitse henkilö",
+        instruction: "Etsi ja valitse henkilö, jonka haluat näkevän tuotoksen.",
+      },
+      save: {
+        name: "Vahvista jako",
+        instruction: "Tarkista nimet ennen jakamista.",
+      },
+    },
+    reasons: {
+      owner: "Vain tuotoksen omistaja voi jakaa sen.",
+      rule: "Tällä palvelimella ei voi jakaa tuotoksia valituille henkilöille.",
+      nobody:
+        "Tällä palvelimella ei ole muita henkilöitä, joille voit jakaa tuotoksen.",
+      person:
+        "Valitulle henkilölle ei voi enää jakaa. Avaa valikko uudelleen ja tarkista nimet.",
+      conflict:
+        "Jako muuttui valikon ollessa auki. Avaa valikko uudelleen ja tarkista nimet.",
+      output: "Tätä tuotosta tai versiota ei voi jakaa.",
+      service: "Jakaminen ei ole juuri nyt käytettävissä.",
+      limit: "Jaettujen tuotosten tai vastaanottajien enimmäismäärä on täynnä.",
+      followed:
+        "Toinen jako seuraa jo tätä tuotosta. Tarkista tuotoksen aiemman version jako.",
+      unconfirmed:
+        "Jakoa ei vahvistettu. Tarkista, ketkä näkevät tuotoksen, ennen kuin yrität uudelleen.",
+    },
+  },
   targets: {
+    "share-output": "Jaa tuotos valitulle henkilölle",
     "send-attachment": "Lähetä kysymys ja liite",
     "server-browser": "Selain",
     "server-browser-button": "Selain-painike",
@@ -112,7 +164,60 @@ export const agentShowText = catalog(fi, {
         "Use the arrow or press Enter to send the question and file to the agent.",
     },
   },
+  share: {
+    findOutput:
+      "Find the output in the conversation or open it from the outputs list.",
+    openOutput: (title) => `Open the sharing menu for “${title}”.`,
+    publicNote: "Anyone with the link can see this output.",
+    publicChoice:
+      "If you choose public sharing, anyone with the link can see this output.",
+    effect: (title, names) =>
+      `Pressing Share gives these people access to “${title}”: ${names}.`,
+    saveEffect: (title, names) =>
+      `Pressing Save gives these people access to “${title}”: ${names}.`,
+    laterVersions: "Sharing may also follow later versions of this output.",
+    done: (names) =>
+      `Sharing confirmed. These people can see the output: ${names}.`,
+    already: (names) => `This output is already shared with ${names}.`,
+    waiting: "Waiting for confirmation that the output was shared.",
+    steps: {
+      open: {
+        name: "Open the sharing menu",
+        instruction: "Open the output’s sharing menu.",
+      },
+      named: {
+        name: "Selected people",
+        instruction: "Open Selected people to see the names.",
+      },
+      choose: {
+        name: "Choose a person",
+        instruction: "Find and select the person you want to see the output.",
+      },
+      save: {
+        name: "Confirm sharing",
+        instruction: "Check the names before you share.",
+      },
+    },
+    reasons: {
+      owner: "Only the owner can share this output.",
+      rule: "This server doesn’t allow sharing outputs with selected people.",
+      nobody:
+        "There’s no one else on this server you can share the output with.",
+      person:
+        "A selected person is no longer available. Reopen the menu and check the names.",
+      conflict:
+        "Sharing changed while the menu was open. Reopen it and check the names.",
+      output: "This output or version can’t be shared.",
+      service: "Sharing isn’t available right now.",
+      limit: "The limit for shared outputs or recipients has been reached.",
+      followed:
+        "Another share already follows this output. Check sharing on its earlier version.",
+      unconfirmed:
+        "Sharing wasn’t confirmed. Check who can see the output before trying again.",
+    },
+  },
   targets: {
+    "share-output": "Share an output with a chosen person",
     "send-attachment": "Send a question with a file",
     "server-browser": "Browser",
     "server-browser-button": "Browser button",

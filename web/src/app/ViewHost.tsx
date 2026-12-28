@@ -92,6 +92,7 @@ import {
   suspendBrowserView,
   useServerBrowserState,
 } from "./serverBrowser";
+import { ShareGuideProvider } from "./shareGuide";
 import {
   addressOf,
   defaultExpiry,
@@ -1296,7 +1297,7 @@ export function ViewHost({
     bounds.max,
   );
 
-  return (
+  const content = (
     <OfferContext.Provider value={controls}>
       <GuideContext.Provider value={guideControls}>
         <EditorSlotContext.Provider value={editorSlot}>
@@ -1449,6 +1450,7 @@ export function ViewHost({
       </GuideContext.Provider>
     </OfferContext.Provider>
   );
+  return <ShareGuideProvider preview={current}>{content}</ShareGuideProvider>;
 }
 
 /** A view's own icons: publish, its own tab and its zip. */
@@ -1465,6 +1467,7 @@ function ViewActions({
   return (
     <OfferActions
       label={label}
+      itemId={view.view_id}
       publish={visibility}
       onTab={() => controls.openTab({ kind: "view", view })}
       download={viewDownload(view)}
@@ -1490,6 +1493,7 @@ function FileActions({
   return (
     <OfferActions
       label={label}
+      itemId={item.offer.offer_id}
       publish={item.state.state === "ready" ? visibility : undefined}
       onTab={() => controls.openTab(item)}
       download={offerDownload(

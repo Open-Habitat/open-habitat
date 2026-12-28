@@ -16,6 +16,24 @@
   box-decoration-break: clone;
   line-height: 1.9;
 }
+.ah-share-guide-away {
+  position: fixed;
+  z-index: 2147482900;
+  inset-block-start: max(var(--ah-s5), env(safe-area-inset-top));
+  inset-inline-end: var(--ah-s3);
+  max-inline-size: min(28rem, calc(100vw - 2 * var(--ah-s3)));
+  padding: var(--ah-s2) var(--ah-s3);
+  border: 1px solid var(--ah-accent);
+  border-radius: var(--ah-r-lg);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  box-shadow: var(--ah-shadow-menu);
+}
+.ah-share-guide-result {
+  max-inline-size: min(28rem, calc(100vw - 2 * var(--ah-s5)));
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
 .ah-agent-show-place i {
   display: inline-block;
   margin-right: 5px;

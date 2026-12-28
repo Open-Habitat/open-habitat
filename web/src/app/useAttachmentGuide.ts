@@ -15,7 +15,7 @@ export type AttachmentGuide = {
 type Active = { offer: ShowOffer; before?: string; afterEntry?: string };
 const empty: ReadonlySet<string> = new Set();
 
-function repliesToGuide(
+export function repliesToGuide(
   entries: readonly HistoryEntry[],
   prompt: string,
   reply: string,
@@ -168,5 +168,5 @@ export function useAttachmentGuide(
           stop,
         }
       : undefined;
-  return { start, task, guide, announcement: local?.announcement };
+  return { start, stop, task, guide, announcement: local?.announcement };
 }

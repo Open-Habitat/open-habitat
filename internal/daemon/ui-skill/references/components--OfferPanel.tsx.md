@@ -402,6 +402,7 @@ export function OfferPanel({
           manifest ? (
             <OfferActions
               label={title}
+              itemId={offer.offer_id}
               publish={inFolder ? undefined : visibility}
               onTab={() => onTab(inFolder ? path : undefined)}
               download={offerDownload(offer, item)}

@@ -133,7 +133,7 @@ import {
   useSessionPreferences,
 } from "./accountPreferences";
 import { useAgentMessageControls, useMessageLink } from "./agentMessages";
-import { agentShowFeature, useShowOffers } from "./agentShow";
+import { agentShowFeature, type ShowOffer, useShowOffers } from "./agentShow";
 import {
   type AIProvider,
   clearWaiting,
@@ -314,12 +314,13 @@ import {
 import { useSentMessages, shownQueue as withSentQueue } from "./sentMessages";
 import { latestSettings } from "./sessionSettings";
 import { settingsHref } from "./settingsRoute";
+import { useShareGuide } from "./shareGuide";
 import { requestSideAnswer, SideAnswerFailed } from "./sideAnswer";
 import type { Agent, Snapshot, Workspace } from "./snapshot";
 import { taskfleetReplyKey } from "./spinoffs";
 import { TurnChangesRoot } from "./TurnChangesSource";
 import { useTurnIdentity } from "./turnIdentity";
-import { useAttachmentGuide } from "./useAttachmentGuide";
+import { repliesToGuide, useAttachmentGuide } from "./useAttachmentGuide";
 import { historyCardDelay, useConversation } from "./useConversation";
 import {
   type ConversationDraft,
@@ -4049,10 +4050,13 @@ function BrowserConversationContent({
   const showOn = useExperimentalFeature(agentShowFeature);
   const showId = showOn && presentTranscript && opened ? id : undefined;
   const guideWords = useText(agentShowText);
-  const attachmentGuide = useAttachmentGuide(
+  const guideScope =
     showId && csrf
       ? JSON.stringify([identity, showId, location.key])
-      : undefined,
+      : undefined;
+  const shareGuide = useShareGuide(guideScope, controlled);
+  const attachmentGuide = useAttachmentGuide(
+    guideScope,
     !controlled
       ? guideWords.attachUnavailable
       : !canSend && !sendWhenReady
@@ -4062,6 +4066,49 @@ function BrowserConversationContent({
     receipt,
     entries,
   );
+  const guideActions = useRef({ shareGuide, attachmentGuide });
+  useLayoutEffect(() => {
+    guideActions.current = { shareGuide, attachmentGuide };
+  });
+  const startGuide = useCallback((offer: ShowOffer, automatic: boolean) => {
+    const { shareGuide, attachmentGuide } = guideActions.current;
+    if (offer.target === "share-output") {
+      if (automatic && attachmentGuide.guide) return false;
+      if (!shareGuide.start(offer, automatic)) return false;
+      attachmentGuide.stop();
+      return true;
+    }
+    if (automatic && shareGuide.offer) return false;
+    if (!attachmentGuide.start(offer, automatic)) return false;
+    shareGuide.stop();
+    return true;
+  }, []);
+  const guideSend = useRef<{ offer: string; command?: string } | undefined>(
+    undefined,
+  );
+  const shareOffer = shareGuide.offer;
+  const stopSharingGuide = shareGuide.stop;
+  useLayoutEffect(() => {
+    if (!shareOffer) {
+      guideSend.current = undefined;
+      return;
+    }
+    const before = guideSend.current;
+    if (before?.offer !== shareOffer.id) {
+      guideSend.current = {
+        offer: shareOffer.id,
+        command: sendObservation?.command,
+      };
+      return;
+    }
+    if (!sendObservation || before.command === sendObservation.command) return;
+    const reply = sendObservation.replyTo;
+    if (
+      !reply?.clarify &&
+      !(reply && repliesToGuide(entries, shareOffer.prompt, reply.entry_key))
+    )
+      stopSharingGuide();
+  }, [shareOffer, sendObservation, entries, stopSharingGuide]);
   const showOffers = useShowOffers(
     showId,
     identity,
@@ -4074,9 +4121,10 @@ function BrowserConversationContent({
         : [],
     ),
     historyRevision ?? newestKey,
-    attachmentGuide.start,
+    startGuide,
     attachmentGuide.task,
     location.key,
+    shareGuide.task,
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: prepareSavedTimeline uses live catalog labels directly.
   const saved = useMemo(

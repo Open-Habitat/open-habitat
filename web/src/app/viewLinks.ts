@@ -269,7 +269,7 @@ export function linkFailure(code: string | undefined): string {
   }
 }
 
-class AddressRefusal extends Error {
+export class AddressRefusal extends Error {
   constructor(readonly code: string | undefined) {
     super(linkFailure(code));
   }

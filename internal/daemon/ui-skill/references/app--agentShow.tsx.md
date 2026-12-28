@@ -31,6 +31,7 @@ import { LazyAjv } from "./lazyAjv";
 import { jsonWrite } from "./mutations";
 import { readJSON } from "./readJSON";
 import { openBrowserView, readServerBrowser } from "./serverBrowser";
+import { type ShareTaskPresentation, shareTaskMessage } from "./shareGuide";
 
 export const agentShowFeature = "agent-show";
 const controls = {
@@ -42,8 +43,14 @@ const controls = {
 type Place = keyof typeof controls;
 type OfferKey = { id: string; prompt: string };
 type PlaceOffer = OfferKey & { target: Place };
-type TaskOffer = OfferKey & { target: "send-attachment" };
+export type ShareTaskOffer = OfferKey & {
+  target: "share-output";
+  item_id: string;
+};
+type TaskOffer = (OfferKey & { target: "send-attachment" }) | ShareTaskOffer;
 export type ShowOffer = PlaceOffer | TaskOffer;
+const isTask = (offer: ShowOffer): offer is TaskOffer =>
+  offer.target === "send-attachment" || offer.target === "share-output";
 const ajv = new LazyAjv({ strict: false, addFormats: true });
 ajv.addSchema(common);
 ajv.addSchema(schema);
@@ -181,7 +188,12 @@ function useShowDelivery(
         const response = await jsonWrite(
           "conversation.show_presence",
           `/api/v1/conversations/${id}/show-presence`,
-          { tab, idle_ms: Math.floor(lastReport - lastInput), tasks: true },
+          {
+            tab,
+            idle_ms: Math.floor(lastReport - lastInput),
+            tasks: true,
+            share_output: true,
+          },
           csrf,
           {
             signal: AbortSignal.any([
@@ -336,20 +348,30 @@ function TaskButton({
   offer,
   start,
   task,
+  shareTask,
 }: {
   offer: TaskOffer;
   start: (offer: TaskOffer, automatic: boolean) => boolean;
   task: TaskPresentation;
+  shareTask?: ShareTaskPresentation;
 }) {
   const text = useText(agentShowText);
   const [unavailable, setUnavailable] = useState(false);
-  const done = task.done.has(offer.id);
-  const active = task.current === offer.id;
+  const result =
+    offer.target === "share-output"
+      ? shareTask?.results.get(offer.id)
+      : undefined;
+  const done =
+    offer.target === "share-output" ? !!result?.names : task.done.has(offer.id);
+  const active =
+    (offer.target === "share-output" ? shareTask?.current : task.current) ===
+    offer.id;
+  const message = result ? shareTaskMessage(result, text.share) : undefined;
   return (
     <div className="ah-agent-show" data-testid="agent-show-offer">
       <span>{text.targets[offer.target]}</span>{" "}
       {done ? (
-        <p data-testid="agent-guide-done">{text.sent}</p>
+        <p data-testid="agent-guide-done">{message ?? text.sent}</p>
       ) : (
         <ControlButton
           data-testid="agent-guide-button"
@@ -362,8 +384,12 @@ function TaskButton({
           {text.guide}
         </ControlButton>
       )}
-      {unavailable && !active && !done && (
-        <p role="status">{task.reason || text.unavailable}</p>
+      {!active && !done && (message || unavailable) && (
+        <p role="status">
+          {message ||
+            (offer.target === "send-attachment" && task.reason) ||
+            text.unavailable}
+        </p>
       )}
     </div>
   );
@@ -384,11 +410,12 @@ export function useShowOffers(
   startTask: (offer: ShowOffer, automatic: boolean) => boolean,
   task: TaskPresentation,
   routeKey: string,
+  shareTask?: ShareTaskPresentation,
 ): ReadonlyMap<string, ReactNode> | undefined {
   const id = agentId?.match(/^pi:([0-9a-fA-F-]{36})$/)?.[1];
   const present = useCallback(
     (offer: ShowOffer) =>
-      offer.target === "send-attachment"
+      isTask(offer)
         ? startTask(offer, true)
         : !!csrf &&
           showPlace(offer.target, csrf, identity, {
@@ -415,7 +442,7 @@ export function useShowOffers(
         const response = await jsonWrite(
           "conversation.show_history",
           `/api/v1/conversations/${id}/show-history`,
-          { prompts, tasks: true },
+          { prompts, tasks: true, share_output: true },
           csrf,
           {
             signal: AbortSignal.any([
@@ -441,12 +468,13 @@ export function useShowOffers(
     return new Map(
       saved.offers.map((offer) => [
         offer.prompt,
-        offer.target === "send-attachment" ? (
+        isTask(offer) ? (
           <TaskButton
             key={offer.id}
             offer={offer}
             start={startTask}
             task={task}
+            shareTask={shareTask}
           />
         ) : (
           <PlaceButton
@@ -458,7 +486,7 @@ export function useShowOffers(
         ),
       ]),
     );
-  }, [scoped, saved, csrf, identity, startTask, task]);
+  }, [scoped, saved, csrf, identity, startTask, task, shareTask]);
 }
 
 ```

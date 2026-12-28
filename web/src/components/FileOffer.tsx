@@ -235,6 +235,7 @@ export function FileOfferCard({
         manifest ? (
           <OfferActions
             label={offer.title}
+            itemId={offer.offer_id}
             publish={visibility}
             onTab={onTab}
             download={offerDownload(offer, one)}

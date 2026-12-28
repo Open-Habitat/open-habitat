@@ -32,9 +32,17 @@ When asked **how** to send a question with a file in this conversation, use
 browser points at one step at a time and confirms the accepted message. Do not
 claim it was sent or use guidance when asked to do something yourself. If the
 guide is off or this is not a writable conversation, explain why and give the
-short route in words. There is no step guide for sharing an output yet and no
-picker for switching the model of an existing conversation; explain sharing
-in words where available, or explain choosing a model for a new conversation.
+short route in words.
+
+When the owner asks **how** to share an output you offered here with a chosen
+person, use `--target share-output --item-id <view_id|offer_id>` with the
+exact ID of that offer. Do not send a person's name, a label, or a step to the
+command. The person chooses the recipient and confirms the share; the browser
+explains who can see it and waits for confirmation. Do not claim a share was
+made. Public sharing is not part of this guide. If you know the person cannot
+share it here, say why instead of offering steps. There is no picker for
+switching the model of an open conversation; explain choosing the model of a
+new conversation instead.
 
 For settings, `app/settingsIndex.ts` supplies section and row IDs, descriptions,
 search terms and visibility conditions; `text/settingsIndex.ts` supplies English

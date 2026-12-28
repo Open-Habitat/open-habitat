@@ -1,9 +1,23 @@
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Dialog, DialogTrigger, Popover } from "react-aria-components";
 import type { ItemSharing, SharePerson } from "../app/internalShares";
 import { fold, wordHits } from "../app/searchText";
+import {
+  ShareGuideStep,
+  ShareGuideStop,
+  shareNameList,
+  shareRefusal,
+  useShareMenuGuide,
+} from "../app/shareGuide";
 import { useText } from "../i18n";
 import { sentences } from "../i18n/facts";
+import { agentShowText } from "../text/agentShow";
 import { internalSharesText } from "../text/internalShares";
 import { shareFollowText } from "../text/shareFollow";
 import { ControlButton } from "./ControlElements";
@@ -30,6 +44,8 @@ export function sharePersonMatches(person: SharePerson, query: string) {
 }
 
 export function ViewSharingMenu({
+  itemId,
+  title,
   sharing,
   isPublic,
   paused = false,
@@ -37,6 +53,8 @@ export function ViewSharingMenu({
   disabled,
   onPublic,
 }: {
+  itemId?: string;
+  title?: string;
   sharing: ItemSharing;
   isPublic: boolean;
   /** Published, and closed only by the site's rule. */
@@ -47,10 +65,18 @@ export function ViewSharingMenu({
 }) {
   const t = useText(internalSharesText);
   const follow = useText(shareFollowText);
+  const guideText = useText(agentShowText).share;
+  const guide = useShareMenuGuide(itemId);
   const trigger = useRef<HTMLButtonElement>(null);
   const original = useRef(sharing);
   const search = useRef<HTMLInputElement>(null);
   const namedLevel = useRef<HTMLButtonElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const [guideAnchor, setGuideAnchor] = useState<{
+    step: "named" | "choose" | "save";
+    el: HTMLElement;
+  }>();
+  const [guideFailure, setGuideFailure] = useState<string>();
   const activeRow = useRef<HTMLLIElement>(null);
   const [open, setOpen] = useState(false);
   const [returningFocus, setReturningFocus] = useState(false);
@@ -92,6 +118,58 @@ export function ViewSharingMenu({
     );
   const isRemoved = (id: string) =>
     baseline.some((p) => p.subject === id && p.removed);
+  const chosen = selected.filter((id) => !isRemoved(id));
+  const names = chosen.flatMap((id) => {
+    const person = entries.get(id);
+    if (!person) return [];
+    return [
+      duplicate(person) && person.login
+        ? `${person.display_name} (@${person.login})`
+        : person.display_name,
+    ];
+  });
+  const guideStep =
+    step === "level"
+      ? "named"
+      : names.length && (added || removed)
+        ? "save"
+        : "choose";
+  const pickerIssue =
+    open &&
+    step === "people" &&
+    (pickerFailed ? "service" : people?.length === 0 ? "nobody" : undefined);
+  useEffect(() => {
+    if (guide && pickerIssue) guide.fail(pickerIssue);
+  }, [guide, pickerIssue]);
+  const guided = !!guide && open && !failed && !pickerIssue && !busy;
+  useLayoutEffect(() => {
+    const el = guided
+      ? (guideStep === "named"
+          ? namedLevel
+          : guideStep === "save"
+            ? saveButton
+            : search
+        ).current
+      : null;
+    setGuideAnchor((old) =>
+      !el
+        ? undefined
+        : old?.el === el && old.step === guideStep
+          ? old
+          : { el, step: guideStep },
+    );
+  });
+  const consequence =
+    guide && title && guideStep === "save"
+      ? sentences(
+          (baseline.length ? guideText.saveEffect : guideText.effect)(
+            title,
+            shareNameList(names),
+          ),
+          sharing.follows && guideText.laterVersions,
+          isPublic && guideText.publicNote,
+        )
+      : undefined;
 
   useEffect(() => {
     if (!open || step !== "people") return;
@@ -128,6 +206,7 @@ export function ViewSharingMenu({
       setActive(-1);
       setAllChips(false);
       setFailed(false);
+      setGuideFailure(undefined);
       setPickerFailed(false);
       setPeople(undefined);
     }
@@ -165,9 +244,11 @@ export function ViewSharingMenu({
     if (busy || failed) return;
     setBusy(true);
     try {
-      await original.current.save(next, privateOnly);
+      const receipt = await original.current.save(next, privateOnly);
+      if (!privateOnly && chosen.length) guide?.confirm(receipt, chosen);
       closeToTrigger();
-    } catch {
+    } catch (error) {
+      if (guide) setGuideFailure(guideText.reasons[shareRefusal(error)]);
       setFailed(true);
     } finally {
       setBusy(false);
@@ -178,6 +259,10 @@ export function ViewSharingMenu({
     if (event.key === "Escape") {
       event.stopPropagation();
       event.preventDefault();
+      if (guide) {
+        guide.stop();
+        return;
+      }
       if (busy) return;
       if (step === "level") closeToTrigger();
       else if (query) {
@@ -218,6 +303,8 @@ export function ViewSharingMenu({
         variant="quiet"
         className="ah-offer-ib"
         data-testid="view-sharing-level"
+        data-share-guide-trigger={itemId}
+        data-share-guide-active={guide ? true : undefined}
         data-sharing-open={open || returningFocus || undefined}
         data-public={isPublic || undefined}
         aria-label={`${t.levels} ${level === "named" ? t.namedCount(count) : t[level]}`}
@@ -299,7 +386,12 @@ export function ViewSharingMenu({
                     {isPublic && <span aria-hidden="true">✓</span>}
                   </ControlButton>
                 </div>
-                {failed && <p role="alert">{t.failed}</p>}
+                {guide && publicAvailable && (
+                  <p>
+                    {isPublic ? guideText.publicNote : guideText.publicChoice}
+                  </p>
+                )}
+                {failed && <p role="alert">{guideFailure || t.failed}</p>}
                 <p className="ah-share-level-note">
                   {!sharing.named
                     ? t.paused
@@ -413,7 +505,13 @@ export function ViewSharingMenu({
                   )}
                 </ul>
                 {pickerFailed && <p role="alert">{t.pickerFailed}</p>}
-                {failed && <p role="alert">{t.failed}</p>}
+                {failed && <p role="alert">{guideFailure || t.failed}</p>}
+                {guide && busy && (
+                  <div>
+                    <p role="status">{guideText.waiting}</p>
+                    <ShareGuideStop stop={guide.stop} />
+                  </div>
+                )}
                 <footer className="ah-share-step-footer">
                   <span aria-live="polite">
                     {added || removed ? t.changes(added, removed) : ""}
@@ -429,6 +527,7 @@ export function ViewSharingMenu({
                   <ControlButton
                     size="row"
                     variant="primary"
+                    ref={saveButton}
                     data-testid="view-sharing-save"
                     onPress={() => void save(selected)}
                     isDisabled={busy || failed || (!added && !removed)}
@@ -437,6 +536,22 @@ export function ViewSharingMenu({
                   </ControlButton>
                 </footer>
               </>
+            )}
+            {guided && guideAnchor?.step === guideStep && guide && (
+              <ShareGuideStep
+                key={guideStep}
+                target={guideAnchor.el}
+                step={guideStep}
+                stop={guide.stop}
+                keepClear={
+                  guideStep === "save"
+                    ? undefined
+                    : (guideAnchor.el.closest<HTMLElement>(
+                        ".ah-share-level-popover",
+                      ) ?? undefined)
+                }
+                instruction={consequence}
+              />
             )}
           </div>
         </Dialog>

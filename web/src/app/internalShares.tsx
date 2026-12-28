@@ -17,6 +17,7 @@ import { jsonWrite, writeOutcome } from "./mutations";
 import { readJSON } from "./readJSON";
 import { useSharesSeen } from "./shareSeen";
 import {
+  AddressRefusal,
   addressOf,
   ensureViewAddress,
   isPaused,
@@ -37,7 +38,7 @@ export type SharePerson = {
   avatar_url?: string;
 };
 export type ShareRecipient = SharePerson & { removed: boolean };
-type OwnerShare = {
+export type OwnerShare = {
   address_id: string;
   item_id: string;
   revision: string;
@@ -109,6 +110,7 @@ async function payload<T>(result: Response, kind: keyof typeof readers) {
 
 type Sharing = {
   list?: ShareList;
+  unavailable: boolean;
   refresh: () => void;
   csrf: string;
   identity: string;
@@ -147,7 +149,11 @@ function InternalSharesProvider({
   identity?: string;
   children: ReactNode;
 }) {
-  const [state, setState] = useState<{ csrf: string; list?: ShareList }>();
+  const [state, setState] = useState<{
+    csrf: string;
+    list?: ShareList;
+    unavailable?: boolean;
+  }>();
   const current = useRef(csrf);
   current.current = csrf;
   const last = useRef<AbortController | null>(null);
@@ -164,6 +170,10 @@ function InternalSharesProvider({
       })
       .catch(() => {
         // A transport failure is not proof the owner revoked the share.
+        if (!request.signal.aborted && current.current === csrf)
+          setState((old) =>
+            old?.csrf === csrf && old.list ? old : { csrf, unavailable: true },
+          );
       });
   }, [csrf]);
   useEffect(() => {
@@ -214,6 +224,7 @@ function InternalSharesProvider({
         csrf
           ? {
               list,
+              unavailable: state?.csrf === csrf && !!state?.unavailable,
               refresh,
               csrf,
               identity,
@@ -227,6 +238,28 @@ function InternalSharesProvider({
   );
 }
 
+export function useNamedSharing() {
+  const context = useContext(SharingContext);
+  return !context || context.unavailable ? "unavailable" : context.list?.named;
+}
+
+export async function readShareDirectory(signal: AbortSignal) {
+  const response = await fetch(`${path}/people`, { cache: "no-store", signal });
+  if (response.status === 403) throw new ShareVersionError("view_sharing_off");
+  return (await payload<{ people: SharePerson[] }>(response, "people")).people;
+}
+
+export function useConfirmedNamedShare(itemId?: string) {
+  const list = useContext(SharingContext)?.list;
+  if (!itemId) return;
+  const owned = frozenShareOf(list, itemId) ?? ownedShareOf(list, itemId);
+  return owned?.item_id === itemId &&
+    !owned.ended_at &&
+    owned.recipients.some((person) => !person.removed)
+    ? owned
+    : undefined;
+}
+
 export type ItemSharing = {
   named: boolean;
   available: boolean;
@@ -236,7 +269,10 @@ export type ItemSharing = {
   /** The menu's promise: later versions reach the recipients too. */
   follows: boolean;
   directory: (signal: AbortSignal) => Promise<SharePerson[]>;
-  save: (recipients: readonly string[], privateOnly?: boolean) => Promise<void>;
+  save: (
+    recipients: readonly string[],
+    privateOnly?: boolean,
+  ) => Promise<OwnerShare>;
 };
 export function useItemSharing(itemId: string): ItemSharing | undefined {
   const context = useContext(SharingContext);
@@ -271,19 +307,14 @@ export function useItemSharing(itemId: string): ItemSharing | undefined {
     follows: owned?.follow ? true : fresh,
     async directory(signal) {
       if (!named) return [];
-      const response = await fetch(`${path}/people`, {
-        cache: "no-store",
-        signal,
-      });
-      return (await payload<{ people: SharePerson[] }>(response, "people"))
-        .people;
+      return readShareDirectory(signal);
     },
     async save(recipients, privateOnly = false) {
       try {
         const addressId =
           live?.address_id ??
           (await ensureViewAddress(csrf, itemId)).address_id;
-        await payload(
+        const outcome = await writeOutcome(
           await jsonWrite(
             "view.share",
             path,
@@ -295,7 +326,14 @@ export function useItemSharing(itemId: string): ItemSharing | undefined {
               ...(fresh && recipients.length ? { follow: true } : {}),
             },
             csrf,
-          ),
+          ).catch(() => undefined),
+        );
+        if (outcome.kind !== "ok")
+          throw new ShareVersionError(
+            outcome.kind === "refused" ? outcome.code : undefined,
+          );
+        const changed = await payload<{ share: OwnerShare }>(
+          outcome.response,
           "changed",
         );
         // The share may live on an older version's address; "only you" is
@@ -308,6 +346,11 @@ export function useItemSharing(itemId: string): ItemSharing | undefined {
           (isPublic(own) || isPaused(own))
         )
           await setViewPublic(csrf, itemId, false, 1);
+        return changed.share;
+      } catch (error) {
+        if (error instanceof AddressRefusal)
+          throw new ShareVersionError(error.code);
+        throw error;
       } finally {
         refresh();
         void refreshViewLinks().catch(() => {});

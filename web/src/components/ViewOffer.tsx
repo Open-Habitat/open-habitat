@@ -150,6 +150,7 @@ export function ViewOfferCard({
       actions={
         <OfferActions
           label={view.title}
+          itemId={view.view_id}
           publish={visibility}
           onTab={onOpenTab}
           download={viewDownload(view)}

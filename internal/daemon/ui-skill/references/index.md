@@ -38,6 +38,7 @@ Do not offer their controls, commands or Explain cards; their source may still a
 - [app/recapHold.ts](app--recapHold.ts.md)
 - [app/settingsIndex.ts](app--settingsIndex.ts.md)
 - [app/settingsRoute.ts](app--settingsRoute.ts.md)
+- [app/shareGuide.tsx](app--shareGuide.tsx.md)
 - [app/useReadingPosition.ts](app--useReadingPosition.ts.md)
 - [app/windowUse.ts](app--windowUse.ts.md)
 - [components/Account.tsx](components--Account.tsx.md)
