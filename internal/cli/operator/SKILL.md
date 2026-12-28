@@ -456,14 +456,16 @@ and `outcome_uncertain` (exit 2) means the change may have committed and
 nothing retries it, so read the current state and decide.
 
 On an installation whose site.json `gateway.sign_in` is `local`, people sign
-in with passkeys and root makes every way in: `host sign-in-link` prints a
-one-time link (30 minutes, one use). While the installation has no owner the
-link sets the owner up (`kind: setup`), afterwards it recovers the owner's
-account (`kind: recovery`, `account`). The link is a credential: whoever
-opens it first gets the account, so give it only to the person, never paste
-it into a log, issue or chat, and make a new one (which ends the old) if it
-may have leaked. `--dry-run` shows what the next link would be. Host plan's
-`sign_in_link` shows the owner's account and the latest link's state. There
+in with passkeys. Administrators can invite new people, but only root can
+make a recovery link. `host sign-in-link` sets up or recovers the owner;
+`host sign-in-link --person <linux-account>` recovers an admitted local
+invitee without creating an account. Use `--dry-run` to verify the target
+and whether a new link would replace a live one. The real output contains a
+credential (30 minutes, one use): never run the mint in a logged agent or
+paste the result into a log, issue or chat. Have root verify the recipient
+and give it privately to that person. Rerunning for the same account ends
+an earlier link if it may have leaked. Host plan's `sign_in_link` shows the
+owner's account and the latest owner link's state. There
 `admin access lookup` and `admin access add` answer `github_sign_in_absent`.
 
 **Who may sign in** has three sources, all kept by the broker. site.json

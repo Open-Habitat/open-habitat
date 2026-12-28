@@ -845,14 +845,14 @@ if the creator is later reinstated.
 
 Remove invited people in **Users and access** as on a GitHub installation,
 using their Linux account name to confirm removal. Restoring withdrawn access
-requires `identities.runtime_admission` to be on. The owner's setup and
-recovery still require root. Invitees cannot recover a lost last passkey with
-`host sign-in-link`; advise them to keep a second passkey or use passkey sync.
+requires `identities.runtime_admission` to be on. If an invited person loses
+all their passkeys, only root can make them a recovery link. A site
+administrator cannot make one in the browser.
 
 ### The sign-in link
 
-On a `local` installation only root can set up or recover the owner. As root in
-the extracted product directory, run:
+Only root can make a setup or recovery link. For the owner, run this from a
+private root terminal in the extracted product directory:
 
 ```sh
 ./bin/open-habitat host sign-in-link --json
@@ -860,14 +860,18 @@ the extracted product directory, run:
 
 It prints `link`, a one-time address of the form
 `https://<origin>/setup#<secret>`, with `kind`, `expires_at` and a warning.
-The link works for 30 minutes and once. Whoever opens it first gets the
-account, so open it yourself and send it to nobody; it is printed this once
-and stored nowhere, and the broker keeps only a hash of its secret. Running
-the command again makes a new link and ends an unused earlier one
-(`replaced_earlier_link`), which is also what to do if a link may have
-leaked. `--dry-run` reports what the next link would be and writes nothing.
+The link works for 30 minutes and one completed recovery or setup. Whoever
+completes it first gets the account. Open your own link yourself; for someone
+else, verify their identity and give it privately to that person only. Paste
+it into the browser's address bar, not a shell command, ticket or shared log.
+The command prints the link once and the broker keeps only a hash of its
+secret. If a link may have leaked, rerun the same command: it ends the
+previous link for that account (`replaced_earlier_link`) without ending anyone
+else's link or changing any passkey. `--dry-run` previews the target and
+whether an earlier link is live, without writing or printing a link.
 
-What the link does depends on whether the installation has an owner:
+Without `--person`, what the link does depends on whether the installation
+has an owner:
 
 - **No owner yet (`kind: "setup"`).** The link's holder chooses the owner's
   Linux account name and becomes the owner, an administrator who is in no
@@ -879,12 +883,27 @@ What the link does depends on whether the installation has an owner:
   existing account, which `account` names, for someone who has lost every
   passkey. It creates no account and changes no name.
 
+On a `local` installation, recover an invited person's existing account by
+naming their exact **Linux account name**, not their display name. Check it
+in **Users and access** first, then run as root:
+
+```sh
+./bin/open-habitat host sign-in-link --person example-guest --dry-run --json
+./bin/open-habitat host sign-in-link --person example-guest --json
+```
+
+Check the returned `account` before handing over the link. Withdrawn access
+must be restored first; a scheduled removal must be cancelled if it can still
+be cancelled. A removed account cannot be recovered. Anyone who signs in
+through an outside provider must recover access there. Turning invitations
+off does not take this option away from people who already joined.
+
 The broker records the owner as its own admission source beside
 `identities.admission`. `host apply` carries that source over unchanged,
 like runtime admissions, so the owner stays admitted whatever `site.json`
 lists, and `admin access list` shows them as root's. `host plan`'s
 `sign_in_link` shows `people`, each with their account, and `grant`, the
-latest link made: what it does, for which account, and when it was made,
+latest owner link: what it does, for which account, and when it was made,
 expires and was used. A person there without an `account` is a setup that
 stopped before its account existed; they are admitted nowhere, and the next
 setup link replaces them.
@@ -912,11 +931,11 @@ account name and a short fingerprint of the passkey, never the link or a
 person's id.
 
 If that file is lost, the accounts are untouched and nobody's passkey works:
-make a link, which then recovers the owner's account and starts their
-record again. If it is damaged the gateway does not start
+make a recovery link for each affected account to start its passkey record
+again. If it is damaged the gateway does not start
 (`invalid_local_identity_state`), because replacing it would silently take
-every local person's way in; restore it, or move it away and recover the
-owner with a link. A setup whose answer from the broker was lost is settled
+every local person's way in; restore it, or move it away and use recovery
+links. A setup whose answer from the broker was lost is settled
 by the broker's own record: the owner signs in with the passkey they made,
 or, if the account was never created, opens the same link again.
 

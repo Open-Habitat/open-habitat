@@ -26,7 +26,7 @@ func grantWriter(t *testing.T) (Writer, *fakeHost) {
 
 func mint(t *testing.T, w Writer, suggested string) SignInGrant {
 	t.Helper()
-	g, err := mintSignInGrant(context.Background(), w.Dir, w.owner, suggested, w.Now())
+	g, err := signInGrantAt(context.Background(), w.Dir, w.owner, suggested, "", w.Now(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,14 +187,14 @@ func TestNewGrantReplacesTheUnusedOne(t *testing.T) {
 	}
 	// An expired or used grant is not "replaced": nothing live went away.
 	later := grantClock.Add(time.Hour)
-	third, err := mintSignInGrant(context.Background(), w.Dir, w.owner, "", later)
+	third, err := signInGrantAt(context.Background(), w.Dir, w.owner, "", "", later, false)
 	if err != nil || third.Replaced {
 		t.Fatalf("third: %+v %v", third, err)
 	}
 	// A staging file from an interrupted grant write blocks neither the
 	// next link nor the broker.
 	put(t, w.Dir, grantState+".next", `{"half":`)
-	if _, err = mintSignInGrant(context.Background(), w.Dir, w.owner, "", later); err != nil {
+	if _, err = signInGrantAt(context.Background(), w.Dir, w.owner, "", "", later, false); err != nil {
 		t.Fatal(err)
 	}
 	if r := handle(w, "authorize", "42", ""); r.Failure != Denied {
@@ -381,7 +381,7 @@ func TestInterruptedSetupLeavesNoOwner(t *testing.T) {
 	if r := w.Handle(context.Background(), grantRequest(OpGrantDescribe, g.Secret)); r.Failure != StateUnavailable {
 		t.Fatalf("grant beside a journal: %+v", r)
 	}
-	if _, err := mintSignInGrant(context.Background(), w.Dir, w.owner, "", grantClock); err == nil {
+	if _, err := signInGrantAt(context.Background(), w.Dir, w.owner, "", "", grantClock, false); err == nil {
 		t.Fatal("minted beside a journal")
 	}
 	// Once the operator has reconciled the host and removed the journal,
@@ -493,7 +493,7 @@ func TestRecoveryGrant(t *testing.T) {
 	}
 	// An owner outside the identity pool gets no link at all.
 	put(t, w.Dir, "bindings.json", `{"version":1,"generation":8,"bindings":[{"id":"`+localSubject+`","uid":5000,"username":"owner"}]}`)
-	if _, err := mintSignInGrant(context.Background(), w.Dir, w.owner, "", grantClock); err != ErrGrantOwnerDrift {
+	if _, err := signInGrantAt(context.Background(), w.Dir, w.owner, "", "", grantClock, false); err != ErrGrantOwnerDrift {
 		t.Fatalf("mint for a drifted owner: %v", err)
 	}
 }
@@ -512,7 +512,7 @@ func TestHostPublicationKeepsTheLinkSource(t *testing.T) {
 	put(t, dir, "allowlist.json", `{"version":1,"epoch":2,"ids":[{"id":"123"}],"link":[{"id":"`+localSubject+`","at":"2026-12-04T09:00:00Z"}]}`)
 	put(t, dir, "bindings.json", `{"version":1,"generation":2,"bindings":[{"id":"`+localSubject+`","uid":32000,"username":"owner"}]}`)
 	put(t, dir, "head.json", `{"version":1,"epoch":2,"generation":2}`)
-	g, e := mintSignInGrant(ctx, dir, owner, "", grantClock)
+	g, e := signInGrantAt(ctx, dir, owner, "", "", grantClock, false)
 	if e != nil || g.Kind != GrantRecovery {
 		t.Fatalf("%+v %v", g, e)
 	}
@@ -543,7 +543,7 @@ func TestHostPublicationKeepsTheLinkSource(t *testing.T) {
 	if n, e = inspectInstallation(ctx, dir, owner); e != nil {
 		t.Fatal(e)
 	}
-	again, e := mintSignInGrant(ctx, dir, owner, "", grantClock.Add(time.Minute))
+	again, e := signInGrantAt(ctx, dir, owner, "", "", grantClock.Add(time.Minute), false)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -697,12 +697,12 @@ func TestLinkSourceState(t *testing.T) {
 // A preview says what the next link would be and writes nothing.
 func TestGrantPreview(t *testing.T) {
 	w, _ := grantWriter(t)
-	p, err := previewSignInGrant(context.Background(), w.Dir, w.owner, "admin", grantClock)
+	p, err := signInGrantAt(context.Background(), w.Dir, w.owner, "admin", "", grantClock, true)
 	if err != nil || p.Kind != GrantSetup || p.Suggested != "admin" || p.Secret != "" || p.Replaced || !fileAbsent(filepath.Join(w.Dir, grantState)) {
 		t.Fatalf("%+v %v", p, err)
 	}
 	// Root is never a person's own name, so it is no suggestion.
-	if p, err = previewSignInGrant(context.Background(), w.Dir, w.owner, "root", grantClock); err != nil || p.Suggested != "" {
+	if p, err = signInGrantAt(context.Background(), w.Dir, w.owner, "root", "", grantClock, true); err != nil || p.Suggested != "" {
 		t.Fatalf("%+v %v", p, err)
 	}
 	if g := mint(t, w, "root"); g.Suggested != "" {
@@ -710,13 +710,13 @@ func TestGrantPreview(t *testing.T) {
 	}
 	g := mint(t, w, "admin")
 	before := storedGrant(t, w)
-	if p, err = previewSignInGrant(context.Background(), w.Dir, w.owner, "admin", grantClock); err != nil || !p.Replaced || p.Secret != "" || storedGrant(t, w) != before {
+	if p, err = signInGrantAt(context.Background(), w.Dir, w.owner, "admin", "", grantClock, true); err != nil || !p.Replaced || p.Secret != "" || storedGrant(t, w) != before {
 		t.Fatalf("%+v %v", p, err)
 	}
 	if r := redeemSetup(w, g.Secret, localSubject, "owner"); r.Grant == nil {
 		t.Fatalf("redeem: %+v", r)
 	}
-	if p, err = previewSignInGrant(context.Background(), w.Dir, w.owner, "admin", grantClock); err != nil || p.Kind != GrantRecovery || p.Account != "owner" || p.Replaced || p.Suggested != "" {
+	if p, err = signInGrantAt(context.Background(), w.Dir, w.owner, "admin", "", grantClock, true); err != nil || p.Kind != GrantRecovery || p.Account != "owner" || p.Replaced || p.Suggested != "" {
 		t.Fatalf("%+v %v", p, err)
 	}
 }

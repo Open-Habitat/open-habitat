@@ -753,12 +753,14 @@ Identity and authority:
   the stop, and restore and the next admitted sign-in bring the sockets
   back.
 - Local people come in only through a broker-redeemed sign-in grant. Root's
-  owner setup and recovery grant remains separate from administrator invites:
-  the broker independently enforces the operator's runtime-admission switch
+  setup and recovery grants remain separate from administrator invites:
+  recovery can put a passkey on an existing account, so only root can mint
+  it, never a browser administrator. The broker independently enforces the
+  operator's runtime-admission switch for invites
   and the inviter's admission. The gateway checks the inviter's role before
   minting and before authorizing a finish; an already authorized finish may
-  proceed while the broker still admits the inviter. Neither grant store adds
-  a listener or writes a secret hash in the published admission file. Only a
+  proceed while the broker still admits the inviter. No grant store adds a
+  listener or writes a secret hash in the published admission file. Only a
   live grant's secret allows its holder to ask about names or create an account.
   Setup and invitation let a holder choose the account name only on creation;
   the broker uses the same provisioning as first GitHub sign-in and never
@@ -768,8 +770,11 @@ Identity and authority:
   even if recording the use was interrupted. Removal must persist that fact
   before dropping the binding. Admission is written before the account, so
   an interruption leaves an entry that admits nobody, never an account no
-  source admits. A recovery grant names the owner binding it recovers and
-  works only while that binding is committed under that name and admitted.
+  source admits. Recovery pins the local subject and the name of its committed
+  account; neither the browser nor the gateway can retarget it. Admission and
+  removal are rechecked when the broker spends the grant, because either can
+  have changed since minting or opening it. An invitee's recovery link
+  replaces only that person's link and never an owner link or an invitation.
   Redeeming starts no unit: the person's sign-in is an ensure like anyone's.
   Host apply carries the `link` source
   over and never converges it, the gateway cannot withdraw or remove a

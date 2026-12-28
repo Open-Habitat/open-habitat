@@ -22,13 +22,14 @@ type linkHost struct {
 	grant    provision.SignInGrant
 	mintErr  error
 	siteErr  error
-	local    bool
+	source   string
 	euid     int
 	invoker  string
 	recordOK bool
 
 	sitePath  string
 	suggested string
+	person    string
 	mints     int
 	previews  int
 	journal   [][]byte
@@ -40,20 +41,20 @@ func (l *linkHost) install(t *testing.T) {
 	t.Cleanup(func() { signInLink = old })
 	signInLink = signInLinkHost{
 		euid: func() int { return l.euid },
-		site: func(path string) (string, bool, error) {
+		site: func(path string) (string, string, error) {
 			l.sitePath = path
-			return "https://habitat.example.org", l.local, l.siteErr
+			return "https://habitat.example.org", l.source, l.siteErr
 		},
-		preview: func(_ context.Context, suggested string) (provision.SignInGrant, error) {
+		preview: func(_ context.Context, suggested, person string) (provision.SignInGrant, error) {
 			l.previews++
-			l.suggested = suggested
+			l.suggested, l.person = suggested, person
 			g := l.grant
 			g.Secret = ""
 			return g, l.mintErr
 		},
-		mint: func(_ context.Context, suggested string) (provision.SignInGrant, error) {
+		mint: func(_ context.Context, suggested, person string) (provision.SignInGrant, error) {
 			l.mints++
-			l.suggested = suggested
+			l.suggested, l.person = suggested, person
 			return l.grant, l.mintErr
 		},
 		invoker: func() string { return l.invoker },
@@ -68,7 +69,7 @@ func (l *linkHost) install(t *testing.T) {
 }
 
 func setupLinkHost() *linkHost {
-	return &linkHost{local: true, recordOK: true, invoker: "admin", grant: provision.SignInGrant{Kind: provision.GrantSetup, Secret: linkSecret, Created: "2026-12-04T09:00:00Z", Expires: "2026-12-04T09:30:00Z", Suggested: "admin"}}
+	return &linkHost{source: host.SignInLocal, recordOK: true, invoker: "admin", grant: provision.SignInGrant{Kind: provision.GrantSetup, Secret: linkSecret, Created: "2026-12-04T09:00:00Z", Expires: "2026-12-04T09:30:00Z", Suggested: "admin"}}
 }
 
 type linkResult struct {
@@ -184,6 +185,47 @@ func TestHostSignInLinkRecoveryNamesItsAccount(t *testing.T) {
 	}
 }
 
+func TestHostSignInLinkInvitedPerson(t *testing.T) {
+	l := setupLinkHost()
+	l.grant = provision.SignInGrant{Kind: provision.GrantRecovery, Secret: linkSecret, Account: "example-guest", Replaced: true}
+	l.install(t)
+	code, preview, out, _ := runLink(t, "--person", "example-guest", "--dry-run", "--json")
+	if code != 0 || !preview.Data.DryRun || preview.Data.Account != "example-guest" || preview.Data.WouldReplace == nil || !*preview.Data.WouldReplace || l.person != "example-guest" || l.mints != 0 || len(l.journal) != 0 || strings.Contains(out, linkSecret) {
+		t.Fatalf("named preview: %d %s", code, out)
+	}
+	code, minted, out, errOut := runLink(t, "--person", "example-guest", "--json")
+	if code != 0 || errOut != "" || minted.Data.Account != "example-guest" || l.person != "example-guest" || !minted.Data.Replaced || strings.Count(out, linkSecret) != 1 || len(minted.Warnings) != 1 || !strings.Contains(minted.Warnings[0].Fix, "--person example-guest") {
+		t.Fatalf("named mint: %d %s %s", code, out, errOut)
+	}
+	var record map[string]any
+	if len(l.journal) != 1 || json.Unmarshal(l.journal[0], &record) != nil || record["user"] != "example-guest" || record["grant"] != "recovery" || record["outcome"] != "minted" || bytes.Contains(l.journal[0], []byte(linkSecret)) {
+		t.Fatalf("journal record: %q", l.journal)
+	}
+}
+
+func TestHostSignInLinkNamedRefusals(t *testing.T) {
+	for _, tc := range []struct {
+		err        error
+		code, hint string
+	}{
+		{provision.ErrRecoveryPersonNotFound, "recovery_account_not_found", "Linux account"},
+		{provision.ErrRecoveryPersonNotLocal, "recovery_account_not_local", "provider"},
+		{provision.ErrRecoveryPersonSuspended, "recovery_account_suspended", "restore"},
+		{provision.ErrRecoveryPersonRemoving, "recovery_account_removing", "cancel"},
+		{provision.ErrRecoveryPersonDrift, "recovery_account_binding_drift", "host check"},
+	} {
+		t.Run(tc.code, func(t *testing.T) {
+			l := setupLinkHost()
+			l.mintErr = tc.err
+			l.install(t)
+			code, r, out, errOut := runLink(t, "--person", "example-guest", "--json")
+			if code != 1 || r.Error.Code != tc.code || !strings.Contains(r.Error.Message, tc.hint) || out != "" || strings.Contains(errOut, linkSecret) || len(l.journal) != 0 || l.mints != 1 {
+				t.Fatalf("exit %d: %s %s", code, out, errOut)
+			}
+		})
+	}
+}
+
 func TestHostSignInLinkDryRunWritesNothing(t *testing.T) {
 	l := setupLinkHost()
 	l.grant.Replaced = true
@@ -209,15 +251,20 @@ func TestHostSignInLinkRefusals(t *testing.T) {
 		code   string
 	}{
 		{"not root", func(l *linkHost) { l.euid = 1000 }, nil, 2, "permission_denied"},
-		{"github installation", func(l *linkHost) { l.local = false }, nil, 1, "sign_in_source_not_local"},
-		{"github installation, dry run", func(l *linkHost) { l.local = false }, []string{"--dry-run"}, 1, "sign_in_source_not_local"},
+		{"not root, named", func(l *linkHost) { l.euid = 1000 }, []string{"--person", "example-guest"}, 2, "permission_denied"},
+		{"github installation", func(l *linkHost) { l.source = host.SignInGitHub }, nil, 1, "sign_in_source_not_local"},
+		{"github installation, dry run", func(l *linkHost) { l.source = host.SignInGitHub }, []string{"--dry-run"}, 1, "sign_in_source_not_local"},
+		{"OIDC named recovery", func(l *linkHost) { l.source = host.SignInOIDC }, []string{"--person", "example-guest"}, 1, "sign_in_source_not_local"},
 		{"invalid site", func(l *linkHost) { l.siteErr = host.ErrSite }, nil, 1, "invalid_site"},
 		{"untrusted site file", func(l *linkHost) { l.siteErr = host.ErrTrust }, nil, 1, "unsafe_host_input"},
 		{"broker state", func(l *linkHost) { l.mintErr = provision.ErrInvalid }, nil, 2, "broker_state_unavailable"},
 		{"broker state, dry run", func(l *linkHost) { l.mintErr = provision.ErrInvalid }, []string{"--dry-run"}, 2, "broker_state_unavailable"},
 		{"write failed", func(l *linkHost) { l.mintErr = provision.ErrGrantWrite }, nil, 2, "sign_in_link_uncertain"},
 		{"owner drift", func(l *linkHost) { l.mintErr = provision.ErrGrantOwnerDrift }, nil, 1, "owner_binding_drift"},
-		{"unknown flag", nil, []string{"--person", "owner"}, 1, "invalid_arguments"},
+		{"unknown flag", nil, []string{"--account", "owner"}, 1, "invalid_arguments"},
+		{"missing person value", nil, []string{"--person"}, 1, "invalid_arguments"},
+		{"invalid person value", nil, []string{"--person", " Example User "}, 1, "invalid_arguments"},
+		{"duplicate person", nil, []string{"--person", "owner", "--person", "guest"}, 1, "invalid_arguments"},
 		{"positional", nil, []string{"owner"}, 1, "invalid_arguments"},
 		{"relative site", nil, []string{"--site", "site.json"}, 1, "invalid_arguments"},
 		{"site twice", nil, []string{"--site", "/a", "--site", "/b"}, 1, "invalid_arguments"},

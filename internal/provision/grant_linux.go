@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"os"
+	"slices"
 	"sort"
 	"time"
 
@@ -18,11 +19,9 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// grantState is the one sign-in grant, in the broker's private directory
-// and under its lock. It is not part of the admission file: it holds a
-// secret's hash, and host apply's record of what it published must never
-// carry one. At most one grant exists, so the latest `host sign-in-link`
-// is the one that counts.
+// grantState is the owner's setup or recovery grant, in the broker's
+// private directory and under its lock, separate from other people's grants.
+// Host apply's record of what it published must never carry a grant hash.
 const grantState = "sign-in-grant.json"
 
 // GrantLifetime is how long a link works.
@@ -93,11 +92,19 @@ func readGrant(fd int, owner uint32) (*grantFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	var g grantFile
-	if decode(b, &g, "version", "hash", "kind", "id", "username", "suggested", "created", "expires", "redeemed") != nil || !validGrantFile(g) {
-		return nil, ErrInvalid
+	g, err := decodeGrant(b)
+	if err != nil {
+		return nil, err
 	}
 	return &g, nil
+}
+
+func decodeGrant(b []byte) (grantFile, error) {
+	var g grantFile
+	if decode(b, &g, "version", "hash", "kind", "id", "username", "suggested", "created", "expires", "redeemed") != nil || !validGrantFile(g) {
+		return grantFile{}, ErrInvalid
+	}
+	return g, nil
 }
 
 // writeGrant replaces the grant. Unlike the admission file's, a staging
@@ -161,96 +168,90 @@ var ErrGrantOwnerDrift = errors.New("the owner's binding is outside the identity
 // MintSignInGrant writes root's one-time grant and returns its secret. It
 // is root-local and has no listener: like host apply's publication it takes
 // the broker's directory lock and writes the broker's own file format. While
-// the installation has no owner the grant is a setup grant; afterwards it
-// recovers the owner's committed, admitted binding and nothing else.
-// suggested is the account name a setup link proposes, dropped when it is
-// not an account name. Root's own is dropped too: the page offers the
-// suggestion as the person's display name, which other people see.
-func MintSignInGrant(ctx context.Context, suggested string) (SignInGrant, error) {
+// person is empty for the default owner setup or recovery; otherwise it
+// must name an existing local account. suggested is used only for setup.
+func MintSignInGrant(ctx context.Context, suggested, person string) (SignInGrant, error) {
 	if os.Geteuid() != 0 {
 		return SignInGrant{}, ErrInvalid
 	}
-	return mintSignInGrant(ctx, brokerState, 0, suggested, time.Now())
-}
-
-func mintSignInGrant(ctx context.Context, dir string, owner uint32, suggested string, now time.Time) (SignInGrant, error) {
-	fd, err := lockedDir(ctx, dir, owner)
-	if err != nil {
-		return SignInGrant{}, err
-	}
-	defer unix.Close(fd)
-	defer unix.Flock(fd, unix.LOCK_UN)
-	g, replaced, err := plannedGrant(ctx, fd, owner, suggested, now)
-	if err != nil {
-		return SignInGrant{}, err
-	}
-	secret := make([]byte, grantSecretBytes)
-	if _, err = rand.Read(secret); err != nil {
-		return SignInGrant{}, err
-	}
-	g.Hash = grantHash(secret)
-	if ctx.Err() != nil {
-		return SignInGrant{}, ctx.Err()
-	}
-	// Whatever is there goes: an unused grant, a used one, or a file that
-	// never was a grant.
-	if err = writeGrant(fd, g); err != nil {
-		return SignInGrant{}, ErrGrantWrite
-	}
-	return SignInGrant{Kind: g.Kind, Secret: base64.RawURLEncoding.EncodeToString(secret), Created: g.Created, Expires: g.Expires, Subject: g.ID, Account: g.Username, Suggested: g.Suggested, Replaced: replaced}, nil
+	return signInGrantAt(ctx, brokerState, 0, suggested, person, time.Now(), false)
 }
 
 // PreviewSignInGrant reports the grant MintSignInGrant would write now,
 // without a secret and without writing anything.
-func PreviewSignInGrant(ctx context.Context, suggested string) (SignInGrant, error) {
+func PreviewSignInGrant(ctx context.Context, suggested, person string) (SignInGrant, error) {
 	if os.Geteuid() != 0 {
 		return SignInGrant{}, ErrInvalid
 	}
-	return previewSignInGrant(ctx, brokerState, 0, suggested, time.Now())
+	return signInGrantAt(ctx, brokerState, 0, suggested, person, time.Now(), true)
 }
 
-func previewSignInGrant(ctx context.Context, dir string, owner uint32, suggested string, now time.Time) (SignInGrant, error) {
+func signInGrantAt(ctx context.Context, dir string, owner uint32, suggested, person string, now time.Time, dry bool) (SignInGrant, error) {
 	fd, err := lockedDir(ctx, dir, owner)
 	if err != nil {
 		return SignInGrant{}, err
 	}
 	defer unix.Close(fd)
 	defer unix.Flock(fd, unix.LOCK_UN)
-	g, replaced, err := plannedGrant(ctx, fd, owner, suggested, now)
+	g, invitees, replaced, err := plannedGrant(ctx, fd, owner, suggested, person, now)
 	if err != nil {
 		return SignInGrant{}, err
 	}
-	return SignInGrant{Kind: g.Kind, Created: g.Created, Expires: g.Expires, Subject: g.ID, Account: g.Username, Suggested: g.Suggested, Replaced: replaced}, nil
+	out := SignInGrant{Kind: g.Kind, Created: g.Created, Expires: g.Expires, Subject: g.ID, Account: g.Username, Suggested: g.Suggested, Replaced: replaced}
+	if dry {
+		return out, nil
+	}
+	var secret [grantSecretBytes]byte
+	if _, err = rand.Read(secret[:]); err != nil {
+		return SignInGrant{}, err
+	}
+	g.Hash = grantHash(secret[:])
+	if ctx.Err() != nil {
+		return SignInGrant{}, ctx.Err()
+	}
+	if invitees == nil {
+		err = writeGrant(fd, g)
+	} else {
+		err = writeInviteeRecoveries(fd, append(invitees, g))
+	}
+	if err != nil {
+		return SignInGrant{}, ErrGrantWrite
+	}
+	out.Secret = base64.RawURLEncoding.EncodeToString(secret[:])
+	return out, nil
 }
 
-// plannedGrant is the grant a mint at now would write, without its hash,
-// and whether it would end a live earlier one. The caller holds the
-// directory lock.
-func plannedGrant(ctx context.Context, fd int, owner uint32, suggested string, now time.Time) (grantFile, bool, error) {
+// plannedGrant returns the next grant and, for an invitee, the other
+// invitees' records to carry forward. The caller holds the directory lock.
+func plannedGrant(ctx context.Context, fd int, owner uint32, suggested, person string, now time.Time) (grantFile, []grantFile, bool, error) {
 	cb, err := readAt(fd, "broker.json", owner)
 	if err != nil {
-		return grantFile{}, false, err
+		return grantFile{}, nil, false, err
 	}
 	cfg, err := parseBrokerConfig(cb)
 	if err != nil {
-		return grantFile{}, false, ErrInvalid
+		return grantFile{}, nil, false, ErrInvalid
 	}
 	a, l, _, _, _, err := committedState(ctx, fd, owner)
 	if err != nil {
-		return grantFile{}, false, err
+		return grantFile{}, nil, false, err
 	}
 	now = now.UTC().Truncate(time.Second)
-	g := grantFile{Version: 1, Kind: GrantSetup, Created: now.Format(time.RFC3339), Expires: now.Add(GrantLifetime).Format(time.RFC3339)}
-	if b := a.owner(l); b != nil {
+	g := grantFile{Version: 1, Kind: GrantSetup, Created: stamp(now), Expires: stamp(now.Add(GrantLifetime))}
+	b := a.owner(l)
+	if person != "" && (b == nil || b.Username != person) {
+		return planInviteeRecovery(fd, owner, cfg, a, l, g, person, now)
+	}
+	if b != nil {
 		if b.UID < cfg.UIDMin || b.UID > cfg.UIDMax {
-			return grantFile{}, false, ErrGrantOwnerDrift
+			return grantFile{}, nil, false, ErrGrantOwnerDrift
 		}
 		g.Kind, g.ID, g.Username = GrantRecovery, b.ID, b.Username
 	} else if username(suggested) && suggested != "root" {
 		g.Suggested = suggested
 	}
 	previous, _ := readGrant(fd, owner)
-	return g, previous != nil && previous.Redeemed == "" && now.Before(previous.expires()), nil
+	return g, nil, previous != nil && previous.Redeemed == "" && now.Before(previous.expires()), nil
 }
 
 // nameState answers whether id may have an account called name: invalid,
@@ -313,9 +314,21 @@ func (w Writer) handleGrant(ctx context.Context, r Request) Reply {
 	}
 	at := now().UTC().Truncate(time.Second)
 	g, _ := readGrant(fd, w.owner)
+	var recoveries []grantFile
+	recoveryIndex := -1
+	if g == nil || !g.holds(r.Secret) {
+		g = nil
+		// A damaged invitee file opens no account, but must not take away the
+		// owner's separate way in or invalidate an unrelated invitation.
+		recoveries, _ = readInviteeRecoveries(fd, w.owner)
+		recoveryIndex = slices.IndexFunc(recoveries, func(x grantFile) bool { return x.holds(r.Secret) })
+		if recoveryIndex >= 0 {
+			g = &recoveries[recoveryIndex]
+		}
+	}
 	var invites []inviteGrant
 	var invite *inviteGrant
-	if g == nil || !g.holds(r.Secret) {
+	if g == nil {
 		invites, e = readInvites(fd, w.owner)
 		if e != nil {
 			return failure(StateUnavailable)
@@ -373,16 +386,12 @@ func (w Writer) handleGrant(ctx context.Context, r Request) Reply {
 		// Recovery is for the binding the grant named, still committed under
 		// that name and still admitted. It creates nothing and renames
 		// nothing; what it adds is the gateway's passkey.
-		var bound *binding
-		for i := range l.Bindings {
-			if l.Bindings[i].ID == g.ID {
-				bound = &l.Bindings[i]
-			}
-		}
-		if bound == nil || bound.Username != g.Username || !a.admits(g.ID) || a.removal(g.ID) != nil {
+		index := slices.IndexFunc(l.Bindings, func(b binding) bool { return b.ID == g.ID })
+		if index < 0 || l.Bindings[index].Username != g.Username || a.removal(g.ID) != nil ||
+			!a.admits(g.ID) || recoveryIndex >= 0 && (a.OIDCAdmission || a.inviteeAdmission(g.ID) != "admitted") {
 			return failure(GrantInvalid)
 		}
-		if bound.UID < w.UIDMin || bound.UID > w.UIDMax {
+		if uid := l.Bindings[index].UID; uid < w.UIDMin || uid > w.UIDMax {
 			return failure(Drift)
 		}
 		switch r.Operation {
@@ -395,9 +404,18 @@ func (w Writer) handleGrant(ctx context.Context, r Request) Reply {
 			if r.Candidate != "" || r.DefaultLimitBytes != nil {
 				return failure(Invalid)
 			}
-			used := *g
-			used.Redeemed = at.Format(time.RFC3339)
-			if ctx.Err() != nil || writeGrant(fd, used) != nil {
+			if ctx.Err() != nil {
+				return failure(StateUnavailable)
+			}
+			if recoveryIndex >= 0 {
+				recoveries[recoveryIndex].Redeemed = stamp(at)
+				e = writeInviteeRecoveries(fd, recoveries)
+			} else {
+				used := *g
+				used.Redeemed = stamp(at)
+				e = writeGrant(fd, used)
+			}
+			if e != nil {
 				return failure(StateUnavailable)
 			}
 			return reply(GrantReply{ID: g.ID, Username: g.Username, Redeemed: true})

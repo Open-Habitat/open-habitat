@@ -325,7 +325,7 @@ func TestRecoveryOfAnOwnerTheGatewayHasNoRecordOf(t *testing.T) {
 // signs nobody in and is not kept.
 func TestRecoveryThatIsNotConfirmedAddsNoPasskey(t *testing.T) {
 	x := newLocalHarness(t)
-	owner, first, _ := x.owner(true)
+	owner, first, subject := x.owner(true)
 	for name, fault := range map[string]func(){
 		"the reply is lost":    func() { x.broker.redeemLost = true },
 		"the broker is down":   func() { x.broker.redeemDown = true },
@@ -360,6 +360,42 @@ func TestRecoveryThatIsNotConfirmedAddsNoPasskey(t *testing.T) {
 				t.Fatalf("sign-in with the unconfirmed passkey: %d", w.Code)
 			}
 		})
+	}
+	for _, duringRedeem := range []bool{false, true} {
+		secret := x.broker.mint()
+		b, d := x.browser(), newDevice(t, true)
+		ceremony, options := b.begin("/auth/setup/begin", map[string]any{"secret": secret})
+		deny := func() {
+			x.a.mu.Lock()
+			defer x.a.mu.Unlock()
+			if err := x.a.setDenyLocked(subject, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if duringRedeem {
+			x.broker.hook = func(op, _ string) {
+				if op == "grant_redeem" {
+					deny()
+				}
+			}
+		} else {
+			deny()
+			for _, path := range []string{"/auth/setup/describe", "/auth/setup/begin"} {
+				if w := b.post(path, map[string]any{"secret": secret}); w.Code != 403 || codeOf(w) != "sign_in_link_invalid" {
+					t.Fatalf("%s during withdrawal: %d %s", path, w.Code, w.Body.String())
+				}
+			}
+		}
+		if w := b.post("/auth/setup/finish", map[string]any{"ceremony": ceremony, "credential": d.create(t, options, tamper{})}); w.Code != 403 || codeOf(w) != "sign_in_link_invalid" {
+			t.Fatalf("finish during withdrawal: %d %s", w.Code, w.Body.String())
+		}
+		x.broker.hook = nil
+		if err := x.a.clearDeny(subject); err != nil {
+			t.Fatal(err)
+		}
+		if _, person, _, _ := x.ownerState(); len(person.Passkeys) != 1 || person.Passkeys[0].Credential != b64(first.id) {
+			t.Fatal("recovery changed the passkeys during gateway withdrawal")
+		}
 	}
 	if !owner.signedIn() {
 		t.Fatal("the owner's own session ended")

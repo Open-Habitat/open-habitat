@@ -23,11 +23,11 @@ func hostOwnerCommand(args []string) (any, error) {
 	if signInLink.euid() != 0 {
 		return nil, system("permission_denied", "root required to revoke a link owner's access")
 	}
-	_, local, err := signInLink.site("/etc/open-habitat/site.json")
+	_, source, err := signInLink.site("/etc/open-habitat/site.json")
 	if err != nil {
 		return nil, hostError(err)
 	}
-	if !local {
+	if source != host.SignInLocal && source != host.SignInOIDC {
 		return nil, &cliError{code: "sign_in_source_not_local", message: "owner revocation requires a local sign-in installation", exit: 1}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)

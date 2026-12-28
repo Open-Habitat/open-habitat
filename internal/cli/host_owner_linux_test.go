@@ -9,6 +9,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/open-habitat/open-habitat/internal/host"
 	"github.com/open-habitat/open-habitat/internal/provision"
 )
 
@@ -36,7 +37,9 @@ func TestHostOwnerRevoke(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := setupLinkHost()
 			h.euid = tc.uid
-			h.local = tc.local
+			if !tc.local {
+				h.source = host.SignInGitHub
+			}
 			h.install(t)
 			priorInspect, priorRevoke := inspectLinkOwner, revokeLocalOwner
 			t.Cleanup(func() { inspectLinkOwner, revokeLocalOwner = priorInspect, priorRevoke })

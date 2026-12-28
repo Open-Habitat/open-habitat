@@ -86,9 +86,8 @@ func (a allowFile) linkAdmits(id string) bool {
 	return false
 }
 
-// owner is the installation's owner: the first link entry with a committed
-// binding. Until `host sign-in-link` can name another person there is at
-// most one.
+// owner is the installation's owner: the link entry with a committed
+// binding. Invitations use runtime admission instead.
 func (a allowFile) owner(l ledgerFile) *binding {
 	for _, x := range a.Link {
 		for i := range l.Bindings {
@@ -281,6 +280,9 @@ func fileLimit(name string) int64 {
 	}
 	if name == inviteState || name == inviteState+".next" {
 		return MaxReply
+	}
+	if name == inviteeRecoveryState || name == inviteeRecoveryState+".next" {
+		return 128 << 10 // one recovery record per runtime entry
 	}
 	if name == rulesRecord || name == rulesPending || name == rulesPending+".next" {
 		return siterules.MaxBytes

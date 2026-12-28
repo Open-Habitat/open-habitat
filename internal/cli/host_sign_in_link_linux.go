@@ -21,9 +21,9 @@ import (
 // command itself has no flag or environment override for any of them.
 type signInLinkHost struct {
 	euid    func() int
-	site    func(path string) (origin string, local bool, err error)
-	preview func(ctx context.Context, suggested string) (provision.SignInGrant, error)
-	mint    func(ctx context.Context, suggested string) (provision.SignInGrant, error)
+	site    func(path string) (origin, source string, err error)
+	preview func(ctx context.Context, suggested, person string) (provision.SignInGrant, error)
+	mint    func(ctx context.Context, suggested, person string) (provision.SignInGrant, error)
 	// invoker is the account that ran sudo, the name a setup link suggests.
 	invoker func() string
 	record  func(line []byte) error
@@ -31,12 +31,16 @@ type signInLinkHost struct {
 
 var signInLink = signInLinkHost{
 	euid: os.Geteuid,
-	site: func(path string) (string, bool, error) {
+	site: func(path string) (string, string, error) {
 		s, e := host.LoadSite(path)
 		if e != nil {
-			return "", false, e
+			return "", "", e
 		}
-		return s.Gateway.Origin, s.PasskeySignIn(), nil
+		source := host.SignInGitHub
+		if s.Gateway.SignIn != nil {
+			source = *s.Gateway.SignIn
+		}
+		return s.Gateway.Origin, source, nil
 	},
 	preview: provision.PreviewSignInGrant,
 	mint:    provision.MintSignInGrant,
@@ -63,8 +67,9 @@ func journalRecord(line []byte) error {
 // prints it. The link is the only copy of its secret: the broker keeps a
 // hash, and nothing here logs it.
 func hostSignInLinkCommand(args []string) (any, error) {
-	const shape = "expected host sign-in-link [--site /absolute/site.json] [--dry-run]"
+	const shape = "expected host sign-in-link [--person <linux-account>] [--site /absolute/site.json] [--dry-run]"
 	path, dry, sited := "/etc/open-habitat/site.json", false, false
+	person := ""
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "--site":
@@ -73,6 +78,12 @@ func hostSignInLinkCommand(args []string) (any, error) {
 			}
 			i++
 			path, sited = args[i], true
+		case "--person":
+			if person != "" || i+1 >= len(args) || !provision.ValidAccountName(args[i+1]) {
+				return nil, usage("provide --person once with the exact Linux account name; " + shape)
+			}
+			i++
+			person = args[i]
 		case "--dry-run":
 			if dry {
 				return nil, usage("--dry-run given twice; " + shape)
@@ -86,12 +97,23 @@ func hostSignInLinkCommand(args []string) (any, error) {
 	if h.euid() != 0 {
 		return nil, system("permission_denied", "root required: a sign-in link gives its holder an account, so only root makes one")
 	}
-	origin, local, e := h.site(path)
+	origin, source, e := h.site(path)
 	if e != nil {
 		return nil, hostError(e)
 	}
-	if !local {
-		return nil, &cliError{code: "sign_in_source_not_local", message: "this installation signs people in through GitHub (gateway.sign_in is not local), so a sign-in link would open nothing; nothing was written", exit: 1}
+	if source != host.SignInLocal && source != host.SignInOIDC {
+		return nil, &cliError{code: "sign_in_source_not_local", message: "this installation signs people in through GitHub; recover access through GitHub instead; nothing was written", exit: 1}
+	}
+	const oidcAdvice = "on an OIDC installation, recover access through the identity provider; for the owner's passkey, omit --person; nothing was written"
+	if person != "" && source != host.SignInLocal {
+		return nil, &cliError{code: "sign_in_source_not_local", message: oidcAdvice, exit: 1}
+	}
+	retry := "host sign-in-link"
+	if person != "" {
+		retry += " --person " + person
+	}
+	if sited {
+		retry += " (with the same --site)"
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -99,13 +121,28 @@ func hostSignInLinkCommand(args []string) (any, error) {
 		if errors.Is(e, provision.ErrGrantOwnerDrift) {
 			return &cliError{code: "owner_binding_drift", message: "the owner's account is outside the installation's identity pool; nothing was written; inspect it with host check", exit: 1}
 		}
-		if errors.Is(e, provision.ErrGrantWrite) {
-			return system("sign_in_link_uncertain", "writing the new link failed part-way and no link was handed out; an earlier link may or may not still work; fix the storage fault the system journal names and run host sign-in-link again, which settles it")
+		switch {
+		case errors.Is(e, provision.ErrRecoveryOIDC):
+			return &cliError{code: "sign_in_source_not_local", message: oidcAdvice, exit: 1}
+		case errors.Is(e, provision.ErrRecoveryPersonNotFound):
+			return &cliError{code: "recovery_account_not_found", message: "no current Habitat account named " + person + "; check the Linux account in Users and access, not the display name. Recovery cannot bring back a removed account", exit: 1}
+		case errors.Is(e, provision.ErrRecoveryPersonNotLocal):
+			return &cliError{code: "recovery_account_not_local", message: person + " does not sign in with a local passkey; recover access through the account's sign-in provider", exit: 1}
+		case errors.Is(e, provision.ErrRecoveryPersonSuspended):
+			return &cliError{code: "recovery_account_suspended", message: person + " is not admitted for local recovery; if their access was withdrawn, restore it in Users and access before trying again", exit: 1}
+		case errors.Is(e, provision.ErrRecoveryPersonRemoving):
+			return &cliError{code: "recovery_account_removing", message: person + " is scheduled for removal; if removal can still be cancelled, cancel it and confirm access in Users and access before trying again", exit: 1}
+		case errors.Is(e, provision.ErrRecoveryPersonDrift):
+			return &cliError{code: "recovery_account_binding_drift", message: person + " is bound outside the installation's identity pool; inspect it with host check", exit: 1}
+		case errors.Is(e, provision.ErrRecoveryState):
+			return system("recovery_state_unavailable", "cannot read the private invitee recovery record; nothing was written. Resolve the storage problem before retrying; do not edit the admission or account records")
+		case errors.Is(e, provision.ErrGrantWrite):
+			return system("sign_in_link_uncertain", "writing the new link failed and no link was handed out; an earlier link may or may not still work; fix the storage fault and rerun "+retry)
 		}
 		return system("broker_state_unavailable", "cannot use the broker's state: it is missing, mid-change or held by another operation; nothing was written; run host check, and apply the site first on a new installation")
 	}
 	if dry {
-		g, e := h.preview(ctx, h.invoker())
+		g, e := h.preview(ctx, h.invoker(), person)
 		if e != nil {
 			return nil, failed(e)
 		}
@@ -117,7 +154,7 @@ func hostSignInLinkCommand(args []string) (any, error) {
 		}
 		return envelope(data), nil
 	}
-	g, e := h.mint(ctx, h.invoker())
+	g, e := h.mint(ctx, h.invoker(), person)
 	if e != nil {
 		return nil, failed(e)
 	}
@@ -135,7 +172,11 @@ func hostSignInLinkCommand(args []string) (any, error) {
 		data["suggested_account"] = g.Suggested
 	}
 	out := envelope(data)
-	warnings := []any{map[string]any{"code": "link_is_a_credential", "message": "whoever opens this link first gets the account.", "fix_suggestion": "Open it yourself now, send it to nobody else, and run host sign-in-link again if it may have leaked: a new link ends this one."}}
+	advice := "Open it yourself now; do not send it to anyone."
+	if person != "" {
+		advice = "Verify the recipient's identity and give the link privately to that person only."
+	}
+	warnings := []any{map[string]any{"code": "link_is_a_credential", "message": "whoever opens this link first gets the account.", "fix_suggestion": advice + " If it may have leaked, rerun " + retry + ": a new link for the same account ends this one."}}
 	var line bytes.Buffer
 	fields := []any{"outcome", "minted", "grant", g.Kind, "replaced", g.Replaced, "expires", g.Expires}
 	if g.Account != "" {

@@ -23,7 +23,7 @@ var helpSpecs = []helpSpec{
 	{"host audit show", "Root only: show retained gateway security events and anonymous public reads counted by UTC day and link ID", "host audit show --json", nil},
 	{"host owner revoke", "Root only: end the named local link owner's Habitat access, sessions and daemon without deleting their Linux account, home or native user processes. Ends outstanding recovery links. Retry the same subject after failure; the next sign-in-link can set up a new owner. Find the subject with admin access list --json", "host owner revoke local:aaaaaaaaaaaaaaaaaaaaaaaaaa --dry-run --json", []string{"--dry-run"}},
 	{"host plan", "Read-only observation fingerprint and typed qualification checks; approve only an approvable plan", "host plan --site /etc/open-habitat/site.json --json", []string{"--site"}},
-	{"host sign-in-link", "Root only, on an installation whose gateway.sign_in is local or oidc: make the one-time sign-in link (30 minutes, one use). With no owner yet it sets the owner up; afterwards it recovers the owner's account, which the result names. A new link ends an unused earlier one; whoever opens the link first gets the account, so it is printed once and stored nowhere", "host sign-in-link --dry-run --json", []string{"--site", "--dry-run"}},
+	{"host sign-in-link", "Root only: make a sign-in link (30 minutes, one use). Without --person, set up or recover the owner on a local or OIDC installation. On a local installation, --person <linux-account> recovers that admitted local account, never creates one. A new link ends an earlier one for the same account only. The link is a credential, printed once; give it privately to the verified recipient", "host sign-in-link --person example-guest --dry-run --json", []string{"--site", "--person", "--dry-run"}},
 	{"host apply", "Install or converge the qualified declared site under the operation lock; same-input continuation and verified no-op repeat; live form requires --approved-plan and --output=jsonl (not --json)", "host apply --site /etc/open-habitat/site.json --dry-run --json", []string{"--site", "--approved-plan", "--dry-run", "--output=jsonl"}},
 	{"host upgrade", "Stage an authenticated named successor, then invoke its immutable owner_binary to perform explicitly approved maintenance; fixed-forward only", "host upgrade --site /etc/open-habitat/site.json --dry-run --json", []string{"--site", "--approved-plan", "--approve-maintenance", "--approve-interruption", "--lead-time", "--immediate", "--dry-run", "--output=jsonl"}},
 	{"host prepare", "Plan and execute bounded EDQUOT preparation, numeric-GID policy files and disruptive proc/logind/polkit restarts; verified session_restarting continuation uses a fresh preview approval; no listener instance or host activation; real form requires --approved-plan, --approve-disruption and --output=jsonl", "host prepare --site /etc/open-habitat/site.json --dry-run --json", []string{"--site", "--approved-plan", "--approve-disruption", "--dry-run", "--output=jsonl"}},
@@ -298,6 +298,10 @@ func commandHelp(args []string) (any, error) {
 					flag["description"] = "Trial only: doctor --host --repair --site PATH --dry-run --json previews bounded repairs to the selected release. Live repair requires the plan, maintenance approval, applicable interruption approval, and --output=jsonl."
 				}
 			}
+			if key == "host sign-in-link" && f == "--site" {
+				flag["description"] = "Optional absolute site declaration used for the sign-in source and public origin; no environment override"
+				flag["default"] = "/etc/open-habitat/site.json"
+			}
 			if key == "agent attachment create" && f == "--input-file" {
 				flag["description"] = "Required: regular file or - for stdin containing raw attachment bytes, 1 byte to 20 MiB; not JSON"
 			}
@@ -551,6 +555,8 @@ func helpFlag(name string) map[string]any {
 		v["description"] = "Versioned stdout progress and exactly one terminal event; required for live host maintenance, mutually exclusive with --json"
 	case "--site":
 		v["description"] = "Required absolute strict version-1 site file; source=flag; root-owned private regular file, trusted parents; no environment/includes/overrides"
+	case "--person":
+		v["description"] = "Exact committed Linux account name, not a display name or subject; local sign-in only. Omit to set up or recover the owner."
 	case "--owner-generation":
 		v["description"] = "Exact owner_generation from process list, not a conversation ID"
 	case "--process-token":

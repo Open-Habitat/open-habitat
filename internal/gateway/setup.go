@@ -16,22 +16,17 @@ import (
 // grant into the broker's state and printed its secret in a link's
 // fragment. The page that opens the link posts the secret here, and the
 // gateway relays it: it learns what the grant does, and uses it, only by
-// presenting that secret to the broker. While the installation has no owner
-// the grant sets one up; afterwards it recovers the owner's account by
-// giving it a new passkey.
-//
-// The gateway decides nothing about the account. The broker checks the
-// name the holder chose, creates the account, records the admission and
-// uses the grant up in one transaction of its own. What the gateway adds is
-// the passkey, the display name and the owner's role, and it writes all
-// three before it asks the broker, because the broker's commit cannot be
-// undone and its reply can be lost.
+// presenting that secret to the broker. The broker creates the account
+// for a setup or an invitation; a recovery names a committed account and
+// creates nothing. The gateway writes the pending passkey and any role
+// the grant conveys before asking the broker to spend it, because the
+// broker's commit cannot be undone and its reply can be lost.
 
 // SignInGrant is what the broker says about a grant. A setup grant
 // carries the account name the link suggests until it is redeemed; a
 // recovery grant, and a redeemed one, names the subject and its account.
 type SignInGrant struct {
-	Kind      string // GrantSetup or GrantRecovery
+	Kind      string // GrantSetup, GrantRecovery or GrantInvite
 	Expires   time.Time
 	Subject   string
 	Account   string
@@ -191,7 +186,7 @@ func (a *Auth) admitGrant(w http.ResponseWriter, r *http.Request) (refund func()
 }
 
 // setupDescribe says what the link does, without using it: set up the
-// owner, or recover the owner's account. A recovery names the account, as
+// owner, or recover an existing local account. A recovery names the account, as
 // root's terminal did, and lists the passkeys the page offers to remove.
 func (a *Auth) setupDescribe(w http.ResponseWriter, r *http.Request) {
 	var body struct {
@@ -241,7 +236,12 @@ func (a *Auth) setupDescribe(w http.ResponseWriter, r *http.Request) {
 	case GrantRecovery:
 		a.mu.Lock()
 		person := a.people[grant.Subject]
+		denied := a.deniedLocked(grant.Subject)
 		a.mu.Unlock()
+		if denied {
+			grantFailure(w, GrantInvalid)
+			return
+		}
 		out["account"], out["display_name"], out["passkeys"] = grant.Account, person.Name, passkeyViews(person, "")
 	default:
 		safe(w, 503, "temporarily_unavailable")
@@ -352,9 +352,14 @@ func (a *Auth) setupBegin(w http.ResponseWriter, r *http.Request) {
 		}
 		a.mu.Lock()
 		person, known := a.people[grant.Subject]
+		denied := a.deniedLocked(grant.Subject)
 		a.mu.Unlock()
-		// The gateway may have no record of the owner, when its file was
-		// lost or a setup stopped half way. Root's link names the account
+		if denied {
+			grantFailure(w, GrantInvalid)
+			return
+		}
+		// The gateway may have lost its record of the person or stopped
+		// halfway through setup. Root's link names the account
 		// and its subject, and the record starts again from them; only the
 		// display name has to be asked.
 		if known != (body.DisplayName == "") {
@@ -566,7 +571,7 @@ func (a *Auth) pendingPersonLocked(c ceremony, made passkeyRecord) error {
 	})
 }
 
-// redeemRecovery gives the owner's account a new passkey. The passkey is
+// redeemRecovery gives the named local account a new passkey. The passkey is
 // stored pending first, so a record that cannot be written leaves the link
 // usable. It becomes the person's only on the broker's own word that this
 // request used the grant: a recovery whose reply is lost is given up, since
@@ -586,6 +591,10 @@ func (a *Auth) redeemRecovery(ctx context.Context, broker GrantBroker, c ceremon
 		}
 	}
 	switch {
+	case a.deniedLocked(c.subject):
+		// The gateway records the deny before asking the broker to suspend
+		// access. Refuse even if that broker write has not happened yet.
+		status, code = grantRefusal(GrantInvalid)
 	case status != 0:
 	case a.credentialKnownLocked(made.Credential):
 		status, code = 403, "passkey_rejected"
@@ -622,6 +631,9 @@ func (a *Auth) redeemRecovery(ctx context.Context, broker GrantBroker, c ceremon
 		err = BrokerInvalidReply
 	}
 	a.mu.Lock()
+	if err == nil && a.deniedLocked(c.subject) {
+		err = GrantInvalid
+	}
 	if a.redeeming[c.subject]--; a.redeeming[c.subject] <= 0 {
 		delete(a.redeeming, c.subject)
 	}

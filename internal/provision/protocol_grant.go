@@ -7,14 +7,11 @@ import (
 	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
-// A sign-in grant is root's one-time way in (ADR 0041): `host sign-in-link`
-// writes one into the broker's state and prints its secret inside a link.
-// While the installation has no owner the grant sets one up, creating the
-// owner's account under the name the link's holder chose; afterwards it
-// recovers the owner's existing account. The gateway only relays: it learns
-// what a grant does, and uses it, by presenting the secret the browser read
-// from the link, so without a live grant no request on its socket creates a
-// local person.
+// `host sign-in-link` writes a one-time grant into the broker's state and
+// prints its secret inside a link (ADR 0041). Root alone can mint setup and
+// recovery grants; administrator invitations grant access only to a new
+// account. The gateway must present the secret the browser read from the
+// link to learn what the broker authorized or to use it up.
 const (
 	// OpGrantDescribe says what the grant does, OpGrantNameCheck whether an
 	// account name is free for it, and OpGrantRedeem uses it up.
