@@ -5039,7 +5039,16 @@ function BrowserConversationContent({
                     el.scrollHeight - el.scrollTop - el.clientHeight > 120,
                   );
                 }
-                captureAnchor();
+                // A layout repair moves scrollTop to keep the chosen row; its
+                // scroll event must not pick a different row that happened to
+                // show while the repair and the next card crossed paths.
+                const anchor = readingAnchor.current;
+                if (
+                  !anchor ||
+                  anchor.scrollTop === undefined ||
+                  Math.abs(el.scrollTop - anchor.scrollTop) >= 1
+                )
+                  captureAnchor();
               }
             }}
           >

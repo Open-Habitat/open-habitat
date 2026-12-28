@@ -43,6 +43,9 @@ export type TurnChangesProps = {
   unrecordedMore?: number;
   /** Changed files the snapshot list was cut before. */
   filesMore?: number;
+  /** A card under the last settled reply opened cold: its late arrival must
+   * not move that reply. */
+  tail?: boolean;
 };
 
 function CountsText({ c }: { c?: Counts }) {
@@ -463,6 +466,7 @@ export function TurnChanges({
   unrecorded = [],
   unrecordedMore = 0,
   filesMore = 0,
+  tail = false,
 }: TurnChangesProps) {
   const [open, setOpen] = useState(false);
   const [timeline, setTimeline] = useState(false);
@@ -478,6 +482,7 @@ export function TurnChanges({
       className="ah-turn-changes"
       data-testid="turn-changes"
       data-open={open || undefined}
+      data-tail-changes={tail || undefined}
       aria-label={txt.changes}
     >
       <div className="ah-tc-head">

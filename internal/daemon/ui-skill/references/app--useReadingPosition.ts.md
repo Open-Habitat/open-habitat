@@ -739,7 +739,14 @@ export function useFollowLatest({
     floorWasScrollable: false,
     retained: 0,
     timer: 0,
+    // A late Changes card under the last settled reply arrives after the
+    // reader's view is already placed: keep that reply where it is.
+    pinned: false,
+    tail: undefined as
+      | { node: HTMLElement; text: string; top: number; height: number }
+      | undefined,
   });
+  const seenTailCards = useRef(new WeakSet<Element>());
   // biome-ignore lint/correctness/useExhaustiveDependencies: opened binds listeners when the stream mounts.
   useEffect(() => {
     const viewport = feed.current;
@@ -852,13 +859,40 @@ export function useFollowLatest({
       state.floor = 0;
       state.floorWasScrollable = false;
       state.retained = 0;
+      state.pinned = false;
+      state.tail = undefined;
       if (state.px) setHold(0);
+    };
+    const replyAtTail = () => {
+      const bounds = readingContentBounds(viewport);
+      if (!bounds) return undefined;
+      const node = Array.from(
+        viewport.querySelectorAll<HTMLElement>("[data-reply-role]"),
+      ).at(-1);
+      if (!node) return undefined;
+      const rect = node.getBoundingClientRect();
+      return {
+        node,
+        text:
+          node.querySelector(".ah-prose")?.textContent ??
+          node.textContent ??
+          "",
+        top: rect.top - bounds.top,
+        height: rect.height,
+      };
     };
     if (state.id !== id) {
       state.id = id;
       release();
     }
     const update = () => {
+      const arrivedCard = Array.from(
+        viewport.querySelectorAll<HTMLElement>("[data-tail-changes]"),
+      ).some((card) => {
+        if (seenTailCards.current.has(card)) return false;
+        seenTailCards.current.add(card);
+        return true;
+      });
       if (opening.current || isReadingIntro(viewport)) {
         release();
         return;
@@ -876,9 +910,45 @@ export function useFollowLatest({
         missedFollow.current = true;
       else {
         const height = content();
+        const tail = replyAtTail();
+        const previousTail = state.tail;
         // Releasing space already retained by the reading layout is not a
         // disappearing row. Don't give it back as a transient stream hold.
         const retained = retainedLayoutSpace?.() ?? 0;
+        const canPin =
+          arrivedCard &&
+          !state.pinned &&
+          state.floor > 0 &&
+          !!tail &&
+          !!previousTail &&
+          previousTail.node === tail.node &&
+          previousTail.text === tail.text &&
+          Math.abs(previousTail.height - tail.height) < 0.5;
+        if (canPin) {
+          // Follow growth above the reply (cards arriving in earlier turns)
+          // but let this card land below it without moving the reply.
+          const delta = tail.top - previousTail.top;
+          if (Math.abs(delta) >= 1) viewport.scrollTop += delta;
+          window.clearTimeout(state.timer);
+          state.timer = 0;
+          state.retained = retained;
+          state.floor = height;
+          state.floorWasScrollable =
+            viewport.scrollHeight > viewport.clientHeight;
+          if (state.px) setHold(0);
+          state.pinned = true;
+          state.tail = tail;
+          setAwayFromLatest(false);
+          return;
+        }
+        if (state.pinned) {
+          if (Math.abs(height - state.floor) < 0.5) {
+            state.tail = tail;
+            setAwayFromLatest(false);
+            return;
+          }
+          state.pinned = false;
+        }
         state.floor -= Math.max(0, state.retained - retained);
         state.retained = retained;
         // A larger drop is the thread being replaced (a paged native window
@@ -906,6 +976,7 @@ export function useFollowLatest({
             }, holdWindow);
         }
         scrollToEnd(viewport);
+        state.tail = tail;
       }
       setAwayFromLatest(
         viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight >

@@ -2482,10 +2482,19 @@ function HistoryViewContent({
     ) {
       following.current = true;
       anchor.current = undefined;
+      anchoredAt.current = undefined;
       store.savePosition(agent.agent_id);
       return;
     }
     if (!paging && following.current) return;
+    const heldAt = anchoredAt.current;
+    if (
+      !paging &&
+      anchor.current &&
+      heldAt !== undefined &&
+      Math.abs(viewport.scrollTop - heldAt) < 1
+    )
+      return;
     following.current = false;
     const top = viewport.getBoundingClientRect().top;
     const rows = feedRows(viewport);

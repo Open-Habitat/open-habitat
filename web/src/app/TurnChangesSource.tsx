@@ -302,9 +302,13 @@ export function TurnChangesSource({
     /** The snapshot read failed: the tool calls stand in until it works. */
     partial?: boolean;
   }>();
+  // A read whose arguments already show an edit or write will show a card.
+  // Holding the snapshot must not leave a blank row under a turn that changed
+  // nothing, so only a known card keeps its collapsed row's room.
+  const [reserved, setReserved] = useState<{ key: string; on: boolean }>();
   const [attempt, setAttempt] = useState(0);
-  const latest = useRef({ calls, root, asked, userKey });
-  latest.current = { calls, root, asked, userKey };
+  const latest = useRef({ calls, root, asked, userKey, reserveRow });
+  latest.current = { calls, root, asked, userKey, reserveRow };
   // A read that failed is tried again with the next revision or on request;
   // one that succeeded is not repeated.
   const retry =
@@ -314,11 +318,32 @@ export function TurnChangesSource({
   useEffect(() => {
     if (!near || !agentId || !key || retry === "") return;
     let current = true;
-    const { calls, root, asked, userKey } = latest.current;
-    Promise.all([
-      readSteps(agentId, calls, root),
-      asked && userKey ? readSnapshot(agentId, userKey) : undefined,
-    ])
+    const { calls, root, asked, userKey, reserveRow: reserve } = latest.current;
+    const stepsRead = readSteps(agentId, calls, root);
+    const snapshotRead =
+      asked && userKey ? readSnapshot(agentId, userKey) : undefined;
+    let snapshotSettled = !snapshotRead;
+    if (reserve && snapshotRead)
+      snapshotRead.then(
+        () => {
+          snapshotSettled = true;
+        },
+        () => {
+          snapshotSettled = true;
+        },
+      );
+    if (reserve)
+      stepsRead.then(
+        (steps) => {
+          if (!current || snapshotSettled) return;
+          const known = turnChanges(steps, root).some((f) =>
+            f.events.some((e) => e.tool !== "bash"),
+          );
+          setReserved({ key, on: known });
+        },
+        () => {},
+      );
+    Promise.all([stepsRead, snapshotRead])
       .then(([steps, snapshot]) => {
         if (!current) return;
         const files = turnChanges(steps, root);
@@ -357,7 +382,7 @@ export function TurnChangesSource({
   // Older cards can use the normal reading anchor. Only a card at the end
   // would otherwise lift a reply even when the stream is correctly following.
   if (!read)
-    return reserveRow && agentId ? (
+    return reserveRow && agentId && reserved?.key === key && reserved.on ? (
       <span
         ref={ref}
         className="ah-turn-changes ah-tc-reserved"
@@ -407,6 +432,7 @@ export function TurnChangesSource({
       unrecorded={read.unrecorded}
       unrecordedMore={read.unrecordedMore}
       filesMore={read.filesMore}
+      tail={reserveRow && !!agentId}
     />
   );
 }
