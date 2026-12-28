@@ -112,8 +112,11 @@ wait`
 		}
 		const item = "vaaaaaaaaaaaaaaaaaaaaaaaaaa"
 		var notice struct{ Written bool }
+		n := agentNotice{ID: "99999999-9999-4999-8999-999999999999", Origin: "agent", Text: "Sample output",
+			Timestamp: "2026-01-01T12:00:00Z", Persistence: "unknown",
+			View: &viewSummary{ID: item, Title: "Sample output", Entry: "index.html", Files: 1, Bytes: 24, CreatedAt: "2026-01-01T12:00:00Z", ConversationID: "pi:" + id}}
 		if err := p.processRequest(context.Background(), map[string]any{"op": "notice", "session_id": id,
-			"notice": map[string]any{"notice_id": "99999999-9999-4999-8999-999999999999", "origin": "agent", "text": "Sample output", "timestamp": "2026-01-01T12:00:00Z", "view": map[string]string{"view_id": item}}}, &notice); err != nil || !notice.Written {
+			"generation": p.processGeneration, "notice": n}, &notice); err != nil || !notice.Written {
 			t.Fatalf("native output notice: %+v %v", notice, err)
 		}
 		reply, err := p.requestReceiptWithContext("prompt", "How do I share this output?", 10*time.Second, true, nil, id)
