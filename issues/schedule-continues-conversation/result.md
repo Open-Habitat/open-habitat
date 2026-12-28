@@ -66,25 +66,24 @@ production command, note schema or schedule store. `runtime/` is unchanged.
   the provider boundary. The bridge replaces the superseded note and later
   drops the newly condensed speech without losing the live call/result pair.
   This is offline transcript evidence, not Claude Code accepting the resume.
-- Fault injection at the native append throws before any write or after an
-  actual partial write. Pi rolls back the live leaf; neither failure makes
-  the new checkpoint authoritative. An idle writer can be stopped and
-  reopened before any more writes: Pi skips the broken line, terminates it
-  and accepts a subsequent revision at the previous good leaf. Use readback
-  rather than retrying blindly on an uncertain receipt: a complete record,
-  if present, is the checkpoint even if the caller did not see success. These
-  tests inject append errors and reopen the process; they do not prove
-  power-loss durability.
-- **Automatic torn writes are not safe to keep running on this pin.** Pi's
-  threshold path issued the next request on the old checkpoint after both
-  fault modes. In the torn probe the following native `message` append shared
-  the malformed physical line, so the reader skipped that append as well.
-  An idle reopen is not a solution inside an active turn. Before enabling
-  this path, fix the native writer to restore the previous EOF on append
-  failure under its sole-writer contract, or fence the writer before any
-  further append if that cannot be confirmed. Separately, a cancelled managed
-  cut does not gate the next model request; check actual fit and interrupt if
-  unsafe. No automatic replay, raw-history rewrite or Pi patch is part of B.
+- The original fault probe omitted Habitat's process companion and reproduced
+  an upstream problem, not an unguarded write in an ordinary Habitat
+  conversation. With the production companion loaded on Pi 1.11.0, a
+  direct `appendCompaction` that throws before or during a write leaves the
+  file byte-for-byte unchanged and the live leaf at the prior checkpoint.
+  The same writer can then save a revision at that leaf, readable after
+  reopening. Read back an uncertain receipt before retrying. These checks
+  do not prove power-loss durability.
+- **The existing guard also protects automatic compaction inside a turn.**
+  After either append fault, Pi reports compaction failure and still makes
+  its next request on the prior checkpoint. The failed note is absent,
+  every history line parses, and the reply from that same turn survives
+  reopening. Ordinary user, assistant and tool result appends also recover
+  on the same writer after real kernel `ENOSPC` on a private 1 MiB tmpfs.
+  The separately tested unproven-tail path refuses writes and stops Pi.
+  A cancelled or failed cut does not gate the next model request; check
+  actual fit and interrupt if unsafe. No Pi patch or automatic replay is
+  needed for this qualification.
 - **Upgrade/downgrade:** `TestScheduleV030OrdinaryRunRoundTrip` installs the
   actual v0.3.0 store files, runs a due catch-up and a manual dispatch against
   a deterministic starter, and compares all three emitted files byte for byte
@@ -97,8 +96,7 @@ production command, note schema or schedule store. `runtime/` is unchanged.
   this fixture tests schedule dispatch, settlement and the stored format.
 
 D can use the exact writer and native readback behind conversation admission,
-with an explicit reopen rule for uncertain idle writes. It must not infer
-live-write safety from a successful readback after restart. F still owns the
+with the process companion loaded before the write. F still owns the
 real-subscription transport check and the enablement gate.
 
 Checks: eight pinned Pi cases, repeated with reply jitter; the v0.3.0 replay

@@ -53,8 +53,8 @@ its successor.
 - [x] ADR 0057 records targeting, busy/archive behavior, and the growing context; the offline runtime proofs and real-subscription recipe are ready.
 - [x] B: The pinned Pi writes an exact cut even when `compact` finds none; a revision keeps the same cut and retained batches, and rejects a stale base in the fixture.
 - [x] B: The corrected note survives model fallback, an automatic cut inside the turn, restart, and rebuilding Claude's offline mirror.
-- [x] B: The prior checkpoint survives failed and torn appends; reopening before more writes recovers a torn idle save. Ordinary schedule records round-trip in v0.3.0's format.
-- [ ] Finish the remaining slices. Do not enable until safe recovery after a torn automatic save and the real Claude transport are qualified.
+- [x] B: With the production companion on Pi 1.11.0, failed and torn saves leave the prior checkpoint authoritative and the next write readable, even during automatic compaction. Ordinary schedule records round-trip in v0.3.0's format.
+- [ ] Finish the remaining slices and qualify the real Claude transport before enabling. Managed compaction must use the guarded conversation launch and check that the next request still fits if a cut fails or is cancelled.
 
 ## Comments
 

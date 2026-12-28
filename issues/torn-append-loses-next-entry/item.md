@@ -2,9 +2,11 @@
 created: 2026-12-28
 updated: 2026-12-28
 type: bug
-status: open
+status: duplicate
 priority: high
 related: ['@schedule-continues-conversation']
+closed: 2026-12-28
+duplicate_of: '@pi-session-append-glues-after-torn-write'
 ---
 
 # After a half-written entry, a conversation loses the next message too

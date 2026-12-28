@@ -227,14 +227,13 @@ is interrupted, never restarted from its prompt. Restore the person's model
 before unblocking new sends. A torn or failed compaction commit leaves the
 last complete checkpoint in charge; replacement edits are idempotent and
 safe to finish on the same eligible branch. Claude's mirror can be rebuilt
-from that projection. Pi skips a torn JSON line on reopen, but its live
-writer only rolls back the in-memory append. The next append can share the
-broken line and go missing on restart, including during automatic compaction.
-After an uncertain idle append, reopen before any further writes. Do not
-turn on managed automatic compaction until the writer either restores the
-pre-append boundary or reliably stops before any subsequent append. No
-restart makes a note authoritative from a partial write or an unverified
-bridge transcript.
+from that projection. Use the ordinary Habitat Pi launch with its process
+companion: Pi's own rollback is in memory only. The companion restores the
+pre-append boundary when it can prove which bytes the failed append wrote;
+otherwise it refuses more writes and stops Pi so the daemon can recover the
+tail after exit. A proven rollback does not require a restart. Read back an
+uncertain checkpoint before retrying it. No restart makes a note authoritative
+from a partial write or an unverified bridge transcript.
 
 Read v1 schedule records as fresh-per-run. Version the existing schedule
 record when durable continuation/admission fields are used; the predecessor's
