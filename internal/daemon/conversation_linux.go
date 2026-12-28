@@ -94,7 +94,18 @@ type ConversationController struct {
 	siteRules          siteRulesReader                         // fixture only; nil reads the installed rules
 	fileOfferQuota     func() (storagequota.Quota, error)      // unit fixture only
 	fileOfferCapacity  func() (storagequota.Filesystem, error) // unit fixture only
-	journal            *eventJournal
+	// The caller's own resource sweep (account_resources_linux.go): seams
+	// for tests, one shared sweep and its short numeric baselines only.
+	resourcesNow           func() time.Time
+	resourcesProcRoot      string
+	resourcesTaskfleet     func(context.Context) ([]nativeSpinoff, bool)
+	resourcesAttachPanePID func(context.Context, nativeSpinoff) (int, bool)
+	resourcesMu            sync.Mutex
+	resourcesCache         *accountResourcesSnapshot
+	resourcesFlight        *accountResourcesFlight
+	resourcesCPU           map[procResourceKey]procCounterBaseline
+	resourcesIO            map[procResourceKey]procCounterBaseline
+	journal                *eventJournal
 	// lateHandoffs names links whose proof may arrive after the opening
 	// check's deadline; keyed by successor id, under mu.
 	lateHandoffs map[string]*lateHandoff

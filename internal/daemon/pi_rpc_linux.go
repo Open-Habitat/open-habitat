@@ -97,6 +97,7 @@ type piRPC struct {
 	processParentID, processWorkspace            string
 	processSocket, processDir, processGeneration string
 	cmd                                          *exec.Cmd
+	processStartTicks                            uint64 // kernel identity captured at launch, with pid
 	in, out                                      *os.File
 	requestOnce                                  sync.Once
 	requestSlot                                  chan struct{} // one ordinary correlated request; does not guard close
@@ -428,6 +429,9 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 		outR.Close()
 		outW.Close()
 		return nil, err
+	}
+	if cmd.Process != nil {
+		p.processStartTicks = readProcStartTicks(cmd.Process.Pid)
 	}
 	cleanupProcessDir = false
 	inR.Close()

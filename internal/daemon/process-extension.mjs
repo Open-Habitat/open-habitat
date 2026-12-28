@@ -2591,6 +2591,17 @@ export default function (pi) {
       }
       return { result: 'stopped', stopped: stopped.map(processBrief) };
     }
+    if (q.op === 'resource_identities') {
+      // Only verified live process-group launch identities for the daemon's
+      // own resource rows: no command, name, cwd or log path crosses.
+      if (!Array.isArray(inventories) || inventories.length > 200) throw new Error('inventory_unavailable');
+      return { protocol: 1, processes: inventories.filter(recordAlive).flatMap(p => {
+        if (!/^proc_[a-f0-9]{4}$/.test(p.id ?? '') || !Number.isSafeInteger(p.pid) || p.pid <= 0 || p.pid > 4194304 ||
+            !Number.isSafeInteger(p.startTime) || p.startTime <= 0) return [];
+        const startTicks = Number.isSafeInteger(p.startTicks) && p.startTicks > 0 && p.startTicks <= Number.MAX_SAFE_INTEGER ? p.startTicks : null;
+        return [{ id: p.id, pid: p.pid, pgid: p.pid, start_time: p.startTime, start_ticks: startTicks, status: p.status }];
+      }) };
+    }
     if (q.op === 'list') {
       const records = Array.isArray(inventories) && inventories.length <= 200
         ? inventories.map(p => p.status === 'terminate_timeout' && !groupAlive(p) ? { ...p, status: 'exited' } : p)

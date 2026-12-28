@@ -52,7 +52,9 @@ type nativeSpinoff struct {
 	SourceBranch string             `json:"source_branch"`
 	WorktreePath string             `json:"worktree_path"`
 	Supervisor   struct {
+		PID   *int   `json:"pid"`
 		State string `json:"state"`
+		Alive bool   `json:"alive"`
 	} `json:"supervisor"`
 	ID         string `json:"run_id"`
 	RunRoot    string `json:"run_root"`

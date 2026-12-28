@@ -63,5 +63,40 @@
     "path": "@aliou/pi-processes/extensions/processes/notifications/service.ts",
     "old": "    let summary: string;\n    if (kind === \"success\") {\n      summary =\n        elapsed !== null\n          ? `Process \"${info.name}\" succeeded after ${elapsed}s.`\n          : `Process \"${info.name}\" succeeded.`;\n",
     "new": "    let summary: string;\n    if (isTaskfleetWaitNotice(info)) {\n      const what = info.exitCode === 5 ? \"context-size notice\" : \"check-in\";\n      summary =\n        elapsed !== null\n          ? `Process \"${info.name}\" returned a Taskfleet ${what} after ${elapsed}s; the worker goes on.`\n          : `Process \"${info.name}\" returned a Taskfleet ${what}; the worker goes on.`;\n    } else if (kind === \"success\") {\n      summary =\n        elapsed !== null\n          ? `Process \"${info.name}\" succeeded after ${elapsed}s.`\n          : `Process \"${info.name}\" succeeded.`;\n"
+  },
+  {
+    "path": "@aliou/pi-processes/src/types.ts",
+    "old": "  pid: number; // On Unix, this is also the PGID (process group leader)\n  command: string;\n",
+    "new": "  pid: number; // On Unix, this is also the PGID (process group leader)\n  startTicks?: number | null; // Kernel start ticks captured at spawn\n  command: string;\n"
+  },
+  {
+    "path": "@aliou/pi-processes/src/manager/internal-types.ts",
+    "old": "interface ProcessPublicState {\n  id: string;\n  name: string;\n  pid: number;\n  command: string;\n",
+    "new": "interface ProcessPublicState {\n  id: string;\n  name: string;\n  pid: number;\n  startTicks?: number | null;\n  command: string;\n"
+  },
+  {
+    "path": "@aliou/pi-processes/src/manager/internal-types.ts",
+    "old": "    pid: record.pid,\n    command: record.command,\n",
+    "new": "    pid: record.pid,\n    startTicks: record.startTicks ?? null,\n    command: record.command,\n"
+  },
+  {
+    "path": "@aliou/pi-processes/src/utils/command-executor.ts",
+    "old": "import { existsSync } from \"node:fs\";\n",
+    "new": "import { existsSync, readFileSync } from \"node:fs\";\n"
+  },
+  {
+    "path": "@aliou/pi-processes/src/utils/command-executor.ts",
+    "old": "  return spawn(shellExecutable, [\"-lc\", command], {\n    cwd,\n    env: process.env,\n    stdio: [\"pipe\", \"pipe\", \"pipe\"],\n    detached: true,\n  });\n}\n",
+    "new": "  return spawn(shellExecutable, [\"-lc\", command], {\n    cwd,\n    env: process.env,\n    stdio: [\"pipe\", \"pipe\", \"pipe\"],\n    detached: true,\n  });\n}\n\nexport function readProcessStartTicks(pid: number): number | null {\n  if (!Number.isInteger(pid) || pid <= 0) return null;\n  try {\n    const stat = readFileSync(`/proc/${pid}/stat`, \"utf8\");\n    const fields = stat.slice(stat.lastIndexOf(\")\") + 2).split(\" \");\n    const ticks = Number(fields[19]);\n    return Number.isSafeInteger(ticks) && ticks > 0 ? ticks : null;\n  } catch {\n    return null;\n  }\n}\n"
+  },
+  {
+    "path": "@aliou/pi-processes/src/manager/process-runtime-controller.ts",
+    "old": "import { spawnCommand } from \"../utils/command-executor\";\n",
+    "new": "import { readProcessStartTicks, spawnCommand } from \"../utils/command-executor\";\n"
+  },
+  {
+    "path": "@aliou/pi-processes/src/manager/process-runtime-controller.ts",
+    "old": "    const managed: ManagedProcessRecord = {\n      id,\n      name,\n      pid: child.pid ?? -1,\n      command,\n",
+    "new": "    const managed: ManagedProcessRecord = {\n      id,\n      name,\n      pid: child.pid ?? -1,\n      startTicks: readProcessStartTicks(child.pid ?? -1),\n      command,\n"
   }
 ]

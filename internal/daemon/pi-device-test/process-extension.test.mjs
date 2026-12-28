@@ -152,6 +152,42 @@ test('companion uses native authority, fences reused IDs and bounds logs', async
     await rm(directory, { recursive: true, force: true });
   }
 });
+test('resource identities carry only launch identities for live managed groups', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'oh-resource-identities-'));
+  const path = join(directory, 'p.sock');
+  const previous = process.env.OH_PROCESS_SOCKET;
+  process.env.OH_PROCESS_SOCKET = path;
+  const hooks = new Map();
+  companion({ on: (k, f) => hooks.set(k, f), events: {
+    on() {},
+    emit(k, q) { if (k === 'processes:request:list') q.reply(records); },
+  } });
+  const now = Date.now();
+  let records = [
+    { id: 'proc_abcd', name: 'private-name', pid: 1234, command: 'TOKEN=secret run', cwd: '/private/path', startTime: now, startTicks: 987654, status: 'running' },
+    { id: 'proc_bcde', name: 'ended', pid: 1235, command: 'sleep 1', cwd: '/private', startTime: now, startTicks: 222, status: 'exited' },
+    { id: 'proc_cdef', name: 'no-ticks', pid: 1236, command: 'sleep 2', cwd: '/private', startTime: now, status: 'running' },
+  ];
+  try {
+    await hooks.get('session_start')({}, { sessionManager: { _persist() {}, getBranch: () => [] } });
+    const reply = await request(path, { op: 'resource_identities' });
+    assert.equal(reply.ok, true);
+    assert.equal(reply.data.protocol, 1);
+    assert.deepEqual(reply.data.processes, [
+      { id: 'proc_abcd', pid: 1234, pgid: 1234, start_time: now, start_ticks: 987654, status: 'running' },
+      { id: 'proc_cdef', pid: 1236, pgid: 1236, start_time: now, start_ticks: null, status: 'running' },
+    ]);
+    const wire = JSON.stringify(reply);
+    for (const privateValue of ['private-name', 'secret', '/private', 'cmd', 'cwd']) {
+      assert.ok(!wire.includes(privateValue), `private field escaped: ${privateValue}`);
+    }
+  } finally {
+    hooks.get('session_shutdown')();
+    if (previous === undefined) delete process.env.OH_PROCESS_SOCKET; else process.env.OH_PROCESS_SOCKET = previous;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 // A Pi stopped for idleness and started again reads the same branch: the
 // earlier Pi's start results, including a wait the stop cut off under the same
 // process id, sit before the new Pi's. A wait the new Pi starts, with the flags

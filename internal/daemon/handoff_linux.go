@@ -214,6 +214,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	mux.Handle(DisconnectAllPath, DisconnectAllHandler(cfg, server.TrustedPeer, catalog, ownMachines))
 	mux.Handle("/api/v1/conversations", controller)
 	mux.Handle("/api/v1/conversations/", controller)
+	mux.Handle(accountResourcesPath, http.HandlerFunc(controller.accountResourcesHTTP))
 	schedules := controller.SchedulesHandler()
 	mux.Handle(SchedulesPath, schedules)
 	mux.Handle(SchedulesPath+"/", schedules)
