@@ -61,10 +61,17 @@ try {
 					Object.keys(window.ownCards.moments),
 				)) {
 					await show(at);
+					if (await el("[data-testid=send]").count()) {
+						const send = await el("[data-testid=send]").boundingBox();
+						assert.ok(
+							send && send.y + send.height <= page.viewportSize().height,
+							JSON.stringify({ width, v, at, send }),
+						);
+					}
 					const overflow = await f.evaluate(() =>
 						[
 							...document.querySelectorAll(
-								"html,main,.desk,.own,.review,.scroll,.inner,.ah-composer-stack",
+								"html,main,.own,.review,.ah-conversation-stream,.inner,.ah-composer-stack",
 							),
 						]
 							.filter((e) => e.scrollWidth > e.clientWidth + 1)
@@ -98,8 +105,24 @@ try {
 							assert.equal(await el(".reason").count(), 0);
 						}
 					}
+					if (v === 3 && ["pinned", "ten"].includes(at)) {
+						assert.equal(
+							await el(".ncp-draft-tools").evaluate(
+								(e) => e.scrollHeight <= e.clientHeight + 1,
+							),
+							true,
+							`workspace choices clipped ${width} ${at}`,
+						);
+						await click(".own-start > details summary");
+						assert.ok(await el(".ah-workspace-intro").isVisible());
+						await click(".own-start > details summary");
+					}
 					if (at === "ten") {
 						if (v === 1) {
+							if (width > 800) {
+								assert.equal(await el("[data-open]").count(), 3);
+								await click("#more-cards");
+							}
 							await click(
 								width <= 800 ? ".tabs button:last-child" : '[data-open="9"]',
 							);
@@ -111,8 +134,16 @@ try {
 						assert.match(await el(".thread").innerText(), /Ylläpitäjä/);
 					}
 				}
+				if (v === 2) {
+					await show("ask");
+					if (width <= 800) await click("[data-testid=navigation-open]");
+					await click("[data-testid=mine]");
+					assert.equal((await state()).page, "cards");
+					await click("[data-testid=place-close]");
+					assert.equal((await state()).page, "talk");
+				}
 				await show("empty");
-				await click("summary");
+				await click(".inner summary");
 				await click("#example");
 				await click("[data-testid=send]");
 				await click("#reject");
@@ -133,11 +164,12 @@ try {
 				await show("rename");
 				await click("#accept");
 				assert.deepEqual((await state()).order, [1, 0, 2]);
+				await el('[data-card="0"] .manage').focus();
+				await page.keyboard.press("Enter");
 				if (v === 2) {
 					await click('[data-card="0"] [aria-label="Siirrä aiemmaksi"]');
 					assert.equal((await state()).order[0], 0);
 				}
-				await click('[data-card="0"] .manage');
 				await click("#delete");
 				await click("#remove");
 				assert.ok((await state()).paused.includes(0));

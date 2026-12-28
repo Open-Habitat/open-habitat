@@ -193,7 +193,7 @@ export function Card({
 		set({ order });
 	}
 	function remove() {
-		document.querySelector(".scroll")?.scrollTo(0, 0);
+		document.querySelector(".ah-conversation-stream, main")?.scrollTo(0, 0);
 		const order = s.order.filter((i) => i !== id);
 		set({
 			order,
@@ -365,7 +365,7 @@ export function Card({
 									variant="quiet"
 									onPress={() => {
 										set({
-											draft: cards[id][2],
+											draft: [s.draft, cards[id][2]].filter(Boolean).join("\n"),
 											draftId: id,
 											page: s.v === 3 ? "home" : "talk",
 											id,
@@ -383,7 +383,7 @@ export function Card({
 									Kysy tästä
 								</ControlButton>
 								<div className="pair">
-									{s.v === 2 && (
+									{active && s.v === 2 && (
 										<>
 											<ControlButton
 												size="row"
@@ -411,9 +411,13 @@ export function Card({
 										variant="quiet"
 										aria-expanded={active}
 										aria-label={active ? "Sulje valinnat" : "Kortin valinnat"}
-										onPress={() =>
-											set({ id, manage: !active, confirm: false, notice: "" })
-										}
+										onPress={(event) => {
+											set({ id, manage: !active, confirm: false, notice: "" });
+											if (!active && event.pointerType === "keyboard")
+												document
+													.querySelector<HTMLButtonElement>("#schedule")
+													?.focus();
+										}}
 									>
 										<Icon name={active ? "up" : "more"} />
 									</ControlButton>
