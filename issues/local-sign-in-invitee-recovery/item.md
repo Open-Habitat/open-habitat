@@ -1,8 +1,8 @@
 ---
 created: 2026-12-21
-updated: 2026-12-26
+updated: 2026-12-28
 type: feature
-status: open
+status: in-progress
 priority: normal
 provenance: other
 provenance_detail: found by a prototype worker while checking shipped sign-in
