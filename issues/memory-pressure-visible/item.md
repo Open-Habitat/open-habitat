@@ -5,7 +5,7 @@ type: feature
 reporter: jari
 status: open
 priority: high
-preparation: pending
+preparation: ready
 ---
 
 # Monitor server resources and warn people before memory runs out
@@ -18,7 +18,7 @@ An administrator also needs to see how much room is left on a normal day and rec
 
 ## Next action
 
-Choose how the summary and monitor share the main content in round 3: one page, an expanding summary or a panel beside the conversation. Decide the read boundary for account and process data, retention and safe actions before implementation. Job isolation and admission belong to `heavy-work-isolated`.
+An architecture decision on what is read, by whom and how long it is kept, with the build plan in slices; then the first slice: machine figures, the page and the dot. Job isolation and admission belong to `heavy-work-isolated`.
 
 ## Acceptance Criteria
 
@@ -45,3 +45,7 @@ Choose how the summary and monitor share the main content in round 3: one page, 
 ### 2026-12-28T16:19:21Z · @jari
 
 28.12.2026: the content of the card and of Seuranta is chosen, but it belongs in the main content, not in a popup or modal; prototype round 3 on the place.
+
+### 2026-12-28T19:04:26Z · @jari
+
+28.12.2026: round 3, one page (*Yksi sivu*): the gauges at the top and all processes right below, in the main content.
