@@ -836,9 +836,14 @@ var helpDetailsByPath = map[string]helpDetail{
 			"Reads the latest native recap only, never starting a model call.",
 		},
 	},
+	"agent model list": {
+		Reply: []string{
+			"Reads Pi's native catalog and current global default without moving it. Habitat can move a default it set at Claude sign-in to a newer model in the same family; the browser shows the update and the way back.",
+		},
+	},
 	"agent model update": {
 		Reply: []string{
-			"Selects the global defaults for future conversations; existing conversations keep their model. Omitted thinking is preserved, and provider and model are given together.",
+			"Makes the given provider and model the person's own global choice, even when it is already the default. Habitat will not update that choice automatically. Omitted thinking is preserved. Existing conversations, workspace choices and pinned schedule models are not changed.",
 		},
 		Lost: []string{
 			"Read agent model list and set the default you intended again if it is not there; setting is idempotent in effect.",

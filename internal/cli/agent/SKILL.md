@@ -384,6 +384,18 @@ Worktrees of Taskfleet runs belong to Taskfleet and are handled with
 | The site's shared API services | `site-api list` |
 | Browser sign-ins: mail, calendar and cloud; Pi's providers; Claude; Google AI | `integration-login`, `pi-login`, `claude-login`, `google-login` |
 
+`model list` reads the saved account default. Habitat can move a default it
+set at Claude sign-in to a newer model in the same family on the same
+subscription, keeping the thinking level. The browser explains the move and
+can restore the old model as the person's choice. Defaults whose origin is
+unknown are treated as the person's; the browser can offer a newer version
+but does not move them. `model update` makes even a repeated choice personal.
+Do not use it to adopt an offer unless the person asked to change their default.
+
+Existing conversations and models chosen for workspaces and schedules are
+not rewritten. A schedule set to inherit the default still resolves the
+workspace or account default when it starts.
+
 GitHub's login stays with `gh auth`.
 
 A secret reaches these commands only through `--secret-file -` or

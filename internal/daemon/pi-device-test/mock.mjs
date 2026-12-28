@@ -1,4 +1,6 @@
 // Test-only network trap, loaded before Pi. Any unexpected URL fails closed.
+import fs from 'node:fs';
+import {syncBuiltinESMExports} from 'node:module';
 const jwt = 'x.' + Buffer.from(JSON.stringify({'https://api.openai.com/auth':{chatgpt_account_id:'synthetic'}})).toString('base64url') + '.x';
 globalThis.fetch = async (input, init) => {
   const url = String(input);
@@ -23,3 +25,22 @@ globalThis.fetch = async (input, init) => {
   }
   throw new Error('unexpected network request');
 };
+
+if (process.env.MOCK_DEFAULT_RENAME_FAIL) {
+  const rename = fs.renameSync;
+  fs.renameSync = (from, to) => {
+    if (from.includes('/.habitat-settings-')) throw Object.assign(Error('test rename failure'), {code: 'ENOSPC'});
+    return rename(from, to);
+  };
+  syncBuiltinESMExports();
+}
+if (process.env.MOCK_CLAUDE_CATALOG) {
+  const {ModelRuntime} = await import('@earendil-works/pi-coding-agent');
+  const modelCatalog = ModelRuntime.prototype.getModels;
+  ModelRuntime.prototype.getModels = function (provider) {
+    const models = modelCatalog.call(this, provider);
+    if (provider !== 'claude-bridge') return models;
+    if (process.env.MOCK_CLAUDE_CATALOG === 'error') throw Error('test catalog failure');
+    return models.filter(m => !m.id.endsWith('-5-6'));
+  };
+}

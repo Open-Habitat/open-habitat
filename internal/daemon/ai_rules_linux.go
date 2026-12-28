@@ -327,9 +327,16 @@ func (result *piModelSettingsResult) applyAIRules(ctx context.Context, p *PiDevi
 			delete(result.BackgroundModels, provider)
 		}
 	}
-	if action != "list" && action != "select" || result.DefaultProvider == nil || !paused(*result.DefaultProvider) {
+	switch action {
+	case "list", "select", "follow-default", "accept-default", "undo-default", "dismiss-default":
+	default:
 		return
 	}
+	if result.DefaultProvider == nil || !paused(*result.DefaultProvider) {
+		return
+	}
+	result.DefaultUpdate = nil
+	result.DefaultManaged = false
 	if result.DefaultModel != nil {
 		result.PausedDefault = *result.DefaultProvider + "/" + *result.DefaultModel
 	}

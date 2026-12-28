@@ -1,8 +1,8 @@
 // Invoked by the mapped-UID daemon with trusted Pi paths. Never print Pi errors or credentials.
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { readFileSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fchmodSync, fchownSync, fstatSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 const [entry, manifest, action, selected, rules] = process.argv.slice(-5);
 const providers = JSON.parse(rules);
@@ -27,6 +27,7 @@ function modelListRevision(path, contents) {
 }
 const parseModelSettings = contents => contents ? JSON.parse(contents.replace(/^\uFEFF/, '')) : {};
 const thinkingLevels = ['off','minimal','low','medium','high','xhigh','max'];
+const maxEditableListEntries = 200;
 
 // Keep patterns the browser cannot represent in the slot after the same
 // number of distinct shown rows. Classify them from the locked native list,
@@ -63,7 +64,7 @@ async function modelListSettings() {
     return reply(parseModelSettings(contents), revision);
   }
   const input = JSON.parse(readFileSync(0, 'utf8'));
-  if (!input || !Array.isArray(input.entries) || input.entries.length < 1 || input.entries.length > 200 || typeof input.revision !== 'string' || !/^[0-9a-f]{64}$/.test(input.revision)) throw Error('input');
+  if (!input || !Array.isArray(input.entries) || input.entries.length < 1 || input.entries.length > maxEditableListEntries || typeof input.revision !== 'string' || !/^[0-9a-f]{64}$/.test(input.revision)) throw Error('input');
   const desired = new Map();
   for (const entry of input.entries) {
     if (!entry || typeof entry.provider !== 'string' || typeof entry.model !== 'string' || !thinkingLevels.includes(entry.thinking)) throw Error('input');
@@ -105,9 +106,202 @@ async function modelListSettings() {
   return reply(saved, revision);
 }
 
+// Only releases verified for ordinary Claude subscriptions are eligible. The
+// bridge catalog also contains access-gated models and may contain models from
+// a newer SDK; installing a catalog entry alone does not qualify a successor.
+const claudeProvider = 'claude-bridge';
+const subscriptionSuccessors = new Set(['claude-opus-5-6', 'claude-sonnet-5-6']);
+const claudeVersion = id => typeof id === 'string' && /^claude-(opus|sonnet)-(\d{1,4})(?:-(\d{1,4}))?$/.exec(id);
+const versionNumber = match => Number(match[2]) * 10000 + Number(match[3] ?? 0);
+function successor(models, family, previous = -1) {
+  return models.filter(m => m.provider === claudeProvider && subscriptionSuccessors.has(m.id))
+    .map(model => ({ model, version: claudeVersion(model.id) }))
+    .filter(({ version }) => version?.[1] === family && versionNumber(version) > previous)
+    .sort((a, b) => versionNumber(b.version) - versionNumber(a.version))[0]?.model;
+}
+
+// A rename under Pi's own lock publishes the model, provenance and notice
+// together. A failed write cannot truncate the only copy of native settings.
+function replaceSettings(path, saved, previous) {
+  const dir = mkdtempSync(join(dirname(path), '.habitat-settings-'));
+  try {
+    const temporary = join(dir, 'settings.json');
+    const fd = openSync(temporary, 'wx', 0o600);
+    try {
+      writeFileSync(fd, JSON.stringify(saved, null, 2), 'utf8');
+      if (previous && fstatSync(fd).gid !== previous.gid) fchownSync(fd, previous.uid, previous.gid);
+      fchmodSync(fd, previous ? previous.mode & 0o7777 : 0o600);
+      fsyncSync(fd);
+    } finally { closeSync(fd); }
+    renameSync(temporary, path);
+    // Once published, this is a successful transaction even if housekeeping
+    // fails; a reread must not encourage replaying a completed action.
+    try {
+      const parent = openSync(dirname(path), 'r');
+      try { fsyncSync(parent); } finally { closeSync(parent); }
+    } catch (error) { reportStorage(error); }
+  } finally {
+    try { rmSync(dir, { recursive: true, force: true }); } catch (error) { reportStorage(error); }
+  }
+}
+
+function sameClaudeCredential() {
+  const expected = process.env.OH_CLAUDE_DEFAULT_CREDENTIAL;
+  if (!expected) return false;
+  try {
+    const { dev, ino, ctimeNs, mtimeNs } = lstatSync(join(process.env.HOME, '.claude', '.credentials.json'), { bigint: true });
+    return expected === `${dev}:${ino}:${ctimeNs}:${mtimeNs}`;
+  } catch { return false; }
+}
+
+async function defaultSettings(SettingsManager, models, levels, catalogStatus, bridgePath, repairExtensions) {
+  const base = pathToFileURL(entry);
+  const { FileSettingsStorage } = await import(new URL('./core/settings-manager.js', base).href);
+  const { resolveModelScopeFromModels } = await import(new URL('./core/model-resolver.js', base).href);
+  const storage = new FileSettingsStorage(process.env.HOME, join(process.env.HOME, '.pi', 'agent'));
+  const path = storage.globalSettingsPath;
+  const offerAction = ['accept-default', 'dismiss-default', 'undo-default'].includes(action);
+  mkdirSync(dirname(path), { recursive: true });
+  // withLock reads an absent file without taking the lock. Take it explicitly
+  // so two initializers or a same-model selection cannot race on first write.
+  const release = storage.acquireLockSyncWithRetry(path);
+  try {
+    const file = existsSync(path) ? lstatSync(path) : undefined;
+    if (file && (!file.isFile() || file.uid !== process.geteuid() || (file.mode & 0o022))) throw Error('settings path');
+    const ready = catalogStatus !== 'unavailable' && !!bridgePath && sameClaudeCredential();
+    const refused = new Set(JSON.parse(process.env.OH_CLAUDE_DEFAULT_REFUSED || 'null'));
+    const original = parseModelSettings(file ? readFileSync(path, 'utf8') : undefined);
+    const saved = SettingsManager.migrateSettings(structuredClone(original));
+    const pi = SettingsManager.inMemory(saved, { projectTrusted: false });
+    const provider = pi.getDefaultProvider();
+    const id = pi.getDefaultModel();
+    const currentLevel = pi.getModelThinkingLevel(provider, id) ?? pi.getDefaultThinkingLevel() ?? 'medium';
+    const habitat = { ...saved.openHabitat };
+    const metadata = { ...habitat.defaultModel };
+    const matches = provider === claudeProvider && !!id && id === metadata.managed;
+    if (!matches) {
+      delete metadata.managed;
+      delete metadata.notice;
+    }
+    const dismissed = new Set(Array.isArray(metadata.dismissed) ? metadata.dismissed : []);
+    const paths = pi.getExtensionPaths();
+    const extensions = repairExtensions(paths);
+    if (paths !== extensions) saved.extensions = extensions;
+    const lookup = (provider, id) => models.find(m => m.provider === provider && m.id === id);
+    const change = (model, thinking) => {
+      if (model.provider === claudeProvider) {
+        if (!bridgePath) throw Error('bridge');
+        if (!extensions.includes(bridgePath)) saved.extensions = [...extensions, bridgePath];
+      }
+      saved.defaultProvider = model.provider;
+      saved.defaultModel = model.id;
+      if (thinking) {
+        saved.defaultThinkingLevel = thinking;
+        saved.modelThinkingLevels = { ...saved.modelThinkingLevels, [model.provider + '/' + model.id]: thinking };
+      }
+    };
+    const patterns = pi.getEnabledModels();
+    let scoped;
+    const scopedEntry = model => {
+      if (!Array.isArray(patterns) || !patterns.length) return undefined;
+      scoped ??= resolveModelScopeFromModels(patterns.filter(pattern => typeof pattern === 'string'), models).scopedModels;
+      return scoped.find(({ model: row }) => row.provider === model.provider && row.id === model.id);
+    };
+    const includeInList = model => {
+      // The pinned default is independent of the scoped list. At the edit
+      // limit leave the list usable rather than append a row it cannot save.
+      if (Array.isArray(patterns) && patterns.length && patterns.length < maxEditableListEntries && !scopedEntry(model)) {
+        saved.enabledModels = [...patterns, model.provider + '/' + model.id];
+      }
+    };
+    const promote = (model, thinking) => { change(model, thinking); includeInList(model); };
+    const makePersonal = () => {
+      delete metadata.managed;
+      delete metadata.notice;
+    };
+    const version = provider === claudeProvider && claudeVersion(id);
+    const candidate = ready && version && successor(models, version[1], versionNumber(version));
+    const eligible = candidate && !dismissed.has(candidate.id) && !refused.has(candidate.id);
+    const moved = matches && metadata.notice?.to === id && claudeVersion(metadata.notice.from) && typeof metadata.notice.id === 'string' && /^[0-9a-f]{64}$/.test(metadata.notice.id)
+      ? metadata.notice : undefined;
+    const previous = ready && moved && !refused.has(moved.from) && lookup(claudeProvider, moved.from);
+    const rememberedLevel = model => scopedEntry(model)?.thinkingLevel ?? pi.getModelThinkingLevel(model.provider, model.id);
+    const preferredLevel = model => {
+      const available = levels(model);
+      return [rememberedLevel(model), currentLevel, 'medium', ...available]
+        .find(level => available.includes(level));
+    };
+    const undoLevel = previous && preferredLevel(previous);
+    const offeredLevel = eligible && preferredLevel(candidate);
+    const offer = offeredLevel && !moved ? {
+      kind: 'offer', from: id, to: candidate.id,
+      id: createHash('sha256').update(JSON.stringify([id, candidate.id, offeredLevel])).digest('hex'),
+    } : undefined;
+    let notice;
+    if (action === 'initialize-claude' && !id && !provider) {
+      const model = catalogStatus !== 'unavailable' && successor(models, 'opus');
+      if (!model) { rejection = 'model_unavailable'; throw Error('model'); }
+      const thinking = pi.getModelThinkingLevel(model.provider, model.id) ?? currentLevel;
+      if (!levels(model).includes(thinking)) { rejection = 'thinking_unsupported'; throw Error('thinking'); }
+      promote(model, thinking);
+      metadata.managed = model.id;
+    } else if (action === 'select') {
+      const model = lookup(process.env.OH_PI_PROVIDER || 'openai-codex', selected);
+      const thinking = process.env.OH_PI_THINKING || '';
+      if (!model) { rejection = 'model_unavailable'; throw Error('model'); }
+      if (thinking && !levels(model).includes(thinking)) { rejection = 'thinking_unsupported'; throw Error('thinking'); }
+      // Selecting the very same pair is still a choice, not a no-op.
+      if (moved && model.provider === claudeProvider && model.id === moved.from) dismissed.add(moved.to);
+      change(model, thinking);
+      makePersonal();
+    } else if (offerAction) {
+      if (action === 'dismiss-default' && (moved?.id === selected || offer?.id === selected)) {
+        if (moved) delete metadata.notice;
+        else dismissed.add(offer.to);
+      } else if (action === 'accept-default' && offer?.id === selected) {
+        promote(candidate, offeredLevel);
+        makePersonal();
+      } else if (action === 'undo-default' && moved?.id === selected && undoLevel) {
+        promote(previous, undoLevel);
+        dismissed.add(moved.to);
+        makePersonal();
+      } else {
+        rejection = 'default_update_stale'; throw Error('stale');
+      }
+    } else if (action === 'follow-default') {
+      const candidateLevel = eligible && rememberedLevel(candidate);
+      // Don't overwrite a level already chosen for the newer model silently,
+      // or move from a model we cannot offer to restore.
+      const current = matches && !refused.has(id) && lookup(provider, id);
+      if (current && eligible && levels(candidate).includes(currentLevel) && levels(current).includes(currentLevel) && (candidateLevel === undefined || candidateLevel === currentLevel)) {
+        promote(candidate, currentLevel);
+        metadata.managed = candidate.id;
+        metadata.notice = { id: randomBytes(32).toString('hex'), from: id, to: candidate.id };
+        notice = { ...metadata.notice, kind: 'moved', can_undo: true };
+      } else if (moved) {
+        notice = { id: moved.id, from: moved.from, to: moved.to, kind: 'moved', can_undo: !!undoLevel };
+      } else notice = offer;
+    }
+    if (dismissed.size) metadata.dismissed = [...dismissed];
+    if (action !== 'list' && (Object.keys(metadata).length || habitat.defaultModel !== undefined)) {
+      if (Object.keys(metadata).length) habitat.defaultModel = metadata;
+      else delete habitat.defaultModel;
+      if (Object.keys(habitat).length) saved.openHabitat = habitat;
+      else delete saved.openHabitat;
+    }
+    // Pi migrations are useful to perform along with a real write, but a
+    // catalog read must not rewrite unrelated settings merely to migrate them.
+    if (JSON.stringify(saved) !== JSON.stringify(SettingsManager.migrateSettings(structuredClone(original)))) {
+      if (file && !(file.mode & 0o200)) throw Error('settings are not writable');
+      replaceSettings(path, saved, file);
+    }
+    return { settings: SettingsManager.inMemory(saved, { projectTrusted: false }), notice };
+  } finally { release(); }
+}
+
 async function main() {
   if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.11.0') throw Error('version');
-  if (!['list', 'select', 'initialize-claude', 'schedule-default', 'worker-catalog', 'model-list', 'model-list-update'].includes(action)) throw Error('action');
+  if (!['list', 'select', 'initialize-claude', 'follow-default', 'accept-default', 'dismiss-default', 'undo-default', 'schedule-default', 'worker-catalog', 'model-list', 'model-list-update'].includes(action)) throw Error('action');
   const { ModelRuntime, SettingsManager } = await import(pathToFileURL(entry).href);
   if (action === 'schedule-default') {
     const cwd = process.cwd();
@@ -211,18 +405,16 @@ async function main() {
     return;
   }
   const readSettings = () => SettingsManager.create(process.env.HOME, join(process.env.HOME, '.pi', 'agent'), { projectTrusted: false });
-  const settings = list?.settings ?? readSettings();
-  for (const failure of settings.drainErrors()) { reportStorage(failure.error); throw Error('settings'); }
   // Native settings outlive release generations. Only rewrite this installation's
   // managed bridge entries; never resolve the old path (it may already be pruned).
   const bridgeSuffix = '/node_modules/pi-claude-bridge/src/index.ts';
   const generationBridge = /^(.*)\/generations\/[^/]+\/payloads\/core\/runtime\/node_modules\/pi-claude-bridge\/src\/index\.ts$/;
   const declaredBridge = fileURLToPath(new URL('../../../pi-claude-bridge/src/index.ts', pathToFileURL(entry)));
   const installed = declaredBridge.match(generationBridge) ?? declaredBridge.match(/^(.*)\/core\/node_modules\/pi-claude-bridge\/src\/index\.ts$/);
-  if (installed && action !== 'model-list' && action !== 'model-list-update') {
-    const stable = installed[1] + '/core' + bridgeSuffix;
-    if (bridgePath) bridgePath = stable;
-    const paths = settings.getExtensionPaths();
+  const stable = installed && installed[1] + '/core' + bridgeSuffix;
+  if (bridgePath && stable) bridgePath = stable;
+  const repairExtensions = paths => {
+    if (!stable) return paths;
     let seen = false;
     const repaired = paths.flatMap(path => {
       const legacy = typeof path === 'string' && path.match(generationBridge);
@@ -231,44 +423,30 @@ async function main() {
       seen = true;
       return [stable];
     });
-    if (JSON.stringify(paths) !== JSON.stringify(repaired)) {
-      settings.setExtensionPaths(repaired);
-      await settings.flush();
-      const failures = settings.drainErrors();
-      for (const failure of failures) reportStorage(failure.error);
-      // A readable catalog must remain available when housekeeping cannot write.
-      if (failures.length && action !== 'list') throw Error('write');
+    return JSON.stringify(paths) === JSON.stringify(repaired) ? paths : repaired;
+  };
+  let transaction;
+  // Pi has no built-in default for extension providers. Initialize only after
+  // successful browser sign-in and only in the absence of a saved choice.
+  if (!list) {
+    const reading = action === 'list' || action === 'follow-default';
+    const settings = reading && readSettings();
+    for (const failure of settings ? settings.drainErrors() : []) { reportStorage(failure.error); throw Error('settings'); }
+    const paths = settings && settings.getExtensionPaths();
+    const metadata = settings && settings.getGlobalSettings().openHabitat?.defaultModel;
+    // Skip the lock for ordinary catalog reads, including accounts with no
+    // Claude default or provenance to reconcile. The transaction rereads all
+    // settings under the lock before it makes any decision.
+    if (!reading || repairExtensions(paths) !== paths || action === 'follow-default' && (metadata?.managed || process.env.OH_CLAUDE_DEFAULT_CREDENTIAL && settings.getDefaultProvider() === claudeProvider)) {
+      try { transaction = await defaultSettings(SettingsManager, models, levels, catalogStatus, bridgePath, repairExtensions); }
+      catch (error) {
+        if (!reading) throw error;
+        reportStorage(error); // Best-effort housekeeping cannot hide a readable catalog.
+      }
     }
+    transaction ??= { settings: settings || readSettings() };
   }
-  // Pi has no built-in default for extension providers and falls back to the
-  // first available row (Fable). Initialize only at successful browser sign-in,
-  // never on a read or over a person's saved model, even from another provider.
-  const initialize = action === 'initialize-claude' && !settings.getDefaultModel() && !settings.getDefaultProvider();
-  if (action === 'select' || initialize) {
-    const model = initialize
-      ? models.find(m => m.provider === 'claude-bridge' && m.id === 'claude-opus-5-6')
-      : models.find(m => m.id === selected && m.provider === (process.env.OH_PI_PROVIDER || 'openai-codex'));
-    if (!model) { rejection = 'model_unavailable'; throw Error('model'); }
-    const thinking = initialize
-      ? (settings.getModelThinkingLevel(model.provider, model.id) ?? settings.getDefaultThinkingLevel() ?? 'medium')
-      : (process.env.OH_PI_THINKING || '');
-    if (thinking && !levels(model).includes(thinking)) { rejection = 'thinking_unsupported'; throw Error('thinking'); }
-    // Explicitly selecting this installed provider also makes the same native
-    // default usable over SSH. Preserve all other native extension preferences.
-    if (model.provider === 'claude-bridge') {
-      if (!bridgePath) throw Error('bridge');
-      const paths = settings.getExtensionPaths();
-      if (!paths.includes(bridgePath)) settings.setExtensionPaths([...paths, bridgePath]);
-    }
-    settings.setDefaultModelAndProvider(model.provider, model.id);
-    if (thinking) {
-      settings.setDefaultThinkingLevel(thinking);
-      settings.setModelThinkingLevel(model.provider, model.id, thinking);
-    }
-    await settings.flush();
-    for (const failure of settings.drainErrors()) { reportStorage(failure.error); throw Error('write'); }
-  }
-  const stored = list?.settings ?? readSettings();
+  const stored = list?.settings ?? transaction.settings;
   for (const failure of stored.drainErrors()) { reportStorage(failure.error); throw Error('readback'); }
   // The context indicator's limits: the window and Pi's own compaction
   // threshold. An invalid compaction setting omits them; it is Pi's to report.
@@ -298,13 +476,15 @@ async function main() {
   const modelThinkingLevels = stored.getAllModelThinkingLevels();
   const defaultProvider = stored.getDefaultProvider();
   const defaultModel = stored.getDefaultModel();
+  const managed = defaultProvider === claudeProvider && !!defaultModel && stored.getGlobalSettings().openHabitat?.defaultModel?.managed === defaultModel;
   const result = { schema_version: 1, provider_defaults: providerDefaults, background_models: backgroundModels, default_provider: defaultProvider ?? null, default_model: defaultModel ?? null,
+    default_managed: managed || undefined,
     default_thinking: stored.getModelThinkingLevel(defaultProvider, defaultModel) ?? stored.getDefaultThinkingLevel() ?? 'off',
     enabled_models: enabledModels ?? null, model_thinking_levels: modelThinkingLevels,
     model_list_revision: list?.revision,
     default_thinking_level: stored.getDefaultThinkingLevel() ?? null,
     effective_default_thinking: stored.getModelThinkingLevel(defaultProvider, defaultModel) ?? stored.getDefaultThinkingLevel() ?? 'medium',
-    catalog_status: catalogStatus, auto_compaction: autoCompaction,
+    catalog_status: catalogStatus, auto_compaction: autoCompaction, default_update: transaction?.notice,
     models: models.map(m => ({ provider: m.provider, id: m.id, name: m.name, thinking_levels: levels(m),
       context_window: limit(m.contextWindow) || undefined, compaction_reserve_tokens: reserve(m) })) };
   process.stdout.write(JSON.stringify(result) + '\n');

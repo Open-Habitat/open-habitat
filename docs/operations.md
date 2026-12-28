@@ -3445,6 +3445,15 @@ These settings do not make a conversation offline: providers still receive
 model requests, and sign-in, model discovery, and tools still use the network.
 Commands and extensions that users run themselves have their own behavior.
 
+When a release brings a newer model in the same family on the same Claude
+subscription, no operator migration is needed. The person's daemon can update
+only an account default Habitat set at sign-in and still recognizes as its own.
+Unmarked defaults, including those saved before the distinction existed, are
+only offered the newer model. The browser shows the automatic change and lets
+the person restore the previous model as their own choice. Existing
+conversations, workspace defaults and pinned schedule choices stay as they
+are. A schedule set to inherit the default still resolves it at launch.
+
 ## Agent command search path
 
 Users install optional agent executables in their own `~/.local/bin`. The administrator installs shared tools in `/usr/local/bin` and verifies that `/usr/local` and `/usr/local/bin` are root-owned and not writable by any mapped user or group (for example, `stat -c '%U:%G %a' /usr/local /usr/local/bin` should show `root:root 755` for both). Debian installations may default to group-writable `root:staff 2775`; restrict that access before mapping users. Review provenance and updates because shared programs run with each invoking user's credentials. Browser-started Pi and its children search `$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:/usr/bin:/bin`, then the release's own directories (Claude Code and the core runtime's Taskfleet, workmux and `pi`), with the account's own directories taking precedence. The daemon takes HOME from its verified Unix account binding, not browser input. Configure each user's SSH login shell to use the same ordering if it does not already; systemd does not source shell profiles. Host-managed `gh` and `git` actions still use fixed `/usr/bin` executables and restricted environments, never a user's override. The separately pinned Pi runtime does not come from this PATH.

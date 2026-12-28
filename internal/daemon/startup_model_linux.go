@@ -49,7 +49,7 @@ func clampThinking(levels []string, wanted string) string {
 // Pi's own provider default, never from the first model of the person's list.
 func (c *ConversationController) defaultStartupChoice(ctx context.Context) (*piStartupChoice, error) {
 	device := c.piDevice()
-	result, err := device.modelSettingsAt(ctx, device.Home, "list", "")
+	result, err := device.modelSettingsAt(ctx, device.Home, "follow-default", "")
 	if err != nil {
 		return nil, err
 	}

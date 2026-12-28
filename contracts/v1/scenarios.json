@@ -1080,5 +1080,18 @@
       "a wake, schedule, worker, participant or another conversation cannot originate a show in this conversation"
     ],
     "fixtures": ["examples/agent-show-history.json", "examples/agent-show-delivery.json"]
+  },
+  {
+    "id": "CT-061",
+    "covers": ["account default model update"],
+    "given": ["a signed-in person has a Claude subscription default and a verified newer model of the same family is available on that subscription"],
+    "when": ["several tabs read the account catalog or the person acts on the update notice"],
+    "then": [
+      "a default still marked as Habitat's is advanced with the same thinking level and one account-wide notice; a personal or unmarked default receives only an offer",
+      "accept, dismiss and undo name the observed notice; a stale notice cannot replace a later choice",
+      "undo makes the restored model personal, and dismissing an offer does not cause the same version to be offered again",
+      "no existing conversation, workspace choice or pinned schedule model is rewritten"
+    ],
+    "fixtures": ["examples/pi-models-default-update.json", "examples/pi-model-update-undo.json"]
   }
 ]

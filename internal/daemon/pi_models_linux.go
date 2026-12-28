@@ -6,8 +6,10 @@ import (
 	"bytes"
 	"context"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -31,6 +33,7 @@ var piModelsHelper string
 var errModelUnavailable = errors.New("model_unavailable")
 var errThinkingUnsupported = errors.New("thinking_unsupported")
 var errModelListStale = errors.New("model_list_stale")
+var errDefaultUpdateStale = errors.New("default_update_stale")
 
 // Keep the row limit in sync with the helper and v1 model contract.
 const maxPiModels = 200
@@ -47,11 +50,22 @@ type piModel struct {
 	// A pointer: zero is a valid reserve (compact only when the window is full).
 	CompactionReserve *int64 `json:"compaction_reserve_tokens,omitempty"`
 }
+
+// A conditional action on one account-default transition, not another model preference.
+type piDefaultUpdate struct {
+	ID      string `json:"id"`
+	Kind    string `json:"kind"`
+	From    string `json:"from"`
+	To      string `json:"to"`
+	CanUndo bool   `json:"can_undo,omitempty"`
+}
+
 type piModelsResponse struct {
 	SchemaVersion   int                      `json:"schema_version"`
 	DefaultProvider *string                  `json:"default_provider"`
 	DefaultModel    *string                  `json:"default_model"`
 	DefaultThinking string                   `json:"default_thinking,omitempty"`
+	DefaultManaged  bool                     `json:"default_managed,omitempty"`
 	CatalogStatus   string                   `json:"catalog_status,omitempty"`
 	AutoCompaction  *bool                    `json:"auto_compaction,omitempty"`
 	Models          []piModel                `json:"models"`
@@ -60,7 +74,8 @@ type piModelsResponse struct {
 	BackgroundModels map[string]string `json:"background_models,omitempty"`
 	// PausedDefault is the person's saved default while a site rule pauses its
 	// route; the default fields then name a stand-in, or nothing.
-	PausedDefault string `json:"paused_default,omitempty"`
+	PausedDefault string           `json:"paused_default,omitempty"`
+	DefaultUpdate *piDefaultUpdate `json:"default_update,omitempty"`
 }
 
 // The native helper also reports scheduling provenance. It is not part of
@@ -76,6 +91,7 @@ type piModelSettingsResult struct {
 	ModelListRevision        string            `json:"model_list_revision"`
 	DefaultThinkingLevel     *string           `json:"default_thinking_level"`
 	EffectiveDefaultThinking string            `json:"effective_default_thinking"`
+	observations             map[string]modelObservation
 }
 
 // A goal is a suggestion, unlike an explicit picker choice. Skip an
@@ -196,13 +212,38 @@ func (p *PiDevice) runModelSettings(ctx context.Context, dir, action, selected s
 	}
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
+	var claudeCredential string
+	var refused []string
+	switch action {
+	case "follow-default", "accept-default", "undo-default", "dismiss-default":
+		if stamp, state := observeClaudeCredential(p.Home); state == "" && aiRouteOff(p.aiLimits(), p.Home, "claude-bridge") == "" && (&claudeLogin{device: p}).status(ctx) == "completed" {
+			// Check this same login again at the commit, not a credential added
+			// or removed while Node was discovering the model catalog.
+			claudeCredential = fmt.Sprintf("%d:%d:%d:%d", stamp.dev, stamp.ino, stamp.change.Nano(), stamp.edit.Nano())
+			// An account can be signed in but have been denied a particular
+			// model. Unlike a quota error, that refusal rules out a move.
+			result.observations = modelObservations(ctx, p.Home)
+			now := time.Now()
+			for pair, outcome := range result.observations {
+				if id, found := strings.CutPrefix(pair, "claude-bridge/"); found && len(id) <= 160 && modelRefusedRecently(piModel{Outcome: outcome.Outcome, ObservedAt: outcome.At}, now) {
+					refused = append(refused, id)
+				}
+				if len(refused) > maxPiModels {
+					// With abnormal history, don't pass an unbounded environment
+					// variable or mistake a partial set for known availability.
+					claudeCredential, refused = "", nil
+					break
+				}
+			}
+		}
+	}
 	cmd := exec.CommandContext(ctx, p.Node, "--input-type=module", "--eval", piModelsHelper, p.Entry, p.Manifest, action, selected, providerregistry.KeyRulesJSON())
 	if input != nil {
 		cmd.Stdin = bytes.NewReader(input)
 	}
 	env := []string{}
 	for _, item := range os.Environ() {
-		if !strings.HasPrefix(item, "HOME=") && !strings.HasPrefix(item, "NODE_OPTIONS=") && !strings.HasPrefix(item, "PI_CODING_AGENT_DIR=") && !strings.HasPrefix(item, "OH_PI_THINKING=") && !strings.HasPrefix(item, "OH_PI_PROVIDER=") && !strings.HasPrefix(item, "OH_BACKGROUND_POLICY=") {
+		if !strings.HasPrefix(item, "HOME=") && !strings.HasPrefix(item, "NODE_OPTIONS=") && !strings.HasPrefix(item, "PI_CODING_AGENT_DIR=") && !strings.HasPrefix(item, "OH_PI_THINKING=") && !strings.HasPrefix(item, "OH_PI_PROVIDER=") && !strings.HasPrefix(item, "OH_BACKGROUND_POLICY=") && !strings.HasPrefix(item, "OH_CLAUDE_DEFAULT_CREDENTIAL=") && !strings.HasPrefix(item, "OH_CLAUDE_DEFAULT_REFUSED=") {
 			env = append(env, item)
 		}
 	}
@@ -214,7 +255,8 @@ func (p *PiDevice) runModelSettings(ctx context.Context, dir, action, selected s
 	if len(thinking) > 1 {
 		provider = thinking[1]
 	}
-	cmd.Env = append(env, "HOME="+p.Home, "PI_OFFLINE=1", "OH_PI_THINKING="+level, "OH_PI_PROVIDER="+provider, "OH_BACKGROUND_POLICY="+backgroundModelURL)
+	blocked, _ := json.Marshal(refused)
+	cmd.Env = append(env, "HOME="+p.Home, "PI_OFFLINE=1", "OH_PI_THINKING="+level, "OH_PI_PROVIDER="+provider, "OH_BACKGROUND_POLICY="+backgroundModelURL, "OH_CLAUDE_DEFAULT_CREDENTIAL="+claudeCredential, "OH_CLAUDE_DEFAULT_REFUSED="+string(blocked))
 	cmd.Dir = dir
 	cmd.Stderr = &storageDiagnostics{operation: "pi_models"}
 	cmd.WaitDelay = time.Second
@@ -231,6 +273,8 @@ func (p *PiDevice) runModelSettings(ctx context.Context, dir, action, selected s
 				return result, errThinkingUnsupported
 			case "model_list_stale":
 				return result, errModelListStale
+			case "default_update_stale":
+				return result, errDefaultUpdateStale
 			}
 		}
 	}
@@ -246,6 +290,9 @@ func (p *PiDevice) runModelSettings(ctx context.Context, dir, action, selected s
 		if m.Provider != "" && !piConversationProvider(m.Provider) || m.ID == "" || len(m.ID) > 160 || len(m.Name) > 200 || m.ContextWindow < 0 || m.ContextWindow > 100_000_000 || m.CompactionReserve != nil && (*m.CompactionReserve < 0 || *m.CompactionReserve > 100_000_000) {
 			return piModelSettingsResult{}, errors.New("invalid native Pi model")
 		}
+	}
+	if update := result.DefaultUpdate; update != nil && (!validDefaultNotice(update.ID) || (update.Kind != "offer" && update.Kind != "moved") || update.From == "" || len(update.From) > 160 || update.To == "" || len(update.To) > 160) {
+		return piModelSettingsResult{}, errors.New("invalid native default update")
 	}
 	result.applyAIRules(ctx, p, action)
 	return result, nil
@@ -265,14 +312,26 @@ func (p *PiDevice) validateSettings() error {
 	return nil
 }
 
-// The picker derives observations on demand; create needs only native catalog
-// validation, and must not reread unrelated conversation contents.
 func (p *PiDevice) models(ctx context.Context, selected string, thinking ...string) (piModelsResponse, error) {
-	result, err := p.catalog(ctx, selected, thinking...)
+	action := "list"
+	if selected != "" {
+		action = "select"
+	}
+	return p.modelsForAction(ctx, action, selected, thinking...)
+}
+
+// Decorate the picker catalog on demand. A default update may have already
+// read native observations to rule out unavailable models on this request.
+func (p *PiDevice) modelsForAction(ctx context.Context, action, selected string, thinking ...string) (piModelsResponse, error) {
+	native, err := p.modelSettingsAt(ctx, p.Home, action, selected, thinking...)
+	result := native.piModelsResponse
 	if err != nil {
 		return result, err
 	}
-	observations := modelObservations(ctx, p.Home)
+	observations := native.observations
+	if observations == nil {
+		observations = modelObservations(ctx, p.Home)
+	}
 	if result.CatalogStatus == "unavailable" {
 		limits := p.aiLimits()
 		for pair, o := range observations {
@@ -310,6 +369,8 @@ func PiModelsHandler(cfg transport.Config, trusted func(*http.Request) bool, pi 
 
 // Both listeners share native model validation and writes, not peer authority.
 func servePiModels(w http.ResponseWriter, r *http.Request, pi *PiDevice) {
+	action := "list"
+	browser := r.URL.Path == "/api/v1/pi/models"
 	var selected, thinking, provider string
 	switch r.Method {
 	case http.MethodGet:
@@ -317,49 +378,83 @@ func servePiModels(w http.ResponseWriter, r *http.Request, pi *PiDevice) {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
+		if browser {
+			action = "follow-default"
+		}
 	case http.MethodPost:
 		if r.Header.Get("Content-Type") != "application/json" || r.ContentLength <= 0 || r.ContentLength > 512 || len(r.TransferEncoding) != 0 {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
-		var input struct {
-			Provider string `json:"provider"`
-			Model    string `json:"model"`
-			Thinking string `json:"thinking"`
-		}
 		body, err := io.ReadAll(io.LimitReader(r.Body, 513))
-		decoder := json.NewDecoder(bytes.NewReader(body))
-		decoder.DisallowUnknownFields()
-		if err != nil || int64(len(body)) != r.ContentLength || !jsoncheck.NoDuplicates(body) || !utf8.Valid(body) || decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF || len(input.Model) == 0 || len(input.Model) > 160 || strings.TrimSpace(input.Model) != input.Model || strings.ContainsAny(input.Model, "\x00\r\n") {
+		if err != nil || int64(len(body)) != r.ContentLength || !jsoncheck.NoDuplicates(body) || !utf8.Valid(body) {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
-		if input.Thinking != "" && !validThinking(input.Thinking) {
+		var input map[string]*string
+		if json.Unmarshal(body, &input) != nil || input == nil {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
-		if input.Provider != "" && !piConversationProvider(input.Provider) {
+		if command, ok := input["default_update"]; ok {
+			notice := input["notice"]
+			if !browser || len(input) != 2 || command == nil || notice == nil || !validDefaultNotice(*notice) {
+				snapshotError(w, 400, "invalid_request")
+				return
+			}
+			switch *command {
+			case "accept", "dismiss", "undo":
+				action, selected = *command+"-default", *notice
+			default:
+				snapshotError(w, 400, "invalid_request")
+				return
+			}
+			break
+		}
+		action, provider = "select", "openai-codex"
+		for key, value := range input {
+			if value == nil {
+				snapshotError(w, 400, "invalid_request")
+				return
+			}
+			switch key {
+			case "model":
+				selected = *value
+			case "provider":
+				provider = *value
+			case "thinking":
+				thinking = *value
+			default:
+				snapshotError(w, 400, "invalid_request")
+				return
+			}
+		}
+		if len(selected) == 0 || len(selected) > 160 || strings.TrimSpace(selected) != selected || strings.ContainsAny(selected, "\x00\r\n") || !piConversationProvider(provider) || input["thinking"] != nil && !validThinking(thinking) {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
-		provider = input.Provider
-		if provider == "" {
-			provider = "openai-codex"
-		}
-		selected = input.Model
-		thinking = input.Thinking
 	default:
 		snapshotError(w, 405, "method_not_allowed")
 		return
 	}
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(14 * time.Second))
-	if selected != "" {
+	if action == "select" {
 		if reason := aiRouteOff(pi.aiLimits(), pi.Home, provider); reason != "" {
 			writeAIRuleRefusal(w, aiRuleRefusalFor(r.Context(), pi.Home, pi, provider, selected, reason, false))
 			return
 		}
 	}
-	response, err := pi.models(r.Context(), selected, thinking, provider)
+	var response piModelsResponse
+	var err error
+	if action == "list" || action == "select" {
+		response, err = pi.models(r.Context(), selected, thinking, provider)
+	} else {
+		response, err = pi.modelsForAction(r.Context(), action, selected, thinking, provider)
+	}
+	if errors.Is(err, errDefaultUpdateStale) {
+		snapshotError(w, 409, "default_update_stale")
+		return
+	}
 	if errors.Is(err, errModelUnavailable) {
 		snapshotError(w, 409, "model_unavailable")
 		return
@@ -378,6 +473,14 @@ func servePiModels(w http.ResponseWriter, r *http.Request, pi *PiDevice) {
 	w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 	w.WriteHeader(200)
 	_, _ = w.Write(b)
+}
+
+func validDefaultNotice(id string) bool {
+	if len(id) != 64 || strings.ToLower(id) != id {
+		return false
+	}
+	_, err := hex.DecodeString(id)
+	return err == nil
 }
 
 func validThinking(level string) bool {

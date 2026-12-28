@@ -202,6 +202,8 @@ checks = {
     "pi-attempt.json": "pi-attempt.schema.json",
     "agent-pi-attempt.json": "pi-attempt.schema.json",
     "pi-models.json": "pi-models.schema.json",
+    "pi-models-default-update.json": "pi-models.schema.json",
+    "pi-model-update-undo.json": "pi-model-update.schema.json",
     "pi-models-registered-routes.json": "pi-models.schema.json",
     "pi-model-list.json": "pi-model-list.schema.json",
     "pi-credentials-registered-routes.json": "pi-credentials.schema.json",
@@ -1067,6 +1069,8 @@ bad_place = json.loads((BASE / "examples" / "snapshot.json").read_text())
 bad_place["workspaces"][0]["worktrees"][0]["path"] = "relative/place"
 must_reject("snapshot.schema.json", bad_place)
 must_reject("pi-model-update.schema.json", {"model":"example","thinking":"unlimited"})
+must_reject("pi-model-update.schema.json", {"default_update":"accept", "notice":"a"*64, "model":"example"})
+must_reject("pi-model-update.schema.json", {"default_update":"undo", "notice":"a"*64+"\n"})
 
 model_list = json.loads((BASE / "examples/pi-model-list.json").read_text())
 list_write = Draft202012Validator({"$ref": schemas["pi-model-list.schema.json"]["$id"] + "#/$defs/list_write"}, registry=registry)

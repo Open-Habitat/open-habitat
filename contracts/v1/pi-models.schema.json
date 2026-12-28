@@ -117,6 +117,23 @@
       "description": "The person's saved default (provider/model) while a site rule pauses its route. It is not changed; default_provider and default_model then name a stand-in for new conversations, or are null when nothing else is available.",
       "type": "string", "minLength": 3, "maxLength": 321
     },
+    "default_managed": {
+      "description": "The displayed default was set by Habitat and may follow a newer model; absent for personal choices and site-rule stand-ins.",
+      "type": "boolean"
+    },
+    "default_update": {
+      "description": "A newer Claude subscription model for the saved default, or an account-wide notice of a move not yet acknowledged. The ID is conditional on the current offer or move.",
+      "type": "object",
+      "required": ["id", "kind", "from", "to"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])"},
+        "kind": {"enum": ["offer", "moved"]},
+        "from": {"type": "string", "minLength": 1, "maxLength": 160},
+        "to": {"type": "string", "minLength": 1, "maxLength": 160},
+        "can_undo": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
     "background_models": {
       "description": "The model background work (the conversation recap) uses automatically for a conversation of each provider, by the shared background-model policy. A provider with no usable model is absent.",
       "type": "object",
