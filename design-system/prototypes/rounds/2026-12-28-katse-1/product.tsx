@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { AssistantMessage, UserMessage, Composer } from "../../../../web/src/components/Conversation";
 import { ModelChip } from "../../../../web/src/components/ModelChip";
 import { Icon } from "../../../../web/src/components/Icon";
@@ -74,15 +75,21 @@ export function Product({ scene, v }: { scene: Scene; v: number }) {
   useEffect(() => {
     if (at !== "play") return;
     if (phase === "question" || phase === "sent" || phase === "reply") {
+      let frame = 0;
       const timer = setTimeout(
         () => {
           if (phase === "question") {
             if (draft === question) send();
-          } else set(phase === "sent" ? "reply" : "show");
+          } else if (phase === "sent") set("reply");
+          // Commit at the start of a frame, not part-way through the first transform.
+          else frame = requestAnimationFrame(() => flushSync(() => set("show")));
         },
         phase === "reply" ? 240 : 550,
       );
-      return () => clearTimeout(timer);
+      return () => {
+        clearTimeout(timer);
+        cancelAnimationFrame(frame);
+      };
     }
   }, [phase, draft]);
   useLayoutEffect(() => {
@@ -140,6 +147,12 @@ export function Product({ scene, v }: { scene: Scene; v: number }) {
     };
   }, [to, phase]);
   useLayoutEffect(() => {
+    if (phase === "reply") {
+      // Do not spend the preparation interval animating the invisible hover entrance.
+      queueMicrotask(() => {
+        for (const a of document.querySelector(".ah-pin")?.getAnimations() ?? []) a.cancel();
+      });
+    }
     if (phase !== "show") return;
     const el = target(to)!;
     const reply = document.querySelector<HTMLElement>(".cue")!;

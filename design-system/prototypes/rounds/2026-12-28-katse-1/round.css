@@ -67,6 +67,10 @@
   box-decoration-break: clone;
   line-height: 1.9;
 }
+/* Only the box travels. Do not composite a viewport-sized SVG for the trip. */
+.ah-pin[data-moving] > svg {
+  visibility: hidden;
+}
 body:has([data-phase="reply"]) .ah-pin,
 [data-phase="question"] .question,
 :is([data-phase="question"], [data-phase="sent"]) .answer {

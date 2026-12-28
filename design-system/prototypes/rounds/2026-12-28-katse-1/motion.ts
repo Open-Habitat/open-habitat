@@ -29,7 +29,6 @@ export function lead(
 ) {
   const pin = document.querySelector<HTMLElement>(".ah-pin")!;
   const box = pin.querySelector<HTMLElement>(".ah-pin-box")!;
-  const svg = pin.querySelector("svg")!;
   for (const a of pin.getAnimations()) a.cancel(); // replace the hover entrance only
   const stage = document.createElement("div");
   stage.className = "flight";
@@ -82,7 +81,6 @@ export function lead(
       { transform: `translate(${start.x - b.x}px,${start.y - b.y}px) scale(.48)` },
       { transform: "none" },
     ]);
-    run(svg, [{ opacity: 0 }, { opacity: 1 }], ms * 0.22, ms * 0.78);
   } else if (v === 2) {
     // Only the four hairlines move. Moving translucent curtains over the whole
     // page cost several frames in software rendering on a wide screen.
