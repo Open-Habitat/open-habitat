@@ -35,12 +35,21 @@ function guide(send?: SendObservationValue) {
       scope,
       send,
       reason,
+      native,
     }: {
       scope: string;
       send?: SendObservationValue;
       reason?: string;
-    }) => useAttachmentGuide(scope, undefined, send, reason, entries),
-    { initialProps: { scope: "conversation", send } },
+      native?: HistoryEntry[];
+    }) => useAttachmentGuide(scope, undefined, send, reason, native ?? entries),
+    {
+      initialProps: { scope: "conversation", send } as {
+        scope: string;
+        send?: SendObservationValue;
+        reason?: string;
+        native?: HistoryEntry[];
+      },
+    },
   );
   act(() => {
     hook.result.current.start(offer, true);
@@ -74,6 +83,29 @@ describe("attachment guidance", () => {
       result.current.start(offer, false);
     });
     expect(result.current.guide).toBeUndefined();
+  });
+
+  it("accepts native confirmation ahead of the acknowledgement, not matching assistant prose", () => {
+    const { result, rerender } = guide();
+    const send = { command: "send", text: message, state: "pending" as const };
+    const saved: HistoryEntry = {
+      entry_key: "new",
+      kind: "user",
+      content: {
+        media_type: "text/plain",
+        text: `${message}\nAttachment path: /fixture/attachments/11111111-1111-4111-8111-111111111111`,
+        complete: true,
+      },
+    };
+    rerender({
+      scope: "conversation",
+      send,
+      native: [...entries, { ...saved, kind: "assistant" }],
+    });
+    expect(result.current.guide?.outcome).toBe("pending");
+    rerender({ scope: "conversation", send, native: [...entries, saved] });
+    expect(result.current.task.done.has(offer.id)).toBe(true);
+    expect(result.current.announcement).toBe("sent");
   });
 
   it("does not revive a stopped or departed guide on a late answer", () => {

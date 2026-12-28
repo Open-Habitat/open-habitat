@@ -1,9 +1,9 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { splitAttachments } from "../components/AttachmentChips";
+import { messageText, splitAttachments } from "../components/AttachmentChips";
 import { getPinnedHeld, releaseExplanation } from "../components/pinnedState";
 import type { ShowOffer, TaskPresentation } from "./agentShow";
 import type { HistoryEntry } from "./history";
-import type { SendObservationValue } from "./sentMessages";
+import { lastUserKey, type SendObservationValue } from "./sentMessages";
 
 export type AttachmentGuide = {
   id: string;
@@ -12,7 +12,7 @@ export type AttachmentGuide = {
   stop: () => void;
 };
 
-type Active = { offer: ShowOffer; before?: string };
+type Active = { offer: ShowOffer; before?: string; afterEntry?: string };
 const empty: ReadonlySet<string> = new Set();
 
 function repliesToGuide(
@@ -51,15 +51,16 @@ export function useAttachmentGuide(
   const active = local?.active;
   const done = local?.done ?? empty;
   const command = send?.command;
-  const latest = useRef({ scope, unavailable, command });
+  const latest = useRef({ scope, unavailable, command, entries });
   useLayoutEffect(() => {
-    latest.current = { scope, unavailable, command };
-    if (!scope) setRecord(undefined);
-    else setRecord((old) => (old?.scope === scope ? old : undefined));
-  }, [scope, unavailable, command]);
+    latest.current = { scope, unavailable, command, entries };
+  });
+  useLayoutEffect(() => {
+    setRecord((old) => (old?.scope === scope ? old : undefined));
+  }, [scope]);
 
   const start = useCallback((offer: ShowOffer, automatic: boolean) => {
-    const { scope, unavailable, command } = latest.current;
+    const { scope, unavailable, command, entries } = latest.current;
     if (!scope || unavailable || (automatic && getPinnedHeld())) return false;
     if (!automatic) releaseExplanation("close");
     setRecord((record) => {
@@ -76,7 +77,11 @@ export function useAttachmentGuide(
       return {
         ...old,
         announcement: undefined,
-        active: { offer, before: command },
+        active: {
+          offer,
+          before: command,
+          afterEntry: lastUserKey(entries) || offer.prompt,
+        },
       };
     });
     return true;
@@ -98,7 +103,38 @@ export function useAttachmentGuide(
     active && command && command !== active.before ? send : undefined;
   const content = after && splitAttachments(after.text);
   const attachmentSend = !!(content?.text.trim() && content.attachments.length);
-  const finished = attachmentSend && after?.state === "accepted";
+  // Native history can overtake the command/status reply. Only the exact
+  // words and attachment URLs in a newer owner message confirm this send.
+  const anchor = active?.afterEntry
+    ? entries.findIndex((entry) => entry.entry_key === active.afterEntry)
+    : -1;
+  const arrived =
+    attachmentSend &&
+    after &&
+    content &&
+    after.state !== "rejected" &&
+    anchor >= 0 &&
+    entries.slice(anchor + 1).some((entry) => {
+      if (
+        entry.kind !== "user" ||
+        entry.entry_type ||
+        entry.participant_message ||
+        entry.agent_message ||
+        entry.scheduled_run ||
+        !entry.content.complete
+      )
+        return false;
+      const saved = splitAttachments(entry.content.text);
+      return (
+        messageText(entry.content.text).trim() ===
+          messageText(after.text).trim() &&
+        saved.attachments.length === content.attachments.length &&
+        saved.attachments.every(
+          (file, i) => file.url === content.attachments[i]?.url,
+        )
+      );
+    });
+  const finished = attachmentSend && (after?.state === "accepted" || !!arrived);
   // An explicit reply in the guide's turn can clarify it. Do not have a
   // model read drafts or guess whether an unthreaded message is related.
   const reply = after?.replyTo?.entry_key;
