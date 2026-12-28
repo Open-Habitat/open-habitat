@@ -524,7 +524,6 @@ func (c *ConversationController) takeHeldLocked(s *conversation) (heldBatch, boo
 		}
 	}
 	c.beginPrompt(s, "send", b.ids)
-	s.heldStopTurn = true
 	return b, true
 }
 
@@ -569,8 +568,8 @@ func (c *ConversationController) deliverHeld(s *conversation) {
 	}
 }
 
-// heldStopTarget fences a Stop deferred across a status read. The check is
-// made under the same controller lock as the write, not just in the tab.
+// heldStopTarget fences a Stop pressed while a prompt is on its way.
+// Match the held batch or its active prompt under the controller lock.
 type heldStopTarget struct {
 	Instance string   `json:"instance"`
 	Messages []string `json:"messages"`
@@ -604,7 +603,7 @@ func (t *heldStopTarget) matches(c *ConversationController, ids []string) bool {
 }
 
 func (t *heldStopTarget) matchesTurn(c *ConversationController, s *conversation) bool {
-	return s.heldStopTurn && s.state == "accepted" && !s.settled && t.matches(c, s.promptIDs)
+	return s.promptStopTurn && s.state == "accepted" && !s.settled && t.matches(c, s.promptIDs)
 }
 
 // cancelHeld removes every held message and returns exactly those texts, in

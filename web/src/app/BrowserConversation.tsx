@@ -1770,8 +1770,11 @@ function BrowserConversationContent({
     notStarted,
     useProcessView()?.inventory,
   );
+  const pendingHeld = held.waiting.filter(
+    (message) => !message.presentationOnly,
+  );
   const waitingForPi =
-    notStarted && held.waiting.some((w) => w.state === "waiting");
+    notStarted && pendingHeld.some((w) => w.state === "waiting");
   // Another agent's message waits for the same start; it is not drawn as
   // the person's, but the failure and its retry are theirs to see.
   const heldOthers = current?.held_others?.length ?? 0;
@@ -2777,6 +2780,7 @@ function BrowserConversationContent({
     | {
         id: string;
         target: HeldStopTarget;
+        waitForMessage?: true;
         rest?: { returned: boolean };
       }
     | undefined
@@ -2798,6 +2802,31 @@ function BrowserConversationContent({
     !statusLost &&
     !serverUnavailable
   );
+  // Preserve a Stop this view already offered until status takes over from
+  // the opening bubble. Admission can come back before any status of its
+  // turn; a presentation-only bubble restored on a later visit is not a
+  // reason to offer Stop, nor is one status has already taken over from.
+  const previouslyWaiting = useRef(new Set<string>());
+  const handingOver = held.waiting.filter(
+    (m) =>
+      m.presentationOnly &&
+      previouslyWaiting.current.has(m.command_id) &&
+      held.local.some(
+        (entry) => entry.opening && entry.command_id === m.command_id,
+      ) &&
+      !current?.turn_settled &&
+      (!current ||
+        current.state === "starting" ||
+        current.state === "pending" ||
+        (current.state === "accepted" && !turnRunning) ||
+        (current.state === "idle" &&
+          current.command_id !== m.command_id &&
+          (statusStale || !current.command_id))),
+  );
+  const awaitingTurn = [...pendingHeld, ...handingOver];
+  useEffect(() => {
+    previouslyWaiting.current = new Set(awaitingTurn.map((m) => m.command_id));
+  });
   const stopWaiting = () => {
     if (deferredStop.current || held.busy) return;
     if (!statusStale) {
@@ -2805,9 +2834,35 @@ function BrowserConversationContent({
       return;
     }
     if (!canDeferStop || !id) return;
-    const messages = [...new Set(held.waiting.map((m) => m.command_id))];
-    deferredStop.current = { id, target: { instance, messages } };
+    const messages = [...new Set(pendingHeld.map((m) => m.command_id))];
+    if (messages.length)
+      deferredStop.current = { id, target: { instance, messages } };
   };
+  // In the handover window the Stop belongs to a message, not to whichever
+  // turn the next status happens to show. The daemon checks the original IDs.
+  const pendingStopTarget =
+    canDeferStop && id
+      ? waitingWindow.directCommand
+        ? { instance, messages: [waitingWindow.directCommand] }
+        : awaitingTurn.length
+          ? { instance, messages: awaitingTurn.map((m) => m.command_id) }
+          : undefined
+      : undefined;
+  const stopPending =
+    pendingStopTarget && id
+      ? () => {
+          if (deferredStop.current) return;
+          if (waitingWindow.directCommand) stopNow(pendingStopTarget);
+          else {
+            deferredStop.current = {
+              id,
+              target: pendingStopTarget,
+              waitForMessage: true,
+            };
+            resumeStop((n) => n + 1);
+          }
+        }
+      : undefined;
   useEffect(() => {
     const wanted = deferredStop.current;
     if (!wanted) return;
@@ -2833,6 +2888,11 @@ function BrowserConversationContent({
     if (current?.state === "accepted" && !running) return;
     const selected = (m: { command_id: string }) =>
       wanted.target.messages.includes(m.command_id);
+    const stillHeld = current?.held?.some(selected);
+    // The local bubble can appear before the daemon sees the POST, and the
+    // admission reply can arrive before status shows its turn.
+    if (wanted.waitForMessage && !stillHeld && awaitingTurn.some(selected))
+      return;
     if (wanted.rest) {
       deferredStop.current = undefined;
       if (running) {
@@ -2840,8 +2900,8 @@ function BrowserConversationContent({
       } else if (!wanted.rest.returned) notDone();
     } else if (
       !hasQueuedClarification &&
-      (current?.held?.some(selected) ||
-        (current?.state === "starting" && held.waiting.some(selected)))
+      (stillHeld ||
+        (current?.state === "starting" && pendingHeld.some(selected)))
     ) {
       deferredStop.current = undefined;
       // Pi can take the messages, or the first of several separate prompts,
@@ -4437,7 +4497,16 @@ function BrowserConversationContent({
         onInterrupt:
           (current?.run_active ?? current?.state === "accepted") && !statusStale
             ? () => {
-                if (!deferredStop.current) stopNow();
+                if (deferredStop.current) return;
+                // The run can become visible before its first POST replies.
+                // When that is the turn on screen, keep the same fence as an
+                // early press in the send window.
+                const direct = waitingWindow.directCommand;
+                stopNow(
+                  instance && direct === current?.command_id && direct
+                    ? { instance, messages: [direct] }
+                    : undefined,
+                );
               }
             : undefined,
         onStopWaiting: keptItems.length
@@ -4453,12 +4522,10 @@ function BrowserConversationContent({
         // through that handover and stop the turn once when pressed.
         turnPending: !!(
           waitingWindow.reserved ||
-          held.waiting.length ||
+          awaitingTurn.length ||
           keptItems.length
         ),
-        onStopPending: () => {
-          if (!deferredStop.current) stopNow();
-        },
+        onStopPending: stopPending,
         // Refreshing status suspends host actions, not the controls' place
         // in the composer. Pending sends can invalidate status in bursts.
         recheckingStop: statusStale

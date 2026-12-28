@@ -81,6 +81,8 @@ export type WaitingView = {
   command_id: string;
   text: string;
   state: "waiting" | "failed";
+  /** Still drawn for continuity; it no longer says the message is on its way. */
+  presentationOnly?: true;
 };
 
 /** States in which Pi is not running and a send is held by the daemon. */
@@ -151,6 +153,7 @@ export function waitingMessages(
         command_id: l.command_id,
         text: l.text,
         state: failed && l.posted ? ("failed" as const) : ("waiting" as const),
+        ...(l.delivered ? { presentationOnly: true as const } : {}),
       })),
   ];
 }

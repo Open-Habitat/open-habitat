@@ -31,6 +31,14 @@ const send = (page: Page) =>
   page.getByTestId("send").and(page.locator('[data-mode="send"]'));
 const waiting = (page: Page) => page.getByTestId("waiting-message");
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((ready) => {
+    resolve = ready;
+  });
+  return { promise, resolve };
+}
+
 async function scenario(page: Page, value: string) {
   expect(
     (await page.request.get(`/fixture/scenario?value=${value}`)).status(),
@@ -99,6 +107,192 @@ async function answeredConversation(page: Page, text: string) {
   await expect.poll(async () => (await status(page, id)).state).toBe("idle");
   return id;
 }
+
+test("@first-message-review early Stop stays with the first direct send even if its reply crosses a later turn", async ({
+  page,
+}) => {
+  await openWorkspace(page);
+  await startEmptyConversation(page);
+  await expect(page).toHaveURL(/conversation=pi:/);
+  const id = conversationId(page);
+  const control = `/api/v1/conversations/${id.slice(3)}`;
+  await expect.poll(async () => (await status(page, id)).state).toBe("idle");
+  const allowSend = deferred<void>();
+  const allowReply = deferred<void>();
+  const posted = deferred<string>();
+  await page.route(
+    `**${control}/send`,
+    async (route) => {
+      await allowSend.promise;
+      const response = await route.fetch();
+      expect(response.ok()).toBe(true);
+      posted.resolve(route.request().postDataJSON().command_id);
+      await allowReply.promise;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  const stopped = deferred<{ body: Record<string, unknown>; status: number }>();
+  await page.route(`**${control}/clear_queue`, async (route) => {
+    const response = await route.fetch();
+    stopped.resolve({
+      body: route.request().postDataJSON(),
+      status: response.status(),
+    });
+    await route.fulfill({ response });
+  });
+  await editor(page).fill("First turn with a delayed send reply");
+  await send(page).click();
+  const stop = page.getByTestId("composer-stop");
+  await expect(stop).toHaveAttribute("data-stop-target", "unsent");
+  await stop.click();
+  allowSend.resolve();
+  const firstCommand = await posted.promise;
+  await expect.poll(async () => (await status(page, id)).state).toBe("idle");
+  await scenario(page, "pi-visual-hold");
+  const { csrf } = await (await page.request.get("/auth/session")).json();
+  const laterCommand = crypto.randomUUID();
+  const later = await page.request.post(`${control}/send`, {
+    headers: { Origin: new URL(page.url()).origin, "X-Agent-Host-CSRF": csrf },
+    data: {
+      command_id: laterCommand,
+      message: "Later turn from another client",
+    },
+  });
+  expect(later.ok()).toBe(true);
+  await expect.poll(async () => (await status(page, id)).run_active).toBe(true);
+  allowReply.resolve();
+  const outcome = await stopped.promise;
+  expect(outcome.body).toMatchObject({
+    stop_target: { messages: [firstCommand] },
+  });
+  expect(outcome.status).toBe(409);
+  expect(await status(page, id)).toMatchObject({
+    command_id: laterCommand,
+    run_active: true,
+  });
+  await scenario(page, "ready");
+});
+
+async function withholdNativeHistory(page: Page) {
+  // Hold back both ways native history can replace the opening bubble, but
+  // keep live status and settlement events.
+  await page.addInitScript(() => {
+    const listen = EventSource.prototype.addEventListener;
+    EventSource.prototype.addEventListener = function (
+      this: EventSource,
+      kind: string,
+      listener: EventListenerOrEventListenerObject,
+      options?: boolean | AddEventListenerOptions,
+    ) {
+      if (kind !== "history.entry") listen.call(this, kind, listener, options);
+    } as typeof EventSource.prototype.addEventListener;
+  });
+  await page.route("**/api/v1/agents/pi:*/history?*", (route) =>
+    route.fulfill({ status: 503, body: "{}" }),
+  );
+}
+
+test("@first-message-review an admitted opening keeps Stop while its status is still crossing", async ({
+  page,
+}) => {
+  await withholdNativeHistory(page);
+  await openWorkspace(page);
+  await scenario(page, "pi-visual-hold");
+  const admit = deferred<void>();
+  await page.route("**/api/v1/conversations/*/send", async (route) => {
+    await admit.promise;
+    await route.continue();
+  });
+  const initialIdle = page.waitForResponse(
+    async (response) =>
+      response.url().endsWith("/status") &&
+      response.ok() &&
+      (await response.json()).state === "idle",
+  );
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  const text = "Opening prompt while status is still crossing";
+  await editor(page).fill(text);
+  await send(page).click();
+  await expect(page).toHaveURL(/conversation=pi:/);
+  const id = conversationId(page);
+  await initialIdle;
+  const stop = page.getByTestId("composer-stop");
+  await expect(stop).toBeVisible();
+  const publishStatus = deferred<void>();
+  await page.route(
+    `**/api/v1/conversations/${id.slice(3)}/status`,
+    async (route) => {
+      await publishStatus.promise;
+      await route.continue();
+    },
+  );
+  try {
+    admit.resolve();
+    // Admission has replaced the durable opening record with a timeline
+    // copy, but the browser still cannot read status for this turn.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (message) =>
+            Object.entries(sessionStorage).some(
+              ([key, value]) =>
+                key.includes(":held:pi:") &&
+                JSON.parse(value).some(
+                  (entry: { text?: string; delivered?: number }) =>
+                    entry.text === message && entry.delivered,
+                ),
+            ),
+          text,
+        ),
+      )
+      .toBe(true);
+    await expect(stop).toBeVisible();
+    await expect
+      .poll(async () => (await status(page, id)).run_active)
+      .toBe(true);
+    const stopped = page.waitForResponse((response) =>
+      response.url().endsWith(`/${id.slice(3)}/clear_queue`),
+    );
+    await stop.click();
+    publishStatus.resolve();
+    expect((await stopped).ok()).toBe(true);
+    await expect.poll(async () => (await status(page, id)).state).toBe("idle");
+  } finally {
+    publishStatus.resolve();
+    await scenario(page, "ready");
+  }
+});
+
+test("@first-message-review an admitted opening bubble is not stoppable after settlement without history", async ({
+  page,
+}) => {
+  await withholdNativeHistory(page);
+  await openWorkspace(page);
+  await scenario(page, "pi-visual-hold");
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  const text = "Opening words retained in the timeline without history";
+  await editor(page).fill(text);
+  await send(page).click();
+  await expect(page).toHaveURL(/conversation=pi:/);
+  const id = conversationId(page);
+  await expect.poll(async () => (await status(page, id)).run_active).toBe(true);
+  await expect(page.getByTestId("composer-stop")).toHaveAttribute(
+    "data-stop-target",
+    "agent",
+  );
+  await expect(waiting(page)).toContainText(text);
+  const idleRead = page.waitForResponse(
+    async (response) =>
+      response.url().endsWith(`/conversations/${id.slice(3)}/status`) &&
+      response.ok() &&
+      (await response.json()).state === "idle",
+  );
+  await scenario(page, "ready");
+  await idleRead;
+  await expect(waiting(page)).toContainText(text);
+  await expect(page.getByTestId("composer-stop")).toHaveCount(0);
+});
 
 test("@lazy-resume after a daemon restart the conversation stays writable, opening starts nothing, and the first send is delivered once", async ({
   page,

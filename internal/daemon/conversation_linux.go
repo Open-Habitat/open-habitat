@@ -299,20 +299,20 @@ type conversation struct {
 	restored, wakeFirst bool
 	// Participants' messages and the owner's releases held for an idle Pi
 	// (turn_modes_linux.go), in one order with held.
-	guestHeld    []guestHeld
-	heldSeq      uint64
-	heldChoice   *piStartupChoice // first-message intent travelling with the held prompt
-	bash         *bashRun         // the one `!` command: held, running, or its last outcome (bash_linux.go)
-	startProblem string           // fixed code of the last failed start; held messages are kept
-	created      bool             // started fresh in this incarnation, so no native file is required yet
-	lazy         bool             // Pi was started by a held send; it is closed again if nothing is left to deliver
-	launchChoice *piStartupChoice // explicit model flags of a created conversation, reused if its first start fails
-	interrupted  bool             // the child ended during a turn; its end is unconfirmed until the next prompt
-	promptIDs    []string         // every command ID the outstanding native prompt carries
-	heldStopTurn bool             // a held prompt is still this turn, even if a queue write changes s.command
-	idleSince    time.Time        // first consecutive idle observation; reset by busy observations
-	lastUsed     time.Time        // last start or prompt; makeRoom stops the longest unused idle child first
-	presentAt    time.Time        // the browser's latest report that the person is here (POST .../presence)
+	guestHeld      []guestHeld
+	heldSeq        uint64
+	heldChoice     *piStartupChoice // first-message intent travelling with the held prompt
+	bash           *bashRun         // the one `!` command: held, running, or its last outcome (bash_linux.go)
+	startProblem   string           // fixed code of the last failed start; held messages are kept
+	created        bool             // started fresh in this incarnation, so no native file is required yet
+	lazy           bool             // Pi was started by a held send; it is closed again if nothing is left to deliver
+	launchChoice   *piStartupChoice // explicit model flags of a created conversation, reused if its first start fails
+	interrupted    bool             // the child ended during a turn; its end is unconfirmed until the next prompt
+	promptIDs      []string         // every command ID the outstanding native prompt carries
+	promptStopTurn bool             // promptIDs still name this turn even if a queue write changes s.command
+	idleSince      time.Time        // first consecutive idle observation; reset by busy observations
+	lastUsed       time.Time        // last start or prompt; makeRoom stops the longest unused idle child first
+	presentAt      time.Time        // the browser's latest report that the person is here (POST .../presence)
 
 	// A scheduled prompt must not be delivered if Pi picked a different model.
 	scheduledModel bool
@@ -1803,7 +1803,7 @@ func (c *ConversationController) beginPrompt(s *conversation, kind string, ids [
 		for _, id := range ids {
 			c.receipt(s, id, "pending")
 		}
-		s.promptIDs, s.heldStopTurn = ids, false
+		s.promptIDs, s.promptStopTurn = ids, true
 	}
 	s.command = ids[len(ids)-1]
 	c.pauseRecap(s)
@@ -1960,7 +1960,7 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 	if kind == "send" && s.state != "accepted" {
 		// Refused, uncertain or handled without a turn: whatever Pi runs
 		// next is not the turn a deferred Stop named.
-		s.heldStopTurn = false
+		s.promptStopTurn = false
 	}
 	// Native settlement can publish before this acknowledgement takes the
 	// lock. It could not schedule while pending. A rejected queue message

@@ -119,6 +119,7 @@ export function useNextWaitingWindow(
   return {
     reserved,
     direct: reserved && !!window.direct,
+    directCommand: reserved ? window.direct : undefined,
     open: reserved && window.accepted && !stale,
     outcome,
   };

@@ -819,6 +819,31 @@ func TestHeldStopCannotActOnLaterMessages(t *testing.T) {
 	}
 }
 
+// A direct send's command ID is also a valid Stop target. The same fence
+// that protects a later turn must still let the intended one be stopped.
+func TestDirectPromptStopMatchesItsTurn(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("prompt-hold", "1")
+	c, stop := h.daemon()
+	defer stop()
+	defer h.setFile("prompt-hold", "")
+	id := h.create(c)
+	h.eventually("Pi ready for direct send", func() bool {
+		_, v := h.status(c, id)
+		return v.State == "idle"
+	})
+	if w := h.send(c, id, "Direct example", heldA); w.Code != 200 || !strings.Contains(w.Body.String(), `"pending"`) {
+		t.Fatalf("direct send: %d %s", w.Code, w.Body.String())
+	}
+	h.eventually("direct prompt accepted", func() bool { return h.receipt(c, id, heldA) == "accepted" })
+	body := fmt.Sprintf(`{"command_id":%q,"stop_target":{"instance":%q,"messages":[%q]}}`, heldB, c.journal.instance, heldA)
+	if w := h.post(func(w http.ResponseWriter, r *http.Request) { c.abort(w, r, id) }, body); w.Code != 200 {
+		t.Fatalf("stop direct prompt: %d %s", w.Code, w.Body.String())
+	}
+	h.setFile("prompt-hold", "")
+	h.eventually("the intended turn ends", func() bool { _, v := h.status(c, id); return v.State == "idle" })
+}
+
 // A steer can still await its receipt when the held turn settles and an
 // extension starts the next one. The receipt makes that turn accepted while
 // promptIDs still names the held message, so only settlement ends the target.

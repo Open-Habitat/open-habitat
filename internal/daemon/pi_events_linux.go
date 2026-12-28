@@ -586,7 +586,7 @@ func (c *ConversationController) drain(s *conversation) {
 		if settled {
 			// Settlement retires the Stop target even if a queue write is
 			// still pending and a native extension starts the next turn.
-			s.heldStopTurn = false
+			s.promptStopTurn = false
 			s.runActive = false
 			s.lastUsed = time.Now()
 			s.question = nil // any unanswered UI request is no longer pending after Pi settled

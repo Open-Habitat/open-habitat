@@ -57,7 +57,12 @@ describe("waiting messages", () => {
       "stopped",
     );
     expect(view).toEqual([
-      { command_id: b, text: "perillä", state: "waiting" },
+      {
+        command_id: b,
+        text: "perillä",
+        state: "waiting",
+        presentationOnly: true,
+      },
     ]);
   });
 });
