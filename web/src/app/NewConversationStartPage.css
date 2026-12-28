@@ -6,8 +6,9 @@
   min-width: 0;
 }
 
-/* Full content starts at the top of the empty area; a folded line or the
-   add-to-end question sits just above the workspace name. */
+/* The empty area starts at the top whether the page is full or folded behind
+   its line, so the first waiting message takes its place without moving the
+   timeline. */
 .ah-conversation-stream:has([data-testid="new-conversation-start"])
 > .ncp-here {
   min-height: 0;
@@ -20,22 +21,10 @@
   position: static;
 }
 .ah-conversation-stream:has([data-testid="new-conversation-start"])
-  > .ah-timeline {
-  margin-top: auto;
-}
-.ah-conversation-stream:has([data-testid="new-conversation-start"][data-full])
-  > .ah-timeline {
-  margin-top: 0;
-}
-.ah-conversation-stream:has([data-testid="new-conversation-start"][data-full])
+  > .ah-timeline,
+.ah-conversation-stream:has([data-testid="new-conversation-start"])
   > :first-child {
   margin-top: 0;
-}
-.ah-conversation-stream:has(
-    [data-testid="new-conversation-start"]:not([data-full])
-  )
-  > :first-child {
-  margin-top: auto;
 }
 
 .ah-new-start .ah-start.ah-workspace-intro {

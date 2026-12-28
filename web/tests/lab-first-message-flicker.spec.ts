@@ -17,6 +17,7 @@ type Frame = {
   t: number;
   route: string;
   composer: number[] | null;
+  timeline: number[] | null;
   users: (number[] | null)[];
   empty: boolean;
   loading: boolean;
@@ -50,9 +51,21 @@ declare global {
 }
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
+const layouts = [
+  { phase: "creating", workspace: "aurinkokello", folded: true, suffix: "" },
+  {
+    phase: "creating",
+    workspace: "muistiinpanot",
+    folded: false,
+    suffix: " without start page",
+  },
+  { phase: "opened", workspace: "aurinkokello", folded: false, suffix: "" },
+] as const;
 for (const width of [1440, 390]) {
-  for (const phase of ["creating", "opened"]) {
-    test(`first message layout ${width} ${phase}`, async ({ page }, info) => {
+  for (const { phase, workspace, folded, suffix } of layouts) {
+    test(`first message layout ${width} ${phase}${suffix}`, async ({
+      page,
+    }, info) => {
       // Navigation uses the desktop rail; the entire send runs at the target width.
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.request.get("/fixture/conversations-reset");
@@ -62,7 +75,7 @@ for (const width of [1440, 390]) {
         .getByRole("link")
         .and(page.locator('a[href*="code=42"]'))
         .click();
-      await openWorkspacePage(page, "aurinkokello");
+      await openWorkspacePage(page, workspace);
       let release!: () => void;
       const held = new Promise<void>((resolve) => {
         release = resolve;
@@ -83,6 +96,10 @@ for (const width of [1440, 390]) {
         }
         const input = page.getByTestId("message-input");
         await input.fill("Synthetic first message");
+        if (folded)
+          await expect(page.getByTestId("new-start-line")).toBeVisible();
+        else if (phase === "creating")
+          await expect(page.getByTestId("new-start-line")).toHaveCount(0);
         await expect(
           page.getByTestId("send").and(page.locator('[data-mode="send"]')),
         ).toBeEnabled();
@@ -196,6 +213,7 @@ for (const width of [1440, 390]) {
             const state = {
               route: location.search,
               composer: rect(document.querySelector(".ah-cbox")),
+              timeline: rect(document.querySelector(".ah-timeline")),
               users: [
                 ...document.querySelectorAll('[data-testid="user-content"]'),
               ].map(rect),
@@ -292,6 +310,15 @@ for (const width of [1440, 390]) {
         expect(
           sent.every((f) => f.users.length === 1 && !f.empty && !f.loading),
         ).toBe(true);
+        // The empty start page (or its folded line, or nothing in a workspace
+        // without one) holds the timeline where the first message appears, so
+        // the send step does not move the reading area at any width.
+        const timelineYs = measurement.frames
+          .slice(0, first + 1)
+          .map((f) => f.timeline?.[1] ?? -1);
+        expect(Math.max(...timelineYs) - Math.min(...timelineYs)).toBeLessThan(
+          1,
+        );
         const ys = sent.map((f) => f.users[0]?.[1] ?? -1);
         expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(1);
         const fieldYs = measurement.frames.map((f) => f.composer?.[1] ?? -1);
@@ -337,6 +364,7 @@ for (const width of [1440, 390]) {
           JSON.stringify({
             width,
             phase,
+            workspace,
             mounts: measurement.mounts,
             bars: measurement.bars,
             shift,
