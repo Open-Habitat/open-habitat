@@ -230,7 +230,8 @@ after rewind, and starting fresh rather than importing a shared conversation.
 Claim races exercise sends, sharing, archive, handoff, compaction and rewind.
 Queue clearing during settlement also leaves the lease in place. The ordering matrix passed
 five times under Go’s race detector on a contended CPU with 250 ms seeded
-provider jitter. An ordinary native start, send, settle, wake and restart
+provider jitter, and three more times after the final review fixes. An
+ordinary native start, send, settle, wake and restart
 produce byte-identical JSONL with the embedded scope present, missing or
 replaced by a module that throws on import. The ordinary v0.3.0 store replay,
 focused Go regressions, 39 pinned Pi cases, 67 browser cases at standard
