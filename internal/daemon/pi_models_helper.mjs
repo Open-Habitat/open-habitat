@@ -106,15 +106,13 @@ async function modelListSettings() {
   return reply(saved, revision);
 }
 
-// Only releases verified for ordinary Claude subscriptions are eligible. The
-// bridge catalog also contains access-gated models and may contain models from
-// a newer SDK; installing a catalog entry alone does not qualify a successor.
+// Bare versioned IDs for the ordinary Claude subscription families. A row
+// in the bundled catalog also needs exact account-specific confirmation.
 const claudeProvider = 'claude-bridge';
-const subscriptionSuccessors = new Set(['claude-opus-5-6', 'claude-sonnet-5-6']);
 const claudeVersion = id => typeof id === 'string' && /^claude-(opus|sonnet)-(\d{1,4})(?:-(\d{1,4}))?$/.exec(id);
 const versionNumber = match => Number(match[2]) * 10000 + Number(match[3] ?? 0);
 function successor(models, family, previous = -1) {
-  return models.filter(m => m.provider === claudeProvider && subscriptionSuccessors.has(m.id))
+  return models.filter(m => m.provider === claudeProvider)
     .map(model => ({ model, version: claudeVersion(model.id) }))
     .filter(({ version }) => version?.[1] === family && versionNumber(version) > previous)
     .sort((a, b) => versionNumber(b.version) - versionNumber(a.version))[0]?.model;
@@ -161,7 +159,7 @@ async function claudeSupportedModels() {
     if (account?.apiProvider !== 'firstParty' || !account.subscriptionType || (account.apiKeySource && account.apiKeySource !== 'none') || !Array.isArray(choices) || choices.length > 200) return new Set();
     return new Set(choices.flatMap(choice => {
       const id = choice?.resolvedModel ?? choice?.value;
-      return subscriptionSuccessors.has(id) ? [id] : [];
+      return claudeVersion(id) ? [id] : [];
     }));
   } catch (error) {
     reportStorage(error);
@@ -271,8 +269,8 @@ async function defaultSettings(SettingsManager, models, levels, catalogStatus, b
       delete metadata.managed;
       delete metadata.notice;
     };
-    const candidate = ready && successorFor(models, provider, id);
-    const eligible = candidate && supported.has(candidate.id) && !dismissed.has(candidate.id) && !refused.has(candidate.id);
+    const candidate = ready && supported.size && successorFor(models.filter(m => supported.has(m.id) && !refused.has(m.id)), provider, id);
+    const eligible = candidate && !dismissed.has(candidate.id);
     const moved = matches && metadata.notice?.to === id && claudeVersion(metadata.notice.from) && typeof metadata.notice.id === 'string' && /^[0-9a-f]{64}$/.test(metadata.notice.id)
       ? metadata.notice : undefined;
     const previous = ready && moved && !refused.has(moved.from) && lookup(claudeProvider, moved.from);
@@ -290,7 +288,7 @@ async function defaultSettings(SettingsManager, models, levels, catalogStatus, b
     } : undefined;
     let notice;
     if (action === 'initialize-claude' && !id && !provider) {
-      const model = catalogStatus !== 'unavailable' && successor(models, 'opus');
+      const model = catalogStatus !== 'unavailable' && lookup(claudeProvider, 'claude-opus-5-6');
       if (!model) { rejection = 'model_unavailable'; throw Error('model'); }
       const thinking = pi.getModelThinkingLevel(model.provider, model.id) ?? currentLevel;
       if (!levels(model).includes(thinking)) { rejection = 'thinking_unsupported'; throw Error('thinking'); }
@@ -487,10 +485,10 @@ async function main() {
     const paths = settings && settings.getExtensionPaths();
     const metadata = settings && settings.getGlobalSettings().openHabitat?.defaultModel;
     const refused = new Set(JSON.parse(process.env.OH_CLAUDE_DEFAULT_REFUSED || 'null'));
-    const candidate = offering && catalogStatus !== 'unavailable' && bridgePath && successorFor(models, settings.getDefaultProvider(), settings.getDefaultModel());
+    const candidate = offering && catalogStatus !== 'unavailable' && bridgePath && successorFor(models.filter(m => !refused.has(m.id)), settings.getDefaultProvider(), settings.getDefaultModel());
     // Query before locking and only when a catalog successor could be shown or
     // taken. A login change and the current native model are checked again.
-    const supported = candidate && !refused.has(candidate.id) && !(Array.isArray(metadata?.dismissed) && metadata.dismissed.includes(candidate.id)) && sameClaudeCredential()
+    const supported = candidate && !(Array.isArray(metadata?.dismissed) && metadata.dismissed.includes(candidate.id)) && sameClaudeCredential()
       ? await claudeSupportedModels() : new Set();
     // Skip the lock for ordinary catalog reads, including accounts with no
     // Claude default or provenance to reconcile. The transaction rereads all

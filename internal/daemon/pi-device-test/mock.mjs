@@ -41,6 +41,10 @@ if (process.env.MOCK_CLAUDE_CATALOG) {
     const models = modelCatalog.call(this, provider);
     if (provider !== 'claude-bridge') return models;
     if (process.env.MOCK_CLAUDE_CATALOG === 'error') throw Error('test catalog failure');
+    if (process.env.MOCK_CLAUDE_CATALOG === 'future') {
+      const opus = models.find(m => m.id === 'claude-opus-5-6');
+      return [...models, {...opus, id: 'claude-opus-77-0'}, {...opus, id: 'claude-opus-77-1'}];
+    }
     return models.filter(m => !m.id.endsWith('-5-6'));
   };
 }

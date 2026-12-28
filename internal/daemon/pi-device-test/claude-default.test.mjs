@@ -248,6 +248,17 @@ test('a bundled model without exact subscription availability cannot advance the
   assert.equal((await a.request('follow-default')).default_update.kind, 'moved');
 });
 
+test('a later release can follow the newest exact model available to this subscription', async t => {
+  const a = await account(t, {...base, defaultModel: next, openHabitat: metadata(next)});
+  const future = 'claude-opus-77-0';
+  await writeFile(a.supported, JSON.stringify([{value: 'opus', resolvedModel: future}]));
+  const result = await a.request('follow-default', '', {MOCK_CLAUDE_CATALOG: 'future'});
+  assert.equal(result.default_model, future);
+  assert.equal(result.default_update.kind, 'moved');
+  assert.equal(result.default_update.from, next);
+  assert.equal(result.default_update.to, future);
+});
+
 test('accepting an offer does not overflow a full scoped model list', async t => {
   const enabledModels = Array.from({length: 200}, (_, index) => `example/model-${index}`);
   const a = await account(t, {...base, enabledModels});
