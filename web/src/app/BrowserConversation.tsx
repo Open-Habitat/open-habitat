@@ -713,9 +713,14 @@ function BrowserConversationContent({
   // host, so the gap is marked and that read closes it moments later; the
   // notice waits for the read, as the stale-status warning does.
   const missedEvents = showMissedEvents(!!live?.missed, current);
+  // A new conversation's first snapshot often trails the stream on a loaded
+  // host, and the read that closes that gap can outlast the ordinary settle.
+  // Give it the history-card wait so the gap card does not flash and push the
+  // composer stack up and back down during the first turn.
   const visibleMissedEvents = useSettledWarning(
     missedEvents && !connectionQuiet,
     `${identity}/${id ?? ""}`,
+    createdInView.current ? historyCardDelay : 800,
   );
   // The card waits for the quiet re-read (useConversation): a refusal it
   // fixes is never shown. A cut record is shown at once.
