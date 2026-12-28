@@ -6,7 +6,7 @@ reporter: jari
 status: open
 priority: normal
 related: ['@explain-mode-unnoticed', '@first-conversation-hard-to-find']
-preparation: pending
+preparation: ready
 ---
 
 # Support a new person by pointing at things in the real view
@@ -31,3 +31,7 @@ What they share: at most one at a time, never in the way of writing, nothing tha
 ### 2026-12-28T07:57:01Z · @jari
 
 28.12.2026: a prototype round of idea 1, shows how one step at a time.
+
+### 2026-12-28T12:38:38Z · @jari
+
+28.12.2026, round 1: direction 1, **Kohdassa**: one instruction at a time, at the control itself. (The recommendation was *Vastauksessa*.) Next: implementation, behind the experiment *Agent can show places*.
