@@ -6,6 +6,7 @@ reporter: jari
 status: open
 priority: high
 related: ['@server-browser-hard-to-find', '@shown-place-goes-unnoticed']
+preparation: pending
 ---
 
 # The way to the browser goes from the conversation when the turn ends
