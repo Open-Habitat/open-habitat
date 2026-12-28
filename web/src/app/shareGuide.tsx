@@ -28,9 +28,7 @@ import {
   type OwnerShare,
   readShareDirectory,
   ShareVersionError,
-  useConfirmedNamedShare,
-  useItemSharing,
-  useNamedSharing,
+  useShareGuideFacts,
 } from "./internalShares";
 
 export type ShareResult = {
@@ -143,10 +141,7 @@ export function ShareGuideProvider({
 }) {
   const [record, setRecord] = useState<GuideState>();
   const active = record?.active;
-  const named = useNamedSharing();
-  const item = active?.offer.item_id;
-  const sharing = useItemSharing(item ?? "");
-  const confirmed = useConfirmedNamedShare(item);
+  const facts = useShareGuideFacts(active?.offer.item_id);
   const [checked, setChecked] = useState<Active>();
   const settle = useCallback((active: Active, result?: ShareResult) => {
     setRecord((old) =>
@@ -205,23 +200,17 @@ export function ShareGuideProvider({
   );
   useEffect(() => {
     if (!active) return;
-    if (named === false) settle(active, { reason: "rule" });
-    else if (named === "unavailable") settle(active, { reason: "service" });
-    else if (
-      named === true &&
-      (!sharing ||
-        (!sharing.shown && sharing.recipients.some((p) => !p.removed)))
-    )
-      settle(active, { reason: "output" });
-    else if (named === true && confirmed)
+    if (facts === "checking" || facts === "available") return;
+    if (typeof facts === "string") settle(active, { reason: facts });
+    else
       settle(active, {
-        names: confirmed.recipients
+        names: facts.recipients
           .filter((p) => !p.removed)
           .map((p) => p.display_name),
         already: checked !== active,
       });
-  }, [active, checked, confirmed, named, settle, sharing]);
-  const eligible = !!sharing?.named && !confirmed;
+  }, [active, checked, facts, settle]);
+  const eligible = facts === "available";
   useEffect(() => {
     if (!active || !eligible) return;
     const request = new AbortController();
@@ -247,11 +236,15 @@ export function ShareGuideProvider({
   }, [active, eligible, settle]);
   const ready = active && checked === active && eligible ? active : undefined;
   const t = useText(agentShowText);
+  const context = useMemo(
+    () => ({ active: ready, record, start, cancel, settle }),
+    [ready, record, start, cancel, settle],
+  );
   const announcement = record?.announcement;
   const previewResult =
     announcement?.outcome.names && announcement.itemId === preview;
   return (
-    <Context.Provider value={{ active: ready, record, start, cancel, settle }}>
+    <Context.Provider value={context}>
       {children}
       {ready && (
         <ShareTriggerStep
@@ -260,17 +253,19 @@ export function ShareGuideProvider({
           stop={() => settle(ready)}
         />
       )}
-      <span
-        className={
-          previewResult
-            ? "ah-toast ah-share-guide-result"
-            : "ah-visually-hidden"
-        }
-        data-testid={previewResult ? "agent-guide-preview-result" : undefined}
-        role="status"
-      >
-        {announcement && shareTaskMessage(announcement.outcome, t.share)}
-      </span>
+      {(active || announcement) && (
+        <span
+          className={
+            previewResult
+              ? "ah-toast ah-share-guide-result"
+              : "ah-visually-hidden"
+          }
+          data-testid={previewResult ? "agent-guide-preview-result" : undefined}
+          role="status"
+        >
+          {announcement && shareTaskMessage(announcement.outcome, t.share)}
+        </span>
+      )}
     </Context.Provider>
   );
 }

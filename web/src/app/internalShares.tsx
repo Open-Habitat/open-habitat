@@ -238,26 +238,25 @@ function InternalSharesProvider({
   );
 }
 
-export function useNamedSharing() {
-  const context = useContext(SharingContext);
-  return !context || context.unavailable ? "unavailable" : context.list?.named;
-}
-
 export async function readShareDirectory(signal: AbortSignal) {
   const response = await fetch(`${path}/people`, { cache: "no-store", signal });
   if (response.status === 403) throw new ShareVersionError("view_sharing_off");
   return (await payload<{ people: SharePerson[] }>(response, "people")).people;
 }
 
-export function useConfirmedNamedShare(itemId?: string) {
-  const list = useContext(SharingContext)?.list;
-  if (!itemId) return;
-  const owned = frozenShareOf(list, itemId) ?? ownedShareOf(list, itemId);
-  return owned?.item_id === itemId &&
-    !owned.ended_at &&
-    owned.recipients.some((person) => !person.removed)
-    ? owned
-    : undefined;
+export function useShareGuideFacts(itemId?: string) {
+  const context = useContext(SharingContext);
+  if (!itemId) return "checking";
+  if (!context || context.unavailable) return "service";
+  if (!context.list) return "checking";
+  if (!context.list.named) return "rule";
+  const owned = manageShareOf(context.list, itemId);
+  if (!manageVersion(owned, itemId)) return "output";
+  if (!owned || owned.ended_at || !owned.recipients.some((p) => !p.removed))
+    return "available";
+  // The same menu manages a following share from the newest version, but
+  // adding recipients there need not give them access to that very version.
+  return owned.item_id === itemId ? owned : "output";
 }
 
 export type ItemSharing = {
@@ -277,25 +276,14 @@ export type ItemSharing = {
 export function useItemSharing(itemId: string): ItemSharing | undefined {
   const context = useContext(SharingContext);
   const links = useViewLinks();
-  // Grants made on this very version stay manageable here even when another
-  // share of the output follows it.
-  const owned =
-    frozenShareOf(context?.list, itemId) ?? ownedShareOf(context?.list, itemId);
-  const version = owned?.follow?.versions.find((v) => v.item_id === itemId);
+  const owned = manageShareOf(context?.list, itemId);
   const named = !!context?.list?.named;
   // A live share stays visible so it can be ended even while the server
   // offers no sharing; an ended one is history and offers nothing here.
   const live = owned?.ended_at ? undefined : owned;
   const shared = !!live?.recipients.some((person) => !person.removed);
   if (!context || (!named && !shared)) return undefined;
-  // The output's share is managed on the version people see and on the
-  // newest one; the versions between them have no share of their own.
-  if (
-    version &&
-    version.state !== "current" &&
-    owned?.follow?.versions[0] !== version
-  )
-    return undefined;
+  if (!manageVersion(owned, itemId)) return undefined;
   const { csrf, refresh } = context;
   // An ended share leaves only its line: sharing again starts from this item.
   const fresh = !live?.recipients.length;
@@ -357,6 +345,19 @@ export function useItemSharing(itemId: string): ItemSharing | undefined {
       }
     },
   };
+}
+
+function manageShareOf(list: ShareList | undefined, itemId: string) {
+  // Grants made on this version stay manageable here even when another
+  // share of the output follows it.
+  return frozenShareOf(list, itemId) ?? ownedShareOf(list, itemId);
+}
+
+function manageVersion(share: OwnerShare | undefined, itemId: string) {
+  const versions = share?.follow?.versions;
+  const version = versions?.find((v) => v.item_id === itemId);
+  // Only the version people see and the latest version have a sharing menu.
+  return !version || version.state === "current" || versions?.[0] === version;
 }
 
 /** The share an item belongs to: as what recipients see, as another version
