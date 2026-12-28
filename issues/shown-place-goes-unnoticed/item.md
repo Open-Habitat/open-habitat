@@ -6,6 +6,7 @@ reporter: jari
 status: open
 priority: high
 related: ['@agent-shows-a-place', '@guide-new-person-by-pointing', '@explain-mode-unnoticed']
+preparation: pending
 ---
 
 # The place the agent shows goes unnoticed at the edge of the screen
