@@ -5,6 +5,7 @@ Generated from web/src/components/OpenQuestions.tsx; do not edit.
 ```tsx
 import {
   type ReactNode,
+  useCallback,
   useId,
   useLayoutEffect,
   useRef,
@@ -65,13 +66,15 @@ export function OpenQuestionsNotice({
   onToggle: (opener: HTMLButtonElement) => void;
 }) {
   const t = useText(openQuestionsText);
-  questions = questions.filter((q) => !q.page?.withdrawn);
-  if (!questions.length && !(keepClose && pressed)) return null;
-  const hasReply = questions.some((q) =>
+  const open = questions.filter(
+    (q) => !q.page?.withdrawn && q.pendingAnswer === undefined,
+  );
+  if (!open.length && !(keepClose && pressed)) return null;
+  const hasReply = open.some((q) =>
     q.page?.thread?.some((exchange) => exchange.reply_id),
   );
-  const live = questions.find((q) => q.source === "live");
-  const count = t.count(questions.length);
+  const live = open.find((q) => q.source === "live");
+  const count = t.count(open.length);
   const showReply = hasReply && !pressed && !live;
   return (
     <div
@@ -104,14 +107,44 @@ export function OpenQuestionsNotice({
 
 export function OpenQuestionsList({
   questions,
+  selected: controlledSelected,
+  onSelect,
 }: {
   questions: readonly PanelQuestion[];
+  /** The open question page, when the parent owns which page is shown. */
+  selected?: string;
+  onSelect?: (id?: string) => void;
 }) {
   const t = useText(openQuestionsText);
-  const [selected, select] = useState<string>();
+  const [ownSelected, selectOwn] = useState<string>();
+  const selected = controlledSelected ?? ownSelected;
+  const select = useCallback(
+    (id?: string) => (onSelect ? onSelect(id) : selectOwn(id)),
+    [onSelect],
+  );
   const selectedControl = useRef<HTMLButtonElement>(null);
   const restore = useRef<string>(undefined);
-  const question = questions.find((q) => q.id === selected && q.page);
+  const selectedQuestion = questions.find((q) => q.id === selected && q.page);
+  const lastSelected = useRef<PanelQuestion | undefined>(undefined);
+  if (selectedQuestion) lastSelected.current = selectedQuestion;
+  const retained =
+    selected && !selectedQuestion && lastSelected.current?.id === selected
+      ? lastSelected.current
+      : undefined;
+  const retainedText =
+    !!retained?.page &&
+    (retained.page.draft.trim() !== "" ||
+      (retained.page.askDraft?.trim() ?? "") !== "");
+  const pendingSelected = selectedQuestion?.pendingAnswer !== undefined;
+  useLayoutEffect(() => {
+    if (selected && pendingSelected) {
+      restore.current = selected;
+      select(undefined);
+    }
+  }, [selected, pendingSelected, select]);
+  const question = pendingSelected
+    ? undefined
+    : (selectedQuestion ?? (retainedText ? retained : undefined));
   useLayoutEffect(() => {
     if (!question && restore.current) {
       selectedControl.current?.focus();

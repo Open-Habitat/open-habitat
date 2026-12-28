@@ -1,5 +1,6 @@
 import {
   type ReactNode,
+  useCallback,
   useId,
   useLayoutEffect,
   useRef,
@@ -101,14 +102,44 @@ export function OpenQuestionsNotice({
 
 export function OpenQuestionsList({
   questions,
+  selected: controlledSelected,
+  onSelect,
 }: {
   questions: readonly PanelQuestion[];
+  /** The open question page, when the parent owns which page is shown. */
+  selected?: string;
+  onSelect?: (id?: string) => void;
 }) {
   const t = useText(openQuestionsText);
-  const [selected, select] = useState<string>();
+  const [ownSelected, selectOwn] = useState<string>();
+  const selected = controlledSelected ?? ownSelected;
+  const select = useCallback(
+    (id?: string) => (onSelect ? onSelect(id) : selectOwn(id)),
+    [onSelect],
+  );
   const selectedControl = useRef<HTMLButtonElement>(null);
   const restore = useRef<string>(undefined);
-  const question = questions.find((q) => q.id === selected && q.page);
+  const selectedQuestion = questions.find((q) => q.id === selected && q.page);
+  const lastSelected = useRef<PanelQuestion | undefined>(undefined);
+  if (selectedQuestion) lastSelected.current = selectedQuestion;
+  const retained =
+    selected && !selectedQuestion && lastSelected.current?.id === selected
+      ? lastSelected.current
+      : undefined;
+  const retainedText =
+    !!retained?.page &&
+    (retained.page.draft.trim() !== "" ||
+      (retained.page.askDraft?.trim() ?? "") !== "");
+  const pendingSelected = selectedQuestion?.pendingAnswer !== undefined;
+  useLayoutEffect(() => {
+    if (selected && pendingSelected) {
+      restore.current = selected;
+      select(undefined);
+    }
+  }, [selected, pendingSelected, select]);
+  const question = pendingSelected
+    ? undefined
+    : (selectedQuestion ?? (retainedText ? retained : undefined));
   useLayoutEffect(() => {
     if (!question && restore.current) {
       selectedControl.current?.focus();

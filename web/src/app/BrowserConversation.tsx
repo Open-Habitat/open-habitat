@@ -2398,6 +2398,10 @@ function BrowserConversationContent({
     scope: string;
     drafts: ReadonlyMap<string, string>;
   }>();
+  const [selectedQuestion, setSelectedQuestion] = useState<string>();
+  useEffect(() => {
+    if (!questionsSlot?.active) setSelectedQuestion(undefined);
+  }, [questionsSlot?.active]);
   const [submittedClarification, setSubmittedClarification] = useState<{
     scope: string;
     draftKey: string;
@@ -2463,8 +2467,26 @@ function BrowserConversationContent({
   ];
   // What the page's own sends, queued messages and history already answer,
   // so the panel and the rail drop the question from the press itself.
+  const clarificationTexts = new Map<string, Set<string>>();
+  const noteClarification = (replyTo: ReplyTo | undefined, text: string) => {
+    if (!replyTo?.clarify || !replyTo.entry_key) return;
+    clarificationTexts.set(
+      replyTo.entry_key,
+      new Set([...(clarificationTexts.get(replyTo.entry_key) ?? []), text]),
+    );
+  };
+  for (const q of archive?.open_questions ?? [])
+    for (const exchange of q.thread ?? [])
+      noteClarification(
+        { entry_key: q.entry_key, clarify: true },
+        exchange.text,
+      );
   const localAnswers = new Map<string, string>();
   const answerTo = (replyTo: ReplyTo | undefined, text: string) => {
+    if (replyTo?.clarify) {
+      noteClarification(replyTo, text);
+      return;
+    }
     if (replyTo?.entry_key && !localAnswers.has(replyTo.entry_key))
       localAnswers.set(replyTo.entry_key, text);
   };
@@ -2474,13 +2496,18 @@ function BrowserConversationContent({
     if (!message.uncertain) answerTo(message.reply_to, message.text);
   }
   for (const message of outbox) answerTo(message.reply_to, message.text);
-  if (sendObservation?.state === "pending")
-    answerTo(sendObservation.replyTo, sendObservation.text);
+  if (sendObservation?.replyTo) {
+    if (sendObservation.replyTo.clarify || sendObservation.state === "pending")
+      answerTo(sendObservation.replyTo, sendObservation.text);
+  }
   const answeredInHistory = new Map<string, string>();
   for (const entry of entries) {
     if (entry.kind !== "user") continue;
     const key = entry.reply_to?.entry_key;
-    if (key) answeredInHistory.set(key, entry.content?.text ?? "");
+    if (!key) continue;
+    const text = entry.content?.text ?? "";
+    if (clarificationTexts.get(key)?.has(text)) continue;
+    answeredInHistory.set(key, text);
   }
   const localAnswerKeys = [...localAnswers.keys(), ...answeredInHistory.keys()]
     .sort()
@@ -2520,9 +2547,11 @@ function BrowserConversationContent({
   }
   for (const q of archive?.open_questions ?? []) {
     const pendingAnswer =
-      localAnswers.get(q.entry_key) ??
-      q.pending_answer ??
-      answeredInHistory.get(q.entry_key);
+      q.withdrawn !== undefined
+        ? undefined
+        : (localAnswers.get(q.entry_key) ??
+          q.pending_answer ??
+          answeredInHistory.get(q.entry_key));
     const draftKey = `clarify:${q.entry_key}`;
     const draft = (key: string) =>
       questionDrafts?.scope === questionDraftScope
@@ -2664,7 +2693,7 @@ function BrowserConversationContent({
       const ask = run.open_ask;
       if (!ask) continue;
       const key = taskfleetReplyKey(run.run_id, ask.ask_id);
-      const pending = answeredWorkerAsks.has(key);
+      const pending = answeredWorkerAsks.has(key) || localAnswers.has(key);
       panelQuestions.push({
         id: `worker:${run.run_id}:${ask.ask_id}`,
         text: ask.question,
@@ -2693,6 +2722,42 @@ function BrowserConversationContent({
       });
     }
   }
+  const selectedEntryKey = selectedQuestion?.startsWith("agent:")
+    ? selectedQuestion.slice("agent:".length)
+    : undefined;
+  const draftsHere =
+    questionDrafts?.scope === questionDraftScope
+      ? questionDrafts.drafts
+      : undefined;
+  const selectedDraft = selectedEntryKey
+    ? (draftsHere?.get(selectedEntryKey) ?? "")
+    : "";
+  const selectedAskDraft = selectedEntryKey
+    ? (draftsHere?.get(`clarify:${selectedEntryKey}`) ?? "")
+    : "";
+  const selectedWithdrawn =
+    panelQuestions.find((q) => q.id === selectedQuestion)?.page?.withdrawn !==
+    undefined;
+  const keepQuestionsOpen =
+    !!selectedEntryKey &&
+    (selectedWithdrawn ||
+      selectedDraft.trim() !== "" ||
+      selectedAskDraft.trim() !== "");
+  const openPanelQuestions = panelQuestions.filter(
+    (q) => !q.page?.withdrawn && q.pendingAnswer === undefined,
+  );
+  const questionsSettled =
+    !!id && opened && !!archive && !offline && !statusLost;
+  useLayoutEffect(() => {
+    if (!questionsSlot?.active || !questionsSettled) return;
+    if (openPanelQuestions.length > 0 || keepQuestionsOpen) return;
+    questionsSlot.close();
+  }, [
+    questionsSlot,
+    questionsSettled,
+    openPanelQuestions.length,
+    keepQuestionsOpen,
+  ]);
   const questionsNotice = questionsSlot && (
     <OpenQuestionsNotice
       questions={panelQuestions}
@@ -6279,7 +6344,11 @@ function BrowserConversationContent({
           {view === "opened" ? shell.panel : null}
           {view === "opened" && questionsSlot?.host
             ? createPortal(
-                <OpenQuestionsList questions={panelQuestions} />,
+                <OpenQuestionsList
+                  questions={panelQuestions}
+                  selected={selectedQuestion}
+                  onSelect={setSelectedQuestion}
+                />,
                 questionsSlot.host,
               )
             : null}

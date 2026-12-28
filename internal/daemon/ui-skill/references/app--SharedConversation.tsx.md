@@ -575,6 +575,21 @@ function SharedConversationView({
   }, [entries, live, state?.held.length]);
 
   const [showQuestions, setShowQuestions] = useState(false);
+  const [selectedQuestion, setSelectedQuestion] = useState<string>();
+  const guestQuestions = state?.open_questions ?? [];
+  const openGuestCount = guestQuestions.filter(
+    (q) => !q.withdrawn && q.pending_answer === undefined,
+  ).length;
+  const keepGuestQuestions =
+    guestQuestions.find((q) => q.entry_key === selectedQuestion)?.withdrawn !==
+    undefined;
+  useEffect(() => {
+    if (!showQuestions || problem || !state) return;
+    if (openGuestCount > 0 || keepGuestQuestions) return;
+    setShowQuestions(false);
+    setSelectedQuestion(undefined);
+    requestAnimationFrame(() => feed.current?.focus({ preventScroll: true }));
+  }, [showQuestions, problem, state, openGuestCount, keepGuestQuestions]);
   if (problem === "gone") return <SharedUnavailable />;
   if (problem === "paused") return <SharedPaused onRetry={reread} />;
   if (!state)
@@ -599,6 +614,7 @@ function SharedConversationView({
     options: q.options,
     source: "agent",
     linkText: true,
+    pendingAnswer: q.pending_answer,
     page: {
       details: q.details,
       ready: q.ready,
@@ -966,7 +982,11 @@ function SharedConversationView({
             </div>
           ) : null}
           {showQuestions ? (
-            <OpenQuestionsList questions={questions} />
+            <OpenQuestionsList
+              questions={questions}
+              selected={selectedQuestion}
+              onSelect={setSelectedQuestion}
+            />
           ) : (
             <ol className="ah-feed" data-testid="shared-feed">
               {items.map((item) => (
@@ -1007,7 +1027,10 @@ function SharedConversationView({
                 questions={questions}
                 pressed={showQuestions}
                 keepClose
-                onToggle={() => setShowQuestions(!showQuestions)}
+                onToggle={() => {
+                  setShowQuestions(!showQuestions);
+                  if (showQuestions) setSelectedQuestion(undefined);
+                }}
               />
               {strip}
             </>

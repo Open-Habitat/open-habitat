@@ -778,6 +778,12 @@ export function ViewHost({
       const opener = focusReturn.current;
       focusReturn.current = null;
       if (opener.isConnected) opener.focus();
+      else
+        document
+          .querySelector<HTMLElement>(
+            ".ah-view-conversation .ah-conversation-stream",
+          )
+          ?.focus({ preventScroll: true });
     }
   }, [current, empty]);
 

@@ -925,6 +925,11 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 	emit(map[string]any{"type": "message_start", "message": map[string]any{"role": "user", "content": []map[string]any{{"type": "text", "text": prompt}}}})
 	s.append(message("user", []map[string]any{{"type": "text", "text": recordedPrompt}}, nil))
 	emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "user"}})
+	if fields := strings.Fields(prompt); len(fields) == 4 && fields[0] == "Fixture:" && fields[1] == "close" && fields[2] == "question" {
+		s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": map[string]any{
+			"schema_version": 1, "action": "close", "entry_key": fields[3],
+		}})
+	}
 	if rewindScenario(os.Getenv("HOME")) {
 		s.rewindCheckpoint(prompt)
 	}
@@ -989,6 +994,9 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 				data["reply"], data["recommended"] = "They contain two versions of the sample catalog. One has the only copy of the index.", 0
 			case "Can we move them to cold storage?":
 				data["reply"] = "Yes. Cold storage keeps both versions without filling the local disk."
+			case "Please withdraw this question.":
+				data["reply"] = "Withdrawn for the synthetic check."
+				data["withdrawal"] = "A scheduled cleanup has already finished."
 			}
 			if data["reply"] != nil {
 				s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": data})
