@@ -25,10 +25,8 @@ import { ControlButton } from "../../../../web/src/components/ControlElements";
 import { Menu } from "../../../../web/src/components/Overlays";
 import "../../../../web/src/app/composerStack.css";
 import { facts, type Props } from "./model";
-import {
-	ViewSplit,
-	ViewHeader,
-} from "../../../../web/src/components/ViewPanel";
+import { ViewSplit } from "../../../../web/src/components/ViewPanel";
+import "../../../../web/src/components/ServerBrowser.css";
 
 const title = "Kuvien käsittely";
 const spaces = {
@@ -444,24 +442,53 @@ export function Shell({ s, set, children }: ShellProps) {
 								panel={
 									beside && (
 										<section className="ah-view-pane">
-											<ViewHeader
-												title="Palvelin"
-												facts={`${offline ? "Viimeksi " : ""}${facts(s).stamp}`}
-												mark={
-													<span className="server-mark">
-														<Icon name="server" />
-														{alert && <span className="alarm-dot" />}
-													</span>
-												}
-												expanded={expanded}
-												onToggleExpanded={() =>
-													expanded
-														? changeWidth(410)
-														: set({ glance: false, width: 410 })
-												}
-												onClose={close}
-												closeLabel="Palaa keskusteluun"
-											/>
+											<div className="sb-bar">
+												<h2 className="sb-bar-title">
+													<Icon name="server" />
+													<span>Palvelin</span>
+													{alert && (
+														<span
+															className="alarm-dot"
+															role="img"
+															aria-label="Varoitus"
+														/>
+													)}
+												</h2>
+												<span className="reading-time">
+													{offline ? "Viimeksi " : ""}
+													{facts(s).stamp}
+												</span>
+												<div className="sb-bar-end">
+													{fits && (
+														<ControlButton
+															size="row"
+															variant="quiet"
+															data-testid="expand-view"
+															aria-label={
+																expanded
+																	? "Näytä keskustelu"
+																	: "Levennä paneeli"
+															}
+															onPress={() =>
+																expanded
+																	? changeWidth(410)
+																	: set({ glance: false, width: 410 })
+															}
+														>
+															<Icon name={expanded ? "forward" : "back"} />
+														</ControlButton>
+													)}
+													<ControlButton
+														size="row"
+														variant="quiet"
+														data-testid="close-view"
+														aria-label="Palaa keskusteluun"
+														onPress={close}
+													>
+														<Icon name="cross" />
+													</ControlButton>
+												</div>
+											</div>
 											<div className={s.glance ? "summary" : "board"}>
 												{children}
 											</div>

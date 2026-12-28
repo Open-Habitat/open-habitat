@@ -57,7 +57,7 @@ try {
 				const overflow = await f.evaluate(() =>
 					[
 						...document.querySelectorAll(
-							"html,main,.panel,.board,.usage,.inside,.machine,.controls,.work,.plots,.review,.summary,.ah-view-slot",
+							"html,main,.panel,.board,.usage,.inside,.machine,.controls,.work,.plots,.review,.summary,.ah-view-slot,.sb-bar,.panel header",
 						),
 					]
 						.filter((e) => e.scrollWidth > e.clientWidth + 1)
@@ -93,6 +93,18 @@ try {
 				await input.fill("Jätä vielä");
 				await rail();
 				await shot(`${v}-entry`);
+				if (v === 3) {
+					const title = await el(".sb-bar-title span").first().boundingBox();
+					const dot = await el(".sb-bar-title .alarm-dot").boundingBox();
+					assert.ok(dot.x > title.x + title.width);
+				}
+				if (v === 2 && width === 390) {
+					const header = await el(".panel header").boundingBox();
+					assert.ok(header.height < 64);
+					assert.ok(
+						(await el(".more").boundingBox()).y >= header.y + header.height,
+					);
+				}
 				await fit("entry");
 				if (v === 3) {
 					assert.equal(await input.isVisible(), width === 1280);
@@ -134,7 +146,7 @@ try {
 				const stopped = await f.evaluate(() => window.resources.state());
 				await show({ ...stopped, tick: 30 });
 				assert.equal(
-					await el(".panel .alarm-dot,.server-mark .alarm-dot").count(),
+					await el(".panel .alarm-dot,.sb-bar-title .alarm-dot").count(),
 					0,
 				);
 				for (const admin of [true, false])
@@ -164,7 +176,7 @@ try {
 							"disk",
 						].includes(at);
 						assert.equal(
-							await el(".panel .alarm-dot,.server-mark .alarm-dot").count(),
+							await el(".panel .alarm-dot,.sb-bar-title .alarm-dot").count(),
 							Number(alarm),
 							JSON.stringify(state),
 						);
@@ -260,7 +272,7 @@ try {
 				for (const open of [false, true]) {
 					await show({ v, at: "demo", tick: 9, open, live: true });
 					const dot = open
-						? ".panel .alarm-dot,.server-mark .alarm-dot"
+						? ".panel .alarm-dot,.sb-bar-title .alarm-dot"
 						: width > 800
 							? "[data-testid=place-server] .alarm-dot"
 							: ".phone-status .alarm-dot";

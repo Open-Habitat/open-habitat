@@ -1,4 +1,10 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+
+const narrow = matchMedia("(max-width:560px)");
+function subscribe(notify: () => void) {
+	narrow.addEventListener("change", notify);
+	return () => narrow.removeEventListener("change", notify);
+}
 import { Icon } from "../../../../web/src/components/Icon";
 import { facts, num, readings, sequence, program, type Props } from "./model";
 import { Monitor } from "../2026-12-28-server-resources-2/history";
@@ -188,6 +194,31 @@ export function Panel(props: Props) {
 			selected: undefined,
 			confirm: undefined,
 		});
+	const separateActions =
+		useSyncExternalStore(subscribe, () => narrow.matches) && s.v !== 3;
+	const actions = !p && !s.terminal && (
+		<>
+			{s.v !== 1 && !s.history && (
+				<button
+					className={s.glance ? "more" : "less"}
+					onClick={() => set({ glance: !s.glance, width: 410 })}
+				>
+					{s.glance ? "Avaa seuranta →" : "‹ Yhteenveto"}
+				</button>
+			)}
+			<button
+				id={s.history ? "now" : "history"}
+				onClick={() =>
+					set({
+						history: !s.history,
+						cursor: s.history ? undefined : m.past ? 826 : undefined,
+					})
+				}
+			>
+				{s.history ? "Nyt" : "Historia"}
+			</button>
+		</>
+	);
 	return (
 		<section
 			ref={box}
@@ -210,27 +241,7 @@ export function Panel(props: Props) {
 						</span>
 					</>
 				)}
-				{s.v !== 1 && !p && !s.terminal && !s.history && (
-					<button
-						className={s.glance ? "more" : "less"}
-						onClick={() => set({ glance: !s.glance, width: 410 })}
-					>
-						{s.glance ? "Avaa seuranta →" : "‹ Yhteenveto"}
-					</button>
-				)}
-				{!p && !s.terminal && (
-					<button
-						id={s.history ? "now" : "history"}
-						onClick={() =>
-							set({
-								history: !s.history,
-								cursor: s.history ? undefined : m.past ? 826 : undefined,
-							})
-						}
-					>
-						{s.history ? "Nyt" : "Historia"}
-					</button>
-				)}
+				{!separateActions && actions}
 				{s.v !== 3 && (
 					<button className="return" onClick={close}>
 						← Keskusteluun
@@ -238,6 +249,7 @@ export function Panel(props: Props) {
 				)}
 			</header>
 			<div className="inside">
+				{separateActions && actions && <div className="actions">{actions}</div>}
 				<div className={`notice ${m.alert ? "warn" : ""}`} role="status">
 					<strong>{m.title}</strong> {m.advice}{" "}
 					{m.offline && (
