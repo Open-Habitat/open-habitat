@@ -6,6 +6,7 @@ reporter: jari
 status: testing
 priority: high
 related: ['@memory-pressure-visible']
+preparation: pending
 ---
 
 # Heavy work ends alone and says why
