@@ -1,0 +1,192 @@
+.tools {
+  justify-content: center;
+  gap: 12px;
+  padding: 6px 10px;
+}
+.tools label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.tools input {
+  accent-color: var(--ah-accent);
+  margin: 0;
+}
+#again {
+  font-weight: 600;
+  color: var(--ah-accent);
+}
+.bar button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+}
+.bar button svg {
+  width: 18px;
+  height: 18px;
+}
+.bar strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.bar .model {
+  margin-left: auto;
+}
+.thread {
+  min-height: 100%;
+  justify-content: flex-end;
+  padding-bottom: 24px;
+}
+.answer {
+  min-height: 72px;
+}
+.thread .older {
+  margin-top: 0;
+  display: grid;
+  gap: 18px;
+  padding-bottom: 12px;
+}
+.thread .walk.cue {
+  font-style: normal;
+}
+.cue i {
+  display: inline-block;
+  font: 600 17px / 1 var(--ah-font);
+  margin-right: 5px;
+}
+.thread .cue {
+  display: inline;
+  padding: 3px 4px;
+  background: var(--ah-accent);
+  color: var(--ah-on-accent);
+  border-radius: var(--ah-r-sm);
+  box-decoration-break: clone;
+  line-height: 1.9;
+}
+body:has([data-phase="reply"]) .ah-pin,
+[data-phase="question"] .question,
+:is([data-phase="question"], [data-phase="sent"]) .answer {
+  visibility: hidden;
+}
+[data-place="share"] .question {
+  margin-top: 76px;
+}
+[data-place="attach-file"] .thread,
+[data-place="steps"] .thread {
+  padding-bottom: 105px;
+}
+main > aside {
+  position: absolute;
+  inset: 120px auto auto 12px;
+  width: min(365px, 94vw);
+  padding: 16px;
+  box-sizing: border-box;
+  box-shadow: var(--ah-shadow-sm);
+  border-radius: var(--ah-r-lg);
+  z-index: 10;
+  background: var(--ah-surface);
+  border: 1px solid var(--ah-line-strong);
+}
+main > aside:has(.models) {
+  left: auto;
+  right: 12px;
+}
+main > aside > button {
+  display: block;
+  padding: 8px;
+  font: inherit;
+  color: var(--ah-accent);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+[data-dismiss] {
+  float: right;
+}
+.flight,
+.shade {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2147482899;
+}
+.flight div {
+  position: absolute;
+  pointer-events: none;
+}
+.ah-pin[data-moving] .ah-pin-box {
+  pointer-events: none;
+  background: var(--ah-accent);
+  border-radius: 8px;
+  box-shadow: var(--ah-shadow-sm);
+}
+.strip {
+  background: var(--ah-accent);
+  transform-origin: top left;
+}
+.shade {
+  background: var(--ah-scrim);
+  z-index: auto;
+}
+.trace,
+.bead {
+  background: var(--ah-accent);
+  box-shadow: 0 0 0 2px var(--ah-on-accent);
+  border-radius: 999px;
+}
+.trace {
+  height: 4px;
+  margin-top: -2px;
+  transform-origin: left center;
+}
+.bead {
+  width: 16px;
+  height: 16px;
+  margin: -8px;
+}
+.ring {
+  border: 3px solid var(--ah-accent);
+  box-sizing: border-box;
+  border-radius: 12px;
+}
+@media (max-width: 700px) {
+  .tools {
+    gap: 7px;
+    font-size: 12px;
+  }
+  .tools select {
+    max-width: none;
+  }
+  .bar {
+    padding-block: 4px;
+  }
+  .tools button,
+  .tools select {
+    padding: 6px;
+  }
+  .thread {
+    gap: 9px;
+  }
+}
+@media (max-width: 540px) {
+  .tools {
+    justify-content: space-between;
+  }
+  .tools select {
+    flex-basis: 50%;
+  }
+  .bar {
+    gap: 10px;
+  }
+  .bar strong {
+    font-size: 12px;
+  }
+  .thread .cue {
+    font-size: 13px;
+  }
+}
