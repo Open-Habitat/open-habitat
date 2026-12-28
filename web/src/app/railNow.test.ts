@@ -47,6 +47,7 @@ function run(
     phase = "authenticated",
     catalog = agents,
     selectedAgentId,
+    questionAnswers,
   }: {
     attention?: [string, "new" | "seen"][];
     sessions?: Session[];
@@ -54,6 +55,7 @@ function run(
     phase?: "authenticated" | "stale";
     catalog?: Agent[];
     selectedAgentId?: string;
+    questionAnswers?: ReadonlyMap<string, ReadonlySet<string>>;
   } = {},
 ) {
   const metadata: ConversationMetadata = {
@@ -65,6 +67,7 @@ function run(
     attention: new Map(attention),
     readPositions: new Map(),
     readPositionsReady: false,
+    questionAnswers,
   };
   return railNow({
     agents,
@@ -213,6 +216,25 @@ describe("recorded open questions", () => {
       "open-question:q2",
       "open-question:q3",
     ]);
+  });
+  it("lowers the question and row from this page's own answer before the snapshot knows", () => {
+    const local = run([row], {
+      questionAnswers: new Map([[id, new Set(["q1"])]]),
+    });
+    expect(ids(local.yours)).toEqual([]);
+    expect(local.statuses.get(id)?.yourTurn).toBe(false);
+    expect(local.counts.get("ws_example00")).toMatchObject({
+      yours: 0,
+      working: 1,
+    });
+    const idle = run([{ ...row, run_active: false }], {
+      questionAnswers: new Map([[id, new Set(["q1"])]]),
+    });
+    expect(ids(idle.yours)).toEqual([]);
+    expect(idle.statuses.get(id)?.yourTurn).toBe(false);
+    // The answer is taken back: the question and the row return.
+    const back = run([{ ...row, run_active: false }]);
+    expect(ids(back.yours)).toEqual([id]);
   });
   it("returns a lowered question to Your turn when a newer status ended the turn", () => {
     const lowered = agent(id, {

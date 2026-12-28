@@ -236,10 +236,19 @@ export function railNow({
     const questions = ((current ?? a).open_questions ?? []).filter(
       (q) => !q.withdrawn,
     );
+    const answeredHere = metadata.questionAnswers?.get(a.agent_id);
+    const openQuestions = questions.filter(
+      (q) =>
+        !q.answer_pending &&
+        q.pending_answer === undefined &&
+        !answeredHere?.has(q.entry_key),
+    );
     const questionSetAside =
       mark?.state === "not_now" &&
-      questions.length > 0 &&
-      questions.every((q) => Date.parse(q.opened_at) <= Date.parse(mark.at));
+      openQuestions.length > 0 &&
+      openQuestions.every(
+        (q) => Date.parse(q.opened_at) <= Date.parse(mark.at),
+      );
     // While the person's own turn runs, a question opened before it does not
     // hold the row; one asked during the turn raises it at once. An answer on
     // its way lets its question stay open without holding the row too, whoever
@@ -247,14 +256,17 @@ export function railNow({
     // A newer status that says the turn ended is authoritative over the
     // snapshot's older before_turn mark.
     const holdingQuestion =
-      facts.runActive === false ||
-      questions.some((q) => !q.before_turn && !q.answer_pending);
+      openQuestions.length > 0 &&
+      (facts.runActive === false
+        ? true
+        : openQuestions.some((q) => !q.before_turn));
     const awaitingQuestion =
       questions.length > 0 && !questionSetAside && choice !== "quiet";
-    const openQuestion = awaitingQuestion && holdingQuestion;
+    const openQuestion =
+      openQuestions.length > 0 && awaitingQuestion && holdingQuestion;
     // A routine reply while the same question waits is not a second ask.
     // A separate result can still claim the turn through explicit yours.
-    const replyAllowed = questions.length === 0 || choice === "yours";
+    const replyAllowed = openQuestions.length === 0 || choice === "yours";
     const attention =
       replyAllowed &&
       replyCanClaimTurn &&
@@ -263,7 +275,7 @@ export function railNow({
       !checkingWaits;
     const raised =
       mark?.state === "raised" &&
-      (questions.length > 0 ||
+      (openQuestions.length > 0 ||
         (!checkingWaits &&
           (!live || defaultHeld) &&
           !(

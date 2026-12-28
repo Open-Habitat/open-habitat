@@ -358,7 +358,7 @@ export function useConversationActions({
         supersedes: current?.command_id,
         replyTo,
       });
-      onSent({ command, text, before: userKeys(entries) });
+      onSent({ command, text, replyTo, before: userKeys(entries) });
       setReceipt(txt.awaitingAck);
       await retrying(
         () =>
@@ -549,6 +549,7 @@ export function useConversationActions({
         command,
         kind,
         text,
+        replyTo,
         preexisting: entries
           .filter((e) => e.kind === "user" && e.content?.text?.includes(text))
           .map((e) => e.entry_key),

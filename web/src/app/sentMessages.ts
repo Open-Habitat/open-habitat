@@ -74,6 +74,8 @@ export function rememberedReply(submittedKey: string): ReplyTo | undefined {
 export type OwnSend = {
   command: string;
   text: string;
+  /** What it answers, so its question goes from the press until it arrives. */
+  replyTo?: ReplyTo;
   /** The native user messages present when it was sent (`userKeys`). */
   before: string[];
 };
@@ -195,6 +197,8 @@ export type QueuedSend = {
   command: string;
   kind: "steer" | "follow_up";
   text: string;
+  /** What it answers, so its question goes from the press until it arrives. */
+  replyTo?: ReplyTo;
   /** Native user entries that already contained this text when it was sent;
    * they cannot show that this message arrived. */
   preexisting: string[];

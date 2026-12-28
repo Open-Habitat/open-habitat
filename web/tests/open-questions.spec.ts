@@ -920,3 +920,91 @@ test("@open-question-stop Stop returns several open answers with their questions
     )
     .toContainEqual({ text: expected, replyTo: undefined });
 });
+
+for (const mode of ["idle", "working"] as const) {
+  test(`@open-question-answer an answered question goes at once with a delayed send and stale history (${mode})`, async ({
+    page,
+  }) => {
+    test.setTimeout(90000);
+    await open(page);
+    await send(
+      page,
+      mode === "idle"
+        ? "Fixture: open backup clarification"
+        : "Fixture: open two backup questions",
+    );
+    if (mode === "working") {
+      await page.request.get("/fixture/scenario?value=pi-visual-hold");
+      await page.getByTestId("message-input").fill("Hold before answering");
+      await page.getByTestId("send").click();
+      await expect(page.getByTestId("composer-stop")).toBeVisible();
+    }
+    await expect(notice(page)).toBeVisible();
+    const conversation =
+      new URL(page.url()).searchParams.get("conversation") ?? "";
+    const id = conversation.replace(/^pi:/, "");
+    const staleHistory = await (
+      await page.request.get(`/api/v1/agents/pi:${id}/history?limit=100&after=`)
+    ).text();
+    const staleSnapshot = await (
+      await page.request.get("/api/v1/snapshot")
+    ).text();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let posted = 0;
+    await page.route(
+      mode === "idle"
+        ? "**/api/v1/conversations/*/send"
+        : "**/api/v1/conversations/*/steer",
+      async (route) => {
+        posted++;
+        await gate;
+        await route.continue();
+      },
+    );
+    let staleReads = 0;
+    await page.route(`**/api/v1/agents/pi:${id}/history*`, async (route) => {
+      staleReads++;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: staleHistory,
+      });
+    });
+    await page.route("**/api/v1/snapshot", async (route) => {
+      staleReads++;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: staleSnapshot,
+      });
+    });
+    await notice(page).click();
+    await panel(page).getByTestId("open-question-details").first().click();
+    const choice = panel(page).getByTestId("open-question-choice").first();
+    await choice.click();
+    const pending = panel(page).getByTestId("open-question-pending-answer");
+    await expect(pending.first()).toBeVisible();
+    await expect(
+      panel(page).getByTestId("open-question-choice").first(),
+    ).toBeDisabled();
+    if (mode === "idle") await expect(notice(page)).toHaveCount(0);
+    else await expect(notice(page)).toContainText(/1 (avoin|open)/);
+    release();
+    await expect.poll(() => posted).toBe(1);
+    await expect.poll(() => staleReads).toBeGreaterThan(0);
+    // A slow or stale history read does not offer the question again.
+    await expect(pending.first()).toBeVisible();
+    await expect(
+      panel(page).getByTestId("open-question-choice").first(),
+    ).toBeDisabled();
+    if (mode === "idle") await expect(notice(page)).toHaveCount(0);
+    else await expect(notice(page)).toContainText(/1 (avoin|open)/);
+    await page.unroute(`**/api/v1/agents/pi:${id}/history*`);
+    await page.unroute("**/api/v1/snapshot");
+    if (mode === "working")
+      await page.request.get("/fixture/scenario?value=ready");
+  });
+}

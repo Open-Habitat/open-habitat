@@ -60,13 +60,15 @@ export function OpenQuestionsNotice({
   onToggle: (opener: HTMLButtonElement) => void;
 }) {
   const t = useText(openQuestionsText);
-  questions = questions.filter((q) => !q.page?.withdrawn);
-  if (!questions.length && !(keepClose && pressed)) return null;
-  const hasReply = questions.some((q) =>
+  const open = questions.filter(
+    (q) => !q.page?.withdrawn && q.pendingAnswer === undefined,
+  );
+  if (!open.length && !(keepClose && pressed)) return null;
+  const hasReply = open.some((q) =>
     q.page?.thread?.some((exchange) => exchange.reply_id),
   );
-  const live = questions.find((q) => q.source === "live");
-  const count = t.count(questions.length);
+  const live = open.find((q) => q.source === "live");
+  const count = t.count(open.length);
   const showReply = hasReply && !pressed && !live;
   return (
     <div

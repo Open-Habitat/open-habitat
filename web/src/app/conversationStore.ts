@@ -178,6 +178,9 @@ type Metadata = Readonly<{
   readPositions: ReadonlyMap<string, ReadPosition>;
   /** Whether the bounded list from the person's daemon has answered. */
   readPositionsReady: boolean;
+  /** Open-question keys answered from this page's own sends or history,
+   * before the snapshot's projection reaches the rail. */
+  questionAnswers?: ReadonlyMap<string, ReadonlySet<string>>;
 }>;
 
 type ReadFields = {
@@ -343,6 +346,7 @@ export class ConversationStore {
     attention: new Map(),
     readPositions: new Map(),
     readPositionsReady: false,
+    questionAnswers: new Map(),
   };
   private metaListeners = new Set<() => void>();
   private attentionKeys = new Map<string, string>();
@@ -1229,6 +1233,22 @@ export class ConversationStore {
     if (record && !this.disposed)
       record.commandCatalog = { workspaceId, list, freshUntil };
   }
+  /** The page's own answers to open questions, projected for the rail. */
+  setQuestionAnswers = (id: string, keys: ReadonlySet<string>) => {
+    const current = this.metadata.questionAnswers ?? new Map();
+    const before = current.get(id);
+    const same =
+      (before ?? new Set()).size === keys.size &&
+      [...keys].every((key) => before?.has(key));
+    if (same) return;
+    const next = new Map(current);
+    if (keys.size) next.set(id, new Set(keys));
+    else next.delete(id);
+    this.metadata = { ...this.metadata, questionAnswers: next };
+    this.metaListeners.forEach((listener) => {
+      listener();
+    });
+  };
   readMetadata = (): Metadata => this.metadata;
   /** The displayed shared read position, including local unsent reading. */
   readPosition = (id: string): ReadPosition | undefined =>
@@ -2622,6 +2642,7 @@ export class ConversationStore {
       attention: new Map(),
       readPositions: new Map(),
       readPositionsReady: false,
+      questionAnswers: new Map(),
     };
     this.notices.clear();
     this.statusRequests.clear();
@@ -2654,6 +2675,7 @@ const emptyMetadata: Metadata = {
   attention: new Map(),
   readPositions: new Map(),
   readPositionsReady: false,
+  questionAnswers: new Map(),
 };
 const noSubscribe = () => () => {};
 const readEmpty = () => emptyMetadata;

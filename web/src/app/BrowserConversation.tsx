@@ -2461,6 +2461,43 @@ function BrowserConversationContent({
     ...(handoff.previous ? [handoff.previous] : []),
     ...handoff.ancestors,
   ];
+  // What the page's own sends, queued messages and history already answer,
+  // so the panel and the rail drop the question from the press itself.
+  const localAnswers = new Map<string, string>();
+  const answerTo = (replyTo: ReplyTo | undefined, text: string) => {
+    if (replyTo?.entry_key && !localAnswers.has(replyTo.entry_key))
+      localAnswers.set(replyTo.entry_key, text);
+  };
+  if (ownMessage?.replyTo) answerTo(ownMessage.replyTo, ownMessage.text);
+  for (const message of queued) answerTo(message.replyTo, message.text);
+  for (const message of held.local) {
+    if (!message.uncertain) answerTo(message.reply_to, message.text);
+  }
+  for (const message of outbox) answerTo(message.reply_to, message.text);
+  if (sendObservation?.state === "pending")
+    answerTo(sendObservation.replyTo, sendObservation.text);
+  const answeredInHistory = new Map<string, string>();
+  for (const entry of entries) {
+    if (entry.kind !== "user") continue;
+    const key = entry.reply_to?.entry_key;
+    if (key) answeredInHistory.set(key, entry.content?.text ?? "");
+  }
+  const localAnswerKeys = [...localAnswers.keys(), ...answeredInHistory.keys()]
+    .sort()
+    .join("\n");
+  useLayoutEffect(() => {
+    if (!id) return;
+    store.setQuestionAnswers(
+      id,
+      new Set(localAnswerKeys ? localAnswerKeys.split("\n") : []),
+    );
+  }, [id, store, localAnswerKeys]);
+  useLayoutEffect(
+    () => () => {
+      if (id) store.setQuestionAnswers(id, new Set());
+    },
+    [id, store],
+  );
   const panelQuestions: PanelQuestion[] = [];
   const liveQuestion =
     !statusStale && !connectionQuiet ? current?.pending_question : undefined;
@@ -2482,7 +2519,10 @@ function BrowserConversationContent({
     });
   }
   for (const q of archive?.open_questions ?? []) {
-    const pendingAnswer = q.pending_answer;
+    const pendingAnswer =
+      localAnswers.get(q.entry_key) ??
+      q.pending_answer ??
+      answeredInHistory.get(q.entry_key);
     const draftKey = `clarify:${q.entry_key}`;
     const draft = (key: string) =>
       questionDrafts?.scope === questionDraftScope
