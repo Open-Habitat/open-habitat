@@ -36,8 +36,8 @@ short route in words.
 
 When the owner asks **how** to share an output you offered here with a chosen
 person, use `--target share-output --item-id <view_id|offer_id>` with the
-exact ID of that offer. Do not send a person's name, a label, or a step to the
-command. The person chooses the recipient and confirms the share; the browser
+exact ID of that offer. If needed, look for it in `agent notice list --current`.
+Do not send a person's name, a label, or a step to the command. The person chooses the recipient and confirms the share; the browser
 explains who can see it and waits for confirmation. Do not claim a share was
 made. Public sharing is not part of this guide. If you know the person cannot
 share it here, say why instead of offering steps. There is no picker for
