@@ -1,9 +1,9 @@
 ---
 created: 2026-12-26
-updated: 2026-12-26
+updated: 2026-12-28
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@scheduled-agent-runs', '@handoff-moves-open-questions']
 preparation: ready
@@ -20,17 +20,38 @@ The maintainer, 26.12.2026, asked to work out: how continuing in the same conver
 
 Today every run is a new conversation. That was chosen on 29.11.2026 (`scheduled-agent-runs`, `design.md`) for bounded context and cost, and it stays right for runs that stand alone. This issue adds a choice; it does not replace that default.
 
-## Working proposal, not decided
+## Chosen direction
 
-- A schedule can continue its previous run's conversation. The person asks the agent for it, as with the rest of a schedule, and the schedule's page shows it.
-- The rule needs no choosing: the conversation is the schedule's latest one, if it is still open. Archiving it means "dealt with", and the next run starts a fresh one.
-- The run comes in as a dated message marked as the schedule's. The agent updates what is still open instead of reporting it again.
-- When the conversation has grown large, the schedule moves to a new one by itself at the start of a run, never in the middle, carrying the open matters and questions; the old one is archived with a link.
+A schedule can opt into returning to its latest open private conversation.
+Archiving it starts the next run fresh. In the same conversation, a dated run
+start separates today's work from earlier runs. When context grows, condense
+the older part into a note the person can correct; don't move the conversation.
+The default still starts a fresh conversation each time. See
+[ADR 0057](../../docs/decisions/adr-0057-scheduled-conversation-memory.md) for
+the admission, run-boundary and memory decisions, and [result](result.md) for
+the pinned-runtime evidence.
+
+## Implementation plan
+
+Keep continuation unavailable to real schedules until the final slice. The
+first runtime slices can be checked with synthetic schedules and no real
+subscriptions. Each line is a separate worker brief, not a reason to take on
+its successor.
+
+| Slice | Main files | Acceptance and dependencies |
+| --- | --- | --- |
+| A. Identify one run, including its retry | `internal/scheduleblock/`, `internal/daemon/{schedule_runs_linux,schedules_linux,schedule_history_linux,schedule_fallback_linux,process_interrupted_linux,pi_events_linux}.go` | Reserve an admission ID and persist native start/settle evidence in the existing run record; add a v1 read and an old-reader refusal fixture. Test yesterday's success, old open question and old quota error followed by no new reply, a retry, a later person turn, a rewind and restart at each write boundary. Old activity never settles or blocks fallback for the new attempt. Preserve the fresh-run default and previous fallback eligibility. |
+| B. Qualify the pinned memory primitives | `internal/daemon/pi-device-test/schedule-memory.test.mjs`, `internal/daemon/pi-device-test/fixtures/schedule-memory*`, `internal/daemon/compaction_linux.go` and the existing Pi companion extension | Independent of A until integration. Prove an exact checkpoint cut/revision through the pinned writer, including when native preparation finds no cut, with rollback/readback on failure. Prove a recent whole batch plus a corrected note through another automatic cut, restart, and fallback model. The real-subscription transport check is [ready to run](claude-subscription-proof.md); a transport failure blocks release for that route, not the stubbed work. |
+| C. Admit and restore | `internal/daemon/{schedule_runs_linux,scheduled_wake_linux,conversation_linux,conversation_handoff_linux,schedule_model_linux}.go` | After A. Race sends/visibility/handoff against claim using repeat tests with CPU throttling and reply jitter. Test busy wait and expiry, simultaneous due and Run now, archive/restore/deletion, sharing and committed or incomplete handoff. No schedule input or output in shared history, no lost held send, and the person's next turn uses their original model and thinking after success, abort and fallback. |
+| D. Keep the note in place | `internal/daemon/{compaction_linux,history_linux,history_blocks_linux,process-extension.mjs}` and a scoped memory extension if needed | After B; can proceed with C if the daemon hook has a fixture caller and the workers do not share files. Clean results before measuring; retain exact recent speech and complete calls; check the 100k boundary and the smaller usable fallback window; prove 3-day shrink with reported reason, one cut or no-op for a fixed floor, provider failure, and a newer owner correction surviving reload. No new transcript store. Join it to admission only after C. |
+| E. Expose the option and the note | `contracts/v1/agent-schedule.schema.json`, the v1 conversation/history schemas, `internal/daemon/schedules_linux.go`, the agent schedule CLI, `web/src/app/{SchedulesPage,ScheduleLines,HistoryView}.tsx`, `web/src/app/compactionView.ts`, text locales and the component catalog | Define wire shapes alongside A/B, generate bindings once agreed. UI can work in parallel on fixtures after the shapes settle; daemon wiring follows C/D. Opt in by command or on the schedule page; default unchanged. Group by conversation and link to exact runs, render note rows/sources and the shortened-tail reason, support revision-checked correction/removal, preserve drafts and search. Check all catalog languages, Explain cards, UI reference, browser specs and phone layout. |
+| F. Qualify and enable | Native upgrade fixtures, schedule and memory browser specs, `docs/operations.md` | After A–E. Old readers cannot dispatch newly versioned records; no duplicate send after a restart or release switch. Repeat the busy/send races under load, run the focused specs and fast web checks, confirm the real Claude proof on the release pins, and verify a many-day synthetic absence. Enable only after the history and correction UI is present. |
 
 ## Acceptance Criteria
 
-- [ ] A prototype round shows the week with several missed days (done: `result.md`), and the maintainer has chosen a direction.
-- [ ] The choice covers how it is set, which conversation is continued, a busy or archived conversation, and the growing context.
+- [x] A prototype shows the missed days and the maintainer chooses Jatkaa and Tiivistyy.
+- [x] ADR 0057 records targeting, busy/archive behavior, and the growing context; the offline runtime proofs and real-subscription recipe are ready.
+- [ ] Implement and qualify the slices above before enabling the option.
 
 ## Comments
 
@@ -51,3 +72,11 @@ After the cleanup probe: the bundled pi-claude-bridge, which the probe did not c
 ### 2026-12-26T12:50:49Z · @conductor
 
 Answer given 26.12.2026, for later review. The limit is checked at the start of a run: 100,000 tokens, or less when the schedule's next ordinary run would not fit the smaller window of its own model and its fallback. The last three days stay word for word. In the middle of a turn only Pi's own limit applies, when the window is really about to fill. No setting and no number for the person: what they control is what is remembered (the note's rows, *Korjaa*, *Poista*, their own rows carried on) and compacting at once with *Tiivistä nyt*; lasting rules belong in the schedule's prompt. Alternative: a setting for the limit or the days kept, if use shows a need.
+
+### 2026-12-28 · Recent tool calls
+
+Keep call/result pairs in the recent tail, with earlier results replaced by
+placeholders. With calls retained, the round 2 estimates were every 2–3 heavy
+mornings or 7 light ones. If the three-day tail cannot fit, shorten it by
+whole turns and say so; never loop or quietly condense every morning. Omit
+old pairs as a separate step if real use shows a need.
