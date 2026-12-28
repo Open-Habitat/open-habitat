@@ -5,6 +5,147 @@ One `/server` visit, gauges above the process list, no second monitor view.
 See [ADR 0060](../../docs/decisions/adr-0060-server-state.md) (proposed).
 This work changes no running product.
 
+## Server half of slice 2 · implemented (browser half follows)
+
+Server half only: slice 3 (Stop and its kernel handles) is untouched, as are
+slices 4–5 (census reader, history). The issue stays `in-progress` because
+the browser half of slice 2 follows.
+
+- **Contract first, in its own commit** `b23fc75ff`:
+  `contracts/v1/account-resources.schema.json` with both generated clients,
+  complete and partial examples (`account-resources.json`,
+  `account-resources-partial.json`), scenario `CT-062`, and negative checks
+  for closed shapes, nullable measurements, pid/program/age/CPU/disk bounds,
+  ���64 MiB remainder, group kind/identity consistency and forbidden fields.
+- **Experiment** `server-work` is catalogued in
+  `internal/experimental/catalog.json` with `landed: false`, so it is
+  withheld until the browser half lands. Its card text, settings search row
+  and the reference are in fi/en and the further languages ja, zh-CN and
+  zh-TW; no browser control is offered yet.
+- **Route** `GET /api/v1/account/resources` is registered directly in
+  `internal/gateway/server.go`, like `server-resources`: exact TLS host and
+  literal path, no query/fragment/body/transfer encoding/aliases/CORS, GET
+  only (others 405 `Allow: GET`), no-renewing session check, withheld/site
+  ceiling/person's own saved choice before any daemon call (403
+  `experiment_disabled`), per-session token bucket (429 with `Retry-After:
+  2`), 4 s request bound and 256 KiB response bound, all replies
+  `Cache-Control: no-store`, and JSON errors through the gateway `safe`
+  envelope. A failure to read preferences, reach the person's mapped daemon,
+  validate its reply or fit the response is 503 `resources_unavailable`.
+  The route dials only `session.identity.Socket` through the existing
+  mapped-daemon transport and peer check; it never uses another socket,
+  proxy path or browser-supplied routing hint. The daemon's private reply is
+  strictly decoded and projected into the closed public shape, so internal
+  fields (`own_pss_bytes`, `pss_complete`) never reach the browser.
+- **The one remainder, at the gateway**: `MemTotal - MemFree` from the
+  gateway's own `/proc/meminfo` (including cache) less the daemon's summed
+  PSS for every distinct own process, including unassociated ones. It is
+  `null` (unknown) unless the sweep coverage is complete, PSS is complete,
+  the daemon sample is within the 2 s same-window interval, both meminfo
+  fields are valid and the subtraction is consistent; then rounded to the
+  nearest 64 MiB (half up). No foreign account is enumerated or counted,
+  and no foreign number, name, count or identifier exists in the reply,
+  errors, headers or logs.
+- **Daemon sweep** `internal/daemon/account_resources_linux.go` on the
+  mapped daemon route only (not the agent/guest listeners). It reads only
+  the caller's effective UID, with bounded proc files (status, stat, comm,
+  smaps_rollup, io, cgroup), 2048 scanned PIDs and 500 returned rows; one
+  sweep at a time per daemon account (singleflight plus a 1 s shared
+  snapshot), so any number of tabs shares a sweep, and nothing is read while
+  the experiment is off. PSS is read once per distinct process; CPU
+  (non-child user+system ticks) and disk (`read_bytes + write_bytes`) rates
+  come from a short in-memory baseline keyed by pid + start ticks, reset on
+  identity change or counter regression, and null on the first observation.
+  Program is a fixed dictionary label or `unknown`; comm, command line,
+  arguments, environment, paths and raw names never cross. A partial
+  measurement, read race, bound hit or missing PSS makes coverage `partial`,
+  PSS incomplete and the remainder unknown. Row truncation sets
+  `truncated: true` while the total PSS still covers all scanned own
+  processes; a scan-cap hit is partial.
+- **Attribution**: a process is tied to a conversation only by verified live
+  lineage from a live daemon Pi (kernel start ticks captured at launch) or a
+  pi-processes managed group whose launch start ticks were captured at spawn
+  and whose leader identity and group match, with parent/leader birth
+  ordering so a reused PID cannot inherit old children. A worker is tied to
+  Taskfleet's own per-node record under its run root (`agent_pid` plus
+  `agent_pid_start_identity` `linux:<ticks>`), never by a bare supervisor
+  PID, age window or tmux coordinates. Everything not proven is
+  `unassociated`, and a reused process number stays unassociated.
+- **Visibility under hidepid**: when `/proc` is mounted with `hidepid`, the
+  sweep checks the person's user-slice cgroup files against the visible own
+  processes; a hidden, unreadable or missing own process (or an unprovable
+  cgroup state) makes coverage partial, so the remainder is unknown rather
+  than moving a non-dumpable process's memory into other use.
+- **Smaller choices than the ADR's fuller wording**, as allowed:
+  - No snapshot cursors: the response is bounded to 500 process rows and
+    says `truncated: true` ("more not shown"), with the same 256 KiB reply
+    cap. A normal tab sees all rows; a larger account sees the bound.
+  - The warning's *own runaway job* reason is **left out**. It needs a
+    five-minute per-UID growth history and a background summary read while
+    the table is closed, plus a new server-resources warning reason/contract
+    and browser text/advice. That is a separate bounded increment; until
+    then the slice-1 warning keeps its three machine reasons.
+  - `program` is the fixed dictionary/`unknown`, not a raw executable or
+    comm name, so the same dictionary rule covers own and future census rows.
+- **Lab for the browser half**: `test/browser-host/account_resources.go`
+  wires `AccountResourcesFixture` and `/fixture/account-resources?state=…`.
+  States are `normal` (two conversations, a worker and an unassociated
+  program), `unassociated`, `incomplete_sweep` (partial coverage, missing
+  measurements, remainder null), `daemon_not_answering` (503
+  `resources_unavailable`) and `hundreds` (300 rows). The fixture is
+  consulted only after the real session, route and experiment checks, so it
+  becomes usable for the browser once the browser half flips `server-work`
+  to `landed: true`.
+- **Measured sweep cost**: with 300 synthetic mock proc processes
+  (`BenchmarkAccountResourcesSweep300`, mock root, no live host data),
+  `23.3 ms/sweep`, `2.10 MB` and `19.7k` allocations per sweep on the
+  development container; one real sweep also reads the Pi companion's
+  bounded identities and Taskfleet's cached run list/node records when live
+  workers exist. Tests use a synthetic proc tree and one small harmless
+  `sleep` child of the test process.
+- **Checks run**: `./scripts/test-focused.sh --area contracts` passed;
+  `./scripts/test-focused.sh --area go --go-package ./internal/gateway`
+  passed (120.7 s); targeted daemon tests with race and the native Pi
+  process bridge/spawner test passed (5.3 s); the focused daemon tests for
+  this change passed; `node --test
+  internal/daemon/pi-device-test/process-extension.test.mjs` passed (14
+  tests); `./scripts/test-web-fast.sh` passed (360 files, 3205 tests); the
+  focused browser spec `settings-experimental.spec.ts` passed (6 tests);
+  the lab fixture tests passed; catalog/reference checks passed. The whole
+  `./internal/daemon` package was not completed within 15 minutes under
+  `-race`, so only the affected daemon tests and the native Pi spawner test
+  were run; the conductor runs the full suite after the round.
+- **Independent review**: one finder (`gpt-6-astra`, call ID
+  `5f7d5b58f4d94b2a9ec0f7b868937c63`, receipt
+  `2026-12-28-llm-review-server-work-slice2-own-work`) reviewed between-
+  account leaks and wrong attribution. Four must-fix findings were checked
+  locally and fixed in commit `88ac1ed97`: (F1) supervisor PID age/reuse
+  replaced by Taskfleet node launch identity; (F2) tmux coordinates no
+  longer used as worker proof; (F3) lineage/pgrp edges now require birth
+  ordering and verified group leaders; (F4) hidepid visibility proof via
+  the person's user-slice cgroup, else incomplete/unknown remainder.
+- **Slice 3 must add**: own-only `POST /api/v1/account/resources/stop` and
+  operation status GET; a pidfd (or equivalent kernel process handle)
+  captured at creation/before reaping and bound to boot, UID, PID, start
+  ticks, conversation owner generation and managed process instance; the
+  extended signal owner in pi-processes (not only `process-extension.mjs`);
+  confirmation naming scope, unfinished output and possible lost changes;
+  owner-only CSRF-protected single-use target with idempotency key;
+  lifecycle/authority/generation/live-handle rechecks under the owner's lock;
+  signal of the original pidfd only; Taskfleet-only worker cancellation;
+  person and agent result once (no duplicate turn), reconcile-after-loss as
+  unknown, and the ordinary own-account `Avaa btop` terminal shortcut with
+  its missing-executable state. None of these routes or handles belong in
+  slice 2.
+
+### Changelog
+
+Own work experiment (withheld): added the server-side sweep and contract for
+the person's own processes by conversation, Taskfleet worker and unassociated
+program, with one rounded remainder and `GET /api/v1/account/resources`. The
+browser half follows; nothing visible changes until it lands and the
+experiment is enabled.
+
 ## Server half of slice 1 · implemented
 
 Server half only: slices 2–5 are untouched (no process list, no foreign
