@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { SessionManager } from '@earendil-works/pi-coding-agent';
 import { getSessionPath } from 'cc-session-io';
-import { omitted, note } from './fixtures/schedule-memory.mjs';
+import { correction, omitted, note } from './fixtures/schedule-memory.mjs';
 
 const pathHere = relative => fileURLToPath(new URL(relative, import.meta.url));
 const cli = pathHere('./node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js');
@@ -47,13 +47,12 @@ async function fixture(t, auto) {
   assistant([call('call_old')], 'toolUse');
   sm.appendMessage({ role: 'toolResult', toolCallId: 'call_old', toolName: 'mark', content: [text(oldResult)], isError: false, timestamp: stamp });
   assistant([text(auto ? recentReport : 'Day 3 report: leave the wheel on the stand.')], 'stop');
-  if (auto) sm.appendCompaction(note, keep, 68_000);
-  return { root, cwd, agent, claude, session: sm.getSessionFile(), report, shutdown };
+  return { root, cwd, agent, claude, session: sm.getSessionFile(), report, shutdown, keep };
 }
 
-function launch(f, extra) {
-  const child = spawn(process.execPath, [cli, '--mode', 'rpc', '--no-extensions', '--no-skills', '--no-prompt-templates', '--no-themes',
-    '--session', f.session, '--provider', 'fixture', '--model', 'fixture-model', '--tools', 'mark', '--extension', proof,
+function launch(f, extra, model = 'fixture-model') {
+  const child = spawn(process.execPath, [...(extra.MEMORY_FAULT ? ['--import', pathHere('./fixtures/schedule-memory-write-fault.mjs')] : []), cli, '--mode', 'rpc', '--no-extensions', '--no-skills', '--no-prompt-templates', '--no-themes',
+    '--session', f.session, '--provider', 'fixture', '--model', model, '--tools', 'mark', '--extension', proof,
     ...(extra.MEMORY_BRIDGE_PROOF ? ['--extension', pathHere('./fixtures/schedule-memory-bridge.ts')] : [])], {
     cwd: f.cwd, stdio: ['pipe', 'pipe', 'pipe'],
     env: { HOME: f.root, PATH: '/usr/bin:/bin', TMPDIR: f.root, PI_CODING_AGENT_DIR: f.agent, CLAUDE_CONFIG_DIR: f.claude, PI_OFFLINE: '1', MEMORY_CLEAN: '1', ...extra },
@@ -68,7 +67,8 @@ function launch(f, extra) {
     for (const check of wake) check();
   });
   const closed = new Promise(resolve => child.once('close', resolve));
-  f.shutdown.push(async () => { child.kill('SIGKILL'); await closed; });
+  const stop = async () => { child.kill('SIGKILL'); await closed; };
+  f.shutdown.push(stop);
   const until = async predicate => {
     let check;
     try {
@@ -80,20 +80,20 @@ function launch(f, extra) {
     } finally { wake.delete(check); }
   };
   let id = 0;
-  return { frames, until, stderr: () => stderr, rpc: async command => {
+  return { frames, until, stop, stderr: () => stderr, rpc: async (command, success = true) => {
     const request = String(++id);
     child.stdin.write(JSON.stringify({ ...command, id: request }) + '\n');
     const response = await until(e => e.type === 'response' && e.id === request);
-    assert.equal(response.success, true, JSON.stringify(response) + stderr);
+    assert.equal(response.success, success, JSON.stringify(response) + stderr);
     return response;
   } };
 }
 
-async function settings(f, port = 9) {
+async function settings(f, port = 9, keepRecentTokens = 1_000) {
   const model = { id: 'fixture-model', name: 'Fixture', reasoning: false, input: ['text'], contextWindow: 12_000, maxTokens: 2048,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } };
-  await writeFile(join(f.agent, 'models.json'), JSON.stringify({ providers: { fixture: { api: 'openai-completions', baseUrl: `http://127.0.0.1:${port}/v1`, apiKey: 'fixture-key', models: [model] } } }));
-  await writeFile(join(f.agent, 'settings.json'), JSON.stringify({ compaction: { enabled: true, reserveTokens: 2_000, keepRecentTokens: 1_000 } }));
+  await writeFile(join(f.agent, 'models.json'), JSON.stringify({ providers: { fixture: { api: 'openai-completions', baseUrl: `http://127.0.0.1:${port}/v1`, apiKey: 'fixture-key', models: [model, { ...model, id: 'fallback-model' }] } } }));
+  await writeFile(join(f.agent, 'settings.json'), JSON.stringify({ compaction: { enabled: true, reserveTokens: 2_000, keepRecentTokens } }));
 }
 const records = async path => (await readFile(path, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
 
@@ -123,17 +123,80 @@ test('Claude mirror comparison replaces a prior result without breaking the tool
   assert.match(await readFile(f.session, 'utf8'), /OLD_SPOKE_DATA/);
 });
 
-test('Pi compacts automatically between a scheduled tool call and its final reply, retaining the note', { timeout: 20_000 }, async t => {
-  const f = await fixture(t, true);
+async function checkpoint(pi, base, cut, summary, revision) {
+  const offset = pi.frames.length;
+  await pi.rpc({ type: 'prompt', message: `/proof-checkpoint ${JSON.stringify({ base, cut, summary, revision })}` });
+  const reply = await pi.until(e => pi.frames.indexOf(e) >= offset && e.type === 'extension_ui_request' && e.method === 'notify');
+  return JSON.parse(reply.message);
+}
+
+async function revisions(f) {
+  const pi = launch(f, { MEMORY_CHECKPOINT_PROOF: '1' });
+  const refusal = await pi.rpc({ type: 'compact' }, false);
+  assert.match(refusal.error, /^Nothing to compact/);
+  const first = await checkpoint(pi, null, f.keep, note, 1);
+  assert.ok(first.id, JSON.stringify(first));
+  const old = SessionManager.open(f.session).buildSessionContext().messages;
+  assert.ok(old.some(m => m.role === 'compactionSummary' && m.summary === note));
+  assert.doesNotMatch(JSON.stringify(old), /Day 1:/);
+  assert.match(JSON.stringify(old), /Day 3: check the workshop/);
+  const second = await checkpoint(pi, first.id, f.keep, correction, 2);
+  assert.ok(second.id, JSON.stringify(second));
+  const stale = await checkpoint(pi, first.id, f.keep, 'stale revision', 3);
+  assert.deepEqual(stale, { error: 'stale base checkpoint', leaf: second.id });
+  const [cut, revised] = (await records(f.session)).filter(e => e.type === 'compaction');
+  assert.equal(revised.parentId, cut.id);
+  assert.equal(cut.firstKeptEntryId, f.keep);
+  assert.equal(revised.firstKeptEntryId, f.keep);
+  const corrected = SessionManager.open(f.session).buildSessionContext().messages;
+  assert.deepEqual(corrected.filter(m => m.role !== 'compactionSummary'), old.filter(m => m.role !== 'compactionSummary'));
+  assert.deepEqual(corrected.filter(m => m.role === 'compactionSummary').map(m => m.summary), [correction]);
+  return { pi, initial: first.id, corrected: second.id };
+}
+
+for (const fault of ['failed', 'torn']) {
+  test(`${fault} native checkpoint save leaves the prior cut authoritative`, { timeout: 20_000 }, async t => {
+    const f = await fixture(t, false);
+    await settings(f, 9, 100_000);
+    const savedRevisions = await revisions(f);
+    await savedRevisions.pi.stop();
+    const base = savedRevisions.corrected;
+    const pi = launch(f, { MEMORY_CLEAN: '', MEMORY_CHECKPOINT_PROOF: '1', MEMORY_FAULT: fault });
+    const prior = (await pi.rpc({ type: 'get_messages' })).data.messages;
+    const before = await readFile(f.session, 'utf8');
+    const failure = await checkpoint(pi, base, f.keep, 'FAULT: workshop note', 3);
+    assert.deepEqual(failure, { error: 'synthetic native append failure', leaf: base });
+    assert.deepEqual((await pi.rpc({ type: 'get_messages' })).data.messages, prior);
+    const after = await readFile(f.session, 'utf8');
+    assert.equal(after.slice(0, before.length), before);
+    assert.equal(after.length > before.length, fault === 'torn');
+    await pi.stop();
+    // Reopen before allowing another write. Pi's reader skips the torn JSON
+    // and terminates the physical line; no Habitat rewrite is needed.
+    const recovered = launch(f, { MEMORY_CLEAN: '', MEMORY_CHECKPOINT_PROOF: '1' });
+    assert.deepEqual((await recovered.rpc({ type: 'get_messages' })).data.messages, prior);
+    const saved = await checkpoint(recovered, base, f.keep, 'Owner correction: the key is with the mechanic.', 3);
+    assert.ok(saved.id, JSON.stringify(saved));
+    await recovered.stop();
+    const sm = SessionManager.open(f.session);
+    assert.equal(sm.getEntry(saved.id).parentId, base);
+    assert.deepEqual(sm.buildSessionContext().messages.filter(m => m.role === 'compactionSummary').map(m => m.summary),
+      ['Owner correction: the key is with the mechanic.']);
+  });
+}
+
+async function serveWorkshop(f) {
   const requests = [];
   const server = createServer(async (req, res) => {
     let body = '';
     for await (const chunk of req) body += chunk;
     requests.push(JSON.parse(body));
     const finish = requests.length === 1 ? 'tool_calls' : 'stop';
-    const delta = finish === 'tool_calls' ? { tool_calls: [{ index: 0, id: 'call_today', type: 'function', function: { name: 'mark', arguments: '{}' } }] }
+    const delta = finish === 'tool_calls'
+      ? { tool_calls: ['call_today', 'call_sibling'].map((id, index) => ({ index, id, type: 'function', function: { name: 'mark', arguments: '{}' } })) }
       : { content: 'Day 4 report: blue drawer confirmed.' };
-    if (process.env.OH_REPLY_DELAY_MS) await new Promise(resolve => setTimeout(resolve, Number(process.env.OH_REPLY_DELAY_MS)));
+    const jitter = Number(process.env.OH_REPLY_DELAY_MS ?? 0);
+    if (jitter) await new Promise(resolve => setTimeout(resolve, Math.floor(Math.random() * jitter)));
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     for (const [chunk, reason] of [[delta, null], [{}, finish]]) {
       res.write(`data: ${JSON.stringify({ id: 'synthetic', object: 'chat.completion.chunk', model: 'fixture-model', choices: [{ index: 0, delta: chunk, finish_reason: reason }] })}\n\n`);
@@ -142,35 +205,139 @@ test('Pi compacts automatically between a scheduled tool call and its final repl
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   f.shutdown.push(() => { server.closeAllConnections(); server.close(); });
-  await settings(f, server.address().port);
-  const pi = launch(f, { MEMORY_AUTO: '1', MEMORY_TOOL_TEXT: liveResult });
+  return { requests, port: server.address().port };
+}
+
+test('A direct append supplies the corrected note to the next request without a restart', { timeout: 20_000 }, async t => {
+  const f = await fixture(t, false);
+  const { requests, port } = await serveWorkshop(f);
+  await settings(f, port, 100_000);
+  const { pi } = await revisions(f);
+  await pi.rpc({ type: 'prompt', message: scheduled });
+  await pi.until(e => e.type === 'agent_settled');
+  assert.equal(requests.length, 2);
+  for (const { messages } of requests) {
+    assert.equal(JSON.stringify(messages).split(correction).length, 2);
+    assert.ok(!JSON.stringify(messages).includes(note));
+    assert.ok(messages.some(m => m.content === 'Day 3 report: leave the wheel on the stand.'));
+  }
+});
+
+for (const fault of ['cancelled', 'failed', 'torn']) {
+  test(`${fault} automatic compaction does not replace the live or reopened checkpoint`, { timeout: 20_000 }, async t => {
+    const f = await fixture(t, true);
+    const { requests, port } = await serveWorkshop(f);
+    await settings(f, port, 100_000);
+    const { pi: writer, corrected } = await revisions(f);
+    await writer.stop();
+    await settings(f, port);
+    const pi = launch(f, { MEMORY_AUTO: '1', MEMORY_TOOL_TEXT: liveResult,
+      ...(fault === 'cancelled' ? { MEMORY_AUTO_CANCEL: '1' } : { MEMORY_FAULT: fault }),
+    });
+    await pi.rpc({ type: 'prompt', message: scheduled });
+    const failed = await pi.until(e => e.type === 'compaction_end');
+    if (fault === 'cancelled') {
+      assert.equal(failed.aborted, true);
+      assert.equal(failed.errorMessage, undefined);
+    } else {
+      assert.match(failed.errorMessage, /synthetic native append failure/);
+    }
+    assert.equal(failed.result, undefined);
+    await pi.until(e => e.type === 'agent_settled');
+    assert.equal(requests.length, 2, 'Pi can still call the model after an unsuccessful threshold cut');
+    for (const request of requests) {
+      assert.equal(JSON.stringify(request.messages).split(correction).length, 2);
+      assert.doesNotMatch(JSON.stringify(request.messages), /FAULT: workshop note/);
+    }
+    await pi.stop();
+    const raw = await readFile(f.session, 'utf8');
+    assert.equal(raw.includes('FAULT:'), fault === 'torn');
+    // Assert checkpoint authority only. In this pin the in-flight response's
+    // first post-failure append can share the torn physical line and be lost.
+    const sm = SessionManager.open(f.session);
+    assert.equal(sm.getBranch().findLast(e => e.type === 'compaction').id, corrected);
+    assert.equal(sm.buildSessionContext().messages.find(m => m.role === 'compactionSummary').summary, correction);
+  });
+}
+
+test('Corrected checkpoint survives restart, fallback, Claude rebuild and compaction inside a turn', { timeout: 20_000 }, async t => {
+  const f = await fixture(t, true);
+  const { requests, port } = await serveWorkshop(f);
+  await settings(f, port, 100_000);
+  const { pi: writer, initial, corrected } = await revisions(f);
+  await writer.stop();
+  await settings(f, port);
+  const pi = launch(f, { MEMORY_AUTO: '1', MEMORY_TOOL_TEXT: liveResult, MEMORY_BRIDGE_PROOF: f.report, MEMORY_BRIDGE_BASE: initial });
+  await pi.rpc({ type: 'set_model', provider: 'fixture', modelId: 'fallback-model' });
+  await verifyBridgeRevision(f, pi, note, correction);
+  const finalized = (await pi.rpc({ type: 'get_messages' })).data.messages;
+  assert.deepEqual(finalized.filter(m => m.role === 'compactionSummary').map(m => m.summary), [correction]);
   await pi.rpc({ type: 'prompt', message: scheduled });
   await pi.until(e => e.type === 'agent_settled');
   const structural = pi.frames.filter(e => ['tool_execution_end', 'compaction_start', 'compaction_end', 'agent_settled'].includes(e.type));
-  assert.deepEqual(structural.map(e => e.type), ['tool_execution_end', 'compaction_start', 'compaction_end', 'agent_settled'], pi.stderr());
-  assert.equal(structural[1].reason, 'threshold');
-  assert.equal(structural[2].aborted, false, JSON.stringify(pi.frames.filter(e => ['compaction_end', 'extension_error'].includes(e.type))));
-  assert.equal(structural[2].result?.details?.proof, 'automatic', JSON.stringify(pi.frames.filter(e => ['compaction_end', 'extension_error'].includes(e.type))));
+  assert.deepEqual(structural.map(e => e.type), ['tool_execution_end', 'tool_execution_end', 'compaction_start', 'compaction_end', 'agent_settled'], pi.stderr());
+  const [, , startCompaction, endCompaction] = structural;
+  assert.equal(startCompaction.reason, 'threshold');
+  assert.equal(endCompaction.aborted, false, JSON.stringify(pi.frames.filter(e => ['compaction_end', 'extension_error'].includes(e.type))));
+  assert.equal(endCompaction.result?.details?.proof, 'automatic', JSON.stringify(pi.frames.filter(e => ['compaction_end', 'extension_error'].includes(e.type))));
   assert.equal(requests.length, 2, 'no extra model call for the fixture note');
+  assert.ok(requests.every(r => r.model === 'fallback-model'));
   const [before, after] = requests.map(r => r.messages);
   assert.ok(before.some(m => m.content === recentReport), 'recent assistant words are unchanged before pressure');
   assert.ok(before.some(m => m.role === 'tool' && m.content === omitted));
   assert.doesNotMatch(JSON.stringify(requests), /OLD_SPOKE_DATA/);
   assert.doesNotMatch(JSON.stringify(after), /Day 3 report: waffle/);
   for (const messages of [before, after]) {
-    assert.equal(JSON.stringify(messages).split(note).length, 2, 'exactly one copy of the note');
+    assert.equal(JSON.stringify(messages).split(correction).length, 2, 'exactly one copy of the corrected note');
+    assert.ok(!JSON.stringify(messages).includes(note), 'the superseded note is not in the request');
     assert.ok(messages.some(m => m.role === 'user' && (m.content === scheduled || m.content?.some?.(b => b.text === scheduled))));
     for (let i = 0; i < messages.length; i++) {
       const ids = messages[i].tool_calls?.map(c => c.id) ?? [];
       if (ids.length) assert.deepEqual(messages.slice(i + 1, i + 1 + ids.length).map(m => [m.role, m.tool_call_id]), ids.map(id => ['tool', id]));
     }
   }
-  assert.ok(after.some(m => m.role === 'tool' && m.content === liveResult));
+  assert.deepEqual(after.filter(m => m.role === 'tool').map(m => [m.tool_call_id, m.content]), [
+    ['call_today', liveResult], ['call_sibling', 'Sibling tool result: a brass valve.'],
+  ]);
   assert.ok(pi.frames.some(e => e.type === 'message_end' && e.message?.content?.some?.(b => b.text === 'Day 4 report: blue drawer confirmed.')));
   const onDisk = await records(f.session);
   assert.ok(onDisk.some(e => e.message?.content?.some?.(b => b.text === recentReport)), 'unchanged raw history');
-  assert.equal(onDisk.filter(e => e.type === 'compaction').length, 2);
-  const reloaded = SessionManager.open(f.session).buildSessionContext().messages;
-  assert.equal(JSON.stringify(reloaded).split(note).length, 2, 'the persisted note survives reload without the fixture hook');
+  const checkpoints = onDisk.filter(e => e.type === 'compaction');
+  assert.equal(checkpoints.length, 3);
+  const start = onDisk.find(e => e.message?.role === 'user' && e.message.content?.some?.(b => b.text === scheduled));
+  assert.equal(checkpoints[2].firstKeptEntryId, start?.id);
+  assert.deepEqual(checkpoints[2].details, { proof: 'automatic', revision: 2 });
+  await pi.stop();
+  await rm(f.report);
+  const restored = launch(f, { MEMORY_CLEAN: '', MEMORY_BRIDGE_PROOF: f.report, MEMORY_BRIDGE_BASE: corrected }, 'fallback-model');
+  const reloaded = (await restored.rpc({ type: 'get_messages' })).data.messages;
+  assert.equal(JSON.stringify(reloaded).split(correction).length, 2, 'the persisted note survives reload without the auto hook');
   assert.doesNotMatch(JSON.stringify(reloaded), /OLD_SPOKE_DATA|Day 3 report: waffle/);
+  await verifyBridgeRevision(f, restored, 'Day 3 report: waffle', correction, true);
 });
+
+async function verifyBridgeRevision(f, pi, displaced, expected, afterAuto = false) {
+  const r = JSON.parse(await readFile(f.report, 'utf8').catch(error => {
+    throw new Error(`${error.message}\n${pi.stderr()}\n${JSON.stringify(pi.frames.filter(e => e.type === 'extension_error'))}`);
+  }));
+  assert.equal(r.clean, r.initial, 'unchanged history reuses the mirror');
+  assert.equal(r.comparison.equal, false);
+  assert.equal(r.created, true);
+  assert.notEqual(r.edited, r.initial);
+  const prior = JSON.stringify(await records(getSessionPath(r.initial, f.cwd, f.claude)));
+  const edited = await records(getSessionPath(r.edited, f.cwd, f.claude));
+  const data = JSON.stringify(edited);
+  assert.ok(prior.includes(displaced));
+  assert.ok(!data.includes(displaced));
+  assert.equal(data.split(expected).length, 2);
+  if (afterAuto) {
+    const blocks = edited.flatMap(r => Array.isArray(r.message?.content) ? r.message.content : []);
+    const uses = blocks.filter(b => b.type === 'tool_use');
+    const results = blocks.filter(b => b.type === 'tool_result');
+    assert.equal(uses.length, 2);
+    assert.deepEqual(results.map(r => r.tool_use_id), uses.map(u => u.id));
+    assert.ok(JSON.stringify(results[0]).includes(liveResult));
+    assert.match(JSON.stringify(results[1]), /Sibling tool result: a brass valve/);
+    assert.ok(!data.includes(note));
+  }
+}
