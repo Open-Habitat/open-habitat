@@ -37,13 +37,82 @@ node --test internal/daemon/pi-device-test/schedule-memory.test.mjs
   handler throws; report and cancel explicitly on the managed path instead.
 
 The [subscription recipe](claude-subscription-proof.md) is prepared, **not
-run**. The first implementation worker will still need to qualify correction
-and recovery against the release pins. The plan and dependencies are in
-[item.md](item.md).
+run**. The plan and dependencies are in [item.md](item.md); see slice B below
+for offline correction and recovery.
+
+## Slice B: exact checkpoint and correction on the release pins
+
+**No behavior is enabled.** This slice adds executable qualification, not a
+production command, note schema or schedule store. `runtime/` is unchanged.
+
+- The pinned Pi 1.11.0 RPC returns `Nothing to compact` before its manual hook
+  when native preparation finds no cut. A fixture command on the same live Pi
+  calls `ctx.sessionManager.appendCompaction(summary, cutID, tokensBefore,
+  details, true)`, which is available on the runtime manager but not on the
+  extension's read-only type. Two one-record appends publish the initial note
+  and its correction at the same native cut; the fixture rejects a stale
+  base ID and checks that the projected tail is identical. Pi's next request
+  uses the correction without a restart. `get_messages` immediately after the
+  direct append still showed the old cached finalized messages in the probe;
+  use the native record and projection for readback, not that RPC. A new Pi
+  starts from the corrected projection.
+- The reopened Pi switches to a second loopback model. An automatic threshold
+  cut happens after tool execution and before the next request, with no
+  summary-provider call. It carries the owner correction and preserves the
+  current tool batch byte-for-byte; the old report and original tool result
+  remain in raw history. The actual Claude bridge comparison and transcript
+  writer are exercised on the two reopened projections, before and after the
+  automatic cut. The fixture runs Pi's `convertToLlm` first, as required at
+  the provider boundary. The bridge replaces the superseded note and later
+  drops the newly condensed speech without losing the live call/result pair.
+  This is offline transcript evidence, not Claude Code accepting the resume.
+- Fault injection at the native append throws before any write or after an
+  actual partial write. Pi rolls back the live leaf; neither failure makes
+  the new checkpoint authoritative. An idle writer can be stopped and
+  reopened before any more writes: Pi skips the broken line, terminates it
+  and accepts a subsequent revision at the previous good leaf. Use readback
+  rather than retrying blindly on an uncertain receipt: a complete record,
+  if present, is the checkpoint even if the caller did not see success. These
+  tests inject append errors and reopen the process; they do not prove
+  power-loss durability.
+- **Automatic torn writes are not safe to keep running on this pin.** Pi's
+  threshold path issued the next request on the old checkpoint after both
+  fault modes. In the torn probe the following native `message` append shared
+  the malformed physical line, so the reader skipped that append as well.
+  An idle reopen is not a solution inside an active turn. Before enabling
+  this path, fix the native writer to restore the previous EOF on append
+  failure under its sole-writer contract, or fence the writer before any
+  further append if that cannot be confirmed. Separately, a cancelled managed
+  cut does not gate the next model request; check actual fit and interrupt if
+  unsafe. No automatic replay, raw-history rewrite or Pi patch is part of B.
+- **Upgrade/downgrade:** `TestScheduleV030OrdinaryRunRoundTrip` installs the
+  actual v0.3.0 store files, runs a due catch-up and a manual dispatch against
+  a deterministic starter, and compares all three emitted files byte for byte
+  to v0.3.0's output. This includes the fallback and thinking sidecars and a
+  historical fallback. The old strict reader accepts those same bytes. To
+  regenerate, copy `schedule_v030_linux_test.go` and the fixture directory's
+  `record_linux_test.go` into `internal/daemon/` in a disposable archive of
+  tag `v0.3.0` and run `go test ./internal/daemon -run '^TestRecordScheduleV030$'`.
+  The existing native schedule tests cover actual fresh-conversation startup;
+  this fixture tests schedule dispatch, settlement and the stored format.
+
+D can use the exact writer and native readback behind conversation admission,
+with an explicit reopen rule for uncertain idle writes. It must not infer
+live-write safety from a successful readback after restart. F still owns the
+real-subscription transport check and the enablement gate.
+
+Checks: eight pinned Pi cases, repeated with reply jitter; the v0.3.0 replay
+on both trees and under Go's race detector on the current tree; focused Go
+schedule and compaction tests; `scripts/test-web-fast.sh` (3,170 tests); and
+21 focused browser cases in `scheduled-runs` and `schedule-fallback`. An
+extra 4× CPU / 200 ms jitter browser run passed 15 of 21; six hit their
+unchanged 30-second test timeout. The ordinary focused rerun passed all 21;
+this slice changes no browser or dispatch code and makes no browser race
+claim.
 
 ## Changelog
 
-No entry for this decision-and-test change. For the later implementation:
+No entry for the decision or offline qualification. For the later implementation:
 “Schedules can continue in the same open conversation. When it grows long,
 older history becomes a note you can read and correct.”
 

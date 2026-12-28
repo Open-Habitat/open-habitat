@@ -3,7 +3,7 @@ created: 2026-12-26
 updated: 2026-12-28
 type: feature
 reporter: jari
-status: open
+status: in-progress
 priority: normal
 related: ['@scheduled-agent-runs', '@handoff-moves-open-questions']
 preparation: ready
@@ -51,7 +51,10 @@ its successor.
 
 - [x] A prototype shows the missed days and the maintainer chooses Jatkaa and Tiivistyy.
 - [x] ADR 0057 records targeting, busy/archive behavior, and the growing context; the offline runtime proofs and real-subscription recipe are ready.
-- [ ] Implement and qualify the slices above before enabling the option.
+- [x] B: The pinned Pi writes an exact cut even when `compact` finds none; a revision keeps the same cut and retained batches, and rejects a stale base in the fixture.
+- [x] B: The corrected note survives model fallback, an automatic cut inside the turn, restart, and rebuilding Claude's offline mirror.
+- [x] B: The prior checkpoint survives failed and torn appends; reopening before more writes recovers a torn idle save. Ordinary schedule records round-trip in v0.3.0's format.
+- [ ] Finish the remaining slices. Do not enable until safe recovery after a torn automatic save and the real Claude transport are qualified.
 
 ## Comments
 

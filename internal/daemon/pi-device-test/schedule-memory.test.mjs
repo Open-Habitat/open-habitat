@@ -144,10 +144,15 @@ async function revisions(f) {
   assert.ok(second.id, JSON.stringify(second));
   const stale = await checkpoint(pi, first.id, f.keep, 'stale revision', 3);
   assert.deepEqual(stale, { error: 'stale base checkpoint', leaf: second.id });
-  const [cut, revised] = (await records(f.session)).filter(e => e.type === 'compaction');
+  const raw = await records(f.session);
+  const checkpoints = raw.filter(e => e.type === 'compaction');
+  assert.equal(checkpoints.length, 2);
+  const [cut, revised] = checkpoints;
   assert.equal(revised.parentId, cut.id);
   assert.equal(cut.firstKeptEntryId, f.keep);
   assert.equal(revised.firstKeptEntryId, f.keep);
+  assert.deepEqual(revised.details, { proof: 'exact', revision: 2 });
+  assert.ok(raw.some(e => e.message?.role === 'user' && e.message.content === 'Day 1: the key was moved.'));
   const corrected = SessionManager.open(f.session).buildSessionContext().messages;
   assert.deepEqual(corrected.filter(m => m.role !== 'compactionSummary'), old.filter(m => m.role !== 'compactionSummary'));
   assert.deepEqual(corrected.filter(m => m.role === 'compactionSummary').map(m => m.summary), [correction]);

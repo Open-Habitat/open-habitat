@@ -200,14 +200,17 @@ correction and a removal is not erasure of the raw conversation. Publish
 text and row metadata in the same native record so a failed save cannot
 leave the browser and the model with different revisions.
 
-The production hook needs a pin-qualified way to commit an exact cut even
-when Pi's default manual preparation would find none. Pi 1.11 has the runtime
-writer for edits and checkpoint appends; verify its API shape and finalized
-projection, rather than relying on a `context` event that changes only the
-outgoing request. Validate the automatic hook and save path too. If note
-preparation fails, don't silently replace it with an uncorrectable provider
-summary: for a managed note cancel that compaction and report the failure;
-keep the prior checkpoint and only run if it fits. The qualification tests
+The pinned Pi 1.11 writer's `appendCompaction` can commit an exact cut even
+when manual `compact` exits before the hook with “Nothing to compact”. A
+direct append changes the native projection and the next model request, not
+Pi's already finalized `get_messages` cache. Read back the native record and
+projection, or reopen Pi before using that RPC as evidence. Do not rely on a
+`context` event that changes only the outgoing request. If note preparation
+fails, cancel the managed compaction and report the failure instead of using
+an uncorrectable provider summary. Keep the prior checkpoint and only run if
+it fits. Pi's threshold path can
+still issue the next request after cancellation or an append error; returning
+`cancel` alone does not enforce that fit check. The qualification tests
 exercise replacement through the bridge's history comparison and a real Pi
 automatic cut between tool execution and the next request, not subscription
 latency. Real bridge transport remains a separate release qualification.
@@ -224,8 +227,14 @@ is interrupted, never restarted from its prompt. Restore the person's model
 before unblocking new sends. A torn or failed compaction commit leaves the
 last complete checkpoint in charge; replacement edits are idempotent and
 safe to finish on the same eligible branch. Claude's mirror can be rebuilt
-from that projection. No restart makes a note authoritative from a partial
-write or an unverified bridge transcript.
+from that projection. Pi skips a torn JSON line on reopen, but its live
+writer only rolls back the in-memory append. The next append can share the
+broken line and go missing on restart, including during automatic compaction.
+After an uncertain idle append, reopen before any further writes. Do not
+turn on managed automatic compaction until the writer either restores the
+pre-append boundary or reliably stops before any subsequent append. No
+restart makes a note authoritative from a partial write or an unverified
+bridge transcript.
 
 Read v1 schedule records as fresh-per-run. Version the existing schedule
 record when durable continuation/admission fields are used; the predecessor's
