@@ -2,7 +2,7 @@
 created: 2026-12-28
 updated: 2026-12-28
 type: bug
-status: in-progress
+status: testing
 priority: normal
 provenance: other
 source_ref: taskfleet:01max25gd4x9a1ht23mj9erv1x/browser-finding:phone-first-message-layout-jump
