@@ -280,6 +280,8 @@ type AuthOptions struct {
 	MicrosoftAppsFile string
 	// ServerResourcesFixture replaces machine sampling in the synthetic browser host.
 	ServerResourcesFixture ServerResourcesFixture
+	// AccountResourcesFixture replaces the own-work sweep in the synthetic browser host.
+	AccountResourcesFixture AccountResourcesFixture
 }
 type pending struct {
 	verifier, nonce, browser, returnTo, attempt, accessEmail string
@@ -415,31 +417,32 @@ type Auth struct {
 	ceremonies       map[string]ceremony
 	// redeeming counts, per subject, the grant redemptions the broker has
 	// been sent and not yet answered; nothing settles such a subject.
-	redeeming           map[string]int
-	adminFile           string
-	adminEstablished    bool
-	settings            serverSettings
-	keys                *sitekeys.Manager
-	siteKeyScopeProbe   func(context.Context, string) bool
-	signInClientIP      clientip.Resolver
-	admission           map[netip.Addr]*admission
-	unmatchedLog        admission // process-wide budget; never keyed by request input
-	unmatchedAudit      admission // separate from the troubleshooting log budget
-	auditLinkMinute     int64
-	auditLinkCounts     map[string]uint8
-	accessLog           admission // bound anonymous Access denials independently
-	clientDiagnosticLog admission
-	snapshotDial        func(context.Context, string) (net.Conn, error)
-	snapshotPeerUID     func(*net.UnixConn) int
-	multiplayer         bool // configured; the shared_conversations rule applies
-	access              *accessVerifier
-	resourcesFixture    ServerResourcesFixture
-	resourcesProcRoot   string
-	resourcesClock      serverResourcesClock
-	resources           *serverResourcesSampler
-	resourcesOnce       sync.Once
-	prefMu              sync.Mutex
-	prefChecks          map[string]*serverResourcesPrefCheck
+	redeeming               map[string]int
+	adminFile               string
+	adminEstablished        bool
+	settings                serverSettings
+	keys                    *sitekeys.Manager
+	siteKeyScopeProbe       func(context.Context, string) bool
+	signInClientIP          clientip.Resolver
+	admission               map[netip.Addr]*admission
+	unmatchedLog            admission // process-wide budget; never keyed by request input
+	unmatchedAudit          admission // separate from the troubleshooting log budget
+	auditLinkMinute         int64
+	auditLinkCounts         map[string]uint8
+	accessLog               admission // bound anonymous Access denials independently
+	clientDiagnosticLog     admission
+	snapshotDial            func(context.Context, string) (net.Conn, error)
+	snapshotPeerUID         func(*net.UnixConn) int
+	multiplayer             bool // configured; the shared_conversations rule applies
+	access                  *accessVerifier
+	resourcesFixture        ServerResourcesFixture
+	accountResourcesFixture AccountResourcesFixture
+	resourcesProcRoot       string
+	resourcesClock          serverResourcesClock
+	resources               *serverResourcesSampler
+	resourcesOnce           sync.Once
+	prefMu                  sync.Mutex
+	prefChecks              map[string]*serverResourcesPrefCheck
 }
 type admission struct {
 	tokens float64
@@ -531,7 +534,7 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 	if err != nil {
 		return nil, errors.New("oauth.sign_in_client_ip: " + err.Error())
 	}
-	a := &Auth{serverReleases: serverrelease.NewCache(opts.ReleaseTransport), messagingFixture: opts.MessagingFixture, microsoft: microsoftSignIns{call: opts.MicrosoftFixture, appsFile: opts.MicrosoftAppsFile}, githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, multiplayer: opts.Multiplayer, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, rechecker: opts.AdmissionRechecker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[netip.Addr]*admission{}, signInClientIP: signInClientIP, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access, resourcesFixture: opts.ServerResourcesFixture}
+	a := &Auth{serverReleases: serverrelease.NewCache(opts.ReleaseTransport), messagingFixture: opts.MessagingFixture, microsoft: microsoftSignIns{call: opts.MicrosoftFixture, appsFile: opts.MicrosoftAppsFile}, githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, multiplayer: opts.Multiplayer, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, rechecker: opts.AdmissionRechecker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[netip.Addr]*admission{}, signInClientIP: signInClientIP, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access, resourcesFixture: opts.ServerResourcesFixture, accountResourcesFixture: opts.AccountResourcesFixture}
 	a.absoluteTTL = sessionAbsolute
 	if cfg.SessionAbsoluteDays != nil {
 		a.absoluteTTL = time.Duration(*cfg.SessionAbsoluteDays) * sessionDay
