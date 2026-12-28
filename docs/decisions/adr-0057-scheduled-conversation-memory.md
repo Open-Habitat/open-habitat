@@ -235,13 +235,15 @@ tail after exit. A proven rollback does not require a restart. Read back an
 uncertain checkpoint before retrying it. No restart makes a note authoritative
 from a partial write or an unverified bridge transcript.
 
-Read v1 schedule records as fresh-per-run. Version the existing schedule
-record when durable continuation/admission fields are used; the predecessor's
-strict reader must refuse that file rather than dispatch with the old rules.
-An emergency binary rollback is not an implicit schedule migration: an older
-daemon cannot safely run those schedules. Document this and qualify both
-upgrade and predecessor refusal before enabling continuation. The
-conversation remains an ordinary native Pi session: an older runtime that
+Read v1 schedule records as fresh-per-run. Keep writing v1 for an ordinary-only
+store. Once durable continuation/admission fields are used, version the
+existing schedules file, whose schema version covers the whole store: the
+predecessor's strict reader refuses the entire file, including any ordinary
+schedules beside a continued one. An emergency binary rollback is not an
+implicit schedule migration: an older daemon cannot safely dispatch from
+that file. Document this, and qualify both upgrade and predecessor refusal
+before enabling continuation. The conversation remains an ordinary native
+Pi session: an older runtime that
 already understands Pi's native edits and compaction can read its text and
 continue from the saved checkpoint, but has no editable note UI, run anchors
 or three-day preparation policy. If a rollback uses a Pi that cannot read

@@ -51,9 +51,10 @@ its successor.
 
 - [x] A prototype shows the missed days and the maintainer chooses Jatkaa and Tiivistyy.
 - [x] ADR 0057 records targeting, busy/archive behavior, and the growing context; the offline runtime proofs and real-subscription recipe are ready.
+- [x] A: Primary and retry boundaries survive restarts. Ordinary schedule records round-trip in v0.3.0's format; its reader refuses admissions.
 - [x] B: The pinned Pi writes an exact cut even when `compact` finds none; a revision keeps the same cut and retained batches, and rejects a stale base in the fixture.
 - [x] B: The corrected note survives model fallback, an automatic cut inside the turn, restart, and rebuilding Claude's offline mirror.
-- [x] B: With the production companion on Pi 1.11.0, failed and torn saves leave the prior checkpoint authoritative and the next write readable, even during automatic compaction. Ordinary schedule records round-trip in v0.3.0's format.
+- [x] B: With the production companion on Pi 1.11.0, failed and torn saves leave the prior checkpoint authoritative and the next write readable, even during automatic compaction.
 - [ ] Finish the remaining slices and qualify the real Claude transport before enabling. Managed compaction must use the guarded conversation launch and check that the next request still fits if a cut fails or is cancelled.
 
 ## Comments

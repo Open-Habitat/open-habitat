@@ -108,9 +108,62 @@ unchanged 30-second test timeout. The ordinary focused rerun passed all 21;
 this slice changes no browser or dispatch code and makes no browser race
 claim.
 
+## Slice A: what the next slice can rely on
+
+An ordinary run still creates its own conversation and uses the existing
+settlement path. No setting, route or scheduler can opt in yet. The dormant
+path reserves one ID in the run record; the primary and its one permitted
+fallback have separate attempt numbers. `dispatchScheduleAttempt` takes an
+already-reserved conversation. It writes the destination and dispatch intent
+before calling the generation-bound Pi companion. Pi writes the identity on
+the native user entry before provider I/O and appends the settlement with that
+entry's ID before announcing idle. A lost receipt isn't permission to resend.
+
+Readback uses raw ancestry between those two entries, not the latest reply,
+the model's compacted context, or a stale live question. A persisted old
+question keeps the conversation out of Quiet without making the new run
+*Asks*. The native start gives the model current question keys as context;
+quieting checks again after saving the result. A later person turn or rewind
+can prevent quieting and fallback without replacing a proven outcome. The
+record holds the original locators across a rewind. An un-dispatched claim
+is still safe to recheck; a dispatched attempt without positive settlement
+is interrupted, never replayed. Slice C still owns target eligibility,
+rechecking and expiring claims, holding ordinary sends, and restoring model
+and thinking before handing the conversation back.
+
+The Go tests cover the write boundaries for both attempts, including a torn
+settlement, with a new controller on each read. The pinned-Pi loopback test
+kills Pi with the provider held, after the reply write, and after the
+settlement write. Reopening does not make an already written input eligible
+for another send. The native fallback test retries in a branch that already
+contains earlier output and a quota error. A live blocking question keeps the
+native turn open; it does not supply a terminal outcome on its own.
+
+The v0.3.0 replay fixture also passes on A: the new scheduler dispatches and
+settles both due and manual runs and produces the tagged writer's exact v1
+bytes. The actual tagged reader accepts those bytes and refuses a generated
+v2 store. To repeat the check, copy the files from
+`internal/daemon/testdata/schedule-v030/after/` into a synthetic home's
+`.local/state/open-habitat/` (private directory and files). Generate the v2 home with
+`OH_SCHEDULE_COMPAT_V2=<fresh-home> go test ./internal/daemon -run '^TestScheduleAdmissionRestarts$'`.
+Copy `internal/daemon/testdata/schedule-v030/read_admission_linux_test.go` into
+`internal/daemon/` in an export of tag `v0.3.0`. In that export, run
+`TestScheduleAdmissionV030Reader` with `OH_SCHEDULE_COMPAT_HOME` set to each
+synthetic home and `OH_SCHEDULE_COMPAT_MODE` set to `read` and `refuse`
+respectively. The version is store-wide, as clarified in ADR 0057; tonight's
+ordinary-only store remains v1.
+
+Checks: 20 race-detector repetitions of the Go write-boundary matrix and 10
+pinned-Pi restart repetitions on one loaded CPU; the tagged reader/writer;
+the focused Go and Pi suites; `scripts/test-web-fast.sh`; and all 28 focused
+browser cases with seeded reply jitter. At 4× browser CPU throttle and
+250 ms reply jitter, six cases hit their unchanged 30-second budget. B also
+observed six 30-second timeouts without the A changes. This is not a browser
+race fix.
+
 ## Changelog
 
-No entry for the decision or offline qualification. For the later implementation:
+No entry for dormant Slice A or the offline qualification. For the later implementation:
 “Schedules can continue in the same open conversation. When it grows long,
 older history becomes a note you can read and correct.”
 
