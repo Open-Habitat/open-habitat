@@ -31,8 +31,10 @@ siirtyy kortista esikatseluun, jos henkilö avaa tuotoksen, ja palaa avaajaan, j
 valikko suljetaan. Piiloon vierineen kohdan voi tuoda takaisin **Näytä kohta**
 -painikkeesta. Opastus ei avaa valikkoa, valitse henkilöä eikä jaa mitään.
 
-Viimeinen ohje nimeää tuotoksen ja valitut henkilöt. Jos julkinen linkki on
-käytössä, ohje kertoo erikseen, että kuka tahansa linkin saanut näkee tuotoksen.
+Viimeinen ohje alkaa valittujen henkilöiden nimillä ja kertoo, minkä tuotoksen
+he näkevät painalluksen jälkeen. Uudet versiot mainitaan vain, jos jaon tiedetään
+seuraavan niitä. Jos julkinen linkki on käytössä, ohje kertoo erikseen, että
+kuka tahansa linkin saanut näkee tuotoksen.
 Julkinen jako ei vie opastusta valmiiksi. Valmis ilmoitetaan vahvistetusta
 nimetystä jaosta; kielto, tyhjä henkilöluettelo, omistajuuden puuttuminen ja
 jaon hylkäys kerrotaan syynä. Keskeytys ei peru jo painettua jakoa eikä myöhäinen
@@ -42,15 +44,20 @@ Chromiumissa tarkistettiin 1440 px:n tuotoskortti ja 390 px:n tiedoston
 esikatselu. Kummastakin otettiin kuvat neljästä vaiheesta ja vahvistuksesta.
 Toinen kirjautunut selainistunto näki tuotoksen vasta jaon vahvistamisen
 jälkeen. Testit kattavat myös valinnan perumisen, suljetun valikon, julkisen
-linkin, hylkäyksen syyn ja opastuksen lopettamisen kesken jaon. Puhelimessa
-valintaohje on arkin yläpuolella, jotta nimet jäävät näkyviin.
+linkin, hylkäyksen syyn ja opastuksen lopettamisen kesken jaon. Työpöydällä
+valintaohje on valikon vieressä osoitetun kohdan korkeudella, kun siinä on tilaa.
+Puhelimessa ohje nousee arkin yläpuolelle, jotta nimet jäävät näkyviin.
 
 Kohdistetussa selainajossa läpäistiin 12 jakamis- tai liiteopastuksen tapausta.
 Viisi jakamisopastuksen tapausta läpäistiin lisäksi kahdesti eri siemenillä,
 CPU-hidastuksella 2 ja 200 ms:n vastausviiveen hajonnalla. Siirtymät käyttävät
 lyhyttä Rajausta; opastuksen saa lopettaa myös jaon hyväksyntää odottaessa.
+Loppuviimeistelyn jälkeen kaikki seitsemän jakamistapausta läpäistiin uudelleen.
+Viisi jakamis- ja kolme liiteopastuksen tapausta läpäistiin myös samalla
+CPU-hidastuksella ja vastausviiveellä.
+
 Daemonin ja CLI:n kohdistetut Go-testit (`-race`), sopimus- ja viitetarkistukset,
-käännösten kattavuus sekä `scripts/test-web-fast.sh` (3 188 testiä) läpäistiin.
+käännösten kattavuus sekä `scripts/test-web-fast.sh` (3 191 testiä) läpäistiin.
 Oikeaa asennusta tai ruudunlukijan ääntä ei testattu.
 
 ## Changelog
