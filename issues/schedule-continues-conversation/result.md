@@ -298,9 +298,82 @@ jitter; 19 focused Go compaction, fallback and v0.3.0 replay tests under
 tests). The broader daemon package run reached the local command cap;
 the focused Go repeat passed after rebasing. No browser race fix is claimed.
 
+## Slice E: guarded runtime preparation (first part)
+
+Still dormant. Only the fixture continuation selector can reach this path.
+`prepareContinuedSchedule` now uses the same generation-bound companion and
+leased native writer as the scheduled prompt. Its durable preparation intent
+is separate from native dispatch. An uncertain reply fences the writer; a
+complete native checkpoint can explain what was saved, but never authorizes
+another note call or another send. A preparation interrupted before dispatch
+is not replayed. A failed note leaves the prior checkpoint authoritative and
+only allows the run to start if the conservative fit check passes. The note's
+outcome, checkpoint, shortened-tail flag, limiting route and billed usage
+stay distinct from the run's outcome. A native fallback checks fit but makes
+no second note. A note-provider failure does not consume or trigger the
+ordinary provider fallback; qualifying failures of an admitted run still use
+its existing fallback rules.
+
+The parent chose an estimate, not a Pi preview API: the larger of idle
+system/tools and a measured prior first-request overhead, plus the prompt,
+inherited questions and the catch-up that will actually be delivered. The
+physical fit check allows 2,000 tokens of margin at windows of 100,000 or more,
+and ten percent up to 4,000 below that. Native settlement records a growth
+sample only when it has usable provider input/output observations; the daemon
+uses the last five completed measurable runs of that schedule, including
+runs in a different conversation. No sample means no forecast. A stubbed first
+provider request refused for length fails with the smaller-loadout/larger-window
+remedy and does not compact and replay. No managed in-turn hook is enabled.
+
+### Brief for the remaining E work
+
+Implement the contract and UI together, using the chosen Jatkaa and Tiivistyy
+moments and the A/C/D handoffs above. This branch does not add a public gate,
+new wire fields, CLI changes, history editing, or a browser control.
+
+- **Choice and run list.** Start in `contracts/v1/agent-schedule.schema.json`
+  and generate both bindings. Expose optional `conversation_mode` on browser
+  and agent create/update (`fresh` or absent keeps today's bytes; `continue`
+  uses the v2 store). Use the same gate for API, CLI affordance, Settings and
+  runtime admission. I recommend the existing masked Settings experiment,
+  off by default, offered only after F qualifies it; keep the gate unavailable
+  before then, even if a preference is edited directly. Snapshot it before
+  entering the schedule store lock (the reservation selector stays pure),
+  and recheck before executing waiting or preparing work. Preserve stored
+  preferences on switch-off, and define the safe stop for already reserved
+  work without interrupting an admitted turn. No changed answers for a legacy
+  page with the gate off. In `SchedulesPage` group **continued** runs by
+  `agent_id`, distinguish waiting from a native running attempt, show
+  `conversation_busy` and the fit remedy, and use the exact start locator
+  (`start_entry_key`); don't link a run with no anchor to the latest message.
+- **Conversation facts.** Project the scoped model from the lease (provider,
+  model, thinking, including fallback), separate from `startup_choice`, and
+  use it for the running model badge. In the existing owner model picker and
+  unsent message path, name `schedule_owner_model_unavailable` and leave
+  held words visibly unsent. Add the warning before confirming sharing:
+  earlier reports become visible; the next run opens privately elsewhere.
+- **Note and history.** Project only typed native checkpoint details into the
+  existing history/compaction row. `scheduleAttempt.Memory` supplies the run
+  warning separately, including when a note failed but the run succeeded.
+  Present the latest branch-local note, its raw history source links, a
+  shortened-tail explanation and correction/removal, using the existing
+  history-locator path. Add a generation-bound write operation using
+  `reviseScheduleMemory(ctx, baseCheckpointId, changes)` in the guarded live
+  writer under owner conversation admission. A stale base reloads without
+  overwriting. Read back the committed native checkpoint; never make a
+  second store, edit raw speech, or treat a failed receipt as a save. Do not
+  register managed in-turn compaction here; F still needs the actual next
+  request and subscription proof.
+- **Proof.** Fixtures should cover exact run starts, waits and misses,
+  note sources and concurrent-tab revisions, draft/search and sharing, and
+  phone layout. Use the existing component catalog and Explain rules, all
+  catalog locales, UI reference check, fast web and the affected browser
+  specs. This is the user-facing half; do not mark the issue testing until
+  it is implemented.
+
 ## Changelog
 
-No entry for dormant slices A/C/D or the offline qualification. For the later implementation:
+No entry for dormant slices A/C/D/E runtime or the offline qualification. For the later implementation:
 “Schedules can continue in the same open conversation. When it grows long,
 older history becomes a note you can read and correct.”
 
