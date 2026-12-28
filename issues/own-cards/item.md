@@ -3,10 +3,12 @@ created: 2026-12-28
 updated: 2026-12-28
 type: feature
 reporter: jari
-status: open
+status: wontfix
 priority: normal
 related: ['@memory-pressure-visible']
 preparation: pending
+closed: 2026-12-28
+closed_by: jari
 ---
 
 # Cards of one's own, made by the agent
@@ -31,3 +33,9 @@ Choose a home for the card in [round 1](result.md): a rail entry, one page for a
 - [ ] A card shows when its figures were read; an old, missing or broken one says so and disturbs nothing else.
 - [ ] Nothing in a card runs, links out or presses anything, and nothing from a workspace is pinned by itself.
 - [ ] An administrator can forbid the feature.
+
+## Resolution
+
+### 2026-12-28T19:03:55Z · @jari
+
+28.12.2026: stopped after prototype round 1. A card that only shows figures is not what was asked for: the question was how a person or their agent could add working parts of their own to the interface. Nothing here is built. A new issue is filed if that question goes on.
