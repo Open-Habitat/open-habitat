@@ -354,6 +354,7 @@ func (c *ConversationController) awaitReady(s *conversation) {
 		// race the old child (and its writer lock). Finish bounded cleanup
 		// before making the held messages available for another start.
 		c.mu.Unlock()
+		ownerModel := s.rpc.scheduleOwnerUnavailable()
 		_ = s.rpc.close()
 		c.mu.Lock()
 		var failure []any // logged after unlocking: the log write may block
@@ -376,7 +377,11 @@ func (c *ConversationController) awaitReady(s *conversation) {
 				s.startProblem = "pi_start_failed"
 				c.heldFailed(s)
 				failure = startFailureDetail(s, err, initial.Accepted)
-				if modelMismatch && err == nil && initial.Accepted {
+				if ownerModel != nil {
+					s.startupChoice = ownerModel
+					s.startProblem = "schedule_owner_model_unavailable"
+					failure = []any{"detail", s.startProblem}
+				} else if modelMismatch && err == nil && initial.Accepted {
 					if s.handoffOpening {
 						s.startProblem = "handoff_model_unavailable"
 						failure = []any{"detail", "handoff_model_mismatch"}

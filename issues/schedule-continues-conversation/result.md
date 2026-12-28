@@ -186,6 +186,10 @@ before Pi announces settlement or starts deferred work. Assistant records
 keep the model that actually produced each reply. A crash before restoration
 is repaired before RPC input on the next managed launch; a rewind does not
 reinstate a snapshot over later ordinary input or a later owner choice.
+If the owner's model is no longer available, startup reports
+`schedule_owner_model_unavailable` and names the saved choice without sending
+any held words. The unfinished selection stays native until the route returns
+or the owner makes an explicit choice.
 
 **D integration:** replace the no-op `prepareContinuedSchedule` in
 `internal/daemon/schedule_continue_linux.go`. It receives the leased writer,
@@ -204,10 +208,15 @@ a missing start stays unavailable, not linked to another turn. Use a separate
 active-run model fact (provider, model, thinking), not `startup_choice`, for
 the live badge: last history reply alone cannot name the route about to answer.
 Keep owner model choice separate so a later person choice wins after the run.
-No live model-switch control is added here. The share confirmation must say
-that earlier scheduled reports become visible and the next run moves to a
-private conversation. An invitation cannot publish during admission; explicit
-owner confirmation afterward shares settled history as before.
+For `schedule_owner_model_unavailable`, show which model is unavailable (the
+owner choice on the failed startup), and show the held words as not sent. Use
+the conversation's own model picker: an explicit selection retires the leftover
+scope before sending, not a separate recovery dialog or an automatic fallback.
+The share confirmation must say that earlier scheduled reports become visible
+and the next run moves to a private conversation. An owner-confirmed invitation
+can publish only after admission ends; it shares settled history as before.
+Keep the continuation selector a pure schedule decision: reservation calls it
+under the schedule store lock.
 
 **F qualification:** exercise real opt-in and draft preservation only after
 E is wired. Repeat the busy/send and invite/claim orderings under load; qualify
@@ -216,9 +225,10 @@ managed fit-after-cut and real Claude transport conditions below still gate
 enablement.
 
 Checks: the native owner-model fixture covers success, fallback, abort, loss
-of the writer before restoration, a later choice after rewind, and starting
-fresh rather than importing a shared conversation. Claim races exercise sends,
-sharing, archive, handoff, compaction and rewind. The ordering matrix passed
+of the writer before restoration, an unavailable owner model, a later choice
+after rewind, and starting fresh rather than importing a shared conversation.
+Claim races exercise sends, sharing, archive, handoff, compaction and rewind.
+Queue clearing during settlement also leaves the lease in place. The ordering matrix passed
 five times under Go’s race detector on a contended CPU with 250 ms seeded
 provider jitter. An ordinary native start, send, settle, wake and restart
 produce byte-identical JSONL with the embedded scope present, missing or

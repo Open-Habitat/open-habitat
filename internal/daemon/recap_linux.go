@@ -344,7 +344,7 @@ func scanNativeRecap(path string, uid int, id, cwd string, full bool) (recapScan
 
 // The daemon, not browser focus, observes native work. Called with c.mu held.
 func recapIdle(s *conversation) bool {
-	return !s.reloading && (s.state == "idle" || (s.state == "rejected" && s.settled))
+	return s.scheduleLease == nil && !s.reloading && (s.state == "idle" || (s.state == "rejected" && s.settled))
 }
 
 func (c *ConversationController) pauseRecap(s *conversation) {

@@ -4,9 +4,11 @@ package daemon
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/open-habitat/open-habitat/internal/core"
@@ -24,6 +26,26 @@ type scheduleModelChoice struct {
 }
 
 func (m scheduleModelChoice) pair() string { return m.Provider + "/" + m.Model }
+
+// Read only after startup failed, before close removes the child’s socket
+// directory. The receipt names the owner model, never a provider error.
+func (p *piRPC) scheduleOwnerUnavailable() *piStartupChoice {
+	if p.processDir == "" || p.processSocket == "" {
+		return nil
+	}
+	d, err := os.Open(p.processDir)
+	if err != nil {
+		return nil
+	}
+	defer d.Close()
+	data, err := readOwnedFile(d, filepath.Base(p.processSocket)+".owner-unavailable", 1024)
+	var choice piStartupChoice
+	if err != nil || json.Unmarshal(data, &choice) != nil || choice.Source != "" ||
+		!scheduleModel.MatchString(choice.Provider+"/"+choice.Model) || !validThinking(choice.Thinking) {
+		return nil
+	}
+	return &choice
+}
 
 type scheduleModelRefusal struct {
 	Code    string              `json:"code"`

@@ -100,6 +100,9 @@ export async function scheduleModelScope(pi, ctx, q, nativeSettle = false) {
     try {
       guardSelectionWrites(manager);
       scope = { id: q.admission_id, model: ctx.model, thinking: pi.getThinkingLevel(), call: { manager, active: true } };
+      // An old branch can lack the entry Pi otherwise fills on startup.
+      // Anchor that unchanged owner value before a scoped reply exists.
+      if (!manager.getBranch().some(e => e.type === 'thinking_level_change')) manager.appendThinkingLevelChange(scope.thinking);
       pi.appendEntry(ownerType, { admission_id: scope.id, provider: scope.model.provider, model: scope.model.id, thinking: scope.thinking });
       scopes.set(manager, scope);
     } catch {

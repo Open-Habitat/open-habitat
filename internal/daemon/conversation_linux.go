@@ -1252,7 +1252,8 @@ func (c *ConversationController) watch(s *conversation) {
 		s.stopDetail = crashDetail(inputCause, state)
 		diagnostic.New(os.Stderr, "daemon").Warn("conversation_pi_ended", "outcome", "unasked", "agent_id", "pi:"+s.id, "detail", s.stopDetail, "stderr_class", s.rpc.stderrDiagnostics.lastClass(), "stderr_recency", s.rpc.stderrDiagnostics.freshness())
 	}
-	s.interrupted = s.runActive || s.state == "pending" || s.state == "accepted"
+	preparingSchedule := s.scheduleLease != nil && s.scheduleTurn == nil
+	s.interrupted = s.runActive || !preparingSchedule && (s.state == "pending" || s.state == "accepted")
 	s.runActive = false // a reaped child runs nothing, whatever its last event said
 	// The lease belongs to this writer, not to whichever handle next opens
 	// the history. No later scheduler read can obtain a replaced handle's
@@ -2431,6 +2432,9 @@ func (c *ConversationController) clearQueue(w http.ResponseWriter, r *http.Reque
 				s.state = "idle"
 			}
 			s.ack = "accepted"
+		}
+		if err == nil && s.settled && s.scheduleLease != nil {
+			s.state = "pending" // native settled, not handed back to ordinary work yet
 		}
 	}
 	if c.journal != nil {

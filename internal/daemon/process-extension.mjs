@@ -2831,8 +2831,16 @@ export default function (pi) {
         const recovered = await import('./schedule-model-scope.mjs')
           .then(scope => scope.recoverScheduleSelection(pi, ctx, selection)).catch(() => false);
         if (!recovered) {
+          // This is a startup receipt in this child's private bridge, not a
+          // second model selection store. The daemon must not feed its sends
+          // to the route the SDK picked from the scheduled reply.
+          try {
+            writeFileSync(`${process.env.OH_PROCESS_SOCKET}.owner-unavailable`, JSON.stringify({
+              provider: selection.provider, model: selection.model, thinking: selection.thinking,
+            }), { mode: 0o600, flag: 'wx' });
+          } catch {}
           console.error(JSON.stringify({ component: 'companion', event: 'schedule_model_recovery_failed', outcome: 'stopping' }));
-          process.exit(1); // fail before the RPC loop and before any held send can leave
+          process.exit(1); // before the RPC loop and before any held send can leave
         }
       }
     }

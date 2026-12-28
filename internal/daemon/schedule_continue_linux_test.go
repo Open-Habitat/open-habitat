@@ -64,12 +64,12 @@ func continuedReplyJitter(n int) time.Duration {
 }
 
 func TestContinuedScheduleNativeRestoresAndDrains(t *testing.T) {
-	for _, mode := range []string{"success", "fallback", "abort", "restart", "shared", "rewind"} {
+	for _, mode := range []string{"success", "fallback", "abort", "restart", "owner-unavailable", "shared", "rewind"} {
 		t.Run(mode, func(t *testing.T) {
 			h := newHeldHarness(t)
 			pkg, _ := filepath.Abs("pi-device-test/node_modules/@earendil-works/pi-coding-agent")
 			if _, err := os.Stat(filepath.Join(pkg, "dist/bundle/cli.js")); err != nil {
-				t.Skip("pinned Pi test dependency not installed")
+				t.Fatalf("pinned Pi test dependency unavailable: %v; run scripts/prepare-pi-test-deps.sh", err)
 			}
 			node, err := exec.LookPath("node")
 			if err != nil {
@@ -81,7 +81,7 @@ func TestContinuedScheduleNativeRestoresAndDrains(t *testing.T) {
 			}
 			wrapper := filepath.Join(h.root, "pi-fixture")
 			args := fmt.Sprintf("#!/bin/sh\nexec '%s' \"$@\" --extension '%s'", node, ext)
-			if mode == "restart" {
+			if mode == "restart" || mode == "owner-unavailable" {
 				fault := filepath.Join(h.root, "restart-fault.mjs")
 				if err := os.WriteFile(fault, []byte(`import {existsSync, writeFileSync} from 'node:fs';
 export default pi => pi.on('session_start', (_event, ctx) => {
@@ -172,7 +172,9 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 			}
 			h.setFile(".pi/agent/auth.json", `{"openai":{"type":"api_key","key":"sk-fixture-not-a-key"}}`)
 			h.setFile(".pi/agent/settings.json", `{"defaultProvider":"openai","defaultModel":"owner","defaultThinkingLevel":"low","retry":{"enabled":false}}`)
-			h.setFile(".pi/agent/models.json", fmt.Sprintf(`{"providers":{"openai":{"baseUrl":%q,"api":"openai-completions","authHeader":true,"models":[{"id":"owner","name":"Owner","reasoning":true},{"id":"scheduled","name":"Scheduled","reasoning":true},{"id":"alternate","name":"Alternate","reasoning":true}]}}}`, provider.URL+"/v1"))
+			const ownerCatalog = `{"id":"owner","name":"Owner","reasoning":true},`
+			modelJSON := fmt.Sprintf(`{"providers":{"openai":{"baseUrl":%q,"api":"openai-completions","authHeader":true,"models":[%s{"id":"scheduled","name":"Scheduled","reasoning":true},{"id":"alternate","name":"Alternate","reasoning":true}]}}}`, provider.URL+"/v1", ownerCatalog)
+			h.setFile(".pi/agent/models.json", modelJSON)
 			c, stop := h.daemon()
 			defer stop()
 			c.FixtureSetCatalogModel(func(_, _, _ string) (string, bool, error) { return "available", true, nil })
@@ -303,7 +305,7 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 				}
 				return
 			}
-			if mode == "restart" {
+			if mode == "restart" || mode == "owner-unavailable" {
 				// Freeze only daemon settlement: the real Pi may write its
 				// finished reply but cannot receive a restoration RPC.
 				c.wakeWork.Wait()
@@ -330,6 +332,9 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 				if _, err := os.Stat(filepath.Join(h.root, "restore-write-interrupted")); err != nil {
 					t.Fatalf("restart fault never fired: %v", err)
 				}
+				if mode == "owner-unavailable" {
+					h.setFile(".pi/agent/models.json", strings.Replace(modelJSON, ownerCatalog, "", 1))
+				}
 				reopened, stopReopened := h.daemon()
 				defer stopReopened()
 				reopened.scheduleContinues = c.scheduleContinues
@@ -341,6 +346,24 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 				input, _ := json.Marshal(map[string]any{"command_id": heldC, "message": heldText, "replaces": []string{heldB}})
 				if w := h.post(func(w http.ResponseWriter, r *http.Request) { reopened.send(w, r, id) }, string(input)); w.Code != 200 {
 					t.Fatalf("restart resend: %s", w.Body.String())
+				}
+				if mode == "owner-unavailable" {
+					h.eventually("startup names the unavailable owner model and preserves the send", func() bool {
+						reopened.mu.Lock()
+						defer reopened.mu.Unlock()
+						s := reopened.sessions[id]
+						return s.startProblem == "schedule_owner_model_unavailable" && s.startupChoice != nil &&
+							s.startupChoice.Model == "owner" && len(s.held) == 1 && s.held[0].text == heldText
+					})
+					select {
+					case unexpected := <-requests:
+						t.Fatalf("unavailable owner route sent on %q", unexpected.Model)
+					default:
+					}
+					h.setFile(".pi/agent/models.json", modelJSON)
+					if w := h.post(func(w http.ResponseWriter, r *http.Request) { reopened.continueEnded(w, r, id) }, ""); w.Code != 200 {
+						t.Fatalf("retry after owner route returns: %s", w.Body.String())
+					}
 				}
 				got := readProvider("owner")
 				if got.Thinking != seed.Thinking {
@@ -659,6 +682,57 @@ func TestContinuedScheduleClaimVsCompactionAndRewind(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestContinuedScheduleClearDuringSettleKeepsLease(t *testing.T) {
+	h, c, id := readyContinuedFixture(t, func(h *heldHarness) {
+		const before = `    elif r["type"]=="clear_queue":`
+		const barrier = `
+        open(os.path.join(home,"clear-entered"),"w").write("1")
+        while os.path.exists(os.path.join(home,"hold-clear")): time.sleep(.005)
+`
+		script := strings.Replace(heldFakePi, before, before+barrier, 1)
+		if script == heldFakePi {
+			t.Fatal("fixture hook did not match")
+		}
+		if err := os.WriteFile(h.runtime.Node, []byte(script), 0700); err != nil {
+			t.Fatal(err)
+		}
+	})
+	lease := fixtureScheduleLease()
+	live, status := c.claimContinuedTarget(t.Context(), h.workspace, id, lease)
+	if live == nil || status != "" {
+		t.Fatalf("claim: %s", status)
+	}
+	defer c.releaseContinuedTarget(live, lease)
+	c.mu.Lock()
+	live.state, live.settled, live.runActive = "accepted", false, true
+	c.mu.Unlock()
+	h.setFile("hold-clear", "1")
+	defer h.setFile("hold-clear", "")
+	result := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		result <- h.post(func(w http.ResponseWriter, r *http.Request) { c.clearQueue(w, r, id) }, fmt.Sprintf(`{"command_id":%q}`, heldB))
+	}()
+	h.eventuallyWithin(3*time.Second, "clear RPC accepted before native settle", func() bool { return len(h.lines("clear-entered")) != 0 })
+	c.mu.Lock()
+	live.settled, live.runActive = true, false // agent_settled while queue receipt is still pending
+	c.mu.Unlock()
+	h.setFile("hold-clear", "")
+	select {
+	case w := <-result:
+		if w.Code != 200 {
+			t.Fatalf("clear queue: %d %s", w.Code, w.Body.String())
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("clear did not return after settling")
+	}
+	c.mu.Lock()
+	stillProtected := live.state == "pending" && live.scheduleLease == lease && heldActivity(live) == "turn" && !recapIdle(live) && !handoffIdle(live)
+	c.mu.Unlock()
+	if !stillProtected {
+		t.Fatal("clear_queue exposed the unfinished schedule hand-back")
 	}
 }
 
