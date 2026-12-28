@@ -10,19 +10,16 @@ import "../../../../web/src/components/Settings.css";
 import { setPersonalLanguage } from "../../../../web/src/i18n";
 import { WarningBannerView } from "../../../../web/src/components/WarningBanner";
 import { Button } from "../../../../web/src/components/Button";
-import {
-	AssistantMessage,
-	UserMessage,
-} from "../../../../web/src/components/Conversation";
 import { defaults, facts, moments, type Scene, type Moment } from "./model";
 import { Monitor, RecordOfContact, type Props } from "./monitor";
+import { Shell } from "./shell";
 import "./round.css";
 
 export const title = "Palvelimen tila · 1";
 export const check = {
 	ready: ".review",
 	clicks: [
-		["#day", "#people", "#role"],
+		["#day", "#people", "[data-testid=settings-close]", "#admin", "#role"],
 		["#sign", "#details", "#day"],
 		["#details", "#day", "#role"],
 	],
@@ -31,7 +28,7 @@ export const check = {
 function Situation({ s, set }: Props) {
 	const { offline, past, alert, stamp, own, title, advice } = facts(s);
 	const quiet = s.at === "normal";
-	const page = s.admin && s.v === 1;
+	const page = s.admin && s.v === 1 && !s.talk;
 	if (quiet && !page && s.v !== 2) return null;
 	const detail = s.detail || s.at === "history";
 	return (
@@ -116,7 +113,16 @@ function Situation({ s, set }: Props) {
 						/>
 					</>
 				)}
-				{s.at !== "history" && ((!page && s.admin) || past) && (
+				{s.admin && s.v === 1 && s.talk && (
+					<button
+						className="link"
+						id="admin"
+						onClick={() => set({ talk: false })}
+					>
+						Avaa palvelimen tila
+					</button>
+				)}
+				{s.at !== "history" && ((s.v !== 1 && s.admin) || past) && (
 					<button
 						className="link"
 						id="details"
@@ -132,7 +138,7 @@ function Situation({ s, set }: Props) {
 				)}
 			</div>
 			{detail && past && <RecordOfContact admin={s.admin} />}
-			{s.admin && !page && detail && (
+			{s.admin && s.v !== 1 && detail && (
 				<button
 					id="people"
 					aria-pressed={s.people}
@@ -141,135 +147,9 @@ function Situation({ s, set }: Props) {
 					{s.people ? "Tileittäin" : "Vain palvelin"} ⇄
 				</button>
 			)}
-			{s.admin && (page || detail) && <Monitor s={s} set={set} />}
-		</div>
-	);
-}
-
-function Chat({ s, set }: Props) {
-	const { offline, alert, title, stamp } = facts(s);
-	const side = s.v === 2;
-	const message = "Tee näyttelyn kuvista painokelpoiset versiot.";
-	const reply =
-		"Rajasin kuvat arkin kokoon. Teen jokaisesta erillisen tiedoston.";
-	const copy = (text: string) => () => set({ copy: text });
-	return (
-		<div className={`layout ${side ? "with-side" : ""}`}>
-			{side && (
-				<aside>
-					<div className="workspace">
-						<small>Työtila</small>
-						<h2>Kevätnäyttely</h2>
-						<p>Kuvien käsittely</p>
-					</div>
-					<button
-						id="sign"
-						className={alert || offline || s.at === "disk" ? "attention" : ""}
-						aria-expanded={s.open}
-						onClick={() => set({ open: !s.open })}
-					>
-						<span>
-							<strong>Palvelin · {stamp}</strong>
-							<br />
-							{s.open
-								? "Piilota tiedot"
-								: s.at === "normal"
-									? "Tilaa on"
-									: title}
-						</span>
-						<b>{s.open ? "−" : "+"}</b>
-					</button>
-					{s.open && <Situation s={s} set={set} />}
-				</aside>
+			{s.admin && (page || (detail && s.v !== 1)) && (
+				<Monitor s={s} set={set} />
 			)}
-			<article>
-				<header className="bar">
-					<small>Kevätnäyttely</small>
-					<h2>Kuvien käsittely</h2>
-				</header>
-				<div className="thread">
-					<ol className="ah-feed">
-						<li data-kind="user">
-							<UserMessage
-								sourceText={message}
-								time="12.54"
-								onCopy={copy(message)}
-							>
-								{message}
-							</UserMessage>
-						</li>
-						<li data-kind="assistant">
-							<AssistantMessage time="12.55" onCopy={copy(reply)}>
-								{reply}
-							</AssistantMessage>
-						</li>
-					</ol>
-					{s.copy && (
-						<div className="copy">
-							<label>
-								Kopioi valittu teksti
-								<textarea
-									readOnly
-									autoFocus
-									onFocus={(e) => e.target.select()}
-									value={s.copy}
-								/>
-							</label>
-							<button onClick={() => set({ copy: undefined })}>Sulje</button>
-						</div>
-					)}
-					{s.v === 3 && <Situation s={s} set={set} />}
-					{s.sent.map((text, i) => (
-						<UserMessage key={i} sourceText={text} onCopy={copy(text)}>
-							{text}
-						</UserMessage>
-					))}
-					<div className="compose">
-						{s.v === 1 && <Situation s={s} set={set} />}
-						{side &&
-							!s.open &&
-							(offline ||
-								alert ||
-								s.at === "disk" ||
-								s.at === "limit" ||
-								s.at === "missing" ||
-								s.at === "back") && (
-								<button
-									className="prompt"
-									onClick={() => {
-										set({ open: true });
-										document
-											.querySelector("#sign")
-											?.scrollIntoView({ block: "start" });
-									}}
-								>
-									{offline
-										? "Luonnos säilyy. Tarkista yhteys"
-										: s.at === "limit"
-											? "Työn muistiraja tuli vastaan. Katso tiedot"
-											: s.at === "back"
-												? "Yhteys palasi. Katso tiedot"
-												: "Odota ennen uutta isoa työtä. Katso syy"}
-								</button>
-							)}
-						<div className="draft">
-							<textarea
-								rows={2}
-								aria-label="Viesti"
-								placeholder="Kirjoita viesti"
-								value={s.draft}
-								onChange={(e) => set({ draft: e.target.value })}
-							/>
-							<button
-								disabled={offline || !s.draft.trim()}
-								onClick={() => set({ sent: [...s.sent, s.draft], draft: "" })}
-							>
-								Lähetä
-							</button>
-						</div>
-					</div>
-				</div>
-			</article>
 		</div>
 	);
 }
@@ -281,6 +161,7 @@ function Round({ s, set }: Props) {
 			detail: false,
 			confirm: false,
 			cursor: undefined,
+			copy: undefined,
 			...patch,
 		});
 	return (
@@ -301,10 +182,13 @@ function Round({ s, set }: Props) {
 							</option>
 						))}
 					</select>
-					<button id="role" onClick={() => reset({ admin: !s.admin })}>
+					<button
+						id="role"
+						onClick={() => reset({ admin: !s.admin, talk: false })}
+					>
 						{s.admin ? "Ylläpitäjä" : "Käyttäjä"} ⇄
 					</button>
-					{s.admin && s.v === 1 && (
+					{s.admin && s.v === 1 && !s.talk && (
 						<button
 							id="people"
 							aria-pressed={s.people}
@@ -323,17 +207,11 @@ function Round({ s, set }: Props) {
 					</button>
 				</div>
 			</section>
-			<main data-v={s.v} data-at={s.at}>
-				{s.v === 1 && s.admin ? (
-					<div className="page">
-						<small>Ylläpito / Palvelin</small>
-						<h1>Palvelimen tila</h1>
-						<Situation s={s} set={set} />
-					</div>
-				) : (
-					<Chat s={s} set={set} />
-				)}
-			</main>
+			<div className="product" data-v={s.v} data-at={s.at}>
+				<Shell key={revision} s={s} set={set}>
+					<Situation s={s} set={set} />
+				</Shell>
+			</div>
 		</>
 	);
 }
@@ -347,6 +225,7 @@ let scene = {
 	at: (params.get("at") || "low") as Moment,
 	admin: params.get("role") !== "user",
 };
+let revision = 0;
 const root = createRoot(document.getElementById("root")!);
 function draw(change: Partial<Scene>) {
 	scene = { ...scene, ...change };
@@ -358,21 +237,27 @@ picker.className = "proto-picker";
 picker.setAttribute("aria-label", "Prototype variants");
 picker.innerHTML = `<span class="proto-picker-highlight" aria-hidden="true"></span>${names.map((n) => `<button class="proto-picker-item">${n}</button>`).join("")}<span class="proto-picker-divider" aria-hidden="true"></span><button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>`;
 html.append(picker);
+const measure = new ResizeObserver(([entry]) =>
+	html.style.setProperty("--picker-top", `${entry.target.clientHeight - 44}px`),
+);
 let requested: Scene | undefined;
 const stage = {
 	set innerHTML(v: number | "") {
 		if (!v) return;
+		revision++;
 		draw(
 			requested ?? {
 				v,
 				open: false,
 				detail: false,
+				talk: false,
 				confirm: false,
 				cursor: undefined,
+				copy: undefined,
 			},
 		);
 		requested = undefined;
-		window.scrollTo(0, 0);
+		measure.observe(document.querySelector(".review")!);
 	},
 };
 new Function("stage", "variants", "history", pickerSource)(

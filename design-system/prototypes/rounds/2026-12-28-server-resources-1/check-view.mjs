@@ -46,9 +46,33 @@ try {
 				click = (s) => el(s).click();
 			await el('[data-v="1"][data-at=low]').waitFor();
 			assert.equal(await el("html").getAttribute("data-theme"), theme);
-			assert.equal(await el("iframe,a").count(), 0);
+			assert.equal(await el("iframe").count(), 0);
+			assert.ok(
+				await f.evaluate(
+					() =>
+						document.querySelector(".proto-picker").getBoundingClientRect()
+							.bottom <=
+						document.querySelector(".product").getBoundingClientRect().top + 1,
+				),
+			);
+			if (width === 1280)
+				assert.ok(
+					await f.evaluate(
+						() =>
+							document.querySelector(".scrub").getBoundingClientRect().bottom <
+							innerHeight,
+					),
+				);
 			const shot = (label) =>
 				page.screenshot({ path: join(out, `${width}-${theme}-${label}.png`) });
+			await shot("first");
+			await click("[data-testid=settings-close]");
+			await el("#admin").waitFor();
+			await shot("admin-chat");
+			if (width <= 800) await click("[data-testid=navigation-open]");
+			await click("[data-testid=account-menu-trigger]");
+			await f.getByText("Palvelimen ylläpito", { exact: true }).last().click();
+			await el(".s-main").waitFor();
 			const moments = await f.evaluate(() =>
 				Object.keys(window.resources.moments),
 			);
@@ -58,9 +82,20 @@ try {
 						const state = { v, admin, at, people: true };
 						await f.evaluate((s) => window.resources.show(s), state);
 						if (at === "low" && admin) await shot(`${v}-start`);
-						if (v === 2) await click("#sign");
+						if (v === 2) {
+							if (width <= 800 && at === "normal")
+								await click("[data-testid=navigation-open]");
+							if (at === "normal" && admin) await shot("sign");
+							const before = await el(".ah-rail-content").first().boundingBox();
+							await click("#sign");
+							if (width > 800)
+								assert.deepEqual(
+									await el(".ah-rail-content").first().boundingBox(),
+									before,
+								);
+						}
 						if (await el("#details").count()) await click("#details");
-						const text = await el("main").innerText();
+						const text = await el(v === 2 ? ".flyout" : "main").innerText();
 						if (!admin) assert.doesNotMatch(text, /Havu|Kajo|%|PSI|Tileittäin/);
 						if (at === "normal" && v === 3)
 							assert.doesNotMatch(text, /Palvelin/);
@@ -81,26 +116,27 @@ try {
 							}
 						}
 						if (at === "silent" && !admin) {
-							await el(".draft textarea").fill("Jatka huomenna.");
-							assert.ok(await el(".draft button").isDisabled());
+							await el("[data-testid=message-input]").fill("Jatka huomenna.");
+							assert.ok(await el("[data-testid=send]").isDisabled());
 							await click("[data-testid=retry]");
 							assert.equal(
-								await el(".draft textarea").inputValue(),
+								await el("[data-testid=message-input]").inputValue(),
 								"Jatka huomenna.",
 							);
-							assert.equal(await el("[data-testid=user-content]").count(), 1);
-							await click(".draft button");
-							assert.equal(await el("[data-testid=user-content]").count(), 2);
+							if (v === 2) await click('.flyout [aria-label="Sulje tiedot"]');
+							assert.equal(await el("[data-testid=user-content]").count(), 3);
+							await click("[data-testid=send]");
+							assert.equal(await el("[data-testid=user-content]").count(), 4);
 						}
 						if (at === "own" && !admin) {
 							await click("[data-testid=stop]");
 							await click("[data-testid=confirm]");
-							assert.match(await el("main").innerText(), /vahvistettiin/);
+							assert.match(await el(".situation").innerText(), /vahvistettiin/);
 						}
 						const overflow = await f.evaluate(() =>
 							[
 								...document.querySelectorAll(
-									"html,main,aside,.situation,.plots,.thread,.draft,.ah-people",
+									"html,main,.flyout,.situation,.plots,.ah-composer,.ah-people",
 								),
 							]
 								.filter((e) => e.scrollWidth > e.clientWidth + 1)

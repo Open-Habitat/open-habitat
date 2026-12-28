@@ -19,6 +19,7 @@ export type Scene = {
 	people: boolean;
 	day: boolean;
 	open: boolean;
+	talk: boolean;
 	detail: boolean;
 	confirm: boolean;
 	stopped: boolean;
@@ -34,6 +35,7 @@ export const defaults: Scene = {
 	people: false,
 	day: false,
 	open: false,
+	talk: false,
 	detail: false,
 	confirm: false,
 	stopped: false,

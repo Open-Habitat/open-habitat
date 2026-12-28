@@ -2,8 +2,8 @@
 
 **Suosittelen Sivua ja sen varoitusta kirjoituskentän luona.** Ylläpitäjä voi katsoa jo aamulla, jäikö yöllä muistia vapaaksi. Kuvia tekevä ihminen taas voi päättää ennen seuraavaa viestiä, kannattaako odottaa. Hänen ei tarvitse seurata mittaria.
 
-1. **Sivu.** Avaa Palvelin ylläpitäjänä. Vedä ajan valitsinta: sama hetki vaihtuu kaikissa neljässä kuvassa. Käyttäjä näkee vain työhön vaikuttavan viestin. Hinta: ylläpitäjän pitää lähteä keskustelusta tutkimaan lukuja. Siksi varoituksen pitää tulla hänelle myös sivun ulkopuolella, kerran tilanteen muuttuessa.
-2. **Reuna.** Paina Palvelin-riviä. Oma työ ja palvelimen tila ovat vierekkäin. Puhelimessa rivi nousee keskustelun yläpuolelle. Tämä auttaa ennen ison työn aloitusta, mutta vie tilaa joka päivä. Avattu historia tekee kapeasta palkista pitkän.
+1. **Sivu.** Sulje ylläpito rastista ja palaa sivulle varoituksesta tai tilivalikon kohdasta Palvelimen ylläpito. Vedä ajan valitsinta: sama hetki vaihtuu kaikissa neljässä kuvassa. Käyttäjä näkee vain työhön vaikuttavan viestin. Hinta: ylläpitäjän pitää lähteä keskustelusta tutkimaan lukuja. Siksi varoituksen pitää tulla hänelle myös sivun ulkopuolella, kerran tilanteen muuttuessa.
+2. **Reuna.** Paina tilin vieressä olevaa palvelimen merkkiä. Puhelimessa se on valikon alalaidassa. Varoitus kentän luona avaa saman ikkunan. Tilan voi tarkistaa ennen ison työn aloitusta, mutta merkki vie tilaa joka päivä ja avoin ikkuna peittää osan näkymästä. Keskustelujen paikat eivät muutu.
 3. **Keskustelu.** Varoitus tulee työn kohdalle ja katkon vaiheet jäävät siihen. Lukija näkee myöhemmin, mitä oli tekemässä. Tavallisena päivänä ei näy mitään. Ylläpitäjä ei voi tarkistaa tilannetta ennakkoon eikä löydä tapahtumaa, ellei tiedä mistä keskustelusta etsiä. En valitsisi tätä ainoaksi paikaksi.
 
 Kokeile ensin vaihtaa suuntaa numeronäppäimillä 1–3. Vaihda sitten rooli ja vertaa *Oma työ vie muistia* ja *Oma työ on kevyt*. Jälkimmäisessä kuorma syntyy muualla. Käyttäjän ei tarvitse tietää missä. *Ei vastausta* säilyttää muokatun luonnoksen. *Yritä uudelleen* näyttää paluun tarkistuksen jälkeen. Tilanteessa *Mitä tapahtui klo 13.46?* paina kuvaajien alta **Katko**. Varoitus tuli klo 13.31, viimeinen vastaus klo 13.45.50 ja seuraava klo 13.49. Aikajärjestys ei todista syytä.
@@ -28,9 +28,9 @@ Selain tunnistaa noin 15 sekunnin hiljaisuuden viimeisestä vastauksesta ja erot
 
 Itsenäinen `offline.html`. Ensimmäisen piirron jälkeen odota kutsua `await window.resources.show({v:2, at:'own', admin:false, open:true})`. Kutsu aloittaa aina oletuksista. `window.resources.state()` antaa nykyisen tilan, joten sitä voi levittää seuraavaan kutsuun. `window.resources.moments` antaa tilanteiden nimet. URL:n `?v=3&at=history&role=user` toimii myös ensimmäisellä avauksella, teema `#ah-theme=dark` tai `light`.
 
-- `v`: 1 Sivu, 2 Reuna, 3 Keskustelu. `admin` oletuksena `true`, `people` tilisummat, `open` Reuna auki, `detail` mittaukset tai paluun vaiheet auki, `day` vuorokausi. `cursor` minuutteina keskiyöstä valitulla välillä, esim. `826` tilanteessa `history`.
+- `v`: 1 Sivu, 2 Reuna, 3 Keskustelu. `admin` oletuksena `true`, `talk:true` näyttää suunnassa 1 ylläpitäjän keskustelun sivun sijasta, `people` tilisummat, `open` Reuna auki, `detail` mittaukset tai paluun vaiheet auki, `day` vuorokausi. `cursor` minuutteina keskiyöstä valitulla välillä, esim. `826` tilanteessa `history`.
 - `at`: `normal`, `low` (alku), `own`, `other`, `silent`, `busy` (503), `back`, `history`, `disk`, `missing`, `limit`. Nämä ovat vaihtoehtoisia esimerkkejä, eivät yhden tapahtumaketjun pakolliset vaiheet.
-- `confirm:true` avaa oman työn pysäytyksen vahvistuksen tilanteessa `own`, `stopped:true` näyttää kuitatun pysäytyksen. `draft` on kentän teksti, `sent` lähetettyjen tekstien lista ja `copy` valittava kopio. Kaikki tapahtuu paikallisesti keksityillä tiedoilla.
+- `confirm:true` avaa oman työn pysäytyksen vahvistuksen tilanteessa `own`, `stopped:true` näyttää kuitatun pysäytyksen. `draft` on kentän teksti, `sent` lähetettyjen tekstien lista ja `copy` valittava kopio. Kaikki tapahtuu paikallisesti keksityillä tiedoilla. Muut ylläpidon osiot ja viereiset keskustelut antavat asiayhteyden eivätkä avaa muita sivuja.
 
 Rakennus ja tarkistus hakemistossa `design-system/prototypes` (aseta `OUT` omaan kuvahakemistoon):
 
