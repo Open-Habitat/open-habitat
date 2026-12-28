@@ -35,7 +35,7 @@ type showOffer struct {
 
 func ValidShowTarget(target string) bool {
 	switch target {
-	case "server-browser", "server-browser-button", "attach-file", "model-picker":
+	case "server-browser", "server-browser-button", "attach-file", "model-picker", "send-attachment":
 		return true
 	}
 	return false
@@ -44,6 +44,7 @@ func ValidShowTarget(target string) bool {
 type showTab struct {
 	conversation string
 	seen, used   time.Time
+	tasks        bool
 	offer        *showOffer
 	until        time.Time
 }
@@ -53,7 +54,7 @@ type showTabs struct {
 	entries map[string]showTab
 }
 
-func (s *showTabs) report(conversation, tab string, now time.Time, idle time.Duration) *showOffer {
+func (s *showTabs) report(conversation, tab string, now time.Time, idle time.Duration, tasks bool) *showOffer {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.entries == nil {
@@ -69,8 +70,8 @@ func (s *showTabs) report(conversation, tab string, now time.Time, idle time.Dur
 		}
 		delete(s.entries, oldest)
 	}
-	s.entries[tab] = showTab{conversation: conversation, seen: now, used: now.Add(-idle)}
-	if old.conversation == conversation && now.Before(old.until) && idle < showFresh {
+	s.entries[tab] = showTab{conversation: conversation, seen: now, used: now.Add(-idle), tasks: tasks}
+	if old.conversation == conversation && now.Before(old.until) && idle < showFresh && old.offer != nil && (tasks || old.offer.Target != "send-attachment") {
 		return old.offer
 	}
 	return nil
@@ -81,7 +82,7 @@ func (s *showTabs) deliver(conversation string, now time.Time, offer showOffer) 
 	defer s.mu.Unlock()
 	chosen := ""
 	for id, e := range s.entries {
-		if e.conversation != conversation || now.Sub(e.seen) >= showReportFresh || now.Sub(e.used) >= showFresh {
+		if e.conversation != conversation || now.Sub(e.seen) >= showReportFresh || now.Sub(e.used) >= showFresh || (offer.Target == "send-attachment" && !e.tasks) {
 			continue
 		}
 		if chosen == "" || e.used.After(s.entries[chosen].used) || (e.used.Equal(s.entries[chosen].used) && id < chosen) {
@@ -189,10 +190,11 @@ func (c *ConversationController) agentShow(w http.ResponseWriter, r *http.Reques
 
 func (c *ConversationController) showPresence(w http.ResponseWriter, r *http.Request, id string) {
 	var body struct {
-		Tab  string `json:"tab"`
-		Idle *int64 `json:"idle_ms"`
+		Tab   string          `json:"tab"`
+		Idle  *int64          `json:"idle_ms"`
+		Tasks json.RawMessage `json:"tasks"`
 	}
-	if !decodeShow(w, r, &body, 512) || !activeDeviceTab.MatchString(body.Tab) || body.Idle == nil || *body.Idle < 0 || *body.Idle > showFresh.Milliseconds() {
+	if !decodeShow(w, r, &body, 512) || !activeDeviceTab.MatchString(body.Tab) || body.Idle == nil || *body.Idle < 0 || *body.Idle > showFresh.Milliseconds() || (body.Tasks != nil && string(body.Tasks) != "true") {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -200,7 +202,7 @@ func (c *ConversationController) showPresence(w http.ResponseWriter, r *http.Req
 		snapshotError(w, 404, "resource_not_found")
 		return
 	}
-	offer := c.showTabs.report(id, body.Tab, time.Now(), time.Duration(*body.Idle)*time.Millisecond)
+	offer := c.showTabs.report(id, body.Tab, time.Now(), time.Duration(*body.Idle)*time.Millisecond, body.Tasks != nil)
 	historyJSON(w, map[string]any{"schema_version": 1, "offer": offer})
 }
 
@@ -213,9 +215,10 @@ func (c *ConversationController) showHistory(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	var body struct {
-		Prompts []string `json:"prompts"`
+		Prompts []string        `json:"prompts"`
+		Tasks   json.RawMessage `json:"tasks"`
 	}
-	if !decodeShow(w, r, &body, 18<<10) || len(body.Prompts) == 0 || len(body.Prompts) > 128 {
+	if !decodeShow(w, r, &body, 18<<10) || len(body.Prompts) == 0 || len(body.Prompts) > 128 || (body.Tasks != nil && string(body.Tasks) != "true") {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -235,7 +238,7 @@ func (c *ConversationController) showHistory(w http.ResponseWriter, r *http.Requ
 	offers := []showOffer{}
 	if source != nil {
 		err := walkNativeTail(source.path, c.cfg.UID, id, source.cwd, func(e nativeEntry) {
-			if offer := nativeShow(e); offer != nil && wanted[offer.Prompt] {
+			if offer := nativeShow(e); offer != nil && wanted[offer.Prompt] && (body.Tasks != nil || offer.Target != "send-attachment") {
 				delete(wanted, offer.Prompt)
 				offers = append(offers, *offer)
 			}

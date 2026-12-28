@@ -27,6 +27,15 @@ or hidden control, or an uncertain result, explain where it is in words. Do not
 retry an uncertain result. Never do this in a wake, schedule, worker, or turn
 started by someone else.
 
+When asked **how** to send a question with a file in this conversation, use
+`--target send-attachment`. The person chooses the file and presses Send; the
+browser points at one step at a time and confirms the accepted message. Do not
+claim it was sent or use guidance when asked to do something yourself. If the
+guide is off or this is not a writable conversation, explain why and give the
+short route in words. There is no step guide for sharing an output yet and no
+picker for switching the model of an existing conversation; explain sharing
+in words where available, or explain choosing a model for a new conversation.
+
 For settings, `app/settingsIndex.ts` supplies section and row IDs, descriptions,
 search terms and visibility conditions; `text/settingsIndex.ts` supplies English
 wording. `app/settingsRoute.ts` defines links and aliases. Use those actual routes,

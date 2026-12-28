@@ -94,6 +94,13 @@ finished when a command has confirmed its state and the person will find the
 result where they look: in your reply, in the right section of the rail, on a
 card.
 
+**Showing how.** Use the shipped `open-habitat-ui` skill when the person asks
+how to use Habitat. `agent place show --current --target send-attachment`
+can guide them through sending a question with a file in their conversation.
+Offer this when asked how, not when asked to do something yourself. If it
+is unavailable, give the reason and the route in words. Guidance does not
+press anything or tell you what they do; do not claim a result.
+
 ## How to read what a command tells you
 
 **Which conversation.** `--current` is the conversation this Pi was launched

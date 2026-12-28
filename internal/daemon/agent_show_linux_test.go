@@ -110,7 +110,7 @@ wait`
 		if err != nil || !ready.Accepted {
 			t.Fatalf("Pi not ready: %+v %v", ready, err)
 		}
-		reply, err := p.requestReceiptWithContext("prompt", "Show the Browser.", 10*time.Second, true, nil, id)
+		reply, err := p.requestReceiptWithContext("prompt", "How do I send a file?", 10*time.Second, true, nil, id)
 		if err != nil || !reply.Accepted {
 			t.Fatalf("native prompt: %+v %v", reply, err)
 		}
@@ -133,7 +133,7 @@ wait`
 			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 			defer cancel()
 			if err := p.processRequest(ctx, map[string]any{"op": "show_offer", "session_id": id, "generation": p.processGeneration,
-				"id": "11111111-1111-4111-8111-111111111111", "target": "server-browser", "ticket": fields[1], "pid": pid}, &out); err != nil {
+				"id": "11111111-1111-4111-8111-111111111111", "target": "send-attachment", "ticket": fields[1], "pid": pid}, &out); err != nil {
 				t.Fatal(err)
 			}
 			return out
@@ -153,23 +153,23 @@ wait`
 func TestShowOfferChoosesOnlyOneRecentWindowOfThisConversation(t *testing.T) {
 	now := time.Unix(100, 0)
 	tabs := showTabs{}
-	tabs.report("other", "tab-other", now, 0)
-	tabs.report("here", "tab-first", now, time.Second)
-	tabs.report("here", "tab-second", now, time.Second)
+	tabs.report("other", "tab-other", now, 0, false)
+	tabs.report("here", "tab-first", now, time.Second, false)
+	tabs.report("here", "tab-second", now, time.Second, false)
 	offer := showOffer{ID: "offer", Target: "server-browser", Prompt: "message"}
 	if !tabs.deliver("here", now, offer) {
 		t.Fatal("no window chosen")
 	}
-	if got := tabs.report("other", "tab-other", now, 0); got != nil {
+	if got := tabs.report("other", "tab-other", now, 0, false); got != nil {
 		t.Fatalf("another conversation received %+v", got)
 	}
-	if got := tabs.report("here", "tab-second", now, 0); got != nil {
+	if got := tabs.report("here", "tab-second", now, 0, false); got != nil {
 		t.Fatalf("second window received %+v", got)
 	}
-	if got := tabs.report("here", "tab-first", now, 0); got == nil || *got != offer {
+	if got := tabs.report("here", "tab-first", now, 0, false); got == nil || *got != offer {
 		t.Fatalf("chosen window received %+v", got)
 	}
-	if got := tabs.report("here", "tab-first", now, 0); got != nil {
+	if got := tabs.report("here", "tab-first", now, 0, false); got != nil {
 		t.Fatalf("replayed %+v", got)
 	}
 	if tabs.deliver("here", now.Add(time.Minute), offer) {
@@ -180,12 +180,58 @@ func TestShowOfferChoosesOnlyOneRecentWindowOfThisConversation(t *testing.T) {
 func TestShowOfferDropsDeliveryWhenChosenTabMoves(t *testing.T) {
 	now := time.Unix(100, 0)
 	tabs := showTabs{}
-	tabs.report("here", "tab", now, 0)
+	tabs.report("here", "tab", now, 0, false)
 	tabs.deliver("here", now, showOffer{ID: "offer", Target: "attach-file", Prompt: "message"})
-	if got := tabs.report("moved", "tab", now, 0); got != nil {
+	if got := tabs.report("moved", "tab", now, 0, false); got != nil {
 		t.Fatal("delivered after navigation")
 	}
-	if got := tabs.report("here", "tab", now, 0); got != nil {
+	if got := tabs.report("here", "tab", now, 0, false); got != nil {
 		t.Fatal("replayed after returning")
+	}
+}
+
+func TestShowTaskRequiresBrowserOptIn(t *testing.T) {
+	now := time.Unix(100, 0)
+	tabs := showTabs{}
+	offer := showOffer{ID: "offer", Target: "send-attachment", Prompt: "message"}
+	tabs.report("here", "legacy", now, 0, false)
+	if tabs.deliver("here", now, offer) {
+		t.Fatal("legacy browser should not be eligible for task delivery")
+	}
+	tabs.report("here", "capable", now, time.Second, true)
+	if !tabs.deliver("here", now, offer) {
+		t.Fatal("new browser missed the task")
+	}
+	if got := tabs.report("here", "legacy", now, 0, false); got != nil {
+		t.Fatal("legacy browser got a task")
+	}
+	if got := tabs.report("here", "capable", now, 0, true); got == nil || *got != offer {
+		t.Fatalf("task delivery: %+v", got)
+	}
+}
+
+func TestShowTaskHistoryRequiresBrowserOptIn(t *testing.T) {
+	c, _, home := turnFixture(t)
+	if err := savePreferences(home, accountPreferences{Engine: "codemirror6", Experimental: map[string]bool{agentShowFeature: true}}); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(home, ".pi", "agent", "sessions", "history.jsonl")
+	appendNative(t, path, `{"type":"message","id":"root","parentId":null,"message":{"role":"user","content":"How do I send a file?"}}`+"\n"+
+		`{"type":"custom","id":"guide","parentId":"root","customType":"oh-agent-show","data":{"id":"11111111-1111-4111-8111-111111111111","target":"send-attachment","prompt":"root"}}`+"\n")
+	for _, tc := range []struct {
+		body  string
+		count int
+	}{
+		{`{"prompts":["root"]}`, 0},
+		{`{"prompts":["root"],"tasks":true}`, 1},
+	} {
+		r := httptest.NewRequest("POST", "/api/v1/conversations/"+turnTestID+"/show-history", strings.NewReader(tc.body))
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		c.showHistory(w, r, turnTestID)
+		var result struct{ Offers []showOffer }
+		if err := json.Unmarshal(w.Body.Bytes(), &result); w.Code != 200 || err != nil || len(result.Offers) != tc.count {
+			t.Fatalf("task projection for %s: %d %s", tc.body, w.Code, w.Body.String())
+		}
 	}
 }

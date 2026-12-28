@@ -5,7 +5,40 @@ import { agentShowText } from "../../agentShow";
 export default locale("zh-TW", agentShowText, {
   show: "顯示",
   unavailable: "目前的畫面沒有顯示這個項目。",
+  guide: "顯示步驟",
+  stop: "結束引導",
+  showStep: "顯示這個步驟",
+  sent: "訊息和附件已傳送。",
+  stopped: "引導已結束。你可以從回覆中繼續。",
+  attachUnavailable: "目前無法在這個對話中附加檔案。",
+  picking: "從裝置選擇檔案，或取消以返回。",
+  uploading: "正在等待檔案附加完成。",
+  uploadFailed: "無法附加檔案。請查看附件提示了解原因。",
+  sending: "正在等待確認訊息已傳送。",
+  sendFailed: "訊息未傳送。",
+  sendUncertain: "尚未確認訊息是否傳送。請先查明結果，再決定是否重送。",
+  showStepHint: "這個步驟目前不在畫面中。",
+  escape: "按 Esc 鍵可結束引導。",
+  count: (step, total) => `第 ${step} 步，共 ${total} 步`,
+  announcement: (count, name, instruction, exitHint) =>
+    `${count}：${name}。${instruction}${exitHint}`,
+  steps: {
+    attach: {
+      name: "附加檔案",
+      instruction:
+        "開啟檔案選擇器，從裝置選擇檔案。你也可以把檔案拖曳到對話中。",
+    },
+    write: {
+      name: "輸入問題",
+      instruction: "輸入你想問的關於這個檔案的問題。",
+    },
+    send: {
+      name: "傳送訊息",
+      instruction: "按箭頭或按 Enter 鍵，把問題和檔案傳送給代理程式。",
+    },
+  },
   targets: {
+    "send-attachment": "傳送問題和附件",
     "server-browser": "瀏覽器",
     "server-browser-button": "瀏覽器按鈕",
     "attach-file": "附加檔案",

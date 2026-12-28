@@ -13,6 +13,7 @@ import {
   type Avoid,
   type Box,
   MARGIN,
+  meets,
   RAISED_PAD,
   room,
   type Side,
@@ -88,6 +89,9 @@ export type PinnedNoteProps = {
    * pressed Show; absent for an explanation opened at the pointer. */
   motion?: HeldMotion;
   onClose: () => void;
+  /** Guide steps may float the note above this region instead of covering
+   * it. The frame still marks the specific control. */
+  keepClear?: HTMLElement;
   /** The control is no longer in sight. `gone` says it left the page. */
   onLost?: (gone: boolean) => void;
   onPlaced?: (at: { side: Side; box: Box; covers: number }) => void;
@@ -106,6 +110,7 @@ export function PinnedNote({
   leaving,
   motion,
   onClose,
+  keepClear,
   onLost,
   onPlaced,
 }: PinnedNoteProps) {
@@ -181,12 +186,20 @@ export function PinnedNote({
         return false;
       }
       const { t, cut, bounds } = seen;
+      const clear = keepClear?.getBoundingClientRect();
+      const protectedBox = clear && {
+        x: clear.left,
+        y: clear.top,
+        w: clear.width,
+        h: clear.height,
+      };
       const now = JSON.stringify([
         t,
         cut,
         bounds,
         b.offsetWidth,
         b.offsetHeight,
+        protectedBox,
       ]);
       if (now === last) return true;
       last = now;
@@ -246,14 +259,22 @@ export function PinnedNote({
       }
       if (!held || !at) return true;
       const side = held.side;
+      const above = protectedBox && protectedBox.y - at.h - RAISED_PAD;
+      const detached =
+        above !== undefined &&
+        above >= MARGIN &&
+        !!protectedBox &&
+        meets(at, protectedBox);
+      if (detached) at = { ...at, y: above };
       root.dataset.side = side;
       b.style.left = `${at.x}px`;
       b.style.top = `${at.y}px`;
-      const shape = surface(side, t, at, cut, bounds);
+      const shape = surface(side, t, at, cut, bounds, detached);
       mark.setAttribute("d", shape.d);
       extra.setAttribute("d", shape.extra);
       setRoom(
-        el.closest(".ah-composer-stack, .ah-composer") && side === "above"
+        el.closest(".ah-composer-stack, .ah-composer") &&
+          (side === "above" || detached)
           ? at.h
           : null,
       );
@@ -284,7 +305,7 @@ export function PinnedNote({
       cancelAnimationFrame(f);
       if (roomHeight.current) setExplainRoom(roomOwner, null);
     };
-  }, [el, roomOwner]);
+  }, [el, roomOwner, keepClear]);
 
   // Closed from within by keyboard: the focus goes back to where it was.
   // The control tells a screen reader that there is more about it.

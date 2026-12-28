@@ -111,6 +111,7 @@ import { UnpresentedEvents } from "../components/WorkingProgress";
 import { wakeFull } from "../components/wakeTime";
 import { formatDate, liveText, textNow, useLanguage, useText } from "../i18n";
 import { factSeparator, sentences } from "../i18n/facts";
+import { agentShowText } from "../text/agentShow";
 import { browserConversationText } from "../text/browserConversation";
 import { heldMessagesText } from "../text/heldMessages";
 import { newConversationText } from "../text/newConversation";
@@ -317,6 +318,7 @@ import type { Agent, Snapshot, Workspace } from "./snapshot";
 import { taskfleetReplyKey } from "./spinoffs";
 import { TurnChangesRoot } from "./TurnChangesSource";
 import { useTurnIdentity } from "./turnIdentity";
+import { useAttachmentGuide } from "./useAttachmentGuide";
 import { historyCardDelay, useConversation } from "./useConversation";
 import {
   type ConversationDraft,
@@ -4017,8 +4019,23 @@ function BrowserConversationContent({
     liveItems,
   );
   const showOn = useExperimentalFeature(agentShowFeature);
+  const showId = showOn && presentTranscript && opened ? id : undefined;
+  const guideWords = useText(agentShowText);
+  const attachmentGuide = useAttachmentGuide(
+    showId && csrf
+      ? JSON.stringify([identity, showId, location.key])
+      : undefined,
+    !controlled
+      ? guideWords.attachUnavailable
+      : !canSend && !sendWhenReady
+        ? sendBlocked
+        : undefined,
+    sendObservation,
+    receipt,
+    entries,
+  );
   const showOffers = useShowOffers(
-    showOn && presentTranscript && opened ? id : undefined,
+    showId,
     identity,
     csrf,
     entries.flatMap((entry) =>
@@ -4029,6 +4046,9 @@ function BrowserConversationContent({
         : [],
     ),
     historyRevision ?? newestKey,
+    attachmentGuide.start,
+    attachmentGuide.task,
+    location.key,
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: prepareSavedTimeline uses live catalog labels directly.
   const saved = useMemo(
@@ -4825,6 +4845,16 @@ function BrowserConversationContent({
       data-grow-down={(firstSendLayout && !compactionState) || undefined}
       data-reserve-title={firstSendLayout || handoffIntro || undefined}
     >
+      {showId && (
+        <span
+          className="ah-visually-hidden"
+          role="status"
+          data-testid="agent-guide-result"
+        >
+          {attachmentGuide.announcement &&
+            guideWords[attachmentGuide.announcement]}
+        </span>
+      )}
       {!view ? (
         <>
           <h2>{txt.conversations}</h2>
@@ -6210,6 +6240,9 @@ function BrowserConversationContent({
                   <DraftComposer
                     readPrompt={loadedPrompts(entries)}
                     {...composer}
+                    attachmentGuide={attachmentGuide.guide}
+                    attachmentGuideEnabled={!!showId}
+                    attachmentGuideHidden={!!permission.open}
                     sideAsking={sideAsking && sideModeAvailable}
                     source={draftSource}
                     sendWhenReady={

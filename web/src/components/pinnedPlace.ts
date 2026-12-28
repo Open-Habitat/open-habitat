@@ -313,6 +313,7 @@ export function surface(
   b: Box,
   cut: Cut,
   bounds: Size,
+  detached = false,
 ): { d: string; extra: string } {
   if (side === "inside") {
     const inner = { x: t.x + 5, y: t.y + 5, w: t.w - 10, h: t.h - 10 };
@@ -340,6 +341,12 @@ export function surface(
     }),
     6,
   );
+  if (detached) {
+    return {
+      d: `${outline(corners({ x, y, w: g1.x - x, h: g1.y - y }), R)}${hole}`,
+      extra: outline(corners(b), R),
+    };
+  }
   const X = right(b);
   const Y = bottom(b);
   const pts: Record<Exclude<Side, "inside">, [number, number][]> = {

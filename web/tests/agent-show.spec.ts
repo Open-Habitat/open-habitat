@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hostOrigin } from "../test-ports.mjs";
-import { pressHeaderRow } from "./conversation-view";
+import { dropFiles, pressHeaderRow } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
 import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
@@ -700,4 +700,172 @@ test.describe("closing frame frames", () => {
       await expect(page.getByTestId("pin")).toHaveCount(0);
     });
   }
+});
+
+const sample = {
+  name: "example.txt",
+  mimeType: "text/plain",
+  buffer: Buffer.from("An example for the guide."),
+};
+const label = {
+  1: "Attach a file",
+  2: "Write your question",
+  3: "Send the message",
+};
+
+async function offerAttachmentGuide(page: Page) {
+  let prompt: string | undefined;
+  await page.route("**/show-history", async (route) => {
+    const body = route.request().postDataJSON();
+    expect(body.tasks).toBe(true);
+    prompt ??= body.prompts.at(-1);
+    await route.fulfill({
+      json: {
+        schema_version: 1,
+        offers: body.prompts.includes(prompt)
+          ? [{ id: offerId, target: "send-attachment", prompt }]
+          : [],
+      },
+    });
+  });
+  await page.route("**/show-presence", (route) =>
+    route.fulfill({ json: { schema_version: 1, offer: null } }),
+  );
+  await page
+    .getByTestId("message-input")
+    .fill("How do I send a question with a file?");
+  await page.getByTestId("send").click();
+  const button = page.getByTestId("agent-guide-button");
+  await expect(button).toBeVisible();
+  await expect(page.getByTestId("send")).toHaveAttribute("data-mode", "send");
+  return button;
+}
+
+async function step(page: Page, n: keyof typeof label, target: string) {
+  const pin = page.getByTestId("pin-box");
+  await expect(pin).toHaveCount(1);
+  await expect(pin).toHaveAccessibleName(label[n]);
+  await expect(pin).toContainText(`Step ${n} of 3`);
+  await expect(page.getByTestId(target)).toHaveAttribute("aria-details", /.+/);
+  expect(await page.getByTestId(target).getAttribute("aria-details")).toBe(
+    await pin.getAttribute("id"),
+  );
+  await page.getByTestId(target).click({ trial: true });
+  const note = await pin.boundingBox();
+  const field = await page.getByTestId("message-input").boundingBox();
+  if (!note || !field)
+    throw new Error("The guide or message field is not visible");
+  expect(
+    note.y + note.height <= field.y ||
+      note.y >= field.y + field.height ||
+      note.x + note.width <= field.x ||
+      note.x >= field.x + field.width,
+  ).toBe(true);
+}
+
+for (const width of [1440, 390]) {
+  test(`attachment guidance follows the accepted message (${width})`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, "en");
+    const button = await offerAttachmentGuide(page);
+    const capture = async (name: string) => {
+      const dir = process.env.OH_CAPTURE_DIR;
+      if (dir) mkdirSync(dir, { recursive: true });
+      await page.screenshot({
+        path: dir
+          ? join(dir, `${width}-${name}.png`)
+          : testInfo.outputPath(`${name}.png`),
+      });
+    };
+    await button.focus();
+    await button.press("Enter");
+    await step(page, 1, "attach-file");
+    await expect(button).toBeFocused();
+    await capture("1-attach");
+    const choose = page.waitForEvent("filechooser");
+    await page.getByTestId("attach-file").click();
+    const picker = await choose;
+    await expect(page.getByTestId("pin")).toHaveCount(0);
+    await picker.element().dispatchEvent("cancel");
+    await step(page, 1, "attach-file");
+    const chooseAgain = page.waitForEvent("filechooser");
+    await page.getByTestId("attach-file").click();
+    await (await chooseAgain).setFiles(sample);
+    await step(page, 2, "message-input");
+    const field = page.getByTestId("message-input");
+    await expect(field).toBeFocused();
+    await capture("2-question");
+    await field.fill("What does this example say?");
+    await step(page, 3, "send");
+    await expect(field).toBeFocused();
+    await capture("3-send");
+    await expect(page.getByTestId("agent-guide-done")).toHaveCount(0);
+    let release!: () => void;
+    const wait = new Promise<void>((ready) => {
+      release = ready;
+    });
+    let posts = 0;
+    await page.route("**/send", async (route) => {
+      posts++;
+      await wait;
+      await route.continue();
+    });
+    await field.press("Enter");
+    try {
+      await expect(page.getByTestId("agent-guide-waiting")).toContainText(
+        "Waiting for confirmation",
+      );
+      await expect(page.getByTestId("agent-guide-done")).toHaveCount(0);
+    } finally {
+      release();
+    }
+    await expect(page.getByTestId("agent-guide-done")).toHaveText(
+      "Your message was sent with the attachment.",
+    );
+    await expect(page.getByTestId("pin")).toHaveCount(0);
+    await expect(button).toHaveCount(0);
+    expect(posts).toBe(1);
+    await capture("4-confirmed");
+  });
+}
+
+test("attachment guidance resumes from a dropped file and does not finish at a refusal", async ({
+  page,
+}) => {
+  await open(page, "en");
+  const button = await offerAttachmentGuide(page);
+  await button.click();
+  await step(page, 1, "attach-file");
+  await dropFiles(page, [
+    { name: sample.name, type: sample.mimeType, bytes: sample.buffer },
+  ]);
+  const field = page.getByTestId("message-input");
+  await step(page, 2, "message-input");
+  await field.fill("Keep this question");
+  await step(page, 3, "send");
+  await field.press("Escape");
+  await expect(page.getByTestId("pin")).toHaveCount(0);
+  await expect(field).toHaveValue("Keep this question");
+  await expect(
+    page.locator(".ah-composer").getByTestId("attachment-chip"),
+  ).toHaveCount(1);
+  await button.click();
+  await step(page, 3, "send");
+  await page.route("**/send", (route) =>
+    route.fulfill({
+      status: 409,
+      json: { error: { code: "read_only_history" } },
+    }),
+  );
+  await page.getByTestId("send").click();
+  await expect(page.getByTestId("agent-guide-waiting")).toContainText(
+    "this conversation can only be read now",
+  );
+  await expect(page.getByTestId("agent-guide-done")).toHaveCount(0);
+  await expect(page.getByTestId("pin")).toHaveCount(0);
+  await page.reload();
+  await expect(button).toBeVisible();
+  await expect(page.getByTestId("pin")).toHaveCount(0);
 });

@@ -2112,6 +2112,19 @@ const fi = {
       lead: "Näyttää kohdan, johon agentti viittasi vastauksessaan.",
       know: "Selain avautuu katseltavaksi. Jos kohta on painike, sen viereen avautuu selitys eikä painike tee mitään.",
     },
+    B15: {
+      name: "Näytä vaiheet",
+      lead: "Näyttää yhden ohjeen kerrallaan siinä kohdassa, jossa toimit.",
+      know: "Opastus etenee, kun teet vaiheen itse. Agentti ei paina mitään puolestasi.",
+    },
+    B16: {
+      name: "Lopeta opastus",
+      lead: "Sulkee vaiheittaisen ohjeen. Tekemäsi valinnat ja luonnos säilyvät.",
+    },
+    B17: {
+      name: "Näytä kohta",
+      lead: "Vierittää ohjeen tämänhetkisen kohdan takaisin näkyviin.",
+    },
     H01: {
       name: "Keskustelun avustaja",
       lead: "Näyttää avustajan kierroksen tilan ja onko työ yhdistetty.",
@@ -5646,6 +5659,19 @@ export const explainModeText = catalog(
         name: "Show",
         lead: "Shows the place the agent pointed to in its reply.",
         know: "The Browser opens for viewing. If the item is a button, an explanation opens beside it without pressing it.",
+      },
+      B15: {
+        name: "Show steps",
+        lead: "Shows one instruction at a time beside the control you need.",
+        know: "Guidance moves on when you do the step yourself. The agent doesn’t press anything for you.",
+      },
+      B16: {
+        name: "Stop guidance",
+        lead: "Closes the guide without undoing your choices or clearing your draft.",
+      },
+      B17: {
+        name: "Show this step",
+        lead: "Scrolls the control for this step back into view.",
       },
       H01: {
         name: "Conversation's helper",

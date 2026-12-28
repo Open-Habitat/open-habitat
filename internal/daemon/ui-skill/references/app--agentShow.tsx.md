@@ -5,6 +5,7 @@ Generated from web/src/app/agentShow.tsx; do not edit.
 ```tsx
 import {
   type ReactNode,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -14,6 +15,7 @@ import {
 import schema from "../../../contracts/v1/agent-show.schema.json";
 import common from "../../../contracts/v1/common.schema.json";
 import { Button } from "../components/Button";
+import { ControlButton } from "../components/ControlElements";
 import { explainIsOn, startAt } from "../components/explainModeState";
 import type { CardId } from "../components/explainParts";
 import { arrowBetween, type Point } from "../components/pinnedPlace";
@@ -37,15 +39,18 @@ const controls = {
   "attach-file": "V02",
   "model-picker": "A05",
 } as const satisfies Record<string, CardId>;
-type Target = keyof typeof controls;
-type Offer = { id: string; target: Target; prompt: string };
+type Place = keyof typeof controls;
+type OfferKey = { id: string; prompt: string };
+type PlaceOffer = OfferKey & { target: Place };
+type TaskOffer = OfferKey & { target: "send-attachment" };
+export type ShowOffer = PlaceOffer | TaskOffer;
 const ajv = new LazyAjv({ strict: false, addFormats: true });
 ajv.addSchema(common);
 ajv.addSchema(schema);
-const delivery = ajv.compile<{ schema_version: 1; offer: Offer | null }>({
+const delivery = ajv.compile<{ schema_version: 1; offer: ShowOffer | null }>({
   $ref: `${schema.$id}#/$defs/delivery`,
 });
-const history = ajv.compile<{ schema_version: 1; offers: Offer[] }>({
+const history = ajv.compile<{ schema_version: 1; offers: ShowOffer[] }>({
   $ref: `${schema.$id}#/$defs/history`,
 });
 
@@ -97,8 +102,8 @@ const offerElement = (id: string) =>
 
 type Lead = { from?: Point; auto?: boolean; offerId?: string };
 
-function show(
-  target: Target,
+function showPlace(
+  target: Place,
   csrf: string,
   identity: string,
   lead?: Lead,
@@ -145,11 +150,12 @@ function show(
 // the network answer comes back. Recheck before any presentation change.
 function useShowDelivery(
   id: string | undefined,
-  identity: string,
+  present: (offer: ShowOffer) => boolean,
+  scope: string | undefined,
   csrf?: string,
 ) {
   useLayoutEffect(() => {
-    if (!id || !csrf) return;
+    if (!id || !csrf || !scope) return;
     // A view we left cannot receive its pending delivery if we come back.
     const tab = crypto.randomUUID();
     const controller = new AbortController();
@@ -175,7 +181,7 @@ function useShowDelivery(
         const response = await jsonWrite(
           "conversation.show_presence",
           `/api/v1/conversations/${id}/show-presence`,
-          { tab, idle_ms: Math.floor(lastReport - lastInput) },
+          { tab, idle_ms: Math.floor(lastReport - lastInput), tasks: true },
           csrf,
           {
             signal: AbortSignal.any([
@@ -187,10 +193,7 @@ function useShowDelivery(
         if (!response.ok) return;
         const value = await readJSON(response, 2048);
         if (at === epoch && foreground() && delivery(value) && value.offer)
-          show(value.offer.target, csrf, identity, {
-            auto: true,
-            offerId: value.offer.id,
-          });
+          present(value.offer);
       } catch {
         // Missing the one live delivery is safe. The button is in history.
       } finally {
@@ -220,10 +223,10 @@ function useShowDelivery(
       window.removeEventListener("blur", lost);
       document.removeEventListener("visibilitychange", lost);
     };
-  }, [id, csrf, identity]);
+  }, [id, csrf, present, scope]);
 }
 
-function readPlace(target: Target, line: HTMLElement | null) {
+function readPlace(target: Place, line: HTMLElement | null) {
   const el = findPartElement(controls[target]);
   if (!el) return { arrow: "", key: "gone" as const };
   const key = placeKeyOf(el);
@@ -242,12 +245,12 @@ function readPlace(target: Target, line: HTMLElement | null) {
   return { arrow, key };
 }
 
-function ShowButton({
+function PlaceButton({
   offer,
   identity,
   csrf,
 }: {
-  offer: Offer;
+  offer: PlaceOffer;
   identity: string;
   csrf: string;
 }) {
@@ -315,7 +318,12 @@ function ShowButton({
                 }
               : undefined;
           setUnavailable(
-            !show(offer.target, csrf, identity, from ? { from } : undefined),
+            !showPlace(
+              offer.target,
+              csrf,
+              identity,
+              from ? { from } : undefined,
+            ),
           );
         }}
       />
@@ -324,17 +332,74 @@ function ShowButton({
   );
 }
 
+function TaskButton({
+  offer,
+  start,
+  task,
+}: {
+  offer: TaskOffer;
+  start: (offer: TaskOffer, automatic: boolean) => boolean;
+  task: TaskPresentation;
+}) {
+  const text = useText(agentShowText);
+  const [unavailable, setUnavailable] = useState(false);
+  const done = task.done.has(offer.id);
+  const active = task.current === offer.id;
+  return (
+    <div className="ah-agent-show" data-testid="agent-show-offer">
+      <span>{text.targets[offer.target]}</span>{" "}
+      {done ? (
+        <p data-testid="agent-guide-done">{text.sent}</p>
+      ) : (
+        <ControlButton
+          data-testid="agent-guide-button"
+          size="inline"
+          aria-disabled={active || undefined}
+          onPress={() => {
+            if (!active) setUnavailable(!start(offer, false));
+          }}
+        >
+          {text.guide}
+        </ControlButton>
+      )}
+      {unavailable && !active && !done && (
+        <p role="status">{task.reason || text.unavailable}</p>
+      )}
+    </div>
+  );
+}
+
+export type TaskPresentation = {
+  current?: string;
+  reason?: string;
+  done: ReadonlySet<string>;
+};
+
 export function useShowOffers(
   agentId: string | undefined,
   identity: string,
   csrf: string | undefined,
   prompts: readonly string[],
   newestKey: string | undefined,
+  startTask: (offer: ShowOffer, automatic: boolean) => boolean,
+  task: TaskPresentation,
+  routeKey: string,
 ): ReadonlyMap<string, ReactNode> | undefined {
   const id = agentId?.match(/^pi:([0-9a-fA-F-]{36})$/)?.[1];
-  useShowDelivery(id, identity, csrf);
+  const present = useCallback(
+    (offer: ShowOffer) =>
+      offer.target === "send-attachment"
+        ? startTask(offer, true)
+        : !!csrf &&
+          showPlace(offer.target, csrf, identity, {
+            auto: true,
+            offerId: offer.id,
+          }),
+    [startTask, csrf, identity],
+  );
+  useShowDelivery(id, present, routeKey, csrf);
   const scoped = id && csrf ? `${identity}/${id}` : undefined;
-  const [saved, setSaved] = useState<{ scoped: string; offers: Offer[] }>();
+  const [saved, setSaved] = useState<{ scoped: string; offers: ShowOffer[] }>();
   const keys = prompts.join(" ");
   useEffect(() => {
     // New tool results and replies may have a Show offer even when the set
@@ -344,13 +409,13 @@ export function useShowOffers(
     const request = new AbortController();
     const wanted = keys.split(" ");
     const load = async () => {
-      const offers: Offer[] = [];
+      const offers: ShowOffer[] = [];
       for (let at = 0; at < wanted.length; at += 128) {
         const prompts = wanted.slice(at, at + 128);
         const response = await jsonWrite(
           "conversation.show_history",
           `/api/v1/conversations/${id}/show-history`,
-          { prompts },
+          { prompts, tasks: true },
           csrf,
           {
             signal: AbortSignal.any([
@@ -376,15 +441,24 @@ export function useShowOffers(
     return new Map(
       saved.offers.map((offer) => [
         offer.prompt,
-        <ShowButton
-          key={offer.id}
-          offer={offer}
-          identity={identity}
-          csrf={csrf}
-        />,
+        offer.target === "send-attachment" ? (
+          <TaskButton
+            key={offer.id}
+            offer={offer}
+            start={startTask}
+            task={task}
+          />
+        ) : (
+          <PlaceButton
+            key={offer.id}
+            offer={offer}
+            identity={identity}
+            csrf={csrf}
+          />
+        ),
       ]),
     );
-  }, [scoped, saved, identity, csrf]);
+  }, [scoped, saved, csrf, identity, startTask, task]);
 }
 
 ```

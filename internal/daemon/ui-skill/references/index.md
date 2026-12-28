@@ -79,6 +79,7 @@ Do not offer their controls, commands or Explain cards; their source may still a
 - [components/WorkspaceStrip.tsx](components--WorkspaceStrip.tsx.md)
 - [components/altKey.ts](components--altKey.ts.md)
 - [components/closingFrame.ts](components--closingFrame.ts.md)
+- [components/composer/AttachmentGuidePin.tsx](components--composer--AttachmentGuidePin.tsx.md)
 - [components/composer/Composer.tsx](components--composer--Composer.tsx.md)
 - [components/composer/Dictation.tsx](components--composer--Dictation.tsx.md)
 - [components/composer/FieldList.tsx](components--composer--FieldList.tsx.md)

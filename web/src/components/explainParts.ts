@@ -804,6 +804,13 @@ export const parts: Record<CardId, Part> = {
   B12: { kind: "info", sel: '[data-testid="browser-turn"]' },
   B13: { kind: "once", sel: '[data-testid="browser-panel-start"]' },
   B14: { kind: "panel", sel: '[data-testid="agent-show-button"]', opens: true },
+  B15: {
+    kind: "panel",
+    sel: '[data-testid="agent-guide-button"]',
+    opens: true,
+  },
+  B16: { kind: "once", sel: '[data-testid="agent-guide-stop"]' },
+  B17: { kind: "once", sel: '[data-testid="agent-guide-show-step"]' },
   H01: {
     kind: "info",
     sel: '[data-testid="helper-archive-row"]',

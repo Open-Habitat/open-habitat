@@ -31,7 +31,9 @@ import {
   attachmentOverflow,
 } from "../../app/largeContent";
 import type { ReadPrompt } from "../../app/promptRecall";
+import type { AttachmentGuide } from "../../app/useAttachmentGuide";
 import { useText } from "../../i18n";
+import { agentShowText } from "../../text/agentShow";
 import { composerText } from "../../text/composer";
 import { fieldListText } from "../../text/fieldList";
 import { largeContentText } from "../../text/largeContent";
@@ -48,6 +50,7 @@ import { TooltipButton } from "../QuickTooltip";
 import { InlineNotice } from "../Status";
 import { type Availability, enabled, unavailableReason } from "../types";
 import { WarningBanner } from "../WarningBanner";
+import { AttachmentGuidePin } from "./AttachmentGuidePin";
 import { AttachmentMenu } from "./AttachmentMenu";
 import { AttachmentRefusal, type RefusedAttachment } from "./AttachmentRefusal";
 import {
@@ -549,6 +552,9 @@ export function Composer({
   sendWhenReady = false,
   allowQueue = true,
   attachmentAccept,
+  attachmentGuide,
+  attachmentGuideEnabled,
+  attachmentGuideHidden,
   inlineImage,
   suppressAvailabilityReason = false,
   refusalSubject,
@@ -608,6 +614,9 @@ export function Composer({
   allowQueue?: boolean;
   /** Browser file-picker filter. null hides uploads; the host checks bytes. */
   attachmentAccept?: string | null;
+  attachmentGuide?: AttachmentGuide;
+  attachmentGuideEnabled?: boolean;
+  attachmentGuideHidden?: boolean;
   /** Keep one image in the browser until Send. Never use the owner's upload route or parse attachment references. */
   inlineImage?: {
     file?: File;
@@ -670,6 +679,7 @@ export function Composer({
 }) {
   const t = useText(composerText);
   const ft = useText(fieldListText);
+  const guideText = useText(agentShowText);
   const MODE = t.modes;
   // The draft is what the agent receives: the person's text with one
   // attachment reference per line after it. The field edits only the text;
@@ -807,6 +817,16 @@ export function Composer({
   const [refusedFiles, setRefusedFiles] = useState<RefusedAttachment[]>([]);
   const uploadController = useRef<AbortController | null>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const guideRoot = useRef<HTMLElement>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  // The file dialog is native; its cancel event returns to the same step.
+  useEffect(() => {
+    if (!canAttach) return;
+    const input = picker.current;
+    const canceled = () => setPickerOpen(false);
+    input?.addEventListener("cancel", canceled);
+    return () => input?.removeEventListener("cancel", canceled);
+  }, [canAttach]);
   const field = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = field.current;
@@ -2066,7 +2086,10 @@ export function Composer({
         >
           <AttachmentMenu
             disabled={!attachable || dictating}
-            onAttach={() => picker.current?.click()}
+            onAttach={() => {
+              if (attachmentGuide) setPickerOpen(true);
+              picker.current?.click();
+            }}
           />
         </span>
       ) : null}
@@ -2180,7 +2203,27 @@ export function Composer({
     <section
       className={`ah-composer${!shownDraft.trim() && availability.state === "enabled" ? " ah-composer-empty" : ""}${suppressAvailabilityReason ? " ah-composer-notice-explains-block" : ""}${sideAsking ? " ah-composer-side-asking" : ""}`}
       aria-label={t.writeMessage}
+      ref={guideRoot}
     >
+      {attachmentGuideEnabled && (
+        <AttachmentGuidePin
+          guide={attachmentGuide}
+          root={guideRoot}
+          pickerOpen={pickerOpen}
+          uploading={pendingFiles.length > 0}
+          uploadFailed={!!uploadFailure || !!refusedFiles.length || !!overflow}
+          hasAttachment={attachments.length > 0}
+          hasQuestion={!!whole.trim()}
+          blocked={
+            !canAttach || shellOn || sideAsking || dictating
+              ? guideText.attachUnavailable
+              : !attachable
+                ? unavailableReason(availability)
+                : undefined
+          }
+          hidden={attachmentGuideHidden}
+        />
+      )}
       {queueCard}
       {goal ? (
         <GoalChip
@@ -2244,6 +2287,7 @@ export function Composer({
             multiple={!inline}
             hidden
             onChange={(event) => {
+              setPickerOpen(false);
               void addFiles(
                 Array.from(event.target.files ?? []),
                 focusAfterAttach(pickedFromField.current),

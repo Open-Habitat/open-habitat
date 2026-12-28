@@ -43,7 +43,7 @@ func agentPlaceCommand(args []string) (any, error) {
 		return nil, usage("--current is required; you cannot show anything in another conversation")
 	}
 	if !daemon.ValidShowTarget(target) {
-		return nil, usage(fmt.Sprintf("invalid --target %q; expected server-browser, server-browser-button, attach-file or model-picker", target))
+		return nil, usage(fmt.Sprintf("invalid --target %q; expected server-browser, server-browser-button, attach-file, model-picker or send-attachment", target))
 	}
 	path, err := agentRequestPath([]string{"conversation", "show", "--current"})
 	if err != nil {

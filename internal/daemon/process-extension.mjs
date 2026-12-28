@@ -1871,7 +1871,7 @@ export default function (pi) {
     return { ticket: invocation.ticket, end: () => { if (turn.invocation === invocation) turn.invocation = undefined; } };
   };
   globalThis[showBash] = beginShowBash;
-  const showTargets = new Set(['server-browser', 'server-browser-button', 'attach-file', 'model-picker']);
+  const showTargets = new Set(['server-browser', 'server-browser-button', 'attach-file', 'model-picker', 'send-attachment']);
   const processFact = pid => {
     if (!Number.isSafeInteger(pid) || pid <= 1) return undefined;
     try {

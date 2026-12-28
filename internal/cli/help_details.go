@@ -557,6 +557,7 @@ var helpDetailsByPath = map[string]helpDetail{
 	"agent place show": {
 		Input: []string{
 			"When asked, call once from foreground bash in the conversation whose owner started this turn. --current and one named --target are required. No participant, scheduled, wake or worker turns.",
+			"Use --target send-attachment only when the person asks how to send a question with a file in this conversation. The person chooses the file and presses Send; the browser reads its own state and does not report progress to the agent. If the task is unavailable, explain why in words.",
 		},
 		Reply: []string{
 			"offer_id is the Show button recorded with the reply. delivery is active_window when queued for the recently used window of this conversation or button_only otherwise. Neither confirms the person saw it. The command never starts the Browser, presses a control, or leaves the conversation.",
