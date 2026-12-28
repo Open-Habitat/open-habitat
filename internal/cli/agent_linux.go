@@ -456,6 +456,8 @@ func agentResponseError(method, path string, status int, code string) error {
 			return &cliError{code: code, message: "only the current foreground tool in a turn begun by the person's own message can show a place; answer in words", exit: 1}
 		case "show_already_offered":
 			return &cliError{code: code, message: "this turn already recorded one Show button; answer in words", exit: 1}
+		case "show_output_not_found":
+			return &cliError{code: code, message: "that output was not offered in this conversation; use its own offer ID here or answer in words", exit: 1}
 		case "show_outcome_unknown":
 			return system(code, "the Show button may already be recorded; do not retry or claim it opened; answer in words")
 		}

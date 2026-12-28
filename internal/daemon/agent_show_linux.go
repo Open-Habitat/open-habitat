@@ -26,16 +26,45 @@ const showReportFresh = 5 * time.Second
 const showTabLimit = 32
 
 var showTicket = regexp.MustCompile(`^[0-9a-f]{32}$`)
+var showItem = regexp.MustCompile(`^[fv][a-z2-7]{26}$`)
+
+func ValidShowItem(target, item string) bool {
+	if target == "share-output" {
+		return showItem.MatchString(item)
+	}
+	return item == ""
+}
+
+type showCapabilities struct {
+	Tasks       json.RawMessage `json:"tasks"`
+	ShareOutput json.RawMessage `json:"share_output"`
+}
+
+func (c showCapabilities) valid() bool {
+	return (c.Tasks == nil || string(c.Tasks) == "true") && (c.ShareOutput == nil || string(c.ShareOutput) == "true")
+}
+
+func (c showCapabilities) allows(target string) bool {
+	switch target {
+	case "send-attachment":
+		return c.Tasks != nil
+	case "share-output":
+		return c.ShareOutput != nil
+	default:
+		return true
+	}
+}
 
 type showOffer struct {
 	ID     string `json:"id"`
 	Target string `json:"target"`
 	Prompt string `json:"prompt"`
+	ItemID string `json:"item_id,omitempty"`
 }
 
 func ValidShowTarget(target string) bool {
 	switch target {
-	case "server-browser", "server-browser-button", "attach-file", "model-picker", "send-attachment":
+	case "server-browser", "server-browser-button", "attach-file", "model-picker", "send-attachment", "share-output":
 		return true
 	}
 	return false
@@ -44,7 +73,7 @@ func ValidShowTarget(target string) bool {
 type showTab struct {
 	conversation string
 	seen, used   time.Time
-	tasks        bool
+	capabilities showCapabilities
 	offer        *showOffer
 	until        time.Time
 }
@@ -54,7 +83,7 @@ type showTabs struct {
 	entries map[string]showTab
 }
 
-func (s *showTabs) report(conversation, tab string, now time.Time, idle time.Duration, tasks bool) *showOffer {
+func (s *showTabs) report(conversation, tab string, now time.Time, idle time.Duration, capabilities showCapabilities) *showOffer {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.entries == nil {
@@ -70,8 +99,8 @@ func (s *showTabs) report(conversation, tab string, now time.Time, idle time.Dur
 		}
 		delete(s.entries, oldest)
 	}
-	s.entries[tab] = showTab{conversation: conversation, seen: now, used: now.Add(-idle), tasks: tasks}
-	if old.conversation == conversation && now.Before(old.until) && idle < showFresh && old.offer != nil && (tasks || old.offer.Target != "send-attachment") {
+	s.entries[tab] = showTab{conversation: conversation, seen: now, used: now.Add(-idle), capabilities: capabilities}
+	if old.conversation == conversation && now.Before(old.until) && idle < showFresh && old.offer != nil && capabilities.allows(old.offer.Target) {
 		return old.offer
 	}
 	return nil
@@ -82,7 +111,7 @@ func (s *showTabs) deliver(conversation string, now time.Time, offer showOffer) 
 	defer s.mu.Unlock()
 	chosen := ""
 	for id, e := range s.entries {
-		if e.conversation != conversation || now.Sub(e.seen) >= showReportFresh || now.Sub(e.used) >= showFresh || (offer.Target == "send-attachment" && !e.tasks) {
+		if e.conversation != conversation || now.Sub(e.seen) >= showReportFresh || now.Sub(e.used) >= showFresh || !e.capabilities.allows(offer.Target) {
 			continue
 		}
 		if chosen == "" || e.used.After(s.entries[chosen].used) || (e.used.Equal(s.entries[chosen].used) && id < chosen) {
@@ -113,10 +142,13 @@ func decodeShow(w http.ResponseWriter, r *http.Request, out any, limit int64) bo
 func (c *ConversationController) agentShow(w http.ResponseWriter, r *http.Request) {
 	q, bad := parseAgentConversation(r)
 	var body struct {
-		Target string `json:"target"`
-		Ticket string `json:"ticket"`
+		Target string          `json:"target"`
+		Ticket string          `json:"ticket"`
+		ItemID json.RawMessage `json:"item_id"`
 	}
-	if bad || !q.current || !decodeShow(w, r, &body, 512) || !ValidShowTarget(body.Target) || !showTicket.MatchString(body.Ticket) {
+	var item string
+	if bad || !q.current || !decodeShow(w, r, &body, 512) || !ValidShowTarget(body.Target) || !showTicket.MatchString(body.Ticket) ||
+		(body.ItemID != nil && (body.Target != "share-output" || json.Unmarshal(body.ItemID, &item) != nil)) || !ValidShowItem(body.Target, item) {
 		snapshotError(w, 400, "invalid_arguments")
 		return
 	}
@@ -145,21 +177,21 @@ func (c *ConversationController) agentShow(w http.ResponseWriter, r *http.Reques
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 	var result struct{ Prompt, Reason string }
-	err := p.processRequest(ctx, map[string]any{"op": "show_offer", "session_id": id, "generation": p.processGeneration, "id": key, "target": body.Target, "ticket": body.Ticket, "pid": pid}, &result)
+	err := p.processRequest(ctx, map[string]any{"op": "show_offer", "session_id": id, "generation": p.processGeneration, "id": key, "target": body.Target, "ticket": body.Ticket, "pid": pid, "item_id": item}, &result)
 	if err != nil {
 		snapshotError(w, 503, "show_outcome_unknown") // The native write may have happened. Do not retry.
 		return
 	}
 	if !entryIDPattern.MatchString(result.Prompt) {
 		switch result.Reason {
-		case "owner_turn_required", "show_already_offered":
+		case "owner_turn_required", "show_already_offered", "show_output_not_found":
 			snapshotError(w, 409, result.Reason)
 		default:
 			snapshotError(w, 503, "show_outcome_unknown")
 		}
 		return
 	}
-	offer := showOffer{ID: key, Target: body.Target, Prompt: result.Prompt}
+	offer := showOffer{ID: key, Target: body.Target, Prompt: result.Prompt, ItemID: item}
 	// Pi's acknowledgement alone is not evidence that a button survived the
 	// write. Do not send a live event for an unverified native record.
 	source, err := c.noticeSource(id)
@@ -190,11 +222,11 @@ func (c *ConversationController) agentShow(w http.ResponseWriter, r *http.Reques
 
 func (c *ConversationController) showPresence(w http.ResponseWriter, r *http.Request, id string) {
 	var body struct {
-		Tab   string          `json:"tab"`
-		Idle  *int64          `json:"idle_ms"`
-		Tasks json.RawMessage `json:"tasks"`
+		Tab  string `json:"tab"`
+		Idle *int64 `json:"idle_ms"`
+		showCapabilities
 	}
-	if !decodeShow(w, r, &body, 512) || !activeDeviceTab.MatchString(body.Tab) || body.Idle == nil || *body.Idle < 0 || *body.Idle > showFresh.Milliseconds() || (body.Tasks != nil && string(body.Tasks) != "true") {
+	if !decodeShow(w, r, &body, 512) || !activeDeviceTab.MatchString(body.Tab) || body.Idle == nil || *body.Idle < 0 || *body.Idle > showFresh.Milliseconds() || !body.valid() {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -202,7 +234,7 @@ func (c *ConversationController) showPresence(w http.ResponseWriter, r *http.Req
 		snapshotError(w, 404, "resource_not_found")
 		return
 	}
-	offer := c.showTabs.report(id, body.Tab, time.Now(), time.Duration(*body.Idle)*time.Millisecond, body.Tasks != nil)
+	offer := c.showTabs.report(id, body.Tab, time.Now(), time.Duration(*body.Idle)*time.Millisecond, body.showCapabilities)
 	historyJSON(w, map[string]any{"schema_version": 1, "offer": offer})
 }
 
@@ -215,10 +247,10 @@ func (c *ConversationController) showHistory(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	var body struct {
-		Prompts []string        `json:"prompts"`
-		Tasks   json.RawMessage `json:"tasks"`
+		Prompts []string `json:"prompts"`
+		showCapabilities
 	}
-	if !decodeShow(w, r, &body, 18<<10) || len(body.Prompts) == 0 || len(body.Prompts) > 128 || (body.Tasks != nil && string(body.Tasks) != "true") {
+	if !decodeShow(w, r, &body, 18<<10) || len(body.Prompts) == 0 || len(body.Prompts) > 128 || !body.valid() {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -238,7 +270,7 @@ func (c *ConversationController) showHistory(w http.ResponseWriter, r *http.Requ
 	offers := []showOffer{}
 	if source != nil {
 		err := walkNativeTail(source.path, c.cfg.UID, id, source.cwd, func(e nativeEntry) {
-			if offer := nativeShow(e); offer != nil && wanted[offer.Prompt] && (body.Tasks != nil || offer.Target != "send-attachment") {
+			if offer := nativeShow(e); offer != nil && wanted[offer.Prompt] && body.allows(offer.Target) {
 				delete(wanted, offer.Prompt)
 				offers = append(offers, *offer)
 			}
@@ -256,7 +288,7 @@ func nativeShow(e nativeEntry) *showOffer {
 		CustomType string    `json:"customType"`
 		Data       showOffer `json:"data"`
 	}
-	if e.Type != "custom" || json.Unmarshal(e.Raw, &v) != nil || v.CustomType != "oh-agent-show" || !activeDeviceTab.MatchString(v.Data.ID) || !entryIDPattern.MatchString(v.Data.Prompt) || !ValidShowTarget(v.Data.Target) {
+	if e.Type != "custom" || json.Unmarshal(e.Raw, &v) != nil || v.CustomType != "oh-agent-show" || !activeDeviceTab.MatchString(v.Data.ID) || !entryIDPattern.MatchString(v.Data.Prompt) || !ValidShowTarget(v.Data.Target) || !ValidShowItem(v.Data.Target, v.Data.ItemID) {
 		return nil
 	}
 	return &v.Data

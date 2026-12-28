@@ -5,6 +5,12 @@
       "id": "41414141-4444-4444-8444-414141414141",
       "target": "attach-file",
       "prompt": "user-example"
+    },
+    {
+      "id": "42424242-4444-4444-8444-424242424242",
+      "target": "share-output",
+      "prompt": "user-share-example",
+      "item_id": "faaaaaaaaaaaaaaaaaaaaaaaaaa"
     }
   ]
 }

@@ -1922,7 +1922,7 @@ export default function (pi) {
     return { ticket: invocation.ticket, end: () => { if (turn.invocation === invocation) turn.invocation = undefined; } };
   };
   globalThis[showBash] = beginShowBash;
-  const showTargets = new Set(['server-browser', 'server-browser-button', 'attach-file', 'model-picker', 'send-attachment']);
+  const showTargets = new Set(['server-browser', 'server-browser-button', 'attach-file', 'model-picker', 'send-attachment', 'share-output']);
   const processFact = pid => {
     if (!Number.isSafeInteger(pid) || pid <= 1) return undefined;
     try {
@@ -2287,8 +2287,14 @@ export default function (pi) {
       const starting = branch.slice(after + 1).find(e => e.type === 'message' && e.message?.role !== 'system');
       const prompt = starting?.id;
       if (starting?.message?.role !== 'user' || !/^[A-Za-z0-9_-]{1,128}$/.test(prompt ?? '')) return { reason: 'owner_turn_required' };
+      const item = q.item_id;
+      if (q.target === 'share-output' && (!/^[fv][a-z2-7]{26}$/.test(item ?? '') ||
+          !branch.some(e => e.type === 'custom' && e.customType === 'oh-agent-notice' &&
+            (e.data?.view?.view_id === item || e.data?.file_offer?.offer_id === item)))) {
+        return { reason: 'show_output_not_found' };
+      }
       ownerShow.spent = true; // An append error does not prove it did not write.
-      try { pi.appendEntry('oh-agent-show', { id: q.id, target: q.target, prompt }); }
+      try { pi.appendEntry('oh-agent-show', { id: q.id, target: q.target, prompt, ...(q.target === 'share-output' ? { item_id: item } : {}) }); }
       catch { return { reason: 'native_write_uncertain' }; }
       return { prompt };
     }

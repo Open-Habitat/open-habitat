@@ -7,15 +7,19 @@
     { "$ref": "#/$defs/historyRequest" }, { "$ref": "#/$defs/history" }
   ],
   "$defs": {
-    "target": { "enum": ["server-browser", "server-browser-button", "attach-file", "model-picker", "send-attachment"] },
+    "target": { "enum": ["server-browser", "server-browser-button", "attach-file", "model-picker", "send-attachment", "share-output"] },
     "offer": {
       "type": "object", "additionalProperties": false,
       "required": ["id", "target", "prompt"],
       "properties": {
         "id": { "$ref": "common.schema.json#/$defs/uuid" },
         "target": { "$ref": "#/$defs/target" },
-        "prompt": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" }
-      }
+        "prompt": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" },
+        "item_id": { "type": "string", "pattern": "^[fv][a-z2-7]{26}$" }
+      },
+      "if": { "properties": { "target": { "const": "share-output" } } },
+      "then": { "required": ["item_id"] },
+      "else": { "not": { "required": ["item_id"] } }
     },
     "presence": {
       "type": "object", "additionalProperties": false,
@@ -23,7 +27,8 @@
       "properties": {
         "tab": { "$ref": "common.schema.json#/$defs/uuid" },
         "idle_ms": { "type": "integer", "minimum": 0, "maximum": 30000 },
-        "tasks": { "const": true }
+        "tasks": { "const": true },
+        "share_output": { "const": true }
       }
     },
     "delivery": {
@@ -39,6 +44,7 @@
       "required": ["prompts"],
       "properties": {
         "tasks": { "const": true },
+        "share_output": { "const": true },
         "prompts": { "type": "array", "minItems": 1, "maxItems": 128, "uniqueItems": true,
           "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" }
         }

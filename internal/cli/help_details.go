@@ -558,12 +558,13 @@ var helpDetailsByPath = map[string]helpDetail{
 		Input: []string{
 			"When asked, call once from foreground bash in the conversation whose owner started this turn. --current and one named --target are required. No participant, scheduled, wake or worker turns.",
 			"Use --target send-attachment only when the person asks how to send a question with a file in this conversation. The person chooses the file and presses Send; the browser reads its own state and does not report progress to the agent. If the task is unavailable, explain why in words.",
+			"Use --target share-output --item-id <view_id|offer_id> when the owner asks how to share an output you offered here with a chosen person. The person chooses the recipient and confirms. Never use this for public sharing or supply a recipient, control, or instruction.",
 		},
 		Reply: []string{
 			"offer_id is the Show button recorded with the reply. delivery is active_window when queued for the recently used window of this conversation or button_only otherwise. Neither confirms the person saw it. The command never starts the Browser, presses a control, or leaves the conversation.",
 		},
 		Lost:     []string{"The button may already be recorded. Do not retry; explain in words."},
-		Refusals: []string{"experiment_off, owner_turn_required, show_already_offered and dry_run_unsupported mean this request did not record a button."},
+		Refusals: []string{"experiment_off, owner_turn_required, show_already_offered, show_output_not_found and dry_run_unsupported mean this request did not record a button."},
 	},
 	"agent section update": {
 		Input: []string{

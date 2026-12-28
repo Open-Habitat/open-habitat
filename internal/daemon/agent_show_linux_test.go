@@ -110,11 +110,17 @@ wait`
 		if err != nil || !ready.Accepted {
 			t.Fatalf("Pi not ready: %+v %v", ready, err)
 		}
-		reply, err := p.requestReceiptWithContext("prompt", "How do I send a file?", 10*time.Second, true, nil, id)
+		const item = "vaaaaaaaaaaaaaaaaaaaaaaaaaa"
+		var notice struct{ Written bool }
+		if err := p.processRequest(context.Background(), map[string]any{"op": "notice", "session_id": id,
+			"notice": map[string]any{"notice_id": "99999999-9999-4999-8999-999999999999", "origin": "agent", "text": "Sample output", "timestamp": "2026-01-01T12:00:00Z", "view": map[string]string{"view_id": item}}}, &notice); err != nil || !notice.Written {
+			t.Fatalf("native output notice: %+v %v", notice, err)
+		}
+		reply, err := p.requestReceiptWithContext("prompt", "How do I share this output?", 10*time.Second, true, nil, id)
 		if err != nil || !reply.Accepted {
 			t.Fatalf("native prompt: %+v %v", reply, err)
 		}
-		request := func(fixture string) (out struct{ Prompt, Reason string }) {
+		request := func(fixture, item string) (out struct{ Prompt, Reason string }) {
 			t.Helper()
 			var proof []byte
 			for until := time.Now().Add(3 * time.Second); time.Now().Before(until); time.Sleep(10 * time.Millisecond) {
@@ -133,15 +139,18 @@ wait`
 			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 			defer cancel()
 			if err := p.processRequest(ctx, map[string]any{"op": "show_offer", "session_id": id, "generation": p.processGeneration,
-				"id": "11111111-1111-4111-8111-111111111111", "target": "send-attachment", "ticket": fields[1], "pid": pid}, &out); err != nil {
+				"id": "11111111-1111-4111-8111-111111111111", "target": "share-output", "ticket": fields[1], "pid": pid, "item_id": item}, &out); err != nil {
 				t.Fatal(err)
 			}
 			return out
 		}
-		if out := request("detached"); out.Reason != "owner_turn_required" || out.Prompt != "" {
+		if out := request("detached", item); out.Reason != "owner_turn_required" || out.Prompt != "" {
 			t.Fatalf("a detached shell was not refused: %+v", out)
 		}
-		if out := request("foreground"); !entryIDPattern.MatchString(out.Prompt) {
+		if out := request("foreground", "vbbbbbbbbbbbbbbbbbbbbbbbbbb"); out.Reason != "show_output_not_found" || out.Prompt != "" {
+			t.Fatalf("an unoffered output was not refused: %+v", out)
+		}
+		if out := request("foreground", item); !entryIDPattern.MatchString(out.Prompt) {
 			t.Fatalf("foreground wrapper and timeout were not accepted: %+v", out)
 		}
 	})
@@ -153,23 +162,23 @@ wait`
 func TestShowOfferChoosesOnlyOneRecentWindowOfThisConversation(t *testing.T) {
 	now := time.Unix(100, 0)
 	tabs := showTabs{}
-	tabs.report("other", "tab-other", now, 0, false)
-	tabs.report("here", "tab-first", now, time.Second, false)
-	tabs.report("here", "tab-second", now, time.Second, false)
+	tabs.report("other", "tab-other", now, 0, showCapabilities{})
+	tabs.report("here", "tab-first", now, time.Second, showCapabilities{})
+	tabs.report("here", "tab-second", now, time.Second, showCapabilities{})
 	offer := showOffer{ID: "offer", Target: "server-browser", Prompt: "message"}
 	if !tabs.deliver("here", now, offer) {
 		t.Fatal("no window chosen")
 	}
-	if got := tabs.report("other", "tab-other", now, 0, false); got != nil {
+	if got := tabs.report("other", "tab-other", now, 0, showCapabilities{}); got != nil {
 		t.Fatalf("another conversation received %+v", got)
 	}
-	if got := tabs.report("here", "tab-second", now, 0, false); got != nil {
+	if got := tabs.report("here", "tab-second", now, 0, showCapabilities{}); got != nil {
 		t.Fatalf("second window received %+v", got)
 	}
-	if got := tabs.report("here", "tab-first", now, 0, false); got == nil || *got != offer {
+	if got := tabs.report("here", "tab-first", now, 0, showCapabilities{}); got == nil || *got != offer {
 		t.Fatalf("chosen window received %+v", got)
 	}
-	if got := tabs.report("here", "tab-first", now, 0, false); got != nil {
+	if got := tabs.report("here", "tab-first", now, 0, showCapabilities{}); got != nil {
 		t.Fatalf("replayed %+v", got)
 	}
 	if tabs.deliver("here", now.Add(time.Minute), offer) {
@@ -180,12 +189,12 @@ func TestShowOfferChoosesOnlyOneRecentWindowOfThisConversation(t *testing.T) {
 func TestShowOfferDropsDeliveryWhenChosenTabMoves(t *testing.T) {
 	now := time.Unix(100, 0)
 	tabs := showTabs{}
-	tabs.report("here", "tab", now, 0, false)
+	tabs.report("here", "tab", now, 0, showCapabilities{})
 	tabs.deliver("here", now, showOffer{ID: "offer", Target: "attach-file", Prompt: "message"})
-	if got := tabs.report("moved", "tab", now, 0, false); got != nil {
+	if got := tabs.report("moved", "tab", now, 0, showCapabilities{}); got != nil {
 		t.Fatal("delivered after navigation")
 	}
-	if got := tabs.report("here", "tab", now, 0, false); got != nil {
+	if got := tabs.report("here", "tab", now, 0, showCapabilities{}); got != nil {
 		t.Fatal("replayed after returning")
 	}
 }
@@ -194,19 +203,38 @@ func TestShowTaskRequiresBrowserOptIn(t *testing.T) {
 	now := time.Unix(100, 0)
 	tabs := showTabs{}
 	offer := showOffer{ID: "offer", Target: "send-attachment", Prompt: "message"}
-	tabs.report("here", "legacy", now, 0, false)
+	tabs.report("here", "legacy", now, 0, showCapabilities{})
 	if tabs.deliver("here", now, offer) {
 		t.Fatal("legacy browser should not be eligible for task delivery")
 	}
-	tabs.report("here", "capable", now, time.Second, true)
+	tabs.report("here", "capable", now, time.Second, showCapabilities{Tasks: json.RawMessage(`true`)})
 	if !tabs.deliver("here", now, offer) {
 		t.Fatal("new browser missed the task")
 	}
-	if got := tabs.report("here", "legacy", now, 0, false); got != nil {
+	if got := tabs.report("here", "legacy", now, 0, showCapabilities{}); got != nil {
 		t.Fatal("legacy browser got a task")
 	}
-	if got := tabs.report("here", "capable", now, 0, true); got == nil || *got != offer {
+	if got := tabs.report("here", "capable", now, 0, showCapabilities{Tasks: json.RawMessage(`true`)}); got == nil || *got != offer {
 		t.Fatalf("task delivery: %+v", got)
+	}
+}
+
+func TestShowShareOfferNeedsItsOwnCapability(t *testing.T) {
+	now := time.Unix(100, 0)
+	tabs := showTabs{}
+	offer := showOffer{ID: "offer", Target: "share-output", Prompt: "message", ItemID: "faaaaaaaaaaaaaaaaaaaaaaaaaa"}
+	attachmentOnly := showCapabilities{Tasks: json.RawMessage(`true`)}
+	share := showCapabilities{ShareOutput: json.RawMessage(`true`)}
+	tabs.report("here", "attachment-only", now, 0, attachmentOnly)
+	if tabs.deliver("here", now, offer) {
+		t.Fatal("an attachment-only browser received an unknown task")
+	}
+	tabs.report("here", "share-capable", now, time.Second, share)
+	if !tabs.deliver("here", now, offer) {
+		t.Fatal("share-capable browser did not receive the offer")
+	}
+	if got := tabs.report("here", "share-capable", now, 0, share); got == nil || *got != offer {
+		t.Fatalf("expected the specific output, got %+v", got)
 	}
 }
 
@@ -217,13 +245,16 @@ func TestShowTaskHistoryRequiresBrowserOptIn(t *testing.T) {
 	}
 	path := filepath.Join(home, ".pi", "agent", "sessions", "history.jsonl")
 	appendNative(t, path, `{"type":"message","id":"root","parentId":null,"message":{"role":"user","content":"How do I send a file?"}}`+"\n"+
-		`{"type":"custom","id":"guide","parentId":"root","customType":"oh-agent-show","data":{"id":"11111111-1111-4111-8111-111111111111","target":"send-attachment","prompt":"root"}}`+"\n")
+		`{"type":"custom","id":"guide","parentId":"root","customType":"oh-agent-show","data":{"id":"11111111-1111-4111-8111-111111111111","target":"send-attachment","prompt":"root"}}`+"\n"+
+		`{"type":"message","id":"other","parentId":"guide","message":{"role":"user","content":"How do I share this?"}}`+"\n"+
+		`{"type":"custom","id":"share","parentId":"other","customType":"oh-agent-show","data":{"id":"22222222-2222-4222-8222-222222222222","target":"share-output","item_id":"faaaaaaaaaaaaaaaaaaaaaaaaaa","prompt":"other"}}`+"\n")
 	for _, tc := range []struct {
 		body  string
 		count int
 	}{
-		{`{"prompts":["root"]}`, 0},
-		{`{"prompts":["root"],"tasks":true}`, 1},
+		{`{"prompts":["root","other"]}`, 0},
+		{`{"prompts":["root","other"],"tasks":true}`, 1},
+		{`{"prompts":["root","other"],"tasks":true,"share_output":true}`, 2},
 	} {
 		r := httptest.NewRequest("POST", "/api/v1/conversations/"+turnTestID+"/show-history", strings.NewReader(tc.body))
 		r.Header.Set("Content-Type", "application/json")

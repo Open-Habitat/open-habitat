@@ -182,7 +182,7 @@ var helpSpecs = []helpSpec{
 	{"agent schedule due", "Start the person's scheduled runs that are due; the person's own systemd timer runs agent wake due, which does the same", "agent schedule due --json", nil},
 	{"agent schedule-run list", "List a schedule's runs newest first: number, due and start time, state (running, done, asks, failed, skipped), reason and conversation; --current lists the runs of the schedule this conversation is a run of, to compare with earlier runs", "agent schedule-run list --current --limit 5 --json", []string{"--schedule", "--current", "--limit", "--output"}},
 	{"agent schedule-run create", "Start a schedule's run now in a new conversation, when the person asks; refused while its previous run is still going", "agent schedule-run create --schedule sch_0123456789abcdef --json", []string{"--schedule", "--dry-run"}},
-	{"agent place show", "When the person asks, show one named place, control or task in the current conversation", "agent place show --current --target server-browser --json", []string{"--current", "--target"}},
+	{"agent place show", "When the person asks, show one named place, control or task in the current conversation", "agent place show --current --target server-browser --json", []string{"--current", "--target", "--item-id"}},
 	{"agent section update", "Choose the rail section for your own conversation before your final reply; idempotent and lasts for this turn", "agent section update --current --section running --json", []string{"--current", "--section"}},
 	{"agent run update", "Take Taskfleet runs over into your own conversation, for example when continuing from a TODO file", "agent run update --current --run 01m53wnktnxb4w2xgdd79a66de --run 01m521vczarx5bkx086n64t1t2 --json", []string{"--current", "--run", "--dry-run"}},
 	{"agent notice list", "Read the latest 200 native conversation notices", "agent notice list --current --json", []string{"--conversation", "--current", "--output"}},
@@ -293,8 +293,11 @@ func commandHelp(args []string) (any, error) {
 			}
 			if f == "--target" && key == "agent place show" {
 				delete(flag, "default")
-				flag["description"] = "Required product target; never a selector, URL or person's label. send-attachment guides a person who asks how to send a question with a file."
-				flag["possible_values"] = []string{"server-browser", "server-browser-button", "attach-file", "model-picker", "send-attachment"}
+				flag["description"] = "Required product target; never a selector, URL or person's label. send-attachment guides sending a question with a file; share-output guides sharing an output with a chosen person."
+				flag["possible_values"] = []string{"server-browser", "server-browser-button", "attach-file", "model-picker", "send-attachment", "share-output"}
+			}
+			if f == "--item-id" && key == "agent place show" {
+				flag["description"] = "Required only for share-output: exact view_id or offer_id of an output you offered in this conversation"
 			}
 			if key == "doctor" {
 				switch f {
