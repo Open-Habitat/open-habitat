@@ -3,7 +3,7 @@ created: 2026-12-28
 updated: 2026-12-28
 type: feature
 reporter: jari
-status: open
+status: in-progress
 priority: high
 preparation: pending
 ---
@@ -18,14 +18,17 @@ An administrator also needs to see how much room is left on a normal day and rec
 
 ## Next action
 
-Compare a Server page, a sidebar indicator and a conversation event in the first prototype round. Choose where to show the readings and whether administrators may see totals by person before deciding the data boundary. Job isolation and admission belong to `heavy-work-isolated`.
+Choose what opens from the server entry in round 2. Compare a compact card, a work tree and a full monitor. Decide the read boundary for account and process data, retention and safe actions before implementation. Job isolation and admission belong to `heavy-work-isolated`.
 
 ## Acceptance Criteria
 
 - [ ] An administrator can inspect available memory, processor use, disk space and memory pressure now, over the last hour and over the last day. Readings carry their observation times and gaps stay visible. A past warning and loss of contact can be located by time without inferring a cause.
 - [ ] A person can tell a nearly full server disk from a personal storage quota, and gets plain advice without percentages or pressure metrics.
 - [ ] A person is warned before new heavy work, and the administrator once at the change, while the server still answers.
-- [ ] A person sees their own recognised work and its use, never another person's work, counts, paths or commands, not even in hidden fields of an answer. Whether an administrator sees totals by person is decided separately.
+- [ ] The left rail has a server entry. A red dot and accessible warning identify dwindling memory or disk, a runaway job or sustained contention, not just a busy processor. Recovery clears the warning without flapping.
+- [ ] Everyone sees machine totals and their own work by conversation, worker and process, including unassociated processes. An ordinary account otherwise receives just one residual total, not other accounts, counts or commands, even in hidden fields.
+- [ ] Administrators can group and sort all activity by account, conversation and process, with system services separate. Compare memory, processor and disk activity. For other accounts show program, age and work association without titles, command arguments or paths by default. Never send secrets.
+- [ ] Stopping a recognised own process explains what could be lost, requires confirmation and reports the outcome to the person and the associated agent. A terminal shortcut uses the person's own account and handles btop being absent.
 - [ ] When the server goes silent, the page says so within about 15 seconds with the time and the last known state, claims no cause and no end of the work, keeps what was written and sends nothing twice on return. A silent network, a gateway that answers 503 and one job that hit its limit are told apart.
 - [ ] A missing reading is shown as missing, not as zero or good.
 
@@ -34,3 +37,7 @@ Compare a Server page, a sidebar indicator and a conversation event in the first
 ### 2026-12-28T12:44:24Z · @jari
 
 28.12.2026: server resource monitoring is wanted in Habitat, not only the warning; prototype round first.
+
+### 2026-12-28T13:58:15Z · @jari
+
+28.12.2026: the server's state gets an entry of its own in the left rail with a red warning dot; what opens from it shows one's own work by process; the administrator sees everything running on the server and can group and sort it by account. Prototype round 2.
