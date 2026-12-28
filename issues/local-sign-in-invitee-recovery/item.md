@@ -2,7 +2,7 @@
 created: 2026-12-21
 updated: 2026-12-28
 type: feature
-status: in-progress
+status: testing
 priority: normal
 provenance: other
 provenance_detail: found by a prototype worker while checking shipped sign-in
