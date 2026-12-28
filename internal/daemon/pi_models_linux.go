@@ -212,11 +212,14 @@ func (p *PiDevice) runModelSettings(ctx context.Context, dir, action, selected s
 	}
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
-	var claudeCredential string
+	var claudeCredential, claudeSDK, claudeBinary string
 	var refused []string
 	switch action {
 	case "follow-default", "accept-default", "undo-default", "dismiss-default":
-		if stamp, state := observeClaudeCredential(p.Home); state == "" && aiRouteOff(p.aiLimits(), p.Home, "claude-bridge") == "" && (&claudeLogin{device: p}).status(ctx) == "completed" {
+		login := &claudeLogin{device: p}
+		if stamp, state := observeClaudeCredential(p.Home); state == "" && aiRouteOff(p.aiLimits(), p.Home, "claude-bridge") == "" && login.status(ctx) == "completed" {
+			claudeSDK = filepath.Join(filepath.Dir(filepath.Dir(p.Node)), "node_modules/@anthropic-ai/claude-agent-sdk/sdk.mjs")
+			claudeBinary = login.binary()
 			// Check this same login again at the commit, not a credential added
 			// or removed while Node was discovering the model catalog.
 			claudeCredential = fmt.Sprintf("%d:%d:%d:%d", stamp.dev, stamp.ino, stamp.change.Nano(), stamp.edit.Nano())
@@ -243,7 +246,11 @@ func (p *PiDevice) runModelSettings(ctx context.Context, dir, action, selected s
 	}
 	env := []string{}
 	for _, item := range os.Environ() {
-		if !strings.HasPrefix(item, "HOME=") && !strings.HasPrefix(item, "NODE_OPTIONS=") && !strings.HasPrefix(item, "PI_CODING_AGENT_DIR=") && !strings.HasPrefix(item, "OH_PI_THINKING=") && !strings.HasPrefix(item, "OH_PI_PROVIDER=") && !strings.HasPrefix(item, "OH_BACKGROUND_POLICY=") && !strings.HasPrefix(item, "OH_CLAUDE_DEFAULT_CREDENTIAL=") && !strings.HasPrefix(item, "OH_CLAUDE_DEFAULT_REFUSED=") {
+		key, _, _ := strings.Cut(item, "=")
+		switch key {
+		case "HOME", "NODE_OPTIONS", "PI_CODING_AGENT_DIR", "OH_PI_THINKING", "OH_PI_PROVIDER", "OH_BACKGROUND_POLICY",
+			"OH_CLAUDE_DEFAULT_CREDENTIAL", "OH_CLAUDE_DEFAULT_REFUSED", "OH_CLAUDE_DEFAULT_SDK", "OH_CLAUDE_DEFAULT_BIN":
+		default:
 			env = append(env, item)
 		}
 	}
@@ -256,9 +263,15 @@ func (p *PiDevice) runModelSettings(ctx context.Context, dir, action, selected s
 		provider = thinking[1]
 	}
 	blocked, _ := json.Marshal(refused)
-	cmd.Env = append(env, "HOME="+p.Home, "PI_OFFLINE=1", "OH_PI_THINKING="+level, "OH_PI_PROVIDER="+provider, "OH_BACKGROUND_POLICY="+backgroundModelURL, "OH_CLAUDE_DEFAULT_CREDENTIAL="+claudeCredential, "OH_CLAUDE_DEFAULT_REFUSED="+string(blocked))
+	cmd.Env = append(env, "HOME="+p.Home, "PI_OFFLINE=1", "OH_PI_THINKING="+level, "OH_PI_PROVIDER="+provider,
+		"OH_BACKGROUND_POLICY="+backgroundModelURL, "OH_CLAUDE_DEFAULT_CREDENTIAL="+claudeCredential,
+		"OH_CLAUDE_DEFAULT_REFUSED="+string(blocked), "OH_CLAUDE_DEFAULT_SDK="+claudeSDK, "OH_CLAUDE_DEFAULT_BIN="+claudeBinary)
 	cmd.Dir = dir
 	cmd.Stderr = &storageDiagnostics{operation: "pi_models"}
+	// The SDK capability read must not leave a Claude child behind after a
+	// disconnected request, including if Node is stuck importing the SDK.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = time.Second
 	out, err := cmd.Output()
 	if err != nil && len(out) <= 65536 {

@@ -43,10 +43,24 @@ func defaultModelUpdateFixture(pi *daemon.PiDevice, mode string) error {
 		}
 	}
 	const cli = `#!/bin/sh
-[ "$1 $2 $3" = 'auth status --json' ] || exit 1
-printf '%s\n' '{"loggedIn":true,"authMethod":"claude.ai"}'
+if [ "$1 $2 $3" = 'auth status --json' ]; then
+  printf '%s\n' '{"loggedIn":true,"authMethod":"claude.ai"}'
+  exit
+fi
+exec "$HOME/fixture-runtime/bin/node" "$HOME/fixture-runtime/claude-catalog.mjs" "$@"
 `
 	if err := os.WriteFile(binary, []byte(cli), 0700); err != nil {
+		return err
+	}
+	modules := filepath.Join(filepath.Dir(pi.Entry), "../../..")
+	sdkPath := "@anthropic-ai/claude-agent-sdk"
+	if err := os.Symlink(filepath.Join(modules, sdkPath), filepath.Join(core, "node_modules", sdkPath)); err != nil {
+		return err
+	}
+	if err := os.Symlink(filepath.Join(modules, "../fixtures/claude-catalog.mjs"), filepath.Join(core, "claude-catalog.mjs")); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(pi.Home, ".fixture-claude-models.json"), []byte(`[{"value":"opus","resolvedModel":"claude-opus-5-6"}]`), 0600); err != nil {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(pi.Home, ".claude", ".credentials.json"), []byte(`{"claudeAiOauth":{"accessToken":"SYNTHETIC"}}`), 0600); err != nil {

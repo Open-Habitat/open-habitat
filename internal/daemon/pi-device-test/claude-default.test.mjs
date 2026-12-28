@@ -77,13 +77,17 @@ async function account(t, initial) {
   t.after(() => rm(home, {recursive: true, force: true}));
   const path = join(home, '.pi/agent/settings.json');
   const cred = join(home, '.claude/.credentials.json');
+  const supported = join(home, '.fixture-claude-models.json');
   await mkdir(join(home, '.pi/agent'), {recursive: true});
   await mkdir(join(home, '.claude'));
   await writeFile(path, JSON.stringify(initial), {mode: 0o600});
   await chmod(path, 0o640);
   await writeFile(cred, '{"claudeAiOauth":{"accessToken":"SYNTHETIC"}}', {mode: 0o600});
+  await writeFile(supported, JSON.stringify([{value: 'opus', resolvedModel: next}, {value: 'claude-sonnet-5-6'}]));
   const {dev, ino, ctimeNs, mtimeNs} = await stat(cred, {bigint: true});
-  const authorized = {OH_CLAUDE_DEFAULT_CREDENTIAL: `${dev}:${ino}:${ctimeNs}:${mtimeNs}`, OH_PI_PROVIDER: bridge};
+  const authorized = {OH_CLAUDE_DEFAULT_CREDENTIAL: `${dev}:${ino}:${ctimeNs}:${mtimeNs}`, OH_PI_PROVIDER: bridge,
+    OH_CLAUDE_DEFAULT_SDK: join(here, 'node_modules/@anthropic-ai/claude-agent-sdk/sdk.mjs'),
+    OH_CLAUDE_DEFAULT_BIN: join(here, 'fixtures/claude-catalog.mjs'), ANTHROPIC_API_KEY: 'must-not-inherit'};
   const request = async (action, selected, extra) => {
     try {
       const {stdout} = await promisify(execFile)(process.execPath, args(action, selected), options(home, {...authorized, ...extra}));
@@ -93,7 +97,7 @@ async function account(t, initial) {
       throw error;
     }
   };
-  return {home, path, cred, request, saved: async () => JSON.parse(await readFile(path, 'utf8'))};
+  return {home, path, cred, supported, request, saved: async () => JSON.parse(await readFile(path, 'utf8'))};
 }
 
 test('concurrent starts record one move; undo is conditional and makes the old model personal', async t => {
@@ -220,6 +224,28 @@ test('neither a missing usable login nor an observed refusal can promote the def
     assert.equal(result.default_update, undefined);
     assert.equal(await readFile(a.path, 'utf8'), bytes);
   }
+});
+
+test('a bundled model without exact subscription availability cannot advance the default', async t => {
+  const a = await account(t, {...base, openHabitat: metadata(previous)});
+  const bytes = await readFile(a.path, 'utf8');
+  for (const choices of [
+    [{value: 'opus'}], [{value: 'opus[1m]', resolvedModel: `${next}[1m]`}], [{value: previous}],
+    {models: [{value: next}], account: {}},
+    {models: [{value: next}], account: {apiProvider: 'gateway', subscriptionType: 'enterprise'}},
+    {models: [{value: next}], account: {apiProvider: 'firstParty', subscriptionType: 'pro', apiKeySource: 'ANTHROPIC_API_KEY'}},
+  ]) {
+    await writeFile(a.supported, JSON.stringify(choices));
+    const result = await a.request('follow-default');
+    assert.equal(result.default_model, previous);
+    assert.equal(result.default_update, undefined);
+    assert.equal(await readFile(a.path, 'utf8'), bytes);
+  }
+  await rm(a.supported); // No successful initialization response, not an empty catalog.
+  assert.equal((await a.request('follow-default')).default_update, undefined);
+  assert.equal(await readFile(a.path, 'utf8'), bytes);
+  await writeFile(a.supported, JSON.stringify([{value: 'opus', resolvedModel: next}]));
+  assert.equal((await a.request('follow-default')).default_update.kind, 'moved');
 });
 
 test('accepting an offer does not overflow a full scoped model list', async t => {

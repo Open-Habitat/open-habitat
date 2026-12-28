@@ -3448,7 +3448,9 @@ Commands and extensions that users run themselves have their own behavior.
 When a release brings a newer model in the same family on the same Claude
 subscription, no operator migration is needed. The person's daemon can update
 only an account default Habitat set at sign-in and still recognizes as its own.
-Unmarked defaults, including those saved before the distinction existed, are
+The newer model must appear in both the bundled catalog and the native Claude
+Code catalog for that subscription. If availability is unconfirmed, the daemon
+leaves the default as it was. Unmarked defaults, including those saved before the distinction existed, are
 only offered the newer model. The browser shows the automatic change and lets
 the person restore the previous model as their own choice. Existing
 conversations, workspace defaults and pinned schedule choices stay as they

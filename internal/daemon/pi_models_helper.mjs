@@ -119,6 +119,59 @@ function successor(models, family, previous = -1) {
     .filter(({ version }) => version?.[1] === family && versionNumber(version) > previous)
     .sort((a, b) => versionNumber(b.version) - versionNumber(a.version))[0]?.model;
 }
+function successorFor(models, provider, id) {
+  const version = provider === claudeProvider && claudeVersion(id);
+  return version ? successor(models, version[1], versionNumber(version)) : undefined;
+}
+
+// The bundled bridge catalog is not this subscription's entitlement list.
+// Read Claude Code's initialization response through the shipped SDK, with
+// no user message, tools, project settings or saved session. Only an exact
+// account-supported ID (including one resolved from an alias) can advance.
+async function claudeSupportedModels() {
+  const sdk = process.env.OH_CLAUDE_DEFAULT_SDK;
+  const executable = process.env.OH_CLAUDE_DEFAULT_BIN;
+  if (!sdk || !executable) return new Set();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 3000);
+  let finish;
+  const untilClose = new Promise(resolve => { finish = resolve; });
+  const emptyInput = async function* () { await untilClose; };
+  let session;
+  try {
+    const { query } = await import(pathToFileURL(sdk).href);
+    session = query({
+      prompt: emptyInput(),
+      options: {
+        cwd: process.env.HOME,
+        pathToClaudeCodeExecutable: executable,
+        executable: process.execPath,
+        abortController: controller,
+        // Never consult a different account, API key, or billing endpoint.
+        env: { HOME: process.env.HOME, PATH: '/usr/bin:/bin', BROWSER: '/bin/false', DISABLE_TELEMETRY: '1', DISABLE_AUTOUPDATER: '1', DISABLE_ERROR_REPORTING: '1' },
+        persistSession: false,
+        settingSources: [],
+        settings: { disableAllHooks: true },
+        tools: [],
+        strictMcpConfig: true,
+        mcpServers: {},
+      },
+    });
+    const [account, choices] = await Promise.all([session.accountInfo(), session.supportedModels()]);
+    if (account?.apiProvider !== 'firstParty' || !account.subscriptionType || (account.apiKeySource && account.apiKeySource !== 'none') || !Array.isArray(choices) || choices.length > 200) return new Set();
+    return new Set(choices.flatMap(choice => {
+      const id = choice?.resolvedModel ?? choice?.value;
+      return subscriptionSuccessors.has(id) ? [id] : [];
+    }));
+  } catch (error) {
+    reportStorage(error);
+    return new Set(); // Unknown availability is not permission to move.
+  } finally {
+    clearTimeout(timeout);
+    session?.close();
+    finish();
+  }
+}
 
 // A rename under Pi's own lock publishes the model, provenance and notice
 // together. A failed write cannot truncate the only copy of native settings.
@@ -154,7 +207,7 @@ function sameClaudeCredential() {
   } catch { return false; }
 }
 
-async function defaultSettings(SettingsManager, models, levels, catalogStatus, bridgePath, repairExtensions) {
+async function defaultSettings(SettingsManager, models, levels, catalogStatus, bridgePath, repairExtensions, supported, refused) {
   const base = pathToFileURL(entry);
   const { FileSettingsStorage } = await import(new URL('./core/settings-manager.js', base).href);
   const { resolveModelScopeFromModels } = await import(new URL('./core/model-resolver.js', base).href);
@@ -169,7 +222,6 @@ async function defaultSettings(SettingsManager, models, levels, catalogStatus, b
     const file = existsSync(path) ? lstatSync(path) : undefined;
     if (file && (!file.isFile() || file.uid !== process.geteuid() || (file.mode & 0o022))) throw Error('settings path');
     const ready = catalogStatus !== 'unavailable' && !!bridgePath && sameClaudeCredential();
-    const refused = new Set(JSON.parse(process.env.OH_CLAUDE_DEFAULT_REFUSED || 'null'));
     const original = parseModelSettings(file ? readFileSync(path, 'utf8') : undefined);
     const saved = SettingsManager.migrateSettings(structuredClone(original));
     const pi = SettingsManager.inMemory(saved, { projectTrusted: false });
@@ -219,9 +271,8 @@ async function defaultSettings(SettingsManager, models, levels, catalogStatus, b
       delete metadata.managed;
       delete metadata.notice;
     };
-    const version = provider === claudeProvider && claudeVersion(id);
-    const candidate = ready && version && successor(models, version[1], versionNumber(version));
-    const eligible = candidate && !dismissed.has(candidate.id) && !refused.has(candidate.id);
+    const candidate = ready && successorFor(models, provider, id);
+    const eligible = candidate && supported.has(candidate.id) && !dismissed.has(candidate.id) && !refused.has(candidate.id);
     const moved = matches && metadata.notice?.to === id && claudeVersion(metadata.notice.from) && typeof metadata.notice.id === 'string' && /^[0-9a-f]{64}$/.test(metadata.notice.id)
       ? metadata.notice : undefined;
     const previous = ready && moved && !refused.has(moved.from) && lookup(claudeProvider, moved.from);
@@ -430,15 +481,22 @@ async function main() {
   // successful browser sign-in and only in the absence of a saved choice.
   if (!list) {
     const reading = action === 'list' || action === 'follow-default';
-    const settings = reading && readSettings();
+    const offering = ['follow-default', 'accept-default', 'dismiss-default'].includes(action);
+    const settings = (reading || offering) && readSettings();
     for (const failure of settings ? settings.drainErrors() : []) { reportStorage(failure.error); throw Error('settings'); }
     const paths = settings && settings.getExtensionPaths();
     const metadata = settings && settings.getGlobalSettings().openHabitat?.defaultModel;
+    const refused = new Set(JSON.parse(process.env.OH_CLAUDE_DEFAULT_REFUSED || 'null'));
+    const candidate = offering && catalogStatus !== 'unavailable' && bridgePath && successorFor(models, settings.getDefaultProvider(), settings.getDefaultModel());
+    // Query before locking and only when a catalog successor could be shown or
+    // taken. A login change and the current native model are checked again.
+    const supported = candidate && !refused.has(candidate.id) && !(Array.isArray(metadata?.dismissed) && metadata.dismissed.includes(candidate.id)) && sameClaudeCredential()
+      ? await claudeSupportedModels() : new Set();
     // Skip the lock for ordinary catalog reads, including accounts with no
     // Claude default or provenance to reconcile. The transaction rereads all
     // settings under the lock before it makes any decision.
     if (!reading || repairExtensions(paths) !== paths || action === 'follow-default' && (metadata?.managed || process.env.OH_CLAUDE_DEFAULT_CREDENTIAL && settings.getDefaultProvider() === claudeProvider)) {
-      try { transaction = await defaultSettings(SettingsManager, models, levels, catalogStatus, bridgePath, repairExtensions); }
+      try { transaction = await defaultSettings(SettingsManager, models, levels, catalogStatus, bridgePath, repairExtensions, supported, refused); }
       catch (error) {
         if (!reading) throw error;
         reportStorage(error); // Best-effort housekeeping cannot hide a readable catalog.
