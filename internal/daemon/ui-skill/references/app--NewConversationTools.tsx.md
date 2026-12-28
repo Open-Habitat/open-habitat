@@ -569,10 +569,12 @@ export function NewConversationTools({
     );
   }, [text]);
 
+  const dialogKind = dialog?.kind;
+  const addingPlace = dialogKind === "edit" && !!dialog?.adding;
   useEffect(() => {
-    if (!dialog) return;
+    if (!dialogKind) return;
     const id = requestAnimationFrame(() => {
-      if (dialog.kind === "edit" && !dialog.adding) {
+      if (dialogKind === "edit" && !addingPlace) {
         panel.current
           ?.querySelector<HTMLElement>('[data-testid="ncp-done"]')
           ?.focus();
@@ -583,7 +585,7 @@ export function NewConversationTools({
         ?.focus();
     });
     return () => cancelAnimationFrame(id);
-  }, [dialog]);
+  }, [dialogKind, addingPlace]);
 
   const keysDialog = (e: KeyboardEvent<HTMLElement>) => {
     e.stopPropagation();

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { setPersonalLanguage } from "../i18n";
 import { NewConversationTools } from "./NewConversationTools";
@@ -75,7 +75,10 @@ function Harness({
 }
 
 beforeAll(() => setPersonalLanguage("fi"));
-afterEach(() => sessionStorage.clear());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
 
 describe("the new conversation place", () => {
   it("shows the workspace, why it is suggested and the buttons; changing carries the text and attachments", () => {
@@ -173,6 +176,40 @@ describe("the new conversation place", () => {
     expect(place.textContent).toContain(
       "Oletus Talous, kun mikään työtila ei ole auki",
     );
+  });
+
+  it("keeps a workspace row focused when the Uusi… search changes", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
+      frames.push(cb);
+      return frames.length;
+    });
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const flush = () =>
+      act(() => {
+        for (const go of frames.splice(0)) go(0);
+      });
+    render(
+      <Harness
+        onChoose={vi.fn()}
+        saveList={vi.fn().mockResolvedValue(true)}
+        answerOffer={vi.fn().mockResolvedValue(true)}
+      />,
+    );
+    act(() => {
+      fireEvent.click(screen.getByTestId("place-more"));
+    });
+    flush();
+    const dialog = screen.getByRole("dialog");
+    const search = within(dialog).getByRole("textbox");
+    expect(document.activeElement).toBe(search);
+    act(() => {
+      fireEvent.change(search, { target: { value: "Talous" } });
+    });
+    const row = within(dialog).getByRole("option", { selected: true });
+    row.focus();
+    flush();
+    expect(document.activeElement).toBe(row);
   });
 
   it("answers the offer of a newly common workspace", () => {
