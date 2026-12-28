@@ -1126,17 +1126,22 @@ test("@browser-conversation lost create acknowledgement is rechecked on reload w
 }) => {
   await open(page);
   let attempts = 0;
+  const message = "First message with an unconfirmed creation";
   await page.route("**/api/v1/conversations", async (route) => {
     if (route.request().method() !== "POST") return route.continue();
     attempts++;
-    await route.fulfill({
-      status: 503,
-      contentType: "application/json",
-      body: "{}",
-    });
+    if (attempts === 1) {
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: "{}",
+      });
+      return;
+    }
+    await route.continue();
   });
   await page.getByTestId("conversation-start").click();
-  await sendFirstMessage(page, "First message with an unconfirmed creation");
+  await sendFirstMessage(page, message);
   await expect(
     page.getByRole("main").getByTestId("creation-problem"),
   ).toBeVisible();
@@ -1145,14 +1150,19 @@ test("@browser-conversation lost create acknowledgement is rechecked on reload w
   );
   await page.reload();
   await rechecked;
-  // Rechecking clears the uncertain creation and returns to the workspace.
-  await expect(page).toHaveURL(/\/workspaces\/[^?]+$/);
-  const start = page.getByTestId("conversation-start");
-  await expect(start).toBeEnabled();
-  await start.click();
-  await expect(page.getByTestId("message-input")).toBeVisible();
+  // Rechecking finds nothing started and leaves the words in the new
+  // conversation's field, unsent and ready to send.
   await expect(page).toHaveURL(/\?conversation=new$/);
+  const input = page.getByTestId("message-input");
+  await expect(input).toHaveValue(message);
+  await expect(page.getByTestId("waiting-message")).toHaveCount(0);
+  await expect(
+    page.getByTestId("send").and(page.locator('[data-mode="send"]')),
+  ).toBeEnabled();
   expect(attempts).toBe(1);
+  await input.press("Enter");
+  await expect(page).toHaveURL(/\?conversation=pi/);
+  expect(attempts).toBe(2);
 });
 test("@browser-conversation uncertain send survives reload without duplicate", async ({
   page,
