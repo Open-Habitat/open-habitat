@@ -713,6 +713,9 @@ esac
 				return id, true, nil
 			})
 			c.FixtureSetSiteRules(readRules)
+			if os.Getenv("BROWSER_HOST_SCHEDULE_CONTINUATION") == "1" {
+				c.FixtureEnableScheduleContinuation()
+			}
 			c.FixtureSetAIAlternative(func(l siterules.AI) string {
 				if l.Off("openai-codex", false) == "" {
 					return "openai-codex/gpt-6-luna"
@@ -733,6 +736,11 @@ esac
 			return c, cancel
 		}
 		conversations, cancel := newConversations()
+		if !resume && m.Username == "alice" && os.Getenv("BROWSER_HOST_SCHEDULE_CONTINUATION") == "1" {
+			if _, err := conversations.(*daemon.ConversationController).FixtureSeedScheduleContinuation(""); err != nil {
+				log.Fatal(err)
+			}
+		}
 		current.Store(conversations)
 		conversationHandlers = append(conversationHandlers, current)
 		conversationCancels = append(conversationCancels, cancel)
@@ -847,7 +855,7 @@ esac
 			editorDir := filepath.Join(tmp, "editor-"+filepath.Base(home))
 			daemon.MountEditorFixture(editorCtx, mux, fixtureWorkspaceCfg, trusted, editorDir, os.Getenv("BROWSER_HOST_CODE_SERVER"), os.Getenv("BROWSER_HOST_CODE_SERVER_EXTENSIONS"), startFakeEditor, diagnostic.New(os.Stderr, "daemon").With("user", cfg.Username), readRules)
 		}
-		mux.Handle("/api/v1/agents/", daemon.HistoryHandlerWithNativeRoot(cfg, trusted, home))
+		mux.Handle("/api/v1/agents/", daemon.HistoryHandlerWithNativeRoot(cfg, trusted, home, os.Getenv("BROWSER_HOST_SCHEDULE_CONTINUATION") == "1"))
 		mux.Handle(daemon.SearchPath, daemon.SearchHandlerWithNativeRoot(cfg, trusted, home))
 		mux.Handle(daemon.ContextDetailPattern, daemon.ContextDetailHandlerWithNativeRoot(cfg, trusted, credentialDevice, home))
 		mux.Handle("/api/v1/content/", daemon.HistoryHandlerWithNativeRoot(cfg, trusted, home))

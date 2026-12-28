@@ -86,6 +86,7 @@ func (b *fakeBridge) handle(conn net.Conn) {
 		Handoff       string         `json:"handoff_id"`
 		Title         string         `json:"title"`
 		Prompt        string         `json:"prompt"`
+		Base          string         `json:"base"`
 		WorkerRuns    []string       `json:"worker_run_ids"`
 		From          string         `json:"from"`
 		MovedTo       string         `json:"moved_to"`
@@ -131,6 +132,10 @@ func (b *fakeBridge) handle(conn net.Conn) {
 	}
 	var data map[string]any
 	switch q.Op {
+	case "schedule_memory_revise":
+		if q.Session == b.s.id && q.Generation == os.Getenv("OPEN_HABITAT_LAUNCH_GENERATION") {
+			data = b.reviseScheduleNote(q.Base, q.Change)
+		}
 	case "list":
 		data = b.list()
 	case "stop", "output":
