@@ -3,12 +3,14 @@ created: 2026-12-28
 updated: 2026-12-28
 type: chore
 reporter: runtime-pin-watch
-status: untriaged
+status: obsolete
 priority: normal
 labels: [runtime-pin]
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:@softeria/ms-365-mcp-server@0.208.3
+closed: 2026-12-28
+closed_by: runtime-pin-watch
 ---
 
 # Runtime pin: @softeria/ms-365-mcp-server 0.208.3 is available (pinned 0.207.4)
@@ -27,3 +29,9 @@ A research run assesses this release before it is scheduled and writes its
 findings and a verdict (safe-to-bump, needs-work or hold) to research.md in
 this issue directory. A safe-to-bump release is raised automatically; anything
 else stays here for the conductor.
+
+## Resolution
+
+### 2026-12-28T13:30:46Z · @runtime-pin-watch
+
+Runtime pin watch: superseded.
