@@ -15,6 +15,18 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Added
+
+- **The start page meets you in a new conversation.** The chosen workspace's introduction and goals stand above its name. A goal brings its request to the message field for you to edit, and shows the model it asks for; nothing is sent before you send it. The page folds to one line while you write. A workspace without a start page shows nothing extra.
+- A worker's question that the agent has passed on to you appears among the conversation's open questions, and you can answer it there.
+
+### Fixed
+
+- Stop stays in its place while the first turn of a new conversation starts. It stops only the turn it was pressed for.
+- When the check of a first message sent offline finds that nothing had started, the message returns to the field at once with its attachments and the model you chose.
+- The end of a conversation no longer moves after a reload when its Changes rows come late.
+- An output no longer offers its sharing menu when sharing is off on the server. A share that is still in force can be ended.
+
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.3.0] - 2026-12-28
