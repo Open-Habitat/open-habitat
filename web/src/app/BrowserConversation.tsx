@@ -1522,6 +1522,7 @@ function BrowserConversationContent({
     },
     [waitingWindow.outcome, clearLayoutSpace],
   );
+  const questionSnapshot = store.readMetadata().snapshotCursor;
   const {
     start,
     submit: submitDirect,
@@ -1542,6 +1543,7 @@ function BrowserConversationContent({
     busy,
     current,
     entries,
+    questionSnapshot,
     draftNow,
     receipt,
     sendObservation,
@@ -2432,6 +2434,20 @@ function BrowserConversationContent({
       return { scope: questionDraftScope, drafts };
     });
   }, [clarificationObserved, submittedClarification, questionDraftScope]);
+  useEffect(() => {
+    const reply = sendObservation?.replyTo;
+    if (sendObservation?.state !== "accepted" || !reply || reply.clarify)
+      return;
+    setQuestionDrafts((old) => {
+      if (old?.scope !== questionDraftScope || !old.drafts.has(reply.entry_key))
+        return old;
+      // This tab chose its answer. Clear/Stop can still return the sent
+      // words through the composer; drafts on other pages stay untouched.
+      const drafts = new Map(old.drafts);
+      drafts.delete(reply.entry_key);
+      return { scope: questionDraftScope, drafts };
+    });
+  }, [questionDraftScope, sendObservation]);
   const questionText = useText(openQuestionsText);
   const onHandoffInvalidated = useCallback(
     (recheck: () => void) =>
@@ -2465,53 +2481,54 @@ function BrowserConversationContent({
     ...(handoff.previous ? [handoff.previous] : []),
     ...handoff.ancestors,
   ];
-  // What the page's own sends, queued messages and history already answer,
-  // so the panel and the rail drop the question from the press itself.
-  const clarificationTexts = new Map<string, Set<string>>();
-  const noteClarification = (replyTo: ReplyTo | undefined, text: string) => {
-    if (!replyTo?.clarify || !replyTo.entry_key) return;
-    clarificationTexts.set(
-      replyTo.entry_key,
-      new Set([...(clarificationTexts.get(replyTo.entry_key) ?? []), text]),
-    );
-  };
-  for (const q of archive?.open_questions ?? [])
-    for (const exchange of q.thread ?? [])
-      noteClarification(
-        { entry_key: q.entry_key, clarify: true },
-        exchange.text,
-      );
+  // The host's open-question projection already accounts for native history.
+  // A transcript reply cannot override it: it may be a clarification or a
+  // message Stop gave back. Only typed sends still on their way bridge it.
   const localAnswers = new Map<string, string>();
-  const answerTo = (replyTo: ReplyTo | undefined, text: string) => {
-    if (replyTo?.clarify) {
-      noteClarification(replyTo, text);
+  const answerTo = (
+    replyTo: ReplyTo | undefined,
+    text: string,
+    command: string,
+  ) => {
+    if (replyTo?.clarify || replyTo?.path || !replyTo?.entry_key) return;
+    if (daemonCommands.has(command)) return;
+    if (
+      sendObservation?.command === command &&
+      (sendObservation.state === "rejected" ||
+        sendObservation.state === "uncertain")
+    )
       return;
-    }
-    if (replyTo?.entry_key && !localAnswers.has(replyTo.entry_key))
-      localAnswers.set(replyTo.entry_key, text);
+    localAnswers.set(replyTo.entry_key, text);
   };
-  if (ownMessage?.replyTo) answerTo(ownMessage.replyTo, ownMessage.text);
-  for (const message of queued) answerTo(message.replyTo, message.text);
+  const fromSameRead = (cursor?: string) =>
+    cursor !== undefined && cursor === questionSnapshot;
+  for (const message of queued) {
+    // For worker asks, the live Pi queue is the only pending-answer fact.
+    // The feed's delivery grace is not: another tab may have taken it back.
+    if (
+      message.left === undefined &&
+      (!message.accepted ||
+        fromSameRead(message.questionSnapshot) ||
+        message.replyTo?.entry_key.startsWith("tf_"))
+    )
+      answerTo(message.replyTo, message.text, message.command);
+  }
   for (const message of held.local) {
-    if (!message.uncertain) answerTo(message.reply_to, message.text);
+    if (!message.uncertain && !message.delivered)
+      answerTo(message.reply_to, message.text, message.command_id);
   }
-  for (const message of outbox) answerTo(message.reply_to, message.text);
-  if (sendObservation?.replyTo) {
-    if (sendObservation.replyTo.clarify || sendObservation.state === "pending")
-      answerTo(sendObservation.replyTo, sendObservation.text);
-  }
-  const answeredInHistory = new Map<string, string>();
-  for (const entry of entries) {
-    if (entry.kind !== "user") continue;
-    const key = entry.reply_to?.entry_key;
-    if (!key) continue;
-    const text = entry.content?.text ?? "";
-    if (clarificationTexts.get(key)?.has(text)) continue;
-    answeredInHistory.set(key, text);
-  }
-  const localAnswerKeys = [...localAnswers.keys(), ...answeredInHistory.keys()]
-    .sort()
-    .join("\n");
+  if (
+    sendObservation?.command &&
+    (sendObservation.state === "pending" ||
+      (sendObservation.state === "accepted" &&
+        fromSameRead(sendObservation.questionSnapshot)))
+  )
+    answerTo(
+      sendObservation.replyTo,
+      sendObservation.text,
+      sendObservation.command,
+    );
+  const localAnswerKeys = [...localAnswers.keys()].sort().join("\n");
   useLayoutEffect(() => {
     if (!id) return;
     store.setQuestionAnswers(
@@ -2551,7 +2568,7 @@ function BrowserConversationContent({
         ? undefined
         : (localAnswers.get(q.entry_key) ??
           q.pending_answer ??
-          answeredInHistory.get(q.entry_key));
+          (q.answer_pending ? "" : undefined));
     const draftKey = `clarify:${q.entry_key}`;
     const draft = (key: string) =>
       questionDrafts?.scope === questionDraftScope
@@ -2600,7 +2617,9 @@ function BrowserConversationContent({
         q.ready?.length ||
         q.offers?.length ||
         q.thread?.length ||
-        q.withdrawn
+        q.withdrawn ||
+        draft(q.entry_key) ||
+        draft(draftKey)
           ? {
               details: q.details,
               effects: q.effects,
@@ -2658,6 +2677,7 @@ function BrowserConversationContent({
       act:
         id &&
         controlled &&
+        !q.withdrawn &&
         !offline &&
         !permission.open &&
         pendingAnswer === undefined
@@ -2680,20 +2700,13 @@ function BrowserConversationContent({
           : undefined,
     });
   }
-  const answeredWorkerAsks = new Set(
-    entries.flatMap((entry) =>
-      entry.kind === "user" && entry.reply_to?.entry_key?.startsWith("tf_")
-        ? [entry.reply_to.entry_key]
-        : [],
-    ),
-  );
   const spinoffsData = spinoffs?.data;
   if (spinoffsData && spinoffsData.parent_id === id) {
     for (const run of spinoffsData.runs) {
       const ask = run.open_ask;
       if (!ask) continue;
       const key = taskfleetReplyKey(run.run_id, ask.ask_id);
-      const pending = answeredWorkerAsks.has(key) || localAnswers.has(key);
+      const pending = localAnswers.has(key);
       panelQuestions.push({
         id: `worker:${run.run_id}:${ask.ask_id}`,
         text: ask.question,
@@ -2722,27 +2735,18 @@ function BrowserConversationContent({
       });
     }
   }
-  const selectedEntryKey = selectedQuestion?.startsWith("agent:")
-    ? selectedQuestion.slice("agent:".length)
-    : undefined;
   const draftsHere =
     questionDrafts?.scope === questionDraftScope
       ? questionDrafts.drafts
       : undefined;
-  const selectedDraft = selectedEntryKey
-    ? (draftsHere?.get(selectedEntryKey) ?? "")
-    : "";
-  const selectedAskDraft = selectedEntryKey
-    ? (draftsHere?.get(`clarify:${selectedEntryKey}`) ?? "")
-    : "";
   const selectedWithdrawn =
     panelQuestions.find((q) => q.id === selectedQuestion)?.page?.withdrawn !==
     undefined;
   const keepQuestionsOpen =
-    !!selectedEntryKey &&
-    (selectedWithdrawn ||
-      selectedDraft.trim() !== "" ||
-      selectedAskDraft.trim() !== "");
+    selectedWithdrawn ||
+    [...(draftsHere ?? [])].some(
+      ([key, text]) => !!text.trim() && !localAnswers.has(key),
+    );
   const openPanelQuestions = panelQuestions.filter(
     (q) => !q.page?.withdrawn && q.pendingAnswer === undefined,
   );
@@ -2763,6 +2767,7 @@ function BrowserConversationContent({
       questions={panelQuestions}
       pressed={questionsSlot.active}
       onToggle={questionsSlot.toggle}
+      keepClose={keepQuestionsOpen}
     />
   );
   // A successor whose stored history does not yet carry its opening shows
@@ -2856,14 +2861,9 @@ function BrowserConversationContent({
   // unless two queued messages share the same text.
   const queueQuestions = new Map<string, string>();
   const repeatedQueueText = new Set<string>();
-  const answeredQuestions = new Set(
-    entries.flatMap((e) =>
-      e.kind === "user" && e.reply_to?.entry_key ? [e.reply_to.entry_key] : [],
-    ),
-  );
   for (const q of archive?.open_questions ?? []) {
     const answer = q.pending_answer;
-    if (!answer || answeredQuestions.has(q.entry_key)) continue;
+    if (!answer) continue;
     if (queueQuestions.has(answer)) {
       queueQuestions.delete(answer);
       repeatedQueueText.add(answer);
@@ -6345,9 +6345,17 @@ function BrowserConversationContent({
           {view === "opened" && questionsSlot?.host
             ? createPortal(
                 <OpenQuestionsList
+                  key={questionDraftScope}
                   questions={panelQuestions}
                   selected={selectedQuestion}
                   onSelect={setSelectedQuestion}
+                  hasDraftFor={(pageId) => {
+                    const entryKey = pageId.slice("agent:".length);
+                    return !!(
+                      draftsHere?.get(entryKey)?.trim() ||
+                      draftsHere?.get(`clarify:${entryKey}`)?.trim()
+                    );
+                  }}
                 />,
                 questionsSlot.host,
               )

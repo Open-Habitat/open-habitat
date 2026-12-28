@@ -39,6 +39,8 @@ export type SendObservationValue = {
   supersedes?: string;
   /** What it answers, so a resend carries it too. */
   replyTo?: ReplyTo;
+  /** The question projection this direct send started after. */
+  questionSnapshot?: string;
   /** Another tab (or the person there) already sent or removed the
    * undelivered text this send replaced; do not put it back in the field. */
   gone?: boolean;
@@ -74,8 +76,6 @@ export function rememberedReply(submittedKey: string): ReplyTo | undefined {
 export type OwnSend = {
   command: string;
   text: string;
-  /** What it answers, so its question goes from the press until it arrives. */
-  replyTo?: ReplyTo;
   /** The native user messages present when it was sent (`userKeys`). */
   before: string[];
 };
@@ -199,6 +199,8 @@ export type QueuedSend = {
   text: string;
   /** What it answers, so its question goes from the press until it arrives. */
   replyTo?: ReplyTo;
+  /** The question projection this queued send started after. */
+  questionSnapshot?: string;
   /** Native user entries that already contained this text when it was sent;
    * they cannot show that this message arrived. */
   preexisting: string[];

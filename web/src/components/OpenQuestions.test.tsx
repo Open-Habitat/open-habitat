@@ -108,6 +108,74 @@ it("shows Markdown question headings as readable text with line breaks", () => {
   ).toBe(heading.id);
 });
 
+it("treats a controlled undefined selection as the list", () => {
+  const question: PanelQuestion = {
+    id: "q1",
+    source: "agent",
+    text: "Which day?",
+    page: { draft: "", changeDraft: vi.fn() },
+  };
+  const view = render(<OpenQuestionsList questions={[question]} />);
+  fireEvent.click(view.getByTestId("open-question-details"));
+  expect(view.getByTestId("open-question-page")).toBeTruthy();
+  const select = vi.fn();
+  view.rerender(
+    <OpenQuestionsList
+      questions={[question]}
+      selected={undefined}
+      onSelect={select}
+    />,
+  );
+  expect(view.queryByTestId("open-question-page")).toBeNull();
+  fireEvent.click(view.getByTestId("open-question-details"));
+  expect(select).toHaveBeenCalledExactlyOnceWith("q1");
+  expect(view.queryByTestId("open-question-page")).toBeNull();
+});
+
+it("retains an unselected draft that lost its question without keeping its send actions", () => {
+  const send = vi.fn();
+  const ask = vi.fn();
+  const question: PanelQuestion = {
+    id: "q1",
+    source: "agent",
+    text: "Which day?",
+    options: ["Monday"],
+    page: {
+      draft: "Next week.",
+      askDraft: "Which time zone?",
+      changeDraft: vi.fn(),
+      changeAskDraft: vi.fn(),
+      send,
+      ask,
+    },
+  };
+  const second = {
+    ...question,
+    id: "q2",
+    text: "Which room?",
+    page: undefined,
+  };
+  const view = render(<OpenQuestionsList questions={[question, second]} />);
+  view.rerender(<OpenQuestionsList questions={[second]} />);
+  fireEvent.click(view.getByTestId("open-question-details"));
+  const answer = view.getByTestId(
+    "open-question-answer-input",
+  ) as HTMLTextAreaElement;
+  const clarification = view.getByTestId(
+    "open-question-clarification-input",
+  ) as HTMLTextAreaElement;
+  expect(answer.value).toBe("Next week.");
+  expect(clarification.value).toBe("Which time zone?");
+  expect(answer.readOnly).toBe(true);
+  expect(clarification.readOnly).toBe(true);
+  fireEvent.keyDown(clarification, { key: "Enter" });
+  expect(view.queryByTestId("open-question-choice")).toBeNull();
+  expect(view.queryByTestId("open-question-send-answer")).toBeNull();
+  expect(view.queryByTestId("open-question-send-clarification")).toBeNull();
+  expect(send).not.toHaveBeenCalled();
+  expect(ask).not.toHaveBeenCalled();
+});
+
 it("uses Enter only for clarification and lets an input method keep it", () => {
   const ask = vi.fn();
   const send = vi.fn();

@@ -232,6 +232,16 @@ describe("recorded open questions", () => {
     });
     expect(ids(idle.yours)).toEqual([]);
     expect(idle.statuses.get(id)?.yourTurn).toBe(false);
+    // The older turn's reply cannot take the question's place in Your turn
+    // in the frame between pressing Answer and the host seeing it.
+    const withReply = run(
+      [{ ...row, run_active: false, last_reply: { id: "r1", at: later } }],
+      {
+        attention: [[id, "new"]],
+        questionAnswers: new Map([[id, new Set(["q1"])]]),
+      },
+    );
+    expect(ids(withReply.yours)).toEqual([]);
     // The answer is taken back: the question and the row return.
     const back = run([{ ...row, run_active: false }]);
     expect(ids(back.yours)).toEqual([id]);

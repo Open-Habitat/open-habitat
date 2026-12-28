@@ -103,6 +103,7 @@ export function useConversationActions({
   busy,
   current,
   entries,
+  questionSnapshot,
   draftNow,
   receipt,
   sendObservation,
@@ -144,6 +145,7 @@ export function useConversationActions({
   current?: Status;
   /** Native history as this page shows it. */
   entries: HistoryEntry[];
+  questionSnapshot?: string;
   draftNow: () => string;
   receipt: string;
   sendObservation?: Observation;
@@ -357,8 +359,10 @@ export function useConversationActions({
         kind: "send",
         supersedes: current?.command_id,
         replyTo,
+        questionSnapshot:
+          replyTo && !replyTo.clarify ? questionSnapshot : undefined,
       });
-      onSent({ command, text, replyTo, before: userKeys(entries) });
+      onSent({ command, text, before: userKeys(entries) });
       setReceipt(txt.awaitingAck);
       await retrying(
         () =>
@@ -550,6 +554,8 @@ export function useConversationActions({
         kind,
         text,
         replyTo,
+        questionSnapshot:
+          replyTo && !replyTo.clarify ? questionSnapshot : undefined,
         preexisting: entries
           .filter((e) => e.kind === "user" && e.content?.text?.includes(text))
           .map((e) => e.entry_key),

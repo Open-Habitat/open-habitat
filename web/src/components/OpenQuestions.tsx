@@ -38,6 +38,7 @@ export type PanelQuestion = {
     ready?: readonly { question: string; answer: string }[];
     send?: (answer: string) => void;
     readOnly?: boolean;
+    unavailable?: boolean;
     thread?: readonly QuestionExchange[];
     withdrawn?: string;
     recommendationChanged?: boolean;
@@ -100,36 +101,61 @@ export function OpenQuestionsNotice({
   );
 }
 
+function hasDraft(page?: PanelQuestion["page"]) {
+  return !!(page?.draft.trim() || page?.askDraft?.trim());
+}
+
 export function OpenQuestionsList({
   questions,
   selected: controlledSelected,
   onSelect,
+  hasDraftFor,
 }: {
   questions: readonly PanelQuestion[];
   /** The open question page, when the parent owns which page is shown. */
   selected?: string;
   onSelect?: (id?: string) => void;
+  /** Whether the parent still has a draft for a page the host removed. */
+  hasDraftFor?: (id: string) => boolean;
 }) {
   const t = useText(openQuestionsText);
   const [ownSelected, selectOwn] = useState<string>();
-  const selected = controlledSelected ?? ownSelected;
+  const selected = onSelect ? controlledSelected : ownSelected;
   const select = useCallback(
     (id?: string) => (onSelect ? onSelect(id) : selectOwn(id)),
     [onSelect],
   );
   const selectedControl = useRef<HTMLButtonElement>(null);
   const restore = useRef<string>(undefined);
+  // Preserve drafted pages, not their actions. A question may vanish while
+  // the person is reading another page; both drafts must remain reachable.
+  const retained = useRef(new Map<string, PanelQuestion>());
+  useLayoutEffect(() => {
+    for (const q of questions) {
+      if (q.page && hasDraft(q.page)) {
+        retained.current.set(q.id, {
+          id: q.id,
+          text: q.text,
+          source: q.source,
+          page: {
+            unavailable: true,
+            draft: q.page.draft,
+            askDraft: q.page.askDraft,
+            changeDraft: () => {},
+          },
+        });
+      } else retained.current.delete(q.id);
+    }
+    if (hasDraftFor)
+      for (const id of retained.current.keys())
+        if (!hasDraftFor(id)) retained.current.delete(id);
+  }, [questions, hasDraftFor]);
+  const missing = [...retained.current.values()].filter(
+    (q) =>
+      (hasDraftFor?.(q.id) ?? true) &&
+      !questions.some((current) => current.id === q.id && current.page),
+  );
   const selectedQuestion = questions.find((q) => q.id === selected && q.page);
-  const lastSelected = useRef<PanelQuestion | undefined>(undefined);
-  if (selectedQuestion) lastSelected.current = selectedQuestion;
-  const retained =
-    selected && !selectedQuestion && lastSelected.current?.id === selected
-      ? lastSelected.current
-      : undefined;
-  const retainedText =
-    !!retained?.page &&
-    (retained.page.draft.trim() !== "" ||
-      (retained.page.askDraft?.trim() ?? "") !== "");
   const pendingSelected = selectedQuestion?.pendingAnswer !== undefined;
   useLayoutEffect(() => {
     if (selected && pendingSelected) {
@@ -139,7 +165,7 @@ export function OpenQuestionsList({
   }, [selected, pendingSelected, select]);
   const question = pendingSelected
     ? undefined
-    : (selectedQuestion ?? (retainedText ? retained : undefined));
+    : (selectedQuestion ?? missing.find((q) => q.id === selected));
   useLayoutEffect(() => {
     if (!question && restore.current) {
       selectedControl.current?.focus();
@@ -154,11 +180,18 @@ export function OpenQuestionsList({
         onBack={() => select(undefined)}
       />
     );
-  questions = questions.filter((q) => !q.page?.withdrawn);
-  if (!questions.length) return <p className="ah-question-empty">{t.empty}</p>;
+  const listed = [
+    ...questions.filter(
+      (q) =>
+        (!q.page?.withdrawn || hasDraft(q.page)) &&
+        !missing.some((draft) => draft.id === q.id),
+    ),
+    ...missing,
+  ];
+  if (!listed.length) return <p className="ah-question-empty">{t.empty}</p>;
   return (
     <ul className="ah-question-list">
-      {questions.map((question) => (
+      {listed.map((question) => (
         <li
           key={question.id}
           className="ah-question-item"
@@ -484,6 +517,7 @@ function QuestionPage({
       )}
       <QuestionThread thread={page.thread} />
       {!page.withdrawn &&
+        !page.unavailable &&
         question.pendingAnswer === undefined &&
         page.changeAskDraft &&
         (field === "ask" ? (
@@ -507,7 +541,7 @@ function QuestionPage({
           <p>{t.withdrawn}</p>
           <Markdown text={page.withdrawn} />
         </div>
-      ) : (
+      ) : !page.unavailable ? (
         <section className="ah-question-answers" ref={choices}>
           <h3>{page.readOnly ? t.ownerAnswers : t.yourAnswer}</h3>
           <PendingAnswer answer={question.pendingAnswer} />
@@ -577,6 +611,26 @@ function QuestionPage({
               </div>
             )}
         </section>
+      ) : null}
+      {(page.unavailable || page.withdrawn) && page.draft.trim() && (
+        <TextArea
+          data-testid="open-question-answer-input"
+          rows={3}
+          label={t.answerMeaning}
+          value={page.draft}
+          onChange={page.changeDraft}
+          availability={{ state: "read_only", reason: "" }}
+        />
+      )}
+      {(page.unavailable || page.withdrawn) && page.askDraft?.trim() && (
+        <TextArea
+          data-testid="open-question-clarification-input"
+          rows={3}
+          label={t.clarificationMeaning}
+          value={page.askDraft}
+          onChange={page.changeAskDraft ?? page.changeDraft}
+          availability={{ state: "read_only", reason: "" }}
+        />
       )}
     </section>
   );

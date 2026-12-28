@@ -266,7 +266,7 @@ export function railNow({
       openQuestions.length > 0 && awaitingQuestion && holdingQuestion;
     // A routine reply while the same question waits is not a second ask.
     // A separate result can still claim the turn through explicit yours.
-    const replyAllowed = openQuestions.length === 0 || choice === "yours";
+    const replyAllowed = questions.length === 0 || choice === "yours";
     const attention =
       replyAllowed &&
       replyCanClaimTurn &&
