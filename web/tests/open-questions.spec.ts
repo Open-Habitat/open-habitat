@@ -1362,6 +1362,9 @@ test("@open-question-answer a stored clarification remains open when its thread 
     await route.fulfill({ response, json: snapshot });
   });
   await page.reload();
+  await expect(
+    page.getByTestId("conversation-timeline").getByText(text, { exact: true }),
+  ).toBeVisible();
   await expect(notice(page)).toContainText(/1 (avoin|open)/);
   await expect(
     page.getByTestId("rail-yours").getByTestId(`agent-item-${conversation}`),
@@ -1445,6 +1448,43 @@ test("@question-panel-close the agent closing the last question closes the panel
   await sendForFixture(page, `Fixture: close question ${key}`);
   await expect(panel(page)).toHaveCount(0, { timeout: 20000 });
   await expect(notice(page)).toHaveCount(0);
+});
+
+test("@question-recovery leaving before admission cannot leave an answered mark in the rail", async ({
+  page,
+}) => {
+  await open(page);
+  await openQuestionsAndSettle(page, "Fixture: open backup clarification");
+  const { conversation } = await openQuestion(page);
+  const row = page
+    .getByTestId("rail-yours")
+    .getByTestId(`agent-item-${conversation}`);
+  await expect(row).toBeVisible();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/conversations/*/send", async (route) => {
+    await gate;
+    await route.fulfill({
+      status: 409,
+      json: { error: { code: "reply_target_gone" } },
+    });
+  });
+  const refused = page.waitForResponse(
+    (response) => response.url().endsWith("/send") && response.status() === 409,
+  );
+  await notice(page).click();
+  await panel(page).getByTestId("open-question-details").click();
+  await panel(page).getByTestId("open-question-choice").first().click();
+  await expect(row).toHaveCount(0);
+  await page.getByTestId("new-conversation-plus").click();
+  await expect(page).toHaveURL(/conversation=new/);
+  release();
+  await refused;
+  await expect(row).toBeVisible();
+  await row.getByTestId("agent-link").click();
+  await expect(notice(page)).toContainText(/1 (avoin|open)/);
 });
 
 test("@question-panel-close a refused answer brings the question back above the field with its text", async ({

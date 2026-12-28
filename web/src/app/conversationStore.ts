@@ -178,7 +178,7 @@ type Metadata = Readonly<{
   readPositions: ReadonlyMap<string, ReadPosition>;
   /** Whether the bounded list from the person's daemon has answered. */
   readPositionsReady: boolean;
-  /** Open-question keys answered from this page's own sends or history,
+  /** Open-question keys with this page's own answers on their way,
    * before the snapshot's projection reaches the rail. */
   questionAnswers?: ReadonlyMap<string, ReadonlySet<string>>;
 }>;
