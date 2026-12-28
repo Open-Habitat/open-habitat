@@ -251,6 +251,14 @@ live worker tree or real iron service was started. `scripts/test-web-fast.sh`
 passed with `OH_WEB_WORKERS=2` (3,170 tests); the default run missed a stored
 scroll offset in one unrelated test, filed as @read-only-return-offset-check.
 
+## Prototyyppi 1 · Kenen tilaus?
+
+[Kierroksen muistiinpanot ja videon ohjaus](../../design-system/prototypes/rounds/2026-12-28-subscriptions-1/NOTES.md). Akseli on se, missä valinta tehdään ja mistä maksajan tunnistaa. **Työtila** tuo asetuksen mallin viereen ja nimen keskustelun yläpalkkiin. **Tilaus** ryhmittelee työtilat Asetukset → Tekoäly -sivulla ja näyttää jäljellä olevan käytön viestin vieressä. **Kysymys** käy työtilat läpi yksitellen ja näyttää tilauksen mallivalitsimessa.
+
+Suositus on **Tilaus**: molemmista listoista voi tarkistaa, että asiakkaalla on juuri kaksi työtilaa eikä omaa työtä. Valittavana ovat jaon paikka, käyttömäärän näkyvyys arjessa ja se, riittääkö saman tilin tarjoama suoja erehdyksiltä. Prototyyppi olettaa ADR 0058:n toisen vaiheen: varmennetun käyttäjän ja laskutusorganisaation, työtilan valinnan, tiedon pysäytettävistä töistä, työntekijöiden tuen ja tilauskohtaiset käyttötiedot. Se ei kokeile oikeita tunnuksia eikä osoita palvelun lupaa tai eristystä.
+
+`build-round.mjs` ja `check-round.mjs` (76 kuvaa), kierroksen `check-view.mjs` (390, 760, 900 ja 1280 px, molemmat teemat, vähennetty liike, Habitatin näkymän sisältörajoitukset) ja `OH_WEB_WORKERS=2 scripts/test-web-fast.sh` (3 204 testiä) läpäisty. Valitut synteettiset kuvat ovat gitin ulkopuolella tarkistuskoneen hakemistossa `/var/tmp/agent-keep/subscriptions-1/`. Toteutuksen hyväksymisehtoja ei vielä ole todennettu.
+
 ## Changelog
 
-None. Research and a proposed decision only; no behaviour changed.
+None. Research, proposed decision and prototype only; no product behaviour changed.

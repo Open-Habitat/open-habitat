@@ -3,9 +3,10 @@ created: 2026-12-28
 updated: 2026-12-28
 type: feature
 reporter: jari
-status: testing
+status: open
 priority: high
 related: ['@workspace-default-models', '@ai-provider-registry', '@proto-conversation-branch']
+preparation: pending
 ---
 
 # Several subscriptions, chosen for a workspace
