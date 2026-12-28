@@ -780,3 +780,249 @@ for (const width of [1440, 390]) {
     }
   });
 }
+
+const lateGeometry = (page: Page) =>
+  page.locator(".ah-conversation-stream").evaluate((el) => {
+    const replies = el.querySelectorAll(
+      '[data-testid="stage-reply"][data-reply-role="final"]',
+    );
+    const reply = replies[replies.length - 1];
+    const box = reply?.getBoundingClientRect();
+    const stream = el.getBoundingClientRect();
+    const turns = el.querySelectorAll('.ah-feed > li[data-kind="assistant"]');
+    const lastTurn = turns[turns.length - 1];
+    return {
+      y: box?.top,
+      bottom: box?.bottom,
+      gap: el.scrollHeight - el.scrollTop - el.clientHeight,
+      tailSpace: box ? stream.bottom - box.bottom : null,
+      cards: el.querySelectorAll('[data-testid="turn-changes"]').length,
+      reserved: el.querySelectorAll(".ah-tc-reserved").length,
+      lastCard: !!lastTurn?.querySelector('[data-testid="turn-changes"]'),
+    };
+  });
+
+async function holdChanges(page: Page) {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let requests = 0;
+  let pending = 0;
+  let idle: (() => void) | undefined;
+  await page.route("**/rewind?turn=*", async (route) => {
+    requests++;
+    pending++;
+    await held;
+    try {
+      const response = await route.fetch();
+      await route.fulfill({ response });
+    } finally {
+      pending--;
+      if (pending === 0) {
+        idle?.();
+        idle = undefined;
+      }
+    }
+  });
+  return {
+    release: () => release(),
+    requests: () => requests,
+    idle: () =>
+      pending === 0
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => {
+            idle = resolve;
+          }),
+  };
+}
+
+for (const width of [1440, 1024, 390]) {
+  for (const place of ["end", "middle"] as const) {
+    test(`@turn-changes late Changes cards keep the last reply in place (${width}px, ${place})`, async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width, height: 900 });
+      await page.request.get("/fixture/scenario?value=ready");
+      await page.goto("/workspaces");
+      await page
+        .getByRole("button")
+        .and(page.getByTestId("github-sign-in"))
+        .click();
+      await page
+        .getByRole("link")
+        .and(page.locator('a[href*="code=42"]'))
+        .click();
+      await openWorkspacePage(page, "ordinary-dir");
+      await startEmptyConversation(page);
+      const field = page.getByTestId("message-input");
+      const send = page
+        .getByTestId("send")
+        .and(page.locator('[data-mode="send"]'));
+      const reply = page
+        .locator('[data-testid="stage-reply"][data-reply-role="final"]')
+        .last();
+      const prompts = [
+        "kirjoita tiedosto eka",
+        "kirjoita tiedosto toka",
+        "kirjoita tiedosto kolmas",
+        "kirjoita tiedosto loppu pitkä",
+      ];
+      for (const prompt of prompts) {
+        await field.fill(prompt);
+        await send.click();
+        await expect(reply).toContainText(prompt, { timeout: 20_000 });
+        await expect(send).toBeVisible();
+      }
+      const lastTurn = page
+        .locator('.ah-feed > li[data-kind="assistant"]')
+        .last();
+      await expect(lastTurn.getByTestId("turn-changes")).toBeVisible();
+      const stream = page.locator(".ah-conversation-stream");
+      const held = await holdChanges(page);
+      try {
+        await page.reload({ waitUntil: "domcontentloaded" });
+        // The reply is on screen while the Changes data is still held.
+        await expect(reply).toBeVisible();
+        // Hold the data back for several seconds before letting it arrive.
+        await page.waitForTimeout(3000);
+        expect(held.requests()).toBeGreaterThan(0);
+        if (place === "middle") {
+          await stream.evaluate((el) => {
+            const users = el.querySelectorAll(
+              '.ah-feed > li[data-kind="user"]',
+            );
+            const user = users[users.length - 1];
+            if (!user) throw new Error("missing last user message");
+            const top = el.getBoundingClientRect().top;
+            const y = user.getBoundingClientRect().top - top;
+            el.dispatchEvent(
+              new WheelEvent("wheel", { deltaY: -1, bubbles: true }),
+            );
+            el.scrollTop += y + 20;
+            el.dispatchEvent(new Event("scroll"));
+          });
+          await expect
+            .poll(async () => (await lateGeometry(page)).gap)
+            .toBeGreaterThan(120);
+          await page.waitForTimeout(150);
+        }
+        const before = await lateGeometry(page);
+        if (place === "middle") expect(before.gap).toBeGreaterThan(120);
+        else expect(before.gap).toBeLessThan(2);
+        await page.evaluate(() => {
+          const stream = document.querySelector<HTMLElement>(
+            ".ah-conversation-stream",
+          );
+          const replies = stream?.querySelectorAll<HTMLElement>(
+            '[data-testid="stage-reply"][data-reply-role="final"]',
+          );
+          const reply = replies?.[replies.length - 1];
+          if (!stream || !reply) throw new Error("missing reply");
+          const sample = {
+            min: reply.getBoundingClientRect().top,
+            max: reply.getBoundingClientRect().top,
+          };
+          const read = () => {
+            const top = reply.getBoundingClientRect().top;
+            sample.min = Math.min(sample.min, top);
+            sample.max = Math.max(sample.max, top);
+          };
+          // ResizeObserver runs after layout and the app's own observers, so
+          // this samples the geometry that will be painted.
+          const observer = new ResizeObserver(read);
+          observer.observe(stream);
+          observer.observe(reply);
+          Object.assign(window, {
+            lateReplyTop: { sample, observer },
+          });
+        });
+        held.release();
+        await held.idle();
+        await expect
+          .poll(async () => (await lateGeometry(page)).cards)
+          .toBeGreaterThan(before.cards);
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              ),
+            ),
+        );
+        const after = await lateGeometry(page);
+        const sampled = await page.evaluate(() => {
+          const state = (
+            window as unknown as {
+              lateReplyTop: {
+                sample: { min: number; max: number };
+                observer: ResizeObserver;
+              };
+            }
+          ).lateReplyTop;
+          state.observer.disconnect();
+          return state.sample;
+        });
+        expect(Math.abs((after.y ?? 0) - (before.y ?? 0))).toBeLessThan(1);
+        expect(sampled.max - sampled.min).toBeLessThan(1);
+        if (place === "end") {
+          expect(after.lastCard).toBe(true);
+          expect(after.gap).toBeLessThan(2);
+        } else expect(after.gap).toBeGreaterThan(120);
+      } finally {
+        held.release();
+      }
+    });
+  }
+}
+
+for (const width of [1440, 1024, 390]) {
+  test(`@turn-changes a turn without changes leaves no gap while its data is late (${width}px)`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, {}, false, "turn-changes-many");
+    await expect(
+      page
+        .locator('[data-testid="stage-reply"][data-reply-role="final"]')
+        .last(),
+    ).toContainText("Vastaus 139.");
+    const held = await holdChanges(page);
+    try {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      const reply = page
+        .locator('[data-testid="stage-reply"][data-reply-role="final"]')
+        .last();
+      await expect(reply).toBeVisible();
+      await page.waitForTimeout(3000);
+      expect(held.requests()).toBeGreaterThan(0);
+      const before = await lateGeometry(page);
+      expect(before.reserved).toBe(0);
+      expect(before.cards).toBe(0);
+      expect(before.gap).toBeLessThan(2);
+      held.release();
+      await held.idle();
+      await expect
+        .poll(async () => (await lateGeometry(page)).cards)
+        .toBeGreaterThan(0);
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+      const after = await lateGeometry(page);
+      expect(after.lastCard).toBe(false);
+      expect(after.reserved).toBe(0);
+      expect(after.gap).toBeLessThan(2);
+      expect(Math.abs((after.y ?? 0) - (before.y ?? 0))).toBeLessThan(1);
+      expect(
+        Math.abs((after.tailSpace ?? 0) - (before.tailSpace ?? 0)),
+      ).toBeLessThan(1);
+    } finally {
+      held.release();
+    }
+  });
+}

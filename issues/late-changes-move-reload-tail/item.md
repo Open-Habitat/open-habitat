@@ -1,9 +1,9 @@
 ---
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 type: bug
 reporter: agent
-status: open
+status: testing
 priority: low
 related: ['@conversation-reload-tail-jump']
 ---
@@ -20,5 +20,5 @@ Reserve the row's room, or let it come in without moving the end one is reading,
 
 ## Acceptance Criteria
 
-- [ ] With the Changes data held back for several seconds, the last reply does not move when it comes.
-- [ ] The first paint is not slower.
+- [x] With the Changes data held back for several seconds, the last reply does not move when it comes.
+- [x] The first paint is not slower.
