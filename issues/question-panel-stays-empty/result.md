@@ -33,3 +33,31 @@ a phone keyboard is not opened.
 - The open-questions panel closes when its last question is answered or closed
   by the agent, unless the person is reading a withdrawn question or has
   unsent text in it; closing returns focus to the conversation.
+
+## Independent correction
+
+Automatic close considers unsent text on other question pages as well as the
+selected one. When the host removes a drafted question, the draft is still
+reachable in the list and copyable on its page. The old answer and
+clarification controls do not survive the question. A controlled list with no
+selection shows the list, not the last internally selected page. No issue was
+found in shared-view closure or focus return.
+
+Browser coverage checks a new question arriving while the last answer is on
+its way, and a draft from a different question whose answer controls have
+already disappeared. Component tests cover returning to a controlled list
+and preserving both text fields without retaining any send action.
+
+### Verification
+
+The 35-case open-question spec and the focused shared-view case passed.
+The new-question and other-page draft races passed three repeats each at
+2× CPU throttling and 0–100 ms reply jitter. `scripts/test-web-fast.sh`
+passed all 3,168 tests and checked the generated references; the separate
+focused catalog checks passed 272 tests.
+
+### Changelog
+
+- The question panel keeps unsent text from other pages when the last open
+  question is answered. Drafts for questions no longer open can be copied,
+  but not sent.
