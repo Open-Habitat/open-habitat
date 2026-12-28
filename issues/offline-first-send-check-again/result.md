@@ -1,12 +1,12 @@
 # Offline first message returns to its draft
 
-When the explicit creation check succeeds and no snapshot conversation carries the attempt's `creation_key`, `App` now calls `returnUnstartedCreations` for that workspace. The unbound creation record is marked returned with its original model/level choice, the opening tab copy is cleared so no "Waiting for the agent" bubble remains, and the creation view is removed rather than redirecting to the workspace. The person stays in the new-conversation field with the text, attachments and chosen model/level; editing and sending is one explicit action, and the create request is not made again until the person sends. Returning by another workspace route, the home draft picker, or a reload projects the same returned record.
+The creation check now looks for the attempt's `creation_key` in the snapshot and the live conversation list read afterward. If the conversation was created between the two reads, the first message goes into that conversation once, just as when the snapshot finds it. A failed read or a create request still in flight cannot give the words back. A check that finds no match returns only the attempt it checked, not other attempts in the same workspace. Its text, attachments and model go back to the new-conversation field without redirecting. The same draft is available from the home draft picker or after a reload.
 
-The new-conversation page now persists its model/level under the `new` draft-model key and hands that choice into the held first-message entry, so a failed create retains it in the durable attempt record. `recoveredCreationChoice` supplies the returned draft's choice to the creation composer, and edits consolidate the text while preserving the choice.
+Editing merged drafts keeps the model and level that the field showed before typing. The first-use starter retires its one-use model choice once the durable attempt owns it, so it remains recoverable on failure but is not inherited by a later unrelated draft.
 
 ## Ownership
 
-The waiting opening attempt keeps its existing owner: the document that created it holds the attempt's Web Lock (with the existing IndexedDB claim fallback when Web Locks are unavailable) and owns its record until it is bound to a conversation or explicitly returned. `returnUnstartedCreations` only returns records owned by the current document (or ones an orphan recovery already marked returned under the lock after the old document was gone). Another live tab cannot take the waiting record, and the check itself has no send path; the first message is never posted twice. A returned draft becomes an ordinary unsent draft under the composer; its next send is a fresh user action and `rememberPendingCreation` retires the returned record under the new attempt's lock.
+Opening attempts keep their existing per-attempt ownership. Once words are returned, only the person sends them: even a later snapshot that proves the conversation exists leaves the unsent draft alone and the late conversation in the list. This does not claim that a returned draft has a single sender across tabs: two deliberate Send presses can each create a fresh attempt. That older fault is filed separately as @reasonably-nosy-battle and left unchanged.
 
 ## Evidence
 
@@ -15,6 +15,12 @@ The waiting opening attempt keeps its existing owner: the document that created 
 - `browser-conversation.spec.ts` draft-model choice and the 7 `lab-worktree-agent.spec.ts`/`lab-send-flicker.spec.ts` draft/trace cases passed; focused held-message/start-note/choice unit cases (42) passed.
 - `scripts/test-web-fast.sh` passed: 3146 Vitest cases plus static, typecheck and UI-reference checks. Synthetic host/browser and unit evidence only; no live installation, release or CHANGELOG was touched.
 
+## Review verification
+
+- Before the repair, a create committed between the snapshot and catalog reads was offered as a draft instead of opening the conversation. The starter reused its previous model, and a unit test showed an edit changing the visible model from the second returned choice to the first.
+- Unit tests also cover an in-flight create and an unrelated attempt in the same workspace, failure to read the catalog, and the draft staying unsent when its matching conversation appears later (before or after editing).
+- The 59 focused ordinary browser cases passed, including the existing path that finds the conversation and sends into it. The selected creation and Stop cases passed all 30 runs under 4× CPU throttling and up to 250 ms reply jitter (three repeats each). The fast web run passed 3,163 tests plus lint, type, UI-reference and catalog checks; daemon tests and contract validation passed.
+
 ## Changelog
 
-- An offline first message whose creation check finds nothing returns to the new-conversation field with its text, attachments, workspace, model and level instead of waiting for an agent that never received it.
+- Checking an offline first message finds a conversation created just in time, or gives the message back as an unsent draft. Editing returned text keeps the model shown, and a model chosen for the first-use conversation is not reused by the next draft.
