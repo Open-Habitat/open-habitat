@@ -84,6 +84,10 @@ func main() {
 	if len(os.Args) == 2 && os.Args[1] == "quota-probe-write" {
 		os.Exit(storagequota.ProbeWrite())
 	}
+	// Private child of the native process owner, which passes its launch FD.
+	if len(os.Args) == 4 && os.Args[1] == "pi-resource-signal" {
+		os.Exit(daemon.ResourceSignalChild(os.Stdout, os.Args[2], os.Args[3]))
+	}
 	// Private stdout protocol for the shipped Pi extension, not an operator
 	// command. No workspace arguments, raised privileges, or daemon call.
 	if len(os.Args) == 2 && os.Args[1] == "pi-site-prompt" {

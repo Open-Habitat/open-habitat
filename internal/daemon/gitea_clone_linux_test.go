@@ -29,6 +29,9 @@ import (
 // helper does. As a test binary it first drops the caller's repository-bound
 // Git variables, so no fixture's git reaches the checkout it was run from.
 func TestMain(m *testing.M) {
+	if len(os.Args) == 4 && os.Args[1] == "pi-resource-signal" {
+		os.Exit(ResourceSignalChild(os.Stdout, os.Args[2], os.Args[3]))
+	}
 	if len(os.Args) == 4 && os.Args[1] == "gitea" && os.Args[2] == "git-credential" {
 		os.Exit(giteaHelperForTest(os.Args[3]))
 	}

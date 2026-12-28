@@ -152,6 +152,8 @@ checks = {
     "server-resources-unavailable.json": "server-resources.schema.json",
     "server-resources-history-hour.json": "server-resources-history.schema.json",
     "server-resources-history-day.json": "server-resources-history.schema.json",
+    "account-resource-stop-request.json": "account-resource-stop-request.schema.json",
+    "account-resource-stop.json": "account-resource-stop.schema.json",
     "account-resources.json": "account-resources.schema.json",
     "account-resources-partial.json": "account-resources.schema.json",
     "conversation-capacity.json": "conversation-capacity.schema.json",
@@ -1476,6 +1478,15 @@ must_accept("account-resources.schema.json", account_partial)
 must_accept("account-resources.schema.json", {**account_resources, "groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "program": "image-worker"}]}]})
 worker = account_resources["groups"][2]
 unassociated = account_resources["groups"][3]
+stop_request = json.loads((BASE / "examples" / "account-resource-stop-request.json").read_text())
+stop_reply = json.loads((BASE / "examples" / "account-resource-stop.json").read_text())
+for outcome in ("pending", "already_ended", "refused", "unknown"):
+    must_accept("account-resource-stop.schema.json", {**stop_reply, "result": outcome})
+must_reject("account-resource-stop.schema.json", {**stop_reply, "result": "signal_sent"})
+must_reject("account-resource-stop-request.schema.json", {**stop_request, "pid": 3412})
+for group, validate in ((account_resources["groups"][0], must_accept), (worker, must_reject), (unassociated, must_reject)):
+    row = {**group["processes"][0], "stop_target": stop_request["target"]}
+    validate("account-resources.schema.json", {**account_resources, "groups": [{**group, "processes": [row]}]})
 for change in (
     {"schema_version": 2},
     {"sampled_at": "2026-01-01T10:00:02Z"},

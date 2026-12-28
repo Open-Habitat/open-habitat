@@ -58,6 +58,7 @@ func (s *Server) routes() http.Handler {
 		mux.HandleFunc("/api/v1/account/storage", s.auth.quotaHTTP)
 		mux.HandleFunc(serverResourcesPath, s.auth.serverResourcesHTTP)
 		mux.HandleFunc(accountResourcesPath, s.auth.accountResourcesHTTP)
+		mux.HandleFunc(accountResourceStopPath, s.auth.accountResourceStopHTTP)
 		mux.HandleFunc("/api/v1/snapshot", s.auth.snapshot)
 		mux.HandleFunc("/api/v1/workspaces/git", s.auth.workspaceGit)
 		mux.HandleFunc("/api/v1/workspaces/git/fetch", s.auth.workspaceGitFetch)

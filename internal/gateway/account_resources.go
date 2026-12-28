@@ -82,6 +82,7 @@ type accountResourcesProcessOut struct {
 	MemoryBytes        *uint64 `json:"memory_bytes"`
 	CPUBP              *int    `json:"cpu_bp"`
 	DiskBytesPerSecond *uint64 `json:"disk_bytes_per_second"`
+	StopTarget         *string `json:"stop_target,omitempty"`
 }
 
 // The daemon's private reply. Every field is checked before it is projected
@@ -110,6 +111,7 @@ type accountResourcesDaemonProc struct {
 	MemoryBytes        json.RawMessage `json:"memory_bytes"`
 	CPUBP              json.RawMessage `json:"cpu_bp"`
 	DiskBytesPerSecond json.RawMessage `json:"disk_bytes_per_second"`
+	StopTarget         *string         `json:"stop_target"`
 }
 
 // accountResourceProgram accepts the kernel's short process name as bounded
@@ -248,6 +250,9 @@ func decodeAccountResourcesDaemon(b []byte) (*accountResourcesDaemon, bool) {
 				p.AgeSeconds == nil || *p.AgeSeconds > accountResourcesMaxAge {
 				return nil, false
 			}
+			if p.StopTarget != nil && (*g.Kind != "conversation" || !resourceTargetPattern.MatchString(*p.StopTarget)) {
+				return nil, false
+			}
 			if _, ok := parseNullableUint(p.MemoryBytes, accountResourcesMaxJSON); !ok {
 				return nil, false
 			}
@@ -354,7 +359,7 @@ func (a *Auth) accountResourcesRemainder(now time.Time, d *accountResourcesDaemo
 	return &rounded
 }
 
-func (a *Auth) projectAccountResources(now time.Time, d *accountResourcesDaemon) (*accountResourcesReply, bool) {
+func (a *Auth) projectAccountResources(now time.Time, d *accountResourcesDaemon, cookie string) (*accountResourcesReply, bool) {
 	groups := make([]accountResourcesGroupOut, 0, len(d.Groups))
 	for _, g := range d.Groups {
 		agentID, _ := parseNullableString(g.AgentID)
@@ -364,10 +369,15 @@ func (a *Auth) projectAccountResources(now time.Time, d *accountResourcesDaemon)
 			mem, _ := parseNullableUint(p.MemoryBytes, accountResourcesMaxJSON)
 			cpu, _ := parseNullableInt(p.CPUBP, 0, accountResourcesMaxCPUBP)
 			disk, _ := parseNullableUint(p.DiskBytesPerSecond, accountResourcesMaxJSON)
-			out.Processes = append(out.Processes, accountResourcesProcessOut{
+			row := accountResourcesProcessOut{
 				PID: *p.PID, Program: *p.Program, AgeSeconds: *p.AgeSeconds,
 				MemoryBytes: mem, CPUBP: cpu, DiskBytesPerSecond: disk,
-			})
+			}
+			if p.StopTarget != nil && cookie != "" {
+				bound := boundResourceTarget(cookie, *p.StopTarget)
+				row.StopTarget = &bound
+			}
+			out.Processes = append(out.Processes, row)
 		}
 		groups = append(groups, out)
 	}
@@ -399,7 +409,7 @@ func (a *Auth) accountResourcesCommitCheck(w http.ResponseWriter, r *http.Reques
 	return true
 }
 
-func (a *Auth) readAccountResourcesDaemon(ctx context.Context, s session) (*accountResourcesDaemon, error) {
+func (a *Auth) accountResourceDaemonRequest(ctx context.Context, s session, method, path string, body []byte, scope string, max int64) ([]byte, error) {
 	target := s.identity
 	if a.snapshotDial == nil && udssecure.Mapped(target.Socket, target.UID) != nil {
 		return nil, errors.New("daemon socket unavailable")
@@ -412,18 +422,32 @@ func (a *Auth) readAccountResourcesDaemon(ctx context.Context, s session) (*acco
 		},
 	}
 	defer transport.CloseIdleConnections()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://unix"+accountResourcesPath, nil)
+	req, err := http.NewRequestWithContext(ctx, method, "http://unix"+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
+	}
+	if scope != "" {
+		req.Header.Set(resourceStopScopeHeader, scope)
+	}
+	if len(body) != 0 {
+		req.Header.Set("Content-Type", "application/json")
 	}
 	res, err := transport.RoundTrip(req)
 	if err != nil {
 		return nil, err
 	}
 	defer res.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(res.Body, accountResourcesMaxReply+1))
-	if err != nil || res.StatusCode != http.StatusOK || len(b) > accountResourcesMaxReply {
+	b, err := io.ReadAll(io.LimitReader(res.Body, max+1))
+	if err != nil || res.StatusCode != http.StatusOK || int64(len(b)) > max {
 		return nil, errors.New("daemon resources unavailable")
+	}
+	return b, nil
+}
+
+func (a *Auth) readAccountResourcesDaemon(ctx context.Context, s session) (*accountResourcesDaemon, error) {
+	b, err := a.accountResourceDaemonRequest(ctx, s, http.MethodGet, accountResourcesPath, nil, "", accountResourcesMaxReply)
+	if err != nil {
+		return nil, err
 	}
 	d, ok := decodeAccountResourcesDaemon(b)
 	if !ok {
@@ -523,7 +547,7 @@ func (a *Auth) accountResourcesHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := a.now()
-	reply, ok := a.projectAccountResources(now, d)
+	reply, ok := a.projectAccountResources(now, d, resourceStopCookie(r))
 	if !ok {
 		safe(w, 503, "resources_unavailable")
 		return

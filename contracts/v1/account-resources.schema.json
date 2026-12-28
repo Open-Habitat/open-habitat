@@ -64,6 +64,10 @@
       "type": "string",
       "pattern": "^[0-9a-hjkmnp-tv-z]{26}$"
     },
+    "stopTarget": {
+      "type": "string",
+      "pattern": "^[A-Z2-7]{26}\\.[0-9a-f]{64}$"
+    },
     "group": {
       "type": "object",
       "additionalProperties": false,
@@ -126,6 +130,14 @@
               "run_id": {
                 "type": "null"
               }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "enum": ["worker", "unassociated"] } } },
+          "then": {
+            "properties": {
+              "processes": { "items": { "properties": { "stop_target": false } } }
             }
           }
         },
@@ -219,6 +231,10 @@
             }
           ],
           "description": "Processor use in basis points of one core: 10000 is one fully busy core."
+        },
+        "stop_target": {
+          "$ref": "#/$defs/stopTarget",
+          "description": "Short-lived single-use target for a managed single process in this login session. Omitted on read-only rows."
         },
         "disk_bytes_per_second": {
           "oneOf": [

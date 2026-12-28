@@ -100,6 +100,7 @@ type ConversationController struct {
 	resourcesProcRoot  string
 	resourcesTaskfleet func(context.Context) ([]nativeSpinoff, bool)
 	resourcesMu        sync.Mutex
+	resourceStops      resourceStopStore
 	resourcesCache     *accountResourcesSnapshot
 	resourcesFlight    *accountResourcesFlight
 	resourcesCPU       map[procResourceKey]procCounterBaseline

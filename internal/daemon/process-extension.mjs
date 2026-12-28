@@ -2120,7 +2120,40 @@ export default function (pi) {
     }
     return null; // Pending log watches are not observable in 0.10.9.
   }
+  const resourceStops = new Map();
+  const resourceUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  const ownsResource = q => context && !shuttingDown &&
+    context.sessionManager.getSessionId?.() === q.session_id &&
+    process.env.OPEN_HABITAT_CONVERSATION_ID === `pi:${q.session_id}` &&
+    process.env.OPEN_HABITAT_LAUNCH_GENERATION === q.generation;
   async function operation(q) {
+    if (q.op === 'resource_stop' || q.op === 'resource_stop_status') {
+      if (!/^[A-Z2-7]{26}$/.test(q.operation ?? '')) throw new Error('invalid_request');
+      if (!ownsResource(q)) return { result: 'unknown' };
+      const now = performance.now();
+      for (const [id, stop] of resourceStops) if (now >= stop.until) resourceStops.delete(id);
+      const previous = resourceStops.get(q.operation);
+      if (previous || q.op === 'resource_stop_status') return { result: previous?.outcome() ?? 'unknown' };
+      if (archiving || !resourceUUID.test(q.stop_key ?? '') || !/^proc_[a-f0-9]{4}$/.test(q.id ?? '') || resourceStops.size >= 256) return { result: 'refused' };
+      const records = await ask('request:list');
+      // ask() yields; routing and operation admission can change before it
+      // returns. No await between this recheck and the native owner's stop.
+      if (!ownsResource(q) || archiving) return { result: 'unknown' };
+      const entered = resourceStops.get(q.operation);
+      if (entered) return { result: entered.outcome() };
+      if (!Array.isArray(records) || records.length > 200 || resourceStops.size >= 256) return { result: 'refused' };
+      const notify = () => {
+        if (!ownsResource(q)) return;
+        pi.sendMessage({ customType: 'oh-server-process-stop', display: false,
+          content: `The person requested Stop for ${q.id} on the Server page. The process has now exited. Its child processes may still be running.`,
+        }, { triggerTurn: false });
+      };
+      const receipt = { outcome: () => 'unknown', until: now + 600000 };
+      resourceStops.set(q.operation, receipt);
+      const outcome = await ask('request:oh_resource_stop', { id: q.id, key: q.stop_key, notify });
+      if (typeof outcome === 'function') receipt.outcome = outcome;
+      return { result: receipt.outcome() };
+    }
     if (q.op === 'schedule_change') {
       if (!context || shuttingDown || !q.change || !/^[0-9a-fA-F-]{36}$/.test(q.change.id ?? '') || !q.change.fact) throw new Error('invalid_request');
       if (context.sessionManager.getSessionId?.() !== q.session_id || process.env.OPEN_HABITAT_CONVERSATION_ID !== `pi:${q.session_id}` || process.env.OPEN_HABITAT_LAUNCH_GENERATION !== q.generation) return { written: false, reason: 'conversation_mismatch' };
@@ -2599,7 +2632,8 @@ export default function (pi) {
         if (!/^proc_[a-f0-9]{4}$/.test(p.id ?? '') || !Number.isSafeInteger(p.pid) || p.pid <= 0 || p.pid > 4194304 ||
             !Number.isSafeInteger(p.startTime) || p.startTime <= 0) return [];
         const startTicks = Number.isSafeInteger(p.startTicks) && p.startTicks > 0 && p.startTicks <= Number.MAX_SAFE_INTEGER ? p.startTicks : null;
-        return [{ id: p.id, pid: p.pid, pgid: p.pid, start_time: p.startTime, start_ticks: startTicks, status: p.status }];
+        const stop_key = p.status === 'running' && resourceUUID.test(p.resourceStopKey ?? '') ? p.resourceStopKey : null;
+        return [{ id: p.id, pid: p.pid, pgid: p.pid, start_time: p.startTime, start_ticks: startTicks, status: p.status, stop_key }];
       }) };
     }
     if (q.op === 'list') {

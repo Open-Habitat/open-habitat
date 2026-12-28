@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/account-resource-stop-request.schema.json",
+  "title": "Confirm Stop on one managed process",
+  "description": "POST /api/v1/account/resources/stop by the signed-in owner after confirmation. A repeat keeps the original operation ID and target. No PID or signal can be supplied.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["target", "operation_id"],
+  "properties": {
+    "target": { "$ref": "account-resources.schema.json#/$defs/stopTarget" },
+    "operation_id": { "$ref": "account-resource-stop.schema.json#/$defs/operationId" }
+  }
+}

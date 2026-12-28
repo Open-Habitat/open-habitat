@@ -39,6 +39,8 @@ type procLaunchIdentity struct {
 	StartTime  int64
 	StartTicks uint64
 	HasTicks   bool
+	ProcessID  string
+	StopKey    string
 }
 
 // processLaunchIdentities reads only the bounded launch identities of the
@@ -57,6 +59,7 @@ func (p *piRPC) processLaunchIdentities(ctx context.Context) []procLaunchIdentit
 			StartTime  int64  `json:"start_time"`
 			StartTicks *int64 `json:"start_ticks"`
 			Status     string `json:"status"`
+			StopKey    string `json:"stop_key"`
 		} `json:"processes"`
 	}
 	if err := p.processRequest(ctx, map[string]string{"op": "resource_identities"}, &reply); err != nil || reply.Protocol != 1 || reply.Processes == nil || len(reply.Processes) > 200 {
@@ -72,7 +75,10 @@ func (p *piRPC) processLaunchIdentities(ctx context.Context) []procLaunchIdentit
 		if !processIDPattern.MatchString(r.ID) || r.PID <= 1 || r.PID > procMaxPID || r.PGID != r.PID || r.StartTime <= 0 || r.StartTime > 8640000000000000 {
 			return nil
 		}
-		id := procLaunchIdentity{PID: r.PID, PGID: r.PGID, StartTime: r.StartTime}
+		id := procLaunchIdentity{PID: r.PID, PGID: r.PGID, StartTime: r.StartTime, ProcessID: r.ID}
+		if r.Status == "running" && resourceOperationPattern.MatchString(r.StopKey) {
+			id.StopKey = r.StopKey
+		}
 		if r.StartTicks != nil {
 			if *r.StartTicks <= 0 || *r.StartTicks > 9007199254740991 {
 				return nil

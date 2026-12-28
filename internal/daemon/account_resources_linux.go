@@ -94,6 +94,7 @@ type accountResourcesProcessReply struct {
 	MemoryBytes        *uint64 `json:"memory_bytes"`
 	CPUBP              *int    `json:"cpu_bp"`
 	DiskBytesPerSecond *uint64 `json:"disk_bytes_per_second"`
+	StopTarget         *string `json:"stop_target,omitempty"`
 }
 
 func formatAccountResourcesTimestamp(t time.Time) string {
@@ -349,6 +350,7 @@ func (c *ConversationController) sweepAccountResources(ctx context.Context) (*ac
 			}
 		}
 	}
+	stopLaunches := make(map[int]resourceStopLaunch)
 	for i, conv := range live {
 		agentID := "pi:" + conv.id
 		base, ok := groups["conv:"+agentID]
@@ -380,6 +382,9 @@ func (c *ConversationController) sweepAccountResources(ctx context.Context) (*ac
 				continue
 			}
 			roots = append(roots, rootCandidate{key: base.key, pid: id.PID, dist: 0, rank: 1})
+			if id.StopKey != "" && sample.PPID == pid && sample.Pgrp == id.PGID {
+				stopLaunches[id.PID] = resourceStopLaunch{session: conv.id, rpc: rpc, id: id}
+			}
 		}
 	}
 
@@ -544,6 +549,14 @@ func (c *ConversationController) sweepAccountResources(ctx context.Context) (*ac
 			row := accountResourcesProcessReply{
 				PID: pid, Program: s.Program, AgeSeconds: s.AgeSeconds,
 				MemoryBytes: s.PSS, CPUBP: s.CPU, DiskBytesPerSecond: s.Disk,
+			}
+			if launch, ok := stopLaunches[pid]; ok && def.kind == "conversation" && *def.agentID == "pi:"+launch.session {
+				c.mu.Lock()
+				owned := c.resourceStopOwnerLocked(launch)
+				c.mu.Unlock()
+				if owned {
+					row.StopTarget = c.resourceStops.issue(launch, now)
+				}
 			}
 			if s.PSS != nil {
 				v := *s.PSS

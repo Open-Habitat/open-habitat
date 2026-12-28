@@ -149,15 +149,15 @@ approval keep the socket, reader and daemon reports off; never weaken
 
 ## Which work is mine, and what Stop means
 
-Extend the existing Pi process bridge, not a second job registry. The actual
-spawner must capture a kernel process handle (pidfd) at creation or before
-it can reap the child, with boot, UID, PID and start ticks bound to the
-conversation owner generation and managed process instance. For a tool
-managed by `pi-processes`, keep the handle there and route cancellation
-back through Pi's peer-checked bridge. Extend the signal owner, not just
-`process-extension.mjs`: its existing Stop dispatch checks an ID and a
-wall-clock token, not kernel identity. Never open a replacement handle
-from a reported PID.
+Extend the existing Pi process bridge, not a second job registry. The
+`pi-processes` spawner pins the child's kernel proc directory before it
+can reap the child. At Stop, its private syscall adapter opens a pidfd,
+then checks the birth ticks, UID and direct parent through the inherited
+launch directory. That directory belongs to the original instance and
+boot and cannot resolve through a reused PID, even if both births have the
+same tick. The adapter sends one SIGTERM through the verified pidfd, with
+no PID or group-signal fallback. The manager keeps cancellation and exit
+evidence; the companion reaches it through Pi's peer-checked bridge.
 Without that support the row is read-only. Read Taskfleet's existing launch
 and owner records for worker associations; no direct signal or single-process
 Stop within a run. Taskfleet alone owns worker cancellation.
@@ -176,10 +176,10 @@ owner-only CSRF-protected write with a short-lived single-use target bound
 to the session, launch and generation, and an idempotency key. Under the
 owner's lifecycle lock recheck session routing, authority, generation, live
 handle, UID, start and job membership. Refuse on mismatch or missing proof.
-Signal the original pidfd, never a looked-up number or guessed process group.
-For a tree require the owning controller's identity-safe cancellation and
-confirmation of the whole named scope; otherwise offer only a single process
-and say children may continue. No new arbitrary kill API.
+Signal only through the verified pidfd. Stop here targets the managed
+process itself, never a process group. Its children may continue; say so in
+the confirmation. Taskfleet starts its own children, outside the managed
+Pi spawner, and its verified worker rows never carry stop targets. No new arbitrary kill API.
 
 A signal sent is not an exit. Reconcile with the controller's exit event;
 return already ended, changed/refused, pending, confirmed exit or unknown.

@@ -3,12 +3,14 @@ package contracts
 
 import "encoding/json"
 
-const V1SchemaFingerprint = "1a05187a3fac01d249220527c8fba9ee9972840255aee7e863913006db874fd4"
+const V1SchemaFingerprint = "a25a126c2497b6c90b5aaa587eb32976358a762113d8a620993ef7dd9fa1ac66"
 
 var V1SchemaFiles = []string{
 	"account-keys.schema.json",
 	"account-preferences.schema.json",
 	"account-profile-update.schema.json",
+	"account-resource-stop-request.schema.json",
+	"account-resource-stop.schema.json",
 	"account-resources.schema.json",
 	"account-session.schema.json",
 	"account-storage-breakdown.schema.json",
@@ -179,6 +181,8 @@ var V1LanguageChoices = []string{
 type AccountKeys = json.RawMessage
 type AccountPreferences = json.RawMessage
 type AccountProfileUpdate = json.RawMessage
+type AccountResourceStopRequest = json.RawMessage
+type AccountResourceStop = json.RawMessage
 type AccountResources = json.RawMessage
 type AccountSession = json.RawMessage
 type AccountStorageBreakdown = json.RawMessage

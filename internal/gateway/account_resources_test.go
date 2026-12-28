@@ -34,11 +34,21 @@ type arDaemon struct {
 	resourceHold  chan struct{}
 	resourceStart chan struct{}
 	resourceCalls int
+	stop          http.HandlerFunc
 }
 
 func newARDaemon() *arDaemon { return &arDaemon{prefOn: true} }
 
 func (d *arDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == accountResourceStopPath {
+		d.mu.Lock()
+		stop := d.stop
+		d.mu.Unlock()
+		if stop != nil {
+			stop(w, r)
+			return
+		}
+	}
 	if r.URL.Path == accountPreferencesPath && r.Method == http.MethodGet {
 		d.mu.Lock()
 		d.prefCalls++
