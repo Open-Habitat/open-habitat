@@ -6,6 +6,7 @@ reporter: jari
 status: open
 priority: normal
 related: ['@memory-pressure-visible']
+preparation: pending
 ---
 
 # Cards of one's own, made by the agent
@@ -18,11 +19,11 @@ An own card: the agent writes a small description of the card (texts, figures, c
 
 ## Decisions
 
-- 28.12.2026 (jari): yes, a prototype round. It starts when the direction of the server's state (@memory-pressure-visible) is chosen, because both can share the same curves, lights and rings.
+- jari: 28.12.2026: yes, a prototype round of own cards the agent makes; the content is drawn by Habitat, nothing runs in the page.
 
 ## Next action
 
-Prototype round: how one asks for a card, sees it before pinning, where it lives beside the rail and on a phone, how old its figures are, a card that broke, and removing it. The first version only shows and is updated by a schedule or an agent; programs that run all the time are a later step with their own permission and limits.
+Choose a home for the card in [round 1](result.md): a rail entry, one page for all cards, or the start of a conversation. Decide whether pinning also approves the stated schedule and how long a removed card can be restored. The first version only shows and is updated by a schedule or an agent; programs that run all the time are a later step with their own permission and limits.
 
 ## Acceptance Criteria
 
