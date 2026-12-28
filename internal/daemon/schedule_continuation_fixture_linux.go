@@ -54,10 +54,11 @@ func (c *ConversationController) FixtureSeedScheduleContinuation() (string, erro
 	if err := saveMultiplayerModel(c.home, id, "gpt-example"); err != nil {
 		return "", err
 	}
-	at := time.Date(2026, 12, 14, 6, 30, 0, 0, time.UTC)
+	at := time.Date(2026, 12, 14, 4, 30, 0, 0, time.UTC)
 	s := schedule{ID: sid, WorkspaceID: workspace, Name: "Pyöräpajan aamukatsaus", Prompt: "Kokoa pyöräpajan avoimet asiat ja päivän uudet tehtävät.",
-		Every: "daily", Time: "06:30", Zone: "Europe/Helsinki", Notify: "always", State: "active", NextAt: stamp(c.wakeNow().Add(24 * time.Hour)), ConversationMode: "continue",
+		Every: "daily", Time: "06:30", Zone: "Europe/Helsinki", Notify: "always", State: "active", ConversationMode: "continue",
 		CreatedBy: scheduleChange{At: stamp(at), What: "created"}, Model: "openai-codex/schedule-fixture"}
+	s.NextAt = stamp(s.cadence().next(c.wakeNow().Add(24 * time.Hour)))
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)
 	_ = enc.Encode(map[string]any{"type": "session", "version": 3, "id": id, "timestamp": stamp(at), "cwd": cwd})
@@ -78,7 +79,7 @@ func (c *ConversationController) FixtureSeedScheduleContinuation() (string, erro
 		a.ExpiresAt = stamp(at.Add(time.Hour))
 		a.Attempts[0] = scheduleAttempt{DispatchAt: stamp(at), Start: "start-" + key, Settle: "settle-" + key, Model: s.Model}
 		run := scheduleRun{N: n + 1, DueAt: stamp(at), StartedAt: stamp(at), EndedAt: stamp(at.Add(35 * time.Second)), State: "done", Trigger: "schedule", AgentID: "pi:" + id, Model: new(s.Model), Admission: a}
-		prompt, ok := scheduleRunPrompt(s, run, nil)
+		prompt, ok := scheduleRunPrompt(s, run, s.previousRun())
 		if !ok {
 			return "", errors.New("invalid fixture prompt")
 		}
