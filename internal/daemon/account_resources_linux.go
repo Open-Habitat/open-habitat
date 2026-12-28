@@ -3,14 +3,13 @@
 package daemon
 
 import (
-	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"math"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -49,6 +48,7 @@ type procSample struct {
 	Program    string
 	PSS        *uint64
 	CPUTicks   uint64
+	Cgroup     string
 	IO         uint64
 	HasIO      bool
 	CPU        *int
@@ -232,6 +232,9 @@ func (c *ConversationController) sweepAccountResources(ctx context.Context) (*ac
 		}
 		samples[pid] = sample
 	}
+	if root == "/proc" && !visibilityComplete(root, "/sys/fs/cgroup", uid, samples) {
+		complete = false
+	}
 
 	// Baselines are small and kept only across sweeps of this daemon.
 	c.resourcesMu.Lock()
@@ -382,8 +385,9 @@ func (c *ConversationController) sweepAccountResources(ctx context.Context) (*ac
 		}
 	}
 
-	// Taskfleet's live worker records name the verified process root: the
-	// recorded tmux pane when present, otherwise the recorded supervisor pid.
+	// Taskfleet's live worker records name each node's verified agent launch
+	// identity. The PID alone is never enough: the recorded kernel start ticks
+	// must match the sampled instance, so a reused PID stays unassociated.
 	for _, r := range c.taskfleetResourceRuns(ctx) {
 		if !taskfleetWorkerLive(r) {
 			continue
@@ -393,35 +397,21 @@ func (c *ConversationController) sweepAccountResources(ctx context.Context) (*ac
 			agentID = "pi:" + owner
 		}
 		key := "worker:" + r.ID
+		runID := r.ID
 		var agentPtr *string
 		if agentID != "" {
 			a := agentID
 			agentPtr = &a
 		}
-		runID := r.ID
-		groups[key] = &groupDef{key: key, kind: "worker", agentID: agentPtr, runID: &runID}
-		var workerRoots []int
-		if pid, ok := c.taskfleetAttachPaneRoot(ctx, r); ok {
-			workerRoots = append(workerRoots, pid)
-		}
-		if r.Supervisor.PID != nil && *r.Supervisor.PID > 1 && r.Supervisor.State == "alive" {
-			workerRoots = append(workerRoots, *r.Supervisor.PID)
-		}
-		created, createdOK := parseTaskfleetTime(r.CreatedAt)
-		updated, updatedOK := parseTaskfleetTime(r.Manifest.UpdatedAt)
-		if !createdOK || !updatedOK {
-			continue
-		}
-		for _, pid := range workerRoots {
-			sample := samples[pid]
-			if sample == nil {
+		for _, identity := range c.taskfleetNodeLaunchIdentities(r) {
+			sample := samples[identity.PID]
+			if sample == nil || sample.StartTicks != identity.StartTicks {
 				continue
 			}
-			started := now.Add(-sample.Age)
-			if started.Before(created.Add(-15*time.Second)) || started.After(updated.Add(15*time.Second)) {
-				continue
+			if _, known := groups[key]; !known {
+				groups[key] = &groupDef{key: key, kind: "worker", agentID: agentPtr, runID: &runID}
 			}
-			roots = append(roots, rootCandidate{key: key, pid: pid, dist: 0, rank: 0})
+			roots = append(roots, rootCandidate{key: key, pid: identity.PID, dist: 0, rank: 0})
 		}
 	}
 
@@ -433,9 +423,14 @@ func (c *ConversationController) sweepAccountResources(ctx context.Context) (*ac
 	assigned := map[int]choice{}
 	children := map[int][]int{}
 	for pid, s := range samples {
-		if s.PPID > 0 {
-			children[s.PPID] = append(children[s.PPID], pid)
+		if s.PPID <= 0 || s.PPID == pid {
+			continue
 		}
+		parent := samples[s.PPID]
+		if parent == nil || parent.StartTicks > s.StartTicks {
+			continue
+		}
+		children[s.PPID] = append(children[s.PPID], pid)
 	}
 	consider := func(pid int, key string, dist, rank int) {
 		cur, ok := assigned[pid]
@@ -475,15 +470,15 @@ func (c *ConversationController) sweepAccountResources(ctx context.Context) (*ac
 		key := "conv:" + agentID
 		for _, ci := range identities[i] {
 			id := ci.id
-			if !id.HasTicks || id.PGID <= 1 {
+			if !id.HasTicks || id.PGID <= 1 || id.PGID != id.PID {
 				continue
 			}
-			sample := samples[id.PID]
-			if sample == nil || sample.StartTicks != id.StartTicks {
+			leader := samples[id.PID]
+			if leader == nil || leader.StartTicks != id.StartTicks || leader.Pgrp != id.PGID {
 				continue
 			}
 			for pid, s := range samples {
-				if s.Pgrp == id.PGID {
+				if pid != id.PID && s.Pgrp == id.PGID && s.StartTicks >= leader.StartTicks {
 					consider(pid, key, 1, 1)
 				}
 			}
@@ -494,12 +489,12 @@ func (c *ConversationController) sweepAccountResources(ctx context.Context) (*ac
 		rpc := live[i].rpc
 		pid := rpc.cmd.Process.Pid
 		sample := samples[pid]
-		if sample == nil || (rpc.processStartTicks != 0 && sample.StartTicks != rpc.processStartTicks) {
+		if sample == nil || sample.Pgrp != pid || (rpc.processStartTicks != 0 && sample.StartTicks != rpc.processStartTicks) {
 			continue
 		}
 		key := "conv:pi:" + live[i].id
 		for other, s := range samples {
-			if s.Pgrp == pid {
+			if other != pid && s.Pgrp == pid && s.StartTicks >= sample.StartTicks {
 				consider(other, key, 1, 1)
 			}
 		}
@@ -637,66 +632,95 @@ func taskfleetWorkerLive(r nativeSpinoff) bool {
 	return false
 }
 
-func parseTaskfleetTime(s string) (time.Time, bool) {
-	if s == "" {
-		return time.Time{}, false
+// taskfleetNodeLaunchIdentities reads Taskfleet's own per-node records under
+// the run root and returns each recorded agent process with the kernel start
+// identity Taskfleet captured at launch. Missing, malformed or foreign records
+// give no identity; Taskfleet's records are never changed.
+func (c *ConversationController) taskfleetNodeLaunchIdentities(r nativeSpinoff) []procLaunchIdentity {
+	home := c.home
+	if home == "" {
+		home = c.cfg.Home
 	}
-	t, err := time.Parse(time.RFC3339Nano, s)
+	if home == "" {
+		return nil
+	}
+	homeFd, err := os.Open(home)
 	if err != nil {
-		return time.Time{}, false
+		return nil
 	}
-	return t, true
+	defer homeFd.Close()
+	root := int(homeFd.Fd())
+	uid := c.cfg.UID
+	if uid <= 0 {
+		uid = os.Geteuid()
+	}
+	var prefixes []string
+	if r.RunRoot != "" {
+		switch r.RunRoot {
+		case "formats/5/records/" + r.ID, "formats/4/records/" + r.ID, "runs/" + r.ID:
+			prefixes = []string{r.RunRoot}
+		default:
+			return nil
+		}
+	} else {
+		prefixes = []string{"formats/5/records/" + r.ID, "formats/4/records/" + r.ID, "runs/" + r.ID}
+	}
+	for _, prefix := range prefixes {
+		nodesRef := filepath.Join(".taskfleet", prefix, "nodes")
+		nodesFd, err := open(unix.Openat2, root, nodesRef, unix.O_RDONLY|unix.O_DIRECTORY, false)
+		if err != nil {
+			continue
+		}
+		dir := os.NewFile(uintptr(nodesFd), "nodes")
+		names, _ := dir.Readdirnames(33)
+		dir.Close()
+		if len(names) == 0 || len(names) > 32 {
+			continue
+		}
+		var out []procLaunchIdentity
+		for _, name := range names {
+			if !strings.HasSuffix(name, ".json") || strings.HasPrefix(name, ".") || len(name) > 80 || strings.ContainsAny(name, "/\x00") {
+				continue
+			}
+			b, _, ok := readHomeFile(root, filepath.Join(nodesRef, name), uid, 256<<10, false, false)
+			if !ok {
+				continue
+			}
+			var rec struct {
+				RunID      *string `json:"run_id"`
+				AgentPID   *int    `json:"agent_pid"`
+				StartIdent *string `json:"agent_pid_start_identity"`
+			}
+			if json.Unmarshal(b, &rec) != nil || rec.AgentPID == nil || rec.StartIdent == nil || *rec.AgentPID <= 1 || *rec.AgentPID > procMaxPID || rec.RunID != nil && *rec.RunID != r.ID {
+				continue
+			}
+			ticks, ok := parseTaskfleetStartIdentity(*rec.StartIdent)
+			if !ok {
+				continue
+			}
+			out = append(out, procLaunchIdentity{PID: *rec.AgentPID, StartTicks: ticks, HasTicks: true})
+		}
+		if len(out) > 0 {
+			return out
+		}
+	}
+	return nil
 }
 
-func (c *ConversationController) taskfleetAttachPaneRoot(ctx context.Context, r nativeSpinoff) (int, bool) {
-	if c.resourcesAttachPanePID != nil {
-		return c.resourcesAttachPanePID(ctx, r)
-	}
-	return defaultTaskfleetAttachPaneRoot(ctx, c.cfg.UID, r)
-}
-
-func defaultTaskfleetAttachPaneRoot(ctx context.Context, uid int, r nativeSpinoff) (int, bool) {
-	if uid <= 0 || r.Attach.State != "recorded" {
+func parseTaskfleetStartIdentity(s string) (uint64, bool) {
+	const prefix = "linux:"
+	if !strings.HasPrefix(s, prefix) {
 		return 0, false
 	}
-	socket := r.Attach.Identity.Socket
-	base := filepath.Base(socket)
-	if !filepath.IsAbs(socket) || filepath.Clean(socket) != socket ||
-		!taskfleetSocketName.MatchString(base) ||
-		filepath.Dir(socket) != "/run/user/"+strconv.Itoa(uid)+"/taskfleet" {
+	rest := strings.TrimPrefix(s, prefix)
+	if rest == "" || rest[0] == '0' {
 		return 0, false
 	}
-	var st unix.Stat_t
-	if unix.Lstat(socket, &st) != nil || st.Mode&unix.S_IFMT != unix.S_IFSOCK || uint32(uid) != st.Uid {
+	n, err := strconv.ParseUint(rest, 10, 64)
+	if err != nil || n == 0 || n > 9007199254740991 {
 		return 0, false
 	}
-	window := taskfleetWindowID.FindStringSubmatch(r.Attach.Identity.WindowID)
-	pane := taskfleetPaneID.FindStringSubmatch(r.Attach.Identity.PaneID)
-	if window == nil || pane == nil {
-		return 0, false
-	}
-	tmux, err := exec.LookPath("tmux")
-	if err != nil {
-		return 0, false
-	}
-	tctx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
-	defer cancel()
-	cmd := exec.CommandContext(tctx, tmux, "-S", socket, "display-message", "-p", "-t", "%"+pane[1], "#{pane_id}\t#{window_id}\t#{pane_pid}")
-	var out bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = io.Discard
-	if cmd.Run() != nil || out.Len() > 256 {
-		return 0, false
-	}
-	fields := strings.Split(strings.TrimRight(out.String(), "\n"), "\t")
-	if len(fields) != 3 || fields[0] != "%"+pane[1] || fields[1] != "@"+window[1] {
-		return 0, false
-	}
-	pid, err := strconv.Atoi(fields[2])
-	if err != nil || pid <= 1 || pid > procMaxPID {
-		return 0, false
-	}
-	return pid, true
+	return n, true
 }
 
 func readProcUptime(root string, now time.Time) (float64, bool) {
@@ -829,6 +853,9 @@ func (c *ConversationController) readProcSample(root string, pid int, uid uint32
 		sample := &procSample{
 			PID: pid, PPID: statLine.ppid, Pgrp: statLine.pgrp,
 			StartTicks: statLine.startTicks, Program: programLabel(comm),
+		}
+		if cg, err := readAtBounded(dirfd, "cgroup", 8<<10); err == nil {
+			sample.Cgroup = procCgroupV2Path(cg)
 		}
 		if statLine.utime > ^uint64(0)-statLine.stime {
 			return nil, false, true

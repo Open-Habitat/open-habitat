@@ -44,6 +44,7 @@ type fakeProcTB interface {
 type fakeProcRoot struct {
 	t      fakeProcTB
 	root   string
+	home   string
 	uid    uint32
 	now    time.Time
 	uptime float64
@@ -52,7 +53,7 @@ type fakeProcRoot struct {
 
 func newFakeProcRoot(t fakeProcTB, now time.Time) *fakeProcRoot {
 	t.Helper()
-	f := &fakeProcRoot{t: t, root: t.TempDir(), uid: uint32(os.Geteuid()), now: now, uptime: 1000, procs: map[int]fakeProcProcess{}}
+	f := &fakeProcRoot{t: t, root: t.TempDir(), home: t.TempDir(), uid: uint32(os.Geteuid()), now: now, uptime: 1000, procs: map[int]fakeProcProcess{}}
 	f.writeUptime()
 	return f
 }
@@ -118,6 +119,7 @@ func fpUint(v uint64) *uint64 { return &v }
 func fakeRun(id, owner string, pid int, kind, status, created, updated string) nativeSpinoff {
 	var r nativeSpinoff
 	r.ID, r.Kind, r.Status = id, kind, status
+	r.RunRoot = "formats/5/records/" + id
 	r.CreatedAt = created
 	r.Supervisor.PID = &pid
 	r.Supervisor.State = "alive"
@@ -130,11 +132,23 @@ func fakeRun(id, owner string, pid int, kind, status, created, updated string) n
 	return r
 }
 
+func fakeNodeRecord(t *testing.T, home, runID string, pid int, startTicks uint64) {
+	t.Helper()
+	dir := filepath.Join(home, ".taskfleet", "formats", "5", "records", runID, "nodes")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	body := fmt.Sprintf(`{"schema_version":5,"run_id":%q,"node_id":"n-0001","agent_pid":%d,"agent_pid_start_identity":"linux:%d"}`, runID, pid, startTicks)
+	if err := os.WriteFile(filepath.Join(dir, "n-0001.json"), []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func fakeController(t *testing.T, f *fakeProcRoot, sessions map[string]*conversation) *ConversationController {
 	t.Helper()
 	return &ConversationController{
-		cfg:               transport.Config{UID: int(f.uid), Home: t.TempDir()},
-		home:              t.TempDir(),
+		cfg:               transport.Config{UID: int(f.uid), Home: f.home},
+		home:              f.home,
 		sessions:          sessions,
 		trusted:           func(*http.Request) bool { return true },
 		resourcesProcRoot: f.root,
@@ -206,6 +220,10 @@ func TestAccountResourcesSweepAttributesKnownWorkAndUnknown(t *testing.T) {
 		fakeRun(reused, convB, 202, "spinoff", "running", created, supAt.Add(-time.Hour).UTC().Format(time.RFC3339Nano)),
 	}
 	c.resourcesTaskfleet = func(context.Context) ([]nativeSpinoff, bool) { return runs, true }
+	fakeNodeRecord(t, f.home, worker, 200, supStart)
+	// The reused worker record still names its old launch ticks, which the new
+	// process at that PID does not match.
+	fakeNodeRecord(t, f.home, reused, 202, 15000)
 	// A second live conversation with only its Pi process is not needed for
 	// attribution; the worker's owner id is still carried.
 	snap, err := c.accountResourcesSnapshot(context.Background())
@@ -420,6 +438,77 @@ func TestAccountResourcesHTTPShapeAndTrust(t *testing.T) {
 	}
 	if w := call(http.MethodGet, "http://unix"+accountResourcesPath+"?x=1", true); w.Code != 400 {
 		t.Fatalf("query: %d", w.Code)
+	}
+}
+
+func TestAccountResourcesRejectsImpossibleLineageAndProvesVisibility(t *testing.T) {
+	now := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+	f := newFakeProcRoot(t, now)
+	const conv = "11111111-1111-4111-8111-111111111111"
+	piPID := os.Getpid()
+	f.add(fakeProcProcess{pid: piPID, comm: "node", ppid: 1, pgrp: piPID, startTicks: 10000, pssKB: fpUint(1024), readBytes: fpUint(1), writeBytes: fpUint(2)})
+	// A child created before its alleged parent is not a lineage edge: the
+	// parent PID was reused later.
+	f.add(fakeProcProcess{pid: 800, comm: "sh", ppid: piPID, pgrp: 800, session: 800, startTicks: 11000, pssKB: fpUint(64), readBytes: fpUint(1), writeBytes: fpUint(2)})
+	f.add(fakeProcProcess{pid: 801, comm: "sleep", ppid: 800, pgrp: 801, session: 801, startTicks: 9000, pssKB: fpUint(64), readBytes: fpUint(1), writeBytes: fpUint(2)})
+	bridge := testConversationPi(t, conv, 10000, func(c net.Conn) {
+		var q map[string]any
+		if json.NewDecoder(c).Decode(&q) != nil {
+			return
+		}
+		json.NewEncoder(c).Encode(map[string]any{"ok": true, "data": map[string]any{"protocol": 1, "processes": []any{}}})
+	})
+	c := fakeController(t, f, map[string]*conversation{conv: bridge})
+	snap, err := c.accountResourcesSnapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := map[int]string{}
+	for _, g := range snap.Groups {
+		for _, p := range g.Processes {
+			owner[p.PID] = g.Kind
+		}
+	}
+	if owner[800] != "conversation" || owner[801] == "conversation" {
+		t.Fatalf("impossible child edge conferred ownership: %v", owner)
+	}
+
+	// With hidepid on, a own-UID process hidden from /proc but present in the
+	// user slice cgroup makes coverage incomplete; with all listed PIDs seen it
+	// is complete, and hidepid off needs no cgroup proof.
+	root := t.TempDir()
+	cg := t.TempDir()
+	mustWrite := func(path, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mountinfo := "33 22 0:5 / /proc rw,nosuid,nodev,noexec,relatime - proc proc rw,gid=987,hidepid=invisible\n"
+	mustWrite(filepath.Join(root, "self", "mountinfo"), mountinfo)
+	mustWrite(filepath.Join(root, "self", "cgroup"), "0::/user.slice/user-1000.slice/user@1000.service/app.slice/daemon.service\n")
+	sliceDir := filepath.Join(cg, "user.slice", "user-1000.slice", "user@1000.service", "app.slice", "daemon.service")
+	mustWrite(filepath.Join(sliceDir, "cgroup.procs"), "100\n101\n")
+	mustWrite(filepath.Join(root, "101", "stat"), "101 (sleep) S 1 101 101 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 5000 0 0\n")
+	sample := &procSample{PID: 100, StartTicks: 1000, Cgroup: "/user.slice/user-1000.slice/user@1000.service/app.slice/daemon.service"}
+	if visibilityComplete(root, cg, 1000, map[int]*procSample{100: sample}) {
+		t.Fatal("hidden own process was accepted as complete")
+	}
+	mustWrite(filepath.Join(root, "101", "stat"), "101 (sleep) Z 1 101 101 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 5000 0 0\n")
+	if !visibilityComplete(root, cg, 1000, map[int]*procSample{100: sample}) {
+		t.Fatal("zombie blocked complete visibility")
+	}
+	mustWrite(filepath.Join(sliceDir, "cgroup.procs"), "100\n101\n")
+	mustWrite(filepath.Join(root, "101", "stat"), "101 (sleep) S 1 101 101 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 5000 0 0\n")
+	if !visibilityComplete(root, cg, 1000, map[int]*procSample{100: sample, 101: {PID: 101, StartTicks: 5000, Cgroup: sample.Cgroup}}) {
+		t.Fatal("complete slice rejected")
+	}
+	mustWrite(filepath.Join(root, "self", "mountinfo"), "33 22 0:5 / /proc rw,nosuid,nodev,noexec,relatime - proc proc rw,gid=987,hidepid=off\n")
+	if !visibilityComplete(root, cg, 1000, map[int]*procSample{100: sample}) {
+		t.Fatal("hidepid off required cgroup proof")
 	}
 }
 
