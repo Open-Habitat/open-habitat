@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -296,12 +297,25 @@ func (c *ConversationController) dispatchScheduleAttempt(ctx context.Context, s 
 	if live == nil || live.rpc == nil || r.Admission == nil || r.AgentID != "pi:"+live.id || live.workspace != s.WorkspaceID {
 		return errors.New("schedule attempt destination mismatch")
 	}
+	var workspace *os.File
+	if r.continued() {
+		var cwd string
+		var err error
+		workspace, cwd, err = c.workspaceFD(s.WorkspaceID)
+		if err != nil {
+			return errContinuedNotDispatched
+		}
+		defer workspace.Close()
+		if cwd != live.cwd {
+			return errContinuedNotDispatched
+		}
+	}
 	c.mu.Lock()
 	if c.sessions[live.id] != live || live.dead || live.state != "pending" || r.continued() && (live.runActive || live.questionID != "" || live.aborting || live.reloading || live.rewinding || live.compacting || live.rpc.closing.Load()) {
 		c.mu.Unlock()
 		return errContinuedNotDispatched
 	}
-	if r.continued() && (live.scheduleLease == nil || live.scheduleLease.id != r.Admission.ID || c.continuedVisibilityLocked(live.id) != "") {
+	if r.continued() && (live.scheduleLease == nil || live.scheduleLease.id != r.Admission.ID || !c.admits(workspace, live.cwd) || c.continuedVisibilityLocked(live.id) != "") {
 		c.mu.Unlock()
 		return errContinuedNotDispatched
 	}

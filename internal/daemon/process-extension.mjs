@@ -2656,13 +2656,16 @@ export default function (pi) {
     stagedShow = startingShow = ownerShow = undefined;
     if (attempt && attempt === scheduledAttempt) {
       scheduledAttempt = undefined;
-      const start = attempt.wrote && ctx.sessionManager.getBranch().find(e => e.message?.oh_schedule_admission?.admission_id === attempt.key.admission_id &&
-        e.message.oh_schedule_admission.attempt === attempt.key.attempt);
-      if (start) pi.appendEntry('oh-schedule-settled', { ...attempt.key, start_entry: start.id, aborted: event.aborted });
-      if (attempt.restoreSelection && !await attempt.restoreSelection(ctx)) {
-        // Deferred native work must not start on the borrowed route.
-        console.error(JSON.stringify({ component: 'companion', event: 'schedule_model_restore_failed', outcome: 'stopping' }));
-        process.exit(1); // the owner selection is already saved for recovery
+      try {
+        const start = attempt.wrote && ctx.sessionManager.getBranch().find(e => e.message?.oh_schedule_admission?.admission_id === attempt.key.admission_id &&
+          e.message.oh_schedule_admission.attempt === attempt.key.attempt);
+        if (start) pi.appendEntry('oh-schedule-settled', { ...attempt.key, start_entry: start.id, aborted: event.aborted });
+      } finally {
+        if (attempt.restoreSelection && !await attempt.restoreSelection(ctx).catch(() => false)) {
+          // Deferred native work must not start on the borrowed route.
+          console.error(JSON.stringify({ component: 'companion', event: 'schedule_model_restore_failed', outcome: 'stopping' }));
+          process.exit(1); // the owner selection is already saved for recovery
+        }
       }
     }
   });
@@ -2805,11 +2808,29 @@ export default function (pi) {
     });
     // A previous Pi can die after an attributed reply but before returning
     // the owner's choice. Do not start accepting prompts on that route.
-    if (process.env.OH_PROCESS_SOCKET) {
-      const selection = ctx.sessionManager.getBranch().findLast(e => e.customType === 'oh-schedule-model-owner' || e.customType === 'oh-schedule-model-restored');
-      if (selection?.customType === 'oh-schedule-model-owner') {
-        const { recoverScheduleSelection } = await import('./schedule-model-scope.mjs');
-        if (!await recoverScheduleSelection(pi, ctx, selection.data)) {
+    if (process.env.OH_PROCESS_SOCKET && process.env.OPEN_HABITAT_CONVERSATION_ID === `pi:${ctx.sessionManager.getSessionId?.()}`) {
+      let selection;
+      try {
+        const branch = ctx.sessionManager.getBranch();
+        const at = branch.findLastIndex(e => e.customType === 'oh-schedule-model-owner' || e.customType === 'oh-schedule-model-restored');
+        if (branch[at]?.customType === 'oh-schedule-model-owner') {
+          const owner = branch[at].data;
+          // Rewind can retain the snapshot but remove its attempt. Either a
+          // later ordinary input or a later native model/thinking selection
+          // has authority over a resurrected snapshot on that branch.
+          let active = false;
+          for (let i = at + 1; i < branch.length; ++i) {
+            const e = branch[i];
+            if (e.message?.role === 'user') active = e.message.oh_schedule_admission?.admission_id === owner?.admission_id;
+            if (e.type === 'model_change' || e.type === 'thinking_level_change') active = false;
+          }
+          if (active) selection = owner;
+        }
+      } catch {} // No proved scope: ordinary startup has its own native validation.
+      if (selection) {
+        const recovered = await import('./schedule-model-scope.mjs')
+          .then(scope => scope.recoverScheduleSelection(pi, ctx, selection)).catch(() => false);
+        if (!recovered) {
           console.error(JSON.stringify({ component: 'companion', event: 'schedule_model_recovery_failed', outcome: 'stopping' }));
           process.exit(1); // fail before the RPC loop and before any held send can leave
         }

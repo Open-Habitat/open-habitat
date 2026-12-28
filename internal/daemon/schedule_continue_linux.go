@@ -328,11 +328,30 @@ func (c *ConversationController) releaseContinuedTarget(live *conversation, leas
 	attached := live.scheduleLease == lease
 	restore := attached && lease.scoped && !live.dead && liveChild(live)
 	c.mu.Unlock()
+	if !attached {
+		return
+	}
 	if restore && !c.changeContinuedModel(context.Background(), live, lease, nil) {
 		_ = live.rpc.close()
+		if liveChild(live) {
+			// An uncertain stop must not publish the waiting invitation or
+			// let ordinary work reach the unproved writer.
+			go func() {
+				select {
+				case <-live.rpc.exited:
+					c.finishContinuedRelease(live, lease)
+				case <-c.life.Done():
+				}
+			}()
+			return
+		}
 	}
+	c.finishContinuedRelease(live, lease)
+}
+
+func (c *ConversationController) finishContinuedRelease(live *conversation, lease *continuedScheduleLease) {
 	c.mu.Lock()
-	if attached && live.scheduleLease == lease {
+	if live.scheduleLease == lease {
 		live.scheduleLease = nil
 		if live.state == "pending" && !live.runActive && !live.dead && !live.rpc.closing.Load() {
 			live.state = "idle"

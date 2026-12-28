@@ -1063,7 +1063,7 @@ func (c *ConversationController) settleRuns() {
 			}
 			key := runKey(s.ID, r.N)
 			if r.continued() {
-				if !c.isStarting(key) {
+				if c.scheduleContinues != nil && !c.isStarting(key) {
 					c.starting(true, key)
 					c.workContinuedRun(s, r)
 				}

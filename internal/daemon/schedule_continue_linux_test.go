@@ -64,7 +64,7 @@ func continuedReplyJitter(n int) time.Duration {
 }
 
 func TestContinuedScheduleNativeRestoresAndDrains(t *testing.T) {
-	for _, mode := range []string{"success", "fallback", "abort", "restart", "shared"} {
+	for _, mode := range []string{"success", "fallback", "abort", "restart", "shared", "rewind"} {
 		t.Run(mode, func(t *testing.T) {
 			h := newHeldHarness(t)
 			pkg, _ := filepath.Abs("pi-device-test/node_modules/@earendil-works/pi-coding-agent")
@@ -99,6 +99,21 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 					t.Fatal(err)
 				}
 				args += fmt.Sprintf(" --extension '%s'", fault)
+			}
+			if mode == "rewind" {
+				ext := filepath.Join(h.root, "rewind-choice.mjs")
+				if err := os.WriteFile(ext, []byte(`export default pi => pi.registerCommand('fixture-owner-choice', {
+  handler: async (target, ctx) => {
+    const result = await ctx.navigateTree(target.trim(), { summarize: false });
+    if (result.cancelled) throw new Error('fixture rewind cancelled');
+    if (!await pi.setModel(ctx.modelRegistry.find('openai', 'alternate'))) throw new Error('fixture model missing');
+    pi.setThinkingLevel('medium');
+  },
+});
+`), 0600); err != nil {
+					t.Fatal(err)
+				}
+				args += fmt.Sprintf(" --extension '%s'", ext)
 			}
 			if err := os.WriteFile(wrapper, []byte(args+"\n"), 0700); err != nil {
 				t.Fatal(err)
@@ -232,23 +247,88 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 				}
 				return
 			}
+			if mode == "rewind" {
+				end()
+				h.eventually("settled scope released", func() bool {
+					c.mu.Lock()
+					defer c.mu.Unlock()
+					return c.continuedIdleLocked(c.sessions[id])
+				})
+				run := latestContinued(t, h)
+				live := c.liveSession(id)
+				if ok, err := live.rpc.request("prompt", "/fixture-owner-choice "+run.Admission.latest().Start, 10*time.Second); err != nil || !ok {
+					t.Fatalf("native rewind and selection: %v %v", ok, err)
+				}
+				choice, err := live.rpc.requestQueue("get_state", "", 5*time.Second)
+				if err != nil || choice.Choice == nil || choice.Choice.Model != "alternate" || choice.Choice.Thinking != "medium" {
+					t.Fatalf("explicit owner choice after rewind did not apply: %+v %v", choice, err)
+				}
+				source, err := c.noticeSource(id)
+				if err != nil || source == nil {
+					t.Fatalf("rewound history missing: %v", err)
+				}
+				var orphan, restored, start bool
+				if err := walkNativeTail(source.path, h.cfg.UID, id, source.cwd, func(e nativeEntry) {
+					var marker struct {
+						CustomType string `json:"customType"`
+					}
+					if e.Type == "custom" && json.Unmarshal(e.Raw, &marker) == nil {
+						orphan = orphan || marker.CustomType == "oh-schedule-model-owner"
+						restored = restored || marker.CustomType == "oh-schedule-model-restored"
+					}
+					start = start || e.ID == run.Admission.latest().Start
+				}); err != nil || !orphan || restored || start {
+					t.Fatalf("rewind did not exercise a resurrected owner snapshot: %t %t %t %v", orphan, restored, start, err)
+				}
+				if w := h.send(c, id, "Personal words on the rewound branch.", heldB); w.Code != 200 {
+					t.Fatal(w.Body.String())
+				}
+				if got := readProvider("alternate"); got.Thinking != "medium" {
+					t.Fatalf("owner's thinking after rewind: %q", got.Thinking)
+				}
+				h.eventually("rewound person turn settled", func() bool {
+					c.mu.Lock()
+					defer c.mu.Unlock()
+					return c.continuedIdleLocked(c.sessions[id])
+				})
+				_ = live.rpc.close()
+				h.eventually("rewound writer reaped", func() bool { return h.stopped(c, id) })
+				reopened, stopReopened := h.daemon()
+				defer stopReopened()
+				if w := h.send(reopened, id, "Personal words after restarting the rewound branch.", heldC); w.Code != 200 {
+					t.Fatal(w.Body.String())
+				}
+				if got := readProvider("alternate"); got.Thinking != "medium" {
+					t.Fatalf("restart reinstated an older choice: %q", got.Thinking)
+				}
+				return
+			}
 			if mode == "restart" {
 				// Freeze only daemon settlement: the real Pi may write its
 				// finished reply but cannot receive a restoration RPC.
 				c.wakeWork.Wait()
 				run := latestContinued(t, h)
 				c.starting(true, runKey(s.ID, run.N))
+				c.mu.Lock()
+				leaseEnded := c.sessions[id].scheduleLease.done
+				c.mu.Unlock()
 				end()
 				h.eventually("native attempt settled before daemon restoration", func() bool {
 					span, ok := c.scheduleSpan(s, run)
 					return ok && span.settle != ""
 				})
 				h.eventually("old writer reaped at the restore write", func() bool { return h.stopped(c, id) })
+				select {
+				case <-leaseEnded: // invitations on the old handle can proceed
+				default:
+					t.Fatal("reap stranded the old handle's lease completion")
+				}
 				if _, err := os.Stat(filepath.Join(h.root, "restore-write-interrupted")); err != nil {
 					t.Fatalf("restart fault never fired: %v", err)
 				}
 				reopened, stopReopened := h.daemon()
 				defer stopReopened()
+				reopened.scheduleContinues = c.scheduleContinues
 				reopened.settleRuns()
 				reopened.wakeWork.Wait()
 				if w := h.send(reopened, id, "Personal message after restarting", heldB); w.Code != 200 {
@@ -341,9 +421,12 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 	}
 }
 
-func readyContinuedFixture(t *testing.T) (*heldHarness, *ConversationController, string) {
+func readyContinuedFixture(t *testing.T, beforeLaunch ...func(*heldHarness)) (*heldHarness, *ConversationController, string) {
 	t.Helper()
 	h := newHeldHarness(t)
+	for _, prepare := range beforeLaunch {
+		prepare(h)
+	}
 	c, stop := h.daemon()
 	t.Cleanup(stop)
 	id := h.create(c)
@@ -429,7 +512,7 @@ func TestContinuedScheduleWaitingExpiryAndConcurrentRunNow(t *testing.T) {
 	// handle. Leave the synthetic user's turn held throughout this check.
 	now.Store(parseStamp(waiting.Admission.ExpiresAt))
 	restarted := scheduleTestRestart(h.root)
-	restarted.wakeClock = c.wakeClock
+	restarted.wakeClock, restarted.scheduleContinues = c.wakeClock, c.scheduleContinues
 	restarted.settleRuns()
 	restarted.wakeWork.Wait()
 	missed := latestContinued(t, h)
@@ -469,6 +552,67 @@ func TestContinuedScheduleDoesNotStartOverBusyNativeWork(t *testing.T) {
 			defer func() { c.mu.Lock(); busy.set(s, false); c.mu.Unlock() }()
 			if live, status := c.claimContinuedTarget(t.Context(), h.workspace, id, fixtureScheduleLease()); live != nil || status != scheduleTargetBusy {
 				t.Fatalf("claim crossed %s: %v %s", busy.name, live != nil, status)
+			}
+		})
+	}
+}
+
+func TestContinuedScheduleClaimVsCompactionAndRewind(t *testing.T) {
+	for _, operation := range []string{"compact", "rewind"} {
+		t.Run(operation, func(t *testing.T) {
+			h, c, id := readyContinuedFixture(t, func(h *heldHarness) {
+				const before = `    elif r["type"]=="set_model":`
+				const paused = `    elif r["type"] in ("compact", "get_commands") and os.path.exists(os.path.join(home,"native-write-barrier")):
+        open(os.path.join(home,"native-write-began"),"w").write(r["type"])
+        while os.path.exists(os.path.join(home,"native-write-barrier")): time.sleep(.005)
+        out(dict(type="response",id=r["id"],command=r["type"],success=False,error="Nothing to compact"))
+`
+				script := strings.Replace(heldFakePi, before, paused+before, 1)
+				if script == heldFakePi {
+					t.Fatal("fixture hook did not match")
+				}
+				if err := os.WriteFile(h.runtime.Node, []byte(script), 0700); err != nil {
+					t.Fatal(err)
+				}
+			})
+			control := func() *httptest.ResponseRecorder {
+				if operation == "compact" {
+					return h.post(func(w http.ResponseWriter, r *http.Request) { c.compact(w, r, id) }, `{}`)
+				}
+				return h.post(func(w http.ResponseWriter, r *http.Request) { c.rewind(w, r, id) }, `{"action":"rewind","entry_key":"fixture-anchor","conversation":true}`)
+			}
+			h.setFile("native-write-barrier", "1")
+			defer h.setFile("native-write-barrier", "")
+			started := make(chan struct{})
+			done := make(chan *httptest.ResponseRecorder, 1)
+			go func() { <-started; done <- control() }()
+			close(started)
+			lease := fixtureScheduleLease()
+			live, status := c.claimContinuedTarget(t.Context(), h.workspace, id, lease)
+			if live != nil {
+				select {
+				case w := <-done:
+					if w.Code != 409 || len(h.lines("native-write-began")) != 0 {
+						t.Fatalf("%s crossed the claimed lease: %d %s", operation, w.Code, w.Body.String())
+					}
+				case <-time.After(5 * time.Second):
+					t.Fatalf("%s entered native while the schedule owned it", operation)
+				}
+				c.releaseContinuedTarget(live, lease)
+			} else {
+				if status != scheduleTargetBusy {
+					t.Fatalf("claim: %s", status)
+				}
+				h.eventually("person's native control reaches its writer before the schedule", func() bool { return len(h.lines("native-write-began")) != 0 })
+				if again, status := c.claimContinuedTarget(t.Context(), h.workspace, id, fixtureScheduleLease()); again != nil || status != scheduleTargetBusy {
+					t.Fatalf("schedule crossed live %s: %v %s", operation, again != nil, status)
+				}
+				h.setFile("native-write-barrier", "")
+				select {
+				case <-done:
+				case <-time.After(5 * time.Second):
+					t.Fatal("native control did not release its writer")
+				}
 			}
 		})
 	}

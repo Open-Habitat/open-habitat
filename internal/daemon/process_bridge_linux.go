@@ -162,8 +162,12 @@ func (c *ConversationController) watchProcesses(s *conversation) {
 }
 
 func installProcessExtension(dir string) (string, error) {
-	if err := os.WriteFile(filepath.Join(dir, "schedule-model-scope.mjs"), scheduleScopeExtension, 0600); err != nil {
-		return "", err
+	// Other live Pi children can lazily import the module while this child
+	// starts. Publish a whole file, and do not make an ordinary launch depend
+	// on this optional module's installation; a scope request fails closed.
+	if d, err := os.Open(dir); err == nil {
+		_ = writePersonalFile(d, "schedule-model-scope.mjs", scheduleScopeExtension)
+		_ = d.Close()
 	}
 	path := filepath.Join(dir, "process-extension.mjs")
 	return path, os.WriteFile(path, processExtension, 0600)

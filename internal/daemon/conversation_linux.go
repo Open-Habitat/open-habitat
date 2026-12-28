@@ -1254,6 +1254,13 @@ func (c *ConversationController) watch(s *conversation) {
 	}
 	s.interrupted = s.runActive || s.state == "pending" || s.state == "accepted"
 	s.runActive = false // a reaped child runs nothing, whatever its last event said
+	// The lease belongs to this writer, not to whichever handle next opens
+	// the history. No later scheduler read can obtain a replaced handle's
+	// completion channel. Native startup repairs any leftover model scope.
+	if lease := s.scheduleLease; lease != nil {
+		s.scheduleLease = nil
+		close(lease.done)
+	}
 	s.handoffStarting = false
 	if s.recapTimer != nil {
 		s.recapTimer.Stop()
