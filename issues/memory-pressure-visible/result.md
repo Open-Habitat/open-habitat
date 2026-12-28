@@ -5,6 +5,131 @@ One `/server` visit, gauges above the process list, no second monitor view.
 See [ADR 0060](../../docs/decisions/adr-0060-server-state.md) (proposed).
 This work changes no running product.
 
+## Server half of slice 1 · implemented
+
+Server half only: slices 2–5 are untouched (no process list, no foreign
+process reader, no history, no new authority, unit or broker right).
+
+- `server-resources` is catalogued in `internal/experimental/catalog.json`
+  with `landed: false`, so this release withholds it; the browser half flips
+  that flag when both halves land. The person's own choice is still required
+  after landing, administrators included, and the site experiment rule masks
+  it.
+- `contracts/v1/server-resources.schema.json` with both generated clients,
+  examples, closed-shape negative checks, and `/server` in `internal/uiroutes/pages.json`
+  (and the sign-in return allowlist).
+- `GET /api/v1/server/resources` is registered directly in
+  `internal/gateway/server.go`: exact TLS host and literal path, no query even
+  empty, no fragment, body, transfer encoding, path aliases or CORS; GET only
+  (HEAD and other methods are 405 with `Allow: GET`), with the statuses and
+  error codes of the contract. All replies are `Cache-Control: no-store`.
+  Polling uses a no-renew session check, so it never extends idle expiry.
+  Permission is the withheld catalog flag, the site experiment ceiling and
+  the authenticated person's saved choice; rechecked before committing.
+  Preference checks are shared only between concurrent checks of the same
+  binding, never authorizations.
+- One sampler per gateway: immediate first tick then every 2 s monotonic,
+  overlap/missed ticks skipped, stops after 30 s without a permitted read or
+  on site disable, keeps warning latches across runs but resets streaks and
+  baselines across gaps. `/proc/stat`, `/proc/meminfo` and both PSI files are
+  parsed with the contract caps and null-on-failure; CPU aggregates from the
+  `cpu` line, re-primes on counter decrease/zero delta/topology/missed tick.
+  Memory, disk and CPU PSI use the ADR table's exact thresholds and durations;
+  missing readings are null, never zero, and never clear a latch.
+- One asynchronous volume read through `BrokerQuota.ReadQuota` on a currently
+  permitted caller at most once each 60 s with a 3 s deadline; only validated
+  `QuotaFilesystem` is kept (also for `ErrQuotaNotInUse`), personal quota
+  values are discarded, it publishes on the next tick, null after failure or
+  age over 65 s, and nothing lists quotas or awaits a probe to answer.
+- Per-session token bucket burst 12, refill 6/s, 429
+  `rate_limited` with `Retry-After: 2`; request bound 4 s including preference
+  check; response bound 8 KiB uncompressed; no tick older than 5 s served
+  again.
+
+### What the browser half can rely on
+
+- The 200 body is exactly `contracts/v1/server-resources.schema.json`: closed
+  objects at every level, `sampled_at` is the completed tick (never request
+  time), source times are read completion times, all five metric objects may
+  independently be `null` and a valid all-null tick is still 200. Cache hits
+  keep the same timestamps; a tick older than 5 s is never served again.
+- `warning` is always present; `reasons` is ordered
+  `memory_low`, `disk_low`, `cpu_wait`; `since` is null iff empty and is the
+  first transition from empty, unchanged until every reason clears. A missing
+  source leaves an active reason in place (the UI marks it unconfirmed when
+  its object is null).
+- Polling every 2 s is safe within the rate budget and never renews the
+  session's idle deadline. Stop on 401/403; respect 429 and `Retry-After`;
+  503 is a reply (`resources_unavailable`), not silence.
+- After both halves land, set `landed: true` for `server-resources` in the
+  catalog; the route stays off until the person saves the experiment choice.
+
+### Lab switch: putting the browser lab gateway into each state
+
+`test/browser-host/server_resources.go` provides the synthetic fixture wired
+through `gateway.AuthOptions.ServerResourcesFixture`; `test/browser-host`
+serves `/fixture/server-resources?state=<name>` (204 on success, 400 on an
+unknown name). The fixture replaces only the sampled readings; route session,
+permission, rate limiting, commit checks and error envelopes are real. Its
+default state is `normal`.
+
+States:
+
+| `state=` | Gateway reply / reading |
+|---|---|
+| `normal` | healthy synthetic readings, no warning |
+| `falling_memory` | memory available 12 % of 16 GiB, `warning.reasons: ["memory_low"]` |
+| `full_disk` | disk free 3 % of 100 GiB, `warning.reasons: ["disk_low"]` |
+| `waiting_processor` | CPU busy 8500 bp, CPU PSI 2800 bp, `warning.reasons: ["cpu_wait"]` |
+| `missing_memory` | `memory: null`, others present |
+| `missing_cpu` | `cpu: null`, others present |
+| `missing_memory_pressure` | `memory_pressure: null`, others present |
+| `missing_cpu_pressure` | `cpu_pressure: null`, others present |
+| `missing_disk` | `disk: null`, others present |
+| `all_missing` | every metric null, warning empty |
+| `unconfirmed_memory` | `memory: null` with `warning.reasons: ["memory_low"]` |
+| `unavailable` | 503 `resources_unavailable` |
+| `silence` | no reply until the client aborts/5 min (browser silence test) |
+
+All warning replies keep one `since` per episode while the reasons stay the
+same, and all timestamps come from the gateway clock with exact millisecond
+`Z` format. To use the switch in the lab: the experiment must have
+`landed: true` (the browser half's change) and the signed-in person's
+`server-resources` preference must be on (Settings, or `PUT
+/api/v1/account/preferences` with the session CSRF; `/fixture/agent-experimental`
+also works once landed). Withheld or off, the route correctly answers 403
+before the fixture is consulted. Then `GET /fixture/server-resources?state=…`
+as the signed-in page/origin and read `/api/v1/server/resources` (its browser
+polls are every 2 s).
+
+### Checks run
+
+- `./scripts/test-focused.sh --area go --go-package ./internal/gateway`
+  (includes `server_resources_test.go`, race detector): passed. The
+  targeted `TestServerResources` set also passed after the review fixes.
+- `./scripts/test-focused.sh --area contracts`: passed (153 schemas, 249
+  fixtures, 57 scenarios; 0 untranslated catalog messages in further
+  languages).
+- `./scripts/test-web-fast.sh`: passed (360 files, 3204 tests; UI reference
+  regenerated with `scripts/generate-ui-reference.py`).
+- Focused browser spec `settings-experimental.spec.ts`: 6 passed.
+- Targeted Go checks for catalog/rules consumers: `internal/siterules`
+  passed; `internal/daemon` experiment/preference tests passed;
+  `internal/cli` agent-experimental tests passed; `test/browser-host` passed.
+- Independent `/llm-review` with one finder (`gpt-6-astra`, call ID
+  `f90ba64f8b9846548ef9585c7f2137a5`) on session, permission and polling:
+  two must-fix findings (cached disk recovery streak; permission expiring
+  during the preference wait), both confirmed locally, fixed with regression
+  tests, and logged in the model-performance receipt
+  `2026-12-28-llm-review-server-resources-session-permission-polling`.
+
+### Changelog
+
+Server state experiment: added the withheld server-side machine readings,
+warning thresholds, 3 s disk probe and `GET /api/v1/server/resources`; no
+existing page or setting changes until the browser half lands and a person
+turns the experiment on.
+
 ## Decision for the maintainer
 
 Approve the separate, operator-enabled proc reader and the narrow daemon
