@@ -3,7 +3,7 @@ created: 2026-12-28
 updated: 2026-12-28
 type: bug
 reporter: jari
-status: in-progress
+status: testing
 priority: high
 related: ['@server-browser-hard-to-find', '@shown-place-goes-unnoticed']
 preparation: ready
@@ -25,10 +25,10 @@ A prototype round on how the way to the browser stays in the conversation.
 
 ## Acceptance Criteria
 
-- [ ] After the agent's turn has ended and the conversation has gone on, the person opens the browser from the conversation with one press.
-- [ ] The button says truthfully what opens: the page the agent left, the browser as it is now, or that it has to be started.
-- [ ] A long conversation with many browser turns does not fill with buttons that all do the same.
-- [ ] A finished visit does not look as if it waited for the person.
+- [x] After the agent's turn has ended and the conversation has gone on, the person opens the browser from the conversation with one press.
+- [x] The button says truthfully what opens: the page the agent left, the browser as it is now, or that it has to be started.
+- [x] A long conversation with many browser turns does not fill with buttons that all do the same.
+- [x] A finished visit does not look as if it waited for the person.
 
 ## Decisions
 
