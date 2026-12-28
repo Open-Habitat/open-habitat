@@ -38,7 +38,7 @@ async function link(page: Page) {
   const result = await page.request.post(`${host}/fixture/sign-in-link`);
   return (await result.json()).secret as string;
 }
-async function setup(page: Page) {
+async function completeOwnerSetup(page: Page) {
   const secret = await link(page);
   await page.goto(`/setup#${secret}`);
   await expect(page).toHaveURL(`${host}/setup`);
@@ -49,12 +49,16 @@ async function setup(page: Page) {
   await page.getByTestId("name-alternative").click();
   await page.getByTestId("create-passkey").click();
   await expect(page).not.toHaveURL(/\/setup/);
+  return secret;
+}
+async function setup(page: Page) {
+  const secret = await completeOwnerSetup(page);
   await page.goto("/settings/account");
   await expect(page.getByTestId("passkey-row")).toHaveCount(1);
   return secret;
 }
 for (const width of [1440, 390]) {
-  test(`@local-invites a person joins by invitation and recovers the same account at ${width}px`, async ({
+  test(`@local-invites owner invites and the new person joins at ${width}px`, async ({
     page,
     browser,
   }) => {
@@ -144,23 +148,37 @@ for (const width of [1440, 390]) {
           .getByTestId("invite-row")
           .filter({ hasText: "New collaborator" }),
       ).toHaveAttribute("data-state", "used");
-      const originalSession = await invited.request.get("/auth/session");
-      expect(originalSession.ok()).toBe(true);
-      const { web_identity_id: originalIdentity } =
-        await originalSession.json();
-      expect(originalIdentity).toMatch(/^wid_/);
       await invited.goto(active);
       await expect(invited.getByTestId("passkey-error")).toHaveAttribute(
         "data-code",
         "sign_in_link_used",
       );
+    } finally {
+      await other.close();
+    }
+  });
 
-      const recoveryLink = await page.request.post(
-        `${host}/fixture/sign-in-link?person=bob`,
-      );
-      expect(recoveryLink.ok()).toBe(true);
-      const { secret } = await recoveryLink.json();
-      const recoveredContext = await browser.newContext({
+  test(`@invitee-recovery a person recovers the same invited account at ${width}px`, async ({
+    page,
+    browser,
+  }) => {
+    await authenticator(page);
+    await completeOwnerSetup(page);
+    const ownerSession = await page.request.get("/auth/session");
+    expect(ownerSession.ok()).toBe(true);
+    const { csrf } = await ownerSession.json();
+    const invite = await page.request.post(
+      "/api/v1/server/access/invites/mint",
+      {
+        headers: { Origin: host, "X-Agent-Host-CSRF": csrf },
+        data: { note: "", administrator: false },
+      },
+    );
+    expect(invite.ok()).toBe(true);
+    const { link: invitation } = await invite.json();
+
+    const newDevice = () =>
+      browser.newContext({
         baseURL: host,
         ignoreHTTPSErrors: true,
         locale: "fi-FI",
@@ -168,48 +186,67 @@ for (const width of [1440, 390]) {
         isMobile: width < 500,
         hasTouch: width < 500,
       });
-      try {
-        const recovered = await recoveredContext.newPage();
-        await authenticator(recovered);
-        await recovered.goto("/workspaces");
-        await expect(
-          recovered.getByText(/pyydä palvelimen ylläpitäjältä palautuslinkki/),
-        ).toBeVisible();
-        await recovered.goto(`/setup#${secret}`);
-        await expect(recovered).toHaveURL(`${host}/setup`);
-        await expect(
-          recovered.getByRole("heading", {
-            name: "Luo uusi pääsyavain tilillesi",
-          }),
-        ).toBeVisible();
-        await expect(recovered.getByText("New Collaborator")).toBeVisible();
-        await expect(recovered.getByText("bob", { exact: true })).toBeVisible();
-        await recovered.getByTestId("create-passkey").click();
-        await expect(recovered.getByTestId("recovery-remove")).toBeChecked();
-        const keep = width === 390;
-        await recovered
-          .getByTestId(keep ? "recovery-keep" : "recovery-finish")
-          .click();
-        await expect(recovered).not.toHaveURL(/\/setup/);
-        const session = await recovered.request.get("/auth/session");
-        expect(session.ok()).toBe(true);
-        expect(await session.json()).toMatchObject({
-          web_identity_id: originalIdentity,
-        });
-        expect((await other.request.get("/auth/session")).status()).toBe(
-          keep ? 200 : 401,
-        );
-        expect((await page.request.get("/auth/session")).status()).toBe(200);
-        await recovered.goto(`/setup#${secret}`);
-        await expect(recovered.getByTestId("passkey-error")).toHaveAttribute(
-          "data-code",
-          "sign_in_link_used",
-        );
-      } finally {
-        await recoveredContext.close();
-      }
+    const [original, recoveredContext] = await Promise.all([
+      newDevice(),
+      newDevice(),
+    ]);
+    try {
+      const invited = await original.newPage();
+      await authenticator(invited);
+      await invited.goto(invitation);
+      await invited.getByTestId("setup-account").fill("bob");
+      await invited.getByTestId("setup-display").fill("New Collaborator");
+      await invited.getByTestId("create-passkey").click();
+      await expect(invited).not.toHaveURL(/\/setup/);
+      const originalSession = await invited.request.get("/auth/session");
+      expect(originalSession.ok()).toBe(true);
+      const { web_identity_id: originalIdentity } =
+        await originalSession.json();
+      expect(originalIdentity).toMatch(/^wid_/);
+
+      const recoveryLink = await page.request.post(
+        `${host}/fixture/sign-in-link?person=bob`,
+      );
+      expect(recoveryLink.ok()).toBe(true);
+      const { secret } = await recoveryLink.json();
+      const recovered = await recoveredContext.newPage();
+      await authenticator(recovered);
+      await recovered.goto("/workspaces");
+      await expect(
+        recovered.getByText(/pyydä palvelimen ylläpitäjältä palautuslinkki/),
+      ).toBeVisible();
+      await recovered.goto(`/setup#${secret}`);
+      await expect(recovered).toHaveURL(`${host}/setup`);
+      await expect(
+        recovered.getByRole("heading", {
+          name: "Luo uusi pääsyavain tilillesi",
+        }),
+      ).toBeVisible();
+      await expect(recovered.getByText("New Collaborator")).toBeVisible();
+      await expect(recovered.getByText("bob", { exact: true })).toBeVisible();
+      await recovered.getByTestId("create-passkey").click();
+      await expect(recovered.getByTestId("recovery-remove")).toBeChecked();
+      const keep = width === 390;
+      await recovered
+        .getByTestId(keep ? "recovery-keep" : "recovery-finish")
+        .click();
+      await expect(recovered).not.toHaveURL(/\/setup/);
+      const session = await recovered.request.get("/auth/session");
+      expect(session.ok()).toBe(true);
+      expect(await session.json()).toMatchObject({
+        web_identity_id: originalIdentity,
+      });
+      expect((await original.request.get("/auth/session")).status()).toBe(
+        keep ? 200 : 401,
+      );
+      expect((await page.request.get("/auth/session")).status()).toBe(200);
+      await recovered.goto(`/setup#${secret}`);
+      await expect(recovered.getByTestId("passkey-error")).toHaveAttribute(
+        "data-code",
+        "sign_in_link_used",
+      );
     } finally {
-      await other.close();
+      await Promise.all([original.close(), recoveredContext.close()]);
     }
   });
 }
