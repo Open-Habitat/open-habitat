@@ -3,7 +3,7 @@ created: 2026-12-26
 updated: 2026-12-28
 type: feature
 reporter: jari
-status: open
+status: in-progress
 priority: normal
 related: ['@explain-mode-unnoticed', '@first-conversation-hard-to-find']
 preparation: ready
