@@ -6,6 +6,6 @@ export default locale("zh-TW", ordinaryExplanationsText, {
   close: "關閉",
   closeThis: (name: string) => `關閉說明：${name}`,
   showRest: "顯示其餘內容",
-  said: (name: string, text: string) =>
-    `已開啟說明。${name}：${text} 按Esc關閉。`,
+  said: (name: string, where: string, text: string) =>
+    `已開啟說明。${name}${where}${text} 按Esc關閉。`,
 });

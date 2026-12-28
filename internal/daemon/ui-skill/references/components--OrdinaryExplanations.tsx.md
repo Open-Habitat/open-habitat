@@ -14,6 +14,7 @@ import {
 import { createPortal } from "react-dom";
 import { useText } from "../i18n";
 import { sentences } from "../i18n/facts";
+import { agentShowText } from "../text/agentShow";
 import { explainModeText } from "../text/explainMode";
 import { ordinaryExplanationsText } from "../text/ordinaryExplanations";
 import { startAt, stop, useExplainState } from "./explainModeState";
@@ -29,6 +30,7 @@ import {
   setPinnedEnabled,
   usePinned,
 } from "./pinnedState";
+import { placeKeyOf } from "./placeHint";
 import { Surface } from "./Surface";
 import "./OrdinaryExplanations.css";
 
@@ -892,6 +894,7 @@ function HeldNote({
       name={card.name}
       touch={touch}
       leaving={leaving}
+      motion={held.motion}
       onClose={() => releaseExplanation("close")}
       onLost={(gone) => releaseExplanation(gone ? "gone" : "away")}
       foot={
@@ -919,11 +922,19 @@ export function OrdinaryExplanations({ locationKey }: { locationKey: string }) {
   const mode = useExplainState();
   const t = useText(ordinaryExplanationsText);
   const explain = useText(explainModeText);
+  const placeWords = useText(agentShowText);
   const { held } = usePinned();
   const [touch] = useState(touchScreen);
   const [going, setGoing] = useState<Held>();
   const last = useRef<Held | undefined>(undefined);
   const wasOn = useRef(false);
+  const announced = useRef<
+    | {
+        key: number;
+        place: ReturnType<typeof placeKeyOf>;
+      }
+    | undefined
+  >(undefined);
 
   useEffect(() => {
     setPinnedEnabled(true);
@@ -1028,6 +1039,8 @@ export function OrdinaryExplanations({ locationKey }: { locationKey: string }) {
   }, []);
 
   const shown = mode.on ? undefined : (held ?? going);
+  if (held && announced.current?.key !== held.key)
+    announced.current = { key: held.key, place: placeKeyOf(held.el) };
   let said = "";
   if (held) {
     const card = explain.cards[held.id] as {
@@ -1040,7 +1053,11 @@ export function OrdinaryExplanations({ locationKey }: { locationKey: string }) {
       !!held.el.closest('[aria-disabled="true"]');
     const text =
       disabled && card.grey ? sentences(card.lead, card.grey) : card.lead;
-    said = t.said(card.name, text);
+    said = t.said(
+      card.name,
+      placeWords.where[announced.current?.place ?? "gone"],
+      text,
+    );
   }
   return (
     <>

@@ -1,0 +1,24 @@
+/* The reply's place line: the arrow and green surface of the chosen round,
+   next to the Show button. */
+.ah-agent-show {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font: var(--ah-size-ui) / 1.45 var(--ah-font);
+}
+.ah-agent-show-place {
+  display: inline;
+  padding: 3px 4px;
+  border-radius: var(--ah-r-sm);
+  background: var(--ah-accent);
+  color: var(--ah-on-accent);
+  box-decoration-break: clone;
+  line-height: 1.9;
+}
+.ah-agent-show-place i {
+  display: inline-block;
+  margin-right: 5px;
+  font: 600 17px / 1 var(--ah-font);
+  font-style: normal;
+}

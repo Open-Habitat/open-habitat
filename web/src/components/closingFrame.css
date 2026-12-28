@@ -1,0 +1,27 @@
+/* The closing frame (Rajaus): the rest of the view dims for a moment while
+   four edges close in on the control. It takes no events and stays out of
+   the layout. */
+.ah-closing-frame {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482899;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ah-closing-frame > div {
+  position: absolute;
+  pointer-events: none;
+}
+.ah-closing-shade {
+  inset: 0;
+  background: var(--ah-scrim);
+}
+.ah-closing-strip {
+  background: var(--ah-accent);
+  transform-origin: top left;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ah-closing-frame {
+    display: none;
+  }
+}

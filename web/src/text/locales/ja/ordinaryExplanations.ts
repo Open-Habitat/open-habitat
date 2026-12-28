@@ -6,6 +6,6 @@ export default locale("ja", ordinaryExplanationsText, {
   close: "閉じる",
   closeThis: (name: string) => `説明を閉じる：${name}`,
   showRest: "続きを表示",
-  said: (name: string, text: string) =>
-    `説明を開きました。${name}：${text} Escで閉じます。`,
+  said: (name: string, where: string, text: string) =>
+    `説明を開きました。${name}${where}${text} Escで閉じます。`,
 });

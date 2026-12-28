@@ -13,8 +13,8 @@ const fi = {
   close: "Sulje",
   closeThis: (name: string) => `Sulje selitys: ${name}`,
   showRest: "Näytä loput",
-  said: (name: string, text: string) =>
-    `Selitys avattu. ${name}: ${text} Esc sulkee.`,
+  said: (name: string, where: string, text: string) =>
+    `Selitys avattu. ${name} ${where} ${text} Esc sulkee.`,
 };
 
 export const ordinaryExplanationsText = catalog(fi, {
@@ -22,8 +22,8 @@ export const ordinaryExplanationsText = catalog(fi, {
   close: "Close",
   closeThis: (name: string) => `Close explanation: ${name}`,
   showRest: "Show the rest",
-  said: (name: string, text: string) =>
-    `Explanation opened. ${name}: ${text} Esc closes.`,
+  said: (name: string, where: string, text: string) =>
+    `Explanation opened. ${name} ${where} ${text} Esc closes.`,
 });
 
 ```

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  arrowBetween,
   type Box,
   grow,
   MARGIN,
+  placeWord,
   RAISED_PAD,
   settle,
   sidesFor,
@@ -217,5 +219,23 @@ describe("raised surface", () => {
     const shape = surface("inside", t, b, {}, bounds);
     expect(shape.d.match(/M/g)?.length).toBe(2);
     expect(shape.extra).toMatch(/^M/);
+  });
+});
+
+describe("where the control is", () => {
+  it("names the third of the view a control sits in", () => {
+    expect(placeWord(box(10, 10, 40, 20), bounds)).toBe("upperLeft");
+    expect(placeWord(box(370, 10, 40, 20), bounds)).toBe("upperCenter");
+    expect(placeWord(box(730, 10, 40, 20), bounds)).toBe("upperRight");
+    expect(placeWord(box(10, 280, 40, 20), bounds)).toBe("middleLeft");
+    expect(placeWord(box(380, 280, 40, 20), bounds)).toBe("middleCenter");
+    expect(placeWord(box(730, 570, 40, 20), bounds)).toBe("lowerRight");
+  });
+
+  it("points an arrow from where the person looked to the control", () => {
+    expect(arrowBetween({ x: 0, y: 0 }, { x: 100, y: 0 })).toBe("→");
+    expect(arrowBetween({ x: 0, y: 0 }, { x: 100, y: 100 })).toBe("↘");
+    expect(arrowBetween({ x: 0, y: 100 }, { x: 100, y: 0 })).toBe("↗");
+    expect(arrowBetween({ x: 0, y: 50 }, { x: 0, y: 50 })).toBe("");
   });
 });

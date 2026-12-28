@@ -121,6 +121,59 @@ describe("PinnedNote", () => {
     );
   });
 
+  it("plays the closing frame when motion is given and lets it go when leaving or unmounted", () => {
+    vi.stubGlobal("innerWidth", 1440);
+    vi.stubGlobal("innerHeight", 900);
+    vi.stubGlobal(
+      "matchMedia",
+      () =>
+        ({
+          matches: false,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+    const animate = vi.fn(
+      () =>
+        ({
+          cancel: () => {},
+          finished: new Promise<void>(() => {}),
+        }) as unknown as Animation,
+    );
+    (HTMLElement.prototype as unknown as { animate: typeof animate }).animate =
+      animate;
+    mockRects(() => rect(200, 200, 100, 36));
+    const target = render(
+      <button type="button" data-testid="context-ring">
+        Context
+      </button>,
+    );
+    const el = target.getByTestId("context-ring") as HTMLElement;
+    const props = {
+      el,
+      name: "Context",
+      onClose: () => {},
+      children: <span>Lead</span>,
+    };
+    mounted = render(
+      <PinnedNote {...props} motion={{ from: { x: 1200, y: 800 } }} />,
+    );
+    expect(document.querySelector(".ah-closing-frame")).toBeTruthy();
+    mounted.rerender(
+      <PinnedNote {...props} leaving motion={{ from: { x: 1200, y: 800 } }} />,
+    );
+    expect(document.querySelector(".ah-closing-frame")).toBeNull();
+
+    mounted.unmount();
+    mounted = render(
+      <PinnedNote {...props} motion={{ from: { x: 1200, y: 800 } }} />,
+    );
+    expect(document.querySelector(".ah-closing-frame")).toBeTruthy();
+    mounted.unmount();
+    mounted = undefined;
+    expect(document.querySelector(".ah-closing-frame")).toBeNull();
+  });
+
   it("with reduced motion draws nothing moving", () => {
     vi.stubGlobal("innerWidth", 800);
     vi.stubGlobal("innerHeight", 600);

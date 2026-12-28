@@ -6,12 +6,12 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { closingFrame } from "./closingFrame";
 import { setExplainRoom } from "./explainRoom";
 import { Icon } from "./Icon";
 import {
   type Avoid,
   type Box,
-  type Cut,
   MARGIN,
   RAISED_PAD,
   room,
@@ -20,14 +20,15 @@ import {
   settle,
   sidesFor,
   surface,
-  visibleBox,
 } from "./pinnedPlace";
+import type { HeldMotion } from "./pinnedState";
+import { seenControl } from "./pinnedVisibility";
 import "./PinnedNote.css";
 import { useText } from "../i18n";
 import { ordinaryExplanationsText } from "../text/ordinaryExplanations";
 
 const reduced = () =>
-  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
 const OWN = ".ah-pin, .ah-explain-ui, .ah-explain-bar";
 const CONTROL =
   'button, a[href], input, textarea, select, [role="button"], [role="menuitem"], [role="tab"], [role="switch"], [role="option"]';
@@ -35,70 +36,6 @@ const CONTROL =
 const STRONG = "textarea, input, .ah-button-primary";
 const OVERLAY = '[role="menu"], [role="dialog"], .ah-popover';
 const LIST = `${OVERLAY}, .ah-rail, .ah-account-sheet, [data-bar="list"]`;
-
-/** The clips over the control: everything that scrolls it and the rail's
- * fixed quick buttons that lie over its edge row. */
-function clipsFor(el: HTMLElement): Box[] | undefined {
-  const clips: Box[] = [];
-  let rail: HTMLElement | null = null;
-  for (
-    let p = el.parentElement;
-    p && p !== document.body;
-    p = p.parentElement
-  ) {
-    const style = getComputedStyle(p);
-    if (style.display === "none" || style.visibility === "hidden") return;
-    if (/(auto|scroll|hidden|clip)/.test(style.overflow)) {
-      const q = p.getBoundingClientRect();
-      clips.push({ x: q.left, y: q.top, w: q.width, h: q.height });
-    }
-    if (p.matches(".ah-rail-convs")) rail = p as HTMLElement;
-  }
-  // The fixed quick chips overlay the edge row; the mark stays under them,
-  // never drawn across them. Keep only the part of the list they leave.
-  const chips = rail
-    ? [...rail.querySelectorAll<HTMLElement>(":scope > .ah-rail-beyond")]
-    : [];
-  if (rail) {
-    const list = rail.getBoundingClientRect();
-    for (const chip of chips) {
-      const q = chip.getBoundingClientRect();
-      if (q.width < 1 || q.height < 1) continue;
-      if (chip.dataset.edge === "above")
-        clips.push({
-          x: list.left,
-          y: q.bottom,
-          w: list.width,
-          h: Math.max(0, list.bottom - q.bottom),
-        });
-      else
-        clips.push({
-          x: list.left,
-          y: list.top,
-          w: list.width,
-          h: Math.max(0, q.top - list.top),
-        });
-    }
-  }
-  return clips;
-}
-
-function seenNow(
-  el: HTMLElement,
-): { t: Box; cut: Cut; bounds: Size } | undefined {
-  if (!el.isConnected) return;
-  const r = el.getBoundingClientRect();
-  if (r.width <= 0 || r.height <= 0) return;
-  const clips = clipsFor(el);
-  if (!clips) return;
-  const bounds = { w: window.innerWidth, h: window.innerHeight };
-  const seen = visibleBox(
-    { x: r.left, y: r.top, w: r.width, h: r.height },
-    clips,
-    bounds,
-  );
-  return seen ? { ...seen, bounds } : undefined;
-}
 
 function neighbours(el: HTMLElement): Avoid[] {
   const over = el.closest(".ah-mobile-open, .ah-account-sheet");
@@ -147,6 +84,9 @@ export type PinnedNoteProps = {
   count?: ReactNode;
   touch?: boolean;
   leaving?: boolean;
+  /** Leads the eye here when the agent opened the explanation or the person
+   * pressed Show; absent for an explanation opened at the pointer. */
+  motion?: HeldMotion;
   onClose: () => void;
   /** The control is no longer in sight. `gone` says it left the page. */
   onLost?: (gone: boolean) => void;
@@ -164,6 +104,7 @@ export function PinnedNote({
   count,
   touch,
   leaving,
+  motion,
   onClose,
   onLost,
   onPlaced,
@@ -180,6 +121,16 @@ export function PinnedNote({
   const roomHeight = useRef(0);
   const latest = useRef({ onLost, onPlaced });
   latest.current = { onLost, onPlaced };
+  const motionLead = useRef(motion);
+  motionLead.current = motion;
+  const frameStop = useRef<(() => void) | undefined>(undefined);
+  const isLeaving = useRef(leaving);
+  isLeaving.current = leaving;
+  useLayoutEffect(() => {
+    if (!leaving) return;
+    frameStop.current?.();
+    frameStop.current = undefined;
+  }, [leaving]);
 
   // More than six lines: the rest is one press away.
   useLayoutEffect(() => {
@@ -208,6 +159,10 @@ export function PinnedNote({
       | undefined;
     let last = "";
     let entered = false;
+    const endFrame = () => {
+      frameStop.current?.();
+      frameStop.current = undefined;
+    };
     const setRoom = (height: number | null) => {
       const next = height ?? 0;
       if (roomHeight.current === next) return;
@@ -215,8 +170,9 @@ export function PinnedNote({
       setExplainRoom(roomOwner, height);
     };
     const draw = () => {
-      const seen = seenNow(el);
+      const seen = seenControl(el);
       if (!seen) {
+        endFrame();
         root.style.visibility = "hidden";
         setRoom(null);
         latest.current.onLost?.(
@@ -306,6 +262,14 @@ export function PinnedNote({
         entered = true;
         if (!reduced() && typeof root.animate === "function")
           enter(root, side, t);
+        const lead = motionLead.current;
+        if (lead && !isLeaving.current)
+          frameStop.current = closingFrame(
+            t,
+            lead.from
+              ? { from: lead.from, near: lead.near }
+              : { near: lead.near },
+          );
       }
       return true;
     };
@@ -316,6 +280,7 @@ export function PinnedNote({
     };
     f = requestAnimationFrame(step);
     return () => {
+      endFrame();
       cancelAnimationFrame(f);
       if (roomHeight.current) setExplainRoom(roomOwner, null);
     };

@@ -1,8 +1,19 @@
 import { useSyncExternalStore } from "react";
 import { type CardId, parts } from "./explainParts";
 
+/** How a held explanation leads the eye to its control. Without it (the
+ * person opened it at the control) nothing moves across the view. */
+export type HeldMotion = {
+  from?: { x: number; y: number };
+  near?: boolean;
+};
 /** One explanation held to its control in this tab. */
-export type Held = { key: number; id: CardId; el: HTMLElement };
+export type Held = {
+  key: number;
+  id: CardId;
+  el: HTMLElement;
+  motion?: HeldMotion;
+};
 /** Why the last one was let go. */
 export type HeldReason =
   | "close"
@@ -66,7 +77,11 @@ export function findPartElement(id: CardId): HTMLElement | undefined {
 /** Opens one held explanation for a part. One is held at a time: a new one
  * takes the place of the last. This is the browser's own entry point; the
  * agent's command calls it through @agent-shows-a-place. */
-export function holdExplanation(id: CardId, el?: Element): boolean {
+export function holdExplanation(
+  id: CardId,
+  el?: Element,
+  motion?: HeldMotion,
+): boolean {
   if (!enabled) return false;
   const target =
     el instanceof HTMLElement &&
@@ -75,7 +90,7 @@ export function holdExplanation(id: CardId, el?: Element): boolean {
       ? el
       : findPartElement(id);
   if (!target) return false;
-  set({ held: { key: ++count, id, el: target }, reason: undefined });
+  set({ held: { key: ++count, id, el: target, motion }, reason: undefined });
   return true;
 }
 

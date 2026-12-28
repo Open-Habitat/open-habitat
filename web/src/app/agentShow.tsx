@@ -3,6 +3,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import schema from "../../../contracts/v1/agent-show.schema.json";
@@ -10,9 +11,14 @@ import common from "../../../contracts/v1/common.schema.json";
 import { Button } from "../components/Button";
 import { explainIsOn, startAt } from "../components/explainModeState";
 import type { CardId } from "../components/explainParts";
+import { arrowBetween, type Point } from "../components/pinnedPlace";
+import type { HeldMotion } from "../components/pinnedState";
 import { findPartElement, holdExplanation } from "../components/pinnedState";
+import { visibleControl } from "../components/pinnedVisibility";
+import { placeKeyOf } from "../components/placeHint";
 import { useText } from "../i18n";
 import { agentShowText } from "../text/agentShow";
+import "./agentShow.css";
 import { recentForegroundInput } from "./activeDevice";
 import { LazyAjv } from "./lazyAjv";
 import { jsonWrite } from "./mutations";
@@ -21,11 +27,12 @@ import { openBrowserView, readServerBrowser } from "./serverBrowser";
 
 export const agentShowFeature = "agent-show";
 const controls = {
+  "server-browser": "B07",
   "server-browser-button": "B07",
   "attach-file": "V02",
   "model-picker": "A05",
 } as const satisfies Record<string, CardId>;
-type Target = "server-browser" | keyof typeof controls;
+type Target = keyof typeof controls;
 type Offer = { id: string; target: Target; prompt: string };
 const ajv = new LazyAjv({ strict: false, addFormats: true });
 ajv.addSchema(common);
@@ -39,7 +46,58 @@ const history = ajv.compile<{ schema_version: 1; offers: Offer[] }>({
 
 const freshMs = 30_000;
 
-function show(target: Target, csrf: string, identity: string): boolean {
+const pointOf = (el: Element | null | undefined): Point | undefined => {
+  if (!(el instanceof HTMLElement)) return;
+  if (
+    !el.isConnected ||
+    el.closest('[inert], [aria-hidden="true"]') ||
+    getComputedStyle(el).visibility !== "visible"
+  )
+    return;
+  const r = el.getBoundingClientRect();
+  if (
+    r.width <= 0 ||
+    r.height <= 0 ||
+    r.right <= 0 ||
+    r.bottom <= 0 ||
+    r.left >= window.innerWidth ||
+    r.top >= window.innerHeight
+  )
+    return;
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+};
+
+const writing = () => {
+  const active = document.activeElement;
+  if (!active) return false;
+  if (active instanceof HTMLTextAreaElement) return active.value.length > 0;
+  if (
+    active instanceof HTMLInputElement &&
+    !["range", "checkbox", "radio", "button"].includes(active.type)
+  )
+    return active.value.length > 0;
+  return (
+    active instanceof HTMLElement &&
+    active.isContentEditable &&
+    (active.textContent ?? "").length > 0
+  );
+};
+
+const offerElement = (id: string) =>
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      '[data-testid="agent-show-offer"]',
+    ),
+  ].find((node) => node.dataset.offerId === id);
+
+type Lead = { from?: Point; auto?: boolean; offerId?: string };
+
+function show(
+  target: Target,
+  csrf: string,
+  identity: string,
+  lead?: Lead,
+): boolean {
   if (target === "server-browser") {
     const browser = readServerBrowser();
     if (
@@ -63,7 +121,17 @@ function show(target: Target, csrf: string, identity: string): boolean {
     startAt(element);
     return true;
   }
-  return holdExplanation(card, element);
+  let motion: HeldMotion | undefined;
+  if (lead?.from) motion = { from: lead.from };
+  else if (lead?.auto) {
+    const offer = lead.offerId ? offerElement(lead.offerId) : undefined;
+    const place =
+      offer?.querySelector<HTMLElement>('[data-testid="agent-show-place"]') ??
+      offer;
+    const from = pointOf(place);
+    if (from && !writing()) motion = { from };
+  }
+  return holdExplanation(card, element, motion);
 }
 
 // The daemon elects one tab; it does not know what we are looking at when
@@ -112,7 +180,10 @@ function useShowDelivery(
         if (!response.ok) return;
         const value = await readJSON(response, 2048);
         if (at === epoch && foreground() && delivery(value) && value.offer)
-          show(value.offer.target, csrf, identity);
+          show(value.offer.target, csrf, identity, {
+            auto: true,
+            offerId: value.offer.id,
+          });
       } catch {
         // Missing the one live delivery is safe. The button is in history.
       } finally {
@@ -145,6 +216,25 @@ function useShowDelivery(
   }, [id, csrf, identity]);
 }
 
+function readPlace(target: Target, line: HTMLElement | null) {
+  const el = findPartElement(controls[target]);
+  if (!el) return { arrow: "", key: "gone" as const };
+  const key = placeKeyOf(el);
+  const seen = visibleControl(el);
+  if (key === "gone" || !seen) return { arrow: "", key: "gone" as const };
+  const anchor = line?.getBoundingClientRect();
+  const from = anchor
+    ? { x: anchor.left + anchor.width / 2, y: anchor.top + anchor.height / 2 }
+    : undefined;
+  const arrow = from
+    ? arrowBetween(from, {
+        x: seen.t.x + seen.t.w / 2,
+        y: seen.t.y + seen.t.h / 2,
+      })
+    : "";
+  return { arrow, key };
+}
+
 function ShowButton({
   offer,
   identity,
@@ -156,15 +246,71 @@ function ShowButton({
 }) {
   const text = useText(agentShowText);
   const [unavailable, setUnavailable] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const line = useRef<HTMLSpanElement>(null);
+  const [place, setPlace] = useState<{
+    arrow: string;
+    key: ReturnType<typeof placeKeyOf>;
+  }>({ arrow: "", key: "gone" });
+  useLayoutEffect(() => {
+    const update = () => {
+      const next = readPlace(offer.target, line.current);
+      setPlace((before) =>
+        before.arrow === next.arrow && before.key === next.key ? before : next,
+      );
+    };
+    update();
+    window.addEventListener("resize", update);
+    document.addEventListener("scroll", update, true);
+    return () => {
+      window.removeEventListener("resize", update);
+      document.removeEventListener("scroll", update, true);
+    };
+  }, [offer.target]);
+  useLayoutEffect(() => {
+    if (place.key === "gone") return;
+    const { arrow } = readPlace(offer.target, line.current);
+    setPlace((before) =>
+      before.arrow === arrow ? before : { ...before, arrow },
+    );
+  }, [offer.target, place.key]);
   return (
-    <div className="ah-agent-show" data-testid="agent-show-offer">
-      <span>{text.targets[offer.target]}</span>{" "}
+    <div
+      ref={root}
+      className="ah-agent-show"
+      data-testid="agent-show-offer"
+      data-offer-id={offer.id}
+    >
+      <span
+        ref={line}
+        className="ah-agent-show-place"
+        data-testid="agent-show-place"
+      >
+        {place.arrow ? <i aria-hidden="true">{place.arrow}</i> : null}
+        {text.placed(text.targets[offer.target], text.where[place.key])}
+      </span>{" "}
       <Button
         data-testid="agent-show-button"
         size="inline"
         variant="secondary"
         label={text.show}
-        onPress={() => setUnavailable(!show(offer.target, csrf, identity))}
+        onPress={() => {
+          const button =
+            root.current?.querySelector<HTMLElement>(
+              '[data-testid="agent-show-button"]',
+            ) ?? root.current;
+          const rect = button?.getBoundingClientRect();
+          const from =
+            rect && rect.width > 0 && rect.height > 0
+              ? {
+                  x: rect.left + rect.width / 2,
+                  y: rect.top + rect.height / 2,
+                }
+              : undefined;
+          setUnavailable(
+            !show(offer.target, csrf, identity, from ? { from } : undefined),
+          );
+        }}
       />
       {unavailable && <p role="status">{text.unavailable}</p>}
     </div>

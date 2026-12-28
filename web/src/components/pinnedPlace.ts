@@ -23,6 +23,38 @@ export type PlacementContext = {
   tall?: boolean;
 };
 
+/** The eight arrow directions from one point to another, clockwise from
+ * right. Empty when the two coincide. */
+const ARROWS = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"] as const;
+export function arrowBetween(from: Point, to: Point): string {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return "";
+  return ARROWS[(Math.round((Math.atan2(dy, dx) * 4) / Math.PI) + 8) % 8];
+}
+
+export type PlaceWord =
+  | "upperLeft"
+  | "upperCenter"
+  | "upperRight"
+  | "middleLeft"
+  | "middleCenter"
+  | "middleRight"
+  | "lowerLeft"
+  | "lowerCenter"
+  | "lowerRight";
+
+/** The third of the view a box sits in, as the reply says where it is. */
+export function placeWord(box: Box, bounds: Size): PlaceWord {
+  const x = box.x + box.w / 2;
+  const y = box.y + box.h / 2;
+  const row =
+    y < bounds.h / 3 ? "upper" : y > (bounds.h * 2) / 3 ? "lower" : "middle";
+  const col =
+    x < bounds.w * 0.33 ? "Left" : x > bounds.w * 0.67 ? "Right" : "Center";
+  return `${row}${col}` as PlaceWord;
+}
+
 export const MARGIN = 8;
 /** The raised surface reaches this far around the control. */
 export const RAISED_PAD = 6;
