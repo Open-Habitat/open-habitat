@@ -151,6 +151,111 @@ export function pdfFixture({
   return Uint8Array.from(out, (c) => c.charCodeAt(0));
 }
 
+/** A PDF page written from a raw content stream, for search and geometry
+ * fixtures that need text runs, rotation or several page sizes. */
+export type PdfGeneratedPage = {
+  content: string;
+  width?: number;
+  height?: number;
+  rotate?: number;
+};
+
+/** A PDF with the given pages and one Helvetica font `/F1`. */
+export function pdfGeneratedFixture(pages: PdfGeneratedPage[]): Uint8Array {
+  const objects: string[] = [];
+  const add = (body: string) => objects.push(body) + 1;
+  const font = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  const bold = add(
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
+  );
+  const pageTree = objects.length + 2 + pages.length * 2;
+  const kids = pages.map((page) => {
+    const content = add(
+      `<< /Length ${page.content.length} >>\nstream\n${page.content}\nendstream`,
+    );
+    const rotate = page.rotate ? ` /Rotate ${page.rotate}` : "";
+    return add(
+      `<< /Type /Page /Parent ${pageTree} 0 R /MediaBox [0 0 ${page.width ?? 612} ${page.height ?? 792}]${rotate} /Resources << /Font << /F1 ${font} 0 R /F2 ${bold} 0 R >> >> /Contents ${content} 0 R >>`,
+    );
+  });
+  add(
+    `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(" ")}] /Count ${kids.length} >>`,
+  );
+  const catalog = `<< /Type /Catalog /Pages ${pageTree} 0 R >>`;
+  let out = "%PDF-1.7\n";
+  const offsets: number[] = [];
+  [catalog, ...objects].forEach((body, index) => {
+    offsets.push(out.length);
+    out += `${index + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets)
+    out += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  out += `trailer\n<< /Size ${offsets.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Uint8Array.from(out, (c) => c.charCodeAt(0));
+}
+
+const pdfLine = (text: string, x = 72, y = 720, size = 24) =>
+  `BT /F1 ${size} Tf ${x} ${y} Td (${text}) Tj ET`;
+
+/** Text split across runs, a word hyphenated at a line end, and two pages
+ * with hits so next and previous have somewhere to go. */
+export function pdfSearchFixture(): Uint8Array {
+  return pdfGeneratedFixture([
+    {
+      content: [
+        // The word is two text runs, in F1 and F2; the second run starts
+        // where the first one's advance ends, so they meet visually too.
+        "BT /F1 24 Tf 72 720 Td (tarkis) Tj /F2 24 Tf (tettava raportti) Tj ET",
+        pdfLine("hyfen-", 72, 676),
+        pdfLine("oitu sana", 72, 644),
+      ].join("\n"),
+    },
+    {
+      content: pdfLine("Toinen tarkistettava sana", 72, 720),
+    },
+  ]);
+}
+
+/** Two drawn but textless pages, like a scan. */
+export function pdfScannedFixture(): Uint8Array {
+  const blank = "0.92 g 0 0 612 792 re f";
+  return pdfGeneratedFixture([{ content: blank }, { content: blank }]);
+}
+
+/** Pages rotated 90 and 180 degrees with searchable text. */
+export function pdfRotatedFixture(): Uint8Array {
+  return pdfGeneratedFixture([
+    { rotate: 90, content: pdfLine("kierretty sivu", 72, 700) },
+    { rotate: 180, content: pdfLine("toinen kierretty", 72, 700) },
+  ]);
+}
+
+/** Mixed page sizes for exact placeholder heights and jumps. */
+export function pdfMixedSizesFixture(): Uint8Array {
+  return pdfGeneratedFixture([
+    { width: 612, height: 792, content: pdfLine("ensimmainen sivu") },
+    { width: 792, height: 306, content: pdfLine("toinen sivu levea") },
+    { width: 400, height: 600, content: pdfLine("kolmas sivu kapea") },
+  ]);
+}
+
+/** A long document: every page has text, and `kirjava` appears on pages 73
+ * and 237 so a search can start from the page in view and reach past 200. */
+export function pdfLongFixture(pages = 500): Uint8Array {
+  return pdfGeneratedFixture(
+    Array.from({ length: pages }, (_, index) => {
+      const number = index + 1;
+      const text =
+        number === 73 || number === 237
+          ? `Sivu ${number} ja kirjava sana`
+          : `Sivu ${number} tavallinen rivi`;
+      return { content: pdfLine(text, 72, 720, 20) };
+    }),
+  );
+}
+
 const relationships = (rels: [string, string, string, string?][]) =>
   `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels
     .map(

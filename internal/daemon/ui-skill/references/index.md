@@ -49,6 +49,7 @@ Do not offer their controls, commands or Explain cards; their source may still a
 - [components/CodeMirrorEditor.tsx](components--CodeMirrorEditor.tsx.md)
 - [components/ContextPage.tsx](components--ContextPage.tsx.md)
 - [components/ConversationAssets.tsx](components--ConversationAssets.tsx.md)
+- [components/DocumentPreview.tsx](components--DocumentPreview.tsx.md)
 - [components/ExplainMode.tsx](components--ExplainMode.tsx.md)
 - [components/FileViewer.tsx](components--FileViewer.tsx.md)
 - [components/GeneralFeedback.tsx](components--GeneralFeedback.tsx.md)

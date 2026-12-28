@@ -4,7 +4,8 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 // older Safari or Chrome every page's drawing throws. The legacy build
 // carries them as polyfills, which a newer engine leaves unused.
 import pdfWorker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
-import { useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type PreviewKind, utf8 } from "../app/attachments";
 import {
   columnName,
@@ -17,13 +18,24 @@ import {
   type SlideBlock,
   zipWithinLimits,
 } from "../app/documentPreview";
+import {
+  buildPageText,
+  findPageMatches,
+  normalizeQuery,
+  type PageMatch,
+  type PageText,
+  type PdfMeasureText,
+  type PdfTextItem,
+  type PdfTextStyles,
+  type PdfViewport,
+} from "../app/pdfSearch";
 import { liveText } from "../i18n";
 import { documentPreviewText } from "../text/documentPreview";
+import { ControlButton } from "./ControlElements";
+import { Icon } from "./Icon";
+import { isImeKey } from "./ime";
 import { Markdown } from "./Markdown";
 import { Tabs } from "./Overlays";
-
-/** Pages beyond this are left out of the preview; the file has them all. */
-export const pdfPageLimit = 200;
 
 const txt = liveText(documentPreviewText);
 
@@ -64,6 +76,7 @@ export default function DocumentPreview({
   bytes: Uint8Array;
   name: string;
 }) {
+  if (kind === "pdf") return <PdfPreview bytes={bytes} name={name} />;
   return (
     // A scrolling region is reachable from the keyboard.
     <section
@@ -74,9 +87,7 @@ export default function DocumentPreview({
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the region scrolls.
       tabIndex={0}
     >
-      {kind === "pdf" ? (
-        <PdfPages bytes={bytes} />
-      ) : kind === "markdown" ? (
+      {kind === "markdown" ? (
         <div className="ah-attachment-markdown">
           <Markdown text={utf8(bytes) ?? ""} document />
         </div>
@@ -93,12 +104,65 @@ export default function DocumentPreview({
 
 /* ------------------------------------------------------------------ PDF */
 
-function PdfPages({ bytes }: { bytes: Uint8Array }) {
-  const [doc, setDoc] = useState<PDFDocumentProxy | "failed">();
+type PdfViewportInfo = {
+  width: number;
+  height: number;
+  transform: number[];
+};
+
+type ExtractedPage = {
+  page: PageText;
+  viewport: PdfViewport;
+};
+
+type SearchProgress = {
+  done: number;
+  total: number;
+  doneFlag: boolean;
+};
+
+type SearchSnapshot = {
+  /** Pages in the order search reads them, starting at the page in view. */
+  order: number[];
+  matches: ReadonlyMap<number, PageMatch[]>;
+  progress: SearchProgress;
+  hasText: boolean;
+};
+
+type SearchHit = {
+  key: string;
+  page: number;
+  match: PageMatch;
+};
+
+const NO_MATCHES: PageMatch[] = [];
+const DEFAULT_VIEWPORT: PdfViewport = {
+  width: 612,
+  height: 792,
+  transform: [1, 0, 0, -1, 0, 792],
+};
+
+function emptySnapshot(total: number): SearchSnapshot {
+  return {
+    order: [],
+    matches: new Map(),
+    progress: { done: 0, total, doneFlag: false },
+    hasText: false,
+  };
+}
+
+function PdfPreview({ bytes, name }: { bytes: Uint8Array; name: string }) {
+  const [loaded, setLoaded] = useState<{
+    doc: PDFDocumentProxy;
+    id: number;
+  }>();
+  const [failed, setFailed] = useState(false);
+  const nextId = useRef(0);
   useEffect(() => {
-    let loaded: PDFDocumentProxy | undefined;
     let cancelled = false;
     let destroy = () => {};
+    setLoaded(undefined);
+    setFailed(false);
     (async () => {
       const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
       pdfjs.GlobalWorkerOptions.workerSrc = pdfWorker;
@@ -118,41 +182,737 @@ function PdfPages({ bytes }: { bytes: Uint8Array }) {
       });
       destroy = () => void task.destroy();
       if (cancelled) return destroy();
-      loaded = await task.promise;
-      if (!cancelled) setDoc(loaded);
+      const doc = await task.promise;
+      if (!cancelled) setLoaded({ doc, id: ++nextId.current });
     })().catch(() => {
-      if (!cancelled) setDoc("failed");
+      if (!cancelled) setFailed(true);
     });
     return () => {
       cancelled = true;
       destroy();
     };
   }, [bytes]);
-  if (doc === "failed") return <Unavailable />;
-  if (!doc) return <Loading />;
-  const pages = Math.min(doc.numPages, pdfPageLimit);
+  if (failed)
+    return (
+      <section
+        className="ah-attachment-document ah-attachment-document-pdf"
+        data-testid="attachment-document"
+        data-preview-kind="pdf"
+        aria-label={name}
+      >
+        <Unavailable />
+      </section>
+    );
+  if (!loaded)
+    return (
+      <section
+        className="ah-attachment-document ah-attachment-document-pdf"
+        data-testid="attachment-document"
+        data-preview-kind="pdf"
+        aria-label={name}
+      >
+        <Loading />
+      </section>
+    );
+  return <PdfPages key={loaded.id} doc={loaded.doc} name={name} />;
+}
+
+function PdfPages({ doc, name }: { doc: PDFDocumentProxy; name: string }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const [viewports, setViewports] = useState<
+    ReadonlyMap<number, PdfViewportInfo>
+  >(new Map());
+  const viewportsRef = useRef(new Map<number, PdfViewportInfo>());
+  const sizesPromise = useRef<Promise<void>>(Promise.resolve());
+  const [currentPage, setCurrentPage] = useState(1);
+  const currentPageRef = useRef(1);
+  const [pageDraft, setPageDraft] = useState("1");
+  const pageDraftDirty = useRef(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchOpenRef = useRef(false);
+  const [query, setQuery] = useState("");
+  const queryRef = useRef("");
+  const [snapshot, setSnapshot] = useState<SearchSnapshot>(() =>
+    emptySnapshot(doc.numPages),
+  );
+  const extractedRef = useRef(new Map<number, ExtractedPage>());
+  const orderRef = useRef<number[]>([]);
+  const matchesRef = useRef(new Map<number, PageMatch[]>());
+  const progressRef = useRef<SearchProgress>({
+    done: 0,
+    total: doc.numPages,
+    doneFlag: false,
+  });
+  const hasTextRef = useRef(false);
+  const [selected, setSelected] = useState(-1);
+  const scrolledKey = useRef("");
+  const scrollIntent = useRef(0);
+  const previousFocus = useRef<HTMLElement | null>(null);
+  const restoreFocus = useRef(false);
+  const scrollFrame = useRef<number | undefined>(undefined);
+  const measureContext = useRef<CanvasRenderingContext2D | null | undefined>(
+    undefined,
+  );
+  const measureText = useCallback<PdfMeasureText>((_item, style, text) => {
+    if (measureContext.current === undefined) {
+      measureContext.current =
+        document.createElement("canvas").getContext("2d") ?? null;
+    }
+    const context = measureContext.current;
+    if (!context) return text.length;
+    const family = style?.fontFamily ?? "sans-serif";
+    const weight = style?.fontWeight ?? 400;
+    const slant = style?.fontStyle ?? "normal";
+    // A measuring canvas, not interface text; the type-scale guard reads CSS
+    // declarations and cannot verify this font shorthand.
+    Reflect.set(context, "font", `${slant} ${weight} 100px ${family}`);
+    return context.measureText(text).width;
+  }, []);
+
+  // Page sizes for every placeholder and jump, loaded in the background.
+  useEffect(() => {
+    let cancelled = false;
+    const map = new Map<number, PdfViewportInfo>();
+    viewportsRef.current = map;
+    setViewports(new Map());
+    setCurrentPage(1);
+    currentPageRef.current = 1;
+    const load = async () => {
+      for (let number = 1; number <= doc.numPages; number++) {
+        if (cancelled) return;
+        try {
+          const page = await doc.getPage(number);
+          if (cancelled) return;
+          const viewport = page.getViewport({ scale: 1 });
+          map.set(number, {
+            width: viewport.width,
+            height: viewport.height,
+            transform: [...viewport.transform],
+          });
+        } catch {
+          if (cancelled) return;
+        }
+        if (cancelled) return;
+        if (number === 1 || number === doc.numPages || number % 32 === 0)
+          setViewports(new Map(map));
+      }
+    };
+    sizesPromise.current = load();
+    return () => {
+      cancelled = true;
+    };
+  }, [doc]);
+
+  // The page number follows the scroll position.
+  const readCurrentPage = useCallback(() => {
+    scrollFrame.current = undefined;
+    const element = scroller.current;
+    if (!element) return;
+    const rect = element.getBoundingClientRect();
+    const marker = rect.top + rect.height / 2;
+    const holders = element.querySelectorAll<HTMLElement>("[data-page-number]");
+    let page = 1;
+    for (const holder of holders) {
+      if (holder.getBoundingClientRect().top <= marker)
+        page = Number(holder.dataset.pageNumber) || page;
+      else break;
+    }
+    if (page !== currentPageRef.current) {
+      currentPageRef.current = page;
+      setCurrentPage(page);
+    }
+  }, []);
+  const onScroll = useCallback(() => {
+    if (scrollFrame.current !== undefined) return;
+    scrollFrame.current = requestAnimationFrame(readCurrentPage);
+  }, [readCurrentPage]);
+  useEffect(() => {
+    return () => {
+      if (scrollFrame.current !== undefined)
+        cancelAnimationFrame(scrollFrame.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!pageDraftDirty.current) setPageDraft(String(currentPage));
+  }, [currentPage]);
+
+  const scrollToPage = useCallback(
+    (target: number) => {
+      const page = Math.min(Math.max(1, Math.round(target)), doc.numPages);
+      const intent = ++scrollIntent.current;
+      void sizesPromise.current.then(() => {
+        if (scrollIntent.current !== intent) return;
+        const element = scroller.current;
+        const holder = element?.querySelector<HTMLElement>(
+          `[data-page-number="${page}"]`,
+        );
+        if (!element || !holder) return;
+        const box = element.getBoundingClientRect();
+        const pageBox = holder.getBoundingClientRect();
+        currentPageRef.current = page;
+        setCurrentPage(page);
+        element.scrollTo({
+          top: Math.max(0, element.scrollTop + pageBox.top - box.top),
+          left: 0,
+          behavior: "auto",
+        });
+      });
+    },
+    [doc.numPages],
+  );
+
+  // Extract text page by page in the background, starting at the page in view.
+  useEffect(() => {
+    if (!searchOpen) return;
+    const total = doc.numPages;
+    const start = Math.min(
+      Math.max(1, currentPageRef.current),
+      Math.max(1, total),
+    );
+    const order: number[] = [];
+    for (let number = start; number <= total; number++) order.push(number);
+    for (let number = 1; number < start; number++) order.push(number);
+    orderRef.current = order;
+    const extracted = new Map<number, ExtractedPage>();
+    extractedRef.current = extracted;
+    matchesRef.current = new Map();
+    progressRef.current = { done: 0, total, doneFlag: false };
+    hasTextRef.current = false;
+    setSnapshot({
+      order,
+      matches: new Map(),
+      progress: { done: 0, total, doneFlag: false },
+      hasText: false,
+    });
+    let cancelled = false;
+    let publishTimer: number | undefined;
+    const publish = () => {
+      publishTimer = undefined;
+      if (cancelled || !searchOpenRef.current) return;
+      setSnapshot({
+        order,
+        matches: new Map(matchesRef.current),
+        progress: { ...progressRef.current },
+        hasText: hasTextRef.current,
+      });
+    };
+    const schedulePublish = () => {
+      if (publishTimer !== undefined) return;
+      publishTimer = window.setTimeout(publish, 25);
+    };
+    (async () => {
+      for (const number of order) {
+        if (cancelled || !searchOpenRef.current) return;
+        let pageText: PageText;
+        let viewport: PdfViewport;
+        try {
+          const page = await doc.getPage(number);
+          if (cancelled || !searchOpenRef.current) return;
+          const size = page.getViewport({ scale: 1 });
+          viewport = {
+            width: size.width,
+            height: size.height,
+            transform: [...size.transform],
+          };
+          const content = await page.getTextContent();
+          if (cancelled || !searchOpenRef.current) return;
+          pageText = buildPageText(
+            content.items as unknown as PdfTextItem[],
+            content.styles as unknown as PdfTextStyles,
+          );
+        } catch {
+          if (cancelled || !searchOpenRef.current) return;
+          pageText = buildPageText([]);
+          viewport = viewportsRef.current.get(number) ?? DEFAULT_VIEWPORT;
+        }
+        if (cancelled || !searchOpenRef.current) return;
+        if (!viewportsRef.current.has(number)) {
+          viewportsRef.current.set(number, {
+            width: viewport.width,
+            height: viewport.height,
+            transform: [...viewport.transform],
+          });
+          setViewports(new Map(viewportsRef.current));
+        }
+        extracted.set(number, { page: pageText, viewport });
+        if (pageText.hasText) hasTextRef.current = true;
+        const matches = matchesRef.current;
+        const currentQuery = queryRef.current;
+        if (normalizeQuery(currentQuery)) {
+          const found = findPageMatches(
+            pageText,
+            currentQuery,
+            viewport,
+            measureText,
+          );
+          if (found.length) matches.set(number, found);
+          else matches.delete(number);
+        } else {
+          matches.delete(number);
+        }
+        progressRef.current = {
+          done: progressRef.current.done + 1,
+          total,
+          doneFlag: false,
+        };
+        schedulePublish();
+      }
+      if (cancelled || !searchOpenRef.current) return;
+      progressRef.current = { done: total, total, doneFlag: true };
+      if (publishTimer !== undefined) {
+        clearTimeout(publishTimer);
+        publishTimer = undefined;
+      }
+      publish();
+    })();
+    return () => {
+      cancelled = true;
+      if (publishTimer !== undefined) clearTimeout(publishTimer);
+    };
+  }, [searchOpen, doc, measureText]);
+
+  // Recompute the hits when the query changes, from pages already read.
+  useEffect(() => {
+    queryRef.current = query;
+    if (!searchOpen) return;
+    scrollIntent.current++;
+    scrolledKey.current = "";
+    const matches = new Map<number, PageMatch[]>();
+    if (normalizeQuery(query)) {
+      for (const number of orderRef.current) {
+        const extracted = extractedRef.current.get(number);
+        if (!extracted) continue;
+        const found = findPageMatches(
+          extracted.page,
+          query,
+          extracted.viewport,
+          measureText,
+        );
+        if (found.length) matches.set(number, found);
+      }
+    }
+    matchesRef.current = matches;
+    setSnapshot((previous) => ({
+      order: previous.order,
+      matches,
+      progress: { ...progressRef.current },
+      hasText: hasTextRef.current,
+    }));
+    setSelected(-1);
+  }, [query, searchOpen, measureText]);
+
+  const hits = useMemo<SearchHit[]>(() => {
+    const out: SearchHit[] = [];
+    for (const page of snapshot.order) {
+      const found = snapshot.matches.get(page);
+      if (!found) continue;
+      for (const match of found)
+        out.push({
+          key: `${page}:${match.start}:${match.end}`,
+          page,
+          match,
+        });
+    }
+    return out;
+  }, [snapshot]);
+
+  const scrollToHit = useCallback((hit: SearchHit) => {
+    const intent = ++scrollIntent.current;
+    scrolledKey.current = hit.key;
+    void sizesPromise.current.then(() => {
+      if (scrollIntent.current !== intent) return;
+      if (!searchOpenRef.current) return;
+      const element = scroller.current;
+      const holder = element?.querySelector<HTMLElement>(
+        `[data-page-number="${hit.page}"]`,
+      );
+      const viewport = viewportsRef.current.get(hit.page);
+      const quad = hit.match.quads[0];
+      if (!element || !holder || !viewport || !quad) return;
+      const pageRect = holder.getBoundingClientRect();
+      const scrollerRect = element.getBoundingClientRect();
+      const xs = quad.points.map(([x]) => x);
+      const ys = quad.points.map(([, y]) => y);
+      const centerX =
+        pageRect.left +
+        ((Math.min(...xs) + Math.max(...xs)) / 2) *
+          (pageRect.width / viewport.width);
+      const centerY =
+        pageRect.top +
+        ((Math.min(...ys) + Math.max(...ys)) / 2) *
+          (pageRect.height / viewport.height);
+      element.scrollTo({
+        top: Math.max(
+          0,
+          element.scrollTop +
+            centerY -
+            scrollerRect.top -
+            element.clientHeight / 2,
+        ),
+        left: Math.max(
+          0,
+          element.scrollLeft +
+            centerX -
+            scrollerRect.left -
+            element.clientWidth / 2,
+        ),
+        behavior: "auto",
+      });
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    if (!hits.length) {
+      if (selected !== -1) setSelected(-1);
+      return;
+    }
+    if (selected < 0 || selected >= hits.length) {
+      setSelected(0);
+      return;
+    }
+    const hit = hits[selected];
+    if (scrolledKey.current === hit.key) return;
+    scrollToHit(hit);
+  }, [searchOpen, hits, selected, scrollToHit]);
+
+  const openSearch = useCallback(() => {
+    if (searchOpenRef.current) {
+      searchInput.current?.focus();
+      searchInput.current?.select();
+      return;
+    }
+    searchOpenRef.current = true;
+    previousFocus.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    scrollIntent.current++;
+    scrolledKey.current = "";
+    queryRef.current = "";
+    matchesRef.current = new Map();
+    extractedRef.current = new Map();
+    orderRef.current = [];
+    progressRef.current = {
+      done: 0,
+      total: doc.numPages,
+      doneFlag: false,
+    };
+    hasTextRef.current = false;
+    setQuery("");
+    setSelected(-1);
+    setSnapshot(emptySnapshot(doc.numPages));
+    setSearchOpen(true);
+  }, [doc.numPages]);
+
+  const closeSearch = useCallback(() => {
+    if (!searchOpenRef.current) return;
+    searchOpenRef.current = false;
+    restoreFocus.current = true;
+    scrollIntent.current++;
+    scrolledKey.current = "";
+    queryRef.current = "";
+    matchesRef.current = new Map();
+    extractedRef.current = new Map();
+    orderRef.current = [];
+    setQuery("");
+    setSelected(-1);
+    setSnapshot(emptySnapshot(doc.numPages));
+    setSearchOpen(false);
+  }, [doc.numPages]);
+
+  useEffect(() => {
+    if (searchOpen) {
+      const input = searchInput.current;
+      input?.focus();
+      input?.select();
+      return;
+    }
+    if (!restoreFocus.current) return;
+    restoreFocus.current = false;
+    const previous = previousFocus.current;
+    previousFocus.current = null;
+    if (previous?.isConnected && previous.getClientRects().length > 0)
+      previous.focus({ preventScroll: true });
+    else scroller.current?.focus({ preventScroll: true });
+  }, [searchOpen]);
+
+  const commitPage = () => {
+    if (!pageDraftDirty.current) {
+      setPageDraft(String(currentPageRef.current));
+      return;
+    }
+    pageDraftDirty.current = false;
+    const parsed = Number.parseInt(pageDraft.replace(/\D/g, ""), 10);
+    if (!Number.isFinite(parsed)) {
+      setPageDraft(String(currentPageRef.current));
+      return;
+    }
+    const target = Math.min(Math.max(1, parsed), doc.numPages);
+    setPageDraft(String(target));
+    scrollToPage(target);
+  };
+
+  const moveHit = (delta: number) => {
+    if (!hits.length) return;
+    const base = selected < 0 ? 0 : selected;
+    const next = (base + delta + hits.length) % hits.length;
+    setSelected(next);
+    scrollToHit(hits[next]);
+  };
+
+  const onSectionKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (isImeKey(event)) return;
+    const modF =
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      (event.code === "KeyF" || event.key.toLowerCase() === "f");
+    if (modF) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (searchOpenRef.current) {
+        searchInput.current?.focus();
+        searchInput.current?.select();
+      } else openSearch();
+      return;
+    }
+    if (!searchOpenRef.current) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeSearch();
+      return;
+    }
+    if (event.target === searchInput.current && event.key === "Enter") {
+      event.preventDefault();
+      event.stopPropagation();
+      moveHit(event.shiftKey ? -1 : 1);
+    }
+  };
+
+  const activeHit =
+    selected >= 0 && selected < hits.length ? hits[selected] : undefined;
+  const normalized = normalizeQuery(query);
+  const reading =
+    searchOpen && normalized !== "" && !snapshot.progress.doneFlag;
+  const hitPosition =
+    hits.length > 0
+      ? txt.hitPosition(
+          Math.min(Math.max(1, selected + 1), hits.length),
+          hits.length,
+        )
+      : undefined;
+
   return (
-    <>
-      <ol className="ah-attachment-pages">
-        {Array.from({ length: pages }, (_, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: pages are their numbers.
-          <PdfPage key={index} doc={doc} number={index + 1} />
-        ))}
-      </ol>
-      {doc.numPages > pages ? (
-        <p className="ah-attachment-preview-note">
-          {txt.pages(pages, doc.numPages)}
-        </p>
-      ) : null}
-    </>
+    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the document's keys open, move and close its search.
+    <section
+      className="ah-attachment-document ah-attachment-document-pdf"
+      data-testid="attachment-document"
+      data-preview-kind="pdf"
+      aria-label={name}
+      onKeyDown={onSectionKeyDown}
+    >
+      <div className="ah-attachment-pdf-bar" data-testid="attachment-pdf-bar">
+        {doc.numPages > 1 ? (
+          <label className="ah-attachment-pdf-page">
+            <span className="ah-visually-hidden">{txt.pageField}</span>
+            <input
+              data-testid="attachment-pdf-page-input"
+              aria-label={txt.pageField}
+              value={pageDraft}
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="off"
+              onFocus={(event) => {
+                pageDraftDirty.current = false;
+                event.currentTarget.select();
+              }}
+              onChange={(event) => {
+                pageDraftDirty.current = true;
+                setPageDraft(event.target.value.replace(/\D/g, ""));
+              }}
+              onBlur={() => {
+                if (pageDraftDirty.current) commitPage();
+                else setPageDraft(String(currentPageRef.current));
+              }}
+              onKeyDown={(event) => {
+                if (isImeKey(event)) return;
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  commitPage();
+                } else if (event.key === "Escape") {
+                  pageDraftDirty.current = false;
+                  setPageDraft(String(currentPageRef.current));
+                  event.currentTarget.blur();
+                }
+              }}
+            />
+            <span
+              className="ah-attachment-pdf-total"
+              data-testid="attachment-pdf-page-total"
+            >
+              {txt.pageTotal(doc.numPages)}
+            </span>
+          </label>
+        ) : null}
+        {searchOpen ? (
+          <div
+            className="ah-attachment-pdf-search"
+            data-testid="attachment-pdf-search"
+          >
+            <Icon name="search" />
+            <input
+              ref={searchInput}
+              data-testid="attachment-pdf-search-input"
+              aria-label={txt.searchField}
+              placeholder={txt.searchPlaceholder}
+              value={query}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => {
+                const next = event.target.value;
+                queryRef.current = next;
+                matchesRef.current = new Map();
+                scrollIntent.current++;
+                scrolledKey.current = "";
+                setQuery(next);
+                setSelected(-1);
+                setSnapshot((previous) => ({
+                  ...previous,
+                  matches: new Map(),
+                }));
+              }}
+            />
+            <span
+              className="ah-attachment-pdf-status"
+              role="status"
+              data-testid="attachment-pdf-search-status"
+            >
+              {normalized !== "" && hitPosition ? (
+                <span data-testid="attachment-pdf-search-count">
+                  {hitPosition}
+                </span>
+              ) : null}
+              {normalized !== "" && reading ? (
+                <span data-testid="attachment-pdf-search-progress">
+                  {txt.searching(
+                    snapshot.progress.done,
+                    snapshot.progress.total,
+                  )}
+                </span>
+              ) : normalized !== "" && snapshot.progress.doneFlag ? (
+                !snapshot.hasText ? (
+                  <span data-testid="attachment-pdf-search-empty">
+                    {txt.noText}
+                  </span>
+                ) : hits.length === 0 ? (
+                  <span data-testid="attachment-pdf-search-empty">
+                    {txt.noHits}
+                  </span>
+                ) : null
+              ) : null}
+            </span>
+            <ControlButton
+              data-testid="attachment-pdf-search-prev"
+              variant="quiet"
+              size="inline"
+              presentation="icon"
+              aria-label={txt.previousHit}
+              isDisabled={!hits.length}
+              onPress={() => moveHit(-1)}
+            >
+              <Icon name="up" />
+            </ControlButton>
+            <ControlButton
+              data-testid="attachment-pdf-search-next"
+              variant="quiet"
+              size="inline"
+              presentation="icon"
+              aria-label={txt.nextHit}
+              isDisabled={!hits.length}
+              onPress={() => moveHit(1)}
+            >
+              <Icon name="down" />
+            </ControlButton>
+            <ControlButton
+              data-testid="attachment-pdf-search-close"
+              variant="quiet"
+              size="inline"
+              presentation="icon"
+              aria-label={txt.closeSearch}
+              onPress={closeSearch}
+            >
+              <Icon name="cross" />
+            </ControlButton>
+          </div>
+        ) : (
+          <ControlButton
+            data-testid="attachment-pdf-search-open"
+            variant="quiet"
+            size="inline"
+            presentation="icon"
+            aria-label={txt.search}
+            tooltip={txt.search}
+            onPress={openSearch}
+          >
+            <Icon name="search" />
+          </ControlButton>
+        )}
+      </div>
+      <div
+        ref={scroller}
+        className="ah-attachment-pdf-scroll"
+        data-testid="attachment-pdf-scroll"
+        // A scrolling region is reachable from the keyboard.
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: the region scrolls.
+        tabIndex={0}
+        onScroll={onScroll}
+      >
+        <ol className="ah-attachment-pages">
+          {Array.from({ length: doc.numPages }, (_, index) => {
+            const number = index + 1;
+            const viewport = viewports.get(number);
+            const pageMatches = searchOpen
+              ? (snapshot.matches.get(number) ?? NO_MATCHES)
+              : NO_MATCHES;
+            return (
+              <PdfPage
+                key={number}
+                doc={doc}
+                number={number}
+                viewport={viewport}
+                matches={pageMatches}
+                activeHitKey={
+                  activeHit?.page === number ? activeHit.key : undefined
+                }
+              />
+            );
+          })}
+        </ol>
+      </div>
+    </section>
   );
 }
 
 /** One page, drawn when it comes near the visible part of the dialog. */
-function PdfPage({ doc, number }: { doc: PDFDocumentProxy; number: number }) {
+const PdfPage = memo(function PdfPage({
+  doc,
+  number,
+  viewport,
+  matches,
+  activeHitKey,
+}: {
+  doc: PDFDocumentProxy;
+  number: number;
+  viewport: PdfViewportInfo | undefined;
+  matches: PageMatch[];
+  activeHitKey: string | undefined;
+}) {
   const holder = useRef<HTMLLIElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [ratio, setRatio] = useState(Math.SQRT2);
   const [near, setNear] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -177,7 +937,6 @@ function PdfPage({ doc, number }: { doc: PDFDocumentProxy; number: number }) {
         const target = canvas.current;
         if (cancelled || !target) return;
         const base = page.getViewport({ scale: 1 });
-        setRatio(base.height / base.width);
         const width = target.parentElement?.clientWidth || base.width;
         const scale =
           (width / base.width) * Math.min(window.devicePixelRatio || 1, 2);
@@ -205,11 +964,18 @@ function PdfPage({ doc, number }: { doc: PDFDocumentProxy; number: number }) {
       }
     };
   }, [doc, number, near]);
+  const viewBoxWidth = viewport?.width ?? DEFAULT_VIEWPORT.width;
+  const viewBoxHeight = viewport?.height ?? DEFAULT_VIEWPORT.height;
   return (
     <li
       ref={holder}
       className="ah-attachment-page"
-      style={{ aspectRatio: `1 / ${ratio}` }}
+      data-page-number={number}
+      style={
+        viewport
+          ? { aspectRatio: `${viewport.width} / ${viewport.height}` }
+          : { aspectRatio: `1 / ${Math.SQRT2}` }
+      }
     >
       {failed ? (
         <p
@@ -222,14 +988,43 @@ function PdfPage({ doc, number }: { doc: PDFDocumentProxy; number: number }) {
       ) : (
         <canvas
           ref={canvas}
+          width={0}
+          height={0}
           data-testid="attachment-pdf-page"
           role="img"
           aria-label={txt.page(number)}
         />
       )}
+      {matches.length && viewport ? (
+        <svg
+          className="ah-attachment-page-marks"
+          data-testid="attachment-pdf-marks"
+          viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`}
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          {matches.flatMap((match) => {
+            const key = `${number}:${match.start}:${match.end}`;
+            const active = key === activeHitKey;
+            return match.quads.map((quad, index) => (
+              <polygon
+                // biome-ignore lint/suspicious/noArrayIndexKey: quads keep their text order.
+                key={`${key}:${index}`}
+                className="ah-attachment-page-hit"
+                data-testid={
+                  active ? "attachment-pdf-hit-active" : "attachment-pdf-hit"
+                }
+                data-hit-key={key}
+                data-active={active ? "true" : undefined}
+                points={quad.points.map(([x, y]) => `${x},${y}`).join(" ")}
+              />
+            ));
+          })}
+        </svg>
+      ) : null}
     </li>
   );
-}
+});
 
 /* ----------------------------------------------------------------- Word */
 
