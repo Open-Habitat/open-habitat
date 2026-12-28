@@ -44,3 +44,4 @@ questions and implementation work belong in issues.
 | [ADR 0056](adr-0056-agent-shows-a-place.md) | Accepted 2026-12-27: an owner can ask their conversation’s agent to show the server browser or explain a named control; the agent offers at most one place per turn and never presses, types or navigates; behind an experiment |
 | [ADR 0057](adr-0057-scheduled-conversation-memory.md) | A schedule can return to its latest open private conversation; a correctable native memory note keeps the run in place when context fills |
 | [ADR 0058](adr-0058-workspace-sign-in.md) | Proposed 2026-12-28: keep a workspace and its delegated work on one named AI sign-in; use separate Unix accounts when isolation is mandatory |
+| [ADR 0059](adr-0059-heavy-work.md) | Proposed 2026-12-28: Habitat and Taskfleet share one heavy phase per account, isolated in a user scope |
