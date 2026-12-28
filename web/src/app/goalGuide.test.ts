@@ -124,6 +124,8 @@ it("keeps a goal while the field still carries its invocation or request", () =>
   expect(draftKeepsGoal(plain, "Tee hyvä suunnitelma tästä aiheesta.")).toBe(
     true,
   );
+  // The request is there to be edited: a changed word keeps the goal.
+  expect(draftKeepsGoal(plain, "Tee luonnos.")).toBe(true);
   expect(draftKeepsGoal(plain, "")).toBe(false);
   expect(draftKeepsGoal(plain, "Jotain muuta.")).toBe(false);
 
