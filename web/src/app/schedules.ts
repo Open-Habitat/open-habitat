@@ -23,7 +23,14 @@ export type ScheduleModelRefusal = {
   message: string;
   choice: ScheduleModelChoice;
 };
-export type RunState = "running" | "done" | "asks" | "failed" | "skipped";
+export type ConversationMode = "fresh" | "continue";
+export type RunState =
+  | "waiting"
+  | "running"
+  | "done"
+  | "asks"
+  | "failed"
+  | "skipped";
 export type FallbackReason =
   | "model_unavailable"
   | "schedule_model_required"
@@ -41,7 +48,23 @@ export type ScheduleRun = {
   started_at?: string;
   ended_at?: string;
   state: RunState;
+  continued?: true;
+  start_entry_key?: string;
+  memory?: {
+    state: string;
+    reason?: string;
+    short_tail?: true;
+    limit?: {
+      kind: "cost" | "route_headroom" | "run_forecast";
+      route?: string;
+    };
+    remedy?: "smaller_loadout_or_larger_window";
+  };
   reason?:
+    | "conversation_busy"
+    | "schedule_paused"
+    | "continuation_paused"
+    | "smaller_loadout_or_larger_window"
     | "missed"
     | "previous_running"
     | "start_failed"
@@ -95,6 +118,7 @@ export type Schedule = Cadence & {
   fallback_model?: string;
   fallback_thinking?: string;
   notify: "always" | "attention";
+  conversation_mode?: ConversationMode;
   state: "active" | "paused" | "paused_after_failures";
   paused_by?: "person" | "agent" | "failures" | "workspace" | "model";
   model_refusal?: ScheduleModelRefusal;
@@ -112,6 +136,7 @@ export type Schedule = Cadence & {
 export type ScheduleList = {
   schedules: Schedule[];
   enabled: boolean;
+  continuation_enabled?: true;
   disabled_reason?: "site_disabled" | "site_rules_unavailable";
   limits: { active: number; max_active: number };
 };
@@ -130,6 +155,10 @@ const validate = new LazyAjv({ strict: false, addFormats: true })
 const url = "/api/v1/schedules";
 const thinkingHeader = "X-Open-Habitat-Schedule-Thinking";
 const thinkingHeaders = { [thinkingHeader]: "1" };
+const scheduleHeaders = {
+  ...thinkingHeaders,
+  "X-Open-Habitat-Schedule-Continuation": "1",
+};
 
 export type SchedulesState =
   | { kind: "idle" }
@@ -166,7 +195,7 @@ export function refreshSchedules(): Promise<void> {
         cache: "no-store",
         headers: {
           "X-Open-Habitat-Schedule-Attention": "1",
-          ...thinkingHeaders,
+          ...scheduleHeaders,
         },
       });
       if (response.status === 401) {
@@ -182,10 +211,22 @@ export function refreshSchedules(): Promise<void> {
           set({ kind: "failed", code: "unavailable" });
         return;
       }
-      const { schedules, enabled, disabled_reason, limits } = value;
+      const {
+        schedules,
+        enabled,
+        continuation_enabled,
+        disabled_reason,
+        limits,
+      } = value;
       set({
         kind: "ready",
-        list: { schedules, enabled, disabled_reason, limits },
+        list: {
+          schedules,
+          enabled,
+          continuation_enabled,
+          disabled_reason,
+          limits,
+        },
         at: Date.now(),
       });
     } catch {
@@ -249,14 +290,17 @@ export function failedRunNeedingAttention(
 ): ScheduleRun | undefined {
   if (s.attention_run !== undefined) return s.attention_run ?? undefined;
   const latest =
-    s.runs?.find((r) => r.state !== "skipped" && r.state !== "running") ??
+    s.runs?.find((r) => r.state !== "skipped" && !isRunPending(r)) ??
     s.last_run;
   return latest?.state === "failed" && !latest.refusal ? latest : undefined;
 }
+function isRunPending(r: ScheduleRun) {
+  return r.state === "running" || r.state === "waiting";
+}
 export function runningRun(s: Schedule): ScheduleRun | undefined {
   return (
-    (s.runs ?? []).find((r) => r.state === "running") ??
-    (s.last_run?.state === "running" ? s.last_run : undefined)
+    (s.runs ?? []).find(isRunPending) ??
+    (s.last_run && isRunPending(s.last_run) ? s.last_run : undefined)
   );
 }
 
@@ -268,6 +312,7 @@ export type ScheduleAction =
   | "seen"
   | { setModel: string; thinking?: string }
   | { setFallbackModel: string; fallbackThinking?: string }
+  | { setConversationMode: ConversationMode }
   | { acknowledgeRun: number };
 export type ActionOutcome =
   | { kind: "ok"; run?: ScheduleRun }
@@ -303,9 +348,14 @@ export async function scheduleAction(
                   ? { fallback_thinking: action.fallbackThinking }
                   : {}),
               }
-            : { action: "acknowledge_run", run: action.acknowledgeRun },
+            : "setConversationMode" in action
+              ? {
+                  action: "set_conversation_mode",
+                  conversation_mode: action.setConversationMode,
+                }
+              : { action: "acknowledge_run", run: action.acknowledgeRun },
       csrf,
-      { headers: thinkingHeaders },
+      { headers: scheduleHeaders },
     );
   } catch {
     response = undefined;
@@ -364,7 +414,11 @@ export async function scheduleAction(
   // Even a refused or uncertain write may have changed the list.
   writes++;
   const refresh = refreshSchedules();
-  if (typeof action === "object" && "acknowledgeRun" in action) await refresh;
+  if (
+    typeof action === "object" &&
+    ("acknowledgeRun" in action || "setConversationMode" in action)
+  )
+    await refresh;
   if (
     outcome.kind === "refused" &&
     ["model_interactive_only", "capability_off"].includes(outcome.code) &&

@@ -1,0 +1,47 @@
+.ah-schedule-memory {
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  padding: 0.65rem 0.9rem;
+  overflow-wrap: anywhere;
+}
+.ah-schedule-memory summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.ah-schedule-memory-body > p {
+  margin-block: 0.65rem;
+}
+.ah-schedule-memory-body ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.ah-schedule-memory-body li {
+  border-block-start: 1px solid var(--ah-line);
+  padding-block: 0.6rem;
+}
+.ah-schedule-memory-body li > p {
+  margin: 0 0 0.35rem;
+}
+.ah-schedule-memory-warning {
+  border-inline-start: 0.18rem solid currentColor;
+  padding-inline-start: 0.65rem;
+}
+.ah-schedule-memory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.65rem;
+}
+.ah-schedule-memory-edit {
+  display: grid;
+  gap: 0.45rem;
+  margin-block-start: 0.65rem;
+}
+.ah-schedule-memory-edit textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  font: inherit;
+  margin-block-start: 0.35rem;
+}

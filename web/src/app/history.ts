@@ -48,7 +48,24 @@ export interface HistoryBlock {
   tool_name?: string;
   readable?: boolean;
 }
+export type ScheduleMemory = {
+  revision: number;
+  rows: {
+    id: string;
+    origin: "model" | "owner";
+    text: string;
+    sources: string[];
+  }[];
+  reason:
+    | "working_limit"
+    | "kept_less_than_three_days"
+    | "cannot_make_room_for_ordinary_run"
+    | "no_more_history";
+  shortTail?: true;
+  limit: { kind: "cost" | "route_headroom" | "run_forecast"; route?: string };
+};
 export interface HistoryEntry {
+  schedule_memory?: ScheduleMemory;
   skill?: { name: string; description?: string };
   /** The agent message this message of the person's answers, and the
    * excerpt the agent received with it (reply-to-message). */

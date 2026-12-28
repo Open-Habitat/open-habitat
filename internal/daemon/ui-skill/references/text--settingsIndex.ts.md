@@ -386,6 +386,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Agent can show places",
         desc: "Ask the agent to show the Browser or explain a button.",
       },
+      "schedule-continuation": {
+        label: "Continuing schedules",
+        desc: "Let a schedule return to the same conversation.",
+      },
       "side-answer": {
         label: "Side answer",
         desc: "Ask one question beside running work; the answer appears above the message field.",

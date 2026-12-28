@@ -147,8 +147,12 @@ export function SchedulesPage({
   snapshot: Places;
   csrf?: string;
   identity?: string;
-  /** Opens a conversation by its agent id. */
-  onOpenConversation: (agentId: string, workspaceId: string) => void;
+  /** Opens a conversation, optionally at a native history entry. */
+  onOpenConversation: (
+    agentId: string,
+    workspaceId: string,
+    entryKey?: string,
+  ) => void;
 }) {
   const t = useText(schedulesText);
   const models = useProvideScheduleModels();
@@ -461,13 +465,21 @@ function Detail({
   onPane: (p?: Pane) => void;
   onBack: () => void;
   onSaid: (text: string) => void;
-  onOpenConversation: (agentId: string, workspaceId: string) => void;
+  onOpenConversation: (
+    agentId: string,
+    workspaceId: string,
+    entryKey?: string,
+  ) => void;
 }) {
   const t = useText(schedulesText);
   const display = useScheduleModelDisplay();
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [editing, setEditing] = useState<"model" | "fallback">();
+  const [editing, setEditing] = useState<
+    "model" | "fallback" | "conversation"
+  >();
+  const conversationMode = s.conversation_mode ?? "fresh";
+  const conversationButton = useRef<HTMLButtonElement>(null);
   const [acknowledged, setAcknowledged] = useState<number>();
   const [inherited, setInherited] = useState<ScheduleModelChoice | null>();
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -479,7 +491,12 @@ function Detail({
     if (refocus)
       // The trigger remains mounted and is the next useful control.
       requestAnimationFrame(() =>
-        (kind === "fallback" ? fallbackButton : modelButton).current?.focus(),
+        (kind === "conversation"
+          ? conversationButton
+          : kind === "fallback"
+            ? fallbackButton
+            : modelButton
+        ).current?.focus(),
       );
   };
   useEffect(() => {
@@ -527,6 +544,7 @@ function Detail({
       if (typeof action === "object") {
         if ("setFallbackModel" in action)
           onSaid(action.setFallbackModel ? t.fallbackSaved : t.fallbackRemoved);
+        else if ("setConversationMode" in action) onSaid(t.conversation.saved);
         else onSaid(t.modelSaved);
         closeModel();
       }
@@ -540,7 +558,9 @@ function Detail({
         onSaid(
           outcome.run?.state === "failed" && outcome.run.reason
             ? t.runFailed(t.reason[outcome.run.reason].toLowerCase())
-            : t.runStarted,
+            : outcome.run?.state === "waiting"
+              ? t.conversation.queued
+              : t.runStarted,
         );
       return { ok: true };
     }
@@ -706,16 +726,72 @@ function Detail({
         <FallbackUsed
           run={latestFallback}
           onOpen={
-            latestFallback.agent_id
+            latestFallback.agent_id &&
+            (!latestFallback.continued || latestFallback.start_entry_key)
               ? () =>
                   onOpenConversation(
                     latestFallback.agent_id as string,
                     s.workspace_id,
+                    latestFallback.start_entry_key,
                   )
               : undefined
           }
         />
       ) : null}
+      {list.continuation_enabled && (
+        <div
+          className="sc-models sc-conversation-setting"
+          data-testid="schedule-conversation-setting"
+        >
+          <div className="sc-model-row">
+            <span className="sc-model-label">{t.conversation.label}</span>
+            <span className="sc-model-value">
+              <strong>{t.conversation[conversationMode].name}</strong>
+              <small>{t.conversation[conversationMode].description}</small>
+            </span>
+            <ControlButton
+              ref={conversationButton}
+              size="row"
+              variant="secondary"
+              data-testid="schedule-conversation-edit"
+              aria-expanded={editing === "conversation"}
+              isDisabled={busy || !csrf}
+              onPress={() =>
+                editing === "conversation"
+                  ? closeModel()
+                  : setEditing("conversation")
+              }
+            >
+              {t.conversation.change}
+            </ControlButton>
+          </div>
+          {editing === "conversation" && (
+            <fieldset
+              className="sc-conversation-choice"
+              data-testid="schedule-conversation-choice"
+              disabled={busy}
+            >
+              <legend>{t.conversation.question}</legend>
+              {(["fresh", "continue"] as const).map((mode) => (
+                <label key={mode}>
+                  <input
+                    type="radio"
+                    name={`schedule-conversation-${s.id}`}
+                    value={mode}
+                    data-testid={`schedule-conversation-${mode}`}
+                    checked={conversationMode === mode}
+                    onChange={() => void act({ setConversationMode: mode })}
+                  />
+                  <span>
+                    <strong>{t.conversation[mode].name}</strong>
+                    <small>{t.conversation[mode].description}</small>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+        </div>
+      )}
       <div className="sc-model-setting">
         {s.model_refusal ? (
           <ServiceFailureRow
@@ -914,8 +990,14 @@ function Detail({
               {p === "runs" ? (
                 <RunsPane
                   s={s}
+                  places={places}
                   onOpen={(r) =>
-                    r.agent_id && onOpenConversation(r.agent_id, s.workspace_id)
+                    r.agent_id &&
+                    onOpenConversation(
+                      r.agent_id,
+                      s.workspace_id,
+                      r.start_entry_key,
+                    )
                   }
                 />
               ) : p === "origin" ? (
@@ -1133,9 +1215,11 @@ function FailureNotice({
 
 function RunsPane({
   s,
+  places,
   onOpen,
 }: {
   s: Schedule;
+  places: Places;
   onOpen: (r: ScheduleRun) => void;
 }) {
   const t = useText(schedulesText);
@@ -1149,150 +1233,201 @@ function RunsPane({
         </p>
       </div>
     );
+  const grouped = runs.some((r) => r.continued);
+  const groups: { agent?: string; rows: ScheduleRun[] }[] = [];
+  const byAgent = new Map<string, ScheduleRun[]>();
+  if (grouped) {
+    for (const r of runs) {
+      const agent = r.continued ? r.agent_id : undefined;
+      const rows = agent ? byAgent.get(agent) : undefined;
+      if (rows) rows.push(r);
+      else {
+        const first = [r];
+        groups.push({ agent, rows: first });
+        if (agent) byAgent.set(agent, first);
+      }
+    }
+  }
+  const rows = (items: ScheduleRun[]) =>
+    items.map((r, i) => {
+      const fallbackRun = !!r.fallback_model;
+      const bothFailed = fallbackBothModelsFailed(r);
+      const showModel =
+        !fallbackRun && r.model !== undefined && r.model !== (s.model ?? "");
+      const modelId = `sc-run-model-${s.id}-${r.n}`;
+      const whatId = `sc-run-what-${s.id}-${r.n ?? i}`;
+      const what: ReactNode = r.refusal ? (
+        t.interactiveModel(
+          `${r.refusal.choice.provider}/${r.refusal.choice.model}`,
+        )
+      ) : r.state === "skipped" ? (
+        `${r.reason ? t.reason[r.reason] : t.state.skipped}; ${r.catch_up_run ? t.catchUp(r.catch_up_run) : t.noConversation}`
+      ) : bothFailed ? (
+        <>
+          <span className="sc-run-fallback" data-testid="schedule-run-neither">
+            {t.runNeither}
+          </span>
+          <span className="sc-run-model">
+            {t.runFallbackReason(
+              display.full(r.model),
+              inlineCause(fallbackCause(r.fallback_reason)),
+            )}
+          </span>
+          <span
+            className="sc-run-model"
+            data-testid="schedule-run-fallback-both"
+          >
+            {t.runNeitherFallback(
+              display.full(r.fallback_model),
+              inlineCause(fallbackFailureCause(r)),
+            )}
+          </span>
+        </>
+      ) : r.state === "waiting" ? (
+        t.conversation.waiting
+      ) : fallbackRun && r.state !== "failed" ? (
+        <>
+          <span className="sc-run-fallback" data-testid="schedule-run-fallback">
+            {t.runFallback(display.full(r.fallback_model))}
+          </span>
+          <span
+            className="sc-run-model"
+            data-testid="schedule-run-fallback-reason"
+          >
+            {t.runFallbackReason(
+              display.full(r.model),
+              inlineCause(fallbackCause(r.fallback_reason)),
+            )}
+          </span>
+        </>
+      ) : r.state === "failed" ? (
+        <>
+          {`${failureTitle(r)}${duration(r) ? `${factSeparator()}${duration(r)}` : ""}`}
+          {fallbackRun && r.agent_id ? (
+            <span
+              className="sc-run-model"
+              data-testid="schedule-run-fallback-did"
+            >
+              {t.runFallback(display.full(r.fallback_model))}
+            </span>
+          ) : null}
+        </>
+      ) : (
+        duration(r)
+      );
+      const body = (
+        <>
+          <span className="sc-run-icon" aria-hidden="true">
+            {r.state === "running" ? (
+              <span className="sc-pulse" />
+            ) : (
+              <Icon name={runIcon[r.state]} />
+            )}
+          </span>
+          <span className="sc-run-when">
+            {shortDay(r.started_at ?? r.due_at)}{" "}
+            {clockOf(r.started_at ?? r.due_at)}
+          </span>
+          <span className="sc-run-state">
+            {runStateLabel(r)}
+            {r.refusal && r.trigger === "person" ? ` · ${t.runNow}` : ""}
+          </span>
+          <span className="sc-run-what" id={whatId}>
+            {what}
+            {r.continued &&
+              r.agent_id &&
+              !r.start_entry_key &&
+              r.state !== "waiting" && (
+                <span className="sc-run-model">{t.conversation.noStart}</span>
+              )}
+            {r.memory?.state === "note_failed" && (
+              <span className="sc-run-model">{t.conversation.noteFailed}</span>
+            )}
+            {r.memory?.short_tail && (
+              <span className="sc-run-model">{t.conversation.shortTail}</span>
+            )}
+            {r.memory?.reason === "cannot_make_room_for_ordinary_run" && (
+              <span className="sc-run-model">
+                {t.conversation.noRoom(r.memory.limit?.route)}
+              </span>
+            )}
+            {showModel ? (
+              <span
+                className="sc-run-model"
+                id={modelId}
+                title={r.model || undefined}
+                data-testid="schedule-run-model"
+              >
+                {display.name(r.model)}
+              </span>
+            ) : null}
+          </span>
+        </>
+      );
+      return (
+        // biome-ignore lint/suspicious/noArrayIndexKey: skipped runs have no number; the list is the daemon's order.
+        <li key={`${r.n ?? "s"}:${r.due_at}:${i}`} data-state={r.state}>
+          {r.agent_id && (!r.continued || r.start_entry_key) ? (
+            <button
+              type="button"
+              className="sc-run"
+              data-testid={`schedule-run-${r.n}`}
+              aria-describedby={
+                fallbackRun ? whatId : showModel ? modelId : undefined
+              }
+              aria-label={t.openRun(
+                r.n ? t.runName(r.n) : t.state.skipped,
+                fullTime(r.started_at ?? r.due_at),
+                runStateLabel(r),
+              )}
+              onClick={() => onOpen(r)}
+            >
+              {body}
+            </button>
+          ) : (
+            <div
+              className="sc-run"
+              data-testid={r.n ? `schedule-run-${r.n}` : undefined}
+            >
+              {body}
+            </div>
+          )}
+        </li>
+      );
+    });
   return (
     <div className="sc-pane" data-testid="schedule-runs">
-      <ol className="sc-runs" data-testid="schedule-run-list">
-        {runs.map((r, i) => {
-          const fallbackRun = !!r.fallback_model;
-          const bothFailed = fallbackBothModelsFailed(r);
-          const showModel =
-            !fallbackRun &&
-            r.model !== undefined &&
-            r.model !== (s.model ?? "");
-          const modelId = `sc-run-model-${s.id}-${r.n}`;
-          const whatId = `sc-run-what-${s.id}-${r.n ?? i}`;
-          const what: ReactNode = r.refusal ? (
-            t.interactiveModel(
-              `${r.refusal.choice.provider}/${r.refusal.choice.model}`,
-            )
-          ) : r.state === "skipped" ? (
-            `${r.reason ? t.reason[r.reason] : t.state.skipped}; ${r.catch_up_run ? t.catchUp(r.catch_up_run) : t.noConversation}`
-          ) : bothFailed ? (
-            <>
-              <span
-                className="sc-run-fallback"
-                data-testid="schedule-run-neither"
-              >
-                {t.runNeither}
-              </span>
-              <span className="sc-run-model">
-                {t.runFallbackReason(
-                  display.full(r.model),
-                  inlineCause(fallbackCause(r.fallback_reason)),
-                )}
-              </span>
-              <span
-                className="sc-run-model"
-                data-testid="schedule-run-fallback-both"
-              >
-                {t.runNeitherFallback(
-                  display.full(r.fallback_model),
-                  inlineCause(fallbackFailureCause(r)),
-                )}
-              </span>
-            </>
-          ) : fallbackRun && r.state !== "failed" ? (
-            <>
-              <span
-                className="sc-run-fallback"
-                data-testid="schedule-run-fallback"
-              >
-                {t.runFallback(display.full(r.fallback_model))}
-              </span>
-              <span
-                className="sc-run-model"
-                data-testid="schedule-run-fallback-reason"
-              >
-                {t.runFallbackReason(
-                  display.full(r.model),
-                  inlineCause(fallbackCause(r.fallback_reason)),
-                )}
-              </span>
-            </>
-          ) : r.state === "failed" ? (
-            <>
-              {`${failureTitle(r)}${duration(r) ? `${factSeparator()}${duration(r)}` : ""}`}
-              {fallbackRun && r.agent_id ? (
-                <span
-                  className="sc-run-model"
-                  data-testid="schedule-run-fallback-did"
-                >
-                  {t.runFallback(display.full(r.fallback_model))}
-                </span>
-              ) : null}
-            </>
-          ) : (
-            duration(r)
-          );
-          const body = (
-            <>
-              <span className="sc-run-icon" aria-hidden="true">
-                {r.state === "running" ? (
-                  <span className="sc-pulse" />
-                ) : (
-                  <Icon name={runIcon[r.state]} />
-                )}
-              </span>
-              <span className="sc-run-when">
-                {shortDay(r.started_at ?? r.due_at)}{" "}
-                {clockOf(r.started_at ?? r.due_at)}
-              </span>
-              <span className="sc-run-state">
-                {runStateLabel(r)}
-                {r.refusal && r.trigger === "person" ? ` · ${t.runNow}` : ""}
-              </span>
-              <span className="sc-run-what" id={whatId}>
-                {what}
-                {showModel ? (
-                  <span
-                    className="sc-run-model"
-                    id={modelId}
-                    title={r.model || undefined}
-                    data-testid="schedule-run-model"
-                  >
-                    {display.name(r.model)}
-                  </span>
-                ) : null}
-              </span>
-            </>
-          );
-          return (
-            // biome-ignore lint/suspicious/noArrayIndexKey: skipped runs have no number; the list is the daemon's order.
-            <li key={`${r.n ?? "s"}:${r.due_at}:${i}`} data-state={r.state}>
-              {r.agent_id ? (
-                <button
-                  type="button"
-                  className="sc-run"
-                  data-testid={`schedule-run-${r.n}`}
-                  aria-describedby={
-                    fallbackRun ? whatId : showModel ? modelId : undefined
-                  }
-                  aria-label={t.openRun(
-                    r.n ? t.runName(r.n) : t.state.skipped,
-                    fullTime(r.started_at ?? r.due_at),
-                    runStateLabel(r),
-                  )}
-                  onClick={() => onOpen(r)}
-                >
-                  {body}
-                </button>
-              ) : (
-                <div
-                  className="sc-run"
-                  data-testid={r.n ? `schedule-run-${r.n}` : undefined}
-                >
-                  {body}
-                </div>
+      {grouped ? (
+        <div data-testid="schedule-run-list">
+          {groups.map(({ agent, rows: items }) => (
+            <div
+              className="sc-run-group"
+              key={
+                agent ?? `${items[0].due_at}:${items[0].n ?? items[0].reason}`
+              }
+            >
+              {agent && (
+                <p className="sc-run-group-name">
+                  {conversationTitle(places, agent) ?? t.conversation.group}
+                </p>
               )}
-            </li>
-          );
-        })}
-      </ol>
-      <p className="sc-note">{t.runsNote}</p>
+              <ol className="sc-runs">{rows(items)}</ol>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <ol className="sc-runs" data-testid="schedule-run-list">
+          {rows(runs)}
+        </ol>
+      )}
+      <p className="sc-note">
+        {grouped ? t.conversation.groupNote : t.runsNote}
+      </p>
     </div>
   );
 }
 const runIcon = {
+  waiting: "clock",
   done: "check",
   asks: "question",
   failed: "warning",

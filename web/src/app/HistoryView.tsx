@@ -113,6 +113,10 @@ import { providerLimitResetDescription } from "./providerLimitReset";
 import { rowRead } from "./readState";
 import { ChooseRewindContext, RewindEntryRow } from "./rewindView";
 import { ScheduleChangeLine, ScheduledRunLine } from "./ScheduleLines";
+import {
+  type ScheduleMemoryControl,
+  ScheduleMemoryNote,
+} from "./ScheduleMemoryNote";
 import { SpinoffProvider } from "./SpinoffConversation";
 import { useStoragePressure } from "./StoragePressure";
 import { SearchJumpBand, useJumpToHit, useSearchJump } from "./searchJump";
@@ -1600,6 +1604,7 @@ export function prepareSavedTimeline(
   sharedConversation?: boolean,
   workspaceId?: string,
   showOffers?: ReadonlyMap<string, React.ReactNode>,
+  scheduleMemoryControl?: ScheduleMemoryControl,
 ) {
   // An older page can arrive before recovery, and the resolving reply can
   // arrive separately through the journal. Reconcile only the named attempts.
@@ -1620,6 +1625,9 @@ export function prepareSavedTimeline(
       superseded.add(key);
   }
   entries = reconciled ?? entries;
+  const latestCompaction = entries.findLast(
+    (entry) => entry.entry_type === "compaction",
+  );
   const cutByRestart = restartCutReplies(entries, restartCut);
   // A shared conversation's stopped line names nobody, since the page cannot
   // know which of its people pressed Stop. The snapshot's joined people say
@@ -2120,7 +2128,18 @@ export function prepareSavedTimeline(
         id: entry.entry_key,
         kind: "marker",
         awayEntry: entry.entry_key,
-        content: <SessionSettingsRow marker={marker} />,
+        content:
+          agentId && entry === latestCompaction && entry.schedule_memory ? (
+            <ScheduleMemoryNote
+              agentId={agentId}
+              checkpoint={entry.entry_key}
+              note={entry.schedule_memory}
+              entries={entries}
+              control={shared ? undefined : scheduleMemoryControl}
+            />
+          ) : (
+            <SessionSettingsRow marker={marker} />
+          ),
       });
       continue;
     }
@@ -2147,7 +2166,12 @@ export function prepareSavedTimeline(
           items.push({
             id: `schedule-run:${entry.entry_key}`,
             kind: "habitat-line",
-            content: <ScheduledRunLine fact={entry.scheduled_run} />,
+            content: (
+              <ScheduledRunLine
+                fact={entry.scheduled_run}
+                entryKey={entry.entry_key}
+              />
+            ),
           });
       }
       if (

@@ -40,6 +40,14 @@ export default locale("zh-TW", experimentalFeaturesText, {
         "需要Microsoft工作帳號的檔案存取權，伺服器也要有足夠空間。隱藏這項實驗功能不會停止已在同步的資料夾。",
       caption: "伺服器上的資料夾",
     },
+    "schedule-continuation": {
+      name: "在同一個對話中繼續執行排程",
+      desc: "讓排程回到同一個對話繼續執行。",
+      where: "排程頁面的「對話」設定。",
+      shows: "依對話分組的執行記錄，以及可更正的早期訊息筆記。",
+      needs: "每個排程需單獨選擇。已分享或封存的對話不會接收新的執行。",
+      caption: "在同一個對話中繼續",
+    },
     "side-answer": {
       name: "旁路回答",
       desc: "在工作進行時從旁邊問一個問題。回答顯示在訊息輸入框上方，不會打斷代理。",

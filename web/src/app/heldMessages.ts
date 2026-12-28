@@ -847,20 +847,23 @@ export function useHeldMessages({
     ],
   );
   /** Start Pi again after a failed start; the held messages go with it. */
-  const retry = useCallback(async () => {
-    if (!id || !csrf || busy) return;
-    setBusy(true);
-    try {
-      await continueConversation(id, workspaceId, csrf);
-      setNotice("");
-    } catch (error) {
-      if ((error as Error).message === "identity_lost") onLogin();
-      else setNotice(txt.restartFailed);
-    } finally {
-      setBusy(false);
-      void refresh();
-    }
-  }, [id, csrf, busy, workspaceId, onLogin, refresh, setNotice]);
+  const retry = useCallback(
+    async (choice?: Parameters<typeof continueConversation>[3]) => {
+      if (!id || !csrf || busy) return;
+      setBusy(true);
+      try {
+        await continueConversation(id, workspaceId, csrf, choice);
+        setNotice("");
+      } catch (error) {
+        if ((error as Error).message === "identity_lost") onLogin();
+        else setNotice(txt.restartFailed);
+      } finally {
+        setBusy(false);
+        void refresh();
+      }
+    },
+    [id, csrf, busy, workspaceId, onLogin, refresh, setNotice],
+  );
   const displayed = [...local, ...first];
   return {
     waiting: waitingMessages(displayed, current?.held, current?.state),

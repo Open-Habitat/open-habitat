@@ -71,6 +71,7 @@ export default locale("zh-CN", schedulesText, {
     `${head} · 正在运行${previous ? `，上次：${previous}` : ""}`,
   runsLatest: (head, latest) => `${head} · 最近一次：${latest}`,
   state: {
+    waiting: "等待中",
     running: "正在运行",
     done: "已完成",
     asks: "向你提问",
@@ -80,6 +81,11 @@ export default locale("zh-CN", schedulesText, {
   late: "，延迟启动",
   notStarted: "未启动",
   reason: {
+    conversation_busy: "对话一直忙到截止时间",
+    schedule_paused: "计划在本次运行开始前已暂停",
+    continuation_paused: "继续对话已在本次运行开始前关闭",
+    smaller_loadout_or_larger_window:
+      "这次运行超出了模型能记住的范围。请减少工具或改用能处理更多内容的模型。",
     missed: "Habitat未能按时启动运行：服务器未运行，或计划运行已关闭",
     previous_running: "上一次运行仍在进行",
     start_failed: "智能体未能启动",
@@ -136,6 +142,32 @@ export default locale("zh-CN", schedulesText, {
     acknowledged: "已确认失败的运行。它仍会列在“运行记录”中。",
     gone: "运行历史记录中已没有该次运行。",
     saveFailed: "无法确认该操作是否已保存。",
+  },
+  conversation: {
+    label: "对话",
+    change: "更改",
+    question: "下次运行在哪里开始？",
+    fresh: {
+      name: "每次新建对话",
+      description: "开始时不带入以往运行的消息。",
+    },
+    continue: {
+      name: "在同一对话中继续",
+      description:
+        "下次运行会回到上次未归档的私密对话。归档或分享后将另开对话。",
+    },
+    saved: "已更改，从下次运行起生效。",
+    queued: "运行已加入队列。如果对话正忙，会先等待。",
+    waiting: "正在等待对话空闲。",
+    noStart: "无法打开这次运行的起点。",
+    group: "对话",
+    groupNote: "打开一行可跳到相应运行的起点。",
+    noteFailed: "无法更新笔记，之前记住的内容没有变化。",
+    shortTail: "智能体的记忆中逐字保留的内容不足三天。",
+    noRoom: (model) =>
+      model
+        ? `${model} 没能为一次常规运行腾出足够空间。`
+        : "没能为一次常规运行腾出足够空间。",
   },
   runsNote: "每次运行都是一个独立的对话。删除计划不会删除这些对话。",
   runName: (n) => `第${n}次运行`,

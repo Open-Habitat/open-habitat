@@ -71,6 +71,7 @@ export default locale("zh-TW", schedulesText, {
     `${head} · 執行中${previous ? `，上次：${previous}` : ""}`,
   runsLatest: (head, latest) => `${head} · 最近一次：${latest}`,
   state: {
+    waiting: "等待中",
     running: "執行中",
     done: "完成",
     asks: "向你提問",
@@ -80,6 +81,11 @@ export default locale("zh-TW", schedulesText, {
   late: "，延遲",
   notStarted: "未開始",
   reason: {
+    conversation_busy: "對話一直忙到截止時間",
+    schedule_paused: "排程在這次執行開始前已暫停",
+    continuation_paused: "繼續對話已在這次執行開始前關閉",
+    smaller_loadout_or_larger_window:
+      "這次執行超出了模型能記住的範圍。請減少工具，或換成能處理更多內容的模型。",
     missed: "Habitat無法準時開始執行：伺服器沒有在執行，或排程執行已關閉",
     previous_running: "上一次執行還沒結束",
     start_failed: "代理沒有啟動",
@@ -138,6 +144,32 @@ export default locale("zh-TW", schedulesText, {
       "已將失敗的執行標示為知道了。這次執行仍會列在「執行記錄」中。",
     gone: "執行的歷史記錄中已沒有這次執行。",
     saveFailed: "無法確認「知道了」是否已生效。",
+  },
+  conversation: {
+    label: "對話",
+    change: "變更",
+    question: "下次執行在哪裡開始？",
+    fresh: {
+      name: "每次開新對話",
+      description: "開始時不帶入以往執行的訊息。",
+    },
+    continue: {
+      name: "在同一個對話中繼續",
+      description:
+        "下次執行會回到上次未封存的私人對話。封存或分享後會另開對話。",
+    },
+    saved: "已變更，下次執行起生效。",
+    queued: "已排入佇列。如果對話正忙，會先等待。",
+    waiting: "正在等待對話空閒。",
+    noStart: "無法開啟這次執行的起點。",
+    group: "對話",
+    groupNote: "開啟一列可跳到對應執行的起點。",
+    noteFailed: "無法更新筆記，之前記住的內容沒有變化。",
+    shortTail: "代理程式的記憶中逐字保留的內容不到三天。",
+    noRoom: (model) =>
+      model
+        ? `${model} 沒能為一次一般執行騰出足夠空間。`
+        : "沒能為一次一般執行騰出足夠空間。",
   },
   runsNote: "每次執行都是獨立的對話。刪除排程不會刪除這些對話。",
   runName: (n) => `第${n}次執行`,

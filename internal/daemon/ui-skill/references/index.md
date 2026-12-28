@@ -12,7 +12,7 @@ card explains is in components/explainParts.ts. Keyboard handling is included
 with its surrounding component so focus, platform and state restrictions remain visible.
 A label alone does not establish that a control is available to this person.
 
-Unavailable in this release: `side-answer`.
+Unavailable in this release: `side-answer`, `schedule-continuation`.
 Do not offer their controls, commands or Explain cards; their source may still appear below.
 
 - [app/App.tsx](app--App.tsx.md)
@@ -262,6 +262,7 @@ Do not offer their controls, commands or Explain cards; their source may still a
 - [text/rewind.ts](text--rewind.ts.md)
 - [text/riskyFeatures.ts](text--riskyFeatures.ts.md)
 - [text/runsMoved.ts](text--runsMoved.ts.md)
+- [text/scheduleMemory.ts](text--scheduleMemory.ts.md)
 - [text/scheduledWake.ts](text--scheduledWake.ts.md)
 - [text/schedules.ts](text--schedules.ts.md)
 - [text/sectionFilter.ts](text--sectionFilter.ts.md)

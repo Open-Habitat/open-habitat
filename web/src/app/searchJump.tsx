@@ -8,6 +8,7 @@ import {
 import { SearchBand } from "../components/Switcher";
 import { useText } from "../i18n";
 import { replyQuoteText } from "../text/replyQuote";
+import { scheduleMemoryText } from "../text/scheduleMemory";
 import { switcherText } from "../text/switcher";
 import type { HistoryEntry } from "./history";
 import { daysAgo } from "./switcherModel";
@@ -27,7 +28,7 @@ export interface SearchJump {
   serial: number;
   /** A reply's quote leads to its original (reply-to-message): no band
    * unless the original cannot be found, and the outline is brief. */
-  kind?: "reply";
+  kind?: "reply" | "entry";
   /** An agent message between the person's conversations, by its id:
    * the view finds its entry once it is loaded. */
   messageId?: string;
@@ -54,6 +55,17 @@ export function jumpToReply(agentId: string, entryKey: string) {
     role: "assistant",
     at: "",
     kind: "reply",
+  });
+}
+export function jumpToEntry(agentId: string, entryKey: string) {
+  setSearchJump({
+    agentId,
+    entryKey,
+    query: "",
+    terms: [],
+    role: "user",
+    at: "",
+    kind: "entry",
   });
 }
 /** Shows an agent message by its id: a quote's original, or the message a
@@ -276,11 +288,12 @@ export function SearchJumpBand({
 }) {
   const t = useText(switcherText);
   const r = useText(replyQuoteText);
+  const entryMissing = useText(scheduleMemoryText).entryMissing;
   if (!jump) return null;
-  if (jump.kind === "reply")
+  if (jump.kind === "reply" || jump.kind === "entry")
     return state === "missing" ? (
       <SearchBand
-        text={r.missing}
+        text={jump.kind === "reply" ? r.missing : entryMissing}
         closeLabel={t.close}
         onClose={() => clearSearchJump(jump.agentId)}
       />

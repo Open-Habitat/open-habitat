@@ -3439,12 +3439,21 @@ export function App() {
     },
   });
   // A schedule's run, maker or "change in a conversation" opens here.
-  const openScheduleConversation = (id: string, workspaceId: string) => {
+  const openScheduleConversation = (
+    id: string,
+    workspaceId: string,
+    entryKey?: string,
+  ) => {
     if (id === "new") {
       openNewConversation(workspaceId);
       return;
     }
-    void navigate(ownerConversation(id)?.href ?? `/agents/${id}`);
+    const target = ownerConversation(id)?.href ?? `/agents/${id}`;
+    void navigate(
+      entryKey
+        ? `${target}${target.includes("?") ? "&" : "?"}entry=${encodeURIComponent(entryKey)}`
+        : target,
+    );
   };
   const returnConversations: HomeConversation[] = (snapshot?.agents ?? [])
     .filter(

@@ -94,6 +94,32 @@ const fi = {
   changePrompt: "Muuta ohjetta tai aikaa keskustelussa",
   // The disclosures.
   panes: { runs: "Ajot", origin: "Alkuperä", settings: "Asetukset ja rajat" },
+  conversation: {
+    label: "Keskustelu",
+    change: "Vaihda",
+    question: "Missä seuraava ajo alkaa?",
+    fresh: {
+      name: "Uusi keskustelu joka kerta",
+      description: "Jokainen ajo alkaa ilman edellisten ajojen viestejä.",
+    },
+    continue: {
+      name: "Jatka samassa keskustelussa",
+      description:
+        "Seuraava ajo palaa edelliseen avoimeen, yksityiseen keskusteluun. Arkistointi tai jakaminen aloittaa uuden.",
+    },
+    saved: "Muutettu. Koskee seuraavaa ajoa.",
+    queued: "Ajo on jonossa. Jos keskustelu on varattu, se odottaa.",
+    waiting: "Ajo odottaa, että keskustelu vapautuu.",
+    noStart: "Ajon alkukohtaa ei voi avata.",
+    group: "Keskustelu",
+    groupNote: "Rivi avaa keskustelun ajon alkukohdasta.",
+    noteFailed: "Muistiinpanoa ei voitu päivittää. Edellinen muisti säilyi.",
+    shortTail: "Agentin muistissa säilyi alle kolme päivää sanasta sanaan.",
+    noRoom: (model?: string) =>
+      model
+        ? `Mallin ${model} muistiin ei saatu riittävästi tilaa tavalliselle ajolle.`
+        : "Tavalliselle ajolle ei saatu riittävästi tilaa.",
+  },
   runsNone: (first?: string) =>
     first ? `Ei vielä ajoja; ensimmäinen ${first}` : "Ei vielä ajoja",
   runsCount: (n: number) => (n === 1 ? "1 ajo" : `${n} ajoa`),
@@ -101,6 +127,7 @@ const fi = {
     `${head} · nyt käynnissä${previous ? `, edellinen ${previous}` : ""}`,
   runsLatest: (head: string, latest: string) => `${head} · viimeisin ${latest}`,
   state: {
+    waiting: "Odottaa",
     running: "Käynnissä",
     done: "Valmis",
     asks: "Kysyi sinulta",
@@ -113,6 +140,11 @@ const fi = {
     missed:
       "Habitat ei voinut aloittaa ajoa ajallaan: palvelin ei ollut käynnissä tai ajot olivat pois päältä",
     previous_running: "Edellinen ajo oli vielä käynnissä",
+    conversation_busy: "Keskustelu ei vapautunut ajoissa",
+    schedule_paused: "Ajastus keskeytettiin ennen aloitusta",
+    continuation_paused: "Jatkaminen poistettiin käytöstä ennen aloitusta",
+    smaller_loadout_or_larger_window:
+      "Ajo ei mahdu mallin muistiin. Vähennä ajon työkaluja tai valitse malli, johon mahtuu enemmän.",
     start_failed: "Agentti ei käynnistynyt",
     turn_error: "Epäonnistumisen syy ei ole tiedossa",
     interrupted: "Ajo jäi kesken",
@@ -410,11 +442,40 @@ export const schedulesText = catalog(
     panes: { runs: "Runs", origin: "Origin", settings: "Settings and limits" },
     runsNone: (first) =>
       first ? `No runs yet; the first ${first}` : "No runs yet",
+    conversation: {
+      label: "Conversation",
+      change: "Change",
+      question: "Where should the next run start?",
+      fresh: {
+        name: "New conversation every time",
+        description: "Each run starts without messages from earlier runs.",
+      },
+      continue: {
+        name: "Continue in the same conversation",
+        description:
+          "The next run returns to the last open, private conversation. Archiving or sharing it starts a new one.",
+      },
+      saved: "Changed for the next run.",
+      queued: "The run is queued. It will wait if the conversation is busy.",
+      waiting: "Waiting for the conversation to become available.",
+      noStart: "The start of this run isn't available.",
+      group: "Conversation",
+      groupNote: "Open a row to go to the start of that run.",
+      noteFailed:
+        "The note couldn't be updated. The previous memory is unchanged.",
+      shortTail:
+        "Less than three days were kept word for word in the agent's memory.",
+      noRoom: (model) =>
+        model
+          ? `There wasn't enough room in ${model} for a typical run.`
+          : "There wasn't enough room for a typical run.",
+    },
     runsCount: (n) => `${n} ${plural("en", n, { one: "run", other: "runs" })}`,
     runsRunning: (head, previous) =>
       `${head} · running now${previous ? `, previous ${previous}` : ""}`,
     runsLatest: (head, latest) => `${head} · latest ${latest}`,
     state: {
+      waiting: "Waiting",
       running: "Running",
       done: "Done",
       asks: "Asked you",
@@ -427,6 +488,12 @@ export const schedulesText = catalog(
       missed:
         "Habitat could not start the run on time: the server was not running or runs were off",
       previous_running: "The previous run was still going",
+      conversation_busy: "The conversation stayed busy past the deadline",
+      schedule_paused: "The schedule was paused before this run started",
+      continuation_paused:
+        "Continuation was turned off before this run started",
+      smaller_loadout_or_larger_window:
+        "The run won't fit in this model's memory. Use fewer tools or choose a model with a larger window.",
       start_failed: "The agent did not start",
       turn_error: "The reason for the failure is unknown",
       interrupted: "The run was interrupted",

@@ -92,7 +92,11 @@ export async function sendCompaction(
 
 /** Pi must run for it to compact. The wake is the one typing starts; the
  * write follows once Pi is idle. */
-async function wake(id: string, workspace: string, csrf: string) {
+export async function wakeForCompaction(
+  id: string,
+  workspace: string,
+  csrf: string,
+) {
   const conversation = id.slice(3);
   await continueConversation(conversation, workspace, csrf);
   const until = Date.now() + 20000;
@@ -114,14 +118,14 @@ export async function compactConversation(
   stopped: boolean,
 ): Promise<CompactionResult> {
   try {
-    if (stopped) await wake(id, workspace, csrf);
+    if (stopped) await wakeForCompaction(id, workspace, csrf);
     try {
       return await sendCompaction(id, instructions, csrf);
     } catch (e) {
       // A definite refusal wrote nothing: Pi was not running after all.
       if (!(e instanceof CompactionFailed) || e.reason !== "stopped" || stopped)
         throw e;
-      await wake(id, workspace, csrf);
+      await wakeForCompaction(id, workspace, csrf);
       return await sendCompaction(id, instructions, csrf);
     }
   } catch (e) {

@@ -205,6 +205,35 @@ section.sc-model-setting {
   border-radius: var(--ah-r-md);
   background: var(--ah-surface);
 }
+.sc-conversation-setting {
+  margin-block-end: var(--ah-s2);
+}
+.sc-conversation-choice {
+  margin: 0;
+  padding: var(--ah-s2) var(--ah-s3);
+  min-width: 0;
+  border: 0;
+}
+.sc-conversation-choice label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ah-s2);
+  padding: var(--ah-s2) 0;
+  cursor: pointer;
+}
+.sc-conversation-choice small {
+  display: block;
+  color: var(--ah-ink-2);
+}
+.sc-run-group + .sc-run-group {
+  margin-block-start: var(--ah-s2);
+}
+.sc-run-group-name {
+  margin: 0;
+  padding: var(--ah-s2) var(--ah-s3);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .sc-models > * + * {
   border-top: 1px solid var(--ah-line);
 }

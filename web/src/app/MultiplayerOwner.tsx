@@ -18,6 +18,7 @@ import { useProcessView } from "../components/ProcessTray";
 import { formatDate, useText } from "../i18n";
 import { factSeparator, listComma, quoted } from "../i18n/facts";
 import { multiplayerText } from "../text/multiplayer";
+import { scheduleMemoryText } from "../text/scheduleMemory";
 import { NotAdmitted, respondQuestion, type Status } from "./conversations";
 import type { HistoryEntry } from "./history";
 import {
@@ -34,6 +35,7 @@ import {
   type WaitingRequest,
 } from "./multiplayer";
 import { type ProcessRecord, processLabel, processLive } from "./processes";
+import { useSchedules } from "./schedules";
 import {
   type Offer,
   type OfferRow,
@@ -483,6 +485,19 @@ export function InviteDialog({
   onClose: () => void;
 }) {
   const t = useText(multiplayerText);
+  const schedule = useText(scheduleMemoryText);
+  const schedules = useSchedules(true);
+  const continued =
+    schedules.kind === "ready" &&
+    schedules.list.continuation_enabled &&
+    schedules.list.schedules.some(
+      (s) =>
+        s.conversation_mode === "continue" &&
+        (s.runs ?? []).some(
+          (run) =>
+            run.agent_id === agentId && run.continued && !!run.start_entry_key,
+        ),
+    );
   const [people, setPeople] = useState<Person[] | "failed">();
   const read = useCallback(() => {
     const controller = new AbortController();
@@ -502,6 +517,14 @@ export function InviteDialog({
       testId="invite-dialog"
     >
       <p>{t.inviteLead}</p>
+      {continued && (
+        <p
+          className="ah-schedule-memory-warning"
+          data-testid="schedule-share-warning"
+        >
+          {schedule.share}
+        </p>
+      )}
       {people === undefined ? (
         <p role="status">{t.inviteLoading}</p>
       ) : people === "failed" ? (

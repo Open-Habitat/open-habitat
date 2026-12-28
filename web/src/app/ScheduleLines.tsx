@@ -62,7 +62,13 @@ const scheduleHref = (id: string, pane?: string) =>
   `/schedules?schedule=${id}${pane ? `&pane=${pane}` : ""}`;
 
 /** The first line of a scheduled run's conversation. */
-export function ScheduledRunLine({ fact }: { fact: ScheduledRunFact }) {
+export function ScheduledRunLine({
+  fact,
+  entryKey,
+}: {
+  fact: ScheduledRunFact;
+  entryKey?: string;
+}) {
   const t = useText(schedulesText);
   const navigate = useNavigate();
   const openPlace = usePlaceNavigation();
@@ -88,6 +94,7 @@ export function ScheduledRunLine({ fact }: { fact: ScheduledRunFact }) {
       className="ah-wake-line ah-schedule-line"
       role="note"
       data-testid="schedule-run-line"
+      data-reply-entry={entryKey}
       data-late={late ? "" : undefined}
     >
       <Icon name="clock" className="ah-wake-icon" aria-hidden="true" />

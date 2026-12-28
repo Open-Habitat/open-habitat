@@ -12,6 +12,7 @@ Entries with `landed: false` are not available in this release and cannot be tur
     { "id": "antigravity-conversations", "landed": true },
     { "id": "taskfleet-owner-pi", "landed": true },
     { "id": "side-answer", "landed": false },
+    { "id": "schedule-continuation", "landed": false },
     { "id": "agent-show", "landed": true }
   ],
   "fi": {
@@ -47,6 +48,14 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "shows": "Valitse kansio, tarkista tilantarve ja seuraa kopiointia. Voit lopettaa ja jättää kopion palvelimelle.",
         "needs": "Microsoft-työtilin tiedostojen käyttöoikeus ja tilaa palvelimella. Kokeilun piilottaminen ei lopeta jo käynnissä olevaa synkronointia.",
         "caption": "Kansio palvelimella"
+      },
+      "schedule-continuation": {
+        "name": "Jatkuvat ajastukset",
+        "desc": "Anna ajastuksen jatkaa samassa keskustelussa.",
+        "where": "Ajastuksen sivulla kohdassa Keskustelu.",
+        "shows": "Ajot keskusteluittain ja vanhoista viesteistä koottu muistiinpano, jota voit korjata.",
+        "needs": "Jatkaminen pitää valita erikseen kullekin ajastukselle. Jaettu tai arkistoitu keskustelu ei saa uusia ajoja.",
+        "caption": "Jatka samassa keskustelussa"
       },
       "side-answer": {
         "name": "Sivuvastaus",
@@ -122,6 +131,14 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "shows": "Choose a folder, check the space it needs, and follow the copy. You can stop syncing and keep the server copy.",
         "needs": "File access for a Microsoft work account and room on the server. Hiding the experiment does not stop a folder already syncing.",
         "caption": "Folder on the server"
+      },
+      "schedule-continuation": {
+        "name": "Continuing schedules",
+        "desc": "Let a schedule return to the same conversation.",
+        "where": "Under Conversation on the schedule's page.",
+        "shows": "Runs grouped by conversation, and a note from older messages that you can correct.",
+        "needs": "Choose continuation for each schedule separately. New runs don't enter shared or archived conversations.",
+        "caption": "Continue in the same conversation"
       },
       "side-answer": {
         "name": "Side answer",

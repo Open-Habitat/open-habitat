@@ -6,7 +6,7 @@ import {
   type ConversationStore,
   useConversationMetadata,
 } from "./conversationStore";
-import { jumpToMessage } from "./searchJump";
+import { jumpToEntry, jumpToMessage } from "./searchJump";
 
 /**
  * Agent messages between the person's conversations:
@@ -42,12 +42,17 @@ export function useAgentMessageControls(
 export function useMessageLink(id: string | undefined) {
   const location = useLocation();
   const navigate = useNavigate();
-  const message = new URLSearchParams(location.search).get("message");
+  const params = new URLSearchParams(location.search);
+  const message = params.get("message");
+  const entry = params.get("entry");
   useEffect(() => {
-    if (!id || !message) return;
-    if (/^[0-9a-fA-F-]{36}$/.test(message)) jumpToMessage(id, message);
+    if (!id || (!message && !entry)) return;
+    if (entry && /^[A-Za-z0-9_-]{1,128}$/.test(entry)) jumpToEntry(id, entry);
+    else if (message && /^[0-9a-fA-F-]{36}$/.test(message))
+      jumpToMessage(id, message);
     const q = new URLSearchParams(location.search);
     q.delete("message");
+    q.delete("entry");
     navigate(`${location.pathname}${q.size ? `?${q}` : ""}`, {
       replace: true,
       state: location.state,
@@ -55,6 +60,7 @@ export function useMessageLink(id: string | undefined) {
   }, [
     id,
     message,
+    entry,
     location.pathname,
     location.search,
     location.state,

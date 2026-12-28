@@ -801,6 +801,12 @@ export const settingsSections = [
         desc: "Pyydä agenttia näyttämään Selain tai selittämään painike.",
       },
       {
+        id: "schedule-continuation",
+        label: "Jatkuvat ajastukset",
+        kw: ["ajastus", "keskustelu", "schedule", "continuation"],
+        desc: "Anna ajastuksen jatkaa samassa keskustelussa.",
+      },
+      {
         id: "side-answer",
         label: "Sivuvastaus",
         kw: ["sivu", "sivukysymys", "kysy sivussa", "side answer", "aside"],

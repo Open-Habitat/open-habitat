@@ -81,6 +81,7 @@ export default locale("ja", schedulesText, {
     `${head} · 現在実行中${previous ? `、前回：${previous}` : ""}`,
   runsLatest: (head, latest) => `${head} · 最新：${latest}`,
   state: {
+    waiting: "待機中",
     running: "実行中",
     done: "完了",
     asks: "質問あり",
@@ -90,6 +91,11 @@ export default locale("ja", schedulesText, {
   late: "、遅れて開始",
   notStarted: "開始できませんでした",
   reason: {
+    conversation_busy: "期限までに会話が空きませんでした",
+    schedule_paused: "開始前にスケジュールが一時停止されました",
+    continuation_paused: "開始前に会話の継続がオフになりました",
+    smaller_loadout_or_larger_window:
+      "このモデルの記憶には収まりません。ツールを減らすか、より多くの内容を扱えるモデルを選んでください。",
     missed:
       "Habitatは時刻どおりに実行を開始できませんでした。サーバーが動いていなかったか、実行がオフでした",
     previous_running: "前の実行がまだ続いていました",
@@ -159,6 +165,32 @@ export default locale("ja", schedulesText, {
       "失敗した実行を確認済みにしました。「実行履歴」には引き続き表示されます。",
     gone: "この実行は、もう実行履歴にありません。",
     saveFailed: "確認済みにできたかどうか確認できませんでした。",
+  },
+  conversation: {
+    label: "会話",
+    change: "変更",
+    question: "次の実行はどこで開始しますか？",
+    fresh: {
+      name: "毎回新しい会話",
+      description: "前回までのメッセージを引き継がずに開始します。",
+    },
+    continue: {
+      name: "同じ会話で続ける",
+      description:
+        "前回の非公開の会話が開いていれば、そこで続けます。アーカイブまたは共有した場合は新しい会話を始めます。",
+    },
+    saved: "次の実行から変更が反映されます。",
+    queued: "実行を受け付けました。会話が使用中なら待機します。",
+    waiting: "会話が空くのを待っています。",
+    noStart: "この実行の開始位置を開けません。",
+    group: "会話",
+    groupNote: "行を開くと、その実行の開始位置に移動します。",
+    noteFailed: "メモを更新できませんでした。以前の記憶は変わっていません。",
+    shortTail: "エージェントの記憶に原文のまま残ったのは3日分未満です。",
+    noRoom: (model) =>
+      model
+        ? `${model} では通常の実行に必要な空きを確保できませんでした。`
+        : "通常の実行に必要な空きを確保できませんでした。",
   },
   runsNote:
     "実行ごとに独立した会話になります。スケジュールを削除しても、それらの会話は削除されません。",

@@ -98,6 +98,8 @@ export type Session = {
 };
 export type Status = Session & {
   run_active?: boolean;
+  /** The route this scheduled attempt borrowed, not the owner's setting. */
+  active_schedule_model?: NonNullable<Session["startup_choice"]>;
   /** This daemon retains a handle that accepts activity reports. */
   presence_available?: boolean;
   command_id: string;
@@ -378,11 +380,16 @@ const writeCommands: [RegExp, MutationCommand][] = [
   [/\/wake$/, "conversation.wake"],
   [/^\/api\/v1\/conversations$/, "conversation.create"],
 ];
-function fetchRead(path: string, signal?: AbortSignal) {
+function fetchRead(
+  path: string,
+  signal?: AbortSignal,
+  headers?: Record<string, string>,
+) {
   return readFetch(path, {
     credentials: "same-origin",
     cache: "no-store",
     signal,
+    headers,
   });
 }
 async function request(
@@ -789,6 +796,7 @@ export async function status(
   const response = await fetchRead(
     `${path(id)}/status${continuation ? "?continuation=true" : ""}`,
     signal,
+    { "X-Open-Habitat-Schedule-Continuation": "1" },
   );
   return parseStatus(await json(response, { signal }), id);
 }
@@ -800,6 +808,9 @@ export function parseStatus(v: unknown, id: string): Status {
     !object(v) ||
     v.schema_version !== 1 ||
     v.agent_id !== id ||
+    (v.active_schedule_model !== undefined &&
+      (v.active_schedule_model === null ||
+        !validStartupChoice(v.active_schedule_model))) ||
     (v.presence_available !== undefined &&
       typeof v.presence_available !== "boolean") ||
     typeof v.command_id !== "string" ||
@@ -1128,9 +1139,10 @@ export async function continueConversation(
   id: string,
   workspace: string,
   csrf: string,
+  recovery?: { provider: string; model: string; thinking?: string },
 ): Promise<void> {
   if (!ws.test(workspace)) throw new Error("invalid workspace");
-  // No body, including an empty JSON object. A lost response is never replayed.
+  // An ordinary wake has no body. A lost response is never replayed.
   const response = await mutationFetch(
     "conversation.continue",
     `${path(id)}/continue`,
@@ -1138,7 +1150,14 @@ export async function continueConversation(
       method: "POST",
       credentials: "same-origin",
       cache: "no-store",
-      headers: { "X-Agent-Host-CSRF": csrf, Origin: window.location.origin },
+      headers: {
+        "X-Agent-Host-CSRF": csrf,
+        Origin: window.location.origin,
+        ...(recovery ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(recovery
+        ? { body: JSON.stringify({ schedule_owner_choice: recovery }) }
+        : {}),
     },
   );
   if (

@@ -81,6 +81,11 @@ function readingRows(entries: HistoryEntry[]) {
         entry.conversation_line
       )
         flush();
+      if (entry.scheduled_run) {
+        const line = `schedule-run:${entry.entry_key}`;
+        keys.push(line);
+        owners.set(entry.entry_key, line);
+      }
       if (
         entry.kind !== "tool" ||
         !entry.tool_call_id ||

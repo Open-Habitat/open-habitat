@@ -40,6 +40,14 @@ export default locale("zh-CN", experimentalFeaturesText, {
         "需要Microsoft工作账号的文件访问权限，且服务器有足够空间。隐藏此实验功能不会停止正在同步的文件夹。",
       caption: "服务器上的文件夹",
     },
+    "schedule-continuation": {
+      name: "在同一对话中继续运行计划",
+      desc: "让计划回到同一个对话中继续运行。",
+      where: "计划页面的「对话」设置。",
+      shows: "按对话分组的运行，以及可更正的早期消息笔记。",
+      needs: "每个计划需要单独选择。已分享或归档的对话不会接收新的运行。",
+      caption: "在同一对话中继续",
+    },
     "side-answer": {
       name: "旁路回答",
       desc: "在工作进行时从旁边问一个问题。回答显示在消息输入框上方，不会打断智能体。",

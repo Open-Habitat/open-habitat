@@ -72,7 +72,10 @@ export class ConversationPager {
       });
       if (before !== undefined) query.set("before", before);
       const conditional =
-        before === undefined && held?.agent_id === id && revalidates(held)
+        before === undefined &&
+        held?.agent_id === id &&
+        revalidates(held) &&
+        !held.entries.some((entry) => entry.schedule_memory)
           ? held
           : undefined;
       if (conditional) query.set("if_revision", conditional.native_revision);
@@ -82,7 +85,10 @@ export class ConversationPager {
           credentials: "same-origin",
           cache: "no-store",
           signal: combined,
-          headers: { "X-Open-Habitat-Wire-Additions": "1" },
+          headers: {
+            "X-Open-Habitat-Wire-Additions": "1",
+            "X-Open-Habitat-Schedule-Continuation": "1",
+          },
         },
       );
       if (response.status === 404) throw new Error("history_missing");

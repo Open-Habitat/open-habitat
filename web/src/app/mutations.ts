@@ -52,6 +52,7 @@ export const mutationClasses = {
   "conversation.rewind": "pending",
   // Tiivistä nyt: the page says it compacts until Pi has answered.
   "conversation.compact": "pending",
+  "conversation.schedule_memory": "pending",
   "conversation.reload": "pending",
   "workspace.create": "pending",
   "workspace.git_init": "pending",

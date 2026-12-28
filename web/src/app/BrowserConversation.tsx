@@ -118,6 +118,7 @@ import { newConversationText } from "../text/newConversation";
 import { openQuestionsText } from "../text/openQuestions";
 import { permissionQuestionText } from "../text/permissionQuestion";
 import { scheduledWakeText } from "../text/scheduledWake";
+import { scheduleMemoryText } from "../text/scheduleMemory";
 import { sideAnswerText } from "../text/sideAnswer";
 import { workspaceModelText } from "../text/workspaceModel";
 import {
@@ -844,6 +845,7 @@ function BrowserConversationContent({
     ? preferences.workspaceModels[workspace.workspace_id]
     : undefined;
   const modelText = useText(workspaceModelText);
+  const scheduleMemory = useText(scheduleMemoryText);
   const newShellText = useText(newConversationText);
   const selectedModel =
     (selectedChoice
@@ -859,6 +861,10 @@ function BrowserConversationContent({
     (!id && models?.default_model
       ? `${models.default_provider ?? "openai-codex"}/${models.default_model}`
       : undefined);
+  const activeScheduleModel = current?.active_schedule_model;
+  const headerModel = activeScheduleModel
+    ? `${activeScheduleModel.provider ?? "openai-codex"}/${activeScheduleModel.model}`
+    : selectedModel;
   const selectedProvider = providerPrefix.exec(selectedModel ?? "")?.[1];
   const quick = useQuickModelList();
   const selectedCatalogModel = models?.models?.find(
@@ -878,7 +884,7 @@ function BrowserConversationContent({
   const contextState = contextUsage({
     entries,
     fragments: live?.fragments,
-    model: selectedModel,
+    model: headerModel,
     catalog: models,
   });
   // The context page (Sivu) replaces the conversation below the top bar;
@@ -1793,7 +1799,21 @@ function BrowserConversationContent({
   // A failed start someone then stopped keeps its messages too: without
   // history there is nothing else to show, so the same notice offers the
   // retry (which delivers them) and the take-back.
+  const ownerModelFailed =
+    current?.state === "start_failed" &&
+    current.start_problem === "schedule_owner_model_unavailable";
+  const [scheduleRecovery, setScheduleRecovery] = useState<{
+    id: string | undefined;
+    provider: string;
+    model: string;
+    thinking?: string;
+  }>();
+  const recoveryChoice =
+    ownerModelFailed && scheduleRecovery?.id === id
+      ? scheduleRecovery
+      : undefined;
   const startFailed =
+    ownerModelFailed ||
     (current?.state === "start_failed" &&
       (held.waiting.some((w) => w.state === "failed") || heldOthers > 0)) ||
     (current?.state === "stopped" &&
@@ -4068,10 +4088,27 @@ function BrowserConversationContent({
         sharedBySnapshot,
         workspace.workspace_id,
         showOffers,
+        controlled && csrf && !sharedOwner.members?.members.length
+          ? {
+              csrf,
+              workspace: runWorkspace,
+              stopped: notStarted,
+              busy: turnUnderway(current?.state, current?.run_active),
+              refresh: refreshRewind,
+            }
+          : undefined,
       ),
     [
       entries,
       showOffers,
+      controlled,
+      csrf,
+      current?.state,
+      current?.run_active,
+      sharedOwner.members?.members.length,
+      runWorkspace,
+      notStarted,
+      refreshRewind,
       handoff.previous,
       workspace.workspace_id,
       historyRevision,
@@ -4467,7 +4504,36 @@ function BrowserConversationContent({
         csrf,
         speech,
         modelPicker:
-          canChooseFirstModel && controlled ? (
+          ownerModelFailed && controlled ? (
+            <QuickModelPicker
+              quick={quick}
+              value={
+                recoveryChoice ??
+                (current?.startup_choice
+                  ? {
+                      ...current.startup_choice,
+                      provider:
+                        current.startup_choice.provider ?? "openai-codex",
+                    }
+                  : undefined)
+              }
+              onPick={(choice) =>
+                setScheduleRecovery({
+                  id,
+                  provider: choice.provider,
+                  model: choice.model,
+                  thinking:
+                    choice.thinking ??
+                    current?.startup_choice?.thinking ??
+                    "off",
+                })
+              }
+              onEdit={() =>
+                navigate(`${settingsHref("tekoaly")}?from=view#models`)
+              }
+              testId="composer-model-picker"
+            />
+          ) : canChooseFirstModel && controlled ? (
             modelPicker
           ) : !controlled ? (
             <span
@@ -4965,7 +5031,7 @@ function BrowserConversationContent({
             <AgentHeader
               openMachines={openMachines}
               data-model={selectedModel}
-              data-thinking={selectedThinking}
+              data-thinking={activeScheduleModel?.thinking ?? selectedThinking}
               editorControl={<EditorHeaderControls />}
               guideControl={
                 <GuideHeaderControl
@@ -5089,16 +5155,16 @@ function BrowserConversationContent({
                 emptyConversation ? (
                   <ModelChip
                     compact
-                    model={selectedModel}
-                    thinking={selectedThinking}
+                    model={headerModel}
+                    thinking={activeScheduleModel?.thinking ?? selectedThinking}
                     models={models?.models}
                     chatOnly={chatOnly}
                   />
                 ) : (
                   <ConversationModelChip
                     key={`${workspace.workspace_id}/${id ?? ""}`}
-                    model={selectedModel}
-                    thinking={selectedThinking}
+                    model={headerModel}
+                    thinking={activeScheduleModel?.thinking ?? selectedThinking}
                     models={models?.models}
                     chatOnly={chatOnly}
                   />
@@ -5645,10 +5711,26 @@ function BrowserConversationContent({
                                 content: (
                                   <HeldStartFailure
                                     count={held.waiting.length + heldOthers}
-                                    reason={startProblemReason(
-                                      current?.start_problem,
-                                    )}
-                                    onRetry={() => void held.retry()}
+                                    reason={
+                                      current?.start_problem ===
+                                        "schedule_owner_model_unavailable" &&
+                                      current.startup_choice
+                                        ? scheduleMemory.ownerModelUnavailable(
+                                            `${current.startup_choice.provider ?? "openai-codex"}/${current.startup_choice.model}`,
+                                          )
+                                        : startProblemReason(
+                                            current?.start_problem,
+                                          )
+                                    }
+                                    onRetry={() => {
+                                      const choice = recoveryChoice && {
+                                        provider: recoveryChoice.provider,
+                                        model: recoveryChoice.model,
+                                        thinking: recoveryChoice.thinking,
+                                      };
+                                      setScheduleRecovery(undefined);
+                                      void held.retry(choice);
+                                    }}
                                     onEdit={
                                       hasQueuedClarification
                                         ? undefined
