@@ -1,9 +1,9 @@
 ---
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 type: bug
 reporter: agent
-status: open
+status: testing
 priority: normal
 ---
 
@@ -19,6 +19,6 @@ When the check finds that nothing was started, give the text back to the field w
 
 ## Acceptance Criteria
 
-- [ ] After a check that finds nothing, the message can be edited and sent at once, with the model and level it had.
-- [ ] Coming back to the draft by another way, or after a reload, shows the same.
-- [ ] *Waiting for the agent* is shown only for a message the server has.
+- [x] After a check that finds nothing, the message can be edited and sent at once, with the model and level it had.
+- [x] Coming back to the draft by another way, or after a reload, shows the same.
+- [x] *Waiting for the agent* is shown only for a message the server has.

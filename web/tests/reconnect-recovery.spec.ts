@@ -373,10 +373,12 @@ for (const created of [false, true]) {
       await expect(page.getByTestId("message-input")).toBeEnabled();
       await expect(page.locator("main")).toContainText("epävarma luonti");
     } else {
-      await expect(start).toBeEnabled();
-      await expect(page.getByTestId("creation-recheck")).toHaveCount(0);
-      await start.click();
       await expect(page).toHaveURL(/conversation=new$/);
+      await expect(page.getByTestId("creation-recheck")).toHaveCount(0);
+      await expect(page.getByTestId("message-input")).toHaveValue(
+        "epävarma luonti",
+      );
+      await expect(send).toBeEnabled();
     }
   });
 }

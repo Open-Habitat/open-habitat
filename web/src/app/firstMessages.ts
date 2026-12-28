@@ -63,6 +63,7 @@ type PendingRecord = {
   owner?: string;
   agentId?: string;
   returned?: boolean;
+  choice?: LocalHeld["choice"];
   held: string | null;
   draft: string | null;
   /** Attempted parts in POST order, including ones already admitted. */
@@ -83,6 +84,27 @@ const workspaceScope = (identity: string, workspaceId: string) =>
   `${identity}\u0000${workspaceId}`;
 const attemptRecordKey = (identity: string, creationKey: string) =>
   `nah:${identity}:creating:${creationKey}`;
+function parseChoice(value: unknown): LocalHeld["choice"] {
+  if (!value || typeof value !== "object") return undefined;
+  const choice = value as {
+    provider?: unknown;
+    model?: unknown;
+    thinking?: unknown;
+  };
+  if (typeof choice.model !== "string" || !choice.model) return undefined;
+  return {
+    model: choice.model,
+    ...(typeof choice.provider === "string"
+      ? { provider: choice.provider }
+      : {}),
+    ...(typeof choice.thinking === "string"
+      ? { thinking: choice.thinking }
+      : {}),
+  };
+}
+function recordChoice(record: PendingRecord) {
+  return record.choice ?? parseHeld(record.held).find((e) => e.choice)?.choice;
+}
 function parsePendingRecord(raw: string | null): PendingRecord | null {
   try {
     const value: unknown = JSON.parse(raw ?? "null");
@@ -110,6 +132,7 @@ function parsePendingRecord(raw: string | null): PendingRecord | null {
       owner: typeof record.owner === "string" ? record.owner : undefined,
       agentId: typeof record.agentId === "string" ? record.agentId : undefined,
       returned: record.returned === true ? true : undefined,
+      choice: parseChoice(record.choice),
       held: typeof record.held === "string" ? record.held : null,
       draft: typeof record.draft === "string" ? record.draft : null,
       posted: typeof record.posted === "string" ? record.posted : undefined,
@@ -296,6 +319,7 @@ export async function rememberPendingCreation(
   }
   if (seed?.held) held = JSON.stringify(seed.held);
   if (seed?.draft !== undefined) draft = seed.draft || null;
+  const choice = parseHeld(held).find((entry) => entry.choice)?.choice;
   if (
     !localSet(
       recordKey,
@@ -307,6 +331,7 @@ export async function rememberPendingCreation(
         ...(seed?.workspaceName ? { workspaceName: seed.workspaceName } : {}),
         ...(seed?.firstMessage ? { firstMessage: true } : {}),
         ...(seed?.agentId ? { agentId: seed.agentId } : {}),
+        ...(choice ? { choice } : {}),
         held,
         draft: seed?.agentId ? null : draft,
       }),
@@ -360,22 +385,59 @@ export function bindPendingWorkspace(
   localSet(recordKey, JSON.stringify({ ...record, workspaceId }));
   activeByWorkspace.set(workspaceScope(identity, workspaceId), creationKey);
 }
+function returnRecord(key: string, record: PendingRecord, workspaceId: string) {
+  const choice = recordChoice(record);
+  return localSet(
+    key,
+    record.held || record.draft
+      ? JSON.stringify({
+          ...record,
+          workspaceId,
+          ...(choice ? { choice } : {}),
+          returned: true,
+        })
+      : null,
+  );
+}
 export function returnPendingCreation(identity: string, creationKey: string) {
   const key = attemptRecordKey(identity, creationKey);
   const record = parsePendingRecord(localGet(key));
   if (record?.owner !== documentId || record.agentId) return;
   const workspaceId = record.uiWorkspaceId ?? record.workspaceId;
-  if (
-    localSet(
-      key,
-      record.held || record.draft
-        ? JSON.stringify({ ...record, workspaceId, returned: true })
-        : null,
-    )
-  ) {
+  if (returnRecord(key, record, workspaceId)) {
     clearOpeningCopy(identity, record, workspaceId);
     endAttempt(identity, creationKey);
   }
+}
+/** A successful creation check found no conversation for this workspace.
+ * Only the attempt's owner document may hand its words back; a record already
+ * returned by an orphan recovery stays returned. Returns whether the
+ * workspace has returned words for its new-conversation field. */
+export function returnUnstartedCreations(
+  identity: string,
+  workspaceId: string,
+) {
+  let found = false;
+  for (const key of records(identity)) {
+    const record = parsePendingRecord(localGet(key));
+    if (!record || record.agentId) continue;
+    if (
+      record.workspaceId !== workspaceId &&
+      record.uiWorkspaceId !== workspaceId
+    )
+      continue;
+    if (record.returned) {
+      found = true;
+      continue;
+    }
+    if (record.owner !== documentId) continue;
+    const target = record.uiWorkspaceId ?? record.workspaceId;
+    if (!returnRecord(key, record, target)) continue;
+    found = true;
+    clearOpeningCopy(identity, record, target);
+    endAttempt(identity, record.creationKey);
+  }
+  return found;
 }
 export function discardRefusedCreation(identity: string, creationKey: string) {
   const key = attemptRecordKey(identity, creationKey);
@@ -514,14 +576,11 @@ export async function recoverPendingCreations(
           if (owners.has(key)) return;
           const returned = parseHeld(record.held).length || record.draft;
           if (
-            localSet(
-              key,
-              returned
-                ? JSON.stringify({ ...record, workspaceId, returned: true })
-                : null,
-            ) &&
             returned
+              ? returnRecord(key, record, workspaceId)
+              : localSet(key, null)
           ) {
+            if (!returned) return;
             clearOpeningCopy(identity, record, workspaceId);
             recovered.push({ workspaceId });
           }
@@ -1102,6 +1161,25 @@ export function recoveredCreationDraft(
   return missing.length ? restoreToDraft(missing, value) : value;
 }
 
+export function recoveredCreationChoice(
+  identity: string,
+  workspaceId: string,
+  agentId?: string,
+) {
+  for (const key of records(identity).reverse()) {
+    const record = parsePendingRecord(localGet(key));
+    if (!record) continue;
+    const owns = agentId
+      ? record.agentId === agentId
+      : record.returned &&
+        !record.agentId &&
+        record.workspaceId === workspaceId;
+    if (!owns) continue;
+    const choice = recordChoice(record);
+    if (choice) return choice;
+  }
+}
+
 /** Called when the person edits the field. Untouched recovered words do not
  * become a tab-only copy just because a field showed them. */
 export function editRecoveredCreationDraft(
@@ -1133,11 +1211,17 @@ export function editRecoveredCreationDraft(
     ) {
       // Consolidate the edited text before discarding the originals projected
       // into the same field. Closing the tab can't lose the edited version.
+      const choice = recordChoice(record);
       if (
         !localSet(
           key,
           value && !savedNewDraft
-            ? JSON.stringify({ ...record, held: null, draft: value })
+            ? JSON.stringify({
+                ...record,
+                ...(choice ? { choice } : {}),
+                held: null,
+                draft: value,
+              })
             : null,
         )
       )

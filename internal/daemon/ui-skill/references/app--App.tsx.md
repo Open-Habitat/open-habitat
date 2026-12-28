@@ -165,10 +165,12 @@ import {
   discardRefusedCreation,
   FirstMessageStorageError,
   flushFirstMessages,
+  recoveredCreationDraft,
   recoverPendingCreations,
   releasePendingCreation,
   rememberPendingCreation,
   returnPendingCreation,
+  returnUnstartedCreations,
 } from "./firstMessages";
 import { pendingFirstRoute } from "./firstRoute";
 import { GitHubConnectionNotice } from "./GitHubConnectionNotice";
@@ -1750,10 +1752,23 @@ export function App() {
                     const workspace = key.slice(
                       `nah:${next.identity.web_identity_id}:uncertain:`.length,
                     );
-                    setCreationViews((old) => ({
-                      ...old,
-                      [workspace]: { rechecked: true },
-                    }));
+                    const returned = returnUnstartedCreations(
+                      next.identity.web_identity_id,
+                      workspace,
+                    );
+                    setCreationViews((old) => {
+                      if (returned) {
+                        if (old[workspace]?.session) return old;
+                        if (!old[workspace]) return old;
+                        const nextViews = { ...old };
+                        delete nextViews[workspace];
+                        return nextViews;
+                      }
+                      return {
+                        ...old,
+                        [workspace]: { rechecked: true },
+                      };
+                    });
                   }
                 }
                 if (recheck.size) setRailStartError("");
@@ -2071,12 +2086,25 @@ export function App() {
         (w) =>
           !!sessionStorage
             .getItem(creationKeys(identity, w.workspace_id).draft)
-            ?.trim() || readKeptDrafts(identity, w.workspace_id).length > 0,
+            ?.trim() ||
+          !!recoveredCreationDraft(
+            identity,
+            w.workspace_id,
+            undefined,
+            "",
+          ).trim() ||
+          readKeptDrafts(identity, w.workspace_id).length > 0,
       ) ||
       (visible.length === 0 &&
         (!!sessionStorage
           .getItem(`nah:${identity}:draft:new:muistiinpanot`)
           ?.trim() ||
+          !!recoveredCreationDraft(
+            identity,
+            "muistiinpanot",
+            undefined,
+            "",
+          ).trim() ||
           readKeptDrafts(identity, "muistiinpanot").length > 0))
     : false;
   keepWorkflow.current =
@@ -2847,6 +2875,7 @@ export function App() {
       const withDraft = ordered.find(
         (id) =>
           !!sessionStorage.getItem(creationKeys(identity, id).draft)?.trim() ||
+          !!recoveredCreationDraft(identity, id, undefined, "").trim() ||
           readKeptDrafts(identity, id).length > 0,
       );
       if (withDraft) {
@@ -3073,8 +3102,12 @@ export function App() {
       identityGeneration.current === version;
     const uncertainKey = `nah:${person}:uncertain:${workspaceId}`;
     const modelKey =
-      person && newWorktree !== undefined
-        ? draftModelKey(person, workspaceId, "new-worktree")
+      person && (newWorktree !== undefined || choice)
+        ? draftModelKey(
+            person,
+            workspaceId,
+            newWorktree !== undefined ? "new-worktree" : "new",
+          )
         : undefined;
     // Hand the choice over with the create request. Even if its reply is lost,
     // a later draft must not reuse it. Only a definite refusal gives it back.
@@ -3517,8 +3550,14 @@ export function App() {
     setNewPlaceFrom(undefined);
     setNewPlaceBack(undefined);
     setResumedWs((old) => (old === ws ? undefined : old));
-    if (identity && creationViews[ws].route === "new-worktree")
-      writeDraftModelChoice(draftModelKey(identity, ws, "new-worktree"));
+    if (identity && creationViews[ws].route)
+      writeDraftModelChoice(
+        draftModelKey(
+          identity,
+          ws,
+          creationViews[ws].route === "new-worktree" ? "new-worktree" : "new",
+        ),
+      );
     setGuide(creationGuideOwner(identity ?? "", ws), undefined);
     // A link's message closes with the creation it came for, not the next +.
     setLinkArrival(creationGuideOwner(identity ?? "", ws), {});

@@ -200,7 +200,10 @@ import {
   type Undelivered,
 } from "./conversations";
 import { messageFor } from "./editorChanges";
-import { retireFirstMessageDraft } from "./firstMessages";
+import {
+  recoveredCreationChoice,
+  retireFirstMessageDraft,
+} from "./firstMessages";
 import {
   authoredGoals,
   composerGoals,
@@ -780,10 +783,15 @@ function BrowserConversationContent({
   const nativeSettings = latestSettings(entries);
   const openMachines = useOpenMachines();
   const [modelExpanded, setModelExpanded] = useState(false);
-  const modelDraft = id ?? (creation?.worktree ? "new-worktree" : undefined);
+  const modelDraft =
+    id ?? (creation ? (creation.worktree ? "new-worktree" : "new") : undefined);
   const [draftChoice, setModelChoice] = useDraftModelChoice(
     modelDraft && draftModelKey(identity, workspace.workspace_id, modelDraft),
   );
+  const recoveredChoice =
+    !id && creation
+      ? recoveredCreationChoice(identity, workspace.workspace_id)
+      : undefined;
   const { data: models } = usePiModels();
   const emptyConversation = !next && !entries.some((e) => e.kind === "user");
   // An already opened but empty conversation should lay out its first send
@@ -792,7 +800,9 @@ function BrowserConversationContent({
   const startedEmpty = useRef(false);
   if (opened && emptyConversation && current?.state === "idle")
     startedEmpty.current = true;
-  const modelChoice = emptyConversation ? draftChoice : undefined;
+  const modelChoice = emptyConversation
+    ? (draftChoice ?? recoveredChoice)
+    : undefined;
   useEffect(() => {
     // Once native history contains a message, the draft intent is spent.
     if (!emptyConversation && draftChoice) setModelChoice(undefined);
@@ -4222,7 +4232,7 @@ function BrowserConversationContent({
             return;
           }
           const first = !held.waiting.length;
-          sendHeld(text);
+          sendHeld(text, modelChoice);
           creationView.setNotice("");
           if (first)
             (creation.onFirstMessage ?? creation.worktree?.onFirstMessage)?.(

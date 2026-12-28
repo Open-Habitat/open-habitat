@@ -716,3 +716,82 @@ test("@first-message-close a first message with no workspace survives closing th
   expect(copies === 1 && draft).toBe(false);
   expect(copies === 1 || draft).toBe(true);
 });
+
+test("@first-message-close an offline first message comes back to the field with its model after a check", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await signIn(page);
+  let failCreate = true;
+  const creates: Record<string, unknown>[] = [];
+  await page.route("**/api/v1/conversations", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    creates.push(route.request().postDataJSON());
+    if (failCreate) return route.fulfill({ status: 503, body: "{}" });
+    return route.continue();
+  });
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await expect(page).toHaveURL(/conversation=new$/);
+  const picker = page.getByTestId("composer-model-picker");
+  await expect(picker).toBeVisible();
+  await picker.click();
+  await page.getByTestId("quick-pick-openai-codex-gpt-6-luna").click();
+  await picker.click();
+  await page
+    .getByTestId("quick-level-openai-codex-gpt-6-luna")
+    .getByTestId("segment-high")
+    .click();
+  const input = page.getByTestId("message-input");
+  const text = "Synthetic first message over a failed creation";
+  await input.fill(text);
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  await expect(page.getByTestId("creation-recheck")).toBeVisible();
+  expect(creates).toHaveLength(1);
+  failCreate = false;
+  await page.getByTestId("creation-recheck").click();
+  await expect(page).toHaveURL(/conversation=new$/);
+  await expect(page.getByTestId("creation-recheck")).toHaveCount(0);
+  await expect(input).toHaveValue(text);
+  await expect(page.getByTestId("waiting-message")).toHaveCount(0);
+  await expect(picker).toHaveAttribute("data-model", "openai-codex/gpt-6-luna");
+  await expect(picker).toHaveAttribute("data-thinking", "high");
+  expect(creates).toHaveLength(1);
+
+  // Leaving the draft and returning, or reloading, shows the same words.
+  await openWorkspacePage(page, "ordinary-dir");
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await expect(page).toHaveURL(/conversation=new$/);
+  await expect(input).toHaveValue(text);
+  await expect(picker).toHaveAttribute("data-model", "openai-codex/gpt-6-luna");
+  await expect(picker).toHaveAttribute("data-thinking", "high");
+  await page.reload();
+  await expect(input).toHaveValue(text);
+  await expect(picker).toHaveAttribute("data-model", "openai-codex/gpt-6-luna");
+  await expect(picker).toHaveAttribute("data-thinking", "high");
+
+  const edited = `${text} (edited)`;
+  await input.fill(edited);
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  await expect.poll(() => creates.length).toBe(2);
+  expect(creates[1]).toMatchObject({
+    provider: "openai-codex",
+    model: "gpt-6-luna",
+    thinking: "high",
+  });
+  await expect(page).toHaveURL(/conversation=pi:/);
+  const sent = page
+    .getByTestId("conversation-timeline")
+    .getByTestId("user-content")
+    .filter({ hasText: edited });
+  await expect(sent).toHaveCount(1);
+  await expect(page.getByTestId("waiting-message")).toHaveCount(0);
+  await page.waitForTimeout(1000);
+  await expect(sent).toHaveCount(1);
+  expect(creates).toHaveLength(2);
+});

@@ -721,3 +721,42 @@ it("does not take over the ordinary creation check when there were no opening wo
   ).toEqual([]);
   expect(localStorage.getItem(`nah:${person}:creating:${key}`)).toBeNull();
 });
+
+it("returns an unstarted offline creation with its model and keeps it through edits", async () => {
+  const model = lockModel();
+  const owner = await fresh();
+  const choice = {
+    provider: "openai-codex",
+    model: "gpt-6-luna",
+    thinking: "high",
+  };
+  const entry = {
+    command_id: crypto.randomUUID(),
+    text: "Synthetic offline first message",
+    posted: false,
+    choice,
+  };
+  sessionStorage.setItem(
+    owner.creationKeys(person, ws).held,
+    JSON.stringify([entry]),
+  );
+  const key = await owner.rememberPendingCreation(person, ws);
+  owner.releasePendingCreation(person, key);
+  model.use(1);
+  const other = await fresh();
+  expect(other.returnUnstartedCreations(person, ws)).toBe(false);
+  expect(other.recoveredCreationDraft(person, ws, undefined, "")).toBe("");
+  model.use(0);
+  expect(owner.returnUnstartedCreations(person, ws)).toBe(true);
+  expect(
+    sessionStorage.getItem(owner.creationKeys(person, ws).held),
+  ).toBeNull();
+  expect(owner.recoveredCreationDraft(person, ws, undefined, "")).toBe(
+    entry.text,
+  );
+  expect(owner.recoveredCreationChoice(person, ws)).toEqual(choice);
+  const edited = "Synthetic edited first message";
+  owner.editRecoveredCreationDraft(person, ws, undefined, edited);
+  expect(owner.recoveredCreationDraft(person, ws, undefined, "")).toBe(edited);
+  expect(owner.recoveredCreationChoice(person, ws)).toEqual(choice);
+});
