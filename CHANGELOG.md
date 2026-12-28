@@ -23,6 +23,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- An answered question leaves the panel, its count and Your turn as soon as you press the answer. If the answer is not delivered or you take it back, the question returns.
 - In the workspace search of a new conversation, Tab right after typing goes to the first match. Focus no longer jumps back to the search field.
 - Stop stays in its place while the first turn of a new conversation starts. It stops only the turn it was pressed for.
 - When the check of a first message sent offline finds that nothing had started, the message returns to the field at once with its attachments and the model you chose.
