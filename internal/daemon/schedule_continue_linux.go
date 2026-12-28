@@ -44,7 +44,8 @@ func (r scheduleRun) continued() bool { return r.Admission != nil && r.Admission
 
 func (r *scheduleRun) expireContinuation(now time.Time, supersedingDue ...time.Time) bool {
 	superseded := len(supersedingDue) > 0 && supersedingDue[0].After(parseStamp(r.DueAt))
-	if !r.continued() || r.State != "running" || len(r.Admission.Attempts) != 1 || r.Admission.latest().DispatchAt != "" || now.Before(parseStamp(r.Admission.ExpiresAt)) && !superseded {
+	if !r.continued() || r.State != "running" || len(r.Admission.Attempts) != 1 || r.Admission.latest().DispatchAt != "" ||
+		r.Admission.latest().Memory != nil || now.Before(parseStamp(r.Admission.ExpiresAt)) && !superseded {
 		return false
 	}
 	*r = scheduleRun{DueAt: r.DueAt, State: "skipped", Reason: "conversation_busy"}
@@ -291,12 +292,6 @@ func (c *ConversationController) createContinuedTarget(ctx context.Context, s sc
 	return live, ""
 }
 
-// prepareContinuedSchedule is the one guarded entry for slice D. It runs on
-// the selected writer after choosing the run route and before native input.
-func (c *ConversationController) prepareContinuedSchedule(ctx context.Context, s schedule, r scheduleRun, live *conversation, choice scheduleModelChoice, prompt string) error {
-	return nil
-}
-
 func (c *ConversationController) changeContinuedModel(ctx context.Context, live *conversation, lease *continuedScheduleLease, choice *scheduleModelChoice) bool {
 	op := "schedule_model_restore"
 	payload := map[string]any{"op": op, "session_id": live.id, "generation": live.rpc.processGeneration, "admission_id": lease.id}
@@ -380,6 +375,9 @@ func (c *ConversationController) finishContinuedRelease(live *conversation, leas
 }
 
 func (c *ConversationController) startContinuedRun(ctx context.Context, s schedule, r scheduleRun) bool {
+	if r.Admission.latest().Memory != nil {
+		return c.recoverPreparedSchedule(s, r)
+	}
 	if !c.wakeNow().Before(parseStamp(r.Admission.ExpiresAt)) {
 		return c.changeScheduleAttempt(s, r, func(current *scheduleRun) bool { return current.expireContinuation(c.wakeNow()) })
 	}
@@ -427,14 +425,28 @@ func (c *ConversationController) startContinuedRun(ctx context.Context, s schedu
 	}
 	r.AgentID = "pi:" + live.id
 	prompt, ok := scheduleRunPrompt(s, r, previous)
-	if !ok || !c.changeContinuedModel(ctx, live, lease, &choice) || reused && c.prepareContinuedSchedule(ctx, s, r, live, choice, prompt) != nil {
+	if !ok || !c.changeContinuedModel(ctx, live, lease, &choice) {
 		return c.recordRunStart(plannedRun{schedule: s, run: r}, "", "start_unavailable")
 	}
 	if problem := c.continuedRunPolicy(ctx, s, choice); problem != "" {
 		return c.recordRunStart(plannedRun{schedule: s, run: r}, "", problem)
 	}
+	if reused {
+		if problem := c.prepareContinuedSchedule(ctx, s, &r, live, choice, prompt); problem != "" {
+			return c.failPreparedSchedule(s, r, problem)
+		}
+	}
+	if problem := c.continuedRunPolicy(ctx, s, choice); problem != "" {
+		if r.Admission.latest().Memory != nil {
+			return c.failPreparedSchedule(s, r, "interrupted")
+		}
+		return c.recordRunStart(plannedRun{schedule: s, run: r}, "", problem)
+	}
 	switch err := c.dispatchScheduleAttempt(ctx, s, r, live, prompt); {
 	case errors.Is(err, errContinuedNotDispatched):
+		if r.Admission.latest().Memory != nil {
+			return c.failPreparedSchedule(s, r, "interrupted")
+		}
 		return false // recheck a claim that could not commit; expiry still owns it
 	case errors.Is(err, errContinuedRejected):
 		return c.recordRunStart(plannedRun{schedule: s, run: r}, r.AgentID, "start_unavailable")
@@ -497,7 +509,8 @@ func (c *ConversationController) settleContinuedRun(ctx context.Context, s sched
 	}
 	if !c.changeScheduleAttempt(s, r, func(current *scheduleRun) bool {
 		if st.span.start != "" && !st.span.ambiguous {
-			current.Admission.latest().Start, current.Admission.latest().Settle = st.span.start, st.span.settle
+			a := current.Admission.latest()
+			a.Start, a.Settle, a.MemorySample = st.span.start, st.span.settle, st.span.memorySample
 		}
 		o := st.outcome
 		current.State, current.Reason, current.EndedAt, current.Evidence = o.state, o.reason, o.ended, o.evidence
@@ -553,8 +566,15 @@ func (c *ConversationController) dispatchContinuedRetry(ctx context.Context, s s
 	r.FallbackModel, r.FallbackReason = new(choice.pair()), r.Admission.latest().FallbackReason
 	prompt, ok := scheduleRunPrompt(s, r, nil)
 	if ok && c.changeContinuedModel(ctx, live, lease, &choice) && c.continuedRunPolicy(ctx, s, choice) == "" {
-		if err := c.dispatchScheduleAttempt(ctx, s, r, live, prompt); !errors.Is(err, errContinuedNotDispatched) && !errors.Is(err, errContinuedRejected) {
-			return true // native admission or ambiguous receipt, never resend
+		if problem := c.prepareContinuedSchedule(ctx, s, &r, live, choice, prompt); problem != "" {
+			changed := c.failPreparedSchedule(s, r, problem)
+			c.releaseContinuedTarget(live, lease)
+			return changed
+		}
+		if c.continuedRunPolicy(ctx, s, choice) == "" {
+			if err := c.dispatchScheduleAttempt(ctx, s, r, live, prompt); !errors.Is(err, errContinuedNotDispatched) && !errors.Is(err, errContinuedRejected) {
+				return true // native admission or ambiguous receipt, never resend
+			}
 		}
 	}
 	return c.interruptContinuedRetry(s, r, live, lease)
@@ -577,6 +597,9 @@ func (c *ConversationController) interruptContinuedRetry(s schedule, r scheduleR
 // retry. An already dispatched retry always goes through native readback.
 func (c *ConversationController) resumeContinuedRetry(ctx context.Context, s schedule, r scheduleRun) bool {
 	a := r.Admission.latest()
+	if a.Memory != nil {
+		return c.recoverPreparedSchedule(s, r)
+	}
 	id := strings.TrimPrefix(r.AgentID, "pi:")
 	c.mu.Lock()
 	live := c.sessions[id]
@@ -612,7 +635,8 @@ func (c *ConversationController) resumeContinuedRetry(ctx context.Context, s sch
 func (c *ConversationController) workContinuedRun(s schedule, r scheduleRun) {
 	key := runKey(s.ID, r.N)
 	c.detachWakeWork(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), piReadyTimeout+time.Minute)
+		// A note provider gets its own bounded call after the writer is ready.
+		ctx, cancel := context.WithTimeout(context.Background(), piReadyTimeout+130*time.Second)
 		defer cancel()
 		changed := false
 		if current, run, ok := c.currentContinuation(s.ID, r); ok {

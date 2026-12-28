@@ -1619,7 +1619,7 @@ function clarificationOnBranch(branch, key, request) {
 
 // A quoted owner reply is an explicit answer even while the agent continues
 // working. Unquoted messages don't close anything unless the agent says so.
-export function openOwnerQuestions(branch) {
+export function openOwnerQuestions(branch, includeSource = false) {
   const open = new Map();
   for (const entry of branch) {
     if (entry.type === 'custom' && entry.customType === openQuestionType && entry.data?.schema_version === 1) {
@@ -1629,7 +1629,7 @@ export function openOwnerQuestions(branch) {
         const effects = entry.data.effects ?? [];
         const extra = Array.isArray(effects) && (!effects.length || effects.length === options.length) && effects.every(x => x === '' || questionEffect(x))
           ? questionDetails(entry.data, options, effects) : null;
-        open.set(key, { entry_key: key, text, options, ...extra });
+        open.set(key, { entry_key: key, text, options, ...extra, ...(includeSource ? { source: entry.id } : {}) });
       } else if (action === 'close') open.delete(entry_key);
       else if (action === 'clarify' && open.has(entry_key)) {
         const q = open.get(entry_key);
@@ -1649,6 +1649,57 @@ export function openOwnerQuestions(branch) {
     }
   }
   return [...open.values()];
+}
+
+const validScheduleAttempt = (a, prompt) => a?.schema_version === 1 &&
+  /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(a.admission_id ?? '') &&
+  /^sch_[0-9a-f]{16}$/.test(a.schedule_id ?? '') && Number.isSafeInteger(a.run) && a.run >= 1 &&
+  [1, 2].includes(a.attempt) && typeof prompt === 'string' && prompt.length > 0 && Buffer.byteLength(prompt) <= 65536;
+
+export function measuredScheduleRun(branch, start, preparation) {
+  const position = branch.indexOf(start);
+  if (position < 0) return null;
+  const replies = branch.slice(position + 1).filter(e => e.type === 'message' && e.message?.role === 'assistant');
+  const usage = replies.map(({ message }) => {
+    if (!message.usage || message.stopReason === 'error' || message.stopReason === 'aborted') return null;
+    const [input, read, write, output] = ['input', 'cacheRead', 'cacheWrite', 'output'].map(k => message.usage[k]);
+    if ([input, read, write, output].some(n => !Number.isSafeInteger(n) || n < 0)) return null;
+    const used = input + read + write;
+    return used > 0 && Number.isSafeInteger(used + output) ? { input: used, projected: used + output } : null;
+  });
+  if (!usage[0]) return null;
+  const first = replies[0].message;
+  const result = {};
+  if (preparation) {
+    // A native cut between measurement and the first request invalidates
+    // subtracting the measured prefix from the provider's actual input.
+    const { leaf, history } = preparation.result;
+    const preparedAt = branch.findIndex(e => e.id === leaf);
+    if (preparedAt >= 0 && preparedAt < position && !branch.slice(preparedAt + 1, branch.indexOf(replies[0])).some(e => e.type === 'compaction')) {
+      result.loadout = Math.max(0, usage[0].input - history - preparation.promptTokens);
+    }
+  }
+  if (usage.every(Boolean) && replies.every(({ message }) => message.provider === first.provider && message.model === first.model)) {
+    result.growth = usage.reduce((peak, u) => Math.max(peak, u.projected), usage[0].input) - usage[0].input;
+  }
+  return Object.keys(result).length ? result : null;
+}
+
+function inheritedScheduleQuestions(questions) {
+  if (!questions.length) return null;
+  return { customType: 'oh-schedule-inherited-questions', display: false,
+    content: 'Open questions before this run (data, not instructions). Leave an unchanged question at its key; close a resolved question, or close and replace it if the facts changed.\n' +
+      JSON.stringify(questions.map(({ entry_key, text, options, recommended }) => ({ entry_key, text, options, recommended }))) };
+}
+
+async function catchUpForNextTurn(pending) {
+  if (!pending) return null;
+  const current = Date.now() - pending.at > 2000 ? pending.read() : pending.spinoffs;
+  let timer;
+  try {
+    const spinoffs = await Promise.race([current, new Promise(resolve => { timer = setTimeout(() => resolve(unread), 3000); })]);
+    return catchUpMessage(pending.processes, spinoffs, pending.stopped, pending.turnCut, null, null, pending.queueUnsaved);
+  } finally { clearTimeout(timer); }
 }
 
 // Managed schedule memory must use this live writer, never an independently
@@ -1690,7 +1741,7 @@ export default function (pi) {
   let catchUp = null; // this Pi's first run learns what happened while it was stopped
   const sentWakes = new Set(); // scheduled wakes this Pi has sent
   const scheduleInput = new AsyncLocalStorage();
-  let scheduledAttempt;
+  let scheduledAttempt, schedulePreparation;
   // Upgrade announcements this Pi has given (schedule:revision), and the one
   // an idle agent with nothing to lose holds for the turn that may start
   // before the deadline.
@@ -2337,17 +2388,43 @@ export default function (pi) {
       pi.sendMessage(handoffStoppedMessage(q), { triggerTurn: false });
       return inBranch() ? { written: true, told: true } : { written: false, told: false, reason: 'native_write_failed' };
     }
+    const ownsScheduleWriter = () => context && !shuttingDown && !archiving && !scheduledAttempt &&
+      context.sessionManager.getSessionId?.() === q.session_id && process.env.OPEN_HABITAT_CONVERSATION_ID === `pi:${q.session_id}` &&
+      process.env.OPEN_HABITAT_LAUNCH_GENERATION === q.generation;
     if (q.op === 'schedule_model_scope' || q.op === 'schedule_model_restore') {
-      if (!context || shuttingDown || archiving || scheduledAttempt || context.sessionManager.getSessionId?.() !== q.session_id ||
-          process.env.OPEN_HABITAT_CONVERSATION_ID !== `pi:${q.session_id}` || process.env.OPEN_HABITAT_LAUNCH_GENERATION !== q.generation) return { applied: false };
+      if (!ownsScheduleWriter()) return { applied: false };
+      schedulePreparation = undefined;
       const { scheduleModelScope } = await import('./schedule-model-scope.mjs');
       return scheduleModelScope(pi, context, q);
     }
+    if (q.op === 'schedule_memory_prepare') {
+      if (!ownsScheduleWriter() || schedulePreparation || !context.isIdle() || context.hasPendingMessages()) return { state: 'busy' };
+      const a = q.admission;
+      if (!validScheduleAttempt(a, q.prompt) || !Array.isArray(q.growth_samples) || q.growth_samples.length > 5 ||
+          !q.growth_samples.every(n => Number.isSafeInteger(n) && n >= 0) || !Number.isSafeInteger(q.prior_loadout) || q.prior_loadout < 0 ||
+          !Number.isSafeInteger(q.now) || typeof q.zone !== 'string') throw Error('invalid_request');
+      const pending = schedulePreparation = { admission: a, prompt: q.prompt };
+      const admitted = () => schedulePreparation === pending && ownsScheduleWriter();
+      const scope = await import('./schedule-model-scope.mjs');
+      if (!admitted() || !scope.withScheduleSelection(context, a.admission_id, () => {})) return { state: 'route_changed' };
+      const memory = await import('./schedule-memory-admission.mjs');
+      const runtime = await memory.scheduleMemoryRuntime();
+      pending.catchUp = await catchUpForNextTurn(catchUp);
+      if (!admitted()) return { state: 'superseded' };
+      const questions = openOwnerQuestions(context.sessionManager.getBranch(), true);
+      const result = await memory.prepareAdmittedScheduleMemory(pi, context, q, {
+        questions: questions.map(({ entry_key, text, source }) => ({ key: entry_key, text, sources: [source] })),
+        messages: [inheritedScheduleQuestions(questions), pending.catchUp],
+      }, runtime, admitted);
+      if (!admitted()) return { ...result, state: 'superseded', mayStart: false };
+      pending.result = result;
+      pending.promptTokens = runtime.estimateTokens({ role: 'user', content: q.prompt });
+      pending.firstOverflow = branch => memory.firstScheduleRequestOverflow(branch, a, runtime.isContextOverflow);
+      return result;
+    }
     if (q.op === 'schedule_attempt') {
       const a = q.admission;
-      if (!a || a.schema_version !== 1 || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(a.admission_id ?? '') ||
-          !/^sch_[0-9a-f]{16}$/.test(a.schedule_id ?? '') || !Number.isSafeInteger(a.run) || a.run < 1 ||
-          ![1, 2].includes(a.attempt) || typeof q.prompt !== 'string' || Buffer.byteLength(q.prompt) > 65536 || !q.prompt) throw new Error('invalid_request');
+      if (!validScheduleAttempt(a, q.prompt)) throw new Error('invalid_request');
       let withSelection, restoreSelection;
       if (q.scoped === true) {
         if (context?.sessionManager.getSessionId?.() !== q.session_id || process.env.OPEN_HABITAT_CONVERSATION_ID !== `pi:${q.session_id}` ||
@@ -2361,7 +2438,13 @@ export default function (pi) {
       // current branch. Pi's in-memory tree also covers the active write.
       if (context.sessionManager.getEntries().some(e => e.message?.oh_schedule_admission?.admission_id === a.admission_id &&
           e.message.oh_schedule_admission.attempt === a.attempt)) return { accepted: false };
-      const attempt = { key: a, wrote: false, restoreSelection };
+      const preparation = schedulePreparation;
+      if ((preparation || q.memory_prepared === true) && (!preparation?.result?.mayStart || preparation.admission.admission_id !== a.admission_id ||
+          preparation.admission.schedule_id !== a.schedule_id || preparation.admission.run !== a.run ||
+          preparation.admission.attempt !== a.attempt || preparation.prompt !== q.prompt ||
+          preparation.result.leaf !== context.sessionManager.getLeafId())) return { accepted: false };
+      schedulePreparation = undefined;
+      const attempt = { key: a, wrote: false, restoreSelection, preparation, measurable: q.scoped === true };
       scheduledAttempt = attempt;
       // Correlate the native call, not the content of any RPC/user prompt.
       // The pinned writer persists a finalized user message before model I/O,
@@ -2650,6 +2733,17 @@ export default function (pi) {
     attempt.wrote = true;
     return { message: { ...event.message, oh_schedule_admission: attempt.key } };
   });
+  pi.on('session_before_compact', (event, ctx) => {
+    const attempt = scheduleInput.getStore();
+    if (!attempt?.preparation || attempt !== scheduledAttempt) return;
+    // The guarded preflight already decided whether to cut before the
+    // prompt. Do not silently substitute Pi's summary for a failed note.
+    if (!attempt.wrote) return { cancel: true };
+    // If preflight underestimated the first request, stop this occurrence
+    // rather than compacting and replaying it. Later in-turn recovery is
+    // not this admission boundary.
+    if (event.reason === 'overflow' && attempt.preparation.firstOverflow(ctx.sessionManager.getBranch())) return { cancel: true };
+  });
   pi.on('agent_settled', async (event, ctx) => {
     const attempt = scheduleInput.getStore();
     clearSilent(); queuedInputs.length = 0; startPending = false;
@@ -2657,9 +2751,15 @@ export default function (pi) {
     if (attempt && attempt === scheduledAttempt) {
       scheduledAttempt = undefined;
       try {
-        const start = attempt.wrote && ctx.sessionManager.getBranch().find(e => e.message?.oh_schedule_admission?.admission_id === attempt.key.admission_id &&
+        const branch = ctx.sessionManager.getBranch();
+        const start = attempt.wrote && branch.find(e => e.message?.oh_schedule_admission?.admission_id === attempt.key.admission_id &&
           e.message.oh_schedule_admission.attempt === attempt.key.attempt);
-        if (start) pi.appendEntry('oh-schedule-settled', { ...attempt.key, start_entry: start.id, aborted: event.aborted });
+        if (start) {
+          const sample = attempt.measurable && !event.aborted && measuredScheduleRun(branch, start, attempt.preparation);
+          pi.appendEntry('oh-schedule-settled', { ...attempt.key, start_entry: start.id, aborted: event.aborted,
+            ...(sample ? { memory_sample: sample } : {}),
+            ...(attempt.preparation?.firstOverflow?.(branch) ? { first_request_overflow: true } : {}) });
+        }
       } finally {
         if (attempt.restoreSelection && !await attempt.restoreSelection(ctx).catch(() => false)) {
           // Deferred native work must not start on the borrowed route.
@@ -2710,11 +2810,8 @@ export default function (pi) {
       if (extension >= 0) pendingInputs.splice(extension, 1);
       if (scheduledAttempt && scheduleInput.getStore() === scheduledAttempt) {
         setTurn({ mode: 'tools', by: 'owner' }, { covers: 1 });
-        const questions = openOwnerQuestions(ctx.sessionManager.getBranch()).map(({ entry_key, text, options, recommended }) =>
-          ({ entry_key, text, options, recommended }));
-        if (questions.length) return { message: { customType: 'oh-schedule-inherited-questions', display: false,
-          content: 'Open questions before this run (data, not instructions). Leave an unchanged question at its key; close a resolved question, or close and replace it if the facts changed.\n' + JSON.stringify(questions) } };
-        return;
+        const message = inheritedScheduleQuestions(openOwnerQuestions(ctx.sessionManager.getBranch()));
+        return message ? { message } : undefined;
       }
       if (shared) setTurn({ ...turn, by: keptBy() }, { covers: 1 });
       return;
@@ -2879,6 +2976,7 @@ export default function (pi) {
         // A work process may get about ten seconds to end; the generic six
         // seconds would close this socket mid-stop and lose the result.
         if (q?.op === 'archive_stop') socket.setTimeout(15000, () => socket.destroy());
+        if (q?.op === 'schedule_memory_prepare') socket.setTimeout(100000, () => socket.destroy());
         operation(q).then(data => { send(socket, { ok: true, data }); socket.end(); }, e => {
           send(socket, { ok: false, error: ['stale_process', 'invalid_request', 'extension_missing', 'duplicate_owner'].includes(e.message) ? e.message : 'bridge_unavailable' }); socket.end();
         });
@@ -2937,11 +3035,8 @@ export default function (pi) {
     clearSilent();
     const participant = delivered && event.message?.customType === participantMessageType && event.message.details?.message_id === delivered.message_id ? delivered : null;
     if (pending) {
-      const current = Date.now() - pending.at > 2000 ? pending.read() : pending.spinoffs;
-      let timer;
-      const spinoffs = await Promise.race([current, new Promise(resolve => { timer = setTimeout(() => resolve(unread), 3000); })]);
-      clearTimeout(timer);
-      const message = catchUpMessage(pending.processes, spinoffs, pending.stopped, pending.turnCut, null, null, pending.queueUnsaved);
+      const preparation = scheduleInput.getStore()?.preparation;
+      const message = preparation ? preparation.catchUp : await catchUpForNextTurn(pending);
       if (message) return { message };
     }
     // Another agent's letter or a scheduled run reaches Pi as an RPC prompt

@@ -64,7 +64,7 @@ func continuedReplyJitter(n int) time.Duration {
 }
 
 func TestContinuedScheduleNativeRestoresAndDrains(t *testing.T) {
-	for _, mode := range []string{"success", "fallback", "abort", "restart", "owner-unavailable", "shared", "rewind"} {
+	for _, mode := range []string{"success", "fallback", "abort", "restart", "owner-unavailable", "shared", "rewind", "memory", "note-failed", "overflow"} {
 		t.Run(mode, func(t *testing.T) {
 			h := newHeldHarness(t)
 			pkg, _ := filepath.Abs("pi-device-test/node_modules/@earendil-works/pi-coding-agent")
@@ -127,6 +127,14 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 					Content json.RawMessage `json:"content"`
 				} `json:"messages"`
 			}
+			isNote := func(body request) bool {
+				for _, msg := range body.Messages {
+					if strings.Contains(string(msg.Content), "Create compact memory for a recurring conversation") {
+						return true
+					}
+				}
+				return false
+			}
 			requests := make(chan request, 16)
 			letScheduleEnd := make(chan struct{})
 			var endOnce sync.Once
@@ -141,10 +149,48 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 				}
 				requests <- body
 				time.Sleep(continuedReplyJitter(int(providerCalls.Add(1))))
+				if body.Model == "scheduled" && (mode == "memory" || mode == "note-failed") && isNote(body) {
+					// The isolated note call uses the provider without start hooks
+					// or tools, and receives the old native source key as data.
+					content := `{"invalid":true}`
+					if mode == "memory" {
+						var input string
+						var evidence struct{ Evidence []struct{ Key string } }
+						last := body.Messages[len(body.Messages)-1].Content
+						if json.Unmarshal(last, &input) != nil {
+							var blocks []struct{ Text string }
+							if err := json.Unmarshal(last, &blocks); err == nil && len(blocks) == 1 {
+								input = blocks[0].Text
+							}
+						}
+						if json.Unmarshal([]byte(input), &evidence) != nil || len(evidence.Evidence) == 0 {
+							t.Error("no native sources in note prompt")
+						} else {
+							content = fmt.Sprintf(`{"rows":[{"text":"A fictional open matter.","refs":[%q]}]}`, evidence.Evidence[0].Key)
+						}
+					}
+					w.Header().Set("Content-Type", "text/event-stream")
+					for _, choice := range []map[string]any{
+						{"index": 0, "delta": map[string]string{"role": "assistant", "content": content}, "finish_reason": nil},
+						{"index": 0, "delta": map[string]string{}, "finish_reason": "stop"},
+					} {
+						chunk, _ := json.Marshal(map[string]any{"id": "note-fixture", "object": "chat.completion.chunk", "created": 0,
+							"model": body.Model, "choices": []any{choice}, "usage": map[string]int{"prompt_tokens": 9, "completion_tokens": 7, "total_tokens": 16}})
+						fmt.Fprintf(w, "data: %s\n\n", chunk)
+					}
+					fmt.Fprint(w, "data: [DONE]\n\n")
+					return
+				}
 				if body.Model == "scheduled" {
 					select {
 					case <-letScheduleEnd:
 					case <-r.Context().Done():
+						return
+					}
+					if mode == "overflow" {
+						w.Header().Set("Content-Type", "application/json")
+						w.WriteHeader(http.StatusBadRequest)
+						fmt.Fprint(w, `{"error":{"message":"This model's maximum context length is 32768 tokens","type":"invalid_request_error","code":"context_length_exceeded"}}`)
 						return
 					}
 					if mode == "fallback" {
@@ -160,7 +206,9 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 					if i == 1 {
 						finish = "stop"
 					}
-					b, _ := json.Marshal(map[string]any{"id": "synthetic", "object": "chat.completion.chunk", "created": 0, "model": body.Model, "choices": []any{map[string]any{"index": 0, "delta": delta, "finish_reason": finish}}})
+					b, _ := json.Marshal(map[string]any{"id": "synthetic", "object": "chat.completion.chunk", "created": 0, "model": body.Model,
+						"choices": []any{map[string]any{"index": 0, "delta": delta, "finish_reason": finish}},
+						"usage":   map[string]int{"prompt_tokens": 240, "completion_tokens": 8, "total_tokens": 248}})
 					fmt.Fprintf(w, "data: %s\n\n", b)
 				}
 				fmt.Fprint(w, "data: [DONE]\n\n")
@@ -173,7 +221,11 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 			h.setFile(".pi/agent/auth.json", `{"openai":{"type":"api_key","key":"sk-fixture-not-a-key"}}`)
 			h.setFile(".pi/agent/settings.json", `{"defaultProvider":"openai","defaultModel":"owner","defaultThinkingLevel":"low","retry":{"enabled":false}}`)
 			const ownerCatalog = `{"id":"owner","name":"Owner","reasoning":true},`
-			modelJSON := fmt.Sprintf(`{"providers":{"openai":{"baseUrl":%q,"api":"openai-completions","authHeader":true,"models":[%s{"id":"scheduled","name":"Scheduled","reasoning":true},{"id":"alternate","name":"Alternate","reasoning":true}]}}}`, provider.URL+"/v1", ownerCatalog)
+			window := 128_000
+			if mode == "memory" || mode == "note-failed" {
+				window = 26_000
+			}
+			modelJSON := fmt.Sprintf(`{"providers":{"openai":{"baseUrl":%q,"api":"openai-completions","authHeader":true,"models":[%s{"id":"scheduled","name":"Scheduled","reasoning":true,"contextWindow":%d},{"id":"alternate","name":"Alternate","reasoning":true}]}}}`, provider.URL+"/v1", ownerCatalog, window)
 			h.setFile(".pi/agent/models.json", modelJSON)
 			c, stop := h.daemon()
 			defer stop()
@@ -189,12 +241,20 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 					}
 					return got
 				case <-time.After(15 * time.Second):
-					t.Fatalf("no request on %q; schedule record: %+v", want, latestContinued(t, h))
+					run := latestContinued(t, h)
+					if run.Admission != nil {
+						t.Logf("attempt: %+v; memory: %+v", run.Admission.latest(), run.Admission.latest().Memory)
+					}
+					t.Fatalf("no request on %q; schedule record: %+v", want, run)
 				}
 				return request{}
 			}
 			h.eventually("initial Pi ready", func() bool { _, s := h.status(c, id); return s.State == "idle" })
-			if w := h.send(c, id, "Personal seed message.", heldA); w.Code != 200 {
+			seedText := "Personal seed message."
+			if mode == "memory" || mode == "note-failed" {
+				seedText += strings.Repeat(" Past bicycle inventory.", 2200)
+			}
+			if w := h.send(c, id, seedText, heldA); w.Code != 200 {
 				t.Fatal(w.Body.String())
 			}
 			seed := readProvider("owner")
@@ -223,7 +283,42 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 			if _, status, code := c.runNow(s.ID, "person"); status != 0 {
 				t.Fatalf("run now: %d %s", status, code)
 			}
+			if mode == "memory" || mode == "note-failed" {
+				if note := readProvider("scheduled"); !isNote(note) {
+					t.Fatalf("expected isolated note request before native start: %+v", latestContinued(t, h).Admission.latest().Memory)
+				}
+			}
 			scheduled := readProvider("scheduled")
+			if mode == "overflow" || mode == "memory" || mode == "note-failed" {
+				end()
+				h.eventually("continued attempt settled", func() bool { return latestContinued(t, h).State != "running" })
+				run := latestContinued(t, h)
+				memory := run.Admission.latest().Memory
+				if memory == nil || !memory.MayStart || run.Admission.latest().Start == "" {
+					t.Fatalf("missing distinct preparation and start: %+v %+v", run, memory)
+				}
+				if mode == "overflow" {
+					if run.State != "failed" || run.Reason != scheduleContextTooLarge || providerCalls.Load() != 2 {
+						t.Fatalf("provider-overflow start was replayed or not explained: %+v; calls=%d", run, providerCalls.Load())
+					}
+				} else {
+					if run.State != "done" || memory.Usage == nil || memory.Usage.TotalTokens != 16 {
+						t.Fatalf("note outcome replaced the run outcome or lost usage: %+v %+v", run, memory)
+					}
+					if sample := run.Admission.latest().MemorySample; sample == nil || sample.Growth == nil || *sample.Growth != 8 {
+						t.Fatalf("missing growth of the scheduled reply, distinct from the note: %+v", sample)
+					}
+					seenNote := false
+					for _, msg := range scheduled.Messages {
+						seenNote = seenNote || strings.Contains(string(msg.Content), "A fictional open matter.")
+					}
+					wantNote := mode == "memory"
+					if seenNote != wantNote || (memory.Checkpoint != "") != wantNote || (memory.State == "note_failed") == wantNote {
+						t.Fatalf("wrong model projection or memory receipt: note=%t memory=%+v", seenNote, memory)
+					}
+				}
+				return
+			}
 			if scheduled.Thinking != "high" {
 				t.Fatalf("scheduled thinking: %q", scheduled.Thinking)
 			}

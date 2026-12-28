@@ -184,13 +184,14 @@ function appendCheckpoint(sm, cut, before, details, usage) {
 // start is a trusted daemon lease description, never an agent tool payload.
 // earlierSpans and the occurrence identity come from native run readback;
 // growthSamples are chronological peak-minus-start values from completed
-// measurable runs. `system`, `tools`, and `prompt` are the *upcoming* request's
-// exact inputs, including any admission-time prompt additions, not last usage.
+// measurable runs. The caller supplies the upcoming prompt, an estimate of
+// its loadout and additions, and first-request headroom. It never replays
+// before_agent_start just to measure what the hooks would add.
 // options.estimate must be the pinned Pi estimateTokens. questions supplies
 // authoritative {key,text,sources}; no question is inferred by the model.
-export async function prepareScheduleMemory(ctx, start, { estimate }) {
+export async function prepareScheduleMemory(ctx, start, { estimate, admitted = () => true }) {
   if (start?.continuing !== true) return { state: 'not_managed' };
-  if (!ctx.isIdle() || ctx.hasPendingMessages()) return { state: 'busy' };
+  if (!admitted() || !ctx.isIdle() || ctx.hasPendingMessages()) return { state: 'busy' };
   const { sessionManager: sm } = ctx;
   if (!hasGuardedSessionWriter(sm)) return { state: 'writer_unavailable', mayStart: false };
   const { routes, occurrence, route, system, tools, prompt, questions, earlierSpans, growthSamples, now, zone } = start;
@@ -202,25 +203,27 @@ export async function prepareScheduleMemory(ctx, start, { estimate }) {
   const growth = medianGrowth(growthSamples);
   const { workingLimit, limit } = limits(routes, growth);
   const recent = recentCalendarStart(now, zone);
-  const fixed = estimate({ role: 'system', content: system }) + Math.ceil(bytes(JSON.stringify(tools)) / 4) + estimate(prompt);
-  const fits = tokens => tokens < attempt.model.contextWindow;
+  const loadout = estimate({ role: 'system', content: system }) + Math.ceil(bytes(JSON.stringify(tools)) / 4);
+  const fixed = Math.max(loadout, start.priorLoadout ?? 0) + estimate(prompt) + (start.additions ?? 0);
+  const fits = tokens => tokens + (start.fitMargin ?? 0) < attempt.model.contextWindow;
   const cleaned = cleanPriorResults(sm, earlierSpans);
   const projection = sm.buildSessionProjection();
   const before = fixed + measure(projection.messages, estimate);
   const priorEntry = lastCheckpoint(sm.getBranch());
   const prior = memory(priorEntry);
   if (prior && prior.schema_version !== 1) throw Error('unsupported_memory_version');
-  const result = { cleaned, before, workingLimit, growth, limit, mayStart: fits(before),
+  const result = { cleaned, before, history: before - fixed, workingLimit, growth, limit, mayStart: fits(before),
     ...(!fits(before) ? { remedy: 'smaller_loadout_or_larger_window' } : {}) };
-  if (prior?.occurrence === occurrence) return { ...result, state: 'unchanged', reason: prior.reason, checkpoint: priorEntry.id };
+  if (prior?.occurrence === occurrence) return { ...result, state: 'unchanged', reason: prior.reason, shortTail: prior.shortTail, checkpoint: priorEntry.id };
   if (before < workingLimit) return { ...result, state: 'unchanged' };
   if (!fits(fixed)) return { ...result, state: 'unchanged', reason: 'loadout_alone_exceeds_window' };
+  if (start.checkOnly) return { ...result, state: 'unchanged' };
   const entries = projection.entries.filter(e => e.messages.some(m => m.role !== 'system' && m.role !== 'compactionSummary'));
   const cut = selectCut(entries, fixed, estimate, recent, workingLimit);
   if (!cut) return { ...result, state: 'unchanged', reason: 'no_more_history' };
 
   const leaf = sm.getLeafId();
-  const stillAdmitted = () => leaf === sm.getLeafId() && ctx.isIdle() && !ctx.hasPendingMessages() && hasGuardedSessionWriter(sm);
+  const stillAdmitted = () => admitted() && leaf === sm.getLeafId() && ctx.isIdle() && !ctx.hasPendingMessages() && hasGuardedSessionWriter(sm);
   const superseded = usage => ({ ...result, state: 'superseded', mayStart: false, usage });
   let usage, rows = prior?.rows.filter(r => r.origin === 'model') ?? [];
   const ownerRows = prior?.rows.filter(r => r.origin === 'owner') ?? [];
@@ -264,10 +267,10 @@ export async function prepareScheduleMemory(ctx, start, { estimate }) {
   const after = fixed + measure(retained, estimate) + noteEstimate(summary, estimate);
   if (after >= workingLimit) details.reason = growth !== null && limit.kind === 'run_forecast' ? 'cannot_make_room_for_ordinary_run' : 'no_more_history';
   if (after >= before) return { ...result, state: 'unchanged', reason: details.reason, model: details.writer, usage };
-  // A failed native append/readback propagates. The caller must not send or
-  // retry against an uncertain writer; fence/reopen and reconcile on disk.
-  const checkpoint = appendCheckpoint(sm, cut.cut, before, details, usage);
-  return { ...result, state: 'condensed', checkpoint, after, mayStart: fits(after), remedy: fits(after) ? undefined : 'smaller_loadout_or_larger_window',
+  let checkpoint;
+  try { checkpoint = appendCheckpoint(sm, cut.cut, before, details, usage); }
+  catch { return { ...result, state: 'writer_uncertain', mayStart: false, model: details.writer, usage }; }
+  return { ...result, state: 'condensed', checkpoint, after, history: after - fixed, mayStart: fits(after), remedy: fits(after) ? undefined : 'smaller_loadout_or_larger_window',
     reason: details.reason, shortTail: cut.shortTail, model: details.writer, usage };
 }
 

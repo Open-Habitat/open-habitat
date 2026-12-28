@@ -27,12 +27,14 @@ type scheduleAdmission struct {
 }
 
 type scheduleAttempt struct {
-	DispatchAt     string `json:"dispatch_at,omitempty"`
-	Start          string `json:"start_entry,omitempty"`
-	Settle         string `json:"settle_entry,omitempty"`
-	Model          string `json:"model,omitempty"`
-	Thinking       string `json:"thinking,omitempty"`
-	FallbackReason string `json:"fallback_reason,omitempty"`
+	DispatchAt     string                `json:"dispatch_at,omitempty"`
+	Start          string                `json:"start_entry,omitempty"`
+	Settle         string                `json:"settle_entry,omitempty"`
+	Model          string                `json:"model,omitempty"`
+	Thinking       string                `json:"thinking,omitempty"`
+	FallbackReason string                `json:"fallback_reason,omitempty"`
+	Memory         *scheduleMemoryResult `json:"memory,omitempty"`
+	MemorySample   *scheduleMemorySample `json:"memory_sample,omitempty"`
 }
 
 func reserveScheduleAdmission() (*scheduleAdmission, error) {
@@ -61,7 +63,9 @@ func (a scheduleAdmission) valid(r scheduleRun) bool {
 		if v.DispatchAt != "" && (r.AgentID == "" || !validStamp(v.DispatchAt)) || v.Start != "" && (v.DispatchAt == "" || !entryIDPattern.MatchString(v.Start)) ||
 			v.Settle != "" && (v.Start == "" || v.Start == v.Settle || !entryIDPattern.MatchString(v.Settle)) ||
 			v.Model != "" && !scheduleModel.MatchString(v.Model) || v.Thinking != "" && (v.Model == "" || !validThinking(v.Thinking)) ||
-			v.FallbackReason != "" && (v.Model == "" || !validFallbackReason(v.FallbackReason)) {
+			v.FallbackReason != "" && (v.Model == "" || !validFallbackReason(v.FallbackReason)) ||
+			v.Memory != nil && (a.ExpiresAt == "" || r.AgentID == "" || !v.Memory.valid() || v.DispatchAt != "" && !v.Memory.MayStart) ||
+			v.MemorySample != nil && (a.ExpiresAt == "" || v.Settle == "" || !v.MemorySample.valid()) {
 			return false
 		}
 		if i == 1 && (a.Attempts[0].Settle == "" || a.Attempts[0].FallbackReason != "" || !validScheduleRetryReason(v.FallbackReason)) {
@@ -89,8 +93,10 @@ func (s schedule) nativeAdmission(r scheduleRun) scheduleNativeAdmission {
 
 type scheduleNativeSettle struct {
 	scheduleNativeAdmission
-	Start   string `json:"start_entry"`
-	Aborted *bool  `json:"aborted"`
+	Start                string                `json:"start_entry"`
+	Aborted              *bool                 `json:"aborted"`
+	FirstRequestOverflow bool                  `json:"first_request_overflow,omitempty"`
+	MemorySample         *scheduleMemorySample `json:"memory_sample,omitempty"`
 }
 
 type scheduleSpanFact struct {
@@ -107,6 +113,7 @@ type scheduleSpanFact struct {
 type scheduleSpan struct {
 	start, settle string
 	outcome       scheduleOutcome
+	memorySample  *scheduleMemorySample
 	// Only the selected, otherwise untouched branch can be quieted or retried.
 	later     bool
 	ambiguous bool
@@ -216,6 +223,8 @@ func readScheduleSpan(facts []scheduleSpanFact, leaf string, key scheduleNativeA
 	o.aborted = *marker.settle.Aborted || stopped || last.aborted
 	switch {
 	case o.aborted || refused:
+	case marker.settle.FirstRequestOverflow:
+		o.reason = scheduleContextTooLarge
 	case last.failed:
 		o.reason, o.evidence = "turn_error", last.failure
 	default:
@@ -233,6 +242,9 @@ func readScheduleSpan(facts []scheduleSpanFact, leaf string, key scheduleNativeA
 		}
 	}
 	span.outcome = o
+	if sample := marker.settle.MemorySample; !o.aborted && (o.state == "done" || o.state == "asks") && sample != nil && sample.valid() {
+		span.memorySample = sample
+	}
 	return span
 }
 
@@ -326,7 +338,8 @@ func (c *ConversationController) dispatchScheduleAttempt(ctx context.Context, s 
 	// check. No invitation, handoff claim or person send can cross between.
 	if !c.changeScheduleAttempt(s, r, func(current *scheduleRun) bool {
 		a := current.Admission.latest()
-		if a.DispatchAt != "" || current.AgentID != "" && current.AgentID != r.AgentID {
+		if a.DispatchAt != "" || current.AgentID != "" && current.AgentID != r.AgentID ||
+			a.Memory != nil && (!a.Memory.MayStart || r.Admission.latest().Memory == nil || a.Memory.Leaf != r.Admission.latest().Memory.Leaf) {
 			return false
 		}
 		if a := current.Admission; a.ExpiresAt != "" && len(a.Attempts) == 1 && !c.wakeNow().Before(parseStamp(a.ExpiresAt)) {
@@ -353,7 +366,8 @@ func (c *ConversationController) dispatchScheduleAttempt(ctx context.Context, s 
 	c.mu.Unlock()
 	var result struct{ Accepted bool }
 	err := live.rpc.processRequest(ctx, map[string]any{"op": "schedule_attempt", "session_id": live.id,
-		"generation": live.rpc.processGeneration, "admission": key, "prompt": prompt, "scoped": r.continued()}, &result)
+		"generation": live.rpc.processGeneration, "admission": key, "prompt": prompt, "scoped": r.continued(),
+		"memory_prepared": r.Admission.latest().Memory != nil}, &result)
 	if err != nil || !result.Accepted {
 		// A transport failure is ambiguous. Do not retry the native send.
 		c.mu.Lock()

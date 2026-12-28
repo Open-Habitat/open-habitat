@@ -121,8 +121,17 @@ still read the original history. A note or placeholder links to it; it does
 not copy bulky outputs, images or approvals. A branch made before cleanup
 still has the original model projection until prepared again.
 
-At run start, check the **edited** projection, not the last reply's stale
-usage. Include the upcoming prompt, system text and tools in the estimate.
+At run start, estimate the **edited** projection, not the last reply's stale
+usage. For loadout use the larger of the idle system prompt and active tool
+schemas or the measured overhead of a previous first request. Add the new
+prompt, inherited questions, and the same catch-up message the start hook
+will deliver. Settings and unrelated extension hooks can change the eventual
+request; do not run the start hooks twice to preview it. For the physical
+window leave 2,000 tokens on windows of at least 100,000 and ten percent (up
+to 4,000) on smaller windows. A first request still refused for length fails
+that run with the smaller-loadout or larger-window remedy, without replay or
+a silent move to a new conversation.
+
 Condense at **100,000 tokens or earlier** if the next ordinary run would not
 fit. The working limit is the smaller of 100,000 and the smaller resolved
 primary/fallback window minus Pi's reserve for that route and ordinary run

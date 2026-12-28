@@ -22,6 +22,12 @@ var processExtension []byte
 //go:embed schedule-model-scope.mjs
 var scheduleScopeExtension []byte
 
+//go:embed schedule-memory.mjs
+var scheduleMemoryExtension []byte
+
+//go:embed schedule-memory-admission.mjs
+var scheduleMemoryAdmissionExtension []byte
+
 var errStaleProcess = errors.New("stale process")
 
 // The socket is never supplied by the browser. Peer PID fences even another
@@ -167,6 +173,8 @@ func installProcessExtension(dir string) (string, error) {
 	// on this optional module's installation; a scope request fails closed.
 	if d, err := os.Open(dir); err == nil {
 		_ = writePersonalFile(d, "schedule-model-scope.mjs", scheduleScopeExtension)
+		_ = writePersonalFile(d, "schedule-memory.mjs", scheduleMemoryExtension)
+		_ = writePersonalFile(d, "schedule-memory-admission.mjs", scheduleMemoryAdmissionExtension)
 		_ = d.Close()
 	}
 	path := filepath.Join(dir, "process-extension.mjs")
