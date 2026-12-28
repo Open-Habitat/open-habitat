@@ -1,4 +1,211 @@
-# Palvelin pääsisällössä · kierros 3
+# Server state · implementation handoff
+
+The choice is round 3 **Yksi sivu**, not the earlier recommendations below.
+One `/server` visit, gauges above the process list, no second monitor view.
+See [ADR 0060](../../docs/decisions/adr-0060-server-state.md) (proposed).
+This work changes no running product.
+
+## Decision for the maintainer
+
+Approve the separate, operator-enabled proc reader and the narrow daemon
+reports in ADR 0060 before slice 4? **I recommend yes**, with the disclosure
+at sign-in and the explicit operator switch. Even without titles, the chosen
+grouping reveals how many distinct active conversations the reader can
+associate with each account. Without approval, ship 1–3 and machine
+history, not a partial list advertised as everyone. Even a dedicated reader
+could see raw command lines if compromised; the alternative of letting the
+whole gateway see them exposes far more code. Do not trade stronger rights
+for complete disk or memory sums. The day of aggregate history should survive
+a restart: it is most useful just after recovery. Keep the high-resolution
+hour volatile and never persist a process list.
+
+## Slice 1 contract · current machine, no new authority
+
+**Switch.** Add `server-resources` to `internal/experimental/catalog.json`;
+withhold until both halves land, then available but off per person. Require
+the effective site experiment ceiling **and** the current person's choice,
+including for administrators. Use `experiments()` and `accountExperimentEnabled`
+for the authenticated identity only. Never infer enablement from a URL or
+from site permission alone. No collector before first permitted read. Share
+only concurrent preference checks for the same binding, not authorizations.
+
+**Routes.** Add `/server` to `internal/uiroutes/pages.json` as an app route,
+not a standalone page. Reload and deep link use normal shell authentication;
+if disabled, show experiment unavailable, no polling. No URL state for sort
+or expansion. The only new data route is `GET /api/v1/server/resources`,
+registered directly in `internal/gateway/server.go`, **not** in the admin
+list. Exact canonical TLS host and literal path, no query (even empty),
+fragment, body, transfer encoding or path aliases. No subject, role, time
+range, filesystem, subscription or paging input. No CORS. Use the existing
+account storage route for personal quota only; never repurpose the admin
+conversation limits endpoint. No write, push or history route in 1.
+
+**200 application/json** (`contracts/v1/server-resources.schema.json`). This
+example is the full closed shape, all keys required at every level:
+
+```json
+{
+  "schema_version": 1,
+  "sampled_at": "2026-01-01T10:00:02.000Z",
+  "memory": {"observed_at":"2026-01-01T10:00:02.000Z","total_bytes":8589934592,"available_bytes":1073741824},
+  "cpu": {"observed_at":"2026-01-01T10:00:02.000Z","busy_bp":7250,"logical_cpus":2,"per_cpu_bp":[5000,9500]},
+  "memory_pressure": {"observed_at":"2026-01-01T10:00:02.000Z","some_avg10_bp":30},
+  "cpu_pressure": {"observed_at":"2026-01-01T10:00:02.000Z","some_avg10_bp":400},
+  "disk": {"observed_at":"2026-01-01T10:00:00.000Z","capacity_bytes":107374182400,"free_bytes":53687091200},
+  "warning": {"since":"2026-01-01T10:00:02.000Z","reasons":["memory_low"]}
+}
+```
+
+- UTC RFC3339 with exactly millisecond precision and `Z`. `sampled_at` is
+  the completed sampler tick, not request time. Source timestamps are read
+  completion times, never later than the tick. Each of the five metric
+  objects independently allows `null` (unavailable, stale, invalid, initial
+  delta or overflow). No old timestamp refreshed on a cache hit. No optional
+  diagnostics. Closed numeric ranges: integers only; bytes 0…9007199254740991,
+  positive totals/capacity, available/free ≤ respective total. Basis points
+  0…10000 (100 = 1%), rounded nearest, half up. PSI `some avg10` in percent
+  ×100. Never display PSI or percentages as the advice.
+- `/proc/stat`: sum user, nice, system, idle, iowait, irq, softirq, steal
+  once (exclude guest fields); busy = delta total less delta idle and
+  iowait, divided by delta total. Aggregate from `cpu`, not mean of rounded
+  cores. `logical_cpus` 1…65536; `per_cpu_bp` in ascending online CPU number,
+  length exactly that count up to 256, otherwise `null` (also null for a
+  bad per-core delta). A counter decrease, zero total delta, topology change
+  or missed tick invalidates the affected baseline; re-prime. Cap stat input
+  at 8 MiB, meminfo at 64 KiB, each PSI file at 4 KiB; reject truncation.
+- `warning` always present. `reasons` is a unique ordered subset of
+  `[memory_low, disk_low, cpu_wait]` per ADR thresholds, max 3. `since` is
+  null iff empty, otherwise the first transition from empty, unchanged until
+  all clear. No job or account signal. Missing sources do not clear a latch;
+  mark the reason unconfirmed in the UI when its object is null. A valid
+  tick with every source null is still 200, not an all-clear.
+- One sampler per gateway: start immediately, then every 2 s monotonic,
+  skip overlaps, stop after 30 s without permitted reads or on site disable.
+  Keep latches for the next run, not qualifying streaks across a gap. On
+  process restart start unknown. One async volume read immediately and at
+  most once each 60 s using `BrokerQuota.ReadQuota` on a current permitted
+  caller, 3 s deadline. Keep **only** validated `QuotaFilesystem` (also on
+  `ErrQuotaNotInUse`), discard personal values. Publish on the next tick;
+  null after failure or age >65 s. Never list quotas. Other sources read
+  each tick, null on failed read. Never refresh a tick older than 5 s by
+  serving it again. Bound response to 8 KiB uncompressed, request to 4 s
+  including preference check. Never await a disk probe to answer.
+
+**Failures.** JSON `error.schema.json` via gateway `safe`, no details,
+`retryable:false`; `Cache-Control: no-store` on all replies. Validate as in
+`session.go` but polling must **not renew idle expiry**. Recheck session and
+site permission before committing. For requests reaching the handler:
+
+| Status | Code and condition |
+|---|---|
+| 401 | `authentication_required` missing, expired, denied or revoked session |
+| 400 | `invalid_request` noncanonical request or forbidden input |
+| 405 | `method_not_allowed` non-GET including HEAD; `Allow: GET` |
+| 403 | `experiment_disabled` withheld, masked or off |
+| 429 | `rate_limited` per session token bucket, burst 12, refill 6/s; `Retry-After: 2` |
+| 503 | `resources_unavailable` cannot check preferences, no fresh tick within deadline, or response bound exceeded |
+
+**Browser timing.** One request at a time per visible shell, every 2 s, abort
+at 5 s, pause when hidden, resume immediately. Coalesce same-session tabs
+where possible; every tab still checks its own authorization, never broadcast
+privileged data. Stop and clear on 401/403; respect 429. Use monotonic time
+since last actual reply (or first attempt), independent of fetch retries.
+At 15 s of silence show last contact and last machine state; a 503 immediately
+shows service unavailable and resets the contact timer, not the reading time.
+A stale/malformed 200 cannot establish health. No warnings from connectivity
+alone. On return refresh state and reconcile pending sends, never repeat a
+write. Deduplicate administrator notices by machine episode `since` using
+current admin state, not one toast per reason or tab.
+
+## Delivery order
+
+Each number is a usable increment. Keep a new switch withheld until its
+server and browser halves agree; a site mask or unreadable preferences must
+stop new work. Start every wire change in `contracts/v1/`, regenerate both
+clients, run contract checks and `scripts/check-generated.sh`. For each UI
+half include all catalog languages, Explain cards, UI reference and catalog
+checks, `scripts/test-web-fast.sh` and focused browser specs with a synthetic
+clock and identities.
+
+1. **Machine and warning** (`server-resources`). Server: implement the
+   contract above in `internal/gateway/server_resources*.go`, sharing
+   `live_limits.go` parsing, `quota.go` and the session checks. Test closed
+   shape, disabled/direct access and revocation, expired idle, first/missing
+   deltas, no-quota disk, concurrent tabs and one sweep, exact thresholds,
+   interrupted recovery and busy-but-not-waiting. Browser: `pageRoutes.tsx`,
+   `BrowserShell.tsx`, `WorkspaceRailView.tsx`, `AdaptiveRailPlaces.tsx`,
+   new `ServerResources.tsx` and composer advice under `web/src/app/`.
+   Exercise desktop and phone, keyboard/accessible reason, one admin notice,
+   Back and second press with unsent draft, lost reply versus 503 and no
+   duplicate send. **Try:** replay the falling-memory fixture, open Palvelin
+   and return to your draft; compare full disk and personal quota.
+2. **Own work** (`server-resources` + `server-work`, off). Server: new
+   `GET /api/v1/account/resources` through the caller's mapped socket only;
+   extend `internal/daemon/process-extension.mjs`, `process_bridge_linux.go`,
+   `processes_linux.go` and the Pi tool spawner for verified launch handles,
+   groups, partial measurements and unassociated rows. Read worker ownership
+   via `taskfleet_owner_launch_linux.go` without changing Taskfleet records.
+   Compute the ADR remainder at the gateway using same-window internal
+   `MemFree`, never send raw foreign data. Use bounded snapshot cursors.
+   Collect own growth for the warning even with the table closed, via a
+   summary read on the same own route, shared per UID. Browser: add grouped
+   rows right below the gauges, stable sorting, own growth advice, ordinary
+   terminal shortcut via `internal/gateway/terminal_linux.go`. Test distinct
+   UIDs, forged guest/worker links, orphan and PID reuse, shared pages,
+   incomplete sweep and missing btop. **Try:** compare two conversations,
+   a worker and an unrelated program; inspect the ordinary response bytes.
+3. **Confirmed Stop** (also `server-work-stop`, off). Server: own-only
+   `POST /api/v1/account/resources/stop` and operation status GET; bind the
+   confirmation to the launch, not its PID. Reuse lifecycle control in
+   `internal/daemon/archive_processes_linux.go` and notification projection
+   in `process_notification_linux.go`. Browser: confirmation and pending/
+   final result in the own rows. Test CSRF, other UID, generation change,
+   handoff, worker rows without Stop, missing original handle, exit/reuse
+   between confirmation and signal, timeout, lost reply,
+   retry and single agent delivery. **Try:** stop a synthetic managed job;
+   another job stays up and both person and agent learn the result.
+4. **Administrator census** (`server-resources` + `server-census`, off,
+   plus separate root opt-in; requires authority approval). Server: new
+   `internal/procreader/`, socket/service in `systemd/`, `sysusers.d/`,
+   `internal/host/prepare_{group,session}_linux.go`, effective boot/doctor
+   checks, reporting in `internal/daemon/`, `internal/gateway/confirm.go`
+   and audited `GET /api/v1/server/processes`. Browser: notice at sign-in
+   and on page, update `docs/operations.md`, add account/service groups,
+   conversation and process modes, search and stable independent sorting by
+   account, memory, CPU and disk. No foreign controls. Extend
+   `scripts/test-proc-hidepid-uids.sh` in a disposable guest with actual
+   hardened units: negative socket peers, drift, spoofed reports, disappearing
+   processes, no Unix names or UIDs on the wire, secret canaries in names
+   and arguments, non-admin denial before
+   lookup, revocation mid-read and between pages. **Try:** compare two
+   synthetic accounts and a service, revoke admin in another tab.
+5. **Machine history** (`server-resources` + `server-history`, off).
+   Server: add administrator-only `GET /api/v1/server/resources/history`
+   with `range=hour|day`, bounded timestamped buckets, coverage and warning
+   edges; gateway ring and private atomic day file. For unattended sampling
+   require explicit site collection opt-in as well as site permission;
+   use a fixed filesystem-only broker read reusing `internal/storagequota/`
+   capacity, never replay a person's identity. Stop on disable and expire
+   old data even when disabled. Browser: range and gap detail on the same
+   page with separate local contact track. Test rollover, corrupt file,
+   clock jumps, restart, expiry, no identifiers on disk and non-admin denial.
+   **Try:** revisit a warning after a synthetic restart; distinguish a missing
+   minute from a browser-only interruption.
+
+## Authority review
+
+One independent review and a clarification, checked against the selected
+prototype, `internal/AGENTS.md`, the Pi bridge and the systemd units. The
+prototype does group other accounts' active work; this requires the explicit
+disclosure above. The browser gets no Unix names or UIDs. The reader checks
+the connecting gateway; the gateway verifies the systemd socket on disk.
+`pi-processes` must retain the original child handle: the current bridge's
+ID/time check alone cannot authorize resource-table Stop. Taskfleet workers
+remain read-only. No live host measurements or isolation claims were made.
+
+## Earlier prototypes (superseded choices)
+
+### Palvelin pääsisällössä · kierros 3
 
 Paina **Palvelin** kesken viestin. Myös kentän varoitus vie samaan paikkaan. Palaa painamalla Palvelin uudestaan tai selaimen Takaisin. Luonnos säilyy.
 
