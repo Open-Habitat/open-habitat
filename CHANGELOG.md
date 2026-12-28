@@ -17,6 +17,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Added
 
+- **The default Claude model Habitat set for you keeps up with new versions.** When a newer model of the same family is available on your subscription, the default moves to it, your thinking level stays, and Habitat tells you once with a way back. A default you chose yourself never changes; the newer model is only offered, and one press takes it. This also holds for a default saved before this version. Conversations already started keep their model.
 - **The start page meets you in a new conversation.** The chosen workspace's introduction and goals stand above its name. A goal brings its request to the message field for you to edit, and shows the model it asks for; nothing is sent before you send it. The page folds to one line while you write. A workspace without a start page shows nothing extra.
 - A worker's question that the agent has passed on to you appears among the conversation's open questions, and you can answer it there.
 
