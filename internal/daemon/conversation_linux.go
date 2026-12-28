@@ -305,6 +305,8 @@ type conversation struct {
 	bash           *bashRun         // the one `!` command: held, running, or its last outcome (bash_linux.go)
 	startProblem   string           // fixed code of the last failed start; held messages are kept
 	created        bool             // started fresh in this incarnation, so no native file is required yet
+	creationKey    string           // live catalog proof before native discovery sees the creation
+	worktreeOf     string           // parent workspace when creation opened a worktree
 	lazy           bool             // Pi was started by a held send; it is closed again if nothing is left to deliver
 	launchChoice   *piStartupChoice // explicit model flags of a created conversation, reused if its first start fails
 	interrupted    bool             // the child ended during a turn; its end is unconfirmed until the next prompt
@@ -856,7 +858,14 @@ func (c *ConversationController) list(w http.ResponseWriter) {
 	items := make([]map[string]any, 0, len(c.sessions))
 	for _, s := range c.sessions {
 		title, _ := sessionTitle(s.inMemoryTitleInputs())
-		items = append(items, map[string]any{"agent_id": "pi:" + s.id, "workspace_id": s.workspace, "state": s.state, "startup_choice": s.startupChoice, "goal_model_unavailable": s.goalModelUnavailable, "title": title})
+		item := map[string]any{"agent_id": "pi:" + s.id, "workspace_id": s.workspace, "state": s.state, "startup_choice": s.startupChoice, "goal_model_unavailable": s.goalModelUnavailable, "title": title}
+		if s.creationKey != "" {
+			item["creation_key"] = s.creationKey
+		}
+		if s.worktreeOf != "" {
+			item["worktree_of"] = s.worktreeOf
+		}
+		items = append(items, item)
 	}
 	c.mu.Unlock()
 	if len(items) > 0 {
@@ -1136,7 +1145,7 @@ func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.
 		snapshotError(w, 503, "native_source_unavailable")
 		return
 	}
-	s := &conversation{id: id, workspace: body.WorkspaceID, cwd: cwd, rpc: p, owner: owner, state: "starting", created: true, lastUsed: time.Now(), events: make([]json.RawMessage, 0, 64), commands: make(map[string]bool), pendingName: body.Name, handoffTitle: body.handoffTitle, handoffStarting: body.handoffTitle != "", goalModelUnavailable: goalModelUnavailable}
+	s := &conversation{id: id, workspace: body.WorkspaceID, cwd: cwd, rpc: p, owner: owner, state: "starting", created: true, creationKey: body.CreationKey, worktreeOf: worktreeOf, lastUsed: time.Now(), events: make([]json.RawMessage, 0, 64), commands: make(map[string]bool), pendingName: body.Name, handoffTitle: body.handoffTitle, handoffStarting: body.handoffTitle != "", goalModelUnavailable: goalModelUnavailable}
 	if !multiplayer && body.Model != "" {
 		s.startupChoice = &piStartupChoice{Provider: body.Provider, Model: body.Model, Thinking: body.Thinking, Source: source}
 		s.launchChoice = s.startupChoice

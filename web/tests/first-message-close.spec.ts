@@ -795,3 +795,77 @@ test("@first-message-close an offline first message comes back to the field with
   await expect(sent).toHaveCount(1);
   expect(creates).toHaveLength(2);
 });
+
+test("@first-message-review checks the catalog for an opening created after the snapshot", async ({
+  page,
+}) => {
+  await signIn(page);
+  let createBody: Record<string, unknown> | undefined;
+  await page.route("**/api/v1/conversations", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    createBody = route.request().postDataJSON();
+    return route.fulfill({ status: 503, body: "{}" });
+  });
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  const text = "Opening words whose conversation appeared during the check";
+  await page.getByTestId("message-input").fill(text);
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  const check = page.getByTestId("creation-recheck");
+  await expect(check).toBeVisible();
+  const { csrf } = await (await page.request.get("/auth/session")).json();
+  const created = deferred<string>();
+  await page.route(
+    "**/api/v1/snapshot",
+    async (route) => {
+      const response = await route.fetch();
+      const realCreate = await page.request.post("/api/v1/conversations", {
+        headers: {
+          Origin: new URL(page.url()).origin,
+          "X-Agent-Host-CSRF": csrf,
+        },
+        data: createBody,
+      });
+      expect(realCreate.ok()).toBe(true);
+      created.resolve((await realCreate.json()).agent_id);
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  await check.click();
+  const id = await created.promise;
+  await expect(page).toHaveURL(new RegExp(`conversation=${id}`));
+  await expect(
+    page.getByTestId("user-content").filter({ hasText: text }),
+  ).toHaveCount(1);
+  await expect(page.getByTestId("message-input")).toHaveValue("");
+});
+
+test("@first-message-review the starter does not carry its used model into a new draft", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/workspaces/first");
+  const picker = page.getByTestId("composer-model-picker");
+  await picker.click();
+  await page.getByTestId("quick-pick-openai-codex-gpt-6-luna").click();
+  await expect(picker).toHaveAttribute("data-model", "openai-codex/gpt-6-luna");
+  const text = "Starting with a one-use model choice";
+  await page.getByTestId("message-input").fill(text);
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  await expect(page).toHaveURL(/conversation=pi%3A/);
+  await expect(
+    page.getByTestId("user-content").filter({ hasText: text }),
+  ).toHaveCount(1);
+  await page.goto("/workspaces/first");
+  await expect(picker).toBeVisible();
+  await expect(picker).not.toHaveAttribute(
+    "data-model",
+    "openai-codex/gpt-6-luna",
+  );
+});

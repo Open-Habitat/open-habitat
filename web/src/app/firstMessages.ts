@@ -409,35 +409,32 @@ export function returnPendingCreation(identity: string, creationKey: string) {
     endAttempt(identity, creationKey);
   }
 }
-/** A successful creation check found no conversation for this workspace.
- * Only the attempt's owner document may hand its words back; a record already
- * returned by an orphan recovery stays returned. Returns whether the
- * workspace has returned words for its new-conversation field. */
-export function returnUnstartedCreations(
+/** Apply a creation check to just the attempt named by the captured marker.
+ * A matching conversation, an unfinished create, or a record this document
+ * cannot return is not evidence that the first message can be given back. */
+export function settleCreationCheck(
   identity: string,
-  workspaceId: string,
-) {
-  let found = false;
-  for (const key of records(identity)) {
+  creationKey: string,
+  foundConversation: boolean,
+): "settled" | "returned" | "waiting" {
+  const key = attemptRecordKey(identity, creationKey);
+  const record = parsePendingRecord(localGet(key));
+  if (!record || record.agentId) return "settled";
+  if (record.returned) return "returned";
+  if (foundConversation || record.owner !== documentId || !finished.has(key))
+    return "waiting";
+  const workspaceId = record.uiWorkspaceId ?? record.workspaceId;
+  if (!returnRecord(key, record, workspaceId)) return "waiting";
+  clearOpeningCopy(identity, record, workspaceId);
+  endAttempt(identity, creationKey);
+  return "returned";
+}
+
+export function needsCreationRecovery(identity: string) {
+  return records(identity).some((key) => {
     const record = parsePendingRecord(localGet(key));
-    if (!record || record.agentId) continue;
-    if (
-      record.workspaceId !== workspaceId &&
-      record.uiWorkspaceId !== workspaceId
-    )
-      continue;
-    if (record.returned) {
-      found = true;
-      continue;
-    }
-    if (record.owner !== documentId) continue;
-    const target = record.uiWorkspaceId ?? record.workspaceId;
-    if (!returnRecord(key, record, target)) continue;
-    found = true;
-    clearOpeningCopy(identity, record, target);
-    endAttempt(identity, record.creationKey);
-  }
-  return found;
+    return record && !record.agentId && !record.returned;
+  });
 }
 export function discardRefusedCreation(identity: string, creationKey: string) {
   const key = attemptRecordKey(identity, creationKey);
@@ -497,6 +494,7 @@ export async function recoverPendingCreations(
     name: string;
     presence?: string;
   }[],
+  allowMissing = false,
 ): Promise<PendingCreationRecovery[]> {
   const prefix = `nah:${identity}:creating:`;
   const keys = records(identity);
@@ -526,6 +524,8 @@ export async function recoverPendingCreations(
         const record = parsePendingRecord(raw);
         if (record && record.creationKey === key.slice(prefix.length)) {
           if (record.agentId || record.returned) {
+            // After the words have been given back, even a late matching
+            // conversation cannot send them. The draft belongs to the person.
             // A reload inherits sessionStorage from its old document. A
             // second tab may have its own, unrelated commands under this
             // workspace key. Remove only copies of this attempt's commands.
@@ -573,7 +573,7 @@ export async function recoverPendingCreations(
           }
           // A living owner can see a snapshot taken before its create completed.
           // Only an orphan can be returned without proof of a conversation.
-          if (owners.has(key)) return;
+          if (owners.has(key) || !allowMissing || candidates.length > 1) return;
           const returned = parseHeld(record.held).length || record.draft;
           if (
             returned
@@ -616,7 +616,7 @@ export async function recoverPendingCreations(
         !owners.has(key) &&
         parsePendingRecord(localGet(key))
       )
-        return checkOrphans ? claimFallback(key, recover) : undefined;
+        return claimFallback(key, recover);
       return withAttempt(key, recover);
     }),
   );
@@ -1189,6 +1189,9 @@ export function editRecoveredCreationDraft(
   value: string,
 ) {
   let savedNewDraft = false;
+  const draftChoice = agentId
+    ? undefined
+    : recoveredCreationChoice(identity, workspaceId);
   for (const key of records(identity)) {
     const record = parsePendingRecord(localGet(key));
     if (!record) continue;
@@ -1211,14 +1214,13 @@ export function editRecoveredCreationDraft(
     ) {
       // Consolidate the edited text before discarding the originals projected
       // into the same field. Closing the tab can't lose the edited version.
-      const choice = recordChoice(record);
       if (
         !localSet(
           key,
           value && !savedNewDraft
             ? JSON.stringify({
                 ...record,
-                ...(choice ? { choice } : {}),
+                choice: draftChoice,
                 held: null,
                 draft: value,
               })

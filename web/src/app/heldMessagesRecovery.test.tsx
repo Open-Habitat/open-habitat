@@ -139,10 +139,12 @@ it("returns orphaned words without proof as a durable unsent draft", async () =>
   model.close(0);
   model.use(1);
   const other = await fresh();
+  const agents = [{ agent_id: idB, workspace_id: ws }];
+  // A snapshot without a subsequent catalog cannot prove absence.
+  expect(await other.recoverPendingCreations(person, agents)).toEqual([]);
+  expect(other.recoveredCreationDraft(person, ws, undefined, "")).toBe("");
   expect(
-    await other.recoverPendingCreations(person, [
-      { agent_id: idB, workspace_id: ws },
-    ]),
+    await other.recoverPendingCreations(person, agents, undefined, true),
   ).toEqual([{ workspaceId: ws }]);
   expect(other.creationMessages(person, idB)).toEqual([]);
   expect(
@@ -744,10 +746,10 @@ it("returns an unstarted offline creation with its model and keeps it through ed
   owner.releasePendingCreation(person, key);
   model.use(1);
   const other = await fresh();
-  expect(other.returnUnstartedCreations(person, ws)).toBe(false);
+  expect(other.settleCreationCheck(person, key, false)).toBe("waiting");
   expect(other.recoveredCreationDraft(person, ws, undefined, "")).toBe("");
   model.use(0);
-  expect(owner.returnUnstartedCreations(person, ws)).toBe(true);
+  expect(owner.settleCreationCheck(person, key, false)).toBe("returned");
   expect(
     sessionStorage.getItem(owner.creationKeys(person, ws).held),
   ).toBeNull();
@@ -759,4 +761,75 @@ it("returns an unstarted offline creation with its model and keeps it through ed
   owner.editRecoveredCreationDraft(person, ws, undefined, edited);
   expect(owner.recoveredCreationDraft(person, ws, undefined, "")).toBe(edited);
   expect(owner.recoveredCreationChoice(person, ws)).toEqual(choice);
+});
+
+it("returns only the checked attempt, and not until its create is no longer in flight", async () => {
+  lockModel();
+  const tab = await fresh();
+  const start = (text: string) =>
+    tab.rememberPendingCreation(person, ws, {
+      held: [{ command_id: crypto.randomUUID(), text, posted: false }],
+    });
+  const other = await start("Other attempt");
+  tab.releasePendingCreation(person, other);
+  const checked = await start("Checked attempt");
+  expect(tab.settleCreationCheck(person, checked, false)).toBe("waiting");
+  tab.releasePendingCreation(person, checked);
+  expect(tab.settleCreationCheck(person, checked, true)).toBe("waiting");
+  expect(tab.settleCreationCheck(person, checked, false)).toBe("returned");
+  expect(tab.recoveredCreationDraft(person, ws, undefined, "")).toBe(
+    "Checked attempt",
+  );
+  expect(tab.settleCreationCheck(person, other, false)).toBe("returned");
+});
+
+it("does not bind a draft after it was given back, even if its conversation appears later", async () => {
+  lockModel();
+  const tab = await fresh();
+  const text = "Returned before the late creation appeared";
+  const key = await tab.rememberPendingCreation(person, ws, {
+    held: [{ command_id: crypto.randomUUID(), text, posted: false }],
+  });
+  tab.releasePendingCreation(person, key);
+  expect(tab.settleCreationCheck(person, key, false)).toBe("returned");
+  const agent = { agent_id: idA, workspace_id: ws, creation_key: key };
+  expect(await tab.recoverPendingCreations(person, [agent])).toEqual([]);
+  expect(tab.creationMessages(person, idA)).toEqual([]);
+  expect(tab.recoveredCreationDraft(person, ws, undefined, "")).toBe(text);
+  tab.editRecoveredCreationDraft(
+    person,
+    ws,
+    undefined,
+    "Edited after the check",
+  );
+  expect(await tab.recoverPendingCreations(person, [agent])).toEqual([]);
+  expect(tab.creationMessages(person, idA)).toEqual([]);
+  expect(tab.recoveredCreationDraft(person, ws, undefined, "")).toBe(
+    "Edited after the check",
+  );
+});
+
+it("keeps the displayed model when editing two returned attempts into one draft", async () => {
+  lockModel();
+  const tab = await fresh();
+  const choices = [{ model: "synthetic-a" }, { model: "synthetic-b" }];
+  for (const [index, choice] of choices.entries()) {
+    const key = await tab.rememberPendingCreation(person, ws, {
+      held: [
+        {
+          command_id: crypto.randomUUID(),
+          text: `Draft ${index}`,
+          posted: false,
+          choice,
+        },
+      ],
+    });
+    tab.returnPendingCreation(person, key);
+  }
+  expect(tab.recoveredCreationChoice(person, ws)).toEqual(choices[1]);
+  tab.editRecoveredCreationDraft(person, ws, undefined, "Combined draft");
+  expect(tab.recoveredCreationDraft(person, ws, undefined, "")).toBe(
+    "Combined draft",
+  );
+  expect(tab.recoveredCreationChoice(person, ws)).toEqual(choices[1]);
 });

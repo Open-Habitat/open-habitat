@@ -160,6 +160,54 @@ describe("creation uncertainty", () => {
       fetch.mockRestore();
     }
   });
+
+  it("keeps a second create in flight when an older write for the same workspace settles", async () => {
+    const workspace = "ws_abcdefgh";
+    const key = `nah:synthetic:uncertain:${workspace}`;
+    const replies: ((value: Response) => void)[] = [];
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(
+        () => new Promise((resolve) => replies.push(resolve)),
+      );
+    try {
+      const first = createTracked(workspace, "csrf", key, () => true);
+      const attempt = "22222222-2222-4222-8222-222222222222";
+      const second = createTracked(
+        workspace,
+        "csrf",
+        key,
+        () => true,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        attempt,
+      );
+      expect(sessionStorage.getItem(key)).toBe(`create:${attempt}`);
+      replies[0](
+        new Response(
+          JSON.stringify({
+            schema_version: 1,
+            agent_id: "pi:11111111-1111-4111-8111-111111111111",
+            workspace_id: workspace,
+            state: "starting",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+      await first;
+      expect(sessionStorage.getItem(key)).toBe(`create:${attempt}`);
+      expect(canRecheckCreation(key)).toBe(false);
+      const failed = expect(second).rejects.toThrow();
+      replies[1](new Response("{}", { status: 503 }));
+      await failed;
+      expect(canRecheckCreation(key)).toBe(true);
+    } finally {
+      sessionStorage.removeItem(key);
+      fetch.mockRestore();
+    }
+  });
 });
 
 it("accepts fixed rename failure codes without leaking native errors or retrying", async () => {

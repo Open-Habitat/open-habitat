@@ -165,12 +165,13 @@ import {
   discardRefusedCreation,
   FirstMessageStorageError,
   flushFirstMessages,
+  needsCreationRecovery,
   recoveredCreationDraft,
   recoverPendingCreations,
   releasePendingCreation,
   rememberPendingCreation,
   returnPendingCreation,
-  returnUnstartedCreations,
+  settleCreationCheck,
 } from "./firstMessages";
 import { pendingFirstRoute } from "./firstRoute";
 import { GitHubConnectionNotice } from "./GitHubConnectionNotice";
@@ -1658,13 +1659,44 @@ export function App() {
         // never appears without one.
         if (gap) flushSync(() => setAiGap(gap));
         else setAiGap(undefined);
+        const person = next.identity.web_identity_id;
+        const readCatalog = async () => {
+          if (syntheticDemo) return undefined;
+          try {
+            return await listConversations(controller.signal);
+          } catch (error) {
+            if (ready() && (error as Error).message === "identity_lost")
+              fail("login");
+            return undefined;
+          }
+        };
+        // A live create can commit after the snapshot but before this read.
+        // Keep the normal snapshot path fast when no opening words need proof.
+        const needsRecovery = needsCreationRecovery(person);
+        const earlyCatalog = needsRecovery ? await readCatalog() : undefined;
+        if (!ready()) return;
+        const snapshotAgents = new Set(next.agents.map((a) => a.agent_id));
+        const catalogCreations = (earlyCatalog ?? []).flatMap((s) =>
+          s.creation_key && !snapshotAgents.has(s.agent_id)
+            ? [{ ...s, workspace_id: s.worktree_of ?? s.workspace_id }]
+            : [],
+        );
+        const agents = [...next.agents, ...catalogCreations];
         const recoveredCreations = await recoverPendingCreations(
-          next.identity.web_identity_id,
-          next.agents,
+          person,
+          agents,
           next.workspaces,
+          !!earlyCatalog,
         );
         if (!ready()) return;
         dispatch(authenticated(next));
+        if (earlyCatalog) setDaemonSessions(earlyCatalog);
+        if (
+          recoveredCreations.some(
+            (r) => r.agentId && !snapshotAgents.has(r.agentId),
+          )
+        )
+          refresh();
         if (session?.csrf && next.write_state !== "read_only")
           void flushFirstMessages(
             next.identity.web_identity_id,
@@ -1735,49 +1767,41 @@ export function App() {
               : "confirmed";
           return "unknown";
         });
-        if (!syntheticDemo) {
-          try {
-            const catalog = await listConversations(controller.signal);
-            if (ready()) {
-              if (next.write_state !== "read_only") {
-                for (const [key, attempt] of recheck) {
-                  if (
-                    key.startsWith(
-                      `nah:${next.identity.web_identity_id}:uncertain:`,
-                    ) &&
-                    canRecheckCreation(key) &&
-                    sessionStorage.getItem(key) === attempt
-                  ) {
-                    sessionStorage.removeItem(key);
-                    const workspace = key.slice(
-                      `nah:${next.identity.web_identity_id}:uncertain:`.length,
-                    );
-                    const returned = returnUnstartedCreations(
-                      next.identity.web_identity_id,
-                      workspace,
-                    );
-                    setCreationViews((old) => {
-                      if (returned) {
-                        if (old[workspace]?.session) return old;
-                        if (!old[workspace]) return old;
-                        const nextViews = { ...old };
-                        delete nextViews[workspace];
-                        return nextViews;
-                      }
-                      return {
-                        ...old,
-                        [workspace]: { rechecked: true },
-                      };
-                    });
-                  }
+        const catalog = needsRecovery ? earlyCatalog : await readCatalog();
+        if (catalog && ready()) {
+          if (!earlyCatalog) setDaemonSessions(catalog);
+          if (next.write_state !== "read_only") {
+            const prefix = `nah:${person}:uncertain:`;
+            const found = new Set(
+              [...agents, ...catalog].map((a) => a.creation_key),
+            );
+            for (const [key, marker] of recheck) {
+              if (
+                !key.startsWith(prefix) ||
+                !canRecheckCreation(key) ||
+                sessionStorage.getItem(key) !== marker
+              )
+                continue;
+              const attempt = marker.slice("create:".length);
+              const result = settleCreationCheck(
+                person,
+                attempt,
+                found.has(attempt),
+              );
+              if (result === "waiting") continue;
+              sessionStorage.removeItem(key);
+              setRailStartError("");
+              const workspace = key.slice(prefix.length);
+              setCreationViews((old) => {
+                if (result === "returned") {
+                  if (!old[workspace] || old[workspace].session) return old;
+                  const nextViews = { ...old };
+                  delete nextViews[workspace];
+                  return nextViews;
                 }
-                if (recheck.size) setRailStartError("");
-              }
-              setDaemonSessions(catalog);
+                return { ...old, [workspace]: { rechecked: true } };
+              });
             }
-          } catch (error) {
-            if (ready() && (error as Error).message === "identity_lost")
-              fail("login");
           }
         }
       } catch (error) {

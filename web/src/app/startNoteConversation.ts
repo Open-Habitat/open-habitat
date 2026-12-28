@@ -13,6 +13,7 @@ import { jsonWrite, WriteRefused, writeOutcome } from "./mutations";
 import { noteWorkspace } from "./noteInstruction";
 import { readJSON } from "./readJSON";
 import { readSnapshot } from "./snapshot";
+import { draftModelKey, writeDraftModelChoice } from "./useDraftModelChoice";
 
 export class NoteStartError extends Error {
   constructor(readonly stage: "workspace" | "conversation" | "send") {
@@ -74,6 +75,8 @@ export function noteStarter(options?: {
       if (firstMessage) {
         const commandId = crypto.randomUUID();
         const uiWorkspace = options?.workspaceName ?? "muistiinpanot";
+        const modelKey = draftModelKey(identity, uiWorkspace, "new");
+        const draftModel = sessionStorage.getItem(modelKey);
         const draft =
           sessionStorage.getItem(creationKeys(identity, uiWorkspace).draft) ??
           instruction;
@@ -90,6 +93,10 @@ export function noteStarter(options?: {
           workspaceName: options?.workspaceName ?? "personal",
           firstMessage: true,
         });
+        // The attempt now owns the model, including if its words have to
+        // come back as a draft. Leave a newer choice made meanwhile alone.
+        if (current() && sessionStorage.getItem(modelKey) === draftModel)
+          writeDraftModelChoice(modelKey);
         sessionStorage.removeItem(recoveryKey);
       }
       const saved = firstMessage ? null : sessionStorage.getItem(recoveryKey);

@@ -85,6 +85,8 @@ export type Session = {
   workspace_id: string;
   /** A new worktree agent: workspace_id is its place, this its workspace. */
   worktree_of?: string;
+  /** Proof of the creating attempt, available in the daemon's live catalog. */
+  creation_key?: string;
   state: string;
   goal_model_unavailable?: boolean;
   startup_choice?: {
@@ -257,6 +259,10 @@ function session(v: unknown): v is Session & Record<string, unknown> {
     agent.test(v.agent_id) &&
     typeof v.workspace_id === "string" &&
     ws.test(v.workspace_id) &&
+    (v.worktree_of === undefined ||
+      (typeof v.worktree_of === "string" && ws.test(v.worktree_of))) &&
+    (v.creation_key === undefined ||
+      (typeof v.creation_key === "string" && uuid.test(v.creation_key))) &&
     typeof v.state === "string" &&
     states.includes(v.state) &&
     (v.goal_model_unavailable === undefined ||
@@ -608,10 +614,8 @@ export async function list(signal?: AbortSignal): Promise<Session[]> {
 }
 const pendingCreations = new Set<string>();
 export function canRecheckCreation(key: string): boolean {
-  return (
-    !pendingCreations.has(key) &&
-    /^create(?::|$)/.test(sessionStorage.getItem(key) ?? "")
-  );
+  const marker = sessionStorage.getItem(key) ?? "";
+  return /^create(?::|$)/.test(marker) && !pendingCreations.has(marker);
 }
 
 /** Existing identity-scoped uncertainty marker shared by every creation surface.
@@ -628,9 +632,13 @@ export async function createTracked(
   creationKey?: string,
 ): Promise<Session | undefined> {
   if (!stillCurrent()) return;
-  const attempt = crypto.randomUUID();
-  sessionStorage.setItem(uncertainKey, `create:${attempt}`);
-  pendingCreations.add(uncertainKey);
+  const marker = `create:${creationKey ?? crypto.randomUUID()}`;
+  sessionStorage.setItem(uncertainKey, marker);
+  pendingCreations.add(marker);
+  const clearOwnMarker = () => {
+    if (sessionStorage.getItem(uncertainKey) === marker)
+      sessionStorage.removeItem(uncertainKey);
+  };
   try {
     const result = await create(
       workspace,
@@ -642,15 +650,14 @@ export async function createTracked(
       creationKey,
     );
     if (!stillCurrent()) return;
-    sessionStorage.removeItem(uncertainKey);
+    clearOwnMarker();
     return result;
   } catch (error) {
     // The host said no: nothing was created, so nothing is uncertain.
-    if (error instanceof WriteRefused && stillCurrent())
-      sessionStorage.removeItem(uncertainKey);
+    if (error instanceof WriteRefused && stillCurrent()) clearOwnMarker();
     throw error;
   } finally {
-    pendingCreations.delete(uncertainKey);
+    pendingCreations.delete(marker);
   }
 }
 
