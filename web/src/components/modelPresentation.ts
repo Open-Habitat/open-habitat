@@ -150,6 +150,14 @@ export function chosenModelName(model: string, models: ModelChoice[] = []) {
   return knownModelName(model, models) ?? model.replace(/^[^/]+\//, "");
 }
 
+/** In explanatory prose, omit a route whose only name is its identifier. */
+export function modelProseName(model: string, models: ModelChoice[] = []) {
+  const name = knownModelName(model, models);
+  return name === model || name === model.replace(/^[^/]+\//, "")
+    ? undefined
+    : name;
+}
+
 export function thinkingDisplayName(level?: string) {
   return level ? level[0].toUpperCase() + level.slice(1) : txt.unknown;
 }

@@ -100,6 +100,7 @@ for (const device of ["desktop", "phone"] as const) {
       await picture(page, device, "note");
       const short = page.getByTestId("schedule-memory-short-tail");
       await expect(short).toBeVisible();
+      await expect(short).not.toContainText("schedule-fixture");
       await short.scrollIntoViewIfNeeded();
       await picture(page, device, "shortened-tail");
       await rows.first().getByTestId("schedule-memory-source").click();
@@ -117,7 +118,30 @@ for (const device of ["desktop", "phone"] as const) {
       await correction.fill("Koulun huoltotarjous on 42 euroa.");
       await correction.scrollIntoViewIfNeeded();
       await picture(page, device, "correction");
-      await page.getByTestId("schedule-memory-save").click();
+      const save = page.getByTestId("schedule-memory-save");
+      const firstWrite = page.waitForRequest("**/schedule-memory");
+      // Lose the write without advancing the native checkpoint. Its next
+      // history read must unlock this editor without retrying the write.
+      let writes = 0;
+      await page.route("**/schedule-memory", async (route) => {
+        writes++;
+        if (writes === 1) await route.abort();
+        else await route.continue();
+      });
+      await save.click();
+      const submitted = (await firstWrite).postDataJSON();
+      await expect(note.getByRole("status")).toHaveText(
+        "Muutosta ei voitu vahvistaa. Tarkista muistiinpano ennen uutta yritystä.",
+      );
+      await expect(rows.first().locator("p").first()).toHaveText(
+        "Koulun huoltotarjous on 37 euroa.",
+      );
+      await expect(correction).toHaveValue("Koulun huoltotarjous on 42 euroa.");
+      await expect(save).toBeEnabled();
+      expect(writes).toBe(1);
+      const retryWrite = page.waitForRequest("**/schedule-memory");
+      await save.click();
+      expect((await retryWrite).postDataJSON()).toEqual(submitted);
       await expect(rows.first().locator("p").first()).toHaveText(
         "Koulun huoltotarjous on 42 euroa.",
       );

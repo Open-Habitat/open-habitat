@@ -510,6 +510,44 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 				if got.Thinking != wantThinking {
 					t.Fatalf("restart kept schedule thinking: %q, wanted %q", got.Thinking, wantThinking)
 				}
+				if mode == "owner-replacement" {
+					h.eventually("recovered turn settled before reading the native file", func() bool {
+						reopened.mu.Lock()
+						defer reopened.mu.Unlock()
+						return reopened.continuedIdleLocked(reopened.sessions[id])
+					})
+					// _startRun can save thinking of its own. Prove the explicit
+					// replacement was already durable when recovery retired the scope.
+					source, err := reopened.noticeSource(id)
+					if err != nil || source == nil {
+						t.Fatalf("recovered native history missing: %v", err)
+					}
+					admission := latestContinued(t, h).Admission.ID
+					var restorationFound bool
+					var restoredThinking string
+					if err := walkNativeTail(source.path, h.cfg.UID, id, source.cwd, func(e nativeEntry) {
+						var entry struct {
+							Thinking   string `json:"thinkingLevel"`
+							CustomType string `json:"customType"`
+							Data       struct {
+								Admission string `json:"admission_id"`
+							} `json:"data"`
+						}
+						if json.Unmarshal(e.Raw, &entry) != nil {
+							return
+						}
+						if entry.CustomType == "oh-schedule-model-restored" && entry.Data.Admission == admission {
+							restorationFound = true
+						}
+						// The walk is newest first: only an entry older than the
+						// marker can prove startup saved the selection.
+						if restorationFound && restoredThinking == "" && e.Type == "thinking_level_change" {
+							restoredThinking = entry.Thinking
+						}
+					}); err != nil || restoredThinking != wantThinking {
+						t.Fatalf("thinking at restoration marker = %q, want %q (read error: %v)", restoredThinking, wantThinking, err)
+					}
+				}
 				encoded, _ := json.Marshal(got.Messages)
 				if strings.Count(string(encoded), heldText) != 1 {
 					t.Fatal("the explicitly resent words did not reach Pi exactly once")

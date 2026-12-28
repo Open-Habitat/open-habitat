@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router";
 import schema from "../../../contracts/v1/schedule-memory.schema.json";
 import { ControlButton, controlClassName } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
-import { chosenModelName } from "../components/modelPresentation";
+import { modelProseName } from "../components/modelPresentation";
 import { TextArea } from "../components/Primitives";
 import { useText } from "../i18n";
 import { scheduleMemoryText } from "../text/scheduleMemory";
@@ -90,7 +90,7 @@ export function ScheduleMemoryNote({
   const t = useText(scheduleMemoryText);
   const { data: models } = usePiModels();
   const limitingModel = note.limit.route
-    ? chosenModelName(note.limit.route, models?.models)
+    ? modelProseName(note.limit.route, models?.models)
     : undefined;
   const location = useLocation();
   const sourceHref = (entry: string) => {
