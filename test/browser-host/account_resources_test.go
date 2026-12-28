@@ -93,3 +93,61 @@ func TestAccountResourcesLabStatesMatchTheClosedShape(t *testing.T) {
 		t.Fatalf("unknown state: %d", w.Code)
 	}
 }
+
+func TestAccountResourcesLabStatesArePossibleOnTheMachine(t *testing.T) {
+	f := newAccountResourcesFixture()
+	now := time.Date(2026, 1, 1, 10, 0, 2, 0, time.UTC)
+	for _, state := range []string{"normal", "unassociated", "incomplete_sweep", "hundreds"} {
+		w := httptest.NewRecorder()
+		f.serve(w, httptest.NewRequest(http.MethodGet, "/fixture/account-resources?state="+state, nil))
+		if w.Code != http.StatusNoContent {
+			t.Fatalf("%s: %d", state, w.Code)
+		}
+		reply := f.AccountResourcesReply(now)
+		var root struct {
+			RemainderBytes *uint64           `json:"remainder_bytes"`
+			Groups         []json.RawMessage `json:"groups"`
+		}
+		if err := json.Unmarshal(reply.Body, &root); err != nil {
+			t.Fatal(err)
+		}
+		var mem uint64
+		var cpu int
+		allMem := true
+		for _, raw := range root.Groups {
+			var group struct {
+				Processes []struct {
+					MemoryBytes *uint64 `json:"memory_bytes"`
+					CPUBP       *int    `json:"cpu_bp"`
+				} `json:"processes"`
+			}
+			if err := json.Unmarshal(raw, &group); err != nil {
+				t.Fatal(err)
+			}
+			for _, p := range group.Processes {
+				if p.MemoryBytes == nil {
+					allMem = false
+				} else {
+					mem += *p.MemoryBytes
+				}
+				if p.CPUBP != nil {
+					cpu += *p.CPUBP
+				}
+			}
+		}
+		if mem > arNormalUsed {
+			t.Fatalf("%s: own memory %d exceeds machine in use %d", state, mem, arNormalUsed)
+		}
+		if cpu > 4*10000 {
+			t.Fatalf("%s: own cores %.1f exceed four threads", state, float64(cpu)/10000)
+		}
+		if root.RemainderBytes != nil {
+			if *root.RemainderBytes%arStep != 0 {
+				t.Fatalf("%s: remainder not rounded: %d", state, *root.RemainderBytes)
+			}
+			if allMem && mem+*root.RemainderBytes > arNormalUsed {
+				t.Fatalf("%s: own memory plus remainder exceeds machine in use", state)
+			}
+		}
+	}
+}

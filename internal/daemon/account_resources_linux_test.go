@@ -513,6 +513,49 @@ func TestAccountResourcesRejectsImpossibleLineageAndProvesVisibility(t *testing.
 	}
 }
 
+func TestAccountResourcesCPUUnitsOneBusyChild(t *testing.T) {
+	shell, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("sh unavailable")
+	}
+	cmd := exec.Command(shell, "-c", "while :; do :; done")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
+	time.Sleep(300 * time.Millisecond)
+	home := t.TempDir()
+	c := &ConversationController{
+		cfg: transport.Config{UID: int(os.Geteuid()), Home: home}, home: home,
+		sessions: map[string]*conversation{}, resourcesProcRoot: "/proc",
+		resourcesNow: time.Now,
+	}
+	if _, err := c.accountResourcesSnapshot(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(1300 * time.Millisecond)
+	snap, err := c.accountResourcesSnapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range snap.Groups {
+		for _, row := range g.Processes {
+			if row.PID != cmd.Process.Pid {
+				continue
+			}
+			if row.CPUBP == nil {
+				t.Fatal("busy child had no CPU reading")
+			}
+			cores := float64(*row.CPUBP) / 10000
+			if cores < 0.6 || cores > 1.4 {
+				t.Fatalf("one busy child reported %.2f cores (cpu_bp %d)", cores, *row.CPUBP)
+			}
+			return
+		}
+	}
+	t.Fatalf("busy child %d not found in own work snapshot", cmd.Process.Pid)
+}
+
 func TestAccountResourcesReadsOwnSmallChildProcess(t *testing.T) {
 	cmd := exec.Command("sleep", "5")
 	if err := cmd.Start(); err != nil {

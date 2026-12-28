@@ -110,7 +110,7 @@ const ownWork = () => ({
   sampled_at: new Date().toISOString(),
   coverage: "complete",
   truncated: false,
-  remainder_bytes: 11408506880,
+  remainder_bytes: 5033164800,
   groups: [
     {
       kind: "conversation",
@@ -180,6 +180,10 @@ const lines = [
 let unresolved = 0;
 function explained(name, prop, width) {
   const p = prop === "h" ? "height" : prop === "w" ? "width" : prop;
+  if (name === "legend")
+    return "the product shows the Muu käyttö explanation below the table on desktop and phone as instructed";
+  if (name === "rowRest" && ["height", "y"].includes(p))
+    return "the product shows only Muu käyttö with its figure and explains it below the table as instructed";
   if ((name === "panel" || name === "inside") && p === "height")
     return "the product fills the viewport while the prototype has the design-round review bar";
   if (

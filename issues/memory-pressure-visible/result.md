@@ -30,17 +30,25 @@ included.
   personal quota: conversation, program, number, age, processor with a
   short curve from the open page's samples, memory, processor cores and
   disk; plain processes or grouped by conversation; sortable column
-  headings; search; `Muu käyttö` as the last line with its note that it
-  includes cache, kernel, services and other work. Conversation titles come
+  headings; search; `Muu käyttö` as the last line. Conversation titles come
   from the browser's snapshot; a worker stands under its conversation when
   the owner is known; everything else stands under `Ilman keskustelua`.
   Rows for known conversations lead to the conversation. On the phone the
   rows are the chosen round's two-line rows when the page fits the narrow
-  container. Missing measurements, partial sweeps, truncated rows and a
-  non-answering daemon are shown as unknown (never zero); `Muu käyttö` is
-  unknown unless the sweep, PSS, timing and subtraction are complete. The
-  machine gauges have their own poller and keep working when the table
-  cannot be read.
+  container. Missing figures are a dash with accessible `Ei tietoa`; a
+  program whose name is unknown is `Ei tiedossa`; partial coverage says
+  `Kaikkia töitä ei saatu luettua. Puuttuvat luvut näkyvät viivana.` with
+  the time; missing/partial states are never zero. `Muu käyttö` shows only
+  those words and its figure in the same form as other figures; its
+  explanation is said once below the table on desktop and phone:
+  `Muu käyttö sisältää välimuistin, järjestelmän ja muiden työt.` Ages use
+  the product's short language form (Finnish hours are `t`). The small
+  curves share one scale from zero (a zero process is a line at the bottom)
+  and draw nothing until a second sample exists. `cpu_bp` is 10000 per busy
+  core — proved by a daemon test that runs one busy child and reads about
+  1.0, and the lab fixtures keep total own cores within four threads and
+  total own memory within the machine's memory in use. The machine gauges
+  have their own poller and keep working when the table cannot be read.
 - **Reading lifecycle.** A separate `AccountResourcesPoller` runs only while
   `/server` is actually in front and the document is visible; it pauses
   when the tab is hidden or Settings covers the place, resumes immediately,
@@ -72,22 +80,24 @@ included.
   Screenshots at device scale 2 (ordinary day, memory-low two jobs,
   grouped/plain, search, unassociated, incomplete, daemon not answering,
   hundreds, phone; 1280 and 390, light and dark) and their inert HTML twins
-  are in `~/.local/state/oh-conductor/proto/server-state-2/`; capture script
+  were recaptured after the picture-review corrections into
+  `~/.local/state/oh-conductor/proto/server-state-2/`; capture script
   `web/lab/capture-server-state-2.mjs`. Likeness measurement
   `web/lab/measure-server-state-2.mjs` compares the chosen round's
   `v:1, at: normal` state and the product at 1280, 900 and 390 in light and
   dark; 0 unresolved differences, with the documented content/harness gaps
   in `~/.local/state/oh-conductor/proto/server-state-2/likeness.md`.
 - **Checks run:** `./scripts/test-focused.sh --area contracts` passed;
-  targeted Go tests with race (`internal/daemon` account/btop terminal,
-  `internal/gateway` account/terminal, `test/browser-host`) passed;
-  `./scripts/test-web-fast.sh` passed (360 files, 3205 tests);
+  targeted Go tests with race (`internal/daemon` account/CPU-unit/btop
+  terminal, `internal/gateway` account/terminal, `test/browser-host`)
+  passed; `./scripts/test-web-fast.sh` passed (360 files, 3205 tests);
   `lab-server-own-work.spec.ts` passed 7/7 under
-  `OH_CPU_THROTTLE=4 OH_TIMEOUT_SCALE=4` and 21/21 with `--repeat-each 3`
-  under `OH_CPU_THROTTLE=4 OH_REPLY_DELAY_MS=250 OH_REPLY_SEED=ownwork2`;
-  ordinary `server-resources.spec.ts` + `settings-experimental.spec.ts`
-  passed 19/19 and `lab-server-resources.spec.ts` 4/4 under the same CPU
-  throttle; catalog/reference and `typeScale` checks passed.
+  `OH_CPU_THROTTLE=4 OH_TIMEOUT_SCALE=4`, 21/21 with `--repeat-each 3`
+  under `OH_CPU_THROTTLE=4 OH_REPLY_DELAY_MS=250 OH_REPLY_SEED=ownwork2`,
+  and passed again after the picture-review corrections; ordinary
+  `server-resources.spec.ts` + `settings-experimental.spec.ts` passed 19/19
+  and `lab-server-resources.spec.ts` 4/4 under the same CPU throttle;
+  catalog/reference and `typeScale` checks passed.
 - **Independent review:** one finder (`gpt-6-astra`, call ID
   `8cb0e762413b40c78e1037d06a301f87`, receipt
   `2026-12-28-llm-review-server-own-work-browser`) on polling, stale answers

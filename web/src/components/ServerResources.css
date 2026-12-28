@@ -538,15 +538,6 @@
   white-space: nowrap;
   overflow: hidden;
 }
-.srv-work .srv-rest-note {
-  min-width: 0;
-  color: var(--ah-muted);
-  font-size: var(--ah-size-meta);
-  line-height: 1.25;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .srv-work .srv-usage .srv-identity {
   display: none;
 }
@@ -772,22 +763,8 @@
     align-self: center;
   }
   .srv-work .srv-usage.srv-rest > td.srv-topic .srv-conversation {
-    display: flex;
-    flex-direction: column;
+    display: block;
     padding-left: 0;
-    align-items: flex-start;
-  }
-  .srv-work .srv-usage.srv-rest > td.srv-topic .srv-conversation {
-    gap: 0;
-  }
-  .srv-work .srv-rest-note {
-    display: block;
-    max-width: 100%;
-    font-size: var(--ah-size-meta);
-    line-height: 1;
-  }
-  .srv-work .srv-usage.srv-rest > td.srv-topic .srv-rest-note {
-    display: block;
   }
   .srv-work .srv-usage.srv-rest > td.srv-memory-cell {
     grid-column: 3 / 4;
@@ -852,9 +829,6 @@
   }
   .srv-work .srv-usage.srv-process[data-depth="1"] .srv-topic {
     padding-left: 8px;
-  }
-  .srv-work-legend {
-    display: none;
   }
 }
 @container (min-width: 940px) {

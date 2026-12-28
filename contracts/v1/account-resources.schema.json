@@ -217,7 +217,8 @@
               "minimum": 0,
               "maximum": 655360000
             }
-          ]
+          ],
+          "description": "Processor use in basis points of one core: 10000 is one fully busy core."
         },
         "disk_bytes_per_second": {
           "oneOf": [

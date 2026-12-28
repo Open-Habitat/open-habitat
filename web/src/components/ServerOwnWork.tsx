@@ -88,15 +88,16 @@ const sumNullable = (
 
 function Spark({
   values,
+  peak,
   aria,
 }: {
   values: readonly (number | null)[];
+  peak: number;
   aria: string;
 }) {
   const known = values.filter((v): v is number => v !== null);
-  if (!known.length)
+  if (known.length < 2)
     return <span className="srv-spark-empty" aria-hidden="true" />;
-  const peak = Math.max(1, ...known);
   const count = values.length;
   const step = count > 1 ? 63 / (count - 1) : 0;
   const points: { x: string; y: string }[] = [];
@@ -104,11 +105,12 @@ function Spark({
     if (value === null) return;
     points.push({
       x: (i * step).toFixed(1),
-      y: (21 - (value / peak) * 19).toFixed(1),
+      y: (21 - (value / Math.max(1, peak)) * 19).toFixed(1),
     });
   });
+  if (points.length < 2)
+    return <span className="srv-spark-empty" aria-hidden="true" />;
   const polyline = points.map((p) => `${p.x},${p.y}`).join(" ");
-  const first = points[0] ?? { x: "31", y: "11" };
   return (
     <svg
       className="srv-spark"
@@ -117,24 +119,18 @@ function Spark({
       role="img"
       aria-label={aria}
     >
-      {points.length > 1 ? (
-        <polygon
-          points={`0,22 ${polyline} 63,22`}
-          fill="currentColor"
-          opacity=".12"
-        />
-      ) : null}
-      {points.length > 1 ? (
-        <polyline
-          points={polyline}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          vectorEffect="non-scaling-stroke"
-        />
-      ) : (
-        <circle cx={first.x} cy={first.y} r="1.5" fill="currentColor" />
-      )}
+      <polygon
+        points={`0,22 ${polyline} 63,22`}
+        fill="currentColor"
+        opacity=".12"
+      />
+      <polyline
+        points={polyline}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        vectorEffect="non-scaling-stroke"
+      />
     </svg>
   );
 }
@@ -339,9 +335,16 @@ export function ServerOwnWork({
   };
 
   const query = filter.trim().toLowerCase();
+  const programText = (program: string) =>
+    program === "unknown" ? txt.programUnknown : program;
   const matches = (row: WorkRow) =>
     !query ||
-    [row.program, String(row.pid), row.title, row.worker ? txt.worker : ""]
+    [
+      programText(row.program),
+      String(row.pid),
+      row.title,
+      row.worker ? txt.worker : "",
+    ]
       .join(" ")
       .toLowerCase()
       .includes(query);
@@ -409,7 +412,7 @@ export function ServerOwnWork({
       : txt.sparkNoReading;
     return { values, aria };
   };
-  const sparkForGroup = (rows: WorkRow[]) => {
+  const groupSparkValues = (rows: WorkRow[]) => {
     const series = rows.map(
       (row) => history[`${row.pid}:${row.program}`] ?? [row.cpu],
     );
@@ -428,6 +431,10 @@ export function ServerOwnWork({
       }
       values.push(any ? sum : null);
     }
+    return values;
+  };
+  const sparkForGroup = (rows: WorkRow[]) => {
+    const values = groupSparkValues(rows);
     const known = values.filter((v): v is number => v !== null);
     const aria = known.length
       ? txt.sparkAria(
@@ -437,6 +444,17 @@ export function ServerOwnWork({
       : txt.sparkNoReading;
     return { values, aria };
   };
+  const peakValues: number[] = [];
+  for (const row of allRows) {
+    const values =
+      history[`${row.pid}:${row.program}`] ??
+      (row.cpu === null ? [] : [row.cpu]);
+    for (const value of values) if (value !== null) peakValues.push(value);
+  }
+  for (const group of groups)
+    for (const value of groupSparkValues(group.rows))
+      if (value !== null) peakValues.push(value);
+  const sparkPeak = Math.max(1, ...peakValues);
 
   const ageText = (seconds: number) => {
     if (seconds < 60) return txt.seconds(formatNumber(seconds));
@@ -444,12 +462,20 @@ export function ServerOwnWork({
       return txt.minutes(formatNumber(Math.floor(seconds / 60)));
     return txt.hours(formatNumber(Math.floor(seconds / 3600)));
   };
+  const unknownFigure = (
+    <>
+      <span aria-hidden="true">–</span>
+      <span className="ah-visually-hidden">{txt.unknown}</span>
+    </>
+  );
+  const figure = (value: number | null, format: (n: number) => string) =>
+    value === null ? unknownFigure : format(value);
   const memText = (value: number | null) =>
-    value === null ? txt.unknown : oneDecimal(value / 1024 ** 3);
+    figure(value, (n) => oneDecimal(n / 1024 ** 3));
   const cpuText = (value: number | null) =>
-    value === null ? txt.unknown : oneDecimal(value / 10000);
+    figure(value, (n) => oneDecimal(n / 10000));
   const diskText = (value: number | null) =>
-    value === null ? txt.unknown : oneDecimal(value / 1_000_000);
+    figure(value, (n) => oneDecimal(n / 1_000_000));
 
   const header = (
     key: SortKey,
@@ -501,7 +527,7 @@ export function ServerOwnWork({
             <span className="srv-identity-chev">›</span>
             <span className="srv-identity-text">
               <strong>
-                {row.program} · {row.pid}
+                {programText(row.program)} · {row.pid}
               </strong>
               <span>
                 {ageText(row.age)}
@@ -510,11 +536,13 @@ export function ServerOwnWork({
             </span>
           </span>
         </td>
-        <td className="srv-cell srv-program wide">{row.program}</td>
+        <td className="srv-cell srv-program wide">
+          {programText(row.program)}
+        </td>
         <td className="srv-cell srv-pid wide">{row.pid}</td>
         <td className="srv-cell srv-elapsed wide">{ageText(row.age)}</td>
         <td className="srv-cell srv-spark-cell">
-          <Spark values={spark.values} aria={spark.aria} />
+          <Spark values={spark.values} peak={sparkPeak} aria={spark.aria} />
         </td>
         <td
           className="srv-cell srv-memory-cell"
@@ -580,17 +608,19 @@ export function ServerOwnWork({
               <span className="srv-identity-text">
                 <strong>{group.title}</strong>
                 <span>
-                  {lead?.program ?? ""}
+                  {programText(lead?.program ?? "")}
                   {group.worker ? ` · ${txt.worker}` : ""}
                 </span>
               </span>
             </span>
           </td>
-          <td className="srv-cell srv-program wide">{lead?.program ?? ""}</td>
+          <td className="srv-cell srv-program wide">
+            {programText(lead?.program ?? "")}
+          </td>
           <td className="srv-cell srv-pid wide" />
           <td className="srv-cell srv-elapsed wide" />
           <td className="srv-cell srv-spark-cell">
-            <Spark values={spark.values} aria={spark.aria} />
+            <Spark values={spark.values} peak={sparkPeak} aria={spark.aria} />
           </td>
           <td className="srv-cell srv-memory-cell">{memText(group.memory)}</td>
           <td className="srv-cell srv-cpu-cell">{cpuText(group.cpu)}</td>
@@ -602,16 +632,12 @@ export function ServerOwnWork({
   };
 
   const remainder = data?.remainder_bytes;
-  const remainderText =
-    remainder === null || remainder === undefined
-      ? txt.unknown
-      : oneDecimal(remainder / 1024 ** 3);
 
   const notices: string[] = [];
   if (state.outcome === "unavailable") notices.push(txt.unavailable);
   else if (state.outcome === "unreadable") notices.push(txt.unreadable);
-  if (data?.truncated) notices.push(txt.truncated);
   if (data?.coverage === "partial") notices.push(txt.partial);
+  else if (data?.truncated) notices.push(txt.truncated);
 
   return (
     <section
@@ -651,7 +677,10 @@ export function ServerOwnWork({
           {notices.map((notice) => (
             <span key={notice}>{notice}</span>
           ))}
-          {data && (state.outcome !== "ok" || data.coverage !== "complete") ? (
+          {data &&
+          (state.outcome !== "ok" ||
+            data.coverage !== "complete" ||
+            data.truncated) ? (
             <span>{txt.lastKnown(clock(data.sampled_at))}</span>
           ) : null}
           {state.outcome !== "ok" ? (
@@ -725,7 +754,6 @@ export function ServerOwnWork({
                 <td className="srv-cell srv-topic wide">
                   <span className="srv-conversation">
                     <strong>{txt.otherUse}</strong>
-                    <span className="srv-rest-note">{txt.otherUseNote}</span>
                   </span>
                 </td>
                 <td className="srv-cell srv-program wide" />
@@ -741,7 +769,9 @@ export function ServerOwnWork({
                       : undefined
                   }
                 >
-                  {remainderText} {txt.memoryUnit}
+                  {remainder === null || remainder === undefined
+                    ? unknownFigure
+                    : oneDecimal(remainder / 1024 ** 3)}
                 </td>
                 <td className="srv-cell srv-cpu-cell" />
                 <td className="srv-cell srv-io-cell" />
@@ -752,9 +782,7 @@ export function ServerOwnWork({
       ) : null}
       {data ? (
         <div className="srv-work-legend">
-          <span>
-            {txt.otherUseNote} {txt.lastKnown(clock(data.sampled_at))}
-          </span>
+          <span>{txt.otherUseNote}</span>
         </div>
       ) : null}
     </section>

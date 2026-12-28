@@ -124,11 +124,14 @@ export default locale("ja", serverResourcesText, {
     noConversation: "会話なし",
     worker: "ワーカー",
     otherUse: "その他の使用",
-    otherUseNote: "キャッシュ、カーネル、サービス、その他の作業を含みます。",
+    otherUseNote:
+      "その他の使用には、キャッシュ、システム、その他の作業が含まれます。",
     unknown: "不明",
+    programUnknown: "不明",
     noMatches: "一致する項目はありません。",
     truncated: "自分の作業の一部が表示されていません。",
-    partial: "調査が不完全なため、一部の数値とその他の使用は不明です。",
+    partial:
+      "すべての作業を読み込めませんでした。欠けている数値はダッシュで表示されます。",
     unavailable: "現在、自分の作業を読み取れません。",
     unreadable: "自分の作業の数値を利用できませんでした。",
     lastKnown: (time) => `最後の数値 ${time}。`,

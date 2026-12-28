@@ -74,8 +74,8 @@ test("@lab @server-resources ordinary own-work table groups, sorts, searches and
   // and the unassociated row has no conversation link.
   expect(await rowIds(page)).toEqual([
     "own-work-row-5310",
-    "own-work-row-4230",
     "own-work-row-3412",
+    "own-work-row-4230",
     "own-work-row-4120",
     "own-work-row-3401",
     "own-work-row-4102",
@@ -148,6 +148,7 @@ test("@lab @server-resources own work order moves only when asked and unknown st
   await serverFixture(page, "normal");
   await page.goto("/server");
   await expect(page.getByTestId("own-work-table")).toBeVisible();
+  await expect(page.locator(".srv-spark")).toHaveCount(0);
   const before = await rowIds(page);
   expect(before[0]).toBe("own-work-row-5310");
 
@@ -174,9 +175,18 @@ test("@lab @server-resources own work order moves only when asked and unknown st
   await expect(
     page.getByTestId("own-work-row-5310").locator("[data-unknown]"),
   ).toHaveCount(1);
+  await expect(
+    page.getByTestId("own-work-row-5310").locator("[data-unknown]"),
+  ).toContainText("Ei tietoa");
+  await expect(page.getByTestId("own-work-row-5310")).toContainText(
+    "Ei tiedossa",
+  );
   await expect(page.getByTestId("own-work-remainder")).toHaveAttribute(
     "data-unknown",
     "",
+  );
+  await expect(page.getByTestId("own-work-remainder")).toContainText(
+    "Ei tietoa",
   );
 
   // A daemon that does not answer leaves the gauges working.
@@ -311,7 +321,7 @@ test("@lab @server-resources own work totals move, new rows keep their first ran
     page
       .getByTestId("own-work-group-c:pi:a1a1a1a1-0000-4000-8000-000000000001")
       .locator(".srv-memory-cell"),
-  ).toHaveText("21,9");
+  ).toHaveText("17,8");
   await expect(
     page.getByTestId("own-work-group-none").locator(".srv-memory-cell"),
   ).toHaveText("1,0");

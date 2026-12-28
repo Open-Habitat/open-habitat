@@ -50,6 +50,15 @@ type arLabReply struct {
 
 func arLabTimestamp(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
 
+const (
+	arNormalUsed = uint64(8) << 30 // server fixture normal: 16 GiB total - 8 GiB available
+	arStep       = uint64(64) << 20
+)
+
+func arRound64(v uint64) uint64 {
+	return ((v + arStep/2) / arStep) * arStep
+}
+
 func arUint(v uint64) *uint64 { return &v }
 func arInt(v int) *int        { return &v }
 func arString(v string) *string {
@@ -68,27 +77,27 @@ func (f *accountResourcesFixture) reply(now time.Time) gateway.AccountResourcesF
 		{
 			Kind: "conversation", AgentID: arString("pi:a1a1a1a1-0000-4000-8000-000000000001"), RunID: nil,
 			Processes: []arLabProcess{
-				{PID: 3401, Program: "pi", AgeSeconds: 2460, MemoryBytes: arUint(322122547), CPUBP: arInt(120), DiskBytesPerSecond: arUint(0)},
-				{PID: 3412, Program: "magick", AgeSeconds: 830, MemoryBytes: arUint(1717986918), CPUBP: arInt(63000), DiskBytesPerSecond: arUint(27000000)},
+				{PID: 3401, Program: "pi", AgeSeconds: 2460, MemoryBytes: arUint(322122547), CPUBP: arInt(1000), DiskBytesPerSecond: arUint(0)},
+				{PID: 3412, Program: "magick", AgeSeconds: 830, MemoryBytes: arUint(1717986918), CPUBP: arInt(14000), DiskBytesPerSecond: arUint(27000000)},
 			},
 		},
 		{
 			Kind: "conversation", AgentID: arString("pi:a1a1a1a1-0000-4000-8000-000000000002"), RunID: nil,
 			Processes: []arLabProcess{
-				{PID: 4102, Program: "pi", AgeSeconds: 940, MemoryBytes: arUint(322122547), CPUBP: arInt(100), DiskBytesPerSecond: arUint(0)},
-				{PID: 4120, Program: "python3", AgeSeconds: 606, MemoryBytes: arUint(1181116006), CPUBP: arInt(34000), DiskBytesPerSecond: arUint(7000000)},
+				{PID: 4102, Program: "pi", AgeSeconds: 940, MemoryBytes: arUint(322122547), CPUBP: arInt(1000), DiskBytesPerSecond: arUint(0)},
+				{PID: 4120, Program: "python3", AgeSeconds: 606, MemoryBytes: arUint(1181116006), CPUBP: arInt(2000), DiskBytesPerSecond: arUint(7000000)},
 			},
 		},
 		{
 			Kind: "worker", AgentID: arString("pi:a1a1a1a1-0000-4000-8000-000000000001"), RunID: arString("01m00000000000000000000001"),
 			Processes: []arLabProcess{
-				{PID: 4230, Program: "cargo", AgeSeconds: 73, MemoryBytes: arUint(6012954214), CPUBP: arInt(1300000), DiskBytesPerSecond: arUint(35000000)},
+				{PID: 4230, Program: "cargo", AgeSeconds: 73, MemoryBytes: arUint(1610612736), CPUBP: arInt(13000), DiskBytesPerSecond: arUint(35000000)},
 			},
 		},
 		{
 			Kind: "unassociated", AgentID: nil, RunID: nil,
 			Processes: []arLabProcess{
-				{PID: 5310, Program: "ffmpeg", AgeSeconds: 12340, MemoryBytes: arUint(7301444403), CPUBP: arInt(74000), DiskBytesPerSecond: arUint(32000000)},
+				{PID: 5310, Program: "ffmpeg", AgeSeconds: 12340, MemoryBytes: arUint(2952790016), CPUBP: arInt(7000), DiskBytesPerSecond: arUint(32000000)},
 			},
 		},
 	}
@@ -103,7 +112,7 @@ func (f *accountResourcesFixture) reply(now time.Time) gateway.AccountResourcesF
 		reply.Groups = []arLabGroup{{
 			Kind: "unassociated", AgentID: nil, RunID: nil,
 			Processes: []arLabProcess{
-				{PID: 5310, Program: "ffmpeg", AgeSeconds: 12340, MemoryBytes: arUint(7301444403), CPUBP: arInt(74000), DiskBytesPerSecond: arUint(32000000)},
+				{PID: 5310, Program: "ffmpeg", AgeSeconds: 12340, MemoryBytes: arUint(2952790016), CPUBP: arInt(7000), DiskBytesPerSecond: arUint(32000000)},
 			},
 		}}
 	case "incomplete_sweep":
@@ -120,11 +129,12 @@ func (f *accountResourcesFixture) reply(now time.Time) gateway.AccountResourcesF
 			{
 				Kind: "unassociated", AgentID: nil, RunID: nil,
 				Processes: []arLabProcess{
-					{PID: 5310, Program: "unknown", AgeSeconds: 12340, MemoryBytes: nil, CPUBP: arInt(74000), DiskBytesPerSecond: arUint(32000000)},
+					{PID: 5310, Program: "unknown", AgeSeconds: 12340, MemoryBytes: nil, CPUBP: arInt(4000), DiskBytesPerSecond: arUint(32000000)},
 				},
 			},
 		}
 	case "hundreds":
+		var memSum uint64
 		groups := []arLabGroup{}
 		programs := []string{"python3", "node", "sleep", "magick", "cargo", "ffmpeg"}
 		for g := 0; g < 3; g++ {
@@ -143,15 +153,17 @@ func (f *accountResourcesFixture) reply(now time.Time) gateway.AccountResourcesF
 			processes := make([]arLabProcess, 0, 100)
 			for i := 0; i < 100; i++ {
 				pid := 1000 + g*100 + i
+				memory := uint64(8<<20 + i*1024)
+				memSum += memory
 				processes = append(processes, arLabProcess{
 					PID: pid, Program: programs[(g+i)%len(programs)], AgeSeconds: int64(60 + i),
-					MemoryBytes: arUint(uint64(8<<20 + i*1024)), CPUBP: arInt(100 + i), DiskBytesPerSecond: arUint(uint64(i * 512)),
+					MemoryBytes: arUint(memory), CPUBP: arInt(60 + i%30), DiskBytesPerSecond: arUint(uint64(i * 512)),
 				})
 			}
 			groups = append(groups, arLabGroup{Kind: kind, AgentID: agent, RunID: run, Processes: processes})
 		}
 		reply.Groups = groups
-		reply.RemainderBytes = arUint(671088640)
+		reply.RemainderBytes = arUint(arRound64(arNormalUsed - memSum))
 	default:
 		// Unknown states are refused by serve; the reply stays normal.
 	}
