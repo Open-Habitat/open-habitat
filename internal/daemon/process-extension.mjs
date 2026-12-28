@@ -1651,6 +1651,13 @@ export function openOwnerQuestions(branch) {
   return [...open.values()];
 }
 
+// Managed schedule memory must use this live writer, never an independently
+// opened SessionManager. A fenced writer cannot prepare or revise a note.
+export function hasGuardedSessionWriter(manager) {
+  const state = manager[sessionWriteGuard];
+  return !!state && !state.failed;
+}
+
 export default function (pi) {
   trackProviderRetries(pi);
   const launchFacts = globalThis[launchFactsKey] ??= Object.freeze({

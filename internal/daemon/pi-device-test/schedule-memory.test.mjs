@@ -59,7 +59,8 @@ function launch(f, extra, model = 'fixture-model') {
   const child = spawn(process.execPath, [...(extra.MEMORY_FAULT ? ['--import', pathHere('./fixtures/schedule-memory-write-fault.mjs')] : []), cli, '--mode', 'rpc', '--no-extensions', '--no-skills', '--no-prompt-templates', '--no-themes',
     '--session', f.session, '--provider', 'fixture', '--model', model, '--tools', 'mark',
     '--extension', pathHere('../process-extension.mjs'), '--extension', proof,
-    ...(extra.MEMORY_BRIDGE_PROOF ? ['--extension', pathHere('./fixtures/schedule-memory-bridge.ts')] : [])], {
+    ...(extra.MEMORY_BRIDGE_PROOF ? ['--extension', pathHere('./fixtures/schedule-memory-bridge.ts')] : []),
+    ...(extra.MEMORY_PRODUCT ? ['--extension', pathHere('./fixtures/managed-schedule-admission.mjs')] : [])], {
     cwd: f.cwd, stdio: ['pipe', 'pipe', 'pipe'],
     env: { HOME: f.root, PATH: '/usr/bin:/bin', TMPDIR: f.root, PI_CODING_AGENT_DIR: f.agent, CLAUDE_CONFIG_DIR: f.claude,
       PI_OFFLINE: '1', MEMORY_CLEAN: '1', MEMORY_SESSION_FILE: f.session, OH_TEST_SESSION_TMPFS: sessionTmpfs ?? '', ...extra },
@@ -266,6 +267,49 @@ test('A direct append supplies the corrected note to the next request without a 
     assert.ok(!JSON.stringify(messages).includes(note));
     assert.ok(messages.some(m => m.content === 'Day 3 report: leave the wheel on the stand.'));
   }
+});
+
+test('managed start uses the live guarded writer and the attempt’s actual Pi completion route', { timeout: 20_000 }, async t => {
+  const f = await fixture(t, false);
+  const seeded = await records(f.session);
+  const older = seeded.find(e => e.message?.role === 'user');
+  older.message.content += ' workshop'.repeat(3700);
+  const anchor = seeded.findIndex(e => e.id === f.keep);
+  for (const e of seeded.slice(1, anchor)) e.timestamp = '2025-12-29T08:00:00Z';
+  const { requests, port } = await serveWorkshop(f, { firstReply: JSON.stringify({ rows: [{ text: 'The key was moved.', refs: [older.id] }] }) });
+  await writeFile(f.session, seeded.map(e => JSON.stringify(e) + '\n').join(''));
+  await settings(f, port);
+  const pi = launch(f, { MEMORY_CLEAN: '', MEMORY_PRODUCT: '1' }, 'fallback-model');
+  await pi.rpc({ type: 'get_state' });
+  const run = async args => {
+    const offset = pi.frames.length;
+    await pi.rpc({ type: 'prompt', message: `/fixture-managed-memory ${JSON.stringify(args)}` });
+    const reply = await pi.until(e => pi.frames.indexOf(e) >= offset && e.type === 'extension_ui_request' && e.method === 'notify');
+    return JSON.parse(reply.message);
+  };
+  const prepared = await run({ continuing: true, occurrence: 'fixture-occ-4', prompt: scheduled, now: stamp, zone: 'UTC',
+    growthSamples: [], questions: [], earlierSpans: [{ start: f.keep, end: seeded.at(-1).id }] });
+  assert.equal(prepared.state, 'condensed', JSON.stringify(prepared));
+  assert.equal(prepared.model, 'fixture/fallback-model');
+  assert.equal(prepared.cleaned, 1);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].model, 'fallback-model');
+  assert.equal(requests[0].tools, undefined);
+  assert.doesNotMatch(JSON.stringify(requests[0]), /OLD_SPOKE_DATA|wheel on the stand/);
+  const sm = SessionManager.open(f.session);
+  const saved = sm.getEntry(prepared.checkpoint);
+  assert.equal(saved.firstKeptEntryId, f.keep);
+  const patched = await run({ base: saved.id, changes: [{ id: saved.details.rows[0].id, text: correction }] });
+  assert.equal(patched.state, 'revised');
+  await pi.rpc({ type: 'prompt', message: scheduled });
+  await pi.until(e => e.type === 'agent_settled');
+  assert.equal(requests.length, 2);
+  const sent = JSON.stringify(requests[1].messages);
+  assert.match(sent, /green cabinet/);
+  assert.match(sent, /Day 3 report: leave the wheel on the stand/);
+  assert.match(sent, /Earlier scheduled tool output omitted/);
+  assert.doesNotMatch(sent, /OLD_SPOKE_DATA|The key was moved/);
+  assert.match(await readFile(f.session, 'utf8'), /OLD_SPOKE_DATA/);
 });
 
 for (const fault of ['cancelled', 'failed', 'torn']) {
