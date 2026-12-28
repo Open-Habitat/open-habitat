@@ -263,18 +263,26 @@ function panelBounds(total: number) {
   return { min: minPanel, max: Math.max(minPanel, total - minConversation) };
 }
 
+// The daemon names a view's output only when the view was offered in a
+// conversation from a recorded source; file offers in a conversation record
+// their sources, so a new share of either can follow later versions.
+const viewCanFollow = (view: ViewSummary) =>
+  !!view.conversation_id && !!view.source;
+const fileCanFollow = (offer: FileOfferSummary) => !!offer.conversation_id;
+
 /** Whether anyone with a view's or file offer's address may open it, as
  * the person's address store knows; absent where the site shares nothing
  * publicly. */
 function useItemVisibility(
   id: string,
   controls: OfferControls | null,
+  followable = true,
 ): ViewVisibility | undefined {
   const links = useViewLinks();
   const unknownList = useViewLinksUnknown();
   const mark = useViewAddressMark(id);
   const address = addressOf(links, id);
-  const sharing = useItemSharing(id);
+  const sharing = useItemSharing(id, followable);
   const follow = useItemFollow(id);
   const shown = !!controls?.maxDays && !!address && isPublic(address);
   const paused =
@@ -1468,7 +1476,11 @@ function ViewActions({
   controls: OfferControls;
   label?: string;
 }) {
-  const visibility = useItemVisibility(view.view_id, controls);
+  const visibility = useItemVisibility(
+    view.view_id,
+    controls,
+    viewCanFollow(view),
+  );
   return (
     <OfferActions
       label={label}
@@ -1494,6 +1506,7 @@ function FileActions({
   const visibility = useItemVisibility(
     item.offer.offer_id,
     controls.views ? controls : null,
+    fileCanFollow(item.offer),
   );
   return (
     <OfferActions
@@ -1528,7 +1541,11 @@ function OpenedViewPanel({
   onToggleExpanded: () => void;
   onClose: () => void;
 }) {
-  const visibility = useItemVisibility(opened.view.view_id, controls);
+  const visibility = useItemVisibility(
+    opened.view.view_id,
+    controls,
+    viewCanFollow(opened.view),
+  );
   const shown = visibility?.public && !visibility.unknown;
   return (
     <ViewPanel
@@ -1594,7 +1611,11 @@ function OpenedFilePanel({
   onClose: () => void;
 }) {
   const state = useFileOffer(opened.offer.offer_id);
-  const visibility = useItemVisibility(opened.offer.offer_id, controls);
+  const visibility = useItemVisibility(
+    opened.offer.offer_id,
+    controls,
+    fileCanFollow(opened.offer),
+  );
   const offerId = opened.offer.offer_id;
   const reply = useOfferReply();
   const siblings = useConversationOffers(opened.offer.conversation_id);
@@ -1819,7 +1840,11 @@ function ViewOfferEntry({
   view: ViewSummary;
   controls: OfferControls;
 }) {
-  const visibility = useItemVisibility(view.view_id, controls);
+  const visibility = useItemVisibility(
+    view.view_id,
+    controls,
+    viewCanFollow(view),
+  );
   const reply = useOfferReply();
   const noteView = controls.noteView;
   useEffect(() => {
@@ -1863,6 +1888,7 @@ function FileOfferEntry({
   const visibility = useItemVisibility(
     offer.offer_id,
     controls?.views ? controls : null,
+    fileCanFollow(offer),
   );
   useEffect(() => {
     noteOffer(offer);

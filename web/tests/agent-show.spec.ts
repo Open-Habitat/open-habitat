@@ -862,6 +862,22 @@ for (const width of [1440, 390]) {
     await expect(page.getByTestId("pin")).toHaveCount(0);
     await expect(button).toHaveCount(0);
     expect(posts).toBe(1);
+    const offer = page.locator(
+      '[data-testid="agent-show-offer"]:has([data-testid="agent-guide-done"])',
+    );
+    await offer.scrollIntoViewIfNeeded();
+    await expect
+      .poll(async () => {
+        const title = await offer
+          .locator(":scope > span")
+          .first()
+          .boundingBox();
+        const result = await offer
+          .getByTestId("agent-guide-done")
+          .boundingBox();
+        return !!title && !!result && result.y >= title.y + title.height - 1;
+      })
+      .toBe(true);
     await capture("4-confirmed");
   });
 }

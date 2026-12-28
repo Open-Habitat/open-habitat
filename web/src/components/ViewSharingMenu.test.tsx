@@ -11,6 +11,7 @@ it("does not choose a recipient or leave the search while an input method compos
     available: true,
     shown: false,
     follows: false,
+    following: false,
     recipients: [],
     directory: async () => [
       { subject: "u-1", display_name: "山田 花子", login: "hanako-example" },

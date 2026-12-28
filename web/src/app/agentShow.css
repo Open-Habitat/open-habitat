@@ -7,6 +7,11 @@
   gap: 6px;
   font: var(--ah-size-ui) / 1.45 var(--ah-font);
 }
+/* A task's result follows its title on its own line at every width. */
+.ah-agent-show-result {
+  flex-basis: 100%;
+  margin: 0;
+}
 .ah-agent-show-place {
   display: inline;
   padding: 3px 4px;

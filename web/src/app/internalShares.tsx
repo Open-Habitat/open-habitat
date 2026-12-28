@@ -267,7 +267,7 @@ export type ItemSharing = {
   shown: boolean;
   /** What the ordinary sharing menu offers. */
   follows: boolean;
-  /** Confirmed following, not a request that a fresh share start following. */
+  /** Whether the share after this press leaves recipients seeing new versions. */
   following?: boolean;
   directory: (signal: AbortSignal) => Promise<SharePerson[]>;
   save: (
@@ -275,7 +275,24 @@ export type ItemSharing = {
     privateOnly?: boolean,
   ) => Promise<OwnerShare>;
 };
-export function useItemSharing(itemId: string): ItemSharing | undefined {
+/** Whether the press that replaces the recipients leaves them seeing new
+ * versions too. A fresh share asks the server to follow, and the server starts
+ * that only when the daemon can name the output (startFollow); adding people
+ * to a frozen share keeps it frozen, and an existing following share keeps its
+ * state, where paused means new versions wait. */
+export function shareFollow(
+  live: Pick<OwnerShare, "follow"> | undefined,
+  fresh: boolean,
+  followable: boolean,
+): boolean {
+  if (live?.follow) return live.follow.state !== "paused";
+  return fresh && followable;
+}
+export function useItemSharing(
+  itemId: string,
+  /** Whether the daemon can name this item's output for a new share to follow. */
+  followable = true,
+): ItemSharing | undefined {
   const context = useContext(SharingContext);
   const links = useViewLinks();
   const owned = manageShareOf(context?.list, itemId);
@@ -295,7 +312,7 @@ export function useItemSharing(itemId: string): ItemSharing | undefined {
     recipients: live?.recipients ?? [],
     shown: owned?.item_id === itemId,
     follows: owned?.follow ? true : fresh,
-    following: live?.follow?.state === "following" && live.item_id === itemId,
+    following: shareFollow(live, fresh, followable),
     async directory(signal) {
       if (!named) return [];
       return readShareDirectory(signal);

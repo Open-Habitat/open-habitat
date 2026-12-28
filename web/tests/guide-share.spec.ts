@@ -249,7 +249,7 @@ for (const width of [1440, 390]) {
       await expect(pin).toContainText(
         `Bob Example will see “${title}” when you press Share.`,
       );
-      await expect(pin).not.toContainText("New versions too.");
+      await expect(pin).toContainText("New versions too.");
       await expect(page.locator("body")).toHaveAttribute(
         "data-guide-frames",
         "nnn",
@@ -309,6 +309,30 @@ for (const width of [1440, 390]) {
         await page.getByTestId("agent-guide-done").scrollIntoViewIfNeeded();
         await capture("5-confirmed");
       }
+      await expect(card.getByTestId("share-follow")).toHaveAttribute(
+        "data-share-state",
+        "current",
+      );
+      await expect(card.getByTestId("share-follow")).toHaveAttribute(
+        "data-share-updates",
+        "following",
+      );
+      const offer = page.locator(
+        '[data-testid="agent-show-offer"]:has([data-testid="agent-guide-done"])',
+      );
+      await offer.scrollIntoViewIfNeeded();
+      await expect
+        .poll(async () => {
+          const title = await offer
+            .locator(":scope > span")
+            .first()
+            .boundingBox();
+          const result = await offer
+            .getByTestId("agent-guide-done")
+            .boundingBox();
+          return !!title && !!result && result.y >= title.y + title.height - 1;
+        })
+        .toBe(true);
       await page.reload();
       await expect(start).toBeVisible();
       await expect(page.getByTestId("pin")).toHaveCount(0);

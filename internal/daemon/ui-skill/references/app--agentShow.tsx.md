@@ -371,7 +371,9 @@ function TaskButton({
     <div className="ah-agent-show" data-testid="agent-show-offer">
       <span>{text.targets[offer.target]}</span>{" "}
       {done ? (
-        <p data-testid="agent-guide-done">{message ?? text.sent}</p>
+        <p className="ah-agent-show-result" data-testid="agent-guide-done">
+          {message ?? text.sent}
+        </p>
       ) : (
         <ControlButton
           data-testid="agent-guide-button"

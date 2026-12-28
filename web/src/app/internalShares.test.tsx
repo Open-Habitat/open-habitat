@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AccountWithSharingProvider,
   type ItemSharing,
+  shareFollow,
   useItemSharing,
 } from "./internalShares";
 import { resetViewLinks } from "./viewLinks";
@@ -23,7 +24,7 @@ type Owned = {
   recipients: (typeof recipient)[];
   ended_at?: string;
   follow?: {
-    state: "following";
+    state: "following" | "paused" | "delayed";
     changed_at: string;
     stepped_back: boolean;
     versions: {
@@ -45,9 +46,13 @@ function list(named: boolean, owned: Owned[]) {
   };
 }
 
-function probeFor(id: string, onSharing: (sharing?: ItemSharing) => void) {
+function probeFor(
+  id: string,
+  onSharing: (sharing?: ItemSharing) => void,
+  followable = true,
+) {
   return function Probe() {
-    onSharing(useItemSharing(id));
+    onSharing(useItemSharing(id, followable));
     return null;
   };
 }
@@ -184,7 +189,26 @@ describe("the sharing menu's entry", () => {
     expect(seen.get(older)).toBeUndefined();
   });
 
-  it("knows that later versions are shared only from confirmed following", async () => {
+  it("knows whether a press leaves recipients following new versions", () => {
+    const following = {
+      state: "following" as const,
+      changed_at: "2026-12-27T10:00:00Z",
+      stepped_back: false,
+      versions: [],
+    };
+    expect(shareFollow(undefined, true, true)).toBe(true);
+    expect(shareFollow(undefined, true, false)).toBe(false);
+    expect(shareFollow({}, false, true)).toBe(false);
+    expect(shareFollow({ follow: following }, false, true)).toBe(true);
+    expect(
+      shareFollow({ follow: { ...following, state: "delayed" } }, false, true),
+    ).toBe(true);
+    expect(
+      shareFollow({ follow: { ...following, state: "paused" } }, false, true),
+    ).toBe(false);
+  });
+
+  it("knows that later versions are followed when the response does", async () => {
     serve(
       list(true, [
         {
@@ -223,18 +247,93 @@ describe("the sharing menu's entry", () => {
   it("is offered when named sharing is available without any share yet", async () => {
     serve(list(true, []));
     let seen: ItemSharing | undefined;
+    const Probe = probeFor(item, (sharing) => {
+      seen = sharing;
+    });
     render(
       <AccountWithSharingProvider identity="alice" csrf={"c".repeat(43)}>
-        {(() => {
-          const Probe = probeFor(item, (sharing) => {
-            seen = sharing;
-          });
-          return <Probe />;
-        })()}
+        <Probe />
       </AccountWithSharingProvider>,
     );
     await waitFor(() => expect(seen?.named).toBe(true));
     expect(seen?.available).toBe(true);
+    expect(seen?.following).toBe(true);
+  });
+
+  it("does not promise following for a first share whose output is unknown", async () => {
+    serve(list(true, []));
+    let seen: ItemSharing | undefined;
+    const Probe = probeFor(
+      item,
+      (sharing) => {
+        seen = sharing;
+      },
+      false,
+    );
+    render(
+      <AccountWithSharingProvider identity="alice" csrf={"c".repeat(43)}>
+        <Probe />
+      </AccountWithSharingProvider>,
+    );
+    await waitFor(() => expect(seen?.named).toBe(true));
     expect(seen?.following).toBe(false);
+  });
+
+  it("does not promise following for a frozen or paused share", async () => {
+    serve(
+      list(true, [
+        {
+          address_id: address,
+          item_id: item,
+          revision: "",
+          recipients: [recipient],
+        },
+      ]),
+    );
+    let seen: ItemSharing | undefined;
+    const Frozen = probeFor(item, (value) => {
+      seen = value;
+    });
+    const frozen = render(
+      <AccountWithSharingProvider identity="alice" csrf={"c".repeat(43)}>
+        <Frozen />
+      </AccountWithSharingProvider>,
+    );
+    await waitFor(() => expect(seen?.named).toBe(true));
+    expect(seen?.following).toBe(false);
+    frozen.unmount();
+    serve(
+      list(true, [
+        {
+          address_id: address,
+          item_id: item,
+          revision: "",
+          recipients: [recipient],
+          follow: {
+            state: "paused",
+            changed_at: "2026-12-27T10:00:00Z",
+            stepped_back: false,
+            versions: [
+              {
+                item_id: item,
+                title: "Sample output",
+                created_at: "2026-12-27T10:00:00Z",
+                state: "current",
+              },
+            ],
+          },
+        },
+      ]),
+    );
+    seen = undefined;
+    const Paused = probeFor(item, (value) => {
+      seen = value;
+    });
+    render(
+      <AccountWithSharingProvider identity="alice" csrf={"c".repeat(43)}>
+        <Paused />
+      </AccountWithSharingProvider>,
+    );
+    await waitFor(() => expect(seen?.following).toBe(false));
   });
 });

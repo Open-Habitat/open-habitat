@@ -599,7 +599,14 @@ function ShareDetail({
   const t = useText(sharesText);
   const l = useText(viewLinksText);
   const id = outputItemID(share);
-  const internal = useItemSharing(id);
+  const item = share.item;
+  const internal = useItemSharing(
+    id,
+    !!item &&
+      ("view_id" in item
+        ? !!item.conversation_id && !!item.source
+        : !!item.conversation_id),
+  );
   const follow = useItemFollow(id);
   const mark = useViewAddressMark(id);
   const unknown = useViewLinksUnknown();
