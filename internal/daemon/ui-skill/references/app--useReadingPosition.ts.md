@@ -86,11 +86,6 @@ function readingRows(entries: HistoryEntry[]) {
         entry.conversation_line
       )
         flush();
-      if (entry.scheduled_run) {
-        const line = `schedule-run:${entry.entry_key}`;
-        keys.push(line);
-        owners.set(entry.entry_key, line);
-      }
       if (
         entry.kind !== "tool" ||
         !entry.tool_call_id ||
@@ -113,10 +108,10 @@ function readingRows(entries: HistoryEntry[]) {
   return { keys, owners };
 }
 
-/** Separators and recaps have no message key and must not shift reading anchors. */
+/** Separators, recaps and a run's heading have no independent message key. */
 export function feedRows(viewport: Element) {
   return viewport.querySelectorAll<HTMLElement>(
-    '.ah-feed > li:not([data-kind="day"], [data-kind="since-away"], [data-kind="recap"])',
+    '.ah-feed > li:not([data-kind="day"], [data-kind="since-away"], [data-kind="recap"], :has(> [data-testid="schedule-run-line"]))',
   );
 }
 

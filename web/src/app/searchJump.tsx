@@ -210,7 +210,7 @@ export function useJumpToHit({
         : null;
     const index = rowIndexOf(entries, key);
     const row =
-      exact?.closest<HTMLElement>(".ah-feed > li") ?? feedRows(viewport)[index];
+      feedRows(viewport)[index] ?? exact?.closest<HTMLElement>(".ah-feed > li");
     if (!row) {
       // A native hit with no rendered row cannot position this view.
       setState("missing");
@@ -219,7 +219,8 @@ export function useJumpToHit({
     shown.current = jump.serial;
     const target = exact ?? row.querySelector<HTMLElement>(selector) ?? row;
     // The anchor holds the row; the message may sit lower inside it (a
-    // reply after its turn's tool steps), so centre the message itself.
+    // reply after its turn's tool steps), or in a scheduled run's heading
+    // just before the prompt. Centre the target without changing the anchor key.
     const box = target.getBoundingClientRect();
     const within = box.top - row.getBoundingClientRect().top;
     const offset = Math.max(16, (viewport.clientHeight - box.height) / 2);
