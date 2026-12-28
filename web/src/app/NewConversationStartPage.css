@@ -1,0 +1,150 @@
+/* The chosen workspace's start page above the new conversation's workspace
+   name and buttons. The stream is the only scroll region; the page itself
+   fills the column and scrolls there without moving the field. */
+.ah-new-start {
+  display: block;
+  min-width: 0;
+}
+
+/* Full content starts at the top of the empty area; a folded line or the
+   add-to-end question sits just above the workspace name. */
+.ah-conversation-stream:has([data-testid="new-conversation-start"])
+> .ncp-here {
+  min-height: 0;
+  padding-block: var(--ah-s3) var(--ah-s2);
+  align-content: start;
+}
+.ah-conversation-stream:has([data-testid="new-conversation-start"])
+  > .ncp-here
+  .ncp-back {
+  position: static;
+}
+.ah-conversation-stream:has([data-testid="new-conversation-start"])
+  > .ah-timeline {
+  margin-top: auto;
+}
+.ah-conversation-stream:has([data-testid="new-conversation-start"][data-full])
+  > .ah-timeline {
+  margin-top: 0;
+}
+.ah-conversation-stream:has([data-testid="new-conversation-start"][data-full])
+  > :first-child {
+  margin-top: 0;
+}
+.ah-conversation-stream:has(
+    [data-testid="new-conversation-start"]:not([data-full])
+  )
+  > :first-child {
+  margin-top: auto;
+}
+
+.ah-new-start .ah-start.ah-workspace-intro {
+  padding-block: var(--ah-s5) var(--ah-s4);
+  border-bottom: 0;
+}
+.ah-new-start .ah-workspace-intro .ah-start-heading {
+  /* More room between "Mitä haluat tehdä?" and the show-all button above it. */
+  margin-top: var(--ah-s7);
+}
+.ah-new-start .ah-start-line,
+.ah-new-start-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  margin: 0;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--ah-line-soft);
+  background: none;
+  color: var(--ah-ink-2);
+  font: var(--ah-size-meta) / 1.35 var(--ah-font);
+  text-align: start;
+  cursor: pointer;
+}
+.ah-new-start-line:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: var(--ah-focus-offset);
+}
+.ah-new-start-line > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ah-new-start-line > b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  color: var(--ah-accent);
+  font-weight: 600;
+}
+.ah-new-start-line > b svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 120ms ease-out;
+}
+.ah-new-start-line[aria-expanded="true"] > b svg {
+  transform: rotate(180deg);
+}
+.ah-new-start .ah-workspace-intro-line,
+.ah-new-start-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s2) var(--ah-s4);
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-ui);
+}
+.ah-new-start :where(.ah-workspace-intro-line) p,
+.ah-new-start :where(.ah-new-start-error) p {
+  flex: 1 1 240px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ah-new-start-confirm {
+  display: grid;
+  gap: var(--ah-s2);
+  margin: 0;
+  padding: var(--ah-s3) 0;
+  border: 0;
+  min-width: 0;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-ui);
+}
+.ah-new-start-confirm strong {
+  color: var(--ah-ink);
+  font-weight: 600;
+}
+.ah-new-start-confirm p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.ah-new-start-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s2);
+}
+.ah-new-start-status {
+  margin: var(--ah-s2) 0 0;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+@media (max-width: 600px) {
+  .ah-new-start .ah-start.ah-workspace-intro {
+    padding-block: var(--ah-s4) var(--ah-s3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ah-new-start-line > b svg {
+    transition: none;
+  }
+}

@@ -4,6 +4,7 @@ import { useText } from "../i18n";
 import { startPageRequestText } from "../text/startPageRequest";
 import "./WorkspaceIntro.css";
 import { startHereText } from "../text/startHere";
+import { joinAttachments, splitAttachments } from "./AttachmentChips";
 import { ControlButton } from "./ControlElements";
 import { ExplainStrip } from "./ExplainMode";
 import { Markdown } from "./Markdown";
@@ -54,6 +55,28 @@ export function goalDraft(goal: StartGoal, draft: string, carried = false) {
     text,
     selectionStart: text.length - (placeholder?.length ?? 0),
     selectionEnd: text.length,
+  };
+}
+
+/** Appends a goal's request after the person's own text, keeping attachment
+ * references on their own lines after it. No skill invocation is placed
+ * mid-text; the request stays editable text and a placeholder comes last,
+ * selected. */
+export function goalAppendDraft(goal: StartGoal, draft: string) {
+  const { request, placeholder } = goalRequest(goal);
+  const { text: current, attachments } = splitAttachments(draft);
+  const tail = [request, placeholder]
+    .filter((part): part is string => !!part)
+    .join("\n\n");
+  const body = current ? `${current}\n\n${tail}` : tail;
+  const text = joinAttachments(body, attachments);
+  return {
+    text,
+    appended: tail,
+    selectionStart: placeholder
+      ? body.length - placeholder.length
+      : body.length,
+    selectionEnd: body.length,
   };
 }
 

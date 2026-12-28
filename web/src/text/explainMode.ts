@@ -1356,6 +1356,33 @@ const fi = {
       know: "Oletuksena on Asetuksissa valittu malli; muutos koskee vain tätä keskustelua.",
       try: "Avaa mallit",
     },
+    A06: {
+      name: "Aloitussivun rivi",
+      lead: "Näyttää aloitussivun kirjoittaessasi; painallus avaa ja sulkee sen.",
+      know: "Sivu palaa itsestään, kun tyhjennät viestikentän.",
+      try: "Avaa aloitussivu",
+    },
+    A07: {
+      name: "Lisäysviesti",
+      lead: "Kysyy, lisätäänkö tavoite viestisi loppuun.",
+      know: "Oma tekstisi jää ensin, ja tavoitteen pyyntö tulee sen jälkeen.",
+    },
+    A08: {
+      name: "Lisää loppuun",
+      lead: "Lisää tavoitteen pyynnön viestisi loppuun.",
+      try: "Lisää loppuun",
+    },
+    A09: {
+      name: "Peru",
+      lead: "Sulkee kysymyksen muuttamatta viestiä.",
+      try: "Peru",
+    },
+    A10: {
+      name: "Yritä uudelleen",
+      lead: "Lukee aloitussivun uudelleen.",
+      know: "Kirjoittaminen ja lähettäminen toimivat silti.",
+      try: "Yritä uudelleen",
+    },
     AM01: {
       name: "Lähetti viestin",
       lead: "Avaa agentin lähettämän viestin ja mahdollisen lainauksen.",
@@ -4842,6 +4869,33 @@ export const explainModeText = catalog(
         lead: "Chooses the model and thinking level this conversation starts with.",
         know: "It defaults to the model chosen in Settings; a change applies to this conversation only.",
         try: "Open the models",
+      },
+      A06: {
+        name: "Start page line",
+        lead: "Shows the start page while you write; a press opens and closes it.",
+        know: "The page comes back by itself when you empty the message field.",
+        try: "Open the start page",
+      },
+      A07: {
+        name: "Add to message",
+        lead: "Asks whether to add the goal to the end of your message.",
+        know: "Your own text stays first and the goal's request follows it.",
+      },
+      A08: {
+        name: "Add to the end",
+        lead: "Adds the goal's request to the end of your message.",
+        try: "Add to the end",
+      },
+      A09: {
+        name: "Cancel",
+        lead: "Closes the question without changing the message.",
+        try: "Cancel",
+      },
+      A10: {
+        name: "Try again",
+        lead: "Reads the start page again.",
+        know: "Writing and sending still work.",
+        try: "Try again",
       },
       AM01: {
         name: "Sent a message",

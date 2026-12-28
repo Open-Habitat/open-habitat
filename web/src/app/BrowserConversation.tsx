@@ -250,6 +250,7 @@ import {
 } from "./MultiplayerOwner";
 import { useMessageIdentity } from "./messageIdentity";
 import { refusalReason, startProblemReason } from "./mutations";
+import { NewConversationStartPage } from "./NewConversationStartPage";
 import { type NextWaiting, NextWaitingDock } from "./NextWaitingDock";
 import { nameRefused } from "./namingRefusal";
 import { type SendWindowEvent, useNextWaitingWindow } from "./nextWaiting";
@@ -550,7 +551,7 @@ function BrowserConversationContent({
   creation?: Creation;
   /** The new shell's workspace place and # list, beside a new conversation's field. */
   newShellPlace?: (draft: ConversationDraft) => ReactNode;
-  /** The place is on screen, so the start page and explanation offer give way. */
+  /** The place is on screen, so the explanation offer and back spacer give way. */
   newShellPlaceShown?: boolean;
   focusNewDraft?: boolean;
   /** Where a new conversation opened from another conversation returns. */
@@ -5111,28 +5112,39 @@ function BrowserConversationContent({
                       emptyLabel={
                         creating && creation ? (
                           <DraftValue source={draftSource}>
-                            {(draft) => (
-                              <CreationEmpty
-                                workspace={workspace}
-                                creation={creation}
-                                waiting={held.waiting}
-                                draft={draft}
-                                guide={guide ?? ""}
-                                snapshot={recoverySnapshot}
-                                csrf={csrf}
-                                onChange={changeDraft}
-                                onPage={(read) =>
-                                  setStartPage({ key: pageKey, page: read })
-                                }
-                                onGiveBack={creationView.giveBack}
-                                onSend={(text) => {
-                                  if (creationBlocked) return false;
-                                  composer.onSendNow?.(text);
-                                  return true;
-                                }}
-                                hideStartPage={newShellPlaceShown}
-                              />
-                            )}
+                            {(draft) =>
+                              newShellPlace ? (
+                                <NewConversationStartPage
+                                  workspaceId={workspace.workspace_id}
+                                  identity={identity}
+                                  draft={draft}
+                                  onChange={changeDraft}
+                                  onPage={(read) =>
+                                    setStartPage({ key: pageKey, page: read })
+                                  }
+                                />
+                              ) : (
+                                <CreationEmpty
+                                  workspace={workspace}
+                                  creation={creation}
+                                  waiting={held.waiting}
+                                  draft={draft}
+                                  guide={guide ?? ""}
+                                  snapshot={recoverySnapshot}
+                                  csrf={csrf}
+                                  onChange={changeDraft}
+                                  onPage={(read) =>
+                                    setStartPage({ key: pageKey, page: read })
+                                  }
+                                  onGiveBack={creationView.giveBack}
+                                  onSend={(text) => {
+                                    if (creationBlocked) return false;
+                                    composer.onSendNow?.(text);
+                                    return true;
+                                  }}
+                                />
+                              )
+                            }
                           </DraftValue>
                         ) : view === "loading" ? (
                           problem ? null : (

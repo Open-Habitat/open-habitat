@@ -520,15 +520,20 @@ export const parts: Record<CardId, Part> = {
   },
   A01: {
     kind: "info",
-    sel: '[data-testid="start-page-title"], [data-testid="start-page-body"]',
+    sel: '[data-testid="start-page-title"], [data-testid="start-page-body"], [data-testid="new-conversation-start"]',
   },
   A02: {
     kind: "once",
-    sel: '[data-testid="start-here"] [data-testid="starting-goal"]',
+    sel: '[data-testid="start-here"] [data-testid="starting-goal"], [data-testid="new-conversation-start"] [data-testid="starting-goal"]',
   },
   A03: { kind: "info", sel: '[data-testid="goal-chip-open"]' },
   A04: { kind: "once", sel: '[data-testid="goal-chip-remove"]' },
   A05: { kind: "menu", sel: '[data-testid="composer-model-picker"]' },
+  A06: { kind: "once", sel: '[data-testid="new-start-line"]' },
+  A07: { kind: "panel", sel: '[data-testid="new-start-confirm"]' },
+  A08: { kind: "once", sel: '[data-testid="new-start-append"]' },
+  A09: { kind: "once", sel: '[data-testid="new-start-cancel"]' },
+  A10: { kind: "once", sel: '[data-testid="new-start-retry"]' },
   AM01: {
     kind: "panel",
     sel: '[data-testid="agent-sent-toggle"]',

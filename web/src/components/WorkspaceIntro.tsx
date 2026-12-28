@@ -39,9 +39,12 @@ export function WorkspaceIntro({
   disabled,
   onCreatePage,
   previewHint,
+  hint,
 }: {
   /** Inert editor previews explain their goal navigation instead of starting a conversation. */
   previewHint?: string;
+  /** The goal hint for a host that shows the page outside the workspace page. */
+  hint?: string;
   page?: StartPage | null;
   state: "loading" | "ready" | "error";
   onRetry: () => void;
@@ -117,7 +120,7 @@ export function WorkspaceIntro({
             disabled={disabled}
           />
           <p className="ah-start-hint">
-            {previewHint ?? t.introGoalHint(t.newHint)}
+            {previewHint ?? hint ?? t.introGoalHint(t.newHint)}
           </p>
         </>
       ) : null}

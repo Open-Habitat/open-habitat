@@ -217,6 +217,7 @@ Do not offer their controls, commands or Explain cards; their source may still a
 - [text/newConversation.ts](text--newConversation.ts.md)
 - [text/newConversationAsk.ts](text--newConversationAsk.ts.md)
 - [text/newConversationModelDialog.ts](text--newConversationModelDialog.ts.md)
+- [text/newConversationStart.ts](text--newConversationStart.ts.md)
 - [text/newShell.ts](text--newShell.ts.md)
 - [text/newWorkspacePage.tsx](text--newWorkspacePage.tsx.md)
 - [text/nextWaitingRow.ts](text--nextWaitingRow.ts.md)

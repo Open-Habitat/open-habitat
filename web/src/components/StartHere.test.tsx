@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { goalDraft, StartHere } from "./StartHere";
+import { goalAppendDraft, goalDraft, StartHere } from "./StartHere";
 
 const goal = {
   title: "A native goal",
@@ -42,6 +42,30 @@ describe("repository start page", () => {
     expect(goalDraft({ ...own, skill: undefined }, "", true).text).toBe(
       "Selvitä syy.\n\n[havainto]",
     );
+  });
+  it("appends a goal after own text without a mid-text skill call and keeps attachments", () => {
+    const attachment =
+      "![kuva](/api/v1/attachments/123e4567-e89b-12d3-a456-426614174000)";
+    const own = `Oma teksti.\n${attachment}`;
+    const appended = goalAppendDraft(
+      {
+        ...goal,
+        skill: "native",
+        prompt: "Read the sources.\n\n[kysymys]",
+      },
+      own,
+    );
+    expect(appended.text).toBe(
+      `Oma teksti.\n\nRead the sources.\n\n[kysymys]\n${attachment}`,
+    );
+    expect(appended.appended).toBe("Read the sources.\n\n[kysymys]");
+    expect(
+      appended.text.slice(appended.selectionStart, appended.selectionEnd),
+    ).toBe("[kysymys]");
+    expect(appended.selectionEnd).toBe(
+      `Oma teksti.\n\nRead the sources.\n\n[kysymys]`.length,
+    );
+    expect(goalAppendDraft(goal, "").text).toBe("An editable prompt");
   });
   it("normalizes trailing blank lines so typing starts in one new paragraph", () => {
     expect(

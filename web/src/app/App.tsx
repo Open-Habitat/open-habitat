@@ -3077,9 +3077,15 @@ export function App() {
       createReason(workspaceId)
     )
       return false;
+    // A goal chosen in the new conversation's field leaves its guide, name
+    // and model for the conversation its first message starts.
+    const goal = identity
+      ? readGuide(creationGuideOwner(identity, workspaceId))?.goal
+      : undefined;
+    const chosenGoal = startedGoal ?? goal;
     if (
       !choice &&
-      !startedGoal?.model &&
+      !chosenGoal?.model &&
       newWorktree === undefined &&
       defaultStart?.blocked &&
       !confirmedPreferences.workspaceModels[workspaceId]
@@ -3130,10 +3136,7 @@ export function App() {
       : Promise.resolve(undefined);
     navigate(pendingRoute);
     // A conversation started from a start-page goal is named after it.
-    const goal = person
-      ? readGuide(creationGuideOwner(person, workspaceId))?.goal
-      : undefined;
-    const name = goal ? goalConversationName(goal) : undefined;
+    const name = chosenGoal ? goalConversationName(chosenGoal) : undefined;
     void pendingCreation
       .then((key) => {
         creationKey = key;
@@ -3143,10 +3146,10 @@ export function App() {
           uncertainKey,
           current,
           choice ??
-            (startedGoal?.model
+            (chosenGoal?.model
               ? {
-                  goal_model: startedGoal.model,
-                  thinking: startedGoal.thinking,
+                  goal_model: chosenGoal.model,
+                  thinking: chosenGoal.thinking,
                 }
               : undefined),
           newWorktree,
