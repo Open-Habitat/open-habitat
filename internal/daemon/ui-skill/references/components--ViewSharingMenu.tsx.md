@@ -71,9 +71,7 @@ export function ViewSharingMenu({
   const [failed, setFailed] = useState(false);
   const [pickerFailed, setPickerFailed] = useState(false);
 
-  const count = sharing.available
-    ? sharing.recipients.filter((p) => !p.removed).length
-    : 0;
+  const count = sharing.recipients.filter((p) => !p.removed).length;
   const level = isPublic ? "public" : count ? "named" : "own";
   const baseline = original.current.recipients;
   const entries = new Map(people?.map((p) => [p.subject, p]));
@@ -308,7 +306,11 @@ export function ViewSharingMenu({
                 </div>
                 {failed && <p role="alert">{t.failed}</p>}
                 <p className="ah-share-level-note">
-                  {sharing.follows ? follow.promise : t.frozen}
+                  {!sharing.named
+                    ? t.paused
+                    : sharing.follows
+                      ? follow.promise
+                      : t.frozen}
                 </p>
               </>
             ) : (

@@ -247,7 +247,11 @@ export function useItemSharing(itemId: string): ItemSharing | undefined {
     frozenShareOf(context?.list, itemId) ?? ownedShareOf(context?.list, itemId);
   const version = owned?.follow?.versions.find((v) => v.item_id === itemId);
   const named = !!context?.list?.named;
-  if (!context || (!named && !owned)) return undefined;
+  // A live share stays visible so it can be ended even while the server
+  // offers no sharing; an ended one is history and offers nothing here.
+  const live = owned?.ended_at ? undefined : owned;
+  const shared = !!live?.recipients.some((person) => !person.removed);
+  if (!context || (!named && !shared)) return undefined;
   // The output's share is managed on the version people see and on the
   // newest one; the versions between them have no share of their own.
   if (
@@ -258,7 +262,6 @@ export function useItemSharing(itemId: string): ItemSharing | undefined {
     return undefined;
   const { csrf, refresh } = context;
   // An ended share leaves only its line: sharing again starts from this item.
-  const live = owned?.ended_at ? undefined : owned;
   const fresh = !live?.recipients.length;
   return {
     named,

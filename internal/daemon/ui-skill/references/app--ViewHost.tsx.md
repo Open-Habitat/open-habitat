@@ -1533,7 +1533,7 @@ function OpenedViewPanel({
             paused={visibility?.paused}
             expiredByRule={!visibility?.unknown && visibility?.expiredByRule}
             named={
-              visibility?.sharing?.available
+              visibility?.sharing
                 ? activeShareNames(visibility.sharing).length
                 : 0
             }

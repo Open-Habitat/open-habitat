@@ -1,9 +1,9 @@
 ---
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 type: bug
 reporter: agent
-status: open
+status: testing
 priority: low
 ---
 
@@ -19,5 +19,5 @@ Decide the menu from what the person can do now: with no way to share and no liv
 
 ## Acceptance Criteria
 
-- [ ] With every kind of sharing off, an output that is private has no sharing menu, whatever its history.
-- [ ] A share that is still live can be ended while sharing is off.
+- [x] With every kind of sharing off, an output that is private has no sharing menu, whatever its history.
+- [x] A share that is still live can be ended while sharing is off.

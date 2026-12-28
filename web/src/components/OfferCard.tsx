@@ -733,7 +733,7 @@ export function OfferCard({
                 until={until}
                 paused={paused}
                 expiredByRule={expiredByRule}
-                named={sharing?.available ? names.length : 0}
+                named={names.length}
               />
             </>
           )}

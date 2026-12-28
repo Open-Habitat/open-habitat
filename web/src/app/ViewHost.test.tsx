@@ -1,6 +1,7 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Entry } from "./HistoryView";
+import { AccountWithSharingProvider } from "./internalShares";
 import {
   closeBrowserView,
   openBrowserView,
@@ -499,6 +500,66 @@ describe("shared view addresses", () => {
       "/api/v1/view-addresses/private",
       { address_id: shared.address_id },
     ]);
+  });
+
+  it("withholds the sharing menu when sharing is off and no share is live, but keeps a live one", async () => {
+    const share = (recipients: unknown[], ended?: string) => ({
+      schema_version: 1,
+      named: false,
+      owned: [
+        {
+          address_id: "aabcdefghijklmnopqrstuvwxyz",
+          item_id: view.view_id,
+          revision: "",
+          recipients,
+          ...(ended ? { ended_at: ended } : {}),
+        },
+      ],
+      received: [],
+      ended: [],
+    });
+    for (const live of [false, true]) {
+      resetViewLinks();
+      const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/v1/views")
+          return json({ schema_version: 1, views: [view] });
+        if (url === "/api/v1/view-addresses" && !init?.method)
+          return json({ schema_version: 1, max_days: 0, addresses: [] });
+        if (url === "/api/v1/view-shares" && !init?.method)
+          return json(
+            live
+              ? share([
+                  {
+                    subject: "github:101",
+                    display_name: "Example Reader",
+                    removed: false,
+                  },
+                ])
+              : share([], "2026-12-27T10:00:00Z"),
+          );
+        return new Response(null, { status: 204 });
+      });
+      vi.stubGlobal("fetch", fetch);
+      const page = render(
+        <AccountWithSharingProvider identity="alice" csrf={"c".repeat(43)}>
+          <ViewHost csrf="csrf">{entry(true)}</ViewHost>
+        </AccountWithSharingProvider>,
+      );
+      await page.findByTestId("view-offer");
+      if (live) {
+        await page.findByTestId("view-sharing-level");
+        expect(page.queryByTestId("view-public")).toBeNull();
+      } else {
+        await waitFor(() =>
+          expect(
+            fetch.mock.calls.some(([url]) => url === "/api/v1/view-shares"),
+          ).toBe(true),
+        );
+        await act(async () => {});
+        expect(page.queryByTestId("view-sharing-level")).toBeNull();
+      }
+      page.unmount();
+    }
   });
 
   it("settles a lost reply by reading again, never by sending the write again", async () => {
