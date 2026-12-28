@@ -1,4 +1,7 @@
 // Executable proof for continued schedules, not product behaviour.
+// To exercise kernel ENOSPC, run the 'subsequent ordinary turn' cases in a
+// networkless container with OH_TEST_SESSION_TMPFS pointing at its private
+// writable 1 MiB tmpfs (for example Podman --tmpfs /data:rw,size=1m).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -15,6 +18,7 @@ import { correction, omitted, note } from './fixtures/schedule-memory.mjs';
 const pathHere = relative => fileURLToPath(new URL(relative, import.meta.url));
 const cli = pathHere('./node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js');
 const proof = pathHere('./fixtures/schedule-memory.mjs');
+const sessionTmpfs = process.env.OH_TEST_SESSION_TMPFS;
 const oldResult = 'OLD_SPOKE_DATA: red rim';
 const recentReport = 'Day 3 report: waffle'.concat(' repaired'.repeat(3100));
 const liveResult = 'CURRENT_TOOL_DATA: '.concat(' spoke'.repeat(2700));
@@ -29,12 +33,13 @@ async function fixture(t, auto) {
   const cwd = join(root, 'work');
   const agent = join(root, 'agent');
   const claude = join(root, 'claude');
-  const sessions = join(root, 'sessions');
+  const sessions = sessionTmpfs ? await mkdtemp(join(sessionTmpfs, 'sessions-')) : join(root, 'sessions');
   const report = join(root, 'bridge.json');
   await Promise.all([cwd, agent, claude].map(p => mkdir(p)));
   const shutdown = [];
   t.after(async () => {
     for (const stop of shutdown.reverse()) await stop();
+    if (sessionTmpfs) await rm(sessions, { recursive: true, force: true });
     await rm(root, { recursive: true, force: true });
   });
   const sm = SessionManager.create(cwd, sessions);
@@ -52,10 +57,12 @@ async function fixture(t, auto) {
 
 function launch(f, extra, model = 'fixture-model') {
   const child = spawn(process.execPath, [...(extra.MEMORY_FAULT ? ['--import', pathHere('./fixtures/schedule-memory-write-fault.mjs')] : []), cli, '--mode', 'rpc', '--no-extensions', '--no-skills', '--no-prompt-templates', '--no-themes',
-    '--session', f.session, '--provider', 'fixture', '--model', model, '--tools', 'mark', '--extension', proof,
+    '--session', f.session, '--provider', 'fixture', '--model', model, '--tools', 'mark',
+    '--extension', pathHere('../process-extension.mjs'), '--extension', proof,
     ...(extra.MEMORY_BRIDGE_PROOF ? ['--extension', pathHere('./fixtures/schedule-memory-bridge.ts')] : [])], {
     cwd: f.cwd, stdio: ['pipe', 'pipe', 'pipe'],
-    env: { HOME: f.root, PATH: '/usr/bin:/bin', TMPDIR: f.root, PI_CODING_AGENT_DIR: f.agent, CLAUDE_CONFIG_DIR: f.claude, PI_OFFLINE: '1', MEMORY_CLEAN: '1', ...extra },
+    env: { HOME: f.root, PATH: '/usr/bin:/bin', TMPDIR: f.root, PI_CODING_AGENT_DIR: f.agent, CLAUDE_CONFIG_DIR: f.claude,
+      PI_OFFLINE: '1', MEMORY_CLEAN: '1', MEMORY_SESSION_FILE: f.session, OH_TEST_SESSION_TMPFS: sessionTmpfs ?? '', ...extra },
   });
   let stderr = '';
   child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
@@ -173,16 +180,11 @@ for (const fault of ['failed', 'torn']) {
     assert.deepEqual(failure, { error: 'synthetic native append failure', leaf: base });
     assert.deepEqual((await pi.rpc({ type: 'get_messages' })).data.messages, prior);
     const after = await readFile(f.session, 'utf8');
-    assert.equal(after.slice(0, before.length), before);
-    assert.equal(after.length > before.length, fault === 'torn');
-    await pi.stop();
-    // Reopen before allowing another write. Pi's reader skips the torn JSON
-    // and terminates the physical line; no Habitat rewrite is needed.
-    const recovered = launch(f, { MEMORY_CLEAN: '', MEMORY_CHECKPOINT_PROOF: '1' });
-    assert.deepEqual((await recovered.rpc({ type: 'get_messages' })).data.messages, prior);
-    const saved = await checkpoint(recovered, base, f.keep, 'Owner correction: the key is with the mechanic.', 3);
+    assert.equal(after, before, 'failed checkpoint does not change any on-disk bytes');
+    const saved = await checkpoint(pi, base, f.keep, 'Owner correction: the key is with the mechanic.', 3);
     assert.ok(saved.id, JSON.stringify(saved));
-    await recovered.stop();
+    await pi.stop();
+    await records(f.session); // Unlike Pi's loader, this rejects any invalid line.
     const sm = SessionManager.open(f.session);
     assert.equal(sm.getEntry(saved.id).parentId, base);
     assert.deepEqual(sm.buildSessionContext().messages.filter(m => m.role === 'compactionSummary').map(m => m.summary),
@@ -190,16 +192,17 @@ for (const fault of ['failed', 'torn']) {
   });
 }
 
-async function serveWorkshop(f) {
+const workshopReply = 'Day 4 report: blue drawer confirmed.';
+async function serveWorkshop(f, { firstReply } = {}) {
   const requests = [];
   const server = createServer(async (req, res) => {
     let body = '';
     for await (const chunk of req) body += chunk;
     requests.push(JSON.parse(body));
-    const finish = requests.length === 1 ? 'tool_calls' : 'stop';
+    const finish = requests.length === 1 && !firstReply ? 'tool_calls' : 'stop';
     const delta = finish === 'tool_calls'
       ? { tool_calls: ['call_today', 'call_sibling'].map((id, index) => ({ index, id, type: 'function', function: { name: 'mark', arguments: '{}' } })) }
-      : { content: 'Day 4 report: blue drawer confirmed.' };
+      : { content: requests.length === 1 && firstReply ? firstReply : workshopReply };
     const jitter = Number(process.env.OH_REPLY_DELAY_MS ?? 0);
     if (jitter) await new Promise(resolve => setTimeout(resolve, Math.floor(Math.random() * jitter)));
     res.writeHead(200, { 'content-type': 'text/event-stream' });
@@ -211,6 +214,43 @@ async function serveWorkshop(f) {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   f.shutdown.push(() => { server.closeAllConnections(); server.close(); });
   return { requests, port: server.address().port };
+}
+
+for (const role of ['user', 'assistant', 'toolResult']) {
+  test(`torn ${role} append does not corrupt a subsequent ordinary turn`, { timeout: 20_000 }, async t => {
+    const f = await fixture(t, false);
+    const marker = 'Failed workshop entry: ';
+    const payload = marker + 'x'.repeat(32_768);
+    const { port } = await serveWorkshop(f, { firstReply: role === 'assistant' ? payload : undefined });
+    await settings(f, port, 100_000);
+    const before = await readFile(f.session, 'utf8');
+    const pi = launch(f, { MEMORY_CLEAN: '', MEMORY_FAULT: 'torn', MEMORY_FAULT_TEXT: marker, MEMORY_FAULT_ROLE: role, MEMORY_TOOL_TEXT: payload });
+    await pi.rpc({ type: 'prompt', message: role === 'user' ? payload : 'Check the fixture tool.' });
+    await pi.until(e => e.type === 'agent_settled');
+    const failure = pi.frames.find(e => e.type === 'message_end' && e.message?.role === 'assistant' && e.message.stopReason === 'error');
+    // A successful prompt RPC only acknowledges admission. Persistence
+    // failure arrives as a turn error, even if message_end already streamed.
+    assert.match(failure?.message.errorMessage ?? '', sessionTmpfs ? /ENOSPC/ : /synthetic native append failure/);
+    const after = await readFile(f.session, 'utf8');
+    assert.ok(after.startsWith(before), 'last whole prefix is unchanged');
+    assert.ok(!after.includes(marker), 'failed entry is absent on disk');
+    const offset = pi.frames.length;
+    const next = 'Next workshop question.';
+    await pi.rpc({ type: 'prompt', message: next });
+    await pi.until(e => e.type === 'agent_settled' && pi.frames.indexOf(e) >= offset);
+    await pi.stop();
+    await records(f.session);
+    if (sessionTmpfs) {
+      const report = pi.stderr().match(/native append: ENOSPC, [1-9]\d* partial bytes/);
+      assert.ok(report, pi.stderr());
+      t.diagnostic(report[0]);
+    }
+    const branch = SessionManager.open(f.session).getBranch();
+    const saved = branch.findIndex(e => e.message?.role === 'user' && e.message.content?.some?.(b => b.text === next));
+    assert.ok(saved >= 0, 'next prompt survived reopen');
+    assert.ok(branch.slice(saved + 1).some(e => e.message?.role === 'assistant' && e.message.content?.some(b => b.text === workshopReply)),
+      'next reply survived reopen');
+  });
 }
 
 test('A direct append supplies the corrected note to the next request without a restart', { timeout: 20_000 }, async t => {
@@ -233,7 +273,7 @@ for (const fault of ['cancelled', 'failed', 'torn']) {
     const f = await fixture(t, true);
     const { requests, port } = await serveWorkshop(f);
     await settings(f, port, 100_000);
-    const { pi: writer, corrected } = await revisions(f);
+    const { pi: writer, initial, corrected } = await revisions(f);
     await writer.stop();
     await settings(f, port);
     const pi = launch(f, { MEMORY_AUTO: '1', MEMORY_TOOL_TEXT: liveResult,
@@ -255,13 +295,14 @@ for (const fault of ['cancelled', 'failed', 'torn']) {
       assert.doesNotMatch(JSON.stringify(request.messages), /FAULT: workshop note/);
     }
     await pi.stop();
-    const raw = await readFile(f.session, 'utf8');
-    assert.equal(raw.includes('FAULT:'), fault === 'torn');
-    // Assert checkpoint authority only. In this pin the in-flight response's
-    // first post-failure append can share the torn physical line and be lost.
+    const onDisk = await records(f.session);
+    assert.deepEqual(onDisk.filter(e => e.type === 'compaction').map(e => e.id), [initial, corrected]);
     const sm = SessionManager.open(f.session);
     assert.equal(sm.getBranch().findLast(e => e.type === 'compaction').id, corrected);
-    assert.equal(sm.buildSessionContext().messages.find(m => m.role === 'compactionSummary').summary, correction);
+    const { messages } = sm.buildSessionContext();
+    assert.equal(messages.find(m => m.role === 'compactionSummary').summary, correction);
+    assert.ok(messages.some(m => m.role === 'assistant' && m.content?.some(b => b.text === workshopReply)),
+      'the same turn’s post-failure reply survives reopening');
   });
 }
 
