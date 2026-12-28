@@ -201,20 +201,23 @@ export function useJumpToHit({
     }
     const viewport = feed.current;
     if (!viewport) return;
+    const selector = jump.messageId
+      ? `[data-agent-message="${CSS.escape(jump.messageId)}"]`
+      : `[data-reply-entry="${CSS.escape(key)}"]`;
+    const exact =
+      jump.kind === "entry"
+        ? viewport.querySelector<HTMLElement>(selector)
+        : null;
     const index = rowIndexOf(entries, key);
-    const row = feedRows(viewport)[index];
+    const row =
+      exact?.closest<HTMLElement>(".ah-feed > li") ?? feedRows(viewport)[index];
     if (!row) {
       // A native hit with no rendered row cannot position this view.
       setState("missing");
       return;
     }
     shown.current = jump.serial;
-    const target =
-      row.querySelector<HTMLElement>(
-        jump.messageId
-          ? `[data-agent-message="${CSS.escape(jump.messageId)}"]`
-          : `[data-reply-entry="${CSS.escape(key)}"]`,
-      ) ?? row;
+    const target = exact ?? row.querySelector<HTMLElement>(selector) ?? row;
     // The anchor holds the row; the message may sit lower inside it (a
     // reply after its turn's tool steps), so centre the message itself.
     const box = target.getBoundingClientRect();

@@ -97,11 +97,10 @@ export async function wakeForCompaction(
   workspace: string,
   csrf: string,
 ) {
-  const conversation = id.slice(3);
-  await continueConversation(conversation, workspace, csrf);
+  await continueConversation(id, workspace, csrf);
   const until = Date.now() + 20000;
   while (Date.now() < until) {
-    const now = await status(conversation);
+    const now = await status(id);
     if (now.state === "idle") return;
     if (now.state === "start_failed" || now.state === "stopped") break;
     await new Promise((r) => setTimeout(r, 400));

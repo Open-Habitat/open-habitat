@@ -58,13 +58,13 @@ for (const device of ["desktop", "phone"] as const) {
         page.getByTestId("schedule-conversation-continue"),
       ).toBeChecked();
       await picture(page, device, "schedule");
-      await page.getByTestId("schedule-conversation-fresh").check();
+      await page.getByTestId("schedule-conversation-fresh").click();
       await expect(edit).toHaveAttribute("aria-expanded", "false");
       await edit.click();
       await expect(
         page.getByTestId("schedule-conversation-fresh"),
       ).toBeChecked();
-      await page.getByTestId("schedule-conversation-continue").check();
+      await page.getByTestId("schedule-conversation-continue").click();
       await expect(edit).toHaveAttribute("aria-expanded", "false");
       await page.getByTestId("schedule-pane-runs").locator("summary").click();
       const runs = page.getByTestId("schedule-run-list");
@@ -111,7 +111,9 @@ for (const device of ["desktop", "phone"] as const) {
       await correction.scrollIntoViewIfNeeded();
       await picture(page, device, "correction");
       await page.getByTestId("schedule-memory-save").click();
-      await expect(note).toContainText("42 euroa");
+      await expect(rows.first().locator("p").first()).toHaveText(
+        "Koulun huoltotarjous on 42 euroa.",
+      );
       if (!(await rows.first().isVisible())) await open.click();
       await rows.last().getByTestId("schedule-memory-remove").click();
       await page.getByTestId("schedule-memory-save").click();
