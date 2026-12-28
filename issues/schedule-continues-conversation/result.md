@@ -161,9 +161,67 @@ browser cases with seeded reply jitter. At 4× browser CPU throttle and
 observed six 30-second timeouts without the A changes. This is not a browser
 race fix.
 
+## Slice D: the guarded native checkpoint
+
+Nothing is enabled. `internal/daemon/schedule-memory.mjs` runs in the pinned
+Pi fixture with the actual companion writer and a loopback completion. No
+ordinary `compact`, overflow, scheduler, runtime or wire behavior changes.
+
+**For C / integration:** wire `prepareScheduleMemory` through the
+`prepareContinuedSchedule` lease hook before `dispatchScheduleAttempt`, not
+through the `schedule_attempt` dispatch itself. Keep the existing guarded
+Pi writer, and resolve the two routes and Pi reserve per route under the
+same policy that admits the attempt. Supply branch-selected start/settle IDs
+of earlier attempts (exclude this occurrence), the last completed measurable
+peak-minus-start observations in chronological order, authoritative question
+keys/text/sources, and the upcoming prompt, system text and active tool
+loadout including any preflight additions. No growth sample means no forecast.
+When no cut is made or a note fails, only proceed on `mayStart`; when even the
+loadout will not fit, report the smaller-loadout/larger-window remedy. Keep
+`limit.kind`/`limit.route` as well as `reason` and `shortTail` so a repeatedly
+hit limit is visible. The caller must enforce a single preparation per
+attempt, recheck admission after a completion, and reconcile a lost write
+receipt on disk before sending, never regenerating the same cut. A published
+`occurrence` prevents a second cut on the fallback. Native append/readback
+exceptions are not permission to send; reopen or reconcile before writing.
+
+The parent chose one isolated, tools-off completion on **the attempt's
+resolved route** (primary or configured fallback), not a new model or
+provider. It uses that route's normal credentials, price/quota, and at most
+2,048 output tokens; there is no note retry. A provider failure leaves the
+prior checkpoint in charge. The returned private provider error is for the
+run's existing fallback classifier only; qualifying failures may transfer the
+attempt to the configured fallback before any prompt, never print or persist
+the raw error. Keep any billed usage on the run even if a note wasn't saved.
+
+**For E:** the latest native `compaction` record carries the rendered note
+and `details.kind = oh-schedule-memory`, `schema_version = 1`, revision,
+rows, question state, removal IDs, limit and reason. Row sources are raw,
+branch-local Pi entry IDs; use the existing history locator rather than
+linking to the model projection. Each model and its native `usage` are on
+the checkpoint that incurred the call (`details.writer` and `usage`);
+a revision carries no new usage. Under owner admission,
+`reviseScheduleMemory(ctx, baseCheckpointId, changes)` replaces or removes
+rows at the same native cut, rejects a stale base, and leaves original
+speech and tools intact. No history display or edit endpoint is provided
+in this slice.
+
+**Enablement:** the writer qualification landed, but the idle implementation
+still cannot be used as an in-turn hook. `managedScheduleAutoCompactionEnabled`
+is fixed to `false` and there is no managed native compaction handler.
+Before registering one, qualify the fit check at the *next request* after a
+cancelled or failed native cut, and a live oversized batch. Returning `cancel`
+alone is not that check. The real Claude transport remains unqualified.
+
+Checks: 21 pinned Pi cases, three repetitions on one CPU with 200 ms reply
+jitter; 19 focused Go compaction, fallback and v0.3.0 replay tests under
+`-race`; 21 focused schedule/fallback browser cases; fast web checks (3,170
+tests). The broader daemon package run reached the local command cap;
+the focused Go repeat passed after rebasing. No browser race fix is claimed.
+
 ## Changelog
 
-No entry for dormant Slice A or the offline qualification. For the later implementation:
+No entry for dormant slices A/D or the offline qualification. For the later implementation:
 “Schedules can continue in the same open conversation. When it grows long,
 older history becomes a note you can read and correct.”
 

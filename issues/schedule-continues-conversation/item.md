@@ -55,6 +55,7 @@ its successor.
 - [x] B: The pinned Pi writes an exact cut even when `compact` finds none; a revision keeps the same cut and retained batches, and rejects a stale base in the fixture.
 - [x] B: The corrected note survives model fallback, an automatic cut inside the turn, restart, and rebuilding Claude's offline mirror.
 - [x] B: With the production companion on Pi 1.11.0, failed and torn saves leave the prior checkpoint authoritative and the next write readable, even during automatic compaction.
+- [x] D (fixture): measure after cleanup, condense once at the working limit without splitting a tool batch, report a fixed floor or failed note, and reload the newer owner revision without reviving removed rows.
 - [ ] Finish the remaining slices and qualify the real Claude transport before enabling. Managed compaction must use the guarded conversation launch and check that the next request still fits if a cut fails or is cancelled.
 
 ## Comments
