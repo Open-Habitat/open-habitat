@@ -1,4 +1,5 @@
-import type { CSSProperties } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
+import type { AccountResourcesState } from "../app/accountResources";
 import {
   adviceKey,
   missingReadings,
@@ -8,12 +9,15 @@ import {
   type ServerResourcesState,
   unconfirmedReasons,
 } from "../app/serverResources";
+import { TerminalSocket, terminalURL } from "../app/terminals";
 import { formatDate, formatNumber, useText } from "../i18n";
 import { sentences } from "../i18n/facts";
 import { navigationText } from "../text/navigation";
 import { serverResourcesText } from "../text/serverResources";
 import { Icon } from "./Icon";
 import { useMobileNavigation } from "./mobileNav";
+import { type ConversationTitle, ServerOwnWork } from "./ServerOwnWork";
+import { type TerminalHandle, TerminalSurface } from "./Terminal";
 import "./ServerResources.css";
 
 const clock = (value: number | string) =>
@@ -297,11 +301,106 @@ function Quota({ used, limit }: { used: number; limit: number }) {
   );
 }
 
+function BtopTerminal({
+  csrf,
+  onClose,
+}: {
+  csrf: string;
+  onClose: () => void;
+}) {
+  const txt = useText(serverResourcesText).ownWork;
+  const surface = useRef<TerminalHandle | null>(null);
+  const socket = useRef<TerminalSocket | undefined>(undefined);
+  const size = useRef({ cols: 80, rows: 24 });
+  const held = useRef<Uint8Array[]>([]);
+  const [phase, setPhase] = useState<
+    "connecting" | "open" | "missing" | "failed" | "ended"
+  >("connecting");
+  useEffect(() => {
+    let cancelled = false;
+    const connection = new TerminalSocket(
+      terminalURL("", { kind: "btop" }),
+      csrf,
+      () => size.current,
+      {
+        ready: () => {
+          if (!cancelled) setPhase("open");
+        },
+        data: (bytes) => {
+          if (surface.current) surface.current.write(bytes);
+          else held.current.push(bytes);
+        },
+        exit: () => {
+          if (!cancelled) setPhase("ended");
+        },
+        closed: (_code, reason) => {
+          if (cancelled) return;
+          if (reason === "btop_missing") setPhase("missing");
+          else setPhase("failed");
+        },
+      },
+    );
+    socket.current = connection;
+    return () => {
+      cancelled = true;
+      connection.close();
+      if (socket.current === connection) socket.current = undefined;
+    };
+  }, [csrf]);
+  return (
+    <section
+      className="srv-btop"
+      data-testid="server-btop"
+      data-state={phase}
+      aria-label={txt.btopTitle}
+    >
+      <button
+        type="button"
+        className="srv-btop-close"
+        data-testid="server-btop-close"
+        onClick={onClose}
+      >
+        {txt.btopClose}
+      </button>
+      <h2>{txt.btopTitle}</h2>
+      {phase === "connecting" ? <p>{txt.btopConnecting}</p> : null}
+      {phase === "missing" ? (
+        <p data-testid="server-btop-missing">{txt.btopMissing}</p>
+      ) : null}
+      {phase === "failed" ? <p>{txt.btopFailed}</p> : null}
+      {phase === "ended" ? <p>{txt.btopEnded}</p> : null}
+      {phase === "open" ? (
+        <div className="srv-btop-surface">
+          <TerminalSurface
+            ref={surface}
+            label={txt.btopTitle}
+            onData={(data) => socket.current?.send(data)}
+            onResize={(cols, rows) => {
+              size.current = { cols, rows };
+              socket.current?.resize(cols, rows);
+            }}
+            onSelection={() => {}}
+            onPasteRequest={(text) => socket.current?.send(text)}
+            onOpen={() => {
+              const waiting = held.current;
+              held.current = [];
+              for (const bytes of waiting) surface.current?.write(bytes);
+              surface.current?.focus();
+            }}
+          />
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 export function ServerResourcesPageView({
   state,
   ready,
   featureOn,
   quota,
+  ownWork,
+  csrf,
   onBack,
   onOpenSettings,
   onRetry,
@@ -310,6 +409,12 @@ export function ServerResourcesPageView({
   ready: boolean;
   featureOn: boolean;
   quota?: { used: number; limit: number };
+  ownWork?: {
+    state: AccountResourcesState;
+    titles: Record<string, ConversationTitle>;
+    onRetry: () => void;
+  };
+  csrf?: string;
   onBack: () => void;
   onOpenSettings: () => void;
   onRetry: () => void;
@@ -317,6 +422,7 @@ export function ServerResourcesPageView({
   const txt = useText(serverResourcesText);
   const navTxt = useText(navigationText);
   const mobileNav = useMobileNavigation();
+  const [terminal, setTerminal] = useState(false);
   const reasons = readingReasons(state.reading);
   const unconfirmed = unconfirmedReasons(state.reading);
   const missing = missingReadings(state.reading);
@@ -409,13 +515,26 @@ export function ServerResourcesPageView({
           {mobileNav ? (
             <button
               type="button"
-              className="srv-menu"
+              className={`srv-menu${mobileNav.badge ? " ah-navigation-open" : ""}`}
               data-testid="navigation-open"
-              aria-label={navTxt.openNavigation}
+              aria-label={
+                mobileNav.badge
+                  ? navTxt.openNavigationWaiting(mobileNav.badge)
+                  : navTxt.openNavigation
+              }
               aria-expanded={mobileNav.expanded}
               onClick={mobileNav.open}
             >
               <Icon name="menu" />
+              {mobileNav.badge ? (
+                <span
+                  data-testid="navigation-badge"
+                  className="ah-navigation-badge"
+                  aria-hidden="true"
+                >
+                  {mobileNav.badge}
+                </span>
+              ) : null}
             </button>
           ) : null}
           <h1 className="srv-title">
@@ -470,16 +589,45 @@ export function ServerResourcesPageView({
               </button>
             ) : null}
           </div>
-          {state.reading ? (
-            <Machine
-              reading={state.reading}
-              reasons={reasons}
-              history={state.history}
-            />
-          ) : null}
-          {state.reading && quota && quota.limit > 0 ? (
-            <Quota used={quota.used} limit={quota.limit} />
-          ) : null}
+          {terminal && csrf ? (
+            <BtopTerminal csrf={csrf} onClose={() => setTerminal(false)} />
+          ) : (
+            <>
+              {state.reading ? (
+                <Machine
+                  reading={state.reading}
+                  reasons={reasons}
+                  history={state.history}
+                />
+              ) : null}
+              {ownWork ? (
+                <ServerOwnWork
+                  state={ownWork.state}
+                  titles={ownWork.titles}
+                  onRetry={ownWork.onRetry}
+                />
+              ) : null}
+              {state.reading && quota && quota.limit > 0 ? (
+                <Quota used={quota.used} limit={quota.limit} />
+              ) : null}
+              {ready &&
+              featureOn &&
+              csrf &&
+              state.outcome !== "disabled" &&
+              state.outcome !== "login" ? (
+                <footer className="srv-foot">
+                  <button
+                    type="button"
+                    className="srv-btop-open"
+                    data-testid="server-btop-open"
+                    onClick={() => setTerminal(true)}
+                  >
+                    <Icon name="terminal" /> {txt.ownWork.btopOpen}
+                  </button>
+                </footer>
+              ) : null}
+            </>
+          )}
         </div>
       </div>
     </section>

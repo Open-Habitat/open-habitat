@@ -4590,7 +4590,11 @@ export function App() {
       />
     ) : location.pathname === "/server" &&
       (phase === "authenticated" || phase === "stale") ? (
-      <ServerResourcesPage key={identity} />
+      <ServerResourcesPage
+        key={identity}
+        agents={snapshot?.agents}
+        foreground={!settingsLayer}
+      />
     ) : isLinkRoute(location.pathname) ? (
       linkMissing?.path === location.pathname ? (
         <LinkMissingWorkspace
@@ -5622,7 +5626,11 @@ export function App() {
                                     }
                                   />
                                 ) : visibleRoute.pathname === "/server" ? (
-                                  <ServerResourcesPage key={identity} />
+                                  <ServerResourcesPage
+                                    key={identity}
+                                    agents={snapshot?.agents}
+                                    foreground={!settingsLayer}
+                                  />
                                 ) : (
                                   <AgentResourcesPage
                                     key={identity}

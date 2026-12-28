@@ -7,15 +7,38 @@ Entries with `landed: false` are not available in this release and cannot be tur
 ```json
 {
   "features": [
-    { "id": "microsoft-folder-pin", "landed": true },
-    { "id": "microsoft-protected", "landed": true },
-    { "id": "antigravity-conversations", "landed": true },
-    { "id": "taskfleet-owner-pi", "landed": true },
-    { "id": "server-resources", "landed": true },
-    { "id": "server-work", "landed": false },
-    { "id": "side-answer", "landed": false },
-    { "id": "schedule-continuation", "landed": false },
-    { "id": "agent-show", "landed": true }
+    {
+      "id": "microsoft-folder-pin",
+      "landed": true
+    },
+    {
+      "id": "microsoft-protected",
+      "landed": true
+    },
+    {
+      "id": "antigravity-conversations",
+      "landed": true
+    },
+    {
+      "id": "taskfleet-owner-pi",
+      "landed": true
+    },
+    {
+      "id": "server-resources",
+      "landed": true
+    },
+    {
+      "id": "side-answer",
+      "landed": false
+    },
+    {
+      "id": "schedule-continuation",
+      "landed": false
+    },
+    {
+      "id": "agent-show",
+      "landed": true
+    }
   ],
   "fi": {
     "features": {
@@ -61,19 +84,11 @@ Entries with `landed: false` are not available in this release and cannot be tur
       },
       "server-resources": {
         "name": "Palvelimen tila",
-        "desc": "Näe palvelimen muisti, suoritin, levytila ja kuormitus ajoissa ennen kuin työ pysähtyy.",
+        "desc": "Näe palvelimen muisti, suoritin, levytila ja kuormitus ajoissa sekä omat keskustelusi ja prosessisi.",
         "where": "Vasemman reunan Palvelin-kohdassa ja viestikentän ohjeessa.",
-        "shows": "Koneen lukemat ja varoitus syineen. Puuttuva lukema näytetään puuttuvana, ei nollana.",
+        "shows": "Koneen lukemat ja varoitus syineen, sekä omat työt keskusteluittain tai prosesseittain ja yksi Muu käyttö -summa. Puuttuva lukema näytetään puuttuvana, ei nollana.",
         "needs": "Kokeilu pitää kytkeä itse päälle, ja palvelimen pitää sallia se. Sammuttaminen pysäyttää mittaamisen.",
         "caption": "Palvelimen tila"
-      },
-      "server-work": {
-        "name": "Oman työn erittely",
-        "desc": "Näe omat keskustelusi, työntekijät ja muut prosessisi sekä yksi arvio muusta käytöstä.",
-        "where": "Palvelin-sivulla kuvaajien alla, kun Palvelimen tila ja tämä kokeilu ovat päällä.",
-        "shows": "Omat työt keskusteluittain ja työntekijöittäin, ohjelma, prosessinumero, ikä, muisti, suoritin ja levyn käyttö sekä yksi Muu käyttö -summa. Käyttöliittymä on tulossa myöhemmin.",
-        "needs": "Kokeilu pitää kytkeä itse päälle, ja palvelimen pitää sallia se. Pysäytys tulee myöhemmin; tämä näkymä vain lukee.",
-        "caption": "Oma työ"
       },
       "side-answer": {
         "name": "Sivuvastaus",
@@ -160,19 +175,11 @@ Entries with `landed: false` are not available in this release and cannot be tur
       },
       "server-resources": {
         "name": "Server state",
-        "desc": "See the server's memory, processor, disk space and load in time, before work stops.",
+        "desc": "See the server's memory, processor, disk space and load in time, and your own conversations and processes.",
         "where": "The Server entry in the left rail and the advice by the message field.",
-        "shows": "The machine's readings and a warning with its reasons. A missing reading is shown as missing, not zero.",
+        "shows": "The machine's readings and a warning with its reasons, and your own work by conversation or process with one Other use total. A missing reading is shown as missing, not zero.",
         "needs": "You must turn the experiment on yourself, and the server must allow it. Turning it off stops the sampling.",
         "caption": "Server state"
-      },
-      "server-work": {
-        "name": "Own work breakdown",
-        "desc": "See your own conversations, workers and other processes, and one estimate of other use.",
-        "where": "On the Server page below the gauges, with Server state and this experiment on.",
-        "shows": "Your work by conversation and worker, with program, process number, age, memory, processor and disk activity, and one Other use total. The interface follows later.",
-        "needs": "You must turn the experiment on yourself, and the server must allow it. Stopping comes later; this view only reads.",
-        "caption": "Own work"
       },
       "side-answer": {
         "name": "Side answer",

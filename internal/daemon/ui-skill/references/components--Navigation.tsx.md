@@ -274,7 +274,12 @@ function Shell({
   const dismissDrawer = useCallback(() => setMobileOpen(false), []);
   return (
     <MobileNavigationContext.Provider
-      value={{ open: openMobile, close: closeMobile, expanded: drawerActive }}
+      value={{
+        open: openMobile,
+        close: closeMobile,
+        expanded: drawerActive,
+        badge: navigationBadge,
+      }}
     >
       <div
         ref={shell}

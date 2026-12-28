@@ -1,9 +1,9 @@
 ---
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 type: feature
 reporter: jari
-status: in-progress
+status: testing
 priority: high
 preparation: ready
 ---

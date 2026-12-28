@@ -809,20 +809,7 @@ export const settingsSections = [
           "cpu",
           "disk",
         ],
-        desc: "Näe palvelimen muisti, suoritin, levytila ja kuormitus sekä varoitus ajoissa.",
-      },
-      {
-        id: "server-work",
-        label: "Oman työn erittely",
-        kw: [
-          "palvelin",
-          "oma työ",
-          "prosessit",
-          "muisti",
-          "own work",
-          "processes",
-        ],
-        desc: "Näe omat keskustelusi, työntekijät ja prosessit sekä yksi Muu käyttö -summa.",
+        desc: "Näe palvelimen muisti, suoritin, levytila, kuormitus ja omat työt sekä varoitus ajoissa.",
       },
       {
         id: "schedule-continuation",

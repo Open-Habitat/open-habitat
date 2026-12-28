@@ -17,7 +17,6 @@ const features = [
   "taskfleet-owner-pi",
   "agent-show",
   "server-resources",
-  "server-work",
   "side-answer",
   "schedule-continuation",
 ];

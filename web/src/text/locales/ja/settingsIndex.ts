@@ -379,11 +379,7 @@ export default settingsIndexLocale("ja", {
       },
       "server-resources": {
         label: "サーバーの状態",
-        desc: "サーバーのメモリ、プロセッサ、ディスク容量、負荷と、早めの警告を確認します。",
-      },
-      "server-work": {
-        label: "自分の作業の内訳",
-        desc: "自分の会話、ワーカー、プロセスと、「その他の利用」の合計を確認します。",
+        desc: "サーバーのメモリ、プロセッサ、ディスク容量、負荷と自分の作業、早めの警告を確認します。",
       },
       "side-answer": {
         label: "補足回答",

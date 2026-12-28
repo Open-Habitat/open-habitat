@@ -6,6 +6,8 @@ export type MobileNavigation = {
   open: () => void;
   close: () => void;
   expanded: boolean;
+  /** Conversations waiting for the person, shown on the menu button. */
+  badge?: number;
 };
 
 export const MobileNavigationContext = createContext<

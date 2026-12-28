@@ -364,11 +364,7 @@ export default settingsIndexLocale("zh-CN", {
       },
       "server-resources": {
         label: "服务器状态",
-        desc: "查看服务器的内存、处理器、磁盘空间和负载，并及时收到警告。",
-      },
-      "server-work": {
-        label: "我的工作明细",
-        desc: "查看自己的对话、工作进程和进程，以及一份“其他占用”合计。",
+        desc: "查看服务器的内存、处理器、磁盘空间、负载以及自己的工作，并及时收到警告。",
       },
       "side-answer": {
         label: "旁路回答",

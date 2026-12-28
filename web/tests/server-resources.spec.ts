@@ -462,3 +462,67 @@ test("@server-resources a hidden tab pauses polling and resumes at once", async 
   ).toBeVisible();
   expect(one()).toBeGreaterThan(0);
 });
+
+test("@server-resources own work reads only while its page is open and visible and clears on session loss", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let work = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/v1/account/resources") work++;
+  });
+  await signIn(page);
+  await enable(page);
+  await fixture(page, "normal");
+  expect(
+    (
+      await page.request.get("/fixture/account-resources?state=normal")
+    ).status(),
+  ).toBe(204);
+  await page.goto("/workspaces");
+  await page.clock.runFor(6000);
+  expect(work).toBe(0);
+
+  await page.goto("/server");
+  await expect(page.getByTestId("own-work-table")).toBeVisible();
+  const started = work;
+  expect(started).toBeGreaterThan(0);
+  await page.clock.runFor(4000);
+  expect(work).toBeGreaterThan(started);
+
+  const setHidden = (hidden: boolean) =>
+    page.evaluate((hidden) => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => (hidden ? "hidden" : "visible"),
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await setHidden(true);
+  const paused = work;
+  await page.clock.runFor(6000);
+  expect(work).toBe(paused);
+  await setHidden(false);
+  await expect(page.getByTestId("own-work-table")).toBeVisible();
+  expect(work).toBeGreaterThan(paused);
+
+  await page.goto("/workspaces");
+  await page.clock.runFor(300);
+  const left = work;
+  await page.clock.runFor(6000);
+  expect(work).toBe(left);
+
+  let expired = false;
+  await page.route("**/api/v1/account/resources", (route) => {
+    if (expired) return route.fulfill({ status: 401 });
+    return route.continue();
+  });
+  await page.goto("/server");
+  await expect(page.getByTestId("own-work-table")).toBeVisible();
+  expired = true;
+  await page.clock.runFor(2000);
+  await expect(page.getByTestId("own-work-table")).toHaveCount(0);
+  const settled = work;
+  await page.clock.runFor(6000);
+  expect(work).toBe(settled);
+});

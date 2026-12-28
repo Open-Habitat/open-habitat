@@ -8,12 +8,19 @@ import {
   useState,
 } from "react";
 import { useNavigate } from "react-router";
+import type { ConversationTitle } from "../components/ServerOwnWork";
 import { ServerResourcesPageView } from "../components/ServerResources";
 import {
   experimentalFeatureIds,
   useConfirmedPreferences,
   useExperimentalFeature,
 } from "./accountPreferences";
+import {
+  AccountResourcesPoller,
+  type AccountResourcesState,
+  initialAccountResourcesState,
+} from "./accountResources";
+import { agentTitle } from "./agentTitle";
 import { usePlaceNavigation } from "./placeNavigation";
 import { useStoragePressure } from "./StoragePressure";
 import {
@@ -22,6 +29,7 @@ import {
   type ServerResourcesState,
 } from "./serverResources";
 import { settingsHref } from "./settingsRoute";
+import type { Agent } from "./snapshot";
 
 type ServerResourcesContextValue = {
   /** The preferences read has finished (or there is no session yet). */
@@ -32,6 +40,11 @@ type ServerResourcesContextValue = {
   active: boolean;
   state: ServerResourcesState;
   requestNow: () => void;
+  identity?: string;
+  csrf?: string;
+  onLogin?: () => void;
+  /** Increments on each fresh confirmed preferences read. */
+  prefsGeneration: number;
 };
 
 const fallback: ServerResourcesContextValue = {
@@ -40,6 +53,7 @@ const fallback: ServerResourcesContextValue = {
   active: false,
   state: initialServerResourcesState,
   requestNow: () => {},
+  prefsGeneration: 0,
 };
 
 const ServerResourcesContext =
@@ -76,6 +90,7 @@ export function ServerResourcesProvider({
   const pollerRef = useRef<ServerResourcesPoller | undefined>(undefined);
   const lastPrefs = useRef(prefs);
   const [permissionEpoch, setPermissionEpoch] = useState(0);
+  const [prefsGeneration, setPrefsGeneration] = useState(0);
   const active = !!(
     enabled &&
     supported &&
@@ -89,6 +104,7 @@ export function ServerResourcesProvider({
   useEffect(() => {
     if (lastPrefs.current === prefs) return;
     lastPrefs.current = prefs;
+    setPrefsGeneration((n) => n + 1);
     if (active && state.outcome === "disabled")
       setPermissionEpoch((n) => n + 1);
   }, [prefs, active, state.outcome]);
@@ -125,8 +141,21 @@ export function ServerResourcesProvider({
       active,
       state: active ? state : initialServerResourcesState,
       requestNow: () => pollerRef.current?.requestNow(),
+      identity,
+      csrf,
+      onLogin,
+      prefsGeneration,
     }),
-    [identity, csrf, prefs.loaded, featureOn, active, state],
+    [
+      identity,
+      csrf,
+      prefs.loaded,
+      featureOn,
+      active,
+      state,
+      onLogin,
+      prefsGeneration,
+    ],
   );
   return (
     <ServerResourcesContext.Provider value={value}>
@@ -136,12 +165,87 @@ export function ServerResourcesProvider({
 }
 
 /** /server in the main content: the chosen round's page, with the person's
- * quota read from the storage pressure observation beside the server disk. */
-export function ServerResourcesPage() {
+ * quota read from the storage pressure observation beside the server disk and
+ * the own-work table read only while this page is open and visible. */
+export function ServerResourcesPage({
+  agents,
+  foreground = true,
+}: {
+  agents?: Agent[];
+  /** The page is actually in front, not hidden beneath Settings. */
+  foreground?: boolean;
+}) {
   const view = useServerResources();
   const navigate = useNavigate();
   const navigatePlace = usePlaceNavigation();
   const storage = useStoragePressure();
+  const [workState, setWorkState] = useState<AccountResourcesState>(
+    initialAccountResourcesState,
+  );
+  const [workEpoch, setWorkEpoch] = useState(0);
+  const lastWorkPrefs = useRef(view.prefsGeneration);
+  const foregroundRef = useRef(foreground);
+  foregroundRef.current = foreground;
+  const workPoller = useRef<AccountResourcesPoller | undefined>(undefined);
+  const workSessionKey =
+    view.active && view.ready && view.identity && view.csrf
+      ? `${view.identity}:${view.csrf}:${workEpoch}`
+      : "";
+  // A fresh confirmed permission may run a worker that a transient 403
+  // stopped; cached true alone never does.
+  useEffect(() => {
+    if (lastWorkPrefs.current === view.prefsGeneration) return;
+    lastWorkPrefs.current = view.prefsGeneration;
+    if (view.active && workState.outcome === "disabled") {
+      setWorkState(initialAccountResourcesState);
+      setWorkEpoch((n) => n + 1);
+    }
+  }, [view.prefsGeneration, view.active, workState.outcome]);
+  useEffect(() => {
+    if (!workSessionKey) {
+      workPoller.current = undefined;
+      setWorkState(initialAccountResourcesState);
+      return;
+    }
+    const poller = new AccountResourcesPoller({ onLogin: view.onLogin });
+    workPoller.current = poller;
+    const unsubscribe = poller.subscribe(() => setWorkState(poller.getState()));
+    const updateVisibility = () =>
+      poller.setVisible(
+        document.visibilityState === "visible" && foregroundRef.current,
+      );
+    const updateOnPageShow = () => updateVisibility();
+    poller.setVisible(
+      document.visibilityState === "visible" && foregroundRef.current,
+    );
+    document.addEventListener("visibilitychange", updateVisibility);
+    window.addEventListener("pageshow", updateOnPageShow);
+    poller.start();
+    setWorkState(poller.getState());
+    return () => {
+      document.removeEventListener("visibilitychange", updateVisibility);
+      window.removeEventListener("pageshow", updateOnPageShow);
+      unsubscribe();
+      poller.destroy();
+      if (workPoller.current === poller) workPoller.current = undefined;
+    };
+  }, [workSessionKey, view.onLogin]);
+  useEffect(() => {
+    workPoller.current?.setVisible(
+      document.visibilityState === "visible" && foreground,
+    );
+  }, [foreground]);
+  const titles = useMemo<Record<string, ConversationTitle>>(() => {
+    const map: Record<string, ConversationTitle> = {};
+    for (const agent of agents ?? []) {
+      const title = agentTitle(agent.title);
+      map[agent.agent_id] = {
+        title,
+        href: `/workspaces/${agent.workspace_id}?conversation=${encodeURIComponent(agent.agent_id)}`,
+      };
+    }
+    return map;
+  }, [agents]);
   const quota =
     storage.quota?.limits === "enforced"
       ? {
@@ -154,6 +258,13 @@ export function ServerResourcesPage() {
   const onBack = () => navigatePlace("/server");
   const openSettings = () =>
     navigate(settingsHref("kokeelliset", "server-resources"));
+  const showWork =
+    view.ready &&
+    view.featureOn &&
+    view.active &&
+    workState.outcome !== "idle" &&
+    workState.outcome !== "disabled" &&
+    workState.outcome !== "login";
   return (
     <ServerResourcesPageView
       state={view.state}
@@ -163,6 +274,16 @@ export function ServerResourcesPage() {
       onBack={onBack}
       onOpenSettings={openSettings}
       onRetry={view.requestNow}
+      csrf={view.csrf}
+      ownWork={
+        showWork
+          ? {
+              state: workState,
+              titles,
+              onRetry: () => workPoller.current?.requestNow(),
+            }
+          : undefined
+      }
     />
   );
 }

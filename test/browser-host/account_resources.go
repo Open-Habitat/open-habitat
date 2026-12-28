@@ -66,21 +66,21 @@ func (f *accountResourcesFixture) reply(now time.Time) gateway.AccountResourcesF
 	stamp := arLabTimestamp(now)
 	normal := []arLabGroup{
 		{
-			Kind: "conversation", AgentID: arString("pi:00000000-0000-4000-8000-000000000001"), RunID: nil,
+			Kind: "conversation", AgentID: arString("pi:a1a1a1a1-0000-4000-8000-000000000001"), RunID: nil,
 			Processes: []arLabProcess{
 				{PID: 3401, Program: "pi", AgeSeconds: 2460, MemoryBytes: arUint(322122547), CPUBP: arInt(120), DiskBytesPerSecond: arUint(0)},
 				{PID: 3412, Program: "magick", AgeSeconds: 830, MemoryBytes: arUint(1717986918), CPUBP: arInt(63000), DiskBytesPerSecond: arUint(27000000)},
 			},
 		},
 		{
-			Kind: "conversation", AgentID: arString("pi:00000000-0000-4000-8000-000000000002"), RunID: nil,
+			Kind: "conversation", AgentID: arString("pi:a1a1a1a1-0000-4000-8000-000000000002"), RunID: nil,
 			Processes: []arLabProcess{
 				{PID: 4102, Program: "pi", AgeSeconds: 940, MemoryBytes: arUint(322122547), CPUBP: arInt(100), DiskBytesPerSecond: arUint(0)},
 				{PID: 4120, Program: "python3", AgeSeconds: 606, MemoryBytes: arUint(1181116006), CPUBP: arInt(34000), DiskBytesPerSecond: arUint(7000000)},
 			},
 		},
 		{
-			Kind: "worker", AgentID: arString("pi:00000000-0000-4000-8000-000000000001"), RunID: arString("01m00000000000000000000001"),
+			Kind: "worker", AgentID: arString("pi:a1a1a1a1-0000-4000-8000-000000000001"), RunID: arString("01m00000000000000000000001"),
 			Processes: []arLabProcess{
 				{PID: 4230, Program: "cargo", AgeSeconds: 73, MemoryBytes: arUint(6012954214), CPUBP: arInt(1300000), DiskBytesPerSecond: arUint(35000000)},
 			},
@@ -112,7 +112,7 @@ func (f *accountResourcesFixture) reply(now time.Time) gateway.AccountResourcesF
 		reply.RemainderBytes = nil
 		reply.Groups = []arLabGroup{
 			{
-				Kind: "conversation", AgentID: arString("pi:00000000-0000-4000-8000-000000000001"), RunID: nil,
+				Kind: "conversation", AgentID: arString("pi:a1a1a1a1-0000-4000-8000-000000000001"), RunID: nil,
 				Processes: []arLabProcess{
 					{PID: 3401, Program: "pi", AgeSeconds: 2460, MemoryBytes: arUint(322122547), CPUBP: nil, DiskBytesPerSecond: nil},
 				},
@@ -132,12 +132,12 @@ func (f *accountResourcesFixture) reply(now time.Time) gateway.AccountResourcesF
 			var run *string
 			kind := "conversation"
 			if g == 0 {
-				agent = arString("pi:00000000-0000-4000-8000-000000000001")
+				agent = arString("pi:a1a1a1a1-0000-4000-8000-000000000001")
 			} else if g == 1 {
-				agent = arString("pi:00000000-0000-4000-8000-000000000002")
+				agent = arString("pi:a1a1a1a1-0000-4000-8000-000000000002")
 			} else {
 				kind = "worker"
-				agent = arString("pi:00000000-0000-4000-8000-000000000001")
+				agent = arString("pi:a1a1a1a1-0000-4000-8000-000000000001")
 				run = arString("01m00000000000000000000001")
 			}
 			processes := make([]arLabProcess, 0, 100)

@@ -5,7 +5,109 @@ One `/server` visit, gauges above the process list, no second monitor view.
 See [ADR 0060](../../docs/decisions/adr-0060-server-state.md) (proposed).
 This work changes no running product.
 
-## Server half of slice 2 · implemented (browser half follows)
+## Browser half of slice 2 · implemented
+
+Both halves of slice 2 are now on the branch. Nothing from slice 3 (Stop and
+its kernel handles), slice 4 (administrator census) or slice 5 (history) is
+included.
+
+- **One switch.** `server-resources` and `server-work` are one page to the
+  person, and neither had been released, so they were joined rather than
+  shown as two switches: `server-resources` is available but off, and owns
+  both the gauges and the own-work table. `server-work` was removed from the
+  catalog, settings cards/search and every catalog language; the route and
+  browser use `server-resources`. The feature description now names the
+  person's own work below the gauges.
+- **Server correction.** Own rows carry the kernel's short `comm`, bounded
+  to 64 bytes and made safe text (control characters and `/` dropped, invalid
+  UTF-8 replaced); the contract's program property is now a bounded safe
+  string instead of a fixed enum, the gateway validates the same shape, the
+  daemon no longer substitutes a fixed dictionary or `pi` label, the ADR
+  says the fixed dictionary is for other people's census rows, and the
+  contract, daemon and gateway tests cover non-dictionary and unsafe names.
+  No command line, arguments, environment or path is read or sent.
+- **Table on `/server`** right below the machine gauges and before the
+  personal quota: conversation, program, number, age, processor with a
+  short curve from the open page's samples, memory, processor cores and
+  disk; plain processes or grouped by conversation; sortable column
+  headings; search; `Muu käyttö` as the last line with its note that it
+  includes cache, kernel, services and other work. Conversation titles come
+  from the browser's snapshot; a worker stands under its conversation when
+  the owner is known; everything else stands under `Ilman keskustelua`.
+  Rows for known conversations lead to the conversation. On the phone the
+  rows are the chosen round's two-line rows when the page fits the narrow
+  container. Missing measurements, partial sweeps, truncated rows and a
+  non-answering daemon are shown as unknown (never zero); `Muu käyttö` is
+  unknown unless the sweep, PSS, timing and subtraction are complete. The
+  machine gauges have their own poller and keep working when the table
+  cannot be read.
+- **Reading lifecycle.** A separate `AccountResourcesPoller` runs only while
+  `/server` is actually in front and the document is visible; it pauses
+  when the tab is hidden or Settings covers the place, resumes immediately,
+  aborts after 5 s, stops and clears on 401/403, respects 429 `Retry-After`,
+  treats 503 and a timed-out body as unavailable while keeping the last
+  known table, and restarts a disabled reader only after a fresh confirmed
+  preference read. Order is frozen across numeric updates, including rows
+  that first appear later; only an explicit sort/grouping change or a new
+  process lifetime (disappearance or age reset) changes the ranking, while
+  displayed measurements and group totals keep moving. Ranking and CPU
+  history are keyed by process incarnation as far as the contract allows
+  (pid+program plus disappearance and age-reset checks).
+- **`Avaa btop` at the foot.** Opens a fixed own-account `btop=1` terminal
+  WebSocket through the existing mapped-daemon terminal relay, creating or
+  reusing one fixed session in the person's home as their own Unix user.
+  When the daemon finds no executable it closes with `btop_missing` and the
+  page says `btop ei ole asennettuna`; nothing is installed or elevated.
+- **Phone header fault of slice 1 fixed.** The Palvelin page's own menu
+  button now carries the waiting-conversation count badge and its accessible
+  label from the shell, as the other phone headers do.
+- **No Stop, history button, administrator view or placeholders** were
+  added: the table reads only.
+- **Tests and evidence.** `web/tests/lab-server-own-work.spec.ts` covers
+  ordinary and phone table states, grouping/sorting/search/stability,
+  incomplete and daemon-missing states, btop missing, Settings pause,
+  transient 403 recovery, keyboard/screen-reader roles and an axe audit.
+  `server-resources.spec.ts` adds open/visible/lifecycle checks and extends
+  the lab spec; `settings-experimental.spec.ts` reflects the joined switch.
+  Screenshots at device scale 2 (ordinary day, memory-low two jobs,
+  grouped/plain, search, unassociated, incomplete, daemon not answering,
+  hundreds, phone; 1280 and 390, light and dark) and their inert HTML twins
+  are in `~/.local/state/oh-conductor/proto/server-state-2/`; capture script
+  `web/lab/capture-server-state-2.mjs`. Likeness measurement
+  `web/lab/measure-server-state-2.mjs` compares the chosen round's
+  `v:1, at: normal` state and the product at 1280, 900 and 390 in light and
+  dark; 0 unresolved differences, with the documented content/harness gaps
+  in `~/.local/state/oh-conductor/proto/server-state-2/likeness.md`.
+- **Checks run:** `./scripts/test-focused.sh --area contracts` passed;
+  targeted Go tests with race (`internal/daemon` account/btop terminal,
+  `internal/gateway` account/terminal, `test/browser-host`) passed;
+  `./scripts/test-web-fast.sh` passed (360 files, 3205 tests);
+  `lab-server-own-work.spec.ts` passed 7/7 under
+  `OH_CPU_THROTTLE=4 OH_TIMEOUT_SCALE=4` and 21/21 with `--repeat-each 3`
+  under `OH_CPU_THROTTLE=4 OH_REPLY_DELAY_MS=250 OH_REPLY_SEED=ownwork2`;
+  ordinary `server-resources.spec.ts` + `settings-experimental.spec.ts`
+  passed 19/19 and `lab-server-resources.spec.ts` 4/4 under the same CPU
+  throttle; catalog/reference and `typeScale` checks passed.
+- **Independent review:** one finder (`gpt-6-astra`, call ID
+  `8cb0e762413b40c78e1037d06a301f87`, receipt
+  `2026-12-28-llm-review-server-own-work-browser`) on polling, stale answers
+  after account change/session loss and moving rows. All seven candidates
+  were confirmed locally and fixed: frozen rank for new rows (F1), live
+  group totals (F2), transient 403 recovery on fresh permission (F3),
+  pausing beneath Settings (F4), pid-reuse invalidation (F5), worker-only
+  search (F6) and response-body timeout state (F7). Local report:
+  `history/review-server-own-work-browser.md`.
+
+### Changelog
+
+Server state experiment: the own-work table now appears below the server
+gauges for the person's own conversations, workers and processes, with
+stable sorting, search, links to conversations, one rounded `Muu käyttö`
+remainder, honest unknown states and `Avaa btop`; the experiment is the one
+`server-resources` switch (available, off by default). Own rows show the
+real short process name instead of `unknown` for unrecognised programs.
+
+## Server half of slice 2 · implemented
 
 Server half only: slice 3 (Stop and its kernel handles) is untouched, as are
 slices 4–5 (census reader, history). The issue stays `in-progress` because
@@ -17,11 +119,11 @@ the browser half of slice 2 follows.
   `account-resources-partial.json`), scenario `CT-062`, and negative checks
   for closed shapes, nullable measurements, pid/program/age/CPU/disk bounds,
   ���64 MiB remainder, group kind/identity consistency and forbidden fields.
-- **Experiment** `server-work` is catalogued in
-  `internal/experimental/catalog.json` with `landed: false`, so it is
-  withheld until the browser half lands. Its card text, settings search row
-  and the reference are in fi/en and the further languages ja, zh-CN and
-  zh-TW; no browser control is offered yet.
+- **Experiment** was first catalogued as separate `server-work` with
+  `landed: false` while the server half was in progress. The browser half
+  joined it into `server-resources` (available but off by default) and
+  removed the unreleased `server-work` switch from the catalog, settings and
+  catalog texts; the route therefore checks `server-resources`.
 - **Route** `GET /api/v1/account/resources` is registered directly in
   `internal/gateway/server.go`, like `server-resources`: exact TLS host and
   literal path, no query/fragment/body/transfer encoding/aliases/CORS, GET
@@ -56,8 +158,11 @@ the browser half of slice 2 follows.
   (non-child user+system ticks) and disk (`read_bytes + write_bytes`) rates
   come from a short in-memory baseline keyed by pid + start ticks, reset on
   identity change or counter regression, and null on the first observation.
-  Program is a fixed dictionary label or `unknown`; comm, command line,
-  arguments, environment, paths and raw names never cross. A partial
+  Program is the kernel's short process name (`comm`), bounded and made safe
+  as text for the person's own rows; command line, arguments, environment
+  and paths never cross. (The server half first used a fixed dictionary;
+  the browser-half correction changed the contract, daemon, gateway and ADR
+  to the real short comm.) A partial
   measurement, read race, bound hit or missing PSS makes coverage `partial`,
   PSS incomplete and the remainder unknown. Row truncation sets
   `truncated: true` while the total PSS still covers all scanned own
@@ -94,8 +199,8 @@ the browser half of slice 2 follows.
   measurements, remainder null), `daemon_not_answering` (503
   `resources_unavailable`) and `hundreds` (300 rows). The fixture is
   consulted only after the real session, route and experiment checks, so it
-  becomes usable for the browser once the browser half flips `server-work`
-  to `landed: true`.
+  becomes usable for the browser now that `server-resources` is available
+  and on.
 - **Measured sweep cost**: with 300 synthetic mock proc processes
   (`BenchmarkAccountResourcesSweep300`, mock root, no live host data),
   `23.3 ms/sweep`, `2.10 MB` and `19.7k` allocations per sweep on the
