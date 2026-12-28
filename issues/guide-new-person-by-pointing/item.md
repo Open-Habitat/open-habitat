@@ -1,12 +1,12 @@
 ---
 created: 2026-12-26
-updated: 2026-12-26
+updated: 2026-12-28
 type: feature
 reporter: jari
 status: open
 priority: normal
 related: ['@explain-mode-unnoticed', '@first-conversation-hard-to-find']
-preparation: reviewing
+preparation: pending
 ---
 
 # Support a new person by pointing at things in the real view
@@ -25,3 +25,9 @@ Not decided, in the conductor's order of promise:
 4. **The first job is the guide.** The first conversation is a job of the person's own, and what is explained is only what the job meets.
 
 What they share: at most one at a time, never in the way of writing, nothing that must be clicked through, and it can be turned off.
+
+## Decisions
+
+### 2026-12-28T07:57:01Z · @jari
+
+28.12.2026: a prototype round of idea 1, shows how one step at a time.
