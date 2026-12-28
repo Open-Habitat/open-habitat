@@ -299,6 +299,9 @@ func (c *ConversationController) dispatchScheduleAttempt(ctx context.Context, s 
 	}
 	var workspace *os.File
 	if r.continued() {
+		if ctx.Err() != nil {
+			return errContinuedNotDispatched
+		}
 		var cwd string
 		var err error
 		workspace, cwd, err = c.workspaceFD(s.WorkspaceID)
@@ -315,7 +318,7 @@ func (c *ConversationController) dispatchScheduleAttempt(ctx context.Context, s 
 		c.mu.Unlock()
 		return errContinuedNotDispatched
 	}
-	if r.continued() && (live.scheduleLease == nil || live.scheduleLease.id != r.Admission.ID || !c.admits(workspace, live.cwd) || c.continuedVisibilityLocked(live.id) != "") {
+	if r.continued() && (ctx.Err() != nil || live.scheduleLease == nil || live.scheduleLease.id != r.Admission.ID || !c.admits(workspace, live.cwd) || c.continuedVisibilityLocked(live.id) != "") {
 		c.mu.Unlock()
 		return errContinuedNotDispatched
 	}

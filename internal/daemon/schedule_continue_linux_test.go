@@ -312,6 +312,10 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 				c.mu.Lock()
 				leaseEnded := c.sessions[id].scheduleLease.done
 				c.mu.Unlock()
+				const heldText = "My unsent words must survive the writer exit."
+				if w := h.send(c, id, heldText, heldB); w.Code != 200 || h.receipt(c, id, heldB) != "held" {
+					t.Fatalf("person's pre-exit send not held: %s", w.Body.String())
+				}
 				end()
 				h.eventually("native attempt settled before daemon restoration", func() bool {
 					span, ok := c.scheduleSpan(s, run)
@@ -331,11 +335,20 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 				reopened.scheduleContinues = c.scheduleContinues
 				reopened.settleRuns()
 				reopened.wakeWork.Wait()
-				if w := h.send(reopened, id, "Personal message after restarting", heldB); w.Code != 200 {
-					t.Fatalf("restart send: %s", w.Body.String())
+				if h.receipt(reopened, id, heldB) != "kept" {
+					t.Fatal("an unplanned exit lost the person's held send")
 				}
-				if got := readProvider("owner"); got.Thinking != seed.Thinking {
+				input, _ := json.Marshal(map[string]any{"command_id": heldC, "message": heldText, "replaces": []string{heldB}})
+				if w := h.post(func(w http.ResponseWriter, r *http.Request) { reopened.send(w, r, id) }, string(input)); w.Code != 200 {
+					t.Fatalf("restart resend: %s", w.Body.String())
+				}
+				got := readProvider("owner")
+				if got.Thinking != seed.Thinking {
 					t.Fatalf("restart kept schedule thinking: %q, wanted %q", got.Thinking, seed.Thinking)
+				}
+				encoded, _ := json.Marshal(got.Messages)
+				if strings.Count(string(encoded), heldText) != 1 {
+					t.Fatal("the explicitly resent words did not reach Pi exactly once")
 				}
 				if run := latestContinued(t, h); run.State != "done" || run.Admission.latest().Settle == "" {
 					t.Fatalf("settled native attempt lost on restart: %+v", run)
@@ -398,6 +411,10 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 			if run.State != wantState || run.AgentID != "pi:"+id || run.Admission.latest().Settle == "" {
 				t.Fatalf("run result: %+v", run)
 			}
+			if a := run.Admission.Attempts; mode == "fallback" && (len(a) != 2 || a[0].Settle == "" ||
+				a[0].Start == a[1].Start || a[1].Model != "openai/alternate" || run.FallbackReason != "provider_rate_limit") {
+				t.Fatalf("fallback lost the original start or its own route: %+v", a)
+			}
 			sources, err := nativeSessions(c.nativeCfg())
 			if err != nil || len(sources) != 1 {
 				t.Fatalf("expected one native session, got %d: %v", len(sources), err)
@@ -442,6 +459,33 @@ func readyContinuedFixture(t *testing.T, beforeLaunch ...func(*heldHarness)) (*h
 func fixtureScheduleLease() *continuedScheduleLease {
 	id, _ := uuid()
 	return &continuedScheduleLease{id: id, done: make(chan struct{})}
+}
+
+func TestContinuedScheduleChoosesLatestStartedRunOnly(t *testing.T) {
+	h, c, id := readyContinuedFixture(t)
+	due := time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)
+	s := continuedFixtureSchedule(t, h, id, due)
+	gone := "pi:00000000-0000-4000-8000-000000000075"
+	s.Runs = append(s.Runs,
+		scheduleRun{N: 2, State: "failed", Reason: "start_unavailable", AgentID: gone},
+		scheduleRun{State: "skipped", Reason: "missed"},
+	)
+	if got := c.previousContinuedRun(s, 4); got == nil || got.N != 1 {
+		t.Fatalf("an unstarted legacy run hid the real target: %+v", got)
+	}
+	a, err := reserveScheduleAdmission()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Attempts[0].Start = "durable-anchor"
+	missing := scheduleRun{N: 3, State: "failed", Reason: "interrupted", AgentID: gone, Admission: a}
+	s.Runs = append(s.Runs, missing)
+	if got := c.previousContinuedRun(s, 4); got == nil || got.N != 3 {
+		t.Fatalf("the newest started run lost to an older conversation: %+v", got)
+	}
+	if live, status := c.claimContinuedTarget(t.Context(), h.workspace, strings.TrimPrefix(gone, "pi:"), fixtureScheduleLease()); live != nil || status != scheduleTargetFresh {
+		t.Fatalf("a deleted candidate should start fresh, not select an older run: %v %s", live != nil, status)
+	}
 }
 
 func TestContinuedScheduleClaimVsPersonSend(t *testing.T) {

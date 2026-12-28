@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -89,13 +90,28 @@ func (c *ConversationController) previousContinuedRun(s schedule, n int) *schedu
 			// Legacy startup could assign an ID before its prompt was sent.
 			// Only skip that record on positive evidence it has no start.
 			id := strings.TrimPrefix(r.AgentID, "pi:")
-			if source, err := c.noticeSource(id); err == nil && source != nil {
-				started := false
-				if err := walkNativeTail(source.path, c.cfg.UID, id, source.cwd, func(e nativeEntry) {
-					if fact, ok := receivedScheduledRun(e.Message); ok && fact.ScheduleID == s.ID && fact.Run == r.N {
-						started = true
-					}
-				}); err == nil && !started {
+			if source, err := c.noticeSource(id); err == nil {
+				if source == nil {
+					continue // a legacy start failure left no native conversation
+				}
+				started, complete := false, true
+				_, stable := readNativeStream(source.path, c.cfg.UID, func(in io.Reader) {
+					// Check all entries: a later rewind can leave the actual
+					// legacy start off the current branch.
+					tail, err := eachNativeLine(in, func(line []byte) bool {
+						var e nativeEntry
+						if json.Unmarshal(line, &e) != nil {
+							complete = false
+							return false
+						}
+						if fact, ok := receivedScheduledRun(e.Message); ok && fact.ScheduleID == s.ID && fact.Run == r.N {
+							started = true
+						}
+						return !started
+					})
+					complete = complete && len(tail) == 0 && err == nil
+				})
+				if stable && complete && !started {
 					continue
 				}
 			}
