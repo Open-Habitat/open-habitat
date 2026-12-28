@@ -65,6 +65,10 @@ const fi = {
     look: "Katso",
     lookFirst: "Katso ensin",
     open: "Avaa",
+    openBrowser: "Avaa selain",
+    startBrowser: "Käynnistä selain",
+    watchBrowser: "Katso selainta",
+    visible: "Selain näkyvissä",
     giveBack: "Anna takaisin",
     show: "Näytä selaimen käynti",
     pages: (n: number) =>
@@ -267,6 +271,10 @@ export const serverBrowserText = catalog(fi, {
     look: "Look",
     lookFirst: "Look first",
     open: "Open",
+    openBrowser: "Open browser",
+    startBrowser: "Start browser",
+    watchBrowser: "Watch the browser",
+    visible: "Browser visible",
     giveBack: "Give back",
     show: "Show the browser visit",
     pages: (n: number) =>

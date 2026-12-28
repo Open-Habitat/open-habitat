@@ -10,6 +10,7 @@ import {
 import { formatDate, liveText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { conversationText } from "../text/conversation";
+import { BrowserCardOrderProvider } from "../app/browserCardOrder";
 import { AttachmentChips, attachmentsIn, messageText } from "./AttachmentChips";
 import { DisclosureButton } from "./ControlElements";
 import { ConversationFloatingAction } from "./ConversationFrame";
@@ -159,25 +160,27 @@ export function ConversationTimeline({
         {txt.loading}
       </p>
       <ol className="ah-feed">
-        <ReadCornerContext.Provider value={readCorner}>
-          {rows.map((item) => (
-            <TimelineRow
-              key={item.id}
-              kind={item.kind}
-              entry={sinceAway ? item.awayEntry : undefined}
-              unread={
-                !!item.awayEntry && sinceAway?.unreadRows.has(item.awayEntry)
-              }
-              divider={
-                item.awayEntry && sinceAway?.first === item.awayEntry
-                  ? txt.sinceAway(sinceAway.total, sinceAway.remaining)
-                  : undefined
-              }
-            >
-              {item.content}
-            </TimelineRow>
-          ))}
-        </ReadCornerContext.Provider>
+        <BrowserCardOrderProvider>
+          <ReadCornerContext.Provider value={readCorner}>
+            {rows.map((item) => (
+              <TimelineRow
+                key={item.id}
+                kind={item.kind}
+                entry={sinceAway ? item.awayEntry : undefined}
+                unread={
+                  !!item.awayEntry && sinceAway?.unreadRows.has(item.awayEntry)
+                }
+                divider={
+                  item.awayEntry && sinceAway?.first === item.awayEntry
+                    ? txt.sinceAway(sinceAway.total, sinceAway.remaining)
+                    : undefined
+                }
+              >
+                {item.content}
+              </TimelineRow>
+            ))}
+          </ReadCornerContext.Provider>
+        </BrowserCardOrderProvider>
       </ol>
       {sinceAway &&
       (sinceAway.belowCount > 0 || sinceAway.readElsewhereBelow) ? (

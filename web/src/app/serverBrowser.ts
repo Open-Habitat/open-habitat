@@ -95,7 +95,7 @@ let state: State = { ...empty };
 const listeners = new Set<() => void>();
 let subscribers = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
-let reading = false;
+let reading: Promise<void> | undefined;
 
 function set(next: Partial<State>) {
   state = { ...state, ...next };
@@ -125,24 +125,29 @@ export function useServerBrowserState(): State {
 const runningEvery = 1500;
 const idleEvery = 8000;
 
-async function read() {
-  if (reading || !state.key) return;
-  reading = true;
+function read(): Promise<void> {
+  if (reading) return reading;
+  if (!state.key) return Promise.resolve();
   const key = state.key;
-  try {
-    const response = await fetch(browserPath, {
-      credentials: "same-origin",
-      cache: "no-store",
-    });
-    if (!response.ok) throw new Error("browser unavailable");
-    const data: unknown = await response.json();
-    if (!valid(data)) throw new Error("contract");
-    if (state.key === key) observe(data);
-  } catch {
-    if (state.key === key) set({ failed: true });
-  } finally {
-    reading = false;
-  }
+  const current = (async () => {
+    try {
+      const response = await fetch(browserPath, {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error("browser unavailable");
+      const data: unknown = await response.json();
+      if (!valid(data)) throw new Error("contract");
+      if (state.key === key) observe(data);
+    } catch {
+      if (state.key === key) set({ failed: true });
+    }
+  })();
+  reading = current;
+  void current.then(() => {
+    if (reading === current) reading = undefined;
+  });
+  return current;
 }
 
 function schedule() {
@@ -250,6 +255,27 @@ export function openBrowserView(mode: SheetMode) {
   sheetVersion++;
   set({ sheet: mode, notice: undefined });
   void read().then(schedule);
+}
+
+/** Opens the browser view for a finished turn's card, reading the browser's
+ * state again at the press. A stopped browser is started first; an
+ * unavailable one is left to its reason. Looking never takes control,
+ * interrupts an agent or loads an old address. */
+export async function openBrowserFromCard(): Promise<boolean> {
+  const stillHere = browserViewIntent();
+  await read();
+  if (!stillHere()) return false;
+  const status = state.status;
+  if (!status || status.state === "unavailable") return false;
+  if (status.state === "stopped") {
+    if (!(await startBrowser())) {
+      if (state.status?.rule) return false;
+      if (!state.error?.browserUnavailable) return false;
+    }
+  }
+  if (!stillHere()) return false;
+  openBrowserView(state.status?.control === "person" ? "control" : "view");
+  return true;
 }
 
 /** Closes the panel. Use leaveBrowserView for the person's own close, which

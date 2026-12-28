@@ -100,7 +100,21 @@ button.sb-rail-item:focus-visible {
   align-self: center;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
   padding: 4px var(--ah-s3) 4px 0;
+}
+.sb-card-reason,
+.sb-card-visible {
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+  line-height: 1.35;
+}
+.sb-card-reason {
+  max-width: 30rem;
+}
+.sb-card-visible {
+  white-space: nowrap;
 }
 .sb-card-meta {
   display: inline-flex;

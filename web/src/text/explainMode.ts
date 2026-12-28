@@ -2045,7 +2045,7 @@ const fi = {
     B01: {
       name: "Selain",
       lead: "Kertoo, mitä agentti teki selaimessasi tämän vuoron aikana. Avattuna näet sivut, lataukset ja toiminnot.",
-      know: "Kun agentti tarvitsee apuasi, kortissa on sen pyyntö ja Ota ohjaus ja hoida. Kun ohjaat, siinä on Anna takaisin. Lopuksi siitä jää merkintä käynnistä.",
+      know: "Kun agentti tarvitsee apuasi, kortissa on sen pyyntö ja Ota ohjaus ja hoida. Kun ohjaat, siinä on Anna takaisin. Lopuksi siitä jää merkintä, ja vain keskustelun uusin selainkortti säilyttää painikkeen, jolla selaimen avaa.",
     },
     B02: {
       name: "Selainmerkki",
@@ -2053,8 +2053,9 @@ const fi = {
       know: "Hiljainen ikkuna tarkoittaa, että agentti työskentelee. Rajattu merkki ja sana selain tarkoittavat, että se odottaa sinua.",
     },
     B03: {
-      name: "Katso",
-      lead: "Avaa selaimen suurena katseltavaksi ottamatta ohjausta.",
+      name: "Avaa selain",
+      lead: "Avaa selaimen nykyisen tilan ottamatta ohjausta ja käynnistää sen tarvittaessa.",
+      know: "Painike on vain keskustelun uusimmalla selainkortilla. Se ei lataa vanhaa sivua eikä keskeytä toisen agentin työtä.",
     },
     B04: {
       name: "Ota ohjaus",
@@ -5579,7 +5580,7 @@ export const explainModeText = catalog(
       B01: {
         name: "Browser",
         lead: "Shows what the agent did in your browser during this turn. Opened, it lists the pages, downloads and actions.",
-        know: "When the agent needs your help, the card carries its request and Take control and do it. While you control, it has Give back. Afterwards it stays as the record of the visit.",
+        know: "When the agent needs your help, the card carries its request and Take control and do it. While you control, it has Give back. Afterwards it stays as the record, and only the newest browser card in the conversation keeps the button that opens the browser.",
       },
       B02: {
         name: "Browser mark",
@@ -5587,8 +5588,9 @@ export const explainModeText = catalog(
         know: "A quiet window means the agent is working. A bordered mark with the word browser means it is waiting for you.",
       },
       B03: {
-        name: "Look",
-        lead: "Opens the browser large to watch, without taking control.",
+        name: "Open browser",
+        lead: "Opens the browser as it is now without taking control, and starts it if needed.",
+        know: "Only the newest browser card in the conversation has the button. It does not reload the old page or interrupt another agent's work.",
       },
       B04: {
         name: "Take control",

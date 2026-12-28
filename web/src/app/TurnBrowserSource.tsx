@@ -1,10 +1,17 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { SharedViewer } from "../components/Multiplayer";
 import {
+  type BrowserCardDoneAction,
   type BrowserCardState,
   BrowserGaveBackLine,
   BrowserTurnCard,
 } from "../components/ServerBrowser";
+import { useText } from "../i18n";
+import { serverBrowserText } from "../text/serverBrowser";
+import {
+  type BrowserCardState as BrowserCardOrderState,
+  useNewestBrowserCard,
+} from "./browserCardOrder";
 import {
   controlSpans,
   noteBrowserUse,
@@ -15,6 +22,7 @@ import type { HistoryEntry } from "./history";
 import {
   browserViewIntent,
   giveBrowserBack,
+  openBrowserFromCard,
   openBrowserView,
   takeBrowserControl,
   useServerBrowserState,
@@ -46,6 +54,12 @@ const envelope = (text?: string) =>
 /** `agent browser request` answers with the browser's status, as `status`
  * does: only those calls need their command read to tell them apart. */
 const statusShaped = (text: string) => text.includes('"skill_command"');
+/** A browser command's result, which the card may turn out to describe. Other
+ * CLI envelopes in a later turn must not hide an earlier browser card's
+ * action while they wait to be read. */
+const browserShaped = (text?: string) =>
+  envelope(text) &&
+  (text!.includes('"browser_action"') || text!.includes('"skill_command"'));
 
 /** The turn's bash calls whose output is a CLI envelope, with the whole
  * output and, where it looks like the browser's status, the command. A
@@ -106,12 +120,16 @@ export function TurnBrowserSource({
   agentId,
   revision,
   working = false,
+  order,
 }: {
   entries: HistoryEntry[];
   results: Map<string, HistoryEntry>;
   agentId?: string;
   revision?: string;
   working?: boolean;
+  /** This turn's place in the conversation's history; the newest browser
+   * card is chosen by it, not by the order scrolling read the cards. */
+  order?: number;
 }) {
   const shared = useContext(SharedViewer);
   const owner = !shared && !!agentId;
@@ -150,6 +168,20 @@ export function TurnBrowserSource({
     .join(",");
   const [near, ref] = useNear();
   const [read, setRead] = useState<{ visits?: BrowserVisits }>();
+  const browserCandidate = calls.some((c) =>
+    browserShaped(resultText(c.result)),
+  );
+  const visits = read?.visits;
+  const orderState: BrowserCardOrderState = !read
+    ? "pending"
+    : visits
+      ? "visits"
+      : "none";
+  const newest = useNewestBrowserCard({
+    order,
+    candidate: owner && browserCandidate,
+    state: orderState,
+  });
   const latest = useRef(calls);
   latest.current = calls;
   useEffect(() => {
@@ -170,7 +202,6 @@ export function TurnBrowserSource({
       current = false;
     };
   }, [near, key, agentId, owner]);
-  const visits = read?.visits;
   useEffect(() => {
     if (!owner || !agentId || !visits) return;
     if (visits.windows?.length) noteBrowserWindows(agentId, visits.windows);
@@ -180,7 +211,14 @@ export function TurnBrowserSource({
   if (!read)
     return <span ref={ref} className="ah-tc-sentinel" aria-hidden="true" />;
   if (!visits) return null;
-  return <LiveBrowserCard visits={visits} owner={owner} working={working} />;
+  return (
+    <LiveBrowserCard
+      visits={visits}
+      owner={owner}
+      working={working}
+      newest={newest}
+    />
+  );
 }
 
 /** The card with the browser's live state: only a turn that used the
@@ -189,11 +227,14 @@ function LiveBrowserCard({
   visits,
   owner,
   working,
+  newest,
 }: {
   visits: BrowserVisits;
   owner: boolean;
   working: boolean;
+  newest: boolean;
 }) {
+  const txt = useText(serverBrowserText);
   const browser = useServerBrowserState();
   useBrowserConversations();
   const status =
@@ -219,6 +260,37 @@ function LiveBrowserCard({
         .filter((s) => request.at === undefined || s.from >= request.at - 60000)
         .at(-1)
     : undefined;
+  let doneAction: BrowserCardDoneAction | undefined;
+  if (owner && newest && state === "done" && browser.status) {
+    const latest = browser.status;
+    if (latest.state === "unavailable") {
+      const rule = latest.rule === "nosave" ? undefined : latest.rule;
+      doneAction = {
+        kind: "reason",
+        text: rule ? txt.rule[rule] : txt.runtimeMissing,
+      };
+    } else if (browser.sheet) {
+      doneAction = { kind: "visible" };
+    } else if (latest.state === "stopped") {
+      doneAction = {
+        kind: "start",
+        busy: !!browser.busy,
+        onPress: () => void openBrowserFromCard(),
+      };
+    } else if (latest.agent_connected) {
+      doneAction = {
+        kind: "watch",
+        busy: !!browser.busy,
+        onPress: () => void openBrowserFromCard(),
+      };
+    } else {
+      doneAction = {
+        kind: "open",
+        busy: !!browser.busy,
+        onPress: () => void openBrowserFromCard(),
+      };
+    }
+  }
   return (
     <>
       <BrowserTurnCard
@@ -229,6 +301,7 @@ function LiveBrowserCard({
         tabsClosed={!!browser.status && mine.size > 0 && open.length === 0}
         you={span}
         busy={!!browser.busy}
+        doneAction={doneAction}
         onLook={() =>
           openBrowserView(status?.control === "person" ? "control" : "view")
         }

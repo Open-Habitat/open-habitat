@@ -314,6 +314,7 @@ import { settingsHref } from "./settingsRoute";
 import { requestSideAnswer, SideAnswerFailed } from "./sideAnswer";
 import type { Agent, Snapshot, Workspace } from "./snapshot";
 import { taskfleetReplyKey } from "./spinoffs";
+import { BrowserCardOrderProvider } from "./browserCardOrder";
 import { TurnChangesRoot } from "./TurnChangesSource";
 import { useTurnIdentity } from "./turnIdentity";
 import { historyCardDelay, useConversation } from "./useConversation";
@@ -395,27 +396,29 @@ function renderReplacedBranch(
   workspaceId: string,
 ) {
   return (
-    <ol className="ah-feed">
-      {timelineItems(
-        entries,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        shared,
-        workspaceId,
-      ).map((item) => (
-        <li key={item.id} data-kind={item.kind}>
-          {item.content}
-        </li>
-      ))}
-    </ol>
+    <BrowserCardOrderProvider>
+      <ol className="ah-feed">
+        {timelineItems(
+          entries,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          shared,
+          workspaceId,
+        ).map((item) => (
+          <li key={item.id} data-kind={item.kind}>
+            {item.content}
+          </li>
+        ))}
+      </ol>
+    </BrowserCardOrderProvider>
   );
 }
 
