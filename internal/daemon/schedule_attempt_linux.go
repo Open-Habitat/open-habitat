@@ -20,8 +20,9 @@ var scheduleAdmissionID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{
 // native call; DispatchAt means that a lost response is ambiguous, not an
 // invitation to send again. No public schedule writer opts in yet.
 type scheduleAdmission struct {
-	ID       string            `json:"id"`
-	Attempts []scheduleAttempt `json:"attempts"`
+	ID        string            `json:"id"`
+	ExpiresAt string            `json:"expires_at,omitempty"`
+	Attempts  []scheduleAttempt `json:"attempts"`
 }
 
 type scheduleAttempt struct {
@@ -29,6 +30,7 @@ type scheduleAttempt struct {
 	Start          string `json:"start_entry,omitempty"`
 	Settle         string `json:"settle_entry,omitempty"`
 	Model          string `json:"model,omitempty"`
+	Thinking       string `json:"thinking,omitempty"`
 	FallbackReason string `json:"fallback_reason,omitempty"`
 }
 
@@ -51,10 +53,13 @@ func (a scheduleAdmission) valid(r scheduleRun) bool {
 	if !scheduleAdmissionID.MatchString(a.ID) || r.N < 1 || r.State == "skipped" || len(a.Attempts) < 1 || len(a.Attempts) > 2 {
 		return false
 	}
+	if a.ExpiresAt != "" && (!validStamp(a.ExpiresAt) || !parseStamp(a.ExpiresAt).After(parseStamp(r.DueAt))) {
+		return false
+	}
 	for i, v := range a.Attempts {
 		if v.DispatchAt != "" && (r.AgentID == "" || !validStamp(v.DispatchAt)) || v.Start != "" && (v.DispatchAt == "" || !entryIDPattern.MatchString(v.Start)) ||
 			v.Settle != "" && (v.Start == "" || v.Start == v.Settle || !entryIDPattern.MatchString(v.Settle)) ||
-			v.Model != "" && !scheduleModel.MatchString(v.Model) ||
+			v.Model != "" && !scheduleModel.MatchString(v.Model) || v.Thinking != "" && (v.Model == "" || !validThinking(v.Thinking)) ||
 			v.FallbackReason != "" && (v.Model == "" || !validFallbackReason(v.FallbackReason)) {
 			return false
 		}
@@ -251,13 +256,17 @@ func (c *ConversationController) scheduleSpan(s schedule, r scheduleRun) (schedu
 
 // Update only the same durable attempt. Adjacent steps (a retry or a settings
 // edit) can never apply an old observation to a different attempt.
-func (c *ConversationController) changeScheduleAttempt(s schedule, r scheduleRun, change func(*scheduleRun) bool) bool {
+func (c *ConversationController) changeScheduleAttempt(s schedule, r scheduleRun, change func(*scheduleRun) bool, currentSelection ...bool) bool {
 	var changed bool
 	err := changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
 		for i := range value.Schedules {
 			stored := &value.Schedules[i]
 			if stored.ID != s.ID {
 				continue
+			}
+			if len(currentSelection) != 0 && currentSelection[0] && (stored.WorkspaceID != s.WorkspaceID || stored.Model != s.Model || stored.Thinking != s.Thinking ||
+				stored.FallbackModel != s.FallbackModel || stored.FallbackThinking != s.FallbackThinking || stored.Prompt != s.Prompt || stored.Name != s.Name || r.Trigger == "schedule" && stored.State != "active") {
+				return false, nil
 			}
 			for j := range stored.Runs {
 				current := &stored.Runs[j]
@@ -276,6 +285,11 @@ func (c *ConversationController) changeScheduleAttempt(s schedule, r scheduleRun
 	return err == nil && changed
 }
 
+var (
+	errContinuedNotDispatched = errors.New("continued schedule not dispatched")
+	errContinuedRejected      = errors.New("continued schedule refused by Pi")
+)
+
 // dispatchScheduleAttempt takes a live conversation already reserved by the
 // admission caller. A mismatched destination must never receive the prompt.
 func (c *ConversationController) dispatchScheduleAttempt(ctx context.Context, s schedule, r scheduleRun, live *conversation, prompt string) error {
@@ -283,14 +297,22 @@ func (c *ConversationController) dispatchScheduleAttempt(ctx context.Context, s 
 		return errors.New("schedule attempt destination mismatch")
 	}
 	c.mu.Lock()
-	ready := c.sessions[live.id] == live && !live.dead && live.state == "pending"
-	c.mu.Unlock()
-	if !ready {
-		return errors.New("schedule conversation not reserved")
+	if c.sessions[live.id] != live || live.dead || live.state != "pending" || r.continued() && (live.runActive || live.questionID != "" || live.aborting || live.reloading || live.rewinding || live.compacting || live.rpc.closing.Load()) {
+		c.mu.Unlock()
+		return errContinuedNotDispatched
 	}
+	if r.continued() && (live.scheduleLease == nil || live.scheduleLease.id != r.Admission.ID || c.continuedVisibilityLocked(live.id) != "") {
+		c.mu.Unlock()
+		return errContinuedNotDispatched
+	}
+	// The commit belongs to the same admission section as the final privacy
+	// check. No invitation, handoff claim or person send can cross between.
 	if !c.changeScheduleAttempt(s, r, func(current *scheduleRun) bool {
 		a := current.Admission.latest()
 		if a.DispatchAt != "" || current.AgentID != "" && current.AgentID != r.AgentID {
+			return false
+		}
+		if a := current.Admission; a.ExpiresAt != "" && len(a.Attempts) == 1 && !c.wakeNow().Before(parseStamp(a.ExpiresAt)) {
 			return false
 		}
 		current.AgentID, current.Model = r.AgentID, r.Model
@@ -301,27 +323,33 @@ func (c *ConversationController) dispatchScheduleAttempt(ctx context.Context, s 
 			a.Model = *r.Model
 		}
 		return true
-	}) {
-		return errors.New("schedule attempt not reserved")
-	}
-	c.mu.Lock()
-	if c.sessions[live.id] != live || live.dead || live.state != "pending" {
+	}, r.continued() && len(r.Admission.Attempts) == 1) {
 		c.mu.Unlock()
-		return errors.New("schedule conversation changed")
+		return errContinuedNotDispatched
 	}
 	key := s.nativeAdmission(r)
 	live.state, live.scheduleTurn = "accepted", &key
+	if r.continued() {
+		live.turnGeneration++
+		live.settled, live.settlement = false, nil
+	}
 	c.mu.Unlock()
 	var result struct{ Accepted bool }
 	err := live.rpc.processRequest(ctx, map[string]any{"op": "schedule_attempt", "session_id": live.id,
-		"generation": live.rpc.processGeneration, "admission": key, "prompt": prompt}, &result)
+		"generation": live.rpc.processGeneration, "admission": key, "prompt": prompt, "scoped": r.continued()}, &result)
 	if err != nil || !result.Accepted {
 		// A transport failure is ambiguous. Do not retry the native send.
 		c.mu.Lock()
 		if err == nil && c.sessions[live.id] == live && live.state == "accepted" && !live.runActive {
 			live.state, live.scheduleTurn = "idle", nil
+			if r.continued() {
+				live.state = "pending"
+			}
 		}
 		c.mu.Unlock()
+		if err == nil && r.continued() {
+			return errContinuedRejected
+		}
 		return errors.New("schedule attempt admission unconfirmed")
 	}
 	return nil
@@ -346,7 +374,7 @@ func (c *ConversationController) settleScheduleAttempt(s schedule, r scheduleRun
 			return st
 		}
 		st.outcome = span.outcome
-		if !span.later && st.outcome.empty && st.outcome.evidence != nil && r.FallbackReason == "" && s.FallbackModel != "" {
+		if r.Admission.ExpiresAt == "" && !span.later && st.outcome.empty && st.outcome.evidence != nil && r.FallbackReason == "" && s.FallbackModel != "" {
 			retry, model, reason, outcome := c.retryScheduleRunWithFallback(s, r, st.outcome)
 			if retry {
 				st.outcome = scheduleOutcome{state: "running"}

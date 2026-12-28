@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"os"
@@ -406,6 +407,9 @@ func (c *ConversationController) deleteSchedule(id, by string, includeThinking .
 	err := changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
 		for i, s := range value.Schedules {
 			if s.ID == id {
+				if running := s.runningRun(); running != nil && running.continued() {
+					return false, errContinuedRunInProgress
+				}
 				gone, found = s, true
 				value.Schedules = append(value.Schedules[:i], value.Schedules[i+1:]...)
 				return true, nil
@@ -413,6 +417,9 @@ func (c *ConversationController) deleteSchedule(id, by string, includeThinking .
 		}
 		return false, nil
 	})
+	if errors.Is(err, errContinuedRunInProgress) {
+		return nil, 409, "run_in_progress"
+	}
 	if err != nil {
 		return nil, 503, "native_source_unavailable"
 	}
@@ -562,8 +569,16 @@ func (c *ConversationController) nextScheduleTimes(now time.Time) (due, settle t
 		return
 	}
 	for _, s := range value.Schedules {
-		if s.runningRun() != nil {
-			settle = now.Add(scheduleOutcomeEvery)
+		if r := s.runningRun(); r != nil {
+			check := now.Add(scheduleOutcomeEvery)
+			if r.continued() && r.Admission.latest().DispatchAt == "" {
+				if expiry := parseStamp(r.Admission.ExpiresAt); expiry.After(now) && expiry.Before(check) {
+					check = expiry
+				}
+			}
+			if settle.IsZero() || check.Before(settle) {
+				settle = check
+			}
 		}
 		if s.State != "active" || s.NextAt == "" {
 			continue
@@ -641,6 +656,9 @@ func (c *ConversationController) processDueSchedules(ctx context.Context) int {
 			}
 			last := dues[len(dues)-1]
 			missed := dues[:len(dues)-1]
+			if r := s.runningRun(); r != nil {
+				r.expireContinuation(now, last)
+			}
 			fire := now.Sub(last) <= scheduleCatchUp && s.runningRun() == nil
 			if !fire {
 				missed = dues
@@ -674,6 +692,9 @@ func (c *ConversationController) processDueSchedules(ctx context.Context) int {
 			}
 			s.RunCount++
 			run := scheduleRun{N: s.RunCount, DueAt: stamp(last), StartedAt: stamp(now), State: "running", Trigger: "schedule", Model: new(s.Model)}
+			if err := c.reserveContinuation(*s, &run); err != nil {
+				return false, err
+			}
 			s.Runs = append(s.Runs, run)
 			plans = append(plans, plannedRun{schedule: *s, run: run, previous: previous})
 			c.starting(true, runKey(s.ID, run.N))
@@ -691,6 +712,10 @@ func (c *ConversationController) processDueSchedules(ctx context.Context) int {
 	}
 	fired := len(plans)
 	for _, p := range plans {
+		if p.run.continued() {
+			c.workContinuedRun(p.schedule, p.run)
+			continue
+		}
 		if ctx.Err() != nil {
 			c.recordRunStart(p, "", "start_unavailable")
 			c.starting(false, runKey(p.schedule.ID, p.run.N))
@@ -727,7 +752,7 @@ func (c *ConversationController) runNow(id, trigger string) (map[string]any, int
 			if s.ID != id {
 				continue
 			}
-			if s.runningRun() != nil {
+			if r := s.runningRun(); r != nil && !r.expireContinuation(now) {
 				status, code = 409, "run_in_progress"
 				return false, nil
 			}
@@ -739,6 +764,9 @@ func (c *ConversationController) runNow(id, trigger string) (map[string]any, int
 			s.RunCount++
 			s.New = s.New && trigger != "person"
 			run := scheduleRun{N: s.RunCount, DueAt: stamp(now), StartedAt: stamp(now), State: "running", Trigger: trigger, Model: new(s.Model)}
+			if err := c.reserveContinuation(*s, &run); err != nil {
+				return false, err
+			}
 			s.Runs = append(s.Runs, run)
 			plan = &plannedRun{schedule: *s, run: run, previous: previous}
 			c.starting(true, runKey(s.ID, run.N))
@@ -755,6 +783,11 @@ func (c *ConversationController) runNow(id, trigger string) (map[string]any, int
 	}
 	if status != 0 {
 		return nil, status, code
+	}
+	if plan.run.continued() {
+		c.workContinuedRun(plan.schedule, plan.run)
+		c.scheduleChanged()
+		return map[string]any{"schema_version": 1, "kind": "schedule_run_started", "schedule_id": id, "run": runView(plan.run)}, 0, ""
 	}
 	agentID, problem := c.startRun(context.Background(), plan.schedule, &plan.run, plan.previous)
 	saved := c.recordRunStart(*plan, agentID, problem)
@@ -864,40 +897,8 @@ func (c *ConversationController) startRun(ctx context.Context, s schedule, run *
 	if !c.workspaceUsable(s.WorkspaceID) {
 		return "", "workspace_missing"
 	}
-	choice, problem, refusal := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model, s.Thinking)
-	if choice.Provider != "" {
-		run.Model = new(choice.pair())
-	}
-	run.Refusal = refusal
-	// An earlier launch or the model check can outlast the policy observed
-	// when this run was reserved. Never admit new work on that observation.
-	if ok, reason, _ := c.scheduleGate(); !ok {
-		return "", reason
-	}
-	if problem == "model_unavailable" || problem == "schedule_model_required" {
-		primaryPair := ""
-		if run.Model != nil {
-			primaryPair = *run.Model
-		}
-		if s.FallbackModel != "" {
-			fallback, fallbackProblem, _ := c.checkScheduleFallback(ctx, s.WorkspaceID, primaryPair, s.FallbackModel, s.FallbackThinking)
-			if fallbackProblem != "fallback_model_conflict" {
-				run.FallbackModel = new(s.FallbackModel)
-				run.FallbackReason = problem
-			}
-			if fallbackProblem == "" {
-				reason := problem
-				choice, problem, refusal = fallback, "", nil
-				run.Refusal = nil
-				run.FallbackModel = new(fallback.pair())
-				run.FallbackReason = reason
-			}
-		}
-	}
+	choice, problem := c.checkedScheduleStartModel(ctx, s, run)
 	if problem != "" {
-		if problem == "native_source_unavailable" {
-			problem = "start_unavailable"
-		}
 		return "", problem
 	}
 	if c.scheduleStart != nil {
@@ -906,23 +907,7 @@ func (c *ConversationController) startRun(ctx context.Context, s schedule, run *
 	body := map[string]any{"workspace_id": s.WorkspaceID, "name": c.runTitle(s, parseStamp(run.DueAt)), "provider": choice.Provider, "model": choice.Model, "thinking": choice.thinking}
 	status, reply := c.internalCall(ctx, func(w http.ResponseWriter, r *http.Request) { c.createConversation(w, r, &choice) }, body)
 	if status != 200 {
-		var failure struct {
-			Error struct {
-				Code string `json:"code"`
-			} `json:"error"`
-		}
-		_ = json.Unmarshal(reply, &failure)
-		switch {
-		case status == 400 && (failure.Error.Code == "workspace_model_unavailable" || run.Model != nil && *run.Model != ""):
-			return "", "model_unavailable"
-		case status == 404:
-			return "", "workspace_missing"
-		case failure.Error.Code == siterules.CapabilityOff:
-			return "", siterules.CapabilityOff
-		case status == 429 || status == 409:
-			return "", "capacity"
-		}
-		return "", "start_unavailable"
+		return "", scheduleStartFailure(status, reply, run.Model != nil && *run.Model != "")
 	}
 	var created struct {
 		AgentID string `json:"agent_id"`
@@ -944,6 +929,63 @@ func (c *ConversationController) startRun(ctx context.Context, s schedule, run *
 		return created.AgentID, "start_unavailable"
 	}
 	return created.AgentID, ""
+}
+
+func (c *ConversationController) checkedScheduleStartModel(ctx context.Context, s schedule, run *scheduleRun) (scheduleModelChoice, string) {
+	choice, problem, refusal := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model, s.Thinking)
+	if choice.Provider != "" {
+		run.Model = new(choice.pair())
+	}
+	run.Refusal = refusal
+	// An earlier launch or the model check can outlast the policy observed
+	// when this run was reserved. Never admit new work on that observation.
+	if ok, reason, _ := c.scheduleGate(); !ok {
+		return choice, reason
+	}
+	if problem == "model_unavailable" || problem == "schedule_model_required" {
+		primaryPair := ""
+		if run.Model != nil {
+			primaryPair = *run.Model
+		}
+		if s.FallbackModel != "" {
+			fallback, fallbackProblem, _ := c.checkScheduleFallback(ctx, s.WorkspaceID, primaryPair, s.FallbackModel, s.FallbackThinking)
+			if fallbackProblem != "fallback_model_conflict" {
+				run.FallbackModel = new(s.FallbackModel)
+				run.FallbackReason = problem
+			}
+			if fallbackProblem == "" {
+				reason := problem
+				choice, problem, refusal = fallback, "", nil
+				run.Refusal = nil
+				run.FallbackModel = new(fallback.pair())
+				run.FallbackReason = reason
+			}
+		}
+	}
+	if problem == "native_source_unavailable" {
+		problem = "start_unavailable"
+	}
+	return choice, problem
+}
+
+func scheduleStartFailure(status int, reply []byte, explicitModel bool) string {
+	var failure struct {
+		Error struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+	_ = json.Unmarshal(reply, &failure)
+	switch {
+	case status == 400 && (failure.Error.Code == "workspace_model_unavailable" || explicitModel):
+		return "model_unavailable"
+	case status == 404:
+		return "workspace_missing"
+	case failure.Error.Code == siterules.CapabilityOff:
+		return siterules.CapabilityOff
+	case status == 429 || status == 409:
+		return "capacity"
+	}
+	return "start_unavailable"
 }
 
 // internalCall runs one of the controller's own handlers for a request the
@@ -1020,6 +1062,13 @@ func (c *ConversationController) settleRuns() {
 				continue
 			}
 			key := runKey(s.ID, r.N)
+			if r.continued() {
+				if !c.isStarting(key) {
+					c.starting(true, key)
+					c.workContinuedRun(s, r)
+				}
+				continue
+			}
 			if r.Admission != nil {
 				if c.isStarting(key) {
 					continue

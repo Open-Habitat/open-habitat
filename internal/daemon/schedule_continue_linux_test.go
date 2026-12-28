@@ -1,0 +1,619 @@
+//go:build linux
+
+package daemon
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"hash/fnv"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/open-habitat/open-habitat/internal/core"
+)
+
+func continuedFixtureSchedule(t *testing.T, h *heldHarness, id string, due time.Time) schedule {
+	t.Helper()
+	scheduleAdmissionTestHome(t, h.root)
+	v := readScheduleTestFile(t, h.root)
+	s := &v.Schedules[0]
+	s.WorkspaceID, s.Model, s.Thinking = h.workspace, "openai/scheduled", "high"
+	s.RunCount, s.NextAt = 1, stamp(due)
+	s.Runs = []scheduleRun{{N: 1, State: "done", Trigger: "schedule", AgentID: "pi:" + id, DueAt: stamp(due.Add(-24 * time.Hour)), StartedAt: stamp(due.Add(-24 * time.Hour))}}
+	if err := saveSchedules(h.root, v); err != nil {
+		t.Fatal(err)
+	}
+	return *s
+}
+
+func latestContinued(t *testing.T, h *heldHarness) scheduleRun {
+	t.Helper()
+	v, err := readSchedules(h.root)
+	if err != nil || len(v.Schedules) != 1 || len(v.Schedules[0].Runs) == 0 {
+		t.Fatalf("schedule record unavailable: %v", err)
+	}
+	for i := len(v.Schedules[0].Runs) - 1; i >= 0; i-- {
+		if r := v.Schedules[0].Runs[i]; r.continued() || r.Reason == "conversation_busy" {
+			return r
+		}
+	}
+	return scheduleRun{}
+}
+
+// The loopback HTTP fixture uses the same seed and delay cap as the browser
+// harness. Every barrier below still asserts the causal order, even at zero
+// jitter; the jitter varies the RPC/provider/event interleaving around it.
+func continuedReplyJitter(n int) time.Duration {
+	ms, _ := strconv.Atoi(os.Getenv("OH_REPLY_DELAY_MS"))
+	if ms <= 0 {
+		return 0
+	}
+	h := fnv.New32a()
+	_, _ = fmt.Fprintf(h, "%s:%d", os.Getenv("OH_REPLY_SEED"), n)
+	return time.Duration(h.Sum32()%uint32(ms+1)) * time.Millisecond
+}
+
+func TestContinuedScheduleNativeRestoresAndDrains(t *testing.T) {
+	for _, mode := range []string{"success", "fallback", "abort", "restart", "shared"} {
+		t.Run(mode, func(t *testing.T) {
+			h := newHeldHarness(t)
+			pkg, _ := filepath.Abs("pi-device-test/node_modules/@earendil-works/pi-coding-agent")
+			if _, err := os.Stat(filepath.Join(pkg, "dist/bundle/cli.js")); err != nil {
+				t.Skip("pinned Pi test dependency not installed")
+			}
+			node, err := exec.LookPath("node")
+			if err != nil {
+				t.Fatal(err)
+			}
+			ext, err := installProcessExtension(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			wrapper := filepath.Join(h.root, "pi-fixture")
+			args := fmt.Sprintf("#!/bin/sh\nexec '%s' \"$@\" --extension '%s'", node, ext)
+			if mode == "restart" {
+				fault := filepath.Join(h.root, "restart-fault.mjs")
+				if err := os.WriteFile(fault, []byte(`import {existsSync, writeFileSync} from 'node:fs';
+export default pi => pi.on('session_start', (_event, ctx) => {
+  const file = process.env.HOME + '/restore-write-interrupted';
+  const append = ctx.sessionManager.appendModelChange;
+  ctx.sessionManager.appendModelChange = function(provider, model) {
+    if (model === 'owner' && !existsSync(file) && this.getBranch().some(e => e.customType === 'oh-schedule-settled')) {
+      writeFileSync(file, '1');
+      process.exit(91);
+    }
+    return append.call(this, provider, model);
+  };
+});
+`), 0600); err != nil {
+					t.Fatal(err)
+				}
+				args += fmt.Sprintf(" --extension '%s'", fault)
+			}
+			if err := os.WriteFile(wrapper, []byte(args+"\n"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			h.runtime = &core.PiRuntimeConfig{Node: wrapper, Entry: filepath.Join(pkg, "dist/index.js"), Manifest: filepath.Join(pkg, "package.json")}
+			type request struct {
+				Model    string `json:"model"`
+				Thinking string `json:"reasoning_effort"`
+				Messages []struct {
+					Role    string          `json:"role"`
+					Content json.RawMessage `json:"content"`
+				} `json:"messages"`
+			}
+			requests := make(chan request, 16)
+			letScheduleEnd := make(chan struct{})
+			var endOnce sync.Once
+			end := func() { endOnce.Do(func() { close(letScheduleEnd) }) }
+			var providerCalls atomic.Int32
+			provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var body request
+				if r.URL.Path != "/v1/chat/completions" || json.NewDecoder(r.Body).Decode(&body) != nil {
+					t.Error("unexpected fixture provider request")
+					w.WriteHeader(400)
+					return
+				}
+				requests <- body
+				time.Sleep(continuedReplyJitter(int(providerCalls.Add(1))))
+				if body.Model == "scheduled" {
+					select {
+					case <-letScheduleEnd:
+					case <-r.Context().Done():
+						return
+					}
+					if mode == "fallback" {
+						w.Header().Set("Content-Type", "application/json")
+						w.WriteHeader(http.StatusTooManyRequests)
+						fmt.Fprint(w, `{"error":{"message":"Synthetic rate limit exceeded","type":"rate_limit_error"}}`)
+						return
+					}
+				}
+				w.Header().Set("Content-Type", "text/event-stream")
+				for i, delta := range []map[string]string{{"role": "assistant", "content": "fixture answer from " + body.Model}, {}} {
+					var finish any
+					if i == 1 {
+						finish = "stop"
+					}
+					b, _ := json.Marshal(map[string]any{"id": "synthetic", "object": "chat.completion.chunk", "created": 0, "model": body.Model, "choices": []any{map[string]any{"index": 0, "delta": delta, "finish_reason": finish}}})
+					fmt.Fprintf(w, "data: %s\n\n", b)
+				}
+				fmt.Fprint(w, "data: [DONE]\n\n")
+			}))
+			defer provider.Close()
+			defer end()
+			if err := os.MkdirAll(filepath.Join(h.root, ".pi", "agent"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			h.setFile(".pi/agent/auth.json", `{"openai":{"type":"api_key","key":"sk-fixture-not-a-key"}}`)
+			h.setFile(".pi/agent/settings.json", `{"defaultProvider":"openai","defaultModel":"owner","defaultThinkingLevel":"low","retry":{"enabled":false}}`)
+			h.setFile(".pi/agent/models.json", fmt.Sprintf(`{"providers":{"openai":{"baseUrl":%q,"api":"openai-completions","authHeader":true,"models":[{"id":"owner","name":"Owner","reasoning":true},{"id":"scheduled","name":"Scheduled","reasoning":true},{"id":"alternate","name":"Alternate","reasoning":true}]}}}`, provider.URL+"/v1"))
+			c, stop := h.daemon()
+			defer stop()
+			c.FixtureSetCatalogModel(func(_, _, _ string) (string, bool, error) { return "available", true, nil })
+			c.scheduleContinues = func(schedule) bool { return true }
+			id := h.create(c)
+			readProvider := func(want string) request {
+				t.Helper()
+				select {
+				case got := <-requests:
+					if got.Model != want {
+						t.Fatalf("provider used %q, want %q (%+v)", got.Model, want, latestContinued(t, h))
+					}
+					return got
+				case <-time.After(15 * time.Second):
+					t.Fatalf("no request on %q; schedule record: %+v", want, latestContinued(t, h))
+				}
+				return request{}
+			}
+			h.eventually("initial Pi ready", func() bool { _, s := h.status(c, id); return s.State == "idle" })
+			if w := h.send(c, id, "Personal seed message.", heldA); w.Code != 200 {
+				t.Fatal(w.Body.String())
+			}
+			seed := readProvider("owner")
+			h.eventually("initial Pi settled", func() bool {
+				return c.liveSession(id) != nil && func() bool {
+					c.mu.Lock()
+					defer c.mu.Unlock()
+					return c.continuedIdleLocked(c.sessions[id])
+				}()
+			})
+			s := continuedFixtureSchedule(t, h, id, time.Now().Add(time.Hour))
+			if mode == "fallback" {
+				if err := changeSchedules(h.root, func(v *schedulesFile) (bool, error) {
+					v.Schedules[0].FallbackModel, v.Schedules[0].FallbackThinking = "openai/alternate", "medium"
+					return true, nil
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if mode == "shared" {
+				invite := memberControl{Action: "invite", Subject: "github:203", DisplayName: "Example Participant"}
+				if _, _, status, code := c.changeMember(id, invite); status != 0 {
+					t.Fatalf("test invitation: %d %s", status, code)
+				}
+			}
+			if _, status, code := c.runNow(s.ID, "person"); status != 0 {
+				t.Fatalf("run now: %d %s", status, code)
+			}
+			scheduled := readProvider("scheduled")
+			if scheduled.Thinking != "high" {
+				t.Fatalf("scheduled thinking: %q", scheduled.Thinking)
+			}
+			if mode == "shared" {
+				run := latestContinued(t, h)
+				if run.AgentID == "pi:"+id || run.AgentID == "" {
+					t.Fatalf("run did not start in a fresh conversation: %+v", run)
+				}
+				for _, entry := range scheduled.Messages {
+					if strings.Contains(string(entry.Content), id) || strings.Contains(string(entry.Content), "Personal seed message.") {
+						t.Fatal("fresh run received content or a locator from the shared conversation")
+					}
+				}
+				end()
+				h.eventually("fresh run settled", func() bool { return latestContinued(t, h).State == "done" })
+				source, err := c.noticeSource(id)
+				if err != nil || source == nil {
+					t.Fatalf("shared source unavailable: %v", err)
+				}
+				data, err := os.ReadFile(source.path)
+				if err != nil || strings.Contains(string(data), "oh_schedule_admission") || strings.Contains(string(data), "fixture answer from scheduled") {
+					t.Fatalf("schedule input or output was written to the shared conversation: %v", err)
+				}
+				return
+			}
+			if mode == "restart" {
+				// Freeze only daemon settlement: the real Pi may write its
+				// finished reply but cannot receive a restoration RPC.
+				c.wakeWork.Wait()
+				run := latestContinued(t, h)
+				c.starting(true, runKey(s.ID, run.N))
+				end()
+				h.eventually("native attempt settled before daemon restoration", func() bool {
+					span, ok := c.scheduleSpan(s, run)
+					return ok && span.settle != ""
+				})
+				h.eventually("old writer reaped at the restore write", func() bool { return h.stopped(c, id) })
+				if _, err := os.Stat(filepath.Join(h.root, "restore-write-interrupted")); err != nil {
+					t.Fatalf("restart fault never fired: %v", err)
+				}
+				reopened, stopReopened := h.daemon()
+				defer stopReopened()
+				reopened.settleRuns()
+				reopened.wakeWork.Wait()
+				if w := h.send(reopened, id, "Personal message after restarting", heldB); w.Code != 200 {
+					t.Fatalf("restart send: %s", w.Body.String())
+				}
+				if got := readProvider("owner"); got.Thinking != seed.Thinking {
+					t.Fatalf("restart kept schedule thinking: %q, wanted %q", got.Thinking, seed.Thinking)
+				}
+				if run := latestContinued(t, h); run.State != "done" || run.Admission.latest().Settle == "" {
+					t.Fatalf("settled native attempt lost on restart: %+v", run)
+				}
+				return
+			}
+			// Normal Send and stale Steer (and a repeat of each ID) race into
+			// the same lease. No one can bypass it with an idle/active guess.
+			var wg sync.WaitGroup
+			for _, tc := range []struct{ kind, id, words string }{{"send", heldB, "Later person words A"}, {"steer", heldC, "Later person words B"}} {
+				wg.Go(func() {
+					body, _ := json.Marshal(map[string]string{"command_id": tc.id, "message": tc.words})
+					for range 2 {
+						w := h.post(func(w http.ResponseWriter, r *http.Request) { c.sendKind(w, r, id, tc.kind) }, string(body))
+						if w.Code != 200 || h.receipt(c, id, tc.id) != "held" {
+							t.Errorf("%s not held: %d %s", tc.kind, w.Code, w.Body.String())
+						}
+					}
+				})
+			}
+			wg.Wait()
+			if mode == "abort" {
+				w := h.post(func(w http.ResponseWriter, r *http.Request) { c.abort(w, r, id) }, fmt.Sprintf(`{"command_id":%q}`, heldD))
+				if w.Code != 200 {
+					t.Fatalf("stop: %s", w.Body.String())
+				}
+			} else {
+				end()
+			}
+			if mode == "fallback" {
+				if got := readProvider("alternate"); got.Thinking != "medium" {
+					t.Fatalf("fallback thinking: %q", got.Thinking)
+				}
+			}
+			after := readProvider("owner")
+			if seed.Thinking != "low" || after.Thinking != seed.Thinking {
+				t.Fatalf("owner thinking was not restored: seed=%q next=%q", seed.Thinking, after.Thinking)
+			}
+			var words strings.Builder
+			for _, entry := range after.Messages {
+				if entry.Role == "user" {
+					words.Write(entry.Content)
+				}
+			}
+			for _, want := range []string{"Later person words A", "Later person words B"} {
+				if strings.Count(words.String(), want) != 1 {
+					t.Fatalf("expected one copy of %q in provider input: %s", want, words.String())
+				}
+			}
+			h.eventually("restored person turn settled", func() bool {
+				c.mu.Lock()
+				defer c.mu.Unlock()
+				return c.continuedIdleLocked(c.sessions[id])
+			})
+			run := latestContinued(t, h)
+			wantState := "done"
+			if mode == "abort" {
+				wantState = "failed"
+			}
+			if run.State != wantState || run.AgentID != "pi:"+id || run.Admission.latest().Settle == "" {
+				t.Fatalf("run result: %+v", run)
+			}
+			sources, err := nativeSessions(c.nativeCfg())
+			if err != nil || len(sources) != 1 {
+				t.Fatalf("expected one native session, got %d: %v", len(sources), err)
+			}
+			selection := latestNativeModel(sources[0].path, h.cfg.UID, id, sources[0].cwd)
+			if selection == nil || selection.Model != "owner" {
+				t.Fatalf("scope wrote temporary route on the selected branch: %+v", selection)
+			}
+			data, err := os.ReadFile(sources[0].path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, row := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+				if strings.Contains(row, `"type":"model_change"`) && !strings.Contains(row, `"modelId":"owner"`) ||
+					strings.Contains(row, `"type":"thinking_level_change"`) && !strings.Contains(row, `"thinkingLevel":"low"`) {
+					t.Fatalf("scope wrote a temporary selection: %s", row)
+				}
+			}
+			end()
+		})
+	}
+}
+
+func readyContinuedFixture(t *testing.T) (*heldHarness, *ConversationController, string) {
+	t.Helper()
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	t.Cleanup(stop)
+	id := h.create(c)
+	h.converse(c, id, "Personal seed message.", heldA)
+	h.eventually("settled source ready for admission", func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.continuedIdleLocked(c.sessions[id])
+	})
+	return h, c, id
+}
+
+func fixtureScheduleLease() *continuedScheduleLease {
+	id, _ := uuid()
+	return &continuedScheduleLease{id: id, done: make(chan struct{})}
+}
+
+func TestContinuedScheduleClaimVsPersonSend(t *testing.T) {
+	h, c, id := readyContinuedFixture(t)
+	h.setFile("prompt-hold", "1")
+	defer h.setFile("prompt-hold", "")
+	lease := fixtureScheduleLease()
+	gate := make(chan struct{})
+	var live *conversation
+	var problem string
+	var response *httptest.ResponseRecorder
+	var wg sync.WaitGroup
+	wg.Go(func() { <-gate; live, problem = c.claimContinuedTarget(t.Context(), h.workspace, id, lease) })
+	wg.Go(func() { <-gate; response = h.send(c, id, "One person turn after the race", heldB) })
+	close(gate)
+	wg.Wait()
+	if response.Code != 200 {
+		t.Fatalf("person's send lost admission: %d %s", response.Code, response.Body.String())
+	}
+	if live != nil {
+		if h.receipt(c, id, heldB) != "held" || len(h.prompts()) != 1 {
+			t.Fatal("send crossed an admitted schedule")
+		}
+		c.releaseContinuedTarget(live, lease)
+	} else if problem != scheduleTargetBusy {
+		t.Fatalf("schedule did not wait for accepted person turn: %s", problem)
+	}
+	h.setFile("prompt-hold", "")
+	h.eventually("only one person prompt reaches Pi", func() bool { return h.receipt(c, id, heldB) == "accepted" && len(h.prompts()) == 2 })
+}
+
+func TestContinuedScheduleWaitingExpiryAndConcurrentRunNow(t *testing.T) {
+	h, c, id := readyContinuedFixture(t)
+	c.scheduleContinues = func(schedule) bool { return true }
+	c.FixtureSetCatalogModel(func(_, _, _ string) (string, bool, error) { return "available", true, nil })
+	var now atomic.Value
+	due := time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)
+	now.Store(due.Add(4 * time.Minute))
+	c.wakeClock = func() time.Time { return now.Load().(time.Time) }
+	s := continuedFixtureSchedule(t, h, id, due)
+	h.setFile("prompt-hold", "1")
+	defer h.setFile("prompt-hold", "")
+	if w := h.send(c, id, "Person is still working", heldB); w.Code != 200 {
+		t.Fatal(w.Body.String())
+	}
+	h.eventually("person's turn reached Pi", func() bool { return len(h.prompts()) == 2 })
+	gate := make(chan struct{})
+	var dueFired, nowStatus int
+	var nowCode string
+	var wg sync.WaitGroup
+	wg.Go(func() { <-gate; dueFired = c.processDueSchedules(t.Context()) })
+	wg.Go(func() { <-gate; _, nowStatus, nowCode = c.runNow(s.ID, "person") })
+	close(gate)
+	wg.Wait()
+	c.wakeWork.Wait()
+	if dueFired == 1 && (nowStatus != 409 || nowCode != "run_in_progress") || dueFired == 0 && nowStatus != 0 {
+		t.Fatalf("two or no runs reserved: due=%d manual=%d/%s", dueFired, nowStatus, nowCode)
+	}
+	waiting := latestContinued(t, h)
+	if waiting.N != 2 || waiting.State != "running" || !waiting.continued() || waiting.AgentID != "" || waiting.Admission.latest().DispatchAt != "" {
+		t.Fatalf("expected one durable unstarted occurrence: %+v", waiting)
+	}
+	v, err := readSchedules(h.root)
+	if err != nil || v.SchemaVersion != 2 || !parseStamp(waiting.Admission.ExpiresAt).Equal(parseStamp(v.Schedules[0].NextAt)) {
+		t.Fatalf("waiting run deadline must be next due, not next due plus spread: %v %+v %+v", err, waiting, v)
+	}
+	// Use a new controller to prove expiry and waiting are not just a live
+	// handle. Leave the synthetic user's turn held throughout this check.
+	now.Store(parseStamp(waiting.Admission.ExpiresAt))
+	restarted := scheduleTestRestart(h.root)
+	restarted.wakeClock = c.wakeClock
+	restarted.settleRuns()
+	restarted.wakeWork.Wait()
+	missed := latestContinued(t, h)
+	if missed.State != "skipped" || missed.Reason != "conversation_busy" || missed.AgentID != "" || missed.Admission != nil || len(h.prompts()) != 2 {
+		t.Fatalf("expiry admitted input or misreported the miss: %+v", missed)
+	}
+}
+
+func TestContinuedScheduleDoesNotStartOverBusyNativeWork(t *testing.T) {
+	h, c, id := readyContinuedFixture(t)
+	s := c.liveSession(id)
+	for _, busy := range []struct {
+		name string
+		set  func(*conversation, bool)
+	}{
+		{"compaction", func(s *conversation, on bool) { s.compacting = on }},
+		{"reload", func(s *conversation, on bool) { s.reloading = on }},
+		{"rewind", func(s *conversation, on bool) { s.rewinding = on }},
+		{"wake", func(s *conversation, on bool) { s.waking = on }},
+		{"native queue", func(s *conversation, on bool) {
+			s.queueFollowUp = nil
+			if on {
+				s.queueFollowUp = []string{"person's next words"}
+			}
+		}},
+		{"blocking question", func(s *conversation, on bool) {
+			s.questionID = ""
+			if on {
+				s.questionID = "live-question"
+			}
+		}},
+	} {
+		t.Run(busy.name, func(t *testing.T) {
+			c.mu.Lock()
+			busy.set(s, true)
+			c.mu.Unlock()
+			defer func() { c.mu.Lock(); busy.set(s, false); c.mu.Unlock() }()
+			if live, status := c.claimContinuedTarget(t.Context(), h.workspace, id, fixtureScheduleLease()); live != nil || status != scheduleTargetBusy {
+				t.Fatalf("claim crossed %s: %v %s", busy.name, live != nil, status)
+			}
+		})
+	}
+}
+
+func TestContinuedScheduleClaimVsSharing(t *testing.T) {
+	h, c, id := readyContinuedFixture(t)
+	invite := memberControl{Action: "invite", Subject: "github:203", DisplayName: "Example Participant"}
+	lease := fixtureScheduleLease()
+	gate := make(chan struct{})
+	var live *conversation
+	var problem string
+	var status int
+	var code string
+	var wg sync.WaitGroup
+	wg.Go(func() { <-gate; live, problem = c.claimContinuedTarget(t.Context(), h.workspace, id, lease) })
+	wg.Go(func() { <-gate; _, _, status, code = c.changeMember(id, invite) })
+	close(gate)
+	wg.Wait()
+	if live == nil {
+		if status != 0 || problem != scheduleTargetFresh {
+			t.Fatalf("sharing and claim did not serialize: claim=%s invite=%d/%s", problem, status, code)
+		}
+	} else {
+		members, err := loadMembership(h.root)
+		if status != 409 || code != "schedule_admitted" || members.Conversations["pi:"+id] != nil || err != nil {
+			t.Fatalf("invitation published inside claim: %d %s %v", status, code, err)
+		}
+		c.releaseContinuedTarget(live, lease)
+		if _, _, status, code = c.changeMember(id, invite); status != 0 {
+			t.Fatalf("invitation did not proceed after release: %d %s", status, code)
+		}
+	}
+	if other, problem := c.claimContinuedTarget(t.Context(), h.workspace, id, fixtureScheduleLease()); other != nil || problem != scheduleTargetFresh {
+		t.Fatalf("invited conversation was still eligible: %v %s", other != nil, problem)
+	}
+}
+
+func TestContinuedScheduleClaimVsHandoff(t *testing.T) {
+	h, c, id := readyContinuedFixture(t)
+	destID := h.create(c)
+	h.eventually("successor ready", func() bool { _, s := h.status(c, destID); return s.State == "idle" })
+	from, dest := c.liveSession(id), c.liveSession(destID)
+	key, _ := uuid()
+	o := &handoffAttempt{handoffOffer: handoffOffer{handoffOfferRequest: handoffOfferRequest{Key: key, Title: "Next fixtures", Preview: "Carry the fixture", Prompt: "Resume the fixture"}}}
+	c.mu.Lock()
+	o.generation, o.commands = from.turnGeneration, len(from.commands)
+	from.handoff, dest.handoffOpening = o, true
+	c.mu.Unlock()
+	state, err := loadVisibility(h.root)
+	if err != nil || putHandoffOffers(state, id, handoffOffers{Offer: &o.handoffOffer}) != nil || saveVisibility(h.root, state) != nil {
+		t.Fatal("prepare handoff offer")
+	}
+	link := handoffLink{From: id, To: destID, Key: key}
+	lease := fixtureScheduleLease()
+	gate := make(chan struct{})
+	var live *conversation
+	var problem, handoff string
+	var wg sync.WaitGroup
+	wg.Go(func() { <-gate; live, problem = c.claimContinuedTarget(t.Context(), h.workspace, id, lease) })
+	wg.Go(func() { <-gate; handoff = c.claimHandoff(t.Context(), from, dest, o, link) })
+	close(gate)
+	wg.Wait()
+	if live != nil {
+		if handoff != "handoff_stale" {
+			t.Fatalf("handoff claimed an admitted schedule: %s", handoff)
+		}
+		c.releaseContinuedTarget(live, lease)
+		if handoff = c.claimHandoff(t.Context(), from, dest, o, link); handoff != "" {
+			t.Fatalf("handoff after release: %s", handoff)
+		}
+	} else if handoff != "" || problem != scheduleTargetBusy {
+		t.Fatalf("claim crossed an incomplete handoff: claim=%s handoff=%s", problem, handoff)
+	}
+	if other, problem := c.claimContinuedTarget(t.Context(), h.workspace, id, fixtureScheduleLease()); other != nil || problem != scheduleTargetBusy {
+		t.Fatalf("durable incomplete handoff: %v %s", other != nil, problem)
+	}
+	state, err = loadVisibility(h.root)
+	link.ContinuedTitle = "Next fixtures"
+	if err != nil || putHandoff(state, link) != nil || saveVisibility(h.root, state) != nil {
+		t.Fatal("commit handoff")
+	}
+	if other, problem := c.claimContinuedTarget(t.Context(), h.workspace, id, fixtureScheduleLease()); other != nil || problem != scheduleTargetFresh {
+		t.Fatalf("open source remained eligible after handoff: %v %s", other != nil, problem)
+	}
+}
+
+func TestContinuedScheduleClaimVsArchive(t *testing.T) {
+	h, c, id := readyContinuedFixture(t)
+	source, err := c.noticeSource(id)
+	if err != nil || source == nil {
+		t.Fatalf("missing source: %v", err)
+	}
+	archive := func(on bool) *httptest.ResponseRecorder {
+		previous := "archived"
+		if on {
+			previous = "active"
+		}
+		body, _ := json.Marshal(map[string]any{"workspace_id": h.workspace, "archived": on, "previous_archive": previous, "observation_token": archiveObservation(readNativeHeader(source.path, h.cfg.UID))})
+		return h.post(func(w http.ResponseWriter, r *http.Request) { c.archive(w, r, id) }, string(body))
+	}
+	lease := fixtureScheduleLease()
+	gate := make(chan struct{})
+	var live *conversation
+	var problem string
+	var archived *httptest.ResponseRecorder
+	var wg sync.WaitGroup
+	wg.Go(func() { <-gate; live, problem = c.claimContinuedTarget(t.Context(), h.workspace, id, lease) })
+	wg.Go(func() { <-gate; archived = archive(true) })
+	close(gate)
+	wg.Wait()
+	if live != nil {
+		if archived.Code != 409 {
+			t.Fatalf("archive crossed the admitted turn: %d %s", archived.Code, archived.Body.String())
+		}
+		c.releaseContinuedTarget(live, lease)
+		archived = archive(true)
+	} else if problem != scheduleTargetBusy && problem != scheduleTargetFresh {
+		t.Fatalf("claim raced archive: %s", problem)
+	}
+	if archived.Code != 200 {
+		t.Fatalf("archive: %d %s", archived.Code, archived.Body.String())
+	}
+	if other, problem := c.claimContinuedTarget(t.Context(), h.workspace, id, fixtureScheduleLease()); other != nil || problem != scheduleTargetFresh {
+		t.Fatalf("archived source remained eligible: %v %s", other != nil, problem)
+	}
+	if restored := archive(false); restored.Code != 200 {
+		t.Fatalf("restore: %d %s", restored.Code, restored.Body.String())
+	}
+	lease = fixtureScheduleLease()
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	live, problem = c.claimContinuedTarget(ctx, h.workspace, id, lease)
+	if live == nil || problem != "" {
+		t.Fatalf("still-latest restored source did not reopen: %v %s", live != nil, problem)
+	}
+	c.releaseContinuedTarget(live, lease)
+	if w := h.post(func(w http.ResponseWriter, r *http.Request) { c.stop(w, r, id) }, ""); w.Code != 200 {
+		t.Fatalf("stop before synthetic removal: %s", w.Body.String())
+	}
+	h.eventually("writer reaped before removal", func() bool { return h.stopped(c, id) })
+	if err := os.Remove(source.path); err != nil {
+		t.Fatal(err)
+	}
+	if other, problem := c.claimContinuedTarget(t.Context(), h.workspace, id, fixtureScheduleLease()); other != nil || problem != scheduleTargetFresh {
+		t.Fatalf("deleted source remained eligible: %v %s", other != nil, problem)
+	}
+}

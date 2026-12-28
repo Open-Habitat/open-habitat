@@ -602,6 +602,9 @@ func (c *ConversationController) drain(s *conversation) {
 			}
 			if s.state == "accepted" {
 				s.state = "idle"
+				if s.scheduleLease != nil {
+					s.state = "pending"
+				}
 			}
 		}
 		if frame.Type == "agent_start" && s.state == "accepted" && len(s.held) > 0 && s.held[0].kind != "" {
@@ -647,7 +650,13 @@ func (c *ConversationController) drain(s *conversation) {
 					c.scheduleAutomaticRecap(s)
 				}
 			}
+			continued := s.scheduleLease != nil
 			c.mu.Unlock()
+			if continued {
+				// The settled span can now be checked without blocking Pi's
+				// event reader; held prompts still wait for route restoration.
+				c.detachWakeWork(c.settleRuns)
+			}
 		}
 	}
 	c.mu.Lock()

@@ -146,6 +146,8 @@ type ConversationController struct {
 	// stand in for starting a run's conversation and reading its outcome in
 	// unit tests.
 	scheduleFire sync.Mutex
+	// Only synthetic tests select continuation until its public option is ready.
+	scheduleContinues func(schedule) bool
 	// Serialize selection edits while native model validation runs outside the file lock.
 	scheduleEdit sync.Mutex
 	// scheduleStarting holds the runs reserved and still being started
@@ -288,12 +290,13 @@ type conversation struct {
 	held []heldMessage
 	// The words of this conversation that native history does not show yet, as
 	// they are on disk (unsent_linux.go), and that one of them may be there now.
-	unsent       *unsentRecord
-	unsentSeen   bool
-	unsentRead   *sync.Mutex              // taken before c.mu, never under it
-	running      map[string]bool          // tool calls under way, by Pi's events
-	runAborted   bool                     // the last run ended by a Stop, as Pi said when it settled
-	scheduleTurn *scheduleNativeAdmission // only the native attempt this process is admitting
+	unsent        *unsentRecord
+	unsentSeen    bool
+	unsentRead    *sync.Mutex              // taken before c.mu, never under it
+	running       map[string]bool          // tool calls under way, by Pi's events
+	runAborted    bool                     // the last run ended by a Stop, as Pi said when it settled
+	scheduleTurn  *scheduleNativeAdmission // only the native attempt this process is admitting
+	scheduleLease *continuedScheduleLease  // admission through owner-model restoration
 	// restored: a planned stop left messages waiting here, which go on by
 	// themselves. wakeFirst: this Pi was started to finish a turn the stop
 	// cut, which comes before them.
@@ -1155,6 +1158,7 @@ func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.
 		s.startupChoice = multiplayerSelected.choice()
 	}
 	s.handoffOpening = handoffID != ""
+	s.scheduleLease, _ = ctx.Value(continuedCreationKey{}).(*continuedScheduleLease)
 	c.sessions[id] = s
 	releaseOwner = false
 	if c.journal != nil {
@@ -1618,6 +1622,12 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		snapshotError(w, 400, code)
 		return
 	}
+	// Ordinary words sent during a scheduled turn wait as a new turn, even
+	// if the UI sent them as a steer/follow-up. A blocking answer uses the
+	// separate question path and stays with the turn that requested it.
+	if s.scheduleLease != nil {
+		kind = "send"
+	}
 	// A turn that ended after the page last looked would refuse the message
 	// and give it back as if the person had done something wrong (Jari
 	// 31.10.). A browser steer or follow-up that finds Pi live and idle
@@ -1675,7 +1685,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	if agent != nil && archiveState == "archived" {
 		agent.refusal = "conversation_archived"
 	}
-	if kind == "send" && (notRunning(s) || s.waking || s.compacting || s.reloading) {
+	if kind == "send" && (s.scheduleLease != nil || notRunning(s) || s.waking || s.compacting || s.reloading) {
 		if archiveState != "active" {
 			c.mu.Unlock()
 			snapshotError(w, 409, "control_uncertain")

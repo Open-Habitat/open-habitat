@@ -568,6 +568,26 @@ func (c *ConversationController) members(w http.ResponseWriter, r *http.Request,
 		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(historyReadWait))
 	}
 	reply, tell, status, code := c.changeMember(id, in)
+	for code == "schedule_admitted" {
+		c.mu.Lock()
+		var done <-chan struct{}
+		if live := c.sessions[id]; live != nil && live.scheduleLease != nil {
+			done = live.scheduleLease.done
+		}
+		c.mu.Unlock()
+		if done != nil {
+			select {
+			case <-done:
+			case <-r.Context().Done():
+				return
+			}
+		}
+		if r.Context().Err() != nil {
+			return
+		}
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(historyReadWait))
+		reply, tell, status, code = c.changeMember(id, in)
+	}
 	if status != 0 {
 		snapshotError(w, status, code)
 		return
@@ -662,6 +682,9 @@ func (c *ConversationController) changeMember(id string, in memberControl) (map[
 	c.memberMu.Lock()
 	defer c.memberMu.Unlock()
 	removal := in.Action == "take_back" || in.Action == "remove"
+	if live := c.sessions[id]; !removal && live != nil && live.scheduleLease != nil {
+		return nil, nil, 409, "schedule_admitted" // internal retry, not a wire error
+	}
 	if err == nil && !removal {
 		// A workspace moved to Trash ends memberships under memberMu.
 		// A place resolved before the move must not recreate one on restore.

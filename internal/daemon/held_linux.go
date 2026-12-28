@@ -189,7 +189,7 @@ func (c *ConversationController) holdLocked(w http.ResponseWriter, s *conversati
 		s.heldChoice = choice
 	}
 	c.receipt(s, commandID, "held")
-	start := s.state != "starting" && !s.waking && !s.compacting && !s.reloading
+	start := s.scheduleLease == nil && s.state != "starting" && !s.waking && !s.compacting && !s.reloading
 	if start {
 		s.state = "starting"
 		s.startProblem = ""
@@ -399,6 +399,9 @@ func (c *ConversationController) awaitReady(s *conversation) {
 		s.startupChoice = initial.Choice
 	}
 	s.state = "idle"
+	if s.scheduleLease != nil {
+		s.state = "pending"
+	}
 	if s.runActive {
 		s.state = "accepted"
 	}
@@ -486,7 +489,7 @@ func (c *ConversationController) closeUnneeded(s *conversation) {
 // Their command IDs share that prompt's correlated receipt. Caller holds c.mu
 // and calls finishPrompt after unlocking when ok.
 func (c *ConversationController) takeHeldLocked(s *conversation) (heldBatch, bool) {
-	if c.sessions[s.id] != s || c.closed || len(s.held) == 0 || (s.state != "idle" && s.state != "rejected") || s.wakeFirst && s.waking || s.aborting || s.compacting || s.reloading || s.dead || s.rpc.overflow.Load() || participantFirst(s) {
+	if c.sessions[s.id] != s || c.closed || s.scheduleLease != nil || len(s.held) == 0 || (s.state != "idle" && s.state != "rejected") || s.wakeFirst && s.waking || s.aborting || s.compacting || s.reloading || s.dead || s.rpc.overflow.Load() || participantFirst(s) {
 		return heldBatch{}, false
 	}
 	b := heldBatch{choice: s.heldChoice, oldState: s.state, wasSettled: s.settled, previousSettlement: s.settlement}

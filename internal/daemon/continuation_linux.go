@@ -264,6 +264,7 @@ const (
 	startRecap
 	startAutoWake // Habitat's own wake (wake_linux.go)
 	startHandoffSource
+	startScheduleTarget
 )
 
 // resume proves that the browser may own this native session again and starts
@@ -327,7 +328,7 @@ func (c *ConversationController) resume(id string, old *conversation, kind start
 			c.mu.Unlock()
 		}
 	}
-	if kind == startHandoffSource && handoffUnknown {
+	if (kind == startHandoffSource || kind == startScheduleTarget) && handoffUnknown {
 		return nil, "source_unavailable"
 	}
 	// A recap the person did not ask for never stops another Pi for room:
@@ -341,6 +342,10 @@ func (c *ConversationController) resume(id string, old *conversation, kind start
 	if c.closed || c.archivingLocked(id) || (c.sessions[id] != old && !(c.sessions[id] == nil && old != nil && old.recordEvicted)) {
 		c.mu.Unlock()
 		return nil, "unproven"
+	}
+	if kind == startScheduleTarget && (c.continuedVisibilityLocked(id) != "" || old != nil && (old.state != "stopped" && old.state != "start_failed" || old.restored || len(old.held)+len(old.guestHeld) != 0 || old.bash.active())) {
+		c.mu.Unlock()
+		return nil, "controlled"
 	}
 	// A message or command the person sent while history was read starts
 	// their own Pi; a recap start must not take it over.

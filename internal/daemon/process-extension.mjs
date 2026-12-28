@@ -2337,23 +2337,42 @@ export default function (pi) {
       pi.sendMessage(handoffStoppedMessage(q), { triggerTurn: false });
       return inBranch() ? { written: true, told: true } : { written: false, told: false, reason: 'native_write_failed' };
     }
+    if (q.op === 'schedule_model_scope' || q.op === 'schedule_model_restore') {
+      if (!context || shuttingDown || archiving || scheduledAttempt || context.sessionManager.getSessionId?.() !== q.session_id ||
+          process.env.OPEN_HABITAT_CONVERSATION_ID !== `pi:${q.session_id}` || process.env.OPEN_HABITAT_LAUNCH_GENERATION !== q.generation) return { applied: false };
+      const { scheduleModelScope } = await import('./schedule-model-scope.mjs');
+      return scheduleModelScope(pi, context, q);
+    }
     if (q.op === 'schedule_attempt') {
       const a = q.admission;
       if (!a || a.schema_version !== 1 || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(a.admission_id ?? '') ||
           !/^sch_[0-9a-f]{16}$/.test(a.schedule_id ?? '') || !Number.isSafeInteger(a.run) || a.run < 1 ||
           ![1, 2].includes(a.attempt) || typeof q.prompt !== 'string' || Buffer.byteLength(q.prompt) > 65536 || !q.prompt) throw new Error('invalid_request');
+      let withSelection, restoreSelection;
+      if (q.scoped === true) {
+        if (context?.sessionManager.getSessionId?.() !== q.session_id || process.env.OPEN_HABITAT_CONVERSATION_ID !== `pi:${q.session_id}` ||
+            process.env.OPEN_HABITAT_LAUNCH_GENERATION !== q.generation) return { accepted: false };
+        const scope = await import('./schedule-model-scope.mjs');
+        withSelection = scope.withScheduleSelection;
+        restoreSelection = async ctx => (await scope.scheduleModelScope(pi, ctx, { op: 'schedule_model_restore', admission_id: a.admission_id }, true)).applied;
+      }
       if (!context?.isIdle() || context.hasPendingMessages() || shuttingDown || archiving || scheduledAttempt) return { accepted: false };
       // A repeated RPC is not another turn, even if the original is off the
       // current branch. Pi's in-memory tree also covers the active write.
       if (context.sessionManager.getEntries().some(e => e.message?.oh_schedule_admission?.admission_id === a.admission_id &&
           e.message.oh_schedule_admission.attempt === a.attempt)) return { accepted: false };
-      const attempt = { key: a, wrote: false };
+      const attempt = { key: a, wrote: false, restoreSelection };
       scheduledAttempt = attempt;
       // Correlate the native call, not the content of any RPC/user prompt.
       // The pinned writer persists a finalized user message before model I/O,
       // including when it is the first message of a new session.
-      scheduleInput.run(attempt, () => pi.sendUserMessage(q.prompt));
-      return { accepted: true };
+      const accepted = scheduleInput.run(attempt, () => {
+        if (withSelection) return withSelection(context, a.admission_id, () => pi.sendUserMessage(q.prompt));
+        pi.sendUserMessage(q.prompt);
+        return true;
+      });
+      if (!accepted) scheduledAttempt = undefined;
+      return { accepted };
     }
     if (q.op === 'scheduled_wake' || q.op === 'wake_tell') {
       if (!context || shuttingDown) throw new Error('invalid_request');
@@ -2631,7 +2650,7 @@ export default function (pi) {
     attempt.wrote = true;
     return { message: { ...event.message, oh_schedule_admission: attempt.key } };
   });
-  pi.on('agent_settled', (event, ctx) => {
+  pi.on('agent_settled', async (event, ctx) => {
     const attempt = scheduleInput.getStore();
     clearSilent(); queuedInputs.length = 0; startPending = false;
     stagedShow = startingShow = ownerShow = undefined;
@@ -2640,6 +2659,11 @@ export default function (pi) {
       const start = attempt.wrote && ctx.sessionManager.getBranch().find(e => e.message?.oh_schedule_admission?.admission_id === attempt.key.admission_id &&
         e.message.oh_schedule_admission.attempt === attempt.key.attempt);
       if (start) pi.appendEntry('oh-schedule-settled', { ...attempt.key, start_entry: start.id, aborted: event.aborted });
+      if (attempt.restoreSelection && !await attempt.restoreSelection(ctx)) {
+        // Deferred native work must not start on the borrowed route.
+        console.error(JSON.stringify({ component: 'companion', event: 'schedule_model_restore_failed', outcome: 'stopping' }));
+        process.exit(1); // the owner selection is already saved for recovery
+      }
     }
   });
   pi.on('before_agent_start', (event, ctx) => {
@@ -2779,6 +2803,18 @@ export default function (pi) {
       try { Promise.resolve(ctx.abort()).catch(() => {}); } catch {}
       try { ctx.shutdown(); } catch {}
     });
+    // A previous Pi can die after an attributed reply but before returning
+    // the owner's choice. Do not start accepting prompts on that route.
+    if (process.env.OH_PROCESS_SOCKET) {
+      const selection = ctx.sessionManager.getBranch().findLast(e => e.customType === 'oh-schedule-model-owner' || e.customType === 'oh-schedule-model-restored');
+      if (selection?.customType === 'oh-schedule-model-owner') {
+        const { recoverScheduleSelection } = await import('./schedule-model-scope.mjs');
+        if (!await recoverScheduleSelection(pi, ctx, selection.data)) {
+          console.error(JSON.stringify({ component: 'companion', event: 'schedule_model_recovery_failed', outcome: 'stopping' }));
+          process.exit(1); // fail before the RPC loop and before any held send can leave
+        }
+      }
+    }
     context = ctx;
     rebuildTurn(ctx);
     if (_event.reason === 'reload') {

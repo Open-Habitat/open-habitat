@@ -19,6 +19,9 @@ import (
 //go:embed process-extension.mjs
 var processExtension []byte
 
+//go:embed schedule-model-scope.mjs
+var scheduleScopeExtension []byte
+
 var errStaleProcess = errors.New("stale process")
 
 // The socket is never supplied by the browser. Peer PID fences even another
@@ -159,6 +162,9 @@ func (c *ConversationController) watchProcesses(s *conversation) {
 }
 
 func installProcessExtension(dir string) (string, error) {
+	if err := os.WriteFile(filepath.Join(dir, "schedule-model-scope.mjs"), scheduleScopeExtension, 0600); err != nil {
+		return "", err
+	}
 	path := filepath.Join(dir, "process-extension.mjs")
 	return path, os.WriteFile(path, processExtension, 0600)
 }
