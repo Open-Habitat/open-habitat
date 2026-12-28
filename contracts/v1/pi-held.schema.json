@@ -14,7 +14,7 @@
   },
   "$defs": {
     "stopTarget": {
-      "description": "Optional stop_target on cancel_held, or on clear_queue with unanswered and abort. Names the daemon instance from the status journal cursor and the waiting message commands seen at the press. Refuse an empty or changed batch or turn before mutating it.",
+      "description": "Optional stop_target on cancel_held, clear_queue with unanswered, or abort. Names the daemon instance from the status journal cursor and the pending direct or held message commands seen at the press. Refuse an empty or changed batch or turn before mutating it.",
       "type": "object",
       "additionalProperties": false,
       "required": ["instance", "messages"],
