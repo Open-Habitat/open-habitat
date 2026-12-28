@@ -197,6 +197,50 @@ describe("composer keys and controls", () => {
     expect(view.getByTestId("composer-stop")).toBeTruthy();
     expect(pi).toHaveBeenCalledTimes(2);
   });
+  it("keeps Stop through a pending first turn and stops it once on a press", () => {
+    const stop = vi.fn();
+    const view = render(
+      <Composer
+        {...base}
+        value=""
+        activity="working"
+        turnPending
+        onStopPending={stop}
+      />,
+    );
+    const button = view.getByTestId("composer-stop");
+    expect(button.getAttribute("data-stop-target")).toBe("agent");
+    expect(button).not.toHaveProperty("disabled", true);
+    button.click();
+    expect(stop).toHaveBeenCalledTimes(1);
+    view.rerender(
+      <Composer
+        {...base}
+        value=""
+        activity="working"
+        turnPending
+        recheckingStop="agent"
+        onStopPending={stop}
+      />,
+    );
+    const rechecking = view.getByTestId("composer-stop");
+    expect(rechecking.getAttribute("aria-disabled")).toBe("true");
+    rechecking.click();
+    expect(stop).toHaveBeenCalledTimes(1);
+    view.rerender(
+      <Composer
+        {...base}
+        value=""
+        activity="idle"
+        turnPending
+        onStopPending={stop}
+      />,
+    );
+    const waiting = view.getByTestId("composer-stop");
+    expect(waiting.getAttribute("data-stop-target")).toBe("unsent");
+    waiting.click();
+    expect(stop).toHaveBeenCalledTimes(2);
+  });
   it("runs `!` and `!!` instead of sending and refuses a second command", () => {
     const run = vi.fn();
     const send = vi.fn();

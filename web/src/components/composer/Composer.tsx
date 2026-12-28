@@ -558,6 +558,8 @@ export function Composer({
   onModeChange,
   onInterrupt,
   onStopWaiting,
+  onStopPending,
+  turnPending = false,
   recheckingStop,
   stopState,
   onRestoreQueue,
@@ -628,6 +630,10 @@ export function Composer({
   stopState?: "pending" | "uncertain" | "rejected";
   /** Messages wait for Pi to start: Stop takes them back before Pi runs. */
   onStopWaiting?: () => void;
+  /** This view sent a message whose turn has not ended. */
+  turnPending?: boolean;
+  /** Stops the turn once a pending send can be stopped. */
+  onStopPending?: () => void;
   /** Keep the host Stop control in place while its status is rechecked. */
   recheckingStop?: "agent" | "unsent";
   /** Takes Pi's queued messages back into the field. */
@@ -1423,12 +1429,13 @@ export function Composer({
     run?: () => void;
   } | null =
     working &&
-    (onInterrupt || (recheckingStop === "agent" && !(running && shell)))
+    (onInterrupt ||
+      (!(running && shell) && (recheckingStop === "agent" || turnPending)))
       ? {
           kind: "agent",
           label: t.stopAgent,
           tip: t.stopAgentTip,
-          run: onInterrupt,
+          run: onInterrupt ?? (!recheckingStop ? onStopPending : undefined),
         }
       : running && shell
         ? {
@@ -1437,12 +1444,14 @@ export function Composer({
             tip: t.stopCommandTip(running.command),
             run: shell.onStop,
           }
-        : !working && (onStopWaiting || recheckingStop === "unsent")
+        : !working &&
+            (onStopWaiting || recheckingStop === "unsent" || turnPending)
           ? {
               kind: "unsent",
               label: t.stopUnsent,
               tip: t.stopUnsent,
-              run: onStopWaiting,
+              run:
+                onStopWaiting ?? (!recheckingStop ? onStopPending : undefined),
             }
           : null;
   const send = async (otherWay = false) => {

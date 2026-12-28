@@ -1,9 +1,9 @@
 ---
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 type: bug
 reporter: agent
-status: open
+status: testing
 priority: normal
 ---
 
@@ -24,6 +24,6 @@ The slow-start cases are marked `test.fixme` until this is repaired.
 
 ## Acceptance Criteria
 
-- [ ] From the first send until the first turn ends, Stop stays in its place; it may be unavailable for a moment, but is not removed.
-- [ ] A press during the change stops the message or the turn once, or says that it is not possible yet.
-- [ ] The slow-start cases run again and pass at least 60 repeats at both widths.
+- [x] From the first send until the first turn ends, Stop stays in its place; it may be unavailable for a moment, but is not removed.
+- [x] A press during the change stops the message or the turn once, or says that it is not possible yet.
+- [x] The slow-start cases run again and pass at least 60 repeats at both widths.

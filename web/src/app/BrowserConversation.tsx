@@ -4416,6 +4416,17 @@ function BrowserConversationContent({
               !hasQueuedClarification
             ? stopWaiting
             : undefined,
+        // A first send can be on its way, or its turn visible from live
+        // events, before status names either state. Keep Stop in place
+        // through that handover and stop the turn once when pressed.
+        turnPending: !!(
+          waitingWindow.reserved ||
+          held.waiting.length ||
+          keptItems.length
+        ),
+        onStopPending: () => {
+          if (!deferredStop.current) stopNow();
+        },
         // Refreshing status suspends host actions, not the controls' place
         // in the composer. Pending sends can invalidate status in bursts.
         recheckingStop: statusStale

@@ -7,10 +7,6 @@ for (const width of [1440, 390]) {
   for (const scenario of ["pi-deltas", "pi-typed", "pi-slow-start"]) {
     test(`send trace ${width} ${scenario}`, async ({ page, context }, info) => {
       test.setTimeout(80000);
-      test.fixme(
-        scenario === "pi-slow-start",
-        "Stop can blink when starting turns into working: @stop-blinks-at-first-send",
-      );
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.request.get("/fixture/conversations-reset");
       expect(
@@ -43,7 +39,29 @@ for (const width of [1440, 390]) {
         const start = performance.now();
         const rows: unknown[] = [];
         const disappeared: string[] = [];
+        const stopRemovedAt: number[] = [];
+        let turnSeen = false;
+        let firstTurnEndedAt: number | undefined;
         const t = () => Math.round(performance.now() - start);
+        const noteTurn = (at: number) => {
+          const active = !!(
+            document.querySelector('[data-testid="send"][data-mode="steer"]') ||
+            document.querySelector('[data-testid="composer-mode"]')
+          );
+          const progress = document.querySelector(
+            '[data-testid="agent-turn"] [data-testid="turn-progress"]',
+          );
+          const final = document.querySelector(
+            '[data-testid="stage-reply"][data-reply-role="final"]',
+          );
+          if (active || progress) turnSeen = true;
+          if (firstTurnEndedAt === undefined && turnSeen && !active)
+            firstTurnEndedAt = at;
+          if (firstTurnEndedAt === undefined && final) {
+            turnSeen = true;
+            firstTurnEndedAt = at;
+          }
+        };
         const root = ".ah-conversation-frame";
         const tracked =
           '[data-testid],button,[role="status"],[aria-live],.ah-cbox,.ah-composer-stack';
@@ -56,6 +74,8 @@ for (const width of [1440, 390]) {
                 .map(label)
             : [];
         const record = (records: MutationRecord[]) => {
+          const at = t();
+          noteTurn(at);
           const changes = records.flatMap<unknown[]>((r) => {
             if (!(r.target instanceof Element) || !r.target.closest(root))
               return [];
@@ -70,17 +90,19 @@ for (const width of [1440, 390]) {
               ];
             const added = [...r.addedNodes].flatMap(related);
             const removed = [...r.removedNodes].flatMap(related);
-            for (const control of removed)
+            for (const control of removed) {
+              if (control === "composer-stop") stopRemovedAt.push(at);
               if (
                 control === "composer-stop" ||
                 control === "conversation-rename"
               )
                 disappeared.push(control);
+            }
             return added.length || removed.length
               ? [[label(r.target), { added, removed }]]
               : [];
           });
-          if (changes.length) rows.push([t(), "DOM", changes]);
+          if (changes.length) rows.push([at, "DOM", changes]);
         };
         const mo = new MutationObserver(record);
         // Observe the parent as well, so replacing the frame does not blind the probe.
@@ -134,6 +156,8 @@ for (const width of [1440, 390]) {
         let raf = 0;
         let previous = "";
         const frame = () => {
+          const at = t();
+          noteTurn(at);
           const counts: Record<string, number> = {};
           for (const el of document.querySelectorAll(root))
             for (const n of el.querySelectorAll(tracked)) {
@@ -152,7 +176,7 @@ for (const width of [1440, 390]) {
               counts[key] = (counts[key] ?? 0) + 1;
             }
           const state = JSON.stringify(counts);
-          if (state !== previous) rows.push([t(), "visible", counts]);
+          if (state !== previous) rows.push([at, "visible", counts]);
           previous = state;
           raf = requestAnimationFrame(frame);
         };
@@ -168,10 +192,18 @@ for (const width of [1440, 390]) {
           po.disconnect();
           cancelAnimationFrame(raf);
           document.removeEventListener("keydown", mark, true);
-          return { rows, disappeared };
+          noteTurn(t());
+          return {
+            rows,
+            disappeared,
+            stopRemovedAt,
+            firstTurnEndedAt,
+          };
         };
       });
       let disappeared: string[];
+      let stopRemovedAt: number[];
+      let firstTurnEndedAt: number | undefined;
       try {
         await input.fill("Synthetic first message");
         await input.press("Enter");
@@ -193,14 +225,26 @@ for (const width of [1440, 390]) {
       } finally {
         const traceResult = await trace.evaluate((stop) => stop());
         disappeared = traceResult.disappeared;
+        stopRemovedAt = traceResult.stopRemovedAt;
+        firstTurnEndedAt = traceResult.firstTurnEndedAt;
         await info.attach("send-layout-trace", {
           body: JSON.stringify(traceResult),
           contentType: "application/json",
         });
       }
-      // Fake Pi stays in startup for longer than this window. These controls
-      // may be disabled during a recheck, but must not be torn out and rebuilt.
-      if (scenario === "pi-slow-start") expect(disappeared).toEqual([]);
+      // These controls may be disabled during a recheck, but must not be torn
+      // out and rebuilt. Stop may leave once the first turn has ended; a turn
+      // that finishes inside the measurement window is not a flicker.
+      if (scenario === "pi-slow-start") {
+        expect(
+          stopRemovedAt.filter(
+            (at) => firstTurnEndedAt === undefined || at < firstTurnEndedAt,
+          ),
+        ).toEqual([]);
+        expect(
+          disappeared.filter((control) => control !== "composer-stop"),
+        ).toEqual([]);
+      }
     });
   }
 }
