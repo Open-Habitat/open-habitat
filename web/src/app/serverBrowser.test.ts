@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import {
   type BrowserStatus,
   leaveBrowserView,
+  openBrowserFromCard,
   openBrowserView,
   readServerBrowser,
   setBrowserRelease,
@@ -154,5 +155,39 @@ it("closing the view while the agent drives gives nothing back", async () => {
   });
   expect(release).not.toHaveBeenCalled();
   expect(readServerBrowser().sheet).toBeUndefined();
+  hook.unmount();
+});
+
+it("opens a finished card's browser as it is at the press, starting only a stopped one and never taking control", async () => {
+  answer = running(1);
+  const hook = await mounted("card-open");
+  const calls: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push(init?.method ? `${init.method} ${url}` : url);
+      if (url.endsWith("/start")) {
+        answer = running(1);
+        return new Response(JSON.stringify(answer));
+      }
+      return new Response(JSON.stringify(answer));
+    }),
+  );
+  await act(async () => {
+    expect(await openBrowserFromCard()).toBe(true);
+  });
+  expect(readServerBrowser().sheet).toBe("view");
+  expect(calls.some((c) => c.includes("/control"))).toBe(false);
+  expect(calls.some((c) => c.includes("/start"))).toBe(false);
+  await act(async () => {
+    await Promise.resolve();
+  });
+  answer = stopped;
+  await act(async () => {
+    expect(await openBrowserFromCard()).toBe(true);
+  });
+  expect(calls.filter((c) => c.includes("/start"))).toHaveLength(1);
+  expect(readServerBrowser().sheet).toBe("view");
+  expect(calls.some((c) => c.includes("/control"))).toBe(false);
   hook.unmount();
 });

@@ -7,10 +7,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { BrowserCardOrderProvider } from "../app/browserCardOrder";
 import { formatDate, liveText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { conversationText } from "../text/conversation";
-import { BrowserCardOrderProvider } from "../app/browserCardOrder";
 import { AttachmentChips, attachmentsIn, messageText } from "./AttachmentChips";
 import { DisclosureButton } from "./ControlElements";
 import { ConversationFloatingAction } from "./ConversationFrame";

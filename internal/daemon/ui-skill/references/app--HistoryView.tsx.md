@@ -1949,6 +1949,7 @@ export function prepareSavedTimeline(
               agentId={agentId}
               revision={revision}
               working={!!live?.working}
+              order={nativeOrder.get(through) ?? entries.length}
             />
           }
         />

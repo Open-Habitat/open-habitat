@@ -349,12 +349,25 @@ function VisitDetail({
 
 export type BrowserCardState = "working" | "ask" | "control" | "done";
 
+/** What a finished turn's newest card offers for the browser: an open/start/
+ * watch press, the word that the browser is already open beside, or the
+ * reason a rule keeps it off. */
+export type BrowserCardDoneAction =
+  | {
+      kind: "open" | "start" | "watch";
+      onPress: () => void;
+      busy?: boolean;
+    }
+  | { kind: "visible" }
+  | { kind: "reason"; text: string };
+
 /** The Selain card under the turn that used the browser, the size of
  * Muutokset. Live, it is *Selain nyt* while the agent works, highlighted
  * with the agent's request and Ota ohjaus ja hoida when it asks, and carries
- * Anna takaisin while the person controls; finished, it is the visit record.
- * It opens to the visit so far. A participant sees the summary only: the
- * browser and its sign-ins are the owner's. */
+ * Anna takaisin while the person controls; finished, it is the visit record,
+ * and only the conversation's newest card keeps the browser action. It opens
+ * to the visit so far. A participant sees the summary only: the browser and
+ * its sign-ins are the owner's. */
 export function BrowserTurnCard({
   state,
   visits,
@@ -363,6 +376,7 @@ export function BrowserTurnCard({
   tabsClosed,
   you,
   busy,
+  doneAction,
   onLook,
   onTake,
   onGiveBack,
@@ -376,6 +390,7 @@ export function BrowserTurnCard({
   tabsClosed?: boolean;
   you?: { from: number; to?: number };
   busy?: boolean;
+  doneAction?: BrowserCardDoneAction;
   onLook?: () => void;
   onTake?: () => void;
   onGiveBack?: () => void;
@@ -430,7 +445,7 @@ export function BrowserTurnCard({
     <Surface
       as="section"
       pad="none"
-      state={state === "working" ? undefined : "attention"}
+      state={state === "ask" || state === "control" ? "attention" : undefined}
       className="ah-turn-changes sb-card"
       data-testid="browser-card"
       data-state={state}
@@ -506,6 +521,39 @@ export function BrowserTurnCard({
                   {txt.card.giveBack}
                 </ControlButton>
               </>
+            )}
+          </span>
+        ) : owner && state === "done" && doneAction ? (
+          <span className="sb-card-actions">
+            {doneAction.kind === "reason" ? (
+              <span
+                className="sb-card-reason"
+                data-testid="browser-card-reason"
+              >
+                {doneAction.text}
+              </span>
+            ) : doneAction.kind === "visible" ? (
+              <span
+                className="sb-card-visible"
+                data-testid="browser-card-visible"
+              >
+                {txt.card.visible}
+              </span>
+            ) : (
+              <ControlButton
+                size="inline"
+                data-testid="browser-card-open"
+                data-action={doneAction.kind}
+                isDisabled={doneAction.busy}
+                onPress={doneAction.onPress}
+              >
+                <Icon name={doneAction.kind === "watch" ? "eye" : "browser"} />
+                {doneAction.kind === "start"
+                  ? txt.card.startBrowser
+                  : doneAction.kind === "watch"
+                    ? txt.card.watchBrowser
+                    : txt.card.openBrowser}
+              </ControlButton>
             )}
           </span>
         ) : null}

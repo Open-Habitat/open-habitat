@@ -149,6 +149,7 @@ import {
 } from "./aiSignIn";
 import { useBrowserShell } from "./BrowserShell";
 import { toolStopped } from "./bashFailure";
+import { BrowserCardOrderProvider } from "./browserCardOrder";
 import { useConversationActions } from "./ConversationActions";
 import { ConversationGitStatus } from "./ConversationGitStatus";
 import {
@@ -314,7 +315,6 @@ import { settingsHref } from "./settingsRoute";
 import { requestSideAnswer, SideAnswerFailed } from "./sideAnswer";
 import type { Agent, Snapshot, Workspace } from "./snapshot";
 import { taskfleetReplyKey } from "./spinoffs";
-import { BrowserCardOrderProvider } from "./browserCardOrder";
 import { TurnChangesRoot } from "./TurnChangesSource";
 import { useTurnIdentity } from "./turnIdentity";
 import { historyCardDelay, useConversation } from "./useConversation";

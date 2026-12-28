@@ -69,6 +69,7 @@ describe("the Selain card", () => {
     );
     const card = screen.getByTestId("browser-card");
     expect(card.getAttribute("data-state")).toBe("done");
+    expect(card.getAttribute("data-surface-state")).toBeNull();
     const meta = within(card).getByTestId("browser-card-meta");
     expect(meta.textContent).toContain("energia.example");
     expect(meta.textContent).toContain("2 sivua · 1 lataus · 1 toiminto");
@@ -113,6 +114,7 @@ describe("the Selain card", () => {
       />,
     );
     expect(card().getAttribute("data-state")).toBe("ask");
+    expect(card().getAttribute("data-surface-state")).toBe("attention");
     // The agent's words are text, never markup.
     expect(screen.getByTestId("browser-card-request").textContent).toBe(
       "Vahvista <b>kirjautuminen</b>",
@@ -129,8 +131,55 @@ describe("the Selain card", () => {
     expect(giveBack).toHaveBeenCalled();
   });
 
+  it("keeps the newest finished card's browser action separate from its disclosure", () => {
+    const open = vi.fn();
+    const view = render(
+      <BrowserTurnCard
+        state="done"
+        visits={owner}
+        doneAction={{ kind: "open", onPress: open }}
+      />,
+    );
+    const card = screen.getByTestId("browser-card");
+    expect(card.getAttribute("data-surface-state")).toBeNull();
+    const toggle = within(card).getByTestId("browser-card-toggle");
+    const action = within(card).getByTestId("browser-card-open");
+    expect(toggle.tagName).toBe("BUTTON");
+    expect(action.tagName).toBe("BUTTON");
+    expect(toggle.contains(action)).toBe(false);
+    expect(action.getAttribute("data-action")).toBe("open");
+    fireEvent.click(action);
+    expect(open).toHaveBeenCalledOnce();
+    view.rerender(
+      <BrowserTurnCard
+        state="done"
+        visits={owner}
+        doneAction={{ kind: "visible" }}
+      />,
+    );
+    expect(within(card).getByTestId("browser-card-visible")).toBeTruthy();
+    expect(within(card).queryByTestId("browser-card-open")).toBeNull();
+    view.rerender(
+      <BrowserTurnCard
+        state="done"
+        visits={owner}
+        doneAction={{ kind: "reason", text: "rule reason" }}
+      />,
+    );
+    expect(within(card).getByTestId("browser-card-reason").textContent).toBe(
+      "rule reason",
+    );
+    expect(within(card).queryByTestId("browser-card-open")).toBeNull();
+  });
+
   it("shows a participant the summary only: nothing opens and nothing acts on the owner's browser", () => {
-    render(<BrowserTurnCard state="done" visits={participant} />);
+    render(
+      <BrowserTurnCard
+        state="done"
+        visits={participant}
+        doneAction={{ kind: "open", onPress: () => {} }}
+      />,
+    );
     const card = screen.getByTestId("browser-card");
     expect(card.textContent).toContain("2 sivua");
     expect(within(card).queryByRole("button")).toBeNull();

@@ -58,8 +58,9 @@ const statusShaped = (text: string) => text.includes('"skill_command"');
  * CLI envelopes in a later turn must not hide an earlier browser card's
  * action while they wait to be read. */
 const browserShaped = (text?: string) =>
+  !!text &&
   envelope(text) &&
-  (text!.includes('"browser_action"') || text!.includes('"skill_command"'));
+  (text.includes('"browser_action"') || text.includes('"skill_command"'));
 
 /** The turn's bash calls whose output is a CLI envelope, with the whole
  * output and, where it looks like the browser's status, the command. A

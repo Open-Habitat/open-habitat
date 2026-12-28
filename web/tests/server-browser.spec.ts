@@ -871,6 +871,17 @@ test("@server-browser the panel fits a phone: one bar row, the keyboard button t
   await expect(field).toHaveCount(0);
 });
 
+async function sendInConversation(page: Page, words: string) {
+  await page.getByTestId("message-input").fill(words);
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  await expect(page.getByText(`Selvä. Kysyit: "${words}".`).last()).toBeVisible(
+    { timeout: 20000 },
+  );
+}
+
 /** A new conversation in the git project, with the synthetic model. */
 async function converse(page: Page, words: string) {
   const id = await workspaceId(page, "git-project");
@@ -1124,4 +1135,113 @@ test("@server-browser the agent's request: the Selain card, the conversation row
   await expect(page.getByTestId("browser-card")).toHaveCount(0);
   await expect(mark).toHaveAttribute("data-state", "ask");
   await expect(rail).toHaveAttribute("data-state", "ask");
+});
+
+test("@server-browser the newest browser card keeps the browser action after its turn ends", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(120000);
+  await signIn(page, true);
+  await button(page, "place-browser").click();
+  await expect(page.getByTestId("browser-view")).toBeVisible();
+  await button(page, "browser-close").click();
+  await expect(page.getByTestId("browser-view")).toHaveCount(0);
+
+  await converse(page, "selaimen käynti");
+  const cards = page.getByTestId("browser-card");
+  const card = cards.last();
+  await expect(card).toHaveAttribute("data-state", "done");
+  const action = card.getByTestId("browser-card-open");
+  await expect(action).toHaveAttribute("data-action", "open");
+  expect(await card.getAttribute("data-surface-state")).toBeNull();
+  await page.screenshot({ path: testInfo.outputPath("card-open-desktop.png") });
+
+  // The conversation goes on without the browser: the newest card keeps it.
+  await sendInConversation(page, "toinen asia");
+  await expect(cards).toHaveCount(1);
+  await expect(action).toHaveAttribute("data-action", "open");
+
+  // Opening checks the state at the press, looks without taking control,
+  // and says the browser is visible while the panel is open beside.
+  const before = await input(page);
+  await action.click();
+  const view = page.getByTestId("browser-view");
+  await expect(view).toHaveAttribute("data-mode", "view");
+  await expect(card.getByTestId("browser-card-visible")).toBeVisible();
+  await expect(action).toHaveCount(0);
+  const after = await input(page);
+  expect(after.pointer_events).toBe(before.pointer_events);
+  expect(after.key_events).toBe(before.key_events);
+  await button(page, "browser-close").click();
+  await expect(view).toHaveCount(0);
+  await expect(action).toHaveAttribute("data-action", "open");
+
+  // A stopped browser is started from the card.
+  await fixture(page, "exit=1");
+  await expect(action).toHaveAttribute("data-action", "start", {
+    timeout: 10000,
+  });
+  await action.click();
+  await expect(view).toHaveAttribute("data-mode", "view");
+  await expect
+    .poll(async () => (await (await fixture(page, "input=1")).json()).running)
+    .toBe(true);
+  await button(page, "browser-close").click();
+  await expect(view).toHaveCount(0);
+
+  // Another conversation's agent is using it: the card only watches.
+  await fixture(page, "agent=on");
+  await expect(action).toHaveAttribute("data-action", "watch", {
+    timeout: 10000,
+  });
+  const watching = await input(page);
+  await action.click();
+  await expect(view).toHaveAttribute("data-mode", "view");
+  const watched = await input(page);
+  expect(watched.pointer_events).toBe(watching.pointer_events);
+  expect(watched.key_events).toBe(watching.key_events);
+  await button(page, "browser-close").click();
+  await fixture(page, "agent=off");
+
+  // A newer browser turn takes the action; the older card is a record.
+  await sendInConversation(page, "selaimen käynti");
+  await expect(cards).toHaveCount(2);
+  const older = cards.nth(0);
+  const newest = cards.nth(1);
+  await expect(older).toHaveAttribute("data-state", "done");
+  await expect(newest).toHaveAttribute("data-state", "done");
+  await expect(older.getByTestId("browser-card-open")).toHaveCount(0);
+  await expect(page.getByTestId("browser-card-open")).toHaveCount(1);
+  await expect(newest.getByTestId("browser-card-open")).toHaveAttribute(
+    "data-action",
+    "open",
+  );
+  expect(await older.getAttribute("data-surface-state")).toBeNull();
+
+  // On a phone the disclosure and the button stay separate, also by keyboard.
+  await page.setViewportSize({ width: 390, height: 800 });
+  const newestAction = newest.getByTestId("browser-card-open");
+  await newestAction.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("card-open-phone.png") });
+  const toggle = newest.getByTestId("browser-card-toggle");
+  const toggleBox = await toggle.boundingBox();
+  const actionBox = await newestAction.boundingBox();
+  expect(toggleBox).not.toBeNull();
+  expect(actionBox).not.toBeNull();
+  const overlap =
+    !!toggleBox &&
+    !!actionBox &&
+    !(
+      toggleBox.x + toggleBox.width <= actionBox.x ||
+      actionBox.x + actionBox.width <= toggleBox.x ||
+      toggleBox.y + toggleBox.height <= actionBox.y ||
+      actionBox.y + actionBox.height <= toggleBox.y
+    );
+  expect(overlap).toBe(false);
+  await toggle.focus();
+  await page.keyboard.press("Tab");
+  await expect(newestAction).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(view).toHaveAttribute("data-mode", "view");
+  await button(page, "browser-close").click();
 });
