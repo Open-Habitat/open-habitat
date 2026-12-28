@@ -1,0 +1,256 @@
+# Which account receives this repository's work?
+
+Research, 2026-12-28 · [Proposed ADR 0058](../../docs/decisions/adr-0058-workspace-sign-in.md)
+
+**One Habitat account can make the right choice for its own launches. It
+cannot make the other sign-in inaccessible to a program running as that same
+person.** Keep the model choice and the permitted payer separate. A second
+ChatGPT sign-in becomes usable in slice 2, not with the route restriction in
+slice 1. Neither is implemented by this research.
+
+## What worked in disposable homes
+
+Baseline `0d552000b`; `runtime/core/package-lock.json`, `bridge-patch.json`
+and `artifact-lock.json`. Used the matching patched daemon fixture: Pi and
+pi-ai 1.11.0, pi-claude-bridge 0.13.3, Agent SDK 0.3.358, its Linux Claude
+Code 2.1.358. Probe Node 22.23.2 (release pin 22.24.0). Taskfleet v0.36.0
+(`83b63b59`). The standalone Codex CLI is **not** pinned by Habitat; the
+comparison below used 0.180.0. No personal credential files, live logins or
+provider calls were needed. The following are reproduction notes, not a
+claim about what a provider would accept or charge.
+
+1. **Pi can split the store.** With an empty environment except fixture
+   paths, `HOME`, `PI_OFFLINE=1` and `PI_CODING_AGENT_DIR=A`, write two
+   `auth.json` fixtures, each with a single `openai-codex` OAuth record:
+   nonexpired `expires` in milliseconds, dummy refresh, `accountId` and a
+   synthetic three-part access string whose payload has the matching
+   `https://api.openai.com/auth` → `chatgpt_account_id`. Construct
+   `ModelRuntime.create({authPath, modelsPath:null, allowModelNetwork:false,
+   refreshOnCreate:false})` for A, B, A. Each `listCredentials()` returned
+   one OAuth provider. Pass `(await runtime.getAuth('openai-codex')).auth.apiKey` to pi-ai's
+   `api/openai-codex-responses.js` stream with an available model, loopback
+   base URL, SSE and the same session ID. The stub decompressed the request,
+   compared bearer and account header and deliberately returned 400. It saw
+   **A, B, A**, all matching, at `/codex/responses`; `getAgentDir()` stayed A.
+   `prompt_cache_key` was identical. This demonstrates client selection, not
+   shared server caches. The WebSocket pool also uses account ID; don't rely
+   on it to separate local history or a renewed entitlement.
+2. **Why a copy fails.** Expire that fixture and start two independent Node
+   processes calling `getAuth`. Redirect only the OAuth token fetch to a
+   loopback stub that accepts the old refresh once, returns a fresh token and
+   rejects reuse with `invalid_grant`. With one path: one POST, both callers
+   succeeded, both saw the saved rotation. With two identical files: two
+   POSTs, one success, one 400, one stale file. This is a one-use-token
+   simulation, not a measurement of a particular service's grace period.
+   The [side-answer result](../proto-conversation-branch/result.md) withheld
+   the experiment. Its earlier link tests did not settle the [open failure
+   cases](../proto-conversation-branch/item.md): replacement can detach a
+   symlink; exit-time reconciliation can lose a refresh on crash or race a
+   new login. Pi `core/auth-storage.js` locks resolved paths but uses
+   `lockSync` (proper-lockfile default stale 10 s) versus async 30 s, and
+   writes in place. Require matching lock policy, atomic durable writes at
+   the destination and draining `ModelRuntime.dispose()` before termination.
+   After an uncertain rotation, require repair, not another store. No claim
+   here about Claude's refresh writer or forced-kill safety.
+3. **Claude takes more than the sign-in.** In each `CLAUDE_CONFIG_DIR` put a
+   fictional unexpired `claudeAiOauth` in `.credentials.json` and matching
+   `oauthAccount` and project-trust fixture in `.claude.json`. `claude auth
+   status` reported the respective organization, config and projects path.
+   `claude mcp add --scope user test-a -- /bin/false` (then test-b in B)
+   wrote only the selected `.claude.json`. Put a different synthetic
+   `env.ANTHROPIC_API_KEY` in each `settings.json`, set `ANTHROPIC_BASE_URL`
+   to a loopback 400 stub, disable nonessential traffic and run `claude -p`
+   with strict MCP and no tools. Status became `api_key`; requests carried
+   the matching **key**, not OAuth, and each directory acquired its own
+   `projects/.../*.jsonl`. Removing those settings restored `claude.ai`
+   status. This is not a live subscription test. The [settings reference](https://code.claude.com/docs/en/settings)
+   locates trust alongside MCP and account information; the probe did not
+   exercise an interactive trust prompt. Project and managed files don't move.
+4. **Inside a Pi shell.** Invoke Pi's `createLocalBashOperations().exec`
+   with a synthetic PATH containing the CLIs, empty home and three directory
+   variables. From the child, compare only the synthetic account claim from
+   Pi's bearer, Claude `auth status` organization, and `codex login status`
+   masked suffix (file-backed synthetic API keys). In order
+   `PI_CODING_AGENT_DIR / CLAUDE_CONFIG_DIR / CODEX_HOME`:
+
+   | Parent directories | Child `pi` | Child `claude` | Child `codex` |
+   | --- | --- | --- | --- |
+   | A / A / A | A | A | A |
+   | B / B / A | B | B | **A** |
+   | B / B / B | B | B | B |
+
+   Ordinary descendants inherit the paths. The two Codex clients do not
+   share a login; even matching directory labels here mean separate stores.
+   [Standalone Codex authentication](https://developers.openai.com/codex/auth/)
+   can also use an OS credential store. Don't copy Pi OAuth into it. Keep
+   standalone Codex unconfigured in a bound shell unless separately supported.
+5. **Proxy keys.** Load `runtime/core/model-keys-loader.mjs` with undici
+   8.12.4, `OH_IRON_RUN_DIR` pointing at a stub CONNECT listener and test CA
+   file, and an ordinary fetch stub returning 200. Two synthetic `ohp_`
+   bearer values sent to the OpenAI API host each reached the listener;
+   refusal produced 424, no direct retry. An ordinary bearer took the direct
+   stub. This tested routing, not TLS substitution. `internal/ironproxy/ironproxy_linux.go`
+   and its render tests show the decisive limitation: a person's token and
+   service select their own key **or the site's**. Two Pi directories with
+   the same token buy no separation. Different provider IDs can even share
+   host/header (Qwen's regional exclusive groups). Exact slots need distinct
+   token routing, exact deletion/revocation, slot-aware migration and no
+   own-to-site substitution. Never route subscription OAuth through iron.
+
+## What would have to change
+
+- **Pi.** `dist/config.js` and `cli/args.js`: `--agent-dir` overrides the
+  environment and moves settings, models, resources and default sessions too;
+  `--session-dir` can move history independently. Project resources and
+  home-level discovery are not a sandbox. `core/auth-storage.js` indexes one
+  credential per provider. Two aliases would also need provider registration,
+  OAuth, catalog, policy and usage changes. `core/agent-session-services.js`
+  constructs the auth path from the agent directory, even though
+  `core/model-runtime.js` accepts `authPath` or `credentials`. Use the latter
+  seam in pinned Pi; cover reload, migrations and auth subcommands too. A
+  bound runtime must not fall through to `--api-key`, `models.json`, commands,
+  env, cloud credentials, virtual models or extension-supplied headers (Pi
+  `docs/models.md`). A stock nested Pi gets the selected directory, **not**
+  the common settings patch. Don't mix incompatible writers on one lock.
+- **Bridge.** `src/cc-child.ts` inherits the parent's config directory and
+  rejects provider overrides of session paths. `src/session-store.ts` maps
+  Pi IDs under the *Pi* agent directory; `src/index.ts` and
+  `session-transcript.ts` use the *Claude* directory for transcript import
+  and resume. The provider query asks for user settings, normally strict MCP,
+  not all the settings a direct CLI might load. Neither excludes every
+  credential override. Switch both roots together; never import old history
+  on a missing mapping. No supported Claude subscription-file-only selector
+  found. A bearer override isn't native login, locking and renewal.
+- **Habitat.** In `internal/daemon/`, `pi_rpc_linux.go` runs pinned Pi with
+  verified HOME and a native session file or ID; multiplayer already has a
+  special directory and policy. `pi_credentials_helper.mjs` selects a fixed
+  home path; `pi_device_helper.mjs` and `pi_google_login_helper.mjs` use Pi's
+  runtime, not the Codex or Gemini CLI. `claude_login_linux.go` runs native
+  `auth login --claudeai` and status with home-specific validation. Change
+  these, the path ownership/no-link checks, `pi_models_helper.mjs`, refusal
+  timestamps (`ai_refusal_linux.go`) and usage probes together. Today e.g.
+  `subscription_usage_linux.go` has a Claude flight/cache and credential
+  stamp, not one per sign-in. Never clear A's refusal or display B's last
+  quota after repairing A. Keep private directories 0700 and files 0600.
+- **Taskfleet.** Read v0.36.0 [resolver](https://github.com/Open-Habitat/taskfleet/blob/v0.36.0/docs/MODEL-RESOLVER.md),
+  [structured profiles](https://github.com/Open-Habitat/taskfleet/blob/v0.36.0/docs/STRUCTURED-PI.md),
+  `crates/taskfleet/src/run/{model_resolver,spawn}.rs` and Habitat's
+  `worker_model{,_claude}_linux.go`. A profile selects executable, harness,
+  arguments and transport. Model flags beat compatible workspace fallback,
+  then workspace and native defaults; this is not credential selection.
+  The v1 response replaces argv, not environment. An explicit child inherits
+  the resolver, not a durable payer. For Claude the private handoff aligns
+  `CLAUDE_CONFIG_DIR` and `ANTHROPIC_BASE_URL` at launch, but resume captures
+  the caller's values and retry the supervisor's. For Pi the exact native
+  default can be normalized; Habitat refuses a nonempty override. Structured
+  Pi can specify `--agent-dir` but this doesn't make a profile a trusted
+  binding. Include trust directory, recorded session, one-round overrides,
+  child and fan-out edges in the new check. Don't rely on a PATH wrapper:
+  the person's binaries can precede the release's ([operations](../../docs/operations.md)).
+
+## Alternatives
+
+| Shape | What the person gets and gives up | Children and upgrades |
+| --- | --- | --- |
+| Whole agent homes per subscription | Simple native directories. Different settings, skill installs, trust, MCP, bridge history and discovery; the person must maintain several setups. Same UID can still read both. | Shell paths inherit; detached workers still need the checked handoff. No Pi split patch, but migrate and qualify every home and teach Habitat to find every history. |
+| **Named sign-ins with common Pi resources** | One model picker and history list. Choose once per workspace. Keep sensitive state and native Claude homes apart. More integration work, not security isolation. | Same private paths through children, plus pinned Pi resource/credential split and Taskfleet changes. Requalify launch, lock, login and reload on each pin; preserve native stores and refuse incompatible versions. |
+| Second Habitat account now | Separate Unix homes, files, sessions, Taskfleet state and native credentials. Requires independent admission mapped to another UID, not another passkey on the same account. Switch browser profiles or sign out; clone again, configure Git, skills, integrations and schedules again. No common search or handoff. | Ordinary workers and grandchildren already run as the selected UID, even outside the checkout. Normal release upgrade. Do not share writable checkouts, privileged access or a site payer; a common administrator and external services remain trusted. |
+
+## Where the wrong bill or disclosure can happen
+
+Apply these checks in both directions. **Hold** means a proposed managed
+check, not a defence against arbitrary code under the same UID.
+
+| Path | Hold or warn |
+| --- | --- |
+| New chat, picker, retry, queued input, restart, fork, compact, wake or existing conversation after reassignment | **Hold:** pin owner and revision through the actual request. Don't reuse an old process, branch, system memory, transcript, bridge import or unfinished tool result on a new account. Reject stale idempotent replays. |
+| Handoff, messages to another workspace, shared conversation | **Hold:** `conversation_handoff_linux.go` currently starts in the same workspace. Require matching payer before preparing or moving context, workers and wakes there or across future targets. Refuse incompatible multiplayer/site-key routes. Manual pasting is outside control. |
+| Schedule creation, manual run, continuation, memory, borrowed model and restore | **Hold:** `schedule_model`, `schedule_continue` and `schedule_fallback` can select dynamically or retry in the same chat. Check both choices, before each attempt and restoration, not just at save. No fallback on account failure. |
+| Recap, title, icon, future side answer | **Hold:** `recap-extension.mjs` and `background-model.mjs` allow a separate preference and even another provider when automatic ranking lacks one. Filter before ranking and at each try. Agent-set titles stay on the turn; check any separate helper too. Skip without a target. Keep side answers withheld until the shared-store work is proven. |
+| Worker, grandchild, review profile, retry, resident or in-place follow-up | **Hold** supported launches via the extended resolver; check follow-ups separately because they don't launch. Refuse unsupported transports, detached unbound runs or target disagreement. A review tool invoked as an arbitrary shell command is **warn** only. |
+| Worktree outside the workspace, nested repo, symlink, rename, copy or new clone | **Hold** managed launches with verified target; `workerWorkspace` already looks up Git common dir for defaults, not every explicit model. No remote-URL guesses. **Warn** for `cd`, reading other paths, manual copies or running in another shell. |
+| Prompt cache, connection reuse, native histories, debug traces, usage and model catalogs | **Hold** local reuse by partitioning by sign-in, session and revision, fresh IDs and no cross-import. Don't send shared instructions containing customer data. **Warn:** provider retention/cache boundaries and file reads by same-user programs are outside Habitat. |
+| Shell `pi`, `claude`, `codex`, plugins, MCP, search, agent scripts and independent terminal Pi | **Guide** with inherited directories and a workspace shell. **Warn** for separate installs, explicit home/flags, key helpers, direct HTTP, tool-specific credentials, old shells and independent terminals. A separate terminal keeps its own defaults as agreed in `workspace-default-models`; no global shell rewrite. |
+| Logout, expiry, changed organization, proxy reload, personal key removal, provider overage | **Hold** identity changes or visible refusals, even during refresh. **Warn** about provider-side credit purchases: disable overage at source for a hard limit. |
+
+## Provider evidence
+
+Official pages checked **2026-12-28**; dates below distinguish document dates
+from this access date. This is not legal advice. Check the customer's order,
+region, data rules and offboarding. Technical success is not permission.
+
+- **OpenAI.** [Individual terms](https://openai.com/policies/terms-of-use/)
+  (2026-01-01; regional terms differ) forbid handing over an account and
+  bypassing limits. [Services Agreement](https://openai.com/policies/services-agreement/)
+  (updated 2025-12-01), §§3 and 17, expressly includes authorized consultants,
+  one end user per account; no shared logins, third-party key transfer or
+  limit evasion. [Separate work and personal accounts](https://help.openai.com/en/articles/20001068-using-multiple-chatgpt-accounts-on-web-and-mobile)
+  are supported, not combined allowances. [Plan use](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites)
+  requires more than identity; check workspace permissions and credits.
+  [Developer guidance](https://developers.openai.com/siwc/token-sharing-open-source)
+  discusses self-hosted VMs and asks remotely hosted apps to request access.
+  Pi's pinned device login is not evidence that a hosted multi-user service
+  has that approval. Confirm the deployment and unattended use before rollout.
+- **Anthropic.** [Consumer terms](https://www.anthropic.com/legal/consumer-terms)
+  §§2–3 prohibit sharing and restrict automation. [Account help](https://support.claude.com/en/articles/13189465-log-in-to-your-claude-account)
+  supports personal plus Team/Enterprise on one email, not quota pooling;
+  third-party usage can draw credits. [Commercial terms](https://www.anthropic.com/legal/commercial-terms)
+  cover customer users. Confirm the contractor's own seat and order.
+  [Claude Code hosting conditions](https://code.claude.com/docs/en/legal-and-compliance)
+  distinguish hosting the unmodified binary with its own sign-in, all auth
+  methods intact and direct billing from intermediating credentials or routing
+  consumer requests for others. Don't assume the Pi bridge, SDK, usage probe
+  or scheduled agents qualify. Ask Anthropic explicitly; otherwise use an
+  approved commercial API arrangement, not a silent fallback.
+- **Google.** [AI Studio pilot](https://aistudio.google.com/docs/google-ai-plan-in-other-apps)
+  lists Pi through **2027-01-09**. [Google One](https://support.google.com/googleone/answer/16286513?hl=en)
+  excludes organization-managed accounts and limits access to the personal
+  Ultra plan manager. Not a customer's transferable seat. No basis here for
+  combining plans. Check the pilot's [unpaid data terms](https://ai.google.dev/gemini-api/terms)
+  and regional exceptions before sending code; prefer a separately authorized
+  paid project for confidential work.
+- **Other subscription keys.** [GLM Team](https://docs.z.ai/devpack/teamplan)
+  permits an individual plan plus seats on different teams, one seat per team,
+  separate team key and optional overage; [usage policy](https://docs.z.ai/devpack/usage-policy)
+  limits tools and prohibits sharing. [Qwen FAQ](https://www.alibabacloud.com/help/en/model-studio/token-plan-faq)
+  (2026-12-25) permits Personal plus Team with independent keys and quotas;
+  [each seat is individual](https://www.alibabacloud.com/help/en/model-studio/token-plan-team-overview).
+  Habitat's current regional exclusivity is stricter. [Kimi Code](https://www.kimi.com/code/docs/en/kimi-code/community-guidelines.html)
+  permits personal interactive use across tools, not shared access or batch
+  automation. Keep Kimi and Qwen chat-only under ADR 0046. [MiniMax](https://platform.minimax.io/protocol/paid-agreement)
+  restricts transfers of credits even between one's own accounts. Confirm
+  contractor eligibility, multiple subscriptions, exact client and regional
+  terms where not expressly covered; don't infer permission from a key format.
+- **API-only routes are not subscriptions.** [DeepSeek Open Platform](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html)
+  §2.2 prohibits sharing the API key. [xAI's console](https://console.x.ai/home)
+  separates team roles and API keys. For these and Moonshot require documented
+  customer authorization for the actual integration; no conclusion here about
+  permission to share consumer plans or transfer keys.
+
+## Decisions for the maintainer
+
+1. **Is mistake prevention enough in one account?** Yes for managed launches,
+   with an explicit limit on shell coverage. Recommend separate Unix accounts
+   today where the customer requires enforcement.
+2. **May switching payer carry history or fall back?** No. Give up continuity
+   rather than send old context to a new principal. Show affected work before
+   changing the assignment. Offer no emergency account switch on quota errors.
+3. **Is common Claude state worth a fork?** No. Share ordinary Pi resources,
+   accept separate Claude state and gate each provider on permission and proof
+   of identity. Start with ChatGPT if cleared; do not make a proxy key look
+   like a second subscription.
+
+## Checks and limits
+
+The 21 bridge transcript, background model and recap settings Node tests
+passed. Seven focused Go cases passed with the repository's pinned Python:
+iron route selection and Qwen exclusivity, worker model resolution, native
+defaults and Claude gateway, schedule fallback validation and a refused first
+turn. These test today's behaviour, not the proposed Taskfleet protocol. No
+live worker tree or real iron service was started. `scripts/test-web-fast.sh`
+passed with `OH_WEB_WORKERS=2` (3,170 tests); the default run missed a stored
+scroll offset in one unrelated test, filed as @read-only-return-offset-check.
+
+## Changelog
+
+None. Research and a proposed decision only; no behaviour changed.

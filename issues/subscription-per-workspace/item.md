@@ -3,7 +3,7 @@ created: 2026-12-28
 updated: 2026-12-28
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: high
 related: ['@workspace-default-models', '@ai-provider-registry', '@proto-conversation-branch']
 ---
