@@ -1,4 +1,18 @@
-# Palvelimen tila · kierros 1
+# Palvelimen tila · kierros 2
+
+Palvelin on nyt omana kohtanaan vasemmassa reunassa. Mikä siitä aukeaa?
+
+- **Kortti** näyttää samassa tilassa koneen, keskustelut ja niiden käytön. Prosessiin pääsee avaamalla keskustelun. Suosittelen tätä: syy ja mahdollinen apu löytyvät lähtemättä keskustelusta.
+- **Työpuu** näyttää heti myös ohjelmat ja niiden lapset. Etenkin ylläpitäjällä muut tilit jäävät helposti ensimmäisen puun alle.
+- **Seuranta** antaa haulle, lajittelulle ja vertailulle koko sivun. Reunasta sinne pääsee pienen yhteenvedon kautta.
+
+Odota ensin 20 sekuntia. Avaa *Kuvien käsittely* ja `magick`, kokeile pysäytystä. Valitse sitten *Kuorma muualla* ja vaihda käyttäjästä ylläpitäjäksi. Avaa `havu`. Paina **Mt/s** nähdäksesi levyn käytön, **Tili** nimen mukaan. Vertaa vielä *Katko klo 13.46*.
+
+Ylläpitäjä näkee tilit ja prosessit, muut vain omat työnsä ja muun käytön summan. Kokeilun yläpalkista voi verrata kahta väljempää rajaa: muiden komennot ja otsikot ylläpitäjälle tai tilisummat kaikille. En suosita kumpaakaan. Päättäkää myös, riittääkö vuorokausi koneen historiaa ja säilyykö se käynnistyksen yli.
+
+Kierros tarvitsee yhteiset mittaukset, tilin ja prosessin turvallisen kohdistuksen sekä oman työn päättymisen kuittauksen. Se ei anna oikeuksia, käynnistä päätettä tai muuta tuotetta. [Kierroksen muistiinpanot](../../design-system/prototypes/rounds/2026-12-28-server-resources-2/NOTES.md) kuvaavat tietorajat, pisteen syttymisen ja poistumisen, videon ohjauksen ja kuvien tuottamisen (`$OUT/round`, `$OUT/view`). Kokeiltu molemmissa teemoissa eristetyssä näkymässä leveyksillä 390, 760, 900 ja 1280, myös liike vähennettynä.
+
+## Kierros 1 · aiemmat vaihtoehdot ennen päätöstä paikasta ja ylläpidon näkyvyydestä
 
 Missä muistin vähenemisen huomaa ja mistä katkon löytää myöhemmin?
 
