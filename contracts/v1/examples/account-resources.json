@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "sampled_at": "2026-01-01T10:00:02.000Z",
+  "coverage": "complete",
+  "truncated": false,
+  "remainder_bytes": 268435456,
+  "groups": [
+    {
+      "kind": "conversation",
+      "agent_id": "pi:11111111-1111-4111-8111-111111111111",
+      "run_id": null,
+      "processes": [
+        {"pid": 3401, "program": "pi", "age_seconds": 2460, "memory_bytes": 322122547, "cpu_bp": 120, "disk_bytes_per_second": 0},
+        {"pid": 3412, "program": "magick", "age_seconds": 830, "memory_bytes": 1717986918, "cpu_bp": 63000, "disk_bytes_per_second": 27000000}
+      ]
+    },
+    {
+      "kind": "conversation",
+      "agent_id": "pi:22222222-2222-4222-8222-222222222222",
+      "run_id": null,
+      "processes": [
+        {"pid": 4102, "program": "pi", "age_seconds": 940, "memory_bytes": 322122547, "cpu_bp": 100, "disk_bytes_per_second": 0},
+        {"pid": 4120, "program": "python3", "age_seconds": 606, "memory_bytes": 1181116006, "cpu_bp": 34000, "disk_bytes_per_second": 7000000}
+      ]
+    },
+    {
+      "kind": "worker",
+      "agent_id": "pi:11111111-1111-4111-8111-111111111111",
+      "run_id": "01m00000000000000000000001",
+      "processes": [
+        {"pid": 4230, "program": "cargo", "age_seconds": 73, "memory_bytes": 6012954214, "cpu_bp": 1300000, "disk_bytes_per_second": 35000000}
+      ]
+    },
+    {
+      "kind": "unassociated",
+      "agent_id": null,
+      "run_id": null,
+      "processes": [
+        {"pid": 5310, "program": "ffmpeg", "age_seconds": 12340, "memory_bytes": 7301444403, "cpu_bp": 74000, "disk_bytes_per_second": 32000000}
+      ]
+    }
+  ]
+}

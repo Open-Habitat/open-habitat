@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "sampled_at": "2026-01-01T10:00:04.000Z",
+  "coverage": "partial",
+  "truncated": true,
+  "remainder_bytes": null,
+  "groups": [
+    {
+      "kind": "conversation",
+      "agent_id": "pi:11111111-1111-4111-8111-111111111111",
+      "run_id": null,
+      "processes": [
+        {"pid": 3401, "program": "pi", "age_seconds": 2462, "memory_bytes": 322122547, "cpu_bp": null, "disk_bytes_per_second": null}
+      ]
+    },
+    {
+      "kind": "unassociated",
+      "agent_id": null,
+      "run_id": null,
+      "processes": [
+        {"pid": 5310, "program": "unknown", "age_seconds": 12342, "memory_bytes": null, "cpu_bp": 74000, "disk_bytes_per_second": 32000000}
+      ]
+    }
+  ]
+}

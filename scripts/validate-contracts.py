@@ -150,6 +150,8 @@ checks = {
     "server-conversations.json": "server-conversations.schema.json",
     "server-resources.json": "server-resources.schema.json",
     "server-resources-unavailable.json": "server-resources.schema.json",
+    "account-resources.json": "account-resources.schema.json",
+    "account-resources-partial.json": "account-resources.schema.json",
     "conversation-capacity.json": "conversation-capacity.schema.json",
     "server-access.json": "server-access.schema.json",
     "server-invites.json": "server-invites.schema.json",
@@ -1425,5 +1427,41 @@ for change in (
     {"warning": {"since": "2026-01-01T10:00:02.000Z", "reasons": ["memory_low"], "extra": True}},
 ):
     must_reject("server-resources.schema.json", {**resources, **change})
+
+# Account resources: every process measurement is independently nullable,
+# the remainder is null or a multiple of 64 MiB, groups are tied to work only
+# through known identifiers, and no program outside the fixed dictionary is
+# accepted.
+account_resources = json.loads((BASE / "examples" / "account-resources.json").read_text())
+account_partial = json.loads((BASE / "examples" / "account-resources-partial.json").read_text())
+must_accept("account-resources.schema.json", account_partial)
+worker = account_resources["groups"][2]
+unassociated = account_resources["groups"][3]
+for change in (
+    {"schema_version": 2},
+    {"sampled_at": "2026-01-01T10:00:02Z"},
+    {"extra": True},
+    {"coverage": "unknown"},
+    {"remainder_bytes": 67108865},
+    {"remainder_bytes": -67108864},
+    {"remainder_bytes": 9007199254740992},
+    {"truncated": None},
+    {"groups": [{**account_resources["groups"][0], "agent_id": None}]},
+    {"groups": [{**account_resources["groups"][0], "run_id": worker["run_id"]}]},
+    {"groups": [{**worker, "run_id": None}]},
+    {"groups": [{**unassociated, "agent_id": account_resources["groups"][0]["agent_id"]}]},
+    {"groups": [{**unassociated, "run_id": worker["run_id"]}]},
+    {"groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "pid": 0}]}]},
+    {"groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "pid": 4194305}]}]},
+    {"groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "program": "secret-command"}]}]},
+    {"groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "program": "/bin/sh"}]}]},
+    {"groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "age_seconds": -1}]}]},
+    {"groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "memory_bytes": -1}]}]},
+    {"groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "cpu_bp": 655360001}]}]},
+    {"groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "disk_bytes_per_second": 9007199254740992}]}]},
+    {"groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "command": "must not appear"}]}]},
+    {"groups": [{**account_resources["groups"][0], "processes": [{k: v for k, v in account_resources["groups"][0]["processes"][0].items() if k != "program"}]}]},
+):
+    must_reject("account-resources.schema.json", {**account_resources, **change})
 
 print(f"Host contracts valid: {len(SCHEMA_FILES)} schemas, {len(checks) + 2} fixture files, {len(scenarios)} scenarios, negative checks including Microsoft login phases.")
