@@ -3,7 +3,7 @@ created: 2026-12-28
 updated: 2026-12-28
 type: bug
 reporter: jari
-status: in-progress
+status: testing
 priority: high
 ---
 
@@ -21,6 +21,6 @@ Tell apart a default Habitat set from one the person chose, without a second sto
 
 ## Acceptance Criteria
 
-- [ ] A default set by Habitat follows to the newer model of the family after an upgrade, with the thinking level kept, and the person is told once.
-- [ ] A default the person chose is never changed; the newer model is offered.
-- [ ] Existing conversations keep their model. Workspace defaults and schedules follow the same rule or are stated not to.
+- [x] A default set by Habitat follows to the newer model of the family after an upgrade, with the thinking level kept, and the person is told once.
+- [x] A default the person chose is never changed; the newer model is offered.
+- [x] Existing conversations keep their model. Workspace defaults and schedules follow the same rule or are stated not to.
