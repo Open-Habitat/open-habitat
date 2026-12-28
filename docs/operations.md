@@ -3449,9 +3449,13 @@ When a release brings a newer model in the same family on the same Claude
 subscription, no operator migration is needed. The person's daemon can update
 only an account default Habitat set at sign-in and still recognizes as its own.
 The newer model must appear in both the bundled catalog and the native Claude
-Code catalog for that subscription. If availability is unconfirmed, the daemon
-leaves the default as it was. Unmarked defaults, including those saved before the distinction existed, are
-only offered the newer model. The browser shows the automatic change and lets
+Code catalog for that subscription. Opening Habitat or the model picker does
+not wait for the subscription check, and a conversation starts with the saved
+default. When the bundled catalog contains a possible successor, the daemon
+checks the subscription in the background. The open page picks up the result
+without a reload. If availability is unconfirmed, the default stays put.
+Unmarked defaults, including ones saved before the distinction existed, are
+only offered the newer model. The browser shows an automatic change and lets
 the person restore the previous model as their own choice. Existing
 conversations, workspace defaults and pinned schedule choices stay as they
 are. A schedule set to inherit the default still resolves it at launch.
