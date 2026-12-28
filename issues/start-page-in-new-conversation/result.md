@@ -24,6 +24,18 @@ All browser evidence is from the synthetic lab (`web/tests/lab-new-conversation-
 
 Not run: the whole browser suite, Go suites, the clean gate, release packaging, or any live installation/deployment. The browser spec is host-backed synthetic evidence only.
 
+## A chosen goal given up
+
+A goal chosen in the new conversation's field lasts only while the field still holds it: its `/skill:` invocation or its request words in order (`draftKeepsGoal` in `goalGuide.ts`). Emptying the field or replacing its request clears the guide, so `App.tsx` `startFromHome` no longer takes the goal's name or model; an edited request, a goal appended to one's own text, and switching workspace and back keep it. A model the goal brings is shown in the composer's model control before sending, and a model the person picks in the picker still wins. A reload forgets the tab-memory guide as before.
+
+- `./scripts/test-focused.sh --area browser --spec lab-start-page-goal-given-up.spec.ts`: **7 passed**. Covers emptying and select-all replacement, switching workspace away and back (both keeping the goal and giving it up), an edited request, a goal appended to own text, the person's own model pick winning, and a reload.
+- Repeats under load: the same spec with `OH_CPU_THROTTLE=4 OH_REPLY_DELAY_MS=250 OH_REPLY_SEED=start-page-goal-given-up OH_TIMEOUT_SCALE=4 OH_BROWSER_WORKERS=2 --repeat-each 3` (Playwright lab config, under the browser suite lock): **21 passed** (2.8 min).
+- Existing affected browser specs passed: `lab-new-conversation-start-page.spec.ts`, `lab-start-page-goal.spec.ts`, `start-page-goal-model.spec.ts`, `new-conversation-plus.spec.ts` and `start-here.spec.ts` (**55 passed**: 19 lab + 36 ordinary).
+- `./scripts/test-web-fast.sh`: biome, typecheck and **3160** unit/component tests passed, including the new `draftKeepsGoal` cases.
+- `python3 scripts/generate-ui-reference.py --check` passed.
+
 ## Changelog
 
 The chosen workspace's start page now fills the empty area above the workspace name and buttons in a new conversation, and folds behind a line while you write.
+
+A goal chosen on a new conversation's start page now shows its model before sending, and is given up when its field text is emptied or replaced.
