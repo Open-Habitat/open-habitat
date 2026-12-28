@@ -147,6 +147,30 @@ var procPrograms = map[string]string{
 	"vim": "vim", "nvim": "nvim", "btop": "btop",
 }
 
+// programComm returns the kernel's short process name as bounded safe text
+// for the person's own process rows: control characters and path separators
+// are dropped, invalid UTF-8 is replaced, and the result is capped to 64 bytes.
+// No command line, arguments or path metadata is read here.
+func programComm(comm []byte) string {
+	name := strings.ToValidUTF8(string(comm), "\uFFFD")
+	name = strings.TrimSpace(strings.TrimRight(name, "\r\n\x00"))
+	var b strings.Builder
+	for _, r := range name {
+		if r < 0x20 || r == 0x7f || r == '/' {
+			continue
+		}
+		if b.Len()+len(string(r)) > 64 {
+			break
+		}
+		b.WriteRune(r)
+	}
+	name = strings.TrimSpace(b.String())
+	if name == "" || !utf8.ValidString(name) {
+		return "unknown"
+	}
+	return name
+}
+
 // programLabel returns only a fixed dictionary word or "unknown": comm is
 // mutable, may contain secrets and is never carried as an identity or raw text.
 func programLabel(comm []byte) string {

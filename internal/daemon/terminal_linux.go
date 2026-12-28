@@ -81,6 +81,8 @@ type terminalHost struct {
 	log        *slog.Logger
 	// startServer, when set, starts the server instead (the synthetic host).
 	startServer func(socket string) error
+	// btop is the fixed own-account terminal program, resolved once at startup.
+	btop string
 
 	mu    sync.Mutex
 	conns int
@@ -90,8 +92,9 @@ type terminalHost struct {
 func newTerminalHost(ctx context.Context, cfg transport.Config, log *slog.Logger) *terminalHost {
 	tmux, _ := exec.LookPath("tmux")
 	run, _ := exec.LookPath("systemd-run")
+	btop, _ := exec.LookPath("btop")
 	return &terminalHost{
-		cfg: cfg, tmux: tmux, systemdRun: run, log: log, ctx: ctx,
+		cfg: cfg, tmux: tmux, systemdRun: run, btop: btop, log: log, ctx: ctx,
 		runtimeDir: "/run/user/" + strconv.Itoa(cfg.UID),
 		lingerDir:  "/var/lib/systemd/linger",
 		privateDir: filepath.Join(os.TempDir(), "open-habitat-tmux-"+strconv.Itoa(cfg.UID)),
@@ -278,7 +281,8 @@ func waitAlive(socket string) error {
 // ends with the host; lingering is never detected there.
 func MountTerminalFixture(ctx context.Context, mux *http.ServeMux, cfg transport.Config, trusted func(*http.Request) bool, dir string, log *slog.Logger) {
 	tmux, _ := exec.LookPath("tmux")
-	h := &terminalHost{cfg: cfg, tmux: tmux, ctx: ctx, privateDir: dir, log: log}
+	btop, _ := exec.LookPath("btop")
+	h := &terminalHost{cfg: cfg, tmux: tmux, btop: btop, ctx: ctx, privateDir: dir, log: log}
 	h.startServer = func(socket string) error {
 		cmd := exec.Command(tmux, "-D", "-S", socket)
 		cmd.Env, cmd.Dir = h.env(), cfg.Home
@@ -612,6 +616,7 @@ type terminalTarget struct {
 	dir, base string
 	shell     string // "new" or a number
 	taskfleet *taskfleetWindow
+	btop      bool
 }
 
 func (h *terminalHost) reserve() bool {
@@ -641,12 +646,16 @@ func (h *terminalHost) TerminalHandler(trusted func(*http.Request) bool) http.Ha
 		}
 		q := r.URL.Query()
 		id := q.Get("workspace_id")
-		shell, tf := q.Get("shell"), q.Get("taskfleet")
-		valid := r.URL.Path == TerminalPath && r.URL.EscapedPath() == TerminalPath && wsframe.IsUpgrade(r) && len(q["workspace_id"]) == 1 && idPattern.MatchString(id)
+		shell, tf, btop := q.Get("shell"), q.Get("taskfleet"), q.Get("btop")
+		valid := r.URL.Path == TerminalPath && r.URL.EscapedPath() == TerminalPath && wsframe.IsUpgrade(r)
+		isBtop := false
 		switch {
-		case len(q) == 2 && len(q["shell"]) == 1 && (shell == "new" || terminalShellParam.MatchString(shell)):
+		case len(q) == 1 && len(q["btop"]) == 1 && btop == "1":
+			valid = valid && r.URL.RawQuery == "btop=1"
+			isBtop = true
+		case len(q) == 2 && len(q["workspace_id"]) == 1 && idPattern.MatchString(id) && len(q["shell"]) == 1 && (shell == "new" || terminalShellParam.MatchString(shell)):
 			valid = valid && r.URL.RawQuery == "workspace_id="+id+"&shell="+shell
-		case len(q) == 2 && len(q["taskfleet"]) == 1 && terminalTaskfleetParam.MatchString(tf):
+		case len(q) == 2 && len(q["workspace_id"]) == 1 && idPattern.MatchString(id) && len(q["taskfleet"]) == 1 && terminalTaskfleetParam.MatchString(tf):
 			valid = valid && r.URL.RawQuery == "workspace_id="+id+"&taskfleet="+tf
 		default:
 			valid = false
@@ -659,17 +668,22 @@ func (h *terminalHost) TerminalHandler(trusted func(*http.Request) bool) http.Ha
 			snapshotError(w, 503, "terminal_unavailable")
 			return
 		}
-		dir, base, ok := terminalWorkspace(h.cfg, id)
-		if !ok {
-			snapshotError(w, 404, "workspace_unavailable")
-			return
+		var target terminalTarget
+		if isBtop {
+			target = terminalTarget{workspace: "account", dir: h.cfg.Home, base: "open-habitat-btop-" + strconv.Itoa(h.cfg.UID), btop: true}
+		} else {
+			dir, base, ok := terminalWorkspace(h.cfg, id)
+			if !ok {
+				snapshotError(w, 404, "workspace_unavailable")
+				return
+			}
+			target = terminalTarget{workspace: id, dir: dir, base: base, shell: shell}
 		}
-		target := terminalTarget{workspace: id, dir: dir, base: base, shell: shell}
 		if tf != "" {
 			if m := terminalTaskfleetParam.FindStringSubmatch(tf); m[3] != "" {
-				target.taskfleet = h.taskfleetPane(r.Context(), dir, m[1], m[2], m[3])
+				target.taskfleet = h.taskfleetPane(r.Context(), target.dir, m[1], m[2], m[3])
 			} else {
-				for _, t := range h.taskfleetWindows(r.Context(), dir) {
+				for _, t := range h.taskfleetWindows(r.Context(), target.dir) {
 					if t.Token == tf {
 						t := t
 						target.taskfleet = &t
@@ -680,13 +694,13 @@ func (h *terminalHost) TerminalHandler(trusted func(*http.Request) bool) http.Ha
 				snapshotError(w, 404, "shell_ended")
 				return
 			}
-		} else if shell != "new" {
+		} else if !isBtop && shell != "new" {
 			socket := h.socket(h.survives())
 			if !alive(socket) {
 				snapshotError(w, 404, "shell_ended")
 				return
 			}
-			if _, err := h.run(r.Context(), socket, "has-session", "-t", "="+base+"-"+shell); err != nil {
+			if _, err := h.run(r.Context(), socket, "has-session", "-t", "="+target.base+"-"+shell); err != nil {
 				snapshotError(w, 404, "shell_ended")
 				return
 			}
@@ -796,6 +810,8 @@ func (h *terminalHost) serve(ws *terminalConn, target terminalTarget) {
 	kind := "shell"
 	if target.taskfleet != nil {
 		kind = "taskfleet"
+	} else if target.btop {
+		kind = "btop"
 	}
 	logClose := func(outcome, reason string) {
 		h.log.Info("terminal_close", "outcome", outcome, "workspace", target.workspace, "kind", kind, "reason", reason)
@@ -817,6 +833,11 @@ func (h *terminalHost) serve(ws *terminalConn, target terminalTarget) {
 	var cmd *exec.Cmd
 	var socket, name string
 	var survives bool
+	if target.btop && h.btop == "" {
+		ws.close(4404, "btop_missing")
+		logClose("refused", "btop_missing")
+		return
+	}
 	socket, survives, err = h.ensureServer(ctx)
 	if err != nil {
 		ws.close(4503, "terminal_unavailable")
@@ -824,48 +845,64 @@ func (h *terminalHost) serve(ws *terminalConn, target terminalTarget) {
 		return
 	}
 	helper := h.browserHelper(socket)
-	shell := target.shell
-	if shell == "new" {
-		existing, err := h.shells(ctx, socket, target.base)
-		if err != nil {
-			ws.close(4503, "terminal_unavailable")
-			logClose("failed", "list_failed")
-			return
-		}
-		if len(existing) >= terminalShellLimit {
-			ws.close(4409, "shell_limit")
-			logClose("refused", "shell_limit")
-			return
-		}
-		n := 1
-		for _, s := range existing {
-			if v, _ := strconv.Atoi(s.Shell); v >= n {
-				n = v + 1
+	if target.btop {
+		name = target.base
+		if _, err := h.run(ctx, socket, "has-session", "-t", "="+name); err != nil {
+			args := []string{"new-session", "-d", "-e", agentPath(h.cfg.Home), "-e", taskfleetModelResolverEnv}
+			if helper != "" {
+				args = append(args, "-e", "BROWSER="+helper)
+			}
+			args = append(args, "-s", name, "-c", target.dir, "-x", strconv.Itoa(size.Cols), "-y", strconv.Itoa(size.Rows), h.btop)
+			if _, err := h.run(ctx, socket, args...); err != nil {
+				ws.close(4503, "terminal_unavailable")
+				logClose("failed", "create_failed")
+				return
 			}
 		}
-		shell = strconv.Itoa(n)
-		sess := target.base + "-" + shell
-		// Set workspace defaults per session, not on the shared tmux server:
-		// it can outlive this daemon and also serves non-workspace places.
-		args := []string{"new-session", "-d", "-e", agentPath(h.cfg.Home), "-e", taskfleetModelResolverEnv}
-		if dir, err := filepath.EvalSymlinks(target.dir); err == nil && managedWorkspaceDir(h.cfg.Home, dir) {
-			args = append(args, "-e", taskfleetManagedTrustEnv)
+	} else {
+		shell := target.shell
+		if shell == "new" {
+			existing, err := h.shells(ctx, socket, target.base)
+			if err != nil {
+				ws.close(4503, "terminal_unavailable")
+				logClose("failed", "list_failed")
+				return
+			}
+			if len(existing) >= terminalShellLimit {
+				ws.close(4409, "shell_limit")
+				logClose("refused", "shell_limit")
+				return
+			}
+			n := 1
+			for _, s := range existing {
+				if v, _ := strconv.Atoi(s.Shell); v >= n {
+					n = v + 1
+				}
+			}
+			shell = strconv.Itoa(n)
+			sess := target.base + "-" + shell
+			// Set workspace defaults per session, not on the shared tmux server:
+			// it can outlive this daemon and also serves non-workspace places.
+			args := []string{"new-session", "-d", "-e", agentPath(h.cfg.Home), "-e", taskfleetModelResolverEnv}
+			if dir, err := filepath.EvalSymlinks(target.dir); err == nil && managedWorkspaceDir(h.cfg.Home, dir) {
+				args = append(args, "-e", taskfleetManagedTrustEnv)
+			}
+			if helper != "" {
+				args = append(args, "-e", "BROWSER="+helper)
+			}
+			// prepareSession repeats status and mouse; set here they are
+			// already in place for the first redraw.
+			args = append(args, "-s", sess, "-c", target.dir, "-x", strconv.Itoa(size.Cols), "-y", strconv.Itoa(size.Rows), ";",
+				"set-option", "status", "off", ";", "set-option", "mouse", "on")
+			if _, err := h.run(ctx, socket, args...); err != nil {
+				ws.close(4503, "terminal_unavailable")
+				logClose("failed", "create_failed")
+				return
+			}
 		}
-		if helper != "" {
-			args = append(args, "-e", "BROWSER="+helper)
-		}
-		// prepareSession repeats status and mouse; set here they are
-		// already in place for the first redraw.
-		args = append(args, "-s", sess, "-c", target.dir, "-x", strconv.Itoa(size.Cols), "-y", strconv.Itoa(size.Rows), ";",
-			"set-option", "status", "off", ";", "set-option", "mouse", "on")
-		if _, err := h.run(ctx, socket, args...); err != nil {
-			ws.close(4503, "terminal_unavailable")
-			logClose("failed", "create_failed")
-			return
-		}
+		target.shell = shell
+		name = target.base + "-" + shell
 	}
-	target.shell = shell
-	name = target.base + "-" + shell
 	h.prepareSession(ctx, socket, name, helper)
 	cmd = h.command(ctx, socket, "attach-session", "-t", "="+name)
 	pty, err := startOnPTY(cmd, size.Cols, size.Rows)
@@ -887,7 +924,9 @@ func (h *terminalHost) serve(ws *terminalConn, target terminalTarget) {
 	}()
 	h.log.Info("terminal_open", "outcome", "opened", "workspace", target.workspace, "kind", kind, "survives_restart", survives)
 	ready := map[string]any{"type": "ready", "read_only": false, "survives_restart": survives}
-	ready["shell"] = target.shell
+	if !target.btop {
+		ready["shell"] = target.shell
+	}
 	if out, err := h.run(ctx, socket, "display-message", "-p", "-t", name+":", "#{window_name}"); err == nil {
 		ready["name"] = tmuxText(strings.TrimSpace(string(out)), 128)
 	}

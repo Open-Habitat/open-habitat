@@ -195,9 +195,10 @@ func TestAccountResourcesSweepAttributesKnownWorkAndUnknown(t *testing.T) {
 	// A Taskfleet record whose number now names a much newer process is not
 	// attributed to that old worker.
 	f.add(fakeProcProcess{pid: 202, comm: "sh", ppid: 1, pgrp: 202, startTicks: 90000, pssKB: fpUint(64), readBytes: fpUint(0), writeBytes: fpUint(0)})
-	// A program whose name is not in the dictionary is unknown and its raw
-	// comm never crosses.
+	// Own rows carry the kernel's short comm even when it is not in any
+	// fixed word list; command line and path metadata never cross.
 	f.add(fakeProcProcess{pid: 300, comm: "secret-command-value", ppid: 1, pgrp: 300, startTicks: 30000, pssKB: fpUint(128), readBytes: fpUint(2), writeBytes: fpUint(3)})
+	f.add(fakeProcProcess{pid: 301, comm: "bad/name\n", ppid: 1, pgrp: 301, startTicks: 31000, pssKB: fpUint(64), readBytes: fpUint(0), writeBytes: fpUint(0)})
 
 	bridge := testConversationPi(t, convA, piStart, func(c net.Conn) {
 		var q map[string]any
@@ -247,20 +248,20 @@ func TestAccountResourcesSweepAttributesKnownWorkAndUnknown(t *testing.T) {
 		}
 		byKind[g.Kind+"|"+deref(g.AgentID)+"|"+deref(g.RunID)] = m
 	}
-	if got := byKind["conversation|pi:"+convA+"|"]; got == nil || got[piPID] != "pi" || got[101] != "python3" || got[102] != "magick" || got[103] != "convert" {
+	if got := byKind["conversation|pi:"+convA+"|"]; got == nil || got[piPID] != "node" || got[101] != "python3" || got[102] != "magick" || got[103] != "convert" {
 		t.Fatalf("conversation group: %+v", byKind)
 	}
 	if got := byKind["worker|pi:"+convB+"|"+worker]; got == nil || len(got) != 2 || got[200] != "taskfleet" || got[201] != "python3" {
 		t.Fatalf("worker group: %+v", byKind)
 	}
-	if got := byKind["unassociated||"]; got == nil || got[202] != "sh" || got[300] != "unknown" {
+	if got := byKind["unassociated||"]; got == nil || got[202] != "sh" || got[300] != "secret-command-value" || got[301] != "badname" {
 		t.Fatalf("unassociated group: %+v", byKind)
 	}
 	if _, found := byKind["worker|pi:"+convB+"|"+reused]; found {
 		t.Fatal("reused PID attributed to old worker")
 	}
 	wire, _ := json.Marshal(snap.reply())
-	for _, secret := range []string{"secret-command-value", "read_bytes", "smaps_rollup"} {
+	for _, secret := range []string{"read_bytes", "smaps_rollup"} {
 		if strings.Contains(string(wire), secret) {
 			t.Fatalf("private value escaped: %s in %s", secret, wire)
 		}
@@ -536,7 +537,7 @@ func TestAccountResourcesReadsOwnSmallChildProcess(t *testing.T) {
 	if sample.StartTicks != ticks || sample.PSS == nil || !sample.HasIO {
 		t.Fatalf("own child incomplete: %+v", sample)
 	}
-	if sample.Program != "sleep" && sample.Program != "unknown" {
+	if sample.Program != "sleep" {
 		t.Fatalf("unexpected program label %q", sample.Program)
 	}
 }

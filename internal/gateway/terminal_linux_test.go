@@ -147,7 +147,7 @@ func TestTerminalUpgradeRequiresExactOrigin(t *testing.T) {
 	if b := dialTerminal(t, server, "", "https://host.test", shellQuery); b.res.StatusCode != 401 {
 		t.Errorf("no session: %d", b.res.StatusCode)
 	}
-	for _, q := range []string{"workspace_id=ws_example123", "workspace_id=ws_example123&shell=new&shell=1", "workspace_id=ws_example123&shell=new&taskfleet=abcdef12-1", "workspace_id=..%2F&shell=new", "workspace_id=ws_example123&taskfleet=%2Frun%2Fx", "workspace_id=ws_example123&taskfleet=77f5c84c-1-2-3"} {
+	for _, q := range []string{"workspace_id=ws_example123", "workspace_id=ws_example123&shell=new&shell=1", "workspace_id=ws_example123&shell=new&taskfleet=abcdef12-1", "workspace_id=..%2F&shell=new", "workspace_id=ws_example123&taskfleet=%2Frun%2Fx", "workspace_id=ws_example123&taskfleet=77f5c84c-1-2-3", "btop=0", "btop=1&workspace_id=ws_example123", "btop=1&btop=1"} {
 		if b := dialTerminal(t, server, "browser", "https://host.test", q); b.res.StatusCode != 400 {
 			t.Errorf("query %q: %d", q, b.res.StatusCode)
 		}
@@ -199,6 +199,19 @@ func TestTerminalRelayCarriesFramesAndDaemonRefusals(t *testing.T) {
 	d.mu.Unlock()
 	if len(q) != 1 || q[0] != "workspace_id=ws_example123&taskfleet=77f5c84c2248fcc06660-12-3" {
 		t.Fatalf("daemon query %q", q)
+	}
+	// The fixed own btop terminal uses the same relay with its literal query.
+	b = dialTerminal(t, server, "browser", "https://host.test", "btop=1")
+	b.send(wsframe.OpText, `{"type":"auth","csrf":"token"}`)
+	b.send(wsframe.OpBinary, "x")
+	if _, err := b.read(3 * time.Second); err != nil {
+		t.Fatalf("btop relay: %v", err)
+	}
+	d.mu.Lock()
+	q = d.queries
+	d.mu.Unlock()
+	if len(q) != 2 || q[1] != "btop=1" {
+		t.Fatalf("btop daemon query %q", q)
 	}
 	d.refuse = 404
 	b = dialTerminal(t, server, "browser", "https://host.test", shellQuery)

@@ -63,9 +63,9 @@ func (d *arDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
 		if on {
-			_, _ = io.WriteString(w, `{"schema_version":1,"experimental":{"server-work":true}}`)
+			_, _ = io.WriteString(w, `{"schema_version":1,"experimental":{"server-resources":true}}`)
 		} else {
-			_, _ = io.WriteString(w, `{"schema_version":1,"experimental":{"server-work":false}}`)
+			_, _ = io.WriteString(w, `{"schema_version":1,"experimental":{"server-resources":false}}`)
 		}
 		return
 	}
@@ -269,7 +269,7 @@ func TestAccountResourcesRouteRefusalsShapeAndExperiment(t *testing.T) {
 	arSetWithheld(t, false)
 
 	// A site mask is checked without asking the person's daemon.
-	h.auth.broker.(*srBroker).setFacts(without("server-work"), nil)
+	h.auth.broker.(*srBroker).setFacts(without("server-resources"), nil)
 	w = h.request(http.MethodGet, accountResourcesPath, nil)
 	srError(t, w, 403, "experiment_disabled")
 	if prefs, resources := h.daemon.counts(); prefs != 0 || resources != 0 {
@@ -344,7 +344,7 @@ func TestAccountResourcesRemainderShapeAndUnknown(t *testing.T) {
 		arGroup("worker", arStr("pi:11111111-1111-4111-8111-111111111111"), arStr("01m00000000000000000000001"),
 			arProcess(4230, "cargo", 73, uint64(6012954214), 1300000, uint64(35000000))),
 		arGroup("unassociated", nil, nil,
-			arProcess(5310, "unknown", 12340, nil, nil, nil)),
+			arProcess(5310, "image-worker", 12340, nil, nil, nil)),
 	}
 	// 16 GiB total, 8 GiB free -> 8 GiB used; own PSS 1 GiB -> 7 GiB, an
 	// exact multiple of 64 MiB.
@@ -542,7 +542,7 @@ func TestAccountResourcesRateLimitAndSessionCommitCheck(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("second resource sweep did not start")
 	}
-	h.auth.broker.(*srBroker).setFacts(without("server-work"), nil)
+	h.auth.broker.(*srBroker).setFacts(without("server-resources"), nil)
 	close(hold)
 	h.daemon.setResourceHold(nil, nil)
 	rec = <-results

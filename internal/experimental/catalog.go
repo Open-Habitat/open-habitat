@@ -13,7 +13,6 @@ var source []byte
 const SideAnswerID = "side-answer"
 const ScheduleContinuationID = "schedule-continuation"
 const ServerResourcesID = "server-resources"
-const ServerWorkID = "server-work"
 
 type Text struct {
 	FI string `json:"fi"`

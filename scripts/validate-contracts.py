@@ -1430,11 +1430,12 @@ for change in (
 
 # Account resources: every process measurement is independently nullable,
 # the remainder is null or a multiple of 64 MiB, groups are tied to work only
-# through known identifiers, and no program outside the fixed dictionary is
-# accepted.
+# through known identifiers, and program is the bounded safe kernel comm text
+# (not a fixed dictionary, no control characters or path separator).
 account_resources = json.loads((BASE / "examples" / "account-resources.json").read_text())
 account_partial = json.loads((BASE / "examples" / "account-resources-partial.json").read_text())
 must_accept("account-resources.schema.json", account_partial)
+must_accept("account-resources.schema.json", {**account_resources, "groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "program": "image-worker"}]}]})
 worker = account_resources["groups"][2]
 unassociated = account_resources["groups"][3]
 for change in (
@@ -1453,7 +1454,9 @@ for change in (
     {"groups": [{**unassociated, "run_id": worker["run_id"]}]},
     {"groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "pid": 0}]}]},
     {"groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "pid": 4194305}]}]},
-    {"groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "program": "secret-command"}]}]},
+    {"groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "program": ""}]}]},
+    {"groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "program": "bad\nname"}]}]},
+    {"groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "program": "x" * 65}]}]},
     {"groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "program": "/bin/sh"}]}]},
     {"groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "age_seconds": -1}]}]},
     {"groups": [{**account_resources["groups"][0], "processes": [{**account_resources["groups"][0]["processes"][0], "memory_bytes": -1}]}]},

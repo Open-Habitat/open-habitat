@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/open-habitat/open-habitat/internal/experimental"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
@@ -20,7 +21,7 @@ import (
 
 const (
 	accountResourcesPath          = "/api/v1/account/resources"
-	accountResourcesExperiment    = experimental.ServerWorkID
+	accountResourcesExperiment    = experimental.ServerResourcesID
 	accountResourcesMaxReply      = 256 << 10
 	accountResourcesMaxRequest    = 4 * time.Second
 	accountResourcesSameWindow    = 2 * time.Second
@@ -111,18 +112,18 @@ type accountResourcesDaemonProc struct {
 	DiskBytesPerSecond json.RawMessage `json:"disk_bytes_per_second"`
 }
 
-var accountResourcesPrograms = map[string]bool{
-	"pi": true, "node": true, "python": true, "python3": true, "bash": true,
-	"sh": true, "git": true, "cargo": true, "rustc": true, "go": true,
-	"make": true, "gcc": true, "g++": true, "clang": true, "ffmpeg": true,
-	"magick": true, "convert": true, "taskfleet": true, "tmux": true,
-	"open-habitat": true, "curl": true, "wget": true, "ssh": true, "scp": true,
-	"rsync": true, "java": true, "ruby": true, "perl": true, "docker": true,
-	"podman": true, "rg": true, "grep": true, "sed": true, "awk": true,
-	"tar": true, "gzip": true, "xz": true, "zstd": true, "sleep": true,
-	"cat": true, "find": true, "xargs": true, "du": true, "df": true,
-	"less": true, "tail": true, "head": true, "sort": true, "code": true,
-	"vim": true, "nvim": true, "btop": true, "unknown": true,
+// accountResourceProgram accepts the kernel's short process name as bounded
+// safe text: no control characters, no path separator, at most 64 characters.
+func accountResourceProgram(s string) bool {
+	if s == "" || !utf8.ValidString(s) || utf8.RuneCountInString(s) > 64 || strings.TrimSpace(s) != s {
+		return false
+	}
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f || r == '/' {
+			return false
+		}
+	}
+	return true
 }
 
 var accountResourceAgentID = func(s string) bool {
@@ -243,7 +244,7 @@ func decodeAccountResourcesDaemon(b []byte) (*accountResourcesDaemon, bool) {
 		for _, p := range g.Processes {
 			totalRows++
 			if totalRows > 500 || p.PID == nil || *p.PID < 1 || *p.PID > accountResourcesMaxPID ||
-				p.Program == nil || !accountResourcesPrograms[*p.Program] ||
+				p.Program == nil || !accountResourceProgram(*p.Program) ||
 				p.AgeSeconds == nil || *p.AgeSeconds > accountResourcesMaxAge {
 				return nil, false
 			}

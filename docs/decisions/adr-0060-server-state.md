@@ -21,7 +21,10 @@ from account storage; it is neither the space left on the volume nor a reason
 to warn the whole server.
 
 For the ordinary table, start with **only** the caller's daemon. Include
-unassociated processes. Add one estimated remainder in bytes, not a bucket
+unassociated processes. Each own row names the program by the kernel's short
+process name (`comm`), bounded and made safe as text, so the person can tell
+which of their own programs takes the memory; no command line, arguments or
+path is sent. Add one estimated remainder in bytes, not a bucket
 per account, process count, list of identifiers or drill-down. Use physical
 memory in use including cache (`MemTotal − MemFree`) less the caller's
 proportional resident memory (PSS, once per distinct process, including
@@ -87,9 +90,11 @@ infer membership from a name or UID range or filter to active logins.
 
 The reader returns UID, PID, start ticks (internal join only), age, a program
 label from a fixed dictionary or unknown, approximate RSS and CPU cores from
-non-child user + system tick deltas over elapsed time. `comm` is mutable,
-may contain secrets and is not an identity. Match whole names to constants;
-never return raw names. Use a fresh opaque row key for the browser. Per-row
+non-child user + system tick deltas over elapsed time. For other people's
+census rows `comm` is mutable, may contain secrets and is not an identity:
+match whole names to constants and never return raw names. (The person's own
+rows above use their bounded safe `comm`, because only the person's own work
+is described.) Use a fresh opaque row key for the browser. Per-row
 RSS is not additive. Use PSS for sums where complete, otherwise mark sums
 missing; still allow account sorting by largest resident process, clearly
 labelled as such, and by measured CPU totals.

@@ -2,18 +2,38 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/account-resources.schema.json",
   "title": "The person's own work and one remainder on the machine",
-  "description": "Rows are the person's own processes, tied to a conversation or Taskfleet worker only by a verified live lineage or Taskfleet's own records; everything else is unassociated. No command line, arguments, environment or path appears, and program is a fixed label or unknown. Memory is proportional resident memory (PSS), processor is basis points of one core, and disk is the estimated read plus write bytes per second. A null measurement is unknown, never zero. remainder_bytes is the machine's memory in use including cache less the person's PSS, rounded to 64 MiB, or null when the sweep, PSS, timing or subtraction is incomplete. It includes cache, kernel, services and other work. truncated says more own processes exist than the rows show. No other account's names, counts, identifiers or numbers are present.",
+  "description": "Rows are the person's own processes, tied to a conversation or Taskfleet worker only by a verified live lineage or Taskfleet's own records; everything else is unassociated. No command line, arguments, environment or path appears. program is the kernel's short process name (comm), bounded to a short safe text: no control characters and no path separator. Memory is proportional resident memory (PSS), processor is basis points of one core, and disk is the estimated read plus write bytes per second. A null measurement is unknown, never zero. remainder_bytes is the machine's memory in use including cache less the person's PSS, rounded to 64 MiB, or null when the sweep, PSS, timing or subtraction is incomplete. It includes cache, kernel, services and other work. truncated says more own processes exist than the rows show. No other account's names, counts, identifiers or numbers is present.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "sampled_at", "coverage", "truncated", "remainder_bytes", "groups"],
+  "required": [
+    "schema_version",
+    "sampled_at",
+    "coverage",
+    "truncated",
+    "remainder_bytes",
+    "groups"
+  ],
   "properties": {
-    "schema_version": {"const": 1},
-    "sampled_at": {"$ref": "#/$defs/timestamp"},
-    "coverage": {"enum": ["complete", "partial"]},
-    "truncated": {"type": "boolean"},
+    "schema_version": {
+      "const": 1
+    },
+    "sampled_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "coverage": {
+      "enum": [
+        "complete",
+        "partial"
+      ]
+    },
+    "truncated": {
+      "type": "boolean"
+    },
     "remainder_bytes": {
       "oneOf": [
-        {"type": "null"},
+        {
+          "type": "null"
+        },
         {
           "type": "integer",
           "minimum": 0,
@@ -25,7 +45,9 @@
     "groups": {
       "type": "array",
       "maxItems": 512,
-      "items": {"$ref": "#/$defs/group"}
+      "items": {
+        "$ref": "#/$defs/group"
+      }
     }
   },
   "$defs": {
@@ -45,51 +67,100 @@
     "group": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "agent_id", "run_id", "processes"],
+      "required": [
+        "kind",
+        "agent_id",
+        "run_id",
+        "processes"
+      ],
       "properties": {
-        "kind": {"enum": ["conversation", "worker", "unassociated"]},
+        "kind": {
+          "enum": [
+            "conversation",
+            "worker",
+            "unassociated"
+          ]
+        },
         "agent_id": {
           "oneOf": [
-            {"type": "null"},
-            {"$ref": "#/$defs/agentId"}
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/agentId"
+            }
           ]
         },
         "run_id": {
           "oneOf": [
-            {"type": "null"},
-            {"$ref": "#/$defs/runId"}
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/runId"
+            }
           ]
         },
         "processes": {
           "type": "array",
           "maxItems": 500,
-          "items": {"$ref": "#/$defs/process"}
+          "items": {
+            "$ref": "#/$defs/process"
+          }
         }
       },
       "allOf": [
         {
-          "if": {"properties": {"kind": {"const": "conversation"}}},
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "conversation"
+              }
+            }
+          },
           "then": {
             "properties": {
-              "agent_id": {"$ref": "#/$defs/agentId"},
-              "run_id": {"type": "null"}
+              "agent_id": {
+                "$ref": "#/$defs/agentId"
+              },
+              "run_id": {
+                "type": "null"
+              }
             }
           }
         },
         {
-          "if": {"properties": {"kind": {"const": "worker"}}},
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "worker"
+              }
+            }
+          },
           "then": {
             "properties": {
-              "run_id": {"$ref": "#/$defs/runId"}
+              "run_id": {
+                "$ref": "#/$defs/runId"
+              }
             }
           }
         },
         {
-          "if": {"properties": {"kind": {"const": "unassociated"}}},
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "unassociated"
+              }
+            }
+          },
           "then": {
             "properties": {
-              "agent_id": {"type": "null"},
-              "run_id": {"type": "null"}
+              "agent_id": {
+                "type": "null"
+              },
+              "run_id": {
+                "type": "null"
+              }
             }
           }
         }
@@ -98,37 +169,66 @@
     "process": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["pid", "program", "age_seconds", "memory_bytes", "cpu_bp", "disk_bytes_per_second"],
+      "required": [
+        "pid",
+        "program",
+        "age_seconds",
+        "memory_bytes",
+        "cpu_bp",
+        "disk_bytes_per_second"
+      ],
       "properties": {
-        "pid": {"type": "integer", "minimum": 1, "maximum": 4194304},
-        "program": {
-          "enum": [
-            "pi", "node", "python", "python3", "bash", "sh", "git", "cargo",
-            "rustc", "go", "make", "gcc", "g++", "clang", "ffmpeg", "magick",
-            "convert", "taskfleet", "tmux", "open-habitat", "curl", "wget",
-            "ssh", "scp", "rsync", "java", "ruby", "perl", "docker", "podman",
-            "rg", "grep", "sed", "awk", "tar", "gzip", "xz", "zstd", "sleep",
-            "cat", "find", "xargs", "du", "df", "less", "tail", "head", "sort",
-            "code", "vim", "nvim", "btop", "unknown"
-          ]
+        "pid": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4194304
         },
-        "age_seconds": {"type": "integer", "minimum": 0, "maximum": 3155760000},
+        "program": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The kernel's short process name (comm), trimmed and made safe text: no control characters, no path separator, bounded length.",
+          "pattern": "^[^\\u0000-\\u001f\\u007f/]+$"
+        },
+        "age_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3155760000
+        },
         "memory_bytes": {
           "oneOf": [
-            {"type": "null"},
-            {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
           ]
         },
         "cpu_bp": {
           "oneOf": [
-            {"type": "null"},
-            {"type": "integer", "minimum": 0, "maximum": 655360000}
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 655360000
+            }
           ]
         },
         "disk_bytes_per_second": {
           "oneOf": [
-            {"type": "null"},
-            {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
           ]
         }
       }

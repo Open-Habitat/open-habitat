@@ -1098,10 +1098,10 @@
     "id": "CT-062",
     "covers": ["own work rows and one remainder"],
     "given": ["a person's own daemon reports two conversations, one Taskfleet worker and one unassociated program, with proportional resident memory for each process"],
-    "when": ["the person polls the account resource route while the server-work experiment is on, and then a sweep is incomplete"],
+    "when": ["the person polls the account resource route while the Server state experiment is on, and then a sweep is incomplete"],
     "then": [
       "rows are grouped by conversation, worker and unassociated only from verified live lineage or Taskfleet records, and a reused process number is not attributed to an old owner",
-      "process rows carry program, pid, age, memory, processor and disk activity with unknown values null, and no command line, arguments, environment or path",
+      "process rows carry the kernel's short process name as safe bounded text, pid, age, memory, processor and disk activity with unknown values null, and no command line, arguments, environment or path",
       "the one remainder is the machine's used memory including cache less the person's PSS, rounded to 64 MiB, and is null rather than wrong when the sweep is incomplete or the samples do not match",
       "no other account's names, counts, identifiers or numbers appear in the reply, errors or logs"
     ],

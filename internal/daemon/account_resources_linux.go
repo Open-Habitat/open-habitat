@@ -311,7 +311,6 @@ func (c *ConversationController) sweepAccountResources(ctx context.Context) (*ac
 	}
 	groups := map[string]*groupDef{}
 	var roots []rootCandidate
-	overrides := map[int]string{}
 	type liveConv struct {
 		id  string
 		rpc *piRPC
@@ -369,7 +368,6 @@ func (c *ConversationController) sweepAccountResources(ctx context.Context) (*ac
 			}
 			if verified {
 				roots = append(roots, rootCandidate{key: base.key, pid: pid, dist: 0, rank: 1})
-				overrides[pid] = "pi"
 			}
 		}
 		for _, ci := range identities[i] {
@@ -543,12 +541,8 @@ func (c *ConversationController) sweepAccountResources(ctx context.Context) (*ac
 				break
 			}
 			s := samples[pid]
-			program := s.Program
-			if label, ok := overrides[pid]; ok {
-				program = label
-			}
 			row := accountResourcesProcessReply{
-				PID: pid, Program: program, AgeSeconds: s.AgeSeconds,
+				PID: pid, Program: s.Program, AgeSeconds: s.AgeSeconds,
 				MemoryBytes: s.PSS, CPUBP: s.CPU, DiskBytesPerSecond: s.Disk,
 			}
 			if s.PSS != nil {
@@ -852,7 +846,7 @@ func (c *ConversationController) readProcSample(root string, pid int, uid uint32
 		comm, _ := readAtBounded(dirfd, "comm", 128)
 		sample := &procSample{
 			PID: pid, PPID: statLine.ppid, Pgrp: statLine.pgrp,
-			StartTicks: statLine.startTicks, Program: programLabel(comm),
+			StartTicks: statLine.startTicks, Program: programComm(comm),
 		}
 		if cg, err := readAtBounded(dirfd, "cgroup", 8<<10); err == nil {
 			sample.Cgroup = procCgroupV2Path(cg)
