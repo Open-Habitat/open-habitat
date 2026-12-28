@@ -838,7 +838,7 @@ var helpDetailsByPath = map[string]helpDetail{
 	},
 	"agent model list": {
 		Reply: []string{
-			"Reads Pi's native catalog and current global default without moving it. Habitat can move a default it set at Claude sign-in to a newer model in the same family; the browser shows the update and the way back.",
+			"Reads Pi's native catalog and current global default without moving it. default_managed:true means Habitat set the default at Claude sign-in and can advance it to a newer model in the same family. The browser shows the update and the way back.",
 		},
 	},
 	"agent model update": {
@@ -846,7 +846,7 @@ var helpDetailsByPath = map[string]helpDetail{
 			"Makes the given provider and model the person's own global choice, even when it is already the default. Habitat will not update that choice automatically. Omitted thinking is preserved. Existing conversations, workspace choices and pinned schedule models are not changed.",
 		},
 		Lost: []string{
-			"Read agent model list and set the default you intended again if it is not there; setting is idempotent in effect.",
+			"Read agent model list. If paused_default is present, the displayed model is a stand-in, not confirmation of the write. Otherwise check the provider, model and requested thinking level, and that default_managed is no longer true. Repeat the intended update if it was not saved; repeating it is safe.",
 		},
 	},
 	"agent environment show": {

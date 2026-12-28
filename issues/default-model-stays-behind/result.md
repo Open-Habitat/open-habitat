@@ -10,9 +10,9 @@ The native stale write in `@ridiculously-tidy-boats` can still replace the scope
 
 ## Verification
 
-- The 23 focused pinned Pi and Claude SDK tests and the scoped daemon, gateway and CLI Go race tests passed. They exercised sign-in provenance, competing readers and undo requests, personal and legacy defaults, dismissal, a full list, lost replies, a failed atomic rename, native stale writes and exact subscription availability. The native tests also checked file permissions and that conversation, workspace and schedule files were untouched.
+- The 24 focused pinned Pi and Claude SDK tests and the scoped daemon, gateway and CLI Go race tests passed. They exercised sign-in provenance, competing readers and undo requests, personal and legacy defaults, dismissal, a full list, lost replies, a failed atomic rename, native stale writes and exact subscription availability, including a future release with a newer model the account could not use. The native tests also checked file permissions and that conversation, workspace and schedule files were untouched.
 - Fifteen focused Chromium and lab cases passed, and the three browser update cases passed on all three repeats at 4× CPU throttling with reply jitter up to 250 ms. The Explain-mode lab at 1440 and 390 CSS pixels in Finnish and English checked that the card fits and explains the intended control, that pressing it does not apply the change in Explain mode, and that Axe finds no violations on the notice.
-- Web static and unit checks (3,167 tests), the Storybook build, contract fixtures and generated reference checks passed. The pinned real Claude Code binary also returned the expected SDK catalog shape with a disposable signed-out home, which did not qualify an account for a change.
+- Web static and unit checks (3,168 tests after rebase), the Storybook build, contract fixtures and generated reference checks passed. The pinned real Claude Code binary also returned the expected SDK catalog shape with a disposable signed-out home, which did not qualify an account for a change.
 
 No change under `runtime/`. No installation, signed-in provider account, release or deployment was touched.
 
