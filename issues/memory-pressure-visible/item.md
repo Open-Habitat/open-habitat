@@ -18,7 +18,7 @@ An administrator also needs to see how much room is left on a normal day and rec
 
 ## Next action
 
-Choose what opens from the server entry in round 2. Compare a compact card, a work tree and a full monitor. Decide the read boundary for account and process data, retention and safe actions before implementation. Job isolation and admission belong to `heavy-work-isolated`.
+Choose how the summary and monitor share the main content in round 3: one page, an expanding summary or a panel beside the conversation. Decide the read boundary for account and process data, retention and safe actions before implementation. Job isolation and admission belong to `heavy-work-isolated`.
 
 ## Acceptance Criteria
 
@@ -41,3 +41,7 @@ Choose what opens from the server entry in round 2. Compare a compact card, a wo
 ### 2026-12-28T13:58:15Z · @jari
 
 28.12.2026: the server's state gets an entry of its own in the left rail with a red warning dot; what opens from it shows one's own work by process; the administrator sees everything running on the server and can group and sort it by account. Prototype round 2.
+
+### 2026-12-28T16:19:21Z · @jari
+
+28.12.2026: the content of the card and of Seuranta is chosen, but it belongs in the main content, not in a popup or modal; prototype round 3 on the place.

@@ -1,4 +1,16 @@
-# Palvelimen tila · kierros 2
+# Palvelin pääsisällössä · kierros 3
+
+Paina **Palvelin** kesken viestin. Myös kentän varoitus vie samaan paikkaan. Palaa painamalla Palvelin uudestaan tai selaimen Takaisin. Luonnos säilyy.
+
+1. **Yksi sivu** näyttää heti myös prosessit. Vertailu käy nopeasti, mutta pelkkää varoitusta selvittävä saa paljon luettavaa.
+2. **Kasvava kortti** näyttää ensin keskustelut tai tilit. **Avaa seuranta** levittää taulukon samalle sivulle. Suosittelen tätä: työn tunnistaa keskustelun nimestä jo ennen ohjelman valintaa, myös puhelimessa.
+3. **Rinnakkain** jättää keskustelun käyttöön. Kokeile vetää jakajaa vasemmalle. Kun tilaa ei riitä, esimerkiksi 900 pikselin ikkunassa, palvelin vie koko pääsisällön.
+
+Valittavana on tietojen paikka. Kokeile vielä ylläpitäjänä *Kuorma muualla* ja avaa tilin alta ohjelma. Käyttäjä saa koneen lukemat, omat työt ja yhden muun käytön summan. Ylläpito tarvitsee rajatun lukulähteen tilien yli. Omaan työhön tarvitaan turvallinen tunnistus ja vahvistus pysäytyksestä. Tuote ei vielä mittaa eikä pysäytä mitään tämän kokeilun perusteella.
+
+[Muistiinpanot](../../design-system/prototypes/rounds/2026-12-28-server-resources-3/NOTES.md) kuvaavat osoitteet, lukuoikeudet, säilytyksen, videon ohjauksen ja tarkistukset. Kierros käyttää toisen kierroksen mittausmallia ja tuotteen omaa keskustelua ja jaettavaa paneelia. Kuvat syntyvät hakemistoihin `$OUT/round` ja `$OUT/view`.
+
+## Palvelimen tila · kierros 2
 
 Palvelin on nyt omana kohtanaan vasemmassa reunassa. Mikä siitä aukeaa?
 
