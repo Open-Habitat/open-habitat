@@ -1,0 +1,1 @@
+{"schema_version":1,"schedules":[{"schedule_id":"sch_0000000000000017","fallback_model":"openai-codex/workshop-fallback","runs":[{"n":1,"fallback_model":"openai-codex/workshop-fallback","fallback_reason":"provider_rate_limit"}]}]}
