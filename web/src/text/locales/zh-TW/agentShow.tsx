@@ -42,12 +42,16 @@ export default locale("zh-TW", agentShowText, {
     openOutput: (title) => `開啟「${title}」的分享選單。`,
     publicNote: "知道連結的任何人都可以查看這項成果。",
     publicChoice: "如果選擇公開分享，知道連結的任何人都可以查看這項成果。",
-    effect: (title, names) => `按下「分享」後，${names}可以查看「${title}」。`,
-    saveEffect: (title, names) =>
-      `按下「儲存」後，${names}可以查看「${title}」。`,
-    laterVersions: "這項成果的後續版本也可能隨之分享。",
-    done: (names) => `已確認分享。可以查看成果的人：${names}。`,
-    already: (names) => `這項成果已分享給${names}。`,
+    effect: (names, title) => `${names}會在你按下「分享」後看到「${title}」。`,
+    saveEffect: (names, title) =>
+      `${names}會在你按下「儲存」後看到「${title}」。`,
+    laterVersions: "新版本也看得到。",
+    done: (names, title) =>
+      title
+        ? `${names}現在可以查看「${title}」。`
+        : `${names}現在可以查看這項成果。`,
+    already: (names, title) =>
+      title ? `${names}已可查看「${title}」。` : `${names}已可查看這項成果。`,
     waiting: "正在等待分享確認。",
     steps: {
       open: { name: "開啟分享選單", instruction: "開啟成果的分享選單。" },

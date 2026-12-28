@@ -12,6 +12,7 @@ import { Icon } from "./Icon";
 import {
   type Avoid,
   type Box,
+  besideRegion,
   MARGIN,
   meets,
   RAISED_PAD,
@@ -92,6 +93,8 @@ export type PinnedNoteProps = {
   /** Guide steps may float the note above this region instead of covering
    * it. The frame still marks the specific control. */
   keepClear?: HTMLElement;
+  /** A menu guide prefers the space beside the protected menu. */
+  preferBeside?: boolean;
   /** The control is no longer in sight. `gone` says it left the page. */
   onLost?: (gone: boolean) => void;
   onPlaced?: (at: { side: Side; box: Box; covers: number }) => void;
@@ -111,6 +114,7 @@ export function PinnedNote({
   motion,
   onClose,
   keepClear,
+  preferBeside,
   onLost,
   onPlaced,
 }: PinnedNoteProps) {
@@ -160,6 +164,7 @@ export function PinnedNote({
           t: Size;
           w: Size;
           covers: number;
+          beside: boolean;
         }
       | undefined;
     let last = "";
@@ -222,7 +227,8 @@ export function PinnedNote({
         at.y >= MARGIN - 1 &&
         at.x + s.w <= bounds.w - MARGIN + 1 &&
         at.y + s.h <= bounds.h - MARGIN + 1;
-      if (!stays) {
+      const preferMenuSide = preferBeside && protectedBox;
+      if (!stays || preferMenuSide || held?.beside) {
         b.style.maxHeight = "";
         delete b.dataset.low;
         s.h = b.offsetHeight;
@@ -233,7 +239,10 @@ export function PinnedNote({
           order,
           avoid: neighbours(el),
         };
-        let spot = settle({ ...ask, size: s });
+        const beside = preferMenuSide
+          ? besideRegion(t, s, bounds, preferMenuSide)
+          : undefined;
+        let spot = beside ?? settle({ ...ask, size: s });
         if (!spot) {
           // Too tall for every side: as tall as the roomiest one, and it scrolls.
           b.style.maxHeight = `${Math.floor(Math.max(96, room(t, bounds)))}px`;
@@ -254,18 +263,26 @@ export function PinnedNote({
           t: { w: t.w, h: t.h },
           w: bounds,
           covers: spot.covers,
+          beside: !!beside,
         };
         at = { x: spot.x, y: spot.y, ...s };
       }
       if (!held || !at) return true;
       const side = held.side;
       const above = protectedBox && protectedBox.y - at.h - RAISED_PAD;
+      const below =
+        protectedBox && protectedBox.y + protectedBox.h + RAISED_PAD;
+      const outside =
+        above !== undefined && above >= MARGIN
+          ? above
+          : preferBeside &&
+              below !== undefined &&
+              below + at.h <= bounds.h - MARGIN
+            ? below
+            : undefined;
       const detached =
-        above !== undefined &&
-        above >= MARGIN &&
-        !!protectedBox &&
-        meets(at, protectedBox);
-      if (detached) at = { ...at, y: above };
+        outside !== undefined && !!protectedBox && meets(at, protectedBox);
+      if (detached) at = { ...at, y: outside };
       root.dataset.side = side;
       b.style.left = `${at.x}px`;
       b.style.top = `${at.y}px`;
@@ -305,7 +322,7 @@ export function PinnedNote({
       cancelAnimationFrame(f);
       if (roomHeight.current) setExplainRoom(roomOwner, null);
     };
-  }, [el, roomOwner, keepClear]);
+  }, [el, roomOwner, keepClear, preferBeside]);
 
   // Closed from within by keyboard: the focus goes back to where it was.
   // The control tells a screen reader that there is more about it.

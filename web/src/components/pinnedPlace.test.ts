@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   arrowBetween,
   type Box,
+  besideRegion,
   grow,
   MARGIN,
   placeWord,
@@ -73,6 +74,40 @@ describe("sidesFor", () => {
       "below",
       "above",
     ]);
+  });
+});
+
+describe("besideRegion", () => {
+  const size = { w: 290, h: 110 };
+  it("puts the note beside the menu at the control's height", () => {
+    const nearRight = box(430, 130, 350, 360);
+    expect(
+      besideRegion(box(445, 200, 320, 40), size, bounds, nearRight),
+    ).toEqual({
+      side: "left",
+      x: nearRight.x - size.w - RAISED_PAD,
+      y: 165,
+      covers: 0,
+    });
+    const nearLeft = box(20, 130, 350, 360);
+    expect(besideRegion(box(35, 200, 320, 40), size, bounds, nearLeft)).toEqual(
+      {
+        side: "right",
+        x: nearLeft.x + nearLeft.w + RAISED_PAD,
+        y: 165,
+        covers: 0,
+      },
+    );
+  });
+  it("leaves a full-width sheet to the fallback", () => {
+    expect(
+      besideRegion(
+        box(16, 300, 358, 40),
+        size,
+        { w: 390, h: 600 },
+        box(0, 250, 390, 350),
+      ),
+    ).toBeUndefined();
   });
 });
 

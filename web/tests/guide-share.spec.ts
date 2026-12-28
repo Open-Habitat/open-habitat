@@ -123,6 +123,26 @@ async function step(page: Page, n: number) {
   return pin;
 }
 
+async function besideMenu(
+  page: Page,
+  control: ReturnType<Page["getByTestId"]>,
+) {
+  await expect
+    .poll(async () => {
+      const note = await page.getByTestId("pin-box").boundingBox();
+      const menu = await page.getByTestId("view-sharing-menu").boundingBox();
+      const anchor = await control.boundingBox();
+      if (!note || !menu || !anchor) return false;
+      const mid = anchor.y + anchor.height / 2;
+      return (
+        (note.x + note.width <= menu.x || note.x >= menu.x + menu.width) &&
+        note.y <= mid &&
+        note.y + note.height >= mid
+      );
+    })
+    .toBe(true);
+}
+
 async function confirmStep(page: Page) {
   const menu = page.getByTestId("view-sharing-menu");
   await page
@@ -198,11 +218,14 @@ for (const width of [1440, 390]) {
         .click();
       const menu = page.getByTestId("view-sharing-menu");
       await step(page, 2);
+      if (width === 1440)
+        await besideMenu(page, menu.getByTestId("view-sharing-named"));
       await capture("2-named");
       await menu.getByTestId("view-sharing-named").click();
       await step(page, 3);
       const search = menu.getByRole("textbox");
       await expect(search).toBeFocused();
+      if (width === 1440) await besideMenu(page, search);
       const recipient = menu.getByText("Bob Example", { exact: true });
       await expect(recipient).toBeVisible();
       await expect
@@ -223,8 +246,10 @@ for (const width of [1440, 390]) {
       const person = menu.getByRole("checkbox", { name: /Bob Example/ });
       await person.check();
       const pin = await step(page, 4);
-      await expect(pin).toContainText(title);
-      await expect(pin).toContainText("Bob Example");
+      await expect(pin).toContainText(
+        `Bob Example will see “${title}” when you press Share.`,
+      );
+      await expect(pin).not.toContainText("New versions too.");
       await expect(page.locator("body")).toHaveAttribute(
         "data-guide-frames",
         "nnn",
@@ -266,7 +291,7 @@ for (const width of [1440, 390]) {
         release();
       }
       await expect(page.getByTestId("agent-guide-done")).toContainText(
-        "Sharing confirmed. These people can see the output: Bob Example.",
+        `Bob Example can now see “${title}”.`,
       );
       await expect(page.getByTestId("pin")).toHaveCount(0);
       expect(writes).toBe(1);
@@ -289,7 +314,7 @@ for (const width of [1440, 390]) {
       await expect(page.getByTestId("pin")).toHaveCount(0);
       await start.click();
       await expect(page.getByTestId("agent-guide-done")).toContainText(
-        "This output is already shared with Bob Example.",
+        `Bob Example can already see “${title}”.`,
       );
     } finally {
       await other.close();

@@ -33,6 +33,7 @@ import {
 
 export type ShareResult = {
   names?: readonly string[];
+  title?: string;
   already?: boolean;
   reason?: keyof typeof agentShowText.fi.share.reasons;
 };
@@ -48,7 +49,11 @@ const list = (names: readonly string[]) =>
 
 export function shareTaskMessage(result: ShareResult, text: ShareText) {
   return result.names
-    ? (result.already ? text.already : text.done)(list(result.names))
+    ? (result.already ? text.already : text.done)(
+        list(result.names),
+        result.title,
+        result.names.length,
+      )
     : result.reason && text.reasons[result.reason];
 }
 
@@ -207,6 +212,11 @@ export function ShareGuideProvider({
         names: facts.recipients
           .filter((p) => !p.removed)
           .map((p) => p.display_name),
+        title:
+          shareTriggers(active.offer.item_id).map(shareTitle).find(Boolean) ??
+          facts.follow?.versions.find(
+            (version) => version.item_id === active.offer.item_id,
+          )?.title,
         already: checked !== active,
       });
   }, [active, checked, facts, settle]);
@@ -278,7 +288,7 @@ export function useShareMenuGuide(itemId?: string) {
     stop: () => guide.settle(active),
     fail: (reason: NonNullable<ShareResult["reason"]>) =>
       guide.settle(active, { reason }),
-    confirm: (reply: OwnerShare, chosen: readonly string[]) => {
+    confirm: (reply: OwnerShare, chosen: readonly string[], title?: string) => {
       const people = reply?.recipients.filter((p) => !p.removed);
       if (
         reply &&
@@ -288,13 +298,25 @@ export function useShareMenuGuide(itemId?: string) {
         people.length === chosen.length &&
         people.every((p) => chosen.includes(p.subject))
       ) {
-        guide.settle(active, { names: people.map((p) => p.display_name) });
+        guide.settle(active, {
+          names: people.map((p) => p.display_name),
+          title,
+        });
       } else {
         guide.settle(active, { reason: "unconfirmed" });
       }
     },
   };
 }
+
+const shareTriggers = (itemId: string) =>
+  [
+    ...document.querySelectorAll<HTMLElement>("[data-share-guide-trigger]"),
+  ].filter((el) => el.dataset.shareGuideTrigger === itemId);
+
+const shareTitle = (target: HTMLElement) =>
+  target.closest<HTMLElement>("[data-share-guide-title]")?.dataset
+    .shareGuideTitle;
 
 function available(el: HTMLElement) {
   return (
@@ -335,9 +357,7 @@ function ShareTriggerStep({
   useLayoutEffect(() => {
     if (explain || held) return;
     const read = () => {
-      const choices = [
-        ...document.querySelectorAll<HTMLElement>("[data-share-guide-trigger]"),
-      ].filter((el) => el.dataset.shareGuideTrigger === itemId);
+      const choices = shareTriggers(itemId);
       if (
         document.querySelector('[data-testid="view-sharing-menu"]') ||
         choices.some((el) => el.dataset.sharingOpen)
@@ -440,9 +460,7 @@ function ShareTriggerStep({
       document.body,
     );
   if (!target) return null;
-  const title = target
-    .closest("[data-share-guide-title]")
-    ?.getAttribute("data-share-guide-title");
+  const title = shareTitle(target);
   return (
     <ShareGuideStep
       target={target}
@@ -524,6 +542,7 @@ export function ShareGuideStep({
           name={name}
           count={<span>{count}</span>}
           keepClear={keepClear}
+          preferBeside={!!keepClear}
           foot={<ShareGuideStop stop={stop} />}
           motion={step === "open" ? undefined : { near: true }}
           onClose={stop}

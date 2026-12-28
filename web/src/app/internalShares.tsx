@@ -265,8 +265,10 @@ export type ItemSharing = {
   recipients: readonly ShareRecipient[];
   /** Whether the recipients see this very version. */
   shown: boolean;
-  /** The menu's promise: later versions reach the recipients too. */
+  /** What the ordinary sharing menu offers. */
   follows: boolean;
+  /** Confirmed following, not a request that a fresh share start following. */
+  following?: boolean;
   directory: (signal: AbortSignal) => Promise<SharePerson[]>;
   save: (
     recipients: readonly string[],
@@ -293,6 +295,7 @@ export function useItemSharing(itemId: string): ItemSharing | undefined {
     recipients: live?.recipients ?? [],
     shown: owned?.item_id === itemId,
     follows: owned?.follow ? true : fresh,
+    following: live?.follow?.state === "following" && live.item_id === itemId,
     async directory(signal) {
       if (!named) return [];
       return readShareDirectory(signal);

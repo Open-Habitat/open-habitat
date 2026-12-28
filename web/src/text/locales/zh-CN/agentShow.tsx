@@ -39,11 +39,15 @@ export default locale("zh-CN", agentShowText, {
     openOutput: (title) => `打开“${title}”的共享菜单。`,
     publicNote: "知道链接的任何人都可以查看此成果。",
     publicChoice: "如果选择公开共享，知道链接的任何人都可以查看此成果。",
-    effect: (title, names) => `点击“共享”后，${names}可以查看“${title}”。`,
-    saveEffect: (title, names) => `点击“保存”后，${names}可以查看“${title}”。`,
-    laterVersions: "此成果的后续版本也可能随之共享。",
-    done: (names) => `已确认共享。可以查看此成果的人：${names}。`,
-    already: (names) => `此成果已与${names}共享。`,
+    effect: (names, title) => `${names}将在你点击“共享”后看到“${title}”。`,
+    saveEffect: (names, title) => `${names}将在你点击“保存”后看到“${title}”。`,
+    laterVersions: "新版本也能看到。",
+    done: (names, title) =>
+      title
+        ? `${names}现在可以查看“${title}”。`
+        : `${names}现在可以查看此成果。`,
+    already: (names, title) =>
+      title ? `${names}已可查看“${title}”。` : `${names}已可查看此成果。`,
     waiting: "正在等待共享确认。",
     steps: {
       open: { name: "打开共享菜单", instruction: "打开成果的共享菜单。" },

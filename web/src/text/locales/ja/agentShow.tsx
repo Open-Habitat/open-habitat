@@ -46,13 +46,19 @@ export default locale("ja", agentShowText, {
     publicNote: "リンクを知っている人は誰でもこの成果物を閲覧できます。",
     publicChoice:
       "公開共有を選ぶと、リンクを知っている人は誰でもこの成果物を閲覧できます。",
-    effect: (title, names) =>
-      `「共有」を押すと、${names} が「${title}」を閲覧できます。`,
-    saveEffect: (title, names) =>
-      `「保存」を押すと、${names} が「${title}」を閲覧できます。`,
-    laterVersions: "この成果物の新しい版も共有される場合があります。",
-    done: (names) => `共有が確認されました。閲覧できるユーザー：${names}。`,
-    already: (names) => `この成果物はすでに ${names} と共有されています。`,
+    effect: (names, title) =>
+      `${names} は「共有」を押した後、「${title}」を閲覧できます。`,
+    saveEffect: (names, title) =>
+      `${names} は「保存」を押した後、「${title}」を閲覧できます。`,
+    laterVersions: "新しい版も閲覧できます。",
+    done: (names, title) =>
+      title
+        ? `${names} は「${title}」を閲覧できるようになりました。`
+        : `${names} はこの成果物を閲覧できるようになりました。`,
+    already: (names, title) =>
+      title
+        ? `${names} はすでに「${title}」を閲覧できます。`
+        : `${names} はすでにこの成果物を閲覧できます。`,
     waiting: "共有の確認を待っています。",
     steps: {
       open: {

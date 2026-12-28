@@ -163,10 +163,11 @@ export function ViewSharingMenu({
     guide && title && guideStep === "save"
       ? sentences(
           (baseline.length ? guideText.saveEffect : guideText.effect)(
-            title,
             shareNameList(names),
+            title,
+            names.length,
           ),
-          sharing.follows && guideText.laterVersions,
+          sharing.following && guideText.laterVersions,
           isPublic && guideText.publicNote,
         )
       : undefined;
@@ -245,7 +246,7 @@ export function ViewSharingMenu({
     setBusy(true);
     try {
       const receipt = await original.current.save(next, privateOnly);
-      if (!privateOnly && chosen.length) guide?.confirm(receipt, chosen);
+      if (!privateOnly && chosen.length) guide?.confirm(receipt, chosen, title);
       closeToTrigger();
     } catch (error) {
       if (guide) setGuideFailure(guideText.reasons[shareRefusal(error)]);

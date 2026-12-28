@@ -184,6 +184,42 @@ describe("the sharing menu's entry", () => {
     expect(seen.get(older)).toBeUndefined();
   });
 
+  it("knows that later versions are shared only from confirmed following", async () => {
+    serve(
+      list(true, [
+        {
+          address_id: address,
+          item_id: item,
+          revision: "",
+          recipients: [recipient],
+          follow: {
+            state: "following",
+            changed_at: "2026-12-27T10:00:00Z",
+            stepped_back: false,
+            versions: [
+              {
+                item_id: item,
+                title: "Sample output",
+                created_at: "2026-12-27T10:00:00Z",
+                state: "current",
+              },
+            ],
+          },
+        },
+      ]),
+    );
+    let seen: ItemSharing | undefined;
+    const Probe = probeFor(item, (value) => {
+      seen = value;
+    });
+    render(
+      <AccountWithSharingProvider identity="alice" csrf={"c".repeat(43)}>
+        <Probe />
+      </AccountWithSharingProvider>,
+    );
+    await waitFor(() => expect(seen?.following).toBe(true));
+  });
+
   it("is offered when named sharing is available without any share yet", async () => {
     serve(list(true, []));
     let seen: ItemSharing | undefined;
@@ -199,5 +235,6 @@ describe("the sharing menu's entry", () => {
     );
     await waitFor(() => expect(seen?.named).toBe(true));
     expect(seen?.available).toBe(true);
+    expect(seen?.following).toBe(false);
   });
 });

@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
-import { catalog } from "../i18n";
+import { catalog, plural } from "../i18n";
+
+const see = (count: number) =>
+  plural("fi", count, { one: "näkee", other: "näkevät" });
 
 const fi = {
   show: "Näytä",
@@ -48,14 +51,19 @@ const fi = {
     publicNote: "Kuka tahansa linkin saanut näkee tuotoksen.",
     publicChoice:
       "Jos valitset julkisen jaon, kuka tahansa linkin saanut näkee tuotoksen.",
-    effect: (title: string, names: string) =>
-      `Painamalla Jaa annat näille henkilöille pääsyn tuotokseen ”${title}”: ${names}.`,
-    saveEffect: (title: string, names: string) =>
-      `Painamalla Tallenna annat näille henkilöille pääsyn tuotokseen ”${title}”: ${names}.`,
-    laterVersions: "Jako voi seurata myös tuotoksen myöhempiä versioita.",
-    done: (names: string) => `Jako vahvistettu. Tuotoksen näkevät ${names}.`,
-    already: (names: string) =>
-      `Tuotos on jo jaettu näille henkilöille: ${names}.`,
+    effect: (names: string, title: string, count: number) =>
+      `${names} ${see(count)} tuotoksen ”${title}”, kun painat Jaa.`,
+    saveEffect: (names: string, title: string, count: number) =>
+      `${names} ${see(count)} tuotoksen ”${title}”, kun painat Tallenna.`,
+    laterVersions: "Myös uudet versiot.",
+    done: (names: string, title: string | undefined, count: number) =>
+      title
+        ? `${names} ${see(count)} nyt tuotoksen ”${title}”.`
+        : `${names} ${see(count)} nyt tuotoksen.`,
+    already: (names: string, title: string | undefined, count: number) =>
+      title
+        ? `${names} ${see(count)} jo tuotoksen ”${title}”.`
+        : `${names} ${see(count)} jo tuotoksen.`,
     waiting: "Odotetaan vahvistusta jaosta.",
     steps: {
       open: {
@@ -166,14 +174,19 @@ export const agentShowText = catalog(fi, {
     publicNote: "Anyone with the link can see this output.",
     publicChoice:
       "If you choose public sharing, anyone with the link can see this output.",
-    effect: (title, names) =>
-      `Pressing Share gives these people access to “${title}”: ${names}.`,
-    saveEffect: (title, names) =>
-      `Pressing Save gives these people access to “${title}”: ${names}.`,
-    laterVersions: "Sharing may also follow later versions of this output.",
-    done: (names) =>
-      `Sharing confirmed. These people can see the output: ${names}.`,
-    already: (names) => `This output is already shared with ${names}.`,
+    effect: (names, title) =>
+      `${names} will see “${title}” when you press Share.`,
+    saveEffect: (names, title) =>
+      `${names} will see “${title}” when you press Save.`,
+    laterVersions: "New versions too.",
+    done: (names, title) =>
+      title
+        ? `${names} can now see “${title}”.`
+        : `${names} can now see this output.`,
+    already: (names, title) =>
+      title
+        ? `${names} can already see “${title}”.`
+        : `${names} can already see this output.`,
     waiting: "Waiting for confirmation that the output was shared.",
     steps: {
       open: {

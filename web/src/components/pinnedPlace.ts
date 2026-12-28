@@ -163,6 +163,23 @@ export function joint(side: Side, t: Box, b: Box): { from: Point; to: Point } {
 
 export type Spot = { side: Side; x: number; y: number; covers: number };
 
+/** A note outside a menu, level with the control inside it. A full-width
+ * sheet has no such side; its caller can place the note above or below. */
+export function besideRegion(
+  t: Box,
+  s: Size,
+  bounds: Size,
+  region: Box,
+): Spot | undefined {
+  if (s.h > bounds.h - 2 * MARGIN) return;
+  const y = clamp(t.y + (t.h - s.h) / 2, MARGIN, bounds.h - MARGIN - s.h);
+  const left = region.x - RAISED_PAD - s.w;
+  const rightSide = right(region) + RAISED_PAD;
+  if (rightSide + s.w <= bounds.w - MARGIN)
+    return { side: "right", x: rightSide, y, covers: 0 };
+  if (left >= MARGIN) return { side: "left", x: left, y, covers: 0 };
+}
+
 /** The first side in `order` where the box fits without covering a control;
  * when every side covers something, the one that covers least. Nothing when
  * the box fits nowhere: the caller makes it lower and asks again. */
