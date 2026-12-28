@@ -121,6 +121,10 @@
       "description": "The displayed default was set by Habitat and may follow a newer model; absent for personal choices and site-rule stand-ins.",
       "type": "boolean"
     },
+    "default_check_pending": {
+      "description": "A background default-model check could change this catalog. Read it again shortly; absent when no follow-up read is needed.",
+      "type": "boolean"
+    },
     "default_update": {
       "description": "A newer Claude subscription model for the saved default, or an account-wide notice of a move not yet acknowledged. The ID is conditional on the current offer or move.",
       "type": "object",

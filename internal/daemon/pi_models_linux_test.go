@@ -124,7 +124,8 @@ func TestPiModelsNativeDefault(t *testing.T) {
 
 func TestPiModelsHandlerRejectsUntrusted(t *testing.T) {
 	p, _ := piFixture(t)
-	handler := PiModelsHandler(transport.Config{}, func(*http.Request) bool { return false }, p)
+	handler, stop := PiModelsHandler(t.Context(), transport.Config{}, func(*http.Request) bool { return false }, p)
+	t.Cleanup(stop)
 	for _, method := range []string{"GET", "POST"} {
 		req := httptest.NewRequest(method, "http://unix/api/v1/pi/models", strings.NewReader(`{"model":"gpt-5.5"}`))
 		req.RequestURI = "/api/v1/pi/models"

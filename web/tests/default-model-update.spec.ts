@@ -21,9 +21,19 @@ const response = async (page: Page) => {
 };
 
 async function signIn(page: Page) {
+  const firstCatalog = page.waitForResponse(
+    (res) =>
+      res.ok() &&
+      res.url().endsWith(models) &&
+      res.request().method() === "GET",
+  );
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
+  const initial = await (await firstCatalog).json();
+  expect(initial.default_model).toBe(before);
+  expect(initial.default_check_pending).toBe(true);
+  expect(initial.default_update).toBeUndefined();
 }
 
 managed(
@@ -74,9 +84,10 @@ managed(
 );
 
 personal(
-  "an account with its own model list can switch its default in one press",
+  "the open page picks up a background offer and can switch in one press",
   async ({ page }) => {
     await signIn(page);
+    // The visible page gets the offer without navigation or a focus change.
     await expect(notice(page)).toHaveAttribute("data-state", "offer");
     await expect(notice(page)).toContainText("Opus 5.6 is available");
     expect((await response(page)).default_model).toBe(before);

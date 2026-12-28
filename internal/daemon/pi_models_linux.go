@@ -9,7 +9,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -74,8 +73,9 @@ type piModelsResponse struct {
 	BackgroundModels map[string]string `json:"background_models,omitempty"`
 	// PausedDefault is the person's saved default while a site rule pauses its
 	// route; the default fields then name a stand-in, or nothing.
-	PausedDefault string           `json:"paused_default,omitempty"`
-	DefaultUpdate *piDefaultUpdate `json:"default_update,omitempty"`
+	PausedDefault       string           `json:"paused_default,omitempty"`
+	DefaultUpdate       *piDefaultUpdate `json:"default_update,omitempty"`
+	DefaultCheckPending bool             `json:"default_check_pending,omitempty"`
 }
 
 // The native helper also reports scheduling provenance. It is not part of
@@ -91,6 +91,9 @@ type piModelSettingsResult struct {
 	ModelListRevision        string            `json:"model_list_revision"`
 	DefaultThinkingLevel     *string           `json:"default_thinking_level"`
 	EffectiveDefaultThinking string            `json:"effective_default_thinking"`
+	DefaultCheckCandidate    bool              `json:"default_check_candidate"`
+	DefaultCheckSupported    *[]string         `json:"default_check_supported"`
+	DefaultCheckMatched      bool              `json:"default_check_matched"`
 	observations             map[string]modelObservation
 }
 
@@ -192,14 +195,14 @@ func (p *PiDevice) modelSettings(ctx context.Context, action, selected string, t
 }
 
 func (p *PiDevice) modelSettingsAt(ctx context.Context, dir, action, selected string, thinking ...string) (piModelSettingsResult, error) {
-	return p.runModelSettings(ctx, dir, action, selected, nil, thinking...)
+	return p.runModelSettings(ctx, dir, action, selected, nil, "", nil, thinking...)
 }
 
 func (p *PiDevice) modelListSettingsAt(ctx context.Context, dir, action string, input []byte) (piModelSettingsResult, error) {
-	return p.runModelSettings(ctx, dir, action, "", input)
+	return p.runModelSettings(ctx, dir, action, "", input, "", nil)
 }
 
-func (p *PiDevice) runModelSettings(ctx context.Context, dir, action, selected string, input []byte, thinking ...string) (piModelSettingsResult, error) {
+func (p *PiDevice) runModelSettings(ctx context.Context, dir, action, selected string, input []byte, credential string, check *defaultCheckInput, thinking ...string) (piModelSettingsResult, error) {
 	var result piModelSettingsResult
 	if err := p.validateConfiguration(); err != nil {
 		return result, err
@@ -212,31 +215,39 @@ func (p *PiDevice) runModelSettings(ctx context.Context, dir, action, selected s
 	}
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
-	var claudeCredential, claudeSDK, claudeBinary string
+	var claudeSDK, claudeBinary string
 	var refused []string
 	switch action {
-	case "follow-default", "accept-default", "undo-default", "dismiss-default":
+	case "accept-default", "dismiss-default", "undo-default":
+		credential = p.defaultCredential()
+	}
+	if action == "probe-default" || action == "accept-default" {
+		// Keep the credential identity from before auth status through the
+		// helper's verification under the native settings lock.
 		login := &claudeLogin{device: p}
-		if stamp, state := observeClaudeCredential(p.Home); state == "" && aiRouteOff(p.aiLimits(), p.Home, "claude-bridge") == "" && login.status(ctx) == "completed" {
+		if credential != "" && credential == p.defaultCredential() && login.status(ctx) == "completed" {
 			claudeSDK = filepath.Join(filepath.Dir(filepath.Dir(p.Node)), "node_modules/@anthropic-ai/claude-agent-sdk/sdk.mjs")
 			claudeBinary = login.binary()
-			// Check this same login again at the commit, not a credential added
-			// or removed while Node was discovering the model catalog.
-			claudeCredential = fmt.Sprintf("%d:%d:%d:%d", stamp.dev, stamp.ino, stamp.change.Nano(), stamp.edit.Nano())
-			// An account can be signed in but have been denied a particular
-			// model. Unlike a quota error, that refusal rules out a move.
-			result.observations = modelObservations(ctx, p.Home)
-			now := time.Now()
-			for pair, outcome := range result.observations {
-				if id, found := strings.CutPrefix(pair, "claude-bridge/"); found && len(id) <= 160 && modelRefusedRecently(piModel{Outcome: outcome.Outcome, ObservedAt: outcome.At}, now) {
-					refused = append(refused, id)
-				}
-				if len(refused) > maxPiModels {
-					// With abnormal history, don't pass an unbounded environment
-					// variable or mistake a partial set for known availability.
-					claudeCredential, refused = "", nil
-					break
-				}
+		} else if action == "probe-default" {
+			return result, nil // login could not be verified
+		} else {
+			credential = ""
+		}
+	}
+	if action == "catalog-default" || credential != "" && action != "dismiss-default" && action != "probe-default" {
+		// Picker decoration uses this same native observation read. A refusal
+		// (unlike a quota error) still rules out a move or an undo.
+		result.observations = modelObservations(ctx, p.Home)
+		now := time.Now()
+		for pair, outcome := range result.observations {
+			if id, found := strings.CutPrefix(pair, "claude-bridge/"); found && len(id) <= 160 && modelRefusedRecently(piModel{Outcome: outcome.Outcome, ObservedAt: outcome.At}, now) {
+				refused = append(refused, id)
+			}
+			if len(refused) > maxPiModels {
+				// Neither pass an unbounded environment nor mistake an incomplete
+				// list of refusals for known availability.
+				credential, refused = "", nil
+				break
 			}
 		}
 	}
@@ -249,7 +260,7 @@ func (p *PiDevice) runModelSettings(ctx context.Context, dir, action, selected s
 		key, _, _ := strings.Cut(item, "=")
 		switch key {
 		case "HOME", "NODE_OPTIONS", "PI_CODING_AGENT_DIR", "OH_PI_THINKING", "OH_PI_PROVIDER", "OH_BACKGROUND_POLICY",
-			"OH_CLAUDE_DEFAULT_CREDENTIAL", "OH_CLAUDE_DEFAULT_REFUSED", "OH_CLAUDE_DEFAULT_SDK", "OH_CLAUDE_DEFAULT_BIN":
+			"OH_CLAUDE_DEFAULT_CREDENTIAL", "OH_CLAUDE_DEFAULT_REFUSED", "OH_CLAUDE_DEFAULT_SDK", "OH_CLAUDE_DEFAULT_BIN", "OH_CLAUDE_DEFAULT_CHECK":
 		default:
 			env = append(env, item)
 		}
@@ -263,9 +274,11 @@ func (p *PiDevice) runModelSettings(ctx context.Context, dir, action, selected s
 		provider = thinking[1]
 	}
 	blocked, _ := json.Marshal(refused)
+	checkJSON, _ := json.Marshal(check)
 	cmd.Env = append(env, "HOME="+p.Home, "PI_OFFLINE=1", "OH_PI_THINKING="+level, "OH_PI_PROVIDER="+provider,
-		"OH_BACKGROUND_POLICY="+backgroundModelURL, "OH_CLAUDE_DEFAULT_CREDENTIAL="+claudeCredential,
-		"OH_CLAUDE_DEFAULT_REFUSED="+string(blocked), "OH_CLAUDE_DEFAULT_SDK="+claudeSDK, "OH_CLAUDE_DEFAULT_BIN="+claudeBinary)
+		"OH_BACKGROUND_POLICY="+backgroundModelURL, "OH_CLAUDE_DEFAULT_CREDENTIAL="+credential,
+		"OH_CLAUDE_DEFAULT_REFUSED="+string(blocked), "OH_CLAUDE_DEFAULT_SDK="+claudeSDK, "OH_CLAUDE_DEFAULT_BIN="+claudeBinary,
+		"OH_CLAUDE_DEFAULT_CHECK="+string(checkJSON))
 	cmd.Dir = dir
 	cmd.Stderr = &storageDiagnostics{operation: "pi_models"}
 	// The SDK capability read must not leave a Claude child behind after a
@@ -307,7 +320,9 @@ func (p *PiDevice) runModelSettings(ctx context.Context, dir, action, selected s
 	if update := result.DefaultUpdate; update != nil && (!validDefaultNotice(update.ID) || (update.Kind != "offer" && update.Kind != "moved") || update.From == "" || len(update.From) > 160 || update.To == "" || len(update.To) > 160) {
 		return piModelSettingsResult{}, errors.New("invalid native default update")
 	}
-	result.applyAIRules(ctx, p, action)
+	if action != "probe-default" {
+		result.applyAIRules(p, action)
+	}
 	return result, nil
 }
 
@@ -336,10 +351,28 @@ func (p *PiDevice) models(ctx context.Context, selected string, thinking ...stri
 // Decorate the picker catalog on demand. A default update may have already
 // read native observations to rule out unavailable models on this request.
 func (p *PiDevice) modelsForAction(ctx context.Context, action, selected string, thinking ...string) (piModelsResponse, error) {
-	native, err := p.modelSettingsAt(ctx, p.Home, action, selected, thinking...)
+	var credential string
+	var seen *defaultCheckInput
+	if action == "catalog-default" {
+		credential = p.defaultCredential()
+		if p.defaultChecks != nil {
+			seen = p.defaultChecks.cached(credential)
+		}
+	}
+	native, err := p.runModelSettings(ctx, p.Home, action, selected, nil, credential, seen, thinking...)
 	result := native.piModelsResponse
 	if err != nil {
 		return result, err
+	}
+	if action == "catalog-default" && p.defaultChecks != nil {
+		var model string
+		if result.DefaultProvider != nil && *result.DefaultProvider == "claude-bridge" && result.DefaultModel != nil {
+			model = *result.DefaultModel
+		}
+		p.defaultChecks.forgetChangedDefault(credential, model, seen)
+		if native.DefaultCheckCandidate && credential != "" && model != "" {
+			result.DefaultCheckPending = p.defaultChecks.kick(p, defaultCheckKey{credential, model}, seen)
+		}
 	}
 	observations := native.observations
 	if observations == nil {
@@ -370,14 +403,18 @@ func (p *PiDevice) modelsForAction(ctx context.Context, action, selected string,
 	return result, nil
 }
 
-func PiModelsHandler(cfg transport.Config, trusted func(*http.Request) bool, pi *PiDevice) http.Handler {
+// PiModelsHandler owns the browser catalog's background work. The caller
+// joins it with the other daemon work when serving ends.
+func PiModelsHandler(ctx context.Context, cfg transport.Config, trusted func(*http.Request) bool, pi *PiDevice) (http.Handler, func()) {
+	checks := newDefaultChecks(ctx)
+	pi.defaultChecks = checks
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v1/pi/models" || r.URL.RawQuery != "" || !historyAuthorized(cfg, trusted, r) {
 			snapshotError(w, 403, "cross_user_denied")
 			return
 		}
 		servePiModels(w, r, pi)
-	})
+	}), checks.close
 }
 
 // Both listeners share native model validation and writes, not peer authority.
@@ -392,7 +429,7 @@ func servePiModels(w http.ResponseWriter, r *http.Request, pi *PiDevice) {
 			return
 		}
 		if browser {
-			action = "follow-default"
+			action = "catalog-default"
 		}
 	case http.MethodPost:
 		if r.Header.Get("Content-Type") != "application/json" || r.ContentLength <= 0 || r.ContentLength > 512 || len(r.TransferEncoding) != 0 {

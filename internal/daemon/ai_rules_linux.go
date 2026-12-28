@@ -209,7 +209,7 @@ func aiRuleRefusalFor(ctx context.Context, home string, device *PiDevice, provid
 	r := &aiRuleRefusal{Provider: provider, Model: model, Reason: reason}
 	if device != nil && reason != siterules.RulesUnknown {
 		if catalog, err := device.modelSettingsAt(ctx, home, "list", ""); err == nil {
-			if choice := catalog.standIn(ctx, device, unattended); choice != nil {
+			if choice := catalog.standIn(unattended, func() bool { return (&claudeLogin{device: device}).status(ctx) == "completed" }); choice != nil {
 				r.Alternative = choice.Provider + "/" + choice.Model
 			}
 		}
@@ -298,7 +298,7 @@ func (p *PiDevice) endWhenExcluded(ctx context.Context, cancel context.CancelFun
 // person's saved default is never rewritten: while a rule pauses it, the reply
 // carries the stand-in that removing the model's key would have chosen, and
 // names the paused one.
-func (result *piModelSettingsResult) applyAIRules(ctx context.Context, p *PiDevice, action string) {
+func (result *piModelSettingsResult) applyAIRules(p *PiDevice, action string) {
 	limits := p.aiLimits()
 	result.Routes = limits.Routes()
 	if !limits.Limited() {
@@ -328,7 +328,7 @@ func (result *piModelSettingsResult) applyAIRules(ctx context.Context, p *PiDevi
 		}
 	}
 	switch action {
-	case "list", "select", "follow-default", "accept-default", "undo-default", "dismiss-default":
+	case "list", "catalog-default", "select", "follow-default", "accept-default", "undo-default", "dismiss-default":
 	default:
 		return
 	}
@@ -341,7 +341,7 @@ func (result *piModelSettingsResult) applyAIRules(ctx context.Context, p *PiDevi
 		result.PausedDefault = *result.DefaultProvider + "/" + *result.DefaultModel
 	}
 	result.DefaultProvider, result.DefaultModel = nil, nil
-	if choice := result.standIn(ctx, p, false); choice != nil {
+	if choice := result.standIn(false, func() bool { return p.defaultCredential() != "" }); choice != nil {
 		result.DefaultProvider, result.DefaultModel, result.DefaultThinking = &choice.Provider, &choice.Model, choice.Thinking
 	}
 }
@@ -349,7 +349,7 @@ func (result *piModelSettingsResult) applyAIRules(ctx context.Context, p *PiDevi
 // standIn is an available model in the order in which removing the default's
 // key picks one: a subscription, then a key. Claude's models are in the catalog
 // before its sign-in, so it comes last and only with one.
-func (result piModelSettingsResult) standIn(ctx context.Context, p *PiDevice, unattended bool) *piStartupChoice {
+func (result piModelSettingsResult) standIn(unattended bool, claudeReady func() bool) *piStartupChoice {
 	pick := func(provider string) *piStartupChoice {
 		models := slices.DeleteFunc(slices.Clone(result.Models), func(m piModel) bool { return m.Provider != provider })
 		if len(models) == 0 {
@@ -368,7 +368,7 @@ func (result piModelSettingsResult) standIn(ctx context.Context, p *PiDevice, un
 	if result.DefaultProvider != nil && result.DefaultModel != nil && !(unattended && providerregistry.IsInteractiveOnly(*result.DefaultProvider)) &&
 		slices.ContainsFunc(result.Models, func(m piModel) bool {
 			return m.Provider == *result.DefaultProvider && m.ID == *result.DefaultModel
-		}) && (*result.DefaultProvider != "claude-bridge" || (&claudeLogin{device: p}).status(ctx) == "completed") {
+		}) && (*result.DefaultProvider != "claude-bridge" || claudeReady()) {
 		return &piStartupChoice{Provider: *result.DefaultProvider, Model: *result.DefaultModel, Thinking: result.DefaultThinking}
 	}
 	order := append([]string{"openai-codex", "google-ai-ultra"}, providerregistry.KeyIDs()...)
@@ -380,7 +380,7 @@ func (result piModelSettingsResult) standIn(ctx context.Context, p *PiDevice, un
 			return choice
 		}
 	}
-	if choice := pick("claude-bridge"); choice != nil && (&claudeLogin{device: p}).status(ctx) == "completed" {
+	if choice := pick("claude-bridge"); choice != nil && claudeReady() {
 		return choice
 	}
 	return nil

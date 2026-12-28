@@ -40,7 +40,8 @@ type PiDevice struct {
 	// Production constructors never set this; the process HOME must match there.
 	FixtureHome bool
 	// SiteRules reads the applied site rules; nil reads the installed ones.
-	SiteRules siteRulesReader
+	SiteRules     siteRulesReader
+	defaultChecks *defaultChecks
 	// Test seams count startup checks without invoking a host installation.
 	selectorCheck func() error
 	runtimeCheck  func() error

@@ -645,12 +645,15 @@ esac
 			if err := defaultModelUpdateFixture(credentialDevice, mode); err != nil {
 				log.Fatal(err)
 			}
-			mux.Handle("/api/v1/pi/models", daemon.PiModelsHandler(cfg, trusted, credentialDevice))
+			catalogHandler, stop := daemon.PiModelsHandler(context.Background(), cfg, trusted, credentialDevice)
+			defer stop()
+			mux.Handle("/api/v1/pi/models", catalogHandler)
 		} else if os.Getenv("BROWSER_HOST_CONTEXT_CATALOG") == "1" {
-			catalogHandler, err := contextCatalogFixture(cfg, trusted, home)
+			catalogHandler, stop, err := contextCatalogFixture(cfg, trusted, home)
 			if err != nil {
 				log.Fatal(err)
 			}
+			defer stop()
 			mux.Handle("/api/v1/pi/models", catalogHandler)
 		} else {
 			mux.Handle("/api/v1/pi/models", piModelsFixture(home, trusted, readRules))

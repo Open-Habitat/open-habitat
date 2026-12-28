@@ -129,7 +129,7 @@ function successorFor(models, provider, id) {
 async function claudeSupportedModels() {
   const sdk = process.env.OH_CLAUDE_DEFAULT_SDK;
   const executable = process.env.OH_CLAUDE_DEFAULT_BIN;
-  if (!sdk || !executable) return new Set();
+  if (!sdk || !executable) return null;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 3000);
   let finish;
@@ -156,14 +156,15 @@ async function claudeSupportedModels() {
       },
     });
     const [account, choices] = await Promise.all([session.accountInfo(), session.supportedModels()]);
-    if (account?.apiProvider !== 'firstParty' || !account.subscriptionType || (account.apiKeySource && account.apiKeySource !== 'none') || !Array.isArray(choices) || choices.length > 200) return new Set();
+    if (!Array.isArray(choices) || choices.length > 200) return null;
+    if (account?.apiProvider !== 'firstParty' || !account.subscriptionType || (account.apiKeySource && account.apiKeySource !== 'none')) return new Set();
     return new Set(choices.flatMap(choice => {
       const id = choice?.resolvedModel ?? choice?.value;
       return claudeVersion(id) ? [id] : [];
     }));
   } catch (error) {
     reportStorage(error);
-    return new Set(); // Unknown availability is not permission to move.
+    return null; // Unknown availability is not permission to move.
   } finally {
     clearTimeout(timeout);
     session?.close();
@@ -205,24 +206,27 @@ function sameClaudeCredential() {
   } catch { return false; }
 }
 
-async function defaultSettings(SettingsManager, models, levels, catalogStatus, bridgePath, repairExtensions, supported, refused) {
+async function defaultSettings(SettingsManager, models, levels, catalogStatus, bridgePath, repairExtensions, supported, refused, check, snapshot) {
   const base = pathToFileURL(entry);
   const { FileSettingsStorage } = await import(new URL('./core/settings-manager.js', base).href);
   const { resolveModelScopeFromModels } = await import(new URL('./core/model-resolver.js', base).href);
   const storage = new FileSettingsStorage(process.env.HOME, join(process.env.HOME, '.pi', 'agent'));
   const path = storage.globalSettingsPath;
   const offerAction = ['accept-default', 'dismiss-default', 'undo-default'].includes(action);
-  mkdirSync(dirname(path), { recursive: true });
   // withLock reads an absent file without taking the lock. Take it explicitly
   // so two initializers or a same-model selection cannot race on first write.
-  const release = storage.acquireLockSyncWithRetry(path);
+  let release;
+  if (!snapshot) {
+    mkdirSync(dirname(path), { recursive: true });
+    release = storage.acquireLockSyncWithRetry(path);
+  }
   try {
-    const file = existsSync(path) ? lstatSync(path) : undefined;
+    const file = !snapshot && existsSync(path) ? lstatSync(path) : undefined;
     if (file && (!file.isFile() || file.uid !== process.geteuid() || (file.mode & 0o022))) throw Error('settings path');
     const ready = catalogStatus !== 'unavailable' && !!bridgePath && sameClaudeCredential();
     const original = parseModelSettings(file ? readFileSync(path, 'utf8') : undefined);
-    const saved = SettingsManager.migrateSettings(structuredClone(original));
-    const pi = SettingsManager.inMemory(saved, { projectTrusted: false });
+    const saved = snapshot ? snapshot.getGlobalSettings() : SettingsManager.migrateSettings(structuredClone(original));
+    const pi = snapshot ?? SettingsManager.inMemory(saved, { projectTrusted: false });
     const provider = pi.getDefaultProvider();
     const id = pi.getDefaultModel();
     const currentLevel = pi.getModelThinkingLevel(provider, id) ?? pi.getDefaultThinkingLevel() ?? 'medium';
@@ -236,7 +240,7 @@ async function defaultSettings(SettingsManager, models, levels, catalogStatus, b
     const dismissed = new Set(Array.isArray(metadata.dismissed) ? metadata.dismissed : []);
     const paths = pi.getExtensionPaths();
     const extensions = repairExtensions(paths);
-    if (paths !== extensions) saved.extensions = extensions;
+    if (!snapshot && paths !== extensions) saved.extensions = extensions;
     const lookup = (provider, id) => models.find(m => m.provider === provider && m.id === id);
     const change = (model, thinking) => {
       if (model.provider === claudeProvider) {
@@ -269,7 +273,10 @@ async function defaultSettings(SettingsManager, models, levels, catalogStatus, b
       delete metadata.managed;
       delete metadata.notice;
     };
-    const candidate = ready && supported.size && successorFor(models.filter(m => supported.has(m.id) && !refused.has(m.id)), provider, id);
+    const sameDefault = !check || (provider === claudeProvider && id === check.model);
+    if (action === 'follow-default' && check && (!ready || !sameDefault)) return { settings: pi };
+    const bundled = models.filter(m => !refused.has(m.id));
+    const candidate = ready && sameDefault && successorFor(bundled.filter(m => supported?.has(m.id)), provider, id);
     const eligible = candidate && !dismissed.has(candidate.id);
     const moved = matches && metadata.notice?.to === id && claudeVersion(metadata.notice.from) && typeof metadata.notice.id === 'string' && /^[0-9a-f]{64}$/.test(metadata.notice.id)
       ? metadata.notice : undefined;
@@ -282,10 +289,24 @@ async function defaultSettings(SettingsManager, models, levels, catalogStatus, b
     };
     const undoLevel = previous && preferredLevel(previous);
     const offeredLevel = eligible && preferredLevel(candidate);
-    const offer = offeredLevel && !moved ? {
-      kind: 'offer', from: id, to: candidate.id,
-      id: createHash('sha256').update(JSON.stringify([id, candidate.id, offeredLevel])).digest('hex'),
-    } : undefined;
+    const offerFor = (model, level) => ({
+      kind: 'offer', from: id, to: model.id,
+      id: createHash('sha256').update(JSON.stringify([id, model.id, level])).digest('hex'),
+    });
+    const offer = offeredLevel && !moved ? offerFor(candidate, offeredLevel) : undefined;
+    const movedNotice = moved && { id: moved.id, from: moved.from, to: moved.to, kind: 'moved', can_undo: !!undoLevel };
+    if (snapshot) {
+      const possible = ready && successorFor(bundled, provider, id);
+      return { settings: pi, notice: movedNotice || offer, couldCheck: !!possible && !dismissed.has(possible.id) };
+    }
+    // Dismiss only an ID that could have been offered for the current model
+    // and thinking settings, including a lower successor if the subscription
+    // did not support the highest. Dismissing does not require entitlement.
+    const dismissedOffer = action === 'dismiss-default' && !moved && ready && bundled.find(model => {
+      if (dismissed.has(model.id) || !successorFor([model], provider, id)) return false;
+      const level = preferredLevel(model);
+      return level && offerFor(model, level).id === selected;
+    });
     let notice;
     if (action === 'initialize-claude' && !id && !provider) {
       const model = catalogStatus !== 'unavailable' && lookup(claudeProvider, 'claude-opus-5-6');
@@ -304,9 +325,9 @@ async function defaultSettings(SettingsManager, models, levels, catalogStatus, b
       change(model, thinking);
       makePersonal();
     } else if (offerAction) {
-      if (action === 'dismiss-default' && (moved?.id === selected || offer?.id === selected)) {
+      if (action === 'dismiss-default' && (moved?.id === selected || dismissedOffer)) {
         if (moved) delete metadata.notice;
-        else dismissed.add(offer.to);
+        else dismissed.add(dismissedOffer.id);
       } else if (action === 'accept-default' && offer?.id === selected) {
         promote(candidate, offeredLevel);
         makePersonal();
@@ -327,9 +348,7 @@ async function defaultSettings(SettingsManager, models, levels, catalogStatus, b
         metadata.managed = candidate.id;
         metadata.notice = { id: randomBytes(32).toString('hex'), from: id, to: candidate.id };
         notice = { ...metadata.notice, kind: 'moved', can_undo: true };
-      } else if (moved) {
-        notice = { id: moved.id, from: moved.from, to: moved.to, kind: 'moved', can_undo: !!undoLevel };
-      } else notice = offer;
+      } else notice = movedNotice || offer;
     }
     if (dismissed.size) metadata.dismissed = [...dismissed];
     if (action !== 'list' && (Object.keys(metadata).length || habitat.defaultModel !== undefined)) {
@@ -344,13 +363,19 @@ async function defaultSettings(SettingsManager, models, levels, catalogStatus, b
       if (file && !(file.mode & 0o200)) throw Error('settings are not writable');
       replaceSettings(path, saved, file);
     }
-    return { settings: SettingsManager.inMemory(saved, { projectTrusted: false }), notice };
-  } finally { release(); }
+    return { settings: SettingsManager.inMemory(saved, { projectTrusted: false }), notice, checkMatched: ready && sameDefault };
+  } finally { release?.(); }
 }
 
 async function main() {
   if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.11.0') throw Error('version');
-  if (!['list', 'select', 'initialize-claude', 'follow-default', 'accept-default', 'dismiss-default', 'undo-default', 'schedule-default', 'worker-catalog', 'model-list', 'model-list-update'].includes(action)) throw Error('action');
+  if (action === 'probe-default') {
+    const supported = sameClaudeCredential() && await claudeSupportedModels();
+    process.stdout.write(JSON.stringify({ schema_version: 1, models: [],
+      default_check_supported: supported && sameClaudeCredential() ? [...supported] : undefined }) + '\n');
+    return;
+  }
+  if (!['list', 'catalog-default', 'select', 'initialize-claude', 'follow-default', 'accept-default', 'dismiss-default', 'undo-default', 'schedule-default', 'worker-catalog', 'model-list', 'model-list-update'].includes(action)) throw Error('action');
   const { ModelRuntime, SettingsManager } = await import(pathToFileURL(entry).href);
   if (action === 'schedule-default') {
     const cwd = process.cwd();
@@ -474,12 +499,13 @@ async function main() {
     });
     return JSON.stringify(paths) === JSON.stringify(repaired) ? paths : repaired;
   };
-  let transaction;
+  let transaction, supported;
   // Pi has no built-in default for extension providers. Initialize only after
   // successful browser sign-in and only in the absence of a saved choice.
   if (!list) {
-    const reading = action === 'list' || action === 'follow-default';
-    const offering = ['follow-default', 'accept-default', 'dismiss-default'].includes(action);
+    const reading = ['list', 'catalog-default', 'follow-default'].includes(action);
+    const check = JSON.parse(process.env.OH_CLAUDE_DEFAULT_CHECK || 'null');
+    const offering = action === 'accept-default' || action === 'follow-default' && !check;
     const settings = (reading || offering) && readSettings();
     for (const failure of settings ? settings.drainErrors() : []) { reportStorage(failure.error); throw Error('settings'); }
     const paths = settings && settings.getExtensionPaths();
@@ -488,17 +514,28 @@ async function main() {
     const candidate = offering && catalogStatus !== 'unavailable' && bridgePath && successorFor(models.filter(m => !refused.has(m.id)), settings.getDefaultProvider(), settings.getDefaultModel());
     // Query before locking and only when a catalog successor could be shown or
     // taken. A login change and the current native model are checked again.
-    const supported = candidate && !(Array.isArray(metadata?.dismissed) && metadata.dismissed.includes(candidate.id)) && sameClaudeCredential()
-      ? await claudeSupportedModels() : new Set();
+    if (check) supported = new Set(check.supported);
+    else if (candidate && !(Array.isArray(metadata?.dismissed) && metadata.dismissed.includes(candidate.id)) && sameClaudeCredential()) {
+      supported = await claudeSupportedModels();
+    }
     // Skip the lock for ordinary catalog reads, including accounts with no
     // Claude default or provenance to reconcile. The transaction rereads all
     // settings under the lock before it makes any decision.
-    if (!reading || repairExtensions(paths) !== paths || action === 'follow-default' && (metadata?.managed || process.env.OH_CLAUDE_DEFAULT_CREDENTIAL && settings.getDefaultProvider() === claudeProvider)) {
-      try { transaction = await defaultSettings(SettingsManager, models, levels, catalogStatus, bridgePath, repairExtensions, supported, refused); }
+    const repair = reading && repairExtensions(paths) !== paths;
+    // A native selection can make the old provenance stale. Reconcile only
+    // when a catalog actually sees that mismatch, not on normal reads.
+    const reconcile = action === 'catalog-default' && metadata?.managed &&
+      (settings.getDefaultProvider() !== claudeProvider || settings.getDefaultModel() !== metadata.managed);
+    if (!reading || repair || reconcile || action === 'follow-default' && (check || metadata?.managed || candidate)) {
+      try { transaction = await defaultSettings(SettingsManager, models, levels, catalogStatus, bridgePath, repairExtensions, supported, refused, check); }
       catch (error) {
-        if (!reading) throw error;
+        if (!reading || action === 'follow-default' && check) throw error;
         reportStorage(error); // Best-effort housekeeping cannot hide a readable catalog.
       }
+    }
+    const snapshot = transaction?.settings ?? settings;
+    if (action === 'catalog-default' && snapshot.getDefaultProvider() === claudeProvider) {
+      transaction = await defaultSettings(SettingsManager, models, levels, catalogStatus, bridgePath, repairExtensions, supported, refused, check, snapshot);
     }
     transaction ??= { settings: settings || readSettings() };
   }
@@ -541,6 +578,8 @@ async function main() {
     default_thinking_level: stored.getDefaultThinkingLevel() ?? null,
     effective_default_thinking: stored.getModelThinkingLevel(defaultProvider, defaultModel) ?? stored.getDefaultThinkingLevel() ?? 'medium',
     catalog_status: catalogStatus, auto_compaction: autoCompaction, default_update: transaction?.notice,
+    default_check_candidate: transaction?.couldCheck || undefined,
+    default_check_matched: action === 'follow-default' && transaction?.checkMatched || undefined,
     models: models.map(m => ({ provider: m.provider, id: m.id, name: m.name, thinking_levels: levels(m),
       context_window: limit(m.contextWindow) || undefined, compaction_reserve_tokens: reserve(m) })) };
   process.stdout.write(JSON.stringify(result) + '\n');

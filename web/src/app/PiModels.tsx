@@ -43,6 +43,7 @@ export type Models = {
   routes?: RegisteredModelRoute[];
   /** The saved default while a site rule pauses it (provider/model). */
   paused_default?: string;
+  default_check_pending?: boolean;
   default_update?: {
     id: string;
     kind: "offer" | "moved";
@@ -353,6 +354,23 @@ export function PiModelsProvider({
   const readCatalogRef = useRef(readCatalog);
   readCatalogRef.current = readCatalog;
   const refresh = useCallback(() => readCatalogRef.current(true), []);
+  // Only a catalog with an in-flight check asks for another read. Ordinary
+  // catalogs and unanswered offers never keep an idle tab polling.
+  useEffect(() => {
+    if (!enabled || !data?.default_check_pending) return;
+    const timer = window.setTimeout(() => {
+      if (!document.hidden) refresh();
+    }, 1000);
+    // Focus also refreshes. Visibility handles pages shown without focus.
+    const visible = () => {
+      if (!document.hidden) refresh();
+    };
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [data, enabled, refresh]);
   const refreshAfterWrite = useCallback(() => {
     ++version.current;
     pending.current?.abort();

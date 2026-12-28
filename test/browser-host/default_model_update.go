@@ -12,8 +12,8 @@ import (
 	"github.com/open-habitat/open-habitat/internal/daemon"
 )
 
-// Run the real model helper and pinned Pi. Only the local Claude CLI status
-// command is replaced; neither the helper nor the fixture calls a provider.
+// Run the real model helper, pinned Pi, and Claude SDK. The stand-in
+// answers both Claude auth status and initialization without calling a provider.
 func defaultModelUpdateFixture(pi *daemon.PiDevice, mode string) error {
 	const previous = "claude-opus-5-5"
 	settings := map[string]any{

@@ -181,6 +181,8 @@ func (a *claudeLogin) statusWithReason(ctx context.Context) (state, reason strin
 	defer cancel()
 	var out limitedOutput
 	cmd := a.command(ctx, "auth", "status", "--json")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.Stdout = &out
 	err := deathsig.Run(cmd, syscall.SIGTERM)
 	var result struct {

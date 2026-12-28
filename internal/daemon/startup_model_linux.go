@@ -49,11 +49,13 @@ func clampThinking(levels []string, wanted string) string {
 // Pi's own provider default, never from the first model of the person's list.
 func (c *ConversationController) defaultStartupChoice(ctx context.Context) (*piStartupChoice, error) {
 	device := c.piDevice()
-	result, err := device.modelSettingsAt(ctx, device.Home, "follow-default", "")
+	result, err := device.modelSettingsAt(ctx, device.Home, "list", "")
 	if err != nil {
 		return nil, err
 	}
-	choice := result.standIn(ctx, device, false)
+	// Use the saved choice without probing the subscription. The native
+	// conversation reports any authentication failure when it actually runs.
+	choice := result.standIn(false, func() bool { return device.defaultCredential() != "" })
 	if choice == nil {
 		return nil, errModelUnavailable
 	}
