@@ -11,7 +11,7 @@ originating_run: 01max25gd4x9a1ht23mj9erv1x
 originating_run_kind: spinoff
 assessment_classification: CONFIRMED
 assessment_outcome: SPIN_OFF
-review_target: 9aa47b24e..d6d671ab8
+review_target: 9aa47b24e^..d6d671ab8
 ---
 
 # Two tabs can send the same returned first-message draft
