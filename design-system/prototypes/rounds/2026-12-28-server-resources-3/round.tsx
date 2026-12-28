@@ -143,6 +143,7 @@ function render(change: Partial<Scene>) {
 }
 // One visit, including changes in density, is one Back step. Don't navigate the host.
 function draw(change: Partial<Scene>) {
+	if (change.at && change.at !== scene.at) restartClock();
 	// A host page can add its own entries while a view is open. Never drive
 	// the joint history backwards from a panel button; reuse our own slot.
 	if (change.open !== undefined && change.open !== scene.open) {
@@ -167,6 +168,7 @@ const stage = {
 	set innerHTML(v: number | "") {
 		if (!v) return;
 		revision++;
+		restartClock();
 		scene =
 			requested ??
 			start({
@@ -211,7 +213,12 @@ Object.assign(window, {
 		},
 	},
 });
-setInterval(() => {
-	if (scene.live && scene.at !== "silent" && scene.at !== "busy")
-		draw({ tick: scene.tick + 1 });
-}, 2000);
+// Give the first sample its full two seconds, even after a replay or video cut.
+let clock: number | undefined;
+function restartClock() {
+	window.clearInterval(clock);
+	clock = window.setInterval(() => {
+		if (scene.live && scene.at !== "silent" && scene.at !== "busy")
+			draw({ tick: scene.tick + 1 });
+	}, 2000);
+}

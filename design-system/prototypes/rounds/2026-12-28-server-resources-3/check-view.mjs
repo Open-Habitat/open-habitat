@@ -253,6 +253,10 @@ try {
 				assert.equal(await el("[data-testid=user-content]").count(), 3);
 				await click("[data-testid=send]");
 				assert.equal(await el("[data-testid=user-content]").count(), 4);
+				const cdp = await page.context().newCDPSession(page);
+				await cdp.send("Emulation.setCPUThrottlingRate", {
+					rate: Number(process.env.OH_CPU_THROTTLE ?? 1),
+				});
 				for (const open of [false, true]) {
 					await show({ v, at: "demo", tick: 9, open, live: true });
 					const dot = open
@@ -265,6 +269,7 @@ try {
 					if (!open) await click(".prompt");
 					await el(".notice.warn").waitFor();
 				}
+				await cdp.detach();
 			}
 			assert.deepEqual(errors, []);
 			await page.close();
