@@ -3,7 +3,7 @@ created: 2026-12-27
 updated: 2026-12-28
 type: bug
 reporter: agent
-status: in-progress
+status: testing
 priority: normal
 ---
 

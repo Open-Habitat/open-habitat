@@ -19,7 +19,7 @@ Opening attempts keep their existing per-attempt ownership. Once words are retur
 
 - Before the repair, a create committed between the snapshot and catalog reads was offered as a draft instead of opening the conversation. The starter reused its previous model, and a unit test showed an edit changing the visible model from the second returned choice to the first.
 - Unit tests also cover an in-flight create and an unrelated attempt in the same workspace, failure to read the catalog, and the draft staying unsent when its matching conversation appears later (before or after editing).
-- The 59 focused ordinary browser cases passed, including the existing path that finds the conversation and sends into it. The selected creation and Stop cases passed all 30 runs under 4× CPU throttling and up to 250 ms reply jitter (three repeats each). The fast web run passed 3,163 tests plus lint, type, UI-reference and catalog checks; daemon tests and contract validation passed.
+- All 60 focused ordinary browser cases passed, including the existing path that finds the conversation and sends into it. The selected creation and Stop cases passed all 33 runs under 4× CPU throttling and up to 250 ms reply jitter (three repeats each). The fast web run passed 3,164 tests plus lint, type, UI-reference and catalog checks; daemon tests and contract validation passed.
 
 ## Changelog
 
