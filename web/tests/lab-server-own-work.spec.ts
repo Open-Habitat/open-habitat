@@ -83,11 +83,6 @@ test("@lab @server-resources ordinary own-work table groups, sorts, searches and
   await expect(
     page.getByTestId("own-work-row-5310").getByRole("link"),
   ).toHaveCount(0);
-  const magickLink = page.getByTestId("own-work-row-3412").getByRole("link");
-  await expect(magickLink).toHaveAttribute(
-    "href",
-    /\/workspaces\/ws_[^?]+\?conversation=pi%3Aa1a1a1a1-0000-4000-8000-000000000001/,
-  );
 
   // The remainder is the last line.
   const last = table.locator("tbody tr").last();
@@ -103,8 +98,8 @@ test("@lab @server-resources ordinary own-work table groups, sorts, searches and
     ),
   ).toBeVisible();
   await expect(
-    page.getByTestId("own-work-row-4230").locator(".srv-worker-mark"),
-  ).toBeVisible();
+    page.getByTestId("own-work-row-4230").locator(".srv-conversation"),
+  ).toHaveText("↳");
   await expect(page.getByTestId("own-work-group-none")).toBeVisible();
   await page.getByTestId("own-work-grouping").selectOption("processes");
 
@@ -116,8 +111,19 @@ test("@lab @server-resources ordinary own-work table groups, sorts, searches and
   await expect(page.locator(".srv-empty")).toBeVisible();
   await page.getByTestId("own-work-search").fill("");
 
-  // A row leads to its conversation.
-  await page.getByTestId("own-work-row-3412").click();
+  // A row opens details without changing the address; the conversation link
+  // is in that view.
+  await page
+    .getByTestId("own-work-row-3412")
+    .getByTestId("own-work-open-process")
+    .click();
+  await expect(page).toHaveURL(/\/server$/);
+  const magickLink = page.getByTestId("own-work-process-conversation");
+  await expect(magickLink).toHaveAttribute(
+    "href",
+    /\/workspaces\/ws_[^?]+\?conversation=pi%3Aa1a1a1a1-0000-4000-8000-000000000001/,
+  );
+  await magickLink.click();
   await expect(page).toHaveURL(
     /\/agents\/pi:a1a1a1a1-0000-4000-8000-000000000001/,
   );
@@ -218,10 +224,15 @@ test("@lab @server-resources own work keyboard, screen reader and axe", async ({
     ),
   ).toHaveCount(1);
   expect((await rowIds(page))[0]).toBe("own-work-row-4230");
-  const link = table.getByRole("link").first();
-  await link.focus();
-  await expect(link).toBeFocused();
-  await expect(link).toHaveAttribute("href", /conversation=/);
+  const opener = table.getByTestId("own-work-open-process").first();
+  await opener.focus();
+  await expect(opener).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByTestId("own-work-process-detail").getByRole("heading"),
+  ).toBeFocused();
+  await page.getByTestId("own-work-process-back").click();
+  await expect(opener).toBeFocused();
   const a11y = await new AxeBuilder({ page })
     .include('[data-testid="own-work"]')
     .analyze();

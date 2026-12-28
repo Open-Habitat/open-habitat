@@ -226,6 +226,30 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-testid="server-open-settings"]',
     opens: true,
   },
+  J16: {
+    kind: "nav",
+    sel: '[data-testid="own-work-open-process"]',
+    opens: true,
+  },
+  J17: { kind: "panel", sel: '[data-testid="own-work-process-detail"]' },
+  J18: { kind: "once", sel: '[data-testid="own-work-stop"]', opens: true },
+  J19: {
+    kind: "once",
+    sel: '[data-testid="own-work-stop-confirm"], [data-testid="own-work-stop-question"]',
+  },
+  J20: { kind: "nav", sel: '[data-testid="own-work-process-back"]' },
+  J21: { kind: "once", sel: '[data-testid="own-work-stop-cancel"]' },
+  J22: {
+    kind: "nav",
+    sel: '[data-testid="own-work-process-conversation"]',
+    opens: true,
+  },
+  J23: {
+    kind: "nav",
+    sel: '[data-testid="own-work-process-worker"]',
+    opens: true,
+  },
+  J24: { kind: "info", sel: '[data-testid="own-work-stop-result"]' },
   J03: {
     kind: "nav",
     sel: '[data-testid="shares-conversation-heading"]',
@@ -1552,6 +1576,7 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "GH19",
   "J08",
   "J09",
+  "J19",
   "L13",
   "L17",
   "SK05",

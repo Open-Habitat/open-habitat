@@ -21,7 +21,7 @@ type SortKey =
   | "disk";
 type Grouping = "conversations" | "processes";
 
-type WorkRow = {
+export type WorkRow = {
   key: string;
   pid: number;
   program: string;
@@ -36,13 +36,13 @@ type WorkRow = {
   title: string;
   href?: string;
   groupKey: string;
+  stopTarget?: string;
 };
 
 type WorkGroup = {
   key: string;
   title: string;
   href?: string;
-  worker: boolean;
   rows: WorkRow[];
   memory: number | null;
   cpu: number | null;
@@ -180,6 +180,7 @@ const rowsOf = (
         memory: process.memory_bytes,
         cpu: process.cpu_bp,
         disk: process.disk_bytes_per_second,
+        stopTarget: process.stop_target,
         kind: group.kind,
         agentId: group.agent_id,
         runId: group.run_id,
@@ -222,14 +223,26 @@ const compareRows = (
   return numeric(left.disk, right.disk, asc);
 };
 
+export function workAgeText(
+  seconds: number,
+  txt: (typeof serverResourcesText)["fi"]["ownWork"],
+) {
+  if (seconds < 60) return txt.seconds(formatNumber(seconds));
+  if (seconds < 3600)
+    return txt.minutes(formatNumber(Math.floor(seconds / 60)));
+  return txt.hours(formatNumber(Math.floor(seconds / 3600)));
+}
+
 export function ServerOwnWork({
   state,
   titles,
   onRetry,
+  onOpen,
 }: {
   state: AccountResourcesState;
   titles: Record<string, ConversationTitle>;
   onRetry: () => void;
+  onOpen?: (row: WorkRow, opener: HTMLButtonElement) => void;
 }) {
   const fullTxt = useText(serverResourcesText);
   const txt = fullTxt.ownWork;
@@ -369,7 +382,6 @@ export function ServerOwnWork({
         key,
         title: grouping === "conversations" ? first.title : "",
         href: grouping === "conversations" ? first.href : undefined,
-        worker: grouping === "conversations" && rows.every((r) => r.worker),
         rows: sortedRows,
         memory: sumNullable(rows, (r) => r.memory),
         cpu: sumNullable(rows, (r) => r.cpu),
@@ -456,12 +468,7 @@ export function ServerOwnWork({
       if (value !== null) peakValues.push(value);
   const sparkPeak = Math.max(1, ...peakValues);
 
-  const ageText = (seconds: number) => {
-    if (seconds < 60) return txt.seconds(formatNumber(seconds));
-    if (seconds < 3600)
-      return txt.minutes(formatNumber(Math.floor(seconds / 60)));
-    return txt.hours(formatNumber(Math.floor(seconds / 3600)));
-  };
+  const ageText = (seconds: number) => workAgeText(seconds, txt);
   const unknownFigure = (
     <>
       <span aria-hidden="true">–</span>
@@ -502,33 +509,41 @@ export function ServerOwnWork({
 
   const cells = (row: WorkRow, depth: number) => {
     const spark = sparkFor(row);
-    const conversation = row.href ? (
-      <Link
-        to={row.href}
-        className="srv-row-link"
-        aria-label={txt.openConversation(row.title)}
-      >
-        {row.title}
-      </Link>
-    ) : (
-      <span>{row.title}</span>
+    const name = txt.process.identity(
+      programText(row.program),
+      String(row.pid),
     );
     return (
       <>
         <td className="srv-cell srv-topic wide">
-          <span className="srv-conversation">
-            {depth > 0 ? "↳ " : null}
-            {conversation}
-            {row.worker ? (
-              <span className="srv-worker-mark"> · {txt.worker}</span>
-            ) : null}
-          </span>
+          {onOpen ? (
+            <button
+              type="button"
+              className="srv-row-open"
+              aria-label={txt.process.open(name)}
+              data-testid="own-work-open-process"
+              onClick={(event) => onOpen(row, event.currentTarget)}
+            />
+          ) : null}
+          {depth === 0 ? (
+            <span className="srv-conversation">
+              {row.title}
+              {row.worker ? (
+                <span className="srv-worker-mark"> · {txt.worker}</span>
+              ) : null}
+            </span>
+          ) : (
+            <span
+              className="srv-conversation srv-child-indent"
+              aria-hidden="true"
+            >
+              ↳
+            </span>
+          )}
           <span className="srv-identity" aria-hidden="true">
             <span className="srv-identity-chev">›</span>
             <span className="srv-identity-text">
-              <strong>
-                {programText(row.program)} · {row.pid}
-              </strong>
+              <strong>{name}</strong>
               <span>
                 {ageText(row.age)}
                 {row.worker ? ` · ${txt.worker}` : ""}
@@ -569,11 +584,10 @@ export function ServerOwnWork({
   const workRow = (row: WorkRow, depth: number) => (
     <tr
       key={row.key}
-      className={`srv-usage srv-process${row.href ? " srv-clickable" : ""}`}
+      className={`srv-usage srv-process${onOpen ? " srv-clickable" : ""}`}
       data-testid={`own-work-row-${row.pid}`}
       data-depth={depth}
       data-kind={row.kind}
-      data-href={row.href}
     >
       {cells(row, depth)}
     </tr>
@@ -602,16 +616,6 @@ export function ServerOwnWork({
               ) : (
                 <strong>{group.title}</strong>
               )}
-            </span>
-            <span className="srv-identity" aria-hidden="true">
-              <span className="srv-identity-chev">{group.href ? "›" : ""}</span>
-              <span className="srv-identity-text">
-                <strong>{group.title}</strong>
-                <span>
-                  {programText(lead?.program ?? "")}
-                  {group.worker ? ` · ${txt.worker}` : ""}
-                </span>
-              </span>
             </span>
           </td>
           <td className="srv-cell srv-program wide">

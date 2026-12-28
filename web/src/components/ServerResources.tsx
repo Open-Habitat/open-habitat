@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import type { ResourceStopResult } from "../app/accountResourceStop";
 import type { AccountResourcesState } from "../app/accountResources";
 import {
   adviceKey,
@@ -16,7 +17,12 @@ import { navigationText } from "../text/navigation";
 import { serverResourcesText } from "../text/serverResources";
 import { Icon } from "./Icon";
 import { useMobileNavigation } from "./mobileNav";
-import { type ConversationTitle, ServerOwnWork } from "./ServerOwnWork";
+import {
+  type ConversationTitle,
+  ServerOwnWork,
+  type WorkRow,
+} from "./ServerOwnWork";
+import { ServerWorkProcess } from "./ServerWorkProcess";
 import { type TerminalHandle, TerminalSurface } from "./Terminal";
 import "./ServerResources.css";
 
@@ -413,6 +419,10 @@ export function ServerResourcesPageView({
     state: AccountResourcesState;
     titles: Record<string, ConversationTitle>;
     onRetry: () => void;
+    onStop?: (
+      target: string,
+      signal: AbortSignal,
+    ) => Promise<ResourceStopResult>;
   };
   csrf?: string;
   onBack: () => void;
@@ -423,6 +433,50 @@ export function ServerResourcesPageView({
   const navTxt = useText(navigationText);
   const mobileNav = useMobileNavigation();
   const [terminal, setTerminal] = useState(false);
+  const [selected, setSelected] = useState<WorkRow>();
+  const [receipt, setReceipt] = useState<{
+    row: WorkRow;
+    result: ResourceStopResult;
+  }>();
+  const activeStop = useRef<AbortController | undefined>(undefined);
+  const opener = useRef<HTMLButtonElement | undefined>(undefined);
+  const process = txt.ownWork.process;
+  useEffect(() => () => activeStop.current?.abort(), []);
+  useEffect(() => {
+    if (!selected && opener.current) {
+      const button = opener.current;
+      opener.current = undefined;
+      if (button.isConnected) button.focus();
+    }
+  }, [selected]);
+  const isSpent = (row: WorkRow) =>
+    row.stopTarget != null && receipt?.row.stopTarget === row.stopTarget;
+  const stopSelected = () => {
+    const target = selected?.stopTarget;
+    if (
+      !selected ||
+      !target ||
+      isSpent(selected) ||
+      activeStop.current ||
+      !ownWork?.onStop ||
+      ownWork.state.outcome !== "ok" ||
+      document.visibilityState !== "visible"
+    )
+      return;
+    const abort = new AbortController();
+    activeStop.current = abort;
+    setReceipt({ row: selected, result: "pending" });
+    setSelected(undefined);
+    void ownWork
+      .onStop(target, abort.signal)
+      .catch(() => "unknown" as const)
+      .then((result) => {
+        if (abort.signal.aborted) return;
+        activeStop.current = undefined;
+        setReceipt({ row: selected, result });
+        ownWork.onRetry();
+      });
+  };
   const reasons = readingReasons(state.reading);
   const unconfirmed = unconfirmedReasons(state.reading);
   const missing = missingReadings(state.reading);
@@ -589,10 +643,37 @@ export function ServerResourcesPageView({
               </button>
             ) : null}
           </div>
+          {ownWork && receipt ? (
+            <div
+              className="srv-stop-result"
+              data-testid="own-work-stop-result"
+              data-result={receipt.result}
+              role="status"
+            >
+              {process.result[receipt.result](
+                process.identity(
+                  receipt.row.program === "unknown"
+                    ? txt.ownWork.programUnknown
+                    : receipt.row.program,
+                  String(receipt.row.pid),
+                ),
+              )}
+            </div>
+          ) : null}
+          {ownWork && selected ? (
+            <ServerWorkProcess
+              row={selected}
+              live={!!ownWork.onStop && ownWork.state.outcome === "ok"}
+              pending={receipt?.result === "pending"}
+              spent={isSpent(selected)}
+              onClose={() => setSelected(undefined)}
+              onStop={stopSelected}
+            />
+          ) : null}
           {terminal && csrf ? (
             <BtopTerminal csrf={csrf} onClose={() => setTerminal(false)} />
           ) : (
-            <>
+            <div className="srv-overview" hidden={!!(ownWork && selected)}>
               {state.reading ? (
                 <Machine
                   reading={state.reading}
@@ -605,6 +686,10 @@ export function ServerResourcesPageView({
                   state={ownWork.state}
                   titles={ownWork.titles}
                   onRetry={ownWork.onRetry}
+                  onOpen={(row, button) => {
+                    opener.current = button;
+                    setSelected(row);
+                  }}
                 />
               ) : null}
               {state.reading && quota && quota.limit > 0 ? (
@@ -626,7 +711,7 @@ export function ServerResourcesPageView({
                   </button>
                 </footer>
               ) : null}
-            </>
+            </div>
           )}
         </div>
       </div>

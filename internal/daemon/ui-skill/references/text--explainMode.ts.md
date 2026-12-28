@@ -567,6 +567,43 @@ const fi = {
       lead: "Avaa kokeellisten ominaisuuksien asetukset, joista Palvelimen tila kytketään päälle.",
       try: "Avaa asetukset",
     },
+    J16: {
+      name: "Prosessin rivi",
+      lead: "Avaa prosessin tiedot pysäyttämättä sitä.",
+    },
+    J17: {
+      name: "Prosessin tiedot",
+      lead: "Näyttää ohjelman, keskustelun, käyntiajan ja viimeiset lukemat.",
+    },
+    J18: {
+      name: "Pysäytä…",
+      lead: "Avaa vahvistuksen ja kertoo, mitä voi jäädä kesken.",
+    },
+    J19: {
+      name: "Pysäytä",
+      lead: "Pyytää vain tätä prosessia päättymään.",
+      know: "Lapsiprosessit voivat jatkaa. Selitetilassa pyyntöä ei lähetetä.",
+    },
+    J20: {
+      name: "Takaisin töihin",
+      lead: "Palaa työlistaan muuttamatta prosessia.",
+    },
+    J21: {
+      name: "Peruuta",
+      lead: "Sulkee vahvistuksen lähettämättä pysäytyspyyntöä.",
+    },
+    J22: {
+      name: "Keskustelu",
+      lead: "Avaa keskustelun, johon prosessi kuuluu.",
+    },
+    J23: {
+      name: "Avaa osatyö",
+      lead: "Näyttää Taskfleetin työn tiedot pysäyttämättä sitä.",
+    },
+    J24: {
+      name: "Pysäytyksen tulos",
+      lead: "Kertoo, mitä pyynnöstä ja prosessin päättymisestä saatiin selville.",
+    },
     J01: {
       name: "Tuotokset",
       lead: "Avaa agentin antamat näkymät ja tiedostot keskusteluittain.",
@@ -4182,6 +4219,43 @@ export const explainModeText = catalog(
         name: "Open experiment settings",
         lead: "Opens the experimental features, where Server state is turned on.",
         try: "Open settings",
+      },
+      J16: {
+        name: "Process row",
+        lead: "Opens the process details without stopping it.",
+      },
+      J17: {
+        name: "Process details",
+        lead: "Shows the program, its conversation, running time, and last readings.",
+      },
+      J18: {
+        name: "Stop…",
+        lead: "Asks you to confirm and explains what may be left unfinished.",
+      },
+      J19: {
+        name: "Stop",
+        lead: "Asks this process alone to exit.",
+        know: "Child processes may keep running. Explain mode does not send the request.",
+      },
+      J20: {
+        name: "Back to work list",
+        lead: "Returns to the list without changing the process.",
+      },
+      J21: {
+        name: "Cancel",
+        lead: "Closes the question without sending a stop request.",
+      },
+      J22: {
+        name: "Conversation",
+        lead: "Opens the conversation this process belongs to.",
+      },
+      J23: {
+        name: "Open worker",
+        lead: "Shows the Taskfleet worker without stopping it.",
+      },
+      J24: {
+        name: "Stop result",
+        lead: "Shows what is known about the request and whether the process exited.",
       },
       J01: {
         name: "Outputs",

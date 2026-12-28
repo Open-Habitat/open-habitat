@@ -15,6 +15,7 @@ import {
   useConfirmedPreferences,
   useExperimentalFeature,
 } from "./accountPreferences";
+import { stopAccountResource } from "./accountResourceStop";
 import {
   AccountResourcesPoller,
   type AccountResourcesState,
@@ -176,12 +177,14 @@ export function ServerResourcesPage({
   foreground?: boolean;
 }) {
   const view = useServerResources();
+  const csrf = view.csrf;
   const navigate = useNavigate();
   const navigatePlace = usePlaceNavigation();
   const storage = useStoragePressure();
-  const [workState, setWorkState] = useState<AccountResourcesState>(
-    initialAccountResourcesState,
-  );
+  const [workSample, setWorkSample] = useState<{
+    key: string;
+    state: AccountResourcesState;
+  }>();
   const [workEpoch, setWorkEpoch] = useState(0);
   const lastWorkPrefs = useRef(view.prefsGeneration);
   const foregroundRef = useRef(foreground);
@@ -191,25 +194,31 @@ export function ServerResourcesPage({
     view.active && view.ready && view.identity && view.csrf
       ? `${view.identity}:${view.csrf}:${workEpoch}`
       : "";
+  const workState =
+    workSample?.key === workSessionKey
+      ? workSample.state
+      : initialAccountResourcesState;
   // A fresh confirmed permission may run a worker that a transient 403
   // stopped; cached true alone never does.
   useEffect(() => {
     if (lastWorkPrefs.current === view.prefsGeneration) return;
     lastWorkPrefs.current = view.prefsGeneration;
     if (view.active && workState.outcome === "disabled") {
-      setWorkState(initialAccountResourcesState);
+      setWorkSample(undefined);
       setWorkEpoch((n) => n + 1);
     }
   }, [view.prefsGeneration, view.active, workState.outcome]);
   useEffect(() => {
     if (!workSessionKey) {
       workPoller.current = undefined;
-      setWorkState(initialAccountResourcesState);
+      setWorkSample(undefined);
       return;
     }
     const poller = new AccountResourcesPoller({ onLogin: view.onLogin });
     workPoller.current = poller;
-    const unsubscribe = poller.subscribe(() => setWorkState(poller.getState()));
+    const publish = () =>
+      setWorkSample({ key: workSessionKey, state: poller.getState() });
+    const unsubscribe = poller.subscribe(publish);
     const updateVisibility = () =>
       poller.setVisible(
         document.visibilityState === "visible" && foregroundRef.current,
@@ -221,7 +230,7 @@ export function ServerResourcesPage({
     document.addEventListener("visibilitychange", updateVisibility);
     window.addEventListener("pageshow", updateOnPageShow);
     poller.start();
-    setWorkState(poller.getState());
+    publish();
     return () => {
       document.removeEventListener("visibilitychange", updateVisibility);
       window.removeEventListener("pageshow", updateOnPageShow);
@@ -267,6 +276,7 @@ export function ServerResourcesPage({
     workState.outcome !== "login";
   return (
     <ServerResourcesPageView
+      key={workSessionKey}
       state={view.state}
       ready={view.ready}
       featureOn={view.featureOn}
@@ -281,6 +291,16 @@ export function ServerResourcesPage({
               state: workState,
               titles,
               onRetry: () => workPoller.current?.requestNow(),
+              onStop:
+                foreground && csrf
+                  ? (target, signal) =>
+                      stopAccountResource({
+                        target,
+                        csrf,
+                        signal,
+                        onLogin: view.onLogin,
+                      })
+                  : undefined,
             }
           : undefined
       }

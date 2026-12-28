@@ -13,6 +13,7 @@ export type AccountResourceProcess = {
   memory_bytes: number | null;
   cpu_bp: number | null;
   disk_bytes_per_second: number | null;
+  stop_target?: string;
 };
 export type AccountResourceGroup = {
   kind: "conversation" | "worker" | "unassociated";
