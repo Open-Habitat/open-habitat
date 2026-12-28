@@ -5196,6 +5196,7 @@ export function App() {
         }
         identity={identity}
         csrf={csrf}
+        onLogin={requireLogin}
       >
         <WorkspaceNames.Provider value={workspaceNameOf}>
           <PiModelsProvider key={identity} enabled={!!identity}>

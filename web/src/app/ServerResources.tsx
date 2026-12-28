@@ -57,11 +57,14 @@ export function ServerResourcesProvider({
   enabled,
   identity,
   csrf,
+  onLogin,
   children,
 }: {
   enabled: boolean;
   identity?: string;
   csrf?: string;
+  /** The shell's login fence for an observed 401, so pending reads stop too. */
+  onLogin?: () => void;
   children: ReactNode;
 }) {
   const prefs = useConfirmedPreferences(identity, csrf);
@@ -71,6 +74,8 @@ export function ServerResourcesProvider({
   });
   const [state, setState] = useState(initialServerResourcesState);
   const pollerRef = useRef<ServerResourcesPoller | undefined>(undefined);
+  const lastPrefs = useRef(prefs);
+  const [permissionEpoch, setPermissionEpoch] = useState(0);
   const active = !!(
     enabled &&
     supported &&
@@ -79,14 +84,23 @@ export function ServerResourcesProvider({
     prefs.loaded &&
     featureOn
   );
-  const sessionKey = active && identity && csrf ? `${identity}:${csrf}` : "";
+  // A 403 stops polling, but a fresh confirmed permission (after a transient
+  // mask or another tab's off/on) may start it again; cached true never does.
+  useEffect(() => {
+    if (lastPrefs.current === prefs) return;
+    lastPrefs.current = prefs;
+    if (active && state.outcome === "disabled")
+      setPermissionEpoch((n) => n + 1);
+  }, [prefs, active, state.outcome]);
+  const sessionKey =
+    active && identity && csrf ? `${identity}:${csrf}:${permissionEpoch}` : "";
   useEffect(() => {
     if (!sessionKey) {
       pollerRef.current = undefined;
       setState(initialServerResourcesState);
       return;
     }
-    const poller = new ServerResourcesPoller();
+    const poller = new ServerResourcesPoller({ onLogin });
     pollerRef.current = poller;
     const unsubscribe = poller.subscribe(() => setState(poller.getState()));
     const updateVisibility = () =>
@@ -103,7 +117,7 @@ export function ServerResourcesProvider({
       poller.destroy();
       if (pollerRef.current === poller) pollerRef.current = undefined;
     };
-  }, [sessionKey]);
+  }, [sessionKey, onLogin]);
   const value = useMemo<ServerResourcesContextValue>(
     () => ({
       ready: !identity || !csrf || prefs.loaded,

@@ -190,13 +190,98 @@ test("@server-resources an expired session stops and clears the readings", async
 
   expired = true;
   await page.clock.runFor(2000);
-  await expect(server).toHaveAttribute("data-state", "login");
+  await expect(server).toHaveCount(0);
   await expect(page.getByTestId("server-machine")).toHaveCount(0);
   await expect(page.locator(".alarm-dot")).toHaveCount(0);
-  await expect(page.getByTestId("server-notice")).toBeVisible();
   const settled = requests;
   await page.clock.runFor(8000);
   expect(requests).toBe(settled);
+});
+
+test("@server-resources a temporary 403 recovers when permission is confirmed afresh", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let blocked = false;
+  await page.route("**/api/v1/server/resources", (route) => {
+    if (blocked) return route.fulfill({ status: 403 });
+    return route.continue();
+  });
+  await signIn(page);
+  await enable(page);
+  await fixture(page, "falling_memory");
+  await page.goto("/workspaces");
+  const place = page.getByTestId("place-server");
+  await expect(place.locator(".alarm-dot")).toBeVisible();
+  blocked = true;
+  await page.clock.runFor(2000);
+  await expect(place.locator(".alarm-dot")).toHaveCount(0);
+  blocked = false;
+  // A fresh preferences read (not the cached enabled value) confirms again.
+  await page.clock.runFor(5000);
+  await expect(place.locator(".alarm-dot")).toBeVisible();
+});
+
+test("@server-resources a 429 answer ends silence without inventing a reading", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let rateLimit = false;
+  await page.route("**/api/v1/server/resources", (route) => {
+    if (rateLimit)
+      return route.fulfill({
+        status: 429,
+        headers: { "Retry-After": "2" },
+      });
+    return route.continue();
+  });
+  await signIn(page);
+  await enable(page);
+  await fixture(page, "normal");
+  await page.goto("/server");
+  const server = page.getByTestId("server-resources-page");
+  await expect(server).toHaveAttribute("data-state", "ok");
+  await fixture(page, "silence");
+  await page.clock.runFor(20000);
+  await expect(server).toHaveAttribute("data-state", "silent");
+  rateLimit = true;
+  await page.clock.runFor(4000);
+  await expect(server).toHaveAttribute("data-state", "unavailable");
+  await expect(page.getByTestId("server-memory")).toBeVisible();
+});
+
+test("@server-resources CPU history expires samples from a hidden interval", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await signIn(page);
+  await enable(page);
+  await fixture(page, "normal");
+  await page.goto("/server");
+  const server = page.getByTestId("server-resources-page");
+  await expect(server).toHaveAttribute("data-state", "ok");
+  const litDots = () =>
+    page
+      .locator(".srv-lights i")
+      .evaluateAll(
+        (els) =>
+          els.filter((el) => (el as HTMLElement).style.background).length,
+      );
+  await page.clock.runFor(10000);
+  await expect.poll(litDots).toBeGreaterThan(2);
+  const setHidden = (hidden: boolean) =>
+    page.evaluate((hidden) => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => (hidden ? "hidden" : "visible"),
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await setHidden(true);
+  await page.clock.runFor(130000);
+  await setHidden(false);
+  await expect(server).toHaveAttribute("data-state", "ok");
+  await expect.poll(litDots).toBeLessThanOrEqual(2);
 });
 
 test("@server-resources a 403 stops polling and clears the rail warning", async ({

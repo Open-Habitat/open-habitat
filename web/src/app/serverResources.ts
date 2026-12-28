@@ -66,7 +66,7 @@ export type ServerResourcesState = {
   reading?: ServerReading;
   /** Wall-clock time of the last actual HTTP reply of any handled status. */
   lastContactAt?: number;
-  /** Busy-permyriad samples of the accepted readings in this shell. */
+  /** Sixty two-second slots ending now; null where no sample was taken. */
   history: readonly (number | null)[];
 };
 
@@ -150,6 +150,7 @@ const timeNow = () => Date.now();
 const monoNow = () => performance.now();
 
 type Timer = ReturnType<typeof setTimeout>;
+type ServerSample = { at: number; busy_bp: number };
 
 export class ServerResourcesPoller {
   private state = initialServerResourcesState;
@@ -170,10 +171,32 @@ export class ServerResourcesPoller {
   private baselineMono: number | undefined;
   private skipUntilMono = 0;
   private accepted: { sampledAt: number; at: number } | undefined;
+  private samples: ServerSample[] = [];
   private readonly fetchImpl: typeof fetch;
+  private readonly onLogin?: () => void;
 
-  constructor(options: { fetch?: typeof fetch } = {}) {
+  constructor(options: { fetch?: typeof fetch; onLogin?: () => void } = {}) {
     this.fetchImpl = options.fetch ?? ((...args) => fetch(...args));
+    this.onLogin = options.onLogin;
+  }
+
+  private pruneSamples(now = monoNow()) {
+    const oldest = now - serverHistoryLength * serverPollMs;
+    this.samples = this.samples.filter((sample) => sample.at >= oldest);
+  }
+
+  private historySlots(now = monoNow()): (number | null)[] {
+    this.pruneSamples(now);
+    const slots: (number | null)[] = Array.from(
+      { length: serverHistoryLength },
+      () => null,
+    );
+    for (const sample of this.samples) {
+      const slot =
+        serverHistoryLength - 1 - Math.floor((now - sample.at) / serverPollMs);
+      if (slot >= 0 && slot < serverHistoryLength) slots[slot] = sample.busy_bp;
+    }
+    return slots;
   }
 
   getState = () => this.state;
@@ -198,6 +221,7 @@ export class ServerResourcesPoller {
     this.running = true;
     this.stopped = undefined;
     this.accepted = undefined;
+    this.samples = [];
     this.resetState("idle");
     this.applyVisibility();
   }
@@ -225,7 +249,9 @@ export class ServerResourcesPoller {
     this.clearTimers();
     this.abortInFlight();
     // Silence is measured in visible time only: hiding a tab is not a gap in
-    // the server's answers.
+    // the server's answers. Old history slots expire while hidden.
+    this.pruneSamples();
+    this.publish({ history: this.historySlots() });
     this.baselineMono = monoNow();
     this.scheduleSilence();
     void this.attempt();
@@ -281,7 +307,7 @@ export class ServerResourcesPoller {
   private showSilence() {
     if (!this.running || !this.visible || this.stopped) return;
     if (this.state.outcome === "silent") return;
-    this.publish({ outcome: "silent" });
+    this.publish({ outcome: "silent", history: this.historySlots() });
   }
 
   private markContact() {
@@ -296,6 +322,7 @@ export class ServerResourcesPoller {
     this.abortInFlight();
     this.accepted = undefined;
     this.baselineMono = undefined;
+    this.samples = [];
     this.resetState(kind);
   }
 
@@ -339,6 +366,7 @@ export class ServerResourcesPoller {
         return;
       if (response.status === 401) {
         this.stop("login");
+        this.onLogin?.();
         return;
       }
       if (response.status === 403) {
@@ -352,16 +380,27 @@ export class ServerResourcesPoller {
         const seconds = raw && /^\d+$/.test(raw) ? Number(raw) : 2;
         this.skipUntilMono =
           monoNow() + Math.min(60, Math.max(1, seconds)) * 1000;
+        if (this.state.outcome === "silent")
+          this.publish({
+            outcome: "unavailable",
+            history: this.historySlots(),
+          });
         return;
       }
       if (response.status === 503) {
         this.markContact();
-        this.publish({ outcome: "unavailable" });
+        this.publish({
+          outcome: "unavailable",
+          history: this.historySlots(),
+        });
         return;
       }
       if (response.status !== 200) {
         this.markContact();
-        this.publish({ outcome: "unavailable" });
+        this.publish({
+          outcome: "unavailable",
+          history: this.historySlots(),
+        });
         return;
       }
       let body: unknown;
@@ -375,7 +414,10 @@ export class ServerResourcesPoller {
           !this.stopped
         ) {
           this.markContact();
-          this.publish({ outcome: "unreadable" });
+          this.publish({
+            outcome: "unreadable",
+            history: this.historySlots(),
+          });
         }
         return;
       }
@@ -389,23 +431,33 @@ export class ServerResourcesPoller {
       // The whole body arrived: this is an actual reply.
       this.markContact();
       if (!validReading(body)) {
-        this.publish({ outcome: "unreadable" });
+        this.publish({
+          outcome: "unreadable",
+          history: this.historySlots(),
+        });
         return;
       }
       const sampledAt = Date.parse(body.sampled_at);
       const mono = monoNow();
       if (!freshEnough(body, this.accepted, mono)) {
-        this.publish({ outcome: "unreadable" });
+        this.publish({
+          outcome: "unreadable",
+          history: this.historySlots(),
+        });
         return;
       }
       const sameSample =
         this.accepted !== undefined && sampledAt === this.accepted.sampledAt;
-      if (!sameSample) this.accepted = { sampledAt, at: mono };
-      const sample = body.cpu ? body.cpu.busy_bp : null;
-      const history = sameSample
-        ? this.state.history
-        : [...this.state.history, sample].slice(-serverHistoryLength);
-      this.publish({ outcome: "ok", reading: body, history });
+      if (!sameSample) {
+        this.accepted = { sampledAt, at: mono };
+        if (body.cpu)
+          this.samples.push({ at: mono, busy_bp: body.cpu.busy_bp });
+      }
+      this.publish({
+        outcome: "ok",
+        reading: body,
+        history: this.historySlots(mono),
+      });
     } catch {
       // A timed-out or broken request is not a reply. The silence timer and
       // the next tick own what happens next.
