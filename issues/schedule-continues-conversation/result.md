@@ -381,25 +381,30 @@ the production companion and native readback. The lab switch is not installed.
 F still owns the subscription proof, managed compaction at the next-request
 boundary, and the product switch.
 
-### Final polish and review handoff
+### Final polish and review
 
-The conductor approved the six pictured moments and asked for five visual
-fixes: put the choice question below its rule, align the note icon and the
-source and edit controls, use the standard text field, and simplify the
-shortened-tail explanation using the display model name. Those edits are
-committed; rerun the continuation spec at both widths and replace the captures
-in the conductor's requested directory before asking `ready to land` again.
+Checked the six synthetic scenes on desktop and phone after rebasing. The
+choice question sits below its rule; the note icon aligns with the title;
+source, correction and removal controls share a height; and the correction
+uses the standard field and focus ring. The shortened-tail explanation uses a
+readable model name, or does not name the model if only an identifier is known.
 
-Astra's independent review found two real issues: an explicit replacement
-could fail to persist thinking before its first prompt, and a fresh read of
-an unchanged note could leave correction controls disabled after an uncertain
-receipt. The fixes are committed: the explicit route saves the chosen level,
-and the receipt latch now belongs to the submitted note projection, not the
-checkpoint key. Verify thinking before the restoration marker and verify the
-same-checkpoint readback re-enables editing without replay. Astra requested
-an immutable diff attachment to settle range coverage; the wrapped finder
-returned but the follow-up, review receipt, and final focused checks remain.
-Keep the gate withheld; no permission to merge these last edits was given.
+Astra found two defects. The replacement model could inherit the old thinking
+after a restart, so startup now records the chosen level before retiring the
+borrowed scope. The native test checks the entry before that marker, not what
+a subsequent prompt persists. After an unconfirmed correction, a fresh read
+of the same checkpoint can now unlock editing without replaying the write.
+The browser test aborts the first submission, observes the unchanged note and
+preserved correction, and checks that only a new press resubmits it. Both
+assertions failed without their fixes. An immutable patch follow-up found no
+further actionable defect. On the rebased tree the continuation spec passed at
+both widths, then twice more at 2× CPU throttle with seeded reply jitter. The
+ordinary schedule and fallback browser specs passed all 21 cases. The native
+schedule checks passed under the race detector, with three more passes of
+note correction, owner replacement, fallback and overflow on two CPUs with
+seeded reply jitter. The focused CLI, gateway and generated contract checks
+passed, as did the UI reference, catalog, type and fast web checks (3,188
+tests). The product gate remains withheld until F.
 
 ### Original brief for the remaining E work
 
