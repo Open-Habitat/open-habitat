@@ -374,8 +374,11 @@ test("@lazy-resume @stop-recheck Stop before Pi runs returns the waiting message
   );
   await page.reload();
   await expect(editor(page)).toBeEnabled({ timeout: 20000 });
-  // Pi's own start takes six seconds in this scenario.
-  await scenario(page, "pi-slow-start");
+  // Hold the real startup boundary until Stop returns the text; reply
+  // jitter and browser CPU load must not consume a fixed startup window.
+  expect((await page.request.get("/fixture/pi-start-hold?on=1")).ok()).toBe(
+    true,
+  );
   // Make the send win at the daemon, even though typing initiates a wake.
   const sendAdmitted = page.waitForResponse((response) =>
     response.url().endsWith(`/conversations/${id.slice(3)}/send`),
@@ -401,8 +404,8 @@ test("@lazy-resume @stop-recheck Stop before Pi runs returns the waiting message
   await expect(header.locator(".ah-agent-topline .ah-status")).toHaveCount(0);
   await expect(page.getByTestId("creation-progress")).toHaveCount(0);
   // Pi starting on send is the normal path (ADR 0020): its process bridge
-  // is not up yet, and that is not a connection problem. Two process polls
-  // pass inside the six-second start.
+  // is not up yet, and that is not a connection problem. Let the usual
+  // process polls pass while the fixture keeps Pi starting.
   await page.waitForTimeout(4500);
   expect((await status(page, id)).state).toBe("starting");
   await expect(bubble).toHaveAttribute("data-waiting", "waiting");
@@ -422,6 +425,9 @@ test("@lazy-resume @stop-recheck Stop before Pi runs returns the waiting message
   await expect(page.getByTestId("held-message-notice")).toBeVisible();
   // Typing woke Pi (wake-stopped-agent), so it stays up for the text that
   // went back to the field; nothing was delivered to it.
+  expect((await page.request.get("/fixture/pi-start-hold?on=0")).ok()).toBe(
+    true,
+  );
   await expect
     .poll(async () => (await status(page, id)).state, { timeout: 30000 })
     .toBe("idle");
