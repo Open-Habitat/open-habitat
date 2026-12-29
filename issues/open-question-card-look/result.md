@@ -14,6 +14,12 @@ The round's page was opened as a Habitat view, in a sandboxed frame under the vi
 
 The prototype does not draw forced colours, the read-only shared view or the offline card. These are implementation states.
 
+## Implementation verification
+
+Compared 42 direction-1 and implementation pairs at 390, 900 and 1280 CSS px, light and dark, at device scale 2, and inspected three stills of the settle. The shared rows are the same on the existing question page; its surrounding content and layout are unchanged. Checked the updated Explain cards in Finnish on the phone-width layout and in English on desktop.
+
+The open-question and multiplayer browser specs passed all 64 cases. They cover keyboard order and focus rings, touch target size, forced colours, long German, Chinese and Japanese answers, shared read-only rows and connection loss. The double-press test places the next enabled row under the pointer and proves that repeating the press sends the second answer only after the guard expires. Six motion, guard, panel and sharing cases passed three times with 4× browser CPU throttle and up to 250 ms reply jitter. `scripts/test-web-fast.sh` passed along with the UI reference and locale checks. No physical phone or screen reader was used.
+
 ## Changelog
 
 Open questions now show answers in one list, with links above and only the chosen answer left after you respond.

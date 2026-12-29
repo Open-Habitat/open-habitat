@@ -3,7 +3,7 @@ created: 2026-12-29
 updated: 2026-12-29
 type: feature
 reporter: jari
-status: in-progress
+status: testing
 priority: high
 provenance: maintainer
 source_ref: taskfleet:01mb014jmycp450p6ha2yvsxnt/question-look
@@ -25,7 +25,7 @@ The design built in `open-question-page-and-thread` stays: the question's own pa
 - [x] A prototype round shows three different directions for the answers in the production shell, on the card and on the question's own page, with today's look to compare with.
 - [x] Every direction handles few, many, long and missing answers, missing effects, no recommendation, linked views, several questions, an answered question and an unsent own answer, on desktop and phone, light and dark, and by keyboard.
 - [x] The maintainer has chosen a direction.
-- [ ] The chosen look is built for the card and the page.
+- [x] The chosen look is built for the card and the page.
 
 ## Decisions
 
