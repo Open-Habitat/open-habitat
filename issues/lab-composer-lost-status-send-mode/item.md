@@ -2,7 +2,7 @@
 created: 2026-12-29
 updated: 2026-12-29
 type: bug
-status: untriaged
+status: in-progress
 priority: low
 provenance: test
 source_ref: taskfleet:01mb0h4myk3g1bbcs17fv7a9vp/lab-composer-lost-status-send-mode
