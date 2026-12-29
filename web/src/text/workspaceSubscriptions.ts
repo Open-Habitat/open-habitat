@@ -10,6 +10,11 @@ const fi = {
   waiting: "Odotetaan kirjautumista…",
   cancel: "Peruuta",
   empty: "Ei työtiloja",
+  workspaceCount: (count: number) =>
+    count === 1 ? "1 työtila" : `${count} työtilaa`,
+  moveWorkspace: "Siirrä työtila…",
+  pickWorkspace: "Valitse työtila",
+  pickSignIn: "Valitse kirjautuminen",
   change: (workspace: string) => `Valitse kirjautuminen: ${workspace}`,
   choose: "Valitse työtilan kirjautuminen",
   chooseHint: "Valinnan jälkeen voit aloittaa keskustelun.",
@@ -46,6 +51,11 @@ export const workspaceSubscriptionsText = catalog(fi, {
   waiting: "Waiting for sign-in…",
   cancel: "Cancel",
   empty: "No workspaces",
+  workspaceCount: (count: number) =>
+    count === 1 ? "1 workspace" : `${count} workspaces`,
+  moveWorkspace: "Move a workspace…",
+  pickWorkspace: "Choose a workspace",
+  pickSignIn: "Choose a sign-in",
   change: (workspace: string) => `Choose the sign-in for ${workspace}`,
   choose: "Choose the workspace sign-in",
   chooseHint: "Choose a sign-in to start a conversation.",

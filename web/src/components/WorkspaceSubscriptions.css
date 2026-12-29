@@ -1,54 +1,80 @@
-.workspace-subscriptions h2,
-.workspace-subscriptions h3,
+.workspace-subscription-settings,
+.workspace-subscription-lists,
+.workspace-subscription-added {
+  display: grid;
+  align-content: start;
+  gap: var(--ah-s3);
+}
+.workspace-subscription-lists {
+  align-items: start;
+}
+.workspace-subscription-lists[data-split] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+/* A settings row usually has the whole column. Here it shares the column
+   with another sign-in, so the actions go below the account details. */
+.workspace-subscription-lists[data-split] .s-row.s-marked {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.workspace-subscription-lists[data-split] .s-row.s-marked > .s-val {
+  grid-column: 2 / -1;
+  justify-content: flex-start;
+}
+.workspace-subscription-lists [data-workspace-sign-in-choice] > .s-lbl {
+  overflow-wrap: anywhere;
+}
+.workspace-subscription-lists :is(h4, p, ul) {
+  margin: 0;
+}
+.workspace-subscription-lists h4 {
+  font: inherit;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.workspace-sign-in-rows {
+  list-style: none;
+  padding: 0;
+}
+.workspace-sign-in-rows li + li {
+  border-block-start: 1px solid var(--ah-line);
+}
+.workspace-sign-in-rows strong {
+  overflow-wrap: anywhere;
+}
+@container settings-main (min-width: 521px) {
+  .workspace-sign-in-rows .s-row > .s-lbl {
+    flex-basis: 7rem;
+  }
+}
+.workspace-subscription-settings form.s-row,
+.workspace-subscription-settings .workspace-sign-in-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+}
+.workspace-subscription-settings form .s-field {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+@container settings-main (max-width: 520px) {
+  .workspace-subscription-settings form.s-row {
+    align-items: stretch;
+  }
+  .workspace-subscription-settings form .s-field {
+    flex-basis: auto;
+  }
+}
+.workspace-subscription-settings [role="alert"] {
+  margin: 0;
+}
 .workspace-sign-in-prompt h3 {
   margin-block: 0 0.6rem;
 }
-.workspace-subscriptions :is(ul, p) {
-  margin-block: 0.5rem;
-}
-.workspace-subscription-lists {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: 1.25rem;
-}
-.workspace-subscription-lists ul {
-  display: grid;
-  gap: 0.55rem;
-  padding: 0;
-  list-style: none;
-}
-.workspace-subscription-lists li,
-.workspace-subscriptions form,
 .workspace-sign-in-prompt > div {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem;
-}
-.workspace-subscription-lists li {
-  justify-content: space-between;
-}
-.workspace-subscriptions form {
-  margin-top: 1rem;
-  align-items: end;
-}
-.workspace-subscriptions label {
-  display: grid;
-  gap: 0.25rem;
-  min-width: 0;
-}
-.workspace-subscriptions :is(input, select) {
-  background: var(--ah-sunken);
-  color: var(--ah-ink);
-  border: 1px solid var(--ah-line-strong);
-  border-radius: var(--ah-r-md);
-  max-width: 100%;
-  min-height: 2rem;
-  padding-inline: var(--ah-s2);
-}
-.workspace-subscriptions :is(input, select):focus-visible {
-  outline: 2px solid var(--ah-accent-line);
-  outline-offset: 2px;
 }
 .workspace-subscription-chip {
   position: relative;

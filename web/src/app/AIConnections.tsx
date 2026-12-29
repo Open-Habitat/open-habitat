@@ -1,4 +1,10 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import {
   accountRegionAndPlan,
@@ -20,6 +26,7 @@ import { ProviderMark, RouteProviderMark } from "../components/ProviderMark";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { StatusMark } from "../components/Status";
 import { Surface } from "../components/Surface";
+import { WorkspaceSubscriptionSettings } from "../components/WorkspaceSubscriptions";
 import { formatDate, liveText } from "../i18n";
 import { colon } from "../i18n/facts";
 import { accountText } from "../text/account";
@@ -183,16 +190,23 @@ function Offers({
   );
 }
 
+type WorkspaceSignInSettings = Omit<
+  ComponentProps<typeof WorkspaceSubscriptionSettings>,
+  "personalSignIns"
+>;
+
 export function AIConnections({
   csrf,
   onPiSignIn,
   showMissingGoogle,
   antigravityEnabled,
+  workspaceSignIns,
 }: {
   csrf?: string;
   onPiSignIn?: () => void;
   showMissingGoogle?: boolean;
   antigravityEnabled?: boolean;
+  workspaceSignIns?: WorkspaceSignInSettings;
 }) {
   const [server, setServer] = useState<ServerAIView>();
   const [credentials, setCredentials] = useState<Credentials>();
@@ -554,6 +568,7 @@ export function AIConnections({
         showMissingGoogle={showMissingGoogle}
         rows={rows("subscription")}
         options={credentials ? keyOffers("subscription") : []}
+        workspaceSignIns={workspaceSignIns}
       />
       {antigravityEnabled && <AntigravitySignIn key={csrf} csrf={csrf} />}
       {credentials ? (
@@ -646,6 +661,7 @@ function Subscriptions({
   showMissingGoogle,
   rows,
   options,
+  workspaceSignIns,
 }: {
   server: ServerAIView;
   credentials?: Credentials;
@@ -655,6 +671,7 @@ function Subscriptions({
   showMissingGoogle?: boolean;
   rows: ReactNode;
   options: Parameters<typeof Offers>[0]["options"];
+  workspaceSignIns?: WorkspaceSignInSettings;
 }) {
   const aiRefused = useAISignIn().refused;
   const { data: catalog, refresh: refreshModels } = usePiModels();
@@ -724,112 +741,126 @@ function Subscriptions({
           </ControlButton>
         ),
       });
+    const personalChatGPT = chatgpt && chatgptConnected && (
+      <div className="s-row s-marked" data-settings-row="chatgpt" tabIndex={-1}>
+        <ProviderMark provider="openai" size={36} />
+        <div className="s-lbl">
+          <strong>{account.chatgpt}</strong>
+          <span
+            className="s-desc"
+            data-testid="openai-credential-state"
+            data-state="signed_in"
+            data-paused={chatgpt.rule_off}
+          >
+            {unavailable(server, chatgpt)
+              ? t.unavailableRow
+              : (pausedReason(chatgpt) ??
+                (!chatgptRefused &&
+                  account.chatgptSignedIn(
+                    modelsLine(catalog?.models, "openai-codex"),
+                  )))}
+          </span>
+          <Billing route={chatgpt} />
+        </div>
+        {chatgptRefused ? (
+          <ServiceFailureRow
+            className="s-service-failure"
+            data-testid="chatgpt-refused"
+            status="waiting"
+            message={repairText.services["openai-codex"].title}
+            action={chatgptSignIn}
+          />
+        ) : (
+          <div className="s-val">
+            <StatusMark
+              kind="success"
+              tone="success"
+              label={account.signedIn}
+            />
+            {chatgptSignIn}
+          </div>
+        )}
+      </div>
+    );
+    const otherSubscriptions = (
+      <>
+        {showClaudeRow && claudeContent}
+        {google && (
+          <GoogleSignIn
+            csrf={csrf}
+            blocked={unavailable(server, google) || !!google.rule_off}
+            existingOnly={!canOffer(google)}
+            missingNotice={
+              showMissingGoogle && (
+                <p
+                  className="s-row s-desc"
+                  tabIndex={-1}
+                  data-settings-row="google-ai"
+                  data-testid="ai-google-not-offered"
+                >
+                  {t.googleExistingOnly}
+                </p>
+              )
+            }
+            refused={!google.rule_off && aiRefused.includes("google-ai-ultra")}
+            onSignedIn={() => signIn("google-ai-ultra")}
+            settingsDetails={
+              <>
+                <Billing route={google} />
+                {unavailable(server, google) && (
+                  <p className="s-desc s-bad">{t.unavailableRow}</p>
+                )}
+                {google.rule_off && !unavailable(server, google) && (
+                  <p className="s-desc s-bad" data-testid="google-paused">
+                    {pausedReason(google)}
+                  </p>
+                )}
+              </>
+            }
+          />
+        )}
+        {server.world !== "cn" && rows}
+        <Offers
+          server={server}
+          group="subscription"
+          options={quicks}
+          note={
+            server.routes.some((r) => r.provider === "xai") && (
+              <p className="s-desc" data-testid="ai-supergrok-note">
+                {t.superGrok(server.region !== "mainland_china")}
+              </p>
+            )
+          }
+        />
+      </>
+    );
     return (
       <section
         className="s-ai-connections"
         aria-labelledby="ai-subscriptions-heading"
+        data-testid={workspaceSignIns ? "workspace-subscriptions" : undefined}
       >
         <h3 className="s-h3" id="ai-subscriptions-heading">
           {account.subscriptions}
         </h3>
-        <Surface pad="none" divided className="s-card">
-          {server.world === "cn" && rows}
-          {chatgpt && chatgptConnected && (
-            <div
-              className="s-row s-marked"
-              data-settings-row="chatgpt"
-              tabIndex={-1}
-            >
-              <ProviderMark provider="openai" size={36} />
-              <div className="s-lbl">
-                <strong>{account.chatgpt}</strong>
-                <span
-                  className="s-desc"
-                  data-testid="openai-credential-state"
-                  data-state="signed_in"
-                  data-paused={chatgpt.rule_off}
-                >
-                  {unavailable(server, chatgpt)
-                    ? t.unavailableRow
-                    : (pausedReason(chatgpt) ??
-                      (!chatgptRefused &&
-                        account.chatgptSignedIn(
-                          modelsLine(catalog?.models, "openai-codex"),
-                        )))}
-                </span>
-                <Billing route={chatgpt} />
-              </div>
-              {chatgptRefused ? (
-                <ServiceFailureRow
-                  className="s-service-failure"
-                  data-testid="chatgpt-refused"
-                  status="waiting"
-                  message={repairText.services["openai-codex"].title}
-                  action={chatgptSignIn}
-                />
-              ) : (
-                <div className="s-val">
-                  <StatusMark
-                    kind="success"
-                    tone="success"
-                    label={account.signedIn}
-                  />
-                  {chatgptSignIn}
-                </div>
-              )}
-            </div>
-          )}
-          {showClaudeRow && claudeContent}
-          {google && (
-            <GoogleSignIn
-              csrf={csrf}
-              blocked={unavailable(server, google) || !!google.rule_off}
-              existingOnly={!canOffer(google)}
-              missingNotice={
-                showMissingGoogle && (
-                  <p
-                    className="s-row s-desc"
-                    tabIndex={-1}
-                    data-settings-row="google-ai"
-                    data-testid="ai-google-not-offered"
-                  >
-                    {t.googleExistingOnly}
-                  </p>
-                )
-              }
-              refused={
-                !google.rule_off && aiRefused.includes("google-ai-ultra")
-              }
-              onSignedIn={() => signIn("google-ai-ultra")}
-              settingsDetails={
-                <>
-                  <Billing route={google} />
-                  {unavailable(server, google) && (
-                    <p className="s-desc s-bad">{t.unavailableRow}</p>
-                  )}
-                  {google.rule_off && !unavailable(server, google) && (
-                    <p className="s-desc s-bad" data-testid="google-paused">
-                      {pausedReason(google)}
-                    </p>
-                  )}
-                </>
-              }
+        {workspaceSignIns ? (
+          <div className="s-stack">
+            <WorkspaceSubscriptionSettings
+              {...workspaceSignIns}
+              personalSignIns={personalChatGPT}
             />
-          )}
-          {server.world !== "cn" && rows}
-          <Offers
-            server={server}
-            group="subscription"
-            options={quicks}
-            note={
-              server.routes.some((r) => r.provider === "xai") && (
-                <p className="s-desc" data-testid="ai-supergrok-note">
-                  {t.superGrok(server.region !== "mainland_china")}
-                </p>
-              )
-            }
-          />
-        </Surface>
+            <Surface pad="none" divided className="s-card">
+              {server.world === "cn" && rows}
+              {otherSubscriptions}
+            </Surface>
+          </div>
+        ) : (
+          <Surface pad="none" divided className="s-card">
+            {server.world === "cn" && rows}
+            {personalChatGPT}
+            {otherSubscriptions}
+          </Surface>
+        )}
       </section>
     );
   };

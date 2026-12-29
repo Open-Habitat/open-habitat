@@ -38,12 +38,19 @@ async function screen(page: Page, view: string) {
   mkdirSync(dir, { recursive: true });
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    if (view === "settings" && width === 390) {
-      await page
-        .getByTestId("workspace-subscriptions")
-        .evaluate((card) => card.scrollIntoView({ block: "start" }));
-    }
+    const settings =
+      view === "settings"
+        ? page.getByTestId("workspace-subscriptions")
+        : undefined;
     for (const theme of ["dark", "light"] as const) {
+      if (settings)
+        await settings.evaluate(
+          (section, inset) => {
+            section.style.scrollMarginTop = inset;
+            section.scrollIntoView({ block: "start" });
+          },
+          width === 390 ? "4.5rem" : "1.5rem",
+        );
       await page.emulateMedia({ colorScheme: theme });
       await expect
         .poll(() => page.evaluate(() => document.documentElement.dataset.theme))
@@ -52,6 +59,19 @@ async function screen(page: Page, view: string) {
         path: join(dir, `${view}-${width}-${theme}.png`),
         scale: "device",
       });
+      if (settings) {
+        await expect
+          .poll(() =>
+            settings.evaluate(
+              (section) => section.scrollWidth - section.clientWidth,
+            ),
+          )
+          .toBeLessThan(2);
+        await settings.locator(".workspace-subscription-settings").screenshot({
+          path: join(dir, `settings-cards-${width}-${theme}.png`),
+          scale: "device",
+        });
+      }
     }
   }
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -83,22 +103,36 @@ test("@lab routes three browser turns to personal, assigned, personal", async ({
   await page.goto("/settings/ai");
   const settings = page.getByTestId("workspace-subscriptions");
   await expect(settings).toBeVisible();
-  await settings.locator("input").fill(label);
-  await settings.locator('button[type="submit"]').click();
+  await settings.getByRole("textbox", { name: "Tilauksen nimi" }).fill(label);
+  await settings
+    .getByRole("button", { name: "Lisää ChatGPT-kirjautuminen" })
+    .click();
   await expect(settings.getByRole("heading", { name: label })).toBeVisible();
   const state = await (await page.request.get(path)).json();
   expect(state.subscriptions).toHaveLength(1);
-  const signed = state.subscriptions[0].id;
-  const assignment = settings
-    .locator("li")
-    .filter({ hasText: "aurinkokello" })
-    .locator("select");
-  await assignment.selectOption(signed);
+  await expect(
+    settings.getByRole("heading", { name: "Tilaukset", exact: true }),
+  ).toHaveCount(1);
+  await expect(settings.getByText(/^\d+ työtilaa$/)).toBeVisible();
+  await expect(settings.getByText("aurinkokello", { exact: true })).toHaveCount(
+    0,
+  );
+  await expect(settings.locator("select")).toHaveCount(0);
+  await settings.getByRole("button", { name: "Siirrä työtila…" }).click();
+  await settings.getByTestId("workspace-subscription-move-workspace").click();
+  await page
+    .getByRole("menuitemradio", { name: "aurinkokello", exact: true })
+    .click();
+  const move = async () => {
+    await settings.getByTestId("workspace-subscription-move-sign-in").click();
+    await page.getByRole("menuitemradio", { name: label, exact: true }).click();
+  };
+  await move();
   await expect(settings.getByRole("alert")).toHaveText(/Pysäytä työtilan/);
   expect(
     (await page.request.get("/fixture/taskfleet?status=empty")).status(),
   ).toBe(204);
-  await assignment.selectOption(signed);
+  await move();
   await expect
     .poll(async () => {
       const result = await (await page.request.get(path)).json();
@@ -107,6 +141,14 @@ test("@lab routes three browser turns to personal, assigned, personal", async ({
       )?.revision;
     })
     .toBe(1);
+  await expect(
+    settings
+      .getByTestId("workspace-subscription-added")
+      .getByText("aurinkokello", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    settings.getByTestId("workspace-subscription-move-workspace"),
+  ).toHaveCount(0);
   await screen(page, "settings");
 
   const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
@@ -198,8 +240,10 @@ test("@lab a different account cannot replace a saved workspace sign-in", async 
   await signIn(page);
   await page.goto("/settings/ai");
   const settings = page.getByTestId("workspace-subscriptions");
-  await settings.locator("input").fill(label);
-  await settings.locator('button[type="submit"]').click();
+  await settings.getByRole("textbox", { name: "Tilauksen nimi" }).fill(label);
+  await settings
+    .getByRole("button", { name: "Lisää ChatGPT-kirjautuminen" })
+    .click();
   await expect(settings.getByRole("heading", { name: label })).toBeVisible();
   const before = await (await page.request.get(path)).json();
   await settings.getByRole("button", { name: "Yhdistä uudelleen" }).click();

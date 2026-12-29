@@ -16,7 +16,7 @@ related: ['@subscription-per-workspace']
 
 ## Description
 
-[ADR 0058](../../docs/decisions/adr-0058-workspace-sign-in.md), prototype direction 2. In Settings → AI → Subscriptions, show the personal and added sign-ins with their workspace lists side by side. Adding a sign-in changes nothing about existing personal work. With two sign-ins, a new workspace or clone must ask once before any AI runs; personal is one press. A verified linked worktree follows its repository; a separate clone never inherits. Keep one off-by-default experiment, `workspace-subscriptions`, hidden until qualified with real sign-ins.
+[ADR 0058](../../docs/decisions/adr-0058-workspace-sign-in.md), prototype direction 2. Settings → AI → Subscriptions puts the personal and added ChatGPT sign-ins together, side by side when there is room. Personal shows a workspace count and one move control; added sign-ins list their assigned workspaces. Adding a sign-in changes nothing about existing personal work. With two sign-ins, a new workspace or clone must ask once before any AI runs; personal is one press. A verified linked worktree follows its repository; a separate clone never inherits. Keep one off-by-default experiment, `workspace-subscriptions`, hidden until qualified with real sign-ins.
 
 ## What to try
 

@@ -39,7 +39,6 @@ import { quickModelChoiceText } from "../text/quickModelChoice";
 import { serverSettingsText } from "../text/serverSettings";
 import { SubscriptionUsage, useUsageMenu } from "./SubscriptionUsage";
 import { Surface } from "./Surface";
-import { WorkspaceSubscriptionSettings } from "./WorkspaceSubscriptions";
 import "./Settings.css";
 import "./AccountSheet.css";
 import {
@@ -1258,19 +1257,21 @@ export function AccountSettings({
                 </div>
               </div>
             </Surface>
-            {workspaceSubscriptions && csrf && onWorkspacesChanged && (
-              <WorkspaceSubscriptionSettings
-                state={workspaceSubscriptions}
-                workspaces={workspaces ?? []}
-                csrf={csrf}
-                refresh={onWorkspacesChanged}
-              />
-            )}
             <AIConnections
               csrf={csrf}
               onPiSignIn={onPiSignIn}
               showMissingGoogle={row === "google-ai"}
               antigravityEnabled={antigravityEnabled || antigravityPaused}
+              workspaceSignIns={
+                workspaceSubscriptions && csrf && onWorkspacesChanged
+                  ? {
+                      state: workspaceSubscriptions,
+                      workspaces: workspaces ?? [],
+                      csrf,
+                      refresh: onWorkspacesChanged,
+                    }
+                  : undefined
+              }
             />
           </div>
         )}
