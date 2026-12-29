@@ -16,6 +16,43 @@ import (
 	"github.com/open-habitat/open-habitat/internal/storagequota"
 )
 
+func TestQuotaFilesystemReadIsFixedAndSubjectless(t *testing.T) {
+	w, _ := writerFixture(t)
+	q := w.Quota.(*fakeQuota)
+	w.Capacity = func() (storagequota.Filesystem, error) {
+		return storagequota.Filesystem{Capacity: 100 << 30, Free: 50 << 30}, nil
+	}
+	got := w.Handle(context.Background(), Request{Version: 1, Operation: OpQuotaFilesystem, Provider: "github", ID: "0"})
+	if got.Failure != "" || got.Filesystem == nil || got.Filesystem.CapacityBytes != 100<<30 || got.Filesystem.FreeBytes != 50<<30 || q.calls != 0 || got.Route != nil || got.Quota != nil || got.Generation != 0 || got.Epoch != 0 {
+		t.Fatalf("filesystem read: %+v quota calls=%d", got, q.calls)
+	}
+	if _, err := EncodeReply(got); err != nil {
+		t.Fatalf("filesystem reply does not round-trip: %v", err)
+	}
+	for _, raw := range []string{
+		`{"version":1,"operation":"quota_filesystem","provider":"github","id":"42"}`,
+		`{"version":1,"operation":"quota_filesystem","provider":"github","id":"0","candidate":"1"}`,
+		`{"version":1,"operation":"quota_filesystem","provider":"github","id":"0","limit_bytes":1048576}`,
+	} {
+		if _, err := ParseRequest([]byte(raw)); err == nil {
+			t.Fatalf("accepted request %s", raw)
+		}
+	}
+	for _, raw := range []string{
+		`{"version":1,"filesystem":{"capacity_bytes":100,"free_bytes":50},"generation":1}`,
+		`{"version":1,"filesystem":{"capacity_bytes":0,"free_bytes":50}}`,
+		`{"version":1,"filesystem":{"capacity_bytes":100,"free_bytes":101}}`,
+	} {
+		if _, err := ParseReply([]byte(raw)); err == nil {
+			t.Fatalf("accepted reply %s", raw)
+		}
+	}
+	w.Capacity = func() (storagequota.Filesystem, error) { return storagequota.Filesystem{}, storagequota.ErrUnavailable }
+	if failed := w.Handle(context.Background(), Request{Version: 1, Operation: OpQuotaFilesystem, Provider: "github", ID: "0"}); failed.Failure != StateUnavailable {
+		t.Fatalf("unavailable filesystem: %+v", failed)
+	}
+}
+
 func TestQuotaProtocolStrict(t *testing.T) {
 	for _, raw := range []string{
 		`{"version":1,"operation":"quota_list","provider":"github","id":"42"}`,

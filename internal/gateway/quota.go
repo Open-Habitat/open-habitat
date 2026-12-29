@@ -31,6 +31,13 @@ type BrokerQuota interface {
 	SetQuota(context.Context, string, uint64) error
 }
 
+// BrokerFilesystem reads only the machine's home filesystem figures through
+// the broker's fixed home capacity probe. It takes no subject and never
+// resolves a person's binding.
+type BrokerFilesystem interface {
+	ReadFilesystem(context.Context) (QuotaFilesystem, error)
+}
+
 // RemovalDue marks a person whose removal is scheduled (ADR 0037): nothing
 // of theirs runs, so the sum of limits counts their usage instead of their
 // limit, which is zero once the data stage cleared it.

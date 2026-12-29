@@ -381,6 +381,10 @@ export default settingsIndexLocale("ja", {
         label: "サーバーの状態",
         desc: "サーバーのメモリ、プロセッサ、ディスク容量、負荷と自分の作業、早めの警告を確認します。",
       },
+      "server-history": {
+        label: "サーバーの履歴",
+        desc: "サーバーの直近1時間と1日を、警告や欠測とともに確認します。",
+      },
       "side-answer": {
         label: "補足回答",
         desc: "作業の途中で横から1つ質問します。回答はメッセージ欄の上に表示されます。",
@@ -543,6 +547,10 @@ export default settingsIndexLocale("ja", {
       "rule-own-machines": {
         label: "自分のコンピューター",
         desc: "ユーザーがHabitatのTailscale接続で自分のコンピューターに接続できるかどうか。",
+      },
+      "rule-server-history": {
+        label: "サーバーの履歴",
+        desc: "だれもサーバーページを見ていないときも、1日分の履歴のためにサーバーの数値を記録するかどうか。",
       },
       "rule-read-page": {
         label: "ページリーダー",

@@ -30,6 +30,9 @@ func TestDeclarationsAreStrict(t *testing.T) {
 		{row("editor.extensions", `""`), ErrInvalid},
 		{row("editor.extensions", `"none"`), ErrInvalid},
 		{row("read_page", "false"), nil},
+		{row("server_history", "false"), nil},
+		{row("server_history", "true"), nil},
+		{row("server_history", `"off"`), ErrInvalid},
 		{row("read_page", `"off"`), ErrInvalid},
 		{row("server_browser", `"nosave"`), nil},
 		{row("server_browser", `"private"`), ErrInvalid},
@@ -136,5 +139,13 @@ func TestSnapshotRequiresCompleteVersionedFacts(t *testing.T) {
 		if got, err := ParseSnapshot([]byte(input)); err == nil || got.Revision != 0 {
 			t.Errorf("%s: %+v %v", input, got, err)
 		}
+	}
+}
+
+func TestServerHistoryCollectionOptIn(t *testing.T) {
+	on := Snapshot{Revision: 1, Entries: []Fact{{Entry: Entry{Key{Everyone, ServerHistory}, json.RawMessage("true")}, Source: FromBrowser}}}
+	off := Snapshot{Revision: 1, Entries: []Fact{{Entry: Entry{Key{Everyone, ServerHistory}, json.RawMessage("false")}, Source: Default}}}
+	if !ServerHistoryCollection(on, nil) || ServerHistoryCollection(off, nil) || ServerHistoryCollection(on, ErrUnavailable) || ServerHistoryCollection(Snapshot{}, nil) {
+		t.Fatal("server history opt-in did not require an explicit true value")
 	}
 }

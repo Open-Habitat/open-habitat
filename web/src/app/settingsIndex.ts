@@ -812,6 +812,23 @@ export const settingsSections = [
         desc: "Näe palvelimen muisti, suoritin, levytila, kuormitus ja omat työt sekä varoitus ajoissa.",
       },
       {
+        id: "server-history",
+        label: "Palvelimen historia",
+        kw: [
+          "palvelin",
+          "historia",
+          "tunti",
+          "vuorokausi",
+          "katko",
+          "server",
+          "history",
+          "hour",
+          "day",
+          "gap",
+        ],
+        desc: "Selaa palvelimen viimeistä tuntia ja vuorokautta varoituksineen ja katkoineen.",
+      },
+      {
         id: "schedule-continuation",
         label: "Jatkuvat ajastukset",
         kw: ["ajastus", "keskustelu", "schedule", "continuation"],
@@ -1071,6 +1088,12 @@ export const settingsSections = [
         label: "Omat koneet",
         kw: ["tailscale", "own machines", "ssh"],
         desc: "Saako Habitatin Tailscale-yhteyttä käyttää omiin koneisiin.",
+      },
+      {
+        id: "rule-server-history",
+        label: "Palvelimen historia",
+        kw: ["palvelin", "historia", "keruu", "server history", "collection"],
+        desc: "Kerätäänkö palvelimen lukemia vuorokauden historiaan myös ilman avointa sivua.",
       },
       {
         id: "rule-read-page",

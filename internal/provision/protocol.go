@@ -59,6 +59,10 @@ const (
 // starting a daemon. An unconfirmed past membership is not a session denial.
 const OpSessionRecheck = "session_recheck"
 
+// OpQuotaFilesystem reads only the home filesystem figures. It takes no
+// person, never resolves a binding and never touches a user quota record.
+const OpQuotaFilesystem = "quota_filesystem"
+
 type Request struct {
 	Version           int     `json:"version"`
 	Operation         string  `json:"operation"`
@@ -122,6 +126,13 @@ type QuotaRow struct {
 	Unavailable bool   `json:"unavailable"`
 	RemovalDue  string `json:"removal_due,omitempty"`
 }
+
+// FilesystemReply carries only the home filesystem's capacity and free space.
+type FilesystemReply struct {
+	CapacityBytes uint64 `json:"capacity_bytes"`
+	FreeBytes     uint64 `json:"free_bytes"`
+}
+
 type QuotaPage struct {
 	Rows          []QuotaRow `json:"rows"`
 	CapacityBytes uint64     `json:"capacity_bytes"`
@@ -137,6 +148,7 @@ type Reply struct {
 	Integrations *IntegrationPage `json:"integrations,omitempty"`
 	LiveLimits   *LiveLimitPage   `json:"live_limits,omitempty"`
 	Quotas       *QuotaPage       `json:"quotas,omitempty"`
+	Filesystem   *FilesystemReply `json:"filesystem,omitempty"`
 	Quota        *QuotaReply      `json:"quota,omitempty"`
 	Users        *[]BoundUser     `json:"users,omitempty"`
 	Next         string           `json:"next,omitempty"`
@@ -399,10 +411,10 @@ func ParseRequest(b []byte) (Request, error) {
 	if r.Operation == "quota_set" && r.LimitBytes == nil {
 		return Request{}, ErrInvalid
 	}
-	if r.Version != 1 || (r.Operation != "ensure" && r.Operation != OpEnsureExisting && r.Operation != "authorize" && r.Operation != OpSessionRecheck && r.Operation != "lookup" && r.Operation != "list" && r.Operation != "quota_read" && r.Operation != "quota_set" && r.Operation != "quota_list") {
+	if r.Version != 1 || (r.Operation != "ensure" && r.Operation != OpEnsureExisting && r.Operation != "authorize" && r.Operation != OpSessionRecheck && r.Operation != "lookup" && r.Operation != "list" && r.Operation != "quota_read" && r.Operation != "quota_set" && r.Operation != "quota_list" && r.Operation != OpQuotaFilesystem) {
 		return Request{}, ErrInvalid
 	}
-	if r.Operation == "list" || r.Operation == "quota_list" {
+	if r.Operation == "list" || r.Operation == "quota_list" || r.Operation == OpQuotaFilesystem {
 		if r.Provider != subject.ProviderGitHub || r.ID != "0" {
 			return Request{}, ErrInvalid
 		}
@@ -415,7 +427,7 @@ func ParseRequest(b []byte) (Request, error) {
 }
 func ParseReply(b []byte) (Reply, error) {
 	var r Reply
-	raw, err := objectSized(b, MaxReply, "version", "failure", "route", "generation", "epoch", "users", "next", "quota", "quotas", "access", "created", "integrations", "live_limits", "name", "grant", "invites", "link_owner", "site_text_revision", "site_rules")
+	raw, err := objectSized(b, MaxReply, "version", "failure", "route", "generation", "epoch", "users", "next", "quota", "quotas", "access", "created", "integrations", "live_limits", "name", "grant", "invites", "link_owner", "site_text_revision", "site_rules", "filesystem")
 	if err != nil {
 		return Reply{}, err
 	}
@@ -463,7 +475,7 @@ func ParseReply(b []byte) (Reply, error) {
 		if _, present := raw["name"]; present && (r.Failure != NameCollision || !username(r.Name)) {
 			return Reply{}, ErrInvalid
 		}
-		if r.Route != nil || r.Generation != 0 || r.Epoch != 0 || r.Users != nil || r.Next != "" || (len(raw["quota"]) != 0 || len(raw["quotas"]) != 0 || len(raw["access"]) != 0 || len(raw["integrations"]) != 0 || len(raw["live_limits"]) != 0 || len(raw["grant"]) != 0 || len(raw["invites"]) != 0) {
+		if r.Route != nil || r.Generation != 0 || r.Epoch != 0 || r.Users != nil || r.Next != "" || (len(raw["quota"]) != 0 || len(raw["quotas"]) != 0 || len(raw["access"]) != 0 || len(raw["integrations"]) != 0 || len(raw["live_limits"]) != 0 || len(raw["grant"]) != 0 || len(raw["invites"]) != 0 || len(raw["filesystem"]) != 0) {
 			return Reply{}, ErrInvalid
 		}
 		return r, nil
@@ -526,6 +538,13 @@ func ParseReply(b []byte) (Reply, error) {
 				return Reply{}, ErrInvalid
 			}
 			seen[q.ID] = true
+		}
+		return r, nil
+	}
+
+	if len(raw["filesystem"]) != 0 {
+		if r.Filesystem == nil || r.Route != nil || r.Users != nil || r.Quota != nil || r.Quotas != nil || r.Next != "" || r.Generation != 0 || r.Epoch != 0 || r.Filesystem.CapacityBytes == 0 || r.Filesystem.FreeBytes > r.Filesystem.CapacityBytes {
+			return Reply{}, ErrInvalid
 		}
 		return r, nil
 	}

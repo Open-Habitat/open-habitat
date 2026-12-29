@@ -12,6 +12,7 @@ export type RuleId =
   | "server_browser"
   | "read_page"
   | "own_machines"
+  | "server_history"
   | "public_links"
   | "file_offers.max_bytes"
   | "ai.providers"

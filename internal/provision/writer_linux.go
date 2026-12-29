@@ -588,6 +588,16 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 		}
 		return reply
 	}
+	if r.Operation == OpQuotaFilesystem {
+		if ctx.Err() != nil {
+			return failure(StateUnavailable)
+		}
+		fs, err := w.Capacity()
+		if err != nil || fs.Capacity == 0 || fs.Free > fs.Capacity || !sameState(ctx, fd, w.owner, ab, lb, a.Epoch) {
+			return failure(StateUnavailable)
+		}
+		return Reply{Version: 1, Filesystem: &FilesystemReply{CapacityBytes: fs.Capacity, FreeBytes: fs.Free}}
+	}
 	if r.Operation == "quota_list" {
 		offset := 0
 		if r.Candidate != "" {

@@ -136,6 +136,8 @@ const fi = {
       "Avoin selain sulkeutuu. Tavallisen selainistunnon kirjautumiset säilyvät.",
     browserNoSave:
       "Avoin selain sulkeutuu. Uusi istunto alkaa tyhjänä. Vain sen omat selaustiedot ja oletuskansion lataukset poistuvat istunnon päättyessä. Tavallisen istunnon kirjautumiset ja muualle itse tallennetut tiedostot säilyvät.",
+    serverHistory:
+      "Uusi mittaushistoria lakkaa. Tallennettu historia säilyy ja vanhenee vuorokaudessa.",
     experiments:
       "Pois jätetyt kokeilut menevät tauolle kaikilta seuraavassa turvallisessa kohdassa: käynnissä oleva vuoro saa valmistua ja kansion synkronointi ei aloita uutta kierrosta. Mitään ei poisteta. Jokaisen oma valinta säilyy ja tulee taas voimaan, kun kokeilu sallitaan, eikä kokeilu kytkeydy päälle kenellekään, joka ei ole sitä valinnut. Myöhemmin tulevat kokeilut pysyvät pois, kunnes valitset ne.",
     linksOff:
@@ -291,6 +293,8 @@ export const siteRulesText = catalog(
         "The open browser will close. Each new session starts clean. Only its browsing data and default downloads are discarded at the end. Ordinary sign-ins and files explicitly saved elsewhere are kept.",
       editor:
         "The change applies the next time VS Code starts. Installed extensions are not removed.",
+      serverHistory:
+        "New measurement history stops. Recorded history is kept and expires after a day.",
       experiments:
         "Experiments you leave out are paused for everyone at the next safe point: a turn in progress can finish and folder sync starts no new pass. Nothing is deleted. People's own choices are kept and apply again once the experiment is allowed, and nobody who hadn't chosen it is opted in. Experiments added later stay off until you choose them.",
       linksOff:

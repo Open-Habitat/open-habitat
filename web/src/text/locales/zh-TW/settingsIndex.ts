@@ -366,6 +366,10 @@ export default settingsIndexLocale("zh-TW", {
         label: "伺服器狀態",
         desc: "查看伺服器的記憶體、處理器、磁碟空間、負載以及自己的工作，並及早收到警告。",
       },
+      "server-history": {
+        label: "伺服器歷史",
+        desc: "檢視伺服器最近一小時和一天的情況、警告與缺口。",
+      },
       "side-answer": {
         label: "旁路回答",
         desc: "在工作進行時從旁邊問一個問題；回答顯示在訊息輸入框上方。",
@@ -559,6 +563,10 @@ export default settingsIndexLocale("zh-TW", {
       "rule-own-machines": {
         label: "自己的電腦",
         desc: "是否允許透過 Habitat 的 Tailscale 連線存取自己的電腦。",
+      },
+      "rule-server-history": {
+        label: "伺服器歷史",
+        desc: "即使沒有人檢視伺服器頁面，是否也記錄機器讀數以保留一天的歷史。",
       },
       "rule-read-page": {
         label: "網頁閱讀器",

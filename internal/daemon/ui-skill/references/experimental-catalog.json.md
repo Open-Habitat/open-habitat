@@ -28,6 +28,10 @@ Entries with `landed: false` are not available in this release and cannot be tur
       "landed": true
     },
     {
+      "id": "server-history",
+      "landed": false
+    },
+    {
       "id": "side-answer",
       "landed": false
     },
@@ -105,6 +109,14 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "shows": "Näytä-painike jää vastaukseen. Jos katsot juuri tätä keskustelua, kohta voi myös avautua heti.",
         "needs": "Ei muita kokeiluja. Agentti ei paina painikkeita puolestasi.",
         "caption": "Näytä"
+      },
+      "server-history": {
+        "name": "Palvelimen historia",
+        "desc": "Selaa palvelimen muistin, suorittimen, levytilan ja kuormituksen viimeistä tuntia ja vuorokautta.",
+        "where": "Palvelin-sivulla, kun Palvelimen tila ja tämä kokeilu ovat päällä.",
+        "shows": "Tunnin tarkat lukemat ja vuorokauden minuuttikoosteet aikoineen, varoitukset ja näkyvät katkot. Käyttöliittymä on tulossa myöhemmin.",
+        "needs": "Kokeilu pitää kytkeä itse päälle, palvelimen pitää sallia se ja ylläpitäjän pitää sallia historian keruu.",
+        "caption": "Palvelimen historia"
       }
     },
     "picture": {
@@ -196,6 +208,14 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "shows": "A Show button stays with the reply. If you're still looking at that conversation, the agent can bring the place into view right away.",
         "needs": "No other experiments. The agent doesn't press buttons for you.",
         "caption": "Show"
+      },
+      "server-history": {
+        "name": "Server history",
+        "desc": "Browse the last hour and day of the server's memory, processor, disk space and load.",
+        "where": "On the Server page with Server state and this experiment on.",
+        "shows": "The hour's exact readings and the day's minute summaries with their times, warnings and visible gaps. The interface follows later.",
+        "needs": "You must turn the experiment on yourself, the server must allow it, and an administrator must allow history collection.",
+        "caption": "Server history"
       }
     },
     "picture": {

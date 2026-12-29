@@ -366,6 +366,10 @@ export default settingsIndexLocale("zh-CN", {
         label: "服务器状态",
         desc: "查看服务器的内存、处理器、磁盘空间、负载以及自己的工作，并及时收到警告。",
       },
+      "server-history": {
+        label: "服务器历史",
+        desc: "查看服务器最近一小时和一天的情况、警告和缺口。",
+      },
       "side-answer": {
         label: "旁路回答",
         desc: "在工作进行时从旁边问一个问题；回答显示在消息输入框上方。",
@@ -559,6 +563,10 @@ export default settingsIndexLocale("zh-CN", {
       "rule-own-machines": {
         label: "自己的电脑",
         desc: "是否允许通过 Habitat 的 Tailscale 连接访问自己的电脑。",
+      },
+      "rule-server-history": {
+        label: "服务器历史",
+        desc: "即使没有人查看服务器页面，是否也记录机器读数以保留一天的历史。",
       },
       "rule-read-page": {
         label: "网页阅读器",

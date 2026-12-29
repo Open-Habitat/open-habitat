@@ -12,6 +12,16 @@ export default locale("zh-TW", experimentalFeaturesText, {
         "需要你自行開啟這項實驗功能，而且伺服器必須允許使用。關閉後會停止取樣。",
       caption: "伺服器狀態",
     },
+    "server-history": {
+      name: "伺服器歷史",
+      desc: "檢視伺服器最近一小時和一天的記憶體、處理器、磁碟空間與負載。",
+      where: "開啟「伺服器狀態」和此實驗功能後，在伺服器頁面。",
+      shows:
+        "一小時的精确數值和一天的每分鐘摘要，含時間、警告與可見缺口。介面稍後提供。",
+      needs:
+        "你需要自行開啟實驗功能，伺服器必須允許它，管理員還必須允許收集歷史。",
+      caption: "伺服器歷史",
+    },
     "taskfleet-owner-pi": {
       name: "私人Pi試用",
       desc: "在只有你能開啟的獨立對話中試用Pi。",

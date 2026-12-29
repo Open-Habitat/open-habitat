@@ -940,6 +940,14 @@ func (gatewayBroker) ReadQuota(ctx context.Context, subject string) (gateway.Quo
 	}
 	return gateway.Quota{UsageBytes: r.Quota.UsageBytes, LimitBytes: r.Quota.LimitBytes}, gateway.QuotaFilesystem{CapacityBytes: r.Quota.CapacityBytes, FreeBytes: r.Quota.FreeBytes}, nil
 }
+func (gatewayBroker) ReadFilesystem(ctx context.Context) (gateway.QuotaFilesystem, error) {
+	r, err := (provision.Client{SocketPath: provision.BrokerSocket, SocketOwnerUID: 0}).Exchange(ctx, provision.Request{Version: 1, Operation: provision.OpQuotaFilesystem, Provider: "github", ID: "0"})
+	if err != nil || r.Failure != "" || r.Filesystem == nil || r.Filesystem.CapacityBytes == 0 || r.Filesystem.FreeBytes > r.Filesystem.CapacityBytes {
+		return gateway.QuotaFilesystem{}, gateway.ErrBrokerUnavailable
+	}
+	return gateway.QuotaFilesystem{CapacityBytes: r.Filesystem.CapacityBytes, FreeBytes: r.Filesystem.FreeBytes}, nil
+}
+
 func (gatewayBroker) ListQuotas(ctx context.Context) ([]gateway.QuotaRow, gateway.QuotaFilesystem, error) {
 	return collectQuotaPages(ctx, func(ctx context.Context, r provision.Request) (provision.Reply, error) {
 		return (provision.Client{SocketPath: provision.BrokerSocket, SocketOwnerUID: 0}).Exchange(ctx, r)

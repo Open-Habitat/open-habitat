@@ -45,6 +45,7 @@ const (
 	EditorExtensions    ID = "editor.extensions"
 	Editor              ID = "editor"
 	ServerBrowser       ID = "server_browser"
+	ServerHistory       ID = "server_history"
 	ReadPage            ID = "read_page"
 	OwnMachines         ID = "own_machines"
 	PublicLinks         ID = "public_links"
@@ -81,7 +82,7 @@ var fileOfferChoices = []int64{DefaultFileOfferBytes, 1 << 30, 2 << 30, MaxFileO
 // A release that adds rules raises generation, and every rule keeps the
 // generation it arrived in: a snapshot published by an earlier release lists
 // exactly the rules up to its own generation (parseSnapshot).
-const generation = 10
+const generation = 11
 
 var catalog = []spec{
 	{AIOwnKeys, 3, `true`, parseValue(func(bool) bool { return true })},
@@ -98,6 +99,7 @@ var catalog = []spec{
 	{Editor, 9, `true`, parseValue(func(bool) bool { return true })},
 	{ReadPage, 9, `true`, parseValue(func(bool) bool { return true })},
 	{ServerBrowser, 9, `"full"`, parseValue(func(v BrowserMode) bool { return slices.Contains(browserModes, v) })},
+	{ServerHistory, 11, `false`, parseValue(func(bool) bool { return true })},
 	{OwnMachines, 10, `true`, parseValue(func(bool) bool { return true })},
 	{PublicLinks, 1, `0`, parseValue(func(v int) bool { return v >= 0 && v <= MaxPublicLinkDays })},
 	{ScheduledRuns, 1, fmt.Sprint(DefaultScheduleLimit), parseValue(func(v int) bool { return v >= 0 && v <= MaxScheduleLimit })},
@@ -362,6 +364,16 @@ func parseSnapshot(b []byte, through int) (Snapshot, error) {
 		}
 	}
 	return s, nil
+}
+
+// ServerHistoryCollection reads the explicit site opt-in for unattended
+// machine history. A missing rule or an unreadable snapshot leaves it off.
+func ServerHistoryCollection(s Snapshot, err error) bool {
+	if err != nil {
+		return false
+	}
+	on, _, err := Value[bool](s, ServerHistory)
+	return err == nil && on
 }
 
 // FileOfferLimit reads the enforced value from a validated snapshot. The

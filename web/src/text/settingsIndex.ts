@@ -385,6 +385,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Server state",
         desc: "See the server's memory, processor, disk space, load and your own work, with a warning in time.",
       },
+      "server-history": {
+        label: "Server history",
+        desc: "Browse the server's last hour and day with warnings and gaps.",
+      },
       "schedule-continuation": {
         label: "Continuing schedules",
         desc: "Let a schedule return to the same conversation.",
@@ -551,6 +555,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       "rule-own-machines": {
         label: "Own machines",
         desc: "Whether people can use Habitat’s Tailscale connection to reach their own machines.",
+      },
+      "rule-server-history": {
+        label: "Server history",
+        desc: "Whether the server records machine readings for a day of history even when nobody is looking at the Server page.",
       },
       "rule-read-page": {
         label: "Page reader",

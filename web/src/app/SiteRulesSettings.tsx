@@ -48,6 +48,7 @@ const ruleRows = {
   server_browser: "rule-server-browser",
   read_page: "rule-read-page",
   own_machines: "rule-own-machines",
+  server_history: "rule-server-history",
   scheduled_runs: "rule-schedules",
   public_links: "rule-links",
   "file_offers.max_bytes": "rule-files",
@@ -93,7 +94,7 @@ const groups: readonly {
   },
   {
     id: "server",
-    rules: ["experiments"],
+    rules: ["server_history", "experiments"],
     links: ["aiavain", "saneluavain", "levy"],
   },
 ];
@@ -265,6 +266,8 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
           : t.consequences.schedules;
       case "public_links":
         return value === 0 ? t.consequences.linksOff : t.consequences.links;
+      case "server_history":
+        return t.consequences.serverHistory;
       case "experiments":
         return t.consequences.experiments;
       case "shared_conversations":
