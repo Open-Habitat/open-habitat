@@ -40,7 +40,7 @@
       "required": ["key", "program", "age_seconds", "rss_bytes", "pss_bytes", "cpu_bp", "disk_bytes_per_second", "work_kind", "work_key"],
       "properties": {
         "key": {"$ref": "#/$defs/key"},
-        "program": {"enum": ["bash", "bun", "caddy", "cargo", "chromium", "clang", "claude", "cmake", "code", "codex", "compile", "dbus", "deno", "dotnet", "emacs", "esbuild", "ffmpeg", "firefox", "fish", "gcc", "gh", "git", "go", "issuectl", "java", "ld", "magick", "make", "nginx", "ninja", "node", "open-habitat", "perl", "pi", "playwright", "polkitd", "postgres", "pytest", "python", "rg", "ruby", "rustc", "sh", "sleep", "sshd", "systemd", "systemd-journal", "systemd-logind", "taskfleet", "tmux", "tsc", "unknown", "vim", "vitest", "webkit", "zsh"]},
+        "program": {"enum": ["bash", "bun", "caddy", "cargo", "chromium", "clang", "claude", "cmake", "code", "codex", "compile", "dbus", "deno", "dotnet", "emacs", "esbuild", "ffmpeg", "firefox", "fish", "gcc", "gh", "git", "go", "issuectl", "java", "ld", "magick", "make", "nginx", "ninja", "node", "npm", "open-habitat", "perl", "pi", "playwright", "podman", "polkitd", "postgres", "pytest", "python", "rg", "ruby", "rustc", "sh", "shell-tools", "sleep", "sshd", "systemd", "systemd-journal", "systemd-logind", "taskfleet", "tigervnc", "tmux", "tsc", "unknown", "vim", "vitest", "webkit", "zsh"]},
         "age_seconds": {"$ref": "#/$defs/measure"},
         "rss_bytes": {"$ref": "#/$defs/measure"},
         "pss_bytes": {"$ref": "#/$defs/measure"},
