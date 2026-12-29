@@ -3001,7 +3001,7 @@ function BrowserConversationContent({
   const questionsSettled =
     !!id && opened && !!archive && !offline && !statusStale;
   const checkedSelectionKey = useRef<string | undefined>(undefined);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!questionsSettled) return;
     if (checkedSelectionKey.current === questionPanel.key) return;
     checkedSelectionKey.current = questionPanel.key;
