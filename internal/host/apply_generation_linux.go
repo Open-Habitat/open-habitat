@@ -277,11 +277,11 @@ func (n *nativeApply) stageGeneration(ctx context.Context, activate bool) error 
 	if e = os.WriteFile(stage+"/product.json", b, 0644); e != nil {
 		return e
 	}
-	ps, e := nativePreparePolicies(ctx, s)
+	ps, e := generationUnitPolicies(ctx, s)
 	if e != nil {
 		return e
 	}
-	unitBytes, _ := json.Marshal(append(ps, applyUnitPolicies(s)...))
+	unitBytes, _ := json.Marshal(ps)
 	if e = os.WriteFile(stage+"/unit-policies.json", unitBytes, 0644); e != nil {
 		return e
 	}

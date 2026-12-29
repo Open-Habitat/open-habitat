@@ -33,7 +33,7 @@ commit=$(git -C "$repo" rev-parse HEAD)
 build_repo="$stage/source"
 mkdir -p "$build_repo/scripts" "$build_repo/web"
 # The Go provider registry embeds the same routes.json the core runtime ships.
-(cd "$repo" && tar --exclude=node_modules -cf - cmd internal go.mod go.sum policy.go systemd tmpfiles.d apparmor.d needrestart runtime/core/providerregistry) | tar -xf - -C "$build_repo"
+(cd "$repo" && tar --exclude=node_modules -cf - cmd internal go.mod go.sum policy.go systemd sysusers.d tmpfiles.d apparmor.d needrestart runtime/core/providerregistry) | tar -xf - -C "$build_repo"
 cp "$repo/scripts/generate-ui-reference.py" "$build_repo/scripts/"
 ln -s "$repo/web/src" "$build_repo/web/src"
 python3 "$build_repo/scripts/generate-ui-reference.py"

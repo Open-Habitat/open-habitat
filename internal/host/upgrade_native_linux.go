@@ -208,7 +208,31 @@ func (n *nativeUpgrade) prepare(ctx context.Context, l *Lock, o Operation) error
 	return generationMatches(ctx, old, predecessor)
 }
 
+func (n *nativeUpgrade) censusPredecessorPolicies() ([]policyFile, error) {
+	if !n.site.ServerCensus {
+		return nil, nil
+	}
+	old := n.site
+	old.Release.ManifestSHA256 = n.predecessorDigest()
+	if !digestRE.MatchString(old.Release.ManifestSHA256) {
+		return nil, ErrUpgradeTarget
+	}
+	ps, err := predecessorUnitPolicies(old)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(ps, func(p policyFile) bool { return !censusPolicyPath(p.Path) }), nil
+}
+
 func (n *nativeUpgrade) quiesce(ctx context.Context, l *Lock, o Operation) error {
+	predecessorReader, e := n.censusPredecessorPolicies()
+	if e != nil {
+		return e
+	}
+	_, installedReader, e := existingCensusPolicies(ctx, predecessorReader...)
+	if e != nil {
+		return e
+	}
 	if e := publishUpgradeFences(); e != nil {
 		return e
 	}
@@ -223,10 +247,6 @@ func (n *nativeUpgrade) quiesce(ctx context.Context, l *Lock, o Operation) error
 	// The HTTP marker is not drain: stop existing websocket/control consumers,
 	// the broker and root socket activation before any native snapshot/switch.
 	if _, e := nativeCommand(ctx, "/usr/bin/systemctl", "stop", "open-habitat-gateway.service", "open-habitat-revoke.socket", "open-habitat-broker.socket", "open-habitat-broker.service"); e != nil {
-		return e
-	}
-	_, installedReader, e := existingCensusPolicies(ctx)
-	if e != nil {
 		return e
 	}
 	if e := stopCensusUnits(ctx, installedReader); e != nil {
@@ -334,7 +354,11 @@ func (n *nativeUpgrade) activate(ctx context.Context, l *Lock, o Operation) erro
 	if _, e = userCommand(ctx, gateway, generationPath(n.site)+"/open-habitat", "upgrade-view-addresses"); e != nil {
 		return e
 	}
-	if e = n.n.activate(ctx); e != nil {
+	predecessorReader, e := n.censusPredecessorPolicies()
+	if e != nil {
+		return e
+	}
+	if e = n.n.activateFrom(ctx, predecessorReader); e != nil {
 		return e
 	}
 	// activate starts the broker/gateway, but only explicit daemon restarts prove

@@ -32,7 +32,25 @@ func censusPolicies(gid string) []policyFile {
 // Do not adopt a same-named foreign service or remove one on opt-out. The
 // optional units are separate from base preparation: opting in/out does not
 // need to remount proc or restart logind and polkit.
-func existingCensusPolicies(ctx context.Context) ([]policyFile, []policyFile, error) {
+func censusPolicyPath(path string) bool {
+	return path == censusAccountPath || path == unitDir+"/"+censusService || path == unitDir+"/"+censusSocket
+}
+
+// Archive even dormant templates. One generation can be applied again with
+// a new optional setting without changing its release digest.
+func generationUnitPolicies(ctx context.Context, s Site) ([]policyFile, error) {
+	ps, err := nativePreparePolicies(ctx, s)
+	if err != nil {
+		return nil, err
+	}
+	gid, err := procGroup(ctx)
+	if err != nil || gid == "absent" {
+		return nil, ErrUnitPolicy
+	}
+	return append(append(ps, applyUnitPolicies(s)...), censusPolicies(gid)...), nil
+}
+
+func existingCensusPolicies(ctx context.Context, predecessor ...policyFile) ([]policyFile, []policyFile, error) {
 	gid, err := procGroup(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -44,16 +62,20 @@ func existingCensusPolicies(ctx context.Context) ([]policyFile, []policyFile, er
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
-		if err != nil || got.Mode != 0644 || got.Content != p.Content || gid == "absent" {
+		if err != nil || got.Mode != 0644 || gid == "absent" || !recognizedCensusBytes(p, got.Content, predecessor) {
 			return nil, nil, ErrUnitPolicy
 		}
-		present = append(present, p)
+		present = append(present, policyFile{Path: p.Path, Content: got.Content})
 	}
 	return want, present, nil
 }
 
-func censusBeforeReload(ctx context.Context, s Site) error {
-	want, present, err := existingCensusPolicies(ctx)
+func recognizedCensusBytes(want policyFile, got string, predecessor []policyFile) bool {
+	return got == want.Content || slices.ContainsFunc(predecessor, func(p policyFile) bool { return p.Path == want.Path && p.Content == got })
+}
+
+func censusBeforeReload(ctx context.Context, s Site, predecessor []policyFile) error {
+	want, present, err := existingCensusPolicies(ctx, predecessor...)
 	if err != nil {
 		return err
 	}

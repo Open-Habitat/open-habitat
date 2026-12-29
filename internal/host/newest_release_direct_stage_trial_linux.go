@@ -336,11 +336,11 @@ func trialStageTarget(ctx context.Context, targetSite Site, siteRaw []byte, targ
 		if err != nil || trialDigest(raw) != pins.Target.ManifestSHA256 {
 			return nil, ErrReleaseTarget
 		}
-		ps, err := nativePreparePolicies(ctx, targetSite)
+		ps, err := generationUnitPolicies(ctx, targetSite)
 		if err != nil {
 			return nil, err
 		}
-		wantUnits, _ := json.Marshal(append(ps, applyUnitPolicies(targetSite)...))
+		wantUnits, _ := json.Marshal(ps)
 		stagedSite, siteErr := trustedBytesAs(filepath.Join(gen, "site.json"), MaxSiteBytes, 0)
 		gotUnits, unitsErr := trustedBytesAs(filepath.Join(gen, "unit-policies.json"), MaxReleaseManifestBytes, 0)
 		if siteErr != nil || unitsErr != nil {
@@ -416,11 +416,11 @@ func trialStageTarget(ctx context.Context, targetSite Site, siteRaw []byte, targ
 	if err := os.WriteFile(stage+"/product.json", b, 0644); err != nil {
 		return nil, err
 	}
-	ps, err := nativePreparePolicies(ctx, targetSite)
+	ps, err := generationUnitPolicies(ctx, targetSite)
 	if err != nil {
 		return nil, err
 	}
-	unitBytes, _ := json.Marshal(append(ps, applyUnitPolicies(targetSite)...))
+	unitBytes, _ := json.Marshal(ps)
 	if err := os.WriteFile(stage+"/unit-policies.json", unitBytes, 0644); err != nil {
 		return nil, err
 	}

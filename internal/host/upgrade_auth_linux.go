@@ -129,6 +129,11 @@ func verifyServingPredecessor(ctx context.Context, s Site, r AuthenticatedReleas
 	if e != nil {
 		return "predecessor_generation_policies_unreadable"
 	}
+	if !s.ServerCensus {
+		if _, e := verifyCensusPolicies(ctx, s); e != nil {
+			return "predecessor_census_should_be_off"
+		}
+	}
 	if e := verifyUnitPolicies(ctx, policies); e != nil {
 		return "predecessor_unit_policy_drift"
 	}
@@ -169,8 +174,25 @@ func predecessorUnitPolicies(s Site) ([]policyFile, error) {
 		return nil, ErrUpgradeTarget
 	}
 	ps = dropRetiredPolicies(ps)
-	if !predecessorPolicyPaths(ps, append(preparePolicies(s), applyUnitPolicies(s)...)) {
+	return predecessorPoliciesForSite(s, ps)
+}
+
+func predecessorPoliciesForSite(s Site, ps []policyFile) ([]policyFile, error) {
+	expected := append(append(preparePolicies(s), applyUnitPolicies(s)...), censusPolicies("@PROC_GID@")...)
+	if !predecessorPolicyPaths(ps, expected) {
 		return nil, ErrUpgradeTarget
+	}
+	count := 0
+	for _, p := range ps {
+		if censusPolicyPath(p.Path) {
+			count++
+		}
+	}
+	if s.ServerCensus && count != len(censusPolicies("@PROC_GID@")) {
+		return nil, ErrUpgradeTarget
+	}
+	if !s.ServerCensus {
+		ps = slices.DeleteFunc(ps, func(p policyFile) bool { return censusPolicyPath(p.Path) })
 	}
 	for i, p := range ps {
 		// An activated pilot may retain its original immutable generation after
@@ -208,7 +230,7 @@ func predecessorPolicyPaths(saved, expected []policyFile) bool {
 		delete(names, p.Path)
 	}
 	for path := range names {
-		if !predecessorOptionalPolicies[path] {
+		if !predecessorOptionalPolicies[path] && !censusPolicyPath(path) {
 			return false
 		}
 	}

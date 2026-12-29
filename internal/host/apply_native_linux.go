@@ -565,6 +565,10 @@ func (n *nativeApply) initialize(ctx context.Context) error {
 	return replacePrivateAt(fd, "installation.json", b)
 }
 func (n *nativeApply) activate(ctx context.Context) error {
+	return n.activateFrom(ctx, nil)
+}
+
+func (n *nativeApply) activateFrom(ctx context.Context, predecessorCensus []policyFile) error {
 	s := n.site
 	configSame := gatewayConfigurationMatches(s) && policiesMatch("/", []policyFile{applyUnitPolicies(s)[2]}, 0)
 	sys := policyFile{"/etc/sysusers.d/open-habitat-gateway.conf", "g open-habitat-gateway " + uintString(uint64(s.Gateway.GID)) + "\nu open-habitat-gateway " + uintString(uint64(s.Gateway.UID)) + ":" + uintString(uint64(s.Gateway.GID)) + " \"Open Habitat gateway\" /nonexistent /usr/sbin/nologin\n"}
@@ -621,7 +625,7 @@ func (n *nativeApply) activate(ctx context.Context) error {
 	if e != nil {
 		return e
 	}
-	if e = censusBeforeReload(ctx, s); e != nil {
+	if e = censusBeforeReload(ctx, s, predecessorCensus); e != nil {
 		return e
 	}
 	units := applyUnitPolicies(s)
