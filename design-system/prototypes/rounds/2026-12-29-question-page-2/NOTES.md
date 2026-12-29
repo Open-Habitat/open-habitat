@@ -32,7 +32,7 @@ sivun koossa leveänä, ja missä vastataan.**
 | Lyhyt kysymys | Tiivis | Kaksi lyhyttä palstaa, silmä käy sivulla | Tyhjää kysymyksen ja vastausten välissä |
 | Puhelin | Kuten kortti | Sama kuin 1 | Viisi vastausta vie yli puolet ruudusta, ja kirjoittaessa kysymyksestä näkyy pari riviä |
 | Milloin oikea | Paneeli on yleensä kapea | Selitys luetaan ja siihen verrataan vastauksia | Vastaaminen on tärkeämpää kuin lukeminen |
-| Hinta | Leveys ei auta mitään, ja vastaamaan vieritetään | Kaksi asettelua. Teksti kapenee 489 px:iin, kun paneeli on 900 px | Kaksi vieritettävää aluetta, joiden korkeudet riippuvat näppäimistöstä ja kentästä |
+| Hinta | Leveys ei auta mitään, ja vastaamaan vieritetään | Kaksi asettelua. Teksti kapenee 488 px:iin, kun paneeli on 900 px | Kaksi vieritettävää aluetta, joiden korkeudet riippuvat näppäimistöstä ja kentästä |
 
 ### Suositus: 2 Kaksi puolta
 
@@ -56,7 +56,7 @@ ne kaikissa suunnissa ja kentissä. Luvut ovat leveyksiä pikseleinä.
 | 390 | 357 / 357 / 357 | 357 | 357, allekkain |
 | 420 | 387 / 387 / 387 | 387 | 387, allekkain |
 | 600 | 567 / 567 / 567 | 567 | 567, allekkain |
-| 900 | 867 / 867 / **672** | 600 | 489 + 347 |
+| 900 | 867 / 867 / **672** | 600 | 488 + 347 |
 | 1200 | 1167 / 1167 / **672** | 600 | 600 + 360 |
 
 Nykyinen näyttää virheen: kenttä on lyhyempi kuin sen yllä oleva lista ja alla
