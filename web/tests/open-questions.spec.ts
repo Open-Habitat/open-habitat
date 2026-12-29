@@ -1779,6 +1779,42 @@ for (const width of [1440, 390]) {
   });
 }
 
+for (const [width, language] of [
+  [1440, "en-US"],
+  [390, "fi"],
+] as const) {
+  test(`@open-question-look Explain names both answer rows in ${language} at ${width}px`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, language);
+    await openQuestionsAndSettle(page, "Fixture: open long questions");
+    await pressHeaderRow(page, "explain");
+    await notice(page).press("Enter");
+    const explain = page.getByTestId("explain-card");
+    const choice = panel(page).getByTestId("open-question-choice").first();
+    await choice.hover();
+    await expect(explain).toHaveAttribute("data-card", "P27");
+    await expect(explain).toContainText(
+      language === "fi" ? "Rivillä" : "The row",
+    );
+    await expect(explain).toBeInViewport();
+    await page.screenshot({
+      path: info.outputPath(`explain-choice-${language}-${width}.png`),
+    });
+    const own = panel(page).getByTestId("open-question-own");
+    await own.hover();
+    await expect(explain).toHaveAttribute("data-card", "P28");
+    await expect(explain).toContainText(
+      language === "fi" ? "jatkaa" : "continue",
+    );
+    await expect(explain).toBeInViewport();
+    await page.screenshot({
+      path: info.outputPath(`explain-own-${language}-${width}.png`),
+    });
+  });
+}
+
 // Sample the browser's real CSS transition at known positions. A slowed
 // browser can miss an entire 180 ms transition between two paint callbacks.
 async function recordCardSettle(page: Page) {
@@ -1924,8 +1960,11 @@ test("@open-question-look the answer row and the card settle to the chosen answe
     );
   }
   expect(await outside()).toEqual(beforeOutside);
+  const refusal = page.waitForResponse(
+    (response) => response.url().endsWith("/send") && response.status() === 409,
+  );
   release();
-  await page.unroute("**/api/v1/conversations/*/send");
+  await refusal;
 });
 
 test("@open-question-look the last card is seen answered before the panel closes", async ({
@@ -2122,18 +2161,21 @@ test("@open-question-look a real double press answers only the first question", 
     { x, y },
   );
   expect(target).toBeGreaterThanOrEqual(0);
-  await expect(underPointer.nth(target)).toBeEnabled();
+  const targetRow = underPointer.nth(target);
+  await expect(targetRow).toBeEnabled();
+  const label = await targetRow.locator("strong").innerText();
+  const queued = page.getByRole("listitem").filter({ hasText: label });
   await page.clock.runFor(250);
   await page.mouse.down({ clickCount: 2 });
   await page.mouse.up({ clickCount: 2 });
   await expect(second.getByTestId("open-question-pending-answer")).toHaveCount(
     0,
   );
-  await expect(underPointer.nth(target)).toBeEnabled();
-  // Same coordinates after the guard expires really can answer that row.
+  await expect(targetRow).toBeEnabled();
+  // The same coordinates do send that answer once the guard expires. The
+  // last answer closes the panel, so look for it in the native queue.
   await page.clock.runFor(251);
   await page.mouse.click(x, y);
-  await expect(
-    second.getByTestId("open-question-pending-answer"),
-  ).toBeVisible();
+  await expect(panel(page)).toHaveCount(0);
+  await expect(queued).toBeVisible();
 });
