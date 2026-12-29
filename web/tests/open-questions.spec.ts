@@ -53,6 +53,21 @@ async function openQuestionsAndSettle(page: Page, prompt: string) {
   await send(page, prompt);
   await expect(page.locator(".ah-turn-reply").last()).toContainText(prompt);
   await expect(page.getByTestId("composer-stop")).toHaveCount(0);
+  const conversation =
+    new URL(page.url()).searchParams.get("conversation") ?? "";
+  await expect
+    .poll(
+      async () => {
+        const status = await (
+          await page.request.get(
+            `/api/v1/conversations/${conversation.replace(/^pi:/, "")}/status`,
+          )
+        ).json();
+        return status.state === "idle" && status.run_active !== true;
+      },
+      { timeout: 30000 },
+    )
+    .toBe(true);
 }
 
 test.use({
@@ -249,9 +264,9 @@ for (const width of [1440, 390]) {
     await page.reload();
     await expect(outputs).toHaveCount(1);
     await expect(unavailable.filter({ hasText: missing })).toHaveCount(2);
-    await detail.click();
-    await questionPage.getByTestId("open-question-own").click();
+    await expect(questionPage).toBeVisible();
     const field = questionPage.getByTestId("open-question-answer-input");
+    await expect(field).toHaveValue("Keep this draft for later.");
     await field.fill("Could we keep both?");
     await field.press("Enter");
     await expect(field).toHaveValue("Could we keep both?\n");
@@ -326,7 +341,7 @@ for (const width of [1440, 390]) {
     await detail(other).click();
     await expect(thread(other)).toContainText(/Queued|Jonossa/);
     await other.reload();
-    await detail(other).click();
+    await expect(panel(other).getByTestId("open-question-page")).toBeVisible();
     await expect(thread(other)).toContainText(first);
     // Leave the second window at the composer while the reply comes in.
     if (width === 390) await other.getByTestId("slot-conversation").click();
@@ -1375,7 +1390,7 @@ test("@open-question-answer a stored clarification remains open when its thread 
   await expect(
     page.getByTestId("rail-yours").getByTestId(`agent-item-${conversation}`),
   ).toBeVisible();
-  await panel(page).getByTestId("open-question-details").click();
+  await expect(panel(page).getByTestId("open-question-page")).toBeVisible();
   await expect(
     panel(page).getByTestId("open-question-choice").first(),
   ).toBeEnabled();
