@@ -364,13 +364,16 @@ for (const mode of ["reconnect", "reload", "remove"] as const) {
       await route.continue();
     });
     const posts: { command_id: string; message: string }[] = [];
-    await page.route("**/api/v1/conversations/*/send", async (route) => {
-      posts.push(route.request().postDataJSON());
-      if (posts.length === 1) {
-        await route.abort(); // Do not forward the POST to the daemon.
-        dropped.resolve();
-      } else await route.continue();
-    });
+    await page.route(
+      /\/api\/v1\/conversations\/[^/]+\/(send|steer|follow_up)$/,
+      async (route) => {
+        posts.push(route.request().postDataJSON());
+        if (posts.length === 1) {
+          await route.abort(); // Do not forward the POST to the daemon.
+          dropped.resolve();
+        } else await route.continue();
+      },
+    );
     const receiptUrl = "**/api/v1/conversations/*/receipt?*";
     await page.route(receiptUrl, (route) => route.abort());
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
@@ -446,14 +449,31 @@ for (const mode of ["reconnect", "reload", "remove"] as const) {
       expect(posts).toHaveLength(2);
       expect(posts[1]).toEqual(posts[0]);
     }
-    // The edit is a separate command only when the person presses Send.
+    // The edited bubble can appear before the composer hands off its POST.
+    // Observe the actual write, then the native record, not just the bubble.
     await expect(send).toBeEnabled();
     await send.click();
+    const attempts = mode === "remove" ? 2 : 3;
+    await expect.poll(() => posts.length).toBe(attempts);
+    expect(posts.at(-1)?.message).toBe(edited);
+    expect(posts.at(-1)?.command_id).not.toBe(posts[0].command_id);
+    const id = new URL(page.url()).searchParams.get("conversation");
+    await expect
+      .poll(async () => {
+        const history = await page.request.get(
+          `/api/v1/agents/${id}/history?messages=100`,
+        );
+        if (!history.ok()) return undefined;
+        const body = await history.json();
+        return body.entries
+          .filter((entry: { kind: string }) => entry.kind === "user")
+          .map((entry: { content?: { text?: string } }) => entry.content?.text);
+      })
+      .toEqual(mode === "remove" ? [edited] : [original, edited]);
     await expect(
       timeline.getByTestId("user-content").filter({ hasText: edited }),
     ).toHaveCount(1);
-    expect(posts.at(-1)?.message).toBe(edited);
-    expect(posts.at(-1)?.command_id).not.toBe(posts[0].command_id);
+    expect(posts).toHaveLength(attempts);
   });
 }
 
