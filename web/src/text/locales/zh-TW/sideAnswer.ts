@@ -14,7 +14,7 @@ export default locale("zh-TW", sideAnswerText, {
   failedTitle: "沒有收到回答",
   failedBody: "模型伺服器沒有回答。你的問題已保留，原來的工作沒有被打斷。",
   retry: "重試",
-  sees: "能看到對話最近的部分直到最後一個已完成的回答，看不到正在執行的工作。只讀取檔案，不做修改。",
+  sees: "只看近期對話，不看正在進行的工作，也不會修改檔案。使用 Claude 訂閱時無法讀取檔案。",
   limited: "回答根據對話最近的部分。",
   gone: "關閉後就會消失",
   toDraft: "放入訊息輸入框",

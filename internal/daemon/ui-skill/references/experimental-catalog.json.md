@@ -79,7 +79,7 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "desc": "Kysy yksi kysymys sivussa kesken työn. Vastaus tulee viestikentän ylle eikä keskeytä agentin työtä.",
         "where": "Viestikentän yllä oleva Kysy sivussa -painike, kun agentti työskentelee, ja /sivu-komento kentässä.",
         "shows": "Kysymys, odotus ja vastaus kortissa kentän yllä. Vie vastauksen viestikenttään tai sulje kortti; avaa suljettu vastaus uudelleen ennen seuraavaa viestiä.",
-        "needs": "Käyttää keskustelun mallia ja tasoa sekä henkilön omaa kiintiötä alkuperäisen työn rinnalla. Lukee tiedostoja eikä muuta niitä, eikä alkuperäinen agentti näe kysymystä tai vastausta.",
+        "needs": "Käyttää keskustelun mallia ja tasoa sekä omaa kiintiötäsi. Ei muuta tiedostoja. Claude-tilauksella sivuvastaus ei lue tiedostoja.",
         "caption": "Sivuvastaus"
       }
     },
@@ -148,7 +148,7 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "desc": "Ask one question beside running work. The answer appears above the message field without interrupting the agent.",
         "where": "The Ask aside button above the message field while the agent works, and the /aside command in the field.",
         "shows": "The question, waiting and answer in a card above the field. Carry the answer into the field or close the card; reopen a closed answer until the next message.",
-        "needs": "Uses the conversation's model and level and your own allowance beside the original work. Reads files and changes nothing; the original agent never sees the question or the answer.",
+        "needs": "Uses the conversation's model and level and your allowance. Changes no files. With a Claude subscription it cannot read files.",
         "caption": "Side answer"
       }
     },

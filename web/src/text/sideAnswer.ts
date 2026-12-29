@@ -14,7 +14,7 @@ const fi = {
   failedBody:
     "Mallin palvelin ei vastannut. Kysymyksesi on tallessa, eikä alkuperäinen työ keskeytynyt.",
   retry: "Yritä uudelleen",
-  sees: "Näkee keskustelun viimeisimmän osan viimeisimpään valmiiseen vastaukseen asti, ei käynnissä olevaa työtä. Lukee tiedostoja eikä muuta niitä.",
+  sees: "Näkee keskustelun viimeisimmän osan, ei keskeneräistä työtä. Ei muuta tiedostoja. Claude-tilauksella se ei lue tiedostoja.",
   limited: "Vastaus perustuu keskustelun viimeisimpään osaan.",
   gone: "Häviää, kun suljet sen",
   toDraft: "Vie viestikenttään",
@@ -44,7 +44,7 @@ export const sideAnswerText = catalog(
     failedBody:
       "The model server did not answer. Your question is kept, and the original work was not interrupted.",
     retry: "Try again",
-    sees: "Sees the latest part of the conversation up to the last finished answer, not the running work. Reads files and changes nothing.",
+    sees: "Sees the recent conversation, not work in progress. Changes no files. With a Claude subscription it cannot read files.",
     limited: "The answer uses the latest part of the conversation.",
     gone: "Gone when you close it",
     toDraft: "Carry to the message field",
@@ -71,7 +71,7 @@ export const sideAnswerText = catalog(
     failedBody:
       "The model server didn’t answer. Your question is kept, and the original work wasn’t interrupted.",
     retry: "Try again",
-    sees: "Sees the latest part of the conversation up to the last finished answer, not the running work. Reads files and changes nothing.",
+    sees: "Sees the recent conversation, not work in progress. Changes no files. With a Claude subscription it cannot read files.",
     limited: "The answer uses the latest part of the conversation.",
     gone: "Gone when you close it",
     toDraft: "Carry to the message field",
