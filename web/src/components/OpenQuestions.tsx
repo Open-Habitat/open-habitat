@@ -40,7 +40,7 @@ export type PanelQuestion = {
     ready?: readonly { question: string; answer: string }[];
     send?: (answer: string, origin?: "own") => void;
     ownAnswerPending?: boolean;
-    sendNotice?: string;
+    sendNotice?: ReactNode;
     moveDraft?: (field: "ask" | "answer") => void;
     readOnly?: boolean;
     unavailable?: boolean;
@@ -64,22 +64,29 @@ export function OpenQuestionsNotice({
   pressed,
   onToggle,
   keepClose = false,
+  hasClosedDrafts = false,
 }: {
   questions: readonly PanelQuestion[];
   pressed: boolean;
   keepClose?: boolean;
+  hasClosedDrafts?: boolean;
   onToggle: (opener: HTMLButtonElement) => void;
 }) {
   const t = useText(openQuestionsText);
   const open = questions.filter(
     (q) => !q.page?.withdrawn && q.pendingAnswer === undefined,
   );
-  if (!open.length && !(keepClose && pressed)) return null;
+  if (!open.length && !hasClosedDrafts && !(keepClose && pressed)) return null;
   const hasReply = open.some((q) =>
     q.page?.thread?.some((exchange) => exchange.reply_id),
   );
   const live = open.find((q) => q.source === "live");
   const count = t.count(open.length);
+  const title = live
+    ? t.blocked(live.text)
+    : !open.length && hasClosedDrafts
+      ? t.unsentDraft
+      : count;
   const showReply = hasReply && !pressed && !live;
   return (
     <div
@@ -95,9 +102,7 @@ export function OpenQuestionsNotice({
         onClick={(event) => onToggle(event.currentTarget)}
       >
         <Icon name={live ? "warning" : "question"} />
-        <span className="ah-next-title">
-          {live ? t.blocked(live.text) : count}
-        </span>
+        <span className="ah-next-title">{title}</span>
         <span className="ah-next-det" aria-live="polite">
           {live ? count : showReply ? t.clarificationReplied : ""}
         </span>
@@ -975,11 +980,7 @@ function QuestionPage({
           </section>
         )}
         <QuestionThread thread={page.thread} />
-        {page.sendNotice && (
-          <p className="ah-question-thread-status" role="status">
-            {page.sendNotice}
-          </p>
-        )}
+        {page.sendNotice}
         {open && page.changeAskDraft && (
           <div className="ah-question-ask">
             <ControlButton

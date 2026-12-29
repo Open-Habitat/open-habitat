@@ -89,6 +89,7 @@ export function useConversation({
   const [forgotten, setForgotten] = useState<{
     command: string;
     after: number;
+    resent: boolean;
   }>();
   const [readProblem, setReadProblem] = useState<{
     message: string;
@@ -182,7 +183,8 @@ export function useConversation({
   // (lastUserKey), so that history can show it arrived after its outcome
   // was lost.
   const sentAfterKey = storage("sent-after");
-  // The command this tab sent again after it proved undelivered: once.
+  // The command that has spent its automatic replay, or can only be sent
+  // again on a person's press. Its unchanged returned draft reuses the ID.
   const resentKey = storage("resent");
   const ambiguous = sessionStorage.getItem(uncertainKey);
   const alive = useRef(true);
@@ -376,30 +378,48 @@ export function useConversation({
   // undelivered: Pi never received it whole, so nothing of it ran; the
   // refusal says why.
   const settleCommand = useCallback(
-    (command: string, outcome: "accepted" | "rejected" | "undelivered") => {
+    (
+      command: string,
+      outcome:
+        | "accepted"
+        | "rejected"
+        | "undelivered"
+        | "not_received"
+        | "moved_on",
+    ) => {
       const text = sessionStorage.getItem(submittedKey);
       if (sessionStorage.getItem(sendKey) !== command || text === null) return;
+      const replyTo = rememberedReply(submittedKey);
       // What the send itself recorded (its kind) stays with its outcome.
       setSendObservation((old) => ({
         ...(old?.command === command && old.text === text ? old : undefined),
         text,
         command,
+        replyTo,
         state: outcome === "accepted" ? "accepted" : "rejected",
       }));
       setReceipt(
-        outcome === "rejected"
+        outcome === "rejected" || outcome === "not_received"
           ? txt.rejected
           : outcome === "undelivered"
             ? txt.undelivered
-            : "",
+            : outcome === "moved_on"
+              ? txt.movedOn
+              : "",
       );
       sessionStorage.removeItem(sendKey);
       sessionStorage.removeItem(uncertainKey);
-      sessionStorage.removeItem(submittedKey);
-      sessionStorage.removeItem(replyKeyOf(submittedKey));
       sessionStorage.removeItem(answeredKey);
       sessionStorage.removeItem(sentAfterKey);
-      sessionStorage.removeItem(resentKey);
+      // A person pressing Send on the returned, unchanged draft repeats the
+      // same command. A late original is still that command, not a second send.
+      if (outcome === "not_received" || outcome === "moved_on")
+        sessionStorage.setItem(resentKey, command);
+      else {
+        sessionStorage.removeItem(submittedKey);
+        sessionStorage.removeItem(replyKeyOf(submittedKey));
+        sessionStorage.removeItem(resentKey);
+      }
       setForgotten(undefined);
     },
     [sendKey, uncertainKey, submittedKey, answeredKey, sentAfterKey, resentKey],
@@ -412,6 +432,7 @@ export function useConversation({
         sendKey,
         uncertainKey,
         submittedKey,
+        replyKeyOf(submittedKey),
         answeredKey,
         sentAfterKey,
         resentKey,
@@ -457,9 +478,10 @@ export function useConversation({
     )
       settleCommand(command, outcome);
   }, [current, localReady, sendKey, settleCommand, endUnknown]);
-  // A lost send the host does not know either: proven undelivered it is sent
-  // again once (ConversationActions), after the conversation moved on its
-  // text stays in the field, and otherwise the warning stays.
+  // Proven undelivered, a lost send goes again once (ConversationActions).
+  // If that attempt is also proven undelivered, return it instead of leaving
+  // the field locked forever. Reads from before that attempt prove nothing.
+  const repeatedCommand = sessionStorage.getItem(resentKey);
   const statusStaleHere = id ? metadata.staleStatuses.has(id) : false;
   const lostCommand =
     localReady &&
@@ -467,6 +489,7 @@ export function useConversation({
     sendObservation?.state === "uncertain" &&
     sendObservation.command &&
     forgotten?.command === sendObservation.command &&
+    forgotten.resent === (repeatedCommand === sendObservation.command) &&
     sessionStorage.getItem(sendKey) === sendObservation.command &&
     !statusStaleHere &&
     !problem
@@ -486,17 +509,21 @@ export function useConversation({
             store.historyFollowsStatus(id),
         })
       : undefined;
+  useEffect(() => {
+    if (!lostCommand) return;
+    if (lostVerdict === "moved-on") settleCommand(lostCommand, "moved_on");
+    else if (lostVerdict === "resend" && lostCommand === repeatedCommand)
+      settleCommand(lostCommand, "not_received");
+  }, [lostVerdict, lostCommand, repeatedCommand, settleCommand]);
   const lostSend =
     lostCommand &&
     sendObservation &&
-    (lostVerdict === "moved-on" ||
-      (lostVerdict === "resend" &&
-        sessionStorage.getItem(resentKey) !== lostCommand))
+    lostVerdict === "resend" &&
+    repeatedCommand !== lostCommand
       ? {
           command: lostCommand,
           text: sendObservation.text,
           replyTo: sendObservation.replyTo,
-          verdict: lostVerdict,
         }
       : undefined;
   // The history shown may be older than the finding or than the status
@@ -512,36 +539,6 @@ export function useConversation({
     historyAsked.current = historyAsk;
     store.readNewest(id);
   }, [historyAsk, id, store]);
-  // Moved on: nothing is sent, the record ends and the text, already given
-  // back to the field as unknown, stays there.
-  const movedOn = lostSend?.verdict === "moved-on" ? lostSend : undefined;
-  useEffect(() => {
-    if (!movedOn || sessionStorage.getItem(sendKey) !== movedOn.command) return;
-    for (const key of [
-      sendKey,
-      uncertainKey,
-      submittedKey,
-      answeredKey,
-      sentAfterKey,
-      resentKey,
-    ])
-      sessionStorage.removeItem(key);
-    setForgotten(undefined);
-    setSendObservation({
-      text: movedOn.text,
-      command: movedOn.command,
-      state: "rejected",
-    });
-    setReceipt(txt.movedOn);
-  }, [
-    movedOn,
-    sendKey,
-    uncertainKey,
-    submittedKey,
-    answeredKey,
-    sentAfterKey,
-    resentKey,
-  ]);
   // Ref contents are sampled when refresh runs, not part of callback identity.
   // biome-ignore lint/correctness/useExhaustiveDependencies: mutable reading refs do not drive refresh recreation.
   const refresh = useCallback(
@@ -571,6 +568,7 @@ export function useConversation({
       // proves nothing.
       const unanswered = ownWrites.snapshot();
       const commandBefore = sessionStorage.getItem(sendKey);
+      const resentBefore = sessionStorage.getItem(resentKey);
       try {
         let nextStatus = await status(id);
         if (requestContinuation && nextStatus.state === "uncertain")
@@ -635,9 +633,11 @@ export function useConversation({
             }
           }
           if (!alive.current || version !== generation.current) return;
+          const resent = sessionStorage.getItem(resentKey) === command;
           if (
             !outcome &&
             (command !== commandBefore ||
+              resent !== (resentBefore === command) ||
               unanswered.has(command) ||
               ownWrites.snapshot().has(command))
           )
@@ -647,6 +647,7 @@ export function useConversation({
           if (sessionStorage.getItem(sendKey) === command && text !== null) {
             // What the send itself recorded (its kind) stays with the same
             // command's later outcomes.
+            const replyTo = rememberedReply(submittedKey);
             const same = (old?: SendObservationValue) =>
               old?.command === command && old.text === text ? old : undefined;
             if (
@@ -667,6 +668,7 @@ export function useConversation({
                 ...same(old),
                 text,
                 command,
+                replyTo,
                 state,
               }));
               setReceipt(outcome === "pending" ? txt.pending : txt.uncertain);
@@ -676,9 +678,9 @@ export function useConversation({
             // after it are the ones that can prove the message undelivered.
             setForgotten((old) =>
               !outcome && unknownToHost
-                ? old?.command === command
+                ? old?.command === command && old.resent === resent
                   ? old
-                  : { command, after: store.readsBegun() }
+                  : { command, after: store.readsBegun(), resent }
                 : old?.command === command
                   ? undefined
                   : old,
@@ -892,7 +894,7 @@ export function useConversation({
     answeredKey,
     sentAfterKey,
     resentKey,
-    lostSend: lostSend?.verdict === "resend" ? lostSend : undefined,
+    lostSend,
     endUnknown,
     refresh,
     setBusy,

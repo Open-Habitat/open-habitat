@@ -58,6 +58,7 @@ export default locale("ja", openQuestionsText, {
   mentionSkill: "回答にスキル名を入れる",
   searchSkills: "スキルを探す",
   askAgent: "エージェントに聞く",
+  unsentDraft: "未送信の下書き",
   unsentOwn: "入力した文章は送信されていません：",
   moveToMessage: "メッセージ欄に移す",
   writeMessage: "メッセージを書く",

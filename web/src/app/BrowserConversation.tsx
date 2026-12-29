@@ -112,7 +112,7 @@ import {
 } from "../components/SideAnswer";
 import { SpinoffContext } from "../components/Spinoffs";
 import { goalRequest } from "../components/StartHere";
-import { WarningBanner } from "../components/WarningBanner";
+import { WarningBanner, WarningBannerView } from "../components/WarningBanner";
 import { UnpresentedEvents } from "../components/WorkingProgress";
 import { wakeFull } from "../components/wakeTime";
 import { formatDate, liveText, textNow, useLanguage, useText } from "../i18n";
@@ -804,6 +804,16 @@ function BrowserConversationContent({
         ),
       );
   };
+  const conversationRecheck = (
+    <Button
+      data-testid="conversation-recheck"
+      size="row"
+      variant="secondary"
+      label={recheckState === "running" ? txt.rechecking : txt.recheck}
+      pending={recheckState === "running"}
+      onPress={runRecheck}
+    />
+  );
   // A result belongs to the failure it checked: once the history reads
   // again, a later failure starts without one.
   useEffect(() => {
@@ -1596,6 +1606,7 @@ function BrowserConversationContent({
     start,
     submit: submitDirect,
     submitQueue: submitQueueDirect,
+    nextMessageCommand,
     clearNativeQueue,
     stopNow,
     stopAttempt,
@@ -1730,8 +1741,13 @@ function BrowserConversationContent({
         keepDraft,
         commandId,
         replyTo,
-        () => {
-          if (!keepDraft) retireRecoveredDraft(text);
+        (command) => {
+          if (!keepDraft) {
+            retireRecoveredDraft(text);
+            // An unchanged manual retry keeps its ID, but the send now owns
+            // the text again and must be able to restore it if it also fails.
+            retractRestored(command, text);
+          }
           onHandoff?.();
         },
         givenReplaces ?? replaces,
@@ -1763,9 +1779,12 @@ function BrowserConversationContent({
         commandId,
         givenReplaces ?? replaces,
         givenReplacesOnly ?? replacesOnly,
-        () => {
-          if (!keep) retireRecoveredDraft(value);
-          onHandoff?.();
+        (command) => {
+          if (!keep) {
+            retireRecoveredDraft(value);
+            retractRestored(command, value);
+          }
+          onHandoff?.(command);
         },
       );
       return true;
@@ -2698,6 +2717,11 @@ function BrowserConversationContent({
       )
     );
     const field = questionPanelMemory.fields[questionId];
+    const questionSend =
+      sendObservation?.replyTo?.entry_key === q.entry_key
+        ? sendObservation
+        : undefined;
+    const sendUnknown = questionSend?.state === "uncertain" && sendUncertain;
     const canRespond = !!(
       id &&
       csrf &&
@@ -2736,15 +2760,24 @@ function BrowserConversationContent({
               ready: q.ready,
               offline,
               draft: draft(q.entry_key),
-              sendNotice:
-                sendObservation?.replyTo?.entry_key === q.entry_key &&
-                (sendObservation.state === "rejected" ||
-                  sendObservation.state === "uncertain") &&
-                [draft(q.entry_key).trim(), draft(draftKey).trim()].includes(
-                  sendObservation.text.trim(),
-                )
-                  ? receipt
-                  : undefined,
+              sendNotice: sendUnknown ? (
+                <WarningBannerView
+                  data-testid="send-uncertain"
+                  data-reason={sendUnknown}
+                  data-state={recheckState}
+                  tone="neutral"
+                  title={txt.sendUncertain}
+                  actions={
+                    !connectionQuiet && csrf ? conversationRecheck : undefined
+                  }
+                >
+                  {receipt}
+                </WarningBannerView>
+              ) : questionSend?.state === "rejected" && receipt ? (
+                <p className="ah-question-thread-status" role="status">
+                  {receipt}
+                </p>
+              ) : undefined,
               moveDraft: (kind) =>
                 moveQuestionDraft(kind === "answer" ? q.entry_key : draftKey),
               ownAnswerPending: questionPanelMemory.pending.some(
@@ -2764,7 +2797,11 @@ function BrowserConversationContent({
               ask:
                 canRespond && !pendingClarify
                   ? (text, origin) => {
-                      const command = crypto.randomUUID();
+                      const replyTo: ReplyTo = {
+                        entry_key: q.entry_key,
+                        clarify: true,
+                      };
+                      const command = nextMessageCommand(text, replyTo);
                       updateQuestionPanel((memory) =>
                         withPending(memory, {
                           command,
@@ -2775,12 +2812,7 @@ function BrowserConversationContent({
                           kind: "clarify",
                         }),
                       );
-                      tell(
-                        text,
-                        { entry_key: q.entry_key, clarify: true },
-                        command,
-                        "follow_up",
-                      );
+                      tell(text, replyTo, command, "follow_up");
                     }
                   : undefined,
               offers:
@@ -2795,7 +2827,8 @@ function BrowserConversationContent({
                 )),
               send: canRespond
                 ? (answer, origin) => {
-                    const command = crypto.randomUUID();
+                    const replyTo = { entry_key: q.entry_key };
+                    const command = nextMessageCommand(answer, replyTo);
                     if (origin === "own")
                       updateQuestionPanel((memory) =>
                         withPending(memory, {
@@ -2808,7 +2841,7 @@ function BrowserConversationContent({
                       );
                     tell(
                       answer,
-                      { entry_key: q.entry_key },
+                      replyTo,
                       command,
                       origin === "own" ? "follow_up" : undefined,
                     );
@@ -2927,29 +2960,35 @@ function BrowserConversationContent({
     !selectedPage.readOnly &&
     selectedPanelQuestion?.pendingAnswer === undefined
   );
+  // An optimistic answer hides its open question, not the only copy of a
+  // draft. Another tab can close the question before this attempt settles.
   const keepQuestionsOpen =
-    selectedWithdrawn ||
-    [...draftsHere].some(
-      ([key, text]) =>
-        !!text.trim() &&
-        !questionPanelMemory.pending.some(
-          (send) =>
-            send.kind === "answer" &&
-            send.draftKey === key &&
-            localAnswers.has(key),
-        ),
+    selectedWithdrawn || [...draftsHere.values()].some((text) => !!text.trim());
+  const hasClosedDrafts =
+    missingQuestions.length > 0 ||
+    panelQuestions.some(
+      (q) =>
+        q.page?.withdrawn && (q.page.draft.trim() || q.page.askDraft?.trim()),
     );
+  const questionHasSendNotice = !!(
+    questionsSlot?.active &&
+    selectedPage?.sendNotice &&
+    sendUncertain
+  );
   const openPanelQuestions = panelQuestions.filter(
     (q) => !q.page?.withdrawn && q.pendingAnswer === undefined,
   );
   const questionsSettled =
     !!id && opened && !!archive && !offline && !statusStale;
+  const selectedClosedDraft = missingQuestions.some(
+    (q) => q.id === selectedQuestion,
+  );
   const checkedSelectionKey = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!questionsSettled) return;
     if (checkedSelectionKey.current === questionPanel.key) return;
     checkedSelectionKey.current = questionPanel.key;
-    if (!selectedQuestion) return;
+    if (!selectedQuestion || selectedClosedDraft) return;
     const entryKey = selectedQuestion.startsWith("agent:")
       ? selectedQuestion.slice("agent:".length)
       : undefined;
@@ -2987,6 +3026,7 @@ function BrowserConversationContent({
     questionPanel.key,
     selectedQuestion,
     openQuestions,
+    selectedClosedDraft,
     questionPanelMemory,
     selectQuestion,
   ]);
@@ -3040,8 +3080,12 @@ function BrowserConversationContent({
       );
       const heldByHost =
         question?.pending_answer !== undefined &&
-        question.pending_answer.trim() === pending.text;
-      if (observation?.state === "accepted" || heldByHost) {
+        question.pending_answer.trim() === pending.text &&
+        daemonCommands.has(pending.command);
+      const acceptedByHost =
+        current?.command_id === pending.command &&
+        (current.send_receipt || current.ack) === "accepted";
+      if (observation?.state === "accepted" || acceptedByHost || heldByHost) {
         if (draftOf(memory, pending.draftKey).trim() === pending.text)
           apply(withClearedDraft(memory, pending.draftKey));
         apply(withoutPending(memory, pending.command));
@@ -3051,11 +3095,15 @@ function BrowserConversationContent({
         apply(withoutPending(memory, pending.command));
         continue;
       }
-      if (!question && questionsSettled && !observation) {
-        if (draftOf(memory, pending.draftKey).trim() === pending.text)
-          apply(withClearedDraft(memory, pending.draftKey));
+      // The question can disappear because somebody else answered. That
+      // is not a receipt for our own attempt and must not consume its draft.
+      if (
+        !question &&
+        questionsSettled &&
+        !observation &&
+        sessionStorage.getItem(sendKey) !== pending.command
+      )
         apply(withoutPending(memory, pending.command));
-      }
     }
     if (changed) updateQuestionPanel(() => memory);
   }, [
@@ -3063,6 +3111,9 @@ function BrowserConversationContent({
     sendObservation,
     openQuestions,
     questionsSettled,
+    current,
+    sendKey,
+    daemonCommands,
     updateQuestionPanel,
   ]);
   const answeredPending = panelQuestions.some(
@@ -3097,6 +3148,7 @@ function BrowserConversationContent({
       pressed={questionsSlot.active}
       onToggle={questionsSlot.toggle}
       keepClose={keepQuestionsOpen}
+      hasClosedDrafts={hasClosedDrafts}
     />
   );
   // A successor whose stored history does not yet carry its opening shows
@@ -6629,7 +6681,7 @@ function BrowserConversationContent({
                       )}
                     </WarningBanner>
                   </div>
-                ) : !statusStale && unknownSend ? (
+                ) : !statusStale && unknownSend && !questionHasSendNotice ? (
                   <div className="ah-status-check">
                     <WarningBanner
                       data-testid="send-uncertain"
@@ -6638,20 +6690,7 @@ function BrowserConversationContent({
                       data-state={recheckState}
                       tone="neutral"
                       title={txt.sendUncertain}
-                      actions={
-                        <Button
-                          data-testid="conversation-recheck"
-                          size="row"
-                          variant="secondary"
-                          label={
-                            recheckState === "running"
-                              ? txt.rechecking
-                              : txt.recheck
-                          }
-                          pending={recheckState === "running"}
-                          onPress={runRecheck}
-                        />
-                      }
+                      actions={conversationRecheck}
                     >
                       {recheckState === "done"
                         ? txt.sendStillUnknown(checkedAt, unknownInField)
@@ -6662,7 +6701,10 @@ function BrowserConversationContent({
                             : txt.sendUncertainDetail(unknownInField)}
                     </WarningBanner>
                   </div>
-                ) : !storagePressure.full && !statusStale && visibleRecovery ? (
+                ) : !storagePressure.full &&
+                  !statusStale &&
+                  visibleRecovery &&
+                  !questionHasSendNotice ? (
                   <div className="ah-status-check">
                     <Button
                       data-testid="conversation-recheck"

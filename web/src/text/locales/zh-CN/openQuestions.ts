@@ -40,6 +40,7 @@ export default locale("zh-CN", openQuestionsText, {
   mentionSkill: "在回答中提及技能",
   searchSkills: "搜索技能",
   askAgent: "询问智能体",
+  unsentDraft: "未发送的草稿",
   unsentOwn: "你写的内容尚未发送：",
   moveToMessage: "移到消息输入框",
   writeMessage: "写消息",

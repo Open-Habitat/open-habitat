@@ -42,6 +42,7 @@ import {
   type OwnSend,
   ownWrites,
   type QueuedSend,
+  rememberedReply,
   rememberReply,
   userKeys,
 } from "./sentMessages";
@@ -200,9 +201,9 @@ export function useConversationActions({
   // A request that failed in transit is repeated under its own command ID
   // while the same daemon incarnation answers: the daemon takes a repeated ID
   // as the same message, so this cannot double it, and a link that comes
-  // back within a few seconds loses nothing. An answer of any kind, a
-  // restarted daemon or a view that has gone are not retried here; the
-  // receipt and history decide those (lostSendVerdict).
+  // back within a few seconds loses nothing. Once the outcome moves to
+  // receipt/history reconciliation, another transit retry budget would
+  // delay returning a draft even after that path has spent its one replay.
   const healthy = useRef(true);
   healthy.current = !connectionQuiet && !serverUnavailable;
   const retrying = async (
@@ -337,6 +338,30 @@ export function useConversationActions({
       sessionStorage.removeItem(sentAfterKey);
     else sessionStorage.setItem(sentAfterKey, lastUserKey(entries));
   };
+  const nextMessageCommand = (text: string, replyTo?: ReplyTo) => {
+    const returned = sessionStorage.getItem(resentKey);
+    if (
+      returned &&
+      !sessionStorage.getItem(sendKey) &&
+      sessionStorage.getItem(submittedKey) === text
+    ) {
+      const target = rememberedReply(submittedKey);
+      if (
+        target?.entry_key === replyTo?.entry_key &&
+        target?.path === replyTo?.path &&
+        !!target?.clarify === !!replyTo?.clarify
+      )
+        return returned;
+    }
+    return crypto.randomUUID();
+  };
+  const recordAttempt = (command: string) => {
+    if (sessionStorage.getItem(resentKey) !== command)
+      sessionStorage.removeItem(resentKey);
+    sessionStorage.setItem(sendKey, command);
+    sessionStorage.setItem(uncertainKey, command);
+    markSent();
+  };
   // One direct send of a command already recorded as this tab's outstanding
   // one: drawn at once, then settled by its reply, receipt or status.
   const post = async (
@@ -364,21 +389,10 @@ export function useConversationActions({
       });
       onSent({ command, text, before: userKeys(entries) });
       setReceipt(txt.awaitingAck);
-      await retrying(
-        () =>
-          send(
-            agent,
-            text,
-            command,
-            token,
-            choice,
-            replyTo,
-            undefined,
-            replaces,
-          ),
-        command,
-        agent,
-      );
+      const request = () =>
+        send(agent, text, command, token, choice, replyTo, undefined, replaces);
+      if (sessionStorage.getItem(resentKey) === command) await request();
+      else await retrying(request, command, agent);
       answered(command);
       if (report) onSendOutcome?.("accepted");
       if (!alive.current) return;
@@ -388,7 +402,11 @@ export function useConversationActions({
       if (report) onSendOutcome?.("failed");
       ownWrites.end(command);
       if ((error as Error).message === "identity_lost") onLogin();
-      else if (alive.current && error instanceof NotAdmitted) {
+      else if (
+        alive.current &&
+        sessionStorage.getItem(sendKey) === command &&
+        error instanceof NotAdmitted
+      ) {
         sessionStorage.removeItem(sendKey);
         sessionStorage.removeItem(uncertainKey);
         sessionStorage.removeItem(resentKey);
@@ -467,7 +485,7 @@ export function useConversationActions({
     replyTo?: ReplyTo,
     // Another editor can hand off its draft once the ordinary send path owns
     // the text, without waiting for a receipt that may never reach this view.
-    onHandoff?: () => void,
+    onHandoff?: (command: string) => void,
     replaces?: string[],
     replacesOnly?: boolean,
   ): Promise<boolean> => {
@@ -484,17 +502,18 @@ export function useConversationActions({
       !csrf
     )
       return false;
-    const command = commandId ?? crypto.randomUUID();
+    const command =
+      commandId ??
+      (replaces?.length
+        ? crypto.randomUUID()
+        : nextMessageCommand(text, replyTo));
     setBusy(true);
     if (!alive.current) return false;
     sessionStorage.setItem(submittedKey, text);
     rememberReply(submittedKey, replyTo);
-    sessionStorage.setItem(sendKey, command);
-    sessionStorage.setItem(uncertainKey, command);
-    sessionStorage.removeItem(resentKey);
-    markSent();
+    recordAttempt(command);
     if (!keepDraft) changeDraft("");
-    onHandoff?.();
+    onHandoff?.(command);
     onSendOutcome?.("direct-send", command);
     await post(
       current.agent_id,
@@ -517,7 +536,7 @@ export function useConversationActions({
     commandId?: string,
     replaces?: string[],
     replacesOnly?: boolean,
-    onHandoff?: () => void,
+    onHandoff?: (command: string) => void,
   ) => {
     if (
       busy ||
@@ -531,14 +550,16 @@ export function useConversationActions({
       !csrf
     )
       return;
-    const command = commandId ?? crypto.randomUUID();
+    const command =
+      commandId ??
+      (replaces?.length
+        ? crypto.randomUUID()
+        : nextMessageCommand(text, replyTo));
     setBusy(true);
     try {
       const token = csrf;
       if (!alive.current) return;
-      sessionStorage.setItem(sendKey, command);
-      sessionStorage.setItem(uncertainKey, command);
-      markSent();
+      recordAttempt(command);
       ownWrites.begin(command);
       setSendObservation({
         text,
@@ -561,16 +582,14 @@ export function useConversationActions({
           .map((e) => e.entry_key),
       });
       if (!keepDraft) changeDraft("");
-      onHandoff?.();
+      onHandoff?.(command);
       setReceipt(txt.awaitingAck);
       onSendOutcome?.("pending");
       const agent = current.agent_id;
-      await retrying(
-        () =>
-          queueMessage(agent, text, command, token, kind, replyTo, replaces),
-        command,
-        agent,
-      );
+      const request = () =>
+        queueMessage(agent, text, command, token, kind, replyTo, replaces);
+      if (sessionStorage.getItem(resentKey) === command) await request();
+      else await retrying(request, command, agent);
       answered(command);
       onSendOutcome?.("accepted");
       if (alive.current) await refresh();
@@ -578,10 +597,15 @@ export function useConversationActions({
       onSendOutcome?.("failed");
       ownWrites.end(command);
       if ((error as Error).message === "identity_lost") onLogin();
-      if (alive.current && error instanceof NotAdmitted) {
+      if (
+        alive.current &&
+        sessionStorage.getItem(sendKey) === command &&
+        error instanceof NotAdmitted
+      ) {
         sessionStorage.removeItem(sendKey);
         sessionStorage.removeItem(uncertainKey);
         sessionStorage.removeItem(submittedKey);
+        sessionStorage.removeItem(resentKey);
         if (error.code === "replaces_gone" && replacesOnly) {
           setSendObservation({ text, state: "rejected", command, gone: true });
           onQueued("clear");
@@ -869,6 +893,7 @@ export function useConversationActions({
     start,
     submit,
     submitQueue,
+    nextMessageCommand,
     clearNativeQueue,
     stopNow,
     stopAttempt,

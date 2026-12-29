@@ -2450,7 +2450,7 @@ const fi = {
     },
     P21: {
       name: "Avoimet kysymykset",
-      lead: "Näet montako asiaa tässä keskustelussa odottaa vastaustasi.",
+      lead: "Näet, montako kysymystä odottaa vastaustasi. Tästä löydät myös luonnoksen, jos kysymys ehti sulkeutua.",
       know: "Jos Pi ei voi jatkaa ilman vastausta, rivi näyttää myös pysäyttäneen kysymyksen.",
     },
     P22: {
@@ -6155,7 +6155,7 @@ export const explainModeText = catalog(
       },
       P21: {
         name: "Open questions",
-        lead: "See how many questions in this conversation are waiting for you.",
+        lead: "See how many questions need an answer. Open this row to find a draft left behind when a question closed.",
         know: "If Pi cannot continue without an answer, the row also shows the question holding it up.",
       },
       P22: {
