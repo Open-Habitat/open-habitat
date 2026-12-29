@@ -329,7 +329,11 @@ test("@process-tray waiting facts flow through header, recap, home and typed com
   await expect(process.locator("time")).toHaveAttribute("datetime", started);
   await expect
     .poll(() => runningRow.getAttribute("title"))
-    .toContain(record.command_preview);
+    .toContain(record.name);
+  await expect(runningRow).not.toHaveAttribute(
+    "title",
+    new RegExp(record.command_preview),
+  );
   await expect(runningRow.locator("time")).toHaveAttribute("datetime", started);
   await expect(page.getByTestId("process-completion-toggle")).toBeVisible();
   // The recap card is only "Tilannekatsaus"; the header says who waits.
