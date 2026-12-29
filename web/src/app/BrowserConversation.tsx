@@ -1282,8 +1282,15 @@ function BrowserConversationContent({
     if (text === draftNow()) changeDraft("");
     askSideQuestion(text);
   };
-  const isSideDraft = () =>
-    !!sideDraftKey && sessionStorage.getItem(sideDraftKey) === "1";
+  const routeSideDraft = (text: string) => {
+    const stillSide =
+      !!sideDraftKey && sessionStorage.getItem(sideDraftKey) === "1";
+    if (!sideAsking && !stillSide) return false;
+    // Send can await dictation or command lookup. If the person changed
+    // where the field writes since that press, this press sends nowhere.
+    if (sideAsking && stillSide) sendSideDraft(text);
+    return true;
+  };
   const startSideAsking = useCallback(() => {
     if (!sideModeAvailable) return;
     setSideAsking(true);
@@ -5113,7 +5120,7 @@ function BrowserConversationContent({
                   : problem || txt.loading,
             },
         onSendNow: (text = draftNow()) => {
-          if (isSideDraft()) return sendSideDraft(text);
+          if (routeSideDraft(text)) return;
           if (replyNow?.question && (!canSend || keeps || offline)) return;
           if (holdForSignIn(text)) return;
           setSignedInNotice(undefined);
@@ -5142,7 +5149,7 @@ function BrowserConversationContent({
           }
         },
         onSteer: (text = draftNow()) => {
-          if (isSideDraft()) return sendSideDraft(text);
+          if (routeSideDraft(text)) return;
           if (replyNow?.question && (!canSend || keeps || offline)) return;
           const direct = () => {
             if (keeps) return keep(text, "steer");
@@ -5157,7 +5164,7 @@ function BrowserConversationContent({
           }
         },
         onFollowUp: (text = draftNow()) => {
-          if (isSideDraft()) return sendSideDraft(text);
+          if (routeSideDraft(text)) return;
           if (replyNow?.question && (!canSend || keeps || offline)) return;
           const direct = () => {
             if (keeps) return keep(text, "follow_up");
