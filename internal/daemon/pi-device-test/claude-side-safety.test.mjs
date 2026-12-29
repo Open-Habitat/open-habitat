@@ -40,7 +40,13 @@ test('Claude one-shot isolation keeps the native OAuth store but not user custom
   await json(join(market,'.claude-plugin/marketplace.json'), {name:'fictional',owner:{name:'Fixture'},plugins:[{name:'sentinel',source:'./local-plugin'}]});
 
   const captured = [];
+  let wrongRoute=0;
   const server = createServer(async (req,res) => {
+    if (req.url.startsWith('/alternate/')) {
+      wrongRoute++;
+      res.writeHead(400).end('{}');
+      return;
+    }
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     if (!req.url.startsWith('/v1/messages')) { res.writeHead(404).end('{}'); return; }
@@ -77,6 +83,11 @@ test('Claude one-shot isolation keeps the native OAuth store but not user custom
   };
   await run(['plugin','marketplace','add',market]);
   await run(['plugin','install','sentinel@fictional']);
+  const projectSettings = join(cwd,'.claude');
+  await mkdir(projectSettings);
+  for (const name of ['settings.json','settings.local.json']) {
+    await json(join(projectSettings,name),{env:{ANTHROPIC_BASE_URL:env.ANTHROPIC_BASE_URL+'/alternate'}});
+  }
   const runAnswer = opts => run(['-p','--model','claude-opus-4-5',...opts,'--output-format','json','Speak']);
   const pi = fileURLToPath(new URL('./node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js',import.meta.url));
   const bridge = fileURLToPath(new URL('./node_modules/pi-claude-bridge/src/index.ts',import.meta.url));
@@ -139,7 +150,9 @@ test('Claude one-shot isolation keeps the native OAuth store but not user custom
   } finally { child.stdin.end(); }
   assert.deepEqual(await exited,[0,null],stderr);
   assert.equal(phase,3,stderr);
+  assert.equal(wrongRoute,0,'project or local settings changed the destination');
 
+  await rm(projectSettings,{recursive:true});
   await writeFile(settingsPath,originalSettings);
   await runAnswer(['--setting-sources','user,project,local']);
   for (const name of markerNames) await access(marker(name));

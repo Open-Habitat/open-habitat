@@ -2279,6 +2279,7 @@ export default function (pi) {
     process.env.OPEN_HABITAT_CONVERSATION_ID === `pi:${q.session_id}` &&
     process.env.OPEN_HABITAT_LAUNCH_GENERATION === q.generation;
   let answerSide;
+  let sideShutdown = new AbortController();
   async function sideAnswer(q, socket) {
     if (!context || shuttingDown || archiving || typeof q.question !== 'string' ||
         !q.question.trim() || [...q.question].length > 4000 || q.question.includes('\0') ||
@@ -2292,7 +2293,8 @@ export default function (pi) {
       const { createSideAnswerHandler } = await import('./side-answer-extension.mjs');
       if (socket.destroyed) return { failure: 'side_answer_failed' };
       answerSide ??= createSideAnswerHandler();
-      return await answerSide(context, q.question, disconnected.signal, pi.getThinkingLevel?.());
+      const signal = AbortSignal.any([disconnected.signal, sideShutdown.signal]);
+      return await answerSide(context, q.question, signal, pi.getThinkingLevel?.());
     } finally {
       socket.off('close', cancel);
     }
@@ -2718,9 +2720,11 @@ export default function (pi) {
     else if (q.op === 'shutdown' && q.restart === true && context && context.isIdle?.() === false && !context.signal?.aborted) { try { pi.appendEntry(restartStopType, { schema_version: 1, queue: 'kept' }); } catch {} }
     // Refuse ambiguous managers before dispatching ANY browser control. Shutdown
     // is different: it intentionally stops every native owner in this Pi.
+    if (q.op === 'shutdown') sideShutdown.abort();
     if (q.op === 'archive_release') {
       archiving = false;
       shuttingDown = false;
+      sideShutdown = new AbortController();
       return { result: 'released' };
     }
     const inventories = await ask('request:list', {}, q.op === 'shutdown');
