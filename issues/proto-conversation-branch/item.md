@@ -1,6 +1,6 @@
 ---
 created: 2026-12-12
-updated: 2026-12-27
+updated: 2026-12-29
 type: feature
 reporter: jari
 status: in-progress
@@ -47,6 +47,10 @@ Normal conversations, schedules and side runs need to refresh, reread and save t
 ### 2026-12-26T05:19:56Z · @conductor
 
 Maintainer 26.12.2026: round 2 (sivukysymys-1), direction 1 Sivuvastaus is chosen: one question, one answer above the field, gone when closed. It starts from a visible 'Kysy sivussa' button above the field while the agent works and from the command '/sivu' (the conductor's proposal, which the question named as the recommendation; he did not object). It reads files and changes nothing, and the running turn is not touched. Round 1's Viestistä is not decided. Next action: implementation after v0.1.27, first finding out how a side answer is produced without a second conversation in the history.
+
+### 2026-12-29T04:13:05Z · @jari
+
+29.12.2026: repair the sign-in handling of Sivuvastaus and open it.
 
 ## Comments
 
