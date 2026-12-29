@@ -23,7 +23,7 @@ export default locale("zh-CN", serverHistoryText, {
   collectionOffTitle: "收集已关闭",
   collectionOffBody: "在站点规则允许之前，服务器不会收集历史。",
   storageNote:
-    "保存的历史包含服务器一小时内的精确采样读数和一天内的每分钟摘要，并在一天后过期。",
+    "历史记录仅包含服务器读数。可以查看最近一小时的详细读数，以及最近一天的每分钟汇总。",
   openRule: "打开收集规则",
   metrics: {
     memory: "可用内存",

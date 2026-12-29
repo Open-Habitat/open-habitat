@@ -19,10 +19,6 @@ const fi = {
   returnToConversation: "← Keskusteluun",
   loadingTitle: "Luetaan palvelimen tilaa",
   loadingBody: "Ensimmäinen lukema tulee hetken kuluttua.",
-  experimentOffTitle: "Kokeilu ei ole käytössä",
-  experimentOffBody:
-    "Kytke Palvelimen tila päälle kokeellisista ominaisuuksista, niin alat nähdä lukemat.",
-  openSettings: "Avaa kokeilujen asetukset",
   loginEndedTitle: "Istunto on päättynyt",
   loginEndedBody: "Kirjaudu uudelleen jatkaaksesi.",
   silentTitle: "Palvelin ei vastaa",
@@ -182,15 +178,6 @@ const fi = {
         unknown: "Työn pysäytyksen tulosta ei tiedetä.",
       },
     },
-    btopOpen: "Avaa btop",
-    btopClose: "‹ Sulje pääte",
-    btopTitle: "Pääte · btop",
-    btopMissing:
-      "btop ei ole asennettuna. Voit tarkistaa työt palvelimen näkymässä.",
-    btopConnecting: "Avataan päätettä…",
-    btopFailed: "Päätettä ei saatu auki.",
-    btopEnded: "btop päättyi.",
-    btopLogin: "Istunto on päättynyt. Kirjaudu uudelleen jatkaaksesi.",
   },
 };
 
@@ -209,10 +196,6 @@ export const serverResourcesText = catalog(fi, {
   returnToConversation: "← Conversation",
   loadingTitle: "Reading the server's state",
   loadingBody: "The first reading arrives in a moment.",
-  experimentOffTitle: "Experiment is off",
-  experimentOffBody:
-    "Turn Server state on in the experimental features to see the readings.",
-  openSettings: "Open experiment settings",
   loginEndedTitle: "Your session has ended",
   loginEndedBody: "Sign in again to continue.",
   silentTitle: "The server is not answering",
@@ -364,14 +347,5 @@ export const serverResourcesText = catalog(fi, {
         unknown: "The job's stop result is unknown.",
       },
     },
-    btopOpen: "Open btop",
-    btopClose: "‹ Close terminal",
-    btopTitle: "Terminal · btop",
-    btopMissing:
-      "btop is not installed. You can check your work on the server page.",
-    btopConnecting: "Opening the terminal…",
-    btopFailed: "The terminal could not be opened.",
-    btopEnded: "btop ended.",
-    btopLogin: "Your session has ended. Sign in again to continue.",
   },
 });

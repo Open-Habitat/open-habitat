@@ -3,6 +3,7 @@
 package gateway
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -13,7 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -70,7 +71,7 @@ m['Draft202012Validator'](schema,registry=m['registry'],format_checker=m['format
 
 func TestSRHistoryHour(t *testing.T) {
 	h := newSRHarness(t)
-	srSetWithheld(t, false)
+
 	s := h.auth.serverResources()
 	base := h.clock.Now()
 	onset := base.Add(6 * time.Second)
@@ -161,7 +162,7 @@ func TestSRHistoryHour(t *testing.T) {
 func TestSRHistoryDayRestartExpiry(t *testing.T) {
 	dir := t.TempDir()
 	h := newSRHarness(t)
-	srSetWithheld(t, false)
+
 	h.auth.resourcesHistoryPath = filepath.Join(dir, serverHistoryStoreName)
 	s := h.auth.serverResources()
 	base := h.clock.Now()
@@ -190,7 +191,7 @@ func TestSRHistoryDayRestartExpiry(t *testing.T) {
 
 	// A second gateway starts later from the same private state.
 	h2 := newSRHarness(t)
-	srSetWithheld(t, false)
+
 	h2.auth.resourcesHistoryPath = filepath.Join(dir, serverHistoryStoreName)
 	h2.clock.mu.Lock()
 	h2.clock.t = base.Add(6 * time.Minute)
@@ -239,9 +240,7 @@ func TestSRHistoryDayRestartExpiry(t *testing.T) {
 	// With collection off, after a day the old minute expires and the reply
 	// carries no old reading; the private file is pruned too.
 	later := h2.clock.Now().Add(25 * time.Hour)
-	h2.clock.mu.Lock()
-	h2.clock.t = later
-	h2.clock.mu.Unlock()
+	h2.clock.Advance(later.Sub(h2.clock.Now()))
 	w = h2.historyRequest(later, "day")
 	if w.Code != 200 {
 		t.Fatalf("expired day read: %d %s", w.Code, w.Body.String())
@@ -253,11 +252,11 @@ func TestSRHistoryDayRestartExpiry(t *testing.T) {
 	if len(expired.Buckets) != 0 || expired.Collection != "off" {
 		t.Fatalf("expired day reply = %s", w.Body.String())
 	}
-	pruned, _ := os.ReadFile(s2.history.path)
-	var disk serverHistoryDisk
-	if err := json.Unmarshal(pruned, &disk); err != nil || len(disk.Minutes) != 0 {
-		t.Fatalf("old data not expired from file: %s %v", pruned, err)
-	}
+	srWait(t, "expired history compacted", func() bool {
+		pruned, _ := os.ReadFile(s2.history.path)
+		var disk serverHistoryDisk
+		return json.Unmarshal(pruned, &disk) == nil && len(disk.Minutes) == 0
+	})
 }
 
 func TestSRHistoryBrokenFileWriteFail(t *testing.T) {
@@ -267,7 +266,7 @@ func TestSRHistoryBrokenFileWriteFail(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := newSRHarness(t)
-	srSetWithheld(t, false)
+
 	h.auth.resourcesHistoryPath = store
 	w := h.historyRequest(h.clock.Now(), "day")
 	if w.Code != 200 {
@@ -298,7 +297,7 @@ func TestSRHistoryBrokenFileWriteFail(t *testing.T) {
 	// A write that cannot happen leaves the gateway running and the readings
 	// in memory.
 	h3 := newSRHarness(t)
-	srSetWithheld(t, false)
+
 	h3.auth.resourcesHistoryPath = filepath.Join(dir, serverHistoryStoreName)
 	s3 := h3.auth.serverResources()
 	s3.history.path = filepath.Join(t.TempDir(), "missing", serverHistoryStoreName)
@@ -345,7 +344,7 @@ func TestSRHistoryNewAuthBrokenFile(t *testing.T) {
 
 func TestSRHistoryRouteChecks(t *testing.T) {
 	h := newSRHarness(t)
-	srSetWithheld(t, false)
+
 	h.auth.settings.Administrators = []string{"42"}
 	base := "https://host.test" + serverResourcesHistoryPath
 	// Missing, expired, denied and revoked sessions are 401.
@@ -409,16 +408,6 @@ func TestSRHistoryRouteChecks(t *testing.T) {
 			t.Errorf("%s: Allow = %q", method, w.Header().Get("Allow"))
 		}
 	}
-	// Withheld and site-masked features are refused for an administrator.
-	srSetWithheld(t, true)
-	w = h.request(http.MethodGet, serverResourcesHistoryPath+"?range=hour", nil)
-	srError(t, w, 403, "experiment_disabled")
-	srSetWithheld(t, false)
-	h.broker.setFacts(without("server-resources"), nil)
-	w = h.request(http.MethodGet, serverResourcesHistoryPath+"?range=hour", nil)
-	srError(t, w, 403, "experiment_disabled")
-	h.broker.setFacts(siterules.Snapshot{}, nil)
-
 	// Revocation or role loss while the reply is being built refuses it.
 	valid := []byte(`{"schema_version":1,"range":"hour","resolution_seconds":2,"from":"2026-01-01T09:00:00.000Z","to":"2026-01-01T10:00:00.000Z","collection":"off","buckets":[],"gaps":[],"warnings":[]}`)
 	h.auth.historyFixture = srHistoryFixtureFunc(func(time.Time, string) ServerResourcesFixtureReply {
@@ -447,14 +436,6 @@ func TestSRHistoryRouteChecks(t *testing.T) {
 	h.auth.mu.Lock()
 	h.auth.settings.Administrators = []string{"42"}
 	h.auth.mu.Unlock()
-	h.auth.historyFixture = srHistoryFixtureFunc(func(time.Time, string) ServerResourcesFixtureReply {
-		h.broker.setFacts(without("server-resources"), nil)
-		return ServerResourcesFixtureReply{Body: valid}
-	})
-	w = h.historyRequest(h.clock.Now(), "hour")
-	srError(t, w, 403, "experiment_disabled")
-	h.broker.setFacts(siterules.Snapshot{}, nil)
-
 	// Fixture 503, oversized and silence behave like the live route.
 	h.auth.historyFixture = srHistoryFixtureFunc(func(time.Time, string) ServerResourcesFixtureReply {
 		return ServerResourcesFixtureReply{Status: http.StatusServiceUnavailable}
@@ -502,7 +483,7 @@ func (b *srHistoryFilesystemBroker) ReadFilesystem(context.Context) (QuotaFilesy
 
 func TestSRHistoryUnattended(t *testing.T) {
 	h := newSRHarness(t)
-	srSetWithheld(t, false)
+
 	h.healthyProc()
 	fb := &srHistoryFilesystemBroker{srBroker: h.broker, fs: QuotaFilesystem{CapacityBytes: 100 << 30, FreeBytes: 40 << 30}}
 	h.auth.broker = fb
@@ -533,7 +514,7 @@ func TestSRHistoryUnattended(t *testing.T) {
 		t.Fatal("unattended tick was not recorded")
 	}
 	// Disabling the site collection rule stops the sampler on the next tick.
-	fb.setFacts(siterules.Snapshot{}, nil)
+	fb.setFacts(srHistoryFacts(false), nil)
 	h.clock.Advance(2 * time.Second)
 	srWait(t, "sampler stopped on collection disable", func() bool { return !h.samplerRunning() })
 	ticks := h.tickCount()
@@ -543,34 +524,23 @@ func TestSRHistoryUnattended(t *testing.T) {
 	}
 }
 
-func TestSRHistoryNeedsPermission(t *testing.T) {
+func TestSRHistoryIgnoresRetiredExperimentMask(t *testing.T) {
 	h := newSRHarness(t)
-	srSetWithheld(t, false)
-	h.healthyProc()
-	fb := &srHistoryFilesystemBroker{srBroker: h.broker, fs: QuotaFilesystem{CapacityBytes: 100 << 30, FreeBytes: 40 << 30}}
-	h.auth.broker = fb
-	facts := srHistoryFacts(true)
-	facts.Entries = append(facts.Entries, siterules.Fact{Entry: siterules.Entry{Key: siterules.Key{For: siterules.Everyone, ID: siterules.ExperimentSet}, Value: json.RawMessage(`["server-history"]`)}, Source: siterules.Declared})
-	fb.setFacts(facts, nil)
-	if h.auth.serverHistoryCollectionEnabled() {
-		t.Fatal("collection started without the site experiment permission")
+	facts := without("server-resources")
+	facts.Revision = 1
+	h.broker.setFacts(facts, nil)
+	if !h.auth.serverHistoryCollectionEnabled() {
+		t.Fatal("old experiment ceiling masked the default collection")
 	}
-	s := h.auth.serverResources()
-	s.syncHistoryCollection()
-	if h.samplerRunning() {
-		t.Fatal("sampler started without the site experiment permission")
-	}
-	// A withheld release also refuses collection.
-	srSetWithheld(t, true)
-	fb.setFacts(srHistoryFacts(true), nil)
+	h.broker.setFacts(srHistoryFacts(false), nil)
 	if h.auth.serverHistoryCollectionEnabled() {
-		t.Fatal("withheld history collected")
+		t.Fatal("explicit off choice did not stop collection")
 	}
 }
 
 func TestSRHistoryWarningNoIdentifiers(t *testing.T) {
 	h := newSRHarness(t)
-	srSetWithheld(t, false)
+
 	h.auth.sessionFile = ""
 	s := h.auth.serverResources()
 	base := h.clock.Now()
@@ -614,7 +584,7 @@ func BenchmarkSRHistoryTick(b *testing.B) {
 	defer clock.Close()
 	a := &Auth{
 		cfg:               OAuthConfig{Origin: "https://host.test"},
-		broker:            &srBroker{fs: QuotaFilesystem{CapacityBytes: 100 << 30, FreeBytes: 50 << 30}},
+		broker:            &srBroker{facts: srHistoryFacts(true), fs: QuotaFilesystem{CapacityBytes: 100 << 30, FreeBytes: 50 << 30}},
 		now:               clock.Now,
 		sessions:          map[string]session{},
 		resourcesClock:    clock,
@@ -632,11 +602,11 @@ func BenchmarkSRHistoryTick(b *testing.B) {
 	}
 }
 
-func BenchmarkSRHistoryDayWrite(b *testing.B) {
+func BenchmarkSRHistoryAppendDay(b *testing.B) {
 	dir := b.TempDir()
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	h := &serverResourcesHistory{path: filepath.Join(dir, serverHistoryStoreName), log: slog.New(slog.DiscardHandler)}
-	for i := 0; i < 1440; i++ {
+	for i := 0; i < 2880; i++ {
 		h.minutes = append(h.minutes, serverHistoryMinute{
 			start: start.Add(time.Duration(i) * time.Minute), samples: 30,
 			memTotal: 16 << 30, hasMemTotal: true,
@@ -648,76 +618,84 @@ func BenchmarkSRHistoryDayWrite(b *testing.B) {
 			disk: serverHistorySummary{valid: true, last: int64(50<<30 + i), min: int64(50<<30 + i - 10), max: int64(50<<30 + i + 10), observedAt: start.Add(time.Duration(i)*time.Minute + 5*time.Second), samples: 1},
 		})
 	}
-	data, _ := json.Marshal(h.toDiskLocked())
+	rows := h.minutes
 	b.ResetTimer()
-	b.ReportMetric(float64(len(data)), "file_bytes")
-	b.ReportMetric(float64(len(data))*1440, "day_bytes")
-	for i := 0; i < b.N; i++ {
-		h.persistLocked(start.Add(24 * time.Hour))
-	}
-}
-
-type srHistoryRuleHookBroker struct {
-	*srBroker
-	calls atomic.Int32
-	hook  func()
-}
-
-func (b *srHistoryRuleHookBroker) ReadSiteRulesSnapshot() (siterules.Snapshot, error) {
-	b.calls.Add(1)
-	if h := b.hook; h != nil {
-		h()
-	}
-	return b.srBroker.ReadSiteRulesSnapshot()
-}
-
-func TestSRHistoryCommitOrder(t *testing.T) {
-	// F1 regression: the final policy read happens before the last session and
-	// administrator check, so revoking during that read still refuses the body.
-	valid := []byte(`{"schema_version":1,"range":"hour","resolution_seconds":2,"from":"2026-01-01T09:00:00.000Z","to":"2026-01-01T10:00:00.000Z","collection":"off","buckets":[],"gaps":[],"warnings":[]}`)
-	for _, tc := range []struct {
-		name   string
-		status int
-		code   string
-		hook   func(h *srHarness, b *srHistoryRuleHookBroker)
-	}{
-		{"revoked", 401, "authentication_required", func(h *srHarness, _ *srHistoryRuleHookBroker) {
-			h.auth.mu.Lock()
-			delete(h.auth.sessions, "browser")
-			h.auth.mu.Unlock()
-		}},
-		{"role", 403, "admin_required", func(h *srHarness, _ *srHistoryRuleHookBroker) {
-			h.auth.mu.Lock()
-			h.auth.settings.Administrators = nil
-			h.auth.mu.Unlock()
-		}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			h := newSRHarness(t)
-			srSetWithheld(t, false)
-			h.auth.settings.Administrators = []string{"42"}
-			hb := &srHistoryRuleHookBroker{srBroker: h.broker}
-			h.auth.broker = hb
-			h.auth.historyFixture = srHistoryFixtureFunc(func(time.Time, string) ServerResourcesFixtureReply {
-				return ServerResourcesFixtureReply{Body: valid}
-			})
-			// The first snapshot read is the route's initial feature check;
-			// the second is the one made before the final session/role check.
-			hb.hook = func() {
-				if hb.calls.Load() == 2 {
-					tc.hook(h, hb)
-				}
+	var dayBytes int64
+	for run := 0; run < b.N; run++ {
+		written := int64(0)
+		h.writeLine = func(f *os.File, data []byte) (int, error) {
+			n, err := f.Write(data)
+			written += int64(n)
+			return n, err
+		}
+		for i := 1439; i < len(rows); i++ {
+			h.minutes = rows[i-1439 : i+1]
+			h.dirty = i == 1439 // initial rolling day; count only the next day
+			h.lastWriteAttempt = time.Time{}
+			h.persistLocked(rows[i].start.Add(time.Minute))
+			if h.dirty {
+				b.Fatal("could not write history")
 			}
-			w := h.historyRequest(h.clock.Now(), "hour")
-			srError(t, w, tc.status, tc.code)
-		})
+			if i == 1439 {
+				written = 0
+			}
+		}
+		dayBytes += written
+	}
+	b.ReportMetric(float64(dayBytes)/float64(b.N), "bytes/day")
+}
+
+func TestSRHistoryAppendTornWriteAndRestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), serverHistoryStoreName)
+	base := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+	open := func(now time.Time) *serverResourcesHistory {
+		h := &serverResourcesHistory{path: path, log: slog.New(slog.DiscardHandler)}
+		h.load(now)
+		return h
+	}
+	h := open(base)
+	for i := 0; i < 2; i++ {
+		h.record(srHistoryTick(base.Add(time.Duration(i)*time.Minute), 7<<30, 1000, serverResourcesWarning{}), false)
+	}
+	first, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.record(srHistoryTick(base.Add(2*time.Minute), 7<<30, 1000, serverResourcesWarning{}), false)
+	second, err := os.ReadFile(path)
+	if err != nil || !bytes.HasPrefix(second, first) || bytes.Count(second, []byte{'\n'}) != 2 {
+		t.Fatalf("second minute rewrote the first: %s (%v)", second, err)
+	}
+	h.writeLine = func(f *os.File, data []byte) (int, error) {
+		n, err := f.Write(data[:len(data)/2])
+		if err != nil {
+			return n, err
+		}
+		return n, syscall.ENOSPC
+	}
+	h.record(srHistoryTick(base.Add(3*time.Minute), 7<<30, 1000, serverResourcesWarning{}), false)
+	if !h.dirty || len(h.minutes) != 3 || len(h.ring) != 4 {
+		t.Fatal("short write lost live data")
+	}
+	torn, err := os.ReadFile(path)
+	if err != nil || !bytes.HasPrefix(torn, second) || bytes.HasSuffix(torn, []byte{'\n'}) {
+		t.Fatal("fixture did not make a torn tail", err)
+	}
+	restarted := open(base.Add(4 * time.Minute))
+	if len(restarted.minutes) != 2 || !restarted.minutes[1].start.Equal(base.Add(time.Minute)) {
+		t.Fatalf("restart did not recover the complete prefix: %+v", restarted.minutes)
+	}
+	restarted.record(srHistoryTick(base.Add(4*time.Minute), 7<<30, 1000, serverResourcesWarning{}), false)
+	restarted.record(srHistoryTick(base.Add(5*time.Minute), 7<<30, 1000, serverResourcesWarning{}), false)
+	if again := open(base.Add(6 * time.Minute)); len(again.minutes) != 3 || !again.minutes[2].start.Equal(base.Add(4*time.Minute)) {
+		t.Fatal("could not append after repair")
 	}
 }
 
 func TestSRHistoryMaintenanceExpiresWithoutReadsOrSampling(t *testing.T) {
 	dir := t.TempDir()
 	h := newSRHarness(t)
-	srSetWithheld(t, false)
+
 	h.auth.resourcesHistoryPath = filepath.Join(dir, serverHistoryStoreName)
 	s := h.auth.serverResources()
 	base := h.clock.Now()
@@ -750,7 +728,7 @@ func TestSRHistoryDirtyWriteRetriesWhenSpaceReturns(t *testing.T) {
 	dir := t.TempDir()
 	stateDir := filepath.Join(dir, "state")
 	h := newSRHarness(t)
-	srSetWithheld(t, false)
+
 	h.auth.resourcesHistoryPath = filepath.Join(stateDir, serverHistoryStoreName)
 	s := h.auth.serverResources()
 	base := h.clock.Now()
@@ -840,4 +818,72 @@ func TestSRHistoryDayResponseCapsCombinedBuckets(t *testing.T) {
 		t.Fatal(err)
 	}
 	srHistoryMatchSchema(t, string(body))
+}
+
+func TestSRHistoryIdleSession(t *testing.T) {
+	h := newSRHarness(t)
+	h.auth.historyFixture = srHistoryFixtureFunc(func(time.Time, string) ServerResourcesFixtureReply {
+		return ServerResourcesFixtureReply{Body: []byte(`{}`)}
+	})
+	sess := h.auth.sessions["browser"]
+	sess.idleDays = 1
+	sess.idle = h.clock.Now().Add(20 * time.Minute)
+	h.auth.sessions["browser"] = sess
+	h.clock.Advance(19 * time.Minute)
+	if w := h.historyRequest(h.clock.Now(), "hour"); w.Code != 200 {
+		t.Fatalf("before idle deadline: %d %s", w.Code, w.Body)
+	}
+	h.clock.Advance(time.Minute)
+	srError(t, h.historyRequest(h.clock.Now(), "hour"), 401, "authentication_required")
+}
+
+func TestSRHistoryActiveWarningAcrossClockRollback(t *testing.T) {
+	path := filepath.Join(t.TempDir(), serverHistoryStoreName)
+	h := &serverResourcesHistory{path: path, log: slog.New(slog.DiscardHandler)}
+	base := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+	warnAt := base.Add(2 * time.Minute)
+	warning := serverResourcesWarning{since: warnAt, reasons: []string{"memory_low"}}
+	h.record(srHistoryTick(base, 7<<30, 1000, serverResourcesWarning{}), false)
+	h.record(srHistoryTick(base.Add(time.Minute), 7<<30, 1000, serverResourcesWarning{}), false)
+	h.record(srHistoryTick(warnAt, 1<<30, 1000, warning), false)
+	now := base.Add(time.Minute + 5*time.Second)
+	h.record(srHistoryTick(now, 1<<30, 1000, warning), false)
+	loaded := &serverResourcesHistory{path: path, log: h.log}
+	loaded.load(now)
+	if len(loaded.minutes) != 1 || len(loaded.warnings) == 0 {
+		t.Fatal("rollback made the checkpoint unreadable")
+	}
+	last := loaded.warnings[len(loaded.warnings)-1]
+	if !last.hasSince || !last.since.Equal(now) || len(last.reasons) != 1 || last.reasons[0] != "memory_low" {
+		t.Fatalf("rollback warning = %+v", last)
+	}
+}
+
+func TestSRHistoryRecoveryKeepsAlreadyTimestampedWarning(t *testing.T) {
+	path := filepath.Join(t.TempDir(), serverHistoryStoreName)
+	h := &serverResourcesHistory{path: path, log: slog.New(slog.DiscardHandler)}
+	base := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+	for i := 0; i < 4; i++ {
+		h.record(srHistoryTick(base.Add(time.Duration(i)*time.Minute), 7<<30, 1000, serverResourcesWarning{}), false)
+	}
+	now := base.Add(4*time.Minute - time.Second)
+	warning := serverResourcesWarning{since: now, reasons: []string{"memory_low"}}
+	tick := srHistoryTick(now, 1<<30, 1000, warning)
+
+	// The sampler assigned the timestamp, but maintenance gets the lock
+	// first and repairs a failed write with a checkpoint.
+	h.dirty = true
+	h.pruneLocked(now.Add(2 * time.Second))
+	h.persistLocked(now.Add(2 * time.Second))
+	h.record(tick, false)
+	h.record(srHistoryTick(now.Add(time.Minute), 1<<30, 1000, warning), false)
+
+	loaded := &serverResourcesHistory{path: path, log: h.log}
+	loaded.load(now.Add(2 * time.Minute))
+	if len(loaded.minutes) != 4 || loaded.minutes[3].samples != 2 {
+		t.Fatalf("maintenance closed a minute before its delayed tick: %+v", loaded.minutes)
+	}
+	if len(loaded.warnings) != 1 || !loaded.warnings[0].at.Equal(now) {
+		t.Fatalf("warning was skipped by the recovery checkpoint: %+v", loaded.warnings)
+	}
 }

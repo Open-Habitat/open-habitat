@@ -537,7 +537,7 @@ const fi = {
     J11: {
       name: "Palvelin",
       lead: "Näyttää palvelimen muistin, suorittimen, levytilan ja oman tallennuskiintiösi.",
-      know: "Varoitus ja ohje kertovat, mitä kannattaa tehdä. Puuttuva lukema näytetään puuttuvana, ei nollana.",
+      know: "Vain ylläpitäjälle. Näet omat työsi ja koneen historian, et muiden töitä.",
     },
     J12: {
       name: "Keskusteluun",
@@ -556,11 +556,6 @@ const fi = {
       lead: "Pyytää palvelimen lukemat heti uudelleen.",
       know: "Sivu yrittää myös itse uudelleen.",
       try: "Yritä uudelleen",
-    },
-    J15: {
-      name: "Avaa kokeilujen asetukset",
-      lead: "Avaa kokeellisten ominaisuuksien asetukset, joista Palvelimen tila kytketään päälle.",
-      try: "Avaa asetukset",
     },
     J16: {
       name: "Prosessin rivi",
@@ -4226,7 +4221,7 @@ export const explainModeText = catalog(
       J11: {
         name: "Server",
         lead: "Shows the server's memory, processor, disk space and your own storage quota.",
-        know: "The warning and advice say what to do. A missing reading is shown as missing, not as zero.",
+        know: "Only administrators see this page. You can see your own work and the machine’s history, not anyone else’s work.",
       },
       J12: {
         name: "Conversation",
@@ -4245,11 +4240,6 @@ export const explainModeText = catalog(
         lead: "Asks for the server readings again at once.",
         know: "The page also tries again by itself.",
         try: "Try again",
-      },
-      J15: {
-        name: "Open experiment settings",
-        lead: "Opens the experimental features, where Server state is turned on.",
-        try: "Open settings",
       },
       J16: {
         name: "Process row",

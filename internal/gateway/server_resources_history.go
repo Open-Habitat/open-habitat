@@ -31,6 +31,8 @@ const (
 	serverHistoryMaxWarnings         = 2048
 	serverHistoryMaxRestarts         = 1440
 	serverHistoryFileMaxBytes        = 2 << 20
+	serverHistoryCompactBytes        = 1536 << 10
+	serverHistoryCompactInterval     = 24 * time.Hour
 	serverHistoryMaxReply            = 2 << 20
 	serverHistoryMinGap              = time.Second
 	serverHistoryWriteLogEvery       = 10 * time.Minute
@@ -107,19 +109,27 @@ type serverResourcesHistory struct {
 	warnings []serverHistoryWarningEdge
 	restarts []time.Time
 
-	lastTick     time.Time
-	lastCovered  time.Time
-	runPending   bool
-	lastWarning  serverResourcesWarning
-	warningKnown bool
-	lastWriteLog time.Time
+	lastTick         time.Time
+	lastCovered      time.Time
+	runPending       bool
+	lastWarning      serverResourcesWarning
+	warningKnown     bool
+	lastWriteLog     time.Time
+	lastWriteAttempt time.Time
 
-	dirty        bool
-	maintRunning bool
-	maintClosed  bool
-	maintClose   chan struct{}
-	maintWake    chan struct{}
-	maintDone    chan struct{}
+	// Test seam for short filesystem writes, including ENOSPC after a prefix.
+	writeLine func(*os.File, []byte) (int, error)
+
+	fileBytes     int64
+	compactedAt   time.Time
+	flushedAt     time.Time
+	flushedMinute time.Time
+	dirty         bool // append failed or the wall clock moved backwards; checkpoint before appending again
+	maintRunning  bool
+	maintClosed   bool
+	maintClose    chan struct{}
+	maintWake     chan struct{}
+	maintDone     chan struct{}
 }
 
 func (a *Auth) serverHistoryFile() string {
@@ -402,13 +412,6 @@ func (h *serverResourcesHistory) dropFromLocked(cut time.Time) {
 
 func (h *serverResourcesHistory) pruneLocked(now time.Time) bool {
 	changed := false
-	if h.current != nil && !now.Before(h.current.start.Add(serverHistoryDayInterval)) {
-		if h.current.samples > 0 {
-			h.minutes = append(h.minutes, *h.current)
-		}
-		h.current = nil
-		changed = true
-	}
 	hourCutoff := now.Add(-serverHistoryHourWindow)
 	if len(h.ring) > 0 {
 		kept := h.ring[:0]
@@ -426,6 +429,12 @@ func (h *serverResourcesHistory) pruneLocked(now time.Time) bool {
 		}
 	}
 	dayCutoff := now.Add(-serverHistoryDayWindow)
+	// Only the sampler seals a minute. A maintenance timer or read may
+	// observe the next minute before a timestamped tick is recorded.
+	if h.current != nil && !h.current.start.Add(serverHistoryDayInterval).After(dayCutoff) {
+		h.current = nil
+		changed = true
+	}
 	if len(h.minutes) > 0 {
 		kept := h.minutes[:0]
 		for _, m := range h.minutes {
@@ -500,6 +509,14 @@ func (h *serverResourcesHistory) pruneLocked(now time.Time) bool {
 	return changed
 }
 
+// Keep old history readable when collection is off, but do not add samples.
+func (h *serverResourcesHistory) pause() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.current = nil
+	h.runPending = true
+}
+
 func (h *serverResourcesHistory) record(t *serverResourcesTick, gap bool) {
 	if t == nil {
 		return
@@ -507,7 +524,7 @@ func (h *serverResourcesHistory) record(t *serverResourcesTick, gap bool) {
 	now := t.sampledAt.Round(0).UTC()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	pruned := h.pruneLocked(now)
+	h.pruneLocked(now)
 
 	runReset := h.runPending
 	h.runPending = false
@@ -553,12 +570,19 @@ func (h *serverResourcesHistory) record(t *serverResourcesTick, gap bool) {
 		}
 	}
 
+	warning := t.warning
+	if warning.since.After(now) {
+		// The episode was active across a backward wall-clock adjustment.
+		// Keep its reasons, but cannot date its onset on the new clock.
+		warning.since = now
+	}
+
 	// Ring sample (the hour in memory).
 	sample := serverHistorySample{
 		at: now, memory: cloneMemoryReading(t.memory), cpu: cloneCPUReading(t.cpu),
 		memPSI: clonePSIReading(t.memPSI), cpuPSI: clonePSIReading(t.cpuPSI),
 		disk:    cloneDiskReading(t.disk),
-		warning: serverResourcesWarning{since: t.warning.since, reasons: append([]string{}, t.warning.reasons...)},
+		warning: serverResourcesWarning{since: warning.since, reasons: append([]string{}, warning.reasons...)},
 	}
 	if n := len(h.ring); n > 0 && !now.After(h.ring[n-1].at) {
 		if now.Equal(h.ring[n-1].at) {
@@ -587,7 +611,7 @@ func (h *serverResourcesHistory) record(t *serverResourcesTick, gap bool) {
 		h.current = &serverHistoryMinute{start: minuteStart}
 	}
 	updateHistoryMinute(h.current, t)
-	h.addWarningLocked(now, t.warning)
+	h.addWarningLocked(now, warning)
 
 	if !h.lastTick.IsZero() && now.After(h.lastTick) {
 		h.lastCovered = h.lastTick.Add(serverHistoryHourInterval)
@@ -597,15 +621,17 @@ func (h *serverResourcesHistory) record(t *serverResourcesTick, gap bool) {
 	}
 	h.lastTick = now
 
-	if rolled || pruned {
+	if backward {
 		h.dirty = true
+	}
+	if backward || rolled || len(h.minutes) > 0 && h.minutes[len(h.minutes)-1].start.After(h.flushedMinute) {
 		h.persistLocked(now)
 	}
 	h.ensureMaintenanceLocked()
 }
 
-// Internal storage form. Field names are short because the whole rolling day
-// is replaced atomically every minute; values are machine figures only.
+// One JSON object per line. The first is a checkpoint; subsequent lines
+// append a completed minute and new events. Values are machine figures only.
 type serverHistoryDisk struct {
 	Version  int                        `json:"version"`
 	Minutes  []serverHistoryDiskMinute  `json:"minutes"`
@@ -643,8 +669,15 @@ func diskSummary(s serverHistorySummary) []int64 {
 }
 
 func (h *serverResourcesHistory) toDiskLocked() serverHistoryDisk {
-	out := serverHistoryDisk{Version: 1, Minutes: make([]serverHistoryDiskMinute, 0, len(h.minutes))}
+	return h.diskSinceLocked(time.Time{}, time.Time{})
+}
+
+func (h *serverResourcesHistory) diskSinceLocked(minute, at time.Time) serverHistoryDisk {
+	out := serverHistoryDisk{Version: 1, Minutes: []serverHistoryDiskMinute{}}
 	for _, m := range h.minutes {
+		if !m.start.After(minute) {
+			continue
+		}
 		d := serverHistoryDiskMinute{
 			Start: m.start.UnixMilli(), Samples: m.samples,
 			Memory: diskSummary(m.memory), CPU: diskSummary(m.cpu),
@@ -662,9 +695,15 @@ func (h *serverResourcesHistory) toDiskLocked() serverHistoryDisk {
 		out.Minutes = append(out.Minutes, d)
 	}
 	for _, g := range h.gaps {
+		if !g.to.After(at) {
+			continue
+		}
 		out.Gaps = append(out.Gaps, serverHistoryDiskGap{From: g.from.UnixMilli(), To: g.to.UnixMilli(), Reason: g.reason})
 	}
 	for _, w := range h.warnings {
+		if !w.at.After(at) {
+			continue
+		}
 		dw := serverHistoryDiskWarning{At: w.at.UnixMilli(), Reasons: append([]string{}, w.reasons...)}
 		if w.hasSince {
 			v := w.since.UnixMilli()
@@ -673,7 +712,9 @@ func (h *serverResourcesHistory) toDiskLocked() serverHistoryDisk {
 		out.Warnings = append(out.Warnings, dw)
 	}
 	for _, r := range h.restarts {
-		out.Restarts = append(out.Restarts, r.UnixMilli())
+		if r.After(at) {
+			out.Restarts = append(out.Restarts, r.UnixMilli())
+		}
 	}
 	return out
 }
@@ -683,44 +724,138 @@ func (h *serverResourcesHistory) persistLocked(now time.Time) {
 		h.dirty = false
 		return
 	}
-	data, err := json.Marshal(h.toDiskLocked())
-	if err != nil || len(data) > serverHistoryFileMaxBytes {
+	if h.dirty && !h.lastWriteAttempt.IsZero() && now.Sub(h.lastWriteAttempt) >= 0 && now.Sub(h.lastWriteAttempt) < serverHistoryWriteRetry {
+		return
+	}
+	h.lastWriteAttempt = now
+	wasDirty := h.dirty
+	defer func() {
+		if h.dirty && !wasDirty {
+			h.wakeMaintenanceLocked()
+		}
+	}()
+	checkpoint := h.dirty || h.fileBytes == 0 || now.Sub(h.compactedAt) >= serverHistoryCompactInterval
+	var data []byte
+	var err error
+	if !checkpoint {
+		delta := h.diskSinceLocked(h.flushedMinute, h.flushedAt)
+		if len(delta.Minutes) == 0 {
+			return
+		}
+		data, err = historyLine(delta)
+		checkpoint = h.fileBytes+int64(len(data)) > serverHistoryCompactBytes
+	}
+	if checkpoint {
+		data, err = historyLine(h.toDiskLocked())
+	}
+	if err != nil {
 		h.dirty = true
 		h.logWriteFailure(now, "state_too_large")
 		return
 	}
-	dir := filepath.Dir(h.path)
-	f, err := os.CreateTemp(dir, ".server-history-*")
+	if checkpoint {
+		err = h.replaceHistory(data)
+	} else {
+		err = h.appendHistory(data)
+	}
 	if err != nil {
 		h.dirty = true
 		h.logWriteFailure(now, "state_write_failed")
 		return
 	}
-	defer os.Remove(f.Name())
-	if err = f.Chmod(0600); err == nil {
-		_, err = f.Write(data)
+	if checkpoint {
+		h.fileBytes = 0
+		h.compactedAt = now
+		if err := syncDir(filepath.Dir(h.path)); err != nil {
+			h.logWriteFailure(now, "state_write_failed")
+		}
+	}
+	h.fileBytes += int64(len(data))
+	h.dirty = false
+	// The timer may hold the lock while a sampler tick already has its
+	// timestamp. Advance through events written, not through wall time.
+	h.flushedAt = time.Time{}
+	advance := func(at time.Time) {
+		if at.After(h.flushedAt) {
+			h.flushedAt = at
+		}
+	}
+	if n := len(h.gaps); n > 0 {
+		advance(h.gaps[n-1].to)
+	}
+	if n := len(h.warnings); n > 0 {
+		advance(h.warnings[n-1].at)
+	}
+	if n := len(h.restarts); n > 0 {
+		advance(h.restarts[n-1])
+	}
+	h.flushedMinute = time.Time{}
+	if len(h.minutes) > 0 {
+		h.flushedMinute = h.minutes[len(h.minutes)-1].start
+	}
+}
+
+func historyLine(disk serverHistoryDisk) ([]byte, error) {
+	data, err := json.Marshal(disk)
+	if len(data) >= serverHistoryFileMaxBytes {
+		return nil, errors.New("history line too large")
+	}
+	return append(data, '\n'), err
+}
+
+func (h *serverResourcesHistory) writeHistory(f *os.File, data []byte) error {
+	write := h.writeLine
+	if write == nil {
+		write = (*os.File).Write
+	}
+	n, err := write(f, data)
+	if err == nil && n != len(data) {
+		err = io.ErrShortWrite
+	}
+	return err
+}
+
+func (h *serverResourcesHistory) appendHistory(data []byte) error {
+	// Never append behind a short write: the next attempt after any error
+	// replaces the file with a checkpoint, leaving the good prefix readable.
+	f, err := os.OpenFile(h.path, os.O_WRONLY|os.O_APPEND, 0600)
+	if err != nil {
+		return err
+	}
+	info, err := f.Stat()
+	if err == nil && (!privateSessionFile(info) || info.Size() != h.fileBytes) {
+		err = errors.New("history file changed")
 	}
 	if err == nil {
+		err = h.writeHistory(f, data)
+	}
+	if err == nil {
+		err = f.Sync()
+	}
+	closeErr := f.Close()
+	if err != nil {
+		return err
+	}
+	return closeErr
+}
+
+func (h *serverResourcesHistory) replaceHistory(data []byte) error {
+	dir := filepath.Dir(h.path)
+	f, err := os.CreateTemp(dir, ".server-history-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	if err = h.writeHistory(f, data); err == nil {
 		err = f.Sync()
 	}
 	if closeErr := f.Close(); err == nil {
 		err = closeErr
 	}
 	if err != nil {
-		h.dirty = true
-		h.logWriteFailure(now, "state_write_failed")
-		return
+		return err
 	}
-	if err = os.Rename(f.Name(), h.path); err != nil {
-		h.dirty = true
-		h.logWriteFailure(now, "state_write_failed")
-		return
-	}
-	// The rename is authoritative even if directory sync fails.
-	h.dirty = false
-	if err := syncDir(dir); err != nil {
-		h.logWriteFailure(now, "state_write_failed")
-	}
+	return os.Rename(f.Name(), h.path)
 }
 
 func (h *serverResourcesHistory) nextExpiryLocked(now time.Time) (time.Time, bool) {
@@ -763,9 +898,6 @@ func (h *serverResourcesHistory) ensureMaintenanceLocked() {
 		return
 	}
 	if h.maintRunning {
-		if h.dirty {
-			h.wakeMaintenanceLocked()
-		}
 		return
 	}
 	if !h.dirty {
@@ -789,6 +921,14 @@ func (h *serverResourcesHistory) maintenanceLoop(done chan struct{}) {
 			return
 		}
 		now := h.clock.Now().Round(0)
+		h.pruneLocked(now)
+		// With collection stopped there will be no next append to tidy the
+		// file. Replace it once its last stored minute has expired, not once
+		// per expired minute.
+		if !h.flushedMinute.IsZero() && !h.flushedMinute.Add(serverHistoryDayInterval+serverHistoryDayWindow).After(now) {
+			h.dirty = true
+			h.persistLocked(now)
+		}
 		delay := time.Duration(-1)
 		if h.dirty {
 			delay = serverHistoryWriteRetry
@@ -831,10 +971,8 @@ func (h *serverResourcesHistory) maintenanceLoop(done chan struct{}) {
 			h.mu.Unlock()
 			return
 		}
-		if h.pruneLocked(after) {
-			h.dirty = true
-		}
 		if h.dirty {
+			h.pruneLocked(after)
 			h.persistLocked(after)
 		}
 		h.mu.Unlock()
@@ -896,7 +1034,7 @@ func decodeHistoryDisk(data []byte) ([]serverHistoryMinute, []serverHistoryGap, 
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	var disk serverHistoryDisk
-	if err := dec.Decode(&disk); err != nil || dec.Decode(new(any)) != io.EOF || disk.Version != 1 || len(disk.Minutes) > serverHistoryMaxDayBuckets+2 || len(disk.Gaps) > serverHistoryMaxGaps || len(disk.Warnings) > serverHistoryMaxWarnings || len(disk.Restarts) > serverHistoryMaxRestarts {
+	if err := dec.Decode(&disk); !utf8.Valid(data) || err != nil || dec.Decode(new(any)) != io.EOF || disk.Version != 1 || len(disk.Minutes) > serverHistoryMaxDayBuckets+2 || len(disk.Gaps) > serverHistoryMaxGaps || len(disk.Warnings) > serverHistoryMaxWarnings || len(disk.Restarts) > serverHistoryMaxRestarts {
 		return nil, nil, nil, nil, false
 	}
 	minutes := make([]serverHistoryMinute, 0, len(disk.Minutes))
@@ -1020,17 +1158,18 @@ func (h *serverResourcesHistory) load(now time.Time) {
 	}
 	data, readErr := io.ReadAll(io.LimitReader(f, serverHistoryFileMaxBytes+1))
 	_ = f.Close()
-	if readErr != nil || len(data) > serverHistoryFileMaxBytes || !utf8.Valid(data) {
+	if readErr != nil || len(data) > serverHistoryFileMaxBytes {
 		reject()
 		return
 	}
-	minutes, gaps, warnings, restarts, ok := decodeHistoryDisk(data)
-	if !ok {
-		reject()
-		return
-	}
+	// The predecessor wrote one JSON document without a newline. Import it
+	// on the next checkpoint. In a log, only a newline commits a record.
 	h.mu.Lock()
-	h.minutes, h.gaps, h.warnings, h.restarts = minutes, gaps, warnings, restarts
+	defer h.mu.Unlock()
+	if !h.replayHistoryLocked(data, now) {
+		reject()
+		return
+	}
 	if n := len(h.minutes); n > 0 {
 		h.lastCovered = h.minutes[n-1].start.Add(serverHistoryDayInterval)
 	}
@@ -1039,13 +1178,81 @@ func (h *serverResourcesHistory) load(now time.Time) {
 		h.lastWarning = serverResourcesWarning{since: last.since, reasons: append([]string{}, last.reasons...)}
 		h.warningKnown = true
 	}
-	changed := h.pruneLocked(now)
-	if changed {
-		h.dirty = true
-		h.persistLocked(now)
-	}
+	h.pruneLocked(now)
+	h.dirty = true
+	h.persistLocked(now)
 	h.ensureMaintenanceLocked()
-	h.mu.Unlock()
+}
+
+func (h *serverResourcesHistory) replayHistoryLocked(data []byte, now time.Time) bool {
+	type record struct {
+		minutes  []serverHistoryMinute
+		gaps     []serverHistoryGap
+		warnings []serverHistoryWarningEdge
+		restarts []time.Time
+	}
+	var records []record
+	if !bytes.ContainsRune(data, '\n') {
+		m, g, w, r, ok := decodeHistoryDisk(data)
+		if !ok {
+			return false
+		}
+		records = append(records, record{m, g, w, r})
+	} else {
+		for len(data) > 0 {
+			line, rest, complete := bytes.Cut(data, []byte{'\n'})
+			if !complete {
+				break
+			}
+			m, g, w, r, ok := decodeHistoryDisk(line)
+			if !ok {
+				return false
+			}
+			records = append(records, record{m, g, w, r})
+			data = rest
+		}
+	}
+	if len(records) == 0 {
+		return false
+	}
+	// Validate the appends as a sequence before touching live state.
+	var minute, warning, restart time.Time
+	for _, v := range records {
+		if len(v.minutes) > 0 {
+			if !v.minutes[0].start.After(minute) {
+				return false
+			}
+			minute = v.minutes[len(v.minutes)-1].start
+		}
+		if len(v.warnings) > 0 {
+			if !v.warnings[0].at.After(warning) {
+				return false
+			}
+			warning = v.warnings[len(v.warnings)-1].at
+		}
+		if len(v.restarts) > 0 {
+			if !v.restarts[0].After(restart) {
+				return false
+			}
+			restart = v.restarts[len(v.restarts)-1]
+		}
+	}
+	cut := now.Add(-serverHistoryDayWindow)
+	for _, v := range records {
+		for _, m := range v.minutes {
+			if m.start.Add(serverHistoryDayInterval).After(cut) {
+				h.minutes = append(h.minutes, m)
+			}
+		}
+		for _, g := range v.gaps {
+			if g.to.After(cut) {
+				h.addGapLocked(g.from, g.to, g.reason)
+			}
+		}
+		h.warnings = append(h.warnings, v.warnings...)
+		h.restarts = append(h.restarts, v.restarts...)
+	}
+	return true
 }
 
 func (h *serverResourcesHistory) summaryReply(s serverHistorySummary) *serverHistorySummaryReply {
@@ -1273,11 +1480,7 @@ func (h *serverResourcesHistory) hourReply(now time.Time, collection bool) serve
 	now = now.Round(0).UTC()
 	from := now.Add(-serverHistoryHourWindow)
 	h.mu.Lock()
-	changed := h.pruneLocked(now)
-	if changed {
-		h.dirty = true
-		h.persistLocked(now)
-	}
+	h.pruneLocked(now)
 	h.ensureMaintenanceLocked()
 	ring := append([]serverHistorySample{}, h.ring...)
 	stored := append([]serverHistoryGap{}, h.gaps...)
@@ -1339,11 +1542,7 @@ func (h *serverResourcesHistory) dayReply(now time.Time, collection bool) server
 	now = now.Round(0).UTC()
 	from := now.Add(-serverHistoryDayWindow)
 	h.mu.Lock()
-	changed := h.pruneLocked(now)
-	if changed {
-		h.dirty = true
-		h.persistLocked(now)
-	}
+	h.pruneLocked(now)
 	h.ensureMaintenanceLocked()
 	minutes := append([]serverHistoryMinute{}, h.minutes...)
 	if h.current != nil && h.current.samples > 0 {
@@ -1410,31 +1609,12 @@ func (h *serverResourcesHistory) dayReply(now time.Time, collection bool) server
 	return out
 }
 
-// serverHistorySiteOptIn reads the site's explicit collection rule. A missing
-// rule reader, missing generation or unreadable snapshot leaves it off.
-func (a *Auth) serverHistorySiteOptIn() bool {
+func (a *Auth) serverHistoryCollectionEnabled() bool {
 	p, ok := a.broker.(siteRuleSnapshots)
 	if !ok {
 		return false
 	}
-	snap, err := p.ReadSiteRulesSnapshot()
-	return siterules.ServerHistoryCollection(snap, err)
-}
-
-// serverHistoryFeaturePermitted is the release and site permission gate of
-// the Server state page, which also owns the administrator's history.
-func (a *Auth) serverHistoryFeaturePermitted() bool {
-	if serverResourcesWithheld() {
-		return false
-	}
-	return a.experiments().Allows(serverResourcesExperiment)
-}
-
-func (a *Auth) serverHistoryCollectionEnabled() bool {
-	if !a.serverHistoryFeaturePermitted() {
-		return false
-	}
-	return a.serverHistorySiteOptIn()
+	return siterules.ServerHistoryCollection(p.ReadSiteRulesSnapshot())
 }
 
 func (s *serverResourcesSampler) syncHistoryCollection() {
@@ -1470,7 +1650,7 @@ func (a *Auth) serverHistoryRequestShapeStrict(r *http.Request) (string, bool) {
 
 func (a *Auth) serverResourcesHistoryHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	s, ok := a.authenticated(r)
+	s, ok := a.authenticatedNoRenew(r)
 	if !ok {
 		safe(w, 401, "authentication_required")
 		return
@@ -1489,16 +1669,7 @@ func (a *Auth) serverResourcesHistoryHTTP(w http.ResponseWriter, r *http.Request
 		safe(w, 400, "invalid_request")
 		return
 	}
-	if !a.administrationAvailable() {
-		safe(w, 503, "administration_unavailable")
-		return
-	}
-	if !a.isAdministrator(s.identity.Subject) {
-		safe(w, 403, "admin_required")
-		return
-	}
-	if !a.serverHistoryFeaturePermitted() {
-		safe(w, 403, "experiment_disabled")
+	if !a.serverResourcesAdmin(w, r, s, false) {
 		return
 	}
 	if f := a.historyFixture; f != nil {
@@ -1511,20 +1682,20 @@ func (a *Auth) serverResourcesHistoryHTTP(w http.ResponseWriter, r *http.Request
 			return
 		}
 		if reply.Status == http.StatusServiceUnavailable {
-			if !a.serverHistoryCommitCheck(w, r, s) {
+			if !a.serverResourcesAdmin(w, r, s, false) {
 				return
 			}
 			safe(w, 503, "resources_unavailable")
 			return
 		}
 		if reply.Status != 0 && reply.Status != http.StatusOK || len(reply.Body) > serverHistoryMaxReply {
-			if !a.serverHistoryCommitCheck(w, r, s) {
+			if !a.serverResourcesAdmin(w, r, s, false) {
 				return
 			}
 			safe(w, 503, "resources_unavailable")
 			return
 		}
-		if !a.serverHistoryCommitCheck(w, r, s) {
+		if !a.serverResourcesAdmin(w, r, s, false) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -1543,29 +1714,15 @@ func (a *Auth) serverResourcesHistoryHTTP(w http.ResponseWriter, r *http.Request
 	}
 	body, err := json.Marshal(reply)
 	if err != nil || len(body) > serverHistoryMaxReply {
-		if !a.serverHistoryCommitCheck(w, r, s) {
+		if !a.serverResourcesAdmin(w, r, s, false) {
 			return
 		}
 		safe(w, 503, "resources_unavailable")
 		return
 	}
-	if !a.serverHistoryCommitCheck(w, r, s) {
+	if !a.serverResourcesAdmin(w, r, s, false) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write(body)
-}
-
-func (a *Auth) serverHistoryCommitCheck(w http.ResponseWriter, r *http.Request, s session) bool {
-	// Resolve the site policy before the final session/role check so no policy
-	// I/O can race a revocation after that check.
-	permitted := a.serverHistoryFeaturePermitted()
-	if !a.siteRuleStillAdmin(w, r, s, false) {
-		return false
-	}
-	if !permitted {
-		safe(w, 403, "experiment_disabled")
-		return false
-	}
-	return true
 }

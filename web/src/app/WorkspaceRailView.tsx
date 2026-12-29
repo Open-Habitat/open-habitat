@@ -67,10 +67,23 @@ export function useServer(pathname: string, identity?: string) {
         })
         .catch(() => {});
     };
+    const roleLost = () => {
+      setObservation((old) =>
+        old?.identity === identity
+          ? { identity, server: { ...old.server, administrator: false } }
+          : old,
+      );
+      refresh();
+    };
+    serverInformationChanges.addEventListener("administrator-lost", roleLost);
     serverInformationChanges.addEventListener("change", refresh);
     refresh();
     return () => {
       controller.abort();
+      serverInformationChanges.removeEventListener(
+        "administrator-lost",
+        roleLost,
+      );
       serverInformationChanges.removeEventListener("change", refresh);
     };
   }, [pathname, identity]);
@@ -296,7 +309,7 @@ export function WorkspaceRailView({
       onOpen: openSwitcher,
       said: shellText.places.searchSaid,
     },
-    ...(serverResources.featureOn
+    ...(serverResources.active
       ? [
           {
             id: "server",

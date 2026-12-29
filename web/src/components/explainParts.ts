@@ -221,11 +221,6 @@ export const parts: Record<CardId, Part> = {
   J12: { kind: "nav", sel: '[data-testid="server-back"]' },
   J13: { kind: "nav", sel: '[data-testid="server-advice"]' },
   J14: { kind: "once", sel: '[data-testid="server-retry"]' },
-  J15: {
-    kind: "nav",
-    sel: '[data-testid="server-open-settings"]',
-    opens: true,
-  },
   J16: {
     kind: "nav",
     sel: '[data-testid="own-work-open-process"]',

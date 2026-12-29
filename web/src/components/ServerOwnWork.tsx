@@ -7,6 +7,7 @@ import type {
 } from "../app/accountResources";
 import { formatDate, formatNumber, useText } from "../i18n";
 import { serverResourcesText } from "../text/serverResources";
+import { NativeSelect } from "./Primitives";
 import "./ServerResources.css";
 
 export type ConversationTitle = { title: string; href?: string };
@@ -654,7 +655,7 @@ export function ServerOwnWork({
       aria-label={txt.pageLabel}
     >
       <div className="srv-work-controls">
-        <select
+        <NativeSelect
           aria-label={txt.grouping}
           data-testid="own-work-grouping"
           value={grouping}
@@ -662,7 +663,7 @@ export function ServerOwnWork({
         >
           <option value="conversations">{txt.groupConversations}</option>
           <option value="processes">{txt.groupProcesses}</option>
-        </select>
+        </NativeSelect>
         <input
           type="search"
           data-testid="own-work-search"

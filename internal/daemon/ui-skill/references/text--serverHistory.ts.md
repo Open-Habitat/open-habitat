@@ -31,7 +31,7 @@ const fi = {
   collectionOffBody:
     "Palvelin ei kerää historiaa, kunnes sivuston sääntö sallii sen.",
   storageNote:
-    "Tallennettu historia sisältää koneen lukemia tunnin tarkkoina näytteinä ja vuorokauden minuuttikoosteina, ja se vanhenee vuorokaudessa.",
+    "Historia sisältää vain koneen lukemia. Näet tunnin tarkat näytteet ja vuorokauden minuuttikoosteet.",
   openRule: "Avaa keruun sääntö",
   metrics: {
     memory: "Käytettävissä oleva muisti",
@@ -119,7 +119,7 @@ export const serverHistoryText = catalog(fi, {
   collectionOffBody:
     "The server does not collect history until the site rule allows it.",
   storageNote:
-    "Stored history holds the machine's readings as exact samples for an hour and minute summaries for a day, and it expires after a day.",
+    "History contains only machine readings. You can see an hour of detailed samples and a day of minute summaries.",
   openRule: "Open the collection rule",
   metrics: {
     memory: "Available memory",

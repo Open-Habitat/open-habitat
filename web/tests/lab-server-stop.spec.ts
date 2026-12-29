@@ -117,11 +117,6 @@ async function start(page: Page, language: "fi" | "en-US" = "fi") {
     });
     expect(locale.status(), await locale.text()).toBe(200);
   }
-  const pref = await page.request.put("/api/v1/account/preferences", {
-    headers,
-    data: { experimental: { "server-resources": true } },
-  });
-  expect(pref.status(), await pref.text()).toBe(200);
   expect(
     (
       await page.request.get("/fixture/account-resources?state=normal")

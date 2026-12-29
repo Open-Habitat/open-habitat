@@ -3,16 +3,6 @@ import { experimentalFeaturesText } from "../../experimentalFeatures";
 
 export default locale("ja", experimentalFeaturesText, {
   features: {
-    "server-resources": {
-      name: "サーバーの状態",
-      desc: "サーバーのメモリ、プロセッサ、ディスク容量、負荷と自分の作業を、早めの警告とともに確認します。管理者は直近1時間と1日も確認できます。",
-      where: "左側の「サーバー」項目と、メッセージ欄の案内。",
-      shows:
-        "マシンの数値と理由付きの警告、自分の作業を会話別またはプロセス別に表示し、その他の使用量を1つにまとめます。管理者には「履歴」が1時間と1日の数値、警告、欠測を開きます。欠けている数値はゼロではなく欠落として表示します。",
-      needs:
-        "実験的機能を自分でオンにし、サーバーがそれを許可している必要があります。オフにすると計測は停止します。履歴には、収集を許可するサイトのルールも必要です。",
-      caption: "サーバーの状態",
-    },
     "taskfleet-owner-pi": {
       name: "自分だけのPi試用",
       desc: "自分だけが開ける別の会話でPiを試します。",

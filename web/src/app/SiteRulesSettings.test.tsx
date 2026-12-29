@@ -45,7 +45,7 @@ const allRules = (first: object) => [
   fixed("editor", true, { choices: [true, false] }),
   fixed("read_page", true, { choices: [true, false] }),
   fixed("own_machines", true, { choices: [true, false] }),
-  fixed("server_history", false, { choices: [true, false] }),
+  fixed("server_history", true, { choices: [true, false] }),
   fixed("server_browser", "full", { choices: ["full", "nosave", "off"] }),
   fixed("public_links", 30, { min: 0, max: 365 }),
   fixed("file_offers.max_bytes", 536870912, { choices: [536870912] }),

@@ -1,4 +1,9 @@
-import type { KeyboardEventHandler, ReactNode } from "react";
+import {
+  type ComponentProps,
+  type KeyboardEventHandler,
+  type ReactNode,
+  useId,
+} from "react";
 import {
   Checkbox as AriaCheckbox,
   RadioGroup as AriaRadioGroup,
@@ -367,6 +372,16 @@ export function RadioGroup<T extends string>({
     </AriaRadioGroup>
   );
 }
+/** A native keyboard/touch chooser with a consistent inline inset on both sides. */
+export function NativeSelect(props: ComponentProps<"select">) {
+  return (
+    <span className="ah-native-select-wrap">
+      <select {...props} className="ah-native-select" />
+      <Icon name="down" viewBox="4 8 16 9" className="ah-native-select-arrow" />
+    </span>
+  );
+}
+
 export function Select<T extends string>({
   label,
   value,
@@ -378,11 +393,14 @@ export function Select<T extends string>({
   options: Option<T>[];
   onChange: (value: T) => void;
 }) {
+  const id = useId();
   return (
-    <label className="ah-field">
-      <span className="ah-field-label">{label}</span>
-      <select
-        className="ah-native-select"
+    <div className="ah-field">
+      <label className="ah-field-label" htmlFor={id}>
+        {label}
+      </label>
+      <NativeSelect
+        id={id}
         value={value}
         onChange={(event) => onChange(event.target.value as T)}
       >
@@ -398,8 +416,8 @@ export function Select<T extends string>({
               : ""}
           </option>
         ))}
-      </select>
-    </label>
+      </NativeSelect>
+    </div>
   );
 }
 export function ControlReason({

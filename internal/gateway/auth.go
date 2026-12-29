@@ -445,8 +445,6 @@ type Auth struct {
 	resourcesClock          serverResourcesClock
 	resources               *serverResourcesSampler
 	resourcesOnce           sync.Once
-	prefMu                  sync.Mutex
-	prefChecks              map[string]*serverResourcesPrefCheck
 }
 type admission struct {
 	tokens float64

@@ -386,10 +386,6 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Agent can show places",
         desc: "Ask the agent to show the Browser or explain a button.",
       },
-      "server-resources": {
-        label: "Server state",
-        desc: "See the server's memory, processor, disk space, load and your own work, with a warning in time. An administrator also sees the history.",
-      },
       "schedule-continuation": {
         label: "Continuing schedules",
         desc: "Let a schedule return to the same conversation.",

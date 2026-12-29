@@ -260,19 +260,18 @@ type srHarness struct {
 	server   *http.Server
 }
 
-func srSetWithheld(t *testing.T, value bool) {
-	old := serverResourcesWithheldState.Load()
-	if value {
-		serverResourcesWithheldState.Store(2)
-	} else {
-		serverResourcesWithheldState.Store(1)
+func (h *srHarness) admin(on bool) {
+	h.auth.mu.Lock()
+	defer h.auth.mu.Unlock()
+	h.auth.settings.Administrators = nil
+	if on {
+		h.auth.settings.Administrators = []string{"42"}
 	}
-	t.Cleanup(func() { serverResourcesWithheldState.Store(old) })
 }
 
 func newSRHarness(t *testing.T) *srHarness {
 	t.Helper()
-	srSetWithheld(t, false)
+
 	start := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
 	clock := newSRClock(start)
 	procRoot := t.TempDir()
@@ -281,7 +280,7 @@ func newSRHarness(t *testing.T) *srHarness {
 			t.Fatal(err)
 		}
 	}
-	broker := &srBroker{fs: QuotaFilesystem{CapacityBytes: 100 << 30, FreeBytes: 50 << 30}, quota: Quota{UsageBytes: 1 << 30, LimitBytes: 8 << 30}}
+	broker := &srBroker{facts: srHistoryFacts(false), fs: QuotaFilesystem{CapacityBytes: 100 << 30, FreeBytes: 50 << 30}, quota: Quota{UsageBytes: 1 << 30, LimitBytes: 8 << 30}}
 	d := &srDaemon{}
 	socket := filepath.Join(t.TempDir(), "daemon.sock")
 	ln, err := net.Listen("unix", socket)
@@ -296,6 +295,7 @@ func newSRHarness(t *testing.T) *srHarness {
 		broker:            broker,
 		now:               clock.Now,
 		sessions:          map[string]session{},
+		settings:          serverSettings{Administrators: []string{"42"}},
 		resourcesClock:    clock,
 		resourcesProcRoot: procRoot,
 		snapshotDial: func(ctx context.Context, _ string) (net.Conn, error) {
@@ -361,6 +361,7 @@ func (h *srHarness) healthyProc() {
 func (h *srHarness) request(method, path string, body io.Reader) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, "https://host.test"+path, body)
 	r.AddCookie(&http.Cookie{Name: cookieName, Value: "browser"})
+	r.RequestURI = r.URL.RequestURI()
 	w := httptest.NewRecorder()
 	h.handler.ServeHTTP(w, r)
 	return w
@@ -850,34 +851,15 @@ func TestServerResourcesRouteRefusalsShapeAndMethod(t *testing.T) {
 	}
 	h.auth.settings.Denied = nil
 
-	// Withheld: 403 without starting any collector or asking the daemon.
-	srSetWithheld(t, true)
-	w = h.request(http.MethodGet, serverResourcesPath, nil)
-	srError(t, w, 403, "experiment_disabled")
+	h.admin(false)
+	for _, path := range []string{serverResourcesPath, accountResourcesPath, serverResourcesHistoryPath + "?range=hour", accountResourceStopPath + "?operation_id=10000000-0000-4000-8000-000000000001"} {
+		srError(t, h.request(http.MethodGet, path, nil), 403, "admin_required")
+	}
+	srError(t, h.request(http.MethodPost, accountResourceStopPath, nil), 403, "admin_required")
 	if h.auth.resources != nil || h.daemon.callCount() != 0 || h.broker.quotaCount() != 0 {
-		t.Fatal("withheld read reached preferences or collector")
+		t.Fatal("an ordinary account reached the sampler, daemon or broker")
 	}
-	srSetWithheld(t, false)
-
-	// A site mask is checked without asking the person's daemon.
-	h.broker.setFacts(without("server-resources"), nil)
-	w = h.request(http.MethodGet, serverResourcesPath, nil)
-	srError(t, w, 403, "experiment_disabled")
-	if h.daemon.callCount() != 0 {
-		t.Fatal("masked experiment asked the daemon")
-	}
-	h.broker.setFacts(siterules.Snapshot{}, nil)
-
-	// Turning it off in preferences is refused, even for an administrator.
-	h.daemon.setEnabled(false)
-	h.auth.settings.Administrators = []string{"42"}
-	w = h.request(http.MethodGet, serverResourcesPath, nil)
-	srError(t, w, 403, "experiment_disabled")
-	if h.samplerRunning() || h.tickCount() != 0 || h.broker.quotaCount() != 0 {
-		t.Fatal("off experiment started sampling")
-	}
-	h.auth.settings.Administrators = nil
-	h.daemon.setEnabled(true)
+	h.admin(true)
 
 	// Noncanonical requests and forbidden input are 400. Call the handler
 	// directly so the mux cannot hide path aliases.
@@ -1021,8 +1003,8 @@ func TestServerResourcesRouteRateLimitPerSession(t *testing.T) {
 	if w.Header().Get("Retry-After") != "2" {
 		t.Fatalf("Retry-After = %q", w.Header().Get("Retry-After"))
 	}
-	if h.daemon.callCount() != 12 {
-		t.Fatalf("rate-limited request reached preferences: %d", h.daemon.callCount())
+	if h.daemon.callCount() != 0 {
+		t.Fatalf("readings consulted preferences: %d", h.daemon.callCount())
 	}
 	h.clock.Advance(100 * time.Millisecond)
 	if w := h.request(http.MethodGet, serverResourcesPath, nil); w.Code != 429 {
@@ -1060,63 +1042,8 @@ func TestServerResourcesRouteRateLimitPerSession(t *testing.T) {
 	}
 }
 
-func TestServerResourcesRouteSharedPreferenceAndUnavailable(t *testing.T) {
+func TestServerResourcesRouteRoleLostAndUnavailable(t *testing.T) {
 	h := newSRHarness(t)
-	h.healthyProc()
-	hold := make(chan struct{})
-	started := make(chan struct{}, 1)
-	h.daemon.setHold(hold, started)
-	const n = 5
-	results := make(chan *httptest.ResponseRecorder, n)
-	for i := 0; i < n; i++ {
-		go func() { results <- h.request(http.MethodGet, serverResourcesPath, nil) }()
-	}
-	select {
-	case <-started:
-	case <-time.After(time.Second):
-		t.Fatal("preference check did not start")
-	}
-	// All five concurrent requests share one preference read for the binding.
-	time.Sleep(10 * time.Millisecond)
-	if got := h.daemon.callCount(); got != 1 {
-		t.Fatalf("concurrent preference checks dialled %d times", got)
-	}
-	close(hold)
-	h.daemon.setHold(nil, nil)
-	for i := 0; i < n; i++ {
-		w := <-results
-		if w.Code != 200 {
-			t.Fatalf("shared read %d: %d %s", i, w.Code, w.Body.String())
-		}
-	}
-	if h.tickCount() != 1 {
-		t.Fatalf("concurrent requests caused %d ticks before advancing", h.tickCount())
-	}
-
-	// Unreadable preferences and timeouts are 503 resources_unavailable.
-	h.daemon.set("not-json", http.StatusOK)
-	w := h.request(http.MethodGet, serverResourcesPath, nil)
-	srError(t, w, 503, "resources_unavailable")
-	h.daemon.set("", http.StatusServiceUnavailable)
-	w = h.request(http.MethodGet, serverResourcesPath, nil)
-	srError(t, w, 503, "resources_unavailable")
-
-	h.daemon.setEnabled(true)
-	hold = make(chan struct{})
-	started = make(chan struct{}, 1)
-	h.daemon.setHold(hold, started)
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
-	defer cancel()
-	req := httptest.NewRequest(http.MethodGet, "https://host.test"+serverResourcesPath, nil).WithContext(ctx)
-	req.AddCookie(&http.Cookie{Name: cookieName, Value: "browser"})
-	rec := httptest.NewRecorder()
-	h.handler.ServeHTTP(rec, req)
-	srError(t, rec, 503, "resources_unavailable")
-	close(hold)
-	h.daemon.setHold(nil, nil)
-
-	// Revocation and site masking between permission and response commitment
-	// refuse the reply.
 	valid := []byte(`{"schema_version":1,"sampled_at":"2026-01-01T10:00:00.000Z","memory":null,"cpu":null,"memory_pressure":null,"cpu_pressure":null,"disk":null,"warning":{"since":null,"reasons":[]}}`)
 	h.auth.resourcesFixture = srFixtureFunc(func(time.Time) ServerResourcesFixtureReply {
 		h.auth.mu.Lock()
@@ -1124,7 +1051,7 @@ func TestServerResourcesRouteSharedPreferenceAndUnavailable(t *testing.T) {
 		h.auth.mu.Unlock()
 		return ServerResourcesFixtureReply{Body: valid}
 	})
-	w = h.request(http.MethodGet, serverResourcesPath, nil)
+	w := h.request(http.MethodGet, serverResourcesPath, nil)
 	srError(t, w, 401, "authentication_required")
 	h.auth.mu.Lock()
 	h.auth.sessions["browser"] = session{
@@ -1135,12 +1062,12 @@ func TestServerResourcesRouteSharedPreferenceAndUnavailable(t *testing.T) {
 	h.auth.mu.Unlock()
 
 	h.auth.resourcesFixture = srFixtureFunc(func(time.Time) ServerResourcesFixtureReply {
-		h.broker.setFacts(without("server-resources"), nil)
+		h.admin(false)
 		return ServerResourcesFixtureReply{Body: valid}
 	})
 	w = h.request(http.MethodGet, serverResourcesPath, nil)
-	srError(t, w, 403, "experiment_disabled")
-	h.broker.setFacts(siterules.Snapshot{}, nil)
+	srError(t, w, 403, "admin_required")
+	h.admin(true)
 
 	// Lab 503, oversized reply and silence.
 	h.daemon.setEnabled(true)
@@ -1160,9 +1087,9 @@ func TestServerResourcesRouteSharedPreferenceAndUnavailable(t *testing.T) {
 	})
 	silentCtx, silentCancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer silentCancel()
-	req = httptest.NewRequest(http.MethodGet, "https://host.test"+serverResourcesPath, nil).WithContext(silentCtx)
+	req := httptest.NewRequest(http.MethodGet, "https://host.test"+serverResourcesPath, nil).WithContext(silentCtx)
 	req.AddCookie(&http.Cookie{Name: cookieName, Value: "browser"})
-	rec = httptest.NewRecorder()
+	rec := httptest.NewRecorder()
 	startedAt := time.Now()
 	h.handler.ServeHTTP(rec, req)
 	if time.Since(startedAt) < 20*time.Millisecond || rec.Body.Len() != 0 {
@@ -1419,18 +1346,17 @@ func TestServerResourcesDiskProbeRequiresCurrentPermittedCaller(t *testing.T) {
 	sess := h.auth.sessions["browser"]
 	caller := serverResourcesCaller{key: "browser", sessionID: sess.id, identity: sess.identity, accessEmail: sess.accessEmail}
 
-	if subject, ok := h.auth.serverResourcesPermittedSubject(context.Background(), caller); !ok || subject != "42" {
+	if subject, ok := h.auth.serverResourcesPermittedSubject(caller); !ok || subject != "42" {
 		t.Fatalf("permitted caller = %q %v", subject, ok)
 	}
-	// Site mask, personal off, denied, expired and removed sessions all lose
+	// Role loss, denied, expired and removed sessions all lose
 	// permission, and the probe calls no broker read.
 	checks := []struct {
 		name  string
 		setup func()
 		reset func()
 	}{
-		{"site mask", func() { h.broker.setFacts(without("server-resources"), nil) }, func() { h.broker.setFacts(siterules.Snapshot{}, nil) }},
-		{"preference off", func() { h.daemon.setEnabled(false) }, func() { h.daemon.setEnabled(true) }},
+		{"role lost", func() { h.admin(false) }, func() { h.admin(true) }},
 		{"denied", func() { h.auth.mu.Lock(); h.auth.settings.Denied = []string{"42"}; h.auth.mu.Unlock() }, func() { h.auth.mu.Lock(); h.auth.settings.Denied = nil; h.auth.mu.Unlock() }},
 		{"expired", func() {
 			h.auth.mu.Lock()
@@ -1448,7 +1374,7 @@ func TestServerResourcesDiskProbeRequiresCurrentPermittedCaller(t *testing.T) {
 		if h.broker.quotaCount() != before {
 			t.Errorf("%s: quota read for a non-permitted caller", tc.name)
 		}
-		if _, ok := h.auth.serverResourcesPermittedSubject(context.Background(), caller); ok {
+		if _, ok := h.auth.serverResourcesPermittedSubject(caller); ok {
 			t.Errorf("%s: caller still permitted", tc.name)
 		}
 		if tc.reset != nil {
@@ -1459,7 +1385,7 @@ func TestServerResourcesDiskProbeRequiresCurrentPermittedCaller(t *testing.T) {
 
 func TestServerResourcesSamplerLoopStopMissedTickAndLatches(t *testing.T) {
 	h := newSRHarness(t)
-	srSetWithheld(t, false)
+
 	h.healthyProc()
 	// Busy cores alone never light the warning.
 	h.writeProc("stat", "cpu  100 0 100 800 0 0 0 10 0 0\ncpu0 50 0 50 400 0 0 0 5 0 0\ncpu1 50 0 50 400 0 0 0 5 0 0\n")
@@ -1543,23 +1469,6 @@ func TestServerResourcesSamplerLoopStopMissedTickAndLatches(t *testing.T) {
 		t.Fatalf("warning did not clear after 60s: %+v", cleared.warning)
 	}
 
-	// Site disable stops the sampler without another tick.
-	h3 := newSRHarness(t)
-	h3.healthyProc()
-	if w := h3.request(http.MethodGet, serverResourcesPath, nil); w.Code != 200 {
-		t.Fatalf("before disable: %d", w.Code)
-	}
-	ticks := h3.tickCount()
-	h3.broker.setFacts(without("server-resources"), nil)
-	h3.clock.Advance(2 * time.Second)
-	srWait(t, "sampler stop on site disable", func() bool { return !h3.samplerRunning() })
-	if h3.tickCount() != ticks {
-		t.Fatal("disabled sampler ticked")
-	}
-	h3.clock.Advance(10 * time.Second)
-	if h3.tickCount() != ticks {
-		t.Fatal("disabled sampler resumed")
-	}
 }
 
 func TestServerResourcesCachedDiskDoesNotSatisfyRecovery(t *testing.T) {
@@ -1603,80 +1512,15 @@ func TestServerResourcesCachedDiskDoesNotSatisfyRecovery(t *testing.T) {
 	}
 }
 
-func TestServerResourcesPermissionExpiresDuringPreferenceCheck(t *testing.T) {
-	// Disk probe: revoking the session during the preference read prevents
-	// the broker read.
+func TestServerResourcesIgnoresRetiredSiteMaskAndSavedChoice(t *testing.T) {
 	h := newSRHarness(t)
+	h.broker.setFacts(without("server-resources"), nil)
+	h.daemon.setEnabled(false)
 	h.healthyProc()
-	hold := make(chan struct{})
-	started := make(chan struct{}, 1)
-	h.daemon.setHold(hold, started)
-	s := newServerResourcesSampler(h.auth)
-	sess := h.auth.sessions["browser"]
-	caller := serverResourcesCaller{key: "browser", sessionID: sess.id, identity: sess.identity, accessEmail: sess.accessEmail}
-	done := make(chan struct{})
-	go func() { s.diskProbe(caller); close(done) }()
-	select {
-	case <-started:
-	case <-time.After(time.Second):
-		t.Fatal("disk probe preference read did not start")
+	if w := h.request(http.MethodGet, serverResourcesPath, nil); w.Code != 200 {
+		t.Fatalf("old site and preference choices affected the admin read: %d %s", w.Code, w.Body)
 	}
-	h.auth.mu.Lock()
-	delete(h.auth.sessions, "browser")
-	h.auth.mu.Unlock()
-	close(hold)
-	h.daemon.setHold(nil, nil)
-	<-done
-	if h.broker.quotaCount() != 0 {
-		t.Fatal("revoked caller reached the broker after preference wait")
-	}
-
-	// Disk probe: a site mask during the preference read also prevents it.
-	h2 := newSRHarness(t)
-	h2.healthyProc()
-	hold = make(chan struct{})
-	started = make(chan struct{}, 1)
-	h2.daemon.setHold(hold, started)
-	s2 := newServerResourcesSampler(h2.auth)
-	sess = h2.auth.sessions["browser"]
-	caller = serverResourcesCaller{key: "browser", sessionID: sess.id, identity: sess.identity, accessEmail: sess.accessEmail}
-	done = make(chan struct{})
-	go func() { s2.diskProbe(caller); close(done) }()
-	select {
-	case <-started:
-	case <-time.After(time.Second):
-		t.Fatal("disk probe preference read did not start")
-	}
-	h2.broker.setFacts(without("server-resources"), nil)
-	close(hold)
-	h2.daemon.setHold(nil, nil)
-	<-done
-	if h2.broker.quotaCount() != 0 {
-		t.Fatal("masked caller reached the broker after preference wait")
-	}
-
-	// HTTP read: losing the session at the same point denies the request
-	// without starting or extending the sampler.
-	h3 := newSRHarness(t)
-	h3.healthyProc()
-	hold = make(chan struct{})
-	started = make(chan struct{}, 1)
-	h3.daemon.setHold(hold, started)
-	results := make(chan *httptest.ResponseRecorder, 1)
-	go func() { results <- h3.request(http.MethodGet, serverResourcesPath, nil) }()
-	select {
-	case <-started:
-	case <-time.After(time.Second):
-		t.Fatal("HTTP preference read did not start")
-	}
-	h3.auth.mu.Lock()
-	delete(h3.auth.sessions, "browser")
-	h3.auth.mu.Unlock()
-	close(hold)
-	h3.daemon.setHold(nil, nil)
-	w := <-results
-	srError(t, w, 401, "authentication_required")
-	if h3.samplerRunning() || h3.tickCount() != 0 || h3.broker.quotaCount() != 0 {
-		t.Fatal("revoked HTTP read started collecting")
+	if h.daemon.callCount() != 0 {
+		t.Fatal("readings consulted choices")
 	}
 }

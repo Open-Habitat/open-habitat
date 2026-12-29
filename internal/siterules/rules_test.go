@@ -142,10 +142,47 @@ func TestSnapshotRequiresCompleteVersionedFacts(t *testing.T) {
 	}
 }
 
-func TestServerHistoryCollectionOptIn(t *testing.T) {
+func TestServerHistoryCollectionDefault(t *testing.T) {
 	on := Snapshot{Revision: 1, Entries: []Fact{{Entry: Entry{Key{Everyone, ServerHistory}, json.RawMessage("true")}, Source: FromBrowser}}}
-	off := Snapshot{Revision: 1, Entries: []Fact{{Entry: Entry{Key{Everyone, ServerHistory}, json.RawMessage("false")}, Source: Default}}}
-	if !ServerHistoryCollection(on, nil) || ServerHistoryCollection(off, nil) || ServerHistoryCollection(on, ErrUnavailable) || ServerHistoryCollection(Snapshot{}, nil) {
-		t.Fatal("server history opt-in did not require an explicit true value")
+	off := Snapshot{Revision: 1, Entries: []Fact{{Entry: Entry{Key{Everyone, ServerHistory}, json.RawMessage("false")}, Source: FromBrowser}}}
+	if !ServerHistoryCollection(on, nil) || ServerHistoryCollection(off, nil) || ServerHistoryCollection(on, ErrUnavailable) || !ServerHistoryCollection(Snapshot{}, nil) || !ServerHistoryCollection(Snapshot{Revision: 1}, nil) {
+		t.Fatal("server history did not use the default or honour the explicit off choice")
+	}
+}
+
+func TestServerHistoryUpgradeDefault(t *testing.T) {
+	rows, err := Resolve(EmptyDeclarations(), EmptyBrowser())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range rows {
+		if rows[i].ID == ServerHistory {
+			rows[i].Value = json.RawMessage(`false`)
+		}
+		if rows[i].ID == ExperimentSet {
+			rows[i].Value = json.RawMessage(`["server-resources"]`)
+			rows[i].Source = Declared
+		}
+	}
+	decode := func() Snapshot {
+		data, _ := json.Marshal(Snapshot{Version: Version, Revision: 5, Entries: rows})
+		parsed, err := ParseSnapshot(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return parsed
+	}
+	parsed := decode()
+	on, source, err := Value[bool](parsed, ServerHistory)
+	if err != nil || !on || source != Default || !ServerHistoryCollection(parsed, nil) {
+		t.Fatalf("old default did not upgrade: %v %v %v", on, source, err)
+	}
+	for i := range rows {
+		if rows[i].ID == ServerHistory {
+			rows[i].Source = Declared
+		}
+	}
+	if ServerHistoryCollection(decode(), nil) {
+		t.Fatal("explicit operator choice was overwritten")
 	}
 }

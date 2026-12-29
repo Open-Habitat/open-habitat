@@ -24,7 +24,7 @@ async function fixture(page: Page, state: string) {
   expect(reply.status()).toBe(204);
 }
 
-test("@server-resources the lab settings switch turns the experiment on and the page shows its gauges", async ({
+test("@server-resources the lab has Server state without a settings card", async ({
   page,
 }) => {
   const GiB = 1024 ** 3;
@@ -40,20 +40,9 @@ test("@server-resources the lab settings switch turns the experiment on and the 
   );
   await signIn(page);
   await page.goto("/settings/experimental");
-  const card = page
-    .getByRole("region")
-    .and(page.getByTestId("experimental-server-resources"));
-  await expect(card).toBeVisible();
-  await card
-    .getByTestId("experimental-server-resources-choice")
-    .getByTestId("segment-on")
-    .click();
-  await expect(
-    card
-      .getByTestId("experimental-server-resources-choice")
-      .getByTestId("segment-on"),
-  ).toHaveAttribute("aria-pressed", "true");
-
+  await expect(page.getByTestId("experimental-server-resources")).toHaveCount(
+    0,
+  );
   await page.goto("/workspaces");
   const place = page.getByTestId("place-server");
   await expect(place).toBeVisible();
@@ -96,20 +85,6 @@ test("@server-resources the lab phone menu carries Palvelin and its warning", as
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
-  const session = (await (await page.request.get("/auth/session")).json()) as {
-    csrf: string;
-  };
-  expect(
-    (
-      await page.request.put("/api/v1/account/preferences", {
-        headers: {
-          Origin: new URL(page.url()).origin,
-          "X-Agent-Host-CSRF": session.csrf,
-        },
-        data: { experimental: { "server-resources": true } },
-      })
-    ).ok(),
-  ).toBe(true);
   await fixture(page, "waiting_processor");
   await page.reload();
   await expect(page.getByTestId("navigation-open")).toBeVisible();
@@ -130,44 +105,11 @@ test("@server-resources the lab phone menu carries Palvelin and its warning", as
   ).toBe(true);
 });
 
-test("@server-resources the lab off deep link shows the switch and polls nothing", async ({
-  page,
-}) => {
-  await page.clock.install();
-  let requests = 0;
-  page.on("request", (request) => {
-    if (new URL(request.url()).pathname === "/api/v1/server/resources")
-      requests++;
-  });
-  await signIn(page);
-  await page.goto("/server");
-  const server = page.getByTestId("server-resources-page");
-  await expect(server).toHaveAttribute("data-state", "disabled");
-  await expect(page.getByTestId("server-open-settings")).toBeVisible();
-  await expect(page.getByTestId("server-machine")).toHaveCount(0);
-  await page.clock.runFor(10000);
-  expect(requests).toBe(0);
-});
-
 test("@server-resources the lab tells silence from 503 and keeps the last reading", async ({
   page,
 }) => {
   await page.clock.install();
   await signIn(page);
-  const session = (await (await page.request.get("/auth/session")).json()) as {
-    csrf: string;
-  };
-  expect(
-    (
-      await page.request.put("/api/v1/account/preferences", {
-        headers: {
-          Origin: new URL(page.url()).origin,
-          "X-Agent-Host-CSRF": session.csrf,
-        },
-        data: { experimental: { "server-resources": true } },
-      })
-    ).ok(),
-  ).toBe(true);
   await fixture(page, "normal");
   await page.goto("/server");
   const server = page.getByTestId("server-resources-page");

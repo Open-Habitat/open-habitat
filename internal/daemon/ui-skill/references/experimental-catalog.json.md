@@ -24,10 +24,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
       "landed": true
     },
     {
-      "id": "server-resources",
-      "landed": true
-    },
-    {
       "id": "side-answer",
       "landed": false
     },
@@ -81,14 +77,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "shows": "Ajot keskusteluittain ja vanhoista viesteistä koottu muistiinpano, jota voit korjata.",
         "needs": "Jatkaminen pitää valita erikseen kullekin ajastukselle. Jaettu tai arkistoitu keskustelu ei saa uusia ajoja.",
         "caption": "Jatka samassa keskustelussa"
-      },
-      "server-resources": {
-        "name": "Palvelimen tila",
-        "desc": "Näe palvelimen muisti, suoritin, levytila ja kuormitus ajoissa sekä omat keskustelusi ja prosessisi. Ylläpitäjä näkee myös viimeisen tunnin ja vuorokauden.",
-        "where": "Vasemman reunan Palvelin-kohdassa ja viestikentän ohjeessa.",
-        "shows": "Koneen lukemat ja varoitus syineen, sekä omat työt keskusteluittain tai prosesseittain ja yksi Muu käyttö -summa. Ylläpitäjälle Historia avaa tunnin ja vuorokauden lukemat, varoitukset ja katkot. Puuttuva lukema näytetään puuttuvana, ei nollana.",
-        "needs": "Kokeilu pitää kytkeä itse päälle, ja palvelimen pitää sallia se. Sammuttaminen pysäyttää mittaamisen. Historia vaatii myös keruun sallivan sivuston säännön.",
-        "caption": "Palvelimen tila"
       },
       "side-answer": {
         "name": "Sivuvastaus",
@@ -172,14 +160,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "shows": "Runs grouped by conversation, and a note from older messages that you can correct.",
         "needs": "Choose continuation for each schedule separately. New runs don't enter shared or archived conversations.",
         "caption": "Continue in the same conversation"
-      },
-      "server-resources": {
-        "name": "Server state",
-        "desc": "See the server's memory, processor, disk space and load in time, and your own conversations and processes. An administrator also sees the last hour and day.",
-        "where": "The Server entry in the left rail and the advice by the message field.",
-        "shows": "The machine's readings and a warning with its reasons, and your own work by conversation or process with one Other use total. For an administrator, History opens the hour and day of readings, warnings and gaps. A missing reading is shown as missing, not zero.",
-        "needs": "You must turn the experiment on yourself, and the server must allow it. Turning it off stops the sampling. History also requires the site rule that allows collection.",
-        "caption": "Server state"
       },
       "side-answer": {
         "name": "Side answer",

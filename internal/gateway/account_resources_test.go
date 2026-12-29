@@ -143,19 +143,8 @@ type arHarness struct {
 	ln      net.Listener
 }
 
-func arSetWithheld(t *testing.T, value bool) {
-	old := accountResourcesWithheldState.Load()
-	if value {
-		accountResourcesWithheldState.Store(2)
-	} else {
-		accountResourcesWithheldState.Store(1)
-	}
-	t.Cleanup(func() { accountResourcesWithheldState.Store(old) })
-}
-
 func newARHarness(t *testing.T) *arHarness {
 	t.Helper()
-	arSetWithheld(t, false)
 	start := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
 	clock := newSRClock(start)
 	procRoot := t.TempDir()
@@ -176,6 +165,7 @@ func newARHarness(t *testing.T) *arHarness {
 		broker:            &srBroker{facts: siterules.Snapshot{}},
 		now:               clock.Now,
 		sessions:          map[string]session{},
+		settings:          serverSettings{Administrators: []string{"42"}},
 		resourcesClock:    clock,
 		resourcesProcRoot: procRoot,
 		snapshotDial: func(ctx context.Context, _ string) (net.Conn, error) {
@@ -242,7 +232,7 @@ m['Draft202012Validator'](schema,registry=m['registry'],format_checker=m['format
 	}
 }
 
-func TestAccountResourcesRouteRefusalsShapeAndExperiment(t *testing.T) {
+func TestAccountResourcesRouteRefusalsAndShape(t *testing.T) {
 	h := newARHarness(t)
 	// Missing, expired, denied and revoked sessions are 401.
 	w := httptest.NewRecorder()
@@ -268,39 +258,6 @@ func TestAccountResourcesRouteRefusalsShapeAndExperiment(t *testing.T) {
 	h.auth.mu.Lock()
 	h.auth.settings.Denied = nil
 	h.auth.mu.Unlock()
-
-	// Withheld: 403 without asking preferences or waking the daemon route.
-	arSetWithheld(t, true)
-	w = h.request(http.MethodGet, accountResourcesPath, nil)
-	srError(t, w, 403, "experiment_disabled")
-	if prefs, resources := h.daemon.counts(); prefs != 0 || resources != 0 {
-		t.Fatalf("withheld read reached daemon: %d %d", prefs, resources)
-	}
-	arSetWithheld(t, false)
-
-	// A site mask is checked without asking the person's daemon.
-	h.auth.broker.(*srBroker).setFacts(without("server-resources"), nil)
-	w = h.request(http.MethodGet, accountResourcesPath, nil)
-	srError(t, w, 403, "experiment_disabled")
-	if prefs, resources := h.daemon.counts(); prefs != 0 || resources != 0 {
-		t.Fatalf("masked experiment reached daemon: %d %d", prefs, resources)
-	}
-	h.auth.broker.(*srBroker).setFacts(siterules.Snapshot{}, nil)
-
-	// Turning it off in preferences is refused, even for an administrator.
-	h.auth.mu.Lock()
-	h.auth.settings.Administrators = []string{"42"}
-	h.auth.mu.Unlock()
-	h.daemon.setPref(false, http.StatusOK)
-	w = h.request(http.MethodGet, accountResourcesPath, nil)
-	srError(t, w, 403, "experiment_disabled")
-	if _, resources := h.daemon.counts(); resources != 0 {
-		t.Fatal("off experiment read daemon resources")
-	}
-	h.auth.mu.Lock()
-	h.auth.settings.Administrators = nil
-	h.auth.mu.Unlock()
-	h.daemon.setPref(true, http.StatusOK)
 
 	// Noncanonical requests and forbidden input are 400. Call the handler
 	// directly so the mux cannot hide path aliases.
@@ -341,7 +298,7 @@ func TestAccountResourcesRouteRefusalsShapeAndExperiment(t *testing.T) {
 			t.Errorf("%s: Allow = %q", method, w.Header().Get("Allow"))
 		}
 	}
-	if prefs, resources := h.daemon.counts(); prefs != 1 || resources != 0 {
+	if prefs, resources := h.daemon.counts(); prefs != 0 || resources != 0 {
 		t.Fatalf("refused requests reached daemon: %d %d", prefs, resources)
 	}
 }
@@ -528,7 +485,7 @@ func TestAccountResourcesRateLimitAndSessionCommitCheck(t *testing.T) {
 	rec = <-results
 	srError(t, rec, 401, "authentication_required")
 
-	// A site mask during the sweep refuses the reply with 403.
+	// Role loss during the sweep refuses the reply with 403.
 	h.clock.Advance(2 * time.Second)
 	h.auth.mu.Lock()
 	h.auth.sessions["other"] = session{
@@ -552,11 +509,13 @@ func TestAccountResourcesRateLimitAndSessionCommitCheck(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("second resource sweep did not start")
 	}
-	h.auth.broker.(*srBroker).setFacts(without("server-resources"), nil)
+	h.auth.mu.Lock()
+	h.auth.settings.Administrators = nil
+	h.auth.mu.Unlock()
 	close(hold)
 	h.daemon.setResourceHold(nil, nil)
 	rec = <-results
-	srError(t, rec, 403, "experiment_disabled")
+	srError(t, rec, 403, "admin_required")
 }
 
 type arFixtureFunc func(time.Time) AccountResourcesFixtureReply
@@ -565,7 +524,7 @@ func (f arFixtureFunc) AccountResourcesReply(now time.Time) AccountResourcesFixt
 	return f(now)
 }
 
-func TestAccountResourcesFixtureAndSharedPreference(t *testing.T) {
+func TestAccountResourcesFixture(t *testing.T) {
 	h := newARHarness(t)
 	valid := []byte(`{"schema_version":1,"sampled_at":"2026-01-01T10:00:00.000Z","coverage":"complete","truncated":false,"remainder_bytes":0,"groups":[]}`)
 	h.auth.accountResourcesFixture = arFixtureFunc(func(time.Time) AccountResourcesFixtureReply {
@@ -587,36 +546,4 @@ func TestAccountResourcesFixtureAndSharedPreference(t *testing.T) {
 	srError(t, w, 503, "resources_unavailable")
 	h.auth.accountResourcesFixture = nil
 
-	// Concurrent requests share one preference check.
-	h.clock.Advance(2 * time.Second)
-	h.daemon.setResource(h.daemonReply("complete", true, 1<<20, []map[string]any{arGroup("unassociated", nil, nil, arProcess(5310, "sleep", 5, uint64(1<<20), nil, nil))}), http.StatusOK)
-	hold := make(chan struct{})
-	started := make(chan struct{}, 1)
-	h.daemon.mu.Lock()
-	h.daemon.prefHold, h.daemon.prefStarted = hold, started
-	h.daemon.mu.Unlock()
-	const n = 5
-	results := make(chan *httptest.ResponseRecorder, n)
-	for i := 0; i < n; i++ {
-		go func() { results <- h.request(http.MethodGet, accountResourcesPath, nil) }()
-	}
-	select {
-	case <-started:
-	case <-time.After(time.Second):
-		t.Fatal("preference check did not start")
-	}
-	time.Sleep(10 * time.Millisecond)
-	if prefs, _ := h.daemon.counts(); prefs != 4 { // three fixture calls plus this shared check
-		t.Fatalf("concurrent preference checks dialled %d", prefs)
-	}
-	close(hold)
-	h.daemon.mu.Lock()
-	h.daemon.prefHold, h.daemon.prefStarted = nil, nil
-	h.daemon.mu.Unlock()
-	for i := 0; i < n; i++ {
-		w := <-results
-		if w.Code != 200 {
-			t.Fatalf("shared preference %d: %d %s", i, w.Code, w.Body.String())
-		}
-	}
 }

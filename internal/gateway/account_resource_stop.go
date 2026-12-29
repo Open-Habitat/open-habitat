@@ -84,6 +84,9 @@ func (a *Auth) accountResourceStopHTTP(w http.ResponseWriter, r *http.Request) {
 		safe(w, 400, "invalid_request")
 		return
 	}
+	if !a.serverResourcesAdmin(w, r, s, false) {
+		return
+	}
 	var q resourceStopRequest
 	var body []byte
 	path := accountResourceStopPath
@@ -121,7 +124,7 @@ func (a *Auth) accountResourceStopHTTP(w http.ResponseWriter, r *http.Request) {
 		safe(w, 405, "method_not_allowed")
 		return
 	}
-	if !a.accountResourcesCommitCheck(w, r, s) {
+	if !a.serverResourcesAdmin(w, r, s, false) {
 		return
 	}
 	if !a.serverResources().allow("resource-stop:" + a.cookieKey(cookie)) {
@@ -131,21 +134,12 @@ func (a *Auth) accountResourceStopHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), accountResourcesMaxRequest)
 	defer cancel()
-	on, err := a.accountExperimentEnabledShared(ctx, s.identity, accountResourcesExperiment)
-	if !a.accountResourcesCommitCheck(w, r, s) {
-		return
-	}
-	if err != nil {
-		safe(w, 503, "resources_unavailable")
-		return
-	}
-	if !on {
-		safe(w, 403, "experiment_disabled")
+	if !a.serverResourcesAdmin(w, r, s, r.Method == http.MethodPost) {
 		return
 	}
 	scope := sha256.Sum256([]byte("oh-resource-scope-v1\x00" + cookie))
 	b, err := a.accountResourceDaemonRequest(ctx, s, r.Method, path, body, hex.EncodeToString(scope[:]), 4096)
-	if !a.accountResourcesCommitCheck(w, r, s) {
+	if !a.serverResourcesAdmin(w, r, s, false) {
 		return
 	}
 	out := resourceStopReply{SchemaVersion: 1, Operation: q.Operation, Result: "unknown"}

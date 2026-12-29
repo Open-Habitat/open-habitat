@@ -91,8 +91,7 @@ export async function closeShell(id: string, shell: string, csrf: string) {
 
 export type TerminalTarget =
   | { kind: "shell"; shell: string | "new" }
-  | { kind: "taskfleet"; token: string }
-  | { kind: "btop" };
+  | { kind: "taskfleet"; token: string };
 
 export type TerminalEvents = {
   ready: (ready: TerminalReady) => void;
@@ -110,11 +109,9 @@ export function terminalURL(
   origin = window.location.origin,
 ) {
   const query =
-    target.kind === "btop"
-      ? "btop=1"
-      : target.kind === "shell"
-        ? `workspace_id=${encodeURIComponent(id)}&shell=${encodeURIComponent(target.shell)}`
-        : `workspace_id=${encodeURIComponent(id)}&taskfleet=${encodeURIComponent(target.token)}`;
+    target.kind === "shell"
+      ? `workspace_id=${encodeURIComponent(id)}&shell=${encodeURIComponent(target.shell)}`
+      : `workspace_id=${encodeURIComponent(id)}&taskfleet=${encodeURIComponent(target.token)}`;
   return `${origin.replace(/^http/, "ws")}/api/v1/workspaces/terminal?${query}`;
 }
 

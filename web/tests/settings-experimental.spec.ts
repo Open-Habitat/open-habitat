@@ -16,7 +16,6 @@ const features = [
   "antigravity-conversations",
   "taskfleet-owner-pi",
   "agent-show",
-  "server-resources",
   "side-answer",
   "schedule-continuation",
 ];

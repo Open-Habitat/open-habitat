@@ -135,13 +135,12 @@ func (f *terminalFixture) list(t *testing.T) terminalList {
 // wsClient is a minimal browser stand-in: it masks what it sends and reads
 // unmasked frames.
 type wsClient struct {
-	c            net.Conn
-	r            *bufio.Reader
-	screen       bytes.Buffer
-	ready        map[string]any
-	exit         map[string]any
-	closed       uint16
-	closedReason string
+	c      net.Conn
+	r      *bufio.Reader
+	screen bytes.Buffer
+	ready  map[string]any
+	exit   map[string]any
+	closed uint16
 }
 
 func (f *terminalFixture) dial(t *testing.T, query string) (*wsClient, int) {
@@ -203,7 +202,6 @@ func (w *wsClient) until(t *testing.T, want string, wait time.Duration) bool {
 		case wsframe.OpClose:
 			if len(f.Payload) >= 2 {
 				w.closed = uint16(f.Payload[0])<<8 | uint16(f.Payload[1])
-				w.closedReason = string(f.Payload[2:])
 			}
 			return strings.Contains(w.screen.String(), want)
 		}
@@ -491,58 +489,6 @@ func TestTerminalTaskfleetWatchShowsTheNamedPane(t *testing.T) {
 	}
 	w2.resize(t, 60, 15)
 	w2.waitReady(t)
-}
-
-func TestTerminalBtopOpensOwnFixedSessionAndReportsMissing(t *testing.T) {
-	f := newTerminalFixture(t, true)
-	script := filepath.Join(f.host.cfg.Home, "fake-btop")
-	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf 'btop-fixture\\n'\nexec sleep 30\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	f.host.btop = script
-	w, code := f.dial(t, "btop=1")
-	if code != 101 {
-		t.Fatalf("btop upgrade: %d", code)
-	}
-	w.resize(t, 80, 24)
-	w.waitReady(t)
-	if w.ready["read_only"] != false || w.ready["survives_restart"] != false || w.ready["shell"] != nil {
-		t.Fatalf("btop ready %+v", w.ready)
-	}
-	if !w.until(t, "btop-fixture", 5*time.Second) {
-		t.Fatalf("btop did not start: %q", w.screen.String())
-	}
-	// The fixed own session is not one of a workspace's numbered shells.
-	if l := f.list(t); len(l.Shells) != 0 {
-		t.Fatalf("btop leaked into workspace shells: %+v", l)
-	}
-	// A second connection reuses the same session, not another one.
-	w2, code := f.dial(t, "btop=1")
-	if code != 101 {
-		t.Fatalf("second btop upgrade: %d", code)
-	}
-	w2.resize(t, 80, 24)
-	w2.waitReady(t)
-	if !w2.until(t, "btop-fixture", 5*time.Second) {
-		t.Fatal("second btop view did not see the session")
-	}
-
-	f2 := newTerminalFixture(t, true)
-	f2.host.btop = ""
-	missing, code := f2.dial(t, "btop=1")
-	if code != 101 {
-		t.Fatalf("missing btop upgrade: %d", code)
-	}
-	missing.resize(t, 80, 24)
-	missing.until(t, "\x00never", 3*time.Second)
-	if missing.closed != 4404 || missing.closedReason != "btop_missing" {
-		t.Fatalf("missing btop close %d %q", missing.closed, missing.closedReason)
-	}
-	for _, bad := range []string{"btop=0", "btop=1&workspace_id=" + f.id, "btop=1&btop=1"} {
-		if _, code := f.dial(t, bad); code != 400 {
-			t.Errorf("bad btop query %q: %d", bad, code)
-		}
-	}
 }
 
 func TestTerminalRefusals(t *testing.T) {

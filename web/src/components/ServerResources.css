@@ -475,10 +475,13 @@
   gap: 8px;
   margin-bottom: 8px;
 }
+.srv-work-controls .ah-native-select-wrap {
+  --ah-native-select-inset: 8px;
+}
 .srv-work-controls select,
 .srv-work-controls input {
   min-height: 30px;
-  padding: 4px 8px;
+  padding-block: 4px;
   border: 1px solid var(--ah-control-line);
   border-radius: 8px;
   background: var(--ah-surface);
@@ -487,6 +490,7 @@
   max-width: 100%;
 }
 .srv-work-controls input {
+  padding-inline: 8px;
   flex: 1 1 180px;
   min-width: 120px;
 }
@@ -908,78 +912,10 @@
   }
 }
 
-.srv-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  padding-top: 10px;
-  border-top: 1px solid var(--ah-line);
-  color: var(--ah-muted);
-  font-size: var(--ah-size-meta);
-}
-@container (min-width: 681px) {
-  .srv-foot {
-    padding-top: 7px;
-  }
-}
-.srv-btop-open,
-.srv-btop-close {
-  display: inline-flex;
-  max-width: 100%;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 30px;
-  padding: 4px 8px;
-  border: 1px solid var(--ah-control-line);
-  border-radius: 8px;
-  background: var(--ah-surface);
-  color: var(--ah-ink);
-  font: 550 var(--ah-size-meta) var(--ah-font);
-  cursor: pointer;
-}
-.srv-btop-open svg {
-  width: 18px;
-  height: 18px;
-}
-.srv-btop-open:hover,
-.srv-btop-close:hover {
-  background: var(--ah-hover);
-}
-.srv-btop-open:focus-visible,
-.srv-btop-close:focus-visible {
-  outline: var(--ah-focus-width) solid var(--ah-focus);
-  outline-offset: var(--ah-focus-offset);
-}
 @container (max-width: 400px) {
-  .srv-btop-open,
-  .srv-btop-close {
-    min-height: 34px;
-  }
   .srv-work-controls select {
     min-height: 34px;
   }
-}
-.srv-btop {
-  display: grid;
-  gap: 10px;
-  min-height: 0;
-}
-.srv-btop h2 {
-  margin: 0;
-  font-size: var(--ah-size-title);
-}
-.srv-btop p {
-  margin: 0;
-}
-.srv-btop-surface {
-  height: 320px;
-  min-height: 160px;
-  border: 1px solid var(--ah-line);
-  border-radius: 8px;
-  overflow: hidden;
-  background: var(--ah-sunken);
 }
 
 /* Historia in the page heading: a row control beside the stamp and return. */

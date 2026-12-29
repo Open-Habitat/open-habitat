@@ -458,6 +458,29 @@ body:has(.ah-app-shell .ah-rail) {
   color: var(--ah-ink);
   font: inherit;
 }
+.ah-native-select-wrap {
+  --ah-native-select-inset: var(--ah-s4);
+  --ah-native-select-arrow-size: 16px;
+  position: relative;
+  display: inline-grid;
+  min-width: 0;
+  max-width: 100%;
+}
+.ah-native-select-wrap > select {
+  appearance: none;
+  min-width: 0;
+  padding-inline: var(--ah-native-select-inset)
+    calc(2 * var(--ah-native-select-inset) + var(--ah-native-select-arrow-size));
+}
+.ah-native-select-arrow {
+  position: absolute;
+  inset-inline-end: calc(1px + var(--ah-native-select-inset));
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  width: var(--ah-native-select-arrow-size);
+  height: var(--ah-native-select-arrow-size);
+  pointer-events: none;
+}
 .ah-mono,
 code,
 pre {

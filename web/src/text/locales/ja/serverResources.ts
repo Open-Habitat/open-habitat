@@ -16,10 +16,6 @@ export default locale("ja", serverResourcesText, {
   returnToConversation: "← 会話へ",
   loadingTitle: "サーバーの状態を読み込んでいます",
   loadingBody: "最初の数値はまもなく届きます。",
-  experimentOffTitle: "実験的機能はオフです",
-  experimentOffBody:
-    "実験的機能で「サーバーの状態」をオンにすると、数値を確認できます。",
-  openSettings: "実験的機能の設定を開く",
   loginEndedTitle: "セッションが終了しました",
   loginEndedBody: "続けるにはもう一度サインインしてください。",
   silentTitle: "サーバーが応答しません",
@@ -175,15 +171,5 @@ export default locale("ja", serverResourcesText, {
         unknown: "作業を停止できたか確認できませんでした。",
       },
     },
-    btopOpen: "btopを開く",
-    btopClose: "‹ ターミナルを閉じる",
-    btopTitle: "ターミナル · btop",
-    btopMissing:
-      "btopがインストールされていません。サーバーのページで作業を確認できます。",
-    btopConnecting: "ターミナルを開いています…",
-    btopFailed: "ターミナルを開けませんでした。",
-    btopEnded: "btopが終了しました。",
-    btopLogin:
-      "セッションが終了しました。続けるにはもう一度サインインしてください。",
   },
 });

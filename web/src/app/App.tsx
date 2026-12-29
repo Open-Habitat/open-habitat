@@ -4590,12 +4590,15 @@ export function App() {
       />
     ) : location.pathname === "/server" &&
       (phase === "authenticated" || phase === "stale") ? (
-      <ServerResourcesPage
-        key={identity}
-        agents={snapshot?.agents}
-        foreground={!settingsLayer}
-        administrator={server?.administrator === true}
-      />
+      server?.administrator === true ? (
+        <ServerResourcesPage
+          key={identity}
+          agents={snapshot?.agents}
+          foreground={!settingsLayer}
+        />
+      ) : server ? (
+        <Navigate to="/" replace />
+      ) : null
     ) : isLinkRoute(location.pathname) ? (
       linkMissing?.path === location.pathname ? (
         <LinkMissingWorkspace
@@ -5197,7 +5200,9 @@ export function App() {
     <AccountWithSharingProvider identity={identity} csrf={csrf}>
       <ServerResourcesProvider
         enabled={
-          (phase === "authenticated" || phase === "stale") && !syntheticDemo
+          (phase === "authenticated" || phase === "stale") &&
+          !syntheticDemo &&
+          server?.administrator === true
         }
         identity={identity}
         csrf={csrf}
@@ -5626,14 +5631,12 @@ export function App() {
                                       openScheduleConversation
                                     }
                                   />
-                                ) : visibleRoute.pathname === "/server" ? (
+                                ) : visibleRoute.pathname === "/server" &&
+                                  server?.administrator === true ? (
                                   <ServerResourcesPage
                                     key={identity}
                                     agents={snapshot?.agents}
                                     foreground={!settingsLayer}
-                                    administrator={
-                                      server?.administrator === true
-                                    }
                                   />
                                 ) : (
                                   <AgentResourcesPage

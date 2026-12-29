@@ -99,7 +99,7 @@ var catalog = []spec{
 	{Editor, 9, `true`, parseValue(func(bool) bool { return true })},
 	{ReadPage, 9, `true`, parseValue(func(bool) bool { return true })},
 	{ServerBrowser, 9, `"full"`, parseValue(func(v BrowserMode) bool { return slices.Contains(browserModes, v) })},
-	{ServerHistory, 11, `false`, parseValue(func(bool) bool { return true })},
+	{ServerHistory, 11, `true`, parseValue(func(bool) bool { return true })},
 	{OwnMachines, 10, `true`, parseValue(func(bool) bool { return true })},
 	{PublicLinks, 1, `0`, parseValue(func(v int) bool { return v >= 0 && v <= MaxPublicLinkDays })},
 	{ScheduledRuns, 1, fmt.Sprint(DefaultScheduleLimit), parseValue(func(v int) bool { return v >= 0 && v <= MaxScheduleLimit })},
@@ -359,21 +359,32 @@ func parseSnapshot(b []byte, through int) (Snapshot, error) {
 			}
 			f.Value, _ = rule.parse(f.Value)
 			if f.Source == Default && string(f.Value) != rule.value {
-				return Snapshot{}, ErrInvalid
+				// The preceding release published an off default. An explicit
+				// browser or operator choice remains authoritative, not that default.
+				if f.ID != ServerHistory || string(f.Value) != "false" {
+					return Snapshot{}, ErrInvalid
+				}
+				f.Value = json.RawMessage(rule.value)
 			}
 		}
 	}
 	return s, nil
 }
 
-// ServerHistoryCollection reads the explicit site opt-in for unattended
-// machine history. A missing rule or an unreadable snapshot leaves it off.
+// An older installation without a required snapshot uses the default. The
+// installed reader distinguishes that case from an unreadable or missing
+// required snapshot, which is not permission to collect.
 func ServerHistoryCollection(s Snapshot, err error) bool {
 	if err != nil {
 		return false
 	}
-	on, _, err := Value[bool](s, ServerHistory)
-	return err == nil && on
+	for _, f := range s.Entries {
+		if f.For == Everyone && f.ID == ServerHistory {
+			var on bool
+			return json.Unmarshal(f.Value, &on) == nil && (f.Source == Default || on)
+		}
+	}
+	return true
 }
 
 // FileOfferLimit reads the enforced value from a validated snapshot. The

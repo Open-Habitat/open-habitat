@@ -18,22 +18,8 @@ async function signIn(page: Page) {
 }
 
 async function headers(page: Page) {
-  const session = (await (await page.request.get("/auth/session")).json()) as {
-    csrf: string;
-  };
-  return {
-    Origin: new URL(page.url()).origin,
-    "X-Agent-Host-CSRF": session.csrf,
-  };
-}
-
-async function enable(page: Page) {
-  const saved = await page.request.put("/api/v1/account/preferences", {
-    headers: await headers(page),
-    data: { experimental: { "server-resources": true } },
-  });
-  expect(saved.ok()).toBe(true);
-  await page.reload();
+  const { csrf } = await (await page.request.get("/auth/session")).json();
+  return { Origin: new URL(page.url()).origin, "X-Agent-Host-CSRF": csrf };
 }
 
 async function fixture(page: Page, state: string) {
@@ -57,11 +43,10 @@ const rowIds = (page: Page) =>
     )
     .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-testid")));
 
-test("@lab @server-resources ordinary own-work table groups, sorts, searches and links to the conversation", async ({
+test("@lab @server-resources administrator’s own-work table groups, sorts, searches and links to the conversation", async ({
   page,
 }) => {
   await signIn(page);
-  await enable(page);
   await fixture(page, "normal");
   await serverFixture(page, "normal");
   await page.goto("/server");
@@ -149,7 +134,6 @@ test("@lab @server-resources own work order moves only when asked and unknown st
     await route.fulfill({ response, json: body });
   });
   await signIn(page);
-  await enable(page);
   await fixture(page, "normal");
   await serverFixture(page, "normal");
   await page.goto("/server");
@@ -207,7 +191,6 @@ test("@lab @server-resources own work keyboard, screen reader and axe", async ({
   page,
 }) => {
   await signIn(page);
-  await enable(page);
   await fixture(page, "normal");
   await serverFixture(page, "normal");
   await page.goto("/server");
@@ -239,12 +222,11 @@ test("@lab @server-resources own work keyboard, screen reader and axe", async ({
   expect(a11y.violations).toEqual([]);
 });
 
-test("@lab @server-resources phone own work rows, badge and btop missing", async ({
+test("@lab @server-resources phone own work rows and badge", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
-  await enable(page);
   await fixture(page, "normal");
   await serverFixture(page, "normal");
   const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
@@ -275,12 +257,6 @@ test("@lab @server-resources phone own work rows, badge and btop missing", async
     ),
   ).toBe(true);
 
-  await page.getByTestId("server-btop-open").click();
-  const terminal = page.getByTestId("server-btop");
-  await expect(terminal).toBeVisible();
-  await expect(terminal).toHaveAttribute("data-state", "missing");
-  await expect(page.getByTestId("server-btop-missing")).toBeVisible();
-  await page.getByTestId("server-btop-close").click();
   await expect(page.getByTestId("own-work-table")).toBeVisible();
 });
 
@@ -313,7 +289,6 @@ test("@lab @server-resources own work totals move, new rows keep their first ran
     await route.fulfill({ response, json: body });
   });
   await signIn(page);
-  await enable(page);
   await fixture(page, "normal");
   await serverFixture(page, "normal");
   await page.goto("/server");
@@ -355,19 +330,16 @@ test("@lab @server-resources own work totals move, new rows keep their first ran
   expect(await rowIds(page)).toEqual(["own-work-row-4230"]);
 });
 
-test("@lab @server-resources own work pauses under Settings and recovers after a transient 403", async ({
+test("@lab @server-resources own work pauses under Settings and resumes when Settings close", async ({
   page,
 }) => {
   await page.clock.install();
   let requests = 0;
-  let blocked = false;
   await page.route("**/api/v1/account/resources", (route) => {
     requests++;
-    if (blocked) return route.fulfill({ status: 403 });
     return route.continue();
   });
   await signIn(page);
-  await enable(page);
   await fixture(page, "normal");
   await serverFixture(page, "normal");
   await page.goto("/server");
@@ -385,20 +357,12 @@ test("@lab @server-resources own work pauses under Settings and recovers after a
   await page.getByTestId("settings-close").click();
   await page.clock.runFor(2000);
   expect(requests).toBeGreaterThan(paused);
-
-  blocked = true;
-  await page.clock.runFor(2000);
-  await expect(page.getByTestId("own-work-table")).toHaveCount(0);
-  blocked = false;
-  await page.clock.runFor(6000);
-  await expect(page.getByTestId("own-work-table")).toBeVisible();
 });
 
 test("@lab @server-resources hundreds of expired rows stay bounded and readable", async ({
   page,
 }) => {
   await signIn(page);
-  await enable(page);
   await fixture(page, "hundreds");
   await serverFixture(page, "normal");
   await page.goto("/server");

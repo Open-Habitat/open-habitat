@@ -26,7 +26,7 @@ async function headers(page: Page) {
   };
 }
 
-async function enable(page: Page, on = true) {
+async function saveOldChoice(page: Page, on: boolean) {
   const saved = await page.request.put("/api/v1/account/preferences", {
     headers: await headers(page),
     data: { experimental: { "server-resources": on } },
@@ -65,32 +65,27 @@ async function historyFixture(page: Page, state: string) {
   expect(reply.status()).toBe(204);
 }
 
-test("@server-resources off hides the place, polls nothing and deep links explain the switch", async ({
+test("@server-resources a retired saved switch does not hide the admin feature", async ({
   page,
 }) => {
-  await page.clock.install();
-  const requests = countResourceRequests(page);
   await signIn(page);
-  await expect(page.getByTestId("place-server")).toHaveCount(0);
-  await page.clock.runFor(10000);
-  expect(requests()).toBe(0);
-  await page.goto("/server");
-  await expect(page.getByTestId("server-resources-page")).toBeVisible();
-  await expect(page.getByTestId("server-resources-page")).toHaveAttribute(
-    "data-state",
-    "disabled",
+  await saveOldChoice(page, true);
+  const saved = await page.request.get("/api/v1/account/preferences");
+  expect((await saved.json()).experimental["server-resources"]).toBe(true);
+  await fixture(page, "normal");
+  await page.goto("/settings/experimental");
+  await expect(page.getByTestId("experimental-server-resources")).toHaveCount(
+    0,
   );
-  await expect(page.getByTestId("server-machine")).toHaveCount(0);
-  await expect(page.getByTestId("server-open-settings")).toBeVisible();
-  await page.clock.runFor(10000);
-  expect(requests()).toBe(0);
+  await saveOldChoice(page, false);
+  await page.goto("/server");
+  await expect(page.getByTestId("server-memory")).toBeVisible();
 });
 
 test("@server-resources warning shows a rail dot and reason, advice opens the page and Back keeps the draft", async ({
   page,
 }) => {
   await signIn(page);
-  await enable(page);
   await fixture(page, "normal");
   await page.reload();
   const place = page.getByTestId("place-server");
@@ -142,7 +137,6 @@ test("@server-resources missing reading, 503 and silence are different states", 
 }) => {
   await page.clock.install();
   await signIn(page);
-  await enable(page);
   await fixture(page, "normal");
   await page.goto("/server");
   const server = page.getByTestId("server-resources-page");
@@ -200,7 +194,6 @@ test("@server-resources an expired session stops and clears the readings", async
     return route.continue();
   });
   await signIn(page);
-  await enable(page);
   await fixture(page, "falling_memory");
   await page.goto("/server");
   const server = page.getByTestId("server-resources-page");
@@ -217,30 +210,6 @@ test("@server-resources an expired session stops and clears the readings", async
   expect(requests).toBe(settled);
 });
 
-test("@server-resources a temporary 403 recovers when permission is confirmed afresh", async ({
-  page,
-}) => {
-  await page.clock.install();
-  let blocked = false;
-  await page.route("**/api/v1/server/resources", (route) => {
-    if (blocked) return route.fulfill({ status: 403 });
-    return route.continue();
-  });
-  await signIn(page);
-  await enable(page);
-  await fixture(page, "falling_memory");
-  await page.goto("/workspaces");
-  const place = page.getByTestId("place-server");
-  await expect(place.locator(".alarm-dot")).toBeVisible();
-  blocked = true;
-  await page.clock.runFor(2000);
-  await expect(place.locator(".alarm-dot")).toHaveCount(0);
-  blocked = false;
-  // A fresh preferences read (not the cached enabled value) confirms again.
-  await page.clock.runFor(5000);
-  await expect(place.locator(".alarm-dot")).toBeVisible();
-});
-
 test("@server-resources a 429 answer ends silence without inventing a reading", async ({
   page,
 }) => {
@@ -255,7 +224,6 @@ test("@server-resources a 429 answer ends silence without inventing a reading", 
     return route.continue();
   });
   await signIn(page);
-  await enable(page);
   await fixture(page, "normal");
   await page.goto("/server");
   const server = page.getByTestId("server-resources-page");
@@ -274,7 +242,6 @@ test("@server-resources CPU history expires samples from a hidden interval", asy
 }) => {
   await page.clock.install();
   await signIn(page);
-  await enable(page);
   await fixture(page, "normal");
   await page.goto("/server");
   const server = page.getByTestId("server-resources-page");
@@ -303,36 +270,6 @@ test("@server-resources CPU history expires samples from a hidden interval", asy
   await expect.poll(litDots).toBeLessThanOrEqual(2);
 });
 
-test("@server-resources a 403 stops polling and clears the rail warning", async ({
-  page,
-}) => {
-  await page.clock.install();
-  let blocked = false;
-  let requests = 0;
-  await page.route("**/api/v1/server/resources", (route) => {
-    requests++;
-    if (blocked) return route.fulfill({ status: 403 });
-    return route.continue();
-  });
-  await signIn(page);
-  await enable(page);
-  await fixture(page, "falling_memory");
-  await page.goto("/workspaces");
-  const place = page.getByTestId("place-server");
-  await expect(place.locator(".alarm-dot")).toBeVisible();
-  blocked = true;
-  await page.clock.runFor(2000);
-  await expect(place.locator(".alarm-dot")).toHaveCount(0);
-  await page.goto("/server");
-  const server = page.getByTestId("server-resources-page");
-  await expect(server).toHaveAttribute("data-state", "disabled");
-  await expect(page.getByTestId("server-machine")).toHaveCount(0);
-  const settled = requests;
-  // Before the next fresh preference confirmation, no two-second retry runs.
-  await page.clock.runFor(4000);
-  expect(requests).toBe(settled);
-});
-
 test("@server-resources personal quota is shown apart from the server disk when the account has one", async ({
   page,
 }) => {
@@ -355,7 +292,6 @@ test("@server-resources personal quota is shown apart from the server disk when 
     }),
   );
   await signIn(page);
-  await enable(page);
   await fixture(page, "normal");
   await page.goto("/server");
   await expect(page.getByTestId("server-resources-page")).toHaveAttribute(
@@ -383,7 +319,6 @@ test("@server-resources the administrator's bell holds one notice per episode", 
     });
   });
   await signIn(page);
-  await enable(page);
   await fixture(page, "falling_memory");
   await page.reload();
   const bell = page.locator('[data-testid="status-bell"]:visible');
@@ -413,7 +348,6 @@ test("@server-resources the phone menu carries Palvelin with its dot and opens t
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
-  await enable(page);
   await fixture(page, "falling_memory");
   await page.reload();
   await expect(page.getByTestId("navigation-open")).toBeVisible();
@@ -447,7 +381,6 @@ test("@server-resources a hidden tab pauses polling and resumes at once", async 
   await page.clock.install();
   const one = countResourceRequests(page);
   await signIn(page);
-  await enable(page);
   await fixture(page, "normal");
   const other = await context.newPage();
   await other.clock.install();
@@ -488,7 +421,6 @@ test("@server-resources own work reads only while its page is open and visible a
     if (new URL(request.url()).pathname === "/api/v1/account/resources") work++;
   });
   await signIn(page);
-  await enable(page);
   await fixture(page, "normal");
   expect(
     (
@@ -543,24 +475,33 @@ test("@server-resources own work reads only while its page is open and visible a
   expect(work).toBe(settled);
 });
 
-test("@server-resources Historia is administrator-only and an ordinary person asks the server for no history", async ({
+test("@server-resources ordinary accounts have no warnings, advice, place, page or feature requests", async ({
   page,
 }) => {
+  const requests: string[] = [];
+  page.on("request", (r) => {
+    const path = new URL(r.url()).pathname;
+    if (/^\/api\/v1\/(server|account)\/resources(?:$|\/)/.test(path))
+      requests.push(path);
+  });
   await page.clock.install();
-  const history = countHistoryRequests(page);
+  await fixture(page, "falling_memory");
   await signIn(page, "43");
-  await enable(page);
-  await fixture(page, "normal");
-  await historyFixture(page, "ordinary_day");
+  await saveOldChoice(page, true);
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
+  await expect(page.getByTestId("message-input")).toBeVisible();
+  await expect(page.getByTestId("place-server")).toHaveCount(0);
+  await expect(page.getByTestId("server-advice")).toHaveCount(0);
+  await expect(page.locator('[data-key^="server-resources:"]')).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId("navigation-open").click();
+  await expect(page.getByTestId("place-server")).toHaveCount(0);
   await page.goto("/server");
-  await expect(page.getByTestId("server-resources-page")).toHaveAttribute(
-    "data-state",
-    "ok",
-  );
-  await expect(page.getByTestId("server-machine")).toBeVisible();
-  await expect(page.getByTestId("server-history-toggle")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/\/server$/);
+  await expect(page.getByTestId("server-resources-page")).toHaveCount(0);
   await page.clock.runFor(6000);
-  expect(history()).toBe(0);
+  expect(requests).toEqual([]);
 });
 
 test("@server-resources an administrator opens Historia, reads hour and day, presses a warning and a gap, and closes it", async ({
@@ -568,7 +509,6 @@ test("@server-resources an administrator opens Historia, reads hour and day, pre
 }) => {
   await page.clock.install();
   await signIn(page);
-  await enable(page);
   await fixture(page, "normal");
   await historyFixture(page, "slowdown_gap");
   await page.goto("/server");
@@ -642,13 +582,19 @@ test("@server-resources an administrator opens Historia, reads hour and day, pre
   await expect(server).toHaveAttribute("data-state", "ok");
 });
 
-test("@server-resources losing the administrator role closes Historia, clears it and stops its requests", async ({
+test("@server-resources losing the administrator role clears the page and stops every poller", async ({
   page,
 }) => {
   await page.clock.install();
   let admin = true;
   let refused = false;
   let historyRequests = 0;
+  const machineRequests = countResourceRequests(page);
+  let workRequests = 0;
+  page.on("request", (r) => {
+    if (new URL(r.url()).pathname === "/api/v1/account/resources")
+      workRequests++;
+  });
   await page.route("**/api/v1/server", async (route) => {
     const response = await route.fetch();
     await route.fulfill({
@@ -666,7 +612,6 @@ test("@server-resources losing the administrator role closes Historia, clears it
     return route.continue();
   });
   await signIn(page);
-  await enable(page);
   await fixture(page, "normal");
   await historyFixture(page, "ordinary_day");
   await page.goto("/server");
@@ -681,10 +626,11 @@ test("@server-resources losing the administrator role closes Historia, clears it
   await page.clock.runFor(2000);
   await expect(page.getByTestId("server-history")).toHaveCount(0);
   await expect(page.getByTestId("server-history-toggle")).toHaveCount(0);
-  await expect(page.getByTestId("server-machine")).toBeVisible();
-  const settled = historyRequests;
+  await expect(page.getByTestId("server-resources-page")).toHaveCount(0);
+  await expect(page.getByTestId("place-server")).toHaveCount(0);
+  const settled = [historyRequests, machineRequests(), workRequests];
   await page.clock.runFor(8000);
-  expect(historyRequests).toBe(settled);
+  expect([historyRequests, machineRequests(), workRequests]).toEqual(settled);
 });
 
 test("@server-resources this tab's contact breaks appear in Historia only after this tab has one", async ({
@@ -692,7 +638,6 @@ test("@server-resources this tab's contact breaks appear in Historia only after 
 }) => {
   await page.clock.install();
   await signIn(page);
-  await enable(page);
   await fixture(page, "normal");
   await historyFixture(page, "ordinary_day");
   await page.goto("/server");

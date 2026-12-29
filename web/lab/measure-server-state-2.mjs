@@ -35,8 +35,6 @@ const protoSelectors = {
   rowJob: ".roster .usage.job",
   rowRest: ".roster .usage.rest",
   legend: ".work .legend",
-  footer: ".panel footer",
-  btop: "#btop",
 };
 const productSelectors = {
   panel: ".srv-panel",
@@ -51,8 +49,6 @@ const productSelectors = {
   rowJob: ".srv-roster .srv-job",
   rowRest: ".srv-roster .srv-rest",
   legend: ".srv-work-legend",
-  footer: ".srv-foot",
-  btop: ".srv-btop-open",
 };
 const props = [
   "display",
@@ -212,7 +208,6 @@ function explained(name, prop, width) {
       "rowJob",
       "rowRest",
       "legend",
-      "footer",
     ].includes(name) &&
     ["y", "height"].includes(p)
   )
@@ -222,10 +217,6 @@ function explained(name, prop, width) {
   if (name === "machine" && ["height", "y"].includes(p) && width === 390)
     return "the prototype's extra dial row makes the machine block taller";
 
-  if (name === "btop" && ["x", "y"].includes(prop))
-    return "the prototype footer also has the uptime text; the product foot carries only Avaa btop";
-  if (name === "footer" && prop === "height")
-    return "the prototype footer shows uptime text; the product foot carries only Avaa btop";
   if (name === "legend" && ["y", "fontSize"].includes(prop))
     return "the prototype legend has the explanatory sentence; the product legend carries the reading time only";
   if (name === "rowRest" && ["height", "y"].includes(prop))

@@ -106,8 +106,25 @@ func TestResourceStopRoute(t *testing.T) {
 	if w.Code != 200 || forwarded.Load() != 3 || !strings.Contains(w.Body.String(), `"result":"unknown"`) || strings.Contains(w.Body.String(), "/bin/test-runner") {
 		t.Fatal(w.Code, w.Body, forwarded.Load())
 	}
-	arSetWithheld(t, true)
-	if w := post("browser", "token", "https://host.test", ""); w.Code != 403 || forwarded.Load() != 3 {
-		t.Fatal(w.Code, w.Body, forwarded.Load())
+	// A dispatched operation can settle privately, but revoking the role
+	// before the daemon reply must prevent its result crossing the gateway.
+	h.daemon.mu.Lock()
+	h.daemon.stop = func(w http.ResponseWriter, _ *http.Request) {
+		forwarded.Add(1)
+		h.auth.mu.Lock()
+		h.auth.settings.Administrators = nil
+		h.auth.mu.Unlock()
+		writeJSON(w, resourceStopReply{SchemaVersion: 1, Operation: id, Result: "stopped"})
+	}
+	h.daemon.mu.Unlock()
+	w = httptest.NewRecorder()
+	h.handler.ServeHTTP(w, r)
+	srError(t, w, 403, "admin_required")
+	srError(t, post("browser", "token", "https://host.test", ""), 403, "admin_required")
+	w = httptest.NewRecorder()
+	h.handler.ServeHTTP(w, r)
+	srError(t, w, 403, "admin_required")
+	if forwarded.Load() != 4 {
+		t.Fatal("revoked role reached the daemon")
 	}
 }

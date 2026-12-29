@@ -966,7 +966,11 @@ export function ServerHistory({
                 </div>
               </div>
             </SectionCard>
-            <small className="srv-hist-footnote">{txt.footnote}</small>
+            <small className="srv-hist-footnote">
+              {collectionOff
+                ? txt.footnote
+                : sentences(txt.footnote, txt.storageNote)}
+            </small>
             {events.length ? (
               <div
                 className="srv-hist-event-list"

@@ -15,7 +15,7 @@ const remote = process.env.OH_PLAYWRIGHT_WS
   : {};
 export default defineConfig({
   ...base,
-  testMatch: ["view-frames.spec.ts"],
+  testMatch: ["view-frames.spec.ts", "server-state-rail.spec.ts"],
   testIgnore: [],
   outputDir: "./test-results-engines",
   projects: [

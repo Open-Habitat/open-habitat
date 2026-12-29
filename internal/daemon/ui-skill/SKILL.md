@@ -51,6 +51,12 @@ not a translated label as a URL. Administrator-only settings describe what an
 administrator can do in their browser, not authority the agent has.
 
 IPRally is in Settings › Integrations; it still needs the person's connection.
+Server state is built in and visible only to administrators. The **Server**
+page (`/server`) shows machine readings and the signed-in administrator’s own
+work, never other people’s work. **History** shows machine figures only, with
+up to an hour of detailed samples and a day of minute summaries. The site’s
+history rule controls collection, not access to the page.
+
 New server releases appear for administrators in the bell and Settings ›
 Server. Neither has a switch in Experimental features. A conversation's
 agent can title it, and the person can rename it; there is no separate

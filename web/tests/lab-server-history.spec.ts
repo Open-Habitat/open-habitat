@@ -18,24 +18,6 @@ async function signIn(page: Page) {
   await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
 }
 
-async function headers(page: Page) {
-  const session = (await (await page.request.get("/auth/session")).json()) as {
-    csrf: string;
-  };
-  return {
-    Origin: new URL(page.url()).origin,
-    "X-Agent-Host-CSRF": session.csrf,
-  };
-}
-
-async function enable(page: Page) {
-  const saved = await page.request.put("/api/v1/account/preferences", {
-    headers: await headers(page),
-    data: { experimental: { "server-resources": true } },
-  });
-  expect(saved.ok()).toBe(true);
-}
-
 async function serverFixture(page: Page, state: string) {
   const reply = await page.request.get(
     `/fixture/server-resources?state=${state}`,
@@ -55,7 +37,6 @@ test("@lab @server-resources history hour and day show warnings, gaps, keyboard 
 }) => {
   await page.clock.install();
   await signIn(page);
-  await enable(page);
   await serverFixture(page, "normal");
   await historyFixture(page, "slowdown_gap");
   await page.goto("/server");
@@ -106,7 +87,6 @@ test("@lab @server-resources history says when nothing is measured and leads to 
 }) => {
   await page.clock.install();
   await signIn(page);
-  await enable(page);
   await serverFixture(page, "normal");
   await historyFixture(page, "nothing_measured");
   await page.goto("/server");
@@ -132,7 +112,6 @@ test("@lab @server-resources history phone and dark theme stay within the screen
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await signIn(page);
-  await enable(page);
   await serverFixture(page, "normal");
   await historyFixture(page, "slowdown_gap");
   await page.goto("/server");
@@ -250,7 +229,6 @@ test("@lab @server-resources history reads a gap at its own time and keeps the p
       }),
   );
   await signIn(page);
-  await enable(page);
   await serverFixture(page, "normal");
   await historyFixture(page, "ordinary_day");
   await page.goto("/server");
@@ -307,7 +285,6 @@ test("@lab @server-resources history tells a warning change at the change time r
       }),
   );
   await signIn(page);
-  await enable(page);
   await serverFixture(page, "normal");
   await historyFixture(page, "ordinary_day");
   await page.goto("/server");
@@ -360,7 +337,6 @@ test("@lab @server-resources history keeps the latest dozen events and reaches t
       }),
   );
   await signIn(page);
-  await enable(page);
   await serverFixture(page, "normal");
   await historyFixture(page, "ordinary_day");
   await page.goto("/server");

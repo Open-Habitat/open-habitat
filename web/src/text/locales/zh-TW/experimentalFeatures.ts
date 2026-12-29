@@ -3,16 +3,6 @@ import { experimentalFeaturesText } from "../../experimentalFeatures";
 
 export default locale("zh-TW", experimentalFeaturesText, {
   features: {
-    "server-resources": {
-      name: "伺服器狀態",
-      desc: "查看伺服器的記憶體、處理器、磁碟空間、負載以及自己的工作。管理員還可以查看最近一小時和一天。",
-      where: "左側的「伺服器」項目，以及訊息欄旁的提示。",
-      shows:
-        "機器的讀數、附有原因的警告，以及依對話或處理程序列出的自己的工作和一個其他使用合計。管理員可用「歷史記錄」開啟一小時與一天的讀數、警告和缺口。缺少的讀數會顯示為缺少，而不是零。",
-      needs:
-        "需要你自行開啟這項實驗功能，而且伺服器必須允許使用。關閉後會停止取樣。歷史記錄還需要允許收集的網站規則。",
-      caption: "伺服器狀態",
-    },
     "taskfleet-owner-pi": {
       name: "私人Pi試用",
       desc: "在只有你能開啟的獨立對話中試用Pi。",

@@ -362,10 +362,6 @@ export default settingsIndexLocale("zh-TW", {
         label: "在同一個對話中繼續執行排程",
         desc: "讓排程回到同一個對話繼續執行。",
       },
-      "server-resources": {
-        label: "伺服器狀態",
-        desc: "查看伺服器的記憶體、處理器、磁碟空間、負載、自己的工作與提前警告。管理員還可以查看歷史記錄。",
-      },
       "side-answer": {
         label: "旁路回答",
         desc: "在工作進行時從旁邊問一個問題；回答顯示在訊息輸入框上方。",

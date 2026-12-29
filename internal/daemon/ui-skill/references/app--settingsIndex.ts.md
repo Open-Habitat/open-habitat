@@ -801,22 +801,6 @@ export const settingsSections = [
         desc: "Pyydä agenttia näyttämään Selain tai selittämään painike.",
       },
       {
-        id: "server-resources",
-        label: "Palvelimen tila",
-        kw: [
-          "palvelin",
-          "muisti",
-          "suoritin",
-          "levytila",
-          "kuormitus",
-          "server",
-          "memory",
-          "cpu",
-          "disk",
-        ],
-        desc: "Näe palvelimen muisti, suoritin, levytila, kuormitus ja omat työt sekä varoitus ajoissa. Ylläpitäjä näkee myös historian.",
-      },
-      {
         id: "schedule-continuation",
         label: "Jatkuvat ajastukset",
         kw: ["ajastus", "keskustelu", "schedule", "continuation"],

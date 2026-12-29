@@ -101,20 +101,13 @@ func (a *Auth) terminal(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	id, shell, taskfleet := q.Get("workspace_id"), q.Get("shell"), q.Get("taskfleet")
 	query, param := "", "shell"
-	if len(q) == 1 && len(q["btop"]) == 1 && q.Get("btop") == "1" {
-		query, param = "btop=1", "btop"
-	} else {
-		switch {
-		case len(q["shell"]) == 1 && terminalShell.MatchString(shell):
-			query = "workspace_id=" + id + "&shell=" + shell
-		case len(q["taskfleet"]) == 1 && terminalTaskfleet.MatchString(taskfleet):
-			query, param = "workspace_id="+id+"&taskfleet="+taskfleet, "taskfleet"
-		}
+	switch {
+	case len(q["shell"]) == 1 && terminalShell.MatchString(shell):
+		query = "workspace_id=" + id + "&shell=" + shell
+	case len(q["taskfleet"]) == 1 && terminalTaskfleet.MatchString(taskfleet):
+		query, param = "workspace_id="+id+"&taskfleet="+taskfleet, "taskfleet"
 	}
-	validQuery := param == "btop" && a.exact(r, terminalPath, "btop") ||
-		param != "btop" && workspaceGitID.MatchString(id) && a.exact(r, terminalPath, "workspace_id", param)
-	if query == "" || r.URL.RawQuery != query || !validQuery ||
-		r.URL.EscapedPath() != terminalPath || !wsframe.IsUpgrade(r) {
+	if query == "" || r.URL.RawQuery != query || !workspaceGitID.MatchString(id) || !a.exact(r, terminalPath, "workspace_id", param) || r.URL.EscapedPath() != terminalPath || !wsframe.IsUpgrade(r) {
 		safe(w, 400, "invalid_request")
 		return
 	}

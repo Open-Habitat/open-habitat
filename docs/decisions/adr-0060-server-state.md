@@ -1,6 +1,6 @@
 # ADR 0060: Who can see work on the server?
 
-Proposed · 2026-12-28
+Administrator-only Server state approved · cross-account view on hold
 
 When memory runs low, a person needs to know whether stopping their own
 work would help. An administrator may need to ask someone else to stop.
@@ -12,15 +12,15 @@ needs a new reader. On the chosen `/server` page the gauges come first and
 the processes immediately below. The rail warning must still work when the
 table cannot be read.
 
-## What everyone gets
+## What administrators get
 
-All signed-in participants who enable the experiment get the same machine
-readings, with times and missing values. Plain advice by the composer says whether to wait before
-starting heavy work and links to the page. A personal quota comes separately
-from account storage; it is neither the space left on the volume nor a reason
-to warn the whole server.
+Only current administrators get Server state: live machine readings, history,
+warning and composer advice, and their own work. An ordinary account gets no
+readings, page, advisory or notice, even if it used the earlier experiment.
+There is no personal switch. A personal quota comes separately from account
+storage; it is neither the space left on the volume nor a machine warning.
 
-For the ordinary table, start with **only** the caller's daemon. Include
+For the own-work table, use **only** the caller's daemon. Include
 unassociated processes. Each own row names the program by the kernel's short
 process name (`comm`), bounded and made safe as text, so the person can tell
 which of their own programs takes the memory; no command line, arguments or
@@ -48,7 +48,11 @@ the same boundary to the operator before activation, including notice to
 non-Habitat users of the machine. Turning off one's own UI is not an opt-out
 from a host census.
 
-## The administrator's additional read
+## Proposal on hold: a read of other accounts' work
+
+Do not ship this projection. The maintainer has not decided whether
+administrators need to see anyone else’s work. The rest of this section
+records the proposed boundary if that question is taken up again.
 
 `open-habitat-proc.service` mounts procfs with `hidepid=invisible` (2) and
 an exemption GID. Neither the gateway nor a person's daemon has that group.
@@ -217,9 +221,8 @@ agent's private process notification path, not as a new user turn. Never
 copy this view into a shared conversation or notify a successor using only
 a recycled conversation or process identifier. Reconcile by
 operation ID after a lost reply; on lost evidence report unknown, not success
-or a repeated signal. **Avaa btop** opens a fixed invocation in the person's
-own terminal, with normal Unix visibility even for administrators; report a
-missing executable, never install or elevate.
+or a repeated signal. Server state replaces the fixed terminal shortcut;
+the workspace terminal serves its usual shells and read-only worker views.
 
 ## Sampling, warning and gaps
 
@@ -261,26 +264,18 @@ dot only after every reason clears. Busy cores alone never light it. One
 administrator notice per machine episode, not per poll; private job warnings
 stay private. These are advice, not admission control.
 
-While only live readings are enabled, sample on demand. For unattended
-history require separate operator enablement and site permission: the site
-rule `server_history` (off by default) together with the site's experiment
-permission for Server state, the one person's switch that owns both the
-page and its administrator history. Reuse the
-broker's capacity probe behind a fixed volume-only read, never a remembered
-user's credentials. Keep one hour of two-second machine samples in RAM.
-For post-restart diagnosis
-keep a bounded rolling day of minute summaries in private gateway state:
-last/min/max with source times, coverage and gaps per metric, warning changes
-and their times. No identities, per-job reasons or process history. Replace
-atomically each minute, reject invalid state, expire after 24 hours, mark
-lost minutes and restart boundaries; never interpolate. Only administrators
-get history. Browser contact gaps are a separate local time series, not proof
-of host failure. In the development measurement a two-second tick with
-history took about 0.14 ms and 13.7 kB of allocations under the race
-detector; the full day file was about 400 kB and its atomic minute replacement
-took about 31 ms, about 576 MB written per day at steady state. That cost is
-why unattended collection stays off by default. Keep the last day of observation intervals in that tab only,
-scoped to the session; distinguish hidden/suspended time from measured silence.
+The administrator’s site rule `server_history` defaults to on. When it is
+turned off, live readings are sampled on demand and no new history is collected.
+The unattended sampler uses the broker's fixed volume-only read, never a
+remembered person's credentials. Keep one hour of two-second machine samples
+in RAM. For post-restart diagnosis append one private record per completed
+minute: last/min/max with source times, coverage and gaps per metric, warning
+changes and their times. No identities, per-job reasons or process history.
+The view shows up to 24 hours; compact at restart and after a size or age
+bound rather than rewriting the full day each minute. A partial last line
+loses only that record. Mark missing minutes and restart boundaries without
+interpolation. The tab's own contact gaps stay local to it and distinguish
+hidden time from measured silence; they are not proof of host failure.
 
 After 15 seconds without a response in an active tab show last contact time
 and last known machine state, with no claimed cause or conclusion about work.

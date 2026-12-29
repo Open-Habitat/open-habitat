@@ -84,6 +84,9 @@ func (a *Auth) administratorRoutes() []adminRoute {
 		{integrationTenantsPath + "/remove", a.integrationAppsHTTP},
 		{"/api/v1/server/storage", a.quotaHTTP},
 		{liveLimitsPath, a.liveLimitsHTTP},
+		{serverResourcesPath, a.serverResourcesHTTP},
+		{accountResourcesPath, a.accountResourcesHTTP},
+		{accountResourceStopPath, a.accountResourceStopHTTP},
 		{serverResourcesHistoryPath, a.serverResourcesHistoryHTTP},
 		{adminPublicationsDelete, a.adminViewLinksHTTP},
 	}
@@ -118,12 +121,16 @@ func confirmedRecently(s session, now time.Time) bool {
 	return !s.confirmedAt.IsZero() && !s.confirmedAt.After(now) && now.Sub(s.confirmedAt) < adminConfirmWindow
 }
 
-// adminReadPath names the administrator routes that take a POST body but
-// change nothing: looking up a GitHub login, the site key's dry run, and the
-// preview of a site rule, which answers only from what the rules page and
-// the site's AI settings already show an administrator.
+// adminReadPath lists read-only routes and the owner's existing Stop flow:
+// it confirms the managed job, not an administrative action on someone else.
 func adminReadPath(path string) bool {
-	return path == accessPath+"/lookup" || path == siteKeyPath+"/check" || path == adminSiteRulesPreview
+	switch path {
+	case accessPath + "/lookup", siteKeyPath + "/check", adminSiteRulesPreview,
+		serverResourcesPath, accountResourcesPath, serverResourcesHistoryPath, accountResourceStopPath:
+		return true
+	default:
+		return false
+	}
 }
 
 // confirmedAdminWrite is every administrator route's recency rule. It

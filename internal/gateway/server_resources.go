@@ -15,15 +15,11 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
-
-	"github.com/open-habitat/open-habitat/internal/experimental"
 )
 
 const (
-	serverResourcesPath       = "/api/v1/server/resources"
-	serverResourcesExperiment = "server-resources"
+	serverResourcesPath = "/api/v1/server/resources"
 
 	serverResourcesSampleInterval = 2 * time.Second
 	serverResourcesStopAfter      = 30 * time.Second
@@ -47,22 +43,6 @@ const (
 	serverResourcesRateBurst  = 12.0
 	serverResourcesRateRefill = 6.0
 )
-
-// serverResourcesWithheld is a test seam over the release catalog. The
-// server half ships before the browser half, so production withholds the
-// experiment until the browser half lands. Overrides are atomic because a
-// sampler's background probes may still be finishing in tests.
-var serverResourcesWithheldState atomic.Int32 // 0 release catalog, 1 false, 2 true
-
-func serverResourcesWithheld() bool {
-	switch serverResourcesWithheldState.Load() {
-	case 1:
-		return false
-	case 2:
-		return true
-	}
-	return experimental.Withheld(serverResourcesExperiment)
-}
 
 // ServerResourcesFixtureReply is one synthetic answer for the browser lab.
 type ServerResourcesFixtureReply struct {
@@ -706,7 +686,7 @@ func (w *serverWarningEngine) updateWithDiskFresh(tick time.Time, gap bool, mem 
 	}
 	if len(reasons) == 0 {
 		w.since = time.Time{}
-	} else if w.since.IsZero() {
+	} else if w.since.IsZero() || w.since.Round(0).After(tick.Round(0)) {
 		w.since = tick
 	}
 	return serverResourcesWarning{since: w.since, reasons: reasons}
@@ -748,9 +728,6 @@ func (s *serverResourcesSampler) stopCondition(now time.Time) bool {
 	running, last := s.running, s.lastRead
 	s.mu.Unlock()
 	if !running {
-		return true
-	}
-	if serverResourcesWithheld() || !s.a.experiments().Allows(serverResourcesExperiment) {
 		return true
 	}
 	if s.a.serverHistoryCollectionEnabled() {
@@ -892,8 +869,10 @@ func (s *serverResourcesSampler) tick(gap bool) {
 			s.diskProbeFor(caller, unattended)
 		}()
 	}
-	if s.a.serverHistoryFeaturePermitted() {
+	if collection {
 		s.history.record(t, gap)
+	} else {
+		s.history.pause()
 	}
 }
 
@@ -920,7 +899,7 @@ func (s *serverResourcesSampler) diskProbeFor(caller serverResourcesCaller, unat
 		if unattended {
 			permitted = s.a.serverHistoryCollectionEnabled()
 		} else if caller.key != "" {
-			_, permitted = s.a.serverResourcesPermittedSubject(ctx, caller)
+			_, permitted = s.a.serverResourcesPermittedSubject(caller)
 		}
 		if permitted {
 			f, err := broker.ReadFilesystem(ctx)
@@ -932,7 +911,7 @@ func (s *serverResourcesSampler) diskProbeFor(caller serverResourcesCaller, unat
 	}
 	if !ok && !unattended && caller.key != "" {
 		// Brokers without the fixed filesystem read keep the live caller read.
-		subject, permitted := s.a.serverResourcesPermittedSubject(ctx, caller)
+		subject, permitted := s.a.serverResourcesPermittedSubject(caller)
 		if permitted {
 			if broker, isQuota := s.a.broker.(BrokerQuota); isQuota {
 				_, f, err := broker.ReadQuota(ctx, subject)
@@ -951,8 +930,6 @@ func (s *serverResourcesSampler) diskProbeFor(caller serverResourcesCaller, unat
 	}
 }
 
-var errServerResourcesDisabled = errors.New("server resources experiment disabled")
-
 func (s *serverResourcesSampler) await(ctx context.Context) (*serverResourcesTick, error) {
 	for {
 		now := s.clock.Now()
@@ -965,14 +942,7 @@ func (s *serverResourcesSampler) await(ctx context.Context) (*serverResourcesTic
 			}
 		}
 		if !s.running {
-			s.mu.Unlock()
-			if serverResourcesWithheld() || !s.a.experiments().Allows(serverResourcesExperiment) {
-				return nil, errServerResourcesDisabled
-			}
-			s.mu.Lock()
-			if !s.running {
-				s.startLocked(s.clock.Now())
-			}
+			s.startLocked(now)
 		}
 		ch := make(chan struct{})
 		s.waiters[ch] = struct{}{}
@@ -1018,11 +988,9 @@ func (s *serverResourcesSampler) allow(key string) bool {
 	return true
 }
 
-// serverResourcesCallerPermitted is the gateway-local part of a permitted
-// caller: the release switch, site ceiling and a live session of the same
-// identity and access email. It never performs daemon I/O.
+// A caller used for a later disk probe must still hold the administrator role.
 func (a *Auth) serverResourcesCallerPermitted(c serverResourcesCaller) bool {
-	if serverResourcesWithheld() || !a.experiments().Allows(serverResourcesExperiment) {
+	if !a.administrationAvailable() {
 		return false
 	}
 	now := a.now()
@@ -1032,65 +1000,11 @@ func (a *Auth) serverResourcesCallerPermitted(c serverResourcesCaller) bool {
 	return ok && (c.sessionID == "" || s.id == c.sessionID) && s.identity == c.identity &&
 		now.Before(s.idle) && now.Before(s.absolute) && !a.deniedLocked(s.identity.Subject) &&
 		a.sessionHonouredLocked(s) && s.accessEmail == c.accessEmail &&
-		(a.sessionFile == "" || a.sessionStoreHealthy())
+		a.isAdministratorLocked(s.identity.Subject) && (a.sessionFile == "" || a.sessionStoreHealthy())
 }
 
-func (a *Auth) serverResourcesPermittedSubject(ctx context.Context, c serverResourcesCaller) (string, bool) {
-	if !a.serverResourcesCallerPermitted(c) {
-		return "", false
-	}
-	on, err := a.accountExperimentEnabledShared(ctx, c.identity, serverResourcesExperiment)
-	if err != nil || !on {
-		return "", false
-	}
-	// The preference read may have waited; only a still-current caller may
-	// make the broker read.
-	if !a.serverResourcesCallerPermitted(c) {
-		return "", false
-	}
-	return c.identity.Subject, true
-}
-
-type serverResourcesPrefCheck struct {
-	done chan struct{}
-	on   bool
-	err  error
-}
-
-func (a *Auth) accountExperimentEnabledShared(ctx context.Context, target Identity, experiment string) (bool, error) {
-	key := target.Provider + "\x00" + target.Subject + "\x00" + strconv.Itoa(target.UID) + "\x00" + target.Socket + "\x00" + experiment
-	a.prefMu.Lock()
-	if a.prefChecks == nil {
-		a.prefChecks = map[string]*serverResourcesPrefCheck{}
-	}
-	if c := a.prefChecks[key]; c != nil {
-		a.prefMu.Unlock()
-		select {
-		case <-c.done:
-			return c.on, c.err
-		case <-ctx.Done():
-			return false, ctx.Err()
-		}
-	}
-	c := &serverResourcesPrefCheck{done: make(chan struct{})}
-	a.prefChecks[key] = c
-	a.prefMu.Unlock()
-	go func() {
-		on, err := a.accountExperimentEnabled(context.Background(), target, experiment)
-		c.on, c.err = on, err
-		a.prefMu.Lock()
-		if a.prefChecks[key] == c {
-			delete(a.prefChecks, key)
-		}
-		a.prefMu.Unlock()
-		close(c.done)
-	}()
-	select {
-	case <-c.done:
-		return c.on, c.err
-	case <-ctx.Done():
-		return false, ctx.Err()
-	}
+func (a *Auth) serverResourcesPermittedSubject(c serverResourcesCaller) (string, bool) {
+	return c.identity.Subject, a.serverResourcesCallerPermitted(c)
 }
 
 func (a *Auth) serverResourcesRequestShape(r *http.Request) bool {
@@ -1101,17 +1015,14 @@ func (a *Auth) serverResourcesRequestShape(r *http.Request) bool {
 		r.Host == host && r.TLS != nil
 }
 
-func (a *Auth) serverResourcesCommitCheck(w http.ResponseWriter, r *http.Request, s session) bool {
-	again, ok := a.authenticatedNoRenew(r)
-	if !ok || again.identity != s.identity || again.csrf != s.csrf {
-		safe(w, 401, "authentication_required")
+// Use the same live session and role check as the administrator rules page.
+// This also fences replies built after a daemon read or a sampler wait.
+func (a *Auth) serverResourcesAdmin(w http.ResponseWriter, r *http.Request, s session, write bool) bool {
+	if !a.administrationAvailable() {
+		safe(w, 503, "administration_unavailable")
 		return false
 	}
-	if serverResourcesWithheld() || !a.experiments().Allows(serverResourcesExperiment) {
-		safe(w, 403, "experiment_disabled")
-		return false
-	}
-	return true
+	return a.siteRuleStillAdmin(w, r, s, write)
 }
 
 func (a *Auth) serverResourcesHTTP(w http.ResponseWriter, r *http.Request) {
@@ -1134,8 +1045,7 @@ func (a *Auth) serverResourcesHTTP(w http.ResponseWriter, r *http.Request) {
 		safe(w, 400, "invalid_request")
 		return
 	}
-	if serverResourcesWithheld() || !a.experiments().Allows(serverResourcesExperiment) {
-		safe(w, 403, "experiment_disabled")
+	if !a.serverResourcesAdmin(w, r, s, false) {
 		return
 	}
 	sampler := a.serverResources()
@@ -1156,21 +1066,6 @@ func (a *Auth) serverResourcesHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), serverResourcesMaxRequest)
 	defer cancel()
-	on, err := a.accountExperimentEnabledShared(ctx, s.identity, serverResourcesExperiment)
-	if err != nil {
-		if !a.serverResourcesCommitCheck(w, r, s) {
-			return
-		}
-		safe(w, 503, "resources_unavailable")
-		return
-	}
-	if !on {
-		if !a.serverResourcesCommitCheck(w, r, s) {
-			return
-		}
-		safe(w, 403, "experiment_disabled")
-		return
-	}
 	if f := a.resourcesFixture; f != nil {
 		reply := f.ServerResourcesReply(sampler.clock.Now())
 		if reply.Silence {
@@ -1181,37 +1076,33 @@ func (a *Auth) serverResourcesHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if reply.Status == http.StatusServiceUnavailable {
-			if !a.serverResourcesCommitCheck(w, r, s) {
+			if !a.serverResourcesAdmin(w, r, s, false) {
 				return
 			}
 			safe(w, 503, "resources_unavailable")
 			return
 		}
 		if reply.Status != 0 && reply.Status != http.StatusOK || len(reply.Body) > serverResourcesMaxReply {
-			if !a.serverResourcesCommitCheck(w, r, s) {
+			if !a.serverResourcesAdmin(w, r, s, false) {
 				return
 			}
 			safe(w, 503, "resources_unavailable")
 			return
 		}
-		if !a.serverResourcesCommitCheck(w, r, s) {
+		if !a.serverResourcesAdmin(w, r, s, false) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(reply.Body)
 		return
 	}
-	if !a.serverResourcesCommitCheck(w, r, s) {
+	if !a.serverResourcesAdmin(w, r, s, false) {
 		return
 	}
 	sampler.permit(serverResourcesCaller{key: key, sessionID: s.id, identity: s.identity, accessEmail: s.accessEmail})
 	tick, err := sampler.await(ctx)
 	if err != nil {
-		if !a.serverResourcesCommitCheck(w, r, s) {
-			return
-		}
-		if errors.Is(err, errServerResourcesDisabled) {
-			safe(w, 403, "experiment_disabled")
+		if !a.serverResourcesAdmin(w, r, s, false) {
 			return
 		}
 		safe(w, 503, "resources_unavailable")
@@ -1222,7 +1113,7 @@ func (a *Auth) serverResourcesHTTP(w http.ResponseWriter, r *http.Request) {
 		safe(w, 503, "resources_unavailable")
 		return
 	}
-	if !a.serverResourcesCommitCheck(w, r, s) {
+	if !a.serverResourcesAdmin(w, r, s, false) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

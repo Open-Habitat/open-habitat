@@ -36,11 +36,13 @@ export async function stopAccountResource({
   csrf,
   signal,
   onLogin,
+  onRoleLost,
 }: {
   target: string;
   csrf: string;
   signal: AbortSignal;
   onLogin?: () => void;
+  onRoleLost?: () => void;
 }): Promise<ResourceStopResult> {
   const operation_id = crypto.randomUUID();
   const read = async (send: boolean) => {
@@ -63,6 +65,13 @@ export async function stopAccountResource({
           })
         : await fetch(`${path}?operation_id=${operation_id}`, init);
       if (response.status === 401 && !signal.aborted) onLogin?.();
+      if (response.status === 403 && onRoleLost) {
+        const refusal = (await readJSON(response, 4096).catch(
+          () => undefined,
+        )) as { error?: { code?: string } } | undefined;
+        if (!signal.aborted && refusal?.error?.code === "admin_required")
+          onRoleLost();
+      }
       if (response.status === 401 || response.status === 403)
         return {
           result: send ? ("refused" as const) : ("unknown" as const),

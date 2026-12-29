@@ -11,17 +11,14 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
-	"github.com/open-habitat/open-habitat/internal/experimental"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
 )
 
 const (
 	accountResourcesPath          = "/api/v1/account/resources"
-	accountResourcesExperiment    = experimental.ServerResourcesID
 	accountResourcesMaxReply      = 256 << 10
 	accountResourcesMaxRequest    = 4 * time.Second
 	accountResourcesSameWindow    = 2 * time.Second
@@ -31,20 +28,6 @@ const (
 	accountResourcesMaxCPUBP      = 655360000
 	accountResourcesMaxJSON       = uint64(9007199254740991)
 )
-
-// accountResourcesWithheld is a test seam over the release catalog, as the
-// server-resources switch has: the server half ships before the browser half.
-var accountResourcesWithheldState atomic.Int32 // 0 release catalog, 1 false, 2 true
-
-func accountResourcesWithheld() bool {
-	switch accountResourcesWithheldState.Load() {
-	case 1:
-		return false
-	case 2:
-		return true
-	}
-	return experimental.Withheld(accountResourcesExperiment)
-}
 
 // AccountResourcesFixtureReply is one synthetic answer for the browser lab.
 type AccountResourcesFixtureReply struct {
@@ -396,19 +379,6 @@ func (a *Auth) accountResourcesRequestShape(r *http.Request) bool {
 		r.Host == host && r.TLS != nil
 }
 
-func (a *Auth) accountResourcesCommitCheck(w http.ResponseWriter, r *http.Request, s session) bool {
-	again, ok := a.authenticatedNoRenew(r)
-	if !ok || again.identity != s.identity || again.csrf != s.csrf {
-		safe(w, 401, "authentication_required")
-		return false
-	}
-	if accountResourcesWithheld() || !a.experiments().Allows(accountResourcesExperiment) {
-		safe(w, 403, "experiment_disabled")
-		return false
-	}
-	return true
-}
-
 func (a *Auth) accountResourceDaemonRequest(ctx context.Context, s session, method, path string, body []byte, scope string, max int64) ([]byte, error) {
 	target := s.identity
 	if a.snapshotDial == nil && udssecure.Mapped(target.Socket, target.UID) != nil {
@@ -476,8 +446,7 @@ func (a *Auth) accountResourcesHTTP(w http.ResponseWriter, r *http.Request) {
 		safe(w, 400, "invalid_request")
 		return
 	}
-	if accountResourcesWithheld() || !a.experiments().Allows(accountResourcesExperiment) {
-		safe(w, 403, "experiment_disabled")
+	if !a.serverResourcesAdmin(w, r, s, false) {
 		return
 	}
 	key := ""
@@ -497,21 +466,6 @@ func (a *Auth) accountResourcesHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), accountResourcesMaxRequest)
 	defer cancel()
-	on, err := a.accountExperimentEnabledShared(ctx, s.identity, accountResourcesExperiment)
-	if err != nil {
-		if !a.accountResourcesCommitCheck(w, r, s) {
-			return
-		}
-		safe(w, 503, "resources_unavailable")
-		return
-	}
-	if !on {
-		if !a.accountResourcesCommitCheck(w, r, s) {
-			return
-		}
-		safe(w, 403, "experiment_disabled")
-		return
-	}
 	if f := a.accountResourcesFixture; f != nil {
 		reply := f.AccountResourcesReply(a.now())
 		if reply.Silence {
@@ -522,25 +476,25 @@ func (a *Auth) accountResourcesHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if reply.Status == http.StatusServiceUnavailable || reply.Status != 0 && reply.Status != http.StatusOK || len(reply.Body) > accountResourcesMaxReply {
-			if !a.accountResourcesCommitCheck(w, r, s) {
+			if !a.serverResourcesAdmin(w, r, s, false) {
 				return
 			}
 			safe(w, 503, "resources_unavailable")
 			return
 		}
-		if !a.accountResourcesCommitCheck(w, r, s) {
+		if !a.serverResourcesAdmin(w, r, s, false) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(reply.Body)
 		return
 	}
-	if !a.accountResourcesCommitCheck(w, r, s) {
+	if !a.serverResourcesAdmin(w, r, s, false) {
 		return
 	}
 	d, err := a.readAccountResourcesDaemon(ctx, s)
 	if err != nil {
-		if !a.accountResourcesCommitCheck(w, r, s) {
+		if !a.serverResourcesAdmin(w, r, s, false) {
 			return
 		}
 		safe(w, 503, "resources_unavailable")
@@ -557,7 +511,7 @@ func (a *Auth) accountResourcesHTTP(w http.ResponseWriter, r *http.Request) {
 		safe(w, 503, "resources_unavailable")
 		return
 	}
-	if !a.accountResourcesCommitCheck(w, r, s) {
+	if !a.serverResourcesAdmin(w, r, s, false) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

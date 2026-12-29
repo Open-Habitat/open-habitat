@@ -15,7 +15,6 @@ import {
   type ServerResourcesState,
   unconfirmedReasons,
 } from "../app/serverResources";
-import { TerminalSocket, terminalURL } from "../app/terminals";
 import { formatDate, formatNumber, useText } from "../i18n";
 import { sentences } from "../i18n/facts";
 import { navigationText } from "../text/navigation";
@@ -31,7 +30,6 @@ import {
   type WorkRow,
 } from "./ServerOwnWork";
 import { ServerWorkProcess } from "./ServerWorkProcess";
-import { type TerminalHandle, TerminalSurface } from "./Terminal";
 import "./ServerResources.css";
 
 const clock = (value: number | string) =>
@@ -315,110 +313,12 @@ function Quota({ used, limit }: { used: number; limit: number }) {
   );
 }
 
-function BtopTerminal({
-  csrf,
-  onClose,
-}: {
-  csrf: string;
-  onClose: () => void;
-}) {
-  const txt = useText(serverResourcesText).ownWork;
-  const surface = useRef<TerminalHandle | null>(null);
-  const socket = useRef<TerminalSocket | undefined>(undefined);
-  const size = useRef({ cols: 80, rows: 24 });
-  const held = useRef<Uint8Array[]>([]);
-  const [phase, setPhase] = useState<
-    "connecting" | "open" | "missing" | "failed" | "ended"
-  >("connecting");
-  useEffect(() => {
-    let cancelled = false;
-    const connection = new TerminalSocket(
-      terminalURL("", { kind: "btop" }),
-      csrf,
-      () => size.current,
-      {
-        ready: () => {
-          if (!cancelled) setPhase("open");
-        },
-        data: (bytes) => {
-          if (surface.current) surface.current.write(bytes);
-          else held.current.push(bytes);
-        },
-        exit: () => {
-          if (!cancelled) setPhase("ended");
-        },
-        closed: (_code, reason) => {
-          if (cancelled) return;
-          if (reason === "btop_missing") setPhase("missing");
-          else setPhase("failed");
-        },
-      },
-    );
-    socket.current = connection;
-    return () => {
-      cancelled = true;
-      connection.close();
-      if (socket.current === connection) socket.current = undefined;
-    };
-  }, [csrf]);
-  return (
-    <section
-      className="srv-btop"
-      data-testid="server-btop"
-      data-state={phase}
-      aria-label={txt.btopTitle}
-    >
-      <button
-        type="button"
-        className="srv-btop-close"
-        data-testid="server-btop-close"
-        onClick={onClose}
-      >
-        {txt.btopClose}
-      </button>
-      <h2>{txt.btopTitle}</h2>
-      {phase === "connecting" ? <p>{txt.btopConnecting}</p> : null}
-      {phase === "missing" ? (
-        <p data-testid="server-btop-missing">{txt.btopMissing}</p>
-      ) : null}
-      {phase === "failed" ? <p>{txt.btopFailed}</p> : null}
-      {phase === "ended" ? <p>{txt.btopEnded}</p> : null}
-      {phase === "open" ? (
-        <div className="srv-btop-surface">
-          <TerminalSurface
-            ref={surface}
-            label={txt.btopTitle}
-            onData={(data) => socket.current?.send(data)}
-            onResize={(cols, rows) => {
-              size.current = { cols, rows };
-              socket.current?.resize(cols, rows);
-            }}
-            onSelection={() => {}}
-            onPasteRequest={(text) => socket.current?.send(text)}
-            onOpen={() => {
-              const waiting = held.current;
-              held.current = [];
-              for (const bytes of waiting) surface.current?.write(bytes);
-              surface.current?.focus();
-            }}
-          />
-        </div>
-      ) : null}
-    </section>
-  );
-}
-
 export function ServerResourcesPageView({
   state,
-  ready,
-  featureOn,
   quota,
   ownWork,
-  csrf,
   onBack,
-  onOpenSettings,
   onRetry,
-  administrator = false,
   historyOpen = false,
   onToggleHistory,
   historyRange = "hour",
@@ -428,8 +328,6 @@ export function ServerResourcesPageView({
   onOpenSiteRules,
 }: {
   state: ServerResourcesState;
-  ready: boolean;
-  featureOn: boolean;
   quota?: { used: number; limit: number };
   ownWork?: {
     state: AccountResourcesState;
@@ -440,11 +338,8 @@ export function ServerResourcesPageView({
       signal: AbortSignal,
     ) => Promise<ResourceStopResult>;
   };
-  csrf?: string;
   onBack: () => void;
-  onOpenSettings: () => void;
   onRetry: () => void;
-  administrator?: boolean;
   historyOpen?: boolean;
   onToggleHistory?: () => void;
   historyRange?: ServerHistoryRange;
@@ -457,7 +352,6 @@ export function ServerResourcesPageView({
   const histTxt = useText(serverHistoryText);
   const navTxt = useText(navigationText);
   const mobileNav = useMobileNavigation();
-  const [terminal, setTerminal] = useState(false);
   const [selected, setSelected] = useState<WorkRow & { programs: string[] }>();
   const [receipt, setReceipt] = useState<{
     target: string;
@@ -516,15 +410,7 @@ export function ServerResourcesPageView({
   let title = txt.normalTitle;
   let body = "";
   let retry = false;
-  let settings = false;
-  if (!ready) {
-    title = txt.loadingTitle;
-    body = txt.loadingBody;
-  } else if (!featureOn || state.outcome === "disabled") {
-    title = txt.experimentOffTitle;
-    body = txt.experimentOffBody;
-    settings = true;
-  } else if (state.outcome === "login") {
+  if (state.outcome === "login") {
     title = txt.loginEndedTitle;
     body = txt.loginEndedBody;
   } else if (state.outcome === "idle" && !state.reading) {
@@ -574,23 +460,12 @@ export function ServerResourcesPageView({
           ? txt.headerLast(readingTime ?? contactTime ?? "")
           : ""
         : now;
-  const shownState = !ready
-    ? "loading"
-    : !featureOn
-      ? "disabled"
-      : state.outcome;
-  const canHistory =
-    administrator &&
-    ready &&
-    featureOn &&
-    state.outcome !== "disabled" &&
-    state.outcome !== "login";
 
   return (
     <section
       className="srv-page"
       data-testid="server-resources-page"
-      data-state={shownState}
+      data-state={state.outcome}
       data-last-contact={state.lastContactAt}
       data-sampled-at={state.reading?.sampled_at}
       aria-label={txt.pageLabel}
@@ -635,7 +510,7 @@ export function ServerResourcesPageView({
           <span className="srv-stamp" data-testid="server-stamp">
             {stamp}
           </span>
-          {canHistory && onToggleHistory && !selected && !terminal ? (
+          {onToggleHistory && !selected ? (
             <ControlButton
               size="row"
               variant="quiet"
@@ -674,16 +549,6 @@ export function ServerResourcesPageView({
                 {txt.retry}
               </button>
             ) : null}
-            {settings ? (
-              <button
-                type="button"
-                className="srv-retry"
-                data-testid="server-open-settings"
-                onClick={onOpenSettings}
-              >
-                {txt.openSettings}
-              </button>
-            ) : null}
           </div>
           {ownWork && receipt ? (
             <div
@@ -708,80 +573,58 @@ export function ServerResourcesPageView({
               onStop={stopSelected}
             />
           ) : null}
-          {terminal && csrf ? (
-            <BtopTerminal csrf={csrf} onClose={() => setTerminal(false)} />
-          ) : (
-            <div className="srv-overview" hidden={!!(ownWork && selected)}>
-              {historyOpen &&
-              canHistory &&
-              onHistoryRange &&
-              onHistoryRetry &&
-              onOpenSiteRules ? (
-                <ServerHistory
-                  key={historyRange}
-                  state={historyState}
-                  range={historyRange}
-                  onRange={onHistoryRange}
-                  onRetry={onHistoryRetry}
-                  onOpenRule={onOpenSiteRules}
-                  live={state}
-                />
-              ) : (
-                <>
-                  {state.reading ? (
-                    <Machine
-                      reading={state.reading}
-                      reasons={reasons}
-                      history={state.history}
-                    />
-                  ) : null}
-                  {ownWork ? (
-                    <ServerOwnWork
-                      state={ownWork.state}
-                      titles={ownWork.titles}
-                      onRetry={ownWork.onRetry}
-                      onOpen={(row, button) => {
-                        opener.current = button;
-                        const programs = [row.program];
-                        if (row.stopTarget) {
-                          for (const group of ownWork.state.data?.groups ??
-                            []) {
-                            for (const member of group.processes) {
-                              if (
-                                member.stop_target === row.stopTarget &&
-                                member.pid !== row.pid
-                              )
-                                programs.push(member.program);
-                            }
+          <div className="srv-overview" hidden={!!(ownWork && selected)}>
+            {historyOpen &&
+            onHistoryRange &&
+            onHistoryRetry &&
+            onOpenSiteRules ? (
+              <ServerHistory
+                key={historyRange}
+                state={historyState}
+                range={historyRange}
+                onRange={onHistoryRange}
+                onRetry={onHistoryRetry}
+                onOpenRule={onOpenSiteRules}
+                live={state}
+              />
+            ) : (
+              <>
+                {state.reading ? (
+                  <Machine
+                    reading={state.reading}
+                    reasons={reasons}
+                    history={state.history}
+                  />
+                ) : null}
+                {ownWork ? (
+                  <ServerOwnWork
+                    state={ownWork.state}
+                    titles={ownWork.titles}
+                    onRetry={ownWork.onRetry}
+                    onOpen={(row, button) => {
+                      opener.current = button;
+                      const programs = [row.program];
+                      if (row.stopTarget) {
+                        for (const group of ownWork.state.data?.groups ?? []) {
+                          for (const member of group.processes) {
+                            if (
+                              member.stop_target === row.stopTarget &&
+                              member.pid !== row.pid
+                            )
+                              programs.push(member.program);
                           }
                         }
-                        setSelected({ ...row, programs });
-                      }}
-                    />
-                  ) : null}
-                  {state.reading && quota && quota.limit > 0 ? (
-                    <Quota used={quota.used} limit={quota.limit} />
-                  ) : null}
-                </>
-              )}
-              {ready &&
-              featureOn &&
-              csrf &&
-              state.outcome !== "disabled" &&
-              state.outcome !== "login" ? (
-                <footer className="srv-foot">
-                  <button
-                    type="button"
-                    className="srv-btop-open"
-                    data-testid="server-btop-open"
-                    onClick={() => setTerminal(true)}
-                  >
-                    <Icon name="terminal" /> {txt.ownWork.btopOpen}
-                  </button>
-                </footer>
-              ) : null}
-            </div>
-          )}
+                      }
+                      setSelected({ ...row, programs });
+                    }}
+                  />
+                ) : null}
+                {state.reading && quota && quota.limit > 0 ? (
+                  <Quota used={quota.used} limit={quota.limit} />
+                ) : null}
+              </>
+            )}
+          </div>
         </div>
       </div>
     </section>
