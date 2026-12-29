@@ -18,10 +18,13 @@ a feature whose catalogue entry is `landed: false` is hidden. `Agentti näyttä�
 `Palvelimen tila` (`server-resources`) is graduated by the parallel Server
 state worker; this branch leaves it alone and is rebased onto that change.
 
-Every card that can be shown has a drawn example. `microsoft-folder-pin` was
-missing one and now has the same small ghost-and-caption drawing as the other
-cards; a unit test reads the catalogue and fails any landed feature without a
-picture, and browser checks keep the example present.
+Every offered card has a localized, fictional example: a folder copying to the
+server, allowed and blocked Microsoft permissions, Antigravity in the agent
+picker, a private Pi conversation with a one-time permission request, and two
+scheduled runs grouped under one conversation. The examples stay legible when
+the switch is off and accept no input. The component test reads the catalogue
+and requires each landed feature to render its own recognizable elements rather
+than an empty box or a shared placeholder.
 
 ## Verification
 
@@ -47,4 +50,5 @@ picture, and browser checks keep the example present.
 
 - Settings › Experimental features no longer shows experiments this release
   withholds, and settings search, Explain cards and the administrator's rule
-  choices no longer name them. Every shown card has its example picture.
+  choices no longer name them. Each offered card shows an example of what its
+  experiment adds, even before you turn it on.
