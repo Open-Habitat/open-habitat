@@ -33,7 +33,7 @@ async function example(page: Page, device: string): Promise<Schedule> {
   await expect(off).toHaveAttribute("aria-pressed", "true");
   await on.click();
   await expect(on).toHaveAttribute("aria-pressed", "true");
-  await expect(card.locator(".ex-schedule-picture")).toBeVisible();
+  await expect(card.locator(".ex-pic[inert] .ex-schedule-runs")).toBeVisible();
   await card.scrollIntoViewIfNeeded();
   await picture(page, device, "settings");
   const current = await read();
