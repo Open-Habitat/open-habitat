@@ -128,6 +128,53 @@ test("@census reader outage does not hide own work or gauges", async ({
   await expect(page.getByTestId("server-memory")).toBeVisible();
 });
 
+for (const language of ["fi", "en-US"] as const) {
+  test(`@census explains the read-only controls in ${language}`, async ({
+    page,
+  }) => {
+    await state(page, "accounts");
+    await page.goto("/workspaces");
+    await enter(page, "42");
+    const session = await (await page.request.get("/auth/session")).json();
+    expect(
+      (
+        await page.request.put("/api/v1/account/preferences", {
+          headers: {
+            Origin: new URL(page.url()).origin,
+            "X-Agent-Host-CSRF": session.csrf,
+          },
+          data: { language, experimental: { "explain-mode": true } },
+        })
+      ).ok(),
+    ).toBe(true);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/server");
+      const tools = page.getByTestId("server-process-tools");
+      await expect(tools).toBeVisible();
+      await tools.scrollIntoViewIfNeeded();
+      await page.keyboard.press("?");
+      await tools.hover({ position: { x: 4, y: 4 } });
+      const card = page.getByTestId("explain-card");
+      await expect(card).toHaveAttribute("data-card", "J33");
+      await expect(card).toContainText(
+        language === "fi" ? "Muiden töitä voi vain katsoa" : "cannot stop it",
+      );
+      await expect(card).toBeInViewport({ ratio: 1 });
+      if (process.env.OH_CENSUS_PICTURES === "1") {
+        const out = join(
+          homedir(),
+          ".local/state/oh-conductor/proto/server-all",
+        );
+        await mkdir(out, { recursive: true });
+        await card.screenshot({
+          path: join(out, `explain-${language}-${width}.png`),
+        });
+      }
+    }
+  });
+}
+
 test("@census role loss clears visible rows and stops polls", async ({
   page,
 }) => {
