@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
-import { chmod, lstat, mkdtemp, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdir, mkdtemp, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -114,12 +114,26 @@ test('one-use refresh survives side cancellation and is shared by the main Pi an
 
 test('refusing an unsafe credential file does not spend its refresh token', async t => {
   const { file } = await setup(t);
-  await chmod(file, 0o640);
+  await rm(file);
+  await mkdir(file);
   const provider = await oneUseProvider(t);
   const store = AuthStorage.create(file);
   await assert.rejects(refreshStoredOAuthCredential(store, 'fixture', oauthStub(provider.url), needsRefresh, new AbortController().signal));
   assert.equal(provider.calls(),0);
-  assert.equal(await readFile(file,'utf8'),credential(1));
+  assert.equal((await lstat(file)).isDirectory(),true);
+});
+
+test('an owned readable store remains usable and a dangling alias can receive a new sign-in', async t => {
+  const { file, alias } = await setup(t);
+  await chmod(file,0o640);
+  const store = AuthStorage.create(alias);
+  assert.equal((await store.read('fixture')).refresh,'fictional-refresh-1');
+  await store.modify('fixture', async () => JSON.parse(credential(2)).fixture);
+  assert.equal((await lstat(file)).mode & 0o777,0o600);
+  await rm(file);
+  await store.modify('fixture', async () => JSON.parse(credential(3)).fixture);
+  assert.equal(await readFile(alias,'utf8'),JSON.stringify(JSON.parse(credential(3)),null,2));
+  assert.equal((await lstat(alias)).isSymbolicLink(),true);
 });
 
 test('new native sign-in waiting on refresh is the final credential', {timeout: 12_000}, async t => {

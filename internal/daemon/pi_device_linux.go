@@ -102,11 +102,10 @@ func (p *PiDevice) validateConfiguration() error {
 	return nil
 }
 
-// Credential paths are checked only when starting onboarding, not when reading
-// status or serving ordinary conversation requests. Missing paths are normal.
+// Onboarding checks the entire default path before starting native login.
+// This is stricter than the native store's check on its resolved file, because
+// onboarding should not change an unexpectedly linked or shared location.
 func (p *PiDevice) validateCredentials() error {
-	// Pi's native auth storage follows symlinks and does not repair old file modes.
-	// Refuse unsafe existing paths rather than modifying another provider's credentials.
 	for i, path := range []string{p.Home, filepath.Join(p.Home, ".pi"), filepath.Join(p.Home, ".pi", "agent"), filepath.Join(p.Home, ".pi", "agent", "auth.json")} {
 		st, err := os.Lstat(path)
 		if errors.Is(err, os.ErrNotExist) && i > 0 {
