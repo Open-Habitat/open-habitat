@@ -40,9 +40,29 @@ func replySession(t *testing.T, home, id string) string {
 }
 
 func TestReplyAdmissionBuildsBlockFromNativeSession(t *testing.T) {
+	t.Run("quote", func(t *testing.T) {
+		testReplyAdmission(t, "a1", "Mennään ensimmäisellä.", "Kaksi tapaa: zoneinfo tai kiinteä siirtymä. …")
+	})
+	t.Run("slash answer is not a command", func(t *testing.T) {
+		testReplyAdmission(t, "q1", "/compact", "Which skill?")
+	})
+}
+
+func testReplyAdmission(t *testing.T, key, answer, excerpt string) {
+	t.Helper()
 	home := t.TempDir()
 	id := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-	replySession(t, home, id)
+	path := replySession(t, home, id)
+	if key == "q1" {
+		f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = f.WriteString(`{"type":"custom","id":"q1","parentId":"u2","customType":"oh-open-question","timestamp":"2026-12-17T10:00:00Z","data":{"schema_version":1,"action":"open","text":"Which skill?"}}` + "\n")
+		if closeErr := f.Close(); err != nil || closeErr != nil {
+			t.Fatalf("write question: %v, %v", err, closeErr)
+		}
+	}
 	received := filepath.Join(home, "received")
 	script := filepath.Join(home, "pi")
 	// The child records every message text it is given and accepts it.
@@ -102,7 +122,7 @@ for line in sys.stdin:
 	if _, err := os.Stat(received); !os.IsNotExist(err) {
 		t.Fatalf("a refused reply reached Pi: %v", err)
 	}
-	if code, out := send(reply("a1", "Mennään ensimmäisellä.")); code != 200 {
+	if code, out := send(reply(key, answer)); code != 200 {
 		t.Fatalf("reply: %d %s", code, out)
 	}
 	deadline := time.Now().Add(5 * time.Second)
@@ -117,7 +137,7 @@ for line in sys.stdin:
 	if json.Unmarshal(got, &text) != nil {
 		t.Fatalf("Pi received %q", got)
 	}
-	want := "<reply-to entry=\"a1\">\nKaksi tapaa: zoneinfo tai kiinteä siirtymä. …\n</reply-to>\n\nMennään ensimmäisellä."
+	want := fmt.Sprintf("<reply-to entry=%q>\n%s\n</reply-to>\n\n%s", key, excerpt, answer)
 	if text != want {
 		t.Fatalf("Pi received\n%q\nwant\n%q", text, want)
 	}
@@ -129,7 +149,7 @@ for line in sys.stdin:
 		t.Fatal(err)
 	}
 	command--
-	if code, out := send(reply("a1", "Mennään ensimmäisellä.")); code != 200 {
+	if code, out := send(reply(key, answer)); code != 200 {
 		t.Fatalf("repeat with a retired choice: %d %s", code, out)
 	}
 }

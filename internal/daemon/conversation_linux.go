@@ -1421,8 +1421,6 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 			agent.quote = quote
 		}
 	}
-	// Never prepend a reply to a slash command, which Pi reads only at
-	// the very start of the text.
 	excerpt, questionSource := "", ""
 	clarify := body.ReplyTo != nil && body.ReplyTo.Clarify
 	if clarify && (!clarificationID.MatchString(body.CommandID) || body.ReplyTo.Path != "" || body.FirstChoice != nil || !boundedQuestionText(body.Message, clarificationLimit)) {
@@ -1430,7 +1428,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if body.ReplyTo != nil {
-		if !replyblock.ValidKey(body.ReplyTo.EntryKey) || body.ReplyTo.Path != "" && !validViewPath(body.ReplyTo.Path) || strings.HasPrefix(body.Message, "/") {
+		if !replyblock.ValidKey(body.ReplyTo.EntryKey) || body.ReplyTo.Path != "" && !validViewPath(body.ReplyTo.Path) {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
@@ -1441,7 +1439,13 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		// answering a repeat as the message it already is.
 		excerpt, _, questionSource = c.replyTarget(id, body.ReplyTo.EntryKey, body.ReplyTo.Path)
 	}
-	if strings.HasPrefix(body.Message, recapCommand) && c.aiLimits().Limited() {
+	// A question answer is always wrapped in a reply block before Pi sees it.
+	// Keep the ordinary quote rule: a command cannot be sent with a quote.
+	if body.ReplyTo != nil && (clarify || questionSource == "") && strings.HasPrefix(body.Message, "/") {
+		snapshotError(w, 400, "invalid_request")
+		return
+	}
+	if body.ReplyTo == nil && strings.HasPrefix(body.Message, recapCommand) && c.aiLimits().Limited() {
 		// The daemon's own command, which names the paused routes with it.
 		snapshotError(w, 400, "invalid_request")
 		return
