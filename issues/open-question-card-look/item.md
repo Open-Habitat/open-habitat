@@ -3,7 +3,7 @@ created: 2026-12-29
 updated: 2026-12-29
 type: feature
 reporter: jari
-status: testing
+status: in-progress
 priority: high
 provenance: maintainer
 source_ref: taskfleet:01mb014jmycp450p6ha2yvsxnt/question-look
@@ -26,6 +26,8 @@ The design built in `open-question-page-and-thread` stays: the question's own pa
 - [x] Every direction handles few, many, long and missing answers, missing effects, no recommendation, linked views, several questions, an answered question and an unsent own answer, on desktop and phone, light and dark, and by keyboard.
 - [x] The maintainer has chosen a direction.
 - [x] The chosen look is built for the card and the page.
+- The question page puts the explanation beside the answers from 760 px of panel width, and the answers below the text and clarifications at narrower widths.
+- The answer field uses the same writing tools as the conversation, without commands or turn controls; unanswered drafts and attachments remain accessible.
 
 ## Decisions
 
@@ -36,3 +38,11 @@ Direction 1, *Yksi lista*: answers are rows of one card surface, separated by a 
 ### Answer motion · 2026-12-29 · @jari
 
 In direction 1, keep the transition animations: the pointer row and pressed row are marked as in the round's video, the chosen answer takes its place with its check mark while the card settles to its smaller height and the cards below follow, and a refused answer opens the list again in the same way.
+
+### Kaksi puolta · 2026-12-29 · @jari
+
+Choose page 2, *Kaksi puolta*: the explanation and answers sit side by side in a wide panel. On the phone, put the answers at the end of the text.
+
+### Sama kirjoittaminen · 2026-12-29 · @jari
+
+Choose field 2, *Sama kirjoittaminen*: keep the conversation's writing tools, not its agent controls. The page and field together are the second round's page 2 and field 2.

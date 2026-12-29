@@ -24,7 +24,9 @@ The open-question and multiplayer browser specs passed all 64 cases. They cover 
 
 Open questions now show answers in one list, with links above and only the chosen answer left after you respond.
 
-## Round 2: the question's own page in a wide panel, waiting for the maintainer's choice
+The question’s page now puts the explanation beside the answers in a wide panel and below the text on phones. Write, dictate or attach files in the answer field without sending a command or stopping the agent.
+
+## Round 2: the question's own page in a wide panel
 
 The maintainer on 29.12.2026, translated, about the question's own page in a wide panel:
 
@@ -39,7 +41,7 @@ The maintainer on 29.12.2026, translated, about the question's own page in a wid
 1. The page: **Yksi palsta** (one column of at most 600 px), **Kaksi puolta** (text on the left and answering beside it from 760 px of panel, one column below that) or **Vastaukset alhaalla** (the answers stay at the panel's foot).
 2. The field, switched with *Kenttä* in every direction: **Sama kenttä** (the conversation's field as it is), **Sama kirjoittaminen** (dictation, attachments, skills, files and growth, nothing that steers the agent) or **Kevyt** (one line with dictation that opens into the second).
 
-Recommendation: **Kaksi puolta** and **Sama kirjoittaminen**. The first is the only one that gains from the width: the explanation and the answers are in sight together, and in a narrow panel it is the one column. The second has everything a text is made with; the whole conversation field would add an Escape that stops the agent and commands that leave the question open.
+The maintainer chose **Kaksi puolta** and **Sama kirjoittaminen**. The first is the only one that gains from the width: the explanation and the answers are in sight together, and in a narrow panel it is the one column. The second has everything a text is made with; the whole conversation field would add an Escape that stops the agent and commands that leave the question open.
 
 `NOTES.md` there has the costs, the widths, every control of today's message field for each alternative, the calls that open any state, the implementation list and what changes in the card being built now. One item of that list is on the host: an answer that begins with `/` is refused today as an invalid request, although an answer can never run as a command.
 
