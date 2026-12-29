@@ -165,6 +165,8 @@ test("@question-writing dictation shortcut and send belong to the open answer", 
   // Start from a button, not the textarea. A second document listener
   // must not take the key just because this isn't a text input.
   await own.focus();
+  await expect(own).toBeFocused();
+  await expect(panel.getByTestId("dictation-mic")).toBeEnabled();
   await page.keyboard.press("Control+Backquote");
   await expect(panel.getByTestId("dictation-bar")).toBeVisible();
   await expect(

@@ -6936,10 +6936,9 @@ function BrowserConversationContent({
                   selected={selectedQuestion}
                   onSelect={selectQuestion}
                   writing={{
-                    csrf:
-                      controlled && !offline && !permission.open
-                        ? csrf
-                        : undefined,
+                    // Writing uses the account's tools. A conversation status
+                    // read gates sending, not recording or attaching a draft.
+                    csrf: !offline && !permission.open ? csrf : undefined,
                     speech,
                     sources: !offline ? composerSources : undefined,
                   }}
