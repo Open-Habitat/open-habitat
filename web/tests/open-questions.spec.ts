@@ -2190,7 +2190,8 @@ test("@question-panel-close answering the last open question keeps a draft from 
     "Should I check the new backup?",
   );
   await panel(page).getByTestId("open-question-choice").first().click();
-  await expect(notice(page)).toContainText(/0 (avointa|open)/);
+  // There are no open questions now, but the unsent draft still has an entry.
+  await expect(notice(page)).toHaveAttribute("data-open-count", "0");
   await details.last().click();
   const field = panel(page).getByTestId("open-question-answer-input");
   await expect(field).toHaveValue("Keep both archives for now.");

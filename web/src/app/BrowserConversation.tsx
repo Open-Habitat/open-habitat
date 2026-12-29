@@ -3000,15 +3000,12 @@ function BrowserConversationContent({
   );
   const questionsSettled =
     !!id && opened && !!archive && !offline && !statusStale;
-  const selectedClosedDraft = missingQuestions.some(
-    (q) => q.id === selectedQuestion,
-  );
   const checkedSelectionKey = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!questionsSettled) return;
     if (checkedSelectionKey.current === questionPanel.key) return;
     checkedSelectionKey.current = questionPanel.key;
-    if (!selectedQuestion || selectedClosedDraft) return;
+    if (!selectedQuestion) return;
     const entryKey = selectedQuestion.startsWith("agent:")
       ? selectedQuestion.slice("agent:".length)
       : undefined;
@@ -3046,7 +3043,6 @@ function BrowserConversationContent({
     questionPanel.key,
     selectedQuestion,
     openQuestions,
-    selectedClosedDraft,
     questionPanelMemory,
     selectQuestion,
   ]);

@@ -97,6 +97,7 @@ export function OpenQuestionsNotice({
         type="button"
         className="ah-next-open"
         data-testid="open-questions-notice"
+        data-open-count={open.length}
         data-blocking={!!live || undefined}
         aria-pressed={pressed}
         onClick={(event) => onToggle(event.currentTarget)}
