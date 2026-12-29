@@ -217,12 +217,22 @@ projection, or reopen Pi before using that RPC as evidence. Do not rely on a
 `context` event that changes only the outgoing request. If note preparation
 fails, cancel the managed compaction and report the failure instead of using
 an uncorrectable provider summary. Keep the prior checkpoint and only run if
-it fits. Pi's threshold path can
-still issue the next request after cancellation or an append error; returning
-`cancel` alone does not enforce that fit check. The qualification tests
-exercise replacement through the bridge's history comparison and a real Pi
-automatic cut between tool execution and the next request, not subscription
-latency. Real bridge transport remains a separate release qualification.
+it fits. Pi's threshold path can still issue the next request after
+cancellation or an append error; returning `cancel` alone does not enforce
+fit. Keep managed in-turn compaction off. During a continued occurrence,
+refuse Pi's substitute summary and compact-and-retry. Estimate fit on the
+live context before a follow-on request, and report a terminal provider
+context refusal as the same capacity failure. The person can use fewer tools
+or a model with a larger window. The prompt, complete tool batch and replies
+remain in native history; do not silently retry the occurrence.
+
+On December 29, 2026 at 06:15 the maintainer qualified real Claude subscription
+transport. The bridge selected `history-difference` / `prefix-write` into
+a new mirror, which contained the placeholder and omitted the old tool result.
+Haiku replied `CONTINUED_WITH_PLACEHOLDER` without a tool call. The continuation
+took about 1.5 s, read 4,760 tokens from cache, wrote 57–147 cache tokens and
+produced about 100 output tokens. This qualifies bridge replacement, not
+in-turn managed compaction.
 
 ## Restarts and older readers
 

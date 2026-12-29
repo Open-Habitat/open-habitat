@@ -36,9 +36,14 @@ node --test internal/daemon/pi-device-test/schedule-memory.test.mjs
   oversized tool result. Pi's default compaction can run if an extension
   handler throws; report and cancel explicitly on the managed path instead.
 
-The [subscription recipe](claude-subscription-proof.md) is prepared, **not
-run**. The plan and dependencies are in [item.md](item.md); see slice B below
-for offline correction and recovery.
+The maintainer ran the [subscription recipe](claude-subscription-proof.md)
+on December 29, 2026 at 06:15 against a real Claude subscription. All checks
+passed: the bridge chose `history-difference` / `prefix-write` and made a
+new mirror with the placeholder but not the old tool result. Haiku replied
+`CONTINUED_WITH_PLACEHOLDER` without a tool call. The continuation took about
+1.5 s, read 4,760 cached tokens, wrote 57–147 cache tokens and produced about
+100 output tokens. This qualifies the transport and mirror replacement, not
+in-turn managed compaction.
 
 ## Slice B: exact checkpoint and correction on the release pins
 
