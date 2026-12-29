@@ -2887,6 +2887,8 @@ export function App() {
       flushSync?: boolean;
     },
   ) => {
+    if (aiGap && !snapshot?.workspace_subscriptions?.subscriptions.length)
+      return void navigate("/workspaces");
     if (!identity) return;
     const currentWs =
       selectedId && visible.some((w) => w.workspace_id === selectedId)
