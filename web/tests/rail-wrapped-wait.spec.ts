@@ -42,40 +42,42 @@ async function send(page: Page, text: string) {
   ).toBeVisible();
 }
 
-test("@rail-running-after-done a wrapped wait holds Running after the reply and hands over when it ends", async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  const id = await openConversation(page);
-  await taskfleet(page, id, "running");
-  await send(page, "fixture rail wrapped wait");
-  await expect
-    .poll(async () => {
-      const snapshot = await (
-        await page.request.get("/api/v1/snapshot")
-      ).json();
-      const agent = snapshot.agents.find(
-        (a: { agent_id: string }) => a.agent_id === id,
-      );
-      return {
-        reply_wait: agent?.reply_wait,
-        wait: agent?.waiting_on?.[0],
-      };
-    })
-    .toMatchObject({
-      reply_wait: "live",
-      wait: { kind: "taskfleet_wait", run_ids: [RUN], before_turn: true },
-    });
-  await expect(row(page, "rail-running", id)).toBeVisible();
-  await expect(row(page, "rail-yours", id)).toHaveCount(0);
+for (const kind of ["plain", "wrapped"] as const) {
+  test(`@rail-running-after-done a ${kind} wait holds Running after the reply and hands over when it ends`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const id = await openConversation(page);
+    await taskfleet(page, id, "running");
+    await send(page, `fixture rail ${kind} wait`);
+    await expect
+      .poll(async () => {
+        const snapshot = await (
+          await page.request.get("/api/v1/snapshot")
+        ).json();
+        const agent = snapshot.agents.find(
+          (a: { agent_id: string }) => a.agent_id === id,
+        );
+        return {
+          reply_wait: agent?.reply_wait,
+          wait: agent?.waiting_on?.[0],
+        };
+      })
+      .toMatchObject({
+        reply_wait: "live",
+        wait: { kind: "taskfleet_wait", run_ids: [RUN], before_turn: true },
+      });
+    await expect(row(page, "rail-running", id)).toBeVisible();
+    await expect(row(page, "rail-yours", id)).toHaveCount(0);
 
-  await taskfleet(page, id, "done");
-  await noticeSnapshotChange(page);
-  await expect(row(page, "rail-yours", id)).toBeVisible({ timeout: 15000 });
-  await expect(row(page, "rail-running", id)).toHaveCount(0);
-});
+    await taskfleet(page, id, "done");
+    await noticeSnapshotChange(page);
+    await expect(row(page, "rail-yours", id)).toBeVisible({ timeout: 15000 });
+    await expect(row(page, "rail-running", id)).toHaveCount(0);
+  });
+}
 
-test("@rail-running-after-done a wait followed by work is not counted as a Taskfleet wait", async ({
+test("@rail-running-after-done a wait followed by work is counted while the wait child is alive", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -96,9 +98,9 @@ test("@rail-running-after-done a wait followed by work is not counted as a Taskf
       };
     })
     .toMatchObject({
-      reply_wait: "none",
-      waiting: [{ kind: "process", run_ids: [] }],
+      reply_wait: "live",
+      waiting: [{ kind: "taskfleet_wait", run_ids: [RUN] }],
     });
-  await expect(row(page, "rail-yours", id)).toBeVisible();
-  await expect(row(page, "rail-running", id)).toHaveCount(0);
+  await expect(row(page, "rail-running", id)).toBeVisible();
+  await expect(row(page, "rail-yours", id)).toHaveCount(0);
 });

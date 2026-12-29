@@ -17,15 +17,9 @@ function ProcessRow({ process }: { process: ArchiveProcessInstance }) {
   const hasCommand =
     process.command_preview && process.command_preview !== process.name;
   return (
-    <li data-testid="archive-process-row" data-wait={process.wait}>
+    <li data-testid="archive-process-row">
       <strong>{process.name}</strong>
-      <span>
-        {process.wait === "other"
-          ? t.processWaitOther
-          : process.wait === "unknown"
-            ? t.processWaitUnknown
-            : t.processLost}
-      </span>
+      <span>{t.processLost}</span>
       {hasCommand ? (
         <div className="ah-archive-process-command">
           <button

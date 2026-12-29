@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import companion, { classifyProcessWait, uncoveredRuns } from '../process-extension.mjs';
+import companion, { liveWaitRuns, uncoveredRuns } from '../process-extension.mjs';
 
 const ownID = '01m531x6y92ggdqcmb1exzmn10';
 const own2ID = '01m531x6y92ggdqcmb1exzmn11';
@@ -28,71 +28,21 @@ async function fixture() {
   return { dir, bin, env };
 }
 async function startWait(env, dir, command) {
-  const child = spawn('/bin/bash', ['-lc', command], { cwd: dir, env, detached: true, stdio: 'ignore' });
+  const child = spawn('/bin/bash', ['-c', command], { cwd: dir, env, detached: true, stdio: 'ignore' });
   const record = (pid = child.pid) => ({ id: 'proc_aaaa', name: 'wait', command, startTime: Date.now(), status: 'running', pid, cwd: dir });
-  // Wait until the shell has expanded and started the native wait.
+  // Wait for the process fixture to reach the wait, not merely the shell.
   for (let n = 0; n < 100; n++) {
-    const result = await classifyProcessWait(record(), { ownRuns: runs.filter(r => r.created_by_session.session_id === sessionID) });
-    if (result.state !== 'unknown' || !child.pid) return { child, record, result };
+    if ((await liveWaitRuns(child.pid))?.length) return { child, record };
     await new Promise(resolve => setTimeout(resolve, 10));
   }
-  return { child, record, result: await classifyProcessWait(record(), { ownRuns: runs.filter(r => r.created_by_session.session_id === sessionID) }) };
+  await stop(child);
+  assert.fail('native wait did not start');
 }
 async function stop(child) {
-  try { process.kill(-child.pid, 'SIGKILL'); } catch {}
-  await once(child, 'exit').catch(() => {});
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  process.kill(-child.pid, 'SIGKILL');
+  await once(child, 'exit');
 }
-
-test('pure waits are judged from the live tree, not command patterns', async () => {
-  const { dir, env } = await fixture();
-  try {
-    const cases = [
-      ['direct', `taskfleet run wait ${ownID} --output json`, 'own'],
-      ['wrapped loop', `while true; do taskfleet run wait ${ownID} --output json; [ $? -eq 5 ] || exit $?; sleep 1; done`, 'own'],
-      ['wait then work', `taskfleet run wait ${ownID} --output json && ./deploy.sh`, 'work'],
-      ['wait and another process', `taskfleet run wait ${ownID} --output json & sleep 60 & wait`, 'work'],
-      ['another conversation', `taskfleet run wait ${otherID} --output json`, 'other'],
-      ['sleep only', 'sleep 60', 'work'],
-    ];
-    for (const [name, command, want] of cases) {
-      const { child, result } = await startWait(env, dir, command);
-      try {
-        assert.equal(result.state, want, `${name}: ${JSON.stringify(result)}`);
-        if (want === 'own') assert.deepEqual(result.ids, [ownID]);
-      } finally { await stop(child); }
-    }
-    const script = join(dir, 'loop-writes.sh');
-    await writeFile(script, `#!/bin/bash\nwhile true; do\n  taskfleet run wait ${ownID} --output json\n  code=$?\n  if [ "$code" -ne 5 ]; then echo done > "${join(dir, 'marker')}"; exit "$code"; fi\ndone\n`);
-    await chmod(script, 0o700);
-    const { child, result } = await startWait(env, dir, script);
-    try { assert.equal(result.state, 'work', 'a loop that writes a file at the end is work'); }
-    finally { await stop(child); }
-  } finally { await rm(dir, { recursive: true, force: true }); }
-});
-
-test('reminder coverage counts a pure wrapped wait and not work or another conversation\'s wait', async () => {
-  const { dir, env } = await fixture();
-  try {
-    const wrapped = `while true; do taskfleet run wait ${ownID} --output json; [ $? -eq 5 ] || exit $?; sleep 1; done`;
-    let started = await startWait(env, dir, wrapped);
-    try {
-      const uncovered = await uncoveredRuns({ sessionId: sessionID, cwd: dir, waits: [{ command: wrapped, pid: started.child.pid, status: 'running' }], read: async () => ({ runs }) });
-      assert.deepEqual(uncovered.map(r => r.run_id), [own2ID], 'the wrapped wait covers its own run');
-    } finally { await stop(started.child); }
-    const chained = `taskfleet run wait ${ownID} --output json && ./deploy.sh`;
-    started = await startWait(env, dir, chained);
-    try {
-      const uncovered = await uncoveredRuns({ sessionId: sessionID, cwd: dir, waits: [{ command: chained, pid: started.child.pid, status: 'running' }], read: async () => ({ runs }) });
-      assert.deepEqual(uncovered.map(r => r.run_id), [ownID, own2ID], 'work that contains a wait does not cover it as a wait');
-    } finally { await stop(started.child); }
-    const foreign = `taskfleet run wait ${otherID} --output json`;
-    started = await startWait(env, dir, foreign);
-    try {
-      const uncovered = await uncoveredRuns({ sessionId: sessionID, cwd: dir, waits: [{ command: foreign, pid: started.child.pid, status: 'running' }], read: async () => ({ runs }) });
-      assert.deepEqual(uncovered.map(r => r.run_id), [ownID, own2ID], 'another conversation\'s wait is not this conversation\'s wait');
-    } finally { await stop(started.child); }
-  } finally { await rm(dir, { recursive: true, force: true }); }
-});
 
 function request(path, q) {
   return new Promise((resolve, reject) => {
@@ -105,12 +55,12 @@ function request(path, q) {
   });
 }
 
-test('companion list and archive_stop treat a wrapped pure wait as a wait and a wait-then-work as work', async () => {
+test('live argv covers a run, but only a direct own wait may stop without agreement', async () => {
   const { dir, env } = await fixture();
   const home = join(dir, 'home'); await mkdir(home);
   const router = join(dir, 'router');
   const list = { schema_version: 1, data: { runs } };
-  await writeFile(router, `#!/bin/sh\ncat <<'JSON'\n${JSON.stringify(list)}\nJSON\n`);
+  await writeFile(router, `#!/bin/sh\nif [ "$2" = show ] && [ "$3" = helper ]; then\n  printf '%s\\n' '${JSON.stringify({ schema_version: 1, data: runs[0] })}'\nelse\n  printf '%s\\n' '${JSON.stringify(list)}'\nfi\n`);
   await chmod(router, 0o700);
   const path = join(dir, 'p.sock');
   const previous = Object.fromEntries(['OH_PROCESS_SOCKET', 'OH_TASKFLEET_ROUTER', 'HOME', 'PATH'].map(k => [k, process.env[k]]));
@@ -134,42 +84,60 @@ test('companion list and archive_stop treat a wrapped pure wait as a wait and a 
   });
   try {
     await hooks.get('session_start')({}, { cwd: dir, sessionManager: { _persist() {}, getBranch: () => [], getSessionId: () => sessionID } });
-    const ownWait = `while true; do taskfleet run wait ${ownID} --ignore-context-notices --check-in 30m --output json; [ $? -eq 4 ] || exit $?; sleep 1; done`;
-    let started = await startWait(env, dir, ownWait);
+    const wait = `taskfleet run wait ${ownID} --ignore-context-notices --output json`;
+    const script = join(dir, 'wait.sh');
+    await writeFile(script, `#!/bin/sh\nresult=$(${wait})\nprintf '%s\\n' "$result" | tr -d ' ' \n`);
+    await chmod(script, 0o700);
+    for (const [command, observed, automatic] of [
+      [wait, ownID, true],
+      ['taskfleet run wait helper --ignore-context-notices', ownID, true],
+      [`while true; do ${wait}; sleep 1; done`, ownID, false],
+      [script, ownID, false],
+      [`${wait} && printf done`, ownID, false],
+      [`taskfleet run wait ${otherID} --ignore-context-notices`, otherID, false],
+    ]) {
+      const started = await startWait(env, dir, command);
+      try {
+        records = [started.record()];
+        kills = [];
+        const entry = (await request(path, { op: 'list', for_archive: true })).data.records[0];
+        assert.equal(entry.auto_wait, automatic, command);
+        assert.deepEqual(entry.run_ids, [observed], command);
+        const uncovered = await uncoveredRuns({ sessionId: sessionID, cwd: dir, waits: records, read: async () => ({ runs }) });
+        assert.deepEqual(uncovered.map(r => r.run_id), observed === ownID ? [own2ID] : [ownID, own2ID], command);
+        const denied = await request(path, { op: 'archive_stop', processes: [] });
+        if (automatic) {
+          assert.equal(denied.data.result, 'stopped');
+          assert.deepEqual(kills.map(k => k.signal), ['SIGKILL']);
+        } else {
+          assert.equal(denied.data.result, 'refused');
+          assert.deepEqual(kills, []);
+          const agreed = await request(path, { op: 'archive_stop', processes: [{ id: 'proc_aaaa', token: `pt_${records[0].startTime}` }] });
+          assert.equal(agreed.data.result, 'stopped');
+          assert.deepEqual(kills.map(k => k.signal), ['SIGTERM']);
+        }
+        await request(path, { op: 'archive_release' });
+      } finally { await stop(started.child); }
+    }
+
+    const started = await startWait(env, dir, wait);
     try {
-      records = [{ ...started.record(), wakes: true }];
-      let entry;
-      for (let i = 0; i < 100; i++) {
-        entry = (await request(path, { op: 'list', fresh: true })).data.records[0];
-        if (entry.wait === 'own') break;
-        await new Promise(resolve => setTimeout(resolve, 10));
-      }
-      assert.equal(entry.wait, 'own');
-      assert.deepEqual(entry.run_ids, [ownID]);
-      const stopped = await request(path, { op: 'archive_stop', processes: [] });
-      assert.equal(stopped.data.result, 'stopped');
-      assert.deepEqual(kills.map(k => [k.id, k.signal]), [['proc_aaaa', 'SIGKILL']]);
+      records = [started.record()];
+      kills = [];
+      const config = join(home, '.config', 'open-habitat');
+      await mkdir(config, { recursive: true });
+      const owners = join(config, 'run-owners.json');
+      await writeFile(owners, JSON.stringify({ schema_version: 1, runs: { [ownID]: { conversation: 'pi:22222222-2222-4222-8222-222222222222' } } }));
+      assert.equal((await request(path, { op: 'archive_stop', processes: [] })).data.result, 'refused', 'the run moved to another conversation');
+      await writeFile(owners, '{ unreadable');
+      assert.equal((await request(path, { op: 'archive_stop', processes: [] })).data.result, 'refused', 'ownership could not be established');
+      await rm(owners);
+      await writeFile(router, '#!/bin/sh\nexit 1\n');
+      assert.equal((await request(path, { op: 'list', for_archive: true })).data.records[0].auto_wait, false);
+      assert.equal((await request(path, { op: 'archive_stop', processes: [] })).data.result, 'refused', 'Taskfleet could not be read');
+      assert.deepEqual(kills, []);
     } finally { await stop(started.child); }
 
-    const chained = `taskfleet run wait ${ownID} --output json && ./deploy.sh`;
-    started = await startWait(env, dir, chained);
-    try {
-      records = [{ ...started.record(), wakes: true }];
-      let entry;
-      for (let i = 0; i < 100; i++) {
-        entry = (await request(path, { op: 'list', fresh: true })).data.records[0];
-        if (entry.wait !== '') break;
-        await new Promise(resolve => setTimeout(resolve, 10));
-      }
-      assert.equal(entry.wait, '');
-      const refused = await request(path, { op: 'archive_stop', processes: [] });
-      assert.equal(refused.data.result, 'refused');
-      assert.deepEqual(refused.data.processes.map(p => p.id), ['proc_aaaa']);
-      kills = [];
-      const agreed = await request(path, { op: 'archive_stop', processes: [{ id: 'proc_aaaa', token: `pt_${records[0].startTime}` }] });
-      assert.equal(agreed.data.result, 'stopped');
-      assert.deepEqual(kills.map(k => [k.id, k.signal]), [['proc_aaaa', 'SIGTERM']]);
-    } finally { await stop(started.child); }
   } finally {
     hooks.get('session_shutdown')?.();
     for (const [k, v] of Object.entries(previous)) v === undefined ? delete process.env[k] : process.env[k] = v;

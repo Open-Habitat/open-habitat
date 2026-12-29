@@ -110,7 +110,6 @@ func archiveRecordsWire(records []processRecord) []archiveProcessWire {
 			CommandPreview: p.Preview,
 			ProcessToken:   p.Token,
 			Status:         p.Status,
-			Wait:           p.Wait,
 		})
 	}
 	return out

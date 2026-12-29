@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
@@ -66,8 +66,8 @@ test('expanded waits use live argv, with bounded unknown rather than false cover
       { command, pid: child.pid, status: 'running' },
       { command, pid: child.pid, status: 'exited' },
       { command, pid: -1, status: 'running' },
-      { command: `taskfleet run wait ${ids.b}`, status: 'running' },
-    ]), [[ids.a], [], [], [ids.b]], 'the badge gets only observed live expansions; ended and unreadable trees cannot claim a wait');
+      { command: `taskfleet run wait ${ids.b}`, pid: -1, status: 'running' },
+    ]), [[ids.a], [], [], []], 'the badge gets only observed live expansions; ended and unreadable trees cannot claim a wait');
     const uncovered = await uncoveredRuns({ sessionId: 's1', cwd: directory, waits: [{ command, pid: child.pid }], read: async () => ({ runs }) });
     assert.deepEqual(uncovered.map(r => r.run_id), [ids.b], 'only the actually expanded id is covered');
     assert.equal(await liveWaitRuns(child.pid, { uid: process.getuid() + 1 }), null, 'foreign ownership is not read');
@@ -85,7 +85,8 @@ test('expanded waits use live argv, with bounded unknown rather than false cover
     assert.deepEqual(await liveWaitRuns(child.pid), [], 'a complete non-wait tree covers nothing');
     const notWaiting = await uncoveredRuns({ sessionId: 's1', cwd: directory, waits: [{ command: 'sleep 30', pid: child.pid }], read: async () => ({ runs }) });
     assert.deepEqual(notWaiting.map(r => r.run_id), [ids.a, ids.b]);
-    assert.equal(await uncoveredRuns({ sessionId: 's1', cwd: directory, waits: [{ command, pid: child.pid }], read: async () => ({ runs }) }), null, 'a wait still expanding is unknown');
+    const gap = await uncoveredRuns({ sessionId: 's1', cwd: directory, waits: [{ command, pid: child.pid }], read: async () => ({ runs }) });
+    assert.deepEqual(gap.map(r => r.run_id), [ids.a, ids.b], 'without a live wait, shell text does not claim coverage');
   } finally {
     if (child?.exitCode === null && child?.signalCode === null) { process.kill(-child.pid, 'SIGKILL'); await once(child, 'exit'); }
     await rm(directory, { recursive: true, force: true });
@@ -154,6 +155,7 @@ test('agent_before_settle: reminds once, not when covered, not on Taskfleet erro
   const fake = join(directory, 'taskfleet');
   const inherited = ['OH_PROCESS_SOCKET', 'OH_TASKFLEET_ROUTER', 'TASKFLEET_HOME'];
   const previous = Object.fromEntries(['PATH', ...inherited].map(k => [k, process.env[k]]));
+  let child;
   const taskfleet = async body => { await writeFile(fake, `#!/bin/sh\n${body}\n`); await chmod(fake, 0o700); };
   try {
     // The host router would take precedence over the fake on PATH.
@@ -194,7 +196,13 @@ test('agent_before_settle: reminds once, not when covered, not on Taskfleet erro
     const now = Date.now() + 1;
     const command = `taskfleet run wait ${ids.a} ${ids.b} --any --output json`;
     branch.push({ type: 'message', message: { role: 'toolResult', toolName: 'process', details: { action: 'start', process: { id: 'proc_bbbb', name: 'wait', command, startTime: now }, notify: { onSuccess: 'turn', onFailure: 'turn' } } } });
-    records = [{ id: 'proc_bbbb', name: 'wait', command, startTime: now, status: 'running' }];
+    const source = join(directory, 'wait.c'), binary = join(directory, 'bin', 'taskfleet');
+    await mkdir(join(directory, 'bin'));
+    await writeFile(source, '#include <unistd.h>\nint main(void) { sleep(30); return 0; }\n');
+    execFileSync('cc', [source, '-o', binary]);
+    child = spawn(binary, ['run', 'wait', ids.a, ids.b, '--any', '--ignore-context-notices'], { detached: true, stdio: 'ignore' });
+    await once(child, 'spawn');
+    records = [{ id: 'proc_bbbb', name: 'wait', command, startTime: now, status: 'running', pid: child.pid }];
     assert.equal(await settle(), undefined, 'a running waking wait covers the runs');
     records = [{ ...records[0], status: 'exited' }];
     assert.deepEqual((await settle()).entries[0].details.runs, [ids.a, ids.b], 'its return without a new wait is reminded');
@@ -206,6 +214,7 @@ test('agent_before_settle: reminds once, not when covered, not on Taskfleet erro
     api.events.on('processes:request:list', q => q.reply([]));
     assert.equal(await settle(), undefined, 'an ambiguous process inventory is no reminder');
   } finally {
+    if (child?.exitCode === null && child?.signalCode === null) { process.kill(-child.pid, 'SIGKILL'); await once(child, 'exit'); }
     for (const [k, value] of Object.entries(previous)) value === undefined ? delete process.env[k] : process.env[k] = value;
     await rm(directory, { recursive: true, force: true });
   }

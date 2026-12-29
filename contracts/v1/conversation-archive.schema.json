@@ -57,14 +57,6 @@
             "exited",
             "killed"
           ]
-        },
-        "wait": {
-          "description": "Companion classification when a process is wait-like: other waits for other Taskfleet runs, unknown cannot be proved pure; absent for ordinary work.",
-          "enum": [
-            "own",
-            "other",
-            "unknown"
-          ]
         }
       }
     },

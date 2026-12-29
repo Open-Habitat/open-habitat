@@ -52,30 +52,19 @@ model fallback, in its brief.
 
 ## Hearing when a run ends
 
-To hear when work is ready, start `taskfleet run wait <run-id> --ignore-context-notices --output json`
-with the process tool (`notify.onSuccess` and `notify.onFailure` both `turn`).
-The wait still ends on attention or timeout; neither is completion. Omit `--ignore-context-notices` if you
-want a wake when a worker's context grows, for example to arrange a handover.
-With the flag, notices go to stderr and the final reply without ending the wait.
-If the wait ends and work continues, start a fresh wait, not a poll. If your
-Pi stops, the worker continues: Habitat's next message names the runs that
-still need a wait. A worker can end with status
+Start `taskfleet run wait <run-id> --ignore-context-notices --output json`
+directly with the process tool (`notify.onSuccess` and `notify.onFailure` both
+`turn`) so Habitat can stop the wait without asking at handoff or archive;
+a wrapped wait works, but Habitat asks the person before stopping it.
+The wait still ends on attention or timeout; neither is completion. Omit
+`--ignore-context-notices` if you want a wake when a worker's context grows,
+for example to arrange a handover. With the flag, notices go to stderr and
+the final reply without ending the wait. If the wait ends and work continues,
+start a fresh wait, not a poll. If your Pi stops, the worker continues:
+Habitat's next message names the runs that still need a wait. A worker can end with status
 `handed-over` when it hands its work to a successor; that is not a failure.
 If it has no successor, create one with `taskfleet run create
 --continue-from <run-id>`.
-
-Habitat recognises a wait from what the process does. Start the wait directly,
-or in a small loop whose only work is `taskfleet run wait`, shells, condition
-tests and sleeps (for example repeating the wait after a check-in or
-context-size exit). Then at a handoff it stops without a question, it does not
-appear as an ordinary background process row, and it still counts as the wait
-in Habitat's reminder. Do not chain work after the wait
-(`taskfleet run wait … && ./deploy.sh`) or make the loop do anything else
-such as write a file when it ends: that process is work, and Habitat asks the
-person before stopping it. A wait for another conversation's run is not this
-conversation's own wait and is asked about too. Habitat reads the live
-process tree and exits conservatively: if it cannot tell a pure wait from
-work, it asks rather than stopping silently.
 
 ## A worker's question
 

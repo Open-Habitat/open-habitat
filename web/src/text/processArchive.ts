@@ -31,11 +31,8 @@ const fi = {
   processRestoreNote:
     "Palautus ei käynnistä pysäytettyjä prosesseja uudelleen.",
   showCommand: "Näytä komento",
-  processLost: "Sen keskeneräinen työ ja lokit katoavat, kun se pysäytetään.",
-  processWaitOther:
-    "Tämä odottaa vain Taskfleet-ajoa, joka ei kuulu tähän keskusteluun. Pysäyttäminen lopettaa odotuksen; ajo jää toiseen keskusteluun eikä siirry.",
-  processWaitUnknown:
-    "Ei voida varmistaa, odottaako tämä vain. Jos se tekee muutakin, sen keskeneräinen työ ja lokit katoavat; jos se vain odottaa, mitään ei katoa.",
+  processLost:
+    "Sen keskeneräinen työ ja lokit voivat kadota, kun se pysäytetään.",
   workerNote:
     "Workerien työ jää haaraansa ja työpuuhunsa. Palautus ei käynnistä niitä uudelleen.",
   helperNote:
@@ -118,11 +115,7 @@ export const processArchiveText = catalog(fi, {
   commandNote: "Unfinished work and logs from these processes can be lost.",
   processRestoreNote: "Restore does not start stopped processes again.",
   showCommand: "Show command",
-  processLost: "Its unfinished work and logs are lost when it stops.",
-  processWaitOther:
-    "This only waits for a Taskfleet run outside this conversation. Stopping it ends the wait; the run stays in the other conversation and does not move.",
-  processWaitUnknown:
-    "Habitat cannot tell whether this only waits. If it does more, its unfinished work and logs are lost; if it only waits, nothing is lost.",
+  processLost: "Stopping it can lose unfinished work and logs.",
   workerNote:
     "Workers' work stays in their branch and worktree. Restore does not start them again.",
   helperNote:

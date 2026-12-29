@@ -49,8 +49,8 @@ func commandPreview(command string) string {
 	return prefixBytes(command, 1000)
 }
 
-// Recognition is presentation only; shell commands outside this deliberately
-// narrow grammar stay ordinary processes. No browser text is ever executed.
+// Shell programs outside this deliberately narrow grammar are never eligible
+// to stop without consent, regardless of what their live descendants do.
 // Agents usually wait from the repository whose runs they wait on, so one
 // literal leading `cd <path> &&` is allowed; any other shell syntax is not.
 // The companion's waitRuns (process-extension.mjs) is the same grammar; both
@@ -121,27 +121,6 @@ func taskfleetWaitOperands(command string) []string {
 	return ids
 }
 
-// companionWait is the companion's classification of what a process does:
-// "own" is a pure wait for this conversation's runs, "other" a pure wait for
-// other runs, "unknown" a wait-like tree that cannot be proved pure. Older or
-// synthetic companions may omit wait; their expanded own run ids and the
-// direct grammar remain the fallback.
-func companionWait(r nativeProcess) string {
-	switch r.Wait {
-	case "own", "other", "unknown":
-		return r.Wait
-	case "work":
-		return ""
-	}
-	if len(r.RunIDs) > 0 && (r.RunIDsKnown == nil || *r.RunIDsKnown) {
-		return "own"
-	}
-	if len(taskfleetWaitOperands(r.Command)) > 0 {
-		return "own"
-	}
-	return ""
-}
-
 type nativeProcess struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
@@ -159,7 +138,7 @@ type nativeProcess struct {
 	WakesOnExit bool     `json:"wakes_on_exit"`
 	RunIDsKnown *bool    `json:"run_ids_known"`
 	RunIDs      []string `json:"run_ids"`
-	Wait        string   `json:"wait"`
+	AutoWait    bool     `json:"auto_wait"`
 	// LastOutput is when the companion last saw the process write output.
 	LastOutput *int64 `json:"last_output_at"`
 }
@@ -177,13 +156,12 @@ type processRecord struct {
 	EndReason *string          `json:"end_reason"`
 	Wakes     *bool            `json:"wakes_agent"`
 	RunIDs    []string         `json:"run_ids"`
-	Wait      string           `json:"wait,omitempty"`
 	// LastOutput says whether the process still prints (null: not seen).
-	LastOutput    *int64 `json:"last_output_at"`
-	verifiedWake  bool
-	taskfleetWait bool
-	rawCommand    string
-	runIDsKnown   bool
+	LastOutput   *int64 `json:"last_output_at"`
+	verifiedWake bool
+	autoWait     bool
+	rawCommand   string
+	runIDsKnown  bool
 }
 type processInventory struct {
 	ForegroundRunIDs []string        `json:"foreground_run_ids,omitempty"`
@@ -280,9 +258,6 @@ func (p *piRPC) inventory(ctx context.Context) processInventory {
 			v := prefixBytes(*reason, 80)
 			reason = &v
 		}
-		// The companion uses the reminder's live-argv detection for shell
-		// expansions. Keep the static fallback for native fixture records.
-		wait := companionWait(r)
 		ids := r.RunIDs
 		if len(ids) > 200 {
 			return result
@@ -291,9 +266,6 @@ func (p *piRPC) inventory(ctx context.Context) processInventory {
 			if !taskfleetIDPattern.MatchString(id) {
 				return result
 			}
-		}
-		if wait != "own" {
-			ids = []string{}
 		}
 		if ids == nil {
 			ids = []string{}
@@ -305,7 +277,12 @@ func (p *piRPC) inventory(ctx context.Context) processInventory {
 		// Neither an uncertain Taskfleet lookup nor a one-sided wake rule
 		// proves that the process will wake the agent when it exits.
 		verified := r.WakesOnExit && r.RunIDsKnown != nil && *r.RunIDsKnown
-		records = append(records, processRecord{nil, r.ID, prefixBytes(r.Name, 200), commandPreview(r.Command), "pt_" + strconv.FormatInt(r.Start, 10), r.Status, r.Start, r.End, r.ExitCode, signal, reason, r.Wakes, ids, wait, last, verified, wait == "own", r.Command, r.RunIDsKnown != nil && *r.RunIDsKnown})
+		records = append(records, processRecord{
+			ID: r.ID, Name: prefixBytes(r.Name, 200), Preview: commandPreview(r.Command),
+			Token: "pt_" + strconv.FormatInt(r.Start, 10), Status: r.Status, Start: r.Start,
+			End: r.End, ExitCode: r.ExitCode, Signal: signal, EndReason: reason,
+			Wakes: r.Wakes, RunIDs: ids, LastOutput: last, verifiedWake: verified,
+		})
 	}
 	home, env := processRunHome(p)
 	for i := range records {

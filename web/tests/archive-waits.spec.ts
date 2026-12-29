@@ -88,7 +88,7 @@ test("@archive a pure wait is not asked about and a wait with work asks only abo
 });
 
 for (const kind of ["other", "unknown"] as const) {
-  test(`@archive a ${kind} wait is asked about truthfully with its command behind a press`, async ({
+  test(`@archive a ${kind} wait still asks before it is stopped`, async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -100,7 +100,6 @@ for (const kind of ["other", "unknown"] as const) {
     await expect(dialog).toBeVisible();
     const row = dialog.getByTestId("archive-process-row");
     await expect(row).toHaveCount(1);
-    await expect(row).toHaveAttribute("data-wait", kind);
     await expect(row).toContainText(
       kind === "other" ? "toisen odotus" : "ehkä odotus",
     );
@@ -111,53 +110,75 @@ for (const kind of ["other", "unknown"] as const) {
     await expect(row).not.toContainText(command);
     await row.getByTestId("archive-process-command").click();
     await expect(row).toContainText(command);
-    if (kind === "other") {
-      await expect(row).toContainText("ei kuulu tähän keskusteluun");
-    } else {
-      await expect(row).toContainText("Ei voida varmistaa");
-    }
+    await expect(row).toContainText("keskeneräinen työ ja lokit voivat kadota");
     await dialog.getByTestId("archive-process-confirm").click();
     await expect.poll(() => archiveState(page, id)).toBe("archived");
   });
 }
 
-test("@handoff a pure wait needs no confirmation and opens the successor directly", async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/workspaces");
-  await page.getByTestId("github-sign-in").click();
-  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
-  const session = await (await page.request.get("/auth/session")).json();
-  const headers = {
-    Origin: hostOrigin,
-    "X-Agent-Host-CSRF": session.csrf as string,
-  };
-  const model = await page.request.post("/api/v1/pi/models", {
-    headers,
-    data: { provider: "openai-codex", model: "gpt-6.1-sol", thinking: "high" },
+for (const kind of ["pure", "wrapped"] as const) {
+  test(`@handoff a ${kind} wait ${kind === "pure" ? "needs no confirmation" : "asks before stopping"}`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/workspaces");
+    await page.getByTestId("github-sign-in").click();
+    await page
+      .getByRole("link")
+      .and(page.locator('a[href*="code=42"]'))
+      .click();
+    await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
+    const session = await (await page.request.get("/auth/session")).json();
+    const headers = {
+      Origin: hostOrigin,
+      "X-Agent-Host-CSRF": session.csrf as string,
+    };
+    const model = await page.request.post("/api/v1/pi/models", {
+      headers,
+      data: {
+        provider: "openai-codex",
+        model: "gpt-6.1-sol",
+        thinking: "high",
+      },
+    });
+    expect(model.ok()).toBe(true);
+    await page.goto("/workspaces");
+    await openWorkspacePage(page, "ordinary-dir");
+    await startEmptyConversation(page);
+    await input(page).fill(`fixture archive ${kind} wait`);
+    await page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'))
+      .click();
+    await expect(
+      page
+        .locator('[data-testid="stage-reply"][data-reply-role="final"]')
+        .last(),
+    ).toContainText("Käynnistin esikatselun ja testit.");
+    await input(page).fill("fixture jatkumo prosessin aikana");
+    await page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'))
+      .click();
+    await expect(page.getByTestId("handoff-start")).toBeEnabled();
+    await page.getByTestId("handoff-start").click();
+    const dialog = page.getByTestId("archive-confirmation");
+    if (kind === "wrapped") {
+      await expect(dialog).toBeVisible();
+      const row = dialog.getByTestId("archive-process-row");
+      await expect(row).toHaveCount(1);
+      await expect(row).toContainText("silmukka");
+      await expect(row).toContainText(
+        "keskeneräinen työ ja lokit voivat kadota",
+      );
+      await expect(row).not.toContainText("taskfleet run wait");
+      await row.getByTestId("archive-process-command").click();
+      await expect(row).toContainText("--ignore-context-notices");
+      await dialog.getByTestId("archive-process-confirm").click();
+    } else {
+      await expect(dialog).toHaveCount(0);
+    }
+    await expect(page.getByTestId("handoff-opening")).toBeVisible();
   });
-  expect(model.ok()).toBe(true);
-  await page.goto("/workspaces");
-  await openWorkspacePage(page, "ordinary-dir");
-  await startEmptyConversation(page);
-  await input(page).fill("fixture archive pure wait");
-  await page
-    .getByTestId("send")
-    .and(page.locator('[data-mode="send"]'))
-    .click();
-  await expect(
-    page.locator('[data-testid="stage-reply"][data-reply-role="final"]').last(),
-  ).toContainText("Käynnistin esikatselun ja testit.");
-  await input(page).fill("fixture jatkumo prosessin aikana");
-  await page
-    .getByTestId("send")
-    .and(page.locator('[data-mode="send"]'))
-    .click();
-  await expect(page.getByTestId("handoff-start")).toBeEnabled();
-  await page.getByTestId("handoff-start").click();
-  await expect(page.getByTestId("archive-confirmation")).toHaveCount(0);
-  await expect(page.getByTestId("handoff-opening")).toBeVisible();
-});
+}

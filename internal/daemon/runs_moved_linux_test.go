@@ -272,7 +272,7 @@ func TestTakeoverStopsMovedWaitLeavesLineAndDoesNotWakeOld(t *testing.T) {
 		t.Fatal("old process list unreadable")
 	}
 	for _, p := range records {
-		if archiveProcessLive(p.Status) && p.taskfleetWait {
+		if archiveProcessLive(p.Status) && len(taskfleetWaitOperands(p.rawCommand)) > 0 {
 			t.Fatalf("moved wait still running: %+v", p)
 		}
 	}
@@ -325,7 +325,7 @@ func TestTakeoverLeavesMixedWaitAndItStillWakesOld(t *testing.T) {
 	}
 	found := false
 	for _, p := range records {
-		if archiveProcessLive(p.Status) && p.taskfleetWait {
+		if archiveProcessLive(p.Status) && len(taskfleetWaitOperands(p.rawCommand)) > 0 {
 			found = true
 		}
 	}
@@ -378,7 +378,7 @@ func TestTakeoverReportsWaitStopFailureAndStillApplies(t *testing.T) {
 	}
 	found := false
 	for _, p := range records {
-		if archiveProcessLive(p.Status) && p.taskfleetWait {
+		if archiveProcessLive(p.Status) && len(taskfleetWaitOperands(p.rawCommand)) > 0 {
 			found = true
 		}
 	}
@@ -416,7 +416,7 @@ func TestTakeoverReportsUnknownWaitRunsAndUnreadableWaits(t *testing.T) {
 		{"wait inventory unreadable", "taskfleet run wait " + moved + " --output json", "unknown", func(h *heldHarness, old string) {
 			h.setFile("background-state", "unknown")
 		}},
-		{"shell-expanded wait naming moved run", `taskfleet run wait "$ID" --output json`, "stopped", func(h *heldHarness, old string) {
+		{"shell-expanded wait naming moved run", `taskfleet run wait "$ID" --output json`, "unknown", func(h *heldHarness, old string) {
 			h.setFile("background-wait-run-ids", moved)
 		}},
 		{"shell-expanded wait with unknown run ids", `taskfleet run wait "$ID" --output json`, "unknown", func(h *heldHarness, old string) {

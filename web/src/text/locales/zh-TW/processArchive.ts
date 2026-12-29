@@ -15,11 +15,7 @@ export default locale("zh-TW", processArchiveText, {
   commandNote: "處理程序尚未完成的工作和記錄檔可能會遺失。",
   processRestoreNote: "還原對話不會重新啟動已停止的處理程序。",
   showCommand: "顯示指令",
-  processLost: "停止後，它尚未完成的工作和記錄檔會遺失。",
-  processWaitOther:
-    "這只是在等待另一個對話中的 Taskfleet 執行。停止後，等待會結束；該執行仍留在原對話中，不會移動。",
-  processWaitUnknown:
-    "無法判斷它是否只是在等待。如果它還做其他事，尚未完成的工作和記錄檔會遺失；如果只是在等待，則不會遺失任何內容。",
+  processLost: "停止後，尚未完成的工作和記錄檔可能會遺失。",
   cancel: "取消",
   confirm: "封存並停止",
   confirmSharing: "封存並結束分享",

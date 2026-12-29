@@ -668,7 +668,7 @@ func (c *ConversationController) handoffPreflight(ctx context.Context, s *conver
 	}
 	var work []processRecord
 	for _, p := range records {
-		if archiveProcessLive(p.Status) && !p.taskfleetWait {
+		if archiveProcessLive(p.Status) && !p.autoWait {
 			work = append(work, p)
 		}
 	}

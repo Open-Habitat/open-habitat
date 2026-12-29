@@ -15,11 +15,7 @@ export default locale("zh-CN", processArchiveText, {
   commandNote: "进程未完成的工作和日志可能会丢失。",
   processRestoreNote: "恢复对话不会重新启动已停止的进程。",
   showCommand: "显示命令",
-  processLost: "停止后，它未完成的工作和日志会丢失。",
-  processWaitOther:
-    "这只是在等待另一个对话中的 Taskfleet 运行。停止后，等待会结束；该运行仍留在原对话中，不会移动。",
-  processWaitUnknown:
-    "无法确定它是否只是在等待。如果它还做其他事，未完成的工作和日志会丢失；如果只是在等待，则不会丢失任何内容。",
+  processLost: "停止后，未完成的工作和日志可能会丢失。",
   cancel: "取消",
   confirm: "归档并停止",
   confirmSharing: "归档并结束共享",

@@ -11,7 +11,6 @@ export type ArchiveProcessInstance = {
   command_preview: string;
   process_token: string;
   status: "running" | "terminating" | "terminate_timeout" | "exited" | "killed";
-  wait?: "own" | "other" | "unknown";
 };
 
 export type ArchiveProcessStop = { id: string; process_token: string };

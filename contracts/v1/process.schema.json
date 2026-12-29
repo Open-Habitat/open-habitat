@@ -170,14 +170,6 @@
                 ],
                 "minimum": 0,
                 "maximum": 8640000000000000
-              },
-              "wait": {
-                "description": "Companion classification for a process tree that looks like a wait: own is a pure wait for this conversation's own Taskfleet runs, other a pure wait for other runs, unknown a wait-like tree that cannot be proved pure. Absent for ordinary work.",
-                "enum": [
-                  "own",
-                  "other",
-                  "unknown"
-                ]
               }
             }
           }

@@ -50,7 +50,10 @@ export function waitOperands(command) {
     if (waitExpanded.test(words[1])) return [];
     words = words.slice(3);
   }
-  if (waitRefused.test(words.join(' '))) return [];
+  return waitArgvOperands(words);
+}
+function waitArgvOperands(words) {
+  if (words.some(w => waitRefused.test(w) || /[ \t]/.test(w))) return [];
   const bin = words[0] ?? '';
   if (words.length < 4 || waitExpanded.test(bin) || bin.replace(/\/+$/, '').split('/').pop() !== 'taskfleet' || bin !== 'taskfleet' && !bin.startsWith('/') || words[1] !== 'run' || words[2] !== 'wait') return [];
   const ids = [];
@@ -73,10 +76,9 @@ export function waitOperands(command) {
 // Inspect only this waking process tree, never a host-wide process inventory.
 // Pin each proc directory before checking its UID: PID reuse must not redirect
 // the subsequent argv read to another person's process. No argv is persisted.
-export async function liveWaitRuns(pid, { procRoot = '/proc', uid = process.getuid?.(), exclude = new Set() } = {}) {
+export async function liveWaitRuns(pid, { procRoot = '/proc', uid = process.getuid?.(), exclude = new Set(), deadline = Date.now() + 100 } = {}) {
   if (!Number.isSafeInteger(pid) || pid <= 0 || uid === undefined) return null;
   const queue = [pid], seen = new Set(), ids = new Set();
-  const deadline = Date.now() + 100;
   let tasks = 0;
   const bounded = async (path, limit) => {
     const file = await open(path, 'r');
@@ -101,11 +103,19 @@ export async function liveWaitRuns(pid, { procRoot = '/proc', uid = process.getu
         const raw = await bounded(`${base}/cmdline`, 32768);
         if (!raw.endsWith('\0')) return null;
         const argv = raw.slice(0, -1).split('\0');
-        // Do not join argv into shell text: an argument containing spaces is
-        // still one argument, and must not manufacture a wait or a run id.
-        const found = argv.every(w => !/\s/.test(w)) ? waitRuns(argv.join(' ')) : [];
-        if (found.length) for (const id of found) ids.add(id);
-        else if (argv[0]?.split('/').pop() === 'taskfleet' && argv[1] === 'run' && argv[2] === 'wait') return null;
+        if (basename(argv[0]) === 'taskfleet' && argv[1] === 'run' && argv[2] === 'wait') {
+          const operands = waitArgvOperands(argv);
+          if (!operands.length) return null;
+          for (const op of operands) {
+            let id = op;
+            if (!runPattern.test(op)) {
+              const cwd = await readlink(`${base}/cwd`);
+              id = await waitRunID(op, cwd, deadline);
+              if (!id) return null;
+            }
+            ids.add(id);
+          }
+        }
         const threads = await opendir(`${base}/task`);
         for await (const thread of threads) {
           if (++tasks > 128 || Date.now() > deadline) return null;
@@ -121,648 +131,26 @@ export async function liveWaitRuns(pid, { procRoot = '/proc', uid = process.getu
     return [...ids];
   } catch { return null; } // exits, permissions and exhausted bounds are unknown
 }
-// --- Pure Taskfleet waits -------------------------------------------------
-// A wait is recognised from what the process tree is doing, not only from the
-// process's own command text: a live `taskfleet run wait` node for runs of
-// this conversation, with only shells and sleeps besides it (and a shell whose
-// whole program is waiting). A shell program that could do anything else is
-// not proved a wait; the caller then asks instead of guessing.
-const shellNames = new Set(['sh', 'bash', 'dash', 'zsh', 'ksh', 'ash', 'fish']);
-const readonlyFilterNames = new Set(['grep', 'head', 'tail', 'cat', 'tr', 'cut', 'sed', 'wc']);
-const pureBuiltins = new Set(['true', 'false', ':', 'exit', 'return', 'break', 'continue', 'shift', 'set', 'unset', 'cd', '[', 'test', '[[', 'exec', 'command']);
-const shellKeywords = new Set(['if', 'then', 'elif', 'else', 'fi', 'while', 'until', 'do', 'done', 'for', 'select', 'case', 'esac', 'in', '{', '}', '!', 'function']);
-const residentName = /^[a-z][a-z0-9-]{0,47}$/;
-const waitMemory = new Map();
-const waitMemoryLimit = 512;
-
-function nodeBase(argv) {
-  return String(argv?.[0] ?? '').replace(/\/+$/, '').split('/').pop() ?? '';
-}
-function looksLikeTaskfleetWait(argv) {
-  return Array.isArray(argv) && argv[0] !== undefined && nodeBase(argv) === 'taskfleet' && argv[1] === 'run' && argv[2] === 'wait';
-}
-export function parseWaitArgv(argv) {
-  if (!looksLikeTaskfleetWait(argv)) return null;
-  const bin = String(argv[0] ?? '');
-  if (bin !== 'taskfleet' && !bin.startsWith('/')) return { valid: false, operands: [] };
-  const args = argv.slice(3);
-  const operands = [];
-  for (let i = 0; i < args.length; i++) {
-    const w = args[i];
-    if (typeof w !== 'string' || /[\s|&;<>($`\\"'\n\r]/.test(w)) return { valid: false, operands: [] };
-    if (waitFlagWords.has(w)) continue;
-    if (waitValueWords.has(w)) {
-      const v = args[++i];
-      if (typeof v !== 'string' || /[\s|&;<>($`\\"'\n\r]/.test(v)) return { valid: false, operands: [] };
-      if (w === '--output') {
-        if (!['json', 'jsonl', 'text'].includes(v)) return { valid: false, operands: [] };
-      } else if (!waitDuration.test(v) || !/[1-9]/.test(v)) return { valid: false, operands: [] };
-      continue;
-    }
-    if (!runPattern.test(w) && !residentName.test(w) || operands.length >= 20) return { valid: false, operands: [] };
-    operands.push(w);
-  }
-  return operands.length ? { valid: true, operands } : { valid: false, operands: [] };
-}
-
-// A small, conservative shell tokenizer: words (with quotes removed), control
-// operators and redirections. Anything it cannot read is unknown, never pure.
-function shellTokens(text) {
-  const tokens = [];
-  let i = 0, word = '', inWord = false;
-  const push = () => { if (inWord) { tokens.push({ t: 'word', v: word }); word = ''; inWord = false; } };
-  const op = v => { push(); tokens.push({ t: 'op', v }); };
-  while (i < text.length) {
-    const c = text[i];
-    if (c === '\n') { op('\n'); i++; continue; }
-    if (c === ' ' || c === '\t' || c === '\r') { push(); i++; continue; }
-    if (c === '#' && !inWord) { while (i < text.length && text[i] !== '\n') i++; continue; }
-    if (c === '\\') {
-      if (i + 1 >= text.length) return null;
-      word += text[i + 1]; inWord = true; i += 2; continue;
-    }
-    if (c === "'") {
-      inWord = true; i++;
-      const end = text.indexOf("'", i);
-      if (end < 0) return null;
-      word += text.slice(i, end); i = end + 1; continue;
-    }
-    if (c === '"') {
-      inWord = true; i++;
-      let closed = false;
-      while (i < text.length) {
-        if (text[i] === '"') { i++; closed = true; break; }
-        if (text[i] === '\\' && i + 1 < text.length) {
-          const n = text[i + 1];
-          if (n === '\n') { i += 2; continue; }
-          if ('$`"\\'.includes(n)) word += n; else word += '\\' + n;
-          i += 2; continue;
-        }
-        word += text[i]; i++;
-      }
-      if (!closed) return null;
-      continue;
-    }
-    if (c === '`') return null;
-    if (c === '$' && text[i + 1] === '{') {
-      let depth = 1, j = i + 2;
-      while (j < text.length && depth) {
-        if (text[j] === '}') depth--;
-        else if (text[j] === '{') depth++;
-        j++;
-      }
-      if (depth) return null;
-      word += text.slice(i, j); inWord = true; i = j; continue;
-    }
-    if (c === '<' || c === '>' || (c === '&' && text[i + 1] === '>')) {
-      let prefix = '';
-      if (inWord && /^\d+$/.test(word)) { prefix = word; word = ''; inWord = false; }
-      else push();
-      let r = c;
-      if (['<<', '>>', '>&', '<&', '&>', '<>'].includes(text.slice(i, i + 2))) { r = text.slice(i, i + 2); i += 2; }
-      else i++;
-      tokens.push({ t: 'redir', v: prefix + r });
-      continue;
-    }
-    if (['&', '|', ';', '(', ')'].includes(c)) {
-      push();
-      let o = c;
-      if (c === '&' && text[i + 1] === '&') { o = '&&'; i += 2; }
-      else if (c === '|' && text[i + 1] === '|') { o = '||'; i += 2; }
-      else if (c === '|' && text[i + 1] === '&') { o = '|&'; i += 2; }
-      else if (c === ';' && text[i + 1] === ';') { o = ';;'; i += 2; }
-      else i++;
-      tokens.push({ t: 'op', v: o });
-      continue;
-    }
-    word += c; inWord = true; i++;
-  }
-  push();
-  return tokens;
-}
-
-function scriptFileText(path) {
-  try {
-    const st = statSync(path);
-    if (!st.isFile() || st.size > 65536 || st.size < 1) return null;
-    if (process.getuid && st.uid !== process.getuid()) return null;
-    return readFileSync(path, 'utf8');
-  } catch { return null; }
-}
-
-function preprocessShell(text, depth, baseDir) {
-  let out = '', i = 0, operands = [], verdict = 'pure', quote = '', hasWait = false;
-  const combine = r => {
-    if (r.verdict === 'work') verdict = 'work';
-    else if (r.verdict === 'unknown' && verdict === 'pure') verdict = 'unknown';
-    if (r.hasWait) hasWait = true;
-    operands.push(...r.operands);
-  };
-  const balanced = (start, open, close) => {
-    let depthN = 1, j = start, q = '';
-    while (j < text.length) {
-      const c = text[j];
-      if (q) {
-        if (c === '\\' && q === '"' && j + 1 < text.length) { j += 2; continue; }
-        if (c === q) q = '';
-        j++; continue;
-      }
-      if (c === "'" || c === '"') { q = c; j++; continue; }
-      if (c === '\\' && j + 1 < text.length) { j += 2; continue; }
-      if (c === open) depthN++;
-      else if (c === close) { depthN--; if (depthN === 0) return j; }
-      j++;
-    }
-    return -1;
-  };
-  while (i < text.length) {
-    const c = text[i];
-    if (quote === "'") {
-      out += c;
-      if (c === "'") quote = '';
-      i++; continue;
-    }
-    if (c === '\\' && i + 1 < text.length) { out += text.slice(i, i + 2); i += 2; continue; }
-    if (c === '"') { quote = quote === '"' ? '' : '"'; out += c; i++; continue; }
-    if (c === "'" && quote !== '"') { quote = "'"; out += c; i++; continue; }
-    if (c === '$' && text[i + 1] === '(') {
-      if (text[i + 2] === '(') {
-        const end = balanced(i + 3, '(', ')');
-        const close = end >= 0 && text[end + 1] === ')' ? end + 1 : -1;
-        if (close < 0) return { error: true };
-        out += 'ARITH'; i = close + 1; continue;
-      }
-      const end = balanced(i + 2, '(', ')');
-      if (end < 0) return { error: true };
-      combine(analyzeShellText(text.slice(i + 2, end), { depth: depth + 1, baseDir, substitution: true }));
-      out += 'SUBST'; i = end + 1; continue;
-    }
-    if (c === '`') {
-      let j = i + 1, inner = '';
-      while (j < text.length) {
-        if (text[j] === '\\' && j + 1 < text.length) { inner += text[j + 1]; j += 2; continue; }
-        if (text[j] === '`') break;
-        inner += text[j++];
-      }
-      if (j >= text.length) return { error: true };
-      combine(analyzeShellText(inner, { depth: depth + 1, baseDir, substitution: true }));
-      out += 'SUBST'; i = j + 1; continue;
-    }
-    out += c; i++;
-  }
-  if (quote) return { error: true };
-  return { text: out, operands, verdict, hasWait };
-}
-function expandSimple(word, vars) {
-  if (typeof word !== 'string') return null;
-  if (/SUBST|ARITH/.test(word)) return null;
-  let unresolved = false;
-  const out = word.replace(/\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g, (_m, a, b) => {
-    const name = a ?? b;
-    if (vars.has(name)) return vars.get(name);
-    unresolved = true; return '';
-  });
-  if (word.includes('$') && unresolved) return null;
-  return out;
-}
-
-function shellCommandText(words) {
-  const args = words.slice(1);
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i];
-    if (a === '--') return i + 1 < args.length ? { script: args[i + 1] } : null;
-    if (a.startsWith('-') && a.length > 1) {
-      if (a === '-c' || (!a.startsWith('--') && a.slice(1).includes('c'))) {
-        return i + 1 < args.length ? { command: args[i + 1] } : null;
-      }
-      if (a === '-o' || a === '+o') { i++; continue; }
-      continue;
-    }
-    return { script: a };
-  }
-  return null;
-}
-
-function analyzeShellText(raw, { depth = 0, baseDir = '', substitution = false } = {}) {
-  if (typeof raw !== 'string' || raw.length === 0 || raw.length > 65536 || depth > 4 || raw.includes('\0')) return { verdict: 'unknown', operands: [], hasWait: false };
-  const trimmed = raw.trim();
-  // A shell started on a script path (bash /tmp/wait.sh): read the file rather
-  // than judging its name.
-  if (!/[\s;|&<>(){}]/.test(trimmed) && !trimmed.includes('SUBST')) {
-    const path = trimmed.startsWith('/') ? trimmed : (baseDir ? join(baseDir, trimmed) : trimmed);
-    const read = scriptFileText(path);
-    if (read !== null) return analyzeShellText(read, { depth: depth + 1, baseDir, substitution });
-  }
-  const pre = preprocessShell(raw, depth, baseDir);
-  if (pre.error) return { verdict: 'unknown', operands: [], hasWait: false };
-  let verdict = pre.verdict;
-  let sawWaitCommand = pre.hasWait === true;
-  const operands = [...pre.operands];
-  const tokens = shellTokens(pre.text);
-  if (!tokens) return { verdict: 'unknown', operands: [], hasWait: false };
-  const vars = new Map();
-  for (const tok of tokens) {
-    if (tok.t !== 'word') continue;
-    const m = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(tok.v);
-    if (m && !m[2].includes('$') && !/SUBST|ARITH/.test(m[2])) vars.set(m[1], m[2]);
-  }
-  const mark = (v, ops = []) => {
-    if (v === 'work') verdict = 'work';
-    else if (v === 'unknown' && verdict === 'pure') verdict = 'unknown';
-    operands.push(...ops);
-  };
-  let command = { words: [], redirs: [] };
-  const pipelines = [];
-  let pipeline = [];
-  const finishCommand = () => {
-    if (command.words.length || command.redirs.length) pipeline.push(command);
-    command = { words: [], redirs: [] };
-  };
-  const finishPipeline = () => { finishCommand(); if (pipeline.length) pipelines.push(pipeline); pipeline = []; };
-  let pendingRedir = null;
-  for (let i = 0; i < tokens.length; i++) {
-    const tok = tokens[i];
-    if (tok.t === 'redir') {
-      pendingRedir = { op: tok.v, target: null };
-      command.redirs.push(pendingRedir);
-      continue;
-    }
-    if (pendingRedir) {
-      if (tok.t !== 'word') return { verdict: 'unknown', operands: [], hasWait: false };
-      pendingRedir.target = tok.v; pendingRedir = null; continue;
-    }
-    if (tok.t === 'word') { command.words.push(tok.v); continue; }
-    const v = tok.v;
-    if (v === '|' || v === '|&') { finishCommand(); continue; }
-    if (v === '&') { mark('work'); finishCommand(); if (pipeline.length) pipelines.push(pipeline); pipeline = []; continue; }
-    if (v === '&&' || v === '||') { finishCommand(); continue; }
-    if (v === ';\n' || v === '\n' || v === ';' || v === ';;' || v === '(' || v === ')') { finishPipeline(); continue; }
-  }
-  finishPipeline();
-  const checkRedirs = redirs => {
-    for (const r of redirs) {
-      const target = r.target ?? '';
-      if (/<<|<<-|<<</.test(r.op)) return 'unknown';
-      if (/(>&|<&)$/.test(r.op)) {
-        if (/^(\d+|-)$/.test(target) || target === '/dev/null') continue;
-        return 'work';
-      }
-      if (/(<>)$/.test(r.op)) return 'work';
-      if (/(>>?|&>)$/.test(r.op)) {
-        if (target === '/dev/null') continue;
-        return 'work';
-      }
-      if (/<$/.test(r.op)) continue;
-      return 'unknown';
-    }
-    return 'pure';
-  };
-  const validateWords = (words, sample) => {
-    let w = [...words];
-    while (w.length) {
-      if (shellKeywords.has(w[0]) && w[0] !== 'for' && w[0] !== 'select' && w[0] !== 'case') {
-        w.shift(); continue;
-      }
-      if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0])) { w.shift(); continue; }
-      break;
-    }
-    if (!w.length) return { verdict: 'pure', operands: [], hasWait: false };
-    if (w[0] === 'for' || w[0] === 'select') {
-      if (w.length < 2 || !varNamePattern(w[1])) return { verdict: 'unknown', operands: [], hasWait: false };
-      return { verdict: 'pure', operands: [], hasWait: false };
-    }
-    if (w[0] === 'case') return { verdict: 'unknown', operands: [], hasWait: false };
-    if (w[0] === '{' || w[0] === '}') { w.shift(); return w.length ? validateWords(w, sample) : { verdict: 'pure', operands: [], hasWait: false }; }
-    const first = w[0];
-    if (first.includes('SUBST') || first.includes('ARITH') || first.startsWith('$')) return { verdict: 'unknown', operands: [], hasWait: false };
-    const base = first.replace(/\/+$/, '').split('/').pop();
-    if (base === 'taskfleet' || first.includes('/taskfleet')) {
-      if (w[1] !== 'run' || w[2] !== 'wait') return { verdict: 'work', operands: [], hasWait: false };
-      const ops = [];
-      for (let i = 3; i < w.length; i++) {
-        const a = w[i];
-        if (waitFlagWords.has(a)) continue;
-        if (waitValueWords.has(a)) { i++; continue; }
-        if (a.startsWith('-')) continue;
-        const expanded = expandSimple(a, vars);
-        if (expanded === null) continue;
-        if (runPattern.test(expanded) || residentName.test(expanded)) ops.push(expanded);
-      }
-      return { verdict: 'pure', operands: ops, hasWait: true };
-    }
-    if (base === 'sleep') {
-      if (w.length < 2) return { verdict: 'unknown', operands: [], hasWait: false };
-      return { verdict: 'pure', operands: [], hasWait: false };
-    }
-    if (base === 'echo' || base === 'printf') return { verdict: substitution ? 'pure' : 'work', operands: [], hasWait: false };
-    if (first === 'exec' || first === 'command') {
-      w.shift();
-      if (!w.length) return { verdict: 'pure', operands: [], hasWait: false };
-      return validateWords(w, sample);
-    }
-    if (pureBuiltins.has(first)) return { verdict: 'pure', operands: [], hasWait: false };
-    if (shellNames.has(base)) {
-      const program = shellCommandText(w);
-      if (!program) return { verdict: 'unknown', operands: [], hasWait: false };
-      if (program.command !== undefined) return analyzeShellText(program.command, { depth: depth + 1, baseDir, substitution });
-      const path = program.script.startsWith('/') ? program.script : (baseDir ? join(baseDir, program.script) : program.script);
-      const read = scriptFileText(path);
-      if (read === null) return { verdict: 'unknown', operands: [], hasWait: false };
-      return analyzeShellText(read, { depth: depth + 1, baseDir, substitution });
-    }
-    if (readonlyFilterNames.has(base) || (substitution && ['awk', 'sort', 'uniq'].includes(base))) {
-      if (base === 'sed' && w.some(x => x === '-i' || x.startsWith('--in-place'))) return { verdict: 'work', operands: [], hasWait: false };
-      if (substitution) return { verdict: 'pure', operands: [], hasWait: false };
-      return { verdict: sample.hasWait ? 'pure' : 'work', operands: [], hasWait: false };
-    }
-    return { verdict: 'work', operands: [], hasWait: false };
-  };
-  for (const p of pipelines) {
-    let sawWait = false;
-    for (const cmd of p) {
-      const rv = checkRedirs(cmd.redirs);
-      if (rv !== 'pure') { mark(rv); continue; }
-      const res = validateWords(cmd.words, { hasWait: sawWait });
-      if (res.hasWait) { sawWait = true; sawWaitCommand = true; }
-      mark(res.verdict, res.operands);
-    }
-  }
-  if (verdict === 'work') return { verdict: 'work', operands: [], hasWait: sawWaitCommand };
-  return { verdict, operands: [...new Set(operands)], hasWait: sawWaitCommand };
-}
-
-function shellAnalyzeNode(argv, cwd) {
-  const program = shellCommandText(argv);
-  if (!program) return { verdict: 'unknown', operands: [], hasWait: false };
-  if (program.command !== undefined) return analyzeShellText(program.command, { depth: 0, baseDir: cwd || '' });
-  const path = program.script.startsWith('/') ? program.script : (cwd ? join(cwd, program.script) : program.script);
-  const read = scriptFileText(path);
-  if (read === null) return { verdict: 'unknown', operands: [], hasWait: false };
-  return analyzeShellText(read, { depth: 0, baseDir: cwd || '' });
-}
-
-async function scanProcessTree(pid, { procRoot = '/proc', uid = process.getuid?.(), exclude = new Set(), deadline = Date.now() + 100 } = {}) {
-  if (!Number.isSafeInteger(pid) || pid <= 0 || uid === undefined) return null;
-  const queue = [pid], seen = new Set(), nodes = [];
-  let tasks = 0;
-  const bounded = async (path, limit) => {
-    const file = await open(path, 'r');
-    try {
-      if ((await file.stat()).uid !== uid) throw new Error('foreign_uid');
-      const buffer = Buffer.alloc(limit + 1);
-      const { bytesRead } = await file.read(buffer, 0, buffer.length, 0);
-      if (bytesRead > limit) throw new Error('read_limit');
-      return buffer.subarray(0, bytesRead).toString('utf8');
-    } finally { await file.close(); }
-  };
-  try {
-    while (queue.length) {
-      if (Date.now() > deadline || seen.size >= 64) return null;
-      const current = queue.shift();
-      if (seen.has(current) || exclude.has(current)) continue;
-      seen.add(current);
-      const dir = await open(`${procRoot}/${current}`, 'r');
-      try {
-        if ((await dir.stat()).uid !== uid) return null;
-        const base = `/proc/self/fd/${dir.fd}`;
-        const raw = await bounded(`${base}/cmdline`, 32768);
-        if (!raw.endsWith('\0')) return null;
-        const argv = raw.slice(0, -1).split('\0');
-        let cwd = '';
-        try { cwd = await readlink(`${base}/cwd`); } catch { /* absent cwd makes scripts unknown */ }
-        nodes.push({ pid: current, argv, cwd });
-        const threads = await opendir(`${base}/task`);
-        for await (const thread of threads) {
-          if (++tasks > 128 || Date.now() > deadline) return null;
-          if (!/^[1-9][0-9]*$/.test(thread.name)) continue;
-          const children = await bounded(`${base}/task/${thread.name}/children`, 8192);
-          for (const child of children.trim().split(/\s+/).filter(Boolean)) {
-            if (!/^[1-9][0-9]*$/.test(child) || queue.length >= 64) return null;
-            queue.push(Number(child));
-          }
-        }
-      } finally { await dir.close(); }
-    }
-    return nodes;
-  } catch { return null; }
-}
-
-function rememberWait(record, result) {
-  if (!record || typeof record.id !== 'string' || !Number.isFinite(record.startTime)) return;
-  const k = key(record);
-  if (waitMemory.size >= waitMemoryLimit && !waitMemory.has(k)) {
-    const first = waitMemory.keys().next().value;
-    if (first !== undefined) waitMemory.delete(first);
-  }
-  waitMemory.set(k, { state: result.state, ids: [...result.ids], at: Date.now() });
-}
-function rememberedWait(record) {
-  if (!record || typeof record.id !== 'string' || !Number.isFinite(record.startTime)) return null;
-  const hit = waitMemory.get(key(record));
-  return hit ? { state: hit.state, ids: [...hit.ids] } : null;
-}
-
-// Inspect one process's live tree and shell program. No ownership decision yet.
-async function inspectWaitProcess(record, { procRoot, uid } = {}) {
-  if (!record || typeof record.command !== 'string') return { state: 'work', ids: [], operands: [] };
-  const command = record.command;
-  const direct = waitOperands(command);
-  if (direct.length) return { state: 'candidate', operands: direct, direct: true };
-  const isLive = record.status === undefined || live(record);
-  if (!Number.isSafeInteger(record.pid) || record.pid <= 0) {
-    if (looksTaskfleetText(command)) return { state: 'unknown', operands: [] };
-    return { state: 'work', operands: [] };
-  }
-  if (!isLive && !rememberedWait(record)) {
-    if (looksTaskfleetText(command)) return { state: 'unknown', operands: [] };
-    return { state: 'work', operands: [] };
-  }
-  const nodes = await scanProcessTree(record.pid, { procRoot, uid });
-  if (!nodes) {
-    if (looksTaskfleetText(command)) return { state: 'unknown', operands: [] };
-    const prior = rememberedWait(record);
-    if (prior) return { state: 'candidate', operands: [], prior };
-    return { state: 'unknown', operands: [] };
-  }
-  let waitOperandsInTree = [];
-  let sawWait = false;
-  let invalidWait = false;
-  let otherWork = false;
-  let shellVerdict = 'pure';
-  let shellOperands = [];
-  for (const node of nodes) {
-    const parsed = parseWaitArgv(node.argv);
-    if (parsed) {
-      sawWait = true;
-      if (!parsed.valid) invalidWait = true;
-      else waitOperandsInTree.push(...parsed.operands);
-      continue;
-    }
-    const base = nodeBase(node.argv);
-    if (shellNames.has(base)) {
-      const res = shellAnalyzeNode(node.argv, node.cwd || record.cwd || '');
-      if (res.verdict === 'work') shellVerdict = 'work';
-      else if (res.verdict === 'unknown' && shellVerdict === 'pure') shellVerdict = 'unknown';
-      if (res.hasWait) sawWait = true;
-      if (res.operands.length) { sawWait = true; shellOperands.push(...res.operands); }
-      continue;
-    }
-    if (base === 'sleep' || readonlyFilterNames.has(base)) continue;
-    otherWork = true;
-  }
-  if (otherWork || shellVerdict === 'work') return { state: 'work', operands: [] };
-  if (invalidWait) return { state: 'unknown', operands: [] };
-  const prior = rememberedWait(record);
-  let operands = [...new Set([...waitOperandsInTree, ...shellOperands])];
-  if (!operands.length && prior) operands = [...prior.ids];
-  if (sawWait && !operands.length && prior) operands = [...prior.ids];
-  if (shellVerdict === 'unknown') {
-    if (sawWait || looksTaskfleetText(command) || prior) return { state: 'unknown', operands };
-    return { state: 'work', operands: [] };
-  }
-  if (!sawWait && !prior) {
-    // A command that names a wait whose tree has not shown one yet is still
-    // expanding or between waits; unknown, not work and not covered.
-    if (looksTaskfleetText(command)) return { state: 'unknown', operands: [] };
-    // Shell/sleep only is not a Taskfleet wait.
-    return { state: 'work', operands: [] };
-  }
-  if (!sawWait && prior) {
-    if (prior.state === 'own' || prior.state === 'other') return { state: 'candidate', operands: prior.ids, prior };
-    return { state: 'unknown', operands: [] };
-  }
-  if (!operands.length && prior && (prior.state === 'own' || prior.state === 'other')) {
-    return { state: 'candidate', operands: prior.ids, prior };
-  }
-  if (!operands.length) {
-    // A pure waiting script whose wait operands are only visible in a child
-    // that has not started yet (or is between sleeps): cannot prove own runs.
-    return { state: 'unknown', operands: [] };
-  }
-  if (shellVerdict === 'pure' && sawWait) return { state: 'candidate', operands };
-  return { state: 'unknown', operands };
-}
-
-function looksTaskfleetText(command) {
-  return /\btaskfleet\b/.test(command ?? '') && /\brun\s+wait\b/.test(command ?? '');
-}
-
-function normalizeOwnRuns(value) {
-  if (value === undefined) return undefined;
-  if (Array.isArray(value)) return value;
-  if (value && value.absent === true) return undefined;
-  if (value && Array.isArray(value.mine)) return value.mine;
-  return null;
-}
-
-function resolveWaitOwnership(operands, rawOwnRuns, prior = null) {
-  const ownRuns = normalizeOwnRuns(rawOwnRuns);
-  if (ownRuns === undefined) {
-    // Callers without a conversation inventory (synthetic and legacy paths)
-    // keep the static grammar: literal ids and named workers are waits.
-    if (!operands.length) return prior ? { state: prior.state, ids: prior.ids } : { state: 'unknown', ids: [] };
-    if (operands.every(op => runPattern.test(op) || residentName.test(op))) {
-      return { state: 'own', ids: [...new Set(operands.filter(op => runPattern.test(op)))] };
-    }
-    return { state: 'unknown', ids: [] };
-  }
-  if (ownRuns === null) return { state: 'unknown', ids: [] };
-  const mine = Array.isArray(ownRuns) ? ownRuns : [];
-  const ownIDs = new Set(mine.map(r => r?.run_id).filter(id => runPattern.test(id)));
-  const ids = [];
-  let foreign = false;
-  for (const op of operands) {
-    if (runPattern.test(op)) {
-      if (ownIDs.has(op)) ids.push(op);
-      else foreign = true;
-      continue;
-    }
-    const matches = mine.filter(r => ['pending', 'running'].includes(r?.status) && r?.resident?.name === op && residentName.test(op));
-    if (matches.length === 1) ids.push(matches[0].run_id);
-    else foreign = true;
-  }
-  if (foreign) return { state: 'other', ids: [] };
-  if (!ids.length) {
-    if (prior) return { state: prior.state, ids: prior.ids };
-    return { state: 'unknown', ids: [] };
-  }
-  return { state: 'own', ids: [...new Set(ids)] };
-}
-
-async function classifyWaitProcess(record, { ownRuns, getOwnRuns, procRoot, uid } = {}) {
-  const inspected = await inspectWaitProcess(record, { procRoot, uid });
-  if (inspected.state === 'work') return { state: 'work', ids: [], known: true };
-  if (inspected.state === 'unknown' && !inspected.operands.length) return { state: 'unknown', ids: [], known: false };
-  let owns = ownRuns;
-  if (owns === undefined && typeof getOwnRuns === 'function') owns = await getOwnRuns(inspected.operands);
-  if (owns && !Array.isArray(owns)) {
-    if (owns.absent === true) owns = undefined;
-    else owns = Array.isArray(owns.mine) ? owns.mine : null;
-  }
-  if (inspected.state === 'unknown') return { state: 'unknown', ids: [], known: false };
-  const resolved = resolveWaitOwnership(inspected.operands, owns, inspected.prior);
-  if (resolved.state === 'unknown') return { state: 'unknown', ids: [], known: false };
-  const result = { state: resolved.state, ids: resolved.state === 'own' ? resolved.ids : [], known: true };
-  if (result.state !== 'work') rememberWait(record, result);
-  return result;
-}
-
-export async function classifyProcessWait(record, options = {}) {
-  return classifyWaitProcess(record, options);
-}
-
-export function waitStateOf(record, fallback) {
-  const prior = rememberedWait(record);
-  return prior ?? fallback;
-}
-
 const processBrief = p => ({ id: p.id, name: String(p.name ?? '').slice(0, 200), command: String(p.command ?? '').slice(0, 8192), cwd: typeof p.cwd === 'string' ? p.cwd.slice(0, 4096) : '', startTime: p.startTime, status: p.status });
-// Shared by the reminder and the browser inventory: shell text first, then
-// the actual expanded argv. Unknown must never manufacture covered run IDs.
-export async function processWaitRuns(wait, options = {}) {
-  const command = typeof wait === 'string' ? wait : wait?.command;
-  const literal = waitRuns(command);
-  if (literal.length) {
-    if (options.ownRuns !== undefined) {
-      const resolved = resolveWaitOwnership(literal, options.ownRuns);
-      if (resolved.state === 'unknown') return null;
-      return resolved.state === 'own' ? resolved.ids : [];
-    }
-    return literal;
-  }
-  if (typeof wait === 'string' || !Number.isSafeInteger(wait?.pid) || wait.pid <= 0) {
-    const look = looksTaskfleetText(command);
-    if (look) return null;
-    return [];
-  }
-  const result = await classifyWaitProcess(wait, options);
-  if (result.state === 'unknown' || !result.known) return null;
-  return result.state === 'own' ? result.ids : [];
-}
 
-export async function inventoryWaitRuns(records, known = [], options = {}) {
-  // Bound the whole inventory too, not 100 ms times up to 200 processes.
+// Observation is independent of permission to stop. A shell may do other
+// work, but any actual wait child still covers the run while it is alive.
+async function processWaitRuns(wait, deadline = Date.now() + 100) {
+  if (typeof wait === 'string') {
+    const ids = waitRuns(wait);
+    return ids.length || !/\btaskfleet\b/.test(wait) ? ids : null;
+  }
+  const scan = () => liveWaitRuns(wait.pid, { deadline });
+  const ids = await scan();
+  // An unrelated child can disappear during the walk. Retry once within the
+  // same budget, without waiting for a script to start another wait.
+  return ids ?? (Date.now() < deadline ? await scan() : null);
+}
+export async function inventoryWaitRuns(records, known = []) {
   const deadline = Date.now() + 200;
   const result = [];
   for (const p of records) {
-    const direct = waitRuns(p.command);
-    let ids = null;
-    if (direct.length) {
-      if (options.ownRuns !== undefined) {
-        const resolved = resolveWaitOwnership(direct, options.ownRuns);
-        ids = resolved.state === 'own' ? resolved.ids : resolved.state === 'unknown' ? null : [];
-      } else ids = direct;
-    } else if (live(p) && Date.now() < deadline) {
-      const res = await classifyWaitProcess(p, options);
-      ids = res.state === 'unknown' || !res.known ? null : res.state === 'own' ? res.ids : [];
-    } else {
-      const prior = rememberedWait(p);
-      if (prior) {
-        const res = options.ownRuns !== undefined ? resolveWaitOwnership(prior.ids, options.ownRuns) : prior;
-        ids = res.state === 'unknown' ? null : res.state === 'own' ? res.ids : [];
-      } else if (looksTaskfleetText(p.command)) ids = null;
-      else ids = [];
-    }
+    const ids = live(p) ? await processWaitRuns(p, Math.min(deadline, Date.now() + 100)) : waitRuns(p.command);
     const verified = ids !== null && ids.length <= 200;
     known.push(verified);
     result.push(verified ? ids : []);
@@ -770,19 +158,49 @@ export async function inventoryWaitRuns(records, known = [], options = {}) {
   return result;
 }
 
-async function classifyInventoryRecords(records, options = {}) {
-  const deadline = Date.now() + 250;
-  const results = [];
-  for (const p of records) {
-    if (Date.now() > deadline) {
-      results.push({ state: 'unknown', ids: [], known: false });
-      continue;
-    }
-    const res = await classifyWaitProcess(p, options);
-    results.push(res);
-  }
-  return results;
+async function waitRunID(name, cwd, deadline) {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) return null;
+  const run = await taskfleet(['run', 'show', name, '--output', 'json'], cwd, remaining);
+  return runPattern.test(run?.run_id ?? '') ? run.run_id : null;
 }
+
+// A stop without consent requires a single literal command, and fresh proof
+// of ownership. Resolve names with Taskfleet, not by guessing from the subset
+// of names in this conversation. No process-tree observation can grant this.
+function archiveWaitCheck(context) {
+  const sessionId = context?.sessionManager?.getSessionId?.(), cwd = context?.cwd;
+  const deadline = Date.now() + 1200;
+  let inventory;
+  const names = new Map();
+  return async p => {
+    if (!sessionId || !cwd || !recordAlive(p)) return false;
+    const operands = waitOperands(p.command);
+    if (!operands.length) return false;
+    if (inventory === undefined) {
+      const owners = readRunOwners(homedir(), { strict: true });
+      inventory = owners && conversationRunInventory(sessionId, cwd, taskfleet, owners, 1200);
+    }
+    const own = await inventory;
+    if (!own) return false;
+    for (const op of operands) {
+      let id = op;
+      if (!runPattern.test(op)) {
+        const cd = p.command.match(/^[ \t]*cd[ \t]+([^ \t]+)[ \t]+&&/);
+        // A relative or shell-expanded cd may resolve somewhere else. For
+        // named operands, ask unless we can use the same directory as wait.
+        if (cd && (!cd[1].startsWith('/') || cd[1].includes('~'))) return false;
+        const dir = cd?.[1] ?? (p.cwd || cwd);
+        const k = `${dir}\0${op}`;
+        if (!names.has(k)) names.set(k, await waitRunID(op, dir, deadline));
+        id = names.get(k);
+      }
+      if (!own.mine.some(r => r.run_id === id)) return false;
+    }
+    return true;
+  };
+}
+
 export async function foregroundWaitRuns(tools, records, scan = liveWaitRuns) {
   for (let attempt = 0; attempt < 2 && tools.size; attempt++) {
     const started = [...tools];
@@ -928,7 +346,7 @@ function taskfleet(args, cwd, timeout = 2500) {
     // Without Taskfleet no run exists (the daemon's rest report agrees): an
     // empty inventory, not an unread one.
     if (error) {
-      if (!router && error.code === 'ENOENT') { resolve(args[1] === 'list' ? { runs: [], absent: true } : undefined); return; }
+      if (!router && error.code === 'ENOENT') { resolve({ runs: [] }); return; }
       if (args[1] === 'show' && typeof error.code === 'number') {
         try {
           const v = JSON.parse(stdout);
@@ -961,16 +379,18 @@ function spinoffState(r) {
 }
 // Habitat's record of the runs a conversation took over (open-habitat agent
 // run update, run_owners_linux.go): run id → the session now responsible. An
-// unreadable record leaves Taskfleet's creator in charge, as the daemon does.
-export function readRunOwners(home = homedir()) {
+// unreadable record leaves attribution to Taskfleet's creator for display,
+// but cannot justify stopping a wait without agreement.
+export function readRunOwners(home = homedir(), { strict = false } = {}) {
   const owners = new Map();
   try {
     const value = JSON.parse(readFileSync(join(home, '.config', 'open-habitat', 'run-owners.json'), 'utf8'));
-    if (value?.schema_version !== 1 || typeof value.runs !== 'object' || value.runs === null) return owners;
+    if (value?.schema_version !== 1 || typeof value.runs !== 'object' || !value.runs || Array.isArray(value.runs)) return strict ? null : owners;
     for (const [id, o] of Object.entries(value.runs)) {
       if (runPattern.test(id) && typeof o?.conversation === 'string' && /^pi:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(o.conversation)) owners.set(id, o.conversation.slice(3));
+      else if (strict) return null;
     }
-  } catch { return new Map(); }
+  } catch (e) { return strict && e?.code !== 'ENOENT' ? null : new Map(); }
   return owners;
 }
 // A run this conversation is responsible for (the daemon's belongsSpinoff):
@@ -1000,44 +420,7 @@ async function conversationRunInventory(sessionId, cwd, read, owners, budget) {
       if (belongs(row)) { mine.push(row); details.set(id, row); }
     }
   }
-  return { mine, belongs, details, missed, absent: list.absent === true };
-}
-// The conversation's own runs, cached briefly so a process listing never
-// waits on Taskfleet for every snapshot. `fresh` is used where a handoff or
-// archive decision is made; `absent` means Taskfleet is not installed at all.
-const ownInventoryCache = new Map();
-const ownInventoryTTL = 5000;
-function ownInventoryKey(sessionId, cwd) { return `${sessionId}\0${cwd}`; }
-function ownInventoryFetch(sessionId, cwd, budget) {
-  const k = ownInventoryKey(sessionId, cwd);
-  const previous = ownInventoryCache.get(k);
-  if (previous?.promise) return previous.promise;
-  const entry = { at: 0, inv: previous?.inv, promise: null };
-  entry.promise = conversationRunInventory(sessionId, cwd, taskfleet, readRunOwners(), budget)
-    .then(inv => {
-      entry.inv = inv; entry.at = Date.now();
-      return inv;
-    })
-    .finally(() => { entry.promise = null; });
-  ownInventoryCache.set(k, entry);
-  return entry.promise;
-}
-async function getOwnRuns(sessionId, cwd, { fresh = false, budget = 300 } = {}) {
-  if (typeof sessionId !== 'string' || !sessionId || typeof cwd !== 'string' || !cwd) return undefined;
-  const k = ownInventoryKey(sessionId, cwd);
-  const entry = ownInventoryCache.get(k);
-  if (fresh) return await ownInventoryFetch(sessionId, cwd, budget);
-  if (entry && entry.inv !== undefined && Date.now() - entry.at < ownInventoryTTL) return entry.inv;
-  if (entry && entry.inv !== undefined) {
-    // Keep serving the last observation while refreshing in the background.
-    void ownInventoryFetch(sessionId, cwd, 1500).catch(() => {});
-    return entry.inv;
-  }
-  return await ownInventoryFetch(sessionId, cwd, budget);
-}
-function rememberOwnInventory(sessionId, cwd, inv) {
-  if (typeof sessionId !== 'string' || !sessionId || typeof cwd !== 'string' || !cwd || inv === null) return;
-  ownInventoryCache.set(ownInventoryKey(sessionId, cwd), { at: Date.now(), inv, promise: null });
+  return { mine, belongs, details, missed };
 }
 
 // Group continuation chains and return each chain's active worker (the last
@@ -1223,7 +606,7 @@ function turnCutMessage(processes, spinoffs, stopped, version) {
   }
   if (spinoffs.rearm.length) {
     const ids = spinoffs.rearm.map(r => r.run_id).join(' ');
-    lines.push(`  Still running, and your wait for them was cut off: ${spinoffs.rearm.map(r => `${r.run_id} "${r.title}"`).join(', ')}. Wait again with \`taskfleet run wait ${ids} --output json\` started with the process tool (notify on exit).`);
+    lines.push(`  Still running, and your wait for them was cut off: ${spinoffs.rearm.map(r => `${r.run_id} "${r.title}"`).join(', ')}. Wait again with \`taskfleet run wait ${ids} --ignore-context-notices --output json\` started with the process tool (notify on exit).`);
   }
   if (spinoffs.available === false) lines.push('  Habitat could not read every Taskfleet record just now; check `taskfleet run list` before relying on this.');
   lines.push(
@@ -1277,7 +660,7 @@ export function catchUpMessage(processes, spinoffs, stopped = null, turnCut = fa
   if (spinoffs.available === false) lines.push('', 'Habitat could not read every Taskfleet record just now, so runs that settled may be missing here; check `taskfleet run list` before relying on this.');
   if (spinoffs.rearm.length) {
     const ids = spinoffs.rearm.map(r => r.run_id).join(' ');
-    lines.push('', `Still running, and your wait for them was cut off: ${spinoffs.rearm.map(r => `${r.run_id} "${r.title}"`).join(', ')}. Nothing will tell you when they settle unless you wait again: start \`taskfleet run wait ${ids} --output json\` with the process tool (notify on exit), as you did before.`);
+    lines.push('', `Still running, and your wait for them was cut off: ${spinoffs.rearm.map(r => `${r.run_id} "${r.title}"`).join(', ')}. Nothing will tell you when they settle unless you wait again: start \`taskfleet run wait ${ids} --ignore-context-notices --output json\` with the process tool (notify on exit), as you did before.`);
   }
   return {
     customType: catchUpType, display: true, content: lines.join('\n'),
@@ -1514,13 +897,7 @@ export function remindedRuns(branch) {
       for (const id of custom.details?.runs ?? []) reminded.add(id);
     } else if (m?.role === 'toolResult' && m.toolName === 'process') {
       const d = m.details;
-      if (d?.action === 'start' && wakesOnBoth(d.notify)) {
-        const remembered = d.process && typeof d.process.id === 'string' && Number.isFinite(d.process.startTime)
-          ? rememberedWait(d.process) : null;
-        const ids = new Set(waitRuns(d.process?.command));
-        if (remembered?.state === 'own') for (const id of remembered.ids) ids.add(id);
-        for (const id of ids) reminded.delete(id);
-      }
+      if (d?.action === 'start' && wakesOnBoth(d.notify)) for (const id of waitRuns(d.process?.command)) reminded.delete(id);
     }
   }
   return reminded;
@@ -1535,7 +912,7 @@ export async function uncoveredRuns({ sessionId, cwd, waits, read = taskfleet, o
   // Unknown coverage cannot justify telling the agent that nothing waits.
   // A string is useful to static callers; live inventory also supplies the PID.
   for (const wait of waits) {
-    const ids = await processWaitRuns(wait, { ownRuns: inventory.mine });
+    const ids = await processWaitRuns(wait);
     if (ids === null) return null;
     for (const id of ids) covered.add(id);
   }
@@ -2949,12 +2326,6 @@ export default function (pi) {
     }
     return null; // Pending log watches are not observable in 0.10.9.
   }
-  async function companionOwnRuns({ fresh = false, budget = 300 } = {}) {
-    if (!context) return undefined;
-    let sessionId, cwd;
-    try { sessionId = context.sessionManager?.getSessionId?.(); cwd = context.cwd; } catch { return undefined; }
-    return await getOwnRuns(sessionId, cwd, { fresh, budget });
-  }
   const resourceStops = new Map();
   const resourceUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   const ownsResource = q => context && !shuttingDown &&
@@ -3425,24 +2796,21 @@ export default function (pi) {
       const waitsOnly = q.waits_only === true;
       let targets = liveRecords;
       let workIDs = new Set();
-      let archiveOwnPromise;
-      const archiveOwn = () => {
-        if (!archiveOwnPromise) archiveOwnPromise = companionOwnRuns({ fresh: true, budget: 1500 });
-        return archiveOwnPromise;
-      };
-      const pureWait = async p => (await classifyWaitProcess(p, { getOwnRuns: archiveOwn })).state === 'own';
+      const autoWait = archiveWaitCheck(context);
       if (waitsOnly) {
         const mismatched = [];
         targets = [];
         for (const p of liveRecords) {
           if (agreed.get(p.id) !== token(p)) continue;
-          if (await pureWait(p)) targets.push(p);
+          // Takeover proves the direct operands against ownership before and
+          // after the move in Go. They are no longer ours by this point.
+          if (waitOperands(p.command).length) targets.push(p);
           else mismatched.push(p);
         }
         if (mismatched.length) return { result: 'refused', processes: mismatched.map(processBrief) };
       } else {
         const work = [];
-        for (const p of liveRecords) if (!(await pureWait(p))) work.push(p);
+        for (const p of liveRecords) if (!(await autoWait(p))) work.push(p);
         if (work.some(p => agreed.get(p.id) !== token(p))) {
           return { result: 'refused', processes: work.map(processBrief) };
         }
@@ -3514,15 +2882,11 @@ export default function (pi) {
         : inventories;
       if (!Array.isArray(records) || records.length > 200) throw new Error('inventory_unavailable');
       const branch = context.sessionManager.getBranch();
-      const freshOwn = q.fresh === true;
-      let listOwnPromise;
-      const listOwn = () => {
-        if (!listOwnPromise) listOwnPromise = companionOwnRuns({ fresh: freshOwn, budget: freshOwn ? 1200 : 350 });
-        return listOwnPromise;
-      };
-      const classes = await classifyInventoryRecords(records, { getOwnRuns: listOwn });
-      const runIDs = classes.map(c => c.state === 'own' ? c.ids : []);
-      const runIDsKnown = classes.map(c => c.known);
+      const runIDsKnown = [];
+      const runIDs = await inventoryWaitRuns(records, runIDsKnown);
+      const autoWait = q.for_archive === true ? archiveWaitCheck(context) : null;
+      const autoWaits = [];
+      if (autoWait) for (const p of records) autoWaits.push(await autoWait(p));
       // Bash tools do not belong to pi-processes. While one is executing,
       // observe this Pi's descendants, excluding all managed background trees:
       // those have their own wake policy and must not gain a foreground mark.
@@ -3534,7 +2898,7 @@ export default function (pi) {
         exitCode: p.exitCode, signal: p.signal, endReason: p.endReason,
         wakes_agent: wakes(p, branch), wakes_on_exit: wakes(p, branch, wakesOnBoth),
         run_ids: runIDs[i], run_ids_known: runIDsKnown[i],
-        wait: classes[i].state === 'work' ? '' : classes[i].state,
+        auto_wait: autoWaits[i] === true,
         last_output_at: lastOutput.get(p.id) >= p.startTime ? lastOutput.get(p.id) : null,
       })), protocol: 1, extension_version: extensionVersion };
     }
@@ -3806,20 +3170,7 @@ export default function (pi) {
   pi.on('tool_execution_end', event => {
     foregroundTools.delete(event.toolCallId);
   });
-  let ownRefreshTimer;
-  const refreshOwnSoon = () => {
-    if (!context) return;
-    let sessionId, cwd;
-    try { sessionId = context.sessionManager?.getSessionId?.(); cwd = context.cwd; } catch { return; }
-    if (typeof sessionId !== 'string' || !sessionId || typeof cwd !== 'string' || !cwd) return;
-    if (ownRefreshTimer) clearTimeout(ownRefreshTimer);
-    ownRefreshTimer = setTimeout(() => {
-      ownRefreshTimer = undefined;
-      void getOwnRuns(sessionId, cwd, { fresh: true, budget: 1500 }).catch(() => {});
-    }, 150);
-    ownRefreshTimer.unref?.();
-  };
-  pi.events.on('processes:changed', () => { hint('process.changed'); refreshOwnSoon(); });
+  pi.events.on('processes:changed', () => hint('process.changed'));
   pi.events.on('processes:output_changed', e => {
     if (typeof e?.id === 'string') lastOutput.set(e.id, Date.now());
     hint('process.output', e.id);
@@ -3917,8 +3268,6 @@ export default function (pi) {
       }
     }
     context = ctx;
-    waitMemory.clear();
-    refreshOwnSoon();
     rebuildTurn(ctx);
     if (_event.reason === 'reload') {
       catchUp = reloadState.catchUp;
@@ -4070,7 +3419,6 @@ export default function (pi) {
     return waitReminder(uncovered, remindedRuns(branch));
   }
   pi.on('session_shutdown', event => {
-    if (ownRefreshTimer) { clearTimeout(ownRefreshTimer); ownRefreshTimer = undefined; }
     if (globalThis[usageWarningHook] === bridgeUsageWarning) delete globalThis[usageWarningHook];
     if (globalThis[showBash] === beginShowBash) delete globalThis[showBash];
     if (event?.reason === 'reload') reloadState.catchUp = catchUp;

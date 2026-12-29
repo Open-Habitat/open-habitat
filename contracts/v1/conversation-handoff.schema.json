@@ -28,8 +28,7 @@
         "command_preview": { "type": "string", "maxLength": 1000 },
         "directory": { "type": "string", "maxLength": 4096 },
         "process_token": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "status": { "enum": ["running", "terminating", "terminate_timeout", "exited", "killed"] },
-        "wait": { "description": "Companion classification when a process is wait-like: other waits for other Taskfleet runs, unknown cannot be proved pure; absent for ordinary work.", "enum": ["own", "other", "unknown"] }
+        "status": { "enum": ["running", "terminating", "terminate_timeout", "exited", "killed"] }
       }
     },
     "phase": { "description": "Observed transition phase; an independently archived source also counts as archived.", "enum": ["opening", "archived", "source_kept", "continued"] },

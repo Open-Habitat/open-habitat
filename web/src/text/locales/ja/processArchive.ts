@@ -17,11 +17,7 @@ export default locale("ja", processArchiveText, {
   commandNote: "プロセスの進行中の作業とログは失われることがあります。",
   processRestoreNote: "復元しても、停止したプロセスは再起動しません。",
   showCommand: "コマンドを表示",
-  processLost: "停止すると、進行中の作業とログは失われます。",
-  processWaitOther:
-    "これはこの会話以外のTaskfleet実行を待っているだけです。停止すると待機は終わりますが、実行は他の会話に残り、移動しません。",
-  processWaitUnknown:
-    "これが待機だけなのか確認できません。他の作業もしている場合、進行中の作業とログは失われます。待機だけなら何も失われません。",
+  processLost: "停止すると、進行中の作業やログが失われることがあります。",
   cancel: "キャンセル",
   confirm: "アーカイブして停止",
   confirmSharing: "アーカイブして共有を終了",

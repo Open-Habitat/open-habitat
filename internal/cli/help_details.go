@@ -512,7 +512,7 @@ var helpDetailsByPath = map[string]helpDetail{
 			"Provide --conversation pi:UUID. For a title, provide --workspace ws_ID and --title 'New title' (for the current conversation the two IDs are in $OPEN_HABITAT_CONVERSATION_ID and $OPEN_HABITAT_WORKSPACE_ID); title set cannot override a title given this way, and a rename and an archive change are separate commands. For an archive change, provide --workspace ws_ID, --archived true|false, --previous-archive active|archived and a fresh --observation-token from archive show. --stop-process, --stop-worker and --skip-workers are only for archiving.",
 		},
 		Reply: []string{
-			"A rename can reply state: held while Pi starts, and only the conversation itself shows whether it was applied. Archiving stops the conversation's process-tool processes, each named instance by the person's agreement, while a process that only waits for this conversation's taskfleet runs (directly or in a simple waiting loop) stops without it; a script that waits and then does something is work and is asked about; restoring never restarts a stopped process or Pi.",
+			"A rename can reply state: held while Pi starts, and only the conversation itself shows whether it was applied. Archiving stops the conversation's process-tool processes, each named instance by the person's agreement, and restoring never restarts a stopped process or Pi. Wait for this conversation's runs with plain taskfleet run wait <run-id> --ignore-context-notices; a wrapped wait works, but the person is asked before it is stopped.",
 		},
 		Lost: []string{
 			"There is no key; read archive show or conversation list again. An observation token is refused if anything changed.",
@@ -601,7 +601,7 @@ var helpDetailsByPath = map[string]helpDetail{
 		},
 		Reply: []string{
 			"The opening is saved to the private file or stdin you pass, with a specific title and one-sentence preview, and the person sees a card above their message field; only the person can start it. The card outlives a stop of Pi, but admitting the next message or starting a new turn retires it. handoff show --current returns the offer the person sees, or the reason there is none, without making a new one.",
-			"When the person starts the successor, processes that only wait for this conversation's taskfleet runs (directly or in a simple waiting loop) stop without a question and the successor starts its own waits. A script that waits and then does something is work; running work processes are named to the person once and stop only if they agree, and the successor's opening names each stopped one with its command and directory. Pending wakes move to the successor, with the active runs, only after Pi saves the successor's opening; a run named in the opening is not yet the successor's own.",
+			"Wait for this conversation's runs with plain taskfleet run wait <run-id> --ignore-context-notices; a wrapped wait works, but the person is asked before it is stopped. The successor starts its own waits, and its opening names each stopped work process with its command and directory. Pending wakes move to the successor, with the active runs, only after Pi saves the successor's opening; a run named in the opening is not yet the successor's own.",
 		},
 		Lost: []string{
 			"Look at agent handoff show --current. The same key with the same content is safe and does not make a second offer; different content under the key is refused.",
