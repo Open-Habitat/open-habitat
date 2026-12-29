@@ -36,6 +36,8 @@ test("@site-text an administrator publishes; onboarding acknowledges the observe
   page,
   browser,
 }) => {
+  await page.request.get("/fixture/scenario?value=pi-onboarding");
+  await page.request.get("/fixture/pi-state?value=usable");
   await login(page, 0);
   await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
   // Settings search opens the editor, and opens it again after another
@@ -199,5 +201,7 @@ test("@site-text an administrator publishes; onboarding acknowledges the observe
     expect((await bob.request.get(adminPath)).status()).toBe(403);
   } finally {
     await other.close();
+    await page.request.get("/fixture/pi-state?value=missing");
+    await page.request.get("/fixture/scenario?value=ready");
   }
 });
