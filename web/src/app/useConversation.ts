@@ -512,7 +512,10 @@ export function useConversation({
   useEffect(() => {
     if (!lostCommand) return;
     if (lostVerdict === "moved-on") settleCommand(lostCommand, "moved_on");
-    else if (lostVerdict === "resend" && lostCommand === repeatedCommand)
+    else if (
+      lostVerdict === "not-started" ||
+      (lostVerdict === "resend" && lostCommand === repeatedCommand)
+    )
       settleCommand(lostCommand, "not_received");
   }, [lostVerdict, lostCommand, repeatedCommand, settleCommand]);
   const lostSend =

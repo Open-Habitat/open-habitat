@@ -127,6 +127,9 @@ export function lostSendArrived(
  * (its receipt is gone) comes to (Jari 8.11.2026). The no-resend rule
  * guards against Pi doing the work twice; once it is proven that Pi never
  * received the message, that reason is gone:
+ * - `not-started`: the idle conversation has never taken a command and
+ *   has no native history to read. Return the first message for an explicit
+ *   retry, not an automatic new opening.
  * - `resend`: native history, read after the host was found not to know the
  *   command, holds no user message newer than `after`, Pi's queue and the
  *   daemon's held messages are empty and the agent is idle, or stopped: no
@@ -155,15 +158,9 @@ export function lostSendVerdict({
   /** The shown history comes from a read begun after the host was found not
    * to know the command and after the status held now arrived. */
   historyCurrent: boolean;
-}): "resend" | "moved-on" | "read-history" | undefined {
+}): "not-started" | "resend" | "moved-on" | "read-history" | undefined {
   const wanted = text.trim();
-  if (
-    !wanted ||
-    after === null ||
-    !status ||
-    status.command_id === command ||
-    status.native_history !== "present"
-  )
+  if (!wanted || after === null || !status || status.command_id === command)
     return undefined;
   const queue = status.queue;
   const idle =
@@ -174,6 +171,22 @@ export function lostSendVerdict({
     !queue?.steering.length &&
     !queue?.follow_up.length &&
     !status.held?.length;
+  if (status.native_history === "missing") {
+    // As with an offline opening, a positive observation of absence is
+    // different from a failed history read. Never use it to settle a later
+    // send, a stopped agent or a conversation another tab already started.
+    return idle &&
+      status.state === "idle" &&
+      status.run_active === false &&
+      !status.command_id &&
+      !status.held_others?.length &&
+      !status.undelivered?.length &&
+      after === "" &&
+      !entries.length
+      ? "not-started"
+      : undefined;
+  }
+  if (status.native_history !== "present") return undefined;
   // Only a settled agent can prove anything, so only then is history read
   // again for it.
   if (!historyCurrent) return idle ? "read-history" : undefined;

@@ -140,6 +140,33 @@ describe("lostSendVerdict", () => {
       verdict({ status: { ...idle, command_id: command } }),
     ).toBeUndefined();
   });
+  it("returns an unreceived first send without waiting for a history file", () => {
+    const empty = { ...idle, native_history: "missing", held_others: [] };
+    const first = {
+      status: empty,
+      after: "",
+      entries: [],
+      historyCurrent: false,
+    };
+    expect(verdict(first)).toBe("not-started");
+    const notProven: Status[] = [
+      { ...empty, native_history: "unavailable" },
+      { ...empty, state: "stopped" },
+      { ...empty, state: "pending" },
+      { ...empty, run_active: true },
+      { ...empty, command_id: "another-tab" },
+      {
+        ...empty,
+        held_others: [{ command_id: "h", source: "agent", text: "other" }],
+      },
+      { ...empty, queue: { revision: 1, steering: ["other"], follow_up: [] } },
+    ];
+    for (const status of notProven) {
+      expect(verdict({ ...first, status })).toBeUndefined();
+    }
+    expect(verdict({ ...first, after: null })).toBeUndefined();
+    expect(verdict({ ...first, entries: before })).toBeUndefined();
+  });
   it("proves nothing without readable history reaching the mark", () => {
     expect(
       verdict({ status: { ...idle, native_history: "missing" } }),
