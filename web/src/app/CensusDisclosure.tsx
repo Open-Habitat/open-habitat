@@ -31,7 +31,7 @@ export function CensusDisclosure({
     return (
       <Surface
         pad="none"
-        className="s-card"
+        className="s-card s-census-card"
         data-testid="server-process-disclosure"
       >
         <div className="s-row">

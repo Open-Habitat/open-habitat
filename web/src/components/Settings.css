@@ -478,6 +478,9 @@
   text-transform: var(--ah-caps);
   letter-spacing: calc(0.04em * var(--ah-tracking-caps));
 }
+.s-census-card {
+  margin-block-start: var(--ah-s4);
+}
 :where(.s-census-copy) :is(.s-h3, .s-desc) {
   margin: 0;
 }
