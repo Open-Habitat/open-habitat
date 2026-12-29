@@ -2,7 +2,7 @@
 created: 2026-12-29
 updated: 2026-12-29
 type: bug
-status: in-progress
+status: testing
 priority: low
 provenance: test
 source_ref: taskfleet:01mb0h4myk3g1bbcs17fv7a9vp/lab-composer-lost-status-send-mode
@@ -30,5 +30,5 @@ The failure is at the assertion on `[data-mode="steer"]` after the lost-status n
 
 ## Acceptance Criteria
 
-- [ ] The test proves the stale connection prevents sending regardless of which turn mode the disabled Send control displays.
-- [ ] It still checks that Enter makes no request, typing does not move focus or selection, and normal writing continues after recovery.
+- [x] The test proves the stale connection prevents sending regardless of which turn mode the disabled Send control displays.
+- [x] It still checks that Enter makes no request, typing does not move focus or selection, and normal writing continues after recovery.
