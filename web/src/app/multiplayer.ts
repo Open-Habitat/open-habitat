@@ -26,6 +26,7 @@ import snapshotSchema from "../../../contracts/v1/snapshot.schema.json";
 import turnMark from "../../../contracts/v1/turn-mark.schema.json";
 import viewSchema from "../../../contracts/v1/view.schema.json";
 import workspaceChangeSchema from "../../../contracts/v1/workspace-change.schema.json";
+import workspaceSubscriptions from "../../../contracts/v1/workspace-subscriptions.schema.json";
 import { LazyAjv } from "./lazyAjv";
 import {
   jsonWrite,
@@ -48,6 +49,7 @@ for (const schema of [
   agentSection,
   agentWake,
   workspaceChangeSchema,
+  workspaceSubscriptions,
   processEventSchema,
   noticeSchema,
   viewSchema,

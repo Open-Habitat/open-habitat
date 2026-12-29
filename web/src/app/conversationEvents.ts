@@ -15,6 +15,7 @@ import snapshotSchema from "../../../contracts/v1/snapshot.schema.json";
 import turnMark from "../../../contracts/v1/turn-mark.schema.json";
 import viewSchema from "../../../contracts/v1/view.schema.json";
 import workspaceChangeSchema from "../../../contracts/v1/workspace-change.schema.json";
+import workspaceSubscriptions from "../../../contracts/v1/workspace-subscriptions.schema.json";
 import type { Event as WireEvent } from "../contracts/v1.generated";
 import { liveText } from "../i18n";
 import { conversationEventsText } from "../text/conversationEvents";
@@ -45,6 +46,7 @@ for (const schema of [
   agentSection,
   agentWake,
   workspaceChangeSchema,
+  workspaceSubscriptions,
 ])
   ajv.addSchema(schema);
 const validate = ajv.getSchema(eventSchema.$id);

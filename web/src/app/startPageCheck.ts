@@ -2,6 +2,7 @@ import common from "../../../contracts/v1/common.schema.json";
 import composer from "../../../contracts/v1/composer.schema.json";
 import conversationCreate from "../../../contracts/v1/pi-conversation-create.schema.json";
 import schema from "../../../contracts/v1/start-page-check.schema.json";
+import workspaceSubscriptions from "../../../contracts/v1/workspace-subscriptions.schema.json";
 import type { StartPage } from "./composerReads";
 import { LazyAjv } from "./lazyAjv";
 import { jsonWrite } from "./mutations";
@@ -27,6 +28,7 @@ export type StartPageCheck =
 const ajv = new LazyAjv({ strict: false });
 ajv.addSchema(common);
 ajv.addSchema(conversationCreate);
+ajv.addSchema(workspaceSubscriptions);
 ajv.addSchema(composer);
 ajv.addSchema(schema);
 const valid = ajv.compile({ $ref: `${schema.$id}#/$defs/reply` });

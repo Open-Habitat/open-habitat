@@ -16,6 +16,7 @@ import turnMark from "../../../contracts/v1/turn-mark.schema.json";
 import viewSchema from "../../../contracts/v1/view.schema.json";
 import workspaceChange from "../../../contracts/v1/workspace-change.schema.json";
 import workspaceIconSuggestions from "../../../contracts/v1/workspace-icon-suggestions.schema.json";
+import workspaceSubscriptions from "../../../contracts/v1/workspace-subscriptions.schema.json";
 import type { GitSummaryFacts } from "../components/GitStatus";
 import type { UpgradeSchedule } from "../components/UpgradeNotice";
 import type { AIProvider } from "./aiSignIn";
@@ -41,6 +42,7 @@ for (const definition of [
   agentWake,
   workspaceChange,
   workspaceIconSuggestions,
+  workspaceSubscriptions,
 ])
   ajv.addSchema(definition);
 const validate = ajv.getSchema(schema.$id);
